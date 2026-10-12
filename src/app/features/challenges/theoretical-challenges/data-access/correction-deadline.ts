@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
+import { I18nPort } from '../../../../core/i18n';
 import { PendingByContent } from './manual-correction.models';
 
 /**
@@ -17,22 +18,23 @@ const HOURS_BEFORE_DAYS = 48;
 
 /**
  * Says how long is left until a correction deadline, in plain words.
+ * @param i18n translation port, read in the active language
  * @param dueAt the deadline, as the service sends it (ISO-8601 UTC)
  * @param now the current instant
  * @returns e.g. "en 5 h", "en 3 días", "en menos de 1 h" or "ya venció"
  */
-export const formatTimeLeft = (dueAt: string, now: Date): string => {
+export const formatTimeLeft = (i18n: I18nPort, dueAt: string, now: Date): string => {
   const hours = Math.floor((new Date(dueAt).getTime() - now.getTime()) / MS_PER_HOUR);
   if (new Date(dueAt).getTime() <= now.getTime()) {
-    return 'ya venció';
+    return i18n.t('manualCorrection.timeLeft.expired');
   }
   if (hours < 1) {
-    return 'en menos de 1 h';
+    return i18n.t('manualCorrection.timeLeft.lessThanHour');
   }
   if (hours < HOURS_BEFORE_DAYS) {
-    return `en ${hours} h`;
+    return i18n.t('manualCorrection.timeLeft.hours', { hours });
   }
-  return `en ${Math.floor(hours / HOURS_PER_DAY)} días`;
+  return i18n.t('manualCorrection.timeLeft.days', { days: Math.floor(hours / HOURS_PER_DAY) });
 };
 
 /**

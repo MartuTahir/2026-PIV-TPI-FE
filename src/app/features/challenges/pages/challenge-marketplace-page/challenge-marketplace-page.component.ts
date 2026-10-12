@@ -20,6 +20,7 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericDrawer,
   GenericEmptyState,
   GenericPagination,
   GenericSearchField,
@@ -37,6 +38,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { ChallengeMarketplaceCopyService } from '../../data-access/challenge-marketplace-copy.service';
 import { ChallengeMarketplaceService } from '../../data-access/challenge-marketplace.service';
 import {
@@ -51,6 +53,7 @@ import {
   CopyOperation,
 } from '../../types/challenge-marketplace-copy';
 import { ChallengeMarketplaceCardComponent } from '../../ui/challenge-marketplace-card/challenge-marketplace-card.component';
+import { ChallengeMarketplacePreviewComponent } from '../../ui/challenge-marketplace-preview/challenge-marketplace-preview.component';
 
 /** `localStorage` key of the cards/list preference of this screen (list-views skill). */
 export const MARKETPLACE_VIEW_KEY = 'tpi.view.challenges.marketplace';
@@ -61,6 +64,20 @@ export const MARKETPLACE_PAGE_SIZE = 12;
 /** Search debounce, so typing a title does not send one request per keystroke. */
 export const MARKETPLACE_SEARCH_DEBOUNCE_MS = 350;
 
+/**
+ * Preview failure map. Session 401s are owned by the global `authInterceptor`
+ * (redirect to /login, rethrown as `ApiError` rather than `HttpErrorResponse`),
+ * so the 401 entry below only catches raw responses without ProblemDetails and
+ * keeps them definitive (no retry) instead of falling through to the generic error.
+ */
+const PREVIEW_ERRORS: Record<number, string> = {
+  401: 'forbidden',
+  403: 'forbidden',
+  404: 'gone',
+  409: 'noContent',
+  503: 'unavailable',
+};
+
 /** Pause between polls of a pending copy operation (G09-HU46, slice F3). */
 export const MARKETPLACE_COPY_POLL_MS = 1500;
 
@@ -70,18 +87,22 @@ export const MARKETPLACE_COPY_POLL_MS = 1500;
  * Lists the theoretical challenges colleagues shared, newest first, with server-side
  * title and difficulty filters and explicit server pagination. The default layout is
  * `cards` (browsing content); the cards/list choice is remembered per screen.
- * Publishing and preview are separate slices; slice F3 adds the copy flow: one
- * logical attempt per button click, polling the operation until it finishes.
+ * Publishing and withdrawing are separate slices; preview is loaded on demand and
+ * slice F3 adds the copy flow: one logical attempt per button click, polling the
+ * operation until it finishes.
  */
 @Component({
   selector: 'app-challenge-marketplace-page',
   imports: [
+    OverlayFocusDirective,
     TPipe,
     ChallengeMarketplaceCardComponent,
+    ChallengeMarketplacePreviewComponent,
     GenericBreadcrumb,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericDrawer,
     GenericEmptyState,
     GenericPagination,
     GenericSearchField,
@@ -131,6 +152,20 @@ export class ChallengeMarketplacePageComponent {
     difficulty: this.difficulty(),
   }));
 
+  /** Active preview identity; undefined keeps the preview endpoint idle. */
+  readonly previewId = signal<string | undefined>(undefined);
+  /** Loaded only while the professor has selected a publication to preview. */
+  readonly preview = this.service.getPreviewResource(() => this.previewId());
+  readonly previewData = computed(() =>
+    this.preview.hasValue() ? this.preview.value() : undefined,
+  );
+  readonly previewTitle = computed(
+    () =>
+      this.previewData()?.title ??
+      this.items().find(item => item.id === this.previewId())?.title ??
+      '',
+  );
+
   /** Last page that loaded, so a refresh never blanks the list or the pager. */
   readonly snapshot = signal<MarketplacePage | undefined>(undefined);
   readonly items = computed(() => this.snapshot()?.content ?? []);
@@ -166,6 +201,17 @@ export class ChallengeMarketplacePageComponent {
     return error instanceof HttpErrorResponse && error.status === 403
       ? 'challengeMarketplace.forbidden'
       : 'challengeMarketplace.loadError';
+  });
+  readonly previewErrorKey = computed(() => {
+    const error = this.preview.error();
+    const status = error instanceof HttpErrorResponse ? error.status : 0;
+    return 'challengeMarketplace.preview.errors.' + (PREVIEW_ERRORS[status] ?? 'generic');
+  });
+  /** Only transient failures offer retry; gone and missing-content states are definitive. */
+  readonly previewCanRetry = computed(() => {
+    const error = this.preview.error();
+    const status = error instanceof HttpErrorResponse ? error.status : 0;
+    return ![401, 403, 404, 409].includes(status);
   });
 
   constructor() {
@@ -417,6 +463,16 @@ export class ChallengeMarketplacePageComponent {
     if (item.id === 'catalog') {
       void this.router.navigate(['/challenges']);
     }
+  }
+
+  /** Opens the read-only preview for the selected marketplace item. */
+  openPreview(challenge: MarketplaceChallenge): void {
+    this.previewId.set(challenge.id);
+  }
+
+  /** Closes the preview and cancels its reactive resource request. */
+  closePreview(): void {
+    this.previewId.set(undefined);
   }
 }
 

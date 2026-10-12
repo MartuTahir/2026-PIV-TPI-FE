@@ -102,12 +102,7 @@ import {
 import { ChallengeWorldService } from '../../data-access/roadmap-world';
 import { statementText } from '../../data-access/statement-code';
 import { TheoryBankService, bankPageRequest } from '../../data-access/theory-bank.service';
-import {
-  MECHANIC_HINTS,
-  MECHANIC_LABELS,
-  MechanicKey,
-  mechanicOf,
-} from '../../ui/arcade-walkway/mechanic-labels';
+import { MechanicKey, mechanicOf } from '../../ui/arcade-walkway/mechanic-labels';
 import { BankPagerComponent } from '../../ui/bank-pager/bank-pager.component';
 import { QuizBankItemComponent } from '../../ui/quiz-bank-item/quiz-bank-item.component';
 import { QuizInlineCreatorComponent } from '../../ui/quiz-inline-creator/quiz-inline-creator.component';
@@ -293,8 +288,6 @@ export class ComposeQuizPageComponent {
    */
   protected readonly worlds = inject(ChallengeWorldService);
   /** Names and hints of the mechanics, for the badges of the chosen questions (HU74). */
-  readonly mechanicLabels = MECHANIC_LABELS;
-  readonly mechanicHints = MECHANIC_HINTS;
 
   /** Options of the navigation selector, "free" first (HU74). */
   readonly navigationOptions = computed<GenericSelectOption[]>(() => {
@@ -435,7 +428,7 @@ export class ComposeQuizPageComponent {
       !this.isItemComplete(selection) ? [index + 1] : [],
     );
     return incomplete.length
-      ? this.i18n.t('myQuiz.inline.incomplete', { positions: joinPositions(incomplete) })
+      ? this.i18n.t('myQuiz.inline.incomplete', { positions: joinPositions(this.i18n, incomplete) })
       : null;
   });
 

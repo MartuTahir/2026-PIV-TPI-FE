@@ -469,6 +469,11 @@ export class ChallengeListPageComponent {
     void this.router.navigate(['/challenges/new']);
   }
 
+  /** Opens the professors' shared challenge marketplace (G09-HU46). */
+  openMarketplacePage(): void {
+    void this.router.navigate(['/challenges/marketplace']);
+  }
+
   /** Reloads the catalog after deleting or archiving a challenge. */
   onChallengeDeleted(): void {
     if (this.selectedChallenge()?.id === this.selectedDeleteChallenge()?.id) {

@@ -85,20 +85,17 @@ const isChallengeType = (value: string | undefined): value is ChallengeType =>
 const TEST_EXTENSION = '.java';
 
 /**
- * Practical challenge types the professor can choose in the Motor hand-off,
- * with the Spanish label shown in the selector. The language stays Java.
+ * Practical challenge types the professor can choose in the Motor hand-off; the
+ * label comes from `contentPage.type.<value>`. The language stays Java.
  */
-const PRACTICAL_TYPE_OPTIONS: readonly { value: ChallengeType; label: string }[] = [
-  { value: ChallengeType.AlgorithmsWithAutomaticTests, label: 'Algoritmos con tests automáticos' },
-  { value: ChallengeType.Refactoring, label: 'Refactorización' },
-  { value: ChallengeType.TimedHackathon, label: 'Hackathon cronometrado' },
-  {
-    value: ChallengeType.ArchitectureAndMicroservicesModeling,
-    label: 'Arquitectura y microservicios',
-  },
-  { value: ChallengeType.CodeCompletion, label: 'Completar código' },
-  { value: ChallengeType.BugHunting, label: 'Búsqueda de bugs' },
-  { value: ChallengeType.VirtualPeerCodeReview, label: 'Revisión de código entre pares' },
+const PRACTICAL_TYPES: readonly ChallengeType[] = [
+  ChallengeType.AlgorithmsWithAutomaticTests,
+  ChallengeType.Refactoring,
+  ChallengeType.TimedHackathon,
+  ChallengeType.ArchitectureAndMicroservicesModeling,
+  ChallengeType.CodeCompletion,
+  ChallengeType.BugHunting,
+  ChallengeType.VirtualPeerCodeReview,
 ];
 
 /**
@@ -227,32 +224,38 @@ const fileNameOf = (path: string): string => path.split('/').pop() ?? path;
 
 /**
  * Turns a missing backend piece into a friendly phrase.
+ * @param i18n translation port, read in the active language
  * @param piece the missing piece reported by the backend
  * @returns the friendly phrase
  */
-const friendlyMissingPiece = (piece: string): string => {
+const friendlyMissingPiece = (i18n: I18nPort, piece: string): string => {
   if (piece.includes('consigna')) {
-    return 'la consigna';
+    return i18n.t('contentPage.missing.statement');
   }
   if (piece === 'template/starter/') {
-    return 'el código base';
+    return i18n.t('contentPage.missing.starter');
   }
   if (piece.includes('tests/public')) {
-    return 'un test público';
+    return i18n.t('contentPage.missing.publicTest');
   }
   if (piece.includes('tests/private')) {
-    return 'los tests privados';
+    return i18n.t('contentPage.missing.privateTests');
   }
   return `"${piece}"`;
 };
 
 /**
  * Builds a friendly sentence listing the content pieces that are still missing.
+ * @param i18n translation port, read in the active language
  * @param pieces the missing pieces reported by the backend
  * @returns the sentence, empty when nothing is missing
  */
-const friendlyMissing = (pieces: readonly string[]): string =>
-  pieces.length > 0 ? `Falta completar: ${pieces.map(friendlyMissingPiece).join(', ')}.` : '';
+const friendlyMissing = (i18n: I18nPort, pieces: readonly string[]): string =>
+  pieces.length > 0
+    ? i18n.t('contentPage.missing.prefix', {
+        pieces: pieces.map(piece => friendlyMissingPiece(i18n, piece)).join(', '),
+      })
+    : '';
 
 /**
  * Storage keys of the two resizable editor panes, so a chosen height survives a
@@ -321,15 +324,12 @@ const writeEditorHeight = (key: string, height: number): void => {
   ],
   template: `
     <section class="content">
-      <a routerLink="/challenges" class="content__back">← Volver al catálogo</a>
+      <a routerLink="/challenges" class="content__back">{{ 'contentPage.back' | t }}</a>
 
       @if (needsCourse()) {
         <section class="card">
-          <h2>¿En qué curso se dicta este desafío?</h2>
-          <p class="add__hint">
-            Elegí el curso y, si ya lo sabés, la comisión en la que se va a resolver, así preparamos
-            la plantilla de trabajo del desafío.
-          </p>
+          <h2>{{ 'contentPage.courseQuestion' | t }}</h2>
+          <p class="add__hint">{{ 'contentPage.courseHint' | t }}</p>
           <form [formGroup]="courseForm" (ngSubmit)="chooseCourse()">
             @if (teaching.enabled()) {
               <app-teaching-destination-picker
@@ -344,28 +344,36 @@ const writeEditorHeight = (key: string, height: number): void => {
               }
             } @else {
               <p>{{ 'teachingDestination.manual' | t }}</p>
-              <label for="course">Curso</label>
-              <input id="course" formControlName="course" placeholder="ID del curso" />
-              <label for="cohort">Comisión (opcional)</label>
-              <input id="cohort" formControlName="cohort" placeholder="ID de la comisión" />
+              <label for="course">{{ 'contentPage.course' | t }}</label>
+              <input
+                id="course"
+                formControlName="course"
+                [placeholder]="'contentPage.coursePlaceholder' | t"
+              />
+              <label for="cohort">{{ 'contentPage.cohortOptional' | t }}</label>
+              <input
+                id="cohort"
+                formControlName="cohort"
+                [placeholder]="'contentPage.cohortPlaceholder' | t"
+              />
             }
             <div class="add__row">
               <div class="add__field">
-                <label for="language">Lenguaje</label>
+                <label for="language">{{ 'contentPage.language' | t }}</label>
                 <select id="language" formControlName="language">
                   <option value="JAVA">Java</option>
                 </select>
               </div>
               <div class="add__field">
-                <label for="type">Tipo de desafío</label>
+                <label for="type">{{ 'contentPage.challengeType' | t }}</label>
                 <select id="type" formControlName="type">
-                  @for (option of typeOptions; track option.value) {
-                    <option [value]="option.value">{{ option.label }}</option>
+                  @for (option of typeOptions; track option) {
+                    <option [value]="option">{{ 'contentPage.type.' + option | t }}</option>
                   }
                 </select>
               </div>
             </div>
-            <p class="add__hint">Por ahora, Java es el único lenguaje soportado.</p>
+            <p class="add__hint">{{ 'contentPage.javaOnly' | t }}</p>
             <generic-button
               variant="gold"
               size="sm"
@@ -376,20 +384,20 @@ const writeEditorHeight = (key: string, height: number): void => {
                   : courseForm.invalid
               "
             >
-              Preparar desafío
+              {{ 'contentPage.prepare' | t }}
             </generic-button>
           </form>
         </section>
       } @else if (ensuring() || challenge.isLoading() || filesResource.isLoading()) {
-        <generic-spinner label="Preparando el desafío..." />
+        <generic-spinner [label]="'contentPage.preparing' | t" />
       } @else if (ensureError(); as message) {
-        <generic-callout tone="red" title="No se pudo preparar el desafío">
+        <generic-callout tone="red" [title]="'contentPage.prepareFailedTitle' | t">
           <p>{{ message }}</p>
           @if (destination()) {
             <p>{{ 'teachingDestination.preview' | t: { destination: destinationLabel() } }}</p>
           }
           <generic-button variant="ghost" size="sm" (click)="retryEnsure()">
-            Reintentar
+            {{ 'contentPage.retry' | t }}
           </generic-button>
           @if (teaching.enabled()) {
             <generic-button variant="ghost" size="sm" (click)="changeDestination()">
@@ -398,10 +406,10 @@ const writeEditorHeight = (key: string, height: number): void => {
           }
         </generic-callout>
       } @else if (challenge.error() || filesResource.error()) {
-        <generic-callout tone="red" title="No se pudo cargar el desafío">
-          <p>Ocurrió un problema temporal. Volvé a intentarlo.</p>
+        <generic-callout tone="red" [title]="'contentPage.loadFailedTitle' | t">
+          <p>{{ 'contentPage.loadFailedBody' | t }}</p>
           <generic-button variant="ghost" size="sm" (click)="service.reload()">
-            Reintentar
+            {{ 'contentPage.retry' | t }}
           </generic-button>
         </generic-callout>
       } @else if (challengeDetail(); as detail) {
@@ -418,25 +426,25 @@ const writeEditorHeight = (key: string, height: number): void => {
             [attr.aria-expanded]="statementOpen()"
             aria-controls="consigna-panel"
           >
-            <span class="consigna__title">Consigna</span>
+            <span class="consigna__title">{{ 'contentPage.statement' | t }}</span>
             <span class="consigna__chevron" aria-hidden="true">
               {{ statementOpen() ? '▾' : '▸' }}
             </span>
           </button>
           @if (statementError(); as message) {
-            <generic-callout tone="red" title="No se pudo guardar la consigna">
+            <generic-callout tone="red" [title]="'contentPage.statementFailedTitle' | t">
               <p>{{ message }}</p>
             </generic-callout>
           }
           @if (statementSaved() && !statementOpen()) {
-            <p class="add__hint">Consigna guardada.</p>
+            <p class="add__hint">{{ 'contentPage.statementSaved' | t }}</p>
           }
           @if (statementOpen()) {
             <div id="consigna-panel">
               <textarea
-                aria-label="Consigna"
+                [attr.aria-label]="'contentPage.statement' | t"
                 rows="6"
-                placeholder="Escribí la consigna que va a ver el alumno."
+                [placeholder]="'contentPage.statementPlaceholder' | t"
                 [value]="statement()"
                 (input)="onStatementInput($event)"
               ></textarea>
@@ -447,7 +455,7 @@ const writeEditorHeight = (key: string, height: number): void => {
                   [disabled]="savingStatement() || !statementDirty() || !statement().trim()"
                   (click)="saveStatement()"
                 >
-                  {{ savingStatement() ? 'Guardando...' : 'Guardar consigna' }}
+                  {{ (savingStatement() ? 'contentPage.saving' : 'contentPage.saveStatement') | t }}
                 </generic-button>
               </div>
             </div>
@@ -455,22 +463,22 @@ const writeEditorHeight = (key: string, height: number): void => {
         </section>
 
         <section class="card">
-          <h2>Código base y tests</h2>
+          <h2>{{ 'contentPage.codeAndTests' | t }}</h2>
 
           @if (draft().length === 0) {
             <generic-empty-state
-              title="Todavía no hay archivos"
-              description="Agregá el código base y al menos un test."
+              [title]="'contentPage.noFilesTitle' | t"
+              [description]="'contentPage.noFilesDescription' | t"
             />
           } @else {
-            <nav class="tabs" aria-label="Grupos de archivos del template">
+            <nav class="tabs" [attr.aria-label]="'contentPage.fileGroups' | t">
               <button
                 type="button"
                 class="tab"
                 [class.tab--active]="mainTab() === 'code'"
                 (click)="setMainTab('code')"
               >
-                Código
+                {{ 'contentPage.tabCode' | t }}
               </button>
               <button
                 type="button"
@@ -478,11 +486,11 @@ const writeEditorHeight = (key: string, height: number): void => {
                 [class.tab--active]="mainTab() === 'tests'"
                 (click)="setMainTab('tests')"
               >
-                Tests
+                {{ 'contentPage.tabTests' | t }}
               </button>
             </nav>
 
-            <nav class="tabs tabs--files" aria-label="Archivos del grupo">
+            <nav class="tabs tabs--files" [attr.aria-label]="'contentPage.groupFiles' | t">
               @for (file of filesOfMainTab(); track file.path) {
                 <button
                   type="button"
@@ -490,14 +498,18 @@ const writeEditorHeight = (key: string, height: number): void => {
                   [class.tab--active]="selectedFilePath() === file.path"
                   [attr.aria-label]="
                     modifiedPaths().includes(file.path)
-                      ? fileName(file.path) + '. Tiene cambios sin guardar.'
+                      ? ('contentPage.unsavedAria' | t: { name: fileName(file.path) })
                       : fileName(file.path)
                   "
                   (click)="selectFile(file.path)"
                 >
                   {{ fileName(file.path) }}
                   @if (modifiedPaths().includes(file.path)) {
-                    <span class="tab__dot" aria-hidden="true" title="Tiene cambios sin guardar">
+                    <span
+                      class="tab__dot"
+                      aria-hidden="true"
+                      [title]="'contentPage.unsavedChanges' | t"
+                    >
                       •
                     </span>
                   }
@@ -507,8 +519,11 @@ const writeEditorHeight = (key: string, height: number): void => {
 
             @if (filesOfMainTab().length === 0) {
               <generic-empty-state
-                [title]="mainTab() === 'tests' ? 'Todavía no hay tests' : 'Todavía no hay código'"
-                description="Agregá archivos con el formulario «Agregar archivo»."
+                [title]="
+                  (mainTab() === 'tests' ? 'contentPage.noTestsTitle' : 'contentPage.noCodeTitle')
+                    | t
+                "
+                [description]="'contentPage.emptyGroupDescription' | t"
               />
             } @else if (selectedFile(); as file) {
               <div class="editor-pane" #filePane>
@@ -521,15 +536,15 @@ const writeEditorHeight = (key: string, height: number): void => {
                     [theme]="monacoTheme()"
                   />
                 } @placeholder {
-                  <div class="files__editor-loading">Preparando el editor…</div>
+                  <div class="files__editor-loading">{{ 'contentPage.loadingEditor' | t }}</div>
                 }
               </div>
               <div class="file__actions">
                 @if (modifiedPaths().includes(file.path)) {
-                  <span class="add__hint">Tiene cambios sin guardar</span>
+                  <span class="add__hint">{{ 'contentPage.unsavedChanges' | t }}</span>
                 }
                 <generic-button variant="ghost" size="sm" (click)="removeFile(file.path)">
-                  Eliminar archivo
+                  {{ 'contentPage.removeFile' | t }}
                 </generic-button>
               </div>
             }
@@ -537,12 +552,12 @@ const writeEditorHeight = (key: string, height: number): void => {
 
           <div class="save-area">
             @if (contentError(); as message) {
-              <generic-callout tone="red" title="No se pudo guardar el contenido">
+              <generic-callout tone="red" [title]="'contentPage.contentFailedTitle' | t">
                 <p>{{ message }}</p>
               </generic-callout>
             }
             @if (contentSaved()) {
-              <p class="add__hint">Contenido guardado.</p>
+              <p class="add__hint">{{ 'contentPage.contentSaved' | t }}</p>
             }
             @if (missingHint()) {
               <p class="add__hint add__hint--warn">{{ missingHint() }}</p>
@@ -553,7 +568,7 @@ const writeEditorHeight = (key: string, height: number): void => {
               [disabled]="savingContent()"
               (click)="saveContent()"
             >
-              {{ savingContent() ? 'Guardando...' : 'Guardar contenido' }}
+              {{ (savingContent() ? 'contentPage.saving' : 'contentPage.saveContent') | t }}
             </generic-button>
             <generic-button
               variant="primary"
@@ -561,19 +576,19 @@ const writeEditorHeight = (key: string, height: number): void => {
               [disabled]="savingContent()"
               (click)="saveAndReturnToCatalog()"
             >
-              {{ savingContent() ? 'Guardando...' : 'Guardar contenido y volver al catálogo' }}
+              {{ (savingContent() ? 'contentPage.saving' : 'contentPage.saveAndReturn') | t }}
             </generic-button>
           </div>
         </section>
 
         <section class="card">
-          <h2>Agregar archivo</h2>
+          <h2>{{ 'contentPage.addFileTitle' | t }}</h2>
           <form [formGroup]="addForm" (ngSubmit)="addFile()" class="add">
             <div class="add__row">
               <select id="kind" formControlName="kind" (change)="onKindChange()">
-                <option value="starter">Starter (código base)</option>
-                <option value="test-public">Test público</option>
-                <option value="test-private">Test privado</option>
+                <option value="starter">{{ 'contentPage.kindStarter' | t }}</option>
+                <option value="test-public">{{ 'contentPage.kindPublicTest' | t }}</option>
+                <option value="test-private">{{ 'contentPage.kindPrivateTest' | t }}</option>
               </select>
               <input
                 id="name"
@@ -582,14 +597,14 @@ const writeEditorHeight = (key: string, height: number): void => {
               />
             </div>
             <p class="add__hint">
-              Se va a crear en
+              {{ 'contentPage.willBeCreatedAt' | t }}
               <code>{{ addPreview() }}</code>
               @if (isTestSelected()) {
-                — los tests se escriben en Java.
+                {{ 'contentPage.testsInJava' | t }}
               }
             </p>
             <generic-button variant="ghost" size="sm" type="button" (click)="insertExample()">
-              Usar ejemplo
+              {{ 'contentPage.useExample' | t }}
             </generic-button>
             <div class="editor-pane" #addPane>
               @defer {
@@ -601,7 +616,7 @@ const writeEditorHeight = (key: string, height: number): void => {
                   [theme]="monacoTheme()"
                 />
               } @placeholder {
-                <div class="files__editor-loading">Preparando el editor…</div>
+                <div class="files__editor-loading">{{ 'contentPage.loadingEditor' | t }}</div>
               }
             </div>
             @if (addError(); as message) {
@@ -609,15 +624,15 @@ const writeEditorHeight = (key: string, height: number): void => {
             }
             <div class="add__actions">
               <generic-button variant="gold" size="sm" type="submit" [disabled]="addForm.invalid">
-                Agregar
+                {{ 'contentPage.add' | t }}
               </generic-button>
             </div>
           </form>
         </section>
       } @else {
         <generic-empty-state
-          title="Desafío no encontrado"
-          description="El desafío no existe o no sos su creador."
+          [title]="'contentPage.notFoundTitle' | t"
+          [description]="'contentPage.notFoundDescription' | t"
         />
       }
     </section>
@@ -925,7 +940,7 @@ export class ChallengeContentPageComponent implements OnDestroy {
   /**
    * Type options shown in the hand-off selector.
    */
-  readonly typeOptions = PRACTICAL_TYPE_OPTIONS;
+  readonly typeOptions = PRACTICAL_TYPES;
 
   /**
    * Whether the app is on the dark theme, so the embedded editors match it.
@@ -987,7 +1002,10 @@ export class ChallengeContentPageComponent implements OnDestroy {
    * Friendly sentence of the pieces still missing, shown as a small hint next
    * to the save button instead of a prominent banner on entry.
    */
-  readonly missingHint = computed(() => friendlyMissing(this.status()?.missing ?? []));
+  readonly missingHint = computed(() => {
+    this.i18n.lang();
+    return friendlyMissing(this.i18n, this.status()?.missing ?? []);
+  });
 
   /**
    * Base name of a template file, the label of its tab.
@@ -1447,7 +1465,7 @@ export class ChallengeContentPageComponent implements OnDestroy {
     const { kind, name, content } = this.addForm.getRawValue();
     const path = buildFilePath(kind, name);
     if (this.draft().some(file => file.path === path)) {
-      this.addError.set('Ya existe un archivo con esa ruta.');
+      this.addError.set(this.i18n.t('contentPage.duplicatePath'));
       return;
     }
     this.addError.set(undefined);
@@ -1567,7 +1585,7 @@ export class ChallengeContentPageComponent implements OnDestroy {
       },
       error: (error: unknown) => {
         this.savingContent.set(false);
-        this.contentError.set(this.describeWriteError(error, 'guardar el contenido'));
+        this.contentError.set(this.describeWriteError(error, 'saveContent'));
       },
     });
   }
@@ -1729,7 +1747,7 @@ export class ChallengeContentPageComponent implements OnDestroy {
       },
       error: (error: unknown) => {
         this.savingStatement.set(false);
-        this.statementError.set(this.describeWriteError(error, 'guardar la consigna'));
+        this.statementError.set(this.describeWriteError(error, 'saveStatement'));
       },
     });
   }
@@ -1740,48 +1758,58 @@ export class ChallengeContentPageComponent implements OnDestroy {
    * @returns the message shown to the professor
    */
   private describeEnsureError(error: unknown): string {
+    const action = this.i18n.t('contentPage.action.ensure');
     if (error instanceof ChallengeAuthoringWriteError) {
-      const details = describeWriteHttpError(error, 'No se pudo preparar el desafío');
+      const details = describeWriteHttpError(
+        this.i18n,
+        error,
+        this.i18n.t('contentPage.error.cannot', { action }),
+      );
       if (details && (error.title || error.detail || error.type || error.retryAfter)) {
         return details;
       }
       if (error.status === 403) {
-        return 'El desafío no existe, no sos su creador o no es un desafío práctico.';
+        return this.i18n.t('contentPage.error.ensureForbidden');
       }
       if (error.status === 503) {
-        return 'El servicio de desafíos no está disponible en este momento. Volvé a intentarlo en unos minutos.';
+        return this.i18n.t('contentPage.error.ensureUnavailable');
       }
-      return details ?? `No se pudo preparar el desafío (HTTP ${error.status}).`;
+      return details ?? this.i18n.t('contentPage.error.http', { action, status: error.status });
     }
     return (
-      describeWriteHttpResponseError(error, 'preparar el desafío') ??
-      'No se pudo preparar el desafío. Revisá tu conexión e intentá de nuevo.'
+      describeWriteHttpResponseError(this.i18n, error, action) ??
+      this.i18n.t('contentPage.error.connection', { action })
     );
   }
 
   /**
    * Builds a user-facing message for a failed authoring write.
    * @param error the caught error
-   * @param action the action that failed
+   * @param actionKey the action that failed (`contentPage.action.<key>`)
    * @returns the message shown to the professor
    */
-  private describeWriteError(error: unknown, action: string): string {
+  private describeWriteError(error: unknown, actionKey: 'saveContent' | 'saveStatement'): string {
+    const action = this.i18n.t(`contentPage.action.${actionKey}`);
     if (error instanceof ChallengeAuthoringWriteError) {
       if (error.type?.includes('incomplete-challenge-content')) {
         return this.describeIncompleteContent(error, action);
       }
-      const details = describeWriteHttpError(error, `No se pudo ${action}`);
+      const details = describeWriteHttpError(
+        this.i18n,
+        error,
+        this.i18n.t('contentPage.error.cannot', { action }),
+      );
       if (details && (error.title || error.detail || error.type || error.retryAfter)) {
         return details;
       }
       if (error.status === 400) {
-        return `No se pudo ${action}: el contenido quedaría incompleto. Revisá lo que falta.`;
+        return this.i18n.t('contentPage.error.wouldBeIncomplete', { action });
       }
-      return details ?? `No se pudo ${action} (HTTP ${error.status}).`;
+      return details ?? this.i18n.t('contentPage.error.http', { action, status: error.status });
     }
     return (
-      describeWriteHttpResponseError(error, action) ??
-      `No se pudo ${action}. Revisá tu conexión e intentá de nuevo.`
+      describeWriteHttpResponseError(this.i18n, error, action) ??
+      this.i18n.t('contentPage.error.connection', { action })
     );
   }
 
@@ -1789,7 +1817,7 @@ export class ChallengeContentPageComponent implements OnDestroy {
    * Builds a friendly message for an incomplete-challenge-content rejection,
    * turning the missing technical pieces into a human sentence.
    * @param error the write error carrying the missing-pieces detail
-   * @param action the action that failed
+   * @param action the translated action that failed
    * @returns the message shown to the professor
    */
   private describeIncompleteContent(error: ChallengeAuthoringWriteError, action: string): string {
@@ -1799,9 +1827,9 @@ export class ChallengeContentPageComponent implements OnDestroy {
       .split(',')
       .map(piece => piece.trim())
       .filter(Boolean);
-    const joined = friendlyMissing(pieces);
+    const joined = friendlyMissing(this.i18n, pieces);
     return joined
-      ? `No se pudo ${action}: el desafío aún no está completo. ${joined}`
-      : `No se pudo ${action}: el desafío aún no está completo. Revisá lo que falta.`;
+      ? this.i18n.t('contentPage.error.incomplete', { action, missing: joined })
+      : this.i18n.t('contentPage.error.incompleteGeneric', { action });
   }
 }

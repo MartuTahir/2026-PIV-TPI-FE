@@ -62,6 +62,7 @@ import { AttemptTutorPanelComponent } from '../../ui/attempt-tutor-panel/attempt
 import { WorkspaceDiffViewerComponent } from '../../ui/workspace-diff-viewer/workspace-diff-viewer.component';
 import { EvidenceEntryLinkComponent } from '../../evidence/ui/evidence-entry-link/evidence-entry-link.component';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 /**
  * Delay before a local draft is persisted, so a burst of keystrokes collapses
@@ -79,19 +80,6 @@ const RESULT_POLL_INTERVAL_MS = 3000;
  * reports the result as unavailable, instead of retrying forever.
  */
 const RESULT_POLL_MAX_ATTEMPTS = 40;
-
-/**
- * Creates the initial local conversation shown before the real tutor service is
- * connected. A fresh array keeps attempts isolated from each other.
- * @returns the initial tutor conversation
- */
-const createInitialTutorMessages = (): GenericChatMessage[] => [
-  {
-    id: 'tutor-welcome',
-    text: 'Puedo ayudarte a razonar sobre el desafío. Contame en qué parte estás trabado.',
-    from: 'them',
-  },
-];
 
 /**
  * Container page for HU04: opening a valid practical attempt.
@@ -122,16 +110,14 @@ const createInitialTutorMessages = (): GenericChatMessage[] => [
     EvaluationResultPanelComponent,
     EvidenceEntryLinkComponent,
     ResolutionSpaceComponent,
+    TPipe,
     WorkspaceDiffViewerComponent,
   ],
   template: `
     @switch (state()) {
       @case ('invalid-notice') {
-        <generic-callout tone="red" title="Aviso de apertura inválido">
-          <p>
-            No pudimos abrir el intento porque falta información del aviso. Abrí el desafío práctico
-            desde la plataforma para generar un aviso válido.
-          </p>
+        <generic-callout tone="red" [title]="'attemptWorkspace.invalidNoticeTitle' | t">
+          <p>{{ 'attemptWorkspace.invalidNoticeBody' | t }}</p>
         </generic-callout>
       }
 
@@ -140,42 +126,41 @@ const createInitialTutorMessages = (): GenericChatMessage[] => [
       }
 
       @case ('loading') {
-        <generic-spinner label="Cargando el intento..." />
+        <generic-spinner [label]="'attemptWorkspace.loading' | t" />
       }
 
       @case ('attempt-not-found') {
         <generic-empty-state
-          title="No se pudo recuperar la resolución"
-          description="El intento no existe o ya no está disponible."
+          [title]="'attemptWorkspace.attemptNotFoundTitle' | t"
+          [description]="'attemptWorkspace.attemptNotFoundDescription' | t"
         />
       }
 
       @case ('challenge-not-found') {
         <generic-empty-state
-          title="No se pudo iniciar la resolución"
-          description="El desafío asociado a este intento no está disponible."
+          [title]="'attemptWorkspace.challengeNotFoundTitle' | t"
+          [description]="'attemptWorkspace.challengeNotFoundDescription' | t"
         />
       }
 
       @case ('incomplete') {
-        <generic-callout tone="red" title="Contenido incompleto">
-          <p>El desafío no tiene la información necesaria para iniciar la resolución.</p>
+        <generic-callout tone="red" [title]="'attemptWorkspace.incompleteTitle' | t">
+          <p>{{ 'attemptWorkspace.incompleteBody' | t }}</p>
         </generic-callout>
       }
 
       @case ('unsupported-modality') {
-        <generic-callout tone="gold" title="Modalidad no disponible">
-          <p>
-            Esta modalidad de desafío práctico todavía no está disponible para resolverse en la
-            plataforma.
-          </p>
+        <generic-callout tone="gold" [title]="'attemptWorkspace.unsupportedTitle' | t">
+          <p>{{ 'attemptWorkspace.unsupportedBody' | t }}</p>
         </generic-callout>
       }
 
       @case ('error') {
-        <generic-callout tone="red" title="No se pudo cargar el intento">
-          <p>Ocurrió un problema temporal al recuperar el intento. Volvé a intentarlo.</p>
-          <generic-button variant="ghost" size="sm" (click)="retry()">Reintentar</generic-button>
+        <generic-callout tone="red" [title]="'attemptWorkspace.errorTitle' | t">
+          <p>{{ 'attemptWorkspace.errorBody' | t }}</p>
+          <generic-button variant="ghost" size="sm" (click)="retry()">
+            {{ 'attemptWorkspace.retry' | t }}
+          </generic-button>
         </generic-callout>
       }
 
@@ -222,44 +207,53 @@ const createInitialTutorMessages = (): GenericChatMessage[] => [
                 }
 
                 @if (evaluationError(); as message) {
-                  <generic-callout tone="gold" title="Entrega registrada">
+                  <generic-callout
+                    tone="gold"
+                    [title]="'attemptWorkspace.evaluationRegisteredTitle' | t"
+                  >
                     <p>{{ message }}</p>
                     <generic-button variant="ghost" size="sm" (click)="retryEvaluation()">
-                      Reintentar evaluación
+                      {{ 'attemptWorkspace.retryEvaluation' | t }}
                     </generic-button>
                   </generic-callout>
                 }
 
                 @if (saveError(); as message) {
-                  <generic-callout tone="red" title="No se pudo guardar">
+                  <generic-callout tone="red" [title]="'attemptWorkspace.saveFailedTitle' | t">
                     <p>{{ message }}</p>
                   </generic-callout>
                 }
                 @if (submitError(); as message) {
-                  <generic-callout tone="red" title="No se pudo entregar">
+                  <generic-callout tone="red" [title]="'attemptWorkspace.submitFailedTitle' | t">
                     <p>{{ message }}</p>
                   </generic-callout>
                 }
                 @if (resetError(); as message) {
-                  <generic-callout tone="red" title="No se pudieron restablecer los originales">
+                  <generic-callout tone="red" [title]="'attemptWorkspace.resetFailedTitle' | t">
                     <p>{{ message }}</p>
                   </generic-callout>
                 }
                 @if (lastSavedAt(); as savedAt) {
-                  <generic-callout tone="gold" title="Guardado">
-                    <p>Último guardado: {{ savedAt | date: 'HH:mm:ss' }}</p>
+                  <generic-callout tone="gold" [title]="'attemptWorkspace.savedTitle' | t">
+                    <p>
+                      {{
+                        'attemptWorkspace.lastSaved'
+                          | t
+                            : {
+                                time:
+                                  (savedAt | date: 'HH:mm:ss' : undefined : i18n.locale()) ?? '',
+                              }
+                      }}
+                    </p>
                   </generic-callout>
                 }
                 @if (hasUnsavedChanges() && attemptData.status !== AttemptStatus.Submitted) {
                   <div class="workspace__dirty">
-                    <generic-callout tone="gold" title="Cambios sin guardar">
-                      <p>
-                        Modificaste la resolución y todavía no la guardaste. Guardá para conservar
-                        una versión.
-                      </p>
+                    <generic-callout tone="gold" [title]="'attemptWorkspace.unsavedTitle' | t">
+                      <p>{{ 'attemptWorkspace.unsavedBody' | t }}</p>
                     </generic-callout>
                     <generic-button variant="ghost" size="sm" (click)="openChanges()">
-                      Ver cambios sin guardar
+                      {{ 'attemptWorkspace.viewUnsaved' | t }}
                     </generic-button>
                   </div>
                 }
@@ -294,7 +288,7 @@ const createInitialTutorMessages = (): GenericChatMessage[] => [
                   @if (!tutorOpen()) {
                     <div class="workspace__tutor-launcher">
                       <generic-button variant="gold" size="sm" (click)="tutorOpen.set(true)">
-                        Abrir tutor IA
+                        {{ 'attemptWorkspace.openTutor' | t }}
                       </generic-button>
                     </div>
                   }
@@ -309,8 +303,8 @@ const createInitialTutorMessages = (): GenericChatMessage[] => [
     <generic-drawer
       [open]="showChanges()"
       (openChange)="showChanges.set($event)"
-      title="Cambios sin guardar"
-      subtitle="Comparación entre tu borrador local y la última versión guardada."
+      [title]="'attemptWorkspace.unsavedTitle' | t"
+      [subtitle]="'attemptWorkspace.diffSubtitle' | t"
       size="lg"
     >
       <app-workspace-diff-viewer
@@ -329,7 +323,7 @@ const createInitialTutorMessages = (): GenericChatMessage[] => [
       <p>{{ pendingMessage() }}</p>
       <div footer class="workspace__modal-actions">
         <generic-button variant="ghost" size="sm" (click)="pendingAction.set(null)">
-          Cancelar
+          {{ 'attemptWorkspace.cancel' | t }}
         </generic-button>
         <generic-button
           variant="gold"
@@ -418,6 +412,7 @@ export class AttemptWorkspacePageComponent {
   private readonly viewport = inject(ViewportService);
   private readonly draftStorage = inject(DRAFT_STORAGE);
   private readonly destroyRef = inject(DestroyRef);
+  protected readonly i18n = inject(I18nPort);
 
   /**
    * Attempt identifier carried by the opening notice.
@@ -591,7 +586,19 @@ export class AttemptWorkspacePageComponent {
    * Conversation rendered in the tutor panel, keeping the student's questions
    * and the received tutor responses in sequence.
    */
-  readonly tutorMessages = signal<GenericChatMessage[]>(createInitialTutorMessages());
+  private readonly tutorExchange = signal<GenericChatMessage[]>([]);
+
+  /**
+   * Conversation rendered in the tutor panel: the welcome message in the active
+   * language followed by the exchange.
+   */
+  readonly tutorMessages = computed((): GenericChatMessage[] => {
+    this.i18n.lang();
+    return [
+      { id: 'tutor-welcome', text: this.i18n.t('attemptWorkspace.tutorWelcome'), from: 'them' },
+      ...this.tutorExchange(),
+    ];
+  });
 
   /**
    * Whether a tutor question is currently in flight to the backend.
@@ -706,36 +713,33 @@ export class AttemptWorkspacePageComponent {
   /**
    * Title of the pending confirmation dialog.
    */
-  readonly pendingTitle = computed(() =>
-    this.pendingAction() === 'reset'
-      ? '¿Restablecer los archivos originales?'
-      : '¿Descartar los cambios sin guardar?',
-  );
+  readonly pendingTitle = computed(() => this.pendingText('title'));
 
   /**
    * Subtitle of the pending confirmation dialog.
    */
-  readonly pendingSubtitle = computed(() =>
-    this.pendingAction() === 'reset'
-      ? 'Vas a volver a los archivos iniciales del desafío.'
-      : 'Vas a volver a la última versión guardada.',
-  );
+  readonly pendingSubtitle = computed(() => this.pendingText('subtitle'));
 
   /**
    * Message of the pending confirmation dialog.
    */
-  readonly pendingMessage = computed(() =>
-    this.pendingAction() === 'reset'
-      ? 'El editor va a mostrar los archivos originales del desafío y se descartan los cambios locales sin guardar. La versión guardada no se modifica hasta que guardes.'
-      : 'Se van a perder los cambios locales que todavía no guardaste. La versión guardada no se modifica.',
-  );
+  readonly pendingMessage = computed(() => this.pendingText('message'));
 
   /**
    * Label of the confirm action of the pending dialog.
    */
-  readonly pendingConfirmLabel = computed(() =>
-    this.pendingAction() === 'reset' ? 'Restablecer originales' : 'Descartar cambios',
-  );
+  readonly pendingConfirmLabel = computed(() => this.pendingText('confirm'));
+
+  /**
+   * Text of the pending confirmation dialog in the active language.
+   * @param part which text of the dialog to read
+   * @returns the translated text for the pending action
+   */
+  private pendingText(part: 'title' | 'subtitle' | 'message' | 'confirm'): string {
+    this.i18n.lang();
+    const action = this.pendingAction() === 'reset' ? 'reset' : 'discard';
+    return this.i18n.t(`attemptWorkspace.pending.${action}.${part}`);
+  }
 
   /**
    * Attempt id whose working copy was already seeded, so a resource refresh
@@ -935,7 +939,7 @@ export class AttemptWorkspacePageComponent {
       return;
     }
     this.tutorMessageSequence += 1;
-    this.tutorMessages.update(messages => [
+    this.tutorExchange.update(messages => [
       ...messages,
       { id: `local-question-${this.tutorMessageSequence}`, text: question, from: 'me' },
     ]);
@@ -946,11 +950,11 @@ export class AttemptWorkspacePageComponent {
         this.tutorSending.set(false);
         this.tutorMessageSequence += 1;
         if (response.state === 'unavailable') {
-          this.tutorError.set('El tutor no está disponible en este momento. Intentá más tarde.');
+          this.tutorError.set(this.i18n.t('attemptWorkspace.tutorUnavailable'));
           return;
         }
         const answerText = response.message ?? response.content ?? '';
-        this.tutorMessages.update(messages => [
+        this.tutorExchange.update(messages => [
           ...messages,
           {
             id: response.messageId ?? `tutor-answer-${this.tutorMessageSequence}`,
@@ -959,7 +963,7 @@ export class AttemptWorkspacePageComponent {
           },
         ]);
         if (response.state === 'blocked') {
-          this.tutorError.set('La consulta fue bloqueada por las políticas de moderación.');
+          this.tutorError.set(this.i18n.t('attemptWorkspace.tutorBlocked'));
         }
       },
       error: (error: unknown) => {
@@ -971,8 +975,8 @@ export class AttemptWorkspacePageComponent {
         }
         this.tutorError.set(
           error instanceof WorkspaceWriteError && error.status === 409
-            ? 'La sesión del tutor todavía no está disponible para este intento.'
-            : 'Revisá tu conexión e intentá enviar la consulta nuevamente.',
+            ? this.i18n.t('attemptWorkspace.tutorSessionNotReady')
+            : this.i18n.t('attemptWorkspace.tutorConnection'),
         );
       },
     });
@@ -1086,7 +1090,7 @@ export class AttemptWorkspacePageComponent {
       },
       error: () => {
         this.resetting.set(false);
-        this.resetError.set('No se pudieron recuperar los archivos originales del desafío.');
+        this.resetError.set(this.i18n.t('attemptWorkspace.resetFailed'));
         this.pendingAction.set(null);
       },
     });
@@ -1116,10 +1120,17 @@ export class AttemptWorkspacePageComponent {
           !error.detail &&
           !error.type &&
           !error.retryAfter
-            ? 'Otro guardado está en curso. Esperá unos segundos y volvé a intentar.'
-            : (describeWriteHttpError(error, 'No se pudo guardar') ??
-              describeWriteHttpResponseError(error, 'guardar'))) ??
-            'No se pudo guardar. Revisá tu conexión e intentá de nuevo.',
+            ? this.i18n.t('attemptWorkspace.saveBusy')
+            : (describeWriteHttpError(
+                this.i18n,
+                error,
+                this.i18n.t('attemptWorkspace.saveFailedAction'),
+              ) ??
+              describeWriteHttpResponseError(
+                this.i18n,
+                error,
+                this.i18n.t('attemptWorkspace.actionSave'),
+              ))) ?? this.i18n.t('attemptWorkspace.saveFailedFallback'),
         );
       },
     });
@@ -1135,7 +1146,7 @@ export class AttemptWorkspacePageComponent {
    */
   onSubmit(files: WorkspaceFileDto[]): void {
     if (this.hasUnsavedChanges() || diffFiles(this.serverFiles(), files).length > 0) {
-      this.submitError.set('Guardá los cambios antes de entregar la resolución.');
+      this.submitError.set(this.i18n.t('attemptWorkspace.submitBeforeSave'));
       return;
     }
 
@@ -1158,10 +1169,17 @@ export class AttemptWorkspacePageComponent {
           !error.detail &&
           !error.type &&
           !error.retryAfter
-            ? 'El intento ya fue entregado.'
-            : (describeWriteHttpError(error, 'No se pudo entregar') ??
-              describeWriteHttpResponseError(error, 'entregar'))) ??
-            'No se pudo entregar. Revisá tu conexión e intentá de nuevo.',
+            ? this.i18n.t('attemptWorkspace.submitAlready')
+            : (describeWriteHttpError(
+                this.i18n,
+                error,
+                this.i18n.t('attemptWorkspace.submitFailedAction'),
+              ) ??
+              describeWriteHttpResponseError(
+                this.i18n,
+                error,
+                this.i18n.t('attemptWorkspace.actionSubmit'),
+              ))) ?? this.i18n.t('attemptWorkspace.submitFailedFallback'),
         );
       },
     });
@@ -1192,9 +1210,7 @@ export class AttemptWorkspacePageComponent {
       },
       error: () => {
         this.submitting.set(false);
-        this.evaluationError.set(
-          'La entrega quedó registrada, pero no se pudo iniciar la evaluación. Reintentá en unos minutos.',
-        );
+        this.evaluationError.set(this.i18n.t('attemptWorkspace.evaluationStartFailed'));
       },
     });
   }

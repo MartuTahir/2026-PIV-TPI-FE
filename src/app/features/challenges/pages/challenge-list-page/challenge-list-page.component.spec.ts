@@ -437,6 +437,23 @@ describe('ChallengeListPageComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/challenges/new']);
   });
 
+  it('opens the marketplace catalog from the header button', async () => {
+    const fixture = TestBed.createComponent(ChallengeListPageComponent);
+    await fixture.whenStable();
+
+    const actions = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll(
+        '.page-head .page-actions generic-button',
+      ),
+    );
+    const marketplace = actions.find(button => button.textContent?.includes('Marketplace')) as
+      HTMLElement | undefined;
+    expect(marketplace).toBeDefined();
+    marketplace!.click();
+
+    expect(navigate).toHaveBeenCalledWith(['/challenges/marketplace']);
+  });
+
   it('clears selectedChallengeId when the selected challenge is no longer in filtered list', async () => {
     value.set({
       content: [createdChallenge],

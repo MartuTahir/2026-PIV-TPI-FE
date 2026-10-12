@@ -1,5 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, input, linkedSignal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+} from '@angular/core';
 
+import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
   STATEMENT_CODE_LANGUAGES,
   StatementCode,
@@ -23,14 +31,12 @@ import {
   CALCULATED_MAX_FORMULA_LENGTH,
   CALCULATED_MAX_VARIABLES,
   CALCULATED_RESERVED_NAMES,
-  CALCULATED_VARIABLE_TYPE_LABELS,
   CALCULATED_VARIABLE_TYPES,
   CalculatedCriterion,
   CalculatedPayload,
   CalculatedVariable,
   CalculatedVariableType,
   CLOZE_BLANK,
-  CLOZE_BLANK_TYPE_LABELS,
   CLOZE_BLANK_TYPES,
   CLOZE_TOTAL_POINTS,
   ClozeBlankKey,
@@ -133,12 +139,14 @@ const hasAtMostTwoDecimals = (value: number): boolean => Number(value.toFixed(2)
 
 /**
  * What is wrong with one variable of a calculated question, naming its position.
+ * @param i18n     translation port, read in the active language
  * @param variable the variable as typed
  * @param n        its position, one-based
  * @param names    the names of all the variables, trimmed, in order
  * @returns one message per problem
  */
 const calculatedVariableProblems = (
+  i18n: I18nPort,
   variable: CalculatedVariableDraft,
   n: number,
   names: readonly string[],
@@ -146,27 +154,25 @@ const calculatedVariableProblems = (
   const found: string[] = [];
   const name = variable.name.trim();
   if (!VARIABLE_NAME.test(name)) {
-    found.push(
-      `La variable ${n} tiene que tener un nombre válido: letras, números o guion bajo, sin empezar por número.`,
-    );
+    found.push(i18n.t('theoryForm.problem.varNameInvalid', { n }));
   } else if (CALCULATED_RESERVED_NAMES.includes(name)) {
-    found.push(`La variable ${n} usa un nombre reservado de la fórmula (${name}).`);
+    found.push(i18n.t('theoryForm.problem.varNameReserved', { n, name }));
   } else if (names.indexOf(name) !== n - 1) {
-    found.push(`La variable ${n} repite el nombre ${name}.`);
+    found.push(i18n.t('theoryForm.problem.varNameRepeated', { n, name }));
   }
   const min = parseNumber(variable.min);
   const max = parseNumber(variable.max);
   if (min === null || max === null) {
-    found.push(`Los límites de la variable ${n} tienen que ser números.`);
+    found.push(i18n.t('theoryForm.problem.varBoundsNumbers', { n }));
   } else if (min >= max) {
-    found.push(`La variable ${n} tiene que tener un mínimo menor que su máximo.`);
+    found.push(i18n.t('theoryForm.problem.varMinMax', { n }));
   } else if (variable.type === 'INTEGER' && !(Number.isInteger(min) && Number.isInteger(max))) {
-    found.push(`La variable ${n} es entera: sus límites tienen que ser enteros.`);
+    found.push(i18n.t('theoryForm.problem.varIntegerBounds', { n }));
   } else if (
     variable.type === 'DECIMAL' &&
     !(hasAtMostTwoDecimals(min) && hasAtMostTwoDecimals(max))
   ) {
-    found.push(`La variable ${n} es decimal: sus límites admiten hasta 2 decimales.`);
+    found.push(i18n.t('theoryForm.problem.varDecimalBounds', { n }));
   }
   return found;
 };
@@ -279,67 +285,78 @@ export const isEditableTheoryItemType = (type: TheoryItemType): boolean =>
 
 /**
  * Lists positions the way a sentence does: "2", "2 y 4", "1, 3 y 5".
+ * @param i18n      translation port, read in the active language
  * @param positions one-based positions
  * @returns the positions joined for a message
  */
-export const joinPositions = (positions: number[]): string =>
+export const joinPositions = (i18n: I18nPort, positions: number[]): string =>
   positions.length === 1
     ? `${positions[0]}`
-    : `${positions.slice(0, -1).join(', ')} y ${positions[positions.length - 1]}`;
+    : i18n.t('theoryForm.positionsAnd', {
+        list: positions.slice(0, -1).join(', '),
+        last: positions[positions.length - 1],
+      });
+
+/** What an entry of a list is called, to name the blank ones (`theoryForm.blankEntity.*`). */
+type BlankEntity = 'option' | 'concept' | 'definition' | 'item' | 'answer';
 
 /**
  * Names the blank entries of a list, e.g. "La opción 3 está vacía." or
  * "Las opciones 1 y 3 están vacías.".
- * @param values   the entries as typed
- * @param singular how one entry is named, e.g. "La opción"
- * @param plural   how several are named, e.g. "Las opciones"
+ * @param i18n   translation port, read in the active language
+ * @param values the entries as typed
+ * @param entity what an entry is called
  * @returns one message, or none when nothing is blank
  */
-const blankMessages = (values: string[], singular: string, plural: string): string[] => {
+const blankMessages = (i18n: I18nPort, values: string[], entity: BlankEntity): string[] => {
   const blank = values.flatMap((value, i) => (value.trim() === '' ? [i + 1] : []));
   if (blank.length === 0) {
     return [];
   }
-  const feminine = singular.startsWith('La');
-  return blank.length === 1
-    ? [`${singular} ${blank[0]} está ${feminine ? 'vacía' : 'vacío'}.`]
-    : [`${plural} ${joinPositions(blank)} están ${feminine ? 'vacías' : 'vacíos'}.`];
+  return [
+    i18n.t(`theoryForm.blankEntity.${entity}.${blank.length === 1 ? 'one' : 'many'}`, {
+      positions: joinPositions(i18n, blank),
+    }),
+  ];
 };
 
 /**
  * What is missing or wrong in one blank of a `CLOZE` question, each message
  * naming the blank.
+ * @param i18n  translation port, read in the active language
  * @param blank the blank as typed
  * @param n     the blank's position, one-based
  * @returns one message per problem
  */
-const clozeBlankProblems = (blank: ClozeBlankDraft, n: number): string[] => {
+const clozeBlankProblems = (i18n: I18nPort, blank: ClozeBlankDraft, n: number): string[] => {
   const found: string[] = [];
   const points = parseNumber(blank.points);
   if (points === null || !Number.isInteger(points) || points <= 0) {
-    found.push(`El hueco ${n} tiene que valer un número entero de puntos, mayor que 0.`);
+    found.push(i18n.t('theoryForm.problem.blankPoints', { n }));
   }
   switch (blank.type) {
     case 'MULTIPLE_CHOICE':
       if (blank.options.length < 2) {
-        found.push(`El hueco ${n} necesita al menos 2 opciones.`);
+        found.push(i18n.t('theoryForm.problem.blankMinOptions', { n }));
       }
       found.push(
-        ...blankMessages(blank.options, 'La opción', 'Las opciones').map(m => `Hueco ${n}: ${m}`),
+        ...blankMessages(i18n, blank.options, 'option').map(message =>
+          i18n.t('theoryForm.problem.blankPrefix', { n, message }),
+        ),
       );
       break;
     case 'SHORT_ANSWER':
       if (blank.answers.every(answer => answer.trim() === '')) {
-        found.push(`El hueco ${n} necesita al menos una respuesta aceptada.`);
+        found.push(i18n.t('theoryForm.problem.blankNeedsAnswer', { n }));
       }
       break;
     case 'NUMERIC': {
       if (parseNumber(blank.expectedValue) === null) {
-        found.push(`El valor esperado del hueco ${n} tiene que ser un número.`);
+        found.push(i18n.t('theoryForm.problem.blankExpectedNumber', { n }));
       }
       const tolerance = parseNumber(blank.tolerance);
       if (tolerance === null || tolerance < 0) {
-        found.push(`La tolerancia del hueco ${n} tiene que ser un número mayor o igual que 0.`);
+        found.push(i18n.t('theoryForm.problem.blankTolerance', { n }));
       }
       break;
     }
@@ -374,35 +391,13 @@ const splitHundred = (weights: number[], positions: number[]): number[] => {
   return next;
 };
 
-/** How each multiple-choice mode is named and explained to the professor. */
-const MODE_TEXTS: Readonly<Record<MultipleChoiceScoringMode, { label: string; help: string }>> = {
-  SINGLE: {
-    label: 'Una correcta',
-    help: 'El alumno elige una sola opción. Si es la correcta, suma lo que vale la pregunta.',
-  },
-  WEIGHTED: {
-    label: 'Pesos por opción',
-    help:
-      'El alumno marca varias. Se suman los pesos de lo que marca: las correctas suman 100 % y ' +
-      'las incorrectas pueden restar lo que quieras.',
-  },
-  ALL_OR_NOTHING: {
-    label: 'Todo o nada',
-    help: 'Suma lo que vale solo si marca exactamente las correctas. Si le falta alguna, 0.',
-  },
-  PARTIAL_WRONG_CANCELS: {
-    label: 'Parcial, una incorrecta anula',
-    help: 'Cada correcta marcada suma su parte. Si marca una incorrecta, se anula la pregunta.',
-  },
-};
-
-/** What the penalty checkbox says for each multiple-choice mode. */
-const MODE_PENALTY_LABELS: Readonly<Record<MultipleChoiceScoringMode, string>> = {
-  SINGLE: 'Si elige una incorrecta, resta lo que vale la pregunta',
-  WEIGHTED: 'Permitir que la pregunta reste hasta lo que vale (piso −100 %)',
-  ALL_OR_NOTHING: 'Si marca una incorrecta, resta lo que vale la pregunta',
-  PARTIAL_WRONG_CANCELS: 'Si marca una incorrecta, resta lo que vale la pregunta',
-};
+/** The multiple-choice modes, in the order the select lists them. */
+const MC_MODES: readonly MultipleChoiceScoringMode[] = [
+  'SINGLE',
+  'WEIGHTED',
+  'ALL_OR_NOTHING',
+  'PARTIAL_WRONG_CANCELS',
+];
 
 /** Values the form starts from: blank for a new question, the item's own for an edit. */
 interface FormSeed {
@@ -624,6 +619,7 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
     GenericInput,
     GenericSelect,
     GenericTextarea,
+    TPipe,
   ],
   templateUrl: './theory-item-form.component.html',
   styleUrl: './theory-item-form.component.css',
@@ -631,6 +627,8 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
   host: { '[class.columns]': 'columns()' },
 })
 export class TheoryItemFormComponent {
+  private readonly i18n = inject(I18nPort);
+
   /** Type of the question being authored. */
   readonly type = input.required<TheoryItemType>();
 
@@ -687,15 +685,25 @@ export class TheoryItemFormComponent {
   readonly mcWeights = linkedSignal(() => this.seed().mcWeights);
 
   /** Options of the scoring mode select. */
-  readonly mcModeOptions: GenericSelectOption[] = (
-    Object.keys(MODE_TEXTS) as MultipleChoiceScoringMode[]
-  ).map(mode => ({ value: mode, label: MODE_TEXTS[mode].label }));
+  readonly mcModeOptions = computed((): GenericSelectOption[] => {
+    this.i18n.lang();
+    return MC_MODES.map(mode => ({
+      value: mode,
+      label: this.i18n.t(`theoryForm.mode.${mode}.label`),
+    }));
+  });
 
   /** Explanation of the chosen mode. */
-  readonly mcModeHelp = computed(() => MODE_TEXTS[this.mcMode()].help);
+  readonly mcModeHelp = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(`theoryForm.mode.${this.mcMode()}.help`);
+  });
 
   /** Label of the penalty checkbox for the chosen mode. */
-  readonly mcPenaltyLabel = computed(() => MODE_PENALTY_LABELS[this.mcMode()]);
+  readonly mcPenaltyLabel = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(`theoryForm.mode.${this.mcMode()}.penalty`);
+  });
 
   /** Whether the options carry their own weights. */
   readonly mcUsesWeights = computed(() => this.mcMode() === 'WEIGHTED');
@@ -747,10 +755,13 @@ export class TheoryItemFormComponent {
   /** One draft per `___` of the text, in order. */
   readonly clozeBlanks = linkedSignal(() => this.seed().clozeBlanks);
   /** Options of the subtype select of each blank. */
-  readonly clozeBlankTypeOptions: GenericSelectOption[] = CLOZE_BLANK_TYPES.map(type => ({
-    value: type,
-    label: CLOZE_BLANK_TYPE_LABELS[type],
-  }));
+  readonly clozeBlankTypeOptions = computed((): GenericSelectOption[] => {
+    this.i18n.lang();
+    return CLOZE_BLANK_TYPES.map(type => ({
+      value: type,
+      label: this.i18n.t(`theoryForm.clozeType.${type}`),
+    }));
+  });
   /** The points the blanks have to add up to. */
   readonly clozeTotalPoints = CLOZE_TOTAL_POINTS;
   /** The points of all the blanks; one with no valid number adds nothing. */
@@ -776,10 +787,13 @@ export class TheoryItemFormComponent {
     () => this.type() === 'CALCULATED_MULTIPLE_CHOICE',
   );
   /** Options of the type select of each variable. */
-  readonly calcVariableTypeOptions: GenericSelectOption[] = CALCULATED_VARIABLE_TYPES.map(type => ({
-    value: type,
-    label: CALCULATED_VARIABLE_TYPE_LABELS[type],
-  }));
+  readonly calcVariableTypeOptions = computed((): GenericSelectOption[] => {
+    this.i18n.lang();
+    return CALCULATED_VARIABLE_TYPES.map(type => ({
+      value: type,
+      label: this.i18n.t(`theoryForm.variableType.${type}`),
+    }));
+  });
   /** The most variables a question takes. */
   readonly calcMaxVariables = CALCULATED_MAX_VARIABLES;
   /** The fewest and the most distractors, for the help text. */
@@ -792,42 +806,46 @@ export class TheoryItemFormComponent {
    * formula that divides by zero or a simple one that is not linear.
    */
   readonly calculatedProblems = computed((): string[] => {
+    const i18n = this.i18n;
+    i18n.lang();
     const found: string[] = [];
     const rows = this.calcVariables();
     const names = rows.map(row => row.name.trim());
     if (this.isCalculatedSimple() && rows.length !== 1) {
-      found.push('La calculada simple tiene una sola variable.');
+      found.push(i18n.t('theoryForm.problem.calcSimpleOneVar'));
     } else if (rows.length === 0) {
-      found.push('Falta declarar al menos una variable.');
+      found.push(i18n.t('theoryForm.problem.calcNeedVariable'));
     }
     if (rows.length > CALCULATED_MAX_VARIABLES) {
-      found.push(`Puede tener como máximo ${CALCULATED_MAX_VARIABLES} variables.`);
+      found.push(i18n.t('theoryForm.problem.calcMaxVars', { max: CALCULATED_MAX_VARIABLES }));
     }
-    rows.forEach((row, i) => found.push(...calculatedVariableProblems(row, i + 1, names)));
+    rows.forEach((row, i) => found.push(...calculatedVariableProblems(i18n, row, i + 1, names)));
 
     const declared = names.filter(name => VARIABLE_NAME.test(name));
     const formula = this.calcFormula().trim();
     if (formula === '') {
-      found.push('Falta la fórmula.');
+      found.push(i18n.t('theoryForm.problem.calcNoFormula'));
     } else {
       if (formula.length > CALCULATED_MAX_FORMULA_LENGTH) {
         found.push(
-          `La fórmula es demasiado larga (máximo ${CALCULATED_MAX_FORMULA_LENGTH} caracteres).`,
+          i18n.t('theoryForm.problem.calcFormulaLong', { max: CALCULATED_MAX_FORMULA_LENGTH }),
         );
       }
       const used: string[] = formula.match(FORMULA_IDENTIFIER) ?? [];
       [...new Set(used)]
         .filter(id => !declared.includes(id) && !CALCULATED_RESERVED_NAMES.includes(id))
-        .forEach(id => found.push(`La fórmula usa «${id}», que no es una variable declarada.`));
+        .forEach(id => found.push(i18n.t('theoryForm.problem.calcFormulaUnknown', { name: id })));
       [...new Set(declared)]
         .filter(name => !used.includes(name))
-        .forEach(name => found.push(`La variable «${name}» no se usa en la fórmula.`));
+        .forEach(name => found.push(i18n.t('theoryForm.problem.calcVarUnused', { name })));
     }
 
     const markers = [...this.statement().matchAll(STATEMENT_MARKER)].map(m => m[1].trim());
     [...new Set(markers)]
       .filter(name => !declared.includes(name))
-      .forEach(name => found.push(`El enunciado usa {${name}}, que no es una variable declarada.`));
+      .forEach(name =>
+        found.push(i18n.t('theoryForm.problem.calcStatementUnknown', { marker: `{${name}}` })),
+      );
 
     if (this.isCalculatedMultipleChoice()) {
       const count = parseNumber(this.calcDistractors());
@@ -838,13 +856,16 @@ export class TheoryItemFormComponent {
         count > CALCULATED_DISTRACTOR_MAX
       ) {
         found.push(
-          `La cantidad de distractores tiene que ser un número entero de ${CALCULATED_DISTRACTOR_MIN} a ${CALCULATED_DISTRACTOR_MAX}.`,
+          i18n.t('theoryForm.problem.calcDistractors', {
+            min: CALCULATED_DISTRACTOR_MIN,
+            max: CALCULATED_DISTRACTOR_MAX,
+          }),
         );
       }
     } else {
       const tolerance = parseNumber(this.calcTolerance());
       if (tolerance === null || tolerance < 0) {
-        found.push('La tolerancia tiene que ser un número mayor o igual que 0.');
+        found.push(i18n.t('theoryForm.problem.calcTolerance'));
       }
     }
     return found;
@@ -904,88 +925,94 @@ export class TheoryItemFormComponent {
    * left to the backend, which answers next to each field.
    */
   readonly problems = computed((): string[] => {
+    const i18n = this.i18n;
+    i18n.lang();
     const found: string[] = [];
     if (this.statement().trim() === '') {
-      found.push('Falta el enunciado.');
+      found.push(i18n.t('theoryForm.problem.missingStatement'));
     }
     switch (this.type()) {
       case 'MULTIPLE_CHOICE':
         if (this.mcOptions().length < 2) {
-          found.push('Necesita al menos 2 opciones.');
+          found.push(i18n.t('theoryForm.problem.needTwoOptions'));
         }
-        found.push(...blankMessages(this.mcOptions(), 'La opción', 'Las opciones'));
+        found.push(...blankMessages(i18n, this.mcOptions(), 'option'));
         found.push(...this.scoringProblems());
         break;
       case 'MATCHING': {
-        found.push(...blankMessages(this.matchingLeft(), 'El concepto', 'Los conceptos'));
-        found.push(...blankMessages(this.matchingRight(), 'La definición', 'Las definiciones'));
+        found.push(...blankMessages(i18n, this.matchingLeft(), 'concept'));
+        found.push(...blankMessages(i18n, this.matchingRight(), 'definition'));
         const paired = new Set(this.matchingPairs().map(pair => pair.left));
         const unpaired = this.matchingLeft().filter(
           left => left.trim() !== '' && !paired.has(left),
         );
         if (unpaired.length > 0) {
-          found.push(`Falta elegir la pareja de ${unpaired.map(left => `«${left}»`).join(', ')}.`);
+          found.push(
+            i18n.t('theoryForm.problem.unpaired', {
+              names: unpaired.map(left => `«${left}»`).join(', '),
+            }),
+          );
         }
         break;
       }
       case 'ORDERING':
         if (this.orderingItems().length < 2) {
-          found.push('Necesita al menos 2 elementos.');
+          found.push(i18n.t('theoryForm.problem.needTwoItems'));
         }
-        found.push(...blankMessages(this.orderingItems(), 'El elemento', 'Los elementos'));
+        found.push(...blankMessages(i18n, this.orderingItems(), 'item'));
         break;
       case 'SHORT_ANSWER':
         if (this.saAnswers().length === 0 || this.saAnswers().every(a => a.trim() === '')) {
-          found.push('Ingrese al menos una respuesta válida.');
+          found.push(i18n.t('theoryForm.problem.saNeedAnswer'));
         } else {
-          found.push(...blankMessages(this.saAnswers(), 'La respuesta', 'Las respuestas'));
+          found.push(...blankMessages(i18n, this.saAnswers(), 'answer'));
         }
         break;
       case 'NUMERIC': {
         const rawExpected = this.numExpectedValue().trim();
         const rawTolerance = this.numTolerance().trim();
         if (rawExpected === '' || isNaN(Number(rawExpected))) {
-          found.push('Ingrese un valor numérico esperado válido.');
+          found.push(i18n.t('theoryForm.problem.numExpected'));
         }
         if (rawTolerance === '' || isNaN(Number(rawTolerance))) {
-          found.push('Ingrese una tolerancia válida.');
+          found.push(i18n.t('theoryForm.problem.numToleranceInvalid'));
         } else if (Number(rawTolerance) < 0) {
-          found.push('La tolerancia no puede ser negativa.');
+          found.push(i18n.t('theoryForm.problem.numToleranceNegative'));
         }
         break;
       }
       case 'MISSING_WORD': {
         const text = this.mwText().trim();
         if (text === '') {
-          found.push('Falta el texto con huecos.');
+          found.push(i18n.t('theoryForm.problem.mwMissingText'));
         }
         const markers = (text.match(/___/g) ?? []).length;
         if (markers === 0) {
-          found.push('El texto debe contener al menos un marcador «___».');
+          found.push(i18n.t('theoryForm.problem.mwNoMarker'));
         }
         if (this.mwGaps().length === 0) {
-          found.push('Debe configurar al menos un hueco.');
+          found.push(i18n.t('theoryForm.problem.mwNoGaps'));
         } else if (markers !== this.mwGaps().length) {
           found.push(
-            `La cantidad de marcadores «___» (${markers}) no coincide con los huecos configurados (${this.mwGaps().length}).`,
+            i18n.t('theoryForm.problem.mwMismatch', { markers, gaps: this.mwGaps().length }),
           );
         }
         this.mwGaps().forEach((gap, gapIdx) => {
           if (gap.options.length < 2) {
-            found.push(`El hueco ${gapIdx + 1} necesita al menos 2 opciones.`);
+            found.push(i18n.t('theoryForm.problem.mwGapMinOptions', { n: gapIdx + 1 }));
           }
           const blanks = gap.options.flatMap((opt, optIdx) =>
             opt.trim() === '' ? [optIdx + 1] : [],
           );
           if (blanks.length > 0) {
-            found.push(`En el hueco ${gapIdx + 1}, faltan completar opciones.`);
+            found.push(i18n.t('theoryForm.problem.mwGapBlank', { n: gapIdx + 1 }));
           }
         });
         break;
       }
       case 'OPEN_ANSWER':
         if (this.openInstructions().trim() === '') {
-          found.push('Falta la consigna.');
+          found.push(i18n.t('theoryForm.problem.openMissingPrompt'));
         }
         break;
       case 'CLOZE':
@@ -1006,23 +1033,29 @@ export class TheoryItemFormComponent {
    * up to {@link CLOZE_TOTAL_POINTS}.
    */
   readonly clozeProblems = computed((): string[] => {
+    const i18n = this.i18n;
+    i18n.lang();
     const found: string[] = [];
     const text = this.clozeText();
     const count = countClozeBlanks(text);
     const rows = this.clozeBlanks();
     if (text.trim() === '') {
-      found.push('Falta el texto con los huecos.');
+      found.push(i18n.t('theoryForm.problem.clozeMissingText'));
     } else if (count === 0) {
-      found.push(`El texto no tiene huecos: escribí ${CLOZE_BLANK} donde va cada hueco.`);
+      found.push(i18n.t('theoryForm.problem.clozeNoBlanks', { marker: CLOZE_BLANK }));
     } else if (rows.length !== count) {
       found.push(
-        `El texto tiene ${count} ${CLOZE_BLANK} y hay ${rows.length} huecos configurados: revisá el texto.`,
+        i18n.t('theoryForm.problem.clozeCountMismatch', {
+          count,
+          marker: CLOZE_BLANK,
+          rows: rows.length,
+        }),
       );
     }
-    rows.forEach((blank, i) => found.push(...clozeBlankProblems(blank, i + 1)));
+    rows.forEach((blank, i) => found.push(...clozeBlankProblems(i18n, blank, i + 1)));
     const sum = this.clozePointsSum();
     if (rows.length > 0 && sum !== CLOZE_TOTAL_POINTS) {
-      found.push(`Los huecos suman ${sum} puntos y tienen que sumar ${CLOZE_TOTAL_POINTS}.`);
+      found.push(i18n.t('theoryForm.problem.clozeSum', { sum, total: CLOZE_TOTAL_POINTS }));
     }
     return found;
   });
@@ -1726,27 +1759,26 @@ export class TheoryItemFormComponent {
       case 'WEIGHTED':
         return this.weightProblems();
       default:
-        return this.mcCorrectSet().length === 0 ? ['Marcá al menos una opción correcta.'] : [];
+        return this.mcCorrectSet().length === 0
+          ? [this.i18n.t('theoryForm.problem.scoringCorrectRequired')]
+          : [];
     }
   }
 
   private weightProblems(): string[] {
     const outOfRange = this.mcWeights().flatMap((w, i) => (isValidWeight(w) ? [] : [i + 1]));
     if (outOfRange.length === 1) {
-      return [
-        `El peso de la opción ${outOfRange[0]} tiene que ser un número entero entre -100 y 100 %.`,
-      ];
+      return [this.i18n.t('theoryForm.problem.weightOne', { n: outOfRange[0] })];
     }
     if (outOfRange.length > 1) {
       return [
-        `Los pesos de las opciones ${joinPositions(outOfRange)} tienen que ser números enteros ` +
-          'entre -100 y 100 %.',
+        this.i18n.t('theoryForm.problem.weightMany', {
+          positions: joinPositions(this.i18n, outOfRange),
+        }),
       ];
     }
     if (this.mcPositiveWeightsSum() !== 100) {
-      return [
-        `Las opciones correctas suman ${this.mcPositiveWeightsSum()} % y tienen que sumar 100 %.`,
-      ];
+      return [this.i18n.t('theoryForm.problem.weightSum', { sum: this.mcPositiveWeightsSum() })];
     }
     return [];
   }

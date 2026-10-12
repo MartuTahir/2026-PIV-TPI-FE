@@ -3,9 +3,14 @@
     <div>
       <generic-title [level]="1">{{ 'teacherCatalog.title' | t }}</generic-title>
     </div>
-    <generic-button variant="primary" (click)="openCreatePage()">
-      {{ 'teacherCatalog.create' | t }}
-    </generic-button>
+    <div class="page-actions">
+      <generic-button variant="ghost" (click)="openMarketplacePage()">
+        {{ 'teacherCatalog.marketplace' | t }}
+      </generic-button>
+      <generic-button variant="primary" (click)="openCreatePage()">
+        {{ 'teacherCatalog.create' | t }}
+      </generic-button>
+    </div>
   </header>
 
   <div class="filter-bar" role="search">

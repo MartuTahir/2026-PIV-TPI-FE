@@ -20,6 +20,7 @@ import {
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ToastService } from '../../../../core/services/toast.service';
 import { CourseBalance } from '../../../accounting/data-access/accounting.models';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { cohortDisplayName } from '../../data-access/cohort-settings.models';
@@ -140,18 +141,6 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
             </generic-button>
           </div>
         </header>
-
-        @if (institutionLookupError()) {
-          <generic-callout tone="danger" [title]="'courses.list.institutionError' | t">
-            <p>{{ institutionLookupError() }}</p>
-          </generic-callout>
-        }
-
-        @if (cohortLookupError()) {
-          <generic-callout tone="danger" [title]="'courses.list.subjectsError' | t">
-            <p>{{ cohortLookupError() }}</p>
-          </generic-callout>
-        }
 
         @if (createdCourseName()) {
           <generic-callout tone="success" [title]="'courses.list.subjectCreatedTitle' | t">
@@ -348,11 +337,18 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
       margin: 0;
     }
 
+    /* Same heading scale as the market pages: the kit's h1 tokens. */
     h1 {
       color: var(--tpi-text);
       font-family: var(--font-retro);
-      font-size: clamp(1.5rem, 3.5vw, 2.25rem);
-      letter-spacing: -0.02em;
+      font-size: var(--fs-h1-px);
+      line-height: 1.55;
+      letter-spacing: 0.02em;
+    }
+
+    :host-context([data-appearance='sober']) h1 {
+      font-size: var(--fs-h1);
+      line-height: 1.15;
     }
 
     .page-subtitle {
@@ -421,7 +417,8 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
 
     .cohorts-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr));
+      /* The cards are square: narrower columns keep them from turning into tall blocks. */
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
       gap: 1.5rem;
       align-items: stretch;
     }
@@ -449,6 +446,7 @@ export class CourseListPageComponent {
   private readonly appearance = inject(AppearanceService);
   private readonly accounting = inject(AccountingService);
   private readonly i18n = inject(I18nPort);
+  private readonly toast = inject(ToastService);
 
   /**
    * Students see the redesigned variant; every other role keeps the
@@ -575,7 +573,6 @@ export class CourseListPageComponent {
   readonly isLoadingInstitution = signal(false);
   readonly isSubmitting = signal(false);
   readonly institutionId = signal<string | null>(null);
-  readonly institutionLookupError = signal('');
   readonly requestError = signal('');
   readonly createdCourseName = signal('');
 
@@ -586,10 +583,18 @@ export class CourseListPageComponent {
   readonly selectedCohortToClone = signal<CourseCohortItem | null>(null);
   readonly availableCourseBases = signal<CourseBaseResponse[]>([]);
   readonly availableProfessors = signal<ProfessorOption[]>([]);
-  readonly cohortLookupError = signal('');
   readonly cohortRequestError = signal('');
   readonly createdCohort = signal<CourseCohortResponse | null>(null);
   readonly deletedCohortMessage = signal('');
+
+  /** Toasts a failed lookup: a 403 explains the role limit, anything else shows the backend text. */
+  private notifyError(error: HttpErrorResponse, fallbackKey: string, forbiddenKey: string): void {
+    this.toast.error(
+      error.status === 403
+        ? this.i18n.t(forbiddenKey)
+        : backendErrorMessage(error, this.i18n.t(fallbackKey)),
+    );
+  }
 
   onTabChange(tabId: string): void {
     this.facade.setTab(tabId as CohortStatus | 'ALL');
@@ -639,7 +644,6 @@ export class CourseListPageComponent {
       return;
     }
     this.deletedCohortMessage.set('');
-    this.cohortLookupError.set('');
     this.service.deactivateCourseCohort(cohort.id).subscribe({
       next: () => {
         this.deletedCohortMessage.set(
@@ -648,8 +652,10 @@ export class CourseListPageComponent {
         this.reloadCohorts();
       },
       error: (error: HttpErrorResponse) => {
-        this.cohortLookupError.set(
-          backendErrorMessage(error, this.i18n.t('courses.list.errors.deactivateDraft')),
+        this.notifyError(
+          error,
+          'courses.list.errors.deactivateDraft',
+          'courses.list.errors.deactivateDraftForbidden',
         );
       },
     });
@@ -661,7 +667,6 @@ export class CourseListPageComponent {
     }
     this.requestError.set('');
     this.createdCourseName.set('');
-    this.institutionLookupError.set('');
     if (this.institutionId()) {
       this.isCreateModalOpen.set(true);
       return;
@@ -677,8 +682,10 @@ export class CourseListPageComponent {
           this.isCreateModalOpen.set(true);
         },
         error: (error: HttpErrorResponse) => {
-          this.institutionLookupError.set(
-            backendErrorMessage(error, this.i18n.t('courses.common.backendDown')),
+          this.notifyError(
+            error,
+            'courses.common.backendDown',
+            'courses.list.errors.createSubjectForbidden',
           );
         },
       });
@@ -712,7 +719,6 @@ export class CourseListPageComponent {
 
   openCreateCohortModal(originCohort?: CourseCohortItem): void {
     this.selectedCohortToClone.set(originCohort ?? null);
-    this.cohortLookupError.set('');
     this.cohortRequestError.set('');
     this.createdCohort.set(null);
 
@@ -738,8 +744,10 @@ export class CourseListPageComponent {
           this.isCreateCohortModalOpen.set(true);
         },
         error: (error: HttpErrorResponse) => {
-          this.cohortLookupError.set(
-            backendErrorMessage(error, this.i18n.t('courses.list.errors.loadSubjects')),
+          this.notifyError(
+            error,
+            'courses.list.errors.loadSubjects',
+            'courses.list.errors.createCourseForbidden',
           );
         },
       });

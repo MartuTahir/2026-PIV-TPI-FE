@@ -2,9 +2,7 @@ import { ART, SceneArt } from '../scene-types';
 
 /** The scene of the JAPAN world (see its CREDITS.md in `japan/`). */
 export const JAPAN_SCENE: SceneArt = {
-  label: 'Japón',
-  description:
-    'Un pueblo bajo el monte Fuji; el ninja, el samurái y el ashigaru hacen las preguntas.',
+  key: 'JAPAN',
   machineSkin: 'jade',
   backdrop: '#f6e5bf',
   layers: [

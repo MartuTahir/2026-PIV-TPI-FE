@@ -1,11 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
 import { GenericBadge } from '@2026-p4-fe/ui';
 
-import {
-  ATTEMPT_STATUS_LABELS,
-  AttemptStatus,
-} from '../../data-access/practical-challenges.models';
+import { I18nPort } from '../../../../../core/i18n';
+import { AttemptStatus } from '../../data-access/practical-challenges.models';
 
 /**
  * Presentational badge that renders the status of a practical attempt.
@@ -21,6 +19,8 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AttemptStatusBadgeComponent {
+  private readonly i18n = inject(I18nPort);
+
   /**
    * Status of the attempt being presented.
    */
@@ -29,7 +29,11 @@ export class AttemptStatusBadgeComponent {
   /**
    * Human-readable label for the status.
    */
-  readonly label = computed(() => ATTEMPT_STATUS_LABELS[this.status()] ?? this.status());
+  readonly label = computed(() => {
+    this.i18n.lang();
+    const key = `practicalUi.attemptStatus.${this.status()}`;
+    return this.i18n.has(key) ? this.i18n.t(key) : this.status();
+  });
 
   /**
    * Institutional badge tone for the attempt status.

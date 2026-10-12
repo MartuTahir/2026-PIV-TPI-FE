@@ -77,6 +77,19 @@ describe('ChallengeMarketplaceCardComponent', () => {
     expect(heading.textContent).toContain('Recursión básica');
   });
 
+  it('emits the challenge from its translated, named preview action', () => {
+    let requested: MarketplaceChallenge | undefined;
+    outputToObservable(component.previewRequested).subscribe(value => (requested = value));
+    const previewButton = root.querySelector<HTMLButtonElement>(
+      'button[aria-label="Vista previa de Recursión básica"]',
+    );
+
+    expect(previewButton).not.toBeNull();
+    previewButton?.click();
+
+    expect(requested).toEqual(challenge);
+  });
+
   it('shows the copy button with its translated accessible label', () => {
     const button = root.querySelector('button[genericbutton]')!;
     expect(button.textContent).toContain('Copiar');
