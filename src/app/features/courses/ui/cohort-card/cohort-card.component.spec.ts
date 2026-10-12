@@ -327,4 +327,19 @@ describe('CohortCardComponent', () => {
       expect(compiled.querySelector('.cohort-card')?.classList).not.toContain('has-color');
     });
   });
+
+  describe('View Mode', () => {
+    it('renders compact row layout when view is "list"', () => {
+      fixture.componentRef.setInput('cohort', mockCohortActive);
+      fixture.componentRef.setInput('view', 'list');
+      fixture.detectChanges();
+
+      const rowCard = compiled.querySelector('.cohort-card.cohort-card-row');
+      expect(rowCard).toBeTruthy();
+      expect(compiled.querySelector('.row-main')).toBeTruthy();
+      expect(compiled.querySelector('.row-action generic-button')?.textContent).toContain(
+        'Ver curso',
+      );
+    });
+  });
 });
