@@ -2334,6 +2334,67 @@
         "openAnswerGrader": "Corrección de respuestas abiertas",
         "platform": "Plataforma",
         "unattributed": "Sin dominio informado"
+      },
+      "users": {
+        "title": "Usuarios y total del curso",
+        "subtitle": "Cuánto consume cada usuario y cuánto tiene asignado cada curso en el período.",
+        "tabLabel": "Elegí qué rol ver",
+        "studentsTab": "Alumnos",
+        "professorsTab": "Profesores",
+        "courseFilter": {
+          "label": "Curso",
+          "placeholder": "Identificador del curso (UUID)",
+          "invalid": "Ingresá un identificador de curso válido (UUID).",
+          "clear": "Quitar curso",
+          "hint": "Dejalo vacío para ver todos los cursos."
+        },
+        "emptyTitle": "No hay consumo de usuarios",
+        "emptyDescription": "Ningún usuario registró consumo de IA con esta vista y estos filtros.",
+        "columns": {
+          "user": "Usuario",
+          "course": "Curso",
+          "allocated": "Asignado",
+          "consumed": "Consumido",
+          "remaining": "Restante",
+          "calls": "Llamadas",
+          "tokens": "Tokens"
+        },
+        "userNameless": "Usuario {{ id }}",
+        "noApplicable": "No aplica",
+        "pools": {
+          "title": "Bolsas de los cursos de esta página",
+          "total": "Total",
+          "allocated": "Asignado",
+          "available": "Disponible",
+          "course": "Curso {{ id }}"
+        },
+        "pager": {
+          "noun": "usuarios",
+          "summary": "Usuarios {{ from }}–{{ to }} de {{ total }}",
+          "previous": "Página anterior",
+          "next": "Página siguiente",
+          "page": "Página {{ number }} de {{ totalPages }}"
+        },
+        "setBudget": "Fijar total del curso",
+        "saving": "Guardando…",
+        "saved": "Total del curso actualizado.",
+        "saveFailed": "No se pudo fijar el total del curso.",
+        "auditErrorTitle": "No se pudo leer el consumo",
+        "auditErrorHint": "El servicio no pudo auditar la consulta, así que no devolvió los datos. Probá de nuevo.",
+        "budget": {
+          "title": "Fijar total del curso",
+          "subtitle": "El total que el curso puede gastar: asignado y disponible se recalculan solo.",
+          "courseLabel": "Curso",
+          "totalLabel": "Total del curso (U$S)",
+          "totalPlaceholder": "Ej.: 50.0000",
+          "totalHelp": "Es el total vigente, no un incremento. El mínimo lo define el servidor.",
+          "reasonLabel": "Motivo",
+          "reasonPlaceholder": "Contanos por qué cambiás el total",
+          "minimumUsd": "El mínimo aceptado es {{ minimum }}.",
+          "cancel": "Cancelar",
+          "sending": "Guardando…",
+          "save": "Guardar total"
+        }
       }
     },
     "backoffice": {

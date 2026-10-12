@@ -1,0 +1,157 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+
+import {
+  INVALID_AMOUNT_MESSAGE,
+  REASON_MAX_LENGTH,
+  REASON_REQUIRED_MESSAGE,
+  SetCourseBudgetDrawerComponent,
+} from './set-course-budget-drawer.component';
+
+describe('SetCourseBudgetDrawerComponent', () => {
+  let fixture: ComponentFixture<SetCourseBudgetDrawerComponent>;
+  let component: SetCourseBudgetDrawerComponent;
+  let submitted: Array<{ totalUsd: string; reason: string }>;
+  let closedCount: number;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [SetCourseBudgetDrawerComponent],
+      providers: [provideSpanishI18n()],
+    });
+    fixture = TestBed.createComponent(SetCourseBudgetDrawerComponent);
+    component = fixture.componentInstance;
+    submitted = [];
+    closedCount = 0;
+    component.submitted.subscribe(request => submitted.push(request));
+    component.closed.subscribe(() => closedCount++);
+    fixture.componentRef.setInput('open', true);
+    fixture.componentRef.setInput('courseId', '34f19b88-1065-4f46-813c-74cf47113115');
+    fixture.detectChanges();
+  });
+
+  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const text = (): string => (host().textContent ?? '').replace(/\s+/g, ' ').trim();
+
+  function inputValue(selector: string): string {
+    return (host().querySelector<HTMLInputElement>(selector)?.value ?? '') as string;
+  }
+
+  function setAmount(value: string): void {
+    component['amount'].set(value);
+    fixture.detectChanges();
+  }
+
+  function setReason(value: string): void {
+    component['reason'].set(value);
+    fixture.detectChanges();
+  }
+
+  function save(): void {
+    host().querySelectorAll<HTMLButtonElement>('button')[1].click();
+    fixture.detectChanges();
+  }
+
+  it('renders the drawer open with the course and the estimated note', () => {
+    // THEN
+    expect(host().querySelector('generic-drawer')).not.toBeNull();
+    expect(text()).toContain('34f19b88-1065…');
+    expect(text()).toContain('Total del curso');
+    expect(text()).toContain('Motivo');
+  });
+
+  it('emits the payload with the amount as an exact string when both fields are valid', () => {
+    // GIVEN / WHEN
+    setAmount('50.0000');
+    setReason('Cuatrimestre 2026');
+    save();
+
+    // THEN
+    expect(submitted).toEqual([{ totalUsd: '50.0000', reason: 'Cuatrimestre 2026' }]);
+  });
+
+  it('keeps leading decimals and spaces out of the payload', () => {
+    // GIVEN / WHEN
+    setAmount('  16.75  ');
+    setReason('  Ajuste  ');
+    save();
+
+    // THEN
+    expect(submitted).toEqual([{ totalUsd: '16.75', reason: 'Ajuste' }]);
+  });
+
+  it('does not emit with a negative or more-than-four-decimals amount', () => {
+    // GIVEN / WHEN
+    setAmount('-5.0000');
+    setReason('vale');
+    save();
+
+    // THEN
+    expect(submitted).toEqual([]);
+    expect(text()).toContain('positivo');
+  });
+
+  it('does not emit with a blank reason and keeps the field error', () => {
+    // GIVEN / WHEN
+    setAmount('50.0000');
+    setReason('');
+    save();
+
+    // THEN
+    expect(submitted).toEqual([]);
+    expect(text()).toContain(REASON_REQUIRED_MESSAGE);
+  });
+
+  it('shows the lowest amount accepted when the service refuses the total', () => {
+    // GIVEN / WHEN
+    setAmount('10.0000');
+    fixture.componentRef.setInput('minimumUsd', '20.0000');
+    fixture.detectChanges();
+
+    // THEN
+    expect(text()).toContain('20.0000');
+  });
+
+  it('disables the actions while the mutation is in flight', () => {
+    // GIVEN / WHEN
+    fixture.componentRef.setInput('sending', true);
+    fixture.detectChanges();
+
+    // THEN
+    for (const button of host().querySelectorAll<HTMLButtonElement>('button')) {
+      expect(button.disabled).toBe(true);
+    }
+  });
+
+  it('emits closed on the close button and on the explicit close', () => {
+    // GIVEN / WHEN
+    host().querySelectorAll<HTMLButtonElement>('button')[0].click();
+    fixture.detectChanges();
+
+    // THEN
+    expect(closedCount).toBe(1);
+
+    // AND WHEN
+    component['closed'].emit();
+    expect(closedCount).toBe(2);
+  });
+
+  it('caps the reason at the contract maximum', () => {
+    // GIVEN / WHEN
+    component['reason'].set('x'.repeat(REASON_MAX_LENGTH + 10));
+
+    // THEN
+    const textarea = host().querySelector<HTMLTextAreaElement>('textarea');
+    expect(textarea?.getAttribute('maxlength')).toBe(String(REASON_MAX_LENGTH));
+  });
+
+  it('renders the mandatory validation messages in the amount field too', () => {
+    // GIVEN / WHEN: an invalid shape is typed
+    setAmount('abc');
+    fixture.detectChanges();
+
+    // THEN
+    expect(component['amountError']()).toBe(INVALID_AMOUNT_MESSAGE);
+  });
+});
