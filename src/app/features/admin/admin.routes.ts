@@ -115,6 +115,16 @@ export const ADMIN_ROUTES: Routes = [
           ),
         data: { sectionTitle: 'Corridas del golden set' },
       },
+      // 17-ai-consumption: evolution of the AI consumption, read from llm-service (ADMIN-only)
+      {
+        path: 'llm/consumption/timeseries',
+        canMatch: [permissionGuard('editGlobalConfig')],
+        loadComponent: () =>
+          import('./slices/17-ai-consumption/pages/ai-consumption-timeseries-page/ai-consumption-timeseries-page.component').then(
+            m => m.AiConsumptionTimeseriesPageComponent,
+          ),
+        data: { sectionTitle: 'Evolución del consumo de IA' },
+      },
       // 06-ingestion-monitor (ADMIN-only, as /backoffice/reports/health and /ingestion)
       {
         path: 'ingestion',

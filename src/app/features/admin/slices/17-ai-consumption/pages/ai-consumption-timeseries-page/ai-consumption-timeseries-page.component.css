@@ -1,0 +1,47 @@
+.timeseries-page {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.page-head {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.page-subtitle,
+.range-pending {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
+.scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scope-item {
+  color: var(--tpi-text-secondary);
+  font-size: 0.875rem;
+}
+
+.results,
+.table-block {
+  display: grid;
+  gap: 1rem;
+}
+
+.retry-action {
+  margin-top: 0.75rem;
+}
+
+.table-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--tpi-text);
+}

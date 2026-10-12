@@ -2970,5 +2970,88 @@
     "currentMissing": "Desafío actual (no está en el catálogo)",
     "required": "El desafío del Motor es obligatorio.",
     "blocked": "Elegí un desafío del Motor para continuar."
+  },
+  "adminAiConsumption": {
+    "estimatedAmounts": "Importes estimados",
+    "retry": "Reintentar",
+    "domains": {
+      "tutor": "Tutor",
+      "agent": "Agente",
+      "personalizedChallenge": "Desafío personalizado",
+      "evaluator": "Evaluador",
+      "rag": "Búsqueda en materiales (RAG)",
+      "moderation": "Moderación",
+      "generator": "Generador",
+      "openAnswerGrader": "Corrector de respuestas abiertas",
+      "platform": "Plataforma",
+      "unattributed": "Sin dominio informado"
+    },
+    "errors": {
+      "title": "No se pudo cargar el consumo",
+      "network": "No hay conexión con el servidor. Revisá tu conexión y reintentá.",
+      "unauthorized": "Tu sesión venció. Volvé a ingresar para ver el consumo.",
+      "forbidden": "Solo un administrador puede ver el consumo de IA.",
+      "invalidRange": "El servidor no aceptó el rango de fechas. Elegí un rango de hasta 12 meses.",
+      "invalidParameter": "El servidor no aceptó un filtro. Revisá los filtros y reintentá.",
+      "unavailable": "El servicio de IA no está disponible en este momento. Reintentá en unos minutos.",
+      "unavailableRetryAfter": "El servicio de IA no está disponible en este momento. Reintentá en {{ seconds }} segundos.",
+      "generic": "Ocurrió un error inesperado. Reintentá en unos minutos."
+    },
+    "timeseries": {
+      "title": "Evolución del consumo",
+      "subtitle": "Costo de IA por día, semana o mes, en total o por dominio.",
+      "scopeLabel": "Alcance de los datos",
+      "timezone": "Zona horaria: {{ zone }}",
+      "domainScope": "Dominio: {{ domain }}",
+      "allDomains": "Todos los dominios",
+      "resultsTitle": "Costo por período",
+      "loading": "Cargando la evolución del consumo…",
+      "fixRange": "Corregí el rango de fechas para ver la evolución.",
+      "empty": "No hay consumo en el rango",
+      "emptyHint": "Probá con otro rango de fechas, otro dominio o incluyendo los cursos sin IA.",
+      "chartNote": "Las cifras exactas de cada período están en la tabla.",
+      "tableTitle": "Detalle por período",
+      "partialSuffix": "(parcial)",
+      "chartCaption": {
+        "day": "Costo por día",
+        "week": "Costo por semana",
+        "month": "Costo por mes"
+      },
+      "granularity": {
+        "day": "Día",
+        "week": "Semana",
+        "month": "Mes"
+      },
+      "filters": {
+        "label": "Filtros de la evolución",
+        "granularity": "Agrupar por",
+        "domain": "Dominio",
+        "from": "Desde",
+        "to": "Hasta",
+        "rangeHint": "Fechas en UTC. Rango de hasta 12 meses.",
+        "includeNonAi": "Incluir cursos sin IA",
+        "includeNonAiHint": "Suma el consumo de los cursos que no tienen IA habilitada."
+      },
+      "range": {
+        "missing": "Completá las dos fechas.",
+        "invalidDate": "Ingresá una fecha válida.",
+        "yearOutOfRange": "Las fechas tienen que estar entre los años 2000 y 2100.",
+        "fromAfterTo": "La fecha desde no puede ser posterior a la fecha hasta.",
+        "tooLong": "El rango no puede superar los 12 meses."
+      },
+      "status": {
+        "partial": "Parcial",
+        "closed": "Cerrado"
+      },
+      "table": {
+        "periodStart": "Desde",
+        "periodEnd": "Hasta",
+        "cost": "Costo",
+        "calls": "Llamadas",
+        "tokensIn": "Tokens de entrada",
+        "tokensOut": "Tokens de salida",
+        "status": "Estado"
+      }
+    }
   }
 }

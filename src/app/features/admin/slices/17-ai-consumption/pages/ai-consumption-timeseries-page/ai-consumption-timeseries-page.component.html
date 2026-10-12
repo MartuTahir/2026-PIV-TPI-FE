@@ -1,0 +1,81 @@
+<!-- TODO(ai-consumption-base): add the sub-nav of the "Consumo de IA" section (prompt 0) here. -->
+<section class="timeseries-page" aria-labelledby="h-timeseries">
+  <header class="page-head">
+    <generic-title id="h-timeseries" [level]="2">
+      {{ 'adminAiConsumption.timeseries.title' | t }}
+    </generic-title>
+    <p class="page-subtitle">{{ 'adminAiConsumption.timeseries.subtitle' | t }}</p>
+    <ul class="scope" [attr.aria-label]="'adminAiConsumption.timeseries.scopeLabel' | t">
+      <li>
+        <generic-badge tone="neutral" appearance="outline" size="sm">
+          {{ 'adminAiConsumption.estimatedAmounts' | t }}
+        </generic-badge>
+      </li>
+      <li class="scope-item">
+        {{ 'adminAiConsumption.timeseries.timezone' | t: { zone: response()?.timezone ?? 'UTC' } }}
+      </li>
+      <li class="scope-item">
+        {{ 'adminAiConsumption.timeseries.domainScope' | t: { domain: domainLabel() } }}
+      </li>
+    </ul>
+  </header>
+
+  <app-timeseries-filters
+    [granularityOptions]="granularityOptions()"
+    [domainOptions]="domainOptions()"
+    [granularity]="granularity()"
+    [domain]="domain()"
+    [from]="from()"
+    [to]="to()"
+    [includeNonAi]="includeNonAi()"
+    [rangeError]="rangeError()"
+    (granularityChange)="setGranularity($event)"
+    (domainChange)="setDomain($event)"
+    (fromChange)="setFrom($event)"
+    (toChange)="setTo($event)"
+    (includeNonAiChange)="setIncludeNonAi($event)"
+  />
+
+  <section class="results" aria-labelledby="h-results" [attr.aria-busy]="timeseries.isLoading()">
+    <generic-title id="h-results" [level]="3">
+      {{ 'adminAiConsumption.timeseries.resultsTitle' | t }}
+    </generic-title>
+
+    @if (rangeProblem()) {
+      <p class="range-pending">{{ 'adminAiConsumption.timeseries.fixRange' | t }}</p>
+    } @else if (timeseries.isLoading()) {
+      <generic-spinner [label]="'adminAiConsumption.timeseries.loading' | t" />
+    } @else if (loadError(); as message) {
+      <generic-callout tone="danger" [title]="'adminAiConsumption.errors.title' | t">
+        <p>{{ message }}</p>
+        <div class="retry-action">
+          <generic-button variant="ghost" size="sm" (click)="retry()">
+            {{ 'adminAiConsumption.retry' | t }}
+          </generic-button>
+        </div>
+      </generic-callout>
+    } @else if (timeseries.hasValue()) {
+      @if (isEmpty()) {
+        <generic-callout tone="info" [title]="'adminAiConsumption.timeseries.empty' | t">
+          <p>{{ 'adminAiConsumption.timeseries.emptyHint' | t }}</p>
+        </generic-callout>
+      } @else {
+        <app-timeseries-chart
+          [points]="chartPoints()"
+          [caption]="chartCaption()"
+          [note]="'adminAiConsumption.timeseries.chartNote' | t"
+        />
+        <section class="table-block" aria-labelledby="h-table">
+          <h4 id="h-table" class="table-title">
+            {{ 'adminAiConsumption.timeseries.tableTitle' | t }}
+          </h4>
+          <app-timeseries-table
+            [columns]="tableColumns()"
+            [rows]="tableRows()"
+            [emptyMessage]="'adminAiConsumption.timeseries.empty' | t"
+          />
+        </section>
+      }
+    }
+  </section>
+</section>

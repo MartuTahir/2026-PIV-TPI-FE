@@ -2970,5 +2970,88 @@
     "currentMissing": "Current challenge (not in the catalog)",
     "required": "The Engine challenge is required.",
     "blocked": "Pick an Engine challenge to continue."
+  },
+  "adminAiConsumption": {
+    "estimatedAmounts": "Estimated amounts",
+    "retry": "Retry",
+    "domains": {
+      "tutor": "Tutor",
+      "agent": "Agent",
+      "personalizedChallenge": "Personalized challenge",
+      "evaluator": "Evaluator",
+      "rag": "Course material search (RAG)",
+      "moderation": "Moderation",
+      "generator": "Generator",
+      "openAnswerGrader": "Open answer grader",
+      "platform": "Platform",
+      "unattributed": "No domain reported"
+    },
+    "errors": {
+      "title": "Could not load the consumption",
+      "network": "No connection to the server. Check your connection and retry.",
+      "unauthorized": "Your session expired. Sign in again to see the consumption.",
+      "forbidden": "Only an administrator can see the AI consumption.",
+      "invalidRange": "The server did not accept the date range. Choose a range of up to 12 months.",
+      "invalidParameter": "The server did not accept a filter. Check the filters and retry.",
+      "unavailable": "The AI service is not available right now. Retry in a few minutes.",
+      "unavailableRetryAfter": "The AI service is not available right now. Retry in {{ seconds }} seconds.",
+      "generic": "Something unexpected went wrong. Retry in a few minutes."
+    },
+    "timeseries": {
+      "title": "Consumption over time",
+      "subtitle": "AI cost per day, week or month, in total or by domain.",
+      "scopeLabel": "Scope of the data",
+      "timezone": "Time zone: {{ zone }}",
+      "domainScope": "Domain: {{ domain }}",
+      "allDomains": "All domains",
+      "resultsTitle": "Cost per period",
+      "loading": "Loading the consumption over time…",
+      "fixRange": "Fix the date range to see the consumption over time.",
+      "empty": "No consumption in the range",
+      "emptyHint": "Try another date range, another domain or including the courses without AI.",
+      "chartNote": "The exact figures of each period are in the table.",
+      "tableTitle": "Detail per period",
+      "partialSuffix": "(partial)",
+      "chartCaption": {
+        "day": "Cost per day",
+        "week": "Cost per week",
+        "month": "Cost per month"
+      },
+      "granularity": {
+        "day": "Day",
+        "week": "Week",
+        "month": "Month"
+      },
+      "filters": {
+        "label": "Consumption filters",
+        "granularity": "Group by",
+        "domain": "Domain",
+        "from": "From",
+        "to": "To",
+        "rangeHint": "Dates in UTC. Range of up to 12 months.",
+        "includeNonAi": "Include courses without AI",
+        "includeNonAiHint": "Adds the consumption of the courses that do not have AI enabled."
+      },
+      "range": {
+        "missing": "Fill in both dates.",
+        "invalidDate": "Enter a valid date.",
+        "yearOutOfRange": "Dates must be between the years 2000 and 2100.",
+        "fromAfterTo": "The from date cannot be after the to date.",
+        "tooLong": "The range cannot exceed 12 months."
+      },
+      "status": {
+        "partial": "Partial",
+        "closed": "Closed"
+      },
+      "table": {
+        "periodStart": "From",
+        "periodEnd": "To",
+        "cost": "Cost",
+        "calls": "Calls",
+        "tokensIn": "Input tokens",
+        "tokensOut": "Output tokens",
+        "status": "Status"
+      }
+    }
   }
 }

@@ -27,6 +27,7 @@ import { GoldenSetRunsPageComponent } from './slices/13-golden-set-runs/pages/go
 import { KpiDashboardPageComponent } from './slices/15-kpi-dashboard/pages/kpi-dashboard-page/kpi-dashboard-page.component';
 import { ReportBuilderPageComponent } from './slices/15-report-builder/pages/report-builder-page/report-builder-page.component';
 import { TeacherPanelPageComponent } from './slices/16-teacher-panel/pages/teacher-panel-page/teacher-panel-page.component';
+import { AiConsumptionTimeseriesPageComponent } from './slices/17-ai-consumption/pages/ai-consumption-timeseries-page/ai-consumption-timeseries-page.component';
 
 const BACKOFFICE_SHELL_ROUTE: Route | undefined = ADMIN_ROUTES.find(
   route => route.path === '' && Boolean(route.children),
@@ -46,6 +47,7 @@ const REAL_ROUTE_PATHS = [
   'llm/models',
   'llm/golden-set/profile',
   'llm/golden-set/runs',
+  'llm/consumption/timeseries',
   'ingestion',
   'audit',
   'reports/kpis',
@@ -136,6 +138,7 @@ describe('ADMIN_ROUTES', () => {
     ['alerts', AlertsPageComponent],
     ['llm/golden-set/profile', GoldenSetProfilePageComponent],
     ['llm/golden-set/runs', GoldenSetRunsPageComponent],
+    ['llm/consumption/timeseries', AiConsumptionTimeseriesPageComponent],
     ['reports/kpis', KpiDashboardPageComponent],
     ['reports/builder', ReportBuilderPageComponent],
     ['reports/teacher', TeacherPanelPageComponent],
@@ -200,6 +203,7 @@ describe('ADMIN_ROUTES', () => {
       'llm/golden-set/cases',
       'llm/golden-set/profile',
       'llm/golden-set/runs',
+      'llm/consumption/timeseries',
       'reports/kpis',
       'ingestion',
     ];
