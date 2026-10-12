@@ -1543,16 +1543,16 @@
       "missingPoints": "Questions {{positions}} are missing their scores.",
       "invalidPoints": "Questions {{positions}} have invalid scores. Use up to 3 whole digits and 2 decimals.",
       "positivePoints": "Questions {{positions}} must have a score greater than 0.",
-      "pointsMissing": "{{amount}} points are missing to reach {{ total }}.",
-      "pointsOver": "The score exceeds the total by {{amount}} points; it must be exactly {{ total }}."
+      "pointsMissing": "{{amount}} points are missing to reach {{total}}.",
+      "pointsOver": "The score exceeds the total by {{amount}} points; it must be exactly {{total}}."
     },
     "save": {
       "errorTitle": "Couldn't save",
       "genericError": "The quiz couldn't be saved.",
-      "totalMismatch": "Scores must add up to exactly {{ total }}.",
-      "backendMissing": "Scores add up to {{sum}} of {{ total }}: {{amount}} are missing.",
+      "totalMismatch": "Scores must add up to exactly {{total}}.",
+      "backendMissing": "Scores add up to {{sum}} of {{total}}: {{amount}} are missing.",
       "wizardArcade": "A wizard quiz cannot be composed in arcade mode: the wizard is played on its own screens. Choose the classic mode.",
-      "backendOver": "Scores add up to {{sum}} of {{ total }}: {{amount}} are over."
+      "backendOver": "Scores add up to {{sum}} of {{total}}: {{amount}} are over."
     },
     "mode": {
       "navigation": "Navigation",
