@@ -91,7 +91,6 @@
     },
     "advancedSettings": {
       "switchLabel": "Advanced configuration",
-      "switchHint": "Customize submission windows, grading policies, items, lives, and AI permissions.",
       "standardSummaryTitle": "Standard:",
       "summaryGrading": "100 pts",
       "summaryWindow": "no time limit",

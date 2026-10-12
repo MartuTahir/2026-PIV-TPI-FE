@@ -91,7 +91,6 @@
     },
     "advancedSettings": {
       "switchLabel": "Configuración avanzada",
-      "switchHint": "Personalizá ventanas de entrega, políticas de calificación, ítems, vidas y permisos de IA.",
       "standardSummaryTitle": "Estándar:",
       "summaryGrading": "100 pts",
       "summaryWindow": "sin límite de tiempo",

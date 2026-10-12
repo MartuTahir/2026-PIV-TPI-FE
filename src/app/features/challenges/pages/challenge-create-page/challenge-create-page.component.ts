@@ -88,7 +88,7 @@ export class ChallengeCreatePageComponent {
   readonly mandatory = signal(true);
   readonly retries = signal('2');
   readonly approvalThreshold = signal('70');
-  /** Engine due date (HU33), as the local value a datetime-local input handles. */
+  /** Engine due date (HU33), split into the `date` and `time` inputs. */
   readonly deadlineDate = signal('');
   readonly deadlineTime = signal('');
   /** Local `YYYY-MM-DDTHH:mm`; a date without time closes at the end of that day. */
