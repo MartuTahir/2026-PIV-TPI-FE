@@ -5943,5 +5943,35 @@
     "difficultyTerm": "Dificultad",
     "resources": "Recursos habilitados",
     "noResources": "No hay recursos adicionales para mostrar."
+  },
+  "theoryNav": {
+    "aria": "Desafíos teóricos",
+    "quizzes": "Mis cuestionarios",
+    "bank": "Banco de preguntas",
+    "generate": "Generar con IA",
+    "corrections": "Corrección pendiente"
+  },
+  "desktopOnly": {
+    "title": "Requiere una computadora",
+    "line1": "Los desafíos prácticos se resuelven en un espacio de trabajo de escritorio.",
+    "line2": "Abrí este intento desde una computadora para continuar."
+  },
+  "templateEditor": {
+    "noFile": "Sin archivo seleccionado",
+    "filesAria": "Archivos del template",
+    "modified": "Modificado",
+    "remove": "Retirar",
+    "loading": "Preparando el editor…",
+    "empty": "Agregá un archivo para empezar a editarlo."
+  },
+  "solvePage": {
+    "title": "Resolver desafío",
+    "placeholder": "Escribí tu código acá…"
+  },
+  "pads": {
+    "hintTyping": "Escribí directo · Enter entrega · Escape vuelve",
+    "hintParchment": "Ctrl + Enter sella la respuesta · Escape vuelve",
+    "sealBlank": "Escribí algo antes de sellar",
+    "sealed": "Respuesta sellada"
   }
 }

@@ -5943,5 +5943,35 @@
     "difficultyTerm": "Difficulty",
     "resources": "Enabled resources",
     "noResources": "There are no additional resources to show."
+  },
+  "theoryNav": {
+    "aria": "Theoretical challenges",
+    "quizzes": "My quizzes",
+    "bank": "Question bank",
+    "generate": "Generate with AI",
+    "corrections": "Pending grading"
+  },
+  "desktopOnly": {
+    "title": "A computer is required",
+    "line1": "Practical challenges are solved in a desktop workspace.",
+    "line2": "Open this attempt from a computer to continue."
+  },
+  "templateEditor": {
+    "noFile": "No file selected",
+    "filesAria": "Template files",
+    "modified": "Modified",
+    "remove": "Remove",
+    "loading": "Preparing the editor…",
+    "empty": "Add a file to start editing it."
+  },
+  "solvePage": {
+    "title": "Solve challenge",
+    "placeholder": "Write your code here…"
+  },
+  "pads": {
+    "hintTyping": "Just type · Enter submits · Escape goes back",
+    "hintParchment": "Ctrl + Enter seals the answer · Escape goes back",
+    "sealBlank": "Write something before sealing",
+    "sealed": "Answer sealed"
   }
 }
