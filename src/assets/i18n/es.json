@@ -2379,7 +2379,9 @@
           "previous": "Página anterior",
           "next": "Página siguiente",
           "page": "Página {{ number }} de {{ totalPages }}",
-          "nav": "Paginación de usuarios"
+          "nav": "Paginación de usuarios",
+          "showing": "Mostrando",
+          "of": "de"
         },
         "setBudget": "Fijar total del curso",
         "saving": "Guardando…",

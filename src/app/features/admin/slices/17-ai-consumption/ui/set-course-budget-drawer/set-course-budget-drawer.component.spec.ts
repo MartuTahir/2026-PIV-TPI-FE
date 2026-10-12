@@ -100,6 +100,32 @@ describe('SetCourseBudgetDrawerComponent', () => {
     // THEN: the old amount and reason are gone
     expect(component.amount()).toBe('');
     expect(component.reason()).toBe('');
+    expect(component.submitAttempted()).toBe(false);
+    expect(component.reasonTouched()).toBe(false);
+  });
+
+  it('does not show the reason error before the field is touched or a submit is attempted', () => {
+    // GIVEN / WHEN: the drawer opens with both fields empty
+    fixture.detectChanges();
+
+    // THEN: no premature red error
+    expect(component.reasonError()).toBe('');
+    expect(text()).not.toContain('motivo del cambio');
+  });
+
+  it('clears the minimum hint once the amount is corrected above it', () => {
+    // GIVEN / WHEN
+    setAmount('10.0000');
+    fixture.componentRef.setInput('minimumUsd', '20.0000');
+    fixture.detectChanges();
+    expect(component.amountError()).toContain('20.0000');
+
+    // AND WHEN: the amount is corrected above the minimum
+    setAmount('30.0000');
+    fixture.detectChanges();
+
+    // THEN: the hint is gone, no stale minimum after fixing the amount
+    expect(component.amountError()).toBe('');
   });
 
   it('keeps leading decimals and spaces out of the payload', () => {

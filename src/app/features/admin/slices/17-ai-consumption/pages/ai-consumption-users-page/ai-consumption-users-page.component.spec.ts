@@ -215,13 +215,13 @@ describe('AiConsumptionUsersPageComponent', () => {
     expect(component.loading()).toBe(true);
   });
 
-  it('counts the pager bounds of a page of two rows', async () => {
+  it('renders the pager with the translated labels of the kit', async () => {
     // GIVEN / WHEN
     await render(answer());
 
-    // THEN
-    expect(component.rangeFrom()).toBe(1);
-    expect(component.rangeTo()).toBe(2);
+    // THEN: the kit draws its own summary in the user's language (no duplicate, no en/es mix)
+    expect(host().querySelector('generic-pagination')).not.toBeNull();
+    expect(text()).toContain('Mostrando');
   });
 
   it('opens the budget drawer over the course of the pool card the ADMIN picked', async () => {
@@ -258,6 +258,21 @@ describe('AiConsumptionUsersPageComponent', () => {
     expect(component.pools()[0].totalUsd).toBe('60.0000');
     expect(component.budgetOpen()).toBe(false);
     expect(toast).toHaveBeenCalled();
+  });
+
+  it('applies the returned budget to the course that was sent, not to the one on screen', async () => {
+    // GIVEN: the ADMIN sends the total of course A ...
+    await render(answer());
+    component.budgetCourse.set(COURSE_UUID);
+    component.saveBudget({ totalUsd: '60.0000', reason: 'A' });
+
+    // AND: switches to course B before the answer arrives
+    component.budgetCourse.set('b');
+    component.openBudgetFor('b');
+
+    // THEN: the answer updates the pool of A, never B
+    expect(component.pools()[0].totalUsd).toBe('60.0000');
+    expect(component.pools()[0].courseCohortId).toBe(COURSE_UUID);
   });
 
   it('shows the minimum accepted amount when the service refuses the total', async () => {

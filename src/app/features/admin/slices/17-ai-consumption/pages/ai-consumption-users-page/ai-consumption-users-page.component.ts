@@ -117,12 +117,6 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
         />
 
         <div class="pager-row" aria-live="polite">
-          <p class="pager-summary">
-            {{
-              'admin.aiConsumption.users.pager.summary'
-                | t: { from: rangeFrom(), to: rangeTo(), total: data.page.totalElements }
-            }}
-          </p>
           <generic-pagination
             class="pager"
             [noun]="'admin.aiConsumption.users.pager.noun' | t"
@@ -133,6 +127,8 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
             [navLabel]="'admin.aiConsumption.users.pager.nav' | t"
             [previousLabel]="'admin.aiConsumption.users.pager.previous' | t"
             [nextLabel]="'admin.aiConsumption.users.pager.next' | t"
+            [showingLabel]="'admin.aiConsumption.users.pager.showing' | t"
+            [ofLabel]="'admin.aiConsumption.users.pager.of' | t"
             (pageChange)="setPage($event)"
           />
         </div>
@@ -141,21 +137,19 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
 
     <!-- The pools and the fix action stay outside the empty state: a course with no usage yet
          has no rows but still needs its budget set (Luciano's review point 5). -->
-    <app-course-pools
-      [pools]="pools()"
-      [courseNames]="courseNames()"
-      (fixTotalRequested)="openBudgetFor($event)"
-    />
+    <app-course-pools [pools]="pools()" (fixTotalRequested)="openBudgetFor($event)" />
 
     <div class="budget-actions">
-      <generic-button
-        variant="primary"
-        size="sm"
-        [disabled]="budgetOpen() || budgetSending()"
-        (click)="openBudget()"
-      >
-        {{ 'admin.aiConsumption.users.setBudget' | t }}
-      </generic-button>
+      @if (courseCohortId()) {
+        <generic-button
+          variant="primary"
+          size="sm"
+          [disabled]="budgetOpen() || budgetSending()"
+          (click)="openBudget()"
+        >
+          {{ 'admin.aiConsumption.users.setBudget' | t }}
+        </generic-button>
+      }
     </div>
 
     <app-set-course-budget-drawer
@@ -261,11 +255,15 @@ export class AiConsumptionUsersPageComponent {
   /** Pools replaced right after the ADMIN fixed a total; an empty map leaves the page answer. */
   private readonly poolsOverlay = signal<ReadonlyMap<string, CoursePool>>(new Map());
 
+  /** Tick that grows on every explicit reload, so the reset effect also runs on a retry. */
+  private readonly reloadTick = signal(0);
+
   constructor() {
     // A new page (role, course, page number or a retry) replaces the server answer, so the local
     // overlay of a fixed total no longer applies to that page: it is dropped on the next request.
     effect(() => {
-      this.query();
+      void this.query();
+      void this.reloadTick();
       this.poolsOverlay.set(new Map());
     });
   }
@@ -300,19 +298,6 @@ export class AiConsumptionUsersPageComponent {
     { initialValue: [] },
   );
 
-  /** First row of the page for the pager summary. */
-  readonly rangeFrom = computed(() => (this.result() ? this.page() * PAGE_SIZE + 1 : 0));
-
-  /** Last row of the page for the pager summary. */
-  readonly rangeTo = computed(() => {
-    const value = this.result();
-    if (!value) {
-      return 0;
-    }
-    const total = value.page.totalElements ?? 0;
-    return Math.min((this.page() + 1) * PAGE_SIZE, total);
-  });
-
   protected readonly roleTabs = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
     return [
@@ -334,12 +319,6 @@ export class AiConsumptionUsersPageComponent {
   readonly budgetError = signal('');
   readonly budgetMinimum = signal<string | null>(null);
   readonly budgetCourse = signal('');
-
-  /**
-   * Names the page knows for the pools; the consumption service never returns course names, and
-   * the Courses feature is not wired here yet, so this stays empty and the cards abbreviate ids.
-   */
-  readonly courseNames = computed(() => new Map<string, string>());
 
   /**
    * Opens the drawer over a course. The ADMIN picks it from its pool card (the card's "Fijar
@@ -392,7 +371,9 @@ export class AiConsumptionUsersPageComponent {
     this.service.setCourseBudget(course, body).subscribe({
       next: updated => {
         this.budgetSending.set(false);
-        this.applyBudget(updated);
+        // The course is captured here, not read from the state: the ADMIN may open another card
+        // while the request is in flight, and the answer must update the course it was sent to.
+        this.applyBudget(course, updated);
         this.budgetOpen.set(false);
         this.toasts.success(this.i18n.t('admin.aiConsumption.users.saved'));
       },
@@ -413,12 +394,13 @@ export class AiConsumptionUsersPageComponent {
    * Replaces the pool of the course the ADMIN just updated, so the screen shows the new total
    * without asking for the whole page again.
    *
+   * @param course the course the request was sent to.
    * @param updated budget as the service returned it.
    */
-  private applyBudget(updated: CourseBudget): void {
+  private applyBudget(course: string, updated: CourseBudget): void {
     const next = new Map(this.poolsOverlay());
-    next.set(this.budgetCourse(), {
-      courseCohortId: this.budgetCourse(),
+    next.set(course, {
+      courseCohortId: course,
       totalUsd: updated.totalUsd,
       allocatedUsd: updated.allocatedUsd,
       availableUsd: updated.availableUsd,
@@ -457,6 +439,7 @@ export class AiConsumptionUsersPageComponent {
   /** Reads the current page again; the shared state component offers this after a failure. */
   reload(): void {
     this.usersResource.reload();
+    this.reloadTick.update(tick => tick + 1);
   }
 }
 

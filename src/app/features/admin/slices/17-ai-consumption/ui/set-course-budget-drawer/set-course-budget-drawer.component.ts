@@ -86,7 +86,7 @@ export const MINIMUM_USD_KEY = 'admin.aiConsumption.users.budget.minimumUsd';
           [maxLength]="reasonMaxLength"
           [error]="reasonError()"
           [placeholder]="'admin.aiConsumption.users.budget.reasonPlaceholder' | t"
-          (valueChange)="reason.set($event)"
+          (valueChange)="onReasonChange($event)"
         />
 
         @if (submissionError()) {
@@ -174,6 +174,10 @@ export class SetCourseBudgetDrawerComponent {
 
   readonly amount = signal('');
   readonly reason = signal('');
+  /** True once the admin tried to send; the field errors appear after a first attempt. */
+  readonly submitAttempted = signal(false);
+  /** True once the admin typed anything in the reason; eases the "not touched" state. */
+  readonly reasonTouched = signal(false);
 
   constructor() {
     // A drawer keeps the values of the last submission. Reopening it for another course must
@@ -182,22 +186,38 @@ export class SetCourseBudgetDrawerComponent {
       if (this.open()) {
         this.amount.set('');
         this.reason.set('');
+        this.submitAttempted.set(false);
+        this.reasonTouched.set(false);
       }
     });
   }
 
+  /** Error of the amount: an invalid shape, or the minimum when the amount is still below it. */
   readonly amountError = computed(() => {
     const min = this.minimumUsd();
     const value = this.amount();
     if (value && !isValidUsdAmount(value)) {
       return this.i18n.t(INVALID_AMOUNT_KEY);
     }
-    return min ? this.i18n.t(MINIMUM_USD_KEY, { minimum: min }) : '';
+    if (min && isBelowMinimum(value, min)) {
+      return this.i18n.t(MINIMUM_USD_KEY, { minimum: min });
+    }
+    return '';
   });
 
-  protected readonly reasonError = computed(() =>
-    this.reason().trim() === '' ? this.i18n.t(REASON_REQUIRED_KEY) : '',
-  );
+  /** Error of the reason, shown only after the field was touched or a submit was attempted. */
+  readonly reasonError = computed(() => {
+    if (!this.submitAttempted() && !this.reasonTouched()) {
+      return '';
+    }
+    return this.reason().trim() === '' ? this.i18n.t(REASON_REQUIRED_KEY) : '';
+  });
+
+  /** Marks the reason as touched, so its error appears once the admin moved on from it. */
+  protected onReasonChange(value: string): void {
+    this.reason.set(value);
+    this.reasonTouched.set(true);
+  }
 
   /** Short label of the course, so the drawer does not repeat the whole UUID. */
   protected readonly courseLabel = computed(() => courseLabelOf(this.courseId()));
@@ -205,9 +225,11 @@ export class SetCourseBudgetDrawerComponent {
   /**
    * Emits the payload when the client-side validation passes. A submission already in flight is
    * ignored (the Enter key fires the form while the buttons are disabled), so one request at a
-   * time: without an Idempotency-Key a double submit would mint two budget versions.
+   * time: without an Idempotency-Key a double submit would mint two budget versions. Marking the
+   * form submitted shows the field errors even when nothing was typed.
    */
   protected submit(): void {
+    this.submitAttempted.set(true);
     if (this.sending()) {
       return;
     }
@@ -217,4 +239,16 @@ export class SetCourseBudgetDrawerComponent {
     }
     this.submitted.emit({ totalUsd: value, reason: this.reason().trim() });
   }
+}
+
+/**
+ * Whether an amount is still under the minimum the service accepts. The comparison reads both as
+ * plain numbers, only to decide whether to keep showing the hint: the exact string is what is sent.
+ *
+ * @param amount amount the admin typed, after its shape was validated.
+ * @param minimum lowest amount the service accepts.
+ * @returns true when the amount is below the minimum.
+ */
+function isBelowMinimum(amount: string, minimum: string): boolean {
+  return Number(amount) < Number(minimum);
 }

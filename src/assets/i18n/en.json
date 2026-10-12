@@ -2379,7 +2379,9 @@
           "previous": "Previous page",
           "next": "Next page",
           "page": "Page {{ number }} of {{ totalPages }}",
-          "nav": "Users pagination"
+          "nav": "Users pagination",
+          "showing": "Showing",
+          "of": "of"
         },
         "setBudget": "Set course total",
         "saving": "Saving…",
