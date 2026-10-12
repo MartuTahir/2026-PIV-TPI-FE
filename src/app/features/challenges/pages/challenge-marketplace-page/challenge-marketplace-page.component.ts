@@ -64,6 +64,12 @@ export const MARKETPLACE_PAGE_SIZE = 12;
 /** Search debounce, so typing a title does not send one request per keystroke. */
 export const MARKETPLACE_SEARCH_DEBOUNCE_MS = 350;
 
+/**
+ * Preview failure map. Session 401s are owned by the global `authInterceptor`
+ * (redirect to /login, rethrown as `ApiError` rather than `HttpErrorResponse`),
+ * so the 401 entry below only catches raw responses without ProblemDetails and
+ * keeps them definitive (no retry) instead of falling through to the generic error.
+ */
 const PREVIEW_ERRORS: Record<number, string> = {
   401: 'forbidden',
   403: 'forbidden',
