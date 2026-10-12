@@ -128,6 +128,10 @@ describe('hasUnsavedChanges', () => {
       expect(hasUnsavedChanges(curve, [0, 250], '')).toBe(true);
     });
 
+    it('is true when an item was added', () => {
+      expect(hasUnsavedChanges([0, 250], [0, 250, 600], '')).toBe(true);
+    });
+
     it('is true when the same items come in another order', () => {
       expect(hasUnsavedChanges(curve, [0, 600, 250], '')).toBe(true);
     });
@@ -159,7 +163,7 @@ describe('hasUnsavedChanges', () => {
     expect(hasUnsavedChanges([0, 250], { 0: 0, 1: 250 }, '')).toBe(true);
   });
 
-  it('is false when an unchanged value holds NaN', () => {
-    expect(hasUnsavedChanges([0, Number.NaN], [0, Number.NaN], '')).toBe(false);
+  it('is false when a saved 0 is typed again as -0', () => {
+    expect(hasUnsavedChanges(0, -0, '')).toBe(false);
   });
 });
