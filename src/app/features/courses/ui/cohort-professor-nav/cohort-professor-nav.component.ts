@@ -3,8 +3,11 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
 
 import { GenericIcon, GenericIconName } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../core/i18n';
+
 interface NavTab {
   id: string;
+  /** i18n key of the tab label. */
   label: string;
   path: string;
   icon: GenericIconName;
@@ -19,9 +22,9 @@ interface NavTab {
 @Component({
   selector: 'app-cohort-professor-nav',
   standalone: true,
-  imports: [RouterLink, RouterLinkActive, GenericIcon],
+  imports: [RouterLink, RouterLinkActive, GenericIcon, TPipe],
   template: `
-    <nav class="cohort-nav" aria-label="Navegación de la cohorte">
+    <nav class="cohort-nav" [attr.aria-label]="'courses.nav.aria' | t">
       <div class="nav-container">
         <ul class="nav-list" role="menubar">
           @for (tab of navTabs(); track tab.id) {
@@ -32,7 +35,7 @@ interface NavTab {
                 [routerLink]="['/courses', cohortId(), tab.path]"
                 routerLinkActive="active"
                 [routerLinkActiveOptions]="{ exact: tab.exact ?? false }"
-                [attr.aria-label]="tab.label"
+                [attr.aria-label]="tab.label | t"
               >
                 @if (tab.isGroupIcon) {
                   <span class="group-icon" aria-hidden="true">
@@ -40,9 +43,9 @@ interface NavTab {
                     <generic-icon name="user" [size]="12" label="" />
                   </span>
                 } @else {
-                  <generic-icon [name]="tab.icon" [size]="16" [label]="tab.label" />
+                  <generic-icon [name]="tab.icon" [size]="16" [label]="tab.label | t" />
                 }
-                <span class="nav-label">{{ tab.label }}</span>
+                <span class="nav-label">{{ tab.label | t }}</span>
               </a>
             </li>
           }
@@ -143,13 +146,19 @@ export class CohortProfessorNavComponent {
   readonly isStudent = input<boolean>(false);
 
   private readonly allNavTabs: NavTab[] = [
-    { id: 'general', label: 'General', path: 'general', icon: 'folder', exact: true },
-    { id: 'chat', label: 'Chat', path: 'chat', icon: 'chat' },
-    { id: 'participants', label: 'Participantes', path: 'participants', icon: 'user' },
-    { id: 'attendance', label: 'Asistencias', path: 'attendance', icon: 'check' },
-    { id: 'grades', label: 'Calificaciones', path: 'grades', icon: 'star' },
-    { id: 'groups', label: 'Grupos', path: 'groups', icon: 'user', isGroupIcon: true },
-    { id: 'settings', label: 'Configuración', path: 'settings', icon: 'lock' },
+    { id: 'general', label: 'courses.nav.general', path: 'general', icon: 'folder', exact: true },
+    { id: 'chat', label: 'courses.nav.chat', path: 'chat', icon: 'chat' },
+    { id: 'participants', label: 'courses.nav.participants', path: 'participants', icon: 'user' },
+    { id: 'attendance', label: 'courses.nav.attendance', path: 'attendance', icon: 'check' },
+    { id: 'grades', label: 'courses.nav.grades', path: 'grades', icon: 'star' },
+    {
+      id: 'groups',
+      label: 'courses.nav.groups',
+      path: 'groups',
+      icon: 'user',
+      isGroupIcon: true,
+    },
+    { id: 'settings', label: 'courses.nav.settings', path: 'settings', icon: 'lock' },
   ];
 
   readonly navTabs = computed(() => {

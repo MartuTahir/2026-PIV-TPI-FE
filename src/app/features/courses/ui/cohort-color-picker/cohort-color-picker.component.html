@@ -1,7 +1,11 @@
 <div class="picker-container" [class.is-disabled]="disabled()">
   <div class="picker-col">
-    <div class="picker-subtitle">Paletas recomendadas</div>
-    <div class="palettes-grid" role="group" aria-label="Paletas de colores recomendadas">
+    <div class="picker-subtitle">{{ 'courses.colorPicker.palettes' | t }}</div>
+    <div
+      class="palettes-grid"
+      role="group"
+      [attr.aria-label]="'courses.colorPicker.palettesAria' | t"
+    >
       @for (preset of presets; track preset.id) {
         <button
           type="button"
@@ -20,7 +24,7 @@
       }
     </div>
 
-    <div class="picker-subtitle small">Vista previa de la tarjeta</div>
+    <div class="picker-subtitle small">{{ 'courses.colorPicker.preview' | t }}</div>
     <div
       class="card-mockup"
       [class.has-custom-color]="!!current()"
@@ -32,29 +36,27 @@
           @if (current()) {
             <span class="mockup-color-dot" [style.background]="current()" aria-hidden="true"></span>
           }
-          <span>{{ courseName() || 'Nombre del Curso' }}</span>
+          <span>{{ courseName() || ('courses.colorPicker.previewName' | t) }}</span>
         </div>
-        <span class="mockup-badge">Activa</span>
+        <span class="mockup-badge">{{ 'courses.colorPicker.previewBadge' | t }}</span>
       </div>
-      <p class="mockup-desc">
-        Vista previa de cómo los alumnos y docentes verán el matiz de esta tarjeta.
-      </p>
+      <p class="mockup-desc">{{ 'courses.colorPicker.previewDesc' | t }}</p>
       <div class="mockup-footer">
         <span class="hex-badge">
-          {{ current() ? current().toUpperCase() : 'Sin color personalizado' }}
+          {{ current() ? current().toUpperCase() : ('courses.colorPicker.noCustomColor' | t) }}
         </span>
       </div>
     </div>
   </div>
 
   <div class="picker-col">
-    <div class="picker-subtitle">Selector personalizado</div>
+    <div class="picker-subtitle">{{ 'courses.colorPicker.custom' | t }}</div>
     <div class="spectrum-card">
       <div
         class="spectrum"
         role="slider"
         tabindex="0"
-        aria-label="Selector de espectro de color"
+        [attr.aria-label]="'courses.colorPicker.spectrumAria' | t"
         aria-valuemin="0"
         aria-valuemax="100"
         [attr.aria-valuenow]="saturationPercent()"
@@ -79,7 +81,7 @@
         max="360"
         [value]="hsv().h"
         [disabled]="disabled()"
-        aria-label="Tono del color"
+        [attr.aria-label]="'courses.colorPicker.hueAria' | t"
         [attr.aria-valuetext]="hueDegrees() + '°'"
         (input)="onHue($event)"
       />
@@ -97,7 +99,7 @@
               placeholder="FFFFFF"
               [disabled]="disabled()"
               [value]="hexDraft()"
-              aria-label="Código hexadecimal de color"
+              [attr.aria-label]="'courses.colorPicker.hexAria' | t"
               [attr.aria-invalid]="!hexValid()"
               (input)="onHexInput($event)"
             />
@@ -107,8 +109,8 @@
             class="native-picker"
             [disabled]="disabled()"
             [value]="activeColor()"
-            title="Cuentagotas del sistema"
-            aria-label="Cuentagotas del sistema"
+            [title]="'courses.colorPicker.eyedropper' | t"
+            [attr.aria-label]="'courses.colorPicker.eyedropper' | t"
             (input)="onNativePicker($event)"
           />
         </div>
@@ -117,10 +119,10 @@
           variant="ghost"
           size="sm"
           [disabled]="disabled() || !current()"
-          aria-label="Quitar color personalizado"
+          [attr.aria-label]="'courses.colorPicker.clearAria' | t"
           (click)="clearColor()"
         >
-          Sin color
+          {{ 'courses.colorPicker.clear' | t }}
         </generic-button>
       </div>
     </div>

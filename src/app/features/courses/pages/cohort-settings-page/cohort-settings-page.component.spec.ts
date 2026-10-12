@@ -5,7 +5,7 @@ import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortFacade } from '../../data-access/cohort.facade';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
@@ -14,6 +14,8 @@ import { UpdateCohortConfigurationRequest } from '../../data-access/cohort-setti
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { CoursesService } from '../../data-access/courses.service';
 import { CohortSettingsPageComponent } from './cohort-settings-page.component';
+
+const es = spanishI18n();
 
 class ExternalGroupsServiceStub {
   watch(): {
@@ -442,7 +444,7 @@ describe('CohortSettingsPageComponent', () => {
     });
     expect(facade.cohort()?.aiEnabled).toBe(false);
     expect(component.aiSwitch()).toBe(false);
-    expect(component.aiMessage()).toBe('IA deshabilitada');
+    expect(es.t(component.aiMessage())).toBe('IA deshabilitada');
   });
 
   it('restores the AI switch and explains the error when the change fails', () => {

@@ -14,6 +14,7 @@ import { finalize } from 'rxjs';
 import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CoursesService } from '../../data-access/courses.service';
@@ -26,17 +27,18 @@ import { CohortProfessorHeaderComponent } from '../../ui/cohort-professor-header
 import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohort-professor-nav.component';
 import { ProfessorAssignmentModalComponent } from '../../ui/professor-assignment-modal/professor-assignment-modal.component';
 
-function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
+/** i18n key of the message for a failed professor assignment. */
+function professorAssignmentErrorKey(error: HttpErrorResponse): string {
   const body: unknown = error.error;
   const code =
     typeof body === 'object' && body !== null && 'code' in body && typeof body.code === 'string'
       ? body.code
       : '';
-  if (code === 'CONFLICT') return 'El usuario ya está asignado como profesor de esta cohorte.';
-  if (code === 'NOT_FOUND') return 'La cohorte no existe o no está activa.';
+  if (code === 'CONFLICT') return 'courses.layout.assignErrors.conflict';
+  if (code === 'NOT_FOUND') return 'courses.layout.assignErrors.notFound';
   if (code === 'FORBIDDEN' || code === 'ACCESS_DENIED')
-    return 'No tenés permisos de gestor para realizar esta asignación.';
-  return 'No se pudo asignar el profesor. Revisá que el backend esté activo.';
+    return 'courses.layout.assignErrors.forbidden';
+  return 'courses.layout.assignErrors.generic';
 }
 
 /**
@@ -54,23 +56,28 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
     GenericButton,
     GenericCallout,
     GenericSpinner,
+    TPipe,
   ],
   template: `
     <section class="cohort-layout-wrapper">
       @if (isLoading() && !cohort()) {
-        <div class="state-container" aria-busy="true" aria-label="Cargando cohorte">
-          <generic-spinner label="Cargando datos de la cohorte..." />
+        <div
+          class="state-container"
+          aria-busy="true"
+          [attr.aria-label]="'courses.layout.loadingAria' | t"
+        >
+          <generic-spinner [label]="'courses.layout.loading' | t" />
         </div>
       } @else if (error()) {
         <div class="state-container">
-          <generic-callout tone="red" title="Error al cargar la cohorte">
+          <generic-callout tone="red" [title]="'courses.layout.errorTitle' | t">
             <p>{{ error() }}</p>
             <div class="error-actions">
               <generic-button variant="ghost" size="sm" (click)="reload()">
-                Reintentar
+                {{ 'courses.common.retry' | t }}
               </generic-button>
               <generic-button variant="ghost" size="sm" (click)="goBack()">
-                Volver a Mis Cursos
+                {{ 'courses.layout.backToCourses' | t }}
               </generic-button>
             </div>
           </generic-callout>
@@ -103,18 +110,12 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
         <main class="cohort-main-body" id="cohort-main-content" tabindex="-1">
           <div class="cohort-inner-content">
             @if (isArchived()) {
-              <generic-callout tone="neutral" title="Cohorte archivada">
-                <p>
-                  Esta cohorte está archivada: podés consultar su información, pero ya no se puede
-                  modificar.
-                </p>
+              <generic-callout tone="neutral" [title]="'courses.layout.archivedTitle' | t">
+                <p>{{ 'courses.layout.archivedBody' | t }}</p>
               </generic-callout>
             } @else if (isReadOnly() && !isStudent()) {
-              <generic-callout tone="neutral" title="Acceso de solo lectura">
-                <p>
-                  Tenés acceso de solo lectura en esta cohorte: podés consultar su información, pero
-                  no modificarla.
-                </p>
+              <generic-callout tone="neutral" [title]="'courses.layout.readOnlyTitle' | t">
+                <p>{{ 'courses.layout.readOnlyBody' | t }}</p>
               </generic-callout>
             }
             <router-outlet />
@@ -183,6 +184,7 @@ export class CohortLayoutPageComponent {
   private readonly accounting = inject(AccountingService);
   private readonly coursesService = inject(CoursesService);
   readonly facade = inject(CohortContextFacade);
+  private readonly i18n = inject(I18nPort);
 
   /** Cohort ID input bound from route parameter `:cohortId` or `:courseId`. */
   readonly cohortId = input<string>();
@@ -286,9 +288,7 @@ export class CohortLayoutPageComponent {
       },
       error: () => {
         this.candidates.set([]);
-        this.assignmentError.set(
-          'No se pudo obtener la lista de profesores. Verificá que el servicio de usuarios esté activo.',
-        );
+        this.assignmentError.set(this.i18n.t('courses.layout.professorsLoadError'));
       },
     });
     this.isAssignModalOpen.set(true);
@@ -314,7 +314,7 @@ export class CohortLayoutPageComponent {
           this.rosterResource.reload();
         },
         error: (error: HttpErrorResponse) =>
-          this.assignmentError.set(professorAssignmentErrorMessage(error)),
+          this.assignmentError.set(this.i18n.t(professorAssignmentErrorKey(error))),
       });
   }
 }

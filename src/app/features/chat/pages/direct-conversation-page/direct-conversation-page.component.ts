@@ -87,7 +87,8 @@ export class DirectConversationPageComponent {
     const room = this.accessResource.value();
     const self = this.actorId();
     const peerId = room?.memberIds.find(id => id !== self);
-    return (peerId ? this.people.nameOf(peerId) : undefined) ?? 'Chat';
+    const peerName = peerId ? this.people.nameOf(peerId) : undefined;
+    return peerName ?? 'Chat';
   });
 
   readonly readOnly = computed(

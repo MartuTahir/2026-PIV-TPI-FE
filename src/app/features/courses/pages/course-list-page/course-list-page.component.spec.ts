@@ -5,6 +5,7 @@ import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 
+import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { User } from '../../../auth/data-access/auth.models';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
@@ -23,6 +24,8 @@ import {
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { CourseListPageComponent } from './course-list-page.component';
+
+const es = spanishI18n();
 
 class AccountingServiceStub {
   readonly userAccounting = {
@@ -194,6 +197,7 @@ describe('CourseListPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [CourseListPageComponent],
       providers: [
+        provideSpanishI18n(),
         provideRouter([]),
         { provide: CoursesService, useValue: coursesService },
         { provide: AuthService, useValue: authService },
@@ -489,7 +493,7 @@ describe('CourseListPageComponent', () => {
 
       const emptyState = compiled.querySelector('generic-empty-state');
       expect(emptyState).toBeTruthy();
-      expect(component.emptyStateDescription()).toContain('No tenés cohortes activas');
+      expect(es.t(component.emptyStateDescription())).toContain('No tenés cohortes activas');
     });
 
     it('navigates to course detail on onViewCohort and onManageCohort', () => {

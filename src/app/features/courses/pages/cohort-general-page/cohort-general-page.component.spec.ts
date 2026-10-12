@@ -6,6 +6,7 @@ import { Router } from '@angular/router';
 import { Observable, of } from 'rxjs';
 import { vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
@@ -214,6 +215,7 @@ describe('CohortGeneralPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [CohortGeneralPageComponent],
       providers: [
+        provideSpanishI18n(),
         CohortContextFacade,
         { provide: CoursesService, useValue: service },
         { provide: SectionsService, useValue: sectionsService },
@@ -563,6 +565,7 @@ describe('CohortGeneralPageComponent empty sections', () => {
     await TestBed.configureTestingModule({
       imports: [CohortGeneralPageComponent],
       providers: [
+        provideSpanishI18n(),
         CohortContextFacade,
         { provide: CoursesService, useValue: new CoursesServiceStub() },
         { provide: SectionsService, useValue: sectionsStub },

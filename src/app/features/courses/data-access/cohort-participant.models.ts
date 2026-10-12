@@ -1,3 +1,4 @@
+import type { I18nParams } from '../../../core/i18n';
 import { PaginatedResponse, PaginationMeta } from '../../../core/models';
 import { CohortGroup } from './cohort-groups.models';
 
@@ -253,12 +254,16 @@ export function toCohortParticipantsPaginatedResponse(
   };
 }
 
+/** Resolves an i18n key (with optional params) to user-facing text. */
+export type TranslateFn = (key: string, params?: I18nParams) => string;
+
 /**
- * Formats an ISO datetime string into human-readable relative time in Spanish.
- * (e.g., "Hace instantes", "Hace 15 minutos", "Hace 2 horas", "Hace 3 días", "Hace 2 semanas", "—").
+ * Formats an ISO datetime string into human-readable relative time in the active language
+ * (e.g., "15 minutes ago", "2 hours ago", "—"), using `translate` for the copy.
  */
 export function formatRelativeTime(
   isoDate: string | null | undefined,
+  translate: TranslateFn,
   nowMs: number = Date.now(),
 ): string {
   if (!isoDate || typeof isoDate !== 'string' || !isoDate.trim()) {
@@ -278,7 +283,7 @@ export function formatRelativeTime(
 
   const diffMs = nowMs - time;
   if (diffMs < 0) {
-    return 'Recién';
+    return translate('courses.relativeTime.justNow');
   }
 
   const diffSec = Math.floor(diffMs / 1000);
@@ -287,20 +292,26 @@ export function formatRelativeTime(
   const diffDays = Math.floor(diffHours / 24);
   const diffWeeks = Math.floor(diffDays / 7);
 
+  const ago = (count: number, singular: string, plural: string): string =>
+    translate('courses.relativeTime.minutes', {
+      count,
+      unit: translate(`courses.relativeTime.${count === 1 ? singular : plural}`),
+    });
+
   if (diffMin < 1) {
-    return 'Hace instantes';
+    return translate('courses.relativeTime.moments');
   }
   if (diffMin < 60) {
-    return `Hace ${diffMin} ${diffMin === 1 ? 'minuto' : 'minutos'}`;
+    return ago(diffMin, 'minute', 'minutesUnit');
   }
   if (diffHours < 24) {
-    return `Hace ${diffHours} ${diffHours === 1 ? 'hora' : 'horas'}`;
+    return ago(diffHours, 'hour', 'hoursUnit');
   }
   if (diffDays < 7) {
-    return `Hace ${diffDays} ${diffDays === 1 ? 'día' : 'días'}`;
+    return ago(diffDays, 'day', 'daysUnit');
   }
   if (diffWeeks < 4) {
-    return `Hace ${diffWeeks} ${diffWeeks === 1 ? 'semana' : 'semanas'}`;
+    return ago(diffWeeks, 'week', 'weeksUnit');
   }
 
   const date = new Date(time);
@@ -311,7 +322,8 @@ export function formatRelativeTime(
 }
 
 /**
- * Maps participant enrollment/assignment status string to accessible GenericBadge tone and label.
+ * Maps participant enrollment/assignment status string to accessible GenericBadge tone and the
+ * i18n key of its label (an unknown status is returned as is).
  * Acceptance criteria requirement: tone must be 'green' | 'gold' | 'neutral'.
  */
 export function getParticipantStatusBadge(status: string | null | undefined): {
@@ -324,25 +336,25 @@ export function getParticipantStatusBadge(status: string | null | undefined): {
     case 'VALIDATED':
     case 'CONFIRMED':
     case 'ENROLLED':
-      return { tone: 'green', label: 'Activo' };
+      return { tone: 'green', label: 'courses.participantStatus.active' };
     case 'PENDING':
     case 'PENDING_REVIEW':
-      return { tone: 'gold', label: 'Pendiente' };
+      return { tone: 'gold', label: 'courses.participantStatus.pending' };
     case 'REJECTED':
-      return { tone: 'neutral', label: 'Rechazado' };
+      return { tone: 'neutral', label: 'courses.participantStatus.rejected' };
     case 'INACTIVE':
     case 'DROPPED':
     case 'DEACTIVATED':
     case 'WITHDRAWN':
     case 'BAJA':
-      return { tone: 'neutral', label: 'Inactivo' };
+      return { tone: 'neutral', label: 'courses.participantStatus.inactive' };
     default:
-      return { tone: 'neutral', label: status ?? 'Desconocido' };
+      return { tone: 'neutral', label: status ?? 'courses.participantStatus.unknown' };
   }
 }
 
 /**
- * Maps participant role to human-readable label and badge tone.
+ * Maps participant role to the i18n key of its label and badge tone (an unknown role is returned as is).
  */
 export function getParticipantRoleBadge(role: CohortParticipantRole): {
   tone: 'cyan' | 'magenta' | 'neutral';
@@ -350,13 +362,13 @@ export function getParticipantRoleBadge(role: CohortParticipantRole): {
 } {
   switch (role) {
     case 'PROFESSOR':
-      return { tone: 'cyan', label: 'Profesor' };
+      return { tone: 'cyan', label: 'courses.participantRole.PROFESSOR' };
     case 'PROFESSOR_READ_ONLY':
-      return { tone: 'cyan', label: 'Profesor (Lectura)' };
+      return { tone: 'cyan', label: 'courses.participantRole.PROFESSOR_READ_ONLY' };
     case 'GESTOR':
-      return { tone: 'magenta', label: 'Gestor' };
+      return { tone: 'magenta', label: 'courses.participantRole.GESTOR' };
     case 'STUDENT':
-      return { tone: 'neutral', label: 'Estudiante' };
+      return { tone: 'neutral', label: 'courses.participantRole.STUDENT' };
     default:
       return { tone: 'neutral', label: role };
   }

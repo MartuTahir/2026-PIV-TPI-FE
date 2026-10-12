@@ -3,6 +3,7 @@ import { By } from '@angular/platform-browser';
 
 import { GenericBadge, GenericEmptyState } from '@2026-p4-fe/ui';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortGroup } from '../../data-access/cohort-groups.models';
 import { CohortParticipant } from '../../data-access/cohort-participant.models';
 import { CohortParticipantsTableComponent } from './cohort-participants-table.component';
@@ -57,6 +58,7 @@ describe('CohortParticipantsTableComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
+      providers: [provideSpanishI18n()],
       imports: [CohortParticipantsTableComponent],
     }).compileComponents();
 

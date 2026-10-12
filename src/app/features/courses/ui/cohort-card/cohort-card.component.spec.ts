@@ -1,8 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
+import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseCohortItem } from '../../data-access/course-cohort.models';
 import { CohortCardComponent } from './cohort-card.component';
+
+const es = spanishI18n();
 
 describe('CohortCardComponent', () => {
   let component: CohortCardComponent;
@@ -40,6 +43,7 @@ describe('CohortCardComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
+      providers: [provideSpanishI18n()],
       imports: [CohortCardComponent],
     }).compileComponents();
 
@@ -76,7 +80,7 @@ describe('CohortCardComponent', () => {
 
       const badge = fixture.debugElement.query(By.css('generic-badge'));
       expect(badge.attributes['aria-label']).toBe('Estado del curso: Activa');
-      expect(component.statusInfo().label).toBe('Activa');
+      expect(es.t(component.statusInfo().label)).toBe('Activa');
       expect(component.statusInfo().icon).toBe('check');
       expect(component.statusInfo().tone).toBe('green');
     });
@@ -87,7 +91,7 @@ describe('CohortCardComponent', () => {
 
       const badge = fixture.debugElement.query(By.css('generic-badge'));
       expect(badge.attributes['aria-label']).toBe('Estado del curso: Borrador');
-      expect(component.statusInfo().label).toBe('Borrador');
+      expect(es.t(component.statusInfo().label)).toBe('Borrador');
       expect(component.statusInfo().icon).toBe('clock');
       expect(component.statusInfo().tone).toBe('gold');
     });
@@ -98,7 +102,7 @@ describe('CohortCardComponent', () => {
 
       const badge = fixture.debugElement.query(By.css('generic-badge'));
       expect(badge.attributes['aria-label']).toBe('Estado del curso: Archivada');
-      expect(component.statusInfo().label).toBe('Archivada');
+      expect(es.t(component.statusInfo().label)).toBe('Archivada');
       expect(component.statusInfo().icon).toBe('folder');
       expect(component.statusInfo().tone).toBe('neutral');
     });

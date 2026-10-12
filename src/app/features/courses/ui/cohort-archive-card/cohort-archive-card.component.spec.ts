@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortStatus } from '../../data-access/course-cohort.models';
 import { CohortArchiveCardComponent } from './cohort-archive-card.component';
 
@@ -28,6 +29,7 @@ describe('CohortArchiveCardComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
+      providers: [provideSpanishI18n()],
       imports: [CohortArchiveCardComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(CohortArchiveCardComponent);

@@ -5,6 +5,8 @@ import { finalize } from 'rxjs';
 
 import { GenericCallout } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
+
 import { CourseContent } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
 import { SectionResourceListComponent } from '../../ui/section-resource-list/section-resource-list.component';
@@ -13,11 +15,11 @@ import { SectionResourceListComponent } from '../../ui/section-resource-list/sec
 @Component({
   selector: 'app-section-resources-container',
   standalone: true,
-  imports: [GenericCallout, SectionResourceListComponent],
+  imports: [GenericCallout, SectionResourceListComponent, TPipe],
   template: `
     @if (fileOpenError()) {
       <div class="resource-error">
-        <generic-callout tone="danger" title="No se pudo abrir el archivo">
+        <generic-callout tone="danger" [title]="'courses.resources.openErrorTitle' | t">
           <p>{{ fileOpenError() }}</p>
         </generic-callout>
       </div>
@@ -42,6 +44,7 @@ import { SectionResourceListComponent } from '../../ui/section-resource-list/sec
 export class SectionResourcesContainerComponent {
   private readonly document = inject(DOCUMENT);
   private readonly contentService = inject(CourseContentService);
+  private readonly i18n = inject(I18nPort);
 
   readonly courseCohortId = input.required<string>();
   readonly courseSectionId = input.required<string>();
@@ -60,13 +63,11 @@ export class SectionResourcesContainerComponent {
     if (content.type !== 'FILE' || this.openingContentId()) return;
     const popup = this.document.defaultView?.open('', '_blank');
     if (!popup) {
-      this.fileOpenError.set(
-        'El navegador bloqueó la nueva pestaña. Habilitá las ventanas emergentes e intentá nuevamente.',
-      );
+      this.fileOpenError.set(this.i18n.t('courses.resources.popupBlocked'));
       return;
     }
     popup.opener = null;
-    popup.document.title = 'Abriendo archivo...';
+    popup.document.title = this.i18n.t('courses.resources.opening');
     this.fileOpenError.set('');
     this.openingContentId.set(content.id);
     this.contentService
@@ -76,9 +77,7 @@ export class SectionResourcesContainerComponent {
         next: download => popup.location.replace(download.url),
         error: () => {
           popup.close();
-          this.fileOpenError.set(
-            'No pudimos generar el acceso al archivo. Volvé a intentarlo en unos segundos.',
-          );
+          this.fileOpenError.set(this.i18n.t('courses.resources.accessError'));
         },
       });
   }

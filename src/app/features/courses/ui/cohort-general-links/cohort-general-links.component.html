@@ -1,29 +1,29 @@
 <div class="links-container">
   <div class="links-header">
     <div>
-      <h3 class="links-title">Links generales</h3>
-      <p class="links-subtitle">
-        Enlaces externos para alumnos y docentes (ej. Discord, Drive, WhatsApp, Meet).
-      </p>
+      <h3 class="links-title">{{ 'courses.links.title' | t }}</h3>
+      <p class="links-subtitle">{{ 'courses.links.subtitle' | t }}</p>
     </div>
     @if (!disabled() && !isFormOpen()) {
       <generic-button
         variant="primary"
         size="sm"
-        aria-label="Agregar nuevo link general"
+        [attr.aria-label]="'courses.links.addAria' | t"
         (click)="openAddForm()"
       >
         <span class="btn-icon-content">
           <generic-icon name="link" [size]="14" />
-          <span>Agregar link</span>
+          <span>{{ 'courses.links.add' | t }}</span>
         </span>
       </generic-button>
     }
   </div>
 
   @if (isFormOpen()) {
-    <div class="link-form-card" role="region" aria-label="Formulario de enlace general">
-      <h4 class="form-title">{{ editingIndex() !== null ? 'Editar enlace' : 'Nuevo enlace' }}</h4>
+    <div class="link-form-card" role="region" [attr.aria-label]="'courses.links.formAria' | t">
+      <h4 class="form-title">
+        {{ (editingIndex() !== null ? 'courses.links.editTitle' : 'courses.links.newTitle') | t }}
+      </h4>
 
       @if (formError()) {
         <p class="form-error" role="alert">{{ formError() }}</p>
@@ -31,23 +31,23 @@
 
       <div class="form-fields">
         <generic-input
-          label="Nombre *"
-          placeholder="Ej. Servidor de Discord / Carpeta de Drive"
+          [label]="'courses.links.name' | t"
+          [placeholder]="'courses.links.namePlaceholder' | t"
           [disabled]="disabled()"
           [value]="formName()"
           (valueChange)="formName.set($event)"
         />
 
         <generic-input
-          label="Descripción (opcional)"
-          placeholder="Ej. Canal oficial de consultas y avisos"
+          [label]="'courses.links.description' | t"
+          [placeholder]="'courses.links.descriptionPlaceholder' | t"
           [disabled]="disabled()"
           [value]="formDescription()"
           (valueChange)="formDescription.set($event)"
         />
 
         <generic-input
-          label="Enlace / URL *"
+          [label]="'courses.links.url' | t"
           placeholder="https://..."
           [disabled]="disabled()"
           [value]="formUrl()"
@@ -56,9 +56,13 @@
       </div>
 
       <div class="form-actions">
-        <generic-button variant="ghost" size="sm" (click)="closeForm()">Cancelar</generic-button>
+        <generic-button variant="ghost" size="sm" (click)="closeForm()">
+          {{ 'courses.common.cancel' | t }}
+        </generic-button>
         <generic-button variant="primary" size="sm" (click)="saveLink()">
-          {{ editingIndex() !== null ? 'Guardar cambios' : 'Agregar' }}
+          {{
+            (editingIndex() !== null ? 'courses.links.saveChanges' : 'courses.links.addShort') | t
+          }}
         </generic-button>
       </div>
     </div>
@@ -67,10 +71,10 @@
   @if (links().length === 0 && !isFormOpen()) {
     <div class="empty-links-state">
       <generic-icon name="link" [size]="20" />
-      <span>No hay links generales configurados para este curso.</span>
+      <span>{{ 'courses.links.empty' | t }}</span>
     </div>
   } @else if (links().length > 0) {
-    <div class="links-grid" role="list" aria-label="Listado de links generales">
+    <div class="links-grid" role="list" [attr.aria-label]="'courses.links.listAria' | t">
       @for (link of links(); track link.id || link.url; let i = $index) {
         <div class="link-item-card" role="listitem">
           <div class="link-icon-wrap" aria-hidden="true">
@@ -86,7 +90,7 @@
               [href]="link.url"
               target="_blank"
               rel="noopener noreferrer"
-              [attr.aria-label]="'Abrir enlace ' + link.name + ' en una nueva pestaña'"
+              [attr.aria-label]="'courses.links.openAria' | t: { name: link.name }"
             >
               <span class="url-text">{{ link.url }}</span>
               <generic-icon name="folder" [size]="12" aria-hidden="true" />
@@ -98,19 +102,19 @@
               <generic-button
                 variant="ghost"
                 size="sm"
-                [attr.aria-label]="'Editar link ' + link.name"
+                [attr.aria-label]="'courses.links.editAria' | t: { name: link.name }"
                 (click)="openEditForm(i)"
               >
-                Editar
+                {{ 'courses.links.edit' | t }}
               </generic-button>
               <generic-button
                 variant="ghost"
                 size="sm"
                 class="btn-delete-link"
-                [attr.aria-label]="'Eliminar link ' + link.name"
+                [attr.aria-label]="'courses.links.deleteAria' | t: { name: link.name }"
                 (click)="deleteLink(i)"
               >
-                Eliminar
+                {{ 'courses.links.delete' | t }}
               </generic-button>
             </div>
           }

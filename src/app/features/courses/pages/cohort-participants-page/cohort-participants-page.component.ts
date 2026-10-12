@@ -18,6 +18,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { BLOB_SAVER } from '../../data-access/blob-saver';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -106,6 +107,7 @@ function safeResourceContent<T>(
     CsvImportSummaryComponent,
     CohortInvitationsPageComponent,
     RosterUploadModalComponent,
+    TPipe,
   ],
   templateUrl: './cohort-participants-page.component.html',
   styleUrl: './cohort-participants-page.component.css',
@@ -121,6 +123,7 @@ export class CohortParticipantsPageComponent {
   private readonly blobSaver = inject(BLOB_SAVER);
   private readonly toast = inject(ToastService);
   private readonly tokenStore = inject(TokenStoreService);
+  private readonly i18n = inject(I18nPort);
 
   private readonly selfParamMap = toSignal(this.route.paramMap);
   private readonly parentParamMap = toSignal(
@@ -190,12 +193,10 @@ export class CohortParticipantsPageComponent {
   /** Active sort criterion (Default, Newest connection, Oldest connection). */
   readonly sortBy = signal<SortOption>('DEFAULT');
 
-  /** Options for sorting by last connection. */
-  readonly sortOptions: GenericSelectOption[] = [
-    { value: 'DEFAULT', label: 'Por defecto' },
-    { value: 'NEWEST_CONNECTION', label: 'Más recientes' },
-    { value: 'OLDEST_CONNECTION', label: 'Más antiguos' },
-  ];
+  /** Options for sorting by last connection; labels are i18n keys. */
+  readonly sortOptions: GenericSelectOption[] = (
+    ['DEFAULT', 'NEWEST_CONNECTION', 'OLDEST_CONNECTION'] as const
+  ).map(value => ({ value, label: `courses.participants.sort.${value}` }));
 
   /** Options for changing a participant's role. */
   readonly roleSelectOptions: GenericSelectOption[] = [
@@ -521,38 +522,40 @@ export class CohortParticipantsPageComponent {
 
   /** Differentiated user-facing error title. */
   readonly errorTitle = computed<string>(() => {
+    this.i18n.lang();
     const err = this.participantsResource.error();
     if (err && typeof err === 'object') {
       const status = (err as { status?: number }).status;
       if (status === 401 || status === 403) {
-        return 'Acceso no autorizado';
+        return this.i18n.t('courses.participants.errors.unauthorizedTitle');
       }
       if (status === 404) {
-        return 'Cohorte no encontrada';
+        return this.i18n.t('courses.participants.errors.notFoundTitle');
       }
     }
-    return 'No se pudieron cargar los participantes';
+    return this.i18n.t('courses.participants.errors.loadTitle');
   });
 
   /** Differentiated user-facing error message. */
   readonly errorMessage = computed<string>(() => {
+    this.i18n.lang();
     const err = this.participantsResource.error();
     if (err && typeof err === 'object') {
       const status = (err as { status?: number }).status;
       if (status === 401) {
-        return 'Tu sesión expiró o no estás autenticado. Por favor, iniciá sesión nuevamente.';
+        return this.i18n.t('courses.participants.errors.sessionExpired');
       }
       if (status === 403) {
-        return 'No tenés permisos para ver la nómina de participantes de esta cohorte.';
+        return this.i18n.t('courses.participants.errors.forbidden');
       }
       if (status === 404) {
-        return 'La cohorte solicitada no existe o fue dada de baja.';
+        return this.i18n.t('courses.participants.errors.notFound');
       }
       if ('message' in err && typeof (err as { message?: unknown }).message === 'string') {
         return (err as { message: string }).message;
       }
     }
-    return 'Ocurrió un error al consultar el servidor. Por favor, verificá tu conexión e intentá nuevamente.';
+    return this.i18n.t('courses.participants.errors.generic');
   });
 
   onSearchInput(event: Event): void {
@@ -635,11 +638,11 @@ export class CohortParticipantsPageComponent {
   getStatusFilterLabel(status: string): string {
     switch (status) {
       case 'ACTIVE':
-        return 'Activos';
+        return this.i18n.t('courses.participants.activeFilter');
       case 'INACTIVE':
-        return 'Inactivos';
+        return this.i18n.t('courses.participants.inactiveFilter');
       default:
-        return 'Todos los estados';
+        return this.i18n.t('courses.participants.allStatuses');
     }
   }
 
@@ -676,7 +679,7 @@ export class CohortParticipantsPageComponent {
     this.statusReasonTouched.set(true);
     const reason = this.statusWithdrawReason().trim();
     if (!reason) {
-      this.statusModalError.set('El motivo de la baja es obligatorio.');
+      this.statusModalError.set(this.i18n.t('courses.participants.reasonRequired'));
       return;
     }
 
@@ -711,7 +714,7 @@ export class CohortParticipantsPageComponent {
           return next;
         });
         this.participantsResource.reload();
-        this.toast.show('Participante dado de baja correctamente.', { tone: 'green' });
+        this.toast.show(this.i18n.t('courses.participants.toasts.withdrawn'), { tone: 'green' });
       },
       error: (err: unknown) => {
         this.isSubmittingStatus.set(false);
@@ -727,7 +730,7 @@ export class CohortParticipantsPageComponent {
         const message =
           err instanceof Error && err.message
             ? err.message
-            : 'No se pudo dar de baja al participante.';
+            : this.i18n.t('courses.participants.errors.withdraw');
         this.statusModalError.set(message);
         this.actionError.set(message);
         this.toast.show(message, { tone: 'red' });
@@ -738,13 +741,10 @@ export class CohortParticipantsPageComponent {
   getRoleLabel(role: string): string {
     switch (role) {
       case 'STUDENT':
-        return 'Estudiantes';
       case 'PROFESSOR':
-        return 'Profesores';
       case 'PROFESSOR_READ_ONLY':
-        return 'Observadores';
       case 'GESTOR':
-        return 'Gestores';
+        return this.i18n.t(`courses.participants.roleFilterLabels.${role}`);
       default:
         return role;
     }
@@ -752,7 +752,7 @@ export class CohortParticipantsPageComponent {
 
   getGroupDisplayLabel(group: string): string {
     if (group === 'UNASSIGNED') {
-      return 'Sin grupo';
+      return this.i18n.t('courses.participants.noGroup');
     }
     return group;
   }
@@ -800,7 +800,9 @@ export class CohortParticipantsPageComponent {
       .subscribe({
         next: () => {
           this.participantsResource.reload();
-          this.toast.show('Rol actualizado correctamente', { tone: 'green' });
+          this.toast.show(this.i18n.t('courses.participants.toasts.roleUpdated'), {
+            tone: 'green',
+          });
         },
         error: (err: unknown) => {
           this.localRoleOverrides.update(map => {
@@ -811,7 +813,8 @@ export class CohortParticipantsPageComponent {
             }
             return next;
           });
-          const message = err instanceof Error ? err.message : 'No se pudo actualizar el rol.';
+          const message =
+            err instanceof Error ? err.message : this.i18n.t('courses.participants.errors.role');
           this.actionError.set(message);
         },
       });
@@ -868,7 +871,8 @@ export class CohortParticipantsPageComponent {
           }
           return next;
         });
-        const message = err instanceof Error ? err.message : 'No se pudo actualizar el grupo.';
+        const message =
+          err instanceof Error ? err.message : this.i18n.t('courses.participants.errors.group');
         this.actionError.set(message);
         this.toast.show(message, { tone: 'red' });
       },
@@ -908,10 +912,11 @@ export class CohortParticipantsPageComponent {
       .subscribe({
         next: (blob: Blob) => {
           this.blobSaver(blob, `participantes-cohorte-${id}.csv`);
-          this.toast.show('Padrón de participantes exportado correctamente.', { tone: 'green' });
+          this.toast.show(this.i18n.t('courses.participants.toasts.exported'), { tone: 'green' });
         },
         error: (err: unknown) => {
-          const msg = err instanceof Error ? err.message : 'Error al exportar participantes a CSV.';
+          const msg =
+            err instanceof Error ? err.message : this.i18n.t('courses.participants.errors.export');
           this.exportError.set(msg);
           this.toast.show(msg, { tone: 'red' });
         },
@@ -933,13 +938,21 @@ export class CohortParticipantsPageComponent {
   onUploadCompleted(outcome: RosterUploadOutcome): void {
     if (outcome.channel === 'CSV') {
       this.participantsResource.reload();
-      this.toast.show('Padrón CSV procesado correctamente.', { tone: 'green' });
+      this.toast.show(this.i18n.t('courses.participants.toasts.csvProcessed'), { tone: 'green' });
     } else {
       if (outcome.result.addedCount > 0) {
         this.participantsResource.reload();
-        this.toast.show(`Se agregó ${outcome.email} al padrón.`, { tone: 'green' });
+        this.toast.show(
+          this.i18n.t('courses.participants.toasts.added', { email: outcome.email }),
+          {
+            tone: 'green',
+          },
+        );
       } else if (outcome.result.duplicateCount > 0) {
-        this.toast.show(`${outcome.email} ya estaba en el padrón.`, { tone: 'gold' });
+        this.toast.show(
+          this.i18n.t('courses.participants.toasts.duplicate', { email: outcome.email }),
+          { tone: 'gold' },
+        );
       }
     }
   }
@@ -948,9 +961,12 @@ export class CohortParticipantsPageComponent {
     try {
       const blob = buildRosterTemplateCsv();
       this.blobSaver(blob, CSV_TEMPLATE_FILE_NAME);
-      this.toast.show('Plantilla CSV descargada.', { tone: 'green' });
+      this.toast.show(this.i18n.t('courses.participants.toasts.templateDownloaded'), {
+        tone: 'green',
+      });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'No se pudo generar la plantilla CSV.';
+      const msg =
+        err instanceof Error ? err.message : this.i18n.t('courses.participants.errors.template');
       this.importErrorMessage.set(msg);
     }
   }
@@ -971,10 +987,13 @@ export class CohortParticipantsPageComponent {
           this.isSummaryOpen.set(true);
           this.closeImportModal();
           this.participantsResource.reload();
-          this.toast.show('Padrón CSV procesado correctamente.', { tone: 'green' });
+          this.toast.show(this.i18n.t('courses.participants.toasts.csvProcessed'), {
+            tone: 'green',
+          });
         },
         error: (err: unknown) => {
-          const msg = err instanceof Error ? err.message : 'Error al importar archivo CSV.';
+          const msg =
+            err instanceof Error ? err.message : this.i18n.t('courses.participants.errors.import');
           this.importErrorMessage.set(msg);
         },
       });

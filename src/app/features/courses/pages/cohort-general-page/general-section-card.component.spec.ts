@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 
 import { GenericDropdown, GenericMenuItem } from '@2026-p4-fe/ui';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseContent } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
 import {
@@ -53,6 +54,7 @@ describe('GeneralSectionCardComponent', () => {
     TestBed.configureTestingModule({
       imports: [GeneralSectionCardComponent],
       providers: [
+        provideSpanishI18n(),
         {
           provide: CourseContentService,
           useValue: {
