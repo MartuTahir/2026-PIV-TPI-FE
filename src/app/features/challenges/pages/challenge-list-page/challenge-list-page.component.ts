@@ -253,9 +253,12 @@ export class ChallengeListPageComponent {
     this.activeFilters.update(current => ({ ...current, ...partial }));
   }
 
+  /** Every criterion resetFilters clears, so the reset button count matches what it undoes. */
   readonly activeFilterCount = computed(() => {
     const filters = this.activeFilters();
     return [
+      filters.search.trim().length > 0,
+      filters.status !== 'ALL',
       filters.type !== 'ALL',
       filters.difficulty !== 'ALL',
       filters.mandatoryOnly,
@@ -370,17 +373,7 @@ export class ChallengeListPageComponent {
   });
 
   /** Whether the catalog result is narrowed by any teacher-selected criterion. */
-  readonly hasActiveFilters = computed(() => {
-    const filters = this.activeFilters();
-    return (
-      filters.search.trim().length > 0 ||
-      filters.type !== 'ALL' ||
-      filters.difficulty !== 'ALL' ||
-      filters.status !== 'ALL' ||
-      filters.mandatoryOnly ||
-      this.material() !== 'ALL'
-    );
-  });
+  readonly hasActiveFilters = computed(() => this.activeFilterCount() > 0);
 
   /** Dynamically filtered challenges based on active criteria */
   readonly filteredChallenges = computed(() => {

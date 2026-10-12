@@ -234,6 +234,17 @@ describe('ChallengeSidePanelComponent', () => {
     expect(payload).toBeUndefined();
   });
 
+  it('rejects numbers written in exponent or hex notation', async () => {
+    component.startEdit();
+    await fixture.whenStable();
+    component.retries.set('1e1');
+    component.approvalThreshold.set('0x10');
+    component.submitEdit();
+
+    expect(component.retriesError()).not.toBe('');
+    expect(component.thresholdError()).not.toBe('');
+  });
+
   it('keeps unsaved edits when the same challenge is reloaded', async () => {
     component.startEdit();
     await fixture.whenStable();

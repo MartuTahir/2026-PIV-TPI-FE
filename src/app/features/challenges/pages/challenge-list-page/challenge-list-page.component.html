@@ -55,7 +55,7 @@
       [checked]="activeFilters().mandatoryOnly"
       (checkedChange)="updateFilters({ mandatoryOnly: $event })"
     />
-    @if (activeFilterCount() > 0) {
+    @if (hasActiveFilters()) {
       <generic-button class="reset-filters" variant="link" size="sm" (click)="resetFilters()">
         {{ 'teacherCatalog.reset' | t }} ({{ activeFilterCount() }})
       </generic-button>

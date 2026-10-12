@@ -133,22 +133,18 @@ export class ChallengeSidePanelComponent {
 
   readonly retriesError = computed(() => {
     if (!this.submitted()) return '';
-    const value = Number(this.retries().trim());
-    return this.retries().trim() === '' || !Number.isInteger(value) || value < 0
-      ? this.i18n.t('challengeForm.validation.retriesInvalid')
-      : '';
+    return isWholeNumber(this.retries())
+      ? ''
+      : this.i18n.t('challengeForm.validation.retriesInvalid');
   });
 
   readonly thresholdError = computed(() => {
     if (!this.submitted()) return '';
-    const value = Number(this.approvalThreshold().trim());
     const maximum = this.maxScore();
-    return this.approvalThreshold().trim() === '' ||
-      !Number.isInteger(value) ||
-      value < 0 ||
-      value > maximum
-      ? this.i18n.t('challengeForm.validation.thresholdInvalid', { maximum })
-      : '';
+    return isWholeNumber(this.approvalThreshold()) &&
+      Number(this.approvalThreshold().trim()) <= maximum
+      ? ''
+      : this.i18n.t('challengeForm.validation.thresholdInvalid', { maximum });
   });
 
   /** Only the id, so a reload that returns a new object for the same challenge keeps unsaved edits. */
@@ -259,4 +255,9 @@ export class ChallengeSidePanelComponent {
       this.i18n.lang(),
     );
   }
+}
+
+/** Plain digits only: `Number()` alone would accept `1e1`, `0x10` or `1.0`. */
+function isWholeNumber(value: string): boolean {
+  return /^\d+$/.test(value.trim());
 }

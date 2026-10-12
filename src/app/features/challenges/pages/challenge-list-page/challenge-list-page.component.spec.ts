@@ -330,6 +330,14 @@ describe('ChallengeListPageComponent', () => {
     expect(page.hasActiveFilters()).toBe(true);
   });
 
+  it('counts the search and the status in the reset button, since reset clears them too', () => {
+    page.updateFilters({ search: 'algo' });
+    page.setStatus('DRAFT');
+    page.setType('PRACTICAL');
+
+    expect(page.activeFilterCount()).toBe(3);
+  });
+
   it('ignores invalid statuses and out-of-range pages', () => {
     const before = readFilters();
     page.setStatus('UNSUPPORTED');
