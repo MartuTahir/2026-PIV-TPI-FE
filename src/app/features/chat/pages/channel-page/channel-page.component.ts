@@ -27,6 +27,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ChatChannelStateService } from '../../data-access/chat-channel-state.service';
 import { ConnectionStatus } from '../../data-access/chat-connection.models';
+import { ChatPeopleDirectory } from '../../data-access/chat-people-directory';
 import { conversationKindLabel, LocalChatMessage } from '../../data-access/chat.models';
 import { ChatService } from '../../data-access/chat.service';
 import { ConnectionStatusBannerComponent } from '../../ui/connection-status-banner/connection-status-banner.component';
@@ -254,14 +255,21 @@ import {
   `,
   styles: `
     :host {
-      display: block;
-      padding: 1.5rem;
+      display: flex;
+      flex: 1 1 auto;
+      flex-direction: column;
+      width: 100%;
+      min-height: 100%;
+      padding: 0.75rem 1rem 1rem;
     }
 
     .thread {
-      display: grid;
-      gap: 1rem;
-      max-width: 48rem;
+      display: flex;
+      flex: 1 1 auto;
+      flex-direction: column;
+      gap: 0.75rem;
+      width: 100%;
+      min-height: calc(100vh - 8rem);
     }
 
     .thread__header {
@@ -365,6 +373,7 @@ export class ChannelPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
   private readonly route = inject(ActivatedRoute, { optional: true });
+  private readonly people = inject(ChatPeopleDirectory);
 
   readonly channelId = input<string | undefined>(
     this.route?.snapshot.paramMap.get('channelId') ?? undefined,
@@ -402,6 +411,11 @@ export class ChannelPageComponent {
   readonly roomName = computed<string>(() => {
     const conversation = this.accessResource.value();
     if (conversation) {
+      const self = this.auth.currentUser()?.id;
+      const peerId = conversation.memberIds.find(id => id !== self);
+      const name = peerId ? this.people.nameOf(peerId) : null;
+      if (name) return name;
+      if (conversation.kind === 'GROUP') return 'Sala grupal';
       return conversationKindLabel(conversation.kind);
     }
     const id = this.channelId();
@@ -434,7 +448,8 @@ export class ChannelPageComponent {
     return list.map(m => {
       let displayText = m.text;
       if (m.status === 'BLOCKED') {
-        displayText = m.displayMessage ?? this.i18n.t('chat.channel.blockedNotice');
+        displayText =
+          'Tu mensaje no fue enviado porque incumple las normas. Si creés que fue un error, solicitá una apelación.';
       } else if (m.status === 'SENDING') {
         displayText = `${m.text} (${this.i18n.t('chat.channel.statusSending')})`;
       }

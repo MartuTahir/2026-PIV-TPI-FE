@@ -34,11 +34,12 @@ const SECTION_NAMES = [
   'Funciones',
   'Estructuras de datos',
   'Concurrencia y Redes',
+  'Aldea y Filosofía Zen',
 ];
-const THRESHOLDS = [0, 500, 1200, 2000, 3200];
+const THRESHOLDS = [0, 500, 1200, 2000, 3200, 4500];
 // Same visual result the name/order heuristic in section-map.ts already gave.
-// The 5th section uses the Space biome (planet nodes + spaceship as avatar in the 3D world).
-const SECTION_BIOMES: Biome[] = ['Desert', 'Forest', 'Cyberpunk', 'Snow', 'Space'];
+// The 5th section uses Space and the 6th section uses Japan (pagodas, torii gates, red plum trees).
+const SECTION_BIOMES: Biome[] = ['Desert', 'Forest', 'Cyberpunk', 'Snow', 'Space', 'Japan'];
 
 interface Row {
   name: string;

@@ -62,6 +62,7 @@ import { insideAny, standSpot, type GroundPoint } from '../domain/world-gen/stan
 import { buildNeonOutlines } from './cyberpunk-neon';
 import { buildSkyline, driftClouds } from './cyberpunk-skyline';
 import { CYBER_NEON, cyberFitOf } from '../domain/world-gen/cyberpunk-kit';
+import { JAPAN_KIT, isJapanProp, japanFitOf } from '../domain/world-gen/japan-kit';
 import { buildIconObject } from '../ui/icon-3d/icon-3d-geometries';
 
 interface VolcanoState {
@@ -328,6 +329,7 @@ const CEMETERY_LIGHT_INTENSITY = 2.2;
 const MIST_COUNT = 16;
 const MIST_OPACITY = 0.2;
 const WISP_COUNT = 36;
+
 // Planets floating around the board (ambience only: no collision, not part of the seed).
 const SPACE_PLANETS = [
   { model: `${SPACE}/planet_5.glb`, angle: 0.6, y: 6.5, scale: 1.1, spin: 0.08 },
@@ -441,6 +443,7 @@ const BIOME_STYLE: Record<
   snow: { sky: 0xdcecf5, hemiGround: 0xb9c8d4, sand: 0xeef3f6, road: 0x6b7280, water: 0xa8cdea },
   lava: { sky: 0x2b0f0a, hemiGround: 0x7a2d12, sand: 0x2e2a28, road: 0x5a514d, water: 0xff5a1a },
   space: { sky: 0x0b1026, hemiGround: 0x3a3f4b, sand: 0xb8b8c0, road: 0x5c5f6b, water: 0x24124a },
+  japan: { sky: 0xffeef2, hemiGround: 0x7fa382, sand: 0xded7c8, road: 0x69584b, water: 0x2a9d8f },
   // Ruined city: muddy olive ground, light cracked-concrete trail and grass field instead of water.
   zombie: { sky: 0x5b6b4f, hemiGround: 0x4a5240, sand: 0x5d634f, road: 0x959380, water: 0x6e8560 },
   // Night graveyard: withered grass, dark earth path and murky water
@@ -625,6 +628,14 @@ export class World3dService {
   private planets: { g: THREE.Group; baseY: number; spin: number; phase: number }[] = [];
   private effectsOn = true;
   private biome: Biome = 'meadow';
+  private japanCityGroup: THREE.Group | null = null;
+  private japanApartmentGroup: THREE.Group | null = null;
+  private apartmentBuildPromise: Promise<void> | null = null;
+  private inStore = false;
+  private islandRadius = 28;
+  /** Centro of the island: aligns the Japan apartment with the skyline instead of the origin. */
+  private islandCenterX = 0;
+  private islandCenterZ = 0;
   private clickCleanups: (() => void)[] = [];
   private grow: { o: THREE.Object3D; base: THREE.Vector3; t0: number }[] = [];
   private booted = false;
@@ -1382,6 +1393,7 @@ export class World3dService {
     for (const m of this.neonGlow) m.visible = on;
     for (const c of this.skylineClouds) c.visible = on;
     for (const p of this.volcanoSmoke) p.s.visible = on;
+    this.applyJapanVisibility();
     for (const v of this.volcanoes) v.light.visible = on;
     for (const b of this.lavaBombs) {
       if (!on) b.mesh.visible = false;
@@ -1463,6 +1475,7 @@ export class World3dService {
       this.biome === 'desert' ||
       this.biome === 'snow' ||
       this.biome === 'lava' ||
+      this.biome === 'japan' ||
       this.biome === 'zombie' ||
       this.biome === 'cemetery'
     ) {
@@ -2104,6 +2117,7 @@ export class World3dService {
     this.layout = layout;
     this.callbacks = callbacks;
     this.isDestroyed = false;
+    this.resetJapanState();
     this.currentTheme = initialTheme;
     this.biome = layout.biome ?? 'meadow';
     this.reducedMotion = prefersReducedMotion();
@@ -2160,13 +2174,14 @@ export class World3dService {
       tex.mapping = THREE.EquirectangularReflectionMapping;
       tex.colorSpace = THREE.SRGBColorSpace;
       this.tabletopBg = tex;
-      // In space, zombie, cyberpunk and pirate the sky is the background: the store image
-      // arrives later and must not cover it
+      // In space, zombie, cyberpunk, pirate and japan the sky or room model is the background:
+      // the store image arrives later and must not cover it
       if (
         this.currentTheme === 'tabletop' &&
         this.biome !== 'space' &&
         this.biome !== 'zombie' &&
         this.biome !== 'cyberpunk' &&
+        this.biome !== 'japan' &&
         this.biome !== 'pirate'
       )
         this.scene.background = tex;
@@ -2181,6 +2196,7 @@ export class World3dService {
         this.biome !== 'space' &&
         this.biome !== 'zombie' &&
         this.biome !== 'cyberpunk' &&
+        this.biome !== 'japan' &&
         this.biome !== 'pirate'
       )
         this.scene.background = tex;
@@ -2258,7 +2274,15 @@ export class World3dService {
     const cyber = this.biome === 'cyberpunk';
     const pirate = this.biome === 'pirate';
     const tinted =
-      this.biome === 'desert' || snow || lava || space || zombie || cemetery || cyber || pirate;
+      this.biome === 'desert' ||
+      snow ||
+      lava ||
+      space ||
+      zombie ||
+      cemetery ||
+      cyber ||
+      pirate ||
+      this.biome === 'japan';
     const style = BIOME_STYLE[this.biome];
 
     for (const t of layout.tiles) {
@@ -2313,6 +2337,7 @@ export class World3dService {
       if (p.s) m.scale.setScalar(p.s);
       if (isSpaceProp(p.model)) this.normalizeSpaceProp(m, p.model);
       this.fitCyber(m, p.model);
+      if (isJapanProp(p.model)) this.normalizeJapanProp(m, p.model);
       if (snow) this.snowcap(m);
       if (zombie) {
         // Dead skyline: city blocks wear faded paint; backdrop mountains get soot, not snow
@@ -2406,6 +2431,7 @@ export class World3dService {
       m.rotation.y = rot;
       if (scale !== 1) m.scale.setScalar(scale);
       this.fitCyber(m, model);
+      if (isJapanProp(model)) this.normalizeJapanProp(m, model);
       shadowed(m);
       this.scene.add(m);
       this.colliders.push({ x, z, r: rad });
@@ -2440,6 +2466,7 @@ export class World3dService {
       // units, so the building's normalization scales them along
       await this.addParts(g, m.parts ?? []);
       if (isSpaceProp(m.model)) this.normalizeSpaceProp(g, m.model);
+      if (isJapanProp(m.model)) this.normalizeJapanProp(g, m.model);
       g.position.x = x;
       g.position.z = z;
       g.rotation.y = m.rotY;
@@ -2484,6 +2511,7 @@ export class World3dService {
       if (layout.annexesByNpc) {
         const prop = await this.assets.load(x.model);
         if (isSpaceProp(x.model)) this.normalizeSpaceProp(prop, x.model);
+        if (isJapanProp(x.model)) this.normalizeJapanProp(prop, x.model);
         prop.position.x += px;
         prop.position.z += pz;
         prop.rotation.y = x.rotY;
@@ -2493,6 +2521,7 @@ export class World3dService {
         continue;
       }
       const g = await this.loadModel(x.model);
+      if (isJapanProp(x.model)) this.normalizeJapanProp(g, x.model);
       g.position.set(px, 0, pz);
       g.rotation.y = x.rotY;
       this.fitCyber(g, x.model);
@@ -2544,6 +2573,8 @@ export class World3dService {
         g.position.y += (CEMETERY_LIFT[d.model] ?? 0) * g.scale.x;
         const flame = CEMETERY_FLAME_HEIGHT[d.model];
         if (flame !== undefined) flames.push(new THREE.Vector3(x, flame * g.scale.x, z));
+      } else if (isJapanProp(d.model)) {
+        this.normalizeJapanProp(g, d.model);
       } else if (isPirateProp(d.model)) {
         g.scale.multiplyScalar(PIRATE_SCALE[d.model] ?? PIRATE_DEFAULT_SCALE);
         g.position.y += PIRATE_SINK[d.model] ?? 0;
@@ -2568,13 +2599,16 @@ export class World3dService {
     // patrolling next to its stretch and fogged with it
     for (const spot of layout.npcs) {
       const { kind, tint, size } = spot.character;
+      // The marker model is the one that asks for the avatar-built librarian; any other model
+      // (the Japan panda is an adventurer with its own glTF) is loaded like a kit character
       const [model, clips] =
         this.biome === 'pirate' && spot.role === 'librarian'
           ? await this.buildPirateCaptain()
-          : kind === 'adventurer' || spot.model === ADVENTURER_NPC_MODEL
+          : spot.model === ADVENTURER_NPC_MODEL
             ? await this.buildLibrarian()
             : await Promise.all([this.assets.load(spot.model), this.assets.loadClips(spot.model)]);
-      if (kind !== 'adventurer') model.scale.setScalar(NPC_SCALE[kind] * (size ?? 1));
+      const baseScale = this.npcBaseScale(kind, spot.model);
+      if (baseScale !== undefined) model.scale.setScalar(baseScale * (size ?? 1));
       if (tint !== undefined) this.tintNpc(model, tint);
       shadowed(model);
       const [ax, az] = this.ax(spot.q, spot.r);
@@ -2641,6 +2675,17 @@ export class World3dService {
       this.startStarfield(cx, cz, radius);
       this.startSpaceSky();
       await this.addPlanets(cx, cz, radius);
+    }
+
+    // Japan: distant city skylines framing the horizon
+    if (this.biome === 'japan') {
+      const pts = layout.tiles.map(t => this.ax(t.q, t.r));
+      const cx = pts.reduce((n, [x]) => n + x, 0) / pts.length;
+      const cz = pts.reduce((n, [, z]) => n + z, 0) / pts.length;
+      const radius = Math.max(...pts.map(([x, z]) => Math.hypot(x - cx, z - cz)));
+      this.islandCenterX = cx;
+      this.islandCenterZ = cz;
+      await this.addDistantCities(cx, cz, radius);
     }
 
     // Meadow fauna: little fish jumping in the water and a flock of birds
@@ -2732,6 +2777,7 @@ export class World3dService {
   applyTheme(theme: EnvironmentTheme): void {
     this.currentTheme = theme;
     const islandRadius = (this.layout?.boundR ?? 14) * this.sx;
+    this.islandRadius = islandRadius;
 
     // 1. Remove and dispose of the previous environment
     if (this.environmentGroup) {
@@ -2791,12 +2837,14 @@ export class World3dService {
       this.environmentGroup = TabletopBuilder.buildTabletopEnvironment(islandRadius);
       this.scene.add(this.environmentGroup);
 
-      if (this.tabletopBg) {
-        this.scene.background = this.tabletopBg;
+      if (this.biome === 'japan') {
+        // Bright pink sky instead of the store image and the table's dark fog
+        this.scene.background = new THREE.Color(BIOME_STYLE.japan.sky);
+        this.scene.fog = new THREE.Fog(BIOME_STYLE.japan.sky, 50, 140);
       } else {
-        this.scene.background = new THREE.Color(0x231610);
+        this.scene.background = this.tabletopBg ?? new THREE.Color(0x231610);
+        this.scene.fog = new THREE.Fog(0x231610, 50, 130);
       }
-      this.scene.fog = new THREE.Fog(0x231610, 50, 130);
 
       if (this.hemiLight) {
         this.hemiLight.color.setHex(0xfff1e0);
@@ -3450,6 +3498,7 @@ export class World3dService {
       const marketId = bestMarket?.moduleId ?? null;
       if (marketId !== this.lastNearMarketId) {
         this.lastNearMarketId = marketId;
+        void this.setInStore(bestMarket !== null);
         this.ngZone.run(() => this.callbacks?.onNearMarket(bestMarket));
       }
 
@@ -3858,6 +3907,189 @@ export class World3dService {
     // The kit's rocks are Mars-brown: moon rock is gray (big ring rocks a shade darker)
     if (model.includes('/rock_large_')) this.sand(g, 0x7c7f8a, true);
     else if (model.includes('/rock_')) this.sand(g, 0x9a9ca6, true);
+  }
+
+  /**
+   * Takes a group of cloned kit models out of the scene. Clones share their geometry (and the
+   * materials they did not tint) with the asset cache, which frees those itself, so only the
+   * materials this service cloned (`userData.ownedByWorld`) are disposed here.
+   */
+  private disposeGroup(group: THREE.Group | null): void {
+    if (!group) return;
+    this.scene.remove(group);
+    const owned = new Set<THREE.Material>();
+    group.traverse(obj => {
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const m of mats) {
+        if (m?.userData['ownedByWorld']) owned.add(m);
+      }
+    });
+    owned.forEach(m => m.dispose());
+  }
+
+  /**
+   * Outside the store the skyline frames the horizon; inside, the apartment does. Both are
+   * ambience, so the X key (effects off) hides them.
+   */
+  private applyJapanVisibility(): void {
+    if (this.japanCityGroup) this.japanCityGroup.visible = this.effectsOn && !this.inStore;
+    if (this.japanApartmentGroup) this.japanApartmentGroup.visible = this.effectsOn && this.inStore;
+  }
+
+  /** Scale a character's model is fitted to (`undefined`: the rig is already at its own size). */
+  private npcBaseScale(kind: NpcKind, model: string): number | undefined {
+    if (isJapanProp(model)) return japanFitOf(model).s;
+    return kind === 'adventurer' ? undefined : NPC_SCALE[kind];
+  }
+
+  /**
+   * Back to "outside the store, no Japan scenery": the skyline and the apartment of a previous
+   * world must not leak into the next one, and a build still in flight finds `inStore` off.
+   */
+  private resetJapanState(): void {
+    this.disposeGroup(this.japanCityGroup);
+    this.japanCityGroup = null;
+    this.disposeGroup(this.japanApartmentGroup);
+    this.japanApartmentGroup = null;
+    this.apartmentBuildPromise = null;
+    this.inStore = false;
+    this.lastNearMarketId = null;
+  }
+
+  /** Brings a Japan kit model to the hexagon pack's scale (on top of the layout's own `s`). */
+  private normalizeJapanProp(g: THREE.Group, model: string): void {
+    const fit = japanFitOf(model);
+    if (fit.childOffset) {
+      for (const c of g.children) {
+        c.position.x += fit.childOffset.x;
+        c.position.z += fit.childOffset.z;
+      }
+    }
+    g.scale.multiplyScalar(fit.s);
+    g.position.y += fit.lift * g.scale.x;
+  }
+
+  /**
+   * Distant city skyline for Japan biome: repeats city_distant.glb in an outer ring
+   * (radius 60-80) forming an urban skyline silhouette in the far distance.
+   */
+  private async addDistantCities(cx: number, cz: number, islandR: number): Promise<void> {
+    this.disposeGroup(this.japanCityGroup);
+    this.japanCityGroup = null;
+
+    // The skyline is scenery: a model that fails to load or parse must not take the world down
+    try {
+      await this.buildDistantCities(cx, cz, islandR);
+    } catch (err) {
+      this.logger.error('Failed to build the Japan distant cities', err);
+    }
+  }
+
+  private async buildDistantCities(cx: number, cz: number, islandR: number): Promise<void> {
+    const cityBase = await this.assets.load(JAPAN_KIT.cityDistant);
+    if (this.isDestroyed || this.biome !== 'japan') return;
+
+    const group = new THREE.Group();
+    // One tinted copy per source material, shared by all the clusters
+    const tinted = new Map<THREE.Material, THREE.Material>();
+    const tintOf = (src: THREE.Material): THREE.Material => {
+      let mat = tinted.get(src);
+      if (!mat) {
+        mat = src.clone();
+        // Soft aerial perspective tinting matching Japan sky
+        (mat as THREE.MeshStandardMaterial).color?.lerp(new THREE.Color(0xd8b4fe), 0.25);
+        mat.userData['ownedByWorld'] = true;
+        tinted.set(src, mat);
+      }
+      return mat;
+    };
+
+    // Place 24 city clusters in two concentric rings around the island
+    const count = 24;
+    const baseRadius = Math.max(55, islandR + 32);
+
+    for (let i = 0; i < count; i++) {
+      const angle = (i / count) * Math.PI * 2 + (i % 3) * 0.08;
+      const ringOffset = (i % 2 === 0 ? 0 : 12) + Math.sin(i * 3.7) * 4;
+      const dist = baseRadius + ringOffset;
+      const x = cx + Math.cos(angle) * dist;
+      const z = cz + Math.sin(angle) * dist;
+
+      const cluster = cityBase.clone();
+      cluster.position.set(x, -0.6, z);
+      cluster.scale.setScalar(0.75 + (i % 3) * 0.2);
+      cluster.rotation.y = angle + Math.PI + (i % 4) * 0.25;
+
+      cluster.traverse(o => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        m.material = Array.isArray(m.material) ? m.material.map(tintOf) : tintOf(m.material);
+      });
+
+      group.add(cluster);
+    }
+
+    if (this.isDestroyed || this.biome !== 'japan') {
+      this.disposeGroup(group);
+      return;
+    }
+
+    this.japanCityGroup = group;
+    this.scene.add(group);
+    this.applyJapanVisibility();
+  }
+
+  /**
+   * Japan apartment store interior: activated only when entering the store / market.
+   * Places apartment.glb as a subtle surrounding architectural backdrop.
+   */
+  public async setInStore(inStore: boolean): Promise<void> {
+    if (this.inStore === inStore) return;
+    const previous = this.inStore;
+    this.inStore = inStore;
+    if (this.biome !== 'japan') return;
+
+    if (inStore) {
+      if (!this.japanApartmentGroup) {
+        this.apartmentBuildPromise ??= this.buildJapanApartmentEnvironment(this.islandRadius);
+        try {
+          await this.apartmentBuildPromise;
+        } catch (err) {
+          this.logger.error('Failed to build the Japan apartment', err);
+          // Back to outside; the next entry into a market tries again (the in-flight promise is
+          // cleared), so a failing asset is not re-requested on every frame while the player stays
+          if (this.inStore === inStore) this.inStore = previous;
+          return;
+        }
+      }
+    }
+    this.applyJapanVisibility();
+  }
+
+  private async buildJapanApartmentEnvironment(islandRadius: number): Promise<void> {
+    if (this.japanApartmentGroup) {
+      this.disposeGroup(this.japanApartmentGroup);
+      this.japanApartmentGroup = null;
+    }
+    try {
+      // `load` already hands back a clone of the cached model
+      const apt = await this.assets.load(JAPAN_KIT.apartment);
+      if (this.isDestroyed || !this.inStore || this.biome !== 'japan') return;
+
+      const group = new THREE.Group();
+      const scale = Math.max(0.18, (islandRadius / 15) * 0.18);
+      apt.scale.setScalar(scale);
+      apt.position.set(this.islandCenterX, -1.02, this.islandCenterZ);
+      group.add(apt);
+
+      this.japanApartmentGroup = group;
+      this.scene.add(group);
+      this.applyJapanVisibility();
+    } finally {
+      this.apartmentBuildPromise = null;
+    }
   }
 
   /** Starfield (space only): points over the island; the loop twinkles and turns it on its center. */
@@ -5313,6 +5545,7 @@ export class World3dService {
     this.arcadeBg?.dispose();
     this.arcadeBg = null;
     this.environmentGroup = null;
+    this.resetJapanState();
     this.stopOcean();
     this.assets.dispose();
     this.renderer?.dispose();

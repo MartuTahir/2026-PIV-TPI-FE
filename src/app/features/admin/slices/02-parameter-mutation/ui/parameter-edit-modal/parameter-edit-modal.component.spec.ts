@@ -630,7 +630,40 @@ describe('ParameterEditModalComponent', () => {
       );
       expect(deleteButtons.length).toBe(10);
       deleteButtons.forEach(btn => expect(btn.disabled).toBe(true));
-      expect(host.textContent).toContain('La curva debe tener al menos 10 niveles.');
+      expect(host.textContent).toContain('La curva debe tener exactamente 10 niveles.');
+    });
+
+    it('disables adding a level once the level curve has 10 levels', () => {
+      const tenLevels: Record<string, number> = {};
+      for (let i = 1; i <= 10; i++) {
+        tenLevels[`level_${i}`] = i * 1000;
+      }
+      openParameter({ key: 'PAR-09', value: tenLevels, version: 1 });
+
+      expect(buttonWithText('Agregar opción').disabled).toBe(true);
+    });
+
+    it('keeps adding levels until the curve reaches 10', () => {
+      const nineLevels: Record<string, number> = {};
+      for (let i = 1; i <= 9; i++) {
+        nineLevels[`level_${i}`] = i * 1000;
+      }
+      openParameter({ key: 'PAR-09', value: nineLevels, version: 1 });
+
+      expect(buttonWithText('Agregar opción').disabled).toBe(false);
+      addOption();
+      expect(buttonWithText('Agregar opción').disabled).toBe(true);
+    });
+
+    it('does not enable save while a stored curve has more than 10 levels', () => {
+      const elevenLevels: Record<string, number> = {};
+      for (let i = 1; i <= 11; i++) {
+        elevenLevels[`level_${i}`] = i * 1000;
+      }
+      openParameter({ key: 'PAR-09', value: elevenLevels, version: 1 });
+
+      typeInto(reasonField(), validReason);
+      expect(buttonWithText('Guardar cambio').disabled).toBe(true);
     });
 
     it('enables deletion when the level curve has 11 or more levels', () => {
