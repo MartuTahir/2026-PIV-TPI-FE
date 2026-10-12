@@ -4,44 +4,83 @@
 
 .score-section {
   display: grid;
-  grid-template-columns: minmax(10rem, auto) minmax(12rem, 1fr) auto;
+  grid-template-columns: minmax(12rem, auto) minmax(10rem, 1fr) auto;
   gap: 1rem;
   align-items: center;
-  padding: 1.25rem;
+  padding: 0.45rem 1rem;
   border: 1px solid var(--tpi-border);
-  border-radius: var(--tpi-radius-lg);
+  border-radius: var(--tpi-radius-md);
   background: var(--tpi-surface);
 }
 
 .score-copy {
   display: flex;
-  gap: 1rem;
-  align-items: baseline;
+  gap: 0.75rem;
+  align-items: center;
 }
 
 .score-copy h2 {
-  margin: 0 0 0.35rem;
-  font-size: 1.15rem;
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--tpi-text-secondary);
 }
 
-.score-copy strong {
+.score-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  line-height: 1;
+}
+
+.score-total,
+.score-full {
   color: var(--tpi-primary);
-  font-size: 1.2rem;
+  font-size: 1.15rem;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  line-height: 1;
+}
+
+.score-slash {
+  color: var(--tpi-text-secondary);
+  font-weight: 700;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.scale-picker {
+  display: inline-flex;
+  align-items: center;
+}
+
+.scale-select {
+  padding: 0.2rem 0.5rem;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--tpi-radius-sm);
+  background: var(--tpi-bg);
+  color: var(--tpi-text);
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: border-color 150ms ease;
+}
+
+.scale-select:hover {
+  border-color: var(--tpi-primary);
+}
+
+.scale-select:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 1px;
 }
 
 .score-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
-}
-
-.score-status {
-  grid-column: 1 / -1;
-  margin: 0;
-  color: var(--tpi-text-secondary);
-  font-size: 0.875rem;
 }
 
 .score-section generic-callout {
@@ -53,7 +92,6 @@
     grid-template-columns: 1fr;
   }
 
-  .score-status,
   .score-section generic-callout {
     grid-column: auto;
   }

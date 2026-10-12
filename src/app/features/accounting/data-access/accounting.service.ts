@@ -34,7 +34,10 @@ export class AccountingService {
 
   /** Balances of the current user across all of their courses. */
   readonly userAccounting = resource<UserAccounting, string | undefined>({
-    params: () => this.auth.currentUser()?.id,
+    params: () => {
+      const user = this.auth.currentUser();
+      return user && (user.role ?? '').toLowerCase() === 'student' ? user.id : undefined;
+    },
     loader: ({ params }) => this.loadUserAccounting(params),
   });
 

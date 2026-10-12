@@ -1,6 +1,6 @@
 <div class="bank-item-main">
   <div>
-    <h3>{{ statement() }}</h3>
+    <h3>{{ statement() | statementText }}</h3>
     <div class="question-meta">
       <generic-badge tone="primary" appearance="outline" size="sm">
         {{ typeLabel() }}

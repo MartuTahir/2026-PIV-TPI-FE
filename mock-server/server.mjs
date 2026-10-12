@@ -116,6 +116,23 @@ const app = express();
 app.use(express.json());
 app.use(cookieParser());
 
+// Users requests skip the front's case conversion (SKIP_CASE_CONVERSION, like the real
+// camelCase users service), others don't. Accept both: bodies in as snake_case, out as camelCase.
+const toSnake = key => key.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`);
+const toCamel = key => key.replace(/_([a-z0-9])/g, (_, letter) => letter.toUpperCase());
+const deepKeys = (value, rename) =>
+  Array.isArray(value)
+    ? value.map(item => deepKeys(item, rename))
+    : value && typeof value === 'object'
+      ? Object.fromEntries(Object.entries(value).map(([k, v]) => [rename(k), deepKeys(v, rename)]))
+      : value;
+app.use((req, res, next) => {
+  if (req.body && typeof req.body === 'object') req.body = deepKeys(req.body, toSnake);
+  const json = res.json.bind(res);
+  res.json = body => json(deepKeys(body, toCamel));
+  next();
+});
+
 // --- Auth: login -> 2FA -> session -------------------------------------
 
 app.post('/api/users/public/auth/login', (req, res) => {

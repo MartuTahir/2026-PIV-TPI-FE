@@ -42,9 +42,9 @@
   display: grid;
 
   /* max-content keeps the toggle at its natural width instead of squeezing its label out. */
-  grid-template-columns: minmax(0, 1fr) max-content max-content;
+  grid-template-columns: minmax(0, 1fr) max-content;
   gap: 0.75rem;
-  align-items: center;
+  align-items: end;
   width: 100%;
 }
 
@@ -95,6 +95,52 @@
   margin: 0;
 }
 
+.catalog-layout {
+  display: flex;
+  align-items: stretch;
+  gap: 1.25rem;
+  width: 100%;
+}
+
+.table-area {
+  flex: 1 1 0;
+  align-self: flex-start;
+  min-width: 0;
+  transition: all 0.25s ease-out;
+}
+
+/* Tints the row whose challenge is open in the side panel. */
+.table-area ::ng-deep tr:has(.is-selected) > td {
+  background: color-mix(in srgb, var(--tpi-primary) 10%, transparent);
+}
+
+.side-panel-area {
+  position: relative;
+  flex: 0 0 440px;
+  width: 440px;
+  max-width: 100%;
+  height: var(--table-height, auto);
+  min-height: 20rem;
+  animation: panel-slide-in 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.side-panel-area > * {
+  position: absolute;
+  inset: 0;
+}
+
+@keyframes panel-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
 .pagination {
   position: fixed;
   inset-block-end: 0;
@@ -117,8 +163,21 @@
   gap: 1rem;
 }
 
-.loading-cards {
-  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+@media (width <= 1024px) {
+  .catalog-layout {
+    flex-direction: column;
+  }
+
+  .side-panel-area {
+    flex: 1 1 auto;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+  }
+
+  .side-panel-area > * {
+    position: static;
+  }
 }
 
 @media (width <= 80rem) {
@@ -150,9 +209,5 @@
 
   .reset-filters {
     justify-self: end;
-  }
-
-  .result-count {
-    flex-basis: 100%;
   }
 }

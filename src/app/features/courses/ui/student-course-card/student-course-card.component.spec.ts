@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { StudentCourse } from '../../data-access/student-courses.models';
@@ -13,6 +14,7 @@ describe('StudentCourseCardComponent', () => {
     name: 'Metodología de Sistemas II',
     period: '1/3/2026 – 30/6/2026',
     active: true,
+    status: 'ACTIVE',
   };
 
   function element(): HTMLElement {
@@ -22,7 +24,7 @@ describe('StudentCourseCardComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [StudentCourseCardComponent],
-      providers: [{ provide: ExternalGroupsService, useValue: quietGroups() }],
+      providers: [provideRouter([]), { provide: ExternalGroupsService, useValue: quietGroups() }],
     }).compileComponents();
     fixture = TestBed.createComponent(StudentCourseCardComponent);
     fixture.componentRef.setInput('course', course);
@@ -31,9 +33,9 @@ describe('StudentCourseCardComponent', () => {
   });
 
   it('renders the grid card by default without invented gamified data', () => {
-    expect(element().querySelector('app-course-card')).not.toBeNull();
+    expect(element().querySelector('.grid-card')).not.toBeNull();
     expect(element().textContent).toContain('Metodología de Sistemas II');
-    expect(element().textContent).not.toContain('1/3/2026');
+    expect(element().textContent).toContain('1/3/2026 – 30/6/2026');
     expect(element().textContent).toContain('Continuar cursada');
     expect(element().querySelector('generic-progress')).toBeNull();
   });
@@ -43,7 +45,7 @@ describe('StudentCourseCardComponent', () => {
     fixture.detectChanges();
 
     expect(element().querySelector('.row-card')).not.toBeNull();
-    expect(element().querySelector('app-course-card')).toBeNull();
+    expect(element().querySelector('.grid-card')).toBeNull();
     expect(element().querySelector('[role="button"]')).toBeNull();
     expect(element().querySelectorAll('button').length).toBe(2);
   });
@@ -52,7 +54,7 @@ describe('StudentCourseCardComponent', () => {
     const opened: string[] = [];
     fixture.componentInstance.opened.subscribe(id => opened.push(id));
 
-    element().querySelector<HTMLElement>('.enter')!.click();
+    element().querySelector<HTMLElement>('.grid-foot generic-button[variant="primary"]')!.click();
 
     expect(opened).toEqual(['cohort-1']);
   });
@@ -63,9 +65,70 @@ describe('StudentCourseCardComponent', () => {
     const opened: string[] = [];
     fixture.componentInstance.opened.subscribe(id => opened.push(id));
 
-    element().querySelector<HTMLElement>('.row-action generic-button')!.click();
+    element().querySelector<HTMLElement>('.row-action generic-button[variant="primary"]')!.click();
 
     expect(opened).toEqual(['cohort-1']);
+  });
+
+  it('emits the cohort id when clicking chat from list and grid', () => {
+    const chats: string[] = [];
+    fixture.componentInstance.chatOpened.subscribe(id => chats.push(id));
+
+    element().querySelector<HTMLElement>('.grid-foot generic-button[variant="secondary"]')!.click();
+    expect(chats).toEqual(['cohort-1']);
+
+    fixture.componentRef.setInput('view', 'list');
+    fixture.detectChanges();
+
+    element()
+      .querySelector<HTMLElement>('.row-action generic-button[variant="secondary"]')!
+      .click();
+    expect(chats).toEqual(['cohort-1', 'cohort-1']);
+  });
+
+  it('renders gamification HUD, professors team, sections and description when available', () => {
+    const richCourse: StudentCourse = {
+      id: 'cohort-2',
+      name: 'Programación IV',
+      description: 'Materia avanzada de desarrollo',
+      period: '1/3/2026 – 30/6/2026',
+      active: true,
+      status: 'ACTIVE',
+      modality: 'VIRTUAL',
+      color: '#3b82f6',
+      stats: {
+        lives: 3,
+        maxLives: 5,
+        coins: 450,
+        level: 3,
+        currentXp: 120,
+        levelXp: 300,
+      },
+      professors: [{ name: 'Prof. Casamayor', role: 'Titular' }, { name: 'Prof. Almada' }],
+      tags: ['Angular', 'Spring Boot'],
+    };
+
+    fixture.componentRef.setInput('course', richCourse);
+    fixture.detectChanges();
+
+    expect(element().textContent).toContain('Materia avanzada de desarrollo');
+    expect(element().textContent).toContain('Virtual');
+    expect(element().querySelector('.gamification-hud')).not.toBeNull();
+    expect(element().textContent).toContain('3/5');
+    expect(element().textContent).toContain('450');
+    expect(element().textContent).toContain('Nivel 3');
+    expect(element().textContent).toContain('120/300 XP');
+
+    // Professors team (natural chips/pills, no raw table)
+    expect(element().querySelector('table')).toBeNull();
+    expect(element().textContent).toContain('Equipo docente');
+    expect(element().textContent).toContain('Prof. Casamayor');
+    expect(element().textContent).toContain('(Titular)');
+    expect(element().textContent).toContain('Prof. Almada');
+
+    // Tags
+    expect(element().textContent).toContain('#Angular');
+    expect(element().textContent).toContain('#Spring Boot');
   });
 });
 

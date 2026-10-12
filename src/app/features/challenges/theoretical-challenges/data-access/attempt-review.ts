@@ -1,0 +1,243 @@
+import { responseField } from '../ui/theory-question-answer/theory-question-answer.models';
+import {
+  CalculatedStudentPayload,
+  ClozePayloadView,
+  MatchingPayload,
+  MissingWordPayload,
+  MultipleChoicePayload,
+  formatCalculatedOption,
+  formatCalculatedValue,
+} from '../ui/theory-question-view/theory-question-view.models';
+
+import {
+  AttemptReview,
+  ReviewAnswerLine,
+  ReviewOutcome,
+  ReviewQuestion,
+} from './attempt-review.models';
+import { formatInScale, gradeScaleOf } from './grade-scale';
+import {
+  AttemptResult,
+  AttemptResultItem,
+  StudentContent,
+  StudentQuestion,
+} from './student-attempt.models';
+import { THEORY_ITEM_TYPE_LABELS, TheoryItemType } from './theory-bank.models';
+
+/** Translates a key of the i18n dictionary; the page hands it over, so this file stays pure. */
+export type ReviewTranslate = (key: string, params?: Record<string, string | number>) => string;
+
+const line = (text: string, label: string | null = null): ReviewAnswerLine => ({ label, text });
+
+/**
+ * Classifies what the student got in a question.
+ * @param item the points of the question in the result, if the result lists it
+ * @returns the outcome; a question without points yet is `pending`
+ */
+export const reviewOutcomeOf = (item: AttemptResultItem | undefined): ReviewOutcome => {
+  if (item?.pointsObtained == null) {
+    return 'pending';
+  }
+  if (item.pointsObtained < 0) {
+    return 'penalized';
+  }
+  if (item.pointsObtained === 0) {
+    return 'incorrect';
+  }
+  return item.pointsObtained >= item.pointsPossible ? 'correct' : 'partial';
+};
+
+const optionAt = (
+  options: readonly string[] | undefined,
+  index: unknown,
+  t: ReviewTranslate,
+): string =>
+  typeof index === 'number' && options?.[index] !== undefined
+    ? options[index]
+    : t('theoretical.attempt.review.noChoice');
+
+const matchingLines = (payload: MatchingPayload | null, response: unknown): ReviewAnswerLine[] => {
+  const pairs = responseField(response, 'pairs');
+  if (!Array.isArray(pairs)) {
+    return [];
+  }
+  const chosen = new Map<string, string>(
+    pairs.map(pair => [String(responseField(pair, 'left')), String(responseField(pair, 'right'))]),
+  );
+  const lefts = payload?.left ?? [...chosen.keys()];
+  return lefts.flatMap(left => {
+    const right = chosen.get(left);
+    return right === undefined ? [] : [line(right, left)];
+  });
+};
+
+/**
+ * Describes the response of one question (or of one blank of a CLOZE) as readable lines.
+ * It reads the keys the backend correctors read; a response in another shape reads as not answered.
+ * @param type     the question type, or the type of the CLOZE blank
+ * @param payload  the payload the student got
+ * @param response the saved response
+ * @param t        the translator
+ * @returns the lines, empty when there is nothing readable
+ */
+export const describeResponse = (
+  type: string,
+  payload: unknown,
+  response: unknown,
+  t: ReviewTranslate,
+): ReviewAnswerLine[] => {
+  if (response === undefined || response === null) {
+    return [];
+  }
+  switch (type) {
+    case 'MULTIPLE_CHOICE': {
+      const options = (payload as MultipleChoicePayload | null)?.options;
+      const many = responseField(response, 'selectedIndexes');
+      const indexes = Array.isArray(many) ? many : [responseField(response, 'selectedIndex')];
+      return indexes
+        .filter(index => typeof index === 'number')
+        .map(index => line(optionAt(options, index, t)));
+    }
+    case 'CALCULATED_MULTIPLE_CHOICE': {
+      const options = (payload as CalculatedStudentPayload | null)?.options;
+      const index = responseField(response, 'selectedIndex');
+      return typeof index === 'number' && options?.[index] !== undefined
+        ? [line(formatCalculatedOption(options[index]))]
+        : [];
+    }
+    case 'TRUE_FALSE': {
+      const value = responseField(response, 'value');
+      return typeof value === 'boolean'
+        ? [line(t(value ? 'theoretical.attempt.review.true' : 'theoretical.attempt.review.false'))]
+        : [];
+    }
+    case 'NUMERIC':
+    case 'CALCULATED':
+    case 'CALCULATED_SIMPLE': {
+      const value = responseField(response, 'value');
+      return typeof value === 'number' || (typeof value === 'string' && value !== '')
+        ? [line(formatCalculatedValue(Number(value)))]
+        : [];
+    }
+    case 'SHORT_ANSWER':
+    case 'OPEN_ANSWER': {
+      const answer = responseField(response, 'answer');
+      return typeof answer === 'string' && answer.trim() !== '' ? [line(answer)] : [];
+    }
+    case 'ORDERING': {
+      const order = responseField(response, 'order');
+      return Array.isArray(order)
+        ? order.map((item, index) => line(String(item), String(index + 1)))
+        : [];
+    }
+    case 'MATCHING':
+    case 'RANDOM_MATCHING':
+      return matchingLines(payload as MatchingPayload | null, response);
+    case 'MISSING_WORD': {
+      const gaps = (payload as MissingWordPayload | null)?.gaps ?? [];
+      const chosen = responseField(response, 'selectedIndexes');
+      return Array.isArray(chosen)
+        ? chosen.map((index, position) =>
+            line(
+              optionAt(gaps[position]?.options, index, t),
+              t('theoretical.attempt.review.gap', { number: position + 1 }),
+            ),
+          )
+        : [];
+    }
+    case 'CLOZE':
+      return clozeLines(payload as ClozePayloadView | null, response, t);
+    default:
+      return [];
+  }
+};
+
+/** A CLOZE answers blank by blank, each in the shape of its own subtype (HU40). */
+const clozeLines = (
+  payload: ClozePayloadView | null,
+  response: unknown,
+  t: ReviewTranslate,
+): ReviewAnswerLine[] => {
+  const blanks = responseField(response, 'blanks');
+  if (!Array.isArray(blanks)) {
+    return [];
+  }
+  return blanks
+    .map(blank => {
+      const index = Number(responseField(blank, 'index'));
+      const view = payload?.blanks?.[index];
+      const text = describeResponse(
+        view?.type ?? '',
+        view?.payload,
+        responseField(blank, 'response'),
+        t,
+      )
+        .map(each => each.text)
+        .join(', ');
+      return { index, text };
+    })
+    .filter(blank => blank.text !== '')
+    .sort((a, b) => a.index - b.index)
+    .map(blank =>
+      line(blank.text, t('theoretical.attempt.review.blank', { number: blank.index + 1 })),
+    );
+};
+
+const variablesOf = (question: StudentQuestion): ReviewQuestion['variables'] =>
+  Object.entries((question.payload as CalculatedStudentPayload | null)?.values ?? {}).map(
+    ([name, value]) => ({ name, text: formatCalculatedValue(value) }),
+  );
+
+/**
+ * Builds the review of a submitted attempt from what the backend gives the student: the
+ * questions with the saved answers (`student-view`) and the points per question (`result`).
+ * The backend does not send the correction key, so the review tells how each question went,
+ * never what the right answer was.
+ * @param view   the student view of the attempt
+ * @param result the result of the attempt
+ * @param t      the translator
+ * @returns the review, one row per question in the order the student saw them
+ */
+export const buildAttemptReview = (
+  view: StudentContent,
+  result: AttemptResult,
+  t: ReviewTranslate,
+): AttemptReview => {
+  const scale = gradeScaleOf(result.gradeScale ?? view.gradeScale);
+  const items = new Map(result.items.map(item => [item.itemVersionId, item]));
+  const answers = new Map(
+    (view.draft?.answers ?? []).map(answer => [answer.itemVersionId, answer.response]),
+  );
+  const questions = view.questions.map((question, index): ReviewQuestion => {
+    const item = items.get(question.itemVersionId);
+    const lines = describeResponse(
+      question.type,
+      question.payload,
+      answers.get(question.itemVersionId),
+      t,
+    );
+    return {
+      position: index + 1,
+      itemVersionId: question.itemVersionId,
+      statement: question.statement,
+      type: question.type,
+      typeLabel: THEORY_ITEM_TYPE_LABELS[question.type as TheoryItemType] ?? question.type,
+      variables: variablesOf(question),
+      answered: lines.length > 0,
+      lines,
+      outcome: reviewOutcomeOf(item),
+      pointsObtained:
+        item?.pointsObtained == null ? null : formatInScale(item.pointsObtained, scale),
+      pointsPossible: formatInScale(item?.pointsPossible ?? question.points, scale),
+    };
+  });
+  return {
+    attemptId: result.attemptId,
+    status: result.status,
+    submitted: result.submitted,
+    grade: result.status === 'GRADED' ? formatInScale(result.grade ?? 0, scale) : null,
+    scale,
+    correctCount: questions.filter(question => question.outcome === 'correct').length,
+    questions,
+  };
+};

@@ -1,74 +1,51 @@
 :host {
   display: block;
-  padding: 1.5rem;
-  max-width: 960px;
+  padding: 0 1.5rem;
+  max-width: 80rem;
   margin: 0 auto;
 }
 
+/* Same fixed frame as the quiz composition: the whole question fits the window. */
 .question-editor-container {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: 0.75rem;
+  height: calc(100vh - 7.5rem);
+  max-height: calc(100vh - 7.5rem);
+  box-sizing: border-box;
+  overflow: hidden;
 }
 
-/* Header */
+/* Header: a single line */
 .editor-header {
+  flex: none;
   display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 1.5rem;
+  align-items: center;
+  gap: 0.75rem;
+  padding-bottom: 0.75rem;
   border-bottom: 2px solid var(--tpi-border);
-  padding-bottom: 1.25rem;
-}
-
-.header-titles {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.breadcrumb-nav {
-  margin-bottom: 0.25rem;
 }
 
 .back-link {
   color: var(--accent-secondary);
-  font-size: 0.875rem;
+  font-size: 1.25rem;
+  line-height: 1;
   text-decoration: none;
-  font-weight: 500;
-  transition: opacity 0.2s ease;
 }
 
 .back-link:hover {
-  text-decoration: underline;
   opacity: 0.8;
 }
 
-.title-row {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  flex-wrap: wrap;
-}
-
 .page-title {
-  font-size: 1.75rem;
-  font-weight: 700;
   margin: 0;
+  font-size: 1.375rem;
+  font-weight: 700;
   color: var(--text-primary);
 }
 
-.version-badges {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-}
-
-.subtitle {
-  font-size: 0.9375rem;
-  color: var(--tpi-text-secondary);
-  margin: 0;
-  line-height: 1.4;
+.delete-action {
+  margin-left: auto;
 }
 
 /* Loading & Alerts */
@@ -78,65 +55,36 @@
   padding: 3rem;
 }
 
-.alert-container {
-  margin-bottom: 0.5rem;
-}
-
-/* Form Sections */
+/* Form: the two columns fill the space between the header and the actions */
 .editor-form {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: 2rem;
+  gap: 0.75rem;
+  min-height: 0;
 }
 
-.form-section {
-  border: 1px solid var(--tpi-border);
-  border-radius: 0.5rem;
-  padding: 1.5rem;
-  background: var(--tpi-surface);
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
+.editor-body {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
 }
 
-.section-legend {
-  font-weight: 600;
-  font-size: 1.125rem;
-  color: var(--accent-secondary);
-  padding: 0 0.5rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.section-desc {
-  font-size: 0.875rem;
-  color: var(--tpi-text-secondary);
-  margin: 0;
-}
-
-.form-row {
-  display: flex;
-  gap: 1.5rem;
-  flex-wrap: wrap;
-}
-
-.form-control-full {
-  flex: 1 1 100%;
-}
-
-.form-control-half {
-  flex: 1 1 calc(50% - 0.75rem);
-  min-width: 250px;
+@media (width <= 64rem) {
+  .editor-body {
+    overflow-y: auto;
+  }
 }
 
 /* Footer Actions */
 .form-actions-footer {
+  flex: none;
   display: flex;
   justify-content: flex-end;
   align-items: center;
   gap: 1rem;
   border-top: 2px solid var(--tpi-border);
-  padding-top: 1.5rem;
+  padding-top: 0.75rem;
 }
 
 /* Modal Content */
