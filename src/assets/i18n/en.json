@@ -82,6 +82,18 @@
       "confirm": "Delete challenge",
       "deleting": "Deleting...",
       "error": "Could not delete challenge"
+    },
+    "advancedSettings": {
+      "switchLabel": "Advanced configuration",
+      "switchHint": "Customize submission windows, grading policies, items, lives, and AI permissions.",
+      "standardSummaryTitle": "Standard configuration applied",
+      "summaryGrading": "Grading out of 100 points without retry penalties.",
+      "summaryWindow": "No time limit or late submission penalty.",
+      "summaryLlm": "AI assistant (LLM) enabled.",
+      "summaryResults": "Results visible immediately upon correction.",
+      "resetModalTitle": "Switch back to standard configuration?",
+      "resetModalMessage": "Custom options will be discarded and course defaults will be applied.",
+      "resetModalConfirm": "Reset to standard"
     }
   },
   "evidencePanel": {
@@ -390,6 +402,9 @@
     "createdAt": "Created",
     "closeDetails": "Close details",
     "details": "More information",
+    "detailsTab": "Details",
+    "sidePanelSection": "Side panel section",
+    "sidePanelAria": "Challenge details",
     "viewDetails": "View details",
     "detailsNamed": "View information about {{ title }}",
     "openChallenge": "Open challenge",
@@ -799,8 +814,7 @@
       "title": "Lives and variants",
       "lifeAtStakePolicy": "Life at stake on normal attempts",
       "recoveryAllowed": "Can serve as a recovery challenge",
-      "llmAllowed": "Admits an LLM variant",
-      "llmComplexity": "LLM complexity (PAR-02)"
+      "llmAllowed": "Admits an LLM variant"
     },
     "visibility": {
       "title": "Visibility",
