@@ -1,6 +1,7 @@
 import { computed, inject, Injectable, Injector, signal } from '@angular/core';
 import { catchError, finalize, of, tap } from 'rxjs';
 
+import { AuthService } from '../../../core/auth/auth.service';
 import { ApiError } from '../../../core/models/problem-details.model';
 
 import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
@@ -15,10 +16,14 @@ import { CoursesService } from './courses.service';
 @Injectable({ providedIn: 'root' })
 export class CohortContextFacade {
   private readonly coursesService = inject(CoursesService);
+  private readonly authService = inject(AuthService);
   private readonly injector = inject(Injector);
 
   /** Currently active cohort details. */
   readonly cohort = signal<CourseCohortDetail | null>(null);
+
+  /** Tracks in-flight load requests to avoid duplicate concurrent HTTP calls. */
+  private inFlightCohortId: string | null = null;
 
   /** Resolved membership permissions for the authenticated professor. */
   readonly membership = signal<CohortMembershipResponse | null>(null);
@@ -42,10 +47,36 @@ export class CohortContextFacade {
   readonly isArchived = computed<boolean>(() => this.cohort()?.status === 'ARCHIVED');
 
   /**
+   * Whether the authenticated user is an enrolled student in this cohort.
+   */
+  readonly isStudent = computed<boolean>(() => {
+    const memRole = this.membership()?.role;
+    if (memRole === MembershipRole.Student) {
+      return true;
+    }
+    if (
+      memRole === MembershipRole.Manager ||
+      memRole === MembershipRole.Professor ||
+      memRole === MembershipRole.ReadOnlyProfessor
+    ) {
+      return false;
+    }
+    const legacyRole = this.cohort()?.professorRole;
+    if (legacyRole) {
+      return false;
+    }
+    const authRole = this.authService.currentUser()?.role?.toUpperCase();
+    return authRole === 'STUDENT';
+  });
+
+  /**
    * Whether the role of the authenticated professor allows changes.
-   * True for GESTOR or PROFESSOR with write rights; false for PROFESSOR_READ_ONLY.
+   * True for GESTOR or PROFESSOR with write rights; false for PROFESSOR_READ_ONLY and STUDENT.
    */
   readonly hasWriteRole = computed<boolean>(() => {
+    if (this.isStudent()) {
+      return false;
+    }
     const mem = this.membership();
     if (mem) {
       return mem.canWrite;
@@ -70,6 +101,9 @@ export class CohortContextFacade {
     if (memRole === MembershipRole.Manager) {
       return 'Gestor';
     }
+    if (memRole === MembershipRole.Student) {
+      return 'Estudiante';
+    }
     if (memRole === MembershipRole.ReadOnlyProfessor || (!this.hasWriteRole() && memRole)) {
       return 'Profesor Solo Lectura';
     }
@@ -80,6 +114,11 @@ export class CohortContextFacade {
     const legacyRole = this.cohort()?.professorRole;
     if (legacyRole === CohortRole.Manager) return 'Gestor';
     if (legacyRole === CohortRole.ReadOnlyProfessor) return 'Profesor Solo Lectura';
+    if (legacyRole === CohortRole.Professor) return 'Profesor';
+
+    if (this.isStudent()) {
+      return 'Estudiante';
+    }
     return 'Profesor';
   });
 
@@ -88,10 +127,15 @@ export class CohortContextFacade {
    * Avoids redundant roundtrips when navigating between cohort child routes.
    */
   loadCohort(cohortId: string, force = false): void {
-    if (!force && this.cohort()?.id === cohortId && !this.error()) {
+    if (
+      !force &&
+      (this.cohort()?.id === cohortId || this.inFlightCohortId === cohortId) &&
+      !this.error()
+    ) {
       return;
     }
 
+    this.inFlightCohortId = cohortId;
     this.isLoading.set(true);
     this.error.set(null);
 
@@ -115,6 +159,7 @@ export class CohortContextFacade {
           return of(null);
         }),
         finalize(() => {
+          this.inFlightCohortId = null;
           this.isLoading.set(false);
         }),
       )

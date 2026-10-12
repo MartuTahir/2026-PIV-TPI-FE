@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { outputToObservable } from '@angular/core/rxjs-interop';
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -19,6 +20,7 @@ const challenge: MarketplaceChallenge = {
 
 describe('ChallengeMarketplaceCardComponent', () => {
   let fixture: ComponentFixture<ChallengeMarketplaceCardComponent>;
+  let component: ChallengeMarketplaceCardComponent;
   let root: HTMLElement;
 
   beforeEach(async () => {
@@ -27,6 +29,7 @@ describe('ChallengeMarketplaceCardComponent', () => {
       providers: [provideSpanishI18n()],
     }).compileComponents();
     fixture = TestBed.createComponent(ChallengeMarketplaceCardComponent);
+    component = fixture.componentInstance;
     fixture.componentRef.setInput('challenge', challenge);
     fixture.componentRef.setInput('difficultyLabel', 'Intermedio');
     fixture.componentRef.setInput('sharedAtText', '11/10/2026');
@@ -72,5 +75,51 @@ describe('ChallengeMarketplaceCardComponent', () => {
     const heading = root.querySelector('[role="heading"]')!;
     expect(heading.getAttribute('aria-level')).toBe('2');
     expect(heading.textContent).toContain('Recursión básica');
+  });
+
+  it('shows the copy button with its translated accessible label', () => {
+    const button = root.querySelector('button[genericbutton]')!;
+    expect(button.textContent).toContain('Copiar');
+    expect(button.getAttribute('aria-label')).toBe('Copiar desafío: Recursión básica');
+  });
+
+  it('emits copyRequested when the professor clicks copy', () => {
+    let emitted = 0;
+    outputToObservable(component.copyRequested).subscribe(() => emitted++);
+
+    root.querySelector<HTMLElement>('button[genericbutton]')!.click();
+
+    expect(emitted).toBe(1);
+  });
+
+  it('keeps the copy button focusable while showing the progress spinner', () => {
+    const button = root.querySelector<HTMLElement>('button[genericbutton]')!;
+    button.focus();
+    fixture.componentRef.setInput('copyPhase', 'requesting');
+    fixture.detectChanges();
+
+    // The focused button stays in the DOM so keyboard users never lose their place.
+    expect(document.activeElement).toBe(button);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    const spinner = root.querySelector('generic-spinner')!;
+    expect(spinner.querySelector('span')?.getAttribute('aria-label')).toBe('Solicitando la copia…');
+  });
+
+  it('announces the pending copy with the other progress label', () => {
+    fixture.componentRef.setInput('copyPhase', 'pending');
+    fixture.detectChanges();
+
+    const spinner = root.querySelector('generic-spinner')!;
+    expect(spinner.querySelector('span')?.getAttribute('aria-label')).toBe('Copia en curso…');
+  });
+
+  it('clears the busy state when the copy finishes', () => {
+    fixture.componentRef.setInput('copyPhase', 'requesting');
+    fixture.detectChanges();
+    fixture.componentRef.setInput('copyPhase', 'idle');
+    fixture.detectChanges();
+
+    expect(root.querySelector('button[genericbutton]')!.getAttribute('aria-disabled')).toBeNull();
+    expect(root.querySelector('generic-spinner')).toBeNull();
   });
 });

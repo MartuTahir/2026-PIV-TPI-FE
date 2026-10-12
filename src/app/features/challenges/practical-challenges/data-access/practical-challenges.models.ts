@@ -67,6 +67,8 @@ export interface AttemptDetail {
  * Full detail of a practical challenge, matching `PracticalChallengeResponse`.
  */
 export interface PracticalChallengeDetail {
+  /** Stored authoring destination, absent on legacy challenges. */
+  readonly courseCohortId?: string | null;
   readonly id: string;
   readonly title: string;
   readonly statement: string;
