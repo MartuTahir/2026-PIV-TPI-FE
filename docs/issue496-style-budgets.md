@@ -49,7 +49,7 @@ The Impeccable audit playbook and the repository Nielsen/accessibility rules wer
 
 A browser QA attempt could not proceed because the computer-use inventory exposed no connected browser. The temporary development server and mock authentication server were stopped. No screenshots or shared-server deployment were performed.
 
-The five Courses components in issue #496 are outside this change. Their production budget errors still require the owning team's fixes. Local changes in this worktree have not been committed, pushed or deployed.
+The five Courses components in issue #496 are outside this change. Their production budget errors still require the owning team's fixes. The G04 changes are committed on `fix/G04-issue496-style-budget` and published in draft PR #501. They have not been deployed.
 
 ## Final local validation (2026-10-12)
 
