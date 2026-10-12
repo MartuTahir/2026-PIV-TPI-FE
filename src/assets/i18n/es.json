@@ -48,12 +48,15 @@
       "threshold": "Puntaje de aprobación (0 a {{ maximum }})",
       "mandatory": "Desafío obligatorio",
       "mandatoryHint": "Los alumnos deben completarlo para avanzar.",
-      "deadline": "Fecha límite de entrega"
+      "deadline": "Fecha límite de entrega",
+      "deadlineDate": "Fecha límite",
+      "deadlineTime": "Hora límite",
+      "deadlineTimeHint": "Opcional · por defecto 23:59"
     },
     "validation": {
       "titleRequired": "El título es requerido y no puede estar vacío.",
       "titleTooLong": "El título no puede superar los 100 caracteres.",
-      "descriptionTooLong": "La descripción no puede superar los 100 caracteres.",
+      "descriptionTooLong": "La descripción no puede superar los 500 caracteres.",
       "typeRequired": "Seleccioná un tipo de desafío válido.",
       "difficultyRequired": "Seleccioná una dificultad válida.",
       "retriesRequired": "Los reintentos son obligatorios.",
@@ -81,12 +84,11 @@
     },
     "advancedSettings": {
       "switchLabel": "Configuración avanzada",
-      "switchHint": "Personalizá ventanas de entrega, políticas de calificación, ítems, vidas y permisos de IA.",
-      "standardSummaryTitle": "Configuración estándar aplicada",
-      "summaryGrading": "Calificación sobre 100 puntos sin penalización por reintentos.",
-      "summaryWindow": "Sin límite de tiempo ni penalización por entrega tardía.",
-      "summaryLlm": "Asistencia de IA (LLM) habilitada.",
-      "summaryResults": "Resultados visibles inmediatamente tras la corrección.",
+      "standardSummaryTitle": "Estándar:",
+      "summaryGrading": "100 pts",
+      "summaryWindow": "sin límite de tiempo",
+      "summaryLlm": "IA habilitada",
+      "summaryResults": "resultados inmediatos",
       "resetModalTitle": "¿Volver a la configuración estándar?",
       "resetModalMessage": "Se descartarán las opciones personalizadas y se aplicarán los valores predeterminados de la cátedra.",
       "resetModalConfirm": "Restablecer a estándar"
@@ -1674,14 +1676,14 @@
       "unauthenticated": "Iniciá sesión para enviar mensajes.",
       "genericSendError": "No se pudo enviar el mensaje.",
       "blockedBannerTitle": "Aviso de entrega",
-      "blockedNotice": "Tu mensaje no pudo ser entregado por las políticas de convivencia.",
+      "blockedNotice": "Tu mensaje no fue enviado porque incumple las normas. Si creés que fue un error, solicitá una apelación.",
       "statusSending": "Enviando…",
       "statusDelivered": "Entregado",
       "statusBlocked": "No entregado",
       "statusFailed": "Error de envío",
       "actionRetry": "Reintentar",
       "actionEdit": "Editar",
-      "actionAppeal": "Pedir revisión",
+      "actionAppeal": "Solicitar apelación",
       "actionDiscard": "Descartar",
       "actionRetryAria": "Reintentar envío de mensaje no entregado",
       "actionEditAria": "Editar mensaje no entregado",
@@ -1709,7 +1711,7 @@
       "errorGeneric": "No se pudo enviar el pedido. Intentá nuevamente."
     },
     "courseChannel": {
-      "title": "Canal del curso",
+      "title": "Sala grupal",
       "statusActive": "Activo",
       "statusDraft": "Borrador",
       "statusReadOnly": "Solo lectura",
@@ -2305,6 +2307,48 @@
         "LOCKED": "Bloqueada"
       }
     },
+    "aiConsumption": {
+      "estimated": {
+        "title": "Importes estimados",
+        "body": "Los costos se calculan con los tokens y la tabla de precios, así que pueden diferir de la factura del proveedor."
+      },
+      "state": {
+        "loading": "Cargando el consumo de IA…",
+        "errorTitle": "No se pudo cargar el consumo",
+        "deniedTitle": "No tenés acceso al consumo de IA",
+        "retry": "Reintentar",
+        "retryAfter": "Podés reintentar en {{ seconds }} segundos.",
+        "emptyTitle": "No hay consumo para mostrar",
+        "emptyDescription": "No se registró consumo de IA con estos filtros."
+      },
+      "errors": {
+        "forbidden": "No tenés permisos para ver el consumo de IA.",
+        "notFound": "No encontramos lo que buscabas.",
+        "invalidParameter": "Revisá los filtros: alguno no es válido.",
+        "invalidParameterNamed": "Revisá el filtro «{{ parameter }}»: no es válido.",
+        "invalidAmount": "El monto no es válido. Usá 0 o más, con hasta 4 decimales.",
+        "invalidAmountMinimum": "El monto no puede ser menor a {{ minimum }}, lo ya consumido o asignado.",
+        "idempotencyConflict": "Ese envío ya se registró con otros datos. Revisalos y volvé a enviar.",
+        "budgetExceeded": "El monto supera lo disponible en el curso.",
+        "budgetExceededAvailable": "El monto supera lo disponible en el curso: quedan {{ available }}.",
+        "dependencyUnavailable": "El servicio de IA no responde en este momento.",
+        "unauthenticated": "Tu sesión expiró. Iniciá sesión de nuevo.",
+        "network": "No hay conexión con el servidor.",
+        "unexpected": "Ocurrió un error inesperado. Probá de nuevo más tarde."
+      },
+      "domains": {
+        "tutor": "Tutor IA",
+        "agent": "Agente",
+        "personalizedChallenge": "Desafíos personalizados",
+        "evaluator": "Evaluador",
+        "rag": "Búsqueda en materiales (RAG)",
+        "moderation": "Moderación",
+        "generator": "Generador de contenidos",
+        "openAnswerGrader": "Corrección de respuestas abiertas",
+        "platform": "Plataforma",
+        "unattributed": "Sin dominio informado"
+      }
+    },
     "backoffice": {
       "title": "Backoffice",
       "nav": {
@@ -2315,6 +2359,7 @@
         "accounts": "Cuentas",
         "config": "Configuración",
         "ai": "IA",
+        "aiUsage": "Consumo de IA",
         "monitoring": "Monitoreo",
         "reports": "Reportes y auditoría"
       },
@@ -2325,6 +2370,11 @@
         "providers": "Proveedores LLM",
         "models": "Modelos LLM",
         "calibration": "Calibración",
+        "aiSummary": "Resumen",
+        "aiProviders": "Saldo por proveedor",
+        "aiDomains": "Dominios",
+        "aiTimeseries": "Evolución del costo",
+        "aiUsers": "Usuarios y cursos",
         "alerts": "Alertas y umbrales",
         "ingestion": "Monitor de datos",
         "teacherPanel": "Panel docente",
@@ -2336,6 +2386,7 @@
         "parameterHistory": "Historial de {{ name }}",
         "goldenSetRuns": "Corridas de calibración",
         "goldenSetCases": "Casos del golden set",
+        "aiDomain": "{{ name }}",
         "course": "Curso {{ name }}",
         "userCreate": "Nuevo administrador",
         "userRole": "Cambiar rol"

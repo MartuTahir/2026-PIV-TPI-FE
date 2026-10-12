@@ -1,14 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 
-import {
-  GenericBreadcrumb,
-  GenericBreadcrumbItem,
-  GenericButton,
-  GenericCallout,
-  GenericEmptyState,
-  GenericSpinner,
-} from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { AppealsService } from '../../data-access/appeals.service';
@@ -24,7 +17,6 @@ import { AppealResolutionModalComponent } from '../../ui/appeal-resolution-modal
   selector: 'app-professor-appeals-inbox',
   standalone: true,
   imports: [
-    GenericBreadcrumb,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
@@ -33,12 +25,6 @@ import { AppealResolutionModalComponent } from '../../ui/appeal-resolution-modal
     AppealResolutionModalComponent,
   ],
   template: `
-    <generic-breadcrumb
-      [items]="trail"
-      [showHome]="true"
-      (homeClick)="go('/dashboard')"
-      (itemClick)="go($event.href)"
-    />
     <section class="appeals-inbox" aria-labelledby="inbox-title">
       <!-- Section Header -->
       <header class="appeals-inbox__header">
@@ -153,50 +139,69 @@ import { AppealResolutionModalComponent } from '../../ui/appeal-resolution-modal
   `,
   styles: `
     :host {
-      display: block;
+      display: flex;
+      flex: 1 1 auto;
+      width: 100%;
+      min-height: 100%;
     }
 
     .appeals-inbox {
       display: grid;
-      gap: 1.5rem;
+      align-content: center;
+      justify-items: center;
+      gap: 1.25rem;
+      width: 100%;
+      min-height: 100%;
+      padding: 1.5rem;
+      text-align: center;
+    }
+
+    .appeals-inbox__header,
+    .appeals-inbox__list,
+    .appeals-inbox__state-container,
+    .appeals-inbox__stats-bar,
+    .appeals-inbox__course-bar {
+      width: 100%;
     }
 
     .appeals-inbox__header {
       display: flex;
       flex-direction: column;
+      align-items: center;
       gap: 1rem;
       padding-bottom: 1.25rem;
-      border-bottom: 1px solid var(--tpi-border, #374151);
+      border-bottom: 1px solid var(--border-subtle, var(--tpi-border));
     }
 
     .appeals-inbox__title {
       margin: 0 0 0.5rem;
       font-size: 1.5rem;
       font-weight: 700;
-      color: var(--tpi-text, #ffffff);
+      color: var(--text-primary, var(--tpi-text));
     }
 
     .appeals-inbox__subtitle {
       margin: 0;
       font-size: 0.95rem;
       line-height: 1.5;
-      color: var(--tpi-text-secondary, #9ca3af);
+      color: var(--text-muted, var(--tpi-text-secondary));
     }
 
     .appeals-inbox__course-bar {
       display: flex;
       flex-direction: column;
+      align-items: center;
       gap: 0.5rem;
       padding: 0.85rem 1rem;
-      border: 1px solid var(--tpi-border, #374151);
+      border: 1px solid var(--border-subtle, var(--tpi-border));
       border-radius: var(--radius-control, 0.375rem);
-      background: var(--tpi-surface, #1f2937);
+      background: var(--bg-surface-alt, var(--tpi-surface));
     }
 
     .appeals-inbox__course-label {
       font-size: 0.85rem;
       font-weight: 600;
-      color: var(--tpi-text-secondary, #d1d5db);
+      color: var(--text-muted, var(--tpi-text-secondary));
     }
 
     .appeals-inbox__course-input-row {
@@ -208,10 +213,10 @@ import { AppealResolutionModalComponent } from '../../ui/appeal-resolution-modal
     .appeals-inbox__native-input {
       flex: 1;
       padding: 0.45rem 0.75rem;
-      border: 1px solid var(--tpi-border, #4b5563);
+      border: 1px solid var(--border-control, var(--tpi-border));
       border-radius: var(--radius-control, 0.375rem);
-      background: rgba(17, 24, 39, 0.8);
-      color: var(--tpi-text, #ffffff);
+      background: var(--bg-surface, var(--tpi-surface));
+      color: var(--text-primary, var(--tpi-text));
       font-size: 0.9rem;
       outline: none;
     }
@@ -259,16 +264,6 @@ export class ProfessorAppealsInboxComponent {
   private readonly appealsService = inject(AppealsService);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
-
-  protected readonly trail: GenericBreadcrumbItem[] = [
-    { id: 'chat', label: 'Comunidad', href: '/chat' },
-    { id: 'appeals', label: 'Apelaciones de moderación' },
-  ];
-
-  protected go(href: string | undefined): void {
-    if (href) void this.router.navigateByUrl(href);
-  }
 
   /** Optional input when embedding component with predefined course. */
   readonly courseIdInput = input<string | null>(null);

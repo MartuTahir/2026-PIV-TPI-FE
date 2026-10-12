@@ -1,81 +1,18 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 
-import {
-  GenericBadge,
-  GenericButton,
-  GenericCallout,
-  GenericEmptyState,
-  GenericSpinner,
-} from '@2026-p4-fe/ui';
-
-import { TokenStoreService } from '../../../../core/services/token-store.service';
-import { conversationKindLabel, Conversation } from '../../data-access/chat.models';
-import { ChatService } from '../../data-access/chat.service';
+import { GenericEmptyState } from '@2026-p4-fe/ui';
 
 /** Lists the rooms `GET /api/notifications/chat/conversations` still shows to the signed-in user. */
 @Component({
   selector: 'app-channel-list-page',
   standalone: true,
-  imports: [
-    RouterLink,
-    GenericEmptyState,
-    GenericCallout,
-    GenericButton,
-    GenericSpinner,
-    GenericBadge,
-  ],
+  imports: [GenericEmptyState],
   template: `
     <section class="rooms">
-      <header class="rooms__header">
-        <div class="rooms__header-main">
-          <div>
-            <h2 class="rooms__title">Chat</h2>
-            <p class="rooms__lead">
-              Salas que ya podés ver, incluidas las conversaciones 1 a 1. Si el curso está inactivo,
-              la fila sigue y no se puede escribir.
-            </p>
-          </div>
-          @if (isProfessorOrAdmin()) {
-            <generic-button variant="secondary" size="sm" type="button" routerLink="/chat/appeals">
-              Bandeja de Apelaciones
-            </generic-button>
-          }
-        </div>
-      </header>
-
-      @if (conversations.isLoading()) {
-        <generic-spinner label="Cargando salas" />
-      } @else if (conversations.error()) {
-        <generic-callout tone="red" title="Error">
-          <p>No se pudieron cargar las salas.</p>
-          <generic-button variant="ghost" size="sm" type="button" (click)="conversations.reload()">
-            Reintentar
-          </generic-button>
-        </generic-callout>
-      } @else if (visibleRooms().length === 0) {
-        <generic-empty-state
-          title="Sin salas"
-          description="Cuando se abra una conversación con un compañero, un profesor o el equipo, va a aparecer acá."
-        />
-      } @else {
-        <ul class="rooms__list">
-          @for (room of visibleRooms(); track room.id) {
-            <li>
-              <a
-                class="rooms__item"
-                [routerLink]="roomRoute(room)"
-                [attr.aria-label]="'Abrir sala ' + conversationKindLabel(room.kind)"
-              >
-                <strong>{{ conversationKindLabel(room.kind) }}</strong>
-                <generic-badge [tone]="room.canWrite ? 'success' : 'gold'" size="sm">
-                  {{ room.canWrite ? 'Abierta' : 'Solo lectura' }}
-                </generic-badge>
-              </a>
-            </li>
-          }
-        </ul>
-      }
+      <generic-empty-state
+        title="Elegí con quién hablar"
+        description="A la izquierda están tus cursos, la sala grupal y las personas. El mensaje se abre en este panel."
+      />
     </section>
   `,
   styles: `
@@ -132,23 +69,4 @@ import { ChatService } from '../../data-access/chat.service';
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ChannelListPageComponent {
-  private readonly chat = inject(ChatService);
-  private readonly tokenStore = inject(TokenStoreService);
-
-  readonly conversations = this.chat.conversations;
-  readonly conversationKindLabel = conversationKindLabel;
-  readonly visibleRooms = computed(() =>
-    (this.conversations.value() ?? []).filter(room => room.access !== 'HIDDEN'),
-  );
-
-  readonly isProfessorOrAdmin = computed(() => {
-    const roles = this.tokenStore.roles();
-    return roles.includes('PROFESSOR') || roles.includes('ADMIN');
-  });
-
-  /** A student-teacher room opens the institutional view; the rest, the generic one. */
-  roomRoute(room: Conversation): string[] {
-    return room.kind === 'STUDENT_TEACHER' ? ['/chat/direct', room.id] : ['/chat', room.id];
-  }
-}
+export class ChannelListPageComponent {}

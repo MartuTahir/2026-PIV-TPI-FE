@@ -48,12 +48,15 @@
       "threshold": "Passing score (0 to {{ maximum }})",
       "mandatory": "Required challenge",
       "mandatoryHint": "Students must complete it to advance.",
-      "deadline": "Submission deadline"
+      "deadline": "Submission deadline",
+      "deadlineDate": "Deadline date",
+      "deadlineTime": "Deadline time",
+      "deadlineTimeHint": "Optional · defaults to 23:59"
     },
     "validation": {
       "titleRequired": "Enter a challenge title.",
       "titleTooLong": "The title cannot exceed 100 characters.",
-      "descriptionTooLong": "The description cannot exceed 100 characters.",
+      "descriptionTooLong": "The description cannot exceed 500 characters.",
       "typeRequired": "Select a valid challenge type.",
       "difficultyRequired": "Select a valid difficulty.",
       "retriesRequired": "Enter the number of retries.",
@@ -81,12 +84,11 @@
     },
     "advancedSettings": {
       "switchLabel": "Advanced configuration",
-      "switchHint": "Customize submission windows, grading policies, items, lives, and AI permissions.",
-      "standardSummaryTitle": "Standard configuration applied",
-      "summaryGrading": "Grading out of 100 points without retry penalties.",
-      "summaryWindow": "No time limit or late submission penalty.",
-      "summaryLlm": "AI assistant (LLM) enabled.",
-      "summaryResults": "Results visible immediately upon correction.",
+      "standardSummaryTitle": "Standard:",
+      "summaryGrading": "100 pts",
+      "summaryWindow": "no time limit",
+      "summaryLlm": "AI enabled",
+      "summaryResults": "instant results",
       "resetModalTitle": "Switch back to standard configuration?",
       "resetModalMessage": "Custom options will be discarded and course defaults will be applied.",
       "resetModalConfirm": "Reset to standard"
@@ -1674,14 +1676,14 @@
       "unauthenticated": "Sign in to send messages.",
       "genericSendError": "Could not send message.",
       "blockedBannerTitle": "Delivery notice",
-      "blockedNotice": "Your message could not be delivered due to community policies.",
+      "blockedNotice": "Your message was not sent because it breaks the community rules. If you think this was a mistake, request an appeal.",
       "statusSending": "Sending…",
       "statusDelivered": "Delivered",
       "statusBlocked": "Undelivered",
       "statusFailed": "Delivery error",
       "actionRetry": "Retry",
       "actionEdit": "Edit",
-      "actionAppeal": "Request review",
+      "actionAppeal": "Request an appeal",
       "actionDiscard": "Discard",
       "actionRetryAria": "Retry sending undelivered message",
       "actionEditAria": "Edit undelivered message",
@@ -1709,7 +1711,7 @@
       "errorGeneric": "Could not send the request. Try again."
     },
     "courseChannel": {
-      "title": "Course channel",
+      "title": "Group room",
       "statusActive": "Active",
       "statusDraft": "Draft",
       "statusReadOnly": "Read only",
@@ -2305,6 +2307,48 @@
         "LOCKED": "Locked"
       }
     },
+    "aiConsumption": {
+      "estimated": {
+        "title": "Estimated amounts",
+        "body": "Costs are computed from tokens and a price table, so they may differ from the provider invoice."
+      },
+      "state": {
+        "loading": "Loading AI usage…",
+        "errorTitle": "AI usage could not be loaded",
+        "deniedTitle": "You have no access to AI usage",
+        "retry": "Retry",
+        "retryAfter": "You can retry in {{ seconds }} seconds.",
+        "emptyTitle": "No usage to show",
+        "emptyDescription": "No AI usage was recorded with these filters."
+      },
+      "errors": {
+        "forbidden": "You are not allowed to see AI usage.",
+        "notFound": "We could not find what you were looking for.",
+        "invalidParameter": "Check the filters: one of them is not valid.",
+        "invalidParameterNamed": "Check the “{{ parameter }}” filter: it is not valid.",
+        "invalidAmount": "The amount is not valid. Use 0 or more, with up to 4 decimals.",
+        "invalidAmountMinimum": "The amount cannot be lower than {{ minimum }}, what is already consumed or allocated.",
+        "idempotencyConflict": "That submission was already recorded with other data. Check it and send it again.",
+        "budgetExceeded": "The amount exceeds what is available in the course.",
+        "budgetExceededAvailable": "The amount exceeds what is available in the course: {{ available }} left.",
+        "dependencyUnavailable": "The AI service is not responding right now.",
+        "unauthenticated": "Your session expired. Sign in again.",
+        "network": "There is no connection to the server.",
+        "unexpected": "Something unexpected went wrong. Try again later."
+      },
+      "domains": {
+        "tutor": "AI tutor",
+        "agent": "Agent",
+        "personalizedChallenge": "Personalized challenges",
+        "evaluator": "Evaluator",
+        "rag": "Course material search (RAG)",
+        "moderation": "Moderation",
+        "generator": "Content generator",
+        "openAnswerGrader": "Open answer grading",
+        "platform": "Platform",
+        "unattributed": "No domain reported"
+      }
+    },
     "backoffice": {
       "title": "Backoffice",
       "nav": {
@@ -2315,6 +2359,7 @@
         "accounts": "Accounts",
         "config": "Configuration",
         "ai": "AI",
+        "aiUsage": "AI usage",
         "monitoring": "Monitoring",
         "reports": "Reports and audit"
       },
@@ -2325,6 +2370,11 @@
         "providers": "LLM providers",
         "models": "LLM models",
         "calibration": "Calibration",
+        "aiSummary": "Summary",
+        "aiProviders": "Balance per provider",
+        "aiDomains": "Domains",
+        "aiTimeseries": "Cost trend",
+        "aiUsers": "Users and courses",
         "alerts": "Alerts and thresholds",
         "ingestion": "Data monitor",
         "teacherPanel": "Teacher panel",
@@ -2336,6 +2386,7 @@
         "parameterHistory": "History of {{ name }}",
         "goldenSetRuns": "Calibration runs",
         "goldenSetCases": "Golden set cases",
+        "aiDomain": "{{ name }}",
         "course": "Course {{ name }}",
         "userCreate": "New administrator",
         "userRole": "Change role"

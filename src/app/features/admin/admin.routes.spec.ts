@@ -47,7 +47,7 @@ const REAL_ROUTE_PATHS = [
   'llm/models',
   'llm/golden-set/profile',
   'llm/golden-set/runs',
-  'llm/consumption/timeseries',
+  'ai-consumption/timeseries',
   'ingestion',
   'audit',
   'reports/kpis',
@@ -58,6 +58,12 @@ const REAL_ROUTE_PATHS = [
 
 const PLACEHOLDER_ROUTES: readonly (readonly [string, string])[] = [
   ['llm/golden-set/cases', 'Casos del golden set'],
+  // 17-ai-consumption: each owner moves their line to REAL_ROUTE_PATHS when the screen lands.
+  ['ai-consumption', 'Resumen'],
+  ['ai-consumption/providers', 'Saldo por proveedor'],
+  ['ai-consumption/domains/:domain', 'Detalle del dominio'],
+  ['ai-consumption/domains', 'Dominios'],
+  ['ai-consumption/users', 'Usuarios y cursos'],
 ];
 
 const REDIRECT_ROUTES: readonly (readonly [string, string])[] = [
@@ -138,7 +144,7 @@ describe('ADMIN_ROUTES', () => {
     ['alerts', AlertsPageComponent],
     ['llm/golden-set/profile', GoldenSetProfilePageComponent],
     ['llm/golden-set/runs', GoldenSetRunsPageComponent],
-    ['llm/consumption/timeseries', AiConsumptionTimeseriesPageComponent],
+    ['ai-consumption/timeseries', AiConsumptionTimeseriesPageComponent],
     ['reports/kpis', KpiDashboardPageComponent],
     ['reports/builder', ReportBuilderPageComponent],
     ['reports/teacher', TeacherPanelPageComponent],
@@ -203,9 +209,15 @@ describe('ADMIN_ROUTES', () => {
       'llm/golden-set/cases',
       'llm/golden-set/profile',
       'llm/golden-set/runs',
-      'llm/consumption/timeseries',
       'reports/kpis',
       'ingestion',
+      // T07 llm-service answers /api/llm/admin/** to ADMIN only.
+      'ai-consumption',
+      'ai-consumption/providers',
+      'ai-consumption/domains/:domain',
+      'ai-consumption/domains',
+      'ai-consumption/timeseries',
+      'ai-consumption/users',
     ];
 
     /** Only the slice of TokenStoreService that permissionGuard and PermissionsService read. */

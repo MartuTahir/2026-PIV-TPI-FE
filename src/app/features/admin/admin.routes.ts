@@ -115,15 +115,46 @@ export const ADMIN_ROUTES: Routes = [
           ),
         data: { sectionTitle: 'Corridas del golden set' },
       },
-      // 17-ai-consumption: evolution of the AI consumption, read from llm-service (ADMIN-only)
+      // 17-ai-consumption (ADMIN-only; T07 llm-service under /api/llm/admin/**): the screens of the
+      // "Consumo de IA" group. Each owner swaps the placeholder of their own line.
       {
-        path: 'llm/consumption/timeseries',
+        path: 'ai-consumption',
+        canMatch: [permissionGuard('editGlobalConfig')],
+        loadComponent: loadPlaceholder,
+        data: { sectionTitle: 'Resumen' },
+      },
+      {
+        path: 'ai-consumption/providers',
+        canMatch: [permissionGuard('editGlobalConfig')],
+        loadComponent: loadPlaceholder,
+        data: { sectionTitle: 'Saldo por proveedor' },
+      },
+      {
+        path: 'ai-consumption/domains/:domain',
+        canMatch: [permissionGuard('editGlobalConfig')],
+        loadComponent: loadPlaceholder,
+        data: { sectionTitle: 'Detalle del dominio' },
+      },
+      {
+        path: 'ai-consumption/domains',
+        canMatch: [permissionGuard('editGlobalConfig')],
+        loadComponent: loadPlaceholder,
+        data: { sectionTitle: 'Dominios' },
+      },
+      {
+        path: 'ai-consumption/timeseries',
         canMatch: [permissionGuard('editGlobalConfig')],
         loadComponent: () =>
           import('./slices/17-ai-consumption/pages/ai-consumption-timeseries-page/ai-consumption-timeseries-page.component').then(
             m => m.AiConsumptionTimeseriesPageComponent,
           ),
-        data: { sectionTitle: 'Evolución del consumo de IA' },
+        data: { sectionTitle: 'Evolución del costo' },
+      },
+      {
+        path: 'ai-consumption/users',
+        canMatch: [permissionGuard('editGlobalConfig')],
+        loadComponent: loadPlaceholder,
+        data: { sectionTitle: 'Usuarios y cursos' },
       },
       // 06-ingestion-monitor (ADMIN-only, as /backoffice/reports/health and /ingestion)
       {
