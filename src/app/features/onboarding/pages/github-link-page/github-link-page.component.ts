@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { Router } from '@angular/router';
 import {
   GenericButton,
@@ -50,7 +51,20 @@ const TOUR_STEPS: TourStep[] = [
   },
 ];
 
-const STEP_COUNT = 3;
+/** Last step of the flow: provider linking. Shown after the tour steps. */
+const REPOSITORIES_STEP: TourStep = {
+  id: 'repositories',
+  icon: 'link',
+  titleKey: 'onboarding.steps.repositories.title',
+  bodyKey: 'onboarding.steps.repositories.body',
+  highlightKeys: [
+    'onboarding.steps.repositories.highlights.providers',
+    'onboarding.steps.repositories.highlights.oneIsEnough',
+    'onboarding.steps.repositories.highlights.invitationEmail',
+  ],
+};
+
+const PROGRESS_STEPS: readonly TourStep[] = [...TOUR_STEPS, REPOSITORIES_STEP];
 
 type Phase = 'checking' | 'entering' | 'tour' | 'link';
 
@@ -69,6 +83,7 @@ type Phase = 'checking' | 'entering' | 'tour' | 'link';
     GenericStepper,
     GenericTitle,
     LinkedProvidersComponent,
+    NgTemplateOutlet,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -83,6 +98,7 @@ export class GithubLinkPageComponent {
   private readonly i18n = inject(I18nPort);
 
   protected readonly steps = TOUR_STEPS;
+  protected readonly repositoriesStep = REPOSITORIES_STEP;
   protected readonly stepIndex = signal(0);
   protected readonly phase = signal<Phase>('checking');
   /** Both providers answered provider-not-supported: the tour alone lets in. */
@@ -118,17 +134,17 @@ export class GithubLinkPageComponent {
 
   /** Zero-based step shown by the visual-only stepper. Linking is the last one. */
   protected shownStep(): number {
-    return this.phase() === 'link' ? STEP_COUNT - 1 : this.stepIndex();
+    return this.phase() === 'link' ? PROGRESS_STEPS.length - 1 : this.stepIndex();
   }
 
-  protected progressSteps(): GenericStep[] {
+  protected readonly progressSteps = computed<GenericStep[]>(() => {
     this.i18n.lang();
-    return [
-      { id: 'account', label: this.i18n.t('onboarding.stepper.account'), locked: true },
-      { id: 'security', label: this.i18n.t('onboarding.stepper.security'), locked: true },
-      { id: 'repositories', label: this.i18n.t('onboarding.stepper.repositories'), locked: true },
-    ];
-  }
+    return PROGRESS_STEPS.map(step => ({
+      id: step.id,
+      label: this.i18n.t(`onboarding.stepper.${step.id}`),
+      locked: true,
+    }));
+  });
 
   next(): void {
     if (this.stepIndex() < this.steps.length - 1) {
