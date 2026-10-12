@@ -44,6 +44,14 @@ describe('MyQuizzesPageComponent', () => {
     });
   });
 
+  it('shows the title alone, without a subtitle that repeats it', () => {
+    const { fixture } = render();
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.textContent).toContain('Mis cuestionarios');
+    expect(root.querySelector('generic-subtitle')).toBeNull();
+  });
+
   it('renders spinner when contents are loading', () => {
     pageLoading.set(true);
     const { fixture } = render();
@@ -116,29 +124,15 @@ describe('MyQuizzesPageComponent', () => {
     );
   });
 
-  it('renders development attempt link pointing to dev attempt (HU70 #3473)', () => {
-    const { fixture } = render();
-    const root = fixture.nativeElement as HTMLElement;
-    const devAttemptLink = root.querySelector<HTMLAnchorElement>('.dev-attempt-link');
-
-    expect(devAttemptLink).toBeTruthy();
-    expect(devAttemptLink?.getAttribute('href')).toBe('/challenges/theoretical/attempts/dev');
-  });
-
-  it('offers every test attempt in development mode', () => {
+  it('offers no test attempt link, not even in development mode', () => {
+    vi.spyOn(DEV_GATE, 'isOpen').mockReturnValue(true);
     const { fixture } = render();
     const root = fixture.nativeElement as HTMLElement;
 
-    expect(root.querySelectorAll('.dev-attempt-link').length).toBe(DEV_ATTEMPT_LINKS.length);
-  });
-
-  it('offers no test attempt outside of development mode (PR #408)', () => {
-    vi.spyOn(DEV_GATE, 'isOpen').mockReturnValue(false);
-    const { fixture } = render();
-    const root = fixture.nativeElement as HTMLElement;
-
-    expect(root.querySelector('.dev-attempt-link')).toBeNull();
-    expect(root.textContent).not.toContain('Probar arcade');
+    for (const link of DEV_ATTEMPT_LINKS) {
+      expect(root.textContent).not.toContain(link.label);
+    }
+    expect(root.querySelector('a[href^="/challenges/theoretical/attempts/"]')).toBeNull();
   });
 
   it('renders quiz list table when items exist', () => {
