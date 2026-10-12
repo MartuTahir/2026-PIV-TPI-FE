@@ -228,7 +228,7 @@ describe('roadmap-mapper', () => {
     expect(fromBackendBiome(null)).toBeUndefined();
     expect(fromBackendBiome(undefined)).toBeUndefined();
     // A biome the front does not know yet (the backend enum can grow first) draws as meadow
-    expect(fromBackendBiome('PIRATE_ISLAND' as BackendBiome)).toBeUndefined();
+    expect(fromBackendBiome('ATLANTIS' as BackendBiome)).toBeUndefined();
   });
 
   it('reads backend PIRATE_ISLAND as front pirate instead of meadow', () => {
