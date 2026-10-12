@@ -6568,7 +6568,7 @@
     "codeAndTests": "Starter code and tests",
     "projectTitle": "Maven project",
     "projectStructureAria": "Required project structure",
-    "projectStructure": "README.md\npom.xml\nsrc/main/java/ar/edu/utn/Main.java\nsrc/test/java/ar/edu/utn/visible/ (optional)\nsrc/test/java/ar/edu/utn/hidden/ (private · required)",
+    "projectStructure": "README.md\npom.xml\nsrc/main/java/ar/edu/utn/Main.java\nsrc/test/java/ar/edu/utn/visible/ (optional)\n{{ privateTestsPath }}/ (private · required)",
     "noFilesTitle": "There are no files yet",
     "noFilesDescription": "The project requires README.md, pom.xml, Main.java and hidden private tests. Public tests are optional.",
     "fileGroups": "Template file groups",

@@ -497,7 +497,7 @@ const writeEditorHeight = (key: string, height: number): void => {
         <section class="card">
           <header class="template-heading">
             <h2>{{ 'contentPage.projectTitle' | t }}</h2>
-            <pre class="tree" [attr.aria-label]="'contentPage.projectStructureAria' | t"><code>{{ 'contentPage.projectStructure' | t }}</code></pre>
+            <pre class="tree" [attr.aria-label]="'contentPage.projectStructureAria' | t"><code>{{ 'contentPage.projectStructure' | t: { privateTestsPath: templatePaths['test-private'] } }}</code></pre>
           </header>
 
           @if (draft().length === 0) {
@@ -998,6 +998,14 @@ export class ChallengeContentPageComponent implements OnDestroy {
    * to algorithms with automatic tests, the service's default when none travels.
    */
   readonly typeChosen = signal<ChallengeType>(ChallengeType.AlgorithmsWithAutomaticTests);
+
+  /** Repository locations displayed in the project tree and used for new files. */
+  readonly templatePaths = TEMPLATE_PATHS;
+
+  /**
+   * Repository locations exposed in the visual tree and used when files are created.
+   */
+  readonly templatePaths = TEMPLATE_PATHS;
 
   /**
    * Type options shown in the hand-off selector.

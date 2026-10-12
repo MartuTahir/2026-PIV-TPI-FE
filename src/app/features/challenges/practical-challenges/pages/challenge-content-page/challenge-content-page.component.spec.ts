@@ -496,6 +496,21 @@ describe('ChallengeContentPageComponent', () => {
     expect(component.addPreview()).toBe('tests/src/test/java/ar/edu/utn/hidden/HiddenTest.java');
   });
 
+  it('publishes the private-test wrapper shown in the tree and used for new files', () => {
+    seedReady([]);
+    fixture.detectChanges();
+    fixture.componentInstance.addForm.controls.kind.setValue('test-private');
+    fixture.componentInstance.addForm.controls.name.setValue('HiddenTest');
+    fixture.detectChanges();
+
+    expect(nativeText()).toContain(
+      'tests/src/test/java/ar/edu/utn/hidden/ (privado · obligatorio)',
+    );
+    expect(fixture.componentInstance.addPreview()).toBe(
+      'tests/src/test/java/ar/edu/utn/hidden/HiddenTest.java',
+    );
+  });
+
   it('shows a public test as optional and a hidden test as mandatory and private', () => {
     seedReady([]);
     fixture.detectChanges();
