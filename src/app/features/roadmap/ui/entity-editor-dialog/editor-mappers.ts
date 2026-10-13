@@ -21,6 +21,7 @@ export function toEditorBiome(biome: RoadmapBiome | undefined): EditorBiome {
   if (biome === 'Zombie') return 'zombie';
   if (biome === 'Cyberpunk') return 'cyberpunk';
   if (biome === 'Cemetery') return 'cemetery';
+  if (biome === 'pirate') return 'pirate';
   return 'meadow';
 }
 
@@ -34,6 +35,7 @@ export function toRoadmapBiome(biome: EditorBiome): RoadmapBiome {
   if (biome === 'zombie') return 'Zombie';
   if (biome === 'cyberpunk') return 'Cyberpunk';
   if (biome === 'cemetery') return 'Cemetery';
+  if (biome === 'pirate') return 'pirate';
   return 'Forest';
 }
 

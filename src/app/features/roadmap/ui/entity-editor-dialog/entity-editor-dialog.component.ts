@@ -267,6 +267,7 @@ export class EntityEditorDialogComponent {
     if (val === 'zombie') return 'zombie';
     if (val === 'cyberpunk') return 'cyberpunk';
     if (val === 'cemetery') return 'cemetery';
+    if (val === 'pirate') return 'pirate';
     return 'meadow';
   }
 
