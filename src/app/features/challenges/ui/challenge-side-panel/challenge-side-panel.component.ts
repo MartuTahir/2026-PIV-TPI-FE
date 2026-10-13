@@ -78,6 +78,7 @@ export class ChallengeSidePanelComponent {
   readonly activeTab = model<'details' | 'history'>('details');
   readonly currentUserId = input<string | null>(null);
   readonly isAdmin = input(false);
+  readonly publishing = input(false);
 
   readonly versions = input<readonly ChallengeVersion[] | undefined>(undefined);
   readonly versionsLoading = input(false);

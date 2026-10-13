@@ -267,8 +267,13 @@
             {{ 'teacherCatalog.edit' | t }}
           </generic-button>
           @if (challenge().status === 'DRAFT') {
-            <generic-button variant="primary" size="sm" (click)="publish.emit(challenge())">
-              {{ 'teacherCatalog.publish' | t }}
+            <generic-button
+              variant="primary"
+              size="sm"
+              [disabled]="publishing()"
+              (click)="publish.emit(challenge())"
+            >
+              {{ (publishing() ? 'challengeForm.publishing' : 'teacherCatalog.publish') | t }}
             </generic-button>
           }
         }

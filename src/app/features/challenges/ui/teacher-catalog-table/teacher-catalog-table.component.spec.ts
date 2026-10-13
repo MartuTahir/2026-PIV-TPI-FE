@@ -111,6 +111,15 @@ describe('TeacherCatalogTableComponent', () => {
     expect(historyFired).toBe(true);
   });
 
+  it('disables the publish action and shows progress for its pending challenge', async () => {
+    fixture.componentRef.setInput('publishingChallengeId', draft.id);
+    await fixture.whenStable();
+
+    const action = component.rowActionsFor(draft).find(item => item.id === 'publish');
+    expect(action?.disabled).toBe(true);
+    expect(action?.label).toBe('Publicando...');
+  });
+
   it('uses the score scale and configured rewards', async () => {
     fixture.componentRef.setInput('challenges', [
       {

@@ -83,6 +83,16 @@ describe('ChallengeSidePanelComponent', () => {
     expect(element.textContent).not.toContain('70 / 100');
   });
 
+  it('disables the publish button while the catalog request is pending', async () => {
+    fixture.componentRef.setInput('publishing', true);
+    await fixture.whenStable();
+
+    const publish = Array.from(element.querySelectorAll('generic-button')).find(button =>
+      button.textContent?.includes('Publicando'),
+    );
+    expect(publish?.querySelector('button')?.disabled).toBe(true);
+  });
+
   it('emits close event when close button is clicked', () => {
     let closed = false;
     component.closed.subscribe(() => {

@@ -64,6 +64,8 @@ export class TeacherCatalogTableComponent {
   readonly unshare = output<Challenge>();
   /** Challenge whose marketplace request is in flight; its button stays disabled meanwhile. */
   readonly sharingBusyId = input<string | null>(null);
+  /** Challenge being published in Motor; its action stays visible but cannot be repeated. */
+  readonly publishingChallengeId = input<string | null>(null);
 
   readonly rows = computed<GenericTableRow[]>(() =>
     this.challenges().map(item => ({ id: item.id })),
@@ -113,7 +115,12 @@ export class TeacherCatalogTableComponent {
       }
     }
     if (manage && item.status === 'DRAFT') {
-      actions.push({ id: 'publish', label: this.i18n.t('teacherCatalog.publish') });
+      const publishing = this.publishingChallengeId() === item.id;
+      actions.push({
+        id: 'publish',
+        label: this.i18n.t(publishing ? 'challengeForm.publishing' : 'teacherCatalog.publish'),
+        disabled: publishing,
+      });
     }
     if (manage && this.canShare(item)) {
       actions.push({
