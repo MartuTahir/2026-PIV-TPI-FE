@@ -6648,7 +6648,9 @@
       "milestone": "📍 «{{ name }}» is the milestone of the unit: it has no place on the map.",
       "noPlace": "📍 «{{ name }}» has no place on this map.",
       "thatNode": "That node"
-    }
+    },
+    "unitLockedTitle": "This unit is still locked",
+    "backToArchipelago": "Back to the archipelago"
   },
   "npcDialogue": {
     "talkWith": "Talk with {{ name }}",
@@ -6705,7 +6707,8 @@
       "node_unavailable": "This node is not available",
       "course_archived": "The course is archived",
       "not_enrolled": "You are not enrolled in this course",
-      "unknown": "Not available for now"
+      "unknown": "Not available for now",
+      "unit_prerequisite_pending": "You still have to complete an earlier unit"
     },
     "material": {
       "FILE": "File",
@@ -6954,7 +6957,9 @@
     "enterTitle": "Enter the challenges of this island [Enter]",
     "docking": "⛵ DOCKING AT THE PORT...",
     "hoverCta": "⛵ Click to sail and dock",
-    "towers": "{{ n }} {{ word }}"
+    "towers": "{{ n }} {{ word }}",
+    "locked": "🔒 Locked",
+    "lockedTitle": "Complete the required units to enter"
   },
   "worldsPage": {
     "back": "← My courses",
@@ -6981,6 +6986,11 @@
       "cemetery": "Cemetery",
       "pirate": "Pirate island",
       "meadow": "Meadow"
+    },
+    "unitLocked": {
+      "one": "To enter, complete the unit: {{ name }}",
+      "all": "To enter, complete the units: {{ names }}",
+      "any": "To enter, complete any of these units: {{ names }}"
     }
   },
   "roadmapStore": {

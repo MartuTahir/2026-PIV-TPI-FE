@@ -22,6 +22,7 @@ import { SyncChannelService } from '../../data-access/roadmap/sync-channel.servi
 import type { Biome, Section } from '../../domain/world-gen/world-types';
 import { VisitService } from '../../data-access/roadmap/visit.service';
 import { worldSectionOf } from '../../domain/world-gen/from-nodes';
+import { unitLockMessage, unitLockOf } from '../../domain/unlock-rules';
 import { IslandDockCardComponent } from '../../ui/island-card/island-dock-card.component';
 import { IslandHoverCardComponent } from '../../ui/island-card/island-hover-card.component';
 import { Archipelago3dService, type ArchipelagoSection } from '../../engine/archipelago-3d.service';
@@ -111,6 +112,7 @@ function supportsWebgl(): boolean {
             [total]="attachmentsOf(u.id)"
             [docking]="docking()"
             [label]="enterLabel(u.id)"
+            [lockedMessage]="lockMessage(u.id)"
             (enter)="enter()"
           />
         }
@@ -499,6 +501,8 @@ export class WorldsPageComponent implements OnDestroy {
     const a = this.course();
     const uid = this.chosenId();
     if (!a || !uid || this.docking()) return;
+    // A unit that waits for others is not entered: the card already says which ones.
+    if (this.lockMessage(uid)) return;
 
     // Without the 3D engine there is no boat to sail: the dock card enters the island directly.
     if (this.engineStarted) {
@@ -514,6 +518,15 @@ export class WorldsPageComponent implements OnDestroy {
     } else {
       void this.router.navigate(['/roadmap/play', a.id, uid]);
     }
+  }
+
+  /** What the student has to complete before entering the unit, or null when it is open. */
+  protected lockMessage(sectionId: string): string | null {
+    this.i18n.lang();
+    const lock = unitLockOf(this.store.sections(), this.store.progress(), sectionId);
+    if (!lock) return null;
+    const message = unitLockMessage(lock);
+    return this.i18n.t(message.key, message.params);
   }
 
   private section(id: string): Section | undefined {

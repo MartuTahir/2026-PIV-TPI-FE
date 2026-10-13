@@ -2,6 +2,7 @@ import type {
   Activity,
   Connection,
   NodeBlockReason,
+  PrerequisiteMode,
   Progress,
   Roadmap,
   Section,
@@ -148,4 +149,52 @@ export function blockReasonOf(
     other => other.type === 'theory' && other.isMandatory && !completed.has(other.id),
   );
   return evaluated && unreadContent ? 'content_not_read' : 'prerequisite_pending';
+}
+
+/** Units the student still has to complete before entering a unit, and whether all or any. */
+export interface UnitLock {
+  readonly mode: PrerequisiteMode;
+  readonly pendingNames: string[];
+}
+
+/**
+ * Why the student cannot enter a unit yet, or null when they can. The backend decides it: the
+ * unit is locked by its rules when its nodes come locked with `unit_prerequisite_pending`.
+ * Without progress (a teacher, or not loaded yet) nothing is locked. The names are the required
+ * units not complete yet (every mandatory node completed); all of them if none is found.
+ */
+export function unitLockOf(
+  sections: Section[],
+  progress: Progress | undefined,
+  sectionId: string,
+): UnitLock | null {
+  const section = sections.find(candidate => candidate.id === sectionId);
+  if (!section || !progress) return null;
+  const byNode = new Map(progress.nodes.map(node => [node.nodeId, node]));
+  const lockedByRules = section.activities.some(
+    activity => byNode.get(activity.id)?.blockReason === 'unit_prerequisite_pending',
+  );
+  if (!lockedByRules) return null;
+  const required = sections.filter(candidate =>
+    (section.prerequisiteSectionIds ?? []).includes(candidate.id),
+  );
+  const isComplete = (unit: Section): boolean =>
+    unit.activities
+      .filter(activity => activity.isMandatory)
+      .every(activity => byNode.get(activity.id)?.status === 'completed');
+  const pending = required.filter(unit => !isComplete(unit));
+  return {
+    mode: section.prerequisiteMode ?? 'AND',
+    pendingNames: (pending.length > 0 ? pending : required).map(unit => unit.name),
+  };
+}
+
+/** The lock of a unit in words: which units to complete before entering, all or any of them. */
+export function unitLockMessage(lock: UnitLock): { key: string; params: Record<string, string> } {
+  const names = lock.pendingNames;
+  if (names.length === 1) return { key: 'worldsPage.unitLocked.one', params: { name: names[0] } };
+  return {
+    key: lock.mode === 'OR' ? 'worldsPage.unitLocked.any' : 'worldsPage.unitLocked.all',
+    params: { names: names.join(', ') },
+  };
 }

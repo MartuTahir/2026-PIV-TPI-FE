@@ -270,6 +270,7 @@ export type NodeBlockReason =
   | 'course_archived'
   | 'content_not_read'
   | 'prerequisite_pending'
+  | 'unit_prerequisite_pending'
   | 'no_lives'
   | 'node_unavailable'
   | 'unknown';

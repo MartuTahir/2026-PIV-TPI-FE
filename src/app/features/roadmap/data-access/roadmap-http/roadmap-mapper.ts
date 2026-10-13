@@ -368,6 +368,7 @@ const KNOWN_BLOCK_REASONS: ReadonlySet<string> = new Set<NodeBlockReason>([
   'course_archived',
   'content_not_read',
   'prerequisite_pending',
+  'unit_prerequisite_pending',
   'no_lives',
   'node_unavailable',
 ]);

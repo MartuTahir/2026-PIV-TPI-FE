@@ -6648,7 +6648,9 @@
       "milestone": "📍 «{{ name }}» es el hito de la unidad: no tiene un lugar en el mapa.",
       "noPlace": "📍 «{{ name }}» no tiene un lugar en este mapa.",
       "thatNode": "Ese nodo"
-    }
+    },
+    "unitLockedTitle": "Esta unidad todavía está bloqueada",
+    "backToArchipelago": "Volver al archipiélago"
   },
   "npcDialogue": {
     "talkWith": "Charla con {{ name }}",
@@ -6705,7 +6707,8 @@
       "node_unavailable": "Este nodo no está disponible",
       "course_archived": "El curso está archivado",
       "not_enrolled": "No estás inscripto en este curso",
-      "unknown": "No disponible por ahora"
+      "unknown": "No disponible por ahora",
+      "unit_prerequisite_pending": "Te falta completar una unidad anterior"
     },
     "material": {
       "FILE": "Archivo",
@@ -6954,7 +6957,9 @@
     "enterTitle": "Entrar a los desafíos de esta isla [Enter]",
     "docking": "⛵ ATRACANDO EN EL PUERTO...",
     "hoverCta": "⛵ Clic para navegar y atracar",
-    "towers": "{{ n }} {{ word }}"
+    "towers": "{{ n }} {{ word }}",
+    "locked": "🔒 Bloqueada",
+    "lockedTitle": "Completá las unidades requisito para entrar"
   },
   "worldsPage": {
     "back": "← Mis cursos",
@@ -6981,6 +6986,11 @@
       "cemetery": "Cementerio",
       "pirate": "Isla pirata",
       "meadow": "Pradera"
+    },
+    "unitLocked": {
+      "one": "Para entrar completá la unidad: {{ name }}",
+      "all": "Para entrar completá las unidades: {{ names }}",
+      "any": "Para entrar completá alguna de estas unidades: {{ names }}"
     }
   },
   "roadmapStore": {
