@@ -1,4 +1,74 @@
 {
+  "myAttempts": {
+    "title": "My attempts",
+    "noun": "attempts",
+    "search": "Find a challenge",
+    "searchPlaceholder": "Challenge name",
+    "clearSearch": "Clear search",
+    "allStatuses": "All statuses",
+    "allTypes": "All types",
+    "continue": "Continue",
+    "review": "Review answers",
+    "actionNamed": "{{ action }}: {{ title }}, attempt {{ number }}",
+    "unknownTitle": "Challenge title unavailable",
+    "notAvailable": "Unavailable",
+    "pendingScore": "No grade available",
+    "originalScore": "Original grade",
+    "late": "Late submission",
+    "loading": "Loading your attempts...",
+    "range": "Showing {{ from }}–{{ to }} of {{ total }} attempts",
+    "outOfRangeTitle": "This page is unavailable",
+    "outOfRangeBody": "There are attempts to show, but the requested page is out of range. Return to the first page without changing your filters.",
+    "outOfRangeAnnouncement": "There are {{ total }} attempts. The requested page is out of range.",
+    "firstPage": "Return to the first page",
+    "errorTitle": "We could not load your attempts",
+    "errorBody": "Try again. Your filters have been kept.",
+    "retry": "Retry",
+    "filteredTitle": "No attempts match these filters",
+    "filteredBody": "Try a different name, type or status.",
+    "emptyTitle": "You have no attempts yet",
+    "emptyBody": "Your attempts will appear here when you start a challenge.",
+    "clearFilters": "Clear filters",
+    "goToCourses": "Go to my courses",
+    "columns": {
+      "title": "Challenge",
+      "course": "Course / cohort",
+      "type": "Type",
+      "number": "Attempt",
+      "date": "Started",
+      "status": "Status",
+      "score": "Effective grade",
+      "action": "Action"
+    },
+    "types": {
+      "THEORETICAL": "Theoretical",
+      "PRACTICAL": "Practical",
+      "unknown": "Type unavailable"
+    },
+    "statuses": {
+      "PROVISIONING": "Preparing",
+      "STARTED": "In progress",
+      "SUBMITTED": "Submitted",
+      "EVALUATING": "Being graded",
+      "PENDING_MANUAL": "Awaiting manual grading",
+      "COMPLETED": "Completed",
+      "FAILED": "Closed without a result"
+    },
+    "view": {
+      "label": "Attempts view",
+      "cards": "Cards",
+      "list": "Table"
+    },
+    "pagination": {
+      "showing": "Showing",
+      "of": "of",
+      "pageSize": "Per page",
+      "nav": "Pagination for",
+      "previous": "Previous page",
+      "next": "Next page",
+      "page": "Page"
+    }
+  },
   "challengeForm": {
     "createTitle": "Create challenge",
     "createSubtitle": "Set the academic and configuration parameters for the statement.",

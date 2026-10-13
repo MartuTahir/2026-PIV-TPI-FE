@@ -21,7 +21,7 @@ function permissionsFor(role: Role): PermissionsService {
  * the whole point of naming capabilities instead of spreading role checks.
  */
 const EXPECTED: Record<Role, Capability[]> = {
-  STUDENT: ['viewOwnInventory', 'listOwnCohorts'],
+  STUDENT: ['viewOwnInventory', 'viewOwnAttempts', 'listOwnCohorts'],
   PROFESSOR: [
     'requestWhitelist',
     'authorChallenges',
