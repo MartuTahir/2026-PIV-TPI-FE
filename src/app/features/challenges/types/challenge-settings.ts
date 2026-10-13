@@ -86,23 +86,24 @@ const KNOWN_ITEM_EFFECTS: ReadonlySet<string> = new Set(
   CHALLENGE_ITEM_EFFECTS.flatMap(effect => [effect.alias, effect.wireCode]),
 );
 
+/** Effect names saved before the engine restricted them, which it would refuse to save again. */
+export function unknownItemEffects(effects: readonly string[]): string[] {
+  return effects.filter(effect => !KNOWN_ITEM_EFFECTS.has(effect));
+}
+
 /**
  * Settings in force for a version, falling back to the engine defaults.
  *
  * The spread also keeps options the engine may add later: the form spreads the
  * loaded object on every edit, so a PUT never resets a setting this client does
  * not know about yet (the engine replaces the whole block when `settings` is sent).
- * Effect names saved before the engine restricted them are dropped: the engine
- * would refuse to save them again, and the form cannot show them.
+ * Effect names saved before the engine restricted them are kept: dropping them could
+ * leave the list empty, which the engine reads as "every effect", so the settings form
+ * reports them and blocks saving until the professor chooses the effects again.
  */
 export function resolveChallengeSettings(
   settings: ChallengeSettings | undefined,
 ): ChallengeSettings {
   const resolved = { ...CHALLENGE_SETTINGS_DEFAULTS, ...settings };
-  return {
-    ...resolved,
-    allowedItemEffects: (resolved.allowedItemEffects ?? []).filter(effect =>
-      KNOWN_ITEM_EFFECTS.has(effect),
-    ),
-  };
+  return { ...resolved, allowedItemEffects: resolved.allowedItemEffects ?? [] };
 }

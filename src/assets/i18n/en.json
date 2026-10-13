@@ -853,6 +853,7 @@
       "itemsAllowed": "Allow items",
       "allowedItemEffects": "Allowed effects",
       "effectsHint": "If none is checked, every effect is allowed.",
+      "unknownEffects": "This challenge limited items to effects that no longer exist ({{ effects }}). Check the effects to allow before saving.",
       "maxItemsPerAttempt": "Max items per attempt",
       "effects": {
         "SHIELD": "Shield: a failed attempt keeps the life",

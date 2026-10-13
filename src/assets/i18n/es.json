@@ -853,6 +853,7 @@
       "itemsAllowed": "Permitir items",
       "allowedItemEffects": "Efectos permitidos",
       "effectsHint": "Si no marcás ninguno, se permiten todos.",
+      "unknownEffects": "Este desafío limitaba los items a efectos que ya no existen ({{ effects }}). Marcá los efectos que querés permitir para poder guardar.",
       "maxItemsPerAttempt": "Máximo de items por intento",
       "effects": {
         "SHIELD": "Escudo: si el intento falla, no se pierde la vida",
