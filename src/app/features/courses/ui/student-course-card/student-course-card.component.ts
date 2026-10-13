@@ -177,8 +177,8 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
             <div class="tags-group" [attr.aria-label]="'courses.card.tagsAria' | t">
               @for (tag of course().tags; track tag) {
                 <span class="tag-chip">#{{ tag }}</span>
-              </div>
-            }
+              }
+            </div>
           }
         </div>
 
