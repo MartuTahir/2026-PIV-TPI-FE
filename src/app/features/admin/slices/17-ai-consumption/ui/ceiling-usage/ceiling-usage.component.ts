@@ -55,6 +55,12 @@ const SUMMARY = 'admin.aiConsumption.summary';
         {{ summary + '.ceiling.title' | t }}
       </generic-title>
       @if (level() !== 'unknown') {
+        <!--
+          TODO(ui-kit#85): GenericProgress has no aria-valuetext, so aria-valuenow follows the
+          clamped value (100 at most) even when the real usage is higher. Once it exposes it, bind
+          it to percentText so a screen reader hears the real percentage past the ceiling, not a
+          flat 100%.
+        -->
         <generic-progress
           [value]="barValue()"
           [max]="fullBar"
