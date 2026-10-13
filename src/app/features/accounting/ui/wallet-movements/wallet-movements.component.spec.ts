@@ -8,6 +8,7 @@ import type {
   BackendLivesMovement,
 } from '../../data-access/accounting-http/backend-accounting.dto';
 import { toWalletMovements } from '../../data-access/accounting-movements';
+import type { CustomRangeProblem } from '../../data-access/accounting-movements';
 import { WalletMovementsComponent } from './wallet-movements.component';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { translateEs } from '../../data-access/accounting.fixtures';
@@ -161,6 +162,34 @@ describe('WalletMovementsComponent', () => {
       expect(pager()?.page()).toBe(0);
       expect(rows()).toBe(20);
     });
+
+    it('keeps the page when the same movements arrive again, as after a reload', () => {
+      show(many(45));
+      goTo(2);
+
+      show(many(45));
+
+      expect(pager()?.page()).toBe(2);
+      expect(rows()).toBe(5);
+    });
+
+    it('goes back to the first page when other movements arrive', () => {
+      show(many(45));
+      goTo(2);
+
+      show([...many(45), coin('new', 5, 'Bonus')]);
+
+      expect(pager()?.page()).toBe(0);
+    });
+
+    it('shows only the numbered pages, without the summary line or a page size select', () => {
+      show(many(25));
+      const pagerHost = host.querySelector('generic-pagination')!;
+
+      expect(pagerHost.querySelector('select')).toBeNull();
+      expect(pagerHost.querySelector('.tpi-pager-summary')?.textContent?.trim()).toBe('');
+      expect(pagerHost.querySelectorAll('.tpi-num').length).toBe(2);
+    });
   });
 
   describe('custom range', () => {
@@ -179,9 +208,15 @@ describe('WalletMovementsComponent', () => {
       expect(dateInputs()).toBe(2);
     });
 
+    const problem = (value: CustomRangeProblem): void => {
+      fixture.componentRef.setInput('rangeProblem', value);
+      fixture.detectChanges();
+    };
+
     it('asks for both days before showing anything', () => {
       show([coin('a', 20, 'Quiz')]);
       pickCustom();
+      problem('incomplete');
 
       expect(host.querySelector('.notice')?.textContent).toContain('Elegí las dos fechas');
       expect(rows()).toBe(0);
@@ -191,11 +226,28 @@ describe('WalletMovementsComponent', () => {
     it('explains an inverted range', () => {
       show([coin('a', 20, 'Quiz')]);
       pickCustom();
-      emit(GenericInput, 1, '2026-10-02');
-      emit(GenericInput, 2, '2026-10-01');
+      problem('invalid');
 
       expect(host.querySelector('.notice')?.textContent).toContain('anterior o igual');
       expect(rows()).toBe(0);
+    });
+
+    it('explains a range that ends after today', () => {
+      show([coin('a', 20, 'Quiz')]);
+      pickCustom();
+      problem('future');
+
+      expect(host.querySelector('.notice')?.textContent).toContain('posterior a hoy');
+      expect(rows()).toBe(0);
+    });
+
+    it('only accepts a known period from the select', () => {
+      show([coin('a', 20, 'Quiz')]);
+      emit(GenericSelect, 1, '12');
+      expect(fixture.componentInstance.period()).toBe('12');
+
+      emit(GenericSelect, 1, '6');
+      expect(fixture.componentInstance.period()).toBe('12');
     });
 
     it('shows the movements of a valid range', () => {

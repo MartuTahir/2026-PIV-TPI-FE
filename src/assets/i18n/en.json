@@ -2441,7 +2441,8 @@
       "rangeTo": "To",
       "range": {
         "incomplete": "Pick both dates to see the movements of the range.",
-        "invalid": "The \"from\" date must be on or before the \"to\" date."
+        "invalid": "The \"from\" date must be on or before the \"to\" date.",
+        "future": "The \"to\" date cannot be after today."
       },
       "inPeriod": "In this period:",
       "coinsUnit": "coins",

@@ -52,7 +52,7 @@ const LIFE_TYPES: BackendLifeMovementType[] = [
 ];
 
 const PURCHASE_KINDS: PurchaseKind[] = ['DIRECT_PURCHASE', 'AUCTION_BID'];
-const RANGE_PROBLEMS: CustomRangeProblem[] = ['incomplete', 'invalid'];
+const RANGE_PROBLEMS: CustomRangeProblem[] = ['incomplete', 'invalid', 'future'];
 
 const keysBuiltInCode = (): string[] => [
   ...ITEM_SCOPE_SECTIONS.flatMap(section => [section.labelKey, section.descriptionKey]),

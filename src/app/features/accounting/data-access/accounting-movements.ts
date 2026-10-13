@@ -47,21 +47,51 @@ export const MOVEMENT_PERIODS = [
 /** Period value of the "from/to" range the student picks day by day. */
 export const CUSTOM_PERIOD = 'custom';
 
+/** A period of `MOVEMENT_PERIODS`, counted in months back from today. */
+export type FixedMovementPeriod = (typeof MOVEMENT_PERIODS)[number]['value'];
+
+/** Period of the movements list: months back from today, or the custom from/to range. */
+export type MovementPeriod = FixedMovementPeriod | typeof CUSTOM_PERIOD;
+
+/** True when `value` is one of the periods the list offers. */
+export function isMovementPeriod(value: string): value is MovementPeriod {
+  return value === CUSTOM_PERIOD || MOVEMENT_PERIODS.some(period => period.value === value);
+}
+
+/** Months back of a fixed period. */
+export function periodMonths(period: FixedMovementPeriod): number {
+  // Every `FixedMovementPeriod` comes from `MOVEMENT_PERIODS`, so the lookup always finds it.
+  return MOVEMENT_PERIODS.find(p => p.value === period)!.months;
+}
+
 /** Time window of a movements query, ISO-8601: `from` inclusive, `to` exclusive. */
 export interface MovementWindow {
   from: string;
   to: string;
 }
 
-/** Why a custom range cannot be asked for yet: a day is missing, or "from" is after "to". */
-export type CustomRangeProblem = 'incomplete' | 'invalid';
+/**
+ * Why a custom range cannot be asked for yet: a day is missing (or still being typed), "from" is
+ * after "to", or "to" is after today.
+ */
+export type CustomRangeProblem = 'incomplete' | 'invalid' | 'future';
+
+/**
+ * Earliest year a custom range accepts. A date input goes through years like `0002` while the
+ * year is typed; anything before this one is read as not picked yet instead of being asked for.
+ */
+const FIRST_YEAR = 2000;
 
 /**
  * Window of a custom range of local days (`yyyy-mm-dd`, as a date input gives them). Both days
  * are included, so `to` is the start of the day after `toDay`, matching the exclusive bound of
- * the backend.
+ * the backend. `toDay` cannot be after the day of `now`.
  */
-export function customWindow(fromDay: string, toDay: string): MovementWindow | CustomRangeProblem {
+export function customWindow(
+  fromDay: string,
+  toDay: string,
+  now: Date = new Date(),
+): MovementWindow | CustomRangeProblem {
   const start = localDay(fromDay);
   const end = localDay(toDay);
   if (!start || !end) {
@@ -69,6 +99,9 @@ export function customWindow(fromDay: string, toDay: string): MovementWindow | C
   }
   if (start > end) {
     return 'invalid';
+  }
+  if (end > new Date(now.getFullYear(), now.getMonth(), now.getDate())) {
+    return 'future';
   }
   end.setDate(end.getDate() + 1);
   return { from: start.toISOString(), to: end.toISOString() };
@@ -226,15 +259,26 @@ function descriptionOr(description: string | null, fallback: string): string {
   return text === undefined || text === '' ? fallback : text;
 }
 
-/** Local midnight of a `yyyy-mm-dd` day, or undefined when the text is not a real day. */
+/**
+ * Local midnight of a `yyyy-mm-dd` day, or undefined when the text is not a real day or its year
+ * is before `FIRST_YEAR`. `setFullYear` keeps years 0-99 as they are (`new Date(2, 0, 1)` would
+ * be 1902).
+ */
 function localDay(text: string): Date | undefined {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
   if (!match) {
     return undefined;
   }
   const [year, month, day] = match.slice(1).map(Number);
-  const date = new Date(year, month - 1, day);
-  return date.getMonth() === month - 1 && date.getDate() === day ? date : undefined;
+  if (year < FIRST_YEAR) {
+    return undefined;
+  }
+  const date = new Date(0);
+  date.setFullYear(year, month - 1, day);
+  date.setHours(0, 0, 0, 0);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
+    ? date
+    : undefined;
 }
 
 function dayKey(date: Date): string {

@@ -2441,7 +2441,8 @@
       "rangeTo": "Hasta",
       "range": {
         "incomplete": "Elegí las dos fechas para ver los movimientos del rango.",
-        "invalid": "La fecha \"desde\" tiene que ser anterior o igual a la fecha \"hasta\"."
+        "invalid": "La fecha \"desde\" tiene que ser anterior o igual a la fecha \"hasta\".",
+        "future": "La fecha \"hasta\" no puede ser posterior a hoy."
       },
       "inPeriod": "En este período:",
       "coinsUnit": "monedas",

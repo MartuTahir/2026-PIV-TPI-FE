@@ -8,6 +8,8 @@ import {
   customWindow,
   filterMovements,
   groupMovementsByDay,
+  isMovementPeriod,
+  periodMonths,
   periodStart,
   summarizeMovements,
   toWalletMovements,
@@ -143,6 +145,20 @@ describe('periodStart', () => {
   });
 });
 
+describe('movement periods', () => {
+  it('knows the offered periods and nothing else', () => {
+    expect(['1', '3', '12', 'custom'].every(isMovementPeriod)).toBe(true);
+    expect(isMovementPeriod('6')).toBe(false);
+    expect(isMovementPeriod('')).toBe(false);
+  });
+
+  it('counts the months of each fixed period', () => {
+    expect(periodMonths('1')).toBe(1);
+    expect(periodMonths('3')).toBe(3);
+    expect(periodMonths('12')).toBe(12);
+  });
+});
+
 describe('customWindow', () => {
   it('includes both days: from the start of the first to the start of the day after the last', () => {
     expect(customWindow('2026-09-01', '2026-09-30')).toEqual({
@@ -166,5 +182,22 @@ describe('customWindow', () => {
 
   it('is invalid when "from" is after "to"', () => {
     expect(customWindow('2026-10-02', '2026-10-01')).toBe('invalid');
+  });
+
+  it('is incomplete while the year is still being typed, instead of reading 0002 as 1902', () => {
+    expect(customWindow('0002-01-01', '2026-09-30')).toBe('incomplete');
+    expect(customWindow('0020-01-01', '2026-09-30')).toBe('incomplete');
+    expect(customWindow('0202-01-01', '2026-09-30')).toBe('incomplete');
+    expect(customWindow('2026-09-01', '0002-01-01')).toBe('incomplete');
+  });
+
+  it('rejects a "to" day after today but accepts today', () => {
+    const now = new Date(2026, 9, 13, 15, 30);
+
+    expect(customWindow('2026-10-01', '2026-10-14', now)).toBe('future');
+    expect(customWindow('2026-10-01', '2026-10-13', now)).toEqual({
+      from: new Date(2026, 9, 1).toISOString(),
+      to: new Date(2026, 9, 14).toISOString(),
+    });
   });
 });

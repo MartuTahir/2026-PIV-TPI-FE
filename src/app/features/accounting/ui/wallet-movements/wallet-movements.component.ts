@@ -24,12 +24,14 @@ import type { GenericSelectOption } from '@2026-p4-fe/ui';
 import {
   CUSTOM_PERIOD,
   MOVEMENT_PERIODS,
-  customWindow,
   filterMovements,
   groupMovementsByDay,
+  isMovementPeriod,
   summarizeMovements,
 } from '../../data-access/accounting-movements';
 import type {
+  CustomRangeProblem,
+  MovementPeriod,
   MovementResourceFilter,
   WalletMovement,
 } from '../../data-access/accounting-movements';
@@ -82,7 +84,7 @@ export const MOVEMENTS_PER_PAGE = 20;
           [label]="'accounting.movements.period' | t"
           [options]="periodOptions()"
           [value]="period()"
-          (valueChange)="period.set($event)"
+          (valueChange)="onPeriodChange($event)"
         />
         @if (isCustom()) {
           <generic-input
@@ -171,6 +173,10 @@ export const MOVEMENTS_PER_PAGE = 20;
             </ul>
           }
           @if (filtered().length > perPage) {
+            <!--
+              The kit has no switch to hide its parts: a blank summaryText replaces the
+              "from-to of total" line and no pageSizeOptions drops the page size select.
+            -->
             <generic-pagination
               class="pager"
               summaryText=" "
@@ -202,8 +208,11 @@ export class WalletMovementsComponent {
   readonly truncatedAt = input<number | null>(null);
 
   readonly resource = model<MovementResourceFilter>('all');
+  /** Why the custom range is not asked for yet, worked out by the page that asks for it. */
+  readonly rangeProblem = input<CustomRangeProblem | undefined>(undefined);
+
   /** Months back, one of `MOVEMENT_PERIODS`, or `custom` for the from/to range. */
-  readonly period = model('3');
+  readonly period = model<MovementPeriod>('3');
   /** First day of the custom range (`yyyy-mm-dd`), included. */
   readonly rangeFrom = model('');
   /** Last day of the custom range (`yyyy-mm-dd`), included. */
@@ -226,14 +235,6 @@ export class WalletMovementsComponent {
     { value: CUSTOM_PERIOD, label: this.text('accounting.movements.periods.custom') },
   ]);
   protected readonly isCustom = computed(() => this.period() === CUSTOM_PERIOD);
-  /** Why the custom range is not asked for yet; undefined for a fixed period or a valid range. */
-  protected readonly rangeProblem = computed(() => {
-    if (!this.isCustom()) {
-      return undefined;
-    }
-    const window = customWindow(this.rangeFrom(), this.rangeTo());
-    return typeof window === 'string' ? window : undefined;
-  });
   protected readonly perPage = MOVEMENTS_PER_PAGE;
   private readonly number = computed(() => new Intl.NumberFormat(this.i18n.locale()));
   private readonly clock = computed(
@@ -243,9 +244,16 @@ export class WalletMovementsComponent {
   protected readonly filtered = computed(() =>
     filterMovements(this.movements(), this.resource(), this.query()),
   );
-  /** Zero-based page of the list; back to the first one whenever the movements or filters change. */
-  protected readonly page = linkedSignal<readonly WalletMovement[], number>({
-    source: this.filtered,
+  /**
+   * What the list shows: the filters and the ids of the filtered movements. A string, so a new
+   * array with the same movements (a reload that brings the same ones) does not count as a change.
+   */
+  private readonly listKey = computed(() =>
+    [this.resource(), this.query(), ...this.filtered().map(movement => movement.id)].join('\n'),
+  );
+  /** Zero-based page of the list; back to the first one when a filter or the movements change. */
+  protected readonly page = linkedSignal<string, number>({
+    source: this.listKey,
     computation: () => 0,
   });
   private readonly pageMovements = computed(() => {
@@ -271,6 +279,12 @@ export class WalletMovementsComponent {
   protected onResourceChange(value: string): void {
     if (value === 'all' || value === 'coins' || value === 'lives') {
       this.resource.set(value);
+    }
+  }
+
+  protected onPeriodChange(value: string): void {
+    if (isMovementPeriod(value)) {
+      this.period.set(value);
     }
   }
 

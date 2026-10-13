@@ -23,12 +23,13 @@ import { map } from 'rxjs';
 import { AccountingApiService } from '../../data-access/accounting-http/accounting-api.service';
 import {
   CUSTOM_PERIOD,
-  MOVEMENT_PERIODS,
   customWindow,
+  periodMonths,
   periodStart,
   toWalletMovements,
 } from '../../data-access/accounting-movements';
 import type {
+  MovementPeriod,
   MovementResource,
   MovementResourceFilter,
 } from '../../data-access/accounting-movements';
@@ -49,7 +50,8 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 
 /**
  * Most movements requested per ledger, the maximum both history endpoints accept (a larger size
- * is a 400). The list filters, groups and pages them locally.
+ * is a 400). The list filters, groups and pages them locally, so it pages only these: when a
+ * ledger holds more, `truncatedAt` tells the list to say that the totals and pages are partial.
  */
 const MOVEMENTS_PAGE_SIZE = 100;
 
@@ -110,7 +112,7 @@ export class AccountingPageComponent {
       ? { label: this.label('accounting.page.inventory'), href: '/accounting/inventory' }
       : { label: this.label('accounting.page.wallet'), href: '/accounting' },
   );
-  protected readonly period = signal('3');
+  protected readonly period = signal<MovementPeriod>('3');
   /** Days of the custom period (`yyyy-mm-dd`), only used while the period is `custom`. */
   protected readonly rangeFrom = signal('');
   protected readonly rangeTo = signal('');
@@ -172,14 +174,25 @@ export class AccountingPageComponent {
     this.data.courses().map(c => ({ id: c.courseId, label: c.courseName })),
   );
 
+  /** Window of the custom range, or why it cannot be asked for yet; undefined for a fixed period. */
+  private readonly customRange = computed(() => {
+    const period = this.period();
+    return period === CUSTOM_PERIOD ? customWindow(this.rangeFrom(), this.rangeTo()) : undefined;
+  });
+  /** Why the custom range is not asked for yet, for the list to explain it. */
+  protected readonly rangeProblem = computed(() => {
+    const range = this.customRange();
+    return typeof range === 'string' ? range : undefined;
+  });
+
   /** Window of the picked period; undefined while a custom range is incomplete or invalid. */
   private readonly movementsWindow = computed(() => {
-    if (this.period() === CUSTOM_PERIOD) {
-      const window = customWindow(this.rangeFrom(), this.rangeTo());
-      return typeof window === 'string' ? undefined : window;
+    const period = this.period();
+    if (period === CUSTOM_PERIOD) {
+      const range = this.customRange();
+      return typeof range === 'string' ? undefined : range;
     }
-    const months = MOVEMENT_PERIODS.find(p => p.value === this.period())?.months ?? 3;
-    return { from: periodStart(months) };
+    return { from: periodStart(periodMonths(period)) };
   });
 
   private readonly movementsQuery = computed(() => {
