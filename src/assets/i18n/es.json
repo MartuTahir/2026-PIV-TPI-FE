@@ -3373,7 +3373,11 @@
           "many": "{{ count }} cosas necesitan tu atención"
         },
         "updatedAt": "Actualizado {{ time }}",
-        "refresh": "Actualizar datos",
+        "stale": {
+          "title": "Sin actualizar",
+          "body": "No se pudieron volver a leer algunos datos. Se muestran los de las {{ time }} y se reintenta en un minuto.",
+          "bodyNoTime": "No se pudieron volver a leer algunos datos. Se muestran los últimos que llegaron y se reintenta en un minuto."
+        },
         "course": {
           "label": "Curso",
           "none": "Sin cursos",
@@ -3488,6 +3492,79 @@
           "lead": "Desde acá gestionás las cuentas de la plataforma.",
           "navLabel": "Accesos rápidos",
           "none": "Tu rol no tiene secciones del Backoffice disponibles."
+        }
+      },
+      "audit": {
+        "events": {
+          "parameterChanged": "Cambio de parámetro",
+          "parameterConfirmed": "Parámetro confirmado",
+          "adminAssigned": "Alta de administrador",
+          "adminRevoked": "Baja de administrador",
+          "accessApproved": "Acceso aprobado",
+          "accessRejected": "Acceso rechazado",
+          "emailEnabled": "Email habilitado",
+          "emailRemoved": "Email quitado",
+          "credentialCreated": "Credencial creada",
+          "credentialEnabled": "Credencial activada",
+          "credentialDisabled": "Credencial desactivada",
+          "modelsDiscovered": "Modelos descubiertos",
+          "dltReplayed": "Reproceso desde DLT"
+        },
+        "eventGroups": {
+          "parameters": "Parámetros",
+          "security": "Seguridad y accesos",
+          "credentials": "Credenciales",
+          "system": "Sistema y DLT"
+        },
+        "roles": {
+          "service": "Servicio"
+        },
+        "sources": {
+          "backoffice": "Backoffice",
+          "users": "Usuarios"
+        },
+        "actor": {
+          "system": "Sistema"
+        },
+        "table": {
+          "columns": {
+            "occurredAt": "Cuándo",
+            "event": "Evento",
+            "resource": "Recurso y detalle",
+            "trace": "Traza"
+          },
+          "emptyTitle": "Sin registros de auditoría",
+          "emptyDescription": "No hay acciones administrativas para los filtros elegidos.",
+          "copyTrace": "Copiar traza",
+          "copyTraceOf": "Copiar traza {{ id }}",
+          "copied": "Copiado"
+        },
+        "filters": {
+          "label": "Filtros de la auditoría",
+          "searchLabel": "Buscar en auditoría",
+          "searchPlaceholder": "Buscar por usuario, email o recurso…",
+          "eventType": "Tipo de evento",
+          "allEvents": "Todos los eventos",
+          "selectedOne": "1 seleccionado",
+          "selectedMany": "{{ count }} seleccionados",
+          "selectAll": "Seleccionar todos",
+          "clearSelection": "Limpiar",
+          "period": "Fecha",
+          "periods": {
+            "last7Days": "Últimos 7 días",
+            "today": "Hoy",
+            "last24Hours": "Últimas 24 horas",
+            "last30Days": "Últimos 30 días",
+            "any": "Cualquier fecha",
+            "custom": "Personalizado…"
+          },
+          "clear": "Limpiar filtros",
+          "apply": "Aplicar",
+          "customRange": "Rango personalizado:",
+          "from": "Desde:",
+          "to": "Hasta:",
+          "invertedRange": "La fecha \"desde\" debe ser anterior a la fecha \"hasta\".",
+          "futureDate": "No podés elegir una fecha futura."
         }
       }
     }
