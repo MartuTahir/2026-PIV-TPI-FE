@@ -51,10 +51,7 @@
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 0.75rem 1rem;
-  padding: 1rem;
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card);
-  background: var(--tpi-surface);
+  padding-block: 0.5rem;
 }
 
 .filters-panel[hidden] {
@@ -62,8 +59,8 @@
 }
 
 .filter-select {
-  flex: 0 1 11rem;
-  min-width: 9rem;
+  flex: 1 1 12rem;
+  min-width: 10rem;
 }
 
 .filter-check,
