@@ -38,10 +38,10 @@ interface TreeNode extends MonacoTreeElement {
     TemplateFileEditorComponent,
   ],
   template: `
-    <div class="ide-shell">
+    <div class="ide-shell template-authoring-v2-screen">
       <header class="ide-topbar">
         <a routerLink="/challenges" class="brand" aria-label="Volver a desafíos">
-          <span class="brand__mark">T</span>
+          <span class="brand-mark">T</span>
           <span>
             TPI
             <b>ARCADE</b>
@@ -51,21 +51,21 @@ interface TreeNode extends MonacoTreeElement {
           <a routerLink="/challenges">Desafíos</a>
           <span aria-current="page">Autoría</span>
         </nav>
-        <div class="topbar__identity">
+        <div class="topbar-identity">
           <span class="online-dot" aria-hidden="true"></span>
           Profesor
         </div>
       </header>
       <aside class="ide-rail" aria-label="Herramientas">
         <a
-          class="rail__item rail__item--active"
+          class="rail-item rail-item-active"
           href="#workspace"
           aria-label="Archivos"
           aria-current="page"
         >
           <i class="codicon codicon-files" aria-hidden="true"></i>
         </a>
-        <a class="rail__item" routerLink="/challenges" aria-label="Volver a desafíos">
+        <a class="rail-item" routerLink="/challenges" aria-label="Volver a desafíos">
           <i class="codicon codicon-arrow-left" aria-hidden="true"></i>
         </a>
       </aside>
@@ -81,8 +81,8 @@ interface TreeNode extends MonacoTreeElement {
             <p class="challenge-id">{{ challengeId() }}</p>
           </div>
           <div class="challenge-actions">
-            <span class="status" [class.status--dirty]="isDirty()">
-              <span class="status__dot" aria-hidden="true"></span>
+            <span class="status" [class.status-dirty]="isDirty()">
+              <span class="status-dot" aria-hidden="true"></span>
               {{ saveMessage() || (isDirty() ? 'Cambios sin guardar' : 'Sin cambios') }}
             </span>
             <generic-button
@@ -112,7 +112,7 @@ interface TreeNode extends MonacoTreeElement {
           </p>
         </div>
         @if (filesResource.isLoading()) {
-          <section class="state state--loading" aria-live="polite">
+          <section class="state state-loading" aria-live="polite">
             <generic-spinner label="Cargando archivos de la plantilla…" />
             <p>Cargando archivos de la plantilla…</p>
           </section>
@@ -124,12 +124,12 @@ interface TreeNode extends MonacoTreeElement {
             </generic-button>
           </generic-callout>
         } @else if (!filesResource.hasValue()) {
-          <section class="state state--loading" aria-live="polite">
+          <section class="state state-loading" aria-live="polite">
             <generic-spinner label="Cargando archivos de la plantilla…" />
             <p>Cargando archivos de la plantilla…</p>
           </section>
         } @else if (treeFiles().length === 0) {
-          <section class="state state--empty" role="status">
+          <section class="state state-empty" role="status">
             <i class="codicon codicon-folder-opened" aria-hidden="true"></i>
             <h2>La plantilla todavía no tiene archivos</h2>
             <p>
@@ -173,7 +173,7 @@ interface TreeNode extends MonacoTreeElement {
                         role="treeitem"
                         [attr.tabindex]="projectFiles()[0].path === projectFile.path ? 0 : -1"
                         [attr.aria-selected]="selectedPath() === projectFile.path"
-                        [class.test-file--active]="selectedPath() === projectFile.path"
+                        [class.test-file-active]="selectedPath() === projectFile.path"
                         [attr.aria-current]="selectedPath() === projectFile.path ? 'true' : null"
                         (click)="selectFile(projectFile.path)"
                         (keydown)="onFileTreeKeydown($event, projectFile.path)"
@@ -187,7 +187,7 @@ interface TreeNode extends MonacoTreeElement {
                 </ul>
               }
               @if (publicFiles().length || privateFiles().length) {
-                <div class="group-heading group-heading--tests">
+                <div class="group-heading group-heading-tests">
                   <i class="codicon codicon-beaker" aria-hidden="true"></i>
                   TESTS
                 </div>
@@ -201,7 +201,7 @@ interface TreeNode extends MonacoTreeElement {
                           role="treeitem"
                           [attr.aria-selected]="selectedPath() === testFile.path"
                           [attr.tabindex]="publicFiles()[0].path === testFile.path ? 0 : -1"
-                          [class.test-file--active]="selectedPath() === testFile.path"
+                          [class.test-file-active]="selectedPath() === testFile.path"
                           [attr.aria-current]="selectedPath() === testFile.path ? 'true' : null"
                           (click)="selectFile(testFile.path)"
                           (keydown)="onFileTreeKeydown($event, testFile.path, publicFiles())"
@@ -223,7 +223,7 @@ interface TreeNode extends MonacoTreeElement {
                           role="treeitem"
                           [attr.aria-selected]="selectedPath() === testFile.path"
                           [attr.tabindex]="privateFiles()[0].path === testFile.path ? 0 : -1"
-                          [class.test-file--active]="selectedPath() === testFile.path"
+                          [class.test-file-active]="selectedPath() === testFile.path"
                           [attr.aria-current]="selectedPath() === testFile.path ? 'true' : null"
                           (click)="selectFile(testFile.path)"
                           (keydown)="onFileTreeKeydown($event, testFile.path, privateFiles())"
@@ -264,474 +264,6 @@ interface TreeNode extends MonacoTreeElement {
       </main>
     </div>
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-        min-height: 100%;
-        color: var(--tpi-text);
-        background: var(--tpi-bg);
-      }
-      .ide-shell {
-        min-height: 100vh;
-        display: grid;
-        grid-template-columns: 3.25rem minmax(0, 1fr);
-        grid-template-rows: 3.25rem minmax(0, 1fr);
-        background: var(--tpi-bg);
-      }
-      .ide-topbar {
-        grid-column: 1/-1;
-        display: flex;
-        align-items: center;
-        gap: 2rem;
-        padding: 0 1.25rem;
-        border-bottom: 1px solid var(--tpi-border);
-        background: var(--tpi-surface);
-      }
-      .brand {
-        display: flex;
-        align-items: center;
-        gap: 0.55rem;
-        color: var(--tpi-text);
-        text-decoration: none;
-        font-size: 0.875rem;
-        letter-spacing: 0.05em;
-      }
-      .brand b {
-        color: var(--tpi-warning);
-        font-size: 0.7rem;
-        letter-spacing: 0.12em;
-      }
-      .brand__mark {
-        display: grid;
-        width: 1.75rem;
-        aspect-ratio: 1;
-        place-items: center;
-        background: var(--tpi-warning);
-        color: var(--tpi-bg);
-        font-weight: 800;
-        border-radius: 0.25rem;
-      }
-      .topnav {
-        display: flex;
-        align-items: center;
-        gap: 1.5rem;
-        height: 100%;
-        color: var(--tpi-text-secondary);
-        font-size: 0.8125rem;
-      }
-      .topnav a {
-        color: inherit;
-        text-decoration: none;
-      }
-      .topnav [aria-current] {
-        display: grid;
-        align-items: center;
-        height: 100%;
-        border-bottom: 2px solid var(--tpi-warning);
-        color: var(--tpi-text);
-      }
-      .topbar__identity {
-        margin-left: auto;
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        color: var(--tpi-text-secondary);
-        font-size: 0.8125rem;
-      }
-      .online-dot,
-      .status__dot {
-        width: 0.5rem;
-        height: 0.5rem;
-        flex: none;
-        border-radius: 50%;
-        background: var(--tpi-success);
-      }
-      .ide-rail {
-        grid-column: 1;
-        grid-row: 2;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 0.5rem;
-        padding: 0.75rem 0.25rem;
-        background: var(--tpi-surface);
-        border-right: 1px solid var(--tpi-border);
-      }
-      .rail__item {
-        display: grid;
-        width: 2.5rem;
-        height: 2.5rem;
-        place-items: center;
-        color: var(--tpi-text-secondary);
-        text-decoration: none;
-        border-left: 2px solid transparent;
-        font-size: 1.1rem;
-      }
-      .rail__item--active {
-        color: var(--tpi-warning);
-        border-left-color: var(--tpi-warning);
-      }
-      .workspace {
-        grid-column: 2;
-        grid-row: 2;
-        min-width: 0;
-        padding: 1.25rem clamp(1rem, 2vw, 2rem) 1.5rem;
-        display: grid;
-        align-content: start;
-        gap: 1rem;
-      }
-      .challenge-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 1rem;
-      }
-      .challenge-heading h1 {
-        margin: 0.45rem 0 0.15rem;
-        font-size: 1.3rem;
-        line-height: 1.3;
-      }
-      .breadcrumbs {
-        display: flex;
-        gap: 0.5rem;
-        color: var(--tpi-text-secondary);
-        font-size: 0.75rem;
-      }
-      .breadcrumbs a {
-        color: inherit;
-        text-decoration: none;
-      }
-      .challenge-id {
-        margin: 0;
-        color: var(--tpi-text-secondary);
-        font-family: monospace;
-        font-size: 0.75rem;
-      }
-      .challenge-actions {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-      }
-      .status {
-        display: flex;
-        align-items: center;
-        gap: 0.45rem;
-        margin-right: 0.5rem;
-        color: var(--tpi-text-secondary);
-        font-size: 0.75rem;
-      }
-      .status--dirty .status__dot {
-        background: var(--tpi-warning);
-      }
-      .integration-warning {
-        display: flex;
-        align-items: flex-start;
-        gap: 0.75rem;
-        padding: 0.75rem 1rem;
-        border: 1px solid var(--tpi-warning);
-        border-radius: var(--tpi-radius-sm, 0.375rem);
-        background: color-mix(in srgb, var(--tpi-warning) 9%, var(--tpi-surface));
-        color: var(--tpi-text);
-      }
-      .integration-warning i {
-        color: var(--tpi-warning);
-        font-size: 1.1rem;
-      }
-      .integration-warning p {
-        margin: 0;
-        font-size: 0.8125rem;
-        line-height: 1.5;
-      }
-      .editor-layout {
-        display: grid;
-        grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr);
-        min-height: min(68vh, 50rem);
-        border: 1px solid var(--tpi-border);
-        background: var(--tpi-surface);
-      }
-      .explorer {
-        min-width: 0;
-        padding: 0.9rem 0;
-        border-right: 1px solid var(--tpi-border);
-      }
-      .panel-heading {
-        display: flex;
-        align-items: baseline;
-        justify-content: space-between;
-        padding: 0 0.9rem 0.9rem;
-      }
-      .panel-heading h2 {
-        margin: 0;
-        font-size: 0.8125rem;
-        font-weight: 650;
-      }
-      .panel-heading span {
-        color: var(--tpi-text-secondary);
-        font-size: 0.6875rem;
-      }
-      .group-heading {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        padding: 0.65rem 0.9rem;
-        border-top: 1px solid var(--tpi-border);
-        color: var(--tpi-text-secondary);
-        font-size: 0.65rem;
-        letter-spacing: 0.09em;
-      }
-      .group-heading--tests {
-        margin-top: 0.5rem;
-      }
-      .group-note {
-        margin: 0.2rem 0.9rem;
-        color: var(--tpi-text-secondary);
-        font-size: 0.6875rem;
-        line-height: 1.5;
-      }
-      .tree-wrap {
-        height: 20rem;
-        overflow: auto;
-        outline: none;
-      }
-      .tree-wrap:focus-visible {
-        box-shadow: inset 0 0 0 2px var(--tpi-warning);
-      }
-      .test-files {
-        display: grid;
-        gap: 0.125rem;
-        margin: 0;
-        padding: 0 0.5rem;
-        list-style: none;
-      }
-      .test-files button {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        width: 100%;
-        min-height: 2rem;
-        padding: 0.25rem 0.5rem;
-        border: 0;
-        background: transparent;
-        color: var(--tpi-text);
-        text-align: left;
-        font: inherit;
-        font-size: 0.75rem;
-        cursor: pointer;
-      }
-      .test-files button:hover,
-      .test-files button.test-file--active {
-        background: color-mix(in srgb, var(--tpi-warning) 18%, transparent);
-      }
-      .test-files button:focus-visible {
-        outline: 2px solid var(--tpi-warning);
-        outline-offset: 1px;
-      }
-      .project-files {
-        display: grid;
-        gap: 0.125rem;
-        margin: 0;
-        padding: 0 0.5rem;
-        list-style: none;
-      }
-      .project-files button {
-        display: grid;
-        grid-template-columns: auto minmax(0, 1fr);
-        align-items: center;
-        gap: 0.25rem 0.5rem;
-        width: 100%;
-        min-height: 2rem;
-        padding: 0.25rem 0.5rem;
-        border: 0;
-        background: transparent;
-        color: var(--tpi-text);
-        text-align: left;
-        font: inherit;
-        font-size: 0.75rem;
-        cursor: pointer;
-      }
-      .project-files small {
-        grid-column: 2;
-        color: var(--tpi-text-secondary);
-        font-size: 0.625rem;
-        overflow-wrap: anywhere;
-      }
-      .project-files button:hover,
-      .project-files button.test-file--active {
-        background: color-mix(in srgb, var(--tpi-warning) 18%, transparent);
-      }
-      .project-files button:focus-visible {
-        outline: 2px solid var(--tpi-warning);
-        outline-offset: 1px;
-      }
-      /* ngx-monaco-tree has no keyboard semantics: expose rows as focusable treeitems and arrow-key selection through the host. */
-      .tree-wrap ::ng-deep .monaco-tree-icons {
-        display: none !important;
-      }
-      .tree-wrap ::ng-deep .monaco-tree-row {
-        pointer-events: none !important;
-        cursor: default !important;
-      }
-      .tree-wrap ::ng-deep .monaco-tree-row {
-        cursor: pointer;
-        outline: none;
-      }
-      .tree-wrap ::ng-deep .monaco-tree-row:focus-visible {
-        box-shadow: inset 0 0 0 2px var(--tpi-warning);
-      }
-      .tree-wrap ::ng-deep .monaco-tree-row.active {
-        background: color-mix(in srgb, var(--tpi-warning) 20%, transparent);
-      }
-      .tree-wrap ::ng-deep monaco-tree-context-menu {
-        display: none !important;
-      }
-      .tree-wrap ::ng-deep .monaco-tree-context-menu {
-        display: none !important;
-      }
-      .tree-wrap ::ng-deep .monaco-tree-row {
-        pointer-events: none;
-        cursor: default;
-      }
-      .tree-wrap ::ng-deep .monaco-tree-icons {
-        display: none !important;
-      }
-      .editor {
-        min-width: 0;
-        display: grid;
-        grid-template-rows: auto auto minmax(20rem, 1fr);
-      }
-      .file-tabs {
-        display: flex;
-        min-width: 0;
-        overflow: auto;
-        border-bottom: 1px solid var(--tpi-border);
-      }
-      .file-tab {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        min-height: 2.5rem;
-        padding: 0 0.9rem;
-        border: 0;
-        border-right: 1px solid var(--tpi-border);
-        border-top: 2px solid var(--tpi-warning);
-        background: var(--tpi-bg);
-        color: var(--tpi-text);
-        font: inherit;
-        font-size: 0.75rem;
-      }
-      .dirty-mark {
-        width: 0.45rem;
-        height: 0.45rem;
-        border-radius: 50%;
-        background: var(--tpi-warning);
-      }
-      .pathbar {
-        display: flex;
-        align-items: center;
-        gap: 0.45rem;
-        min-height: 2rem;
-        padding: 0 0.9rem;
-        color: var(--tpi-text-secondary);
-        border-bottom: 1px solid var(--tpi-border);
-        font-family: monospace;
-        font-size: 0.6875rem;
-        overflow: hidden;
-      }
-      .pathbar span {
-        overflow: hidden;
-        white-space: nowrap;
-        text-overflow: ellipsis;
-      }
-      .state {
-        display: grid;
-        justify-items: center;
-        gap: 0.75rem;
-        padding: 3rem 1rem;
-        text-align: center;
-      }
-      .state--loading {
-        color: var(--tpi-text-secondary);
-      }
-      .state--empty {
-        border: 1px dashed var(--tpi-border);
-      }
-      .state--empty i {
-        font-size: 2rem;
-        color: var(--tpi-warning);
-      }
-      .state h2,
-      .state p {
-        margin: 0;
-      }
-      .state p {
-        max-width: 50ch;
-        color: var(--tpi-text-secondary);
-        line-height: 1.5;
-      }
-      .sr-status {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip: rect(0, 0, 0, 0);
-        white-space: nowrap;
-      }
-      :focus-visible {
-        outline: 2px solid var(--tpi-warning);
-        outline-offset: 2px;
-      }
-      @media (max-width: 52rem) {
-        .challenge-header {
-          align-items: flex-start;
-          flex-direction: column;
-        }
-        .challenge-actions {
-          flex-wrap: wrap;
-        }
-        .editor-layout {
-          grid-template-columns: minmax(0, 1fr);
-        }
-        .explorer {
-          border-right: 0;
-          border-bottom: 1px solid var(--tpi-border);
-        }
-        .tree-wrap {
-          height: 12rem;
-        }
-        .editor {
-          min-height: 26rem;
-        }
-      }
-      @media (max-width: 35rem) {
-        .ide-topbar {
-          gap: 1rem;
-          padding: 0 0.65rem;
-        }
-        .topnav {
-          gap: 0.75rem;
-        }
-        .topbar__identity {
-          display: none;
-        }
-        .workspace {
-          padding: 0.9rem 0.65rem;
-        }
-        .challenge-actions {
-          gap: 0.25rem;
-        }
-        .status {
-          flex-basis: 100%;
-        }
-        .integration-warning {
-          padding: 0.65rem;
-        }
-        .editor-status {
-          gap: 0.65rem;
-        }
-      }
-    `,
-  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TemplateAuthoringV2PageComponent implements AfterViewChecked {
