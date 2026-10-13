@@ -48,6 +48,11 @@ const RULES = {
    * roles, and lists every non-deleted cohort to an ADMIN (`listCohortsForAdmin`).
    */
   pickTeacherPanelCourse: ['GESTOR', 'PROFESSOR', 'STUDENT', 'ADMIN'],
+  /**
+   * One cohort read by its id (T02 `GET /course-cohorts/{id}` answers 403 to an ADMIN; add the
+   * role once tpi-course#139 lets it in).
+   */
+  readCohortById: ['GESTOR', 'PROFESSOR', 'STUDENT'],
 } satisfies Record<string, Role[]>;
 
 export type Capability = keyof typeof RULES;

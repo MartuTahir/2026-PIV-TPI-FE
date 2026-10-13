@@ -128,7 +128,8 @@ export class TeacherPanelPageComponent {
   /**
    * The course on screen read by its id, only when the list cannot name it: a course that is not
    * the user's, or one beyond the first page of `/me`. It waits for the list, so a course the list
-   * names sends nothing more. T02 answers it with a 403 to an ADMIN until tpi-course#139.
+   * names sends nothing more. An ADMIN never sends it: T02 answers it with a 403 to them until
+   * tpi-course#139, so they see the identifier.
    */
   readonly courseResource = this.teacherPanel.courseResource(() =>
     this.listedCourse() || this.myCoursesResource.isLoading() ? undefined : this.course(),

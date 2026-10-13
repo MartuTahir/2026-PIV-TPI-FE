@@ -1655,34 +1655,21 @@ describe('TeacherPanelPageComponent', () => {
       expect(heading()?.querySelector('code')).toBeNull();
     });
 
-    it('should show an ADMIN the id when the course is not in their list and T02 denies the read', async () => {
+    it('should show an ADMIN the id, with no read by id, when the course is not in their list', async () => {
       // GIVEN: an ADMIN looking at a cohort beyond the list of `/me`
       TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
       openCourse();
       await listWithoutTheCourse();
 
-      // WHEN: T02 does not serve the read by id to an ADMIN yet (tpi-course#139)
-      answerCohort(403);
+      // WHEN
       await answer(panel());
 
-      // THEN: the panel still works; the course is named by its id
+      // THEN: T02 would answer the read by id with a 403 (tpi-course#139), so it is not sent; the
+      // panel still works and the course is named by its id
+      http.expectNone(request => isCohortRead(request.url));
       expect(heading()?.querySelector('code')?.textContent).toBe('CURS-1');
       expect(heading()?.textContent).toContain('No se pudo leer el nombre del curso.');
       expect(element().textContent).toContain('Panel cargado. Mostrando 3 de 3 alumnos.');
-    });
-
-    it('should name a course outside the list of an ADMIN once T02 serves them the read by id', async () => {
-      // GIVEN: an ADMIN looking at a cohort beyond the list of `/me`
-      TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
-      openCourse();
-      await listWithoutTheCourse();
-
-      // WHEN: T02 answers the read by id (after tpi-course#139)
-      answerCohort({ courseBaseName: 'Bases de Datos' });
-      await answer(panel());
-
-      // THEN
-      expect(heading()?.querySelector('generic-title')?.textContent?.trim()).toBe('Bases de Datos');
     });
 
     it('should read the cohort by its id as an optional request that raises no toast', async () => {

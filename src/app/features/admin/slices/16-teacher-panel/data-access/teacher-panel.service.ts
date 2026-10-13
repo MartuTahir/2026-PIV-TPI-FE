@@ -48,10 +48,11 @@ export class TeacherPanelService {
 
   /**
    * One cohort (T02 `GET /course/course-cohorts/{id}`), to show the course on screen by its name
-   * instead of its identifier, when `/me` does not list it (e.g. beyond its first page). T02 does
-   * not serve it to an ADMIN yet, who gets a 403 until tpi-course#139 adds the role. A blank or
-   * missing id keeps the resource idle: the page passes none when the user's list already names
-   * the course, so nothing more is asked for.
+   * instead of its identifier, when `/me` does not list it (e.g. beyond its first page). It is only
+   * asked for by a role T02 serves it to (`readCohortById`): an ADMIN would get a 403 until
+   * tpi-course#139 adds the role, so they get the identifier without a request that is bound to
+   * fail. A blank or missing id keeps the resource idle: the page passes none when the user's list
+   * already names the course, so nothing more is asked for.
    *
    * The name is optional: when it cannot be read the page shows the identifier, so the failure
    * raises no global toast (`SKIP_ERROR_TOAST`).
@@ -63,7 +64,7 @@ export class TeacherPanelService {
   ): HttpResourceRef<CourseCohortDetail | undefined> {
     return this.httpService.resource<CourseCohortDetail>(() => {
       const id = courseId()?.trim();
-      return id
+      return id && this.permissions.can('readCohortById')
         ? { url: courseCohortEndpoint(id), context: new HttpContext().set(SKIP_ERROR_TOAST, true) }
         : undefined;
     });

@@ -23,10 +23,12 @@ describe('TeacherPanelService', () => {
   let httpService: HttpGenericServiceStub;
   let service: TeacherPanelService;
   const canPickCourse = signal(true);
+  const canReadCohort = signal(true);
 
   beforeEach(() => {
     httpService = new HttpGenericServiceStub();
     canPickCourse.set(true);
+    canReadCohort.set(true);
     TestBed.configureTestingModule({
       providers: [
         { provide: HttpGenericService, useValue: httpService },
@@ -34,7 +36,8 @@ describe('TeacherPanelService', () => {
           provide: PermissionsService,
           useValue: {
             can: (capability: Capability): boolean =>
-              capability === 'pickTeacherPanelCourse' && canPickCourse(),
+              (capability === 'pickTeacherPanelCourse' && canPickCourse()) ||
+              (capability === 'readCohortById' && canReadCohort()),
           },
         },
       ],
@@ -205,6 +208,18 @@ describe('TeacherPanelService', () => {
     service.myCoursesResource();
 
     // THEN: the resource stays idle
+    expect(httpService.capturedRequestFns[0]()).toBeUndefined();
+  });
+
+  it('courseResource_roleT02DoesNotServe_requestsNothing', () => {
+    // GIVEN: an ADMIN, whom T02 answers the read by id with a 403 until tpi-course#139
+    canReadCohort.set(false);
+    const courseId = signal<string | undefined>('CURS-2W2');
+
+    // WHEN
+    service.courseResource(courseId);
+
+    // THEN: the resource stays idle, so a request bound to fail is not sent
     expect(httpService.capturedRequestFns[0]()).toBeUndefined();
   });
 });
