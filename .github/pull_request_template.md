@@ -34,10 +34,12 @@
 
 ## Checklist
 
-- [ ] Lint OK (`npm run lint` and `npm run stylelint` pass)
+- [ ] `npm run verify` passes locally (lint, stylelint, prettier, design tokens, UI kit, tests)
+- [ ] Only `@2026-p4-fe/ui` components and `--tpi-*` / `--fs-*` / `--font-*` tokens used (no hex/rgb, no literal font sizes, no native `<button>`/`<table>`/`<input>`)
+- [ ] Anything missing from the UI kit has an issue (`npm run ui-kit:issue`) and is tagged `ui-kit#N` in the code: #___
+- [ ] Accessibility reviewed (WCAG 2.2 AA, see `docs/skills/accessibility/SKILL.md`)
+- [ ] Texts go through the i18n dictionaries (es/en)
 - [ ] Build OK (`npm run build` completes with zero errors)
-- [ ] Tests OK (`npm run test` passes 100%)
 - [ ] Documentation updated
 - [ ] No hardcoded secrets, tokens, or backend URLs
-- [ ] Accessibility reviewed and verified
-- [ ] Commit messages strictly adhere to Conventional Commits
+- [ ] Commit messages follow Conventional Commits; no hook was bypassed (or each bypass has a `Harness-Bypass:` trailer with the reason)
