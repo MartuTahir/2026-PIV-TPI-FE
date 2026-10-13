@@ -82,6 +82,11 @@
   background: var(--tpi-bg);
 }
 
+.create-blocked {
+  margin: 0 auto 0 0;
+  color: var(--tpi-text-secondary);
+}
+
 @media (width <= 40rem) {
   .form-grid {
     grid-template-columns: minmax(0, 1fr);
