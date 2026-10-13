@@ -45,7 +45,6 @@ import { calculatorCasing, MachineSkin, MECHANICS_ART } from '../arcade-mechanic
 import { MechanicSound } from '../arcade-mechanics/mechanic-sound';
 import { ParchmentPadComponent } from '../arcade-mechanics/parchment-pad/parchment-pad.component';
 import { TypewriterPadComponent } from '../arcade-mechanics/typewriter-pad/typewriter-pad.component';
-import { SentCheckComponent } from '../sent-check/sent-check.component';
 import { SceneArt, SceneCharacter, sceneArt, SceneProps, SpriteSheet } from './arcade-scenes';
 import {
   BooleanWords,
@@ -97,6 +96,21 @@ import {
   Terrain,
 } from './walkway-terrain';
 import { petArt } from './pet-art';
+import { ArcadeFinishSignComponent } from './arcade-finish-sign.component';
+import { ArcadeTerrainComponent } from './arcade-terrain.component';
+import { ArcadeBridgeComponent } from './arcade-bridge.component';
+import { ArcadeCarryableComponent } from './arcade-carryable.component';
+import { ArcadeChoiceDoorComponent } from './arcade-choice-door.component';
+import { ArcadeDeskComponent } from './arcade-desk.component';
+import {
+  ArcadeQuestionSignComponent,
+  ArcadeQuestionSignView,
+} from './arcade-question-sign.component';
+import { ArcadeActorComponent } from './arcade-actor.component';
+import { ArcadeHudComponent } from './arcade-hud.component';
+import { ArcadePromptComponent } from './arcade-prompt.component';
+import { ArcadeSentMarkComponent } from './arcade-sent-mark.component';
+import { ArcadeSealView, ArcadeSealsComponent } from './arcade-seals.component';
 import {
   gapOfSpot,
   maxWalkX,
@@ -276,7 +290,18 @@ const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
     CalculatorPadComponent,
     TypewriterPadComponent,
     ParchmentPadComponent,
-    SentCheckComponent,
+    ArcadeFinishSignComponent,
+    ArcadeTerrainComponent,
+    ArcadeBridgeComponent,
+    ArcadeCarryableComponent,
+    ArcadeChoiceDoorComponent,
+    ArcadeDeskComponent,
+    ArcadeQuestionSignComponent,
+    ArcadeActorComponent,
+    ArcadeHudComponent,
+    ArcadePromptComponent,
+    ArcadeSentMarkComponent,
+    ArcadeSealsComponent,
     TPipe,
   ],
   templateUrl: './arcade-walkway.component.html',
@@ -722,6 +747,17 @@ export class ArcadeWalkwayComponent {
       : 'calc(var(--floor) + 34cqh)';
   });
 
+  /** The answer marks shown over the exit or finale. */
+  readonly sealViews = computed<readonly ArcadeSealView[]>(() => {
+    const seal = this.finaleView()?.finale.seal ?? null;
+    return this.questions().map(question => ({
+      itemVersionId: question.itemVersionId,
+      lit: this.isAnswered(question.itemVersionId),
+      image: seal,
+      imageWidth: `${this.pixels(15)}cqh`,
+    }));
+  });
+
   /**
    * Every place the player can stand at on purpose: the start, each character,
    * each spot and the exit. A hole also has its edges, where the player stops
@@ -775,6 +811,94 @@ export class ArcadeWalkwayComponent {
     return index === null || !station || index !== this.stationInReach()
       ? null
       : { ...station, index, question: this.questions()[index] };
+  });
+
+  /** The question sign's display data; interaction state and answer calculations stay here. */
+  readonly questionSignView = computed<ArcadeQuestionSignView | null>(() => {
+    const station = this.sign();
+    if (!station) {
+      return null;
+    }
+    const { index, question, mechanic, spots } = station;
+    if (mechanic === 'DOORS') {
+      return {
+        index,
+        statement: question.statement,
+        content: {
+          kind: 'choices',
+          entries: spots.flatMap((spot, spotIndex) =>
+            spot.kind === 'door'
+              ? [
+                  {
+                    letter: spot.letter,
+                    label: spot.label,
+                    near: this.isNear(index, spotIndex),
+                    chosen: this.isChosen(spot, this.answers()[question.itemVersionId]),
+                  },
+                ]
+              : [],
+          ),
+        },
+      };
+    }
+    if (mechanic === 'DELIVERY') {
+      return {
+        index,
+        statement: question.statement,
+        content: {
+          kind: 'delivery',
+          entries: spots.flatMap((spot, spotIndex) =>
+            spot.kind === 'pedestal'
+              ? [
+                  {
+                    letter: spot.letter,
+                    label: spot.right,
+                    carried: this.occupant(index, spot.right) ?? '___',
+                    near: this.isNear(index, spotIndex),
+                    chosen: this.occupant(index, spot.right) !== null,
+                  },
+                ]
+              : [],
+          ),
+        },
+      };
+    }
+    if (mechanic === 'SCROLLS') {
+      return {
+        index,
+        statement: question.statement,
+        content: { kind: 'order', entries: this.scrollOrder(index) },
+      };
+    }
+    if (mechanic === 'BRIDGE') {
+      return {
+        index,
+        statement: question.statement,
+        content: {
+          kind: 'bridge',
+          segments: this.bridgeText(question).map((segment, gapIndex) => ({
+            before: segment.textBefore,
+            gap: segment.gap ? `${gapIndex + 1}: ${this.plankIn(index, gapIndex) ?? '___'}` : null,
+            near: this.nearbyGap() === gapIndex,
+          })),
+        },
+      };
+    }
+    return {
+      index,
+      statement: question.statement,
+      content: {
+        kind: 'cloze',
+        segments: this.clozeSegments(question).map(segment => ({
+          before: segment.textBefore,
+          gap:
+            segment.blankIndex === undefined
+              ? null
+              : (this.blankText(index, segment.blankIndex, segment.blank) ?? '___'),
+          near: segment.blankIndex !== undefined && this.nearBlank(index, segment.blankIndex),
+        })),
+      },
+    };
   });
 
   readonly worldWidth = computed(() => worldWidthFor(this.doorX()));
@@ -1231,6 +1355,28 @@ export class ArcadeWalkwayComponent {
     if (event.key === 'Enter' || event.key === ' ') {
       event.stopPropagation();
     }
+  }
+
+  /** Applies one touch-control direction and starts the existing movement frame loop. */
+  setTouchDirection(direction: number): void {
+    this.direction.set(direction);
+    this.startWalking();
+  }
+
+  /** Applies one touch-control climb direction and starts the existing movement frame loop. */
+  setTouchClimb(direction: -1 | 0 | 1): void {
+    this.climb.set(direction);
+    this.startWalking();
+  }
+
+  /** Releases the horizontal touch control when its pointer leaves or lifts. */
+  stopTouchDirection(): void {
+    this.direction.set(0);
+  }
+
+  /** Releases the ladder touch control when its pointer leaves or lifts. */
+  stopTouchClimb(): void {
+    this.climb.set(0);
   }
 
   /** Moves the player to the next speed step, and after ×2 back to ×1; the choice is remembered. */
