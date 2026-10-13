@@ -1,0 +1,95 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import {
+  GuardResult,
+  MaybeAsync,
+  PartialMatchRouteSnapshot,
+  CanMatchFn,
+  provideRouter,
+  Router,
+  UrlTree,
+} from '@angular/router';
+
+import { describe, beforeEach, expect, it } from 'vitest';
+
+import { Role } from '../../../core/models/auth.model';
+import { TokenStoreService } from '../../../core/services/token-store.service';
+import { PRACTICAL_CHALLENGES_ROUTES } from './practical-challenges.routes';
+
+describe('practical challenge authorization', () => {
+  const role = signal<Role | undefined>(undefined);
+  const authenticated = signal(false);
+  const tokenStore = {
+    isAuthenticated: (): boolean => authenticated(),
+    hasAnyRole: (allowed: Role[]): boolean => {
+      const current = role();
+      return current !== undefined && allowed.includes(current);
+    },
+  };
+
+  beforeEach(() => {
+    role.set(undefined);
+    authenticated.set(true);
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), { provide: TokenStoreService, useValue: tokenStore }],
+    });
+  });
+
+  it('guards the mounted evidence route with the viewAttemptEvidence capability', () => {
+    const evidenceRoute = PRACTICAL_CHALLENGES_ROUTES.find(
+      route => route.path === 'attempts/:intentoId/evidence',
+    );
+    const guards = evidenceRoute?.canMatch ?? [];
+    expect(guards).toHaveLength(1);
+
+    role.set('PROFESSOR');
+    expect(runGuard(guards[0])).toBe(true);
+
+    for (const deniedRole of ['STUDENT', 'ADMIN'] as const) {
+      role.set(deniedRole);
+      const result = runGuard(guards[0]);
+      expect(result).toBeInstanceOf(UrlTree);
+      if (!(result instanceof UrlTree)) throw new Error('Expected a dashboard redirect');
+      expect(TestBed.inject(Router).serializeUrl(result)).toBe('/dashboard');
+    }
+  });
+
+  it('lets anonymous visitors match the evidence route for the shell authGuard', () => {
+    const evidenceRoute = PRACTICAL_CHALLENGES_ROUTES.find(
+      route => route.path === 'attempts/:intentoId/evidence',
+    );
+    authenticated.set(false);
+    role.set(undefined);
+
+    expect(runGuard(evidenceRoute?.canMatch?.[0])).toBe(true);
+  });
+
+  it('keeps authoring capability-restricted and the student launch route unguarded', () => {
+    const authoringRoute = PRACTICAL_CHALLENGES_ROUTES.find(
+      route => route.path === 'authoring/:challengeId',
+    );
+    const authoringGuards = authoringRoute?.canMatch ?? [];
+    expect(authoringGuards).toHaveLength(1);
+
+    role.set('PROFESSOR');
+    expect(runGuard(authoringGuards[0])).toBe(true);
+
+    role.set('STUDENT');
+    const deniedResult = runGuard(authoringGuards[0]);
+    expect(deniedResult).toBeInstanceOf(UrlTree);
+    if (!(deniedResult instanceof UrlTree)) throw new Error('Expected a dashboard redirect');
+    expect(TestBed.inject(Router).serializeUrl(deniedResult)).toBe('/dashboard');
+
+    const launchRoute = PRACTICAL_CHALLENGES_ROUTES.find(
+      route => route.path === 'attempts/:attemptId',
+    );
+    expect(launchRoute).toBeDefined();
+    expect(launchRoute?.canMatch).toBeUndefined();
+  });
+});
+
+function runGuard(candidate: unknown): MaybeAsync<GuardResult> {
+  if (typeof candidate !== 'function') throw new Error('Expected a functional canMatch guard');
+  const guard = candidate as CanMatchFn;
+  return TestBed.runInInjectionContext(() => guard({}, [], {} as PartialMatchRouteSnapshot));
+}

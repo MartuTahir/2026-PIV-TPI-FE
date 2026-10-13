@@ -1,14 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
 import { GenericCallout, GenericSpinner, type GenericCalloutTone } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { EvaluationViewState } from '../../data-access/attempt-workspace.state';
-import {
-  EVALUATION_STATUS_LABELS,
-  EVALUATION_VERDICT_LABELS,
-  EvaluationStatus,
-  EvaluationVerdict,
-} from '../../data-access/practical-challenges.models';
+import { EvaluationStatus, EvaluationVerdict } from '../../data-access/practical-challenges.models';
 
 /**
  * Presentational panel that presents the evaluation of a submitted attempt.
@@ -19,7 +15,7 @@ import {
  */
 @Component({
   selector: 'app-evaluation-result-panel',
-  imports: [GenericCallout, GenericSpinner],
+  imports: [GenericCallout, GenericSpinner, TPipe],
   template: `
     @switch (state()) {
       @case ('evaluating') {
@@ -31,7 +27,7 @@ import {
       @case ('evaluated') {
         <generic-callout [tone]="verdictTone()" [title]="verdictTitle()">
           @if (qualityLabel(); as grade) {
-            <p class="result-panel__grade">Nota: {{ grade }}</p>
+            <p class="result-panel__grade">{{ 'practicalUi.evaluation.grade' | t: { grade } }}</p>
           }
           <p>{{ verdictMessage() }}</p>
           @if (feedback()?.length) {
@@ -44,8 +40,8 @@ import {
         </generic-callout>
       }
       @case ('unavailable') {
-        <generic-callout tone="neutral" title="No pudimos obtener el resultado">
-          <p>La evaluación todavía no está disponible. Volvé a intentarlo en unos minutos.</p>
+        <generic-callout tone="neutral" [title]="'practicalUi.evaluation.unavailableTitle' | t">
+          <p>{{ 'practicalUi.evaluation.unavailableBody' | t }}</p>
         </generic-callout>
       }
     }
@@ -86,6 +82,8 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EvaluationResultPanelComponent {
+  protected readonly i18n = inject(I18nPort);
+
   /**
    * Evaluation presentation state resolved by the container.
    */
@@ -126,9 +124,10 @@ export class EvaluationResultPanelComponent {
   /**
    * Message shown while the evaluation is still running.
    */
-  readonly evaluatingMessage = computed(
-    () => EVALUATION_STATUS_LABELS[EvaluationStatus.PartialPending],
-  );
+  readonly evaluatingMessage = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(`practicalUi.evaluationStatus.${EvaluationStatus.PartialPending}`);
+  });
 
   /**
    * Tone of the verdict callout: success when passed, warning when the runner
@@ -149,30 +148,33 @@ export class EvaluationResultPanelComponent {
    * evaluation could not complete, the verdict label otherwise.
    */
   readonly verdictTitle = computed(() => {
+    this.i18n.lang();
     const status = this.status();
-    if (status === EvaluationStatus.NoCompile) {
-      return EVALUATION_STATUS_LABELS[EvaluationStatus.NoCompile];
-    }
-    if (status === EvaluationStatus.Error) {
-      return EVALUATION_STATUS_LABELS[EvaluationStatus.Error];
+    if (status === EvaluationStatus.NoCompile || status === EvaluationStatus.Error) {
+      return this.i18n.t(`practicalUi.evaluationStatus.${status}`);
     }
     const verdict = this.verdict();
-    return verdict ? EVALUATION_VERDICT_LABELS[verdict] : 'Resultado de la entrega';
+    return verdict
+      ? this.i18n.t(`practicalUi.evaluationVerdict.${verdict}`)
+      : this.i18n.t('practicalUi.evaluation.resultTitle');
   });
 
   /**
    * Short message that explains the outcome to the student.
    */
   readonly verdictMessage = computed(() => {
+    this.i18n.lang();
     const status = this.status();
     if (status === EvaluationStatus.NoCompile) {
-      return 'Tu entrega tiene errores de compilación.';
+      return this.i18n.t('practicalUi.evaluation.noCompile');
     }
     if (status === EvaluationStatus.Error) {
-      return 'No pudimos completar la evaluación. Quedó pendiente de revisión.';
+      return this.i18n.t('practicalUi.evaluation.error');
     }
-    return this.verdict() === EvaluationVerdict.Passed
-      ? 'Tu entrega pasó las pruebas automáticas del desafío.'
-      : 'Tu entrega no pasó las pruebas automáticas del desafío.';
+    return this.i18n.t(
+      this.verdict() === EvaluationVerdict.Passed
+        ? 'practicalUi.evaluation.passed'
+        : 'practicalUi.evaluation.notPassed',
+    );
   });
 }

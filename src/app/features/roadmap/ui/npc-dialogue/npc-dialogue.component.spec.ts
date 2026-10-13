@@ -1,5 +1,6 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { NpcDialogueComponent, type NpcDialogueFrame } from './npc-dialogue.component';
 
 const FRAME: NpcDialogueFrame = {
@@ -12,7 +13,10 @@ const FRAME: NpcDialogueFrame = {
 };
 
 describe('NpcDialogueComponent', () => {
-  beforeEach(() => vi.useFakeTimers());
+  beforeEach(() => {
+    vi.useFakeTimers();
+    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+  });
   afterEach(() => vi.useRealTimers());
 
   function render(frame: NpcDialogueFrame = FRAME): {

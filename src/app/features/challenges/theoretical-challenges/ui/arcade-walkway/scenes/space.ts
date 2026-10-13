@@ -2,9 +2,7 @@ import { ART, SceneArt } from '../scene-types';
 
 /** The scene of the SPACE world (see its CREDITS.md in `space/`). */
 export const SPACE_SCENE: SceneArt = {
-  label: 'Espacio',
-  description:
-    'Una cubierta de estación frente a un cielo de planetas; el alien, el platillo y el drone hacen las preguntas.',
+  key: 'SPACE',
   machineSkin: 'chrome',
   backdrop: '#100810',
   layers: [

@@ -5,6 +5,7 @@ import {
   computed,
   effect,
   inject,
+  viewChild,
   input,
   signal,
 } from '@angular/core';
@@ -19,7 +20,9 @@ import { ChatChannelStateService } from '../../data-access/chat-channel-state.se
 import { ChatService } from '../../data-access/chat.service';
 import { ChatStompService } from '../../data-access/chat-stomp.service';
 import { CourseChannelStatus } from '../../data-access/chat.models';
+import { ChatPeopleDirectory, courseAccent } from '../../data-access/chat-people-directory';
 import { CourseChannelMessage } from '../../ui/channel-message-item/channel-message-item.component';
+import { ChatAppealDockComponent } from '../../ui/chat-appeal-dock/chat-appeal-dock.component';
 import { CourseChannelViewComponent } from '../../ui/course-channel-view/course-channel-view.component';
 
 /** Private broker queue where the backend reports send failures (`<status> <CODE>`). */
@@ -41,7 +44,7 @@ const CHANNEL_ERROR_DESTINATION = '/user/queue/errors';
 @Component({
   selector: 'app-course-channel-page',
   standalone: true,
-  imports: [GenericEmptyState, CourseChannelViewComponent, TPipe],
+  imports: [GenericEmptyState, CourseChannelViewComponent, ChatAppealDockComponent, TPipe],
   template: `
     @if (isDraftForStudent()) {
       <generic-empty-state
@@ -60,7 +63,9 @@ const CHANNEL_ERROR_DESTINATION = '/user/queue/errors';
         [sendError]="sendError()"
         (send)="send($event)"
         (retry)="reload()"
+        (appeal)="appeals.open($event.id)"
       />
+      <app-chat-appeal-dock #appeals />
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -71,6 +76,8 @@ export class CourseChannelPageComponent {
   private readonly channelState = inject(ChatChannelStateService);
   private readonly stomp = inject(ChatStompService);
   private readonly i18n = inject(I18nPort);
+  private readonly people = inject(ChatPeopleDirectory);
+  private readonly appealDock = viewChild(ChatAppealDockComponent);
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
 
@@ -120,7 +127,12 @@ export class CourseChannelPageComponent {
       text: message.text,
       from: message.from,
       authorRole: this.roleFor(message.authorId),
+      authorName: this.people.nameOf(message.authorId),
+      courseAccent:
+        this.roleFor(message.authorId) === 'PROFESSOR' ? courseAccent(this.courseId() ?? '') : null,
       status: message.status,
+      displayMessage: message.displayMessage,
+      appealPending: this.appealDock()?.isPending(message.id || message.clientMessageId) ?? false,
     })),
   );
 

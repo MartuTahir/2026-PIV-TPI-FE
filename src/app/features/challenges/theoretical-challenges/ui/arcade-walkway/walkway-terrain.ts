@@ -171,15 +171,15 @@ export function onGround(terrain: Terrain, state: PlayerState): boolean {
  * @param state where the player is
  * @returns `'↑: subir'` or `'↓: bajar'`, or null when no ladder can be taken
  */
-export function ladderPrompt(terrain: Terrain, state: PlayerState): string | null {
+export function ladderPrompt(terrain: Terrain, state: PlayerState): 'up' | 'down' | null {
   if (!onGround(terrain, state)) {
     return null;
   }
   if (grabbableLadder(terrain, state, 1) !== null) {
-    return '↑: subir';
+    return 'up';
   }
   if (grabbableLadder(terrain, state, -1) !== null) {
-    return '↓: bajar';
+    return 'down';
   }
   return null;
 }

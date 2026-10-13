@@ -41,14 +41,15 @@ describe('DirectConversationViewComponent', () => {
     vi.restoreAllMocks();
   });
 
-  it('shows the institutional badge in the header and on each teacher message', () => {
+  it('shows the peer name and the institutional badge on each teacher message', () => {
+    fixture.componentRef.setInput('title', 'Ana Paz');
     fixture.componentRef.setInput('institutional', true);
     fixture.detectChanges();
 
-    const badges = (fixture.nativeElement as HTMLElement).querySelectorAll(
-      'app-institutional-message-badge',
-    );
-    expect(badges.length).toBe(2);
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('.conversation__title')?.textContent).toContain('Ana Paz');
+    const badges = element.querySelectorAll('app-institutional-message-badge');
+    expect(badges.length).toBe(1);
   });
 
   it('omits the institutional badge when the conversation is not institutional', () => {

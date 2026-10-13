@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { GenericBadge, GenericButton, GenericProgress } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
 import {
@@ -14,9 +15,6 @@ import {
   lastUpdatedLabel,
 } from '../../data-access/catalog-summary.models';
 import { cohortTimeline } from '../../data-access/cohort-timeline';
-import { ROLE_LABELS } from '../../data-access/cohort-role-labels';
-
-const STATUS_LABELS = { ACTIVE: 'Activa', DRAFT: 'Borrador', ARCHIVED: 'Archivada' } as const;
 
 interface CourseProgress {
   readonly percent: number;
@@ -33,7 +31,7 @@ interface CourseProgress {
 @Component({
   selector: 'app-vitrina-card',
   standalone: true,
-  imports: [RouterLink, GenericBadge, GenericButton, GenericProgress],
+  imports: [RouterLink, GenericBadge, GenericButton, GenericProgress, TPipe],
   template: `
     <article
       class="vit-card tpi-card tpi-studs"
@@ -59,7 +57,7 @@ interface CourseProgress {
                   <rect width="18" height="11" x="3" y="11" rx="2" />
                   <path d="M7 11V7a5 5 0 0 1 10 0v4" />
                 </svg>
-                Solo lectura
+                {{ 'marketplace.misc.vitrina.readOnly' | t }}
               </span>
             </generic-badge>
           }
@@ -88,28 +86,44 @@ interface CourseProgress {
             @if (hasOffers()) {
               <span>
                 <b>{{ figures.activeOffers }}</b>
-                {{ figures.activeOffers === 1 ? 'oferta activa' : 'ofertas activas' }}
+                {{
+                  (figures.activeOffers === 1
+                    ? 'marketplace.misc.vitrina.activeOfferOne'
+                    : 'marketplace.misc.vitrina.activeOfferMany'
+                  ) | t
+                }}
                 @if (figures.inactiveOffers > 0) {
                   ·
                   <b>{{ figures.inactiveOffers }}</b>
-                  {{ figures.inactiveOffers === 1 ? 'pausada o vencida' : 'pausadas o vencidas' }}
+                  {{
+                    (figures.inactiveOffers === 1
+                      ? 'marketplace.misc.vitrina.pausedOne'
+                      : 'marketplace.misc.vitrina.pausedMany'
+                    ) | t
+                  }}
                 }
               </span>
             } @else {
-              <span>Todavía no publicaste ofertas</span>
+              <span>{{ 'marketplace.misc.vitrina.noOffers' | t }}</span>
             }
             @if (updatedLabel(); as updated) {
               <span class="vit-muted vit-updated">{{ updated }}</span>
             }
           } @else {
             <span aria-hidden="true">—</span>
-            <span class="visually-hidden">Resumen no disponible</span>
+            <span class="visually-hidden">
+              {{ 'marketplace.misc.vitrina.summaryUnavailable' | t }}
+            </span>
           }
         </div>
       }
 
       @if (progress(); as p) {
-        <div class="vit-progress" role="group" aria-label="Avance de la cursada">
+        <div
+          class="vit-progress"
+          role="group"
+          [attr.aria-label]="'marketplace.misc.vitrina.progressAria' | t"
+        >
           <generic-progress
             size="lg"
             tone="gold"
@@ -128,7 +142,9 @@ interface CourseProgress {
             [variant]="isEmpty() ? 'primary' : 'secondary'"
             [routerLink]="['/marketplace/manage', cohort().id]"
           >
-            {{ isEmpty() ? 'Armar vitrina' : 'Gestionar vitrina' }}
+            {{
+              (isEmpty() ? 'marketplace.misc.vitrina.build' : 'marketplace.misc.vitrina.manage') | t
+            }}
             <svg class="vit-icon" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M5 12h14" />
               <path d="m12 5 7 7-7 7" />
@@ -144,7 +160,7 @@ interface CourseProgress {
               <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
               <circle cx="12" cy="12" r="3" />
             </svg>
-            Ver vitrina
+            {{ 'marketplace.misc.vitrina.view' | t }}
           </generic-button>
         }
       </div>
@@ -328,6 +344,8 @@ interface CourseProgress {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class VitrinaCardComponent {
+  private readonly i18n = inject(I18nPort);
+
   readonly cohort = input.required<CourseCohortItem>();
 
   /** Catalog figures: hidden while `undefined` (loading), a dash when `null` (unavailable). */
@@ -337,8 +355,18 @@ export class VitrinaCardComponent {
 
   readonly titleId = computed(() => `vitrina-title-${this.cohort().id}`);
   readonly displayName = computed(() => cohortDisplayName(this.cohort()));
-  readonly statusLabel = computed(() => STATUS_LABELS[this.cohort().status] ?? STATUS_LABELS.DRAFT);
-  readonly roleLabel = computed(() => ROLE_LABELS[this.cohort().professorRole] ?? '');
+  readonly statusLabel = computed(() => {
+    this.i18n.lang();
+    const status = this.cohort().status;
+    return this.i18n.t(
+      `marketplace.misc.vitrina.status.${status in { ACTIVE: 1, DRAFT: 1, ARCHIVED: 1 } ? status : 'DRAFT'}`,
+    );
+  });
+  readonly roleLabel = computed(() => {
+    this.i18n.lang();
+    const key = `marketplace.misc.vitrina.role.${this.cohort().professorRole}`;
+    return this.i18n.has(key) ? this.i18n.t(key) : '';
+  });
   readonly period = computed(() =>
     formatCohortPeriod(this.cohort().startDate, this.cohort().endDate).replace(' — ', ' – '),
   );
@@ -351,7 +379,10 @@ export class VitrinaCardComponent {
   /** Known to be empty: the summary arrived and holds no offers. */
   readonly isEmpty = computed(() => !!this.summary() && !this.hasOffers());
 
-  readonly updatedLabel = computed(() => lastUpdatedLabel(this.summary()?.lastUpdatedAt ?? null));
+  readonly updatedLabel = computed(() => {
+    this.i18n.lang();
+    return lastUpdatedLabel(this.i18n, this.summary()?.lastUpdatedAt ?? null);
+  });
 
   readonly canManage = computed(() => catalogManageEligibility(this.cohort()).canManage);
 
@@ -360,19 +391,26 @@ export class VitrinaCardComponent {
    * started and an archived cohort is over, even if its dates say otherwise.
    */
   readonly progress = computed<CourseProgress | null>(() => {
+    this.i18n.lang();
     const { status, startDate, endDate } = this.cohort();
-    const finished: CourseProgress = { percent: 100, text: 'Cursada terminada' };
+    const finished: CourseProgress = {
+      percent: 100,
+      text: this.i18n.t('marketplace.misc.vitrina.courseFinished'),
+    };
     if (status === 'ARCHIVED') {
       return finished;
     }
-    const timeline = cohortTimeline(startDate, endDate);
+    const timeline = cohortTimeline(this.i18n, startDate, endDate);
     if (!timeline) {
       return null;
     }
     if (status === 'DRAFT' || timeline.phase === 'upcoming') {
       // cohortTimeline already validated the yyyy-mm-dd prefix; a datetime may follow it.
       const [year, month, day] = startDate.slice(0, 10).split('-');
-      return { percent: 0, text: `Arranca el ${day}/${month}/${year}` };
+      return {
+        percent: 0,
+        text: this.i18n.t('marketplace.misc.vitrina.startsOn', { date: `${day}/${month}/${year}` }),
+      };
     }
     return timeline.phase === 'finished'
       ? finished

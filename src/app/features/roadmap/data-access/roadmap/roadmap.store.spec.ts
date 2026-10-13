@@ -1,3 +1,4 @@
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { firstValueFrom, of, Subject, switchMap, throwError } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -19,6 +20,7 @@ describe('RoadmapStore', () => {
     localStorage.clear();
     TestBed.configureTestingModule({
       providers: [
+        provideSpanishI18n(),
         RoadmapStore,
         SaveFeedbackService,
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },

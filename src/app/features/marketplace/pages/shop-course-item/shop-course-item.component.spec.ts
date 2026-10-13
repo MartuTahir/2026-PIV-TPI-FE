@@ -1,3 +1,4 @@
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -65,6 +66,7 @@ describe('ShopCourseItemComponent', () => {
     await TestBed.configureTestingModule({
       imports: [ShopCourseItemComponent],
       providers: [
+        provideSpanishI18n(),
         provideRouter([]),
         { provide: MarketplaceService, useValue: { catalog } },
         {

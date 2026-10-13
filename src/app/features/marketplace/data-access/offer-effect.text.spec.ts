@@ -1,3 +1,4 @@
+import { spanishI18n } from '../../../core/i18n/i18n-testing';
 import { StorefrontOffer } from './offer-detail.models';
 import {
   describeItemType,
@@ -24,16 +25,18 @@ function offer(overrides: Partial<StorefrontOffer>): StorefrontOffer {
 }
 
 function values(target: StorefrontOffer): string[] {
-  return describeOfferEffect(target).map(line => line.value);
+  return describeOfferEffect(i18n, target).map(line => line.value);
 }
+
+const i18n = spanishI18n();
 
 describe('offer effect texts', () => {
   describe('describeItemType', () => {
     it('names every item type in Spanish', () => {
-      expect(describeItemType('SHIELD')).toBe('Escudo');
-      expect(describeItemType('BOOST_XP')).toBe('Potenciador de XP');
-      expect(describeItemType('BOOST_COINS')).toBe('Potenciador de monedas');
-      expect(describeItemType('LIFE')).toBe('Vida extra');
+      expect(describeItemType(i18n, 'SHIELD')).toBe('Escudo');
+      expect(describeItemType(i18n, 'BOOST_XP')).toBe('Potenciador de XP');
+      expect(describeItemType(i18n, 'BOOST_COINS')).toBe('Potenciador de monedas');
+      expect(describeItemType(i18n, 'LIFE')).toBe('Vida extra');
     });
   });
 
@@ -127,7 +130,7 @@ describe('offer effect texts', () => {
         },
       });
 
-      expect(describeOfferEffect(boost).map(line => line.label)).toEqual([
+      expect(describeOfferEffect(i18n, boost).map(line => line.label)).toEqual([
         'Efecto',
         'Cuándo aplica',
         'Consumo',
@@ -136,7 +139,7 @@ describe('offer effect texts', () => {
 
     it('uses the same "when it applies" label for minutes and for exam attempts', () => {
       const labelOf = (configuration: StorefrontOffer['configuration']): string | undefined =>
-        describeOfferEffect(offer({ itemType: 'BOOST_XP', configuration }))[0]?.label;
+        describeOfferEffect(i18n, offer({ itemType: 'BOOST_XP', configuration }))[0]?.label;
 
       expect(labelOf({ boostMode: 'TTL', durationMinutes: 60 })).toBe('Cuándo aplica');
       expect(labelOf({ boostMode: 'PER_EXAM', attempts: 3 })).toBe('Cuándo aplica');
@@ -156,10 +159,10 @@ describe('offer effect texts', () => {
 
   describe('missing parameters', () => {
     it('does not produce lines when the configuration is empty', () => {
-      expect(describeOfferEffect(offer({ itemType: 'SHIELD' }))).toEqual([]);
-      expect(describeOfferEffect(offer({ itemType: 'BOOST_XP' }))).toEqual([]);
-      expect(describeOfferEffect(offer({ itemType: 'BOOST_COINS' }))).toEqual([]);
-      expect(describeOfferEffect(offer({ itemType: 'LIFE' }))).toEqual([]);
+      expect(describeOfferEffect(i18n, offer({ itemType: 'SHIELD' }))).toEqual([]);
+      expect(describeOfferEffect(i18n, offer({ itemType: 'BOOST_XP' }))).toEqual([]);
+      expect(describeOfferEffect(i18n, offer({ itemType: 'BOOST_COINS' }))).toEqual([]);
+      expect(describeOfferEffect(i18n, offer({ itemType: 'LIFE' }))).toEqual([]);
     });
 
     it('ignores null parameters instead of writing empty lines', () => {
@@ -175,9 +178,9 @@ describe('offer effect texts', () => {
       });
       const life = offer({ itemType: 'LIFE', configuration: { livesGranted: null } });
 
-      expect(describeOfferEffect(shield)).toEqual([]);
-      expect(describeOfferEffect(boost)).toEqual([]);
-      expect(describeOfferEffect(life)).toEqual([]);
+      expect(describeOfferEffect(i18n, shield)).toEqual([]);
+      expect(describeOfferEffect(i18n, boost)).toEqual([]);
+      expect(describeOfferEffect(i18n, life)).toEqual([]);
     });
 
     it('does not explain parameters that belong to another item type', () => {
@@ -192,34 +195,36 @@ describe('offer effect texts', () => {
 
   describe('describeStock', () => {
     it('shows the remaining units when the stock is limited', () => {
-      expect(describeStock(offer({}))).toBe('Quedan 8 de 10');
+      expect(describeStock(i18n, offer({}))).toBe('Quedan 8 de 10');
     });
 
     it('states that there is no limit when the stock is unlimited', () => {
       const unlimited = offer({ limitedStock: false, totalStock: null, availableStock: null });
 
-      expect(describeStock(unlimited)).toBe('Sin límite de unidades');
+      expect(describeStock(i18n, unlimited)).toBe('Sin límite de unidades');
     });
 
     it('shows only the remaining units when the total is unknown', () => {
-      expect(describeStock(offer({ totalStock: null, availableStock: 8 }))).toBe('Quedan 8');
+      expect(describeStock(i18n, offer({ totalStock: null, availableStock: 8 }))).toBe('Quedan 8');
     });
 
     it('uses the singular when a single unit is left', () => {
-      expect(describeStock(offer({ totalStock: 5, availableStock: 1 }))).toBe('Queda 1 de 5');
-      expect(describeStock(offer({ totalStock: null, availableStock: 1 }))).toBe('Queda 1');
+      expect(describeStock(i18n, offer({ totalStock: 5, availableStock: 1 }))).toBe('Queda 1 de 5');
+      expect(describeStock(i18n, offer({ totalStock: null, availableStock: 1 }))).toBe('Queda 1');
     });
 
     it('keeps the plural when no unit is left', () => {
-      expect(describeStock(offer({ totalStock: 5, availableStock: 0 }))).toBe('Quedan 0 de 5');
+      expect(describeStock(i18n, offer({ totalStock: 5, availableStock: 0 }))).toBe(
+        'Quedan 0 de 5',
+      );
     });
   });
 
   describe('describePrice', () => {
     it('writes the price in coins with singular and thousands separator', () => {
-      expect(describePrice(350)).toBe('350 monedas');
-      expect(describePrice(1)).toBe('1 moneda');
-      expect(describePrice(1500)).toBe('1.500 monedas');
+      expect(describePrice(i18n, 350)).toBe('350 monedas');
+      expect(describePrice(i18n, 1)).toBe('1 moneda');
+      expect(describePrice(i18n, 1500)).toBe('1.500 monedas');
     });
   });
 });

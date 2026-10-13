@@ -1,13 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
-
-import { GenericButtonStyle } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -20,6 +17,7 @@ import {
   ChallengeResponse,
   ChallengeQueryFilters,
   ChallengeVersion,
+  UpdateChallengeRequest,
 } from '../../types/challenge-response';
 import { ChallengeListPageComponent } from './challenge-list-page.component';
 
@@ -48,6 +46,8 @@ describe('ChallengeListPageComponent', () => {
   let readVersionIdFn: (() => string | undefined) | undefined;
   const publish = vi.fn<(id: string) => Observable<unknown>>();
   const withdraw = vi.fn<(id: string) => Observable<void>>();
+  const updateChallenge =
+    vi.fn<(id: string, payload: UpdateChallengeRequest) => Observable<unknown>>();
   const navigate = vi.fn<(commands: unknown[], extras?: unknown) => Promise<boolean>>(() =>
     Promise.resolve(true),
   );
@@ -63,6 +63,7 @@ describe('ChallengeListPageComponent', () => {
     versionsReload.mockClear();
     publish.mockReset();
     withdraw.mockReset();
+    updateChallenge.mockReset();
     value.set(undefined);
     error.set(undefined);
     versionsValue.set(undefined);
@@ -73,6 +74,7 @@ describe('ChallengeListPageComponent', () => {
         {
           provide: ChallengesService,
           useValue: {
+            updateChallenge,
             getChallengesResource: (
               filters: () => ChallengeQueryFilters,
             ): {
@@ -118,24 +120,16 @@ describe('ChallengeListPageComponent', () => {
     page = TestBed.runInInjectionContext(() => new ChallengeListPageComponent());
   });
 
-  it('uses the kit filter button and updates its expanded state and active count', async () => {
+  it('shows filters inline and offers a reset with the active count', async () => {
     const fixture = TestBed.createComponent(ChallengeListPageComponent);
     await fixture.whenStable();
-    const toggle = fixture.debugElement.query(By.css('.filter-toggle'));
-    expect(toggle.injector.get(GenericButtonStyle, null)).not.toBeNull();
-    const button = toggle.nativeElement as HTMLButtonElement;
-    expect(button.getAttribute('aria-expanded')).toBe('false');
-
-    button.click();
-    await fixture.whenStable();
-    expect(button.getAttribute('aria-expanded')).toBe('true');
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector<HTMLElement>('#catalog-filters')?.hidden).toBe(false);
+    expect(element.querySelector('.reset-filters')).toBeNull();
 
-    element.querySelector<HTMLInputElement>('generic-switch input')!.click();
+    element.querySelector<HTMLInputElement>('generic-checkbox input')!.click();
     await fixture.whenStable();
     expect(fixture.componentInstance.activeFilters().mandatoryOnly).toBe(true);
-    expect(button.querySelector('generic-badge')?.textContent?.trim()).toBe('1');
+    expect(element.querySelector('.reset-filters')?.textContent).toContain('(1)');
   });
 
   it('opens and closes the side drawer in details mode', () => {
@@ -160,7 +154,7 @@ describe('ChallengeListPageComponent', () => {
   it('queries server pagination and includes archived challenges without inventing totals', () => {
     expect(readFilters()).toEqual({
       page: 0,
-      size: 4,
+      size: 5,
       status: 'ALL',
       type: 'ALL',
       difficulty: 'ALL',
@@ -173,7 +167,12 @@ describe('ChallengeListPageComponent', () => {
     expect(readFilters().status).toBe('ARCHIVED');
     expect(readFilters().page).toBe(0);
     expect(page.paginationInfo().totalElements).toBe(12);
-    expect(page.tabs().every(tab => tab.count === undefined)).toBe(true);
+    expect(page.statusOptions().map(option => option.value)).toEqual([
+      'ALL',
+      'DRAFT',
+      'PUBLISHED',
+      'ARCHIVED',
+    ]);
   });
 
   it('keeps local search on the loaded page without changing the server query', () => {
@@ -212,10 +211,81 @@ describe('ChallengeListPageComponent', () => {
     expect(page.filteredChallenges()).toEqual([createdChallenge]);
   });
 
-  it('routes publication and editing to the existing detail, not a mock mutation', () => {
-    page.openDetail(createdChallenge);
-    expect(navigate).toHaveBeenCalledWith(['/challenges', createdChallenge.id]);
-    expect(createdChallenge.status).toBe('DRAFT');
+  describe('panel quick edit', () => {
+    const payload: UpdateChallengeRequest = {
+      title: 'Nuevo',
+      description: '',
+      difficulty: 'ADVANCED',
+      mandatory: true,
+      retries: 2,
+      approvalThreshold: 70,
+      baseVersion: 1,
+    };
+
+    beforeEach(() => {
+      value.set({ content: [createdChallenge], page: 0, size: 5, totalElements: 1, totalPages: 1 });
+      page.openPanelEdit(createdChallenge);
+    });
+
+    it('opens the panel in edit mode for the chosen challenge', () => {
+      expect(page.selectedChallenge()).toEqual(createdChallenge);
+      expect(page.activeDrawerTab()).toBe('details');
+      expect(page.panelEditing()).toBe(true);
+    });
+
+    it('saves, leaves edit mode and reloads the catalog', () => {
+      updateChallenge.mockReturnValue(of(createdChallenge));
+      page.saveFromPanel(payload);
+
+      expect(updateChallenge).toHaveBeenCalledWith('challenge-1', payload);
+      expect(page.panelEditing()).toBe(false);
+      expect(page.panelSaving()).toBe(false);
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps edit mode and shows the error when the save fails', () => {
+      updateChallenge.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+      page.saveFromPanel(payload);
+
+      expect(page.panelEditing()).toBe(true);
+      expect(page.panelSaving()).toBe(false);
+      expect(page.panelSaveError()).toBeTruthy();
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('ignores a second save while one is in flight', () => {
+      updateChallenge.mockReturnValue(new Subject<unknown>());
+      page.saveFromPanel(payload);
+      page.saveFromPanel(payload);
+
+      expect(updateChallenge).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves another opened challenge alone when an earlier save returns', () => {
+      const pending = new Subject<unknown>();
+      updateChallenge.mockReturnValue(pending);
+      page.saveFromPanel(payload);
+
+      const other = { ...createdChallenge, id: 'challenge-2' };
+      page.openPanelEdit(other);
+      pending.error(new HttpErrorResponse({ status: 500 }));
+
+      expect(page.panelEditing()).toBe(true);
+      expect(page.panelSaving()).toBe(false);
+      expect(page.panelSaveError()).toBeNull();
+    });
+
+    it('clears a previous save error when edit mode closes or reopens', () => {
+      updateChallenge.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+      page.saveFromPanel(payload);
+
+      page.setPanelEditing(false);
+      expect(page.panelSaveError()).toBeNull();
+
+      page.saveFromPanel(payload);
+      page.setPanelEditing(true);
+      expect(page.panelSaveError()).toBeNull();
+    });
   });
 
   it('returns to the previous filtered page and closes drawer if deleting the open challenge', () => {
@@ -272,6 +342,14 @@ describe('ChallengeListPageComponent', () => {
 
     page.material.set('WITH');
     expect(page.hasActiveFilters()).toBe(true);
+  });
+
+  it('counts the search and the status in the reset button, since reset clears them too', () => {
+    page.updateFilters({ search: 'algo' });
+    page.setStatus('DRAFT');
+    page.setType('PRACTICAL');
+
+    expect(page.activeFilterCount()).toBe(3);
   });
 
   it('ignores invalid statuses and out-of-range pages', () => {
@@ -379,6 +457,28 @@ describe('ChallengeListPageComponent', () => {
   it('opens the routed creation page', () => {
     page.openCreatePage();
     expect(navigate).toHaveBeenCalledWith(['/challenges/new']);
+  });
+
+  it('opens the full challenge page', () => {
+    page.openDetail({ id: 'c-9' } as Challenge);
+    expect(navigate).toHaveBeenCalledWith(['/challenges', 'c-9']);
+  });
+
+  it('opens the marketplace catalog from the header button', async () => {
+    const fixture = TestBed.createComponent(ChallengeListPageComponent);
+    await fixture.whenStable();
+
+    const actions = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll(
+        '.page-head .page-actions generic-button',
+      ),
+    );
+    const marketplace = actions.find(button => button.textContent?.includes('Marketplace')) as
+      HTMLElement | undefined;
+    expect(marketplace).toBeDefined();
+    marketplace!.click();
+
+    expect(navigate).toHaveBeenCalledWith(['/challenges/marketplace']);
   });
 
   it('clears selectedChallengeId when the selected challenge is no longer in filtered list', async () => {

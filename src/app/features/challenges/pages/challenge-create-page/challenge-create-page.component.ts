@@ -12,15 +12,16 @@ import {
 import { Router } from '@angular/router';
 
 import {
+  GenericBreadcrumb,
+  GenericBreadcrumbItem,
   GenericButton,
   GenericCallout,
+  GenericCheckbox,
   GenericInput,
   GenericModal,
   GenericSelect,
-  GenericSelectOption,
-  GenericSwitch,
   GenericTextarea,
-  GenericTitle,
+  GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -36,22 +37,23 @@ import {
   isChallengeSettingsSection,
 } from '../../types/challenge-form-sections';
 import { challengeErrorMessage } from '../../data-access/challenge-error-message';
+import { CHALLENGE_DESCRIPTION_MAX } from '../../utils/challenge-authoring.util';
 
 /** Routed creation form with optional settings kept separate from the basic definition. */
 @Component({
   selector: 'app-challenge-create-page',
   standalone: true,
   imports: [
+    GenericBreadcrumb,
     ChallengeFormTabsComponent,
     ChallengeSettingsFormComponent,
     GenericInput,
-    GenericTextarea,
     GenericSelect,
-    GenericSwitch,
+    GenericTextarea,
     GenericButton,
-    GenericTitle,
     TPipe,
     GenericCallout,
+    GenericCheckbox,
     GenericModal,
     OverlayFocusDirective,
   ],
@@ -70,18 +72,31 @@ export class ChallengeCreatePageComponent {
   readonly activeTab = signal<string>(CHALLENGE_FORM_SECTIONS[0].id);
   readonly settingsTab = computed(() => isChallengeSettingsSection(this.activeTab()));
   readonly isAdvancedMode = signal(false);
+  readonly breadcrumbs = computed<GenericBreadcrumbItem[]>(() => {
+    this.i18n.lang();
+    return [
+      { id: 'catalog', label: this.i18n.t('challengeLibrary.catalog') },
+      { id: 'create', label: this.i18n.t('challengeForm.createTitle') },
+    ];
+  });
   readonly showResetModal = signal(false);
 
   /** Form field signals */
   readonly title = signal('');
+  readonly descriptionMax = CHALLENGE_DESCRIPTION_MAX;
   readonly description = signal('');
   readonly type = signal<ChallengeType>('PRACTICAL');
   readonly difficulty = signal<'BASIC' | 'MEDIUM' | 'ADVANCED'>('MEDIUM');
   readonly mandatory = signal(true);
   readonly retries = signal('2');
   readonly approvalThreshold = signal('70');
-  /** Engine due date (HU33), as the local value a datetime-local input handles. */
-  readonly deadline = signal('');
+  /** Engine due date (HU33), split into the `date` and `time` inputs. */
+  readonly deadlineDate = signal('');
+  readonly deadlineTime = signal('');
+  /** Local `YYYY-MM-DDTHH:mm`; a date without time closes at the end of that day. */
+  readonly deadline = computed(() =>
+    this.deadlineDate() ? `${this.deadlineDate()}T${this.deadlineTime() || '23:59'}` : '',
+  );
 
   /** Configurable behavior of the new challenge (G09-HU37). */
   readonly settings = signal<ChallengeSettings>({ ...CHALLENGE_SETTINGS_DEFAULTS });
@@ -128,10 +143,10 @@ export class ChallengeCreatePageComponent {
     return '';
   });
 
-  /** Validation: Description (optional, max 100 chars) */
+  /** Validation: Description (optional, max 500 chars) */
   readonly descriptionError = computed(() => {
     this.i18n.lang();
-    if (this.description().trim().length > 100) {
+    if (this.description().trim().length > CHALLENGE_DESCRIPTION_MAX) {
       return this.i18n.t('challengeForm.validation.descriptionTooLong');
     }
     return '';
@@ -234,7 +249,7 @@ export class ChallengeCreatePageComponent {
     if (!t || t.length > 100) {
       return false;
     }
-    if (this.description().trim().length > 100) {
+    if (this.description().trim().length > CHALLENGE_DESCRIPTION_MAX) {
       return false;
     }
     if (this.type() !== 'PRACTICAL' && this.type() !== 'THEORETICAL') {
@@ -452,7 +467,8 @@ export class ChallengeCreatePageComponent {
     this.mandatory.set(true);
     this.retries.set('2');
     this.approvalThreshold.set('70');
-    this.deadline.set('');
+    this.deadlineDate.set('');
+    this.deadlineTime.set('');
     this.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS });
   }
 }

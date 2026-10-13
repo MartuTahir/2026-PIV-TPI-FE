@@ -4,6 +4,7 @@ import { GenericButton, GenericCallout, GenericModal } from '@2026-p4-fe/ui';
 
 import { SectionResponse } from '../../data-access/section.models';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { TPipe } from '../../../../core/i18n';
 
 /**
  * Confirmation modal for the logical removal (baja) of a section (US #2197 — T3).
@@ -15,36 +16,36 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 @Component({
   selector: 'app-section-delete-confirm-modal',
   standalone: true,
-  imports: [OverlayFocusDirective, GenericButton, GenericCallout, GenericModal],
+  imports: [OverlayFocusDirective, GenericButton, GenericCallout, GenericModal, TPipe],
   template: `
     <generic-modal
       [open]="true"
-      title="Dar de baja la sección"
+      [title]="'courses.sectionDelete.title' | t"
       [subtitle]="section().title"
       size="md"
       [dismissable]="!submitting()"
       (closed)="cancelled.emit()"
     >
       @if (error()) {
-        <generic-callout tone="red" title="No se pudo dar de baja la sección">
+        <generic-callout tone="red" [title]="'courses.sectionDelete.errorTitle' | t">
           <p>{{ error() }}</p>
         </generic-callout>
       }
 
       <p class="lead">
-        Esta acción da de baja la sección y
-        <strong>no se puede restaurar desde la interfaz</strong>
+        {{ 'courses.sectionDelete.leadStart' | t }}
+        <strong>{{ 'courses.sectionDelete.leadStrong' | t }}</strong>
         .
       </p>
 
       <ul class="consequences">
         <li>
-          Afecta a
+          {{ 'courses.sectionDelete.affectsStart' | t }}
           <strong>{{ section().activeActivityCount }}</strong>
-          actividad(es) activa(s).
+          {{ 'courses.sectionDelete.affectsEnd' | t }}
         </li>
-        <li>Los estudiantes dejarán de ver la sección.</li>
-        <li>Se conservan las actividades, el progreso y el historial.</li>
+        <li>{{ 'courses.sectionDelete.studentsLoseAccess' | t }}</li>
+        <li>{{ 'courses.sectionDelete.dataKept' | t }}</li>
       </ul>
 
       <div class="modal-actions" footer>
@@ -54,16 +55,16 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
           [disabled]="submitting()"
           (click)="cancelled.emit()"
         >
-          Cancelar
+          {{ 'courses.common.cancel' | t }}
         </generic-button>
         <generic-button
           type="button"
           variant="magenta"
           [disabled]="submitting()"
-          [attr.aria-label]="'Confirmar baja de la sección ' + section().title"
+          [attr.aria-label]="'courses.sectionDelete.confirmAria' | t: { title: section().title }"
           (click)="confirmed.emit()"
         >
-          {{ submitting() ? 'Dando de baja...' : 'Dar de baja' }}
+          {{ (submitting() ? 'courses.settings.deleting' : 'courses.sectionCard.menu.delete') | t }}
         </generic-button>
       </div>
     </generic-modal>

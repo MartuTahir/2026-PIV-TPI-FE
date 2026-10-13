@@ -28,6 +28,8 @@ import { KpiDashboardPageComponent } from './slices/15-kpi-dashboard/pages/kpi-d
 import { ReportBuilderPageComponent } from './slices/15-report-builder/pages/report-builder-page/report-builder-page.component';
 import { TeacherPanelPageComponent } from './slices/16-teacher-panel/pages/teacher-panel-page/teacher-panel-page.component';
 import { AiConsumptionSummaryComponent } from './slices/17-ai-consumption/pages/ai-consumption-summary/ai-consumption-summary.component';
+import { DomainDetailPageComponent } from './slices/17-ai-consumption/pages/domain-detail-page/domain-detail-page.component';
+import { DomainsRankingPageComponent } from './slices/17-ai-consumption/pages/domains-ranking-page/domains-ranking-page.component';
 
 const BACKOFFICE_SHELL_ROUTE: Route | undefined = ADMIN_ROUTES.find(
   route => route.path === '' && Boolean(route.children),
@@ -54,14 +56,14 @@ const REAL_ROUTE_PATHS = [
   'reports/teacher',
   'reports/teacher/:courseId',
   'ai-consumption',
+  'ai-consumption/domains/:domain',
+  'ai-consumption/domains',
 ];
 
 const PLACEHOLDER_ROUTES: readonly (readonly [string, string])[] = [
   ['llm/golden-set/cases', 'Casos del golden set'],
   // 17-ai-consumption: each owner moves their line to REAL_ROUTE_PATHS when the screen lands.
   ['ai-consumption/providers', 'Saldo por proveedor'],
-  ['ai-consumption/domains/:domain', 'Detalle del dominio'],
-  ['ai-consumption/domains', 'Dominios'],
   ['ai-consumption/timeseries', 'Evolución del costo'],
   ['ai-consumption/users', 'Usuarios y cursos'],
 ];
@@ -320,6 +322,20 @@ describe('ADMIN_ROUTES', () => {
     );
 
     expect(shadowedPaths).toEqual([]);
+  });
+});
+
+describe('AI usage routes (17-ai-consumption: domains and domain detail)', () => {
+  it('resolves "ai-consumption/domains" to DomainsRankingPageComponent', async () => {
+    const route = findRoute('ai-consumption/domains');
+    expect(await route.loadComponent?.()).toBe(DomainsRankingPageComponent);
+    expect(route.data?.['sectionTitle']).toBe('Dominios');
+  });
+
+  it('resolves "ai-consumption/domains/:domain" to DomainDetailPageComponent', async () => {
+    const route = findRoute('ai-consumption/domains/:domain');
+    expect(await route.loadComponent?.()).toBe(DomainDetailPageComponent);
+    expect(route.data?.['sectionTitle']).toBe('Detalle del dominio');
   });
 });
 

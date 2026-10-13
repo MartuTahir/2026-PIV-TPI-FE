@@ -5,6 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { elementOf, textOf } from '../../../../../testing/dom.testing';
 import { AssessmentSessionStatus, PairingCode } from '../../data-access/assessment-pairing.models';
 import {
@@ -70,6 +71,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
     TestBed.configureTestingModule({
       imports: [AttemptLaunchPageComponent],
       providers: [
+        provideSpanishI18n(),
         { provide: AssessmentPairingService, useValue: { requestCode, sessionStatusResource } },
         { provide: ViewportService, useValue: { isDesktop } },
       ],

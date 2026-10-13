@@ -28,7 +28,7 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
@@ -56,28 +56,10 @@ function searchable(text: string | undefined): string {
     .trim();
 }
 
-const COIN_FORMAT = new Intl.NumberFormat('es-AR');
-
-const CATEGORY_TABS: GenericTabItem[] = [
-  { id: 'all', label: 'Todas' },
-  { id: 'SHIELD', label: 'Escudos' },
-  { id: 'BOOST_XP', label: 'Potenciadores de XP' },
-  { id: 'BOOST_COINS', label: 'Potenciadores de monedas' },
-  { id: 'LIFE', label: 'Vidas extra' },
-];
+const CATEGORY_IDS = ['all', 'SHIELD', 'BOOST_XP', 'BOOST_COINS', 'LIFE'] as const;
 
 /** Status filter values: `ALL` or a publication state. */
-const STATUS_LABELS: readonly { value: string; label: string }[] = [
-  { value: 'ALL', label: 'Todas' },
-  { value: 'ACTIVE', label: 'Activas' },
-  { value: 'INACTIVE', label: 'Pausadas' },
-  { value: 'EXPIRED', label: 'Vencidas' },
-];
-
-const SUBTITLE = 'Escudos, potenciadores y vidas que tus alumnos pueden comprar con sus monedas.';
-const READ_ONLY_SUBTITLE =
-  'Estás viendo la vitrina como profesor de solo lectura. Solo el titular puede publicar o editar ofertas.';
-const CLOSED_SUBTITLE = 'Estás viendo la vitrina de una cursada terminada, en solo lectura.';
+const STATUS_VALUES = ['ALL', 'ACTIVE', 'INACTIVE', 'EXPIRED'] as const;
 
 /**
  * Professor-facing catalog of one cohort: stats, type tabs, search and status
@@ -117,7 +99,7 @@ const CLOSED_SUBTITLE = 'Estás viendo la vitrina de una cursada terminada, en s
               <path d="m12 19-7-7 7-7" />
               <path d="M19 12H5" />
             </svg>
-            Vitrinas
+            {{ 'marketplace.manage.backToShowcases' | t }}
           </a>
 
           <header class="page-head">
@@ -135,7 +117,7 @@ const CLOSED_SUBTITLE = 'Estás viendo la vitrina de una cursada terminada, en s
                     <path d="M5 12h14" />
                     <path d="M12 5v14" />
                   </svg>
-                  Publicar oferta
+                  {{ 'marketplace.manage.publish' | t }}
                 </generic-button>
               }
             </div>
@@ -148,19 +130,19 @@ const CLOSED_SUBTITLE = 'Estás viendo la vitrina de una cursada terminada, en s
 
         @if (loadingFirstTime()) {
           <div class="loading-box">
-            <generic-spinner label="Cargando ofertas..." />
+            <generic-spinner [label]="'marketplace.manage.loadingOffers' | t" />
           </div>
         } @else if (errorMessage(); as message) {
-          <generic-callout tone="danger" title="No pudimos cargar el catálogo">
+          <generic-callout tone="danger" [title]="'marketplace.manage.loadFailedTitle' | t">
             <p>{{ message }}</p>
             <generic-button variant="ghost" size="sm" (click)="catalog.reload()">
-              Reintentar
+              {{ 'marketplace.manage.retry' | t }}
             </generic-button>
           </generic-callout>
         } @else if (offers().length === 0) {
           <generic-empty-state
-            title="Esta vitrina está vacía."
-            description="Tus alumnos todavía no tienen nada para comprar."
+            [title]="'marketplace.manage.emptyTitle' | t"
+            [description]="'marketplace.manage.emptyDescription' | t"
           >
             <generic-item-icon icon kind="chest" [size]="56" />
             @if (!readOnly()) {
@@ -169,7 +151,7 @@ const CLOSED_SUBTITLE = 'Estás viendo la vitrina de una cursada terminada, en s
                   <path d="M5 12h14" />
                   <path d="M12 5v14" />
                 </svg>
-                Publicar la primera oferta
+                {{ 'marketplace.manage.publishFirst' | t }}
               </generic-button>
             }
           </generic-empty-state>
@@ -183,14 +165,14 @@ const CLOSED_SUBTITLE = 'Estás viendo la vitrina de una cursada terminada, en s
                   <path d="M3 6h18" />
                   <path d="M16 10a4 4 0 0 1-8 0" />
                 </svg>
-                Ofertas
+                {{ 'marketplace.manage.statOffers' | t }}
               </dt>
               <dd class="tpi-v tpi-num">{{ offers().length }}</dd>
             </div>
             <div>
               <dt class="tpi-k">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
-                Activas
+                {{ 'marketplace.manage.statActive' | t }}
               </dt>
               <dd class="tpi-v tpi-num">{{ activeOffersCount() }}</dd>
             </div>
@@ -202,7 +184,7 @@ const CLOSED_SUBTITLE = 'Estás viendo la vitrina de una cursada terminada, en s
                   <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
                   <path d="M16 3.13a4 4 0 0 1 0 7.75" />
                 </svg>
-                Unidades vendidas
+                {{ 'marketplace.manage.statSold' | t }}
               </dt>
               <dd class="tpi-v tpi-num">{{ totalUnitsSold() }}</dd>
             </div>
@@ -215,28 +197,28 @@ const CLOSED_SUBTITLE = 'Estás viendo la vitrina de una cursada terminada, en s
                     d="M15 9.5c-.6-.9-1.7-1.5-3-1.5-1.7 0-3 .9-3 2s1.3 1.7 3 2 3 .9 3 2-1.3 2-3 2c-1.3 0-2.4-.6-3-1.5"
                   />
                 </svg>
-                Monedas gastadas
+                {{ 'marketplace.manage.statCoins' | t }}
               </dt>
               <dd class="tpi-v tpi-num tpi-coin">{{ coinsSpentLabel() }}</dd>
             </div>
           </dl>
 
-          <generic-tabs [tabs]="categoryTabs" [(activeId)]="selectedCategory" />
+          <generic-tabs [tabs]="categoryTabs()" [(activeId)]="selectedCategory" />
 
           <div class="tools">
             <generic-search-field
               class="search"
-              placeholder="Buscá por nombre o efecto"
+              [placeholder]="'marketplace.manage.searchPlaceholder' | t"
               [(value)]="searchQuery"
             />
             <generic-segmented
-              label="Estado de la oferta"
+              [label]="'marketplace.manage.statusLabel' | t"
               [options]="statusOptions()"
               [(value)]="statusFilter"
             />
             <generic-view-toggle
               class="view-toggle"
-              groupLabel="Vista de las ofertas"
+              [groupLabel]="'marketplace.manage.viewLabel' | t"
               [(mode)]="view"
             />
           </div>
@@ -254,9 +236,9 @@ const CLOSED_SUBTITLE = 'Estás viendo la vitrina de una cursada terminada, en s
                 (edit)="editOffer($event)"
               />
             } @empty {
-              <generic-empty-state title="Ninguna oferta coincide con esos filtros.">
+              <generic-empty-state [title]="'marketplace.manage.noMatch' | t">
                 <generic-button action variant="ghost" size="sm" (click)="clearFilters()">
-                  Limpiar filtros
+                  {{ 'marketplace.manage.clear' | t }}
                 </generic-button>
               </generic-empty-state>
             }
@@ -264,7 +246,7 @@ const CLOSED_SUBTITLE = 'Estás viendo la vitrina de una cursada terminada, en s
 
           @if (displayedOffers().length > pageSize) {
             <generic-pagination
-              noun="ofertas"
+              [noun]="'marketplace.manage.noun' | t"
               [total]="displayedOffers().length"
               [pageSize]="pageSize"
               [pageSizeOptions]="noPageSizeChoices"
@@ -280,6 +262,7 @@ const CLOSED_SUBTITLE = 'Estás viendo la vitrina de una cursada terminada, en s
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CatalogManagePageComponent {
+  private readonly i18n = inject(I18nPort);
   private readonly manageService = inject(CatalogManageService);
   private readonly router = inject(Router);
   private readonly permissions = inject(PermissionsService);
@@ -306,13 +289,21 @@ export class CatalogManagePageComponent {
 
   private readonly courseName = this.context.courseName(() => this.courseId());
 
-  readonly heading = computed(() => this.courseName() ?? 'Catálogo');
+  readonly heading = computed(() => {
+    this.i18n.lang();
+    return this.courseName() ?? this.i18n.t('marketplace.manage.heading');
+  });
 
   readonly subtitle = computed(() => {
+    this.i18n.lang();
     if (this.courseClosed()) {
-      return CLOSED_SUBTITLE;
+      return this.i18n.t('marketplace.manage.closedSubtitle');
     }
-    return this.professorReadOnly() ? READ_ONLY_SUBTITLE : SUBTITLE;
+    return this.i18n.t(
+      this.professorReadOnly()
+        ? 'marketplace.manage.readOnlySubtitle'
+        : 'marketplace.manage.subtitle',
+    );
   });
 
   readonly canEdit = computed(() => this.permissions.can('editCourseCatalog'));
@@ -335,7 +326,12 @@ export class CatalogManagePageComponent {
   readonly errorMessage = computed(() => {
     const error = this.catalog.error();
     if (!error || isMarketForbidden(error)) return undefined;
-    return marketErrorMessage(error, 'No pudimos cargar el catálogo del curso.');
+    this.i18n.lang();
+    return marketErrorMessage(
+      this.i18n,
+      error,
+      this.i18n.t('marketplace.manage.loadCatalogFallback'),
+    );
   });
 
   /**
@@ -359,7 +355,13 @@ export class CatalogManagePageComponent {
     return publicationState(offer, this.now());
   }
 
-  readonly categoryTabs = CATEGORY_TABS;
+  readonly categoryTabs = computed((): GenericTabItem[] => {
+    this.i18n.lang();
+    return CATEGORY_IDS.map(id => ({
+      id,
+      label: this.i18n.t(`marketplace.manage.category.${id}`),
+    }));
+  });
   readonly noPageSizeChoices = NO_PAGE_SIZE_CHOICES;
   readonly pageSize = PAGE_SIZE;
 
@@ -386,7 +388,9 @@ export class CatalogManagePageComponent {
     this.offers().reduce((sum, offer) => sum + (offer.unitsSold || 0) * offer.coinPrice, 0),
   );
 
-  readonly coinsSpentLabel = computed(() => COIN_FORMAT.format(this.coinsSpent()));
+  readonly coinsSpentLabel = computed(() =>
+    new Intl.NumberFormat(this.i18n.locale()).format(this.coinsSpent()),
+  );
 
   private readonly offersOfCategory = computed(() => {
     const category = this.selectedCategory();
@@ -396,16 +400,17 @@ export class CatalogManagePageComponent {
   });
 
   /** Status filter with how many offers of the chosen type each one holds. */
-  readonly statusOptions = computed<GenericSegmentedOption[]>(() =>
-    STATUS_LABELS.map(({ value, label }) => ({
+  readonly statusOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return STATUS_VALUES.map(value => ({
       value,
-      label,
+      label: this.i18n.t(`marketplace.manage.status.${value}`),
       count:
         value === 'ALL'
           ? this.offersOfCategory().length
           : this.offersOfCategory().filter(offer => this.stateOf(offer) === value).length,
-    })),
-  );
+    }));
+  });
 
   readonly displayedOffers = computed(() => {
     const status = this.statusFilter();
@@ -434,18 +439,22 @@ export class CatalogManagePageComponent {
 
   readonly pageOffers = computed(() => {
     const start = this.page() * PAGE_SIZE;
+    this.i18n.lang();
     return this.displayedOffers()
       .slice(start, start + PAGE_SIZE)
-      .map(offer => toCatalogOfferView(offer, this.stateOf(offer)));
+      .map(offer => toCatalogOfferView(this.i18n, offer, this.stateOf(offer)));
   });
 
   /** One polite line for assistive technology: how many offers the filters leave. */
   readonly resultsStatus = computed(() => {
+    this.i18n.lang();
     const count = this.displayedOffers().length;
     if (count === 0) {
-      return 'Ninguna oferta coincide con esos filtros.';
+      return this.i18n.t('marketplace.manage.noMatch');
     }
-    return count === 1 ? '1 oferta' : `${count} ofertas`;
+    return count === 1
+      ? this.i18n.t('marketplace.manage.countOne')
+      : this.i18n.t('marketplace.manage.countMany', { count });
   });
 
   /** Offers whose pause/activate request is in flight. */
@@ -489,16 +498,20 @@ export class CatalogManagePageComponent {
         this.setToggling(offerId, false);
         this.catalog.reload();
         if (active) {
-          this.toast.success(`"${offer.customName}" vuelve a estar en la tienda.`);
+          this.toast.success(
+            this.i18n.t('marketplace.manage.backInStore', { name: offer.customName }),
+          );
         } else {
           this.toast.info(
-            `"${offer.customName}" se sacó de la tienda. Los que ya la compraron la conservan.`,
+            this.i18n.t('marketplace.manage.removedFromStore', { name: offer.customName }),
           );
         }
       },
       error: (error: unknown) => {
         this.setToggling(offerId, false);
-        this.toast.error(marketErrorMessage(error, 'No pudimos actualizar la oferta.'));
+        this.toast.error(
+          marketErrorMessage(this.i18n, error, this.i18n.t('marketplace.manage.toggleFallback')),
+        );
       },
     });
   }

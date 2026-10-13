@@ -69,5 +69,5 @@
 
   <p class="saved" role="status">{{ saved() }}</p>
   <button type="button" class="btn back-btn" (click)="dismissed.emit()">Volver</button>
-  <span class="hint">Escribí directo · Enter entrega · Escape vuelve</span>
+  <span class="hint">{{ 'pads.hintTyping' | t }}</span>
 </div>

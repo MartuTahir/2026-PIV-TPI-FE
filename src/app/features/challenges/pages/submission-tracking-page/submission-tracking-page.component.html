@@ -150,6 +150,14 @@
             </ng-template>
             <ng-template genericTableCell="action" let-value>
               @let row = rowFor(value);
+              @if (showsEvidence()) {
+                @if (row.attempt; as attempt) {
+                  <app-evidence-entry-link
+                    [intentoId]="attempt.attemptId"
+                    [label]="studentLabel(row)"
+                  />
+                }
+              }
               @if (annullable(row)) {
                 <generic-button
                   variant="ghost"

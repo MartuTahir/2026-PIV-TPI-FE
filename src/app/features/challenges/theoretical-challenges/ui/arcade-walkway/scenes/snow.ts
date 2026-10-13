@@ -2,8 +2,7 @@ import { ART, SceneArt } from '../scene-types';
 
 /** The scene of the SNOW world (see its CREDITS.md in `snow/`). */
 export const SNOW_SCENE: SceneArt = {
-  label: 'Nieve',
-  description: 'Montañas nevadas; el pingüino, el hombre de nieve y el yeti hacen las preguntas.',
+  key: 'SNOW',
   backdrop: '#e6edf3',
   layers: [
     { image: `${ART}/snow/background/layer-1.png`, depth: 0.05 },

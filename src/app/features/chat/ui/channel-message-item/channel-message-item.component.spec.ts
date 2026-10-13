@@ -48,9 +48,8 @@ describe('ChannelMessageItemComponent', () => {
       status: 'DELIVERED',
     });
 
-    const role = element.querySelector('.message__role');
+    const role = element.querySelector('.message__name');
     expect(role?.textContent?.trim()).toBe('Docente');
-    expect(role?.getAttribute('aria-label')).toBe('Mensaje enviado por el docente');
   });
 
   it('labels a student message', () => {
@@ -62,9 +61,8 @@ describe('ChannelMessageItemComponent', () => {
       status: 'DELIVERED',
     });
 
-    const role = element.querySelector('.message__role');
+    const role = element.querySelector('.message__name');
     expect(role?.textContent?.trim()).toBe('Alumno');
-    expect(role?.getAttribute('aria-label')).toBe('Mensaje enviado por un alumno');
   });
 
   it('omits the role chip when the role cannot be resolved', () => {
@@ -76,6 +74,37 @@ describe('ChannelMessageItemComponent', () => {
       status: 'DELIVERED',
     });
 
-    expect(element.querySelector('.message__role')).toBeNull();
+    expect(element.querySelector('.message__name')?.textContent?.trim()).toBe('Participante');
+  });
+
+  it('shows the moderation notice instead of the sending label when the message was blocked', () => {
+    const element = render({
+      id: '4',
+      text: 'texto original',
+      from: 'me',
+      authorRole: 'STUDENT',
+      status: 'BLOCKED',
+      displayMessage:
+        'Tu mensaje no fue enviado porque incumple las normas. Si creés que fue un error, solicitá una apelación.',
+    });
+
+    expect(element.textContent).toContain('incumple las normas');
+    expect(element.textContent).toContain('apelación');
+    expect(element.textContent).not.toContain('texto original');
+    expect(element.textContent).not.toContain('Enviando');
+  });
+
+  it('shows the person name instead of the generic student label', () => {
+    const element = render({
+      id: '5',
+      text: 'Hola',
+      from: 'them',
+      authorRole: 'STUDENT',
+      authorName: 'Ana Paz',
+      status: 'DELIVERED',
+    });
+
+    expect(element.querySelector('.message__name')?.textContent?.trim()).toBe('Ana Paz');
+    expect(element.textContent).not.toContain('Alumno');
   });
 });

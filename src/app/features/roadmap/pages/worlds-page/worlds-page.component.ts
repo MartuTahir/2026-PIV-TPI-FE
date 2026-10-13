@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
 import type { Biome, Section } from '../../domain/world-gen/world-types';
@@ -37,6 +38,7 @@ const MODE_STORAGE_KEY = 'educa_islands_mode';
     IslandDockCardComponent,
     GenericButton,
     GenericEmptyState,
+    TPipe,
   ],
   template: `
     @if (course(); as a) {
@@ -44,28 +46,32 @@ const MODE_STORAGE_KEY = 'educa_islands_mode';
         <!-- Top HUD Header -->
         <header class="worlds-header">
           <div class="worlds-heading">
-            <a routerLink="/roadmap/student" class="worlds-back" title="Volver a mis clases">
-              ← Mis clases
+            <a
+              routerLink="/roadmap/student"
+              class="worlds-back"
+              [title]="'worldsPage.backTitle' | t"
+            >
+              {{ 'worldsPage.back' | t }}
             </a>
             <div>
-              <h1 class="worlds-title title-font">🌍 Archipiélago de {{ a.name }}</h1>
-              <p class="worlds-subtitle">
-                Zarpa en tu barquito por el mapa náutico 3D y explora cada isla.
-              </p>
+              <h1 class="worlds-title title-font">
+                {{ 'worldsPage.title' | t: { name: a.name } }}
+              </h1>
+              <p class="worlds-subtitle">{{ 'worldsPage.subtitle' | t }}</p>
             </div>
           </div>
 
           <!-- View mode selector (3D map vs Nautical Chart) -->
-          <div class="worlds-modes" role="tablist" aria-label="Modo de vista">
+          <div class="worlds-modes" role="tablist" [attr.aria-label]="'worldsPage.modes' | t">
             <button
               (click)="changeMode('3d')"
               class="worlds-mode ui-font"
               [class.worlds-mode-on]="mode() === '3d'"
               role="tab"
               [attr.aria-selected]="mode() === '3d'"
-              title="Vista Diorama 3D interactiva en tiempo real sobre el mapa náutico"
+              [title]="'worldsPage.mode3dTitle' | t"
             >
-              🗺️ Mapa 3D
+              {{ 'worldsPage.mode3d' | t }}
             </button>
             <button
               (click)="changeMode('2.5d')"
@@ -73,19 +79,19 @@ const MODE_STORAGE_KEY = 'educa_islands_mode';
               [class.worlds-mode-on]="mode() === '2.5d'"
               role="tab"
               [attr.aria-selected]="mode() === '2.5d'"
-              title="Vista Carta Náutica marítima ilustrada"
+              [title]="'worldsPage.mode25dTitle' | t"
             >
-              🧭 Carta Náutica
+              {{ 'worldsPage.mode25d' | t }}
             </button>
           </div>
 
           <generic-button
             variant="gold"
             size="sm"
-            title="Modificar tu personaje 3D"
+            [title]="'worldsPage.avatarTitle' | t"
             routerLink="/roadmap/student/avatar"
           >
-            🧍 Mi personaje
+            {{ 'worldsPage.avatar' | t }}
           </generic-button>
         </header>
 
@@ -96,7 +102,7 @@ const MODE_STORAGE_KEY = 'educa_islands_mode';
             <div class="worlds-3d" (pointerleave)="hoveredId.set(null)">
               <canvas #cv3d class="worlds-canvas"></canvas>
               <div class="worlds-hint ui-font">
-                ⛵ Clic o arrastra en el agua para navegar · Clic en una isla para atracar
+                {{ 'worldsPage.hint' | t }}
               </div>
 
               <!-- Glassmorphism Floating Card on Hover over the Island -->
@@ -126,7 +132,7 @@ const MODE_STORAGE_KEY = 'educa_islands_mode';
                 (keydown.arrowup)="move(-1)"
                 (keydown.enter)="enter()"
                 role="listbox"
-                aria-label="Islas del archipiélago"
+                [attr.aria-label]="'worldsPage.islandsAria' | t"
               >
                 <svg
                   [attr.viewBox]="'0 0 ' + map().w + ' ' + map().h"
@@ -313,7 +319,10 @@ const MODE_STORAGE_KEY = 'educa_islands_mode';
                         font-size="18"
                         fill="#fef08a"
                       >
-                        ⭐ {{ visitedOf(s.id) }}/{{ attachmentsOf(s.id) }}
+                        {{
+                          'worldsPage.stars'
+                            | t: { visited: visitedOf(s.id), total: attachmentsOf(s.id) }
+                        }}
                       </text>
                     </g>
                   }
@@ -379,9 +388,9 @@ const MODE_STORAGE_KEY = 'educa_islands_mode';
         }
       </div>
     } @else {
-      <generic-empty-state title="Archipiélago no encontrado">
+      <generic-empty-state [title]="'worldsPage.notFound' | t">
         <generic-button action variant="cyan" size="sm" routerLink="/roadmap/student">
-          Volver a Mis clases
+          {{ 'worldsPage.backToClasses' | t }}
         </generic-button>
       </generic-empty-state>
     }
@@ -641,6 +650,7 @@ const MODE_STORAGE_KEY = 'educa_islands_mode';
   `,
 })
 export class WorldsPageComponent implements OnDestroy {
+  private readonly i18n = inject(I18nPort);
   readonly store = inject(RoadmapStore);
   /**
    * The open course as the archipelago draws it (phase 4b): each section of nodes translated to
@@ -780,7 +790,7 @@ export class WorldsPageComponent implements OnDestroy {
       this.chosenId.set(currentSections[0]?.id ?? null);
     }
 
-    this.showToast('🗺️ Archipiélago actualizado');
+    this.showToast(this.i18n.t('worldsPage.updated'));
   }
 
   private showToast(msg: string): void {
@@ -975,16 +985,8 @@ export class WorldsPageComponent implements OnDestroy {
   }
 
   protected biomeLabel(biome: Biome | undefined): string {
-    if (biome === 'desert') return 'Desert';
-    if (biome === 'snow') return 'Snow';
-    if (biome === 'lava') return 'Lava';
-    if (biome === 'space') return 'Moon';
-    if (biome === 'japan') return 'Japón';
-    if (biome === 'zombie') return 'Zombie';
-    if (biome === 'cyberpunk') return 'Cyberpunk';
-    if (biome === 'cemetery') return 'Cementerio';
-    if (biome === 'pirate') return 'Isla pirata';
-    return 'Pradera';
+    this.i18n.lang();
+    return this.i18n.t(`worldsPage.biome.${biome ?? 'meadow'}`);
   }
 
   /** Islands as the 3D engine draws them, with the student's current progress. */
@@ -1017,9 +1019,12 @@ export class WorldsPageComponent implements OnDestroy {
 
   /** Text of the button of the island card, depending on whether the boat is already docked there. */
   protected enterLabel(sectionId: string): string {
-    return this.mode() === '3d' && !this.archipelago3d.isDockedIn(sectionId)
-      ? '⛵ ZARPAR HACIA ESTA ISLA →'
-      : '⛵ ZARPAR / ENTRAR A LA ISLA →';
+    this.i18n.lang();
+    return this.i18n.t(
+      this.mode() === '3d' && !this.archipelago3d.isDockedIn(sectionId)
+        ? 'worldsPage.enterDock'
+        : 'worldsPage.enterIn',
+    );
   }
 
   /**

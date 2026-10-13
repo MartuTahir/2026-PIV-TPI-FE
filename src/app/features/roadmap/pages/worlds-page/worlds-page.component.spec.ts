@@ -1,3 +1,4 @@
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 import type { Signal, WritableSignal } from '@angular/core';
@@ -52,6 +53,7 @@ describe('WorldsComponent (island map)', () => {
     await TestBed.configureTestingModule({
       imports: [WorldsPageComponent],
       providers: [
+        provideSpanishI18n(),
         provideRouter([]),
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
         { provide: Archipelago3dService, useValue: mock3d },

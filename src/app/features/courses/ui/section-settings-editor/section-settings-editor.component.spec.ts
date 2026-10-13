@@ -29,6 +29,7 @@ describe('SectionSettingsEditorComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
+      providers: [provideSpanishI18n()],
       imports: [SectionSettingsEditorComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(SectionSettingsEditorComponent);
@@ -60,9 +61,12 @@ describe('SectionSettingsEditorComponent', () => {
   it('shows settings, an enabled resource tab and future options', () => {
     const component = fixture.componentInstance;
 
-    expect(component.editorTabs.map(tab => tab.label)).toEqual(['Configuración', 'Subir recursos']);
-    expect(component.editorTabs[1].disabled).not.toBe(true);
-    expect(component.moreItems.map(item => item.label)).toEqual([
+    expect(component.editorTabs().map(tab => tab.label)).toEqual([
+      'Configuración',
+      'Subir recursos',
+    ]);
+    expect(component.editorTabs()[1].disabled).not.toBe(true);
+    expect(component.moreItems().map(item => item.label)).toEqual([
       'Permisos',
       'Cohortes',
       'Filtros',
@@ -71,7 +75,7 @@ describe('SectionSettingsEditorComponent', () => {
       'Marcos de competencias',
       'Banco de contenidos',
     ]);
-    expect(component.moreItems.every(item => item.disabled)).toBe(true);
+    expect(component.moreItems().every(item => item.disabled)).toBe(true);
     expect(component.editorConfig.plugins).toContain('table');
     expect(component.editorConfig.plugins).toContain('code');
     expect(component.editorConfig.plugins).not.toContain('image');
@@ -169,3 +173,4 @@ describe('SectionSettingsEditorComponent', () => {
     expect(saved).not.toHaveBeenCalled();
   });
 });
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';

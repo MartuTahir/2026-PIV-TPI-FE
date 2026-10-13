@@ -1,31 +1,70 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { Router } from '@angular/router';
-import { GenericButton, GenericSpinner, GenericTitle } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericIcon,
+  GenericSpinner,
+  GenericStepper,
+  GenericTitle,
+  type GenericIconName,
+  type GenericStep,
+} from '@2026-p4-fe/ui';
 import { AuthService } from '../../../../core/auth/auth.service';
-import { I18nPort } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { GitLinkProvider, GitLinkService } from '../../data-access/git-link.service';
 import { LinkedProvidersComponent } from '../../../profile/ui/linked-providers/linked-providers.component';
 
 interface TourStep {
-  icon: string;
-  title: string;
-  body: string;
+  id: string;
+  icon: GenericIconName;
+  titleKey: string;
+  bodyKey: string;
+  highlightKeys: readonly string[];
 }
 
 const TOUR_STEPS: TourStep[] = [
   {
-    icon: '🛡️',
-    title: 'Tu identidad, un solo lugar',
-    body: 'Iniciás sesión una vez y esa cuenta te sigue por toda la plataforma.',
+    id: 'account',
+    icon: 'user',
+    titleKey: 'onboarding.steps.account.title',
+    bodyKey: 'onboarding.steps.account.body',
+    highlightKeys: [
+      'onboarding.steps.account.highlights.challenges',
+      'onboarding.steps.account.highlights.roadmap',
+      'onboarding.steps.account.highlights.explore',
+    ],
   },
   {
-    icon: '🔐',
-    title: 'Doble verificación',
-    body: 'Cada login pide un código que te llega por email, además de tu contraseña.',
+    id: 'security',
+    icon: 'lock',
+    titleKey: 'onboarding.steps.security.title',
+    bodyKey: 'onboarding.steps.security.body',
+    highlightKeys: [
+      'onboarding.steps.security.highlights.password',
+      'onboarding.steps.security.highlights.emailCode',
+      'onboarding.steps.security.highlights.notifications',
+    ],
   },
 ];
+
+/** Last step of the flow: provider linking. Shown after the tour steps. */
+const REPOSITORIES_STEP: TourStep = {
+  id: 'repositories',
+  icon: 'link',
+  titleKey: 'onboarding.steps.repositories.title',
+  bodyKey: 'onboarding.steps.repositories.body',
+  highlightKeys: [
+    'onboarding.steps.repositories.highlights.providers',
+    'onboarding.steps.repositories.highlights.oneIsEnough',
+    'onboarding.steps.repositories.highlights.invitationEmail',
+  ],
+};
+
+const PROGRESS_STEPS: readonly TourStep[] = [...TOUR_STEPS, REPOSITORIES_STEP];
 
 type Phase = 'checking' | 'entering' | 'tour' | 'link';
 
@@ -36,7 +75,17 @@ type Phase = 'checking' | 'entering' | 'tour' | 'link';
 @Component({
   selector: 'app-github-link-page',
   standalone: true,
-  imports: [GenericButton, GenericSpinner, GenericTitle, LinkedProvidersComponent],
+  imports: [
+    GenericButton,
+    GenericCallout,
+    GenericIcon,
+    GenericSpinner,
+    GenericStepper,
+    GenericTitle,
+    LinkedProvidersComponent,
+    NgTemplateOutlet,
+    TPipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './github-link-page.component.html',
   styleUrl: './github-link-page.component.css',
@@ -49,8 +98,7 @@ export class GithubLinkPageComponent {
   private readonly i18n = inject(I18nPort);
 
   protected readonly steps = TOUR_STEPS;
-  /** Tour texts plus the provider step. */
-  protected readonly progressDots = [0, 1, 2];
+  protected readonly repositoriesStep = REPOSITORIES_STEP;
   protected readonly stepIndex = signal(0);
   protected readonly phase = signal<Phase>('checking');
   /** Both providers answered provider-not-supported: the tour alone lets in. */
@@ -84,10 +132,19 @@ export class GithubLinkPageComponent {
       : this.i18n.t('onboarding.loading');
   }
 
-  /** Zero-based step shown in the dots. Linking is the last one. */
+  /** Zero-based step shown by the visual-only stepper. Linking is the last one. */
   protected shownStep(): number {
-    return this.phase() === 'link' ? this.progressDots.length - 1 : this.stepIndex();
+    return this.phase() === 'link' ? PROGRESS_STEPS.length - 1 : this.stepIndex();
   }
+
+  protected readonly progressSteps = computed<GenericStep[]>(() => {
+    this.i18n.lang();
+    return PROGRESS_STEPS.map(step => ({
+      id: step.id,
+      label: this.i18n.t(`onboarding.stepper.${step.id}`),
+      locked: true,
+    }));
+  });
 
   next(): void {
     if (this.stepIndex() < this.steps.length - 1) {

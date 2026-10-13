@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 
 import { GenericButton } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../../core/i18n';
+
 /**
  * Previous / next pager of a listing paginated on the server (HU58 CA2).
  * Presentational: it shows the page it is given and emits the page asked for,
@@ -9,20 +11,20 @@ import { GenericButton } from '@2026-p4-fe/ui';
  */
 @Component({
   selector: 'app-bank-pager',
-  imports: [GenericButton],
+  imports: [GenericButton, TPipe],
   template: `
     @if (totalPages() > 1) {
-      <nav class="pager" [attr.aria-label]="label()">
+      <nav class="pager" [attr.aria-label]="label() ?? ('theoryBankUi.pager.defaultLabel' | t)">
         <generic-button
           variant="ghost"
           size="sm"
           [disabled]="disabled() || isFirst()"
           (click)="goTo(page() - 1)"
         >
-          ‹ Anterior
+          {{ 'theoryBankUi.pager.previous' | t }}
         </generic-button>
         <span class="pager-status" aria-live="polite">
-          Página {{ page() + 1 }} de {{ totalPages() }}
+          {{ 'theoryBankUi.pager.status' | t: { page: page() + 1, total: totalPages() } }}
         </span>
         <generic-button
           variant="ghost"
@@ -30,7 +32,7 @@ import { GenericButton } from '@2026-p4-fe/ui';
           [disabled]="disabled() || isLast()"
           (click)="goTo(page() + 1)"
         >
-          Siguiente ›
+          {{ 'theoryBankUi.pager.next' | t }}
         </generic-button>
       </nav>
     }
@@ -63,7 +65,7 @@ export class BankPagerComponent {
   readonly disabled = input(false);
 
   /** Accessible name of the pager, to tell apart two pagers on a screen. */
-  readonly label = input('Paginación');
+  readonly label = input<string>();
 
   /** Emits the zero-based page the user asked for. */
   readonly pageChange = output<number>();

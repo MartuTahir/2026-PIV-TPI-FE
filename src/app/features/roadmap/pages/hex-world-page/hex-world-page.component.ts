@@ -52,6 +52,7 @@ import { AudioService } from '../../engine/audio.service';
 import type { View } from '../../engine/camera-controller';
 import { AvatarModularService, type AvatarBuild } from '../../engine/avatar-modular.service';
 import { ChallengeAttemptService } from '../../data-access/challenge-attempt/challenge-attempt.service';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
 
@@ -106,6 +107,7 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
   standalone: true,
   imports: [
     RouterLink,
+    TPipe,
     MarketAccessComponent,
     ShopInteriorComponent,
     NpcDialogueComponent,
@@ -125,6 +127,7 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
   styleUrl: './hex-world-page.component.css',
 })
 export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
+  private readonly i18n = inject(I18nPort);
   private store = inject(RoadmapStore);
   /** Backend-resolved level of the student in this course (HU-38); empty when not available. */
   protected readonly level = this.store.level;
@@ -232,18 +235,20 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     (): { character: NpcCharacter; frame: NpcDialogueFrame } | null => {
       const talk = this.talk();
       if (!talk) return null;
+      this.i18n.lang();
       const { npc, step } = talk;
       if (npc.role === 'librarian') {
-        const lines = librarianTalk(this.libraryContext(npc.character));
+        const lines = librarianTalk(this.i18n, this.libraryContext(npc.character));
         const at = typeof step === 'number' ? step : lines.length - 1;
         return { character: npc.character, frame: lines[Math.min(at, lines.length - 1)] };
       }
       const ctx = this.keeperContext(npc);
-      if (step === 'going') return { character: npc.character, frame: departureLine(ctx) };
+      if (step === 'going')
+        return { character: npc.character, frame: departureLine(this.i18n, ctx) };
       if (typeof step === 'object') {
-        return { character: npc.character, frame: afterReadingLine(ctx, step.read) };
+        return { character: npc.character, frame: afterReadingLine(this.i18n, ctx, step.read) };
       }
-      const lines = challengeTalk(ctx);
+      const lines = challengeTalk(this.i18n, ctx);
       return { character: npc.character, frame: lines[Math.min(step, lines.length - 1)] };
     },
   );
@@ -264,8 +269,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   protected readonly towerHint = computed((): string | null => {
     const tower = this.nearTower();
     if (!tower || !this.layout?.annexesByNpc || this.canChallenge(tower.moduleId)) return null;
+    this.i18n.lang();
     const holder = this.holderOf(tower.moduleId);
-    return holder ? towerHint(holder.character) : null;
+    return holder ? towerHint(this.i18n, holder.character) : null;
   });
 
   /** Points out (arrow + wave) who holds the annexes of the tower the student is at. */
@@ -363,9 +369,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const error: unknown = this.nodeDetail.error();
     const status =
       typeof error === 'object' && error !== null && 'status' in error ? error.status : undefined;
-    return status === 403
-      ? 'Este contenido no pertenece a tu curso.'
-      : 'Intentá de nuevo en unos segundos.';
+    this.i18n.lang();
+    return this.i18n.t(status === 403 ? 'hexWorld.contentNotYours' : 'hexWorld.tryAgainSoon');
   });
 
   /** `?node=<id>` from the unit's content list (T-05.4): the character goes to that chest. */
@@ -450,11 +455,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   });
 
   protected readonly readingProgressLabel = computed(() => {
+    this.i18n.lang();
     const p = this.readingProgress.value();
     if (!p) return null;
     return p.mandatoryTotal === 0
-      ? 'sin lecturas obligatorias'
-      : `${p.readCount} de ${p.mandatoryTotal}`;
+      ? this.i18n.t('hexWorld.noMandatory')
+      : this.i18n.t('hexWorld.readCount', { read: p.readCount, total: p.mandatoryTotal });
   });
 
   readonly challenge = signal<ModulePlaced | null>(null);
@@ -479,11 +485,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   /** Camera view: free (orbital), third (behind) or first (eyes). */
   readonly view = signal<View>('free');
   /** Movement help according to the view (in 3rd person A/D turn, they do not strafe). */
-  readonly hint = computed(() =>
-    this.view() === 'third'
-      ? 'W/S avanzar · A/D girar · Shift correr · V cámara · X efectos · entra en las 🏠'
-      : 'WASD/flechas moverse · Shift correr · V cámara · X efectos · entra en las 🏠',
-  );
+  readonly hint = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(this.view() === 'third' ? 'hexWorld.hintThird' : 'hexWorld.hintOther');
+  });
   readonly biome = signal<Biome>('meadow');
   readonly biomeEmoji = computed(() =>
     this.biome() === 'desert'
@@ -633,7 +638,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
             this.atCastle.set(atCastle);
             if (atCastle) this.maybeCelebrate();
           },
-          onHitFogBarrier: () => this.showToast('🌫️ Completa este tramo para avanzar'),
+          onHitFogBarrier: () => this.showToast(this.i18n.t('hexWorld.toast.hitFog')),
           onNearNpc: near => this.nearNpc.set(near),
           isOpenGroup: key => this.isOpenGroup(key),
           unlockedCount: () => this.unlockedCount(),
@@ -646,7 +651,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         this.loading.set(false);
       })
       .catch(e => {
-        this.error.set(e instanceof Error ? e.message : 'No se pudo cargar el mundo');
+        this.error.set(e instanceof Error ? e.message : this.i18n.t('hexWorld.loadFailed'));
         this.loading.set(false);
       });
   }
@@ -664,7 +669,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   protected toggleEffects(): void {
     const next = this.theme.toggleEffects();
     this.world3d.setEffectsEnabled(next);
-    this.showToast(next ? '✨ Efectos activados' : '⏸️ Efectos desactivados');
+    this.showToast(this.i18n.t(next ? 'hexWorld.toast.effectsOn' : 'hexWorld.toast.effectsOff'));
   }
 
   @HostListener('document:keydown', ['$event'])
@@ -826,16 +831,17 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       const title = this.layout?.modules.find(m => m.moduleId === blocking)?.title;
       this.showToast(
         title
-          ? `🌫️ Todavía está bajo la niebla: primero completá «${title}».`
-          : '🌫️ Todavía está bajo la niebla: completá el desafío anterior.',
+          ? this.i18n.t('hexWorld.toast.fogBlockedBy', { title })
+          : this.i18n.t('hexWorld.toast.fogPrevious'),
       );
     } else if (trip === 'nowhere') {
       const activity = this.activityOf(nodeId);
-      const name = activity?.name ?? 'Ese nodo';
+      const name = activity?.name ?? this.i18n.t('hexWorld.toast.thatNode');
       this.showToast(
-        activity?.type === 'milestone'
-          ? `📍 «${name}» es el hito de la unidad: no tiene un lugar en el mapa.`
-          : `📍 «${name}» no tiene un lugar en este mapa.`,
+        this.i18n.t(
+          activity?.type === 'milestone' ? 'hexWorld.toast.milestone' : 'hexWorld.toast.noPlace',
+          { name },
+        ),
       );
     }
   }
@@ -847,7 +853,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private checkNewClearSegment(): void {
     const n = this.unlockedCount();
     if (this.prevUnlocked >= 0 && n > this.prevUnlocked) {
-      this.showToast('🌫️ ¡Nuevo tramo despejado!');
+      this.showToast(this.i18n.t('hexWorld.toast.newStretch'));
       this.audio.playUnlock();
     }
     this.prevUnlocked = n;
@@ -875,10 +881,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       this.audio.playUnlock();
       // A chest read for the first time goes to the Biblioteca (on the moon the keeper says it)
       if (!this.layout?.annexesByNpc) {
-        this.showToast(`📚 ${LIBRARIAN.name} lo guardó en la Biblioteca`);
+        this.showToast(
+          this.i18n.t('hexWorld.toast.librarianSaved', { name: this.i18n.t(LIBRARIAN.name) }),
+        );
       }
       if (!this.towerPassed(m.moduleId) && this.canChallenge(m.moduleId)) {
-        this.showToast('⚔️ ¡Torre desbloqueada!');
+        this.showToast(this.i18n.t('hexWorld.toast.towerUnlocked'));
       }
     }
     this.reading.set(null);
@@ -895,11 +903,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       const holder = this.layout?.annexesByNpc ? this.holderOf(t.moduleId) : undefined;
       if (holder) {
         this.world3d.highlightNpc(holder.moduleId);
-        this.showToast(`👋 Primero hablá con ${holder.character.name}`);
+        this.showToast(
+          this.i18n.t('hexWorld.toast.talkFirst', { name: this.i18n.t(holder.character.name) }),
+        );
         return;
       }
       const r = this.attachmentsRead(t.moduleId);
-      this.showToast(`🔒 Lee los cofres ${r.done}/${r.total} primero`);
+      this.showToast(this.i18n.t('hexWorld.toast.readChests', { done: r.done, total: r.total }));
       return;
     }
     const activity = this.activityOf(t.moduleId);
@@ -931,7 +941,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       if (this.towerPassed(t.moduleId)) {
         this.challenge.set(null);
         this.audio.playUnlock();
-        this.showToast('✅ ¡Correcto! (práctica)');
+        this.showToast(this.i18n.t('hexWorld.toast.practiceCorrect'));
         return;
       }
       // ⚠️ The tower quiz is a local mock: approving a challenge for real is the Motor's result
@@ -939,12 +949,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       this.localPassed.set(this.visits.pass(this.aid(), t.moduleId));
       this.challenge.set(null);
       this.audio.playUnlock();
-      this.showToast('✅ ¡Torre superada!');
+      this.showToast(this.i18n.t('hexWorld.toast.towerPassed'));
       this.world3d.refreshVisibility();
       this.checkNewClearSegment();
       this.maybeCelebrate();
     } else {
-      this.wrongMsg.set('❌ Esa no es.');
+      this.wrongMsg.set(this.i18n.t('hexWorld.wrong'));
     }
   }
 
@@ -952,7 +962,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (this.celebrated || !this.allComplete()) return;
     this.celebrated = true;
     this.audio.playFanfare();
-    this.showToast('🏆 ¡Unidad completada!');
+    this.showToast(this.i18n.t('hexWorld.toast.unitDone'));
     this.world3d.startCelebration();
   }
 
@@ -1051,7 +1061,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   private handleDeletedSection(): void {
-    this.showToast('⚠️ Esta unidad fue eliminada por el profesor');
+    this.showToast(this.i18n.t('hexWorld.toast.deleted'));
     setTimeout(() => {
       void this.router.navigate(['/roadmap/play', this.aid()]);
     }, 1400);
@@ -1066,7 +1076,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     }
     if (this.title() !== u.name) {
       this.title.set(u.name);
-      this.showToast(`📝 Unidad actualizada: ${u.name}`);
+      this.showToast(this.i18n.t('hexWorld.toast.unitUpdated', { name: u.name }));
     }
   }
 

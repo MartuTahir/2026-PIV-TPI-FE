@@ -6,7 +6,7 @@ import { provideRouter } from '@angular/router';
 import { Observable, Subject, TimeoutError, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { Role } from '../../../../core/models/auth.model';
 import {
@@ -23,7 +23,7 @@ import { UserAccounting } from '../../../accounting/data-access/accounting.model
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { MarketplaceOffer } from '../../data-access/marketplace.models';
 import { MarketplaceService } from '../../data-access/marketplace.service';
-import { PURCHASE_ERROR_MESSAGES } from '../../data-access/orders.errors';
+import { PURCHASE_ERROR_KEYS } from '../../data-access/orders.errors';
 import { CreateOrderRequest, CreateOrderResponse } from '../../data-access/orders.models';
 import { OrderTrackingService } from '../../data-access/order-tracking.service';
 
@@ -88,21 +88,23 @@ const ACCOUNTING_STUB = {
   },
 };
 
+const i18n = spanishI18n();
+
 describe('catalogErrorMessage', () => {
   it('explains a role that cannot open the student storefront', () => {
-    expect(catalogErrorMessage(apiError('access-denied', 403))).toContain(
+    expect(catalogErrorMessage(i18n, apiError('access-denied', 403))).toContain(
       'Tu rol no tiene acceso a la vitrina de alumnos',
     );
   });
 
   it('asks to try later when Mercado is unavailable', () => {
-    expect(catalogErrorMessage(apiError('service-unavailable', 503))).toBe(
+    expect(catalogErrorMessage(i18n, apiError('service-unavailable', 503))).toBe(
       'Mercado no está disponible en este momento. Probá más tarde.',
     );
   });
 
   it('uses a safe fallback for unknown failures', () => {
-    expect(catalogErrorMessage(new Error('network'))).toBe(
+    expect(catalogErrorMessage(i18n, new Error('network'))).toBe(
       'No pudimos abrir la vitrina. Volvé a intentarlo.',
     );
   });
@@ -1195,7 +1197,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
 
     expect(confirmButton()?.disabled).toBe(false);
     expect(dialog()?.querySelector('generic-callout')?.textContent).toContain(
-      PURCHASE_ERROR_MESSAGES.CONNECTION,
+      i18n.t(PURCHASE_ERROR_KEYS.CONNECTION),
     );
 
     confirm();
@@ -1216,7 +1218,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     confirm();
 
     expect(dialog()?.querySelector('generic-callout')?.textContent).toContain(
-      PURCHASE_ERROR_MESSAGES.OUT_OF_STOCK,
+      i18n.t(PURCHASE_ERROR_KEYS.OUT_OF_STOCK),
     );
     expect(dialog()?.textContent).toContain("id '7'");
 
@@ -1238,7 +1240,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     confirm();
 
     expect(dialog()?.querySelector('generic-callout')?.textContent).toContain(
-      PURCHASE_ERROR_MESSAGES.OFFER_INACTIVE,
+      i18n.t(PURCHASE_ERROR_KEYS.OFFER_INACTIVE),
     );
     expect(dialog()?.textContent).toContain("id '7'");
   });
@@ -1249,7 +1251,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     confirm();
 
     expect(dialog()?.querySelector('generic-callout')?.textContent).toContain(
-      PURCHASE_ERROR_MESSAGES.GENERIC,
+      i18n.t(PURCHASE_ERROR_KEYS.GENERIC),
     );
     expect(logger.error).toHaveBeenCalledTimes(1);
 
@@ -1283,7 +1285,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     clickCardPurchase('Escudo Rúnico');
 
     expect(dialog()?.querySelector('generic-callout')?.textContent).toContain(
-      PURCHASE_ERROR_MESSAGES.OUT_OF_STOCK,
+      i18n.t(PURCHASE_ERROR_KEYS.OUT_OF_STOCK),
     );
   });
 
@@ -1295,7 +1297,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     clickCardPurchase('Escudo Rúnico');
 
     expect(dialog()?.querySelector('generic-callout')?.textContent).toContain(
-      PURCHASE_ERROR_MESSAGES.OFFER_GONE,
+      i18n.t(PURCHASE_ERROR_KEYS.OFFER_GONE),
     );
   });
 

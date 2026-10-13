@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
+import { I18nPort } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 
 /**
@@ -140,38 +141,58 @@ export function toWriteHttpError<W extends WriteHttpError>(
 
 /**
  * Builds a localized, user-facing summary of an HTTP write failure.
+ * @param i18n translation port, read in the active language
  * @param error caught error
  * @param action localized action that failed
  * @returns detailed message, or undefined for non-HTTP errors
  */
-export function describeWriteHttpError(error: unknown, action: string): string | undefined {
+export function describeWriteHttpError(
+  i18n: I18nPort,
+  error: unknown,
+  action: string,
+): string | undefined {
   if (!(error instanceof WriteHttpError)) {
     return undefined;
   }
 
   const explanation = [error.title, error.detail].filter(isNonEmpty).join(' — ');
-  const fallback = `Error HTTP ${error.status}`;
-  const problemType = error.type ? ` Tipo: ${error.type}.` : '';
-  const retry = error.retryAfter ? ` Retry-After: ${error.retryAfter}.` : '';
+  const fallback = i18n.t('writeError.httpFallback', { status: error.status });
+  const problemType = error.type ? i18n.t('writeError.type', { type: error.type }) : '';
+  const retry = error.retryAfter
+    ? i18n.t('writeError.retryAfter', { value: error.retryAfter })
+    : '';
 
-  return `${action}: ${explanation || fallback} (HTTP ${error.status}).${problemType}${retry}`;
+  return (
+    i18n.t('writeError.http', {
+      action,
+      explanation: explanation || fallback,
+      status: error.status,
+    }) +
+    problemType +
+    retry
+  );
 }
 
 /**
  * Builds a user-facing message for a successful response with a broken JSON
  * body contract.
+ * @param i18n translation port, read in the active language
  * @param error caught error
- * @param action localized action that failed
+ * @param action localized action that failed, as a verb phrase
  * @returns protocol-error message, or undefined for other errors
  */
-export function describeWriteHttpResponseError(error: unknown, action: string): string | undefined {
+export function describeWriteHttpResponseError(
+  i18n: I18nPort,
+  error: unknown,
+  action: string,
+): string | undefined {
   if (!(error instanceof WriteHttpResponseError)) {
     return undefined;
   }
 
-  return error.reason === 'empty-body'
-    ? `No se pudo ${action}: el servidor respondió sin el contenido esperado.`
-    : `No se pudo ${action}: el servidor respondió con un contenido inválido.`;
+  return i18n.t(error.reason === 'empty-body' ? 'writeError.emptyBody' : 'writeError.invalidBody', {
+    action,
+  });
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

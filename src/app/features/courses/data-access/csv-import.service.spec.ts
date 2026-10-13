@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Observable, of } from 'rxjs';
 
+import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
 import { CsvImportService } from './csv-import.service';
 
@@ -26,7 +27,7 @@ describe('CsvImportService', () => {
   beforeEach(() => {
     httpService = new HttpGenericServiceStub();
     TestBed.configureTestingModule({
-      providers: [{ provide: HttpGenericService, useValue: httpService }],
+      providers: [provideSpanishI18n(), { provide: HttpGenericService, useValue: httpService }],
     });
     service = TestBed.inject(CsvImportService);
   });

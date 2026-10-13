@@ -1,3 +1,4 @@
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { DebugElement } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -49,6 +50,7 @@ describe('MyInventoryPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [MyInventoryPageComponent],
       providers: [
+        provideSpanishI18n(),
         provideRouter([]),
         { provide: InventoryDataPort, useValue: port },
         {

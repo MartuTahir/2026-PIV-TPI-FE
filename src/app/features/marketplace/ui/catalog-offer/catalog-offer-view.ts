@@ -1,19 +1,13 @@
 import { GenericOfferFact, ItemKind, Tone } from '@2026-p4-fe/ui';
 
+import { I18nPort } from '../../../../core/i18n';
 import {
   CatalogOfferConfiguration,
   CourseCatalogManageOffer,
   ItemType,
 } from '../../data-access/catalog-manage.models';
+import { describeItemType } from '../../data-access/offer-effect.text';
 import { OfferPublicationState } from '../../data-access/offer-publication';
-
-/** Singular label of each item type, as the mock names it on the card badge. */
-export const TYPE_LABELS: Record<ItemType, string> = {
-  SHIELD: 'Escudo',
-  BOOST_XP: 'Potenciador de XP',
-  BOOST_COINS: 'Potenciador de monedas',
-  LIFE: 'Vida extra',
-};
 
 export const TYPE_TONES: Record<ItemType, Tone> = {
   SHIELD: 'primary',
@@ -27,12 +21,6 @@ export const TYPE_KINDS: Record<ItemType, ItemKind> = {
   BOOST_XP: 'xp-boost',
   BOOST_COINS: 'coins-boost',
   LIFE: 'heart',
-};
-
-const STATUS_LABELS: Record<OfferPublicationState, string> = {
-  ACTIVE: 'Activa',
-  INACTIVE: 'Pausada',
-  EXPIRED: 'Vencida',
 };
 
 /** Everything a catalog offer needs to draw itself, resolved from the manage offer. */
@@ -56,9 +44,18 @@ export interface CatalogOfferView {
   readonly facts: GenericOfferFact[];
 }
 
-/** Words of the "coins missing" line: singular for exactly one coin. */
-export function lackWords(lack: number): { verb: string; unit: string } {
-  return lack === 1 ? { verb: 'Te falta', unit: 'moneda' } : { verb: 'Te faltan', unit: 'monedas' };
+/**
+ * Words of the "coins missing" line: singular for exactly one coin.
+ * @param i18n translation port, read in the active language
+ * @param lack the coins the student is missing
+ * @returns the verb and the unit
+ */
+export function lackWords(i18n: I18nPort, lack: number): { verb: string; unit: string } {
+  const one = lack === 1;
+  return {
+    verb: i18n.t(`marketplace.shop.${one ? 'lackOne' : 'lackMany'}`),
+    unit: i18n.t(`marketplace.shop.${one ? 'coinOne' : 'coinMany'}`),
+  };
 }
 
 export function clamp(value: number, max: number): number {
@@ -78,42 +75,57 @@ export function spriteTier(config: CatalogOfferConfiguration): number {
   }
 }
 
-function stockOf(offer: CourseCatalogManageOffer): { text: string; urgent: boolean } {
+function stockOf(
+  i18n: I18nPort,
+  offer: CourseCatalogManageOffer,
+): { text: string; urgent: boolean } {
   if (offer.totalStock === undefined) {
-    return { text: 'Stock ilimitado', urgent: false };
+    return { text: i18n.t('marketplace.shop.stockUnlimited'), urgent: false };
   }
   const available = offer.availableStock ?? Math.max(0, offer.totalStock - offer.unitsSold);
   return available <= 0
-    ? { text: 'Agotada', urgent: true }
-    : { text: `${available} de ${offer.totalStock} disponibles`, urgent: false };
+    ? { text: i18n.t('marketplace.shop.soldOut'), urgent: true }
+    : {
+        text: i18n.t('marketplace.shop.stockAvailableOf', { available, total: offer.totalStock }),
+        urgent: false,
+      };
 }
 
-function validityOf(days: number | undefined): string | null {
+function validityOf(i18n: I18nPort, days: number | undefined): string | null {
   if (!days) {
     return null;
   }
-  return days === 1 ? 'Vence al día' : `Vence a los ${days} días`;
+  return days === 1
+    ? i18n.t('marketplace.shop.validityOne')
+    : i18n.t('marketplace.shop.validityMany', { days });
 }
 
-/** Resolves a manage offer, at the given publication state, into what the catalog draws. */
+/**
+ * Resolves a manage offer, at the given publication state, into what the catalog draws.
+ * @param i18n translation port, read in the active language
+ * @param offer the manage offer
+ * @param state its publication state
+ * @returns the view the catalog draws
+ */
 export function toCatalogOfferView(
+  i18n: I18nPort,
   offer: CourseCatalogManageOffer,
   state: OfferPublicationState,
 ): CatalogOfferView {
-  const stock = stockOf(offer);
-  const sold = `${offer.unitsSold} vendidas`;
-  const validity = validityOf(offer.itemValidityDays);
+  const stock = stockOf(i18n, offer);
+  const sold = i18n.t('marketplace.shop.sold', { n: offer.unitsSold });
+  const validity = validityOf(i18n, offer.itemValidityDays);
   return {
     id: offer.id,
     name: offer.customName,
-    typeLabel: TYPE_LABELS[offer.itemType],
+    typeLabel: describeItemType(i18n, offer.itemType),
     effect: offer.effectSummary ?? '',
     price: offer.coinPrice,
     tone: TYPE_TONES[offer.itemType],
     kind: TYPE_KINDS[offer.itemType],
     tier: spriteTier(offer.configuration),
     state,
-    statusLabel: STATUS_LABELS[state],
+    statusLabel: i18n.t(`marketplace.shop.status.${state}`),
     paused: state !== 'ACTIVE',
     stock,
     sold,

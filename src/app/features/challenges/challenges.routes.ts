@@ -11,8 +11,12 @@ import { ChallengeSolvePageComponent } from './pages/challenge-solve-page/challe
  * Routes for the challenges feature.
  */
 export const CHALLENGES_ROUTES: Routes = [
+  // The student attempt history moved to `/attempts` (see attempts.routes.ts).
+  // Kept so links opened before the move do not fall into `:challengeId`.
+  { path: 'attempts', pathMatch: 'full', redirectTo: '/attempts' },
   {
     path: '',
+    pathMatch: 'full',
     canMatch: [permissionGuard('authorChallenges')],
     component: ChallengeListPageComponent,
   },

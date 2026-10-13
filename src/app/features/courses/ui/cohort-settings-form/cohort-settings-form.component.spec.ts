@@ -15,6 +15,9 @@ describe('CohortSettingsFormComponent', () => {
   const savedSettings: CohortSettings = {
     displayName: 'Comisión 1',
     description: 'Martes y jueves',
+    shortDescription: 'Martes y jueves',
+    longDescription: 'Martes y jueves',
+    generalLinks: [],
     color: '#3A86FF',
     modality: 'PRESENTIAL',
     startTime: '18:30',
@@ -331,19 +334,20 @@ describe('CohortSettingsFormComponent', () => {
     expect(emitted).toEqual([]);
   });
 
-  it('offers a stored color that is not in the palette as a custom option', () => {
+  it('initializes color from saved settings', () => {
     render({ settings: { ...savedSettings, color: '#123456' } });
 
-    const custom = component.colorOptions().find(option => option.value === '#123456');
-    expect(custom?.label).toBe('Personalizado (#123456)');
+    expect(component.color()).toBe('#123456');
   });
 
-  it('uses the palette as is when the stored color belongs to it', () => {
+  it('edits and emits changes for shortDescription and longDescription', () => {
     render();
+    component.shortDescription.set('Nueva desc corta');
+    component.longDescription.set('Nueva desc larga');
+    submit();
 
-    expect(component.colorOptions().some(option => option.label.startsWith('Personalizado'))).toBe(
-      false,
-    );
+    expect(emitted[0].settings?.shortDescription).toBe('Nueva desc corta');
+    expect(emitted[0].settings?.longDescription).toBe('Nueva desc larga');
   });
 
   it('edits and emits changes for gitOrganization', () => {

@@ -1,4 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+
+import { TPipe } from '../../../../core/i18n';
 import { Router, RouterLink } from '@angular/router';
 import { AvatarPanelComponent } from '../../ui/avatar-panel/avatar-panel.component';
 
@@ -15,7 +17,7 @@ import { GenericButton } from '@2026-p4-fe/ui';
 @Component({
   selector: 'app-avatar-editor-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AvatarPanelComponent, RouterLink, GenericButton],
+  imports: [AvatarPanelComponent, RouterLink, GenericButton, TPipe],
   styles: `
     :host {
       display: block;
@@ -46,9 +48,9 @@ import { GenericButton } from '@2026-p4-fe/ui';
         <svg class="back-icon" viewBox="0 0 24 24" aria-hidden="true">
           <path d="m15 6-6 6 6 6" />
         </svg>
-        Al mapa
+        {{ 'avatarEditor.toMap' | t }}
       </generic-button>
-      <h2 class="avatar-title">Tu personaje</h2>
+      <h2 class="avatar-title">{{ 'avatarEditor.title' | t }}</h2>
     </div>
 
     <app-avatar-panel (closed)="back()" />
