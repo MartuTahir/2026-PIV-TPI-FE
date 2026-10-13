@@ -18,12 +18,14 @@ import {
   GenericButton,
   GenericCallout,
   GenericCheckbox,
+  GenericDisclosure,
+  GenericEmptyState,
   GenericIconButton,
   GenericInput,
   GenericSelect,
   GenericSelectOption,
-  GenericTextarea,
   GenericSpinner,
+  GenericTextarea,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -34,6 +36,10 @@ import {
   UpdateChallengeRequest,
 } from '../../types/challenge-response';
 import { ChallengeSettings, resolveChallengeSettings } from '../../types/challenge-settings';
+import {
+  TeachingDestination,
+  TeachingOptions,
+} from '../../practical-challenges/data-access/teaching-options.models';
 import { ChallengeSettingsFormComponent } from '../challenge-settings-form/challenge-settings-form.component';
 import {
   CHALLENGE_DESCRIPTION_MAX,
@@ -59,6 +65,8 @@ import {
     GenericCallout,
     ChallengeSettingsFormComponent,
     GenericCheckbox,
+    GenericDisclosure,
+    GenericEmptyState,
     GenericIconButton,
     GenericInput,
     GenericSelect,
@@ -81,6 +89,18 @@ export class ChallengeSidePanelComponent {
   readonly currentUserId = input<string | null>(null);
   readonly isAdmin = input(false);
   readonly publishing = input(false);
+
+  /** Whether the attempt tracking entry is offered; the page owns the capability check. */
+  readonly canViewTracking = input(false);
+  /** The professor's own cohorts, the only ones whose attempts can be tracked. */
+  readonly trackingOptions = input<TeachingOptions>({ courses: [], cohorts: [] });
+  readonly trackingLoading = input(false);
+  readonly trackingFailed = input(false);
+  /** Opens the tracking entry while its disclosure stays collapsed by default. */
+  readonly trackingOpen = model(false);
+  readonly trackingSelection = model<TeachingDestination | undefined>(undefined);
+  readonly openTracking = output<void>();
+  readonly retryTracking = output<void>();
 
   readonly versions = input<readonly ChallengeVersion[] | undefined>(undefined);
   readonly versionsLoading = input(false);
@@ -252,6 +272,28 @@ export class ChallengeSidePanelComponent {
 
   canManage(item: Challenge): boolean {
     return canManageChallenge(item, this.currentUserId(), this.isAdmin());
+  }
+
+  /** Label of the chosen cohort; the confirmation names what will be opened. */
+  readonly trackingLabel = computed(
+    () =>
+      this.trackingOptions().cohorts.find(
+        cohort => cohort.value === this.trackingSelection()?.cohortId,
+      )?.label ?? '',
+  );
+
+  chooseCohort(cohortId: string): void {
+    const cohort = this.trackingOptions().cohorts.find(option => option.value === cohortId);
+    this.trackingSelection.set(
+      cohort ? { courseId: cohort.courseId, cohortId: cohort.value } : undefined,
+    );
+  }
+
+  /** A selection is always confirmed by the user; opening tracking never happens on change. */
+  confirmTracking(): void {
+    if (this.trackingSelection()?.cohortId) {
+      this.openTracking.emit();
+    }
   }
 
   versionSummary(version: ChallengeVersion): string {

@@ -1,9 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, ParamMap, Router } from '@angular/router';
 
-import { Observable, Subject, of, throwError } from 'rxjs';
+import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -20,6 +20,8 @@ import {
   ChallengeVersion,
   UpdateChallengeRequest,
 } from '../../types/challenge-response';
+import { TeachingOptions } from '../../practical-challenges/data-access/teaching-options.models';
+import { TeachingOptionsService } from '../../practical-challenges/data-access/teaching-options.service';
 import { ChallengeListPageComponent } from './challenge-list-page.component';
 import { CATALOG_VIEW_KEY } from './challenge-list-page.component';
 
@@ -60,6 +62,23 @@ describe('ChallengeListPageComponent', () => {
   const versionsValue = signal<ChallengeVersion[] | undefined>(undefined);
   const versionsError = signal<unknown>(undefined);
 
+  /** Published challenge: only a published challenge can already have attempts. */
+  const publishedChallenge: Challenge = {
+    ...createdChallenge,
+    id: 'challenge-2',
+    title: 'Publicado',
+    status: 'PUBLISHED',
+    incomplete: false,
+  };
+  const teachingLoad = vi.fn();
+  const teachingReload = vi.fn();
+  const teachingOptions = signal<TeachingOptions>({ courses: [], cohorts: [] });
+  const teachingLoading = signal(false);
+  const teachingError = signal<unknown>(undefined);
+  /** Capabilities the PermissionsService stub grants in the current test. */
+  const granted = new Set<string>();
+  let queryParams: BehaviorSubject<ParamMap>;
+
   beforeEach(() => {
     readVersionIdFn = undefined;
     reload.mockClear();
@@ -69,6 +88,15 @@ describe('ChallengeListPageComponent', () => {
     withdraw.mockReset();
     updateChallenge.mockReset();
     updateChallengeStatus.mockReset();
+    teachingLoad.mockClear();
+    teachingReload.mockClear();
+    teachingOptions.set({ courses: [], cohorts: [] });
+    teachingLoading.set(false);
+    teachingError.set(undefined);
+    granted.clear();
+    granted.add('authorChallenges');
+    granted.add('listOwnCohorts');
+    queryParams = new BehaviorSubject<ParamMap>(convertToParamMap({}));
     value.set(undefined);
     error.set(undefined);
     versionsValue.set(undefined);
@@ -119,12 +147,32 @@ describe('ChallengeListPageComponent', () => {
         { provide: AuthService, useValue: { currentUser: signal({ id: 'professor-1' }) } },
         { provide: Router, useValue: { navigate } },
         {
+          provide: ActivatedRoute,
+          useValue: {
+            queryParamMap: queryParams.asObservable(),
+            get snapshot() {
+              return { queryParamMap: queryParams.getValue() };
+            },
+          },
+        },
+        {
           provide: TokenStoreService,
           useValue: { role: signal('PROFESSOR'), isAdmin: signal(false) },
         },
         {
           provide: PermissionsService,
-          useValue: { can: (): boolean => true },
+          useValue: { can: (capability: string): boolean => granted.has(capability) },
+        },
+        {
+          provide: TeachingOptionsService,
+          useValue: {
+            load: teachingLoad,
+            reload: teachingReload,
+            options: teachingOptions,
+            loading: teachingLoading,
+            error: teachingError,
+            enabled: signal(true),
+          },
         },
         { provide: ChallengeMarketplaceService, useValue: { publish, withdraw } },
       ],
@@ -170,6 +218,160 @@ describe('ChallengeListPageComponent', () => {
     page.openDrawerHistory(createdChallenge);
     expect(page.selectedChallenge()).toEqual(createdChallenge);
     expect(page.activeDrawerTab()).toBe('history');
+  });
+
+  describe('attempt tracking', () => {
+    const algorithmsCohort = {
+      value: 'cohort-9',
+      label: 'Algoritmos — 2026',
+      courseId: 'course-1',
+    };
+
+    it('opens the tracking entry in the panel for a published challenge', () => {
+      value.set({
+        content: [publishedChallenge],
+        page: 0,
+        size: 4,
+        totalElements: 1,
+        totalPages: 1,
+      });
+
+      page.openDrawerTracking(publishedChallenge);
+
+      expect(page.selectedChallenge()).toEqual(publishedChallenge);
+      expect(page.activeDrawerTab()).toBe('details');
+      expect(page.trackingOpen()).toBe(true);
+    });
+
+    it('loads the professor cohorts only when the tracking entry is opened', () => {
+      TestBed.tick();
+      expect(teachingLoad).not.toHaveBeenCalled();
+
+      page.openDrawerTracking(publishedChallenge);
+      TestBed.tick();
+
+      expect(teachingLoad).toHaveBeenCalledTimes(1);
+    });
+
+    it('ignores tracking on a draft, where no attempt can exist yet', () => {
+      page.openDrawerTracking(createdChallenge);
+
+      expect(page.selectedChallenge()).toBeNull();
+      expect(page.trackingOpen()).toBe(false);
+    });
+
+    it('opens the tracking route with the challenge and the chosen cohort', () => {
+      value.set({
+        content: [publishedChallenge],
+        page: 0,
+        size: 4,
+        totalElements: 1,
+        totalPages: 1,
+      });
+      page.openDrawerTracking(publishedChallenge);
+      page.trackingSelection.set({ courseId: 'course-1', cohortId: 'cohort-9' });
+
+      page.openTracking();
+
+      expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-2', 'tracking'], {
+        queryParams: { cohortId: 'cohort-9' },
+      });
+    });
+
+    it('never opens tracking without a chosen cohort', () => {
+      page.openDrawerTracking(publishedChallenge);
+
+      page.openTracking();
+
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('restores the challenge and cohort of the tracking back link without touching the filters', () => {
+      teachingOptions.set({
+        courses: [{ value: 'course-1', label: 'Algoritmos' }],
+        cohorts: [algorithmsCohort],
+      });
+      page.setStatus('PUBLISHED');
+      value.set({
+        content: [publishedChallenge],
+        page: 0,
+        size: 4,
+        totalElements: 1,
+        totalPages: 1,
+      });
+      queryParams.next(convertToParamMap({ challenge: 'challenge-2', cohortId: 'cohort-9' }));
+
+      TestBed.tick();
+
+      expect(page.activeFilters().status).toBe('PUBLISHED');
+      expect(page.selectedChallenge()).toEqual(publishedChallenge);
+      expect(page.trackingSelection()).toEqual({ courseId: 'course-1', cohortId: 'cohort-9' });
+    });
+
+    it('does not reopen the restored row once the teacher closes it', () => {
+      value.set({
+        content: [publishedChallenge],
+        page: 0,
+        size: 4,
+        totalElements: 1,
+        totalPages: 1,
+      });
+      queryParams.next(convertToParamMap({ challenge: 'challenge-2' }));
+      TestBed.tick();
+      expect(page.selectedChallenge()).toEqual(publishedChallenge);
+
+      page.closeDrawer();
+      TestBed.tick();
+
+      expect(page.selectedChallenge()).toBeNull();
+    });
+
+    it('prefills a single own cohort without opening tracking by itself', () => {
+      teachingOptions.set({
+        courses: [{ value: 'course-1', label: 'Algoritmos' }],
+        cohorts: [algorithmsCohort],
+      });
+
+      TestBed.tick();
+
+      expect(page.trackingSelection()).toEqual({ courseId: 'course-1', cohortId: 'cohort-9' });
+      expect(page.trackingOpen()).toBe(false);
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('keeps the choice the teacher already made when more cohorts arrive', () => {
+      teachingOptions.set({
+        courses: [{ value: 'course-1', label: 'Algoritmos' }],
+        cohorts: [algorithmsCohort],
+      });
+      TestBed.tick();
+      page.trackingSelection.set({ courseId: 'course-1', cohortId: 'cohort-chosen' });
+
+      teachingOptions.set({
+        courses: [{ value: 'course-1', label: 'Algoritmos' }],
+        cohorts: [
+          algorithmsCohort,
+          { value: 'cohort-chosen', label: 'Otro', courseId: 'course-1' },
+        ],
+      });
+      TestBed.tick();
+
+      expect(page.trackingSelection()).toEqual({ courseId: 'course-1', cohortId: 'cohort-chosen' });
+    });
+
+    it('retries the cohort load after a failure', () => {
+      page.retryTracking();
+
+      expect(teachingReload).toHaveBeenCalledTimes(1);
+    });
+
+    it('offers no tracking without the own-cohorts capability', () => {
+      granted.delete('listOwnCohorts');
+
+      expect(page.canViewTracking()).toBe(false);
+      page.openDrawerTracking(publishedChallenge);
+      expect(page.trackingOpen()).toBe(false);
+    });
   });
 
   it('queries server pagination and includes archived challenges without inventing totals', () => {

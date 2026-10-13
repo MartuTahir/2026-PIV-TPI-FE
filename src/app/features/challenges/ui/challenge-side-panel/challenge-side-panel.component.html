@@ -159,6 +159,57 @@
             </div>
           }
         </dl>
+
+        @if (canViewTracking()) {
+          <generic-disclosure
+            [title]="'teacherCatalog.tracking.title' | t"
+            [summary]="'teacherCatalog.tracking.summary' | t"
+            [(open)]="trackingOpen"
+          >
+            <div class="tracking-section">
+              @if (trackingLoading()) {
+                <generic-spinner size="md" [label]="'teacherCatalog.tracking.loading' | t" />
+              } @else if (trackingFailed()) {
+                <generic-empty-state
+                  [title]="'teacherCatalog.tracking.failed' | t"
+                  [description]="'teacherCatalog.tracking.failedHint' | t"
+                >
+                  <generic-button action variant="ghost" size="sm" (click)="retryTracking.emit()">
+                    {{ 'teacherCatalog.tracking.retry' | t }}
+                  </generic-button>
+                </generic-empty-state>
+              } @else if (!trackingOptions().cohorts.length) {
+                <generic-empty-state
+                  [title]="'teacherCatalog.tracking.empty' | t"
+                  [description]="'teacherCatalog.tracking.emptyHint' | t"
+                />
+              } @else {
+                <generic-select
+                  [label]="'teacherCatalog.tracking.cohort' | t"
+                  [placeholder]="'teacherCatalog.tracking.chooseCohort' | t"
+                  [options]="trackingOptions().cohorts"
+                  [value]="trackingSelection()?.cohortId ?? ''"
+                  [required]="true"
+                  (valueChange)="chooseCohort($event)"
+                />
+                <p class="tracking-preview" aria-live="polite">
+                  @if (trackingLabel(); as cohort) {
+                    {{ 'teacherCatalog.tracking.preview' | t: { cohort } }}
+                  }
+                </p>
+                <generic-button
+                  class="tracking-open"
+                  variant="primary"
+                  size="sm"
+                  [disabled]="!trackingSelection()?.cohortId"
+                  (click)="confirmTracking()"
+                >
+                  {{ 'teacherCatalog.tracking.open' | t }}
+                </generic-button>
+              }
+            </div>
+          </generic-disclosure>
+        }
       </div>
     } @else {
       <div class="history-section">

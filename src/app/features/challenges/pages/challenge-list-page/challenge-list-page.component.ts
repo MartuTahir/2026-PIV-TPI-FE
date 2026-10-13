@@ -9,7 +9,8 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Observable, finalize } from 'rxjs';
 
 import {
@@ -43,6 +44,8 @@ import { Challenge, UpdateChallengeRequest } from '../../types/challenge-respons
 import { challengeErrorMessage } from '../../data-access/challenge-error-message';
 import { ChallengeFilters, DEFAULT_CHALLENGE_FILTERS } from '../../types/challenge-filters';
 import { canManageChallenge } from '../../utils/challenge-authoring.util';
+import { TeachingDestination } from '../../practical-challenges/data-access/teaching-options.models';
+import { TeachingOptionsService } from '../../practical-challenges/data-access/teaching-options.service';
 import {
   CATALOG_PANEL_ID,
   TeacherCatalogTableComponent,
@@ -94,6 +97,8 @@ export class ChallengeListPageComponent {
   private readonly service = inject(ChallengesService);
   private readonly marketplace = inject(ChallengeMarketplaceService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly teaching = inject(TeachingOptionsService);
   private readonly i18n = inject(I18nPort);
   private readonly auth = inject(AuthService);
   private readonly tokenStore = inject(TokenStoreService);
@@ -105,6 +110,15 @@ export class ChallengeListPageComponent {
   readonly isAdmin = this.tokenStore.isAdmin;
   readonly canViewHistory = computed(
     () => this.permissionsService.can('authorChallenges') || this.isAdmin(),
+  );
+  /**
+   * Attempt tracking is scoped by cohort: opening it needs the author capability
+   * of the route plus the authenticated professor's own cohorts.
+   */
+  readonly canViewTracking = computed(
+    () =>
+      this.permissionsService.can('authorChallenges') &&
+      this.permissionsService.can('listOwnCohorts'),
   );
 
   readonly activeFilters = signal<ChallengeFilters>({
@@ -130,6 +144,20 @@ export class ChallengeListPageComponent {
   readonly panelSaving = signal(false);
   readonly panelSaveError = signal<string | null>(null);
   private readonly historyTargetId = signal<string | null>(null);
+
+  /** The tracking entry stays collapsed until the teacher asks for it. */
+  readonly trackingOpen = signal(false);
+  /** Cohort chosen for tracking; only its id travels to the tracking URL. */
+  readonly trackingSelection = signal<TeachingDestination | undefined>(undefined);
+  readonly trackingOptions = computed(() => this.teaching.options());
+  readonly trackingLoading = computed(() => this.teaching.loading());
+  readonly trackingFailed = computed(() => this.teaching.error() !== undefined);
+  /** Query params of the tracking back link, which point at one challenge and cohort. */
+  private readonly queryParams = toSignal(this.route.queryParamMap, {
+    initialValue: this.route.snapshot.queryParamMap,
+  });
+  /** Challenge already restored from the URL, so a later reload cannot reopen it. */
+  private restoredFromQuery: string | null = null;
 
   readonly versionsResource = this.service.getChallengeVersionsResource(
     () => this.historyTargetId() ?? undefined,
@@ -195,6 +223,54 @@ export class ChallengeListPageComponent {
       observer.observe(area);
       sync();
       onCleanup(() => observer.disconnect());
+    });
+
+    // The professor's cohorts load on demand: the first tracking open, or the back
+    // link that carries a cohort. Nothing is fetched for a professor who never
+    // opens the tracking entry.
+    effect(() => {
+      const wanted = this.trackingOpen() || Boolean(this.queryParams().get('cohortId'));
+      if (wanted && this.canViewTracking()) {
+        this.teaching.load();
+      }
+    });
+
+    // Prefill the cohort choice once the authoritative options arrive; the tracking
+    // URL context wins and a single own cohort saves a click. Opening tracking still
+    // needs the teacher's confirmation.
+    effect(() => {
+      const options = this.trackingOptions();
+      if (!this.canViewTracking() || this.trackingLoading() || this.trackingFailed()) {
+        return;
+      }
+      if (this.trackingSelection()) {
+        return;
+      }
+      const fromUrl = options.cohorts.find(
+        cohort => cohort.value === this.queryParams().get('cohortId'),
+      );
+      const preferred = fromUrl ?? (options.cohorts.length === 1 ? options.cohorts[0] : undefined);
+      if (preferred) {
+        this.trackingSelection.set({ courseId: preferred.courseId, cohortId: preferred.value });
+      }
+    });
+
+    // The tracking back link asks for one challenge: expand its row once it is part
+    // of the loaded page, without disturbing the filters the teacher left behind.
+    effect(() => {
+      const requested = this.queryParams().get('challenge');
+      if (!requested || requested === this.restoredFromQuery) {
+        return;
+      }
+      if (this.itemsResource.isLoading() || this.itemsResource.error()) {
+        return;
+      }
+      const challenge = this.filteredChallenges().find(item => item.id === requested);
+      if (!challenge) {
+        return;
+      }
+      this.restoredFromQuery = requested;
+      this.openDrawerDetails(challenge);
     });
   }
 
@@ -365,6 +441,7 @@ export class ChallengeListPageComponent {
     this.selectedChallengeId.set(challenge.id);
     this.activeDrawerTab.set('details');
     this.historyTargetId.set(null);
+    this.trackingOpen.set(false);
     this.focusPanel();
   }
 
@@ -376,7 +453,38 @@ export class ChallengeListPageComponent {
     this.selectedChallengeId.set(challenge.id);
     this.activeDrawerTab.set('history');
     this.historyTargetId.set(challenge.id);
+    this.trackingOpen.set(false);
     this.focusPanel();
+  }
+
+  /** Opens the details of the challenge whose tracking entry was requested. */
+  openDrawerTracking(challenge: Challenge): void {
+    if (!this.canViewTracking() || challenge.status === 'DRAFT') {
+      return;
+    }
+    this.setPanelEditing(false);
+    this.selectedChallengeId.set(challenge.id);
+    this.activeDrawerTab.set('details');
+    this.historyTargetId.set(null);
+    this.trackingOpen.set(true);
+    this.focusPanel();
+  }
+
+  /** Opens the tracking page of the selected challenge with the chosen cohort. */
+  openTracking(): void {
+    const challengeId = this.selectedChallengeId();
+    const cohortId = this.trackingSelection()?.cohortId;
+    if (!challengeId || !cohortId) {
+      return;
+    }
+    void this.router.navigate(['/challenges', challengeId, 'tracking'], {
+      queryParams: { cohortId },
+    });
+  }
+
+  /** Retries the professor's own cohorts after a failed load. */
+  retryTracking(): void {
+    this.teaching.reload();
   }
 
   /** Closes the panel, optionally returning focus to the row trigger that opened it. */
@@ -385,6 +493,7 @@ export class ChallengeListPageComponent {
     this.setPanelEditing(false);
     this.selectedChallengeId.set(null);
     this.historyTargetId.set(null);
+    this.trackingOpen.set(false);
     if (returnFocus && triggerId) {
       afterPaint(() => {
         document

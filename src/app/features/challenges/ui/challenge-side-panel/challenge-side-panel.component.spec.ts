@@ -7,6 +7,7 @@ import {
   ChallengeVersion,
   UpdateChallengeRequest,
 } from '../../types/challenge-response';
+import { TeachingOptions } from '../../practical-challenges/data-access/teaching-options.models';
 import { ChallengeSidePanelComponent } from './challenge-side-panel.component';
 
 const mockChallenge: Challenge = {
@@ -381,5 +382,82 @@ describe('ChallengeSidePanelComponent', () => {
     component.submitEdit();
     expect(emitted).toBe(false);
     expect(component.deadlineError()).toBe('Elegí una fecha límite posterior al momento actual.');
+  });
+
+  describe('attempt tracking entry', () => {
+    const trackingOptions: TeachingOptions = {
+      courses: [{ value: 'course-1', label: 'Algoritmos' }],
+      cohorts: [
+        { value: 'cohort-1', label: 'Algoritmos — 2026', courseId: 'course-1' },
+        { value: 'cohort-2', label: 'Algoritmos — 2025', courseId: 'course-1' },
+      ],
+    };
+
+    async function openTrackingEntry(): Promise<void> {
+      fixture.componentRef.setInput('canViewTracking', true);
+      fixture.componentRef.setInput('trackingOptions', trackingOptions);
+      fixture.componentRef.setInput('trackingOpen', true);
+      await fixture.whenStable();
+    }
+
+    it('hides the tracking entry unless the page offers it', async () => {
+      expect(element.textContent).not.toContain('Seguimiento de intentos');
+
+      await openTrackingEntry();
+
+      expect(element.textContent).toContain('Seguimiento de intentos');
+      expect(element.textContent).toContain('Elegí una cohorte');
+    });
+
+    it('requires an explicit cohort and confirmation before opening tracking', async () => {
+      await openTrackingEntry();
+      let opened = 0;
+      component.openTracking.subscribe(() => opened++);
+      const confirm = (): HTMLButtonElement | null =>
+        element.querySelector<HTMLButtonElement>('.tracking-open button');
+
+      expect(confirm()?.disabled).toBe(true);
+      component.confirmTracking();
+      expect(opened).toBe(0);
+
+      component.chooseCohort('cohort-2');
+      await fixture.whenStable();
+
+      expect(element.textContent).toContain('Se verán los intentos de: Algoritmos — 2025');
+      expect(confirm()?.disabled).toBe(false);
+      component.confirmTracking();
+      expect(opened).toBe(1);
+    });
+
+    it('shows the failed cohort load with a retry', async () => {
+      fixture.componentRef.setInput('canViewTracking', true);
+      fixture.componentRef.setInput('trackingOpen', true);
+      fixture.componentRef.setInput('trackingFailed', true);
+      await fixture.whenStable();
+      let retried = 0;
+      component.retryTracking.subscribe(() => retried++);
+
+      expect(element.textContent).toContain('No se pudieron cargar tus cohortes');
+      element.querySelector<HTMLButtonElement>('generic-empty-state button')!.click();
+      expect(retried).toBe(1);
+    });
+
+    it('shows the empty state when the professor has no cohort', async () => {
+      fixture.componentRef.setInput('canViewTracking', true);
+      fixture.componentRef.setInput('trackingOpen', true);
+      await fixture.whenStable();
+
+      expect(element.textContent).toContain('No tenés cohortes disponibles');
+    });
+
+    it('shows the loading state while the cohorts are fetched', async () => {
+      fixture.componentRef.setInput('canViewTracking', true);
+      fixture.componentRef.setInput('trackingOpen', true);
+      fixture.componentRef.setInput('trackingLoading', true);
+      await fixture.whenStable();
+
+      expect(element.querySelector('generic-spinner')).not.toBeNull();
+      expect(element.querySelector('generic-select')).toBeNull();
+    });
   });
 });
