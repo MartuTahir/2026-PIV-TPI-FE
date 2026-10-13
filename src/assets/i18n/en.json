@@ -5651,6 +5651,11 @@
     "connectedTitle": "Your app is connected",
     "connectedBody": "Solve the challenge in the app window. To submit, use the “Submit” button in the app.",
     "connectedReopen": "If you closed the window by mistake, request another code and open it again.",
+    "doneStep": {
+      "pull": "You downloaded the app",
+      "run": "You opened the app",
+      "consent": "You accepted the consent"
+    },
     "closedTitle": "This attempt is closed",
     "closedBody": "The app can no longer be opened for this attempt.",
     "helpTitle": "Help",

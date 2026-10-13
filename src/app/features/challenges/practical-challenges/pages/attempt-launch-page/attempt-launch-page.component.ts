@@ -8,6 +8,7 @@ import {
   input,
   linkedSignal,
   signal,
+  untracked,
 } from '@angular/core';
 
 import { GenericBadge, GenericCallout, GenericCard, GenericSkeleton } from '@2026-p4-fe/ui';
@@ -22,7 +23,7 @@ import {
 import { AssessmentPairingService } from '../../data-access/assessment-pairing.service';
 import { formatTimeLeft, timeLeftUntil } from '../../data-access/deadline-time-left';
 import { DOCKER_DIAGNOSTICS, dockerRunTroubles } from '../../data-access/docker-run-help';
-import { deriveLaunchState, isAppConnected } from '../../data-access/launch-state';
+import { deriveLaunchState, isAppConnected, isInstantPassed } from '../../data-access/launch-state';
 import {
   Difficulty,
   PROGRAMMING_LANGUAGE_LABELS,
@@ -106,6 +107,7 @@ const DIFFICULTY_TONES: Record<Difficulty, LaunchBriefChip['tone']> = {
           [statement]="statement()"
           [loading]="detailLoading()"
           [failed]="detailFailed()"
+          [chipsLoading]="chipsLoading()"
         />
 
         <div class="launch__cols">
@@ -124,10 +126,9 @@ const DIFFICULTY_TONES: Record<Difficulty, LaunchBriefChip['tone']> = {
               [runCommand]="runCommand()"
               [code]="visibleCode()"
               [canRequest]="canRequest()"
-              [lastSignalAt]="status()?.lastSignalAt ?? null"
               (requestCode)="requestCode()"
               (shellChange)="shell.set($event)"
-              (codeExpired)="codeExpired.set(true)"
+              (codeExpired)="timerExpired.set(true)"
             />
 
             <app-launch-help [troubles]="troubles()" [diagnostics]="diagnostics" />
@@ -149,6 +150,12 @@ const DIFFICULTY_TONES: Record<Difficulty, LaunchBriefChip['tone']> = {
                       {{ statusView().label }}
                     </generic-badge>
                   </div>
+                  <!-- Outside the live region on purpose: it changes on its own and is never announced. -->
+                  @if (lastSignalText(); as lastSignal) {
+                    <p class="how__signal" data-testid="last-signal">
+                      {{ 'attemptLaunch.lastSignal' | t: { time: lastSignal } }}
+                    </p>
+                  }
                 </div>
               </div>
             </generic-card>
@@ -234,6 +241,13 @@ const DIFFICULTY_TONES: Record<Difficulty, LaunchBriefChip['tone']> = {
         border-top: 1px solid var(--tpi-border);
       }
 
+      .how__signal {
+        margin: 0;
+        font-size: 0.875rem;
+        font-variant-numeric: tabular-nums;
+        color: var(--tpi-text-secondary);
+      }
+
       .how__label {
         margin: 0;
         font-size: 0.8125rem;
@@ -291,10 +305,28 @@ export class AttemptLaunchPageComponent {
   });
   readonly diagnostics = DOCKER_DIAGNOSTICS.join('\n');
   readonly isDesktop = this.viewport.isDesktop;
-  readonly code = signal<PairingCode | null>(null);
-  readonly codeExpired = signal(false);
-  readonly failure = signal<PairingFailureView | null>(null);
-  readonly requesting = signal(false);
+  /*
+   * Everything tied to one attempt is a linkedSignal keyed on the attempt id: the router reuses
+   * this component instance when only the `:attemptId` parameter changes, and the pairing code,
+   * the failure or the wait of attempt A must never show under attempt B.
+   */
+  readonly code = linkedSignal<string | undefined, PairingCode | null>({
+    source: () => this.attemptId(),
+    computation: () => null,
+  });
+  /** The kit countdown reported zero. A second, independent check lives in `codeExpired`. */
+  protected readonly timerExpired = linkedSignal<string | undefined, boolean>({
+    source: () => this.attemptId(),
+    computation: () => false,
+  });
+  readonly failure = linkedSignal<string | undefined, PairingFailureView | null>({
+    source: () => this.attemptId(),
+    computation: () => null,
+  });
+  readonly requesting = linkedSignal<string | undefined, boolean>({
+    source: () => this.attemptId(),
+    computation: () => false,
+  });
   readonly validAttempt = computed(() => /^[A-Za-z0-9-]{1,64}$/.test(this.attemptId() ?? ''));
   /** The attempt to read from the backend: only a valid one, on a computer. */
   private readonly activeAttemptId = computed(() =>
@@ -329,14 +361,24 @@ export class AttemptLaunchPageComponent {
   });
   readonly shell = signal<RunCommandShell>('powershell');
   /** Until when the backend asked to wait before another code (rate limit). */
-  private readonly waitUntilMs = signal(0);
-  /** Clock for the deadline sentence, moved on every status read. */
+  private readonly waitUntilMs = linkedSignal<string | undefined, number>({
+    source: () => this.attemptId(),
+    computation: () => 0,
+  });
+  private waitTimer: ReturnType<typeof setTimeout> | undefined;
+  /**
+   * Clock of the page: it moves on every status read, when a code arrives and every second while
+   * a code is live, so the deadline sentence and the expiry of the code are never stale.
+   */
   private readonly nowMs = signal(Date.now());
   /**
    * True once the student asks for another code while the app is connected: the connected
    * confirmation gives way to the new commands until the old connection drops.
    */
-  private readonly connectionDismissed = signal(false);
+  private readonly connectionDismissed = linkedSignal<string | undefined, boolean>({
+    source: () => this.attemptId(),
+    computation: () => false,
+  });
 
   private readonly attemptDetail = computed(() =>
     this.attemptResource.hasValue() ? this.attemptResource.value() : undefined,
@@ -350,6 +392,15 @@ export class AttemptLaunchPageComponent {
   );
   /** The attempt detail could not be read. */
   readonly detailFailed = computed(() => this.attemptResource.error() !== undefined);
+  /** The challenge facts are on their way (the attempt names the challenge first). */
+  readonly chipsLoading = computed(
+    () =>
+      this.isDesktop() &&
+      this.validAttempt() &&
+      this.challengeDetail() === undefined &&
+      this.challengeResource.error() === undefined &&
+      (this.detailLoading() || this.challengeResource.isLoading()),
+  );
   /** The challenge title, or a generic one while it is unknown or could not be read. */
   readonly title = computed(() => {
     this.i18n.lang();
@@ -406,6 +457,25 @@ export class AttemptLaunchPageComponent {
       left: formatTimeLeft(this.i18n, left),
     });
   });
+  /** Time of the last signal of the app (HH:mm:ss), or null when it never sent one. */
+  readonly lastSignalText = computed(() => {
+    this.i18n.lang();
+    const signalAt = this.status()?.lastSignalAt;
+    return signalAt ? formatDate(signalAt, 'HH:mm:ss', this.i18n.locale()) : null;
+  });
+  /**
+   * The code on screen is no longer valid. The kit countdown can be paused by the student (its own
+   * "Pausar" button) and then never emits `expired`, so the expiry date of the code is compared with
+   * the page clock as well: whichever happens first wins.
+   */
+  readonly codeExpired = computed(() => {
+    const current = this.code();
+    return (
+      this.timerExpired() || (current !== null && isInstantPassed(current.expiresAt, this.nowMs()))
+    );
+  });
+  /** A code is on screen and still valid, so the clock must keep ticking. */
+  private readonly codeLive = computed(() => this.visibleCode() !== null && !this.codeExpired());
   /** The current code, hidden once the attempt is closed: a closed attempt offers no launch. */
   readonly visibleCode = computed(() => (this.statusView().closed ? null : this.code()));
   /** The moment of the student, which decides what the flow shows. */
@@ -459,6 +529,24 @@ export class AttemptLaunchPageComponent {
       }, SESSION_STATUS_POLL_MS);
       onCleanup(() => clearInterval(timer));
     });
+    // A live code expires by the clock of the page, whatever the kit countdown does.
+    effect(onCleanup => {
+      if (!this.codeLive()) {
+        return;
+      }
+      const timer = setInterval(() => this.nowMs.set(Date.now()), 1000);
+      onCleanup(() => clearInterval(timer));
+    });
+    // A status read is a fresh moment to compare the clock against.
+    effect(() => {
+      this.status();
+      untracked(() => this.nowMs.set(Date.now()));
+    });
+    // A pending rate-limit wait belongs to its attempt and to this page.
+    effect(onCleanup => {
+      this.attemptId();
+      onCleanup(() => this.clearWait());
+    });
     // Once the old connection drops the confirmation may come back for the next one.
     effect(() => {
       if (!isAppConnected(this.status())) {
@@ -477,12 +565,19 @@ export class AttemptLaunchPageComponent {
     this.failure.set(null);
     this.pairing.requestCode(attemptId).subscribe({
       next: code => {
+        if (this.attemptId() !== attemptId) {
+          return;
+        }
         this.requesting.set(false);
+        this.nowMs.set(Date.now());
         this.code.set(code);
-        this.codeExpired.set(false);
+        this.timerExpired.set(false);
         this.connectionDismissed.set(isAppConnected(this.status()));
       },
       error: (error: unknown) => {
+        if (this.attemptId() !== attemptId) {
+          return;
+        }
         this.requesting.set(false);
         const view = describePairingFailure(this.i18n, error);
         this.failure.set(view);
@@ -498,10 +593,19 @@ export class AttemptLaunchPageComponent {
   }
 
   private waitFor(seconds: number): void {
+    this.clearWait();
     this.waitUntilMs.set(Date.now() + seconds * 1000);
-    setTimeout(() => {
+    this.waitTimer = setTimeout(() => {
+      this.waitTimer = undefined;
       this.waitUntilMs.set(0);
       this.failure.set(null);
     }, seconds * 1000);
+  }
+
+  private clearWait(): void {
+    if (this.waitTimer !== undefined) {
+      clearTimeout(this.waitTimer);
+      this.waitTimer = undefined;
+    }
   }
 }

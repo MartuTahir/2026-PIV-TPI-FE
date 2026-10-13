@@ -22,9 +22,15 @@ export interface LaunchBriefChip {
   template: `
     <generic-card>
       <section class="brief" aria-labelledby="launch-brief-title">
-        @if (chips().length > 0 || deadlineText()) {
+        @if (chipsLoading() || chips().length > 0 || deadlineText()) {
           <div class="brief__meta">
-            @if (chips().length > 0) {
+            @if (chipsLoading()) {
+              <ul class="brief__chips" aria-busy="true" data-testid="chips-loading">
+                @for (placeholder of chipPlaceholders; track placeholder) {
+                  <li class="brief__chip-skeleton"><generic-skeleton variant="text" /></li>
+                }
+              </ul>
+            } @else if (chips().length > 0) {
               <ul class="brief__chips" [attr.aria-label]="'attemptLaunch.briefChipsLabel' | t">
                 @for (chip of chips(); track chip.label) {
                   <li>
@@ -88,6 +94,10 @@ export interface LaunchBriefChip {
         list-style: none;
       }
 
+      .brief__chip-skeleton {
+        width: 5.5rem;
+      }
+
       .brief__deadline {
         margin: 0;
         font-size: 0.875rem;
@@ -122,4 +132,8 @@ export class AttemptLaunchBriefComponent {
   readonly loading = input(false);
   /** The statement could not be read. */
   readonly failed = input(false);
+  /** The facts of the challenge are loading; once they fail the chips are simply omitted. */
+  readonly chipsLoading = input(false);
+
+  protected readonly chipPlaceholders = [0, 1, 2];
 }

@@ -1,11 +1,13 @@
 import { HttpResourceRef } from '@angular/common/http';
-import { signal } from '@angular/core';
+import { Component, input, model, output, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { GenericCountdownTimer } from '@2026-p4-fe/ui';
+
 import { elementOf, textOf } from '../../../../../testing/dom.testing';
 import { AssessmentSessionStatus, PairingCode } from '../../data-access/assessment-pairing.models';
 import {
@@ -22,6 +24,7 @@ import {
 } from '../../data-access/practical-challenges.models';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
 import { ViewportService } from '../../data-access/viewport.service';
+import { LaunchFlowComponent } from '../../ui/launch-flow/launch-flow.component';
 
 import {
   AttemptLaunchPageComponent,
@@ -78,6 +81,14 @@ const challengeDetail: PracticalChallengeDetail = {
   repositoryUrl: 'https://example.test/repo',
   versionCommitSha: 'abc',
 };
+
+/** A kit countdown that never emits `expired`, like one the student paused. */
+@Component({ selector: 'generic-countdown-timer', template: '' })
+class SilentCountdownTimer {
+  readonly durationSeconds = input.required<number>();
+  readonly paused = model(false);
+  readonly expired = output<void>();
+}
 
 /**
  * Stand-in for an `httpResource`: `answer` is what the backend answered (undefined while it
@@ -350,8 +361,24 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       expect(textOf(fixture)).toContain('Tu app está conectada');
       expect(textOf(fixture)).toContain('botón “Entregar” de la app');
       expect(query('[data-testid="last-signal"]')?.textContent).toContain('Última señal recibida');
+      expect(elementOf(fixture).querySelectorAll('[data-testid="last-signal"]')).toHaveLength(1);
       expect(query('.steps')).toBeNull();
       expect(query('[data-testid="run-command"]')).toBeNull();
+    });
+
+    it('connected: lists the whole path as done above the confirmation', () => {
+      statusResource.answer.set({ session: 'ACTIVE', connection: 'ONLINE' });
+      render();
+
+      const items = Array.from(
+        elementOf(fixture).querySelectorAll('[data-testid="done-steps"] li'),
+        item => item.textContent?.trim(),
+      );
+      expect(items).toEqual([
+        'Descargaste la app',
+        'Abriste la app',
+        'Aceptaste el consentimiento',
+      ]);
     });
 
     it('connected: asking for another code brings the commands back until the app drops', () => {
@@ -399,6 +426,207 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       expect(textOf(fixture)).toContain('Este intento está cerrado');
       expect(query('[data-testid="request-command"]')).toBeNull();
       expect(requestCode).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('expiry of the code', () => {
+    it('the kit pause cannot hold the countdown: it is forced off and its button is hidden', () => {
+      render();
+      click('request-command');
+      const timer = query('.step[data-step="run"] generic-countdown-timer');
+      const pause = timer?.querySelector<HTMLButtonElement>('button');
+      expect(pause).toBeTruthy();
+
+      pause?.click();
+      fixture.detectChanges();
+      fixture.detectChanges();
+
+      expect(timer?.querySelector('[data-paused]')).toBeNull();
+      expect(getComputedStyle(pause!).display).toBe('none');
+      vi.advanceTimersByTime(CODE_LIFETIME_MS + 1_000);
+      fixture.detectChanges();
+      expect(textOf(fixture)).toContain('El código venció');
+      expect(query('[data-testid="run-command"]')).toBeNull();
+    });
+
+    it('does not hide the "Pedir otro código" button next to the countdown', () => {
+      render();
+      click('request-command');
+
+      const another = query('.step__validity [data-testid="request-command"] button');
+      expect(another).not.toBeNull();
+      expect(getComputedStyle(another!).display).not.toBe('none');
+    });
+
+    it('expires the code by its date even if the kit countdown never emits', () => {
+      TestBed.overrideComponent(LaunchFlowComponent, {
+        remove: { imports: [GenericCountdownTimer] },
+        add: { imports: [SilentCountdownTimer] },
+      });
+      render();
+      click('request-command');
+      expect(textOf(fixture)).toContain('docker run');
+
+      vi.advanceTimersByTime(CODE_LIFETIME_MS - 1_000);
+      fixture.detectChanges();
+      expect(textOf(fixture)).toContain('docker run');
+
+      vi.advanceTimersByTime(2_000);
+      fixture.detectChanges();
+      expect(textOf(fixture)).toContain('El código venció');
+      expect(textOf(fixture)).not.toContain('docker run');
+      expect(textOf(fixture)).not.toContain('7KQ2-M9XP');
+      expect(stepProgress()['run']).toBe('blocked');
+    });
+
+    it('stops ticking once the code expired and starts again with the next code', () => {
+      TestBed.overrideComponent(LaunchFlowComponent, {
+        remove: { imports: [GenericCountdownTimer] },
+        add: { imports: [SilentCountdownTimer] },
+      });
+      render();
+      click('request-command');
+      vi.advanceTimersByTime(CODE_LIFETIME_MS + 1_000);
+      fixture.detectChanges();
+      const timersWhenExpired = vi.getTimerCount();
+
+      requestCode.mockReturnValue(of(code('ABCD-EFGH')));
+      click('request-command');
+
+      expect(vi.getTimerCount()).toBeGreaterThan(timersWhenExpired);
+      expect(textOf(fixture)).toContain('TPI_PAIRING_CODE=ABCD-EFGH');
+    });
+
+    it('a code that arrives already expired shows the expired state at once', () => {
+      requestCode.mockReturnValue(
+        of({ ...code(), expiresAt: new Date(Date.now() - 1_000).toISOString() }),
+      );
+      render();
+      click('request-command');
+
+      expect(textOf(fixture)).toContain('El código venció');
+      expect(query('[data-testid="run-command"]')).toBeNull();
+    });
+  });
+
+  describe('attempt change', () => {
+    const OTHER = '9b0c1d2e-aaaa-bbbb-cccc-0123456789ab';
+
+    it('forgets the code, the failure and the connection dismissal of the previous attempt', () => {
+      render();
+      click('request-command');
+      expect(textOf(fixture)).toContain('TPI_PAIRING_CODE=7KQ2-M9XP');
+
+      fixture.componentRef.setInput('attemptId', OTHER);
+      fixture.detectChanges();
+
+      expect(textOf(fixture)).not.toContain('7KQ2-M9XP');
+      expect(textOf(fixture)).not.toContain('docker run');
+      expect(textOf(fixture)).toContain('Abrí la app para empezar');
+      expect(statusResource.id()).toBe(OTHER);
+
+      fixture.componentRef.setInput('attemptId', ATTEMPT);
+      fixture.detectChanges();
+      expect(textOf(fixture)).not.toContain('7KQ2-M9XP');
+    });
+
+    it('drops the failure and the wait of the previous attempt and clears its timer', () => {
+      requestCode.mockReturnValueOnce(throwError(() => problem('rate-limited', 429, '30')));
+      render();
+      click('request-command');
+      expect(textOf(fixture)).toContain('30 segundos');
+
+      fixture.componentRef.setInput('attemptId', OTHER);
+      fixture.detectChanges();
+
+      expect(textOf(fixture)).not.toContain('30 segundos');
+      click('request-command');
+      expect(requestCode).toHaveBeenLastCalledWith(OTHER);
+      expect(textOf(fixture)).toContain('docker run');
+    });
+
+    it('ignores the answer of a request made for the previous attempt', () => {
+      const pending = new Subject<PairingCode>();
+      requestCode.mockReturnValueOnce(pending);
+      render();
+      click('request-command');
+
+      fixture.componentRef.setInput('attemptId', OTHER);
+      fixture.detectChanges();
+      pending.next(code('LATE-CODE'));
+      fixture.detectChanges();
+
+      expect(textOf(fixture)).not.toContain('LATE-CODE');
+      expect(textOf(fixture)).toContain('Abrí la app para empezar');
+    });
+
+    it('clears the pending rate-limit timer when the page is destroyed', () => {
+      requestCode.mockReturnValueOnce(throwError(() => problem('rate-limited', 429, '30')));
+      render();
+      click('request-command');
+      const before = vi.getTimerCount();
+
+      fixture.destroy();
+
+      expect(vi.getTimerCount()).toBeLessThan(before);
+      expect(() => vi.advanceTimersByTime(60_000)).not.toThrow();
+    });
+  });
+
+  describe('focus', () => {
+    const active = (): Element | null => document.activeElement;
+
+    it('does not move focus on the first render', () => {
+      render();
+
+      expect(active()).toBe(document.body);
+    });
+
+    it('moves focus to the heading of the card when the commands appear', () => {
+      render();
+      click('request-command');
+
+      expect(active()).toBe(query('#launch-flow-title'));
+    });
+
+    it('moves focus to "Pedir otro código" when the code expires', () => {
+      render();
+      click('request-command');
+      query('[data-testid="run-command"] button')!.focus();
+
+      vi.advanceTimersByTime(CODE_LIFETIME_MS + 1_000);
+      fixture.detectChanges();
+
+      expect(textOf(fixture)).toContain('El código venció');
+      expect(active()).toBe(query('[data-focus-target="expired"] button'));
+    });
+
+    it('moves focus back to the heading when a new code arrives', () => {
+      render();
+      click('request-command');
+      vi.advanceTimersByTime(CODE_LIFETIME_MS + 1_000);
+      fixture.detectChanges();
+      requestCode.mockReturnValue(of(code('ABCD-EFGH')));
+
+      click('request-command');
+
+      expect(textOf(fixture)).toContain('TPI_PAIRING_CODE=ABCD-EFGH');
+      expect(active()).toBe(query('#launch-flow-title'));
+    });
+
+    it('does not steal focus from something outside the flow', () => {
+      render();
+      click('request-command');
+      const outside = document.createElement('input');
+      document.body.appendChild(outside);
+      outside.focus();
+
+      vi.advanceTimersByTime(CODE_LIFETIME_MS + 1_000);
+      fixture.detectChanges();
+
+      expect(textOf(fixture)).toContain('El código venció');
+      expect(active()).toBe(outside);
+      outside.remove();
     });
   });
 
@@ -459,6 +687,40 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       expect(chips).toEqual(['Java', 'Dificultad: Básica', 'Algoritmo con pruebas automáticas']);
     });
 
+    it('shows badge skeletons while the challenge facts load', () => {
+      challengeResource.answer.set(undefined);
+      challengeResource.loading.set(true);
+      render();
+
+      expect(query('[data-testid="chips-loading"]')).not.toBeNull();
+      expect(elementOf(fixture).querySelectorAll('[data-testid="chips-loading"] li')).toHaveLength(
+        3,
+      );
+      expect(query('.brief__chips generic-badge')).toBeNull();
+    });
+
+    it('shows badge skeletons while the attempt that names the challenge loads', () => {
+      attemptResource.answer.set(undefined);
+      attemptResource.loading.set(true);
+      render();
+
+      expect(query('[data-testid="chips-loading"]')).not.toBeNull();
+    });
+
+    it('omits the chips when the challenge cannot be read, keeping title and statement', () => {
+      challengeResource.answer.set(undefined);
+      challengeResource.failure.set(new Error('boom'));
+      render();
+
+      expect(query('[data-testid="chips-loading"]')).toBeNull();
+      expect(query('.brief__chips')).toBeNull();
+      expect(query('h1')?.textContent?.trim()).toBe('Suma de números pares');
+      expect(query('[data-testid="statement"]')?.textContent).toBe(STATEMENT);
+      expect(textOf(fixture)).not.toContain('No pudimos cargar la consigna');
+      click('request-command');
+      expect(textOf(fixture)).toContain('docker run');
+    });
+
     it('shows no chips while the challenge is unknown but keeps the statement', () => {
       challengeResource.answer.set(undefined);
       render();
@@ -472,6 +734,32 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
 
       expect(attemptResource.id()).toBe(ATTEMPT);
       expect(challengeResource.id()).toBe('challenge-1');
+    });
+
+    it('does not ask for the challenge until the attempt names it', () => {
+      attemptResource.answer.set(undefined);
+      attemptResource.loading.set(true);
+      render();
+
+      expect(attemptResource.id()).toBe(ATTEMPT);
+      expect(challengeResource.id()).toBeUndefined();
+
+      attemptResource.loading.set(false);
+      attemptResource.answer.set(attemptDetail({ practicalChallengeId: 'challenge-2' }));
+      fixture.detectChanges();
+      expect(challengeResource.id()).toBe('challenge-2');
+    });
+
+    it('writes "1 día" in the singular in the deadline sentence', () => {
+      statusResource.answer.set({
+        session: 'ACTIVE',
+        connection: 'OFFLINE',
+        deadline: new Date(Date.now() + (24 + 2) * 3_600_000 + 5 * 60_000).toISOString(),
+      });
+      render();
+
+      expect(query('[data-testid="deadline"]')?.textContent).toMatch(/· faltan 1 día 2 h$/);
+      expect(query('[data-testid="deadline"]')?.textContent).not.toContain('1 días');
     });
 
     it('writes the deadline as a sentence with days and hours, not as a countdown', () => {
@@ -581,6 +869,25 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       }
     });
 
+    it('shows the last signal in the status card whenever the app sent one', () => {
+      statusResource.answer.set({
+        session: 'ACTIVE',
+        connection: 'OFFLINE',
+        lastSignalAt: new Date(Date.now() - 90_000).toISOString(),
+      });
+      render();
+
+      const lastSignal = query('.how [data-testid="last-signal"]');
+      expect(lastSignal?.textContent?.trim()).toMatch(/^Última señal recibida: \d{2}:\d{2}:\d{2}$/);
+      expect(lastSignal?.closest('[aria-live]')).toBeNull();
+    });
+
+    it('shows no last signal when the app never sent one', () => {
+      render();
+
+      expect(query('[data-testid="last-signal"]')).toBeNull();
+    });
+
     it('explains how the challenge is solved next to the status', () => {
       render();
 
@@ -637,6 +944,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       expect(textOf(fixture)).toContain('No se pudo abrir el intento');
       expect(statusResource.id()).toBeUndefined();
       expect(attemptResource.id()).toBeUndefined();
+      expect(challengeResource.id()).toBeUndefined();
     });
   });
 });

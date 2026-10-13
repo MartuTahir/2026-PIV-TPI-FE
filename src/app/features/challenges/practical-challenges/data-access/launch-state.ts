@@ -87,3 +87,14 @@ export function secondsUntil(instant: string, nowMs: number): number {
   const target = Date.parse(instant);
   return Number.isNaN(target) ? 0 : Math.max(0, Math.floor((target - nowMs) / 1000));
 }
+
+/**
+ * Whether an instant is not in the future. An unreadable instant counts as passed, like the
+ * countdown that gets zero seconds for it.
+ * @param instant ISO-8601 instant
+ * @param nowMs current time in milliseconds
+ * @returns true when the instant is now or earlier
+ */
+export function isInstantPassed(instant: string, nowMs: number): boolean {
+  return !(Date.parse(instant) > nowMs);
+}

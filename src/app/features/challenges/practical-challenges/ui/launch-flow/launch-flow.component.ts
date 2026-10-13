@@ -1,5 +1,14 @@
-import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  afterRenderEffect,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
 import {
   GenericButton,
@@ -46,7 +55,6 @@ interface LaunchStepView {
 @Component({
   selector: 'app-launch-flow',
   imports: [
-    DatePipe,
     GenericButton,
     GenericCallout,
     GenericCard,
@@ -85,6 +93,15 @@ interface LaunchStepView {
         <generic-card>
           <section class="flow" aria-labelledby="launch-flow-title">
             <h2 id="launch-flow-title" class="flow__title">{{ 'attemptLaunch.liveTitle' | t }}</h2>
+            <!-- The whole path, behind the student now that the app is open. -->
+            <ul class="done" data-testid="done-steps">
+              @for (id of doneSteps; track id) {
+                <li class="done__item" [attr.data-step]="id">
+                  <generic-icon name="check" [size]="14" />
+                  <span>{{ 'attemptLaunch.doneStep.' + id | t }}</span>
+                </li>
+              }
+            </ul>
             <!--
               Not a live region: the status badge beside the page already announces the
               connection, and the last signal time changes on its own.
@@ -96,14 +113,6 @@ interface LaunchStepView {
             >
               <p>{{ 'attemptLaunch.connectedBody' | t }}</p>
             </generic-callout>
-            @if (lastSignalAt(); as lastSignal) {
-              <p class="flow__text flow__text--small" data-testid="last-signal">
-                {{
-                  'attemptLaunch.lastSignal'
-                    | t: { time: (lastSignal | date: 'HH:mm:ss' : undefined : i18n.locale()) ?? '' }
-                }}
-              </p>
-            }
             <p class="flow__text flow__text--small">{{ 'attemptLaunch.connectedReopen' | t }}</p>
             <div>
               <generic-button
@@ -122,7 +131,7 @@ interface LaunchStepView {
         <generic-card>
           <section class="flow" aria-labelledby="launch-flow-title">
             <header class="flow__head">
-              <h2 id="launch-flow-title" class="flow__title">
+              <h2 id="launch-flow-title" class="flow__title" tabindex="-1">
                 {{ 'attemptLaunch.liveTitle' | t }}
               </h2>
               <generic-segmented
@@ -190,6 +199,7 @@ interface LaunchStepView {
                               [disabled]="!canRequest()"
                               (click)="requestCode.emit()"
                               data-testid="request-command"
+                              data-focus-target="expired"
                             >
                               {{ 'attemptLaunch.requestAnother' | t }}
                             </generic-button>
@@ -225,8 +235,17 @@ interface LaunchStepView {
                           <p class="step__validity">
                             <span>{{ 'attemptLaunch.codeValidity' | t }}</span>
                             @for (item of codeList(); track item.code) {
+                              <!--
+                                Kit gap: the countdown ships its own "Pausar" button, and a paused
+                                countdown never emits "expired". The student must not be able to
+                                freeze the validity of a code the backend already invalidated, so
+                                the pause is forced off and its button is hidden (see the styles).
+                                The page also expires the code by the clock, on its own.
+                              -->
                               <generic-countdown-timer
+                                class="validity-timer"
                                 [durationSeconds]="secondsLeft(item.expiresAt)"
+                                [(paused)]="timerPaused"
                                 (expired)="codeExpired.emit()"
                               />
                             }
@@ -396,6 +415,35 @@ interface LaunchStepView {
         color: var(--tpi-text-secondary);
       }
 
+      /*
+       * The kit countdown has no input to drop its pause button, so it is hidden from outside. The
+       * selector reaches only the countdown's own button, never "Pedir otro código".
+       */
+      .validity-timer ::ng-deep button {
+        display: none;
+      }
+
+      .done {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.375rem 1.25rem;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .done__item {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.375rem;
+        font-size: 0.875rem;
+        color: var(--tpi-text-secondary);
+      }
+
+      .done__item generic-icon {
+        color: var(--tpi-success);
+      }
+
       .step__waiting {
         margin: 0;
         font-size: 0.875rem;
@@ -433,6 +481,7 @@ interface LaunchStepView {
 })
 export class LaunchFlowComponent {
   protected readonly i18n = inject(I18nPort);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** Moment of the flow, decided by the container. */
   readonly state = input.required<LaunchState>();
@@ -448,8 +497,6 @@ export class LaunchFlowComponent {
   readonly code = input<PairingCode | null>(null);
   /** False while a request is in flight or the backend asked to wait. */
   readonly canRequest = input(false);
-  /** Last signal received from the app, shown once it is connected. */
-  readonly lastSignalAt = input<string | null>(null);
 
   /** The student asks for a new pairing code. */
   readonly requestCode = output<void>();
@@ -458,6 +505,12 @@ export class LaunchFlowComponent {
   /** The countdown of the current code reached zero. */
   readonly codeExpired = output<void>();
 
+  /** Steps listed as done once the app is connected. */
+  protected readonly doneSteps = (
+    Object.keys(launchStepProgress('connected')) as LaunchStepId[]
+  ).filter(id => launchStepProgress('connected')[id] === 'done');
+  /** Two-way state of the kit countdown pause; it is forced back to false (see the template). */
+  protected readonly timerPaused = signal(false);
   protected readonly shellOptions = computed(() =>
     this.shells().map(option => ({ value: option.id, label: option.label })),
   );
@@ -473,6 +526,48 @@ export class LaunchFlowComponent {
     const current = this.code();
     return current === null ? [] : [current];
   });
+
+  constructor() {
+    // After the render, not before: the countdown must first see `true` and only then `false`,
+    // otherwise the binding never changes and the countdown keeps its own paused state.
+    afterRenderEffect(() => {
+      if (this.timerPaused()) {
+        this.timerPaused.set(false);
+      }
+    });
+
+    // Focus follows the content that replaces what the student was using: the commands and their
+    // copy buttons disappear when the code expires or a new one arrives, and focus would drop to
+    // <body>. Nothing moves on the first render or when the student is working elsewhere.
+    let previous: { state: LaunchState; code: string | null } | undefined;
+    afterRenderEffect(() => {
+      const state = this.state();
+      const code = this.code()?.code ?? null;
+      const before = previous;
+      previous = { state, code };
+      if (before === undefined) {
+        return;
+      }
+      if (state === 'expired' && before.state !== 'expired') {
+        this.focusInside('[data-focus-target="expired"] button');
+      } else if (state === 'live' && (before.state !== 'live' || before.code !== code)) {
+        this.focusInside('#launch-flow-title');
+      }
+    });
+  }
+
+  /**
+   * Moves focus to an element of the flow, unless the student is focused on something outside it.
+   * @param selector element to focus, inside this component
+   */
+  private focusInside(selector: string): void {
+    const host = this.host.nativeElement;
+    const active = host.ownerDocument.activeElement;
+    if (active !== null && active !== host.ownerDocument.body && !host.contains(active)) {
+      return;
+    }
+    host.querySelector<HTMLElement>(selector)?.focus();
+  }
 
   /**
    * Seconds left until an instant, for the countdown.

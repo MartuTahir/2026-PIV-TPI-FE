@@ -5651,6 +5651,11 @@
     "connectedTitle": "Tu app está conectada",
     "connectedBody": "Resolvé el desafío en la ventana de la app. Para entregar, usá el botón “Entregar” de la app.",
     "connectedReopen": "Si cerraste la ventana por error, pedí otro código y volvé a abrirla.",
+    "doneStep": {
+      "pull": "Descargaste la app",
+      "run": "Abriste la app",
+      "consent": "Aceptaste el consentimiento"
+    },
     "closedTitle": "Este intento está cerrado",
     "closedBody": "Ya no se puede abrir la app para este intento.",
     "helpTitle": "Ayuda",
