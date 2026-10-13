@@ -8,6 +8,7 @@ import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 

@@ -47,7 +47,7 @@ describe('TeacherCatalogTableComponent', () => {
     for (const label of [
       'Ordenamiento',
       'Práctico',
-      'Intermedio',
+      'Medio',
       'Obligatorio',
       'Borrador',
       '70 / 100',

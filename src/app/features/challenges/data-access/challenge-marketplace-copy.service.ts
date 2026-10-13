@@ -1,10 +1,9 @@
-import { HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
-import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { CopyOperation } from '../types/challenge-marketplace-copy';
+import { inlineErrors } from './challenge-error-message';
 
 /**
  * Data access for copying a shared challenge (G09-HU46, slice F3, Tema 03 - Motor).
@@ -49,12 +48,4 @@ export class ChallengeMarketplaceCopyService {
       { context: inlineErrors() },
     );
   }
-}
-
-/**
- * The marketplace page shows every copy failure on the card and retries the transient ones,
- * so the global toast would repeat it on each retry.
- */
-function inlineErrors(): HttpContext {
-  return new HttpContext().set(SKIP_ERROR_TOAST, true);
 }

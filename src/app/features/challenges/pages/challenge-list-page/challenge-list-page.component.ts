@@ -39,6 +39,7 @@ import { TokenStoreService } from '../../../../core/services/token-store.service
 import { ChallengesService } from '../../data-access/challenges.service';
 import { ChallengeMarketplaceService } from '../../data-access/challenge-marketplace.service';
 import { Challenge, UpdateChallengeRequest } from '../../types/challenge-response';
+import { isSharingRefusal } from '../../types/challenge-marketplace';
 import {
   challengeErrorMessage,
   challengeErrorReason,
@@ -663,21 +664,12 @@ export interface SharingFeedback {
   title: string;
 }
 
-/** Causes the engine names in the `reason` of a refused publication (G09-HU46). */
-const SHARING_REFUSALS = new Set([
-  'practical',
-  'archived',
-  'incomplete',
-  'no_content',
-  'unconfirmed',
-]);
-
 /** A 409 names why the engine refused the publication; an unknown cause keeps the general text. */
 function sharingErrorKey(failure: unknown): string {
   const status = challengeErrorStatus(failure);
   if (status === 409) {
     const reason = challengeErrorReason(failure);
-    return reason && SHARING_REFUSALS.has(reason)
+    return isSharingRefusal(reason)
       ? 'teacherCatalog.sharing.refusals.' + reason
       : 'teacherCatalog.sharing.rejected';
   }

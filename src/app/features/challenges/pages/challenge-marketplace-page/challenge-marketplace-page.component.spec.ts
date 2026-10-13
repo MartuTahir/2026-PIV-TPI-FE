@@ -188,7 +188,7 @@ describe('ChallengeMarketplacePageComponent', () => {
       const cards = root.querySelectorAll('app-challenge-marketplace-card');
       expect(cards.length).toBe(2);
       expect(cards[0].textContent).toContain('Recursión básica');
-      expect(cards[1].textContent).toContain('Avanzado');
+      expect(cards[1].textContent).toContain('Difícil');
     });
 
     it('shows the same challenges in a table in list view', async () => {

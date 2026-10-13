@@ -31,7 +31,7 @@ describe('ChallengeMarketplaceCardComponent', () => {
     fixture = TestBed.createComponent(ChallengeMarketplaceCardComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('challenge', challenge);
-    fixture.componentRef.setInput('difficultyLabel', 'Intermedio');
+    fixture.componentRef.setInput('difficultyLabel', 'Medio');
     fixture.componentRef.setInput('sharedAtText', '11/10/2026');
     fixture.detectChanges();
     root = fixture.nativeElement as HTMLElement;
@@ -42,7 +42,7 @@ describe('ChallengeMarketplaceCardComponent', () => {
     const badges = Array.from(root.querySelectorAll('generic-badge')).map(badge =>
       badge.textContent?.trim(),
     );
-    expect(badges).toEqual(['Teórico', 'Intermedio']);
+    expect(badges).toEqual(['Teórico', 'Medio']);
   });
 
   it('shows the raw author id, the formatted date and the shared version', () => {
