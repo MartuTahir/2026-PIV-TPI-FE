@@ -512,17 +512,24 @@
     "detailsNamed": "Ver información de {{ title }}",
     "openChallenge": "Abrir desafío",
     "loadContentNamed": "Cargar contenido de {{ title }}",
-    "shared": "Compartido en el marketplace",
-    "share": "Compartir en el marketplace",
-    "shareNamed": "Compartir {{ title }} en el marketplace",
-    "unshare": "Retirar del marketplace",
-    "unshareNamed": "Retirar {{ title }} del marketplace",
+    "shared": "En el catálogo compartido",
+    "share": "Compartir con otros profesores",
+    "shareNamed": "Compartir {{ title }} con otros profesores",
+    "unshare": "Dejar de compartir",
+    "unshareNamed": "Dejar de compartir {{ title }}",
     "sharing": {
-      "shared": "«{{ title }}» quedó compartido en el marketplace de profesores.",
-      "withdrawn": "«{{ title }}» se retiró del marketplace de profesores.",
+      "shared": "«{{ title }}» quedó publicado en el catálogo compartido.",
+      "withdrawn": "«{{ title }}» se retiró del catálogo compartido.",
       "rejected": "No se pudo compartir «{{ title }}»: debe ser teórico, tener material y contenido confirmado por Teóricos.",
+      "refusals": {
+        "practical": "No se pudo compartir «{{ title }}»: solo se comparten los desafíos teóricos.",
+        "archived": "No se pudo compartir «{{ title }}» porque está archivado.",
+        "incomplete": "No se pudo compartir «{{ title }}» porque todavía no tiene material. Cargá el contenido y volvé a intentar.",
+        "no_content": "No se pudo compartir «{{ title }}» porque Teóricos no tiene contenido para este desafío. Cargá las preguntas y volvé a intentar.",
+        "unconfirmed": "No se pudo compartir «{{ title }}» porque Teóricos todavía no confirmó el contenido. Probá de nuevo en unos minutos."
+      },
       "forbidden": "Solo el autor o un administrador puede compartir «{{ title }}».",
-      "error": "Ocurrió un error con el marketplace al procesar «{{ title }}». Intentá de nuevo."
+      "error": "Ocurrió un error con el catálogo compartido al procesar «{{ title }}». Intentá de nuevo."
     },
     "removeNamed": "Eliminar {{ title }}",
     "columns": {
@@ -547,9 +554,9 @@
       "ARCHIVED": "Archivado"
     },
     "difficulties": {
-      "BASIC": "Básico",
-      "MEDIUM": "Intermedio",
-      "ADVANCED": "Avanzado"
+      "BASIC": "Fácil",
+      "MEDIUM": "Medio",
+      "ADVANCED": "Difícil"
     },
     "withMaterial": "Con material",
     "withoutMaterial": "Sin material",
@@ -573,10 +580,25 @@
     "editNamed": "Editar {{ title }}",
     "history": "Historial",
     "historyNamed": "Ver historial de {{ title }}",
+    "viewAttempts": "Ver intentos",
+    "tracking": {
+      "title": "Seguimiento de intentos",
+      "summary": "Elegí una cohorte para ver los intentos de tus alumnos.",
+      "cohort": "Cohorte",
+      "chooseCohort": "Elegí una cohorte",
+      "preview": "Se verán los intentos de: {{ cohort }}",
+      "open": "Ver intentos",
+      "loading": "Cargando tus cohortes…",
+      "failed": "No se pudieron cargar tus cohortes",
+      "failedHint": "Volvé a intentar antes de abrir el seguimiento.",
+      "retry": "Reintentar",
+      "empty": "No tenés cohortes disponibles",
+      "emptyHint": "Necesitás ser profesor o gestor de una cohorte para ver sus intentos."
+    },
     "remove": "Eliminar",
     "loadContent": "Cargar contenido",
     "create": "Crear desafío",
-    "marketplace": "Marketplace",
+    "marketplace": "Catálogo compartido",
     "theoreticalBank": "Desafíos teóricos",
     "theoretical": "Teóricos",
     "loading": "Cargando desafíos…",
@@ -610,7 +632,9 @@
     "previous": "Página anterior",
     "next": "Página siguiente",
     "page": "Página",
-    "reset": "Limpiar filtros"
+    "reset": "Limpiar filtros",
+    "showing": "Mostrando",
+    "of": "de"
   },
   "submissionTracking": {
     "title": "Seguimiento de entregas",
@@ -744,9 +768,9 @@
       "PRACTICAL": "Práctico"
     },
     "difficulties": {
-      "BASIC": "Básico",
-      "MEDIUM": "Intermedio",
-      "ADVANCED": "Avanzado"
+      "BASIC": "Fácil",
+      "MEDIUM": "Medio",
+      "ADVANCED": "Difícil"
     }
   },
   "challengeHistory": {
@@ -755,9 +779,9 @@
     "yes": "Sí",
     "no": "No",
     "difficulties": {
-      "BASIC": "Básico",
-      "MEDIUM": "Intermedio",
-      "ADVANCED": "Avanzado"
+      "BASIC": "Fácil",
+      "MEDIUM": "Medio",
+      "ADVANCED": "Difícil"
     },
     "title": "Historial de versiones",
     "catalog": "Catálogo de desafíos",
@@ -834,11 +858,16 @@
       "cooldownMinutes": "Espera entre intentos (minutos)",
       "latePolicy": "Entregas tardías",
       "latePenaltyPercent": "Penalización por entrega tardía (%)",
-      "latePenaltyRequired": "Indicá la penalización para esta política."
+      "latePenaltyRequired": "Indicá la penalización para esta política.",
+      "opensAt": "Apertura de intentos",
+      "closesAt": "Cierre de intentos",
+      "orderError": "La apertura debe ser anterior al cierre."
     },
     "validation": {
       "range": "Ingresá un valor entre {{ min }} y {{ max }}.",
-      "xpMultiplier": "Ingresá un valor entre 0 y {{ maximum }}, con hasta {{ decimals }} decimales."
+      "xpMultiplier": "Ingresá un valor entre 0 y {{ maximum }}, con hasta {{ decimals }} decimales.",
+      "effectsInvalid": "El efecto \"{{ value }}\" no es válido.",
+      "effectsTooMany": "Se permiten hasta {{ maximum }} efectos."
     },
     "grading": {
       "title": "Calificación",
@@ -861,6 +890,7 @@
       "itemsAllowed": "Permitir items",
       "allowedItemEffects": "Efectos permitidos",
       "effectsHint": "Si no marcás ninguno, se permiten todos.",
+      "unknownEffects": "Este desafío limitaba los items a efectos que ya no existen ({{ effects }}). Marcá los efectos que querés permitir para poder guardar.",
       "maxItemsPerAttempt": "Máximo de items por intento",
       "effects": {
         "SHIELD": "Escudo: si el intento falla, no se pierde la vida",
@@ -870,11 +900,14 @@
     },
     "lives": {
       "title": "Variantes",
-      "llmAllowed": "Admite variante LLM"
+      "llmAllowed": "Admite variante LLM",
+      "lifeAtStakePolicy": "Vida en juego en intentos normales",
+      "recoveryAllowed": "Sirve como desafío de recuperación"
     },
     "visibility": {
       "title": "Visibilidad",
-      "resultsVisibility": "Momento de ver nota y veredicto"
+      "resultsVisibility": "Momento de ver nota y veredicto",
+      "visibleBeforeOpen": "Visible antes de la apertura"
     },
     "options": {
       "latePolicy": {
@@ -905,6 +938,11 @@
       "resultsVisibility": {
         "ON_CORRECTION": "Al corregir",
         "AFTER_CLOSE": "Después de la fecha límite"
+      },
+      "lifeAtStakePolicy": {
+        "NEVER": "Nunca",
+        "LAST_ATTEMPT": "Último intento",
+        "EVERY_ATTEMPT": "Todos los intentos"
       }
     }
   },
@@ -2905,12 +2943,12 @@
     "retry": "Reintentar"
   },
   "challengeMarketplace": {
-    "title": "Marketplace de desafíos",
+    "title": "Catálogo compartido",
     "catalog": "Catálogo de desafíos",
-    "breadcrumb": "Marketplace",
-    "navigation": "Navegación del marketplace",
+    "breadcrumb": "Catálogo compartido",
+    "navigation": "Navegación del catálogo compartido",
     "description": "Desafíos teóricos que otros profesores compartieron. Los más recientes aparecen primero.",
-    "filters": "Filtros del marketplace",
+    "filters": "Filtros del catálogo compartido",
     "search": "Buscar por título",
     "searchPlaceholder": "Ej.: recursión",
     "clearSearch": "Limpiar búsqueda",
@@ -2919,9 +2957,9 @@
     "authorNote": "El autor se muestra por su identificador hasta que esté disponible el nombre del profesor.",
     "loading": "Cargando desafíos compartidos…",
     "results": "{{ count }} desafíos compartidos",
-    "errorTitle": "No pudimos cargar el marketplace",
+    "errorTitle": "No pudimos cargar el catálogo compartido",
     "loadError": "Ocurrió un error al consultar los desafíos compartidos. Probá de nuevo.",
-    "forbidden": "Solo los profesores pueden ver el marketplace de desafíos.",
+    "forbidden": "Solo los profesores pueden ver el catálogo compartido.",
     "retry": "Reintentar",
     "listLabel": "Desafíos compartidos",
     "unavailable": "No disponible",
@@ -2931,7 +2969,7 @@
     "sharedAt": "Publicado",
     "version": "Versión",
     "empty": "Todavía no hay desafíos compartidos",
-    "emptyDetail": "Cuando un profesor publique un desafío teórico en el marketplace, aparecerá acá.",
+    "emptyDetail": "Cuando un profesor comparta un desafío teórico, aparecerá acá.",
     "noMatches": "Ningún desafío coincide con los filtros",
     "noMatchesDetail": "Probá con otro título u otra dificultad.",
     "clearFilters": "Limpiar filtros",
@@ -2939,7 +2977,7 @@
     "noun": "desafíos",
     "showing": "Mostrando",
     "of": "de",
-    "pagination": "Paginación del marketplace",
+    "pagination": "Paginación del catálogo compartido",
     "previousPage": "Página anterior",
     "nextPage": "Página siguiente",
     "page": "Página",
@@ -2959,8 +2997,8 @@
       "completedDetail": "Ya tenés una copia independiente como borrador.",
       "openDraft": "Abrir el borrador",
       "failed": "No se pudo copiar",
-      "forbidden": "Solo los profesores pueden copiar desafíos del marketplace.",
-      "notFound": "El desafío ya no está disponible en el marketplace.",
+      "forbidden": "Solo los profesores pueden copiar desafíos del catálogo compartido.",
+      "notFound": "El desafío ya no está disponible en el catálogo compartido.",
       "conflict": "No se pudo completar la copia con estos datos. Probá de nuevo.",
       "unavailable": "El servicio de contenido no está disponible. Probá de nuevo en unos minutos.",
       "generic": "Ocurrió un error al copiar el desafío. Probá de nuevo."
@@ -2973,9 +3011,9 @@
       "actions": "Acciones"
     },
     "difficulties": {
-      "BASIC": "Básico",
-      "MEDIUM": "Intermedio",
-      "ADVANCED": "Avanzado"
+      "BASIC": "Fácil",
+      "MEDIUM": "Medio",
+      "ADVANCED": "Difícil"
     },
     "preview": {
       "open": "Vista previa",
@@ -3025,9 +3063,9 @@
       },
       "errors": {
         "gone": "Este desafío ya no está compartido.",
-        "noContent": "Teóricos ya no tiene el contenido de este desafío.",
+        "noContent": "Teóricos ya no tiene el contenido de este desafío. Quien lo compartió tiene que volver a publicarlo.",
         "unavailable": "Teóricos no está disponible. Probá de nuevo en unos minutos.",
-        "forbidden": "Solo los profesores pueden ver el marketplace de desafíos.",
+        "forbidden": "Solo los profesores pueden ver el catálogo compartido.",
         "generic": "No se pudo cargar la vista previa. Probá de nuevo."
       }
     }
@@ -3324,6 +3362,76 @@
         "provider": "Proveedor",
         "model": "Modelo",
         "noModels": "No hay modelos registrados para este dominio en el período."
+      },
+      "users": {
+        "title": "Usuarios y total del curso",
+        "subtitle": "Cuánto consume cada usuario y cuánto tiene asignado cada curso en el período.",
+        "tabLabel": "Elegí qué rol ver",
+        "studentsTab": "Alumnos",
+        "professorsTab": "Profesores",
+        "courseFilter": {
+          "label": "Curso",
+          "placeholder": "Identificador del curso (UUID)",
+          "invalid": "Ingresá un identificador de curso válido (UUID).",
+          "clear": "Quitar curso",
+          "hint": "Dejalo vacío para ver todos los cursos."
+        },
+        "emptyTitle": "No hay consumo de usuarios",
+        "emptyDescription": "Ningún usuario registró consumo de IA con esta vista y estos filtros.",
+        "columns": {
+          "user": "Usuario",
+          "course": "Curso",
+          "allocated": "Asignado",
+          "consumed": "Consumido",
+          "remaining": "Restante",
+          "calls": "Llamadas",
+          "tokens": "Tokens"
+        },
+        "userNameless": "Usuario {{ id }}",
+        "noApplicable": "No aplica",
+        "pools": {
+          "title": "Bolsas de los cursos de esta página",
+          "total": "Total",
+          "allocated": "Asignado",
+          "available": "Disponible",
+          "course": "Curso {{ id }}",
+          "empty": "No hay bolsas de cursos en esta pagina.",
+          "setBudget": "Fijar total",
+          "setBudgetLabel": "Fijar el total del curso {{ id }}"
+        },
+        "pager": {
+          "noun": "usuarios",
+          "summary": "Usuarios {{ from }}–{{ to }} de {{ total }}",
+          "previous": "Página anterior",
+          "next": "Página siguiente",
+          "page": "Página {{ number }} de {{ totalPages }}",
+          "nav": "Paginación de usuarios",
+          "showing": "Mostrando",
+          "of": "de"
+        },
+        "setBudget": "Fijar total del curso",
+        "saving": "Guardando…",
+        "saved": "Total del curso actualizado.",
+        "saveFailed": "No se pudo fijar el total del curso.",
+        "auditErrorTitle": "No se pudo leer el consumo",
+        "auditErrorHint": "El servicio no pudo auditar la consulta, así que no devolvió los datos. Probá de nuevo.",
+        "budget": {
+          "title": "Fijar total del curso",
+          "subtitle": "El total que el curso puede gastar: asignado y disponible se recalculan solo.",
+          "courseLabel": "Curso",
+          "totalLabel": "Total del curso (U$S)",
+          "totalPlaceholder": "Ej.: 50.0000",
+          "totalHelp": "Es el total vigente, no un incremento. El mínimo lo define el servidor.",
+          "reasonLabel": "Motivo",
+          "reasonPlaceholder": "Contanos por qué cambiás el total",
+          "minimumUsd": "El mínimo aceptado es {{ minimum }}.",
+          "cancel": "Cancelar",
+          "sending": "Guardando…",
+          "save": "Guardar total",
+          "invalidAmount": "El monto debe ser un numero positivo con hasta 4 decimales.",
+          "reasonRequired": "Contanos el motivo del cambio."
+        },
+        "setBudgetEmpty": "Sin curso para editar"
       }
     },
     "backoffice": {
@@ -3380,7 +3488,11 @@
           "many": "{{ count }} cosas necesitan tu atención"
         },
         "updatedAt": "Actualizado {{ time }}",
-        "refresh": "Actualizar datos",
+        "stale": {
+          "title": "Sin actualizar",
+          "body": "No se pudieron volver a leer algunos datos. Se muestran los de las {{ time }} y se reintenta en un minuto.",
+          "bodyNoTime": "No se pudieron volver a leer algunos datos. Se muestran los últimos que llegaron y se reintenta en un minuto."
+        },
         "course": {
           "label": "Curso",
           "none": "Sin cursos",
@@ -3495,6 +3607,79 @@
           "lead": "Desde acá gestionás las cuentas de la plataforma.",
           "navLabel": "Accesos rápidos",
           "none": "Tu rol no tiene secciones del Backoffice disponibles."
+        }
+      },
+      "audit": {
+        "events": {
+          "parameterChanged": "Cambio de parámetro",
+          "parameterConfirmed": "Parámetro confirmado",
+          "adminAssigned": "Alta de administrador",
+          "adminRevoked": "Baja de administrador",
+          "accessApproved": "Acceso aprobado",
+          "accessRejected": "Acceso rechazado",
+          "emailEnabled": "Email habilitado",
+          "emailRemoved": "Email quitado",
+          "credentialCreated": "Credencial creada",
+          "credentialEnabled": "Credencial activada",
+          "credentialDisabled": "Credencial desactivada",
+          "modelsDiscovered": "Modelos descubiertos",
+          "dltReplayed": "Reproceso desde DLT"
+        },
+        "eventGroups": {
+          "parameters": "Parámetros",
+          "security": "Seguridad y accesos",
+          "credentials": "Credenciales",
+          "system": "Sistema y DLT"
+        },
+        "roles": {
+          "service": "Servicio"
+        },
+        "sources": {
+          "backoffice": "Backoffice",
+          "users": "Usuarios"
+        },
+        "actor": {
+          "system": "Sistema"
+        },
+        "table": {
+          "columns": {
+            "occurredAt": "Cuándo",
+            "event": "Evento",
+            "resource": "Recurso y detalle",
+            "trace": "Traza"
+          },
+          "emptyTitle": "Sin registros de auditoría",
+          "emptyDescription": "No hay acciones administrativas para los filtros elegidos.",
+          "copyTrace": "Copiar traza",
+          "copyTraceOf": "Copiar traza {{ id }}",
+          "copied": "Copiado"
+        },
+        "filters": {
+          "label": "Filtros de la auditoría",
+          "searchLabel": "Buscar en auditoría",
+          "searchPlaceholder": "Buscar por usuario, email o recurso…",
+          "eventType": "Tipo de evento",
+          "allEvents": "Todos los eventos",
+          "selectedOne": "1 seleccionado",
+          "selectedMany": "{{ count }} seleccionados",
+          "selectAll": "Seleccionar todos",
+          "clearSelection": "Limpiar",
+          "period": "Fecha",
+          "periods": {
+            "last7Days": "Últimos 7 días",
+            "today": "Hoy",
+            "last24Hours": "Últimas 24 horas",
+            "last30Days": "Últimos 30 días",
+            "any": "Cualquier fecha",
+            "custom": "Personalizado…"
+          },
+          "clear": "Limpiar filtros",
+          "apply": "Aplicar",
+          "customRange": "Rango personalizado:",
+          "from": "Desde:",
+          "to": "Hasta:",
+          "invertedRange": "La fecha \"desde\" debe ser anterior a la fecha \"hasta\".",
+          "futureDate": "No podés elegir una fecha futura."
         }
       }
     }

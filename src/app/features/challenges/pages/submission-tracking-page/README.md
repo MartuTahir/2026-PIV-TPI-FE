@@ -76,12 +76,14 @@ workspace no longer offers this entry point.
 
 The catalog breadcrumb returns to `/challenges` and the challenge breadcrumb opens
 `/challenges/:challengeId`. The back link preserves `?challenge=<id>&cohortId=<id>`
-and navigates through the router, without reloading the application. The catalog
-migration is a separate branch, and the catalog-to-tracking navigation is not
-part of this change; it remains pending follow-up work. The teacher catalog has
-no tracking output, and tracking requires an explicit `cohortId` query parameter.
-The cohort-selection UX for that navigation is still undecided. This screen does
-not modify the catalog or shell.
+and navigates through the router, without reloading the application. The catalog owns
+the inbound entry: the row action of a published challenge opens its side panel with
+the tracking section, where the professor picks one of their own cohorts and confirms
+it before navigating. A draft exposes no entry, since no attempt can exist yet. On the
+return trip the catalog expands the requested row — moving to the page that holds it
+when it is not the loaded one — and prefills the cohort from the query parameters, so
+open tracking never happens without that explicit confirmation. This screen does not
+modify the catalog or shell.
 
 ## Verification
 
