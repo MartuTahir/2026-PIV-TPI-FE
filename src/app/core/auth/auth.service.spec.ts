@@ -119,6 +119,16 @@ describe('AuthService profile photo', () => {
     expect(auth.currentUser()?.avatarUrl).toBe('https://files.example/ana-fresh.png');
   });
 
+  it('ignores a refresh that answers after the photo was removed', () => {
+    auth.refreshAvatarUrl();
+    auth.setAvatarUrl(null);
+    httpMock
+      .expectOne(API.me)
+      .flush({ ...meFor('STUDENT'), avatarUrl: 'https://files.example/ana-1.png' });
+
+    expect(auth.currentUser()?.avatarUrl).toBeNull();
+  });
+
   it('keeps the current url when the refresh fails', () => {
     auth.refreshAvatarUrl();
     httpMock.expectOne(API.me).flush(null, { status: 500, statusText: 'Server Error' });

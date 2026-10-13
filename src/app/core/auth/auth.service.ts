@@ -278,8 +278,12 @@ export class AuthService {
 
   /** Asks for a fresh photo url: the presigned one expires after about an hour. */
   refreshAvatarUrl(): void {
+    const requested = this.currentUser()?.avatarUrl;
     this.me().subscribe({
-      next: me => this.setAvatarUrl(me.avatarUrl ?? null),
+      // A photo changed or removed meanwhile wins over this older answer.
+      next: me => {
+        if (this.currentUser()?.avatarUrl === requested) this.setAvatarUrl(me.avatarUrl ?? null);
+      },
       error: () => undefined,
     });
   }
