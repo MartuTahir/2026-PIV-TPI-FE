@@ -19,6 +19,12 @@
   gap: 0.375rem;
 }
 
+/* The native date control draws its calendar icon and its popup with the browser scheme, not the
+   theme of the app: on the dark theme the icon would be dark on a dark field. */
+:host-context([data-theme='dark']) .tpi-control[type='date'] {
+  color-scheme: dark;
+}
+
 .templates-error {
   display: flex;
   flex-wrap: wrap;
