@@ -11,7 +11,13 @@ import { DomainsRankingPageComponent } from './domains-ranking-page.component';
 
 function createMockResource<T>(data: T | null, error: unknown): HttpResourceRef<T | undefined> {
   return {
-    value: () => (error ? undefined : (data ?? undefined)),
+    value: () => {
+      if (error) {
+        throw new Error('Resource is currently in an error state');
+      }
+      return data ?? undefined;
+    },
+    hasValue: () => !error && data !== null && data !== undefined,
     isLoading: () => false,
     error: () => error,
     reload: () => false,

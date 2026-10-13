@@ -322,7 +322,7 @@ export class DomainDetailPageComponent {
 
   readonly query = this.service.domainDetailResource(this.targetDomain, this.filters);
 
-  readonly detail = computed(() => this.query.value());
+  readonly detail = computed(() => (this.query.hasValue() ? this.query.value() : undefined));
 
   readonly isEmpty = computed(() => {
     const d = this.detail();

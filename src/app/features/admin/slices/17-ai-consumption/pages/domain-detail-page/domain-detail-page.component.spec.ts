@@ -23,9 +23,18 @@ function createMockResource<T>(
 ): HttpResourceRef<T | undefined> {
   return {
     value: () => {
-      if (error()) return undefined;
+      const err = error();
+      if (err) {
+        throw new Error('Resource is currently in an error state');
+      }
       const val = data();
       return val ?? undefined;
+    },
+    hasValue: () => {
+      const err = error();
+      if (err) return false;
+      const val = data();
+      return val !== null && val !== undefined;
     },
     isLoading: () => false,
     error: () => error(),

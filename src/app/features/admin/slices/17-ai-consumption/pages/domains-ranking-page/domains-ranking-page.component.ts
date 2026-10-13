@@ -201,21 +201,6 @@ import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/e
       align-items: center;
       padding-bottom: 0.45rem;
     }
-    .checkbox-label {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      font-size: 0.875rem;
-      color: var(--tpi-text, #f8fafc);
-      cursor: pointer;
-      user-select: none;
-    }
-    .checkbox-control {
-      cursor: pointer;
-      accent-color: var(--tpi-primary, #60a5fa);
-      width: 1rem;
-      height: 1rem;
-    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -244,7 +229,7 @@ export class DomainsRankingPageComponent {
 
   readonly query = this.service.domainsResource(this.filters);
 
-  readonly items = computed(() => this.query.value()?.items ?? []);
+  readonly items = computed(() => (this.query.hasValue() ? (this.query.value()?.items ?? []) : []));
 
   readonly problem = computed(() => {
     const error = this.query.error();
