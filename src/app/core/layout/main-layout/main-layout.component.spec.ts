@@ -22,10 +22,12 @@ describe('MainLayoutComponent', () => {
   let host: HTMLElement;
   let router: Router;
   let logout: ReturnType<typeof vi.fn>;
+  let refreshAvatarUrl: ReturnType<typeof vi.fn>;
 
   const main = (): HTMLElement => host.querySelector('main#main')!;
 
-  function create(role: Role = 'STUDENT'): void {
+  function create(role: Role = 'STUDENT', avatarUrl: string | null = null): void {
+    refreshAvatarUrl = vi.fn();
     logout = vi.fn((): Observable<void> => of(undefined));
     TestBed.configureTestingModule({
       imports: [MainLayoutComponent],
@@ -50,8 +52,9 @@ describe('MainLayoutComponent', () => {
         {
           provide: AuthService,
           useValue: {
-            currentUser: signal({ firstName: 'Ana', lastName: 'Perez', role }),
+            currentUser: signal({ firstName: 'Ana', lastName: 'Perez', role, avatarUrl }),
             logout,
+            refreshAvatarUrl,
           },
         },
         {
@@ -129,6 +132,16 @@ describe('MainLayoutComponent', () => {
       link.getAttribute('href'),
     );
     expect(links).toEqual(backofficeNavigation(() => true).primary.map(item => item.path));
+  });
+
+  it('shows the photo of the user and asks for a fresh url when it stops loading', () => {
+    create('STUDENT', 'https://files.example/ana.png');
+    const photo = host.querySelector('app-topbar img.me-photo');
+    expect(photo?.getAttribute('src')).toBe('https://files.example/ana.png');
+
+    photo!.dispatchEvent(new Event('error'));
+
+    expect(refreshAvatarUrl).toHaveBeenCalledTimes(1);
   });
 
   it('signs out and goes to the login page', () => {

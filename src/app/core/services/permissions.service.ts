@@ -30,6 +30,8 @@ const RULES = {
   viewTeacherPanel: ['ADMIN'],
   /** The own item inventory of a course (Accounting `/me/items` answers STUDENT only). */
   viewOwnInventory: ['STUDENT'],
+  /** Own attempt history, matching the engine's student-only endpoint. */
+  viewOwnAttempts: ['STUDENT'],
   /**
    * Evidence review of an attempt: summary, timeline and flags (CON-200, DSH-001).
    *

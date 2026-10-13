@@ -52,10 +52,10 @@ import type {
       </div>
       @if (bind(); as result) {
         <p class="groups__code" role="status" aria-live="polite">
-          <a [href]="result.deepLink" target="_blank" rel="noopener noreferrer">
+          <a [href]="result.deep_link" target="_blank" rel="noopener noreferrer">
             Vincular bot de Telegram
           </a>
-          <span>Vence: {{ result.expiresAt }}</span>
+          <span>Vence: {{ result.expires_at }}</span>
         </p>
       }
     </form>
@@ -108,9 +108,9 @@ export class ExternalGroupsFormComponent {
 
   submit(): void {
     this.saved.emit({
-      telegramInviteUrl: emptyToNull(this.telegramInviteUrl()),
-      discordInviteUrl: emptyToNull(this.discordInviteUrl()),
-      discordWebhookUrl: emptyToNull(this.discordWebhookUrl()),
+      telegram_invite_url: emptyToNull(this.telegramInviteUrl()),
+      discord_invite_url: emptyToNull(this.discordInviteUrl()),
+      discord_webhook_url: emptyToNull(this.discordWebhookUrl()),
     });
   }
 }

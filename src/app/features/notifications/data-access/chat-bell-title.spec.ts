@@ -1,0 +1,38 @@
+import {
+  chatNotificationAuthorId,
+  chatNotificationTitle,
+  normalizeChatTitle,
+} from './chat-bell-title';
+
+const USER_ID = '123e4567-e89b-12d3-a456-426614174000';
+
+describe('chat bell title', () => {
+  it('extracts the sender id from encoded chat titles', () => {
+    expect(chatNotificationAuthorId(`chat:direct:${USER_ID}`)).toBe(USER_ID);
+  });
+
+  it('formats direct chat titles with the sender name', () => {
+    expect(chatNotificationTitle(`chat:direct:${USER_ID}`, 'Ana Paz')).toBe(
+      'Ana Paz te envió un mensaje',
+    );
+  });
+
+  it('formats group chat titles with the sender name', () => {
+    expect(chatNotificationTitle(`chat:group:${USER_ID}`, 'Ana Paz')).toBe(
+      'Ana Paz publicó en el canal grupal',
+    );
+  });
+
+  it('uses a neutral fallback when the sender name is unknown', () => {
+    expect(chatNotificationTitle(`chat:direct:${USER_ID}`, null)).toBe(
+      'Un usuario te envió un mensaje',
+    );
+  });
+
+  it('removes the legacy hardcoded student prefix from chat prose titles only', () => {
+    expect(normalizeChatTitle('Alumno: Ana Paz te envió un mensaje')).toBe(
+      'Ana Paz te envió un mensaje',
+    );
+    expect(normalizeChatTitle('Alumno: regularizó inscripción')).toBe('Alumno: regularizó inscripción');
+  });
+});

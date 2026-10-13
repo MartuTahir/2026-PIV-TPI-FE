@@ -199,6 +199,24 @@ describe('NotificationsService', () => {
     expect(listCall?.options?.context).toBeUndefined();
   });
 
+  it('filters blocked chat notifications from history pages', () => {
+    http.pages.set(
+      0,
+      page(
+        0,
+        [
+          { ...notification('blocked'), targetUrl: '/chat/room-1', moderationStatus: 'BLOCKED' },
+          { ...notification('allowed'), targetUrl: '/chat/room-1' },
+        ],
+        false,
+      ),
+    );
+
+    service.fetchNotifications(0, 10);
+
+    expect(service.notifications().map(item => item.id)).toEqual(['allowed']);
+  });
+
   it('marks one notification read before the server answers and reverts on failure', () => {
     http.pages.set(0, page(0, [notification('a')], false));
     service.fetchNotifications(0, 10);
@@ -302,6 +320,32 @@ describe('NotificationsService', () => {
     expect(service.notifications()[0]?.id).toBe('live');
   });
 
+  it('ignores blocked chat notifications from the stream', () => {
+    service.connectStream();
+    FakeEventSource.last?.emit(
+      'NOTIFICATION_RECEIVED',
+      JSON.stringify({
+        type: 'NOTIFICATION_RECEIVED',
+        occurred_at: '2026-09-29T12:00:00.000Z',
+        unread_count: 7,
+        notification: {
+          id: 'blocked-live',
+          user_id: 'user-1',
+          title: 'Alumno: Ana Paz te envió un mensaje',
+          body: 'No debería mostrarse',
+          is_read: false,
+          created_at: '2026-09-29T12:00:00.000Z',
+          target_url: '/chat/room-1',
+          delivery_status: 'BLOCKED',
+        },
+      }),
+    );
+
+    expect(service.unreadCount()).toBe(7);
+    expect(service.notifications()).toEqual([]);
+    expect(toast.info).not.toHaveBeenCalled();
+  });
+
   it('marks an active focused chat notification read without showing a toast', () => {
     router.url = '/chat/channel-101';
     vi.spyOn(document, 'hasFocus').mockReturnValue(true);
@@ -353,6 +397,33 @@ describe('NotificationsService', () => {
     expect(toast.info).toHaveBeenCalledWith('Nuevo mensaje', 'Te escribieron en la sala');
     expect(service.unreadCount()).toBe(1);
     expect(http.calls.some(call => call.method === 'PATCH')).toBe(false);
+  });
+
+  it('normalizes legacy chat toast titles', () => {
+    router.url = '/chat/other-channel';
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    service.connectStream();
+    const incoming: UserNotification = {
+      ...notification('chat-live'),
+      title: 'Alumno: Ana Paz te envió un mensaje',
+      body: 'Te escribieron en la sala',
+      targetUrl: '/chat/channel-101',
+    };
+
+    FakeEventSource.last?.emit(
+      'NOTIFICATION_RECEIVED',
+      JSON.stringify({
+        type: 'NOTIFICATION_RECEIVED',
+        occurredAt: '2026-09-29T12:00:00.000Z',
+        unreadCount: 1,
+        notification: incoming,
+      }),
+    );
+
+    expect(toast.info).toHaveBeenCalledWith(
+      'Ana Paz te envió un mensaje',
+      'Te escribieron en la sala',
+    );
   });
 
   it('closes the stream', () => {

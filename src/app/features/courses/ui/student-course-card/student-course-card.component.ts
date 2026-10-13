@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+
 import {
   GenericBadge,
   GenericButton,
@@ -8,6 +9,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ExternalGroupsPanelComponent } from '../../../notifications/ui/external-groups-panel/external-groups-panel.component';
 import { StudentCourse, StudentProfessor } from '../../data-access/student-courses.models';
 
 /**
@@ -18,6 +20,7 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
  * - Gamification stats HUD (lives, coins, XP and level)
  * - Teaching staff team displayed naturally without tables
  * - Action buttons to enter / continue the course and open its chat
+ * - Telegram and Discord join links when that cohort has a group
  *
  * Framed like the teacher's course cards: the kit's `tpi-card tpi-studs` classes carry the
  * look (studs and hard shadow only in arcade), the same square layout serves both
@@ -26,7 +29,14 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
 @Component({
   selector: 'app-student-course-card',
   standalone: true,
-  imports: [GenericBadge, GenericButton, GenericIcon, GenericProgress, TPipe],
+  imports: [
+    GenericBadge,
+    GenericButton,
+    GenericIcon,
+    GenericProgress,
+    ExternalGroupsPanelComponent,
+    TPipe,
+  ],
   template: `
     @if (view() === 'list') {
       <article
@@ -95,6 +105,23 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
                 <span class="hud-val gold-text">{{ formattedCoins() }}</span>
               </div>
 
+              <div class="hud-item" title="Inventario y mochila">
+                <span class="hud-label">
+                  <generic-icon name="bag" [size]="14" />
+                  {{ 'courses.studentCard.inventory' | t }}
+                </span>
+                <a
+                  class="hud-inventory-btn"
+                  [routerLink]="['/accounting/inventory']"
+                  [queryParams]="{ course: course().id }"
+                  title="Ver inventario y mochila del curso"
+                  aria-label="Ver inventario y mochila del curso"
+                  (click)="$event.stopPropagation()"
+                >
+                  <span>{{ 'courses.studentCard.viewInventory' | t }}</span>
+                </a>
+              </div>
+
               @if (hasXpMetrics()) {
                 <div class="hud-item xp-item" [title]="'courses.studentCard.xpTitle' | t">
                   <div class="xp-header">
@@ -150,8 +177,8 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
             <div class="tags-group" [attr.aria-label]="'courses.card.tagsAria' | t">
               @for (tag of course().tags; track tag) {
                 <span class="tag-chip">#{{ tag }}</span>
-              }
-            </div>
+              </div>
+            }
           }
         </div>
 
@@ -179,6 +206,12 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
             {{ 'courses.studentCard.chat' | t }}
           </generic-button>
         </div>
+
+        <app-external-groups-panel
+          class="row-groups"
+          [courseId]="course().id"
+          [canConfigure]="false"
+        />
       </article>
     } @else {
       <article
@@ -318,6 +351,12 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
             </div>
           }
         </div>
+
+        <app-external-groups-panel
+          class="grid-groups"
+          [courseId]="course().id"
+          [canConfigure]="false"
+        />
 
         <footer class="tile-foot grid-foot">
           <generic-button
@@ -491,6 +530,14 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
         color: var(--tpi-text);
       }
 
+      .row-groups {
+        grid-column: 1 / -1;
+      }
+
+      .grid-groups {
+        display: block;
+      }
+
       .avatar-stack {
         display: inline-flex;
       }
@@ -599,6 +646,38 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
 
       .gold-text {
         color: var(--tpi-gold, #f59e0b);
+      }
+
+      .hud-inventory-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        padding: 0.25rem 0.5rem;
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--tpi-text-secondary);
+        background: color-mix(in srgb, var(--tpi-text) 5%, transparent);
+        border: 1px solid var(--tpi-border);
+        border-radius: 6px;
+        text-decoration: none;
+        transition:
+          color 0.15s ease,
+          background 0.15s ease,
+          border-color 0.15s ease,
+          transform 0.15s ease;
+        white-space: nowrap;
+
+        &:hover {
+          color: var(--tpi-primary, #6366f1);
+          background: color-mix(in srgb, var(--tpi-primary, #6366f1) 12%, transparent);
+          border-color: color-mix(in srgb, var(--tpi-primary, #6366f1) 40%, transparent);
+          transform: translateY(-1px);
+        }
+
+        &:focus-visible {
+          outline: 2px solid var(--tpi-primary, #6366f1);
+          outline-offset: 2px;
+        }
       }
 
       .grid-card .gamification-hud .xp-item {
@@ -842,7 +921,9 @@ export class StudentCourseCardComponent {
     (this.course().professors ?? []).filter(prof => this.profLabel(prof) !== ''),
   );
 
-  private readonly teamLabels = computed(() => this.teamMembers().map(prof => this.profLabel(prof)));
+  private readonly teamLabels = computed(() =>
+    this.teamMembers().map(prof => this.profLabel(prof)),
+  );
 
   protected readonly teamNames = computed(() => this.teamLabels().join(', '));
 
@@ -855,7 +936,7 @@ export class StudentCourseCardComponent {
 
   /** Name, or the email when the name is blank, so a teacher reads the same everywhere. */
   protected profLabel(prof: StudentProfessor): string {
-    return prof.name.trim() || prof.email?.trim() || '';
+    return prof.name.trim() || (prof.email?.trim() ?? '');
   }
 
   protected profInitial(name: string): string {

@@ -9,6 +9,7 @@ import {
 } from '../../../../core/http/http-generic.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { snakeToCamel, transformKeys } from '../../../../core/utils/case-converter.util';
+import { chatNotificationTitle } from '../chat-bell-title';
 import {
   isNotificationStreamEvent,
   type NotificationStreamEvent,
@@ -200,13 +201,14 @@ export class NotificationsService {
   }
 
   private applyPage(requestedPage: number, response: UserNotificationsPage): void {
+    const items = response.items.filter(item => !this.isBlockedChatNotification(item));
     this.currentPageState.set(response.page);
     this.hasMoreState.set(response.hasNext);
     if (requestedPage === 0) {
-      this.notificationsState.set(response.items);
+      this.notificationsState.set(items);
       return;
     }
-    this.notificationsState.update(current => [...current, ...response.items]);
+    this.notificationsState.update(current => [...current, ...items]);
   }
 
   private applyStreamEvent(event: NotificationStreamEvent): void {
@@ -219,6 +221,9 @@ export class NotificationsService {
       return;
     }
     const incoming = event.notification;
+    if (this.isBlockedChatNotification(incoming)) {
+      return;
+    }
     if (event.type === 'NOTIFICATION_RECEIVED') {
       const alreadyExists = this.notificationsState().some(item => item.id === incoming.id);
       this.notificationsState.update(items => (alreadyExists ? items : [incoming, ...items]));
@@ -271,11 +276,20 @@ export class NotificationsService {
       this.markAsRead(notification.id);
       return;
     }
-    this.toast.info(notification.title, notification.body);
+    this.toast.info(chatNotificationTitle(notification.title, null), notification.body);
   }
 
   private isChatNotification(notification: UserNotification): boolean {
     return this.normalizeUrl(notification.targetUrl).startsWith('/chat/');
+  }
+
+  private isBlockedChatNotification(notification: UserNotification): boolean {
+    if (!this.isChatNotification(notification)) {
+      return false;
+    }
+    return [notification.deliveryStatus, notification.moderationStatus, notification.notificationType]
+      .filter((value): value is string => typeof value === 'string')
+      .some(value => value.trim().toUpperCase().includes('BLOCKED'));
   }
 
   private isActiveFocusedChat(notification: UserNotification): boolean {
