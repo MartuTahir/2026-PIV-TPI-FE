@@ -214,7 +214,7 @@ describe('AiConsumptionUsersPageComponent', () => {
   it('opens the budget drawer over the course of the pool card the ADMIN picked', async () => {
     // GIVEN / WHEN: the filter is empty, so the page-wide action falls back to the first pool
     await render(answer());
-    component.openBudgetFor(COURSE_UUID);
+    component.openBudget(COURSE_UUID);
 
     // THEN
     expect(component.budgetOpen()).toBe(true);
@@ -255,7 +255,7 @@ describe('AiConsumptionUsersPageComponent', () => {
 
     // AND: switches to course B before the answer arrives
     component.budgetCourse.set('b');
-    component.openBudgetFor('b');
+    component.openBudget('b');
 
     // THEN: the answer updates the pool of A, never B
     expect(component.pools()[0].totalUsd).toBe('60.0000');
@@ -346,7 +346,7 @@ describe('AiConsumptionUsersPageComponent', () => {
     component.budgetSending.set(true);
 
     // WHEN: the ADMIN tries to open another card
-    component.openBudgetFor(COURSE_UUID);
+    component.openBudget(COURSE_UUID);
 
     // THEN: nothing happens, the drawer of the in-flight course is not replaced
     expect(component.budgetOpen()).toBe(false);

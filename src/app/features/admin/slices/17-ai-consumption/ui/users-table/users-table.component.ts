@@ -9,15 +9,13 @@ import {
 
 import { I18nPort } from '../../../../../../core/i18n';
 
+import { isNotApplicableAmount } from '../../data-access/ai-consumption-users-format';
 import {
+  CONSUMPTION_UUID_VISIBLE,
   abbreviateUuid,
-  isNotApplicableAmount,
-} from '../../data-access/ai-consumption-users-format';
-import { moneyOf } from '../../data-access/ai-consumption-format';
+  moneyOf,
+} from '../../data-access/ai-consumption-format';
 import { ConsumptionRole, UserConsumption } from '../../data-access/ai-consumption.models';
-
-/** Longest head of a user id the table shows before abbreviating it. */
-const UUID_VISIBLE = 8;
 
 /** Prefix of the translation keys of every visible column. */
 const COLUMN_KEYS = 'admin.aiConsumption.users.columns';
@@ -106,8 +104,8 @@ export class UsersTableComponent {
     return this.users().map(user => ({
       user: this.userLabel(user.userId),
       fullId: this.directoryNames().has(user.userId) ? '' : user.userId,
-      id: abbreviateUuid(user.userId, UUID_VISIBLE),
-      course: abbreviateUuid(user.courseCohortId, UUID_VISIBLE),
+      id: abbreviateUuid(user.userId, CONSUMPTION_UUID_VISIBLE),
+      course: abbreviateUuid(user.courseCohortId, CONSUMPTION_UUID_VISIBLE),
       allocated: this.moneyCell(user.allocatedUsd, isProfessor, locale),
       allocatedNoApplicable: isProfessor && isNotApplicableAmount(user.allocatedUsd),
       consumed: this.moneyCell(user.consumedUsd, false, locale),
@@ -138,7 +136,7 @@ export class UsersTableComponent {
     return (
       name ??
       this.i18n.t('admin.aiConsumption.users.userNameless', {
-        id: abbreviateUuid(userId, UUID_VISIBLE),
+        id: abbreviateUuid(userId, CONSUMPTION_UUID_VISIBLE),
       })
     );
   }

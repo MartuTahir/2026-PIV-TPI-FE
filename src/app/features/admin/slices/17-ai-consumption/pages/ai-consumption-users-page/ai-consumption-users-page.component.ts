@@ -136,7 +136,7 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
     <app-course-pools
       [pools]="pools()"
       [disabled]="budgetSending()"
-      (fixTotalRequested)="openBudgetFor($event)"
+      (fixTotalRequested)="openBudget($event)"
     />
 
     <div class="budget-actions">
@@ -323,11 +323,6 @@ export class AiConsumptionUsersPageComponent {
     this.budgetMinimum.set(null);
     this.budgetError.set('');
     this.budgetOpen.set(true);
-  }
-
-  /** Opens the drawer for the course of the pool card the ADMIN clicked. */
-  openBudgetFor(courseId: string): void {
-    this.openBudget(courseId);
   }
 
   /** Course of the first pool of the current page, or an empty value when there is none. */
