@@ -162,7 +162,20 @@ describe('ProviderFundsDrawerComponent', () => {
     component.submit();
 
     expect(component.isSubmitting()).toBe(false);
-    expect(component.generalError()).toBeTruthy();
+    expect(component.amountError()).toBeTruthy();
+    expect(component.generalError()).toBe('');
+  });
+
+  it('validates that the amount must be different from current funded balance', () => {
+    component.openFor(mockProvider);
+    component.amount.set('500.0000');
+    component.reason.set('Some reason');
+
+    component.submit();
+
+    expect(component.amountError()).toContain('diferente');
+    expect(aiServiceMock.updateProviderFunds).not.toHaveBeenCalled();
+    expect(component.isAmountUnchanged()).toBe(true);
   });
 
   it('handles 503 retry_after and locks submission temporarily', () => {

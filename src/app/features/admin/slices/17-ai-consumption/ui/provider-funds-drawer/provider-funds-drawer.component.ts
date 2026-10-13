@@ -142,7 +142,7 @@ import { AiConsumptionService } from '../../data-access/ai-consumption.service';
           </generic-button>
           <generic-button
             variant="primary"
-            [disabled]="isSubmitting() || retryLocked()"
+            [disabled]="isSubmitting() || retryLocked() || isAmountUnchanged()"
             (click)="submit()"
           >
             {{
@@ -249,6 +249,12 @@ export class ProviderFundsDrawerComponent {
     this.open.set(true);
   }
 
+  readonly isAmountUnchanged = computed<boolean>(() => {
+    const current = (this.provider()?.fundedUsd ?? '').trim();
+    const entered = this.amount().trim();
+    return current !== '' && entered === current;
+  });
+
   protected readonly drawerTitle = computed<string>(() => {
     this.i18n.lang();
     const p = this.provider();
@@ -294,6 +300,9 @@ export class ProviderFundsDrawerComponent {
       hasValidationError = true;
     } else if (!isValidUsdAmount(rawAmount)) {
       this.amountError.set(this.i18n.t('admin.aiConsumption.drawer.errors.amountInvalid'));
+      hasValidationError = true;
+    } else if (rawAmount === (targetProvider.fundedUsd ?? '').trim()) {
+      this.amountError.set(this.i18n.t('admin.aiConsumption.drawer.errors.amountUnchanged'));
       hasValidationError = true;
     }
 

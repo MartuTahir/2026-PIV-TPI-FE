@@ -3369,6 +3369,7 @@
         "errors": {
           "amountRequired": "El importe total es obligatorio.",
           "amountInvalid": "El importe debe ser un número positivo con hasta 4 decimales.",
+          "amountUnchanged": "El importe debe ser diferente al saldo total actual.",
           "reasonRequired": "El motivo es obligatorio.",
           "reasonTooLong": "El motivo no puede superar los 500 caracteres."
         }

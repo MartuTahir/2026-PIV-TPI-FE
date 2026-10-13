@@ -80,9 +80,9 @@ export function writeConsumptionProvidersViewPreference(mode: ViewMode): void {
     <section class="providers-page" aria-labelledby="providers-page-title">
       <header class="page-header">
         <div>
-          <h2 id="providers-page-title" class="page-title">
+          <h1 id="providers-page-title" class="page-title">
             {{ 'admin.aiConsumption.providers.title' | t }}
-          </h2>
+          </h1>
           <p class="page-subtitle">
             {{ 'admin.aiConsumption.providers.subtitle' | t }}
           </p>

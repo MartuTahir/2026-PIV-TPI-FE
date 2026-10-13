@@ -3369,6 +3369,7 @@
         "errors": {
           "amountRequired": "Total amount is required.",
           "amountInvalid": "Amount must be a positive number with up to 4 decimals.",
+          "amountUnchanged": "The amount must be different from the current total balance.",
           "reasonRequired": "Reason is required.",
           "reasonTooLong": "Reason cannot exceed 500 characters."
         }
