@@ -2652,8 +2652,12 @@
         },
         "periodsNoun": "periods",
         "pageAnnouncement": "Periods {{ first }} to {{ last }} of {{ total }}",
-        "resultsAnnouncement": "Results updated. {{ caption }}. Periods: {{ count }}. Total: {{ total }}.",
-        "resultsAnnouncementEmpty": "Results updated. There is no consumption in the range.",
+        "resultsAnnouncement": "{{ lead }} {{ caption }}. Periods: {{ count }}. Total: {{ total }}.",
+        "resultsAnnouncementEmpty": "{{ lead }} There is no consumption in the range.",
+        "resultsLead": {
+          "loaded": "Results loaded.",
+          "updated": "Results updated."
+        },
         "pagination": {
           "showing": "Showing",
           "of": "of",

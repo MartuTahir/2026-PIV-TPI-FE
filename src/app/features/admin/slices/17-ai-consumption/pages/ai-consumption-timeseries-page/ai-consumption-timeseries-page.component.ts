@@ -2,6 +2,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -175,6 +177,7 @@ export class AiConsumptionTimeseriesPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly injector = inject(Injector);
 
   /** Heading of the chart; the focus lands on it after a page change. */
   private readonly chartHeading = viewChild<string, ElementRef<HTMLElement>>('chartHeading', {
@@ -410,13 +413,16 @@ export class AiConsumptionTimeseriesPageComponent {
 
   /**
    * Text of the live region: what each new answer brings once it arrives (the spinner only says it
-   * is updating). A page change is not announced here: the focus moves to the chart heading, which
-   * already reads the periods on screen.
+   * is updating). The first answer says the results loaded and the next ones that they updated. A
+   * page change is not announced here: the focus moves to the chart heading, which already reads
+   * the periods on screen.
    */
   readonly announcement = linkedSignal<ConsumptionTimeseries | undefined, string>({
     source: () => this.response(),
-    computation: (response, previous) =>
-      response ? untracked(() => this.resultsAnnouncement(response)) : (previous?.value ?? ''),
+    computation: (response, previous) => {
+      const said = previous?.value ?? '';
+      return response ? untracked(() => this.resultsAnnouncement(response, said === '')) : said;
+    },
   });
 
   protected readonly periodsPerPage = PERIODS_PER_PAGE;
@@ -599,17 +605,25 @@ export class AiConsumptionTimeseriesPageComponent {
    * reader user lands on the new periods instead of on the pager. The heading reads the periods on
    * screen, so nothing else announces the change (one message, not two).
    *
+   * The focus waits for the next render: rendering is asynchronous (zoneless), and a focus moved
+   * right away would read the range of the page being left.
+   *
    * @param page Zero-based page.
    */
   goToPage(page: number): void {
     this.page.set(page);
-    // The heading role lives inside `generic-title`, not on its host.
-    const host = this.chartHeading()?.nativeElement;
-    const heading = host?.querySelector<HTMLElement>('[role="heading"]') ?? host;
-    if (heading) {
-      heading.tabIndex = -1;
-      heading.focus();
-    }
+    afterNextRender(
+      () => {
+        // The heading role lives inside `generic-title`, not on its host.
+        const host = this.chartHeading()?.nativeElement;
+        const heading = host?.querySelector<HTMLElement>('[role="heading"]') ?? host;
+        if (heading) {
+          heading.tabIndex = -1;
+          heading.focus();
+        }
+      },
+      { injector: this.injector },
+    );
   }
 
   /**
@@ -617,14 +631,19 @@ export class AiConsumptionTimeseriesPageComponent {
    * cost, or that the range had no consumption.
    *
    * @param response Answer that just arrived.
+   * @param first Whether it is the first answer of the screen ("loaded") or a later one ("updated").
    */
-  private resultsAnnouncement(response: ConsumptionTimeseries): string {
+  private resultsAnnouncement(response: ConsumptionTimeseries, first: boolean): string {
     const key = 'admin.aiConsumption.timeseries.resultsAnnouncement';
+    const lead = this.i18n.t(
+      `admin.aiConsumption.timeseries.resultsLead.${first ? 'loaded' : 'updated'}`,
+    );
     if (hasNoConsumption(response.points)) {
-      return this.i18n.t(`${key}Empty`);
+      return this.i18n.t(`${key}Empty`, { lead });
     }
     const total = sumUsd(response.points.map(point => point.costUsd));
     return this.i18n.t(key, {
+      lead,
       caption: this.i18n.t(`admin.aiConsumption.timeseries.chartCaption.${response.granularity}`),
       count: response.points.length,
       total: total === null ? NO_VALUE : formatUsd(total, this.locale(), SHORT_USD_DIGITS),

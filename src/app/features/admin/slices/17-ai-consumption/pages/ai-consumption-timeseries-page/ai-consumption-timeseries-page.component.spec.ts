@@ -531,7 +531,7 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
       await respond(TWELVE_WEEKS_BODY);
 
       expect(announcement()).toBe(
-        'Resultados actualizados. Costo por semana. Períodos: 12. Total: US$ 78,00.',
+        'Resultados cargados. Costo por semana. Períodos: 12. Total: US$ 78,00.',
       );
     });
 
@@ -545,12 +545,14 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
       lastRequest().flush({ ...TWELVE_WEEKS_BODY, granularity: 'month' });
       await afterResponse();
       expect(announcement()).toContain('Costo por mes');
+      // Only the first answer says "cargados"; the next ones say they updated.
+      expect(announcement()).toMatch(/^Resultados actualizados./);
     });
 
     it('says there is no consumption when every period is zero, with the empty state on screen', async () => {
       await respond(ZERO_BODY);
 
-      expect(announcement()).toBe('Resultados actualizados. No hay consumo en el rango.');
+      expect(announcement()).toBe('Resultados cargados. No hay consumo en el rango.');
     });
   });
 
@@ -566,6 +568,8 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
         .querySelector<HTMLButtonElement>('.pagination button[aria-label="Página siguiente"]')!
         .click();
       fixture!.detectChanges();
+      // The focus moves after the next render, as in the browser.
+      TestBed.tick();
     }
 
     it('shows at most 8 periods, with one pager under them', async () => {
@@ -584,14 +588,17 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
     it('moves to the next page from the pager and focuses the chart heading, which says the range', async () => {
       await respond(TWELVE_WEEKS_BODY);
       const before = announcement();
+      // What a screen reader reads is the text the heading has when it takes the focus.
+      const heading = host().querySelector<HTMLElement>('#h-chart [role="heading"]')!;
+      let readOnFocus = '';
+      heading.addEventListener('focus', () => (readOnFocus = heading.textContent ?? ''));
 
       nextPage();
 
       expect(chartLabels()).toEqual(['14/09', '21/09', '28/09', '05/10']);
-      const focused = document.activeElement;
-      expect(focused?.getAttribute('role')).toBe('heading');
-      expect(focused?.closest('#h-chart')).not.toBeNull();
-      expect(focused?.textContent).toContain('Períodos 9 a 12 de 12');
+      expect(document.activeElement).toBe(heading);
+      expect(readOnFocus).toContain('Períodos 9 a 12 de 12');
+      expect(readOnFocus).not.toContain('Períodos 1 a 8');
       // Only the heading tells the change: the live region does not say it a second time.
       expect(announcement()).toBe(before);
     });
