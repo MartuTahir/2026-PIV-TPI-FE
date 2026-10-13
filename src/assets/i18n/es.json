@@ -7685,10 +7685,6 @@
     "loading": "Preparando el editor…",
     "empty": "Agregá un archivo para empezar a editarlo."
   },
-  "solvePage": {
-    "title": "Resolver desafío",
-    "placeholder": "Escribí tu código acá…"
-  },
   "pads": {
     "hintTyping": "Escribí directo · Enter entrega · Escape vuelve",
     "hintParchment": "Ctrl + Enter sella la respuesta · Escape vuelve",

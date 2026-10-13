@@ -7685,10 +7685,6 @@
     "loading": "Preparing the editor…",
     "empty": "Add a file to start editing it."
   },
-  "solvePage": {
-    "title": "Solve challenge",
-    "placeholder": "Write your code here…"
-  },
   "pads": {
     "hintTyping": "Just type · Enter submits · Escape goes back",
     "hintParchment": "Ctrl + Enter seals the answer · Escape goes back",
