@@ -188,19 +188,28 @@
     },
     "summary": {
       "ariaLabel": "Evidence summary",
+      "eyebrow": "Attempt evidence",
+      "title": "Session evidence",
+      "attempt": "Attempt",
       "anchors": {
         "title": "Daily anchors",
         "empty": "This attempt does not have published daily anchors yet."
       },
       "sessions": {
         "title": "Sessions",
-        "empty": "This attempt does not have assessment sessions."
+        "empty": "This attempt does not have assessment sessions.",
+        "state": "State",
+        "started": "Started",
+        "ended": "Ended"
       },
       "chain": {
         "title": "Chain status"
       },
       "confidence": {
-        "title": "Confidence counts"
+        "title": "Confidence counts",
+        "empty": "There are no events to show yet.",
+        "barLabel": "Confidence distribution: {{ attested }} attested by the server, {{ corroborated }} corroborated, and {{ clientReported }} reported by the device.",
+        "hint": "Select one to filter the events."
       },
       "flags": {
         "title": "Flags"
@@ -234,6 +243,8 @@
         "description": "This attempt has no flags to review."
       },
       "viewEvidence": "View evidence for {{ label }}",
+      "goToEvent": "Go to event",
+      "goToSession": "Whole session",
       "labels": {
         "chainBreak": "The event chain does not close between two present events.",
         "unexplainedGap": "Part of the timeline has no recorded explanation.",
@@ -261,6 +272,15 @@
       }
     },
     "timeline": {
+      "title": "Timeline",
+      "overviewTitle": "Chronology",
+      "eventsTitle": "Events",
+      "overviewLabel": "Horizontal event chronology",
+      "overviewEmpty": "There are no events to place on the timeline yet.",
+      "sessionBand": "Session - {{ id }}",
+      "gapBreak": "Break",
+      "gapUnexplained": "Unexplained",
+      "gapUnexplainedShort": "Gap",
       "filters": {
         "type": "Type",
         "allTypes": "All",
@@ -295,6 +315,7 @@
       "titleAvailable": "View details",
       "titleErased": "This event's content was retired; you can view the notice",
       "titleUnavailable": "This event's content is not available",
+      "close": "Close",
       "action": "View details",
       "drawer": {
         "title": "Fact: {{ type }} · {{ timestamp }}",
