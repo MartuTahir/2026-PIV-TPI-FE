@@ -74,11 +74,17 @@ describe('app routes', () => {
       });
     }
 
-    for (const url of [...GATE_SCREENS, '/dashboard']) {
+    for (const url of [...GATE_SCREENS, '/dashboard', '/attempts']) {
       it(`is sent to login from ${url}`, async () => {
         expect(await navigateAs(false, url)).toBe(`/login?returnUrl=${encodeURIComponent(url)}`);
       });
     }
+
+    it('sends the old attempt history path to its own screen', async () => {
+      expect(await navigateAs(false, '/challenges/attempts')).toBe(
+        `/login?returnUrl=${encodeURIComponent('/attempts')}`,
+      );
+    });
 
     it('lands on login for an unknown path', async () => {
       expect(await navigateAs(false, '/does-not-exist')).toBe('/login');
