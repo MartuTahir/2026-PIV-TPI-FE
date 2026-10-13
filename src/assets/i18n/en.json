@@ -3417,6 +3417,70 @@
           "reasonRequired": "Tell us why you change the total."
         },
         "setBudgetEmpty": "No course to edit"
+      },
+      "providers": {
+        "title": "Balance by provider",
+        "subtitle": "Financial status, accumulated consumption, and funds contributed to each AI provider.",
+        "includeNonAi": "Include courses without AI",
+        "emptyTitle": "No providers with consumption",
+        "emptyDescription": "No AI consumption or active balances were recorded in the system.",
+        "viewMode": "View mode",
+        "viewCards": "Cards",
+        "viewList": "Table",
+        "filtersAria": "Provider filters",
+        "columns": {
+          "provider": "Provider",
+          "funded": "Funded",
+          "consumed": "Consumed",
+          "remaining": "Remaining",
+          "consumedPct": "% Consumed",
+          "status": "Balance status",
+          "lastUpdate": "Last update",
+          "actions": "Actions"
+        },
+        "status": {
+          "declaredOnly": "Declared balance",
+          "live": "Live balance"
+        },
+        "cards": {
+          "funded": "Funded",
+          "consumed": "Consumed",
+          "remaining": "Remaining",
+          "consumedPct": "% Consumed",
+          "status": "Status",
+          "lastUpdate": "Last update"
+        },
+        "actions": {
+          "setFunds": "Set total balance",
+          "setFundsAria": "Set total balance for {{ provider }}"
+        }
+      },
+      "drawer": {
+        "title": "Set total balance — {{ provider }}",
+        "subtitle": "Modify the cumulative historical total contributed to this provider.",
+        "close": "Close",
+        "currentSummaryTitle": "Current provider summary",
+        "currentFunded": "Current funded total: {{ amount }}",
+        "currentConsumed": "Consumed to date: {{ amount }}",
+        "currentRemaining": "Remaining balance: {{ amount }}",
+        "amountLabel": "New total accumulated balance (USD)",
+        "amountHint": "Enter the cumulative historical total. This value does not add to the current balance, but sets the new total.",
+        "amountPlaceholder": "0.00",
+        "reasonLabel": "Reason for change",
+        "reasonHint": "Briefly describe the rationale for this adjustment (up to 500 characters).",
+        "reasonPlaceholder": "e.g. Credit top-up per invoice #1234...",
+        "cancel": "Cancel",
+        "submit": "Save total balance",
+        "submitting": "Saving...",
+        "retry": "Retry",
+        "successToast": "Total balance for {{ provider }} updated successfully.",
+        "errors": {
+          "amountRequired": "Total amount is required.",
+          "amountInvalid": "Amount must be a positive number with up to 4 decimals.",
+          "amountUnchanged": "The amount must be different from the current total balance.",
+          "reasonRequired": "Reason is required.",
+          "reasonTooLong": "Reason cannot exceed 500 characters."
+        }
       }
     },
     "backoffice": {

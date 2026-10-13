@@ -32,6 +32,7 @@ import { AiConsumptionSummaryComponent } from './slices/17-ai-consumption/pages/
 import { AiConsumptionTimeseriesPageComponent } from './slices/17-ai-consumption/pages/ai-consumption-timeseries-page/ai-consumption-timeseries-page.component';
 import { DomainDetailPageComponent } from './slices/17-ai-consumption/pages/domain-detail-page/domain-detail-page.component';
 import { DomainsRankingPageComponent } from './slices/17-ai-consumption/pages/domains-ranking-page/domains-ranking-page.component';
+import { ConsumptionProvidersPageComponent } from './slices/17-ai-consumption/pages/consumption-providers-page/consumption-providers-page.component';
 
 const BACKOFFICE_SHELL_ROUTE: Route | undefined = ADMIN_ROUTES.find(
   route => route.path === '' && Boolean(route.children),
@@ -61,13 +62,12 @@ const REAL_ROUTE_PATHS = [
   'ai-consumption',
   'ai-consumption/domains/:domain',
   'ai-consumption/domains',
+  'ai-consumption/providers',
   'ai-consumption/users',
 ];
 
 const PLACEHOLDER_ROUTES: readonly (readonly [string, string])[] = [
   ['llm/golden-set/cases', 'Casos del golden set'],
-  // 17-ai-consumption: the providers screen is the only one still a placeholder.
-  ['ai-consumption/providers', 'Saldo por proveedor'],
 ];
 
 const REDIRECT_ROUTES: readonly (readonly [string, string])[] = [
@@ -155,6 +155,7 @@ describe('ADMIN_ROUTES', () => {
     ['reports/teacher/:courseId', TeacherPanelPageComponent],
     ['ai-consumption/users', AiConsumptionUsersPageComponent],
     ['ai-consumption', AiConsumptionSummaryComponent],
+    ['ai-consumption/providers', ConsumptionProvidersPageComponent],
   ];
 
   for (const [path, screen] of SLICE_SCREENS) {

@@ -3417,6 +3417,70 @@
           "reasonRequired": "Contanos el motivo del cambio."
         },
         "setBudgetEmpty": "Sin curso para editar"
+      },
+      "providers": {
+        "title": "Saldo por proveedor",
+        "subtitle": "Estado financiero, consumo acumulado y fondos aportados a cada proveedor de IA.",
+        "includeNonAi": "Incluir cursos sin IA",
+        "emptyTitle": "No hay proveedores con consumo",
+        "emptyDescription": "No se registraron consumos de IA ni saldos activos en el sistema.",
+        "viewMode": "Modo de visualización",
+        "viewCards": "Tarjetas",
+        "viewList": "Tabla",
+        "filtersAria": "Filtros de proveedores",
+        "columns": {
+          "provider": "Proveedor",
+          "funded": "Aportado",
+          "consumed": "Consumido",
+          "remaining": "Restante",
+          "consumedPct": "% Consumido",
+          "status": "Estado del saldo",
+          "lastUpdate": "Última carga",
+          "actions": "Acciones"
+        },
+        "status": {
+          "declaredOnly": "Saldo declarado",
+          "live": "Saldo en vivo"
+        },
+        "cards": {
+          "funded": "Aportado",
+          "consumed": "Consumido",
+          "remaining": "Restante",
+          "consumedPct": "% Consumido",
+          "status": "Estado",
+          "lastUpdate": "Última carga"
+        },
+        "actions": {
+          "setFunds": "Fijar saldo total",
+          "setFundsAria": "Fijar saldo total de {{ provider }}"
+        }
+      },
+      "drawer": {
+        "title": "Fijar saldo total — {{ provider }}",
+        "subtitle": "Modificar el total histórico acumulado aportado a este proveedor.",
+        "close": "Cerrar",
+        "currentSummaryTitle": "Resumen actual del proveedor",
+        "currentFunded": "Total aportado actual: {{ amount }}",
+        "currentConsumed": "Consumido hasta el momento: {{ amount }}",
+        "currentRemaining": "Saldo restante: {{ amount }}",
+        "amountLabel": "Nuevo saldo total acumulado (USD)",
+        "amountHint": "Ingresá el importe total acumulado histórico. Este valor no se suma al actual, sino que define el nuevo total.",
+        "amountPlaceholder": "0.00",
+        "reasonLabel": "Motivo del cambio",
+        "reasonHint": "Describí brevemente la justificación del ajuste (hasta 500 caracteres).",
+        "reasonPlaceholder": "Ej. Carga de créditos según factura o comprobante #1234...",
+        "cancel": "Cancelar",
+        "submit": "Guardar saldo total",
+        "submitting": "Guardando...",
+        "retry": "Reintentar",
+        "successToast": "Saldo total de {{ provider }} actualizado con éxito.",
+        "errors": {
+          "amountRequired": "El importe total es obligatorio.",
+          "amountInvalid": "El importe debe ser un número positivo con hasta 4 decimales.",
+          "amountUnchanged": "El importe debe ser diferente al saldo total actual.",
+          "reasonRequired": "El motivo es obligatorio.",
+          "reasonTooLong": "El motivo no puede superar los 500 caracteres."
+        }
       }
     },
     "backoffice": {
