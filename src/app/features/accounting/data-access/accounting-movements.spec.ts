@@ -200,4 +200,20 @@ describe('customWindow', () => {
       to: new Date(2026, 9, 14).toISOString(),
     });
   });
+
+  it('takes "today" as the local day near midnight, whatever the UTC day already is', () => {
+    // 23:30 in Argentina is already the next day in UTC: the local day still decides.
+    const lateNight = new Date(2026, 9, 13, 23, 30);
+    const earlyMorning = new Date(2026, 9, 14, 0, 30);
+
+    expect(customWindow('2026-10-01', '2026-10-13', lateNight)).toEqual({
+      from: new Date(2026, 9, 1).toISOString(),
+      to: new Date(2026, 9, 14).toISOString(),
+    });
+    expect(customWindow('2026-10-01', '2026-10-14', lateNight)).toBe('future');
+    expect(customWindow('2026-10-01', '2026-10-14', earlyMorning)).toEqual({
+      from: new Date(2026, 9, 1).toISOString(),
+      to: new Date(2026, 9, 15).toISOString(),
+    });
+  });
 });
