@@ -306,20 +306,69 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
 
     component.openRules(node.id);
     fixture.detectChanges();
-    expect(document.body.textContent).toContain('Asistente de reglas');
+    expect(document.body.textContent).toContain(`Reglas de «${node.name}»`);
 
-    component.onRulesSave({ nodeId: node.id, mode: 'OR', prerequisiteNodeIds: [] });
+    component.onRulesSave(node.id, { mode: 'OR', prerequisiteIds: [] });
 
     expect(component.rulesNodeId()).toBeNull();
   });
 
-  it('renders node state badges and counts incoming prerequisites', () => {
-    const target = store().connections()[0]?.nodeDestinationId;
-    const { fixture } = firstNodeWhere(a => a.id === target);
+  it('names what each node requires, and says when one is open from the start', () => {
+    const connection = store().connections()[0];
+    const { fixture } = firstNodeWhere(a => a.id === connection?.nodeDestinationId);
+    const origin = store()
+      .sections()
+      .flatMap(s => s.activities)
+      .find(a => a.id === connection?.nodeOriginId);
 
     expect(text(fixture)).toContain('Disponible');
-    expect(fixture.componentInstance.prerequisiteCountFor(target)).toBeGreaterThan(0);
-    expect(text(fixture)).toContain('prerrequisito');
+    expect(
+      fixture.componentInstance.prerequisiteCountFor(connection.nodeDestinationId),
+    ).toBeGreaterThan(0);
+    expect(text(fixture)).toContain(`Requiere: ${origin?.name}`);
+    expect(text(fixture)).not.toContain('(AND)');
+  });
+
+  it('shows the rule of the unit and saves the units it requires', () => {
+    const sections = store().sections();
+    if (sections.length < 2) throw new Error('The seed course needs two units');
+    const [first, second] = sections;
+    const fixture = mount(second.name);
+    const component = fixture.componentInstance;
+
+    expect(text(fixture)).toContain('Unidad abierta desde el inicio');
+    expect(component.unitCandidates(second.id).map(c => c.id)).toEqual([first.id]);
+
+    component.openUnitRules();
+    fixture.detectChanges();
+    expect(document.body.textContent).toContain(`Reglas de la unidad «${second.name}»`);
+
+    component.onUnitRulesSave(second.id, { mode: 'AND', prerequisiteIds: [first.id] });
+    fixture.detectChanges();
+
+    expect(store().sectionById(second.id)?.prerequisiteSectionIds).toEqual([first.id]);
+    expect(component.unitRulesOpen()).toBe(false);
+    expect(text(fixture)).toContain(`Se abre al completar: ${first.name}`);
+  });
+
+  it('makes a new node require the last node of its unit', () => {
+    const { fixture, section } = unitWhere(s => s.activities.length > 0);
+    const component = fixture.componentInstance;
+    const previous = section.activities.at(-1);
+
+    component.addChallenge();
+    component.onSave({ title: 'Nodo encadenado', description: '', nodeType: 'theory' });
+    fixture.detectChanges();
+
+    const created = store().sectionById(section.id)?.activities.at(-1);
+    expect(created?.name).toBe('Nodo encadenado');
+    expect(
+      store()
+        .connections()
+        .filter(c => c.nodeDestinationId === created?.id)
+        .map(c => c.nodeOriginId),
+    ).toEqual([previous?.id]);
+    expect(text(fixture)).toContain(`Requiere: ${previous?.name}`);
   });
 
   it('saves lives policy and availability from the dialog, persisting a reload (T-41.3)', () => {

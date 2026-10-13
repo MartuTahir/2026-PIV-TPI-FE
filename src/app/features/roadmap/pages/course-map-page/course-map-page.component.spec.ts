@@ -169,7 +169,7 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     expect(component.hiddenCount(sectionId)).toBeGreaterThan(0);
   });
 
-  it('shows the unlock rules form for a selected node and redraws the edges on save', async () => {
+  it('opens the rules of a selected node in the shared editor and redraws the edges on save', async () => {
     const fixture = await create();
     const component = fixture.componentInstance;
     const root = fixture.nativeElement as HTMLElement;
@@ -178,9 +178,14 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
 
     component.select(target);
     fixture.detectChanges();
-    expect(root.querySelector('app-unlock-rules-form')).not.toBeNull();
+    const rulesButton = Array.from(
+      root.querySelectorAll<HTMLElement>('.side-actions generic-button'),
+    ).find(button => button.textContent?.includes('Reglas'));
+    rulesButton?.click();
+    fixture.detectChanges();
+    expect(root.querySelector('app-rules-wizard')).not.toBeNull();
 
-    component.saveRules(target, { mode: 'OR', prerequisiteNodeIds: [a, b] });
+    component.onRulesSave(target, { mode: 'OR', prerequisiteIds: [a, b] });
     fixture.detectChanges();
 
     const incoming = component.store
@@ -193,29 +198,26 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     expect(component.edges().length).toBe(
       component.nodes().length - 1 + component.store.connections().length,
     );
-    expect(component.savingRules()).toBe(false);
-    expect(component.rulesError()).toBeNull();
+    expect(component.rulesNodeId()).toBeNull();
   });
 
-  it('shows the cycle rejection in the form and keeps the edges', async () => {
+  it('keeps the rules editor open and the edges when the save closes a cycle', async () => {
     const fixture = await create();
     const component = fixture.componentInstance;
-    const root = fixture.nativeElement as HTMLElement;
     const ids = component.sections().flatMap(s => s.activities.map(a => a.id));
     const [a, b] = ids.slice(-2);
-    component.saveRules(b, { mode: 'AND', prerequisiteNodeIds: [a] });
+    component.onRulesSave(b, { mode: 'AND', prerequisiteIds: [a] });
     const before = component.store.connections();
 
-    component.select(a);
-    component.saveRules(a, { mode: 'AND', prerequisiteNodeIds: [b] });
+    component.openRules(a);
+    component.onRulesSave(a, { mode: 'AND', prerequisiteIds: [b] });
     fixture.detectChanges();
 
-    expect(component.rulesError()).toContain('ciclo');
+    expect(component.rulesNodeId()).toBe(a);
     expect(component.store.connections()).toEqual(before);
-    expect(root.querySelector('app-unlock-rules-form [role=alert]')).not.toBeNull();
   });
 
-  it('does not show the rules form for a section', async () => {
+  it('offers no rules for a section', async () => {
     const fixture = await create();
     const component = fixture.componentInstance;
     const root = fixture.nativeElement as HTMLElement;
@@ -223,7 +225,9 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     component.select(component.sections()[0]?.id ?? '');
     fixture.detectChanges();
 
-    expect(component.selectedActivity()).toBeNull();
-    expect(root.querySelector('app-unlock-rules-form')).toBeNull();
+    const labels = Array.from(root.querySelectorAll('.side-actions generic-button')).map(
+      button => button.textContent ?? '',
+    );
+    expect(labels.some(label => label.includes('Reglas'))).toBe(false);
   });
 });

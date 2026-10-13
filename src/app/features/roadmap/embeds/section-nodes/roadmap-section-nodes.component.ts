@@ -36,8 +36,15 @@ import type {
   LivesPolicy,
   NewActivity,
   NodeType,
+  PrerequisiteMode,
 } from '../../data-access/roadmap/roadmap.models';
-import { XP_BY_DIFFICULTY } from '../../data-access/roadmap/roadmap.models';
+import { prerequisiteModeOf, XP_BY_DIFFICULTY } from '../../data-access/roadmap/roadmap.models';
+import {
+  nodeRuleCandidates,
+  prerequisitesOf,
+  type RuleCandidate,
+  unitRuleCandidates,
+} from '../../domain/unlock-rules';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
 import {
@@ -55,8 +62,9 @@ import {
   type NodeWizardResult,
 } from '../../ui/node-creation-wizard/node-creation-wizard.component';
 import {
+  describeRule,
+  type RulesChoice,
   RulesWizardComponent,
-  type RulesWizardResult,
 } from '../../ui/rules-wizard/rules-wizard.component';
 import type { SectionResource } from './section-resource';
 
@@ -121,14 +129,28 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
     <section class="nodes" [attr.aria-label]="'roadmapNodes.aria' | t: { title: sectionTitle() }">
       @let un = unit();
       @if (un) {
-        <!-- The biome is the roadmap's own: only it changes, never the name or order of Courses. -->
-        <generic-select
-          class="biome-select"
-          [label]="'roadmapNodes.biome' | t"
-          [options]="biomeOptions()"
-          [value]="un.biome ?? defaultBiome"
-          (valueChange)="changeBiome($event)"
-        />
+        <div class="unit-head">
+          <!-- The biome is the roadmap's own: only it changes, never the name or order of Courses. -->
+          <generic-select
+            class="biome-select"
+            [label]="'roadmapNodes.biome' | t"
+            [options]="biomeOptions()"
+            [value]="un.biome ?? defaultBiome"
+            (valueChange)="changeBiome($event)"
+          />
+          <!-- Unit rules: the units to complete (all their mandatory nodes) before this one. -->
+          <div class="unit-rule">
+            <span class="unit-rule-text">{{ unitRuleText() }}</span>
+            <generic-button
+              variant="cyan"
+              size="sm"
+              [ariaLabel]="'roadmapNodes.unitRulesAria' | t: { name: un.name }"
+              (click)="openUnitRules()"
+            >
+              {{ 'roadmapNodes.unitRules' | t }}
+            </generic-button>
+          </div>
+        </div>
       }
 
       <h4>{{ 'roadmapNodes.heading' | t }}</h4>
@@ -276,11 +298,25 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
 
       @if (rulesNodeId(); as nodeId) {
         <app-rules-wizard
-          [sections]="store.sections()"
-          [connections]="store.connections()"
-          [initialNodeId]="nodeId"
+          kind="node"
+          [subject]="nodeNameOf(nodeId)"
+          [candidates]="nodeCandidates(nodeId)"
+          [selected]="savedPrerequisitesOf(nodeId)"
+          [mode]="savedModeOf(nodeId)"
           (cancelled)="closeRules()"
-          (completed)="onRulesSave($event)"
+          (completed)="onRulesSave(nodeId, $event)"
+        />
+      }
+
+      @if (unitRulesOpen() && unit(); as un) {
+        <app-rules-wizard
+          kind="unit"
+          [subject]="un.name"
+          [candidates]="unitCandidates(un.id)"
+          [selected]="un.prerequisiteSectionIds ?? []"
+          [mode]="un.prerequisiteMode ?? 'AND'"
+          (cancelled)="unitRulesOpen.set(false)"
+          (completed)="onUnitRulesSave(un.id, $event)"
         />
       }
     </ng-template>
@@ -297,10 +333,26 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
       color: var(--tpi-text);
       font-size: 0.9rem;
     }
+    .unit-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 0.75rem 1.25rem;
+      margin-bottom: 0.75rem;
+    }
     .biome-select {
       display: block;
-      max-width: 16rem;
-      margin-bottom: 0.75rem;
+      flex: 0 1 16rem;
+    }
+    .unit-rule {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .unit-rule-text {
+      color: var(--tpi-text-secondary);
+      font-size: 0.8125rem;
     }
     .nodes-hint {
       margin: 0 0 0.6rem;
@@ -482,7 +534,8 @@ export class RoadmapSectionNodesComponent {
 
   /** Whether the node dialog, the assistant or the rules are open. */
   readonly dialogOpen = computed(
-    () => !!this.editing() || !!this.wizardSectionId() || !!this.rulesNodeId(),
+    () =>
+      !!this.editing() || !!this.wizardSectionId() || !!this.rulesNodeId() || this.unitRulesOpen(),
   );
 
   private readonly dialogs = viewChild.required<TemplateRef<unknown>>('dialogs');
@@ -565,15 +618,8 @@ export class RoadmapSectionNodesComponent {
         }),
       );
     }
-    const prerequisites = this.prerequisiteCountFor(node.id);
-    if (prerequisites > 0) {
-      parts.push(
-        this.i18n.t(prerequisites === 1 ? 'courseBuilder.prereqOne' : 'courseBuilder.prereqMany', {
-          n: prerequisites,
-          mode: node.prerequisiteMode ?? 'AND',
-        }),
-      );
-    }
+    const rule = describeRule(this.prerequisiteNamesOf(node.id), prerequisiteModeOf(node));
+    parts.push(this.i18n.t(rule.key, rule.params));
     parts.push(
       this.i18n.t(
         node.available === false ? 'courseBuilder.unavailable' : 'courseBuilder.available',
@@ -597,6 +643,16 @@ export class RoadmapSectionNodesComponent {
 
   prerequisiteCountFor(nodeId: string): number {
     return this.store.connections().filter(c => c.nodeDestinationId === nodeId).length;
+  }
+
+  /** Names of what a node requires, in course order, for its «Requiere: …» line. */
+  private prerequisiteNamesOf(nodeId: string): string[] {
+    const required = new Set(prerequisitesOf(this.store.connections(), nodeId));
+    return this.store
+      .sections()
+      .flatMap(section => section.activities)
+      .filter(activity => required.has(activity.id))
+      .map(activity => activity.name);
   }
 
   /** Edits the node of the row; a resource without node opens the dialog of its new reading node. */
@@ -632,7 +688,7 @@ export class RoadmapSectionNodesComponent {
       return;
     }
     const resource = row.resource;
-    this.store.addActivity(unit.id, readingNodeOf(resource), () => {
+    this.store.addActivityAfterPrevious(unit.id, readingNodeOf(resource), () => {
       const created = this.store
         .sectionById(unit.id)
         ?.activities.find(node => readsResource(node, resource));
@@ -735,7 +791,7 @@ export class RoadmapSectionNodesComponent {
 
   /** Saves the assistant node; only closes once the store confirms. */
   onWizardSave(result: NodeWizardResult): void {
-    this.store.addActivity(result.sectionId, result.node, () => this.closeWizard());
+    this.store.addActivityAfterPrevious(result.sectionId, result.node, () => this.closeWizard());
   }
 
   /** Opens the rules assistant with the node preselected. */
@@ -748,10 +804,68 @@ export class RoadmapSectionNodesComponent {
     this.rulesNodeId.set(null);
   }
 
-  /** Saves the rules; on error the assistant stays open with the choice. */
-  onRulesSave(result: RulesWizardResult): void {
-    this.store.updateRules(result.nodeId, result.mode, result.prerequisiteNodeIds, () =>
-      this.closeRules(),
+  /** Saves the rules of a node; on error the editor stays open with the choice. */
+  onRulesSave(nodeId: string, choice: RulesChoice): void {
+    this.store.updateRules(nodeId, choice.mode, choice.prerequisiteIds, () => this.closeRules());
+  }
+
+  /** Name of a node of the roadmap, for the title of its rules. */
+  nodeNameOf(nodeId: string): string {
+    return (
+      this.store
+        .sections()
+        .flatMap(section => section.activities)
+        .find(node => node.id === nodeId)?.name ?? ''
+    );
+  }
+
+  /** What the rule of a node can require: the nodes above it in its unit. */
+  nodeCandidates(nodeId: string): RuleCandidate[] {
+    return nodeRuleCandidates(this.store.sections(), this.store.connections(), nodeId);
+  }
+
+  savedPrerequisitesOf(nodeId: string): string[] {
+    return prerequisitesOf(this.store.connections(), nodeId);
+  }
+
+  savedModeOf(nodeId: string): PrerequisiteMode {
+    const node = this.store
+      .sections()
+      .flatMap(section => section.activities)
+      .find(candidate => candidate.id === nodeId);
+    return node ? prerequisiteModeOf(node) : 'AND';
+  }
+
+  /** Whether the rules of the unit are open. */
+  readonly unitRulesOpen = signal(false);
+
+  /** The rule of the unit in words: open, or which units it waits for. */
+  readonly unitRuleText = computed(() => {
+    this.i18n.lang();
+    const unit = this.unit();
+    if (!unit) return '';
+    const required = new Set(unit.prerequisiteSectionIds ?? []);
+    const names = this.store
+      .sections()
+      .filter(section => required.has(section.id))
+      .map(section => section.name);
+    const rule = describeRule(names, unit.prerequisiteMode ?? 'AND', 'unit');
+    return this.i18n.t(rule.key, rule.params);
+  });
+
+  openUnitRules(): void {
+    this.unitRulesOpen.set(true);
+  }
+
+  /** What the rule of a unit can require: the units before it in the course. */
+  unitCandidates(sectionId: string): RuleCandidate[] {
+    return unitRuleCandidates(this.store.sections(), sectionId);
+  }
+
+  /** Saves the rules of the unit; on error the editor stays open with the choice. */
+  onUnitRulesSave(sectionId: string, choice: RulesChoice): void {
+    this.store.updateSectionRules(sectionId, choice.mode, choice.prerequisiteIds, () =>
+      this.unitRulesOpen.set(false),
     );
   }
 
@@ -762,7 +876,7 @@ export class RoadmapSectionNodesComponent {
     const close = (): void => this.cancelEditing();
     if (e.isNew) {
       if (!r.title.trim()) return;
-      this.store.addActivity(e.sectionId, newNodeFromEditor(r), close);
+      this.store.addActivityAfterPrevious(e.sectionId, newNodeFromEditor(r), close);
     } else if (e.nodeId) {
       const nodeId: string = e.nodeId;
       const current = this.store.sectionById(e.sectionId)?.activities.find(a => a.id === nodeId);

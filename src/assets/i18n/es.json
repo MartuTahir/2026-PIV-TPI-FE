@@ -6655,7 +6655,9 @@
       "milestone": "📍 «{{ name }}» es el hito de la unidad: no tiene un lugar en el mapa.",
       "noPlace": "📍 «{{ name }}» no tiene un lugar en este mapa.",
       "thatNode": "Ese nodo"
-    }
+    },
+    "unitLockedTitle": "Esta unidad todavía está bloqueada",
+    "backToArchipelago": "Volver al archipiélago"
   },
   "npcDialogue": {
     "talkWith": "Charla con {{ name }}",
@@ -6712,7 +6714,8 @@
       "node_unavailable": "Este nodo no está disponible",
       "course_archived": "El curso está archivado",
       "not_enrolled": "No estás inscripto en este curso",
-      "unknown": "No disponible por ahora"
+      "unknown": "No disponible por ahora",
+      "unit_prerequisite_pending": "Te falta completar una unidad anterior"
     },
     "material": {
       "FILE": "Archivo",
@@ -6853,8 +6856,6 @@
     "notFound": "Asignatura no encontrada",
     "toList": "Volver al listado",
     "untitled": "(sin título)",
-    "rulesForbidden": "No sos profesor de este curso: no podés cambiar sus reglas.",
-    "rulesFailed": "No se pudieron guardar las reglas. Intentá de nuevo.",
     "newNode": "Nuevo nodo",
     "editNode": "Editar nodo",
     "unitInCourses": "Las unidades se gestionan en Materias: desde acá solo se editan sus nodos."
@@ -6924,8 +6925,6 @@
     "optional": "Opcional",
     "material": "Material: {{ label }}",
     "xp": "{{ label }} · {{ xp }} XP",
-    "prereqOne": "🔗 {{ n }} prerrequisito ({{ mode }})",
-    "prereqMany": "🔗 {{ n }} prerrequisitos ({{ mode }})",
     "link": "↗ enlace",
     "moveUp": "Subir nodo",
     "moveDown": "Bajar nodo",
@@ -6951,7 +6950,9 @@
     "removePendingAria": "{{ name }} todavía no es un nodo: no hay nada que quitar",
     "noNodeYet": "Lectura sin configurar",
     "newChallengeHeading": "Nuevo desafío",
-    "biome": "Bioma de la unidad"
+    "biome": "Bioma de la unidad",
+    "unitRules": "🔒 Reglas de la unidad",
+    "unitRulesAria": "Reglas de la unidad {{ name }}"
   },
   "islandCard": {
     "complete": "✅ Completada",
@@ -6963,7 +6964,9 @@
     "enterTitle": "Entrar a los desafíos de esta isla [Enter]",
     "docking": "⛵ ATRACANDO EN EL PUERTO...",
     "hoverCta": "⛵ Clic para navegar y atracar",
-    "towers": "{{ n }} {{ word }}"
+    "towers": "{{ n }} {{ word }}",
+    "locked": "🔒 Bloqueada",
+    "lockedTitle": "Completá las unidades requisito para entrar"
   },
   "worldsPage": {
     "back": "← Mis cursos",
@@ -6990,6 +6993,11 @@
       "cemetery": "Cementerio",
       "pirate": "Isla pirata",
       "meadow": "Pradera"
+    },
+    "unitLocked": {
+      "one": "Para entrar completá la unidad: {{ name }}",
+      "all": "Para entrar completá las unidades: {{ names }}",
+      "any": "Para entrar completá alguna de estas unidades: {{ names }}"
     }
   },
   "roadmapStore": {
@@ -7035,73 +7043,52 @@
     "courseAdded": "Curso creado ✓",
     "courseAddFailed": "No se pudo crear el curso",
     "courseRemoved": "Curso eliminado ✓",
-    "courseRemoveFailed": "No se pudo eliminar el curso"
+    "courseRemoveFailed": "No se pudo eliminar el curso",
+    "nodeAddedUnchained": "Nodo agregado, pero no se pudo hacer que requiera al anterior: configurá sus reglas.",
+    "unitRulesSaved": "Reglas de la unidad guardadas",
+    "unitRulesFailed": "No se pudieron guardar las reglas de la unidad"
   },
   "rulesWizard": {
-    "title": "🔗 Asistente de reglas",
-    "subtitle": "Modo y prerrequisitos del nodo antes de guardar",
+    "modeQuestion": "¿Tienen que ser todos o alcanza con uno?",
+    "modeAll": "Todos los marcados",
+    "modeAny": "Cualquiera de los marcados",
+    "cancel": "Cancelar",
+    "save": "✓ Guardar reglas",
     "step": {
-      "node": "1. Nodo",
+      "prerequisites": "1. Prerrequisitos",
       "mode": "2. Modo",
-      "prerequisites": "3. Prerrequisitos",
-      "review": "4. Revisión"
+      "modeSkipped": "2. Modo (no aplica)",
+      "review": "3. Revisión"
     },
-    "mode": {
-      "AND": "Todas",
-      "OR": "Alguna"
-    },
-    "modeDesc": {
-      "AND": "El alumno debe superar todos los prerrequisitos.",
-      "OR": "Alcanza con superar alguno de los prerrequisitos."
-    },
-    "nodeQuestion": "¿Qué nodo exige los prerrequisitos?",
-    "noNodesTitle": "Sin nodos",
-    "noNodesBody": "Creá primero un nodo en el constructor; el asistente lo va a listar acá.",
-    "node": "Nodo",
-    "nodePlaceholder": "Elegí el nodo…",
-    "nextMode": "Siguiente: modo →",
-    "modeQuestion": "¿Cómo se combinan?",
-    "modeLabel": "Modo",
-    "warnTitle": "Ojo",
-    "warnBody": "Con un solo prerrequisito, «Alguna» funciona igual que «Todas».",
-    "backNode": "← Nodo",
-    "nextPrereq": "Siguiente: prerrequisitos →",
-    "prereqQuestion": "¿Qué hay que superar antes?",
-    "closesCycle": "⛔ Cierra un ciclo con «{{ name }}».",
-    "noCandidatesTitle": "Sin candidatos",
-    "noCandidatesBody": "No hay otros nodos en el curso para pedir como prerrequisito.",
-    "firstNodeTitle": "Primera vía de entrada",
-    "firstNodeBody": "Es el primer nodo del roadmap: pedirle prerrequisitos deja al alumno sin entrada.",
-    "otherUnitTitle": "Depende de otra unidad",
-    "otherUnitBody": "Un nodo de la primera unidad que depende de otra unidad complica el arranque.",
-    "backMode": "← Modo",
-    "nextReview": "Siguiente: revisión →",
+    "next": "Siguiente →",
+    "back": "← Volver",
+    "close": "Cerrar",
     "reviewTitle": "Revisá antes de guardar",
-    "reviewNode": "Nodo",
-    "reviewMode": "Modo",
-    "reviewPrereq": "Prerrequisitos",
-    "none": "Ninguno: queda abierto a todos.",
-    "backPrereq": "← Prerrequisitos",
-    "save": "✓ Guardar reglas"
-  },
-  "unlockRules": {
-    "title": "🔓 Reglas de desbloqueo",
-    "hint": "Elegí qué nodos tiene que superar el alumno antes de poder entrar a este.",
-    "howMany": "¿Cuántos prerrequisitos hacen falta?",
-    "allName": "Todas",
-    "allDesc": "(AND): tiene que superar todos los nodos marcados.",
-    "anyName": "Alguna",
-    "anyDesc": "(OR): alcanza con superar uno de los nodos marcados.",
-    "prerequisites": "Prerrequisitos",
-    "closesCycle": "(no se puede: cerraría un ciclo)",
-    "noOthers": "No hay otros nodos en este curso.",
-    "none": "ℹ️ Sin prerrequisitos: el nodo queda disponible sin condiciones.",
-    "saving": "Guardando…",
-    "save": "Guardar reglas",
-    "discard": "Descartar cambios",
-    "firstNode": "Es el primer nodo del roadmap: normalmente no lleva prerrequisitos, porque es por donde empieza el alumno.",
-    "firstUnit": "La primera unidad no debería depender de otras unidades: es por donde empieza el alumno.",
-    "single": "Con un solo prerrequisito, \"Todas\" y \"Alguna\" funcionan igual."
+    "reviewRule": "Regla",
+    "node": {
+      "titleFor": "🔗 Reglas de «{{ name }}»",
+      "subtitle": "Qué nodos de esta unidad tiene que completar el alumno antes de entrar a este.",
+      "question": "¿Qué nodos de la unidad tiene que completar antes?",
+      "firstTitle": "Es el primer nodo de la unidad",
+      "firstBody": "No tiene nodos antes en su unidad: se abre en cuanto el alumno puede entrar a la unidad.",
+      "reviewSubject": "Nodo",
+      "open": "Abierto al entrar a la unidad",
+      "requiresOne": "Requiere: {{ name }}",
+      "requiresAll": "Requiere: {{ names }} (todos)",
+      "requiresAny": "Requiere: {{ names }} (cualquiera)"
+    },
+    "unit": {
+      "titleFor": "🔒 Reglas de la unidad «{{ name }}»",
+      "subtitle": "Qué unidades tiene que completar el alumno (todos sus nodos obligatorios) antes de entrar a esta.",
+      "question": "¿Qué unidades tiene que completar antes?",
+      "firstTitle": "Es la primera unidad",
+      "firstBody": "No hay unidades antes: se abre desde el inicio del curso.",
+      "reviewSubject": "Unidad",
+      "open": "Unidad abierta desde el inicio",
+      "requiresOne": "Se abre al completar: {{ name }}",
+      "requiresAll": "Se abre al completar: {{ names }} (todas)",
+      "requiresAny": "Se abre al completar: {{ names }} (cualquiera)"
+    }
   },
   "inventoryRm": {
     "status": {
@@ -7190,7 +7177,8 @@
     "group_restricted": "Tu comisión todavía no puede entrar a este desafío",
     "unknown": "No disponible por ahora",
     "openFailed": "⚠️ No se pudo abrir el intento. Intentá nuevamente.",
-    "blocked": "🔒 {{ reason }}"
+    "blocked": "🔒 {{ reason }}",
+    "unit_prerequisite_pending": "Te falta completar una unidad anterior"
   },
   "avatarEditor": {
     "toMap": "Al mapa",

@@ -83,6 +83,7 @@ export const ICON_KEY_LABEL: Record<IconKey, string> = {
 /** Why a locked node cannot be entered, as the student reads it (HU-14); dictionary keys, the copy lives in the dictionaries. */
 export const NODE_BLOCK_REASON_LABEL: Record<NodeBlockReason, string> = {
   prerequisite_pending: 'roadmapLabels.blockReason.prerequisite_pending',
+  unit_prerequisite_pending: 'roadmapLabels.blockReason.unit_prerequisite_pending',
   content_not_read: 'roadmapLabels.blockReason.content_not_read',
   no_lives: 'roadmapLabels.blockReason.no_lives',
   node_unavailable: 'roadmapLabels.blockReason.node_unavailable',

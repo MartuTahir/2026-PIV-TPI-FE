@@ -476,6 +476,45 @@ export class RoadmapStore {
     });
   }
 
+  /**
+   * Adds a node at the end of its unit, requiring the node that was last until now: nodes unlock
+   * in the order of the unit unless the teacher sets other rules. The first node of a unit
+   * requires nothing. If the rule cannot be saved the node stays (it is shown and the form
+   * closes) and the teacher is told, so saving again does not duplicate it.
+   */
+  addActivityAfterPrevious(sectionId: string, dto: NewActivity, onOk: () => void = noop): void {
+    const previous = this.sectionById(sectionId)?.activities.at(-1);
+    this.port
+      .addActivity(this.courseCohortId(), sectionId, dto)
+      .pipe(
+        switchMap(created =>
+          previous
+            ? this.port.updateRules(this.courseCohortId(), created.id, 'AND', [previous.id]).pipe(
+                map(() => true),
+                catchError(() => of(false)),
+              )
+            : of(true),
+        ),
+      )
+      .subscribe({
+        next: chained => {
+          this.reload();
+          if (chained) this.feedback.ok(this.i18n.t('roadmapStore.nodeAdded'));
+          else this.feedback.error(this.i18n.t('roadmapStore.nodeAddedUnchained'));
+          onOk();
+        },
+        error: err => {
+          if (isContentLinkFailure(err)) {
+            this.reload();
+            this.feedback.error(this.i18n.t('roadmapStore.linkFailedOnCreate'));
+            onOk();
+            return;
+          }
+          this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeAddFailed')));
+        },
+      });
+  }
+
   editActivity(
     sectionId: string,
     activityId: string,
@@ -589,6 +628,32 @@ export class RoadmapStore {
         onError(err);
       },
     });
+  }
+
+  /**
+   * Replaces the rules of a unit: the units the student has to complete (every mandatory node
+   * passed) before entering it. Reloads the roadmap on success; on error the editor stays open.
+   */
+  updateSectionRules(
+    sectionId: string,
+    mode: PrerequisiteMode,
+    prerequisiteSectionIds: string[],
+    onOk: () => void = noop,
+    onError: (err: unknown) => void = noop,
+  ): void {
+    this.port
+      .updateSectionRules(this.courseCohortId(), sectionId, mode, prerequisiteSectionIds)
+      .subscribe({
+        next: () => {
+          this.reload();
+          this.feedback.ok(this.i18n.t('roadmapStore.unitRulesSaved'));
+          onOk();
+        },
+        error: err => {
+          this.feedback.error(this.message(err, this.i18n.t('roadmapStore.unitRulesFailed')));
+          onError(err);
+        },
+      });
   }
 
   /**

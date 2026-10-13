@@ -35,6 +35,7 @@ import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { ThemeService } from '../../data-access/theme/theme.service';
 import { isMaterialUrlExpired, openableUrlOf } from '../../domain/material-access';
 import { worldSectionOf } from '../../domain/world-gen/from-nodes';
+import { unitLockMessage, unitLockOf } from '../../domain/unlock-rules';
 import {
   ATTACHMENT_EMOJI,
   genSectionWorld,
@@ -437,6 +438,17 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     return section ? unitNodeEntriesOf(section, this.store.progress(), this.unitNodes()) : [];
   });
   protected readonly unitLocked = computed(() => isUnitLocked(this.unitNodes()));
+  /**
+   * Set when the unit waits for others (its rules): the biome is not shown, only which units to
+   * complete. Reaching it by URL ends here too, not only from the archipelago.
+   */
+  protected readonly unitRulesLock = computed(() => {
+    this.i18n.lang();
+    const lock = unitLockOf(this.store.sections(), this.store.progress(), this.activeUnitId());
+    if (!lock) return null;
+    const message = unitLockMessage(lock);
+    return this.i18n.t(message.key, message.params);
+  });
   protected readonly readingSummary = computed(() => readingSummaryOf(this.unitNodes()));
 
   protected readonly readingProgress = rxResource({
