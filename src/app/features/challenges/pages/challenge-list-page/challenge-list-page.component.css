@@ -38,8 +38,27 @@
 }
 
 .filter-search {
-  flex: 1 1 100%;
+  flex: 1 1 18rem;
   min-width: 0;
+}
+
+.filters-trigger {
+  flex: 0 0 auto;
+}
+
+.filters-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem 1rem;
+  padding: 1rem;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+  background: var(--tpi-surface);
+}
+
+.filters-panel[hidden] {
+  display: none;
 }
 
 .filter-select {
@@ -58,6 +77,7 @@
 }
 
 .page-hint {
+  flex-basis: 100%;
   margin: 0;
   font-size: 0.8125rem;
   color: var(--tpi-text-secondary);

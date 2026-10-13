@@ -132,15 +132,24 @@ describe('ChallengeListPageComponent', () => {
     page = TestBed.runInInjectionContext(() => new ChallengeListPageComponent());
   });
 
-  it('shows filters inline and offers a reset with the active count', async () => {
+  it('opens filters from a labelled button and shows the active count', async () => {
     const fixture = TestBed.createComponent(ChallengeListPageComponent);
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
+    const trigger = element.querySelector<HTMLButtonElement>('.filters-trigger')!;
+    const panel = element.querySelector<HTMLElement>('.filters-panel')!;
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(panel.hidden).toBe(true);
     expect(element.querySelector('.reset-filters')).toBeNull();
 
+    trigger.click();
+    await fixture.whenStable();
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    expect(panel.hidden).toBe(false);
     element.querySelector<HTMLInputElement>('generic-checkbox input')!.click();
     await fixture.whenStable();
     expect(fixture.componentInstance.activeFilters().mandatoryOnly).toBe(true);
+    expect(trigger.textContent).toContain('(1)');
     expect(element.querySelector('.reset-filters')?.textContent).toContain('(1)');
   });
 
@@ -179,7 +188,7 @@ describe('ChallengeListPageComponent', () => {
     expect(readFilters().status).toBe('ARCHIVED');
     expect(readFilters().page).toBe(0);
     expect(page.paginationInfo().totalElements).toBe(12);
-    expect(page.statusOptions().map(option => option.value)).toEqual([
+    expect(page.statusOptions().map(option => option.id)).toEqual([
       'ALL',
       'DRAFT',
       'PUBLISHED',

@@ -15,6 +15,7 @@ import { Observable, finalize } from 'rxjs';
 import {
   GenericCallout,
   GenericButton,
+  GenericButtonStyle,
   GenericEmptyState,
   GenericPagination,
   GenericSearchField,
@@ -22,8 +23,8 @@ import {
   GenericSelectOption,
   GenericSkeleton,
   GenericCheckbox,
-  GenericSegmented,
-  GenericSegmentedOption,
+  GenericTabs,
+  GenericTabItem,
   GenericTitle,
   GenericViewToggle,
   ViewMode,
@@ -60,12 +61,13 @@ export const CATALOG_VIEW_KEY = 'tpi.view.challenges.catalog';
     GenericEmptyState,
     GenericCallout,
     GenericButton,
+    GenericButtonStyle,
     GenericSkeleton,
     TeacherCatalogTableComponent,
     ChallengeSidePanelComponent,
     ChallengeDeleteModalComponent,
     GenericTitle,
-    GenericSegmented,
+    GenericTabs,
     GenericSearchField,
     GenericSelect,
     GenericPagination,
@@ -107,6 +109,8 @@ export class ChallengeListPageComponent {
     size: CATALOG_PAGE_SIZE,
   });
   readonly material = signal('ALL');
+  readonly filtersOpen = signal(false);
+  readonly filtersPanelId = 'challenge-catalog-filters';
   /** Cards or list presentation of the same challenges; switching keeps filters and page. */
   readonly viewMode = signal<ViewMode>(readCatalogViewMode());
   /** Id of the details region disclosed by the row triggers (`aria-controls` target). */
@@ -191,13 +195,13 @@ export class ChallengeListPageComponent {
     });
   }
 
-  readonly statusOptions = computed<GenericSegmentedOption[]>(() => {
+  readonly statusOptions = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
     return [
-      { value: 'ALL', label: this.i18n.t('teacherCatalog.all') },
-      { value: 'DRAFT', label: this.i18n.t('teacherCatalog.drafts') },
-      { value: 'PUBLISHED', label: this.i18n.t('teacherCatalog.published') },
-      { value: 'ARCHIVED', label: this.i18n.t('teacherCatalog.archived') },
+      { id: 'ALL', label: this.i18n.t('teacherCatalog.all') },
+      { id: 'DRAFT', label: this.i18n.t('teacherCatalog.drafts') },
+      { id: 'PUBLISHED', label: this.i18n.t('teacherCatalog.published') },
+      { id: 'ARCHIVED', label: this.i18n.t('teacherCatalog.archived') },
     ];
   });
 
