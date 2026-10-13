@@ -188,19 +188,28 @@
     },
     "summary": {
       "ariaLabel": "Resumen de evidencia",
+      "eyebrow": "Evidencia del intento",
+      "title": "Evidencia de la sesión",
+      "attempt": "Intento",
       "anchors": {
         "title": "Anclajes por día",
         "empty": "Este intento todavía no tiene anclajes diarios publicados."
       },
       "sessions": {
         "title": "Sesiones",
-        "empty": "Este intento no tiene sesiones de evaluación."
+        "empty": "Este intento no tiene sesiones de evaluación.",
+        "state": "Estado",
+        "started": "Inicio",
+        "ended": "Fin"
       },
       "chain": {
         "title": "Estado de la cadena"
       },
       "confidence": {
-        "title": "Conteo por confianza"
+        "title": "Conteo por confianza",
+        "empty": "Todavía no hay hechos para mostrar.",
+        "barLabel": "Distribución por confianza: {{ attested }} comprobados por el servidor, {{ corroborated }} coincidentes y {{ clientReported }} declarados por el equipo.",
+        "hint": "Tocá una para filtrar los eventos."
       },
       "flags": {
         "title": "Señales"
@@ -234,6 +243,8 @@
         "description": "Este intento no tiene señales para revisar."
       },
       "viewEvidence": "Ver evidencia de {{ label }}",
+      "goToEvent": "Ir al evento",
+      "goToSession": "Toda la sesión",
       "labels": {
         "chainBreak": "La cadena de eventos no cierra entre dos hechos presentes.",
         "unexplainedGap": "Hay un tramo de la historia sin explicación registrada.",
@@ -261,6 +272,15 @@
       }
     },
     "timeline": {
+      "title": "Línea de tiempo",
+      "overviewTitle": "Cronología",
+      "eventsTitle": "Eventos",
+      "overviewLabel": "Cronología horizontal de eventos",
+      "overviewEmpty": "Todavía no hay eventos para ubicar en la cronología.",
+      "sessionBand": "Sesión - {{ id }}",
+      "gapBreak": "Corte",
+      "gapUnexplained": "Sin explicación",
+      "gapUnexplainedShort": "Hueco",
       "filters": {
         "type": "Tipo",
         "allTypes": "Todos",
@@ -295,6 +315,7 @@
       "titleAvailable": "Ver detalle",
       "titleErased": "El contenido de este hecho fue retirado; podés ver el aviso",
       "titleUnavailable": "El contenido de este hecho no está disponible",
+      "close": "Cerrar",
       "action": "Ver detalle",
       "drawer": {
         "title": "Hecho: {{ type }} · {{ timestamp }}",

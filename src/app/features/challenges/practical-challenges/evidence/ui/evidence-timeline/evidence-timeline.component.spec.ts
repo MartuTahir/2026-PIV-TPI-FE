@@ -87,6 +87,20 @@ describe('EvidenceTimelineComponent', () => {
     expect(component.timestamp(serverTs)).not.toContain('T00:05:00Z');
   });
 
+  it('orders loaded events by server time and places them on the horizontal overview', () => {
+    render([
+      item({ eventId: 'later', serverTs: '2026-01-01T00:20:00Z' }),
+      item({ eventId: 'earlier', serverTs: '2026-01-01T00:05:00Z' }),
+    ]);
+
+    expect(component.rows()).toEqual([
+      { kind: 'item', item: item({ eventId: 'earlier', serverTs: '2026-01-01T00:05:00Z' }) },
+      { kind: 'item', item: item({ eventId: 'later', serverTs: '2026-01-01T00:20:00Z' }) },
+    ]);
+    expect(component.eventDots().map(dot => dot.key)).toEqual(['earlier', 'later']);
+    expect(component.eventDots().map(dot => dot.position)).toEqual([0, 100]);
+  });
+
   it('reports the loaded count and the complete-history state', () => {
     render([item()]);
     fixture.componentRef.setInput('hasMore', false);
@@ -321,5 +335,72 @@ describe('EvidenceTimelineComponent', () => {
     expect(
       component.detailActionState(item({ payloadAvailable: false, payloadErased: false })),
     ).toBe('unavailable');
+  });
+
+  it('opens the detail of the clicked row, and follows the last row clicked', () => {
+    const first = item({ eventId: 'evt-a', payloadAvailable: true });
+    const second = item({ eventId: 'evt-b', payloadAvailable: true });
+    render([first, second]);
+    const emitted: TimelineItem[] = [];
+    component.detailRequested.subscribe(value => emitted.push(value));
+
+    component.selectRow(0, first);
+    component.selectRow(1, second);
+
+    // The detail follows the last click instead of staying pinned to the first.
+    expect(emitted.map(value => value.eventId)).toEqual(['evt-a', 'evt-b']);
+  });
+
+  it('marks the clicked row on the chart', () => {
+    render([item({ eventId: 'evt-a' }), item({ eventId: 'evt-b' })]);
+
+    component.selectRow(1, item({ eventId: 'evt-b' }));
+
+    expect(component.selectedTimelineRow()).toBe(1);
+  });
+
+  it('never opens a detail for a row whose payload cannot be read', () => {
+    const unavailable = item({ payloadAvailable: false, payloadErased: false });
+    render([unavailable]);
+    const emitted: TimelineItem[] = [];
+    component.detailRequested.subscribe(value => emitted.push(value));
+
+    component.selectRow(0, unavailable);
+
+    // The chart still marks the row; only the read is skipped.
+    expect(component.selectedTimelineRow()).toBe(0);
+    expect(emitted).toEqual([]);
+  });
+
+  it('marks a gap row without opening any detail', () => {
+    render([item({ eventId: 'evt-a' })]);
+    const emitted: TimelineItem[] = [];
+    component.detailRequested.subscribe(value => emitted.push(value));
+
+    component.selectRow(1);
+
+    expect(component.selectedTimelineRow()).toBe(1);
+    expect(emitted).toEqual([]);
+  });
+
+  it('reports a row picked in the list, so the signal mark can be dropped', () => {
+    render([item({ eventId: 'evt-a' })]);
+    let selected = 0;
+    component.rowSelected.subscribe(() => (selected += 1));
+
+    component.selectRow(0, item({ eventId: 'evt-a' }));
+
+    expect(selected).toBe(1);
+  });
+
+  it('reports a dot picked on the chart, so the signal mark can be dropped', () => {
+    render([item({ eventId: 'evt-a' })]);
+    let selected = 0;
+    component.rowSelected.subscribe(() => (selected += 1));
+
+    component.scrollToRow(0);
+
+    // Picking a dot is the professor navigating on their own: the mark must go.
+    expect(selected).toBe(1);
   });
 });

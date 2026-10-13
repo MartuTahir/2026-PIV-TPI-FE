@@ -10,7 +10,13 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericCard,
+  GenericEmptyState,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import {
@@ -29,14 +35,14 @@ import {
   evidenceErrorStatus,
   resolveEvidencePanelState,
 } from '../../evidence-panel.state';
-import { EvidenceEventDetailComponent } from '../../ui/evidence-event-detail/evidence-event-detail.component';
+
 import { EvidenceSummaryHeaderComponent } from '../../ui/evidence-summary-header/evidence-summary-header.component';
 import { EvidenceTimelineComponent } from '../../ui/evidence-timeline/evidence-timeline.component';
 
 /**
  * The teacher evidence panel container (DSH-001, DSH-007). It resolves the panel
  * state from the summary read, offers a retry on transient failures, hosts the
- * summary header and the timeline, and opens the detail drawer of one fact
+ * summary header and the timeline, and opens the inline detail of one fact
  * (#6437) with its lazy payload read.
  */
 @Component({
@@ -44,10 +50,10 @@ import { EvidenceTimelineComponent } from '../../ui/evidence-timeline/evidence-t
   imports: [
     GenericButton,
     GenericCallout,
+    GenericCard,
     GenericEmptyState,
     GenericSpinner,
     TPipe,
-    EvidenceEventDetailComponent,
     EvidenceSummaryHeaderComponent,
     EvidenceTimelineComponent,
   ],
@@ -90,34 +96,61 @@ import { EvidenceTimelineComponent } from '../../ui/evidence-timeline/evidence-t
         />
       }
       @case ('ready') {
-        @if (summary(); as data) {
-          <app-evidence-summary-header [summary]="data" (flagClicked)="onFlagClicked($event)" />
-        }
-        <app-evidence-timeline
-          [items]="items()"
-          [gaps]="summary()?.gaps ?? []"
-          [typeFilter]="typeFilter()"
-          [confidenceFilter]="confidenceFilter()"
-          [loading]="loading()"
-          [hasMore]="hasMore()"
-          [pageFailed]="pageFailed()"
-          [highlightEventId]="highlightEventId()"
-          (filtersChanged)="onFiltersChanged($event)"
-          (loadMore)="loadNextPage()"
-          (retryPage)="loadNextPage()"
-          (detailRequested)="onDetailRequested($event)"
-        />
-        @if (selectedItem(); as item) {
-          <app-evidence-event-detail
-            [item]="item"
-            [state]="detailState()"
-            [payload]="detailPayload()"
-            [audit]="detailAudit()"
-            (closed)="onDetailClosed()"
-            (retry)="onDetailRetry()"
-          />
-        }
+        <div class="evidence-page">
+          @if (summary(); as data) {
+            <app-evidence-summary-header
+              [summary]="data"
+              [confidenceFilter]="confidenceFilter()"
+              (flagClicked)="onFlagClicked($event)"
+              (confidenceFilterChanged)="
+                onFiltersChanged({ type: typeFilter(), confidence: $event })
+              "
+            />
+          }
+          <generic-card class="evidence-page__timeline">
+            <section aria-labelledby="evidence-timeline-title">
+              <h2 id="evidence-timeline-title">{{ 'evidencePanel.timeline.title' | t }}</h2>
+              <app-evidence-timeline
+                [items]="items()"
+                [gaps]="summary()?.gaps ?? []"
+                [typeFilter]="typeFilter()"
+                [confidenceFilter]="confidenceFilter()"
+                [loading]="loading()"
+                [hasMore]="hasMore()"
+                [pageFailed]="pageFailed()"
+                [highlightEventId]="highlightEventId()"
+                [selectedItem]="selectedItem()"
+                [detailState]="detailState()"
+                [detailPayload]="detailPayload()"
+                [detailAudit]="detailAudit()"
+                (filtersChanged)="onFiltersChanged($event)"
+                (loadMore)="loadNextPage()"
+                (retryPage)="loadNextPage()"
+                (detailRequested)="onDetailRequested($event)"
+                (rowSelected)="onRowSelected()"
+                (detailClosed)="onDetailClosed()"
+                (detailRetry)="onDetailRetry()"
+              />
+            </section>
+          </generic-card>
+        </div>
       }
+    }
+  `,
+  styles: `
+    .evidence-page {
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+      width: min(100%, 78rem);
+      margin-inline: auto;
+    }
+    .evidence-page__timeline {
+      min-width: 0;
+    }
+    .evidence-page__timeline h2 {
+      margin: 0 0 1rem;
+      font-size: 1.125rem;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -393,6 +426,12 @@ export class EvidencePanelPageComponent {
     if (!targetEventId) {
       return;
     }
+    // Toggling the active flag off clears its mark, so the signal highlight is
+    // never a state the user cannot leave.
+    if (this.highlightEventId() === targetEventId) {
+      this.clearFlagHighlight();
+      return;
+    }
     this.highlightEventId.set(targetEventId);
     // The event is not loaded yet; start a search. The constructor's effect
     // watches for page responses and continues the search after each append;
@@ -401,5 +440,23 @@ export class EvidencePanelPageComponent {
       this.searchTargetEventId = targetEventId;
       this.loadNextPage();
     }
+  }
+
+  /**
+   * Handles the professor picking a row in the list: the signal highlight is a
+   * transient mark, so navigating on their own clears it.
+   */
+  onRowSelected(): void {
+    this.clearFlagHighlight();
+  }
+
+  /**
+   * Drops the signal highlight. It is a transient "look here" mark, not a state:
+   * it goes away as soon as the professor navigates on their own, so the last
+   * flag clicked never stays marked on the chart forever.
+   */
+  private clearFlagHighlight(): void {
+    this.highlightEventId.set(null);
+    this.searchTargetEventId = null;
   }
 }
