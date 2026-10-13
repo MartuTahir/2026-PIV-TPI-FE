@@ -1401,6 +1401,7 @@
       },
       "localTime": "it is now {{ time }}",
       "notSet": "Not specified",
+      "opensInNewTab": "(opens in a new tab)",
       "emailVisible": "Show my email to course members",
       "yes": "Yes",
       "no": "No",

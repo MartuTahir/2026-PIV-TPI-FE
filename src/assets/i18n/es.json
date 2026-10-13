@@ -1401,6 +1401,7 @@
       },
       "localTime": "ahora son las {{ time }}",
       "notSet": "Sin especificar",
+      "opensInNewTab": "(se abre en una pestaña nueva)",
       "emailVisible": "Mostrar mi email a los integrantes del curso",
       "yes": "Sí",
       "no": "No",

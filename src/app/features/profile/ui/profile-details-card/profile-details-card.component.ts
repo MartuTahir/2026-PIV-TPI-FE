@@ -12,7 +12,9 @@ import {
   signal,
   untracked,
   viewChild,
+  viewChildren,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 
 import {
@@ -136,6 +138,8 @@ export class ProfileDetailsCardComponent {
 
   private readonly countrySelect = viewChild<ElementRef<HTMLSelectElement>>('countrySelect');
   private readonly cityInput = viewChild<ElementRef<HTMLInputElement>>('cityInput');
+  private readonly workplaceInput = viewChild<ElementRef<HTMLInputElement>>('workplaceInput');
+  private readonly linkInputs = viewChildren<ElementRef<HTMLInputElement>>('linkInput');
 
   protected readonly countries = countryOptions();
   protected readonly timeZones = computed(() => timeZoneOptions(this.details().timeZone));
@@ -150,6 +154,10 @@ export class ProfileDetailsCardComponent {
     github: '',
     instagram: '',
     website: '',
+  });
+
+  private readonly formValue = toSignal(this.form.valueChanges, {
+    initialValue: this.form.getRawValue(),
   });
 
   private readonly locale = computed(() => HTML_LANG[this.i18n.lang()]);
@@ -254,24 +262,32 @@ export class ProfileDetailsCardComponent {
     return this.textError(this.form.controls.workplace.value, WORKPLACE_MAX_LENGTH);
   }
 
-  protected linkSlotError(control: ProfileNetwork): string {
-    const key = socialLinkError(this.form.controls[control].value, control);
-    return key ? this.i18n.t(key, { max: SOCIAL_LINK_MAX_LENGTH }) : '';
-  }
+  /** The error of each link field, parsed once per change instead of once per binding. */
+  protected readonly linkErrors = computed(() => {
+    const value = this.formValue();
+    const errors = {} as Record<ProfileNetwork, string>;
+    for (const network of PROFILE_NETWORKS) {
+      const key = socialLinkError(value[network] ?? '', network);
+      errors[network] = key ? this.i18n.t(key, { max: SOCIAL_LINK_MAX_LENGTH }) : '';
+    }
+    return errors;
+  });
 
   protected submit(): void {
     if (this.saving()) return;
-    const linkProblem = this.linkSlots.find(slot => this.linkSlotError(slot.control));
+    const linkProblem = this.linkSlots.find(slot => this.linkErrors()[slot.control]);
     if (this.cityError()) {
       this.cityInput()?.nativeElement.focus();
       return;
     }
     if (this.workplaceError()) {
-      document.getElementById('profile-workplace')?.focus();
+      this.workplaceInput()?.nativeElement.focus();
       return;
     }
     if (linkProblem) {
-      document.getElementById(linkProblem.id)?.focus();
+      this.linkInputs()
+        .find(input => input.nativeElement.id === linkProblem.id)
+        ?.nativeElement.focus();
       return;
     }
     const raw = this.form.getRawValue();
