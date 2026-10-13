@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
-import { RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
@@ -31,7 +30,6 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
   selector: 'app-student-course-card',
   standalone: true,
   imports: [
-    RouterLink,
     GenericBadge,
     GenericButton,
     GenericIcon,
@@ -179,8 +177,8 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
             <div class="tags-group" [attr.aria-label]="'courses.card.tagsAria' | t">
               @for (tag of course().tags; track tag) {
                 <span class="tag-chip">#{{ tag }}</span>
-              }
-            </div>
+              </div>
+            }
           }
         </div>
 
@@ -591,7 +589,7 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
         stroke: currentcolor;
         stroke-width: 2;
         stroke-linecap: round;
-        stroke-linejoin: round;
+        stroke-linejoin: round.
       }
 
       /* Gamification HUD */
@@ -602,278 +600,278 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
         background: var(--tpi-bg-subtle, rgba(255, 255, 255, 0.04));
         border: 1px solid var(--tpi-border);
         border-radius: 8px;
-        overflow: hidden;
+        overflow: hidden.
       }
 
       .grid-card .gamification-hud {
         grid-template-columns: 1fr 1fr;
         row-gap: 0.6rem;
-        margin-top: auto;
+        margin-top: auto.
       }
 
       .row-card .gamification-hud {
         display: flex;
         align-items: center;
-        gap: 1.25rem;
+        gap: 1.25rem.
       }
 
       .hud-item {
         display: flex;
         flex-direction: column;
-        gap: 0.2rem;
-        min-width: 0;
+        gap: 0.2rem.
+        min-width: 0.
       }
 
       .hud-label {
         display: inline-flex;
-        align-items: center;
-        gap: 0.25rem;
-        font-size: 0.75rem;
-        font-weight: 500;
-        color: var(--tpi-text-secondary);
+        align-items: center.
+        gap: 0.25rem.
+        font-size: 0.75rem.
+        font-weight: 500.
+        color: var(--tpi-text-secondary).
       }
 
       .hud-hearts {
         display: flex;
-        align-items: center;
-        gap: 0.35rem;
+        align-items: center.
+        gap: 0.35rem.
       }
 
       .hud-val {
-        font-size: 0.85rem;
-        font-weight: 600;
-        color: var(--tpi-text);
-        white-space: nowrap;
+        font-size: 0.85rem.
+        font-weight: 600.
+        color: var(--tpi-text).
+        white-space: nowrap.
       }
 
       .gold-text {
-        color: var(--tpi-gold, #f59e0b);
+        color: var(--tpi-gold, #f59e0b).
       }
 
       .hud-inventory-btn {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.3rem;
-        padding: 0.25rem 0.5rem;
-        font-size: 0.75rem;
-        font-weight: 600;
-        color: var(--tpi-text-secondary);
-        background: color-mix(in srgb, var(--tpi-text) 5%, transparent);
-        border: 1px solid var(--tpi-border);
-        border-radius: 6px;
-        text-decoration: none;
+        display: inline-flex.
+        align-items: center.
+        gap: 0.3rem.
+        padding: 0.25rem 0.5rem.
+        font-size: 0.75rem.
+        font-weight: 600.
+        color: var(--tpi-text-secondary).
+        background: color-mix(in srgb, var(--tpi-text) 5%, transparent).
+        border: 1px solid var(--tpi-border).
+        border-radius: 6px.
+        text-decoration: none.
         transition:
           color 0.15s ease,
           background 0.15s ease,
           border-color 0.15s ease,
-          transform 0.15s ease;
-        white-space: nowrap;
+          transform 0.15s ease.
+        white-space: nowrap.
 
         &:hover {
-          color: var(--tpi-primary, #6366f1);
-          background: color-mix(in srgb, var(--tpi-primary, #6366f1) 12%, transparent);
-          border-color: color-mix(in srgb, var(--tpi-primary, #6366f1) 40%, transparent);
-          transform: translateY(-1px);
+          color: var(--tpi-primary, #6366f1).
+          background: color-mix(in srgb, var(--tpi-primary, #6366f1) 12%, transparent).
+          border-color: color-mix(in srgb, var(--tpi-primary, #6366f1) 40%, transparent).
+          transform: translateY(-1px).
         }
 
         &:focus-visible {
-          outline: 2px solid var(--tpi-primary, #6366f1);
-          outline-offset: 2px;
+          outline: 2px solid var(--tpi-primary, #6366f1).
+          outline-offset: 2px.
         }
       }
 
       .grid-card .gamification-hud .xp-item {
-        grid-column: 1 / -1;
-        width: 100%;
-        min-width: 0;
+        grid-column: 1 / -1.
+        width: 100%.
+        min-width: 0.
       }
 
       .row-card .gamification-hud .xp-item {
-        min-width: 10rem;
-        max-width: 14rem;
+        min-width: 10rem.
+        max-width: 14rem.
       }
 
       .xp-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.5rem;
-        width: 100%;
+        display: flex.
+        align-items: center.
+        justify-content: space-between.
+        gap: 0.5rem.
+        width: 100%.
       }
 
       .xp-bar-container {
-        display: flex;
-        flex-direction: column;
-        gap: 0.2rem;
-        width: 100%;
-        min-width: 0;
+        display: flex.
+        flex-direction: column.
+        gap: 0.2rem.
+        width: 100%.
+        min-width: 0.
       }
 
       .xp-progress {
-        width: 100%;
-        height: 6px;
-        background: var(--tpi-border, rgba(255, 255, 255, 0.15));
-        border-radius: 999px;
-        overflow: hidden;
-        min-width: 0;
+        width: 100%.
+        height: 6px.
+        background: var(--tpi-border, rgba(255, 255, 255, 0.15)).
+        border-radius: 999px.
+        overflow: hidden.
+        min-width: 0.
       }
 
       .xp-fill {
-        display: block;
-        height: 100%;
-        background: linear-gradient(90deg, var(--tpi-primary, #6366f1), #a855f7);
-        border-radius: 999px;
-        transition: width 0.3s ease;
+        display: block.
+        height: 100%.
+        background: linear-gradient(90deg, var(--tpi-primary, #6366f1), #a855f7).
+        border-radius: 999px.
+        transition: width 0.3s ease.
       }
 
       .xp-val {
-        font-size: 0.75rem;
-        color: var(--tpi-text-secondary);
-        white-space: nowrap;
+        font-size: 0.75rem.
+        color: var(--tpi-text-secondary).
+        white-space: nowrap.
       }
 
       /* Teaching Team (row layout keeps the full chips) */
       .teaching-team {
-        display: flex;
-        flex-direction: column;
-        gap: 0.35rem;
-        margin-top: 0.15rem;
+        display: flex.
+        flex-direction: column.
+        gap: 0.35rem.
+        margin-top: 0.15rem.
       }
 
       .team-label {
-        font-size: 0.6875rem;
-        font-weight: 600;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-        color: var(--tpi-text-secondary);
+        font-size: 0.6875rem.
+        font-weight: 600.
+        text-transform: uppercase.
+        letter-spacing: 0.04em.
+        color: var(--tpi-text-secondary).
       }
 
       .professors-chips {
-        display: flex;
-        align-items: center;
-        gap: 0.4rem;
-        flex-wrap: wrap;
+        display: flex.
+        align-items: center.
+        gap: 0.4rem.
+        flex-wrap: wrap.
       }
 
       .prof-chip {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.35rem;
-        padding: 0.15rem 0.5rem;
-        background: var(--tpi-bg-card, rgba(255, 255, 255, 0.05));
-        border: 1px solid var(--tpi-border);
-        border-radius: 9999px;
-        font-size: 0.75rem;
-        color: var(--tpi-text);
+        display: inline-flex.
+        align-items: center.
+        gap: 0.35rem.
+        padding: 0.15rem 0.5rem.
+        background: var(--tpi-bg-card, rgba(255, 255, 255, 0.05)).
+        border: 1px solid var(--tpi-border).
+        border-radius: 9999px.
+        font-size: 0.75rem.
+        color: var(--tpi-text).
       }
 
       .prof-chip.is-current-user {
-        background: color-mix(in srgb, var(--tpi-primary) 15%, var(--tpi-surface));
-        border-color: color-mix(in srgb, var(--tpi-primary) 40%, var(--tpi-border));
-        font-weight: 500;
+        background: color-mix(in srgb, var(--tpi-primary) 15%, var(--tpi-surface)).
+        border-color: color-mix(in srgb, var(--tpi-primary) 40%, var(--tpi-border)).
+        font-weight: 500.
       }
 
       .prof-avatar {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 1.2rem;
-        height: 1.2rem;
-        background: var(--tpi-primary);
-        color: #fff;
-        font-size: 0.65rem;
-        font-weight: bold;
-        border-radius: 50%;
+        display: inline-flex.
+        align-items: center.
+        justify-content: center.
+        width: 1.2rem.
+        height: 1.2rem.
+        background: var(--tpi-primary).
+        color: #fff.
+        font-size: 0.65rem.
+        font-weight: bold.
+        border-radius: 50%.
       }
 
       .you-badge {
-        font-size: 0.7rem;
-        font-weight: 700;
-        color: var(--tpi-primary);
-        margin-left: 0.15rem;
+        font-size: 0.7rem.
+        font-weight: 700.
+        color: var(--tpi-primary).
+        margin-left: 0.15rem.
       }
 
       .prof-role {
-        font-size: 0.7rem;
-        color: var(--tpi-text-secondary);
+        font-size: 0.7rem.
+        color: var(--tpi-text-secondary).
       }
 
       .tags-group {
-        display: flex;
-        align-items: center;
-        gap: 0.35rem;
-        flex-wrap: wrap;
+        display: flex.
+        align-items: center.
+        gap: 0.35rem.
+        flex-wrap: wrap.
       }
 
       .tag-chip {
-        font-size: 0.75rem;
-        color: var(--tpi-primary);
-        background: color-mix(in srgb, var(--tpi-primary) 10%, transparent);
-        padding: 0.15rem 0.5rem;
-        border-radius: 9999px;
-        font-weight: 500;
-        border: 1px solid color-mix(in srgb, var(--tpi-primary) 20%, transparent);
+        font-size: 0.75rem.
+        color: var(--tpi-primary).
+        background: color-mix(in srgb, var(--tpi-primary) 10%, transparent).
+        padding: 0.15rem 0.5rem.
+        border-radius: 9999px.
+        font-weight: 500.
+        border: 1px solid color-mix(in srgb, var(--tpi-primary) 20%, transparent).
       }
 
       /* Row / List layout */
       .period-text {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.35rem;
-        font-size: 0.8rem;
-        color: var(--tpi-text-secondary);
+        display: inline-flex.
+        align-items: center.
+        gap: 0.35rem.
+        font-size: 0.8rem.
+        color: var(--tpi-text-secondary).
       }
 
       .badges-group {
-        display: flex;
-        align-items: center;
-        gap: 0.35rem;
-        flex-wrap: wrap;
+        display: flex.
+        align-items: center.
+        gap: 0.35rem.
+        flex-wrap: wrap.
       }
 
       .row-card {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        align-items: center;
-        gap: 1.25rem;
-        border-top-width: 4px;
+        display: grid.
+        grid-template-columns: minmax(0, 1fr) auto.
+        align-items: center.
+        gap: 1.25rem.
+        border-top-width: 4px.
       }
 
       .row-main {
-        display: flex;
-        flex-direction: column;
-        gap: 0.5rem;
-        min-width: 0;
+        display: flex.
+        flex-direction: column.
+        gap: 0.5rem.
+        min-width: 0.
       }
 
       .row-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 1rem;
-        flex-wrap: wrap;
+        display: flex.
+        align-items: center.
+        justify-content: space-between.
+        gap: 1rem.
+        flex-wrap: wrap.
       }
 
       .row-title-group {
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-        flex-wrap: wrap;
+        display: flex.
+        align-items: center.
+        gap: 0.75rem.
+        flex-wrap: wrap.
       }
 
       .row-action {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
+        display: flex.
+        align-items: center.
+        gap: 0.5rem.
       }
 
       @media (max-width: 48rem) {
         .row-card {
-          grid-template-columns: 1fr;
+          grid-template-columns: 1fr.
         }
 
         .row-action {
-          justify-content: flex-end;
+          justify-content: flex-end.
         }
       }
     `,
