@@ -35,7 +35,6 @@ export interface Challenge {
   retries: number;
   approvalThreshold: number; // within the score scale of the version (settings.maxScore)
   dueDate?: string | null; // submission deadline (LocalDateTime, no time zone)
-  scheduledPublicationAt?: string | null; // scheduled publication timestamp (Instant)
   contentReference?: string | null; // material reference (null while the challenge is incomplete)
   createdAt: string; // ISO-8601 (LocalDateTime)
   settings?: ChallengeSettings;
@@ -100,11 +99,6 @@ export interface CreateChallengeRequest {
  */
 export interface UpdateChallengeStatusRequest {
   status: ChallengeStatus;
-}
-
-/** Payload used to schedule or cancel a draft challenge publication. */
-export interface ScheduleChallengePublicationRequest {
-  scheduledPublicationAt: string | null;
 }
 
 export type ChallengeFieldChange =

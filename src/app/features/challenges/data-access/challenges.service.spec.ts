@@ -234,48 +234,6 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
     expect(result?.authorId).toBe('author-001');
   });
 
-  it('schedules challenge publication using the engine publication contract', () => {
-    let result: Challenge | undefined;
-    service
-      .schedulePublication('chal-001', '2026-10-15T12:00:00Z')
-      .subscribe(res => (result = res));
-
-    const req = httpTesting.expectOne(
-      '/api/engine-challenge/challenges/chal-001/publication-schedule',
-    );
-    expect(req.request.method).toBe('PUT');
-    expect(req.request.body).toEqual({ scheduled_publication_at: '2026-10-15T12:00:00Z' });
-
-    req.flush({
-      id: 'chal-001',
-      author_id: 'author-001',
-      type: 'PRACTICAL',
-      status: 'DRAFT',
-      incomplete: false,
-      current_version: 1,
-      title: 'Scheduled Challenge',
-      description: 'Desc',
-      difficulty: 'MEDIUM',
-      mandatory: true,
-      retries: 2,
-      approval_threshold: 70,
-      scheduled_publication_at: '2026-10-15T12:00:00Z',
-      created_at: '2026-09-27T12:00:00Z',
-    });
-
-    expect(result?.scheduledPublicationAt).toBe('2026-10-15T12:00:00Z');
-  });
-
-  it('sends null to cancel a scheduled publication', () => {
-    service.schedulePublication('chal-001', null).subscribe();
-
-    const req = httpTesting.expectOne(
-      '/api/engine-challenge/challenges/chal-001/publication-schedule',
-    );
-    expect(req.request.body).toEqual({ scheduled_publication_at: null });
-    req.flush({});
-  });
-
   it('retrieves challenge versions in camelCase from snake_case wire response', () => {
     let result: ChallengeVersion[] | undefined;
 
