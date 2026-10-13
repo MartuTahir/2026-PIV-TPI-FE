@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
@@ -36,6 +37,7 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
     GenericProgress,
     ExternalGroupsPanelComponent,
     TPipe,
+    RouterLink,
   ],
   template: `
     @if (view() === 'list') {
@@ -177,8 +179,8 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
             <div class="tags-group" [attr.aria-label]="'courses.card.tagsAria' | t">
               @for (tag of course().tags; track tag) {
                 <span class="tag-chip">#{{ tag }}</span>
-              </div>
-            }
+              }
+            </div>
           }
         </div>
 
