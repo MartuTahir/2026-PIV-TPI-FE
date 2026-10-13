@@ -89,6 +89,15 @@ describe('StaffInvitationComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('staff@example.edu');
   });
 
+  it('shows the current terms text next to the acceptance checkbox', () => {
+    create();
+    loadTerms.mockReturnValue(of({ version: '2026-1', texto: 'Texto de los términos vigentes' }));
+    continueFromLink();
+    const text = (fixture.nativeElement as HTMLElement).textContent;
+    expect(text).toContain('Términos y condiciones (versión 2026-1)');
+    expect(text).toContain('Texto de los términos vigentes');
+  });
+
   it('submits the accepted identity fields without requesting an email', () => {
     create();
     continueFromLink();

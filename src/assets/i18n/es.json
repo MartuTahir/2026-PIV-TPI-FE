@@ -1055,6 +1055,7 @@
       "password": "Contraseña",
       "confirmPassword": "Repetir contraseña",
       "acceptTerms": "Acepto los términos y condiciones vigentes.",
+      "termsTitle": "Términos y condiciones (versión {{ version }})",
       "continue": "Continuar",
       "existingAccount": "¿Ya tenés una cuenta?",
       "signIn": "Iniciá sesión normalmente",
@@ -2998,36 +2999,19 @@
         "GESTOR": "Gestor",
         "PROFESSOR": "Profesor"
       },
-      "hintAdmin": "Cuenta de administrador: se crea al instante.",
-      "hintInvite": "Los gestores y profesores reciben un enlace por correo para completar el alta.",
-      "createAdmin": "Crear administrador",
+      "hintInvite": "Los administradores, gestores y profesores reciben un enlace por correo para completar el alta.",
       "sendInvitation": "Enviar invitación",
-      "creating": "Creando…",
       "sending": "Enviando…",
-      "adminCreatedTitle": "Administrador creado",
-      "adminCreatedBody": "{{ name }} fue dado de alta.",
       "invitationSentTitle": "Invitación enviada",
       "cancel": "Cancelar",
       "closeLabel": "Cerrar alta de usuario",
       "backToUsers": "Volver a usuarios",
       "fields": {
-        "firstNames": "Nombres",
-        "lastNames": "Apellidos",
         "email": "Email",
-        "emailPlaceholder": "nombre@frc.utn.edu.ar",
-        "password": "Contraseña inicial",
-        "passwordPlaceholder": "Contraseña temporal para su primer ingreso"
+        "emailPlaceholder": "nombre@frc.utn.edu.ar"
       },
       "fieldErrors": {
-        "firstNames": "Ingresá el nombre.",
-        "lastNames": "Ingresá el apellido.",
-        "email": "Ingresá un email válido.",
-        "password": "Ingresá una contraseña."
-      },
-      "errors": {
-        "duplicateEmail": "Ya existe una cuenta con ese email.",
-        "validation": "Revisá los datos ingresados.",
-        "generic": "No pudimos crear el usuario. Probá de nuevo."
+        "email": "Ingresá un email válido."
       }
     },
     "whitelist": {

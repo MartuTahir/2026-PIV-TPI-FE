@@ -28,7 +28,7 @@ import {
 
 const ROLE_ORDER: WhitelistableRole[] = ['ADMIN', 'GESTOR', 'PROFESSOR'];
 
-/** Creates an ADMIN account directly (RF-ROL-03) or invites a GESTOR / PROFESSOR through the whitelist.
+/** Invites an ADMIN, GESTOR or PROFESSOR through the whitelist; the backend issues the invitation link.
  *  ADMIN sees every role; GESTOR only GESTOR and PROFESSOR. STUDENT self-registers. */
 @Component({
   selector: 'app-user-create-page',
@@ -63,10 +63,7 @@ export class UserCreatePageComponent {
   readonly cancelled = output();
 
   protected readonly form = this.fb.nonNullable.group({
-    firstNames: ['', Validators.required],
-    lastNames: ['', Validators.required],
     email: ['', [Validators.required, Validators.email]],
-    password: ['', Validators.required],
   });
 
   protected readonly roleOptions = computed<GenericSelectOption[]>(() => {
@@ -78,38 +75,18 @@ export class UserCreatePageComponent {
   protected readonly role = signal<WhitelistableRole>(
     this.permissions.can('createUsers') ? 'ADMIN' : 'GESTOR',
   );
-  protected readonly isAdminRole = computed(() => this.role() === 'ADMIN');
   protected readonly submitLabel = computed(() => {
     this.i18n.lang();
-    const suffix = this.isAdminRole() ? 'createAdmin' : 'sendInvitation';
-    const busy = this.isAdminRole() ? 'creating' : 'sending';
-    return this.i18n.t(`admin.userCreate.${this.loading() ? busy : suffix}`);
+    return this.i18n.t(`admin.userCreate.${this.loading() ? 'sending' : 'sendInvitation'}`);
   });
 
   protected readonly loading = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
 
-  constructor() {
-    this.syncRoleControls();
-  }
-
   protected setRole(value: string): void {
     if (!this.roleOptions().some(option => option.value === value)) return;
     this.role.set(value as WhitelistableRole);
     this.errorMessage.set(null);
-    this.syncRoleControls();
-  }
-
-  /** Only an ADMIN account is created with a name and password; an invitation needs just the email. */
-  private syncRoleControls(): void {
-    for (const control of [
-      this.form.controls.firstNames,
-      this.form.controls.lastNames,
-      this.form.controls.password,
-    ]) {
-      if (this.isAdminRole()) control.enable();
-      else control.disable();
-    }
   }
 
   /** Clears the form after a success, so a panel kept alive by its parent reopens empty. */
@@ -125,43 +102,10 @@ export class UserCreatePageComponent {
     }
     this.loading.set(true);
     this.errorMessage.set(null);
-    if (!this.isAdminRole()) {
-      this.invite();
-      return;
-    }
-    const { firstNames, lastNames, email, password } = this.form.getRawValue();
-
-    this.adminService.createUser({ firstNames, lastNames, email, password }).subscribe({
-      next: () => {
-        this.loading.set(false);
-        this.toast.success(
-          this.i18n.t('admin.userCreate.adminCreatedTitle'),
-          this.i18n.t('admin.userCreate.adminCreatedBody', { name: `${firstNames} ${lastNames}` }),
-        );
-        if (this.embedded()) {
-          this.resetForm();
-          this.created.emit();
-        } else {
-          void this.router.navigateByUrl('/admin/users');
-        }
-      },
-      error: (error: unknown) => {
-        this.loading.set(false);
-        const key = 'admin.userCreate.errors.';
-        if (error instanceof ApiError && error.slug === 'duplicate-email') {
-          this.errorMessage.set(this.i18n.t(`${key}duplicateEmail`));
-        } else if (error instanceof ApiError && error.slug === 'validation') {
-          this.errorMessage.set(this.i18n.t(`${key}validation`));
-        } else if (error instanceof ApiError) {
-          this.errorMessage.set(error.message);
-        } else {
-          this.errorMessage.set(this.i18n.t(`${key}generic`));
-        }
-      },
-    });
+    this.invite();
   }
 
-  /** GESTOR / PROFESSOR: authorizes the email, and the backend issues the invitation link. */
+  /** Authorizes the email, and the backend issues the invitation link. */
   private invite(): void {
     const { email } = this.form.getRawValue();
     this.adminService.addEmailToWhitelist({ email, role: this.role() }).subscribe({

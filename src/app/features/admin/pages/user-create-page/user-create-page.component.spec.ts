@@ -117,20 +117,15 @@ describe('UserCreatePageComponent', () => {
     http.verify();
   });
 
-  it('keeps creating an ADMIN account directly', () => {
+  it('invites an ADMIN with only the email', () => {
     setup();
-    const form = internals().form as unknown as {
-      controls: Record<string, { setValue(value: string): void }>;
-    };
-    form.controls['firstNames'].setValue('Ana');
-    form.controls['lastNames'].setValue('Paz');
-    form.controls['email'].setValue('ana@frc.utn.edu.ar');
-    form.controls['password'].setValue('Temporal-1');
+    internals().form.controls['email'].setValue('ana@frc.utn.edu.ar');
     internals().submit();
-    http.expectNone(API.whitelist);
-    const request = http.expectOne(API.users);
+    http.expectNone(API.users);
+    const request = http.expectOne(API.whitelist);
     expect(request.request.method).toBe('POST');
-    request.flush({});
+    expect(request.request.body).toEqual({ email: 'ana@frc.utn.edu.ar', role: 'ADMIN' });
+    request.flush({ id: 'entry-0' });
     http.verify();
   });
 
@@ -155,16 +150,10 @@ describe('UserCreatePageComponent', () => {
     expect(internals().form.controls['email'].value).toBe('');
   });
 
-  function fillAdminForm(): void {
-    const { controls } = internals().form;
-    controls['firstNames'].setValue('Ana');
-    controls['lastNames'].setValue('Paz');
-    controls['email'].setValue('ana@frc.utn.edu.ar');
-    controls['password'].setValue('Temporal-1');
-  }
-
-  function failNextCall(method: 'createUser' | 'addEmailToWhitelist', error: unknown): void {
-    vi.spyOn(TestBed.inject(AdminUsersService), method).mockReturnValue(throwError(() => error));
+  function failNextCall(error: unknown): void {
+    vi.spyOn(TestBed.inject(AdminUsersService), 'addEmailToWhitelist').mockReturnValue(
+      throwError(() => error),
+    );
   }
 
   function text(): string {
@@ -172,26 +161,12 @@ describe('UserCreatePageComponent', () => {
   }
 
   describe('form state', () => {
-    it('starts a GESTOR with the name and password controls disabled', () => {
-      canCreateUsers = false;
+    it('only has the email control', () => {
       setup();
-      const { controls } = internals().form;
-      expect(controls['firstNames'].disabled).toBe(true);
-      expect(controls['lastNames'].disabled).toBe(true);
-      expect(controls['password'].disabled).toBe(true);
-      controls['email'].setValue('gus@frc.utn.edu.ar');
-      expect(internals().form.invalid).toBe(false);
+      expect(Object.keys(internals().form.controls)).toEqual(['email']);
     });
 
-    it('enables the controls again when switching back to ADMIN', () => {
-      setup();
-      internals().setRole('GESTOR');
-      expect(internals().form.controls['password'].disabled).toBe(true);
-      internals().setRole('ADMIN');
-      expect(internals().form.controls['password'].disabled).toBe(false);
-    });
-
-    it('does not send anything when an ADMIN leaves the form empty', () => {
+    it('does not send anything when the email is empty', () => {
       setup();
       internals().submit();
       http.expectNone(API.users);
@@ -205,9 +180,25 @@ describe('UserCreatePageComponent', () => {
       internals().submit();
       http.expectNone(API.whitelist);
     });
+
+    it('ignores a second submit while the first is in flight', () => {
+      setup();
+      internals().form.controls['email'].setValue('ana@frc.utn.edu.ar');
+      internals().submit();
+      internals().submit();
+      http.expectOne(API.whitelist);
+      expect(internals().loading()).toBe(true);
+    });
   });
 
   describe('template', () => {
+    it('shows only the email field and the invitation button to an ADMIN', () => {
+      setup();
+      expect(text()).not.toContain('Nombres');
+      expect(text()).not.toContain('Contraseña inicial');
+      expect(text()).toContain('Enviar invitación');
+    });
+
     it('shows only the email field to a GESTOR', () => {
       canCreateUsers = false;
       setup();
@@ -216,85 +207,9 @@ describe('UserCreatePageComponent', () => {
       expect(text()).toContain('Enviar invitación');
     });
 
-    it('shows name and password fields to an ADMIN', () => {
-      setup();
-      expect(text()).toContain('Nombres');
-      expect(text()).toContain('Contraseña inicial');
-      expect(text()).toContain('Crear administrador');
-    });
-
     it('shows the back link outside the embedded mode', () => {
       setup(false);
       expect(text()).toContain('Volver a usuarios');
-    });
-  });
-
-  describe('creating an ADMIN', () => {
-    it('sends the form data and emits created when embedded', () => {
-      setup();
-      const created = vi.fn();
-      fixture.componentInstance.created.subscribe(created);
-      const success = vi.spyOn(TestBed.inject(ToastService), 'success');
-      fillAdminForm();
-      internals().submit();
-      const request = http.expectOne(API.users);
-      expect(request.request.body).toEqual({
-        firstNames: 'Ana',
-        lastNames: 'Paz',
-        email: 'ana@frc.utn.edu.ar',
-        password: 'Temporal-1',
-      });
-      request.flush({});
-      expect(created).toHaveBeenCalledTimes(1);
-      expect(success).toHaveBeenCalledWith('Administrador creado', 'Ana Paz fue dado de alta.');
-      expect(internals().form.controls['email'].value).toBe('');
-      expect(internals().loading()).toBe(false);
-    });
-
-    it('navigates to the users list when not embedded', () => {
-      setup(false);
-      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
-      fillAdminForm();
-      internals().submit();
-      http.expectOne(API.users).flush({});
-      expect(navigate).toHaveBeenCalledWith('/admin/users');
-    });
-
-    it('ignores a second submit while the first is in flight', () => {
-      setup();
-      fillAdminForm();
-      internals().submit();
-      internals().submit();
-      http.expectOne(API.users);
-      expect(internals().loading()).toBe(true);
-    });
-
-    it.each([
-      ['duplicate-email', 'Ya existe una cuenta con ese email.'],
-      ['validation', 'Revisá los datos ingresados.'],
-    ] as const)('shows a message for the %s error', (slug, message) => {
-      setup();
-      failNextCall('createUser', apiError(slug));
-      fillAdminForm();
-      internals().submit();
-      expect(internals().errorMessage()).toBe(message);
-      expect(internals().loading()).toBe(false);
-    });
-
-    it('shows the message of any other API error', () => {
-      setup();
-      failNextCall('createUser', apiError('access-denied'));
-      fillAdminForm();
-      internals().submit();
-      expect(internals().errorMessage()).toBe('No tenés permisos para realizar esta acción.');
-    });
-
-    it('shows a generic message for an unknown error', () => {
-      setup();
-      failNextCall('createUser', new Error('boom'));
-      fillAdminForm();
-      internals().submit();
-      expect(internals().errorMessage()).toBe('No pudimos crear el usuario. Probá de nuevo.');
     });
   });
 
@@ -302,7 +217,7 @@ describe('UserCreatePageComponent', () => {
     function inviteWithError(error: unknown): void {
       canCreateUsers = false;
       setup();
-      failNextCall('addEmailToWhitelist', error);
+      failNextCall(error);
       internals().form.controls['email'].setValue('gus@frc.utn.edu.ar');
       internals().submit();
     }
