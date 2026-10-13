@@ -2,6 +2,7 @@ import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   computed,
   effect,
   inject,
@@ -69,6 +70,9 @@ const MAX_CSAT_COURSES = 3;
 /** Latest changes listed next to the attention queue. */
 const MAX_RECENT_CHANGES = 3;
 
+/** How often an ADMIN's overview reads every block again while it stays open (as the data monitor). */
+export const HOME_REFRESH_MS = 60_000;
+
 /** One bar of a block: what it measures, how much, and the color of its tone. */
 interface MeterRow {
   key: string;
@@ -116,6 +120,7 @@ export class AdminDashboardHomeComponent {
   private readonly i18n = inject(I18nPort);
   private readonly auth = inject(AuthService);
   private readonly status = inject(BackofficeStatusService);
+  private readonly destroyRef = inject(DestroyRef);
 
   /** Whether the health blocks apply: their endpoints answer 403 to anyone but an ADMIN. */
   readonly isAdmin = this.permissions.can('editGlobalConfig');
@@ -366,6 +371,12 @@ export class AdminDashboardHomeComponent {
         untracked(() => this.updatedAt.set(new Date()));
       }
     });
+    // The blocks are a live picture of the platform (open alerts, minutes without events), so an
+    // overview left open reads them again on its own. A GESTOR has no blocks, so nothing is polled.
+    if (this.isAdmin) {
+      const timer = setInterval(() => this.reloadAll(), HOME_REFRESH_MS);
+      this.destroyRef.onDestroy(() => clearInterval(timer));
+    }
   }
 
   /**
@@ -379,8 +390,8 @@ export class AdminDashboardHomeComponent {
     }
   }
 
-  /** Reads every block again. */
-  reload(): void {
+  /** Reads every block again; a reload cancels a read still in flight, so reads never pile up. */
+  private reloadAll(): void {
     this.status.reload();
     this.satisfaction?.reload();
     this.panel?.reload();

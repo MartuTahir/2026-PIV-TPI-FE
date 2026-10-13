@@ -23,16 +23,14 @@
           [disabledHint]="'admin.backoffice.home.course.noneHint' | t"
           (valueChange)="selectCourse($event)"
         />
-        <!-- Same height as the select box beside it, so the whole row sits on one line. -->
-        <div class="refresh">
+        <!-- Same height as the select box beside it, so the whole row sits on one line. The
+             overview reads itself again every minute, so there is no refresh button. -->
+        <div class="updated-row">
           @if (updatedAt(); as at) {
             <span class="updated">
               {{ 'admin.backoffice.home.updatedAt' | t: { time: (at | date: 'HH:mm') ?? '' } }}
             </span>
           }
-          <generic-button variant="ghost" size="sm" [disabled]="loading()" (click)="reload()">
-            {{ 'admin.backoffice.home.refresh' | t }}
-          </generic-button>
         </div>
       </div>
     </header>

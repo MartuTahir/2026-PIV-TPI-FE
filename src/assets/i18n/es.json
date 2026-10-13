@@ -3210,7 +3210,6 @@
           "many": "{{ count }} cosas necesitan tu atención"
         },
         "updatedAt": "Actualizado {{ time }}",
-        "refresh": "Actualizar datos",
         "course": {
           "label": "Curso",
           "none": "Sin cursos",

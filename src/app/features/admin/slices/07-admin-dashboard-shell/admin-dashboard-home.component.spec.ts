@@ -3,12 +3,15 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
+import { vi } from 'vitest';
+
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Capability, PermissionsService } from '../../../../core/services/permissions.service';
 
 import {
   AdminDashboardHomeComponent,
   BlockState,
+  HOME_REFRESH_MS,
   blockStateOf,
 } from './admin-dashboard-home.component';
 import { BackofficeStatusService } from './data-access/backoffice-status.service';
@@ -303,17 +306,36 @@ describe('AdminDashboardHomeComponent', () => {
       expect(queue?.textContent).not.toContain('Todo en orden. No hay nada que atender.');
     });
 
-    it('reads every block again from the refresh button', async () => {
+    it('has no refresh button, because the overview reads itself again', async () => {
       create('all');
       await settle();
 
-      host().querySelector<HTMLElement>('.controls generic-button')?.click();
-      fixture.detectChanges();
+      expect(host().querySelector('.controls generic-button')).toBeNull();
+      expect(text()).not.toContain('Actualizar datos');
+    });
 
-      const again = http.match(() => true).map(req => req.request.url);
-      expect(again.some(url => url.endsWith(ALERTS) || url.includes(ALERTS))).toBe(true);
-      expect(again.some(url => url.includes(PLATFORM))).toBe(true);
-      expect(again.some(url => url.includes(AUDIT))).toBe(true);
+    it('reads every block again every minute on its own, until the overview is left', async () => {
+      // Only the interval is faked: settle() still waits on real timeouts.
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      try {
+        create('all');
+        await settle();
+
+        vi.advanceTimersByTime(HOME_REFRESH_MS);
+        await tick();
+
+        const again = http.match(() => true).map(req => req.request.url);
+        expect(again.some(url => url.includes(ALERTS))).toBe(true);
+        expect(again.some(url => url.includes(FRESHNESS))).toBe(true);
+        expect(again.some(url => url.includes(PLATFORM))).toBe(true);
+        expect(again.some(url => url.includes(AUDIT))).toBe(true);
+
+        fixture.destroy();
+        vi.advanceTimersByTime(HOME_REFRESH_MS);
+        http.expectNone(() => true);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('explains there is no course to look at instead of drawing an empty chart', async () => {
@@ -338,6 +360,20 @@ describe('AdminDashboardHomeComponent', () => {
       ).toEqual(['/admin/users', '/admin/whitelist']);
       expect(host().querySelector('a.stat')).toBeNull();
       http.expectNone(() => true);
+    });
+
+    it('polls nothing while the overview stays open', () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      try {
+        create(['manageUsers', 'manageWhitelist']);
+
+        vi.advanceTimersByTime(HOME_REFRESH_MS * 2);
+        fixture.detectChanges();
+
+        http.expectNone(() => true);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('does not list a link to a screen the role cannot open', () => {
