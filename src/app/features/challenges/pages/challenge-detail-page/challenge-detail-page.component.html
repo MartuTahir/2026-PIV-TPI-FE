@@ -91,6 +91,7 @@
             [required]="true"
             [options]="difficultyOptions()"
             [(value)]="difficulty"
+            [error]="difficultyError()"
             [disabled]="isSubmitting()"
           />
           <generic-input

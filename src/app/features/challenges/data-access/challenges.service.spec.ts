@@ -1,8 +1,14 @@
-import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
+import {
+  HttpContext,
+  HttpErrorResponse,
+  provideHttpClient,
+  withInterceptors,
+} from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
 import { HttpGenericService } from '../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import {
   Challenge,
@@ -174,6 +180,29 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
     expect(result?.currentVersion).toBe(2);
     expect(result?.approvalThreshold).toBe(85);
     expect(result?.authorId).toBe('author-001');
+  });
+
+  it('forwards the request options of create and update, e.g. to skip the global toast', () => {
+    const options = { context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
+    const definition = {
+      title: 'Desafío',
+      description: '',
+      difficulty: 'MEDIUM' as const,
+      mandatory: true,
+      retries: 2,
+      approvalThreshold: 70,
+      dueDate: '2099-12-31T23:59',
+    };
+
+    service.createChallenge({ ...definition, type: 'PRACTICAL' }, options).subscribe();
+    service.updateChallenge('chal-001', { ...definition, baseVersion: 1 }, options).subscribe();
+
+    const created = httpTesting.expectOne('/api/engine-challenge/challenges');
+    const updated = httpTesting.expectOne('/api/engine-challenge/challenges/chal-001');
+    expect(created.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(updated.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    created.flush({});
+    updated.flush({});
   });
 
   it('updates challenge status to ARCHIVED via PATCH /engine-challenge/challenges/{id}/estado', () => {

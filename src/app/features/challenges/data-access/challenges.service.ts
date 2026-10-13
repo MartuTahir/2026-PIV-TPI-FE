@@ -101,9 +101,14 @@ export class ChallengesService {
    * Creates a new challenge.
    *
    * @param payload Challenge creation payload.
+   * @param options Optional request options, e.g. silencing the global toast when the form shows
+   *   the failure itself.
    */
-  createChallenge(payload: CreateChallengeRequest): Observable<Challenge> {
-    return this.httpService.post<Challenge>(this.endpoint, payload);
+  createChallenge(
+    payload: CreateChallengeRequest,
+    options?: RequestOptions,
+  ): Observable<Challenge> {
+    return this.httpService.post<Challenge>(this.endpoint, payload, options);
   }
 
   /** Motor provisions the workspace before returning the opened attempt. */
@@ -122,9 +127,15 @@ export class ChallengesService {
    *
    * @param id The challenge UUID.
    * @param payload Challenge update payload.
+   * @param options Optional request options, e.g. silencing the global toast when the form shows
+   *   the failure itself.
    */
-  updateChallenge(id: string, payload: UpdateChallengeRequest): Observable<Challenge> {
-    return this.httpService.put<Challenge>(`${this.endpoint}/${id}`, payload);
+  updateChallenge(
+    id: string,
+    payload: UpdateChallengeRequest,
+    options?: RequestOptions,
+  ): Observable<Challenge> {
+    return this.httpService.put<Challenge>(`${this.endpoint}/${id}`, payload, options);
   }
 
   /**

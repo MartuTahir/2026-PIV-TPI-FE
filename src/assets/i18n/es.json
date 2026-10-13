@@ -128,6 +128,17 @@
       "thresholdRequired": "El puntaje de aprobación es obligatorio.",
       "thresholdInvalid": "El puntaje de aprobación debe ser un número entero entre 0 y {{ maximum }}."
     },
+    "refused": {
+      "fields": "El servidor no aceptó los campos marcados. Corregilos y volvé a intentar.",
+      "settings": "El servidor no aceptó un valor de la configuración avanzada. Revisá sus pestañas y volvé a intentar.",
+      "title": "El servidor no aceptó este título. Tiene que tener entre 1 y 100 caracteres.",
+      "description": "El servidor no aceptó esta descripción. Puede tener hasta 500 caracteres.",
+      "type": "El servidor no aceptó este tipo. Elegí uno de la lista.",
+      "difficulty": "El servidor no aceptó esta dificultad. Elegí una de la lista.",
+      "retries": "El servidor no aceptó esta cantidad de reintentos. Probá con otro valor.",
+      "approvalThreshold": "El servidor no aceptó este puntaje. Tiene que estar dentro de la escala de puntaje.",
+      "dueDate": "El servidor tomó esta fecha límite como vencida. Elegí una fecha y hora más adelante."
+    },
     "errors": {
       "invalidId": "Identificador de desafío no válido.",
       "create": "Ocurrió un error al intentar crear el desafío en el servidor.",
