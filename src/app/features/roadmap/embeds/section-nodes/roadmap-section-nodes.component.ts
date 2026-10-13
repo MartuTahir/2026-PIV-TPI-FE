@@ -18,7 +18,13 @@ import {
 } from '@angular/core';
 import { DomPortalOutlet, TemplatePortal } from '@angular/cdk/portal';
 
-import { GenericButton, GenericIcon, type GenericIconName } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericIcon,
+  type GenericIconName,
+  GenericSelect,
+  type GenericSelectOption,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
@@ -42,7 +48,8 @@ import {
   EntityEditorDialogComponent,
   type EditorResult,
 } from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
-import { DIFFICULTY_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
+import type { Biome } from '../../data-access/roadmap/biomes';
+import { BIOME_LABEL, DIFFICULTY_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
 import {
   NodeCreationWizardComponent,
   type NodeWizardResult,
@@ -107,13 +114,25 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
     RulesWizardComponent,
     GenericButton,
     GenericIcon,
+    GenericSelect,
     TPipe,
   ],
   template: `
     <section class="nodes" [attr.aria-label]="'roadmapNodes.aria' | t: { title: sectionTitle() }">
+      @let un = unit();
+      @if (un) {
+        <!-- The biome is the roadmap's own: only it changes, never the name or order of Courses. -->
+        <generic-select
+          class="biome-select"
+          [label]="'roadmapNodes.biome' | t"
+          [options]="biomeOptions()"
+          [value]="un.biome ?? defaultBiome"
+          (valueChange)="changeBiome($event)"
+        />
+      }
+
       <h4>{{ 'roadmapNodes.heading' | t }}</h4>
 
-      @let un = unit();
       @if (!un) {
         <p class="nodes-hint">{{ 'roadmapNodes.notInRoadmap' | t }}</p>
       }
@@ -278,6 +297,11 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
       color: var(--tpi-text);
       font-size: 0.9rem;
     }
+    .biome-select {
+      display: block;
+      max-width: 16rem;
+      margin-bottom: 0.75rem;
+    }
     .nodes-hint {
       margin: 0 0 0.6rem;
       color: var(--tpi-text-secondary);
@@ -404,6 +428,32 @@ export class RoadmapSectionNodesComponent {
 
   /** Roadmap unit of the section; undefined until the sync brings it, or if the name is ambiguous. */
   readonly unit = computed(() => this.store.unitOfCourseSection(this.sectionTitle()));
+
+  /** Biome of a unit that never chose one, as the worlds draw it. */
+  protected readonly defaultBiome: Biome = 'Forest';
+
+  /** Every biome the roadmap draws, with its icon and name. */
+  readonly biomeOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return (Object.keys(BIOME_LABEL) as Biome[]).map(biome => ({
+      value: biome,
+      label: `${BIOME_LABEL[biome].icon} ${this.i18n.t(BIOME_LABEL[biome].label)}`,
+    }));
+  });
+
+  /**
+   * Changes only the biome of the unit (RF-CUR-04): the biome belongs to the roadmap, while the
+   * name and order come from Courses, so they travel as they are.
+   */
+  changeBiome(value: string): void {
+    const unit = this.unit();
+    if (!unit || !(value in BIOME_LABEL) || value === (unit.biome ?? this.defaultBiome)) return;
+    this.store.editSection(unit.id, {
+      name: unit.name,
+      xpThreshold: unit.xpThreshold,
+      biome: value as Biome,
+    });
+  }
 
   /**
    * Nodes of the unit in their order, each with the resource it reads, followed by the resources

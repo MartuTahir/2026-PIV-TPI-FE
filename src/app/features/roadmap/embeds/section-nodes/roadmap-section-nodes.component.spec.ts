@@ -182,6 +182,27 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(fixture.componentInstance.editing()).toBeNull();
   });
 
+  it('changes only the biome of the unit, keeping the name and XP threshold of Courses', () => {
+    const { fixture, section } = unitWhere(() => true);
+    const component = fixture.componentInstance;
+    const save = vi.spyOn(store(), 'editSection');
+    const other = section.biome === 'Snow' ? 'Desert' : 'Snow';
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Bioma de la unidad');
+    expect(component.biomeOptions().map(o => o.value)).toContain('pirate');
+
+    component.changeBiome(section.biome ?? 'Forest');
+    expect(save).not.toHaveBeenCalled();
+
+    component.changeBiome(other);
+    expect(save).toHaveBeenCalledWith(section.id, {
+      name: section.name,
+      xpThreshold: section.xpThreshold,
+      biome: other,
+    });
+    expect(store().sectionById(section.id)?.biome).toBe(other);
+  });
+
   it('keeps the dialog open when a new node has no name', () => {
     const { fixture, section } = unitWhere(() => true);
     const component = fixture.componentInstance;

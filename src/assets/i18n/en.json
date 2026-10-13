@@ -6685,7 +6685,8 @@
     "removeAria": "Remove the node {{ name }}",
     "removePendingAria": "{{ name }} is not a node yet: there is nothing to remove",
     "noNodeYet": "Reading not set up",
-    "newChallengeHeading": "New challenge"
+    "newChallengeHeading": "New challenge",
+    "biome": "Unit biome"
   },
   "islandCard": {
     "complete": "✅ Completed",
