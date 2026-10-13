@@ -1,14 +1,14 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { Router, provideRouter } from '@angular/router';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
 import { API } from '../../../../core/config/api.config';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { AdminUser } from '../../data-access/admin-users.model';
-import { UsersListPageComponent } from './users-list-page.component';
+import { SEARCH_DEBOUNCE_MS, UsersListPageComponent } from './users-list-page.component';
 
 /** User `i` was created on day `i + 1` of January, so a higher index is a newer account. */
 function buildUsers(count: number): AdminUser[] {
@@ -73,6 +73,7 @@ describe('UsersListPageComponent', () => {
     });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(UsersListPageComponent);
+    routerNavigateSpy = vi.spyOn(TestBed.inject(Router), 'navigate');
     fixture.detectChanges();
   });
 
@@ -311,4 +312,80 @@ describe('UsersListPageComponent', () => {
       expect(firstCells()).toEqual(['a Test', 'b Test']);
     });
   });
+
+  describe('search field', () => {
+    const searchInput = (): HTMLInputElement =>
+      host().querySelector<HTMLInputElement>('generic-search-field input')!;
+
+    /** Types a value into the search box as the ADMIN would, field event included. */
+    function type(text: string): void {
+      const input = searchInput();
+      input.value = text;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('filters the table on every keystroke without waiting for the debounce', async () => {
+      await load(buildUsers(25));
+
+      // WHEN: the ADMIN types "Nombre2"
+      type('Nombre2');
+
+      // THEN: the list is already narrowed, the URL has not been touched yet
+      expect(searchInput().value).toBe('Nombre2');
+      expect(rows().length).toBeGreaterThanOrEqual(3);
+      expect(routerNavigateSpy).not.toHaveBeenCalled();
+    });
+
+    it('writes the query to the URL once the typing stops', async () => {
+      await load(buildUsers(25));
+      vi.useFakeTimers();
+
+      // WHEN: the ADMIN types three letters quickly
+      type('N');
+      type('No');
+      type('Nom');
+      vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS - 1);
+      expect(routerNavigateSpy).not.toHaveBeenCalled();
+
+      // THEN: a single navigate lands once the typing pauses
+      await vi.advanceTimersByTimeAsync(1);
+      expect(routerNavigateSpy).toHaveBeenCalledTimes(1);
+      const [url, patch] = routerNavigateSpy.mock.calls[0];
+      expect(url).toEqual([]);
+      expect(patch?.queryParams).toEqual({ q: 'Nom', page: null });
+    });
+
+    it('stays in the same URL when the typed query is cleared', async () => {
+      await load(buildUsers(25));
+      vi.useFakeTimers();
+      type('abc');
+      type('');
+      await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS);
+
+      expect(routerNavigateSpy).toHaveBeenCalledTimes(1);
+      expect(routerNavigateSpy.mock.calls[0][1]?.queryParams).toEqual({ q: null, page: null });
+      expect(rows().length).toBe(8);
+    });
+
+    it('does not navigate after the page is unmounted mid-typing', async () => {
+      await load(buildUsers(25));
+      vi.useFakeTimers();
+      type('ab');
+
+      // WHEN: the ADMIN leaves before the debounce fires
+      fixture.destroy();
+      await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS);
+
+      // THEN: no stale navigation happens
+      expect(routerNavigateSpy).not.toHaveBeenCalled();
+    });
+  });
 });
+
+/** The router of the test bed; spies assert that the debounce holds navigation back. */
+let routerNavigateSpy: MockInstance<Router['navigate']>;

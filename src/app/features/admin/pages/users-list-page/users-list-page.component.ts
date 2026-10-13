@@ -3,6 +3,7 @@ import { httpResource } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   computed,
   inject,
   input,
@@ -41,6 +42,9 @@ import {
 import { UserRolePageComponent } from '../user-role-page/user-role-page.component';
 
 const ROLES: readonly Role[] = ['STUDENT', 'PROFESSOR', 'GESTOR', 'ADMIN'];
+/** How long the search waits before it writes the query to the URL. The local filter reacts to
+ *  every keystroke; only the navigate is deferred, so a fast typist never loses the caret. */
+export const SEARCH_DEBOUNCE_MS = 350;
 /** Fixed page size: the paginator lets the ADMIN flip pages but not change the row count.
  *  8 rows fit the screen next to the toolbar without scrolling, so the pagination below the
  *  list stays visible in the viewport. */
@@ -149,6 +153,7 @@ function statusValues(raw: string | undefined): string[] {
 export class UsersListPageComponent {
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
+  private readonly destroyRef = inject(DestroyRef);
   protected readonly perms = inject(PermissionsService);
 
   // Filter state lives in the URL (bound by `withComponentInputBinding`), so it survives
@@ -186,6 +191,8 @@ export class UsersListPageComponent {
    * which drops the caret. This local mirror updates immediately and follows the URL externally.
    */
   protected readonly searchText = linkedSignal(() => this.q() ?? '');
+  /** Pending debounce for writing the query into the URL; `null` when nothing is pending. */
+  private searchTimer: ReturnType<typeof setTimeout> | null = null;
   protected readonly roleFilter = computed(() => roleValues(this.role()));
   protected readonly statusFilter = computed(() => statusValues(this.status()));
   protected readonly hasFilters = computed(
@@ -314,7 +321,13 @@ export class UsersListPageComponent {
 
   protected setQuery(q: string): void {
     this.searchText.set(q);
-    this.updateParams({ q: q || null, page: null });
+    if (this.searchTimer !== null) {
+      clearTimeout(this.searchTimer);
+    }
+    this.searchTimer = setTimeout(() => {
+      this.searchTimer = null;
+      this.updateParams({ q: q || null, page: null });
+    }, SEARCH_DEBOUNCE_MS);
   }
 
   protected setRole(roles: string[]): void {
@@ -374,6 +387,15 @@ export class UsersListPageComponent {
       queryParams: patch,
       queryParamsHandling: 'merge',
       replaceUrl: true,
+    });
+  }
+
+  /** Drop a pending search write when the page unmounts; the timer must not navigate a dead route. */
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      if (this.searchTimer !== null) {
+        clearTimeout(this.searchTimer);
+      }
     });
   }
 }
