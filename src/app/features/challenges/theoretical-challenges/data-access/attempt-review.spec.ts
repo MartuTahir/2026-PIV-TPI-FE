@@ -1,3 +1,4 @@
+import { FakeI18nPort } from '../../../../core/i18n/i18n-testing';
 import { buildAttemptReview, describeResponse, reviewOutcomeOf } from './attempt-review';
 import { AttemptResult, AttemptResultItem, StudentContent } from './student-attempt.models';
 
@@ -173,7 +174,7 @@ describe('attempt review', () => {
             { itemVersionId: 3, pointsObtained: null, pointsPossible: 20 },
           ],
         }),
-        t,
+        new FakeI18nPort(),
       );
 
       expect(review.grade).toBe('5,00');
@@ -193,7 +194,11 @@ describe('attempt review', () => {
     });
 
     it('has no grade until it is graded, and lists a question the result lacks as pending', () => {
-      const review = buildAttemptReview(view, result({ status: 'UNDER_REVIEW', grade: null }), t);
+      const review = buildAttemptReview(
+        view,
+        result({ status: 'UNDER_REVIEW', grade: null }),
+        new FakeI18nPort(),
+      );
 
       expect(review.grade).toBeNull();
       expect(review.questions.every(q => q.outcome === 'pending')).toBe(true);

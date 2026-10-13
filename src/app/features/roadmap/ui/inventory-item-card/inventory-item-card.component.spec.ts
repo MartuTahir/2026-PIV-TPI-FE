@@ -1,3 +1,4 @@
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -23,6 +24,7 @@ describe('InventoryItemCardComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [InventoryItemCardComponent],
+      providers: [provideSpanishI18n(), provideSpanishI18n()],
     }).compileComponents();
   });
 

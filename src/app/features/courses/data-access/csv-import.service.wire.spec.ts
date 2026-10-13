@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import { CsvImportService } from './csv-import.service';
 
@@ -18,6 +19,7 @@ describe('CsvImportService (courses wire contract)', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [
+        provideSpanishI18n(),
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
       ],

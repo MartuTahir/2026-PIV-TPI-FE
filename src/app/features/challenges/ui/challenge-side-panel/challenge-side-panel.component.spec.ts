@@ -2,7 +2,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { Challenge, ChallengeVersion } from '../../types/challenge-response';
+import {
+  Challenge,
+  ChallengeVersion,
+  UpdateChallengeRequest,
+} from '../../types/challenge-response';
 import { ChallengeSidePanelComponent } from './challenge-side-panel.component';
 
 const mockChallenge: Challenge = {
@@ -18,6 +22,7 @@ const mockChallenge: Challenge = {
   mandatory: true,
   retries: 3,
   approvalThreshold: 70,
+  dueDate: '2099-12-31T23:59:00',
   createdAt: '2026-10-01T10:00:00Z',
 };
 
@@ -65,7 +70,6 @@ describe('ChallengeSidePanelComponent', () => {
     component = fixture.componentInstance;
     fixture.componentRef.setInput('challenge', mockChallenge);
     fixture.componentRef.setInput('currentUserId', 'user-1');
-    fixture.componentRef.setInput('canViewHistory', true);
     await fixture.whenStable();
     element = fixture.nativeElement as HTMLElement;
   });
@@ -78,6 +82,16 @@ describe('ChallengeSidePanelComponent', () => {
     expect(element.textContent).toContain('Editar');
     expect(element.textContent).toContain('Sin material');
     expect(element.textContent).not.toContain('70 / 100');
+  });
+
+  it('disables the publish button while the catalog request is pending', async () => {
+    fixture.componentRef.setInput('publishing', true);
+    await fixture.whenStable();
+
+    const publish = Array.from(element.querySelectorAll('generic-button')).find(button =>
+      button.textContent?.includes('Publicando'),
+    );
+    expect(publish?.querySelector('button')?.disabled).toBe(true);
   });
 
   it('emits close event when close button is clicked', () => {
@@ -94,6 +108,23 @@ describe('ChallengeSidePanelComponent', () => {
     expect(closed).toBe(true);
   });
 
+  it('exposes a focus target for the catalog reveal and focus return', () => {
+    expect(element.querySelector('.side-panel')?.getAttribute('tabindex')).toBe('-1');
+    expect(element.querySelector('[data-panel-close]')).not.toBeNull();
+  });
+
+  it('emits openFull to reach the full challenge page', () => {
+    let opened: string | undefined;
+    component.openFull.subscribe(item => (opened = item.id));
+
+    const button = [...element.querySelectorAll('generic-button')].find(
+      el => el.textContent?.trim() === 'Abrir completo',
+    )!;
+    button.querySelector('button')!.click();
+
+    expect(opened).toBe(mockChallenge.id);
+  });
+
   it('emits close event on Escape key', () => {
     let closed = false;
     component.closed.subscribe(() => {
@@ -103,6 +134,24 @@ describe('ChallengeSidePanelComponent', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 
     expect(closed).toBe(true);
+  });
+
+  it('offers the full page to users who cannot manage the challenge', async () => {
+    fixture.componentRef.setInput('currentUserId', 'someone-else');
+    await fixture.whenStable();
+
+    expect(element.textContent).toContain('Abrir completo');
+    expect(element.textContent).not.toContain('Editar');
+  });
+
+  it('does not close on Escape while the quick edit is open', () => {
+    let closed = false;
+    component.closed.subscribe(() => (closed = true));
+    component.startEdit();
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+
+    expect(closed).toBe(false);
   });
 
   it('does not emit close event on Escape key if target is an input element', () => {
@@ -185,14 +234,152 @@ describe('ChallengeSidePanelComponent', () => {
     expect(retried).toBe(true);
   });
 
-  it('hides history tab and does not allow switching to history when canViewHistory is false', async () => {
-    fixture.componentRef.setInput('canViewHistory', false);
+  it('goes back to details from the history view', async () => {
+    fixture.componentRef.setInput('activeTab', 'history');
     await fixture.whenStable();
 
-    expect(component.tabOptions().some(opt => opt.value === 'history')).toBe(false);
-    expect(element.textContent).not.toContain('Historial');
-
-    component.setTab('history');
+    const back = Array.from(element.querySelectorAll('button')).find(btn =>
+      btn.textContent?.includes('Volver a los detalles'),
+    );
+    back?.click();
     expect(component.activeTab()).toBe('details');
+  });
+
+  it('refills the open quick edit when the challenge changes', async () => {
+    component.startEdit();
+    await fixture.whenStable();
+    fixture.componentRef.setInput('challenge', { ...mockChallenge, id: 'other', title: 'Otro' });
+    await fixture.whenStable();
+
+    expect(component.title()).toBe('Otro');
+  });
+
+  it('edits the settings in the quick edit and sends them with the payload', async () => {
+    let payload: UpdateChallengeRequest | undefined;
+    component.save.subscribe(value => (payload = value));
+    component.startEdit();
+    await fixture.whenStable();
+    expect(element.querySelector('#quick-edit-form app-challenge-settings-form')).not.toBeNull();
+
+    component.settings.update(current => ({ ...current, maxScore: 50, cooldownMinutes: 15 }));
+    component.approvalThreshold.set('40');
+    component.submitEdit();
+    expect(payload?.settings?.maxScore).toBe(50);
+    expect(payload?.settings?.cooldownMinutes).toBe(15);
+  });
+
+  it('blocks the quick edit while a setting is invalid', async () => {
+    let payload: UpdateChallengeRequest | undefined;
+    component.save.subscribe(value => (payload = value));
+    component.startEdit();
+    await fixture.whenStable();
+
+    component.settings.update(current => ({ ...current, maxScore: 5000 }));
+    await fixture.whenStable();
+    component.submitEdit();
+    expect(payload).toBeUndefined();
+  });
+
+  it('rejects numbers written in exponent or hex notation', async () => {
+    component.startEdit();
+    await fixture.whenStable();
+    component.retries.set('1e1');
+    component.approvalThreshold.set('0x10');
+    component.submitEdit();
+
+    expect(component.retriesError()).not.toBe('');
+    expect(component.thresholdError()).not.toBe('');
+  });
+
+  it('keeps unsaved edits when the same challenge is reloaded', async () => {
+    component.startEdit();
+    await fixture.whenStable();
+    component.title.set('Sin guardar');
+    fixture.componentRef.setInput('challenge', { ...mockChallenge });
+    await fixture.whenStable();
+
+    expect(component.title()).toBe('Sin guardar');
+  });
+
+  it('edits the basic definition inline and emits the update payload', async () => {
+    let payload: UpdateChallengeRequest | undefined;
+    component.save.subscribe(value => (payload = value));
+    component.startEdit();
+    await fixture.whenStable();
+    expect(element.querySelector('#quick-edit-form')).not.toBeNull();
+
+    component.title.set('  Nuevo título  ');
+    component.retries.set('3');
+    component.submitEdit();
+    expect(payload?.title).toBe('Nuevo título');
+    expect(payload?.retries).toBe(3);
+  });
+
+  it('sends the version the form was filled from, not a newer reloaded one', async () => {
+    let payload: UpdateChallengeRequest | undefined;
+    component.save.subscribe(value => (payload = value));
+    component.startEdit();
+    await fixture.whenStable();
+    fixture.componentRef.setInput('challenge', {
+      ...mockChallenge,
+      currentVersion: mockChallenge.currentVersion + 1,
+    });
+    await fixture.whenStable();
+    component.submitEdit();
+    expect(payload?.baseVersion).toBe(mockChallenge.currentVersion);
+  });
+
+  it('blocks a description longer than 500 characters', () => {
+    let emitted = false;
+    component.save.subscribe(() => (emitted = true));
+    component.startEdit();
+    component.description.set('x'.repeat(501));
+    component.submitEdit();
+    expect(emitted).toBe(false);
+    expect(component.descriptionError()).not.toBe('');
+  });
+
+  it('blocks the quick edit while a field is invalid', () => {
+    let emitted = false;
+    component.save.subscribe(() => (emitted = true));
+    component.startEdit();
+    component.title.set('  ');
+    component.submitEdit();
+    expect(emitted).toBe(false);
+    expect(component.titleError()).not.toBe('');
+  });
+
+  it('keeps Save disabled until the quick edit has a due date', async () => {
+    let payload: UpdateChallengeRequest | undefined;
+    component.save.subscribe(value => (payload = value));
+    fixture.componentRef.setInput('challenge', { ...mockChallenge, dueDate: null });
+    component.startEdit();
+    await fixture.whenStable();
+    const save = (): HTMLButtonElement | null =>
+      element.querySelector('#quick-edit-form .edit-actions button[type="submit"]');
+
+    expect(component.deadlineError()).toBe('Indicá la fecha límite de entrega del desafío.');
+    expect(save()?.disabled).toBe(true);
+    expect(element.querySelector('#quick-edit-form .save-blocked')).not.toBeNull();
+    component.submitEdit();
+    expect(payload).toBeUndefined();
+
+    component.deadline.set('2099-03-01T12:00');
+    await fixture.whenStable();
+    expect(save()?.disabled).toBe(false);
+    component.submitEdit();
+    expect(payload?.dueDate).toBe('2099-03-01T12:00');
+  });
+
+  it('refuses a new due date that already passed in the quick edit', async () => {
+    let emitted = false;
+    component.save.subscribe(() => (emitted = true));
+    component.startEdit();
+    await fixture.whenStable();
+
+    component.deadline.set('2020-01-01T10:00');
+    component.submitEdit();
+    expect(emitted).toBe(false);
+    expect(component.deadlineError()).toBe('Elegí una fecha límite posterior al momento actual.');
   });
 });

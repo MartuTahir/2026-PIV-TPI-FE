@@ -5,6 +5,7 @@ import {
   DEFAULT_SECTION_SETTINGS_RESPONSE,
   SectionResponse,
 } from '../../data-access/section.models';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { SectionReorderEvent, SectionReorderListComponent } from './section-reorder-list.component';
 
 function makeSection(id: string, orderIndex: number): SectionResponse {
@@ -30,6 +31,7 @@ describe('SectionReorderListComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
+      providers: [provideSpanishI18n()],
       imports: [SectionReorderListComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(SectionReorderListComponent);

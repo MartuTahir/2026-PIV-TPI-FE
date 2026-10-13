@@ -60,8 +60,8 @@ export const MARKETPLACE_ROUTES: Routes = [
     path: 'course/:courseId/auctions',
     component: CourseMarketComingSoonPageComponent,
     data: {
-      title: 'No hay subastas abiertas en este curso.',
-      description: 'Cuando tu profesor abra una, vas a poder ofertar tus monedas acá.',
+      title: 'marketplace.misc.comingSoon.auctionsTitle',
+      description: 'marketplace.misc.comingSoon.auctionsDescription',
       icon: 'clock',
     },
   },
@@ -69,8 +69,8 @@ export const MARKETPLACE_ROUTES: Routes = [
     path: 'course/:courseId/goals',
     component: CourseMarketComingSoonPageComponent,
     data: {
-      title: 'Todavía no hay metas colaborativas.',
-      description: 'Son objetivos que la cohorte completa en equipo, juntando monedas entre todos.',
+      title: 'marketplace.misc.comingSoon.goalsTitle',
+      description: 'marketplace.misc.comingSoon.goalsDescription',
       icon: 'users',
     },
   },

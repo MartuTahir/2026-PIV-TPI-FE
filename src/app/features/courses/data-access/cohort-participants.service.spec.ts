@@ -2,6 +2,7 @@ import { HttpResourceRef } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 
+import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import { CohortParticipantsService } from './cohort-participants.service';
 
@@ -38,7 +39,11 @@ describe('CohortParticipantsService', () => {
   beforeEach(() => {
     httpStub = new HttpGenericServiceStub();
     TestBed.configureTestingModule({
-      providers: [CohortParticipantsService, { provide: HttpGenericService, useValue: httpStub }],
+      providers: [
+        provideSpanishI18n(),
+        CohortParticipantsService,
+        { provide: HttpGenericService, useValue: httpStub },
+      ],
     });
     service = TestBed.inject(CohortParticipantsService);
   });

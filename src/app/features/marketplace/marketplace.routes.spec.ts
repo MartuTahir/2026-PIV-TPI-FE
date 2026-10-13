@@ -1,3 +1,4 @@
+import { provideSpanishI18n } from '../../core/i18n/i18n-testing';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
@@ -34,6 +35,7 @@ function stubStore(roles: Role[]): TokenStoreStub {
 function setup(roles: Role[]): Router {
   TestBed.configureTestingModule({
     providers: [
+      provideSpanishI18n(),
       provideRouter([
         { path: 'dashboard', component: Blank },
         {
@@ -166,6 +168,7 @@ describe('MARKETPLACE_ROUTES · picker heading through the real router input bin
     statusArgs = [];
     TestBed.configureTestingModule({
       providers: [
+        provideSpanishI18n(),
         provideRouter(
           [
             { path: 'dashboard', component: Blank },
@@ -236,8 +239,8 @@ describe('MARKETPLACE_ROUTES · course market sections', () => {
     expect(matched?.routeConfig?.path).toBe(`course/:courseId/${section}`);
     expect(matched?.data['title']).toBe(
       section === 'auctions'
-        ? 'No hay subastas abiertas en este curso.'
-        : 'Todavía no hay metas colaborativas.',
+        ? 'marketplace.misc.comingSoon.auctionsTitle'
+        : 'marketplace.misc.comingSoon.goalsTitle',
     );
     expect(matched?.data['icon']).toBe(section === 'auctions' ? 'clock' : 'users');
   });

@@ -148,7 +148,7 @@ export class StudentOrdersPageComponent {
   });
   private readonly retryFallback = this.i18n.translate('marketplace.purchases.tryLater');
   readonly errorMessage = computed(() =>
-    marketErrorMessage(this.history.error(), this.retryFallback()),
+    marketErrorMessage(this.i18n, this.history.error(), this.retryFallback()),
   );
   eventFor(order: StudentOrder): OrderStatusEvent {
     return toOrderStatusEvent(order, this.courseId());

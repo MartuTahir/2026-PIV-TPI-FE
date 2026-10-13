@@ -1,3 +1,4 @@
+import { spanishI18n } from '../../../core/i18n/i18n-testing';
 import { HttpErrorResponse } from '@angular/common/http';
 
 import { describe, expect, it } from 'vitest';
@@ -8,12 +9,14 @@ import {
   problemTypeSlug,
 } from '../../../core/models/problem-details.model';
 
-import { ENROLLMENT_NOTICE_MESSAGES, parseEnrollmentError } from './enrollment-notice.models';
+import { ENROLLMENT_NOTICE_KEYS, parseEnrollmentError } from './enrollment-notice.models';
+
+const i18n = spanishI18n();
 
 describe('parseEnrollmentError', () => {
   it('should return null when error is null or undefined', () => {
-    expect(parseEnrollmentError(null)).toBeNull();
-    expect(parseEnrollmentError(undefined)).toBeNull();
+    expect(parseEnrollmentError(i18n, null)).toBeNull();
+    expect(parseEnrollmentError(i18n, undefined)).toBeNull();
   });
 
   it('should return null when error is unrelated (e.g. 404 Not Found)', () => {
@@ -22,7 +25,7 @@ describe('parseEnrollmentError', () => {
       statusText: 'Not Found',
       error: { message: 'Item not found' },
     });
-    expect(parseEnrollmentError(error)).toBeNull();
+    expect(parseEnrollmentError(i18n, error)).toBeNull();
   });
 
   describe('Scenario 2: Student is not enrolled (403 Forbidden)', () => {
@@ -37,11 +40,11 @@ describe('parseEnrollmentError', () => {
         },
       });
 
-      const result = parseEnrollmentError(error);
+      const result = parseEnrollmentError(i18n, error);
       expect(result).not.toBeNull();
       expect(result?.status).toBe('not-enrolled');
-      expect(result?.title).toBe(ENROLLMENT_NOTICE_MESSAGES.NOT_ENROLLED_TITLE);
-      expect(result?.message).toBe(ENROLLMENT_NOTICE_MESSAGES.NOT_ENROLLED_DESCRIPTION);
+      expect(result?.title).toBe(i18n.t(ENROLLMENT_NOTICE_KEYS.NOT_ENROLLED_TITLE));
+      expect(result?.message).toBe(i18n.t(ENROLLMENT_NOTICE_KEYS.NOT_ENROLLED_DESCRIPTION));
       expect(result?.detail).toBe(
         "El alumno con id 'usr-42' no está matriculado en el curso 'COURSE_PROG4'.",
       );
@@ -54,9 +57,9 @@ describe('parseEnrollmentError', () => {
         message: 'No enrollment found',
       };
 
-      const result = parseEnrollmentError(errorObj);
+      const result = parseEnrollmentError(i18n, errorObj);
       expect(result?.status).toBe('not-enrolled');
-      expect(result?.title).toBe(ENROLLMENT_NOTICE_MESSAGES.NOT_ENROLLED_TITLE);
+      expect(result?.title).toBe(i18n.t(ENROLLMENT_NOTICE_KEYS.NOT_ENROLLED_TITLE));
       expect(result?.isRetryable).toBe(false);
     });
 
@@ -66,7 +69,7 @@ describe('parseEnrollmentError', () => {
         statusText: 'Forbidden',
       });
 
-      const result = parseEnrollmentError(error);
+      const result = parseEnrollmentError(i18n, error);
       expect(result?.status).toBe('not-enrolled');
       expect(result?.title).toBe('No estás cursando esta materia');
       expect(result?.isRetryable).toBe(false);
@@ -86,11 +89,11 @@ describe('parseEnrollmentError', () => {
         },
       });
 
-      const result = parseEnrollmentError(error);
+      const result = parseEnrollmentError(i18n, error);
       expect(result).not.toBeNull();
       expect(result?.status).toBe('verification-unavailable');
-      expect(result?.title).toBe(ENROLLMENT_NOTICE_MESSAGES.UNAVAILABLE_TITLE);
-      expect(result?.message).toBe(ENROLLMENT_NOTICE_MESSAGES.UNAVAILABLE_DESCRIPTION);
+      expect(result?.title).toBe(i18n.t(ENROLLMENT_NOTICE_KEYS.UNAVAILABLE_TITLE));
+      expect(result?.message).toBe(i18n.t(ENROLLMENT_NOTICE_KEYS.UNAVAILABLE_DESCRIPTION));
       expect(result?.detail).toBe(
         'El servicio de Cursos no se encuentra disponible. Por favor, reintente más tarde.',
       );
@@ -103,9 +106,9 @@ describe('parseEnrollmentError', () => {
         detail: 'Timeout contacting courses',
       };
 
-      const result = parseEnrollmentError(errorObj);
+      const result = parseEnrollmentError(i18n, errorObj);
       expect(result?.status).toBe('verification-unavailable');
-      expect(result?.title).toBe(ENROLLMENT_NOTICE_MESSAGES.UNAVAILABLE_TITLE);
+      expect(result?.title).toBe(i18n.t(ENROLLMENT_NOTICE_KEYS.UNAVAILABLE_TITLE));
       expect(result?.isRetryable).toBe(true);
     });
 
@@ -115,7 +118,7 @@ describe('parseEnrollmentError', () => {
         statusText: 'Service Unavailable',
       });
 
-      const result = parseEnrollmentError(error);
+      const result = parseEnrollmentError(i18n, error);
       expect(result?.status).toBe('verification-unavailable');
       expect(result?.isRetryable).toBe(true);
     });
@@ -135,7 +138,7 @@ describe('parseEnrollmentError', () => {
     }
 
     it('maps the student-not-enrolled slug to the not-enrolled notice', () => {
-      const result = parseEnrollmentError(apiError('student-not-enrolled', 403));
+      const result = parseEnrollmentError(i18n, apiError('student-not-enrolled', 403));
 
       expect(result?.status).toBe('not-enrolled');
       expect(result?.detail).toBe('detalle del backend');
@@ -143,14 +146,14 @@ describe('parseEnrollmentError', () => {
     });
 
     it('maps the course-service-unavailable slug to a retryable notice', () => {
-      const result = parseEnrollmentError(apiError('course-service-unavailable', 503));
+      const result = parseEnrollmentError(i18n, apiError('course-service-unavailable', 503));
 
       expect(result?.status).toBe('verification-unavailable');
       expect(result?.isRetryable).toBe(true);
     });
 
     it('ignores a role-based access-denied 403', () => {
-      expect(parseEnrollmentError(apiError('access-denied', 403))).toBeNull();
+      expect(parseEnrollmentError(i18n, apiError('access-denied', 403))).toBeNull();
     });
   });
 });

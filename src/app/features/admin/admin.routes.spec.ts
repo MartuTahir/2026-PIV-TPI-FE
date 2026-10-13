@@ -28,6 +28,10 @@ import { KpiDashboardPageComponent } from './slices/15-kpi-dashboard/pages/kpi-d
 import { ReportBuilderPageComponent } from './slices/15-report-builder/pages/report-builder-page/report-builder-page.component';
 import { AiConsumptionUsersPageComponent } from './slices/17-ai-consumption/pages/ai-consumption-users-page/ai-consumption-users-page.component';
 import { TeacherPanelPageComponent } from './slices/16-teacher-panel/pages/teacher-panel-page/teacher-panel-page.component';
+import { AiConsumptionSummaryComponent } from './slices/17-ai-consumption/pages/ai-consumption-summary/ai-consumption-summary.component';
+import { AiConsumptionTimeseriesPageComponent } from './slices/17-ai-consumption/pages/ai-consumption-timeseries-page/ai-consumption-timeseries-page.component';
+import { DomainDetailPageComponent } from './slices/17-ai-consumption/pages/domain-detail-page/domain-detail-page.component';
+import { DomainsRankingPageComponent } from './slices/17-ai-consumption/pages/domains-ranking-page/domains-ranking-page.component';
 
 const BACKOFFICE_SHELL_ROUTE: Route | undefined = ADMIN_ROUTES.find(
   route => route.path === '' && Boolean(route.children),
@@ -47,22 +51,23 @@ const REAL_ROUTE_PATHS = [
   'llm/models',
   'llm/golden-set/profile',
   'llm/golden-set/runs',
+  'ai-consumption/timeseries',
   'ingestion',
   'audit',
   'reports/kpis',
   'reports/builder',
   'reports/teacher',
   'reports/teacher/:courseId',
+  'ai-consumption',
+  'ai-consumption/domains/:domain',
+  'ai-consumption/domains',
+  'ai-consumption/users',
 ];
 
 const PLACEHOLDER_ROUTES: readonly (readonly [string, string])[] = [
   ['llm/golden-set/cases', 'Casos del golden set'],
-  // 17-ai-consumption: each owner moves their line to SLICE_SCREENS when the screen lands.
-  ['ai-consumption', 'Resumen'],
+  // 17-ai-consumption: the providers screen is the only one still a placeholder.
   ['ai-consumption/providers', 'Saldo por proveedor'],
-  ['ai-consumption/domains/:domain', 'Detalle del dominio'],
-  ['ai-consumption/domains', 'Dominios'],
-  ['ai-consumption/timeseries', 'Evolución del costo'],
 ];
 
 const REDIRECT_ROUTES: readonly (readonly [string, string])[] = [
@@ -143,11 +148,13 @@ describe('ADMIN_ROUTES', () => {
     ['alerts', AlertsPageComponent],
     ['llm/golden-set/profile', GoldenSetProfilePageComponent],
     ['llm/golden-set/runs', GoldenSetRunsPageComponent],
+    ['ai-consumption/timeseries', AiConsumptionTimeseriesPageComponent],
     ['reports/kpis', KpiDashboardPageComponent],
     ['reports/builder', ReportBuilderPageComponent],
     ['reports/teacher', TeacherPanelPageComponent],
     ['reports/teacher/:courseId', TeacherPanelPageComponent],
     ['ai-consumption/users', AiConsumptionUsersPageComponent],
+    ['ai-consumption', AiConsumptionSummaryComponent],
   ];
 
   for (const [path, screen] of SLICE_SCREENS) {
@@ -319,6 +326,20 @@ describe('ADMIN_ROUTES', () => {
     );
 
     expect(shadowedPaths).toEqual([]);
+  });
+});
+
+describe('AI usage routes (17-ai-consumption: domains and domain detail)', () => {
+  it('resolves "ai-consumption/domains" to DomainsRankingPageComponent', async () => {
+    const route = findRoute('ai-consumption/domains');
+    expect(await route.loadComponent?.()).toBe(DomainsRankingPageComponent);
+    expect(route.data?.['sectionTitle']).toBe('Dominios');
+  });
+
+  it('resolves "ai-consumption/domains/:domain" to DomainDetailPageComponent', async () => {
+    const route = findRoute('ai-consumption/domains/:domain');
+    expect(await route.loadComponent?.()).toBe(DomainDetailPageComponent);
+    expect(route.data?.['sectionTitle']).toBe('Detalle del dominio');
   });
 });
 

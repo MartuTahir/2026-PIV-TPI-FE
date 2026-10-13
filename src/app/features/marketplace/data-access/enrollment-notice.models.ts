@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
+import { I18nPort } from '../../../core/i18n';
 import { ApiError } from '../../../core/models/problem-details.model';
 
 /**
@@ -31,16 +32,12 @@ export const ENROLLMENT_ERROR_TYPES = {
   COURSE_SERVICE_UNAVAILABLE: 'course-service-unavailable',
 } as const;
 
-/**
- * Standard user-facing messages in Spanish adhering to US-1036 (CA2 and CA3).
- */
-export const ENROLLMENT_NOTICE_MESSAGES = {
-  NOT_ENROLLED_TITLE: 'No estás cursando esta materia',
-  NOT_ENROLLED_DESCRIPTION:
-    'El mercado está reservado exclusivamente para estudiantes matriculados en este curso. No es posible realizar compras ni consultar ofertas sin cursar la materia.',
-  UNAVAILABLE_TITLE: 'No se pudo verificar tu matrícula',
-  UNAVAILABLE_DESCRIPTION:
-    'El servicio de Cursos no respondió a tiempo. No se realizó ningún cargo ni reserva. Por favor, intentá nuevamente en unos momentos.',
+/** Dictionary keys of the user-facing messages adhering to US-1036 (CA2 and CA3). */
+export const ENROLLMENT_NOTICE_KEYS = {
+  NOT_ENROLLED_TITLE: 'marketplace.errors.enrollment.NOT_ENROLLED_TITLE',
+  NOT_ENROLLED_DESCRIPTION: 'marketplace.errors.enrollment.NOT_ENROLLED_DESCRIPTION',
+  UNAVAILABLE_TITLE: 'marketplace.errors.enrollment.UNAVAILABLE_TITLE',
+  UNAVAILABLE_DESCRIPTION: 'marketplace.errors.enrollment.UNAVAILABLE_DESCRIPTION',
 } as const;
 
 /**
@@ -61,10 +58,11 @@ interface ProblemDetailsPayload {
  *
  * Returns `null` if the error is unrelated to enrollment checks.
  *
+ * @param i18n Translation port, read in the active language.
  * @param error The captured error from an HTTP request or resource failure.
  * @returns The structured enrollment notice info, or `null` if unrelated.
  */
-export function parseEnrollmentError(error: unknown): EnrollmentNoticeInfo | null {
+export function parseEnrollmentError(i18n: I18nPort, error: unknown): EnrollmentNoticeInfo | null {
   if (!error) {
     return null;
   }
@@ -100,8 +98,8 @@ export function parseEnrollmentError(error: unknown): EnrollmentNoticeInfo | nul
   if (isNotEnrolled) {
     return {
       status: 'not-enrolled',
-      title: ENROLLMENT_NOTICE_MESSAGES.NOT_ENROLLED_TITLE,
-      message: ENROLLMENT_NOTICE_MESSAGES.NOT_ENROLLED_DESCRIPTION,
+      title: i18n.t(ENROLLMENT_NOTICE_KEYS.NOT_ENROLLED_TITLE),
+      message: i18n.t(ENROLLMENT_NOTICE_KEYS.NOT_ENROLLED_DESCRIPTION),
       detail: detail ?? undefined,
       isRetryable: false,
     };
@@ -115,8 +113,8 @@ export function parseEnrollmentError(error: unknown): EnrollmentNoticeInfo | nul
   if (isServiceUnavailable) {
     return {
       status: 'verification-unavailable',
-      title: ENROLLMENT_NOTICE_MESSAGES.UNAVAILABLE_TITLE,
-      message: ENROLLMENT_NOTICE_MESSAGES.UNAVAILABLE_DESCRIPTION,
+      title: i18n.t(ENROLLMENT_NOTICE_KEYS.UNAVAILABLE_TITLE),
+      message: i18n.t(ENROLLMENT_NOTICE_KEYS.UNAVAILABLE_DESCRIPTION),
       detail: detail ?? undefined,
       isRetryable: true,
     };

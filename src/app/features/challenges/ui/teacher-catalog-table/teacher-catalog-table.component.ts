@@ -4,22 +4,33 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import {
   GenericBadge,
   GenericButtonStyle,
+  GenericCard,
   GenericMenuItem,
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
+  ViewMode,
 } from '@2026-p4-fe/ui';
 
 import { RowActionsMenuComponent } from '../../../../core/ui/row-actions-menu/row-actions-menu.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { Challenge } from '../../types/challenge-response';
 import { CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
-import { canManageChallenge, formatChallengeDate } from '../../utils/challenge-authoring.util';
+import {
+  canManageChallenge,
+  challengeStatusTone,
+  formatChallengeDate,
+} from '../../utils/challenge-authoring.util';
+
+/** Id of the details region the row triggers disclose; the catalog page owns the element. */
+export const CATALOG_PANEL_ID = 'challenge-side-panel';
 
 /**
  * Presentational table displaying the teacher's challenges catalog.
  * Uses Backoffice row-actions-menu for actions and notifies parent of selections.
+ * Renders the same challenges and actions as a responsive `GenericCard` grid
+ * when `viewMode` is `cards`; switching views never changes data or order.
  */
 @Component({
   selector: 'app-teacher-catalog-table',
@@ -28,6 +39,7 @@ import { canManageChallenge, formatChallengeDate } from '../../utils/challenge-a
     NgTemplateOutlet,
     GenericBadge,
     GenericButtonStyle,
+    GenericCard,
     GenericTable,
     GenericTableCell,
     RowActionsMenuComponent,
@@ -42,6 +54,10 @@ export class TeacherCatalogTableComponent {
 
   readonly challenges = input.required<readonly Challenge[]>();
   readonly selectedChallengeId = input<string | null>(null);
+  /** Cards or list presentation of the same challenges; never changes data or order. */
+  readonly viewMode = input<ViewMode>('list');
+  /** Id of the details region disclosed by the row triggers (`aria-controls` target). */
+  readonly panelId = input<string>(CATALOG_PANEL_ID);
 
   /** Authenticated user; the engine only accepts authoring actions from the author or an admin. */
   readonly currentUserId = input<string | null>(null);
@@ -60,6 +76,8 @@ export class TeacherCatalogTableComponent {
   readonly unshare = output<Challenge>();
   /** Challenge whose marketplace request is in flight; its button stays disabled meanwhile. */
   readonly sharingBusyId = input<string | null>(null);
+  /** Challenge being published in Motor; its action stays visible but cannot be repeated. */
+  readonly publishingChallengeId = input<string | null>(null);
 
   readonly rows = computed<GenericTableRow[]>(() =>
     this.challenges().map(item => ({ id: item.id })),
@@ -78,6 +96,10 @@ export class TeacherCatalogTableComponent {
     );
   });
 
+  statusTone(item: Challenge): 'success' | 'neutral' {
+    return challengeStatusTone(item.status);
+  }
+
   rowFor(row: GenericTableRow): Challenge {
     return this.rowMap().get(String(row['id']))!;
   }
@@ -92,39 +114,38 @@ export class TeacherCatalogTableComponent {
   }
 
   rowActionsFor(item: Challenge): readonly GenericMenuItem[] {
+    // Look, prepare, publish, consult; the destructive action always goes last.
+    const manage = this.canManage(item);
+    const editable = manage && item.status !== 'ARCHIVED';
     const actions: GenericMenuItem[] = [
       { id: 'details', label: this.i18n.t('teacherCatalog.viewDetails') },
     ];
+    if (editable) {
+      actions.push({ id: 'edit', label: this.i18n.t('teacherCatalog.edit') });
+      if (item.type === 'PRACTICAL' && item.incomplete) {
+        actions.push({ id: 'content', label: this.i18n.t('teacherCatalog.loadContent') });
+      }
+    }
+    if (manage && item.status === 'DRAFT') {
+      const publishing = this.publishingChallengeId() === item.id;
+      actions.push({
+        id: 'publish',
+        label: this.i18n.t(publishing ? 'challengeForm.publishing' : 'teacherCatalog.publish'),
+        disabled: publishing,
+      });
+    }
+    if (manage && this.canShare(item)) {
+      actions.push({
+        id: item.sharingId ? 'unshare' : 'share',
+        label: this.i18n.t(item.sharingId ? 'teacherCatalog.unshare' : 'teacherCatalog.share'),
+        disabled: this.sharingBusyId() === item.id,
+      });
+    }
     if (this.canViewHistory()) {
       actions.push({ id: 'history', label: this.i18n.t('teacherCatalog.history') });
     }
-
-    if (this.canManage(item)) {
-      if (item.status === 'DRAFT') {
-        actions.push({ id: 'publish', label: this.i18n.t('teacherCatalog.publish') });
-      }
-      if (item.status !== 'ARCHIVED' && item.type === 'PRACTICAL' && item.incomplete) {
-        actions.push({ id: 'content', label: this.i18n.t('teacherCatalog.loadContent') });
-      }
-      if (this.canShare(item)) {
-        if (item.sharingId) {
-          actions.push({
-            id: 'unshare',
-            label: this.i18n.t('teacherCatalog.unshare'),
-            disabled: this.sharingBusyId() === item.id,
-          });
-        } else {
-          actions.push({
-            id: 'share',
-            label: this.i18n.t('teacherCatalog.share'),
-            disabled: this.sharingBusyId() === item.id,
-          });
-        }
-      }
-      if (item.status !== 'ARCHIVED') {
-        actions.push({ id: 'edit', label: this.i18n.t('teacherCatalog.edit') });
-        actions.push({ id: 'remove', label: this.i18n.t('teacherCatalog.remove'), danger: true });
-      }
+    if (editable) {
+      actions.push({ id: 'remove', label: this.i18n.t('teacherCatalog.remove'), danger: true });
     }
 
     return actions;
@@ -183,12 +204,8 @@ export class TeacherCatalogTableComponent {
     return item.settings?.maxScore ?? CHALLENGE_SETTINGS_DEFAULTS.maxScore;
   }
 
-  formatDate(value: string | null | undefined): string {
-    return formatChallengeDate(
-      value,
-      this.i18n.t('teacherCatalog.noDueDate'),
-      this.i18n.t('teacherCatalog.unavailableDate'),
-      this.i18n.lang(),
-    );
+  formatDate(value: string): string {
+    const unavailable = this.i18n.t('teacherCatalog.unavailableDate');
+    return formatChallengeDate(value, unavailable, unavailable, this.i18n.lang());
   }
 }

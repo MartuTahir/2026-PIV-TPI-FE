@@ -1,7 +1,9 @@
+import { formatDate } from '@angular/common';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { EvidenceGap } from '../../evidence-panel.models';
+import { EVIDENCE_TIMESTAMP_FORMAT } from '../../evidence-timestamps';
 import { EvidenceGapBlockComponent } from './evidence-gap-block.component';
 
 /**
@@ -69,9 +71,12 @@ describe('EvidenceGapBlockComponent', () => {
       status: 'UNEXPLAINED',
     });
 
-    expect(text).toContain('2026-01-01T10:00:00Z');
-    expect(text).toContain('2026-01-01T10:05:00Z');
-    expect(text).not.toContain('0 y 0');
+    const from = formatDate('2026-01-01T10:00:00Z', EVIDENCE_TIMESTAMP_FORMAT, 'es-AR');
+    const to = formatDate('2026-01-01T10:05:00Z', EVIDENCE_TIMESTAMP_FORMAT, 'es-AR');
+    expect(text).toContain(from);
+    expect(text).toContain(to);
+    expect(text).not.toContain('2026-01-01T10:00:00Z');
+    expect(text).not.toContain('entre 0 y 0');
     expect(text).toContain('Faltan señales');
   });
 

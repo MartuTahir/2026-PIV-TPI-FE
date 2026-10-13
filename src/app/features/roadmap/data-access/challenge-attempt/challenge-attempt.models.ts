@@ -14,6 +14,8 @@ export type GateReason =
   | 'course_archived'
   | 'content_not_read'
   | 'prerequisite_pending'
+  // A required unit (all its mandatory nodes) is still to be completed.
+  | 'unit_prerequisite_pending'
   | 'no_lives'
   | 'group_restricted'
   | 'unknown';
@@ -40,4 +42,6 @@ export interface OpenAttemptCommand {
   /** Challenge configured on the node; the gate can override it with the Motor's own id. */
   challengeId: string;
   nodeType: AttemptNodeType;
+  /** Unit the node belongs to, so the attempt can offer a way back to that unit (roadmap). */
+  sectionId?: string;
 }

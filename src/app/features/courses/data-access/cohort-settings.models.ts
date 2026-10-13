@@ -34,6 +34,14 @@ export const MIN_REGISTRATION_ALERT_DAYS = 1;
 /** Highest alert delay a cohort may configure. */
 export const MAX_REGISTRATION_ALERT_DAYS = 60;
 
+/** General external link configured for a course (e.g. Discord, Drive, WhatsApp). */
+export interface CourseGeneralLink {
+  id: string;
+  name: string;
+  description: string;
+  url: string;
+}
+
 /**
  * Configurable data of a Course Cohort stored by the backend in its `settings`.
  * Missing texts are represented as empty strings and a missing limit as null.
@@ -41,6 +49,8 @@ export const MAX_REGISTRATION_ALERT_DAYS = 60;
 export interface CohortSettings {
   displayName: string;
   description: string;
+  shortDescription: string;
+  longDescription: string;
   color: string;
   modality: CohortModality | '';
   startTime: string;
@@ -56,6 +66,7 @@ export interface CohortSettings {
   /** Days before the professor is alerted about an unfinished invitation (1–60, default 7). */
   registrationAlertDays: number | null;
   gitOrganization: string;
+  generalLinks: CourseGeneralLink[];
 }
 
 /**
@@ -85,32 +96,32 @@ export interface CohortColorOption {
   label: string;
 }
 
-/** Color palette offered in the configuration form; the empty value means no color. */
+/** Color palette offered in the configuration form; the empty value means no color. Labels are i18n keys. */
 export const COHORT_COLOR_OPTIONS: CohortColorOption[] = [
-  { value: '', label: 'Sin color' },
-  { value: '#3A86FF', label: 'Azul' },
-  { value: '#2A9D8F', label: 'Verde agua' },
-  { value: '#43AA8B', label: 'Verde' },
-  { value: '#E9C46A', label: 'Amarillo' },
-  { value: '#F4A261', label: 'Naranja' },
-  { value: '#E76F51', label: 'Coral' },
-  { value: '#9B5DE5', label: 'Violeta' },
-  { value: '#F15BB5', label: 'Rosa' },
-  { value: '#6C757D', label: 'Gris' },
+  { value: '', label: 'courses.options.color.none' },
+  { value: '#3A86FF', label: 'courses.options.color.blue' },
+  { value: '#2A9D8F', label: 'courses.options.color.teal' },
+  { value: '#43AA8B', label: 'courses.options.color.green' },
+  { value: '#E9C46A', label: 'courses.options.color.yellow' },
+  { value: '#F4A261', label: 'courses.options.color.orange' },
+  { value: '#E76F51', label: 'courses.options.color.coral' },
+  { value: '#9B5DE5', label: 'courses.options.color.violet' },
+  { value: '#F15BB5', label: 'courses.options.color.pink' },
+  { value: '#6C757D', label: 'courses.options.color.gray' },
 ];
 
-/** Modalities offered in the configuration form; the empty value means not defined. */
+/** Modalities offered in the configuration form; the empty value means not defined. Labels are i18n keys. */
 export const COHORT_MODALITY_OPTIONS: { value: CohortModality | ''; label: string }[] = [
-  { value: '', label: 'Sin definir' },
-  { value: 'PRESENTIAL', label: 'Presencial' },
-  { value: 'VIRTUAL', label: 'Virtual' },
-  { value: 'HYBRID', label: 'Híbrida' },
+  { value: '', label: 'courses.options.modality.none' },
+  { value: 'PRESENTIAL', label: 'courses.modality.PRESENTIAL' },
+  { value: 'VIRTUAL', label: 'courses.modality.VIRTUAL' },
+  { value: 'HYBRID', label: 'courses.modality.HYBRID' },
 ];
 
-/** Visibility policies offered for a cohort. PRIVATE (Solo profesores) is the default. */
+/** Visibility policies offered for a cohort. PRIVATE (professors only) is the default. Labels are i18n keys. */
 export const COHORT_VISIBILITY_OPTIONS: { value: 'PUBLIC' | 'PRIVATE'; label: string }[] = [
-  { value: 'PRIVATE', label: 'Solo profesores' },
-  { value: 'PUBLIC', label: 'Profesores y alumnos' },
+  { value: 'PRIVATE', label: 'courses.options.visibility.PRIVATE' },
+  { value: 'PUBLIC', label: 'courses.options.visibility.PUBLIC' },
 ];
 
 const MODALITIES: readonly string[] = ['PRESENTIAL', 'VIRTUAL', 'HYBRID'];
@@ -119,12 +130,12 @@ const MODALITIES: readonly string[] = ['PRESENTIAL', 'VIRTUAL', 'HYBRID'];
 export function readCohortSettings(
   settings: Record<string, unknown> | null | undefined,
 ): CohortSettings {
-  const text = (key: string): string => {
-    const value = settings?.[key];
+  const text = (camelKey: string, snakeKey?: string): string => {
+    const value = settings?.[camelKey] ?? (snakeKey ? settings?.[snakeKey] : undefined);
     return typeof value === 'string' ? value : '';
   };
   const modality = text('modality');
-  const maxStudents = settings?.['maxStudents'];
+  const rawMaxStudents = settings?.['maxStudents'] ?? settings?.['max_students'];
   const rawTags = settings?.['tags'];
   let tags: string[] = [];
   if (Array.isArray(rawTags)) {
@@ -138,35 +149,65 @@ export function readCohortSettings(
   const rawVisibility = text('visibility');
   const visibility = rawVisibility === 'PUBLIC' ? 'PUBLIC' : 'PRIVATE';
   const integerOrNull = (
-    key: 'invitationLinkTtlHours' | 'registrationAlertDays',
+    camelKey: 'invitationLinkTtlHours' | 'registrationAlertDays',
+    snakeKey: string,
   ): number | null => {
-    const value = settings?.[key];
+    const value = settings?.[camelKey] ?? settings?.[snakeKey];
     return typeof value === 'number' && Number.isInteger(value) ? value : null;
   };
   const gitOrganization =
-    text('gitOrganization') ||
+    text('gitOrganization', 'git_organization') ||
     text('organization') ||
-    text('githubOrganization') ||
-    text('git_organization');
+    text('githubOrganization', 'github_organization');
+  const rawLinks = settings?.['generalLinks'];
+  let generalLinks: CourseGeneralLink[] = [];
+  if (Array.isArray(rawLinks)) {
+    generalLinks = rawLinks
+      .filter((item): item is Record<string, unknown> => typeof item === 'object' && item !== null)
+      .map(item => ({
+        id: typeof item['id'] === 'string' ? item['id'] : '',
+        name: typeof item['name'] === 'string' ? item['name'] : '',
+        description: typeof item['description'] === 'string' ? item['description'] : '',
+        url:
+          typeof item['url'] === 'string'
+            ? item['url']
+            : typeof item['link'] === 'string'
+              ? item['link']
+              : '',
+      }))
+      .filter(l => l.name.trim().length > 0 || l.url.trim().length > 0);
+  }
+  const rawDesc =
+    text('shortDescription', 'short_description') ||
+    text('description') ||
+    text('longDescription', 'long_description');
+  const description = rawDesc;
+  const shortDescription = text('shortDescription', 'short_description') || description;
+  const longDescription = text('longDescription', 'long_description') || description;
+  const displayName =
+    text('displayName', 'display_name') || text('name', 'cohortName') || text('cohort_name');
   return {
-    displayName: text('displayName'),
-    description: text('description'),
+    displayName,
+    description,
+    shortDescription,
+    longDescription,
     color: text('color'),
     modality: MODALITIES.includes(modality) ? (modality as CohortModality) : '',
-    startTime: text('startTime'),
-    endTime: text('endTime'),
+    startTime: text('startTime', 'start_time'),
+    endTime: text('endTime', 'end_time'),
     classroom: text('classroom'),
-    enrollmentStartDate: text('enrollmentStartDate'),
-    enrollmentDeadline: text('enrollmentDeadline'),
+    enrollmentStartDate: text('enrollmentStartDate', 'enrollment_start_date'),
+    enrollmentDeadline: text('enrollmentDeadline', 'enrollment_deadline'),
     maxStudents:
-      typeof maxStudents === 'number' && Number.isInteger(maxStudents) && maxStudents > 0
-        ? maxStudents
+      typeof rawMaxStudents === 'number' && Number.isInteger(rawMaxStudents) && rawMaxStudents > 0
+        ? rawMaxStudents
         : null,
     tags,
     visibility,
-    invitationLinkTtlHours: integerOrNull('invitationLinkTtlHours'),
-    registrationAlertDays: integerOrNull('registrationAlertDays'),
+    invitationLinkTtlHours: integerOrNull('invitationLinkTtlHours', 'invitation_link_ttl_hours'),
+    registrationAlertDays: integerOrNull('registrationAlertDays', 'registration_alert_days'),
     gitOrganization,
+    generalLinks,
   };
 }
 

@@ -26,10 +26,8 @@ export interface SceneCharacter {
  * the scene height, so the art scales with the screen.
  */
 export interface SceneArt {
-  /** The name the professor reads in the picker. */
-  label: string;
-  /** What the picker promises about the scene. */
-  description: string;
+  /** The world the scene belongs to: its name is `arcadeAssets.scene.<key>` in the dictionaries. */
+  key: string;
   /**
    * The case of the typewriter and the calculator in this world (`MachineSkin`); without
    * one they are the classic ones. The calculator's case is `calculatorCasing(machineSkin)`.

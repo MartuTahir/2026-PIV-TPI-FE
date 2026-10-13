@@ -38,6 +38,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import {
   TrackingContext,
   TrackingRow,
@@ -48,6 +49,7 @@ import {
 } from '../../data-access/submission-tracking.models';
 import { SubmissionTrackingService } from '../../data-access/submission-tracking.service';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { EvidenceEntryLinkComponent } from '../../practical-challenges/evidence/ui/evidence-entry-link/evidence-entry-link.component';
 
 /** Teacher tracking is scoped by the challenge route and the explicit cohort query parameter. */
 @Component({
@@ -68,6 +70,7 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
     GenericTableCell,
     GenericTextarea,
     GenericTitle,
+    EvidenceEntryLinkComponent,
   ],
   templateUrl: './submission-tracking-page.component.html',
   styleUrl: './submission-tracking-page.component.css',
@@ -78,6 +81,7 @@ export class SubmissionTrackingPageComponent {
   private readonly router = inject(Router);
   private readonly service = inject(SubmissionTrackingService);
   private readonly toast = inject(ToastService);
+  private readonly permissions = inject(PermissionsService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
@@ -126,6 +130,11 @@ export class SubmissionTrackingPageComponent {
     const role = this.snapshot()?.cohort.professorRole;
     return role === 'PROFESSOR' || role === 'GESTOR';
   });
+  readonly canReviewEvidence = computed(() => this.permissions.can('viewAttemptEvidence'));
+  /** The evidence route belongs to the practical slice, so a theoretical challenge has none. */
+  readonly showsEvidence = computed(
+    () => this.canReviewEvidence() && this.snapshot()?.challenge.type === 'PRACTICAL',
+  );
   readonly errorKey = computed(() => {
     const resourceError: unknown = this.resource.error();
     const error =
@@ -137,8 +146,8 @@ export class SubmissionTrackingPageComponent {
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     const keys = ['student', 'state', 'started', 'score'];
-    // Read-only professors get no action column instead of a column of dead buttons.
-    return (this.canWrite() ? [...keys, 'action'] : keys).map(key => ({
+    // Capability-only reviewers need the action column for the evidence hand-off.
+    return (this.canWrite() || this.showsEvidence() ? [...keys, 'action'] : keys).map(key => ({
       key,
       header: this.i18n.t('submissionTracking.columns.' + key),
     }));

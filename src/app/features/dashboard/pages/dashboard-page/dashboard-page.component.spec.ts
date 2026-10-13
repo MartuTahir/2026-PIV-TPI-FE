@@ -89,13 +89,13 @@ describe('DashboardPageComponent', () => {
     expect(element().querySelector('.timeline-list')).toBeNull();
   });
 
-  it('opens the roadmap of the clicked cohort', () => {
+  it('opens the course of the clicked cohort', () => {
     create(['STUDENT']);
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
     element().querySelector<HTMLElement>('.recent-card button')?.click();
 
-    expect(navigate).toHaveBeenCalledWith(['/roadmap/play', 'cohort-prog4']);
+    expect(navigate).toHaveBeenCalledWith(['/courses', 'cohort-prog4', 'general']);
   });
 
   it('shows the loading and error states', () => {

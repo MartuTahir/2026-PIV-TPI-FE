@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+
 import { EvaluationStatus, EvaluationVerdict } from '../../data-access/practical-challenges.models';
 import { EvaluationResultPanelComponent } from './evaluation-result-panel.component';
 
@@ -9,7 +11,10 @@ describe('EvaluationResultPanelComponent', () => {
   const nativeText = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [EvaluationResultPanelComponent] });
+    TestBed.configureTestingModule({
+      imports: [EvaluationResultPanelComponent],
+      providers: [provideSpanishI18n()],
+    });
     fixture = TestBed.createComponent(EvaluationResultPanelComponent);
   });
 

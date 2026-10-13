@@ -1,4 +1,5 @@
 import { Component, input } from '@angular/core';
+import { TPipe } from '../../../../core/i18n';
 import { PixelGrid, PixelIconComponent } from '../pixel-icon/pixel-icon.component';
 
 /**
@@ -29,9 +30,9 @@ export const FIRE_COLORS: Record<number, string> = {
  */
 @Component({
   selector: 'app-streak',
-  imports: [PixelIconComponent],
+  imports: [PixelIconComponent, TPipe],
   template: `
-    <span class="streak" [attr.aria-label]="current() + ' días de racha'">
+    <span class="streak" [attr.aria-label]="'roadmapShell.streak' | t: { n: current() }">
       <app-pixel-icon [grid]="fireGrid" [colors]="fireColors" [size]="16" />
       <b class="streak-count tabular">{{ current() }}</b>
     </span>

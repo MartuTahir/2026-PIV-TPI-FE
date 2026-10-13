@@ -30,10 +30,7 @@ import { AdminUsersService } from '../../../admin/data-access/admin-users.servic
 import type { CohortParticipantPageResponse } from '../../../courses/data-access/cohort-groups.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { AppealsService } from '../../data-access/appeals.service';
-import {
-  ChatPeopleDirectory,
-  courseAccent,
-} from '../../data-access/chat-people-directory';
+import { ChatPeopleDirectory, courseAccent } from '../../data-access/chat-people-directory';
 import type { DirectoryPerson } from '../../data-access/chat.models';
 import { ChatService } from '../../data-access/chat.service';
 import { CourseChannelPageComponent } from '../course-channel-page/course-channel-page.component';
@@ -79,7 +76,11 @@ interface DeskCourse {
         </header>
 
         @if (showAppeals()) {
-          <a class="rail__appeals" [routerLink]="appealsLink()" routerLinkActive="rail__appeals--active">
+          <a
+            class="rail__appeals"
+            [routerLink]="appealsLink()"
+            routerLinkActive="rail__appeals--active"
+          >
             <span>Bandeja de apelaciones</span>
             <generic-badge tone="red" size="sm">{{ pendingAppeals() }}</generic-badge>
           </a>
@@ -112,12 +113,22 @@ interface DeskCourse {
                 Sala grupal
               </generic-button>
               @for (person of teachersOf(course); track person.userId) {
-                <generic-button variant="secondary" size="sm" type="button" (click)="openPerson(course, person)">
+                <generic-button
+                  variant="secondary"
+                  size="sm"
+                  type="button"
+                  (click)="openPerson(course, person)"
+                >
                   {{ person.name }} · Docente
                 </generic-button>
               }
               @for (person of studentsOf(course); track person.userId) {
-                <generic-button variant="secondary" size="sm" type="button" (click)="openPerson(course, person)">
+                <generic-button
+                  variant="secondary"
+                  size="sm"
+                  type="button"
+                  (click)="openPerson(course, person)"
+                >
                   {{ person.name }} · Alumno
                 </generic-button>
               }
@@ -135,7 +146,12 @@ interface DeskCourse {
                 <p class="rail__empty">No hay administradores para abrir un chat.</p>
               }
               @for (person of admins(); track person.userId) {
-                <generic-button variant="secondary" size="sm" type="button" (click)="openAdmin(person)">
+                <generic-button
+                  variant="secondary"
+                  size="sm"
+                  type="button"
+                  (click)="openAdmin(person)"
+                >
                   {{ person.name }} · Admin
                 </generic-button>
               }
@@ -233,7 +249,11 @@ interface DeskCourse {
       padding: 0.8rem 0.9rem;
       border: 1px solid color-mix(in srgb, var(--accent-primary, #be123c) 35%, transparent);
       border-radius: var(--tpi-radius-md, 6px);
-      background: color-mix(in srgb, var(--accent-primary, #be123c) 14%, var(--bg-surface, transparent));
+      background: color-mix(
+        in srgb,
+        var(--accent-primary, #be123c) 14%,
+        var(--bg-surface, transparent)
+      );
       color: var(--text-primary, var(--tpi-text));
       text-decoration: none;
     }
@@ -301,10 +321,9 @@ export class ChatDeskComponent {
     ),
     { initialValue: this.router.url },
   );
-  readonly cohortParam = toSignal(
-    this.route.paramMap.pipe(map(params => params.get('cohortId'))),
-    { initialValue: this.route.snapshot.paramMap.get('cohortId') },
-  );
+  readonly cohortParam = toSignal(this.route.paramMap.pipe(map(params => params.get('cohortId'))), {
+    initialValue: this.route.snapshot.paramMap.get('cohortId'),
+  });
   private readonly pickedCourseId = signal<string | null>(null);
   private readonly directId = computed(() => {
     const match = /\/chat\/direct\/([0-9a-f-]{36})/i.exec(this.path());
@@ -353,7 +372,9 @@ export class ChatDeskComponent {
           switchMap(cohorts => {
             this.loadAppeals(cohorts.map(cohort => cohort.id));
             if (cohorts.length === 0) return of([] as DeskCourse[]);
-            return forkJoin(cohorts.map(cohort => this.loadCourse(actor, cohort.id, cohort.courseBaseName)));
+            return forkJoin(
+              cohorts.map(cohort => this.loadCourse(actor, cohort.id, cohort.courseBaseName)),
+            );
           }),
           takeUntilDestroyed(this.destroyRef),
         )
@@ -370,7 +391,10 @@ export class ChatDeskComponent {
       const adminSub = this.showAppeals()
         ? this.users
             .listUsers()
-            .pipe(catchError(() => of([])), takeUntilDestroyed(this.destroyRef))
+            .pipe(
+              catchError(() => of([])),
+              takeUntilDestroyed(this.destroyRef),
+            )
             .subscribe(rows => {
               const admins = rows
                 .filter(user => user.role === 'ADMIN' && user.id !== actor.id)

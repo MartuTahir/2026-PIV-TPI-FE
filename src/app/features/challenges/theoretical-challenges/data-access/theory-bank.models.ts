@@ -1,3 +1,5 @@
+import { I18nPort } from '../../../../core/i18n';
+
 /**
  * Question types of the theory bank, as the theoretical-challenge service
  * names them (`ItemType`).
@@ -24,22 +26,14 @@ export const THEORY_ITEM_TYPES = [
 export type TheoryItemType = (typeof THEORY_ITEM_TYPES)[number];
 
 /**
- * User-facing label of each question type.
+ * User-facing label of a question type, in the active language.
+ * @param i18n translation port, read in the active language
+ * @param type the question type; an unknown one shows its raw code
+ * @returns the label
  */
-export const THEORY_ITEM_TYPE_LABELS: Readonly<Record<TheoryItemType, string>> = {
-  MULTIPLE_CHOICE: 'Opción múltiple',
-  TRUE_FALSE: 'Verdadero o falso',
-  MATCHING: 'Emparejamiento',
-  ORDERING: 'Ordenamiento',
-  SHORT_ANSWER: 'Respuesta corta',
-  NUMERIC: 'Numérica',
-  MISSING_WORD: 'Palabra faltante',
-  RANDOM_MATCHING: 'Emparejamiento aleatorio',
-  OPEN_ANSWER: 'Respuesta abierta',
-  CLOZE: 'Respuestas anidadas (Cloze)',
-  CALCULATED: 'Calculada',
-  CALCULATED_SIMPLE: 'Calculada simple',
-  CALCULATED_MULTIPLE_CHOICE: 'Calculada de opción múltiple',
+export const theoryItemTypeLabel = (i18n: I18nPort, type: string): string => {
+  const key = `theoryBank.type.${type}`;
+  return i18n.has(key) ? i18n.t(key) : type;
 };
 
 /**
@@ -227,14 +221,6 @@ export const CLOZE_BLANK_TYPES = [
 
 /** One subtype a blank of a `CLOZE` question can have. */
 export type ClozeBlankType = (typeof CLOZE_BLANK_TYPES)[number];
-
-/** User-facing label of each subtype of a blank. */
-export const CLOZE_BLANK_TYPE_LABELS: Readonly<Record<ClozeBlankType, string>> = {
-  MULTIPLE_CHOICE: 'Opción múltiple',
-  TRUE_FALSE: 'Verdadero o falso',
-  SHORT_ANSWER: 'Respuesta corta',
-  NUMERIC: 'Numérica',
-};
 
 /** The marker of one blank in the text of a `CLOZE` question. */
 export const CLOZE_BLANK = '___';
@@ -439,176 +425,136 @@ export interface BackendErrorApi {
 }
 
 /**
- * Spanish text of each validation key the theoretical-challenge service returns
- * for the editable question types (`ItemRequestDto` and its payload validators), and
- * of the 409s an edit can get (HU48, and HU52 for a question of a wizard quiz).
- * Each dot-separated code segment is snake_case; the interceptor does not convert message text.
+ * Every validation key the theoretical-challenge service returns for the editable question
+ * types (`ItemRequestDto` and its payload validators), and the 409s an edit can get (HU48,
+ * and HU52 for a question of a wizard quiz). The text of each one lives in the dictionaries
+ * under `theoryBank.errors.<key>`. Each dot-separated code segment is snake_case; the
+ * interceptor does not convert message text.
  */
-export const ERROR_TRANSLATIONS: Readonly<Record<string, string>> = {
-  'item.statement.required': 'El enunciado no puede estar vacío',
-  'item.type.required': 'El tipo de pregunta es obligatorio',
-  'item.type.deferred': 'Este tipo de pregunta está diferido y todavía no se puede usar',
-  'item.payload.required': 'La configuración del contenido es obligatoria',
-  'item.criterion.required': 'El criterio de corrección es obligatorio',
-  'item.payload.inconsistent': 'El contenido no corresponde al tipo de pregunta',
-  'item.payload.multiple_choice.options_min_size': 'Debe ingresar al menos 2 opciones',
-  'item.payload.multiple_choice.options_must_be_text': 'Todas las opciones deben ser texto',
-  'item.payload.multiple_choice.options_duplicated': 'Hay opciones repetidas',
-  'item.criterion.multiple_choice.correct_index_required': 'Debe marcar la opción correcta',
-  'item.criterion.multiple_choice.correct_index_out_of_range':
-    'La opción correcta seleccionada no es válida',
-  'item.criterion.multiple_choice.scoring_mode_invalid': 'El modo de corrección no es válido',
-  'item.criterion.multiple_choice.weights_must_be_array':
-    'Los pesos de las opciones no son válidos',
-  'item.criterion.multiple_choice.weights_count_mismatch': 'Tiene que haber un peso por opción',
-  'item.criterion.multiple_choice.weights_out_of_range':
-    'Cada peso tiene que ser un número entero entre -100 y 100 %',
-  'item.criterion.multiple_choice.positive_weights_must_sum_100':
-    'Las opciones correctas tienen que sumar 100 %',
-  'item.criterion.multiple_choice.correct_indexes_required': 'Marcá al menos una opción correcta',
-  'item.criterion.multiple_choice.correct_indexes_out_of_range':
-    'Una opción marcada como correcta no existe o está repetida',
-  'item.criterion.scoring.must_be_object': 'La configuración de corrección no es válida',
-  'item.criterion.scoring.floor_invalid': 'La penalización tiene que ser 0 o -100 %',
-  'item.payload.true_false.must_be_object': 'La configuración de verdadero o falso no es válida',
-  'item.criterion.true_false.correct_value_required':
-    'Debe elegir si la afirmación es verdadera o falsa',
-  'item.payload.matching.elements_must_be_text': 'Todos los elementos deben ser texto',
-  'item.payload.matching.left_required': 'Debe ingresar al menos un elemento a la izquierda',
-  'item.payload.matching.right_required': 'Debe ingresar al menos un elemento a la derecha',
-  'item.payload.matching.duplicate_left_elements':
-    'Existen elementos duplicados en la columna izquierda',
-  'item.payload.matching.duplicate_right_elements':
-    'Existen elementos duplicados en la columna derecha',
-  'item.criterion.matching.pairs_required': 'Debe definir los pares de correspondencia',
-  'item.criterion.matching.duplicate_left':
-    'Un elemento izquierdo no puede asociarse a dos derechos',
-  'item.criterion.matching.unknown_left_element':
-    'El par contiene un elemento izquierdo que no existe',
-  'item.criterion.matching.unknown_right_element':
-    'El par contiene un elemento derecho que no existe',
-  'item.criterion.matching.unpaired_left_element':
-    'Todos los elementos izquierdos deben estar emparejados',
-  'item.payload.ordering.items_min_size': 'Debe ingresar al menos 2 elementos para ordenar',
-  'item.payload.ordering.items_must_be_text': 'Todos los elementos deben ser texto',
-  'item.payload.ordering.items_duplicated': 'Hay elementos repetidos',
-  'item.criterion.ordering.order_required': 'Debe definir el orden correcto',
-  'item.criterion.ordering.unknown_element': 'El orden contiene un elemento que no existe',
-  'item.criterion.ordering.duplicate_element': 'El orden repite un elemento',
-  'item.criterion.ordering.missing_element': 'Al orden le falta un elemento',
-  'item.payload.open_answer.instructions_required': 'Falta la consigna',
-  'item.criterion.open_answer.must_be_object': 'La rúbrica no es válida',
-  'item.criterion.open_answer.rubric_must_be_text': 'La rúbrica tiene que ser texto',
-  'item.payload.short_answer.must_be_object': 'La configuración de respuesta corta no es válida',
-  'item.criterion.short_answer.answers_min_size': 'Debe ingresar al menos una respuesta válida',
-  'item.criterion.short_answer.answers_must_be_text': 'Todas las respuestas deben ser texto',
-  'item.criterion.short_answer.answers_must_not_be_blank':
-    'Las respuestas no pueden estar en blanco',
-  'item.payload.numeric.must_be_object': 'La configuración numérica no es válida',
-  'item.criterion.numeric.expected_value_required': 'Debe ingresar un valor numérico esperado',
-  'item.criterion.numeric.tolerance_required': 'Debe ingresar un margen de tolerancia',
-  'item.criterion.numeric.tolerance_negative': 'La tolerancia no puede ser negativa',
-  'item.payload.missing_word.interaction_invalid': 'El tipo de interacción no es válido',
-  'item.payload.missing_word.text_required': 'El texto con marcadores de hueco es obligatorio',
-  'item.payload.missing_word.gaps_min_size': 'Debe configurar al menos un hueco',
-  'item.payload.missing_word.gaps_marker_mismatch':
-    'La cantidad de marcadores ___ no coincide con los huecos configurados',
-  'item.payload.missing_word.options_min_size': 'Cada hueco debe tener al menos 2 opciones',
-  'item.criterion.missing_word.gaps_count_mismatch':
-    'Los criterios de corrección no coinciden con los huecos',
-  'item.criterion.missing_word.correct_index_out_of_range':
-    'La opción correcta de un hueco está fuera de rango',
-  'item.payload.drag_and_drop_image.image_url_required': 'Falta la imagen de fondo',
-  'item.payload.drag_and_drop_image.image_url_invalid': 'La dirección de la imagen no es válida',
-  // HU48: what an edit cannot do, and the option ids the service keeps per option.
-  'item.edit.option_id_reused':
-    'Una opción cambió a la vez su texto y si es correcta: ya es otra opción. Creá una pregunta nueva',
-  'item.edit.teacher_review_in_immediate_content':
-    'La pregunta está en un contenido de corrección inmediata y no puede pasar a corregirla un profesor',
-  'item.payload.colliding_keys': 'El contenido trae el mismo dato dos veces',
-  'item.criterion.colliding_keys': 'El criterio de corrección trae el mismo dato dos veces',
-  'item.payload.option_ids.must_be_text':
-    'Los identificadores de las opciones tienen que ser texto',
-  'item.payload.option_ids.size_mismatch': 'Tiene que haber un identificador por opción',
-  'item.payload.option_ids.blank': 'Hay una opción sin identificador',
-  'item.payload.option_ids.too_long': 'Un identificador de opción es demasiado largo',
-  'item.payload.option_ids.duplicated': 'Hay identificadores de opción repetidos',
-  'item.payload.cloze.text_required': 'El texto con los huecos no puede estar vacío',
-  'item.payload.cloze.blanks_mismatch': 'Tiene que haber una configuración por cada ___ del texto',
-  'item.criterion.cloze.blanks_required': 'Tiene que haber al menos un hueco',
-  'item.criterion.cloze.unsupported_subtype': 'El tipo de un hueco no es válido',
-  'item.criterion.cloze.total_points_required': 'Falta el puntaje total',
-  'item.criterion.cloze.points_required': 'Cada hueco necesita sus puntos',
-  'item.criterion.cloze.points_must_be_positive':
-    'Los puntos de cada hueco tienen que ser mayores que 0',
-  'item.criterion.cloze.points_sum_mismatch': 'Los puntos de los huecos tienen que sumar el total',
-  // Calculated questions (HU38): the payload declares the variables, the criterion holds the formula.
-  'item.payload.calculated.must_be_object':
-    'La configuración de la pregunta calculada no es válida',
-  'item.payload.calculated.formula_must_be_in_criterion':
-    'La fórmula va en el criterio de corrección, no en el contenido',
-  'item.payload.calculated.variables_required': 'Tiene que declarar al menos una variable',
-  'item.payload.calculated.too_many_variables': 'Puede tener como máximo 10 variables',
-  'item.payload.calculated.variable_duplicated': 'Hay dos variables con el mismo nombre',
-  'item.payload.calculated.variable_must_be_object':
-    'Cada variable tiene que tener nombre, mínimo, máximo y tipo',
-  'item.payload.calculated.variable_name_invalid':
-    'El nombre de la variable no es válido: letras, números o guion bajo, sin empezar por número',
-  'item.payload.calculated.variable_name_reserved':
-    'Ese nombre está reservado para la fórmula (por ejemplo pi, e o sqrt)',
-  'item.payload.calculated.variable_type_required': 'Elegí si la variable es entera o decimal',
-  'item.payload.calculated.variable_type_invalid': 'El tipo de la variable no es válido',
-  'item.payload.calculated.variable_range_invalid':
-    'El mínimo tiene que ser un número menor que el máximo',
-  'item.payload.calculated.variable_range_too_large':
-    'Los límites de la variable son demasiado grandes (hasta 1.000.000.000)',
-  'item.payload.calculated.variable_range_not_integer':
-    'Una variable entera necesita límites enteros',
-  'item.payload.calculated.variable_range_too_precise':
-    'Una variable decimal admite hasta 2 decimales en sus límites',
-  'item.payload.calculated.unused_variable_declared':
-    'Hay variables declaradas que la fórmula no usa',
-  'item.criterion.calculated.must_be_object': 'El criterio de la pregunta calculada no es válido',
-  'item.criterion.calculated.formula_required': 'Falta la fórmula',
-  'item.criterion.calculated.formula_too_long':
-    'La fórmula es demasiado larga (hasta 500 caracteres)',
-  'item.criterion.calculated.formula_invalid':
-    'La fórmula no es válida: revisá los operadores y los paréntesis',
-  'item.criterion.calculated.undeclared_variable_in_formula':
-    'La fórmula usa una variable que no está declarada',
-  'item.criterion.calculated.formula_not_finite_in_range':
-    'La fórmula no da un número válido con algunos valores de las variables (por ejemplo, divide por cero)',
-  'item.criterion.calculated.tolerance_required': 'Falta la tolerancia',
-  'item.criterion.calculated.tolerance_negative': 'La tolerancia no puede ser negativa',
-  'item.criterion.calculated.tolerance_positive_required':
-    'Con resultados decimales, la tolerancia tiene que ser mayor que 0',
-  'item.payload.calculated_simple.single_variable_only':
-    'La calculada simple tiene que tener exactamente una variable',
-  'item.criterion.calculated_simple.formula_not_linear':
-    'La calculada simple tiene que ser lineal, de la forma a * x + b',
-  'item.criterion.calculated_multiple_choice.distractor_count_invalid':
-    'La cantidad de distractores tiene que ser un entero de 2 a 5',
-  'item.criterion.calculated_multiple_choice.distractors_not_distinct':
-    'No se pueden armar distractores distintos entre sí y del correcto: cambiá los rangos o la fórmula',
-  // HU52 (CI-68): editing a question of a wizard quiz (HU78). The rules are the ones of the
-  // composition, and option C: a question an open attempt already confirmed keeps its key.
-  'content.wizard.multiple_choice_only':
-    'La pregunta está en un cuestionario del mago y tiene que seguir siendo de opción múltiple',
-  'content.wizard.min_options':
-    'La pregunta está en un cuestionario del mago y necesita al menos 4 opciones',
-  'content.wizard.single_correct':
-    'La pregunta está en un cuestionario del mago: tiene que tener una sola opción correcta, sin puntaje parcial',
-  'content.wizard.penalty_not_allowed':
-    'La pregunta está en un cuestionario del mago: una respuesta incorrecta no puede restar puntos',
-  'content.wizard.attempts_in_progress':
-    'Hay alumnos que ya respondieron esta pregunta en un cuestionario del mago que todavía no terminaron: ' +
-    'no se puede cambiar cómo se corrige hasta que terminen. Podés corregir los textos, o recomponer el ' +
-    'desafío para usar la pregunta arreglada',
-};
+export const ERROR_CODES: readonly string[] = [
+  'item.statement.required',
+  'item.type.required',
+  'item.type.deferred',
+  'item.payload.required',
+  'item.criterion.required',
+  'item.payload.inconsistent',
+  'item.payload.multiple_choice.options_min_size',
+  'item.payload.multiple_choice.options_must_be_text',
+  'item.payload.multiple_choice.options_duplicated',
+  'item.criterion.multiple_choice.correct_index_required',
+  'item.criterion.multiple_choice.correct_index_out_of_range',
+  'item.criterion.multiple_choice.scoring_mode_invalid',
+  'item.criterion.multiple_choice.weights_must_be_array',
+  'item.criterion.multiple_choice.weights_count_mismatch',
+  'item.criterion.multiple_choice.weights_out_of_range',
+  'item.criterion.multiple_choice.positive_weights_must_sum_100',
+  'item.criterion.multiple_choice.correct_indexes_required',
+  'item.criterion.multiple_choice.correct_indexes_out_of_range',
+  'item.criterion.scoring.must_be_object',
+  'item.criterion.scoring.floor_invalid',
+  'item.payload.true_false.must_be_object',
+  'item.criterion.true_false.correct_value_required',
+  'item.payload.matching.elements_must_be_text',
+  'item.payload.matching.left_required',
+  'item.payload.matching.right_required',
+  'item.payload.matching.duplicate_left_elements',
+  'item.payload.matching.duplicate_right_elements',
+  'item.criterion.matching.pairs_required',
+  'item.criterion.matching.duplicate_left',
+  'item.criterion.matching.unknown_left_element',
+  'item.criterion.matching.unknown_right_element',
+  'item.criterion.matching.unpaired_left_element',
+  'item.payload.ordering.items_min_size',
+  'item.payload.ordering.items_must_be_text',
+  'item.payload.ordering.items_duplicated',
+  'item.criterion.ordering.order_required',
+  'item.criterion.ordering.unknown_element',
+  'item.criterion.ordering.duplicate_element',
+  'item.criterion.ordering.missing_element',
+  'item.payload.open_answer.instructions_required',
+  'item.criterion.open_answer.must_be_object',
+  'item.criterion.open_answer.rubric_must_be_text',
+  'item.payload.short_answer.must_be_object',
+  'item.criterion.short_answer.answers_min_size',
+  'item.criterion.short_answer.answers_must_be_text',
+  'item.criterion.short_answer.answers_must_not_be_blank',
+  'item.payload.numeric.must_be_object',
+  'item.criterion.numeric.expected_value_required',
+  'item.criterion.numeric.tolerance_required',
+  'item.criterion.numeric.tolerance_negative',
+  'item.payload.missing_word.interaction_invalid',
+  'item.payload.missing_word.text_required',
+  'item.payload.missing_word.gaps_min_size',
+  'item.payload.missing_word.gaps_marker_mismatch',
+  'item.payload.missing_word.options_min_size',
+  'item.criterion.missing_word.gaps_count_mismatch',
+  'item.criterion.missing_word.correct_index_out_of_range',
+  'item.payload.drag_and_drop_image.image_url_required',
+  'item.payload.drag_and_drop_image.image_url_invalid',
+  'item.edit.option_id_reused',
+  'item.edit.teacher_review_in_immediate_content',
+  'item.payload.colliding_keys',
+  'item.criterion.colliding_keys',
+  'item.payload.option_ids.must_be_text',
+  'item.payload.option_ids.size_mismatch',
+  'item.payload.option_ids.blank',
+  'item.payload.option_ids.too_long',
+  'item.payload.option_ids.duplicated',
+  'item.payload.cloze.text_required',
+  'item.payload.cloze.blanks_mismatch',
+  'item.criterion.cloze.blanks_required',
+  'item.criterion.cloze.unsupported_subtype',
+  'item.criterion.cloze.total_points_required',
+  'item.criterion.cloze.points_required',
+  'item.criterion.cloze.points_must_be_positive',
+  'item.criterion.cloze.points_sum_mismatch',
+  'item.payload.calculated.must_be_object',
+  'item.payload.calculated.formula_must_be_in_criterion',
+  'item.payload.calculated.variables_required',
+  'item.payload.calculated.too_many_variables',
+  'item.payload.calculated.variable_duplicated',
+  'item.payload.calculated.variable_must_be_object',
+  'item.payload.calculated.variable_name_invalid',
+  'item.payload.calculated.variable_name_reserved',
+  'item.payload.calculated.variable_type_required',
+  'item.payload.calculated.variable_type_invalid',
+  'item.payload.calculated.variable_range_invalid',
+  'item.payload.calculated.variable_range_too_large',
+  'item.payload.calculated.variable_range_not_integer',
+  'item.payload.calculated.variable_range_too_precise',
+  'item.payload.calculated.unused_variable_declared',
+  'item.criterion.calculated.must_be_object',
+  'item.criterion.calculated.formula_required',
+  'item.criterion.calculated.formula_too_long',
+  'item.criterion.calculated.formula_invalid',
+  'item.criterion.calculated.undeclared_variable_in_formula',
+  'item.criterion.calculated.formula_not_finite_in_range',
+  'item.criterion.calculated.tolerance_required',
+  'item.criterion.calculated.tolerance_negative',
+  'item.criterion.calculated.tolerance_positive_required',
+  'item.payload.calculated_simple.single_variable_only',
+  'item.criterion.calculated_simple.formula_not_linear',
+  'item.criterion.calculated_multiple_choice.distractor_count_invalid',
+  'item.criterion.calculated_multiple_choice.distractors_not_distinct',
+  'content.wizard.multiple_choice_only',
+  'content.wizard.min_options',
+  'content.wizard.single_correct',
+  'content.wizard.penalty_not_allowed',
+  'content.wizard.attempts_in_progress',
+];
+
+const ERROR_CODE_SET: ReadonlySet<string> = new Set(ERROR_CODES);
+
+/**
+ * Text of a backend problem in the active language: the dictionary text when the message is one
+ * of the known keys, the message itself otherwise.
+ */
+const translateProblem = (i18n: I18nPort | null, message: string): string =>
+  i18n && ERROR_CODE_SET.has(message) ? i18n.t(`theoryBank.errors.${message}`) : message;
 
 /**
  * The 409 of `FORWARD_ONLY` (HU74): the draft changes or drops an answer already saved. It
- * travels as `answers: attempt.navigation.forward_only`. It is not in {@link ERROR_TRANSLATIONS}
+ * travels as `answers: attempt.navigation.forward_only`. It is not in {@link ERROR_CODES}
  * on purpose: the screens translate it with i18n, and `parseBackendError` leaves it as the key.
  */
 export const FORWARD_ONLY_KEY = 'attempt.navigation.forward_only';
@@ -616,7 +562,7 @@ export const FORWARD_ONLY_KEY = 'attempt.navigation.forward_only';
 /**
  * The 422 of composing a wizard quiz in the arcade mode (HU74): it travels as
  * `presentation_mode: content.wizard.arcade_not_allowed`. Translated with i18n by the
- * composer, so it is not in {@link ERROR_TRANSLATIONS} either.
+ * composer, so it is not in {@link ERROR_CODES} either.
  */
 export const WIZARD_ARCADE_KEY = 'content.wizard.arcade_not_allowed';
 
@@ -632,16 +578,25 @@ const FIELD_PATH = /^[A-Za-z_]\w*(\[\d+\])?(\.\w+(\[\d+\])?)*$/;
  * Backend returns: "field1: message1; field2: message2". A problem whose part
  * before the colon is not a field path is reported as a general error.
  *
+ * @param i18n Translation port, read in the active language
  * @param error The HttpErrorResponse or unknown error object
  * @returns Parsed field errors dictionary and optional general error message
  */
-export function parseBackendError(error: unknown): {
+export function parseBackendError(i18n: I18nPort, error: unknown): ParsedBackendError {
+  return parseProblems(i18n, error);
+}
+
+/** What {@link parseBackendError} returns. */
+export interface ParsedBackendError {
   fieldErrors: FieldErrors;
   generalError?: string;
-} {
+}
+
+/** Parses the problems of an error; without a translation port the known keys stay as they came. */
+function parseProblems(i18n: I18nPort | null, error: unknown): ParsedBackendError {
   const fieldErrors: FieldErrors = {};
   if (!error || typeof error !== 'object') {
-    return { fieldErrors, generalError: 'Ocurrió un error inesperado al procesar la solicitud' };
+    return { fieldErrors, generalError: i18n?.t('theoryBank.unexpected') };
   }
 
   const errObj = error as {
@@ -660,7 +615,7 @@ export function parseBackendError(error: unknown): {
   }
 
   if (!rawMessage) {
-    return { fieldErrors, generalError: 'Error de validación en el servidor' };
+    return { fieldErrors, generalError: i18n?.t('theoryBank.serverValidation') };
   }
 
   const parts = rawMessage
@@ -674,14 +629,14 @@ export function parseBackendError(error: unknown): {
     const field = colonIndex > 0 ? part.substring(0, colonIndex).trim() : '';
     if (FIELD_PATH.test(field)) {
       const message = part.substring(colonIndex + 1).trim();
-      fieldErrors[field] = ERROR_TRANSLATIONS[message] ?? message;
+      fieldErrors[field] = translateProblem(i18n, message);
     } else {
-      generalParts.push(ERROR_TRANSLATIONS[part] ?? part);
+      generalParts.push(translateProblem(i18n, part));
     }
   }
 
   if (Object.keys(fieldErrors).length === 0) {
-    return { fieldErrors, generalError: ERROR_TRANSLATIONS[rawMessage] ?? rawMessage };
+    return { fieldErrors, generalError: translateProblem(i18n, rawMessage) };
   }
 
   return generalParts.length
@@ -697,5 +652,5 @@ export function parseBackendError(error: unknown): {
  * @returns true when that problem is among the ones the backend sent
  */
 export function hasBackendProblem(error: unknown, field: string, key: string): boolean {
-  return parseBackendError(error).fieldErrors[field] === key;
+  return parseProblems(null, error).fieldErrors[field] === key;
 }

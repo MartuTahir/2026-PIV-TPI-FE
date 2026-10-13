@@ -5,8 +5,7 @@ import { ART, SceneArt } from '../scene-types';
  * own (see its CREDITS.md in `cliffs/`). It replaced the forest meadow, which was retired.
  */
 export const MEADOW_SCENE: SceneArt = {
-  label: 'Pradera',
-  description: 'Acantilados sobre el mar, a pleno sol; los animales hacen las preguntas.',
+  key: 'MEADOW',
   backdrop: '#9ff0e8',
   layers: [
     { image: `${ART}/cliffs/background/layer-1.png`, depth: 0 },

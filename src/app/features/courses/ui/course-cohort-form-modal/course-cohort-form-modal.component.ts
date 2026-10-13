@@ -27,6 +27,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CourseBaseResponse } from '../../data-access/course-base.models';
 import {
   COHORT_COLOR_OPTIONS,
@@ -63,12 +64,13 @@ export interface ProfessorOption {
     GenericStepper,
     GenericSwitch,
     GenericTextarea,
+    TPipe,
   ],
   template: `
     <generic-drawer
       [open]="true"
       [title]="modalTitle()"
-      subtitle="Configuración académica integral de la cohorte y período de cursada."
+      [subtitle]="'courses.cohortForm.subtitle' | t"
       size="lg"
       [dismissable]="!submitting()"
       (closed)="cancelled.emit()"
@@ -83,7 +85,7 @@ export interface ProfessorOption {
 
       <form class="modal-form" (submit)="submit($event)" novalidate>
         @if (requestError()) {
-          <generic-callout tone="danger" title="Error al procesar la cohorte">
+          <generic-callout tone="danger" [title]="'courses.cohortForm.errorTitle' | t">
             <p>{{ requestError() }}</p>
           </generic-callout>
         }
@@ -99,7 +101,7 @@ export interface ProfessorOption {
                   [class.active]="creationMode() === 'NEW'"
                   (click)="setCreationMode('NEW')"
                 >
-                  Nueva desde cero
+                  {{ 'courses.cohortForm.modeNew' | t }}
                 </button>
                 <button
                   type="button"
@@ -107,7 +109,7 @@ export interface ProfessorOption {
                   [class.active]="creationMode() === 'CLONE'"
                   (click)="setCreationMode('CLONE')"
                 >
-                  Clonar cohorte existente
+                  {{ 'courses.cohortForm.modeClone' | t }}
                 </button>
               </div>
             }
@@ -115,14 +117,14 @@ export interface ProfessorOption {
               <!-- Searchable Dropdown de Cohorte Origen -->
               <div class="search-box">
                 <label class="field-label" for="origin-search-input">
-                  Cohorte de Origen a Clonar *
+                  {{ 'courses.cohortForm.originLabel' | t }}
                 </label>
                 <div class="search-inner">
                   <input
                     id="origin-search-input"
                     class="arcade-search-input"
                     type="text"
-                    placeholder="Buscar cohorte por nombre o curso..."
+                    [placeholder]="'courses.cohortForm.originPlaceholder' | t"
                     autocomplete="off"
                     [disabled]="submitting() || !!cloneOriginCohort()"
                     [value]="originCohortSearch()"
@@ -133,7 +135,7 @@ export interface ProfessorOption {
                     <button
                       type="button"
                       class="dropdown-arrow"
-                      aria-label="Desplegar opciones de cohorte origen"
+                      [attr.aria-label]="'courses.cohortForm.originToggle' | t"
                       [disabled]="submitting()"
                       (click)="toggleOriginDropdown()"
                     >
@@ -149,7 +151,7 @@ export interface ProfessorOption {
                 @if (isOriginDropdownOpen()) {
                   <div class="dropdown-menu-list" role="listbox">
                     @if (filteredOriginCohorts().length === 0) {
-                      <div class="dropdown-empty">No se encontraron cohortes.</div>
+                      <div class="dropdown-empty">{{ 'courses.cohortForm.originEmpty' | t }}</div>
                     } @else {
                       @for (cohort of filteredOriginCohorts(); track cohort.id) {
                         <button
@@ -163,8 +165,15 @@ export interface ProfessorOption {
                           <div class="prof-item-content">
                             <strong class="item-name">{{ getCohortDisplayName(cohort) }}</strong>
                             <span class="item-sub">
-                              {{ cohort.courseBaseName }} ({{ cohort.startDate }} a
-                              {{ cohort.endDate }})
+                              {{
+                                'courses.cohortForm.originItemPeriod'
+                                  | t
+                                    : {
+                                        name: cohort.courseBaseName,
+                                        start: cohort.startDate,
+                                        end: cohort.endDate,
+                                      }
+                              }}
                             </span>
                           </div>
                         </button>
@@ -176,8 +185,8 @@ export interface ProfessorOption {
 
               <div class="required-field">
                 <generic-input
-                  label="Nombre de la nueva cohorte *"
-                  placeholder="Ej. 2026 - Programación 4"
+                  [label]="'courses.cohortForm.newName' | t"
+                  [placeholder]="'courses.cohortForm.newNamePlaceholder' | t"
                   [disabled]="submitting()"
                   [(value)]="cohortName"
                 />
@@ -187,22 +196,24 @@ export interface ProfessorOption {
               </div>
 
               <generic-input
-                label="Organización de GitHub (opcional)"
-                placeholder="Ej. utn-frc-piv-2026"
+                [label]="'courses.cohortForm.gitOrg' | t"
+                [placeholder]="'courses.cohortForm.gitOrgPlaceholder' | t"
                 [disabled]="submitting()"
                 [(value)]="gitOrganization"
               />
 
               <!-- Opciones de Herencia / Clonación -->
               <div class="card-box clone">
-                <h4 class="clone-options-title">¿Qué querés copiar de la cohorte origen?</h4>
+                <h4 class="clone-options-title">{{ 'courses.cohortForm.cloneQuestion' | t }}</h4>
 
                 <div class="card-box">
                   <div class="inheritance-panel-heading">
-                    <span class="field-label">Configuraciones</span>
-                    <span class="inheritance-help">Elegí todas o personalizá la selección.</span>
+                    <span class="field-label">{{ 'courses.cohortForm.settingsHeading' | t }}</span>
+                    <span class="inheritance-help">
+                      {{ 'courses.cohortForm.settingsHelp' | t }}
+                    </span>
                   </div>
-                  <div class="grid-2" aria-label="Configuraciones a heredar">
+                  <div class="grid-2" [attr.aria-label]="'courses.cohortForm.settingsAria' | t">
                     <button
                       type="button"
                       class="pill-btn lg"
@@ -211,7 +222,7 @@ export interface ProfessorOption {
                       [disabled]="submitting()"
                       (click)="setSettingsInheritanceMode('ALL')"
                     >
-                      Todas las configuraciones
+                      {{ 'courses.cohortForm.settingsAll' | t }}
                     </button>
                     <button
                       type="button"
@@ -221,20 +232,22 @@ export interface ProfessorOption {
                       [disabled]="submitting()"
                       (click)="setSettingsInheritanceMode('CUSTOM')"
                     >
-                      Elegir manualmente
+                      {{ 'courses.cohortForm.settingsCustom' | t }}
                     </button>
                   </div>
 
                   @if (settingsInheritanceMode() === 'CUSTOM') {
                     <div class="inheritance-options">
-                      <span class="inheritance-subtitle">Configuraciones disponibles</span>
+                      <span class="inheritance-subtitle">
+                        {{ 'courses.cohortForm.settingsAvailable' | t }}
+                      </span>
                       <label class="checkbox-label">
                         <input
                           type="checkbox"
                           [checked]="inheritModality()"
                           (change)="setSettingInheritance('modality', $any($event.target).checked)"
                         />
-                        <span>Modalidad</span>
+                        <span>{{ 'courses.cohortForm.inherit.modality' | t }}</span>
                       </label>
                       <label class="checkbox-label">
                         <input
@@ -242,7 +255,7 @@ export interface ProfessorOption {
                           [checked]="inheritSchedule()"
                           (change)="setSettingInheritance('schedule', $any($event.target).checked)"
                         />
-                        <span>Horarios y aula</span>
+                        <span>{{ 'courses.cohortForm.inherit.schedule' | t }}</span>
                       </label>
                       <label class="checkbox-label">
                         <input
@@ -250,7 +263,7 @@ export interface ProfessorOption {
                           [checked]="inheritCapacity()"
                           (change)="setSettingInheritance('capacity', $any($event.target).checked)"
                         />
-                        <span>Cupo y fecha límite de inscripción</span>
+                        <span>{{ 'courses.cohortForm.inherit.capacity' | t }}</span>
                       </label>
                       <label class="checkbox-label">
                         <input
@@ -260,7 +273,7 @@ export interface ProfessorOption {
                             setSettingInheritance('description', $any($event.target).checked)
                           "
                         />
-                        <span>Descripción</span>
+                        <span>{{ 'courses.cohortForm.inherit.description' | t }}</span>
                       </label>
                       <label class="checkbox-label">
                         <input
@@ -268,7 +281,7 @@ export interface ProfessorOption {
                           [checked]="inheritColor()"
                           (change)="setSettingInheritance('color', $any($event.target).checked)"
                         />
-                        <span>Color</span>
+                        <span>{{ 'courses.cohortForm.inherit.color' | t }}</span>
                       </label>
                       <label class="checkbox-label">
                         <input
@@ -276,7 +289,7 @@ export interface ProfessorOption {
                           [checked]="inheritTags()"
                           (change)="setSettingInheritance('tags', $any($event.target).checked)"
                         />
-                        <span>Tags</span>
+                        <span>{{ 'courses.cohortForm.inherit.tags' | t }}</span>
                       </label>
                       <label class="checkbox-label">
                         <input
@@ -286,7 +299,7 @@ export interface ProfessorOption {
                             setSettingInheritance('visibility', $any($event.target).checked)
                           "
                         />
-                        <span>Visibilidad del curso</span>
+                        <span>{{ 'courses.cohortForm.inherit.visibility' | t }}</span>
                       </label>
                     </div>
                   }
@@ -294,8 +307,8 @@ export interface ProfessorOption {
 
                 <div class="card-box">
                   <div class="inheritance-panel-heading">
-                    <span class="field-label">Otros elementos</span>
-                    <span class="inheritance-help">Contenido y personas relacionadas.</span>
+                    <span class="field-label">{{ 'courses.cohortForm.otherHeading' | t }}</span>
+                    <span class="inheritance-help">{{ 'courses.cohortForm.otherHelp' | t }}</span>
                   </div>
                   <div class="grid-2">
                     <label class="checkbox-label">
@@ -304,7 +317,7 @@ export interface ProfessorOption {
                         [checked]="inheritProfessors()"
                         (change)="inheritProfessors.set($any($event.target).checked)"
                       />
-                      <span>Heredar cuerpo docente asignado</span>
+                      <span>{{ 'courses.cohortForm.inherit.professors' | t }}</span>
                     </label>
                     <label class="checkbox-label">
                       <input
@@ -312,7 +325,7 @@ export interface ProfessorOption {
                         [checked]="inheritSections()"
                         (change)="inheritSections.set($any($event.target).checked)"
                       />
-                      <span>Heredar contenidos (secciones y actividades)</span>
+                      <span>{{ 'courses.cohortForm.inherit.sections' | t }}</span>
                     </label>
                     <label class="checkbox-label">
                       <input
@@ -320,21 +333,23 @@ export interface ProfessorOption {
                         [checked]="inheritRestrictions()"
                         (change)="inheritRestrictions.set($any($event.target).checked)"
                       />
-                      <span>Heredar restricciones de acceso</span>
+                      <span>{{ 'courses.cohortForm.inherit.restrictions' | t }}</span>
                     </label>
                   </div>
                 </div>
               </div>
             } @else {
-              <!-- Searchable Dropdown de Curso Base -->
+              <!-- Searchable Dropdown de Materia -->
               <div class="search-box">
-                <label class="field-label" for="course-search-input">Curso Base *</label>
+                <label class="field-label" for="course-search-input">
+                  {{ 'courses.cohortForm.subjectLabel' | t }}
+                </label>
                 <div class="search-inner">
                   <input
                     id="course-search-input"
                     class="arcade-search-input"
                     type="text"
-                    placeholder="Escribí para buscar o seleccioná un curso..."
+                    [placeholder]="'courses.cohortForm.subjectPlaceholder' | t"
                     autocomplete="off"
                     [disabled]="submitting()"
                     [value]="courseBaseSearch()"
@@ -344,7 +359,7 @@ export interface ProfessorOption {
                   <button
                     type="button"
                     class="dropdown-arrow"
-                    aria-label="Desplegar opciones de curso base"
+                    [attr.aria-label]="'courses.cohortForm.subjectToggle' | t"
                     [disabled]="submitting()"
                     (click)="toggleCourseDropdown()"
                   >
@@ -359,7 +374,7 @@ export interface ProfessorOption {
                 @if (isCourseDropdownOpen()) {
                   <div class="dropdown-menu-list" role="listbox">
                     @if (filteredCourseBases().length === 0) {
-                      <div class="dropdown-empty">No se encontraron cursos coincidentes.</div>
+                      <div class="dropdown-empty">{{ 'courses.cohortForm.subjectEmpty' | t }}</div>
                     } @else {
                       @for (course of filteredCourseBases(); track course.id) {
                         <button
@@ -378,18 +393,20 @@ export interface ProfessorOption {
                 }
               </div>
 
-              <!-- Nombre de la cohorte -->
+              <!-- Nombre del curso -->
               <generic-input
-                label="Nombre de la cohorte (opcional)"
-                [placeholder]="selectedCourseName() || 'Ej. 2026 - Programación 4'"
+                [label]="'courses.cohortForm.courseName' | t"
+                [placeholder]="
+                  selectedCourseName() || ('courses.cohortForm.courseNamePlaceholder' | t)
+                "
                 [disabled]="submitting()"
                 [(value)]="displayName"
               />
 
               <!-- Descripción -->
               <generic-textarea
-                label="Descripción (opcional)"
-                placeholder="Por ejemplo: detalles de cursada, requisitos o modalidad."
+                [label]="'courses.cohortForm.description' | t"
+                [placeholder]="'courses.cohortForm.descriptionPlaceholder' | t"
                 [maxLength]="500"
                 [showCount]="true"
                 [rows]="3"
@@ -401,7 +418,7 @@ export interface ProfessorOption {
               <div class="grid-3">
                 <div class="color-select-row">
                   <generic-select
-                    label="Color"
+                    [label]="'courses.cohortForm.color' | t"
                     [options]="colorOptions()"
                     [disabled]="submitting()"
                     [value]="selectsReady() ? color() : ''"
@@ -413,18 +430,23 @@ export interface ProfessorOption {
                 </div>
 
                 <div class="field-box">
-                  <span class="field-label" id="ai-enabled-label">Uso de IA</span>
+                  <span class="field-label" id="ai-enabled-label">
+                    {{ 'courses.cohortForm.aiLabel' | t }}
+                  </span>
                   <generic-switch
-                    label="Usar IA en esta cohorte"
+                    [label]="'courses.cohortForm.aiSwitch' | t"
                     aria-labelledby="ai-enabled-label"
-                    [disabled]="submitting()"
+                    [disabled]="submitting() || !canEnableAi()"
                     [(checked)]="aiEnabled"
                   />
+                  @if (!canEnableAi()) {
+                    <span class="error-msg">{{ 'courses.cohortForm.aiBlocked' | t }}</span>
+                  }
                 </div>
 
                 <generic-select
-                  label="Quién puede ver la cohorte"
-                  [options]="visibilityOptions"
+                  [label]="'courses.cohortForm.visibility' | t"
+                  [options]="visibilityOptions()"
                   [disabled]="submitting()"
                   [value]="selectsReady() ? visibility() : ''"
                   (valueChange)="onVisibilityChange($event)"
@@ -433,16 +455,16 @@ export interface ProfessorOption {
 
               <!-- Tags / Etiquetas -->
               <generic-input
-                label="Etiquetas / Tags (separados por coma, opcional)"
-                placeholder="Ej. turno-noche, react, utn"
+                [label]="'courses.cohortForm.tags' | t"
+                [placeholder]="'courses.cohortForm.tagsPlaceholder' | t"
                 [disabled]="submitting()"
                 [(value)]="tags"
               />
 
               <!-- Integración GitHub -->
               <generic-input
-                label="Organización de GitHub (opcional)"
-                placeholder="Ej. utn-frc-piv-2026"
+                [label]="'courses.cohortForm.gitOrg' | t"
+                [placeholder]="'courses.cohortForm.gitOrgPlaceholder' | t"
                 [disabled]="submitting()"
                 [(value)]="gitOrganization"
               />
@@ -450,7 +472,9 @@ export interface ProfessorOption {
               <!-- Searchable Dropdown de Profesores (Multi-Docente) -->
               <div class="grid-gap">
                 <div class="flex-between">
-                  <label class="field-label" for="prof-search-input">Cuerpo Docente Asignado</label>
+                  <label class="field-label" for="prof-search-input">
+                    {{ 'courses.cohortForm.staffLabel' | t }}
+                  </label>
                   @if (canAddSelf()) {
                     <button
                       type="button"
@@ -458,17 +482,18 @@ export interface ProfessorOption {
                       [disabled]="submitting()"
                       (click)="addSelfAsProfessor()"
                     >
-                      + Añadirme como docente
+                      {{ 'courses.cohortForm.addSelf' | t }}
                     </button>
                   }
                 </div>
 
                 <!-- Badges de profesores asignados -->
-                <div class="assigned-chips-container" aria-label="Docentes asignados">
+                <div
+                  class="assigned-chips-container"
+                  [attr.aria-label]="'courses.cohortForm.assignedAria' | t"
+                >
                   @if (assignedProfessors().length === 0) {
-                    <span class="no-prof-hint">
-                      Asignación automática al docente logueado (o seleccioná docentes abajo).
-                    </span>
+                    <span class="no-prof-hint">{{ 'courses.cohortForm.autoAssignHint' | t }}</span>
                   } @else {
                     @for (prof of assignedProfessors(); track prof.id) {
                       <span class="prof-chip">
@@ -478,7 +503,7 @@ export interface ProfessorOption {
                         <button
                           type="button"
                           class="cyan-btn"
-                          aria-label="Quitar profesor"
+                          [attr.aria-label]="'courses.cohortForm.removeProfessor' | t"
                           [disabled]="submitting()"
                           (click)="removeProfessor(prof.id)"
                         >
@@ -496,7 +521,7 @@ export interface ProfessorOption {
                       id="prof-search-input"
                       class="arcade-search-input"
                       type="text"
-                      placeholder="Buscar y añadir profesores por nombre o email..."
+                      [placeholder]="'courses.cohortForm.profPlaceholder' | t"
                       autocomplete="off"
                       [disabled]="submitting()"
                       [value]="professorSearch()"
@@ -506,7 +531,7 @@ export interface ProfessorOption {
                     <button
                       type="button"
                       class="dropdown-arrow"
-                      aria-label="Desplegar opciones de profesores"
+                      [attr.aria-label]="'courses.cohortForm.profToggle' | t"
                       [disabled]="submitting()"
                       (click)="toggleProfDropdown()"
                     >
@@ -517,7 +542,7 @@ export interface ProfessorOption {
                   @if (isProfDropdownOpen()) {
                     <div class="dropdown-menu-list" role="listbox">
                       @if (filteredProfessors().length === 0) {
-                        <div class="dropdown-empty">No se encontraron profesores disponibles.</div>
+                        <div class="dropdown-empty">{{ 'courses.cohortForm.profEmpty' | t }}</div>
                       } @else {
                         @for (prof of filteredProfessors(); track prof.id) {
                           <button
@@ -533,7 +558,7 @@ export interface ProfessorOption {
                                 <span class="item-sub">{{ prof.email }}</span>
                               }
                             </div>
-                            <span class="add-tag">+ Añadir</span>
+                            <span class="add-tag">{{ 'courses.cohortForm.add' | t }}</span>
                           </button>
                         }
                       }
@@ -551,7 +576,9 @@ export interface ProfessorOption {
             @if (creationMode() === 'NEW') {
               <div class="grid-2">
                 <div class="field-box">
-                  <label class="field-label" for="start-date-input">Fecha de inicio *</label>
+                  <label class="field-label" for="start-date-input">
+                    {{ 'courses.cohortForm.startDate' | t }}
+                  </label>
                   <input
                     id="start-date-input"
                     class="arcade-search-input"
@@ -568,7 +595,9 @@ export interface ProfessorOption {
                 </div>
 
                 <div class="field-box">
-                  <label class="field-label" for="end-date-input">Fecha de fin *</label>
+                  <label class="field-label" for="end-date-input">
+                    {{ 'courses.cohortForm.endDate' | t }}
+                  </label>
                   <input
                     id="end-date-input"
                     class="arcade-search-input"
@@ -586,7 +615,9 @@ export interface ProfessorOption {
               </div>
 
               <div class="grid-gap">
-                <span class="field-label" id="cohort-modality-label">Modalidad de cursada</span>
+                <span class="field-label" id="cohort-modality-label">
+                  {{ 'courses.cohortForm.modalityLabel' | t }}
+                </span>
                 <div
                   class="modality-pills"
                   role="radiogroup"
@@ -598,7 +629,7 @@ export interface ProfessorOption {
                     [class.active]="modality() === 'PRESENTIAL'"
                     (click)="modality.set('PRESENTIAL')"
                   >
-                    Presencial (Física)
+                    {{ 'courses.cohortForm.modalityPills.PRESENTIAL' | t }}
                   </button>
                   <button
                     type="button"
@@ -606,7 +637,7 @@ export interface ProfessorOption {
                     [class.active]="modality() === 'VIRTUAL'"
                     (click)="modality.set('VIRTUAL')"
                   >
-                    Virtual (Online)
+                    {{ 'courses.cohortForm.modalityPills.VIRTUAL' | t }}
                   </button>
                   <button
                     type="button"
@@ -614,7 +645,7 @@ export interface ProfessorOption {
                     [class.active]="modality() === 'HYBRID'"
                     (click)="modality.set('HYBRID')"
                   >
-                    Híbrida (Combinada)
+                    {{ 'courses.cohortForm.modalityPills.HYBRID' | t }}
                   </button>
                 </div>
               </div>
@@ -622,24 +653,24 @@ export interface ProfessorOption {
               <div class="grid-2">
                 <generic-input
                   type="time"
-                  label="Horario desde (opcional)"
-                  placeholder="Ej. 18:30"
+                  [label]="'courses.cohortForm.startTime' | t"
+                  [placeholder]="'courses.cohortForm.startTimePlaceholder' | t"
                   [disabled]="submitting()"
                   [(value)]="startTime"
                 />
 
                 <generic-input
                   type="time"
-                  label="Horario hasta (opcional)"
-                  placeholder="Ej. 22:30"
+                  [label]="'courses.cohortForm.endTime' | t"
+                  [placeholder]="'courses.cohortForm.endTimePlaceholder' | t"
                   [disabled]="submitting()"
                   [(value)]="endTime"
                 />
               </div>
 
               <generic-input
-                label="Aula / Espacio o enlace de reunión (opcional)"
-                placeholder="Ej. Aula 304 / https://meet.google.com/xyz"
+                [label]="'courses.cohortForm.classroom' | t"
+                [placeholder]="'courses.cohortForm.classroomPlaceholder' | t"
                 [disabled]="submitting()"
                 [(value)]="classroom"
               />
@@ -648,7 +679,7 @@ export interface ProfessorOption {
                 <div class="grid-2">
                   <div class="field-box">
                     <label class="field-label" for="clone-start-date-input">
-                      Fecha de inicio *
+                      {{ 'courses.cohortForm.startDate' | t }}
                     </label>
                     <input
                       id="clone-start-date-input"
@@ -665,7 +696,9 @@ export interface ProfessorOption {
                     }
                   </div>
                   <div class="field-box">
-                    <label class="field-label" for="clone-end-date-input">Fecha de fin *</label>
+                    <label class="field-label" for="clone-end-date-input">
+                      {{ 'courses.cohortForm.endDate' | t }}
+                    </label>
                     <input
                       id="clone-end-date-input"
                       class="arcade-search-input"
@@ -682,27 +715,35 @@ export interface ProfessorOption {
                   </div>
                 </div>
                 <div class="card-box">
-                  <h3 class="summary-title">Resumen de la cohorte clonada</h3>
+                  <h3 class="summary-title">{{ 'courses.cohortForm.cloneSummaryTitle' | t }}</h3>
                   <div class="grid-gap">
                     <div class="flex-between summary-row">
-                      <span class="summary-key">Nombre:</span>
+                      <span class="summary-key">{{ 'courses.cohortForm.summary.name' | t }}</span>
                       <span class="summary-val">{{ cohortName() }}</span>
                     </div>
                     <div class="flex-between summary-row">
-                      <span class="summary-key">Hereda de:</span>
+                      <span class="summary-key">
+                        {{ 'courses.cohortForm.summary.inheritsFrom' | t }}
+                      </span>
                       <span class="summary-val">{{ selectedOriginCohortName() }}</span>
                     </div>
                     <div class="flex-between summary-row">
-                      <span class="summary-key">Curso base:</span>
+                      <span class="summary-key">
+                        {{ 'courses.cohortForm.summary.courseBase' | t }}
+                      </span>
                       <span class="summary-val">{{ inheritedCourseBaseName() }}</span>
                     </div>
                     <div class="flex-between summary-row">
-                      <span class="summary-key">Hereda:</span>
+                      <span class="summary-key">
+                        {{ 'courses.cohortForm.summary.inherits' | t }}
+                      </span>
                       <span class="summary-val">{{ inheritedItemsSummary() }}</span>
                     </div>
                     @if (gitOrganization().trim()) {
                       <div class="flex-between summary-row">
-                        <span class="summary-key">GitHub:</span>
+                        <span class="summary-key">
+                          {{ 'courses.cohortForm.summary.github' | t }}
+                        </span>
                         <span class="summary-val">{{ gitOrganization() }}</span>
                       </div>
                     }
@@ -718,7 +759,7 @@ export interface ProfessorOption {
           <div class="step-content">
             <div class="grid-2">
               <generic-input
-                label="Inscripción desde (opcional)"
+                [label]="'courses.cohortForm.enrollmentStart' | t"
                 type="date"
                 [disabled]="submitting()"
                 [(value)]="enrollmentStartDate"
@@ -726,7 +767,7 @@ export interface ProfessorOption {
 
               <div class="field-box">
                 <label class="field-label" for="deadline-input">
-                  Fecha límite de inscripción (opcional)
+                  {{ 'courses.cohortForm.enrollmentDeadline' | t }}
                 </label>
                 <input
                   id="deadline-input"
@@ -746,7 +787,7 @@ export interface ProfessorOption {
 
             <div class="field-box">
               <label class="field-label" for="max-students-input">
-                Cupo máximo de estudiantes (opcional)
+                {{ 'courses.cohortForm.maxStudents' | t }}
               </label>
               <input
                 id="max-students-input"
@@ -755,7 +796,7 @@ export interface ProfessorOption {
                 type="number"
                 min="1"
                 step="1"
-                placeholder="Ilimitado si queda vacío (hasta 350)"
+                [placeholder]="'courses.cohortForm.maxStudentsPlaceholder' | t"
                 [disabled]="submitting()"
                 [value]="maxStudents()"
                 (input)="onMaxStudentsInput($event)"
@@ -767,42 +808,55 @@ export interface ProfessorOption {
 
             <!-- Resumen de cohorte a crear -->
             <div class="card-box">
-              <h3 class="summary-title">Resumen de la Cohorte</h3>
+              <h3 class="summary-title">{{ 'courses.cohortForm.summaryTitle' | t }}</h3>
               <div class="grid-gap">
                 @if (creationMode() === 'CLONE') {
                   <div class="flex-between summary-row">
-                    <span class="summary-key">Modo:</span>
+                    <span class="summary-key">{{ 'courses.cohortForm.summary.mode' | t }}</span>
                     <span class="summary-val summary-val-cloned">
-                      Clonada desde {{ selectedOriginCohortName() }}
+                      {{
+                        'courses.cohortForm.summary.clonedFrom'
+                          | t: { name: selectedOriginCohortName() }
+                      }}
                     </span>
                   </div>
                   @if (cohortName().trim()) {
                     <div class="flex-between summary-row">
-                      <span class="summary-key">Comisión:</span>
+                      <span class="summary-key">
+                        {{ 'courses.cohortForm.summary.commission' | t }}
+                      </span>
                       <span class="summary-val">{{ cohortName() }}</span>
                     </div>
                   }
                   <div class="flex-between summary-row">
-                    <span class="summary-key">Hereda:</span>
+                    <span class="summary-key">{{ 'courses.cohortForm.summary.inherits' | t }}</span>
                     <span class="summary-val">{{ inheritedItemsSummary() }}</span>
                   </div>
                 }
                 <div class="flex-between summary-row">
-                  <span class="summary-key">Curso Base:</span>
-                  <span class="summary-val">{{ selectedCourseName() || 'No seleccionado' }}</span>
+                  <span class="summary-key">
+                    {{ 'courses.cohortForm.summary.courseBaseTitle' | t }}
+                  </span>
+                  <span class="summary-val">
+                    {{ selectedCourseName() || ('courses.cohortForm.summary.notSelected' | t) }}
+                  </span>
                 </div>
                 @if (displayName().trim()) {
                   <div class="flex-between summary-row">
-                    <span class="summary-key">Comisión / Nombre:</span>
+                    <span class="summary-key">
+                      {{ 'courses.cohortForm.summary.commissionName' | t }}
+                    </span>
                     <span class="summary-val">{{ displayName() }}</span>
                   </div>
                 }
                 @if (creationMode() !== 'CLONE' || !inheritProfessors()) {
                   <div class="flex-between summary-row">
-                    <span class="summary-key">Docentes:</span>
+                    <span class="summary-key">
+                      {{ 'courses.cohortForm.summary.professors' | t }}
+                    </span>
                     <span class="summary-val">
                       @if (assignedProfessors().length === 0) {
-                        Asignación automática al docente logueado
+                        {{ 'courses.cohortForm.summary.autoAssign' | t }}
                       } @else {
                         {{ assignedProfessorsNames() }}
                       }
@@ -810,66 +864,99 @@ export interface ProfessorOption {
                   </div>
                 }
                 <div class="flex-between summary-row">
-                  <span class="summary-key">Período:</span>
-                  <span class="summary-val">{{ startDate() }} al {{ endDate() }}</span>
+                  <span class="summary-key">{{ 'courses.cohortForm.summary.period' | t }}</span>
+                  <span class="summary-val">
+                    {{
+                      'courses.cohortForm.summary.periodValue'
+                        | t: { start: startDate(), end: endDate() }
+                    }}
+                  </span>
                 </div>
                 <div class="flex-between summary-row">
-                  <span class="summary-key">Modalidad:</span>
+                  <span class="summary-key">{{ 'courses.cohortForm.summary.modality' | t }}</span>
                   <span class="summary-val">
                     {{ modalityLabel() }}
                     @if (startTime() && endTime()) {
-                      ({{ startTime() }} a {{ endTime() }})
+                      {{
+                        'courses.cohortForm.summary.timeRange'
+                          | t: { start: startTime(), end: endTime() }
+                      }}
                     }
                   </span>
                 </div>
                 @if (classroom().trim()) {
                   <div class="flex-between summary-row">
-                    <span class="summary-key">Aula / Enlace:</span>
+                    <span class="summary-key">
+                      {{ 'courses.cohortForm.summary.classroom' | t }}
+                    </span>
                     <span class="summary-val">{{ classroom() }}</span>
                   </div>
                 }
                 @if (maxStudents().trim()) {
                   <div class="flex-between summary-row">
-                    <span class="summary-key">Cupo:</span>
-                    <span class="summary-val">{{ maxStudents() }} alumnos</span>
+                    <span class="summary-key">{{ 'courses.cohortForm.summary.capacity' | t }}</span>
+                    <span class="summary-val">
+                      {{ 'courses.cohortForm.summary.capacityValue' | t: { count: maxStudents() } }}
+                    </span>
                   </div>
                 }
                 @if (enrollmentStartDate().trim() || enrollmentDeadline().trim()) {
                   <div class="flex-between summary-row">
-                    <span class="summary-key">Inscripción:</span>
+                    <span class="summary-key">
+                      {{ 'courses.cohortForm.summary.enrollment' | t }}
+                    </span>
                     <span class="summary-val">
-                      {{ enrollmentStartDate() || 'Inicio' }} a
-                      {{ enrollmentDeadline() || 'Sin límite' }}
+                      {{
+                        'courses.cohortForm.summary.enrollmentValue'
+                          | t
+                            : {
+                                start:
+                                  enrollmentStartDate() ||
+                                  ('courses.cohortForm.summary.enrollmentStart' | t),
+                                end:
+                                  enrollmentDeadline() ||
+                                  ('courses.cohortForm.summary.enrollmentNoLimit' | t),
+                              }
+                      }}
                     </span>
                   </div>
                 }
                 <div class="flex-between summary-row">
-                  <span class="summary-key">Uso de IA:</span>
-                  <span class="summary-val">{{ aiEnabled() ? 'Sí' : 'No' }}</span>
+                  <span class="summary-key">{{ 'courses.cohortForm.summary.ai' | t }}</span>
+                  <span class="summary-val">
+                    {{ (aiEnabled() ? 'courses.common.yes' : 'courses.common.no') | t }}
+                  </span>
                 </div>
                 @if (visibility()) {
                   <div class="flex-between summary-row">
-                    <span class="summary-key">Visibilidad:</span>
+                    <span class="summary-key">
+                      {{ 'courses.cohortForm.summary.visibility' | t }}
+                    </span>
                     <span class="summary-val">
-                      {{ visibility() === 'PUBLIC' ? 'Pública' : 'Privada' }}
+                      {{
+                        (visibility() === 'PUBLIC'
+                          ? 'courses.cohortForm.summary.public'
+                          : 'courses.cohortForm.summary.private'
+                        ) | t
+                      }}
                     </span>
                   </div>
                 }
                 @if (tags().trim()) {
                   <div class="flex-between summary-row">
-                    <span class="summary-key">Tags:</span>
+                    <span class="summary-key">{{ 'courses.cohortForm.summary.tags' | t }}</span>
                     <span class="summary-val">{{ tags() }}</span>
                   </div>
                 }
                 @if (color()) {
                   <div class="flex-between summary-row">
-                    <span class="summary-key">Color:</span>
+                    <span class="summary-key">{{ 'courses.cohortForm.summary.color' | t }}</span>
                     <span class="summary-val" [style.color]="color()">{{ color() }}</span>
                   </div>
                 }
                 @if (gitOrganization().trim()) {
                   <div class="flex-between summary-row">
-                    <span class="summary-key">GitHub:</span>
+                    <span class="summary-key">{{ 'courses.cohortForm.summary.github' | t }}</span>
                     <span class="summary-val">{{ gitOrganization() }}</span>
                   </div>
                 }
@@ -886,7 +973,9 @@ export interface ProfessorOption {
             [disabled]="submitting()"
             (click)="onCancelOrBack()"
           >
-            {{ currentStep() === 0 ? 'Cancelar' : 'Anterior' }}
+            {{
+              (currentStep() === 0 ? 'courses.common.cancel' : 'courses.cohortForm.previous') | t
+            }}
           </generic-button>
 
           @if (currentStep() < (creationMode() === 'CLONE' ? 1 : 2)) {
@@ -896,7 +985,7 @@ export interface ProfessorOption {
               [disabled]="submitting()"
               (click)="nextStep()"
             >
-              Siguiente
+              {{ 'courses.cohortForm.next' | t }}
             </generic-button>
           } @else {
             <generic-button
@@ -905,11 +994,12 @@ export interface ProfessorOption {
               [disabled]="submitting() || (creationMode() === 'NEW' && courseBases().length === 0)"
             >
               {{
-                submitting()
-                  ? 'Procesando...'
+                (submitting()
+                  ? 'courses.cohortForm.processing'
                   : creationMode() === 'CLONE'
-                    ? 'Confirmar y Clonar Cohorte'
-                    : 'Confirmar y Crear Cohorte'
+                    ? 'courses.cohortForm.confirmClone'
+                    : 'courses.cohortForm.confirmCreate'
+                ) | t
               }}
             </generic-button>
           }
@@ -1192,6 +1282,7 @@ export interface ProfessorOption {
 export class CourseCohortFormModalComponent {
   private readonly elementRef = inject(ElementRef);
   private readonly authService = inject(AuthService, { optional: true });
+  private readonly i18n = inject(I18nPort);
 
   readonly title = input<string>('');
   readonly initialCohort = input<CourseCohortItem | null>(null);
@@ -1229,28 +1320,33 @@ export class CourseCohortFormModalComponent {
 
   readonly modalTitle = computed(() => {
     if (this.title()) return this.title();
-    if (this.creationMode() === 'CLONE') return 'Clonar Cohorte';
-    return this.initialCohort() ? 'Editar Cohorte' : 'Crear Nueva Cohorte';
+    this.i18n.lang();
+    if (this.creationMode() === 'CLONE') return this.i18n.t('courses.cohortForm.titles.clone');
+    return this.i18n.t(
+      this.initialCohort() ? 'courses.cohortForm.titles.edit' : 'courses.cohortForm.titles.create',
+    );
   });
 
   readonly cohortNameError = computed(() => {
     if (this.creationMode() !== 'CLONE') return '';
     if (!this.hasSubmitted() && this.currentStep() === 0) return '';
-    return this.cohortName().trim() ? '' : 'Tenés que indicar un nombre para la nueva cohorte.';
+    this.i18n.lang();
+    return this.cohortName().trim() ? '' : this.i18n.t('courses.cohortForm.errors.cloneName');
   });
 
-  readonly steps = computed<GenericStep[]>(() =>
-    this.creationMode() === 'CLONE'
+  readonly steps = computed<GenericStep[]>(() => {
+    this.i18n.lang();
+    return this.creationMode() === 'CLONE'
       ? [
-          { id: 'basics', label: '1. Origen, nombre y herencia' },
-          { id: 'schedule', label: '2. Fechas y confirmación' },
+          { id: 'basics', label: this.i18n.t('courses.cohortForm.steps.cloneBasics') },
+          { id: 'schedule', label: this.i18n.t('courses.cohortForm.steps.cloneSchedule') },
         ]
       : [
-          { id: 'basics', label: '1. Curso y Docentes' },
-          { id: 'schedule', label: '2. Período y Modalidad' },
-          { id: 'enrollment', label: '3. Cupos y Confirmación' },
-        ],
-  );
+          { id: 'basics', label: this.i18n.t('courses.cohortForm.steps.basics') },
+          { id: 'schedule', label: this.i18n.t('courses.cohortForm.steps.schedule') },
+          { id: 'enrollment', label: this.i18n.t('courses.cohortForm.steps.enrollment') },
+        ];
+  });
 
   readonly currentStep = signal(0);
 
@@ -1285,14 +1381,40 @@ export class CourseCohortFormModalComponent {
   readonly selectsReady = signal(false);
 
   readonly colorOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
     const current = this.color();
+    const options = COHORT_COLOR_OPTIONS.map(option => ({
+      ...option,
+      label: this.i18n.t(option.label),
+    }));
     const known = COHORT_COLOR_OPTIONS.some(option => option.value === current);
     return known || !current
-      ? COHORT_COLOR_OPTIONS
-      : [...COHORT_COLOR_OPTIONS, { value: current, label: `Personalizado (${current})` }];
+      ? options
+      : [
+          ...options,
+          {
+            value: current,
+            label: this.i18n.t('courses.options.color.custom', { value: current }),
+          },
+        ];
   });
 
-  readonly visibilityOptions: GenericSelectOption[] = COHORT_VISIBILITY_OPTIONS;
+  readonly visibilityOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return COHORT_VISIBILITY_OPTIONS.map(option => ({
+      ...option,
+      label: this.i18n.t(option.label),
+    }));
+  });
+
+  readonly canAddSelf = computed(() => {
+    const currentUser = this.authService?.currentUser();
+    if (!currentUser) return false;
+    const currentId = currentUser.id;
+    return !this.assignedProfessors().some(
+      p => p.id === currentId || (Boolean(currentUser.email) && p.email === currentUser.email),
+    );
+  });
 
   readonly hasSubmitted = signal(false);
   readonly todayIso = ((): string => {
@@ -1320,6 +1442,26 @@ export class CourseCohortFormModalComponent {
     return match ? match.name : id;
   });
 
+  readonly selectedCourseBase = computed(() => {
+    const id = this.courseBaseId();
+    if (!id) return null;
+    return this.courseBases().find(c => c.id === id) ?? null;
+  });
+
+  readonly canEnableAi = computed(() => {
+    if (this.creationMode() === 'CLONE') {
+      const origin = this.selectedOriginCohort();
+      if (origin?.calibrationStatus && origin.calibrationStatus !== 'APPROVED') {
+        return false;
+      }
+    }
+    const courseBase = this.selectedCourseBase();
+    if (courseBase?.calibrationStatus && courseBase.calibrationStatus !== 'APPROVED') {
+      return false;
+    }
+    return true;
+  });
+
   readonly selectedOriginCohort = computed(() => {
     const id = this.selectedOriginCohortId();
     if (!id) return null;
@@ -1332,10 +1474,14 @@ export class CourseCohortFormModalComponent {
     return this.getCohortDisplayName(orig);
   });
 
-  readonly inheritedCourseBaseName = computed(
-    () =>
-      this.selectedOriginCohort()?.courseBaseName ?? this.selectedCourseName() ?? 'No disponible',
-  );
+  readonly inheritedCourseBaseName = computed(() => {
+    this.i18n.lang();
+    return (
+      this.selectedOriginCohort()?.courseBaseName ??
+      this.selectedCourseName() ??
+      this.i18n.t('courses.cohortForm.summary.notAvailable')
+    );
+  });
 
   readonly filteredOriginCohorts = computed(() => {
     const query = this.originCohortSearch().toLowerCase().trim();
@@ -1347,30 +1493,39 @@ export class CourseCohortFormModalComponent {
   });
 
   readonly inheritedItemsSummary = computed(() => {
-    const items: string[] = [];
+    this.i18n.lang();
+    const keys: string[] = [];
     if (this.inheritSettings()) {
-      items.push('Todas las configuraciones');
+      keys.push('allSettings');
     } else {
-      if (this.inheritModality()) items.push('Modalidad');
-      if (this.inheritSchedule()) items.push('Horarios y aula');
-      if (this.inheritCapacity()) items.push('Cupo e inscripción');
-      if (this.inheritDescription()) items.push('Descripción');
-      if (this.inheritColor()) items.push('Color');
-      if (this.inheritTags()) items.push('Tags');
-      if (this.inheritVisibility()) items.push('Visibilidad');
+      if (this.inheritModality()) keys.push('modality');
+      if (this.inheritSchedule()) keys.push('schedule');
+      if (this.inheritCapacity()) keys.push('capacity');
+      if (this.inheritDescription()) keys.push('description');
+      if (this.inheritColor()) keys.push('color');
+      if (this.inheritTags()) keys.push('tags');
+      if (this.inheritVisibility()) keys.push('visibility');
     }
-    if (this.inheritProfessors()) items.push('Docentes');
-    if (this.inheritSections()) items.push('Secciones/Actividades');
-    if (this.inheritRestrictions()) items.push('Restricciones');
-    return items.length > 0 ? items.join(', ') : 'Ninguno';
+    if (this.inheritProfessors()) keys.push('professors');
+    if (this.inheritSections()) keys.push('sections');
+    if (this.inheritRestrictions()) keys.push('restrictions');
+    const items = keys.map(key => this.i18n.t(`courses.cohortForm.inheritedItems.${key}`));
+    return items.length > 0
+      ? items.join(', ')
+      : this.i18n.t('courses.cohortForm.inheritedItems.none');
   });
 
   readonly filteredProfessors = computed(() => {
     const query = this.professorSearch().toLowerCase().trim();
     const assignedIds = new Set(this.assignedProfessors().map(p => p.id));
+    const currentUser = this.authService?.currentUser();
+    const currentUserId = currentUser?.id;
+    const currentUserEmail = currentUser?.email?.toLowerCase();
     return this.professors().filter(
       prof =>
         !assignedIds.has(prof.id) &&
+        (!currentUserId || prof.id !== currentUserId) &&
+        (!currentUserEmail || prof.email?.toLowerCase() !== currentUserEmail) &&
         (!query ||
           prof.name.toLowerCase().includes(query) ||
           Boolean(prof.email?.toLowerCase().includes(query))),
@@ -1383,23 +1538,15 @@ export class CourseCohortFormModalComponent {
       .join(', '),
   );
 
-  readonly canAddSelf = computed(() => {
-    const currentUser = this.authService?.currentUser();
-    if (!currentUser) return false;
-    const currentId = currentUser.id;
-    return !this.assignedProfessors().some(
-      p => p.id === currentId || (Boolean(currentUser.email) && p.email === currentUser.email),
-    );
-  });
-
   readonly modalityLabel = computed(() => {
+    this.i18n.lang();
     switch (this.modality()) {
       case 'PRESENTIAL':
-        return 'Presencial';
+        return this.i18n.t('courses.modality.PRESENTIAL');
       case 'HYBRID':
-        return 'Híbrida';
+        return this.i18n.t('courses.modality.HYBRID');
       default:
-        return 'Virtual';
+        return this.i18n.t('courses.modality.VIRTUAL');
     }
   });
 
@@ -1407,7 +1554,7 @@ export class CourseCohortFormModalComponent {
   readonly originCohortIdError = computed(() => {
     if (!this.hasSubmitted() && this.currentStep() === 0) return '';
     if (this.creationMode() === 'CLONE' && !this.selectedOriginCohortId()) {
-      return 'Tenés que seleccionar una cohorte de origen para clonar.';
+      return this.i18n.t('courses.cohortForm.errors.originRequired');
     }
     return '';
   });
@@ -1415,29 +1562,31 @@ export class CourseCohortFormModalComponent {
   readonly courseBaseIdError = computed(() => {
     if (!this.hasSubmitted() && this.currentStep() === 0) return '';
     if (this.creationMode() === 'NEW' && !this.courseBaseId()) {
-      return 'Tenés que seleccionar un curso base.';
+      return this.i18n.t('courses.cohortForm.errors.subjectRequired');
     }
     return '';
   });
 
   readonly startDateError = computed(() => {
+    this.i18n.lang();
     const start = this.startDate().trim();
     if (start && start < this.todayIso) {
-      return 'La fecha de inicio no puede ser anterior a hoy.';
+      return this.i18n.t('courses.cohortForm.errors.startBeforeToday');
     }
     if (!this.hasSubmitted() && this.currentStep() <= 1) return '';
-    if (!start) return 'La fecha de inicio es obligatoria.';
+    if (!start) return this.i18n.t('courses.cohortForm.errors.startRequired');
     return '';
   });
 
   readonly endDateError = computed(() => {
     const start = this.startDate().trim();
     const end = this.endDate().trim();
+    this.i18n.lang();
     if (start && end && start >= end) {
-      return 'La fecha de fin debe ser posterior a la fecha de inicio.';
+      return this.i18n.t('courses.cohortForm.errors.endBeforeStart');
     }
     if (!this.hasSubmitted() && this.currentStep() <= 1) return '';
-    if (!end) return 'La fecha de fin es obligatoria.';
+    if (!end) return this.i18n.t('courses.cohortForm.errors.endRequired');
     return '';
   });
 
@@ -1446,7 +1595,7 @@ export class CourseCohortFormModalComponent {
     if (!raw) return '';
     const num = Number(raw);
     if (!Number.isInteger(num) || num <= 0) {
-      return 'El cupo debe ser un número entero mayor a 0.';
+      return this.i18n.t('courses.cohortForm.errors.maxStudents');
     }
     return '';
   });
@@ -1456,11 +1605,11 @@ export class CourseCohortFormModalComponent {
     if (!deadline) return '';
     const enrollStart = this.enrollmentStartDate().trim();
     if (enrollStart && deadline < enrollStart) {
-      return 'El cierre de la inscripción no puede ser anterior a su apertura.';
+      return this.i18n.t('courses.cohortForm.errors.deadlineBeforeOpen');
     }
     const end = this.endDate().trim();
     if (end && deadline > end) {
-      return 'La inscripción tiene que cerrar antes de que termine la cursada.';
+      return this.i18n.t('courses.cohortForm.errors.deadlineAfterEnd');
     }
     return '';
   });
@@ -1516,6 +1665,12 @@ export class CourseCohortFormModalComponent {
           this.courseBaseId.set(single.id);
           this.courseBaseSearch.set(single.name);
         }
+      }
+    });
+
+    effect(() => {
+      if (!this.canEnableAi()) {
+        this.aiEnabled.set(false);
       }
     });
   }
@@ -1679,11 +1834,13 @@ export class CourseCohortFormModalComponent {
     if (!user) return;
     this.addProfessor({
       id: user.id,
-      name: `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email || 'Mi Usuario',
+      name:
+        `${user.firstName || ''} ${user.lastName || ''}`.trim() ||
+        user.email ||
+        this.i18n.t('courses.cohortForm.myUser'),
       email: user.email,
     });
   }
-
   removeProfessor(profId: string): void {
     this.assignedProfessors.update(list => list.filter(p => p.id !== profId));
   }
@@ -1828,7 +1985,10 @@ export class CourseCohortFormModalComponent {
     const descVal = this.description().trim() || undefined;
     const colorVal = this.color() || undefined;
     const visVal = this.visibility() || undefined;
-    const dispNameVal = this.displayName().trim() || undefined;
+    const selectedCourseBase = this.courseBases().find(c => c.id === this.courseBaseId());
+    const enteredDisplayName = this.displayName().trim();
+    const dispNameVal =
+      enteredDisplayName.length > 0 ? enteredDisplayName : (selectedCourseBase?.name ?? undefined);
     const gitOrg = this.gitOrganization().trim() || undefined;
     const tagsList = this.tags()
       .split(',')
@@ -1837,6 +1997,12 @@ export class CourseCohortFormModalComponent {
     const maxStudentsNum = this.maxStudents().trim()
       ? Number(this.maxStudents().trim())
       : undefined;
+    const profsList = assigned.map(p => ({
+      id: p.id,
+      name: p.name,
+      email: p.email,
+      role: p.role ?? 'Profesor',
+    }));
     const settingsPayload: Record<string, unknown> = {
       modality: this.modality(),
       ...(dispNameVal ? { displayName: dispNameVal } : {}),
@@ -1851,6 +2017,7 @@ export class CourseCohortFormModalComponent {
       ...(maxStudentsNum ? { maxStudents: maxStudentsNum } : {}),
       ...(enrollStart ? { enrollmentStartDate: enrollStart } : {}),
       ...(deadline ? { enrollmentDeadline: deadline } : {}),
+      ...(profsList.length > 0 ? { professors: profsList } : {}),
     };
 
     this.submitted.emit({

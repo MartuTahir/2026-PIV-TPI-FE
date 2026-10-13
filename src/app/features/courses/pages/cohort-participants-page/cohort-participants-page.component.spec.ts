@@ -5,8 +5,9 @@ import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 
-import { GenericEmptyState, ToastService } from '@2026-p4-fe/ui';
+import { GenericEmptyState, GenericSpinner, ToastService } from '@2026-p4-fe/ui';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { BLOB_SAVER } from '../../data-access/blob-saver';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
@@ -342,6 +343,7 @@ describe('CohortParticipantsPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [CohortParticipantsPageComponent],
       providers: [
+        provideSpanishI18n(),
         { provide: CohortParticipantsService, useValue: participantsService },
         { provide: CohortGroupsService, useValue: cohortGroupsService },
         { provide: CoursesService, useValue: coursesService },
@@ -549,10 +551,11 @@ describe('CohortParticipantsPageComponent', () => {
     participantsService.loading.set(true);
     fixture.detectChanges();
 
-    const compiled = fixture.nativeElement as HTMLElement;
-    const spinner = compiled.querySelector('generic-spinner');
+    const spinner = fixture.debugElement.query(By.directive(GenericSpinner));
     expect(spinner).not.toBeNull();
-    expect(spinner?.getAttribute('label')).toContain('Cargando nómina de participantes...');
+    expect((spinner.componentInstance as GenericSpinner).label()).toContain(
+      'Cargando nómina de participantes...',
+    );
   });
 
   it('renders GenericEmptyState when participants query fails (CA-4)', () => {

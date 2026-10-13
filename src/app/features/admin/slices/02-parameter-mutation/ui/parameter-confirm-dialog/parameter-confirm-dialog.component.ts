@@ -1,50 +1,75 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  output,
+  viewChild,
+} from '@angular/core';
 
-import { GenericButton, GenericModal } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
+/** Gives each question its own id, so a screen reader can read its message as the description. */
+let nextBodyId = 0;
 
 /**
- * Blocking question shown while a parameter is being edited: the admin must accept or go back.
- * The message is projected, so the same dialog serves the warning about a suspicious value and
- * the guard against closing the panel with changes that were not saved. Both are the "blocking
- * decision" exception of the `overlays-and-disclosure` skill, so it stays a `GenericModal`.
+ * Question shown inside the parameter edit panel, above its buttons, while the form is locked.
+ * The admin must accept or go back before anything else happens. It is inline on purpose: a
+ * full-screen modal pulled the admin out of the panel they were editing.
  *
- * The safe option (cancel) takes the initial focus, and `Esc`, the backdrop and the close button
- * all behave as that safe option.
+ * The safe option (go back) takes the focus when the question appears, so pressing Enter by
+ * mistake does not discard anything. The message is projected by the parent. On a short screen
+ * the question scrolls by itself instead of pushing the buttons out of the panel.
  */
 @Component({
   selector: 'app-parameter-confirm-dialog',
   standalone: true,
-  imports: [OverlayFocusDirective, GenericButton, GenericModal],
+  imports: [GenericButton, GenericCallout],
   template: `
-    <generic-modal [open]="true" [title]="title()" size="md" (closed)="cancelled.emit()">
-      <div class="dialog-message">
-        <ng-content />
-      </div>
-
-      <div class="actions">
-        <generic-button cdkFocusInitial type="button" variant="ghost" (click)="cancelled.emit()">
-          {{ cancelLabel() }}
-        </generic-button>
-        <generic-button type="button" [variant]="confirmVariant()" (click)="confirmed.emit()">
-          {{ confirmLabel() }}
-        </generic-button>
-      </div>
-    </generic-modal>
+    <section
+      class="inline-confirm"
+      role="alertdialog"
+      [attr.aria-label]="title()"
+      [attr.aria-describedby]="bodyId"
+    >
+      <generic-callout tone="warning" [title]="title()">
+        <div class="inline-confirm-body" [id]="bodyId">
+          <ng-content />
+        </div>
+        <div class="actions">
+          <generic-button #safeAction type="button" variant="ghost" (click)="cancelled.emit()">
+            {{ cancelLabel() }}
+          </generic-button>
+          <generic-button type="button" [variant]="confirmVariant()" (click)="confirmed.emit()">
+            {{ confirmLabel() }}
+          </generic-button>
+        </div>
+      </generic-callout>
+    </section>
   `,
   styles: `
-    .dialog-message {
+    /* Same side padding as the form body and the buttons of the panel it sits in. */
+    :host {
+      display: block;
+      flex: none;
+      max-height: 14rem;
+      padding: 0 1.25rem 0.75rem;
+      overflow-y: auto;
+    }
+
+    .inline-confirm-body {
       display: grid;
-      gap: 0.75rem;
-      color: var(--tpi-text);
+      gap: 0.5rem;
     }
 
     .actions {
       display: flex;
       justify-content: flex-end;
       gap: 0.75rem;
-      padding-top: 1rem;
+      padding-top: 0.75rem;
     }
 
     @media (max-width: 32rem) {
@@ -71,6 +96,22 @@ export class ParameterConfirmDialogComponent {
   /** Emitted when the admin accepts and wants to go ahead. */
   readonly confirmed = output<void>();
 
-  /** Emitted when the admin goes back, by the button, `Esc`, the backdrop or the close button. */
+  /** Emitted when the admin goes back to editing. */
   readonly cancelled = output<void>();
+
+  /** Id of the message, referenced by `aria-describedby`. */
+  protected readonly bodyId = `parameter-confirm-body-${nextBodyId++}`;
+
+  private readonly safeAction = viewChild.required<GenericButton, ElementRef<HTMLElement>>(
+    'safeAction',
+    { read: ElementRef },
+  );
+  private readonly injector = inject(Injector);
+
+  constructor() {
+    afterNextRender(
+      () => this.safeAction().nativeElement.querySelector<HTMLButtonElement>('button')?.focus(),
+      { injector: this.injector },
+    );
+  }
 }

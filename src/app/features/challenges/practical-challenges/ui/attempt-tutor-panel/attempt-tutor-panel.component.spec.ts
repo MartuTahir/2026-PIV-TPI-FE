@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+
 import { AttemptTutorPanelComponent } from './attempt-tutor-panel.component';
 
 describe('AttemptTutorPanelComponent', () => {
@@ -8,7 +10,10 @@ describe('AttemptTutorPanelComponent', () => {
   const nativeText = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [AttemptTutorPanelComponent] });
+    TestBed.configureTestingModule({
+      imports: [AttemptTutorPanelComponent],
+      providers: [provideSpanishI18n()],
+    });
     fixture = TestBed.createComponent(AttemptTutorPanelComponent);
   });
 

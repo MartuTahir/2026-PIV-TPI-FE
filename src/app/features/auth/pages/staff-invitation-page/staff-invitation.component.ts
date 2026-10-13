@@ -53,6 +53,7 @@ export class StaffInvitationComponent {
   private readonly i18n = inject(I18nPort);
   private readonly title = inject(Title);
   protected readonly terms = signal<TermsOfService | null>(null);
+  protected readonly termsFailed = signal(false);
 
   protected readonly token = consumeInvitationToken(this.route.snapshot.fragment, () =>
     this.location.replaceState('/staff-invitation'),
@@ -117,7 +118,10 @@ export class StaffInvitationComponent {
     this.authService
       .terms()
       .pipe(catchError(() => of(null)))
-      .subscribe(terms => this.terms.set(terms));
+      .subscribe(terms => {
+        this.terms.set(terms);
+        this.termsFailed.set(terms === null);
+      });
     this.invitationService.peek(this.token).subscribe({
       next: response => {
         this.busy.set(false);

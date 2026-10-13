@@ -1,0 +1,25 @@
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { GenericButton, GenericInput } from '@2026-p4-fe/ui';
+
+import { TPipe } from '../../../../../core/i18n';
+/** Presentational ordering editor; the parent owns the draft and request. */
+@Component({
+  selector: 'app-theory-ordering-editor',
+  imports: [GenericButton, GenericInput, TPipe],
+  templateUrl: './theory-ordering-editor.component.html',
+  styleUrl: './theory-ordering-editor.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class TheoryOrderingEditorComponent {
+  readonly items = input.required<readonly string[]>();
+  readonly errors = input.required<Readonly<Record<string, string>>>();
+  readonly addItem = output<void>();
+  readonly removeItem = output<number>();
+  readonly itemChanged = output<{ index: number; value: string }>();
+  readonly moveUp = output<number>();
+  readonly moveDown = output<number>();
+
+  error(field: string): string {
+    return this.errors()[field] ?? '';
+  }
+}

@@ -24,6 +24,33 @@
   font-size: var(--fs-ui);
 }
 
+.terms {
+  max-height: 12rem;
+  padding: 0.75rem 1rem;
+  overflow-y: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.5rem;
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+.terms:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+.terms-title {
+  margin: 0 0 0.5rem;
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.terms-text {
+  margin: 0;
+  white-space: pre-line;
+}
+
 .link {
   padding: 0;
   border: 0;

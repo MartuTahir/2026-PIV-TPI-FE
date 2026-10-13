@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import {
   GenericBadge,
@@ -9,6 +9,7 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CatalogOfferView, lackWords } from './catalog-offer-view';
 
 /**
@@ -23,7 +24,14 @@ import { CatalogOfferView, lackWords } from './catalog-offer-view';
 @Component({
   selector: 'app-catalog-offer',
   standalone: true,
-  imports: [NgTemplateOutlet, GenericBadge, GenericButton, GenericItemIcon, GenericOfferCard],
+  imports: [
+    NgTemplateOutlet,
+    GenericBadge,
+    GenericButton,
+    GenericItemIcon,
+    GenericOfferCard,
+    TPipe,
+  ],
   template: `
     <ng-template #art>
       <generic-item-icon [kind]="offer().kind" [tier]="offer().tier" [size]="artSize()" />
@@ -37,12 +45,16 @@ import { CatalogOfferView, lackWords } from './catalog-offer-view';
       @if (shop()) {
         @if (courseClosed()) {
           <generic-button variant="primary" size="sm" [disabled]="true">
-            Curso cerrado
+            {{ 'marketplace.shop.courseClosed' | t }}
           </generic-button>
         } @else if (soldOut()) {
-          <generic-button variant="ghost" size="sm" [disabled]="true">Agotada</generic-button>
+          <generic-button variant="ghost" size="sm" [disabled]="true">
+            {{ 'marketplace.shop.soldOut' | t }}
+          </generic-button>
         } @else if (unavailable()) {
-          <generic-button variant="ghost" size="sm" [disabled]="true">No disponible</generic-button>
+          <generic-button variant="ghost" size="sm" [disabled]="true">
+            {{ 'marketplace.shop.notAvailable' | t }}
+          </generic-button>
         } @else {
           @if (lack() > 0) {
             <span class="lack">
@@ -58,7 +70,7 @@ import { CatalogOfferView, lackWords } from './catalog-offer-view';
             [ariaLabel]="buyLabel()"
             (click)="onBuy()"
           >
-            Comprar
+            {{ 'marketplace.shop.buy' | t }}
           </generic-button>
         }
       } @else if (!readOnly()) {
@@ -70,20 +82,23 @@ import { CatalogOfferView, lackWords } from './catalog-offer-view';
             [ariaLabel]="toggleLabel()"
             (click)="toggleActive.emit(offer().id)"
           >
-            {{ offer().state === 'ACTIVE' ? 'Pausar' : 'Activar' }}
+            {{
+              (offer().state === 'ACTIVE' ? 'marketplace.shop.pause' : 'marketplace.shop.activate')
+                | t
+            }}
           </generic-button>
         }
         <generic-button
           variant="secondary"
           size="sm"
           [disabled]="busy()"
-          [ariaLabel]="'Editar ' + offer().name"
+          [ariaLabel]="'marketplace.shop.editAria' | t: { name: offer().name }"
           (click)="edit.emit(offer().id)"
         >
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
           </svg>
-          Editar
+          {{ 'marketplace.shop.edit' | t }}
         </generic-button>
       }
     </ng-template>
@@ -114,25 +129,25 @@ import { CatalogOfferView, lackWords } from './catalog-offer-view';
         </div>
         <dl class="facts">
           <div class="price">
-            <dt class="visually-hidden">Precio</dt>
+            <dt class="visually-hidden">{{ 'marketplace.shop.priceTerm' | t }}</dt>
             <dd>
               <ng-container [ngTemplateOutlet]="coin" />
               {{ offer().price }}
             </dd>
           </div>
           <div>
-            <dt class="visually-hidden">Stock</dt>
+            <dt class="visually-hidden">{{ 'marketplace.shop.stockTerm' | t }}</dt>
             <dd [class.urgent]="offer().stock.urgent">{{ offer().stock.text }}</dd>
           </div>
           @if (!shop()) {
             <div>
-              <dt class="visually-hidden">Ventas</dt>
+              <dt class="visually-hidden">{{ 'marketplace.shop.salesTerm' | t }}</dt>
               <dd>{{ offer().sold }}</dd>
             </div>
           }
           @if (offer().validity; as validity) {
             <div class="validity">
-              <dt class="visually-hidden">Vigencia</dt>
+              <dt class="visually-hidden">{{ 'marketplace.shop.validityTerm' | t }}</dt>
               <dd>{{ validity }}</dd>
             </div>
           }
@@ -149,8 +164,8 @@ import { CatalogOfferView, lackWords } from './catalog-offer-view';
         [tone]="offer().tone"
         [paused]="offer().paused"
         [status]="offer().statusLabel"
-        priceTerm="Precio"
-        [factTerm]="shop() ? 'Stock' : 'Dato'"
+        [priceTerm]="'marketplace.shop.priceTerm' | t"
+        [factTerm]="(shop() ? 'marketplace.shop.stockTerm' : 'marketplace.shop.factTerm') | t"
       >
         <ng-container art><ng-container [ngTemplateOutlet]="art" /></ng-container>
         <ng-container coin><ng-container [ngTemplateOutlet]="coin" /></ng-container>
@@ -341,6 +356,8 @@ import { CatalogOfferView, lackWords } from './catalog-offer-view';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CatalogOfferComponent {
+  private readonly i18n = inject(I18nPort);
+
   readonly offer = input.required<CatalogOfferView>();
   readonly view = input<ViewMode>('cards');
 
@@ -377,20 +394,35 @@ export class CatalogOfferComponent {
   protected readonly artSize = computed(() => (this.view() === 'list' ? 32 : 44));
   protected readonly toneClass = computed(() => `tone-${this.offer().tone}`);
   /** Starts with the visible label, then names the offer so every card's button is distinct. */
-  protected readonly toggleLabel = computed(
-    () => `${this.offer().state === 'ACTIVE' ? 'Pausar' : 'Activar'} ${this.offer().name}`,
-  );
+  protected readonly toggleLabel = computed(() => {
+    this.i18n.lang();
+    const action = this.i18n.t(
+      this.offer().state === 'ACTIVE' ? 'marketplace.shop.pause' : 'marketplace.shop.activate',
+    );
+    return this.i18n.t('marketplace.shop.toggleAria', { action, name: this.offer().name });
+  });
   /**
    * Names the buy button after its offer and, while disabled for lack of coins,
    * says why: the kit button takes no `aria-describedby`, so the reason goes in its name.
    */
   protected readonly buyLabel = computed(() => {
-    const base = `Comprar ${this.offer().name}`;
+    this.i18n.lang();
+    const name = this.offer().name;
     const { verb, unit } = this.lackWords();
-    return this.lack() > 0 ? `${base}, ${verb.toLowerCase()} ${this.lack()} ${unit}` : base;
+    return this.lack() > 0
+      ? this.i18n.t('marketplace.shop.buyAriaLack', {
+          name,
+          verb: verb.toLowerCase(),
+          n: this.lack(),
+          unit,
+        })
+      : this.i18n.t('marketplace.shop.buyAria', { name });
   });
   protected readonly shop = computed(() => this.mode() === 'shop');
-  protected readonly lackWords = computed(() => lackWords(this.lack()));
+  protected readonly lackWords = computed(() => {
+    this.i18n.lang();
+    return lackWords(this.i18n, this.lack());
+  });
 
   protected readonly canToggle = computed(() => this.offer().state !== 'EXPIRED');
 

@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 
 import { GenericBadge, GenericItemIcon, ItemKind, Tone } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../core/i18n';
+
 /** One radio card of the type step: a base template, or the type of the offer being edited. */
 export interface TemplateCard {
   readonly id: string;
@@ -23,9 +25,13 @@ export interface TemplateCard {
 @Component({
   selector: 'app-template-picker',
   standalone: true,
-  imports: [GenericBadge, GenericItemIcon],
+  imports: [GenericBadge, GenericItemIcon, TPipe],
   template: `
-    <div class="tpi-tpl-grid grid" role="radiogroup" aria-label="Tipo de ítem">
+    <div
+      class="tpi-tpl-grid grid"
+      role="radiogroup"
+      [attr.aria-label]="'marketplace.misc.templatePicker.aria' | t"
+    >
       @for (card of cards(); track card.id) {
         <label class="tpi-tpl-card" [class]="'tone-' + card.tone">
           <input

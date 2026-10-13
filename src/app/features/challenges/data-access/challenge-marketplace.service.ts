@@ -7,6 +7,7 @@ import {
   MARKETPLACE_MAX_PAGE_SIZE,
   MarketplaceFilters,
   MarketplacePage,
+  MarketplacePreview,
   MarketplaceSharing,
 } from '../types/challenge-marketplace';
 
@@ -31,6 +32,16 @@ export class ChallengeMarketplaceService {
     return this.httpService.resource<MarketplacePage>(() => {
       const filters = filtersFn();
       return filters ? { url: this.endpoint, params: this.buildParams(filters) } : undefined;
+    });
+  }
+
+  /** Reactive preview of one active publication; an undefined id skips the request. */
+  getPreviewResource(
+    idFn: () => string | undefined,
+  ): HttpResourceRef<MarketplacePreview | undefined> {
+    return this.httpService.resource<MarketplacePreview>(() => {
+      const id = idFn();
+      return id ? { url: `${this.endpoint}/${encodeURIComponent(id)}/preview` } : undefined;
     });
   }
 

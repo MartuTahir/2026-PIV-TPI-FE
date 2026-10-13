@@ -1,9 +1,14 @@
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { TestBed } from '@angular/core/testing';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, beforeEach } from 'vitest';
 
 import { TheoryQuestionViewComponent } from './theory-question-view.component';
 
 describe('TheoryQuestionViewComponent', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+  });
+
   describe('open answer (HU13)', () => {
     const render = (payload: unknown): HTMLElement => {
       const fixture = TestBed.createComponent(TheoryQuestionViewComponent);

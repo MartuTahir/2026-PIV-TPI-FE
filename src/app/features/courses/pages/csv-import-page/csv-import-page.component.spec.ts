@@ -5,6 +5,7 @@ import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { vi, type Mock } from 'vitest';
 
+import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import { BLOB_SAVER, saveBlob } from '../../data-access/blob-saver';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -15,7 +16,8 @@ import { CsvImportService } from '../../data-access/csv-import.service';
 import { RosterUploadService } from '../../data-access/roster-upload.service';
 import { CsvImportPanelComponent } from '../../ui/csv-import-panel/csv-import-panel.component';
 import { CsvImportPageComponent } from './csv-import-page.component';
-import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+
+const es = spanishI18n();
 
 function problemDetail(detail: string, status = 400): ProblemDetails {
   return {
@@ -88,18 +90,7 @@ describe('CsvImportPageComponent', () => {
         { provide: RosterUploadService, useValue: upload },
         { provide: CohortContextFacade, useValue: facadeStub },
         { provide: BLOB_SAVER, useValue: saveSpy },
-        provideFakeI18n({
-          'csvImport.importedTitle': 'Padrón importado',
-          'csvImport.duplicateEntry': 'Ese mail ya está en el padrón de la cohorte.',
-          'csvImport.processed': 'Se procesaron {{ processed }} filas ({{ added }} agregadas).',
-          'csvImport.importFailed': 'No se pudo enviar el padrón.',
-          'csvImport.invitedTitle': 'Alumno invitado',
-          'csvImport.addedTitle': 'Alumno agregado',
-          'csvImport.invitedMessage':
-            'Le enviamos la invitación a {{ email }}. Podés seguir su estado en Invitaciones.',
-          'csvImport.addedMessage':
-            'Agregamos a {{ email }} al padrón. La invitación se envía cuando actives la cohorte.',
-        }),
+        provideSpanishI18n(),
       ],
     }).compileComponents();
 
@@ -117,7 +108,7 @@ describe('CsvImportPageComponent', () => {
     expect(await blob.text()).toBe('institutional_email\n');
     expect(saveSpy.mock.calls[0][1]).toBe('plantilla-padron.csv');
     expect(component.isBusy()).toBe(false);
-    expect(component.errorMessage()).toBe('');
+    expect(es.t(component.errorMessage())).toBe('');
   });
 
   it('offers the template without requiring a cohort identifier', async () => {
@@ -135,7 +126,7 @@ describe('CsvImportPageComponent', () => {
 
     expect(component.successMessage()).toBe('Se procesaron 5 filas (5 agregadas).');
     expect(component.isBusy()).toBe(false);
-    expect(component.errorMessage()).toBe('');
+    expect(es.t(component.errorMessage())).toBe('');
   });
 
   it('opens the summary modal with the import result after a successful upload', () => {
@@ -172,7 +163,7 @@ describe('CsvImportPageComponent', () => {
 
     component.submitRoster(file);
 
-    expect(component.errorMessage()).toBe('CSV inválido');
+    expect(es.t(component.errorMessage())).toBe('CSV inválido');
     expect(component.isBusy()).toBe(false);
   });
 
@@ -188,7 +179,7 @@ describe('CsvImportPageComponent', () => {
 
     component.submitRoster(file);
 
-    expect(component.errorMessage()).toBe('El archivo CSV tiene un encabezado inválido.');
+    expect(es.t(component.errorMessage())).toBe('El archivo CSV tiene un encabezado inválido.');
     expect(component.isBusy()).toBe(false);
   });
 
@@ -199,7 +190,7 @@ describe('CsvImportPageComponent', () => {
     const file = new File(['nombre,email\n'], 'padron.csv', { type: 'text/csv' });
     component.submitRoster(file);
 
-    expect(component.errorMessage()).toContain('permisos');
+    expect(es.t(component.errorMessage())).toContain('permisos');
     expect(component.isBusy()).toBe(false);
   });
 
@@ -264,7 +255,7 @@ describe('CsvImportPageComponent', () => {
 
       component.addSingleEmail('ana@frc.utn.edu.ar');
 
-      expect(component.errorMessage()).toBe('Ese mail ya está en el padrón de la cohorte.');
+      expect(es.t(component.errorMessage())).toBe('Ese mail ya está en el padrón de la cohorte.');
       expect(component.isAddingEmail()).toBe(false);
     });
 
@@ -276,7 +267,7 @@ describe('CsvImportPageComponent', () => {
 
       component.addSingleEmail('ana@externa.com');
 
-      expect(component.errorMessage()).toBe('El email no pertenece a la institución.');
+      expect(es.t(component.errorMessage())).toBe('El email no pertenece a la institución.');
     });
 
     it('blocks the addition when professor has read-only access', () => {
@@ -284,7 +275,7 @@ describe('CsvImportPageComponent', () => {
 
       component.addSingleEmail('ana@frc.utn.edu.ar');
 
-      expect(component.errorMessage()).toContain('permisos');
+      expect(es.t(component.errorMessage())).toContain('permisos');
       expect(service.addedEmails).toEqual([]);
     });
 

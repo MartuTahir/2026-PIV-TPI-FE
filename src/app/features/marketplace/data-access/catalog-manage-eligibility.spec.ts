@@ -1,6 +1,7 @@
+import { spanishI18n } from '../../../core/i18n/i18n-testing';
 import { CohortRole, CourseCohortItem } from '../../courses/data-access/course-cohort.models';
 import {
-  CATALOG_MANAGE_BLOCK_LABELS,
+  CATALOG_MANAGE_BLOCK_KEYS,
   catalogManageEligibility,
   formatCohortPeriod,
 } from './catalog-manage-eligibility';
@@ -41,11 +42,10 @@ describe('catalogManageEligibility', () => {
       ),
     ).toEqual({ canManage: false, reason: 'ARCHIVED' });
   });
-  it('exposes the Spanish label shown for each block reason', () => {
-    expect(CATALOG_MANAGE_BLOCK_LABELS).toEqual({
-      ARCHIVED: 'Archivado',
-      READ_ONLY: 'Solo lectura',
-    });
+  it('exposes the label shown for each block reason', () => {
+    const i18n = spanishI18n();
+    expect(i18n.t(CATALOG_MANAGE_BLOCK_KEYS.ARCHIVED)).toBe('Archivado');
+    expect(i18n.t(CATALOG_MANAGE_BLOCK_KEYS.READ_ONLY)).toBe('Solo lectura');
   });
 });
 

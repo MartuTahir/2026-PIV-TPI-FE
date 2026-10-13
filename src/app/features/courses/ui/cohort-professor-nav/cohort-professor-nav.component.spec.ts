@@ -2,6 +2,7 @@ import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortProfessorNavComponent } from './cohort-professor-nav.component';
 
 @Component({ standalone: true, template: '' })
@@ -15,6 +16,7 @@ describe('CohortProfessorNavComponent', () => {
     await TestBed.configureTestingModule({
       imports: [CohortProfessorNavComponent],
       providers: [
+        provideSpanishI18n(),
         provideRouter([
           { path: 'courses/:cohortId/general', component: DummyRouteComponent },
           { path: 'courses/:cohortId/participants', component: DummyRouteComponent },

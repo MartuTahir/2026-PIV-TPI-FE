@@ -22,6 +22,7 @@ import {
   GenericSelect,
   GenericTextarea,
   GenericSelectOption,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -37,6 +38,7 @@ import {
   isChallengeSettingsSection,
 } from '../../types/challenge-form-sections';
 import { challengeErrorMessage } from '../../data-access/challenge-error-message';
+import { CHALLENGE_DESCRIPTION_MAX, dueDateProblem } from '../../utils/challenge-authoring.util';
 
 /** Routed creation form with optional settings kept separate from the basic definition. */
 @Component({
@@ -44,6 +46,7 @@ import { challengeErrorMessage } from '../../data-access/challenge-error-message
   standalone: true,
   imports: [
     GenericBreadcrumb,
+    GenericTitle,
     ChallengeFormTabsComponent,
     ChallengeSettingsFormComponent,
     GenericInput,
@@ -82,13 +85,14 @@ export class ChallengeCreatePageComponent {
 
   /** Form field signals */
   readonly title = signal('');
+  readonly descriptionMax = CHALLENGE_DESCRIPTION_MAX;
   readonly description = signal('');
   readonly type = signal<ChallengeType>('PRACTICAL');
   readonly difficulty = signal<'BASIC' | 'MEDIUM' | 'ADVANCED'>('MEDIUM');
   readonly mandatory = signal(true);
   readonly retries = signal('2');
   readonly approvalThreshold = signal('70');
-  /** Engine due date (HU33), split into the `date` and `time` inputs. */
+  /** Required engine due date (HU33), split into the `date` and `time` inputs. */
   readonly deadlineDate = signal('');
   readonly deadlineTime = signal('');
   /** Local `YYYY-MM-DDTHH:mm`; a date without time closes at the end of that day. */
@@ -144,7 +148,7 @@ export class ChallengeCreatePageComponent {
   /** Validation: Description (optional, max 500 chars) */
   readonly descriptionError = computed(() => {
     this.i18n.lang();
-    if (this.description().trim().length > 500) {
+    if (this.description().trim().length > CHALLENGE_DESCRIPTION_MAX) {
       return this.i18n.t('challengeForm.validation.descriptionTooLong');
     }
     return '';
@@ -188,6 +192,19 @@ export class ChallengeCreatePageComponent {
       return this.i18n.t('challengeForm.validation.retriesInvalid');
     }
     return '';
+  });
+
+  /**
+   * Validation: due date (G09-HU33). The engine refuses a creation without one or with one that
+   * already passed; a missing date is reported once the user tried to create.
+   */
+  readonly deadlineError = computed(() => {
+    this.i18n.lang();
+    const problem = dueDateProblem(this.deadline(), null);
+    if (!problem || (problem === 'deadlineRequired' && !this.hasSubmitted())) {
+      return '';
+    }
+    return this.i18n.t('challengeForm.validation.' + problem);
   });
 
   /** Validation: Approval Threshold (inside the score scale) */
@@ -247,7 +264,7 @@ export class ChallengeCreatePageComponent {
     if (!t || t.length > 100) {
       return false;
     }
-    if (this.description().trim().length > 500) {
+    if (this.description().trim().length > CHALLENGE_DESCRIPTION_MAX) {
       return false;
     }
     if (this.type() !== 'PRACTICAL' && this.type() !== 'THEORETICAL') {
@@ -270,11 +287,20 @@ export class ChallengeCreatePageComponent {
     ) {
       return false;
     }
+    if (dueDateProblem(this.deadline(), null)) {
+      return false;
+    }
     if (this.isAdvancedMode() && this.settingsForm()?.hasErrors()) {
       return false;
     }
     return true;
   });
+
+  /** Create is enabled only once every field holds a value the engine accepts. */
+  readonly canCreate = computed(() => !this.submitting() && this.isFormValid());
+
+  /** Explains a disabled Create while nothing is in flight. */
+  readonly showCreateBlocked = computed(() => !this.submitting() && !this.isFormValid());
 
   setTab(id: string): void {
     if (!this.submitting()) {
@@ -418,7 +444,7 @@ export class ChallengeCreatePageComponent {
       mandatory: this.mandatory(),
       retries: Number(this.retries().trim()),
       approvalThreshold: Number(this.approvalThreshold().trim()),
-      dueDate: this.deadline() || null,
+      dueDate: this.deadline(),
       settings: this.isAdvancedMode() ? this.settings() : { ...CHALLENGE_SETTINGS_DEFAULTS },
     };
 

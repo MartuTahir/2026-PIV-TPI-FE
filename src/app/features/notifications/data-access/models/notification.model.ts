@@ -12,6 +12,9 @@ export interface UserNotification {
   isRead: boolean;
   createdAt: string;
   targetUrl: string | null;
+  deliveryStatus?: string | null;
+  moderationStatus?: string | null;
+  notificationType?: string | null;
 }
 
 /** One page of the notification history. */

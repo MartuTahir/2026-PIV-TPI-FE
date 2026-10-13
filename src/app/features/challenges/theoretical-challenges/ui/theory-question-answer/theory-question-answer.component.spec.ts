@@ -1,9 +1,14 @@
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, beforeEach } from 'vitest';
 
 import { TheoryQuestionAnswerComponent } from './theory-question-answer.component';
 
 describe('TheoryQuestionAnswerComponent', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+  });
+
   const render = (
     inputs: Partial<{
       index: number;

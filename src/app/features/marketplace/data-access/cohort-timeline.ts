@@ -1,3 +1,5 @@
+import { I18nPort } from '../../../core/i18n';
+
 /** Where a cohort stands between its start and end dates. */
 export type CohortTimelinePhase = 'upcoming' | 'ongoing' | 'finished';
 
@@ -6,7 +8,7 @@ export interface CohortTimeline {
   readonly phase: CohortTimelinePhase;
   /** Elapsed share of the period, 0–100. */
   readonly percent: number;
-  /** Spanish summary, e.g. `En curso · faltan 12 días`. */
+  /** Summary in the active language, e.g. `En curso · faltan 12 días`. */
   readonly label: string;
 }
 
@@ -17,10 +19,12 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
  * calendar days (no time of day, no timezone shift), because the backend sends
  * date-only ISO strings that `new Date()` would parse as UTC midnight.
  *
+ * @param i18n translation port, read in the active language
  * @returns the timeline, or `null` when a date is missing, malformed or the
  *   period ends before it starts.
  */
 export function cohortTimeline(
+  i18n: I18nPort,
   startDate: string,
   endDate: string,
   today: Date = new Date(),
@@ -35,14 +39,18 @@ export function cohortTimeline(
   );
 
   if (current < start) {
-    return { phase: 'upcoming', percent: 0, label: startsInLabel(start - current) };
+    return { phase: 'upcoming', percent: 0, label: startsInLabel(i18n, start - current) };
   }
   if (current > end) {
-    return { phase: 'finished', percent: 100, label: 'Finalizada' };
+    return {
+      phase: 'finished',
+      percent: 100,
+      label: i18n.t('marketplace.misc.vitrina.timeline.finished'),
+    };
   }
   const total = end - start;
   const percent = total === 0 ? 100 : Math.round(((current - start) / total) * 100);
-  return { phase: 'ongoing', percent, label: remainingLabel(end - current) };
+  return { phase: 'ongoing', percent, label: remainingLabel(i18n, end - current) };
 }
 
 /** Parses `YYYY-MM-DD` (time part ignored) into a day count since the epoch. */
@@ -56,13 +64,17 @@ function toDayNumber(value: string): number | null {
   return Number.isNaN(time) ? null : Math.floor(time / MS_PER_DAY);
 }
 
-function startsInLabel(days: number): string {
-  return days === 1 ? 'Empieza mañana' : `Empieza en ${days} días`;
+function startsInLabel(i18n: I18nPort, days: number): string {
+  return days === 1
+    ? i18n.t('marketplace.misc.vitrina.timeline.startsTomorrow')
+    : i18n.t('marketplace.misc.vitrina.timeline.startsIn', { days });
 }
 
-function remainingLabel(days: number): string {
+function remainingLabel(i18n: I18nPort, days: number): string {
   if (days === 0) {
-    return 'En curso · termina hoy';
+    return i18n.t('marketplace.misc.vitrina.timeline.endsToday');
   }
-  return days === 1 ? 'En curso · falta 1 día' : `En curso · faltan ${days} días`;
+  return days === 1
+    ? i18n.t('marketplace.misc.vitrina.timeline.oneDayLeft')
+    : i18n.t('marketplace.misc.vitrina.timeline.daysLeft', { days });
 }

@@ -1,3 +1,4 @@
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
@@ -14,7 +15,7 @@ describe('ManageForbiddenStateComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [ManageForbiddenStateComponent],
-      providers: [provideRouter([])],
+      providers: [provideSpanishI18n(), provideRouter([])],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ManageForbiddenStateComponent);

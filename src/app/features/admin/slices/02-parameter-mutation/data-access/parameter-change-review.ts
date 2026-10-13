@@ -1,20 +1,27 @@
 import { BASE_DIFFICULTIES } from './parameter-value.validator';
 
-/** A custom difficulty that grants less XP than the lowest base difficulty. */
+/** XP of one base difficulty (easy, medium, hard for PAR-01; low, medium, high for PAR-02). */
+export interface BaseDifficultyXp {
+  /** Key of the base difficulty. */
+  readonly key: string;
+  /** XP it grants. */
+  readonly xp: number;
+}
+
+/** A custom difficulty that grants less XP than at least one of the base difficulties. */
 export interface LowXpDifficulty {
   /** Key of the custom difficulty, as it will be saved. */
   readonly key: string;
   /** XP of the custom difficulty. */
   readonly xp: number;
-  /** Key of the lowest base difficulty it is compared with. */
-  readonly baseKey: string;
-  /** XP of that base difficulty. */
-  readonly baseXp: number;
+  /** The base difficulties that grant more XP than it, from the easiest. */
+  readonly lowerThan: readonly BaseDifficultyXp[];
 }
 
 /**
- * Finds the custom difficulties of PAR-01 / PAR-02 that grant less XP than the lowest base
- * difficulty. The backend accepts them, so this is a warning for the admin, not an error.
+ * Finds the custom difficulties of PAR-01 / PAR-02 that grant less XP than some base difficulty,
+ * and says which ones. The backend accepts them, so this is a warning for the admin, not an
+ * error: a difficulty between two base ones can be on purpose, but it is often a typing mistake.
  *
  * A custom difficulty already saved with the same XP is not reported again, so an admin who
  * edits something else is not asked about it on every save.
@@ -22,7 +29,7 @@ export interface LowXpDifficulty {
  * @param parameterKey Key of the parameter, e.g. `PAR-01`.
  * @param current Value saved today.
  * @param next Value about to be saved.
- * @returns The custom difficulties below the lowest base one, in the order they come.
+ * @returns The custom difficulties below a base one, in the order they come.
  */
 export function findDifficultiesBelowBase(
   parameterKey: string,
@@ -33,8 +40,8 @@ export function findDifficultiesBelowBase(
   if (!baseKeys || !isRecord(next)) {
     return [];
   }
-  const lowest = lowestBase(baseKeys, next);
-  if (!lowest) {
+  const bases = baseDifficultiesIn(baseKeys, next);
+  if (bases.length === 0) {
     return [];
   }
   const saved = isRecord(current) ? current : {};
@@ -43,8 +50,9 @@ export function findDifficultiesBelowBase(
     if (baseKeys.includes(key) || typeof xp !== 'number' || !Number.isFinite(xp)) {
       continue;
     }
-    if (xp < lowest.xp && saved[key] !== xp) {
-      found.push({ key, xp, baseKey: lowest.key, baseXp: lowest.xp });
+    const lowerThan = bases.filter(base => xp < base.xp);
+    if (lowerThan.length > 0 && saved[key] !== xp) {
+      found.push({ key, xp, lowerThan });
     }
   }
   return found;
@@ -62,18 +70,19 @@ export function hasUnsavedChanges(current: unknown, next: unknown, reason: strin
   return reason.trim().length > 0 || !isSameValue(current, next);
 }
 
-function lowestBase(
+/** The base difficulties that are in the value with a number of XP, in base order. */
+function baseDifficultiesIn(
   baseKeys: readonly string[],
   value: Record<string, unknown>,
-): { key: string; xp: number } | null {
-  let lowest: { key: string; xp: number } | null = null;
+): BaseDifficultyXp[] {
+  const found: BaseDifficultyXp[] = [];
   for (const key of baseKeys) {
     const xp = value[key];
-    if (typeof xp === 'number' && Number.isFinite(xp) && (!lowest || xp < lowest.xp)) {
-      lowest = { key, xp };
+    if (typeof xp === 'number' && Number.isFinite(xp)) {
+      found.push({ key, xp });
     }
   }
-  return lowest;
+  return found;
 }
 
 /**

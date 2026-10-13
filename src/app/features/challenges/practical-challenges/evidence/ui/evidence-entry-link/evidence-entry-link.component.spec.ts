@@ -62,4 +62,14 @@ describe('EvidenceEntryLinkComponent', () => {
       'evidence',
     ]);
   });
+
+  it('names the student in the accessible name when an optional label is given', () => {
+    configure('PROFESSOR');
+    fixture.componentRef.setInput('label', 'Test Student');
+    fixture.detectChanges();
+
+    const control = (fixture.nativeElement as HTMLElement).querySelector('button');
+    expect(control?.textContent?.trim()).toBe('Ver evidencia');
+    expect(control?.getAttribute('aria-label')).toBe('Ver evidencia de Test Student');
+  });
 });

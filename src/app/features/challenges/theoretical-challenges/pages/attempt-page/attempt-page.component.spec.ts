@@ -6,7 +6,7 @@ import { Router, provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
-import { provideFakeI18n } from '../../../../../core/i18n/i18n-testing';
+import { provideFakeI18n, spanishSubset } from '../../../../../core/i18n/i18n-testing';
 import { DEV_GATE } from '../../data-access/dev-attempts';
 import { ChallengeWorldService } from '../../data-access/roadmap-world';
 import { ArcadeWalkwayComponent } from '../../ui/arcade-walkway/arcade-walkway.component';
@@ -90,7 +90,7 @@ describe('AttemptPageComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: StudentAttemptService, useValue: service },
-        provideFakeI18n(),
+        provideFakeI18n(spanishSubset('attemptResult')),
         provideRouter([]),
       ],
     });

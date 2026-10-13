@@ -48,6 +48,12 @@ import {
   isChallengeSettingsSection,
 } from '../../types/challenge-form-sections';
 import { challengeErrorMessage } from '../../data-access/challenge-error-message';
+import {
+  CHALLENGE_DESCRIPTION_MAX,
+  dueDateProblem,
+  dueDateToSend,
+  toDateTimeLocal,
+} from '../../utils/challenge-authoring.util';
 
 /**
  * Challenge detail and edition page.
@@ -94,6 +100,7 @@ export class ChallengeDetailPageComponent {
 
   /** Form field signals */
   readonly title = signal<string>('');
+  readonly descriptionMax = CHALLENGE_DESCRIPTION_MAX;
   readonly description = signal<string>('');
   readonly difficulty = signal<ChallengeDifficulty>('MEDIUM');
   readonly mandatory = signal<boolean>(true);
@@ -102,6 +109,8 @@ export class ChallengeDetailPageComponent {
   readonly baseVersion = signal<number>(1);
   /** Engine due date (HU33), as the local value a datetime-local input handles. */
   readonly deadline = signal<string>('');
+  /** Due date of the loaded version as the engine sent it; keeping it is always allowed. */
+  private readonly loadedDueDate = signal<string | null>(null);
   /** Configurable behavior of the loaded version (G09-HU37). */
   readonly settings = signal<ChallengeSettings>({ ...CHALLENGE_SETTINGS_DEFAULTS });
 
@@ -110,7 +119,6 @@ export class ChallengeDetailPageComponent {
   readonly errorMessage = signal<string | null>(null);
   readonly successMessage = signal<string | null>(null);
   readonly isFormInitialized = signal<boolean>(false);
-  readonly hasSubmitted = signal<boolean>(false);
 
   /** Active panel of the form shell; the settings time and scoring groups are their own panels. */
   readonly activeTab = signal<string>(CHALLENGE_FORM_SECTIONS[0].id);
@@ -173,6 +181,11 @@ export class ChallengeDetailPageComponent {
 
   readonly showPublishSection = computed(() => this.resolvedChallenge()?.status === 'DRAFT');
 
+  /** Whether the publish panel is the visible tab; the save action stays hidden there. */
+  readonly isPublishTab = computed(
+    () => this.activeTab() === 'publish' && this.showPublishSection(),
+  );
+
   readonly canPublish = computed(
     () =>
       this.showPublishSection() &&
@@ -211,6 +224,14 @@ export class ChallengeDetailPageComponent {
         this.publishError.set(
           challengeErrorMessage(err, this.i18n.t('challengeForm.errors.publish')),
         );
+        afterNextRender(
+          () => {
+            this.host.nativeElement
+              .querySelector<HTMLElement>('section[data-form-view="publish"] [role="alert"]')
+              ?.focus();
+          },
+          { injector: this.injector },
+        );
       },
     });
   }
@@ -224,12 +245,12 @@ export class ChallengeDetailPageComponent {
     return challenge ? this.savedChallengeTitle() || challenge.title : '';
   });
 
-  /** Validation computed errors */
+  /**
+   * Validation computed errors. They show as soon as a field is invalid: Save stays disabled
+   * until the form is complete, so the reason must be visible before any submit.
+   */
   readonly titleError = computed<string>(() => {
     this.i18n.lang();
-    if (!this.hasSubmitted()) {
-      return '';
-    }
     const val = this.title().trim();
     if (!val) {
       return this.i18n.t('challengeForm.validation.titleRequired');
@@ -242,11 +263,8 @@ export class ChallengeDetailPageComponent {
 
   readonly descriptionError = computed<string>(() => {
     this.i18n.lang();
-    if (!this.hasSubmitted()) {
-      return '';
-    }
     const val = this.description().trim();
-    if (val.length > 100) {
+    if (val.length > CHALLENGE_DESCRIPTION_MAX) {
       return this.i18n.t('challengeForm.validation.descriptionTooLong');
     }
     return '';
@@ -254,9 +272,6 @@ export class ChallengeDetailPageComponent {
 
   readonly retriesError = computed<string>(() => {
     this.i18n.lang();
-    if (!this.hasSubmitted()) {
-      return '';
-    }
     const val = this.retries().trim();
     if (val === '') {
       return this.i18n.t('challengeForm.validation.retriesRequired');
@@ -273,9 +288,6 @@ export class ChallengeDetailPageComponent {
 
   readonly approvalThresholdError = computed<string>(() => {
     this.i18n.lang();
-    if (!this.hasSubmitted()) {
-      return '';
-    }
     const val = this.approvalThreshold().trim();
     if (val === '') {
       return this.i18n.t('challengeForm.validation.thresholdRequired');
@@ -287,6 +299,31 @@ export class ChallengeDetailPageComponent {
     }
     return '';
   });
+
+  /** The engine refuses an edit without a due date, or with a new one that already passed. */
+  readonly deadlineError = computed<string>(() => {
+    this.i18n.lang();
+    const problem = dueDateProblem(this.deadline(), this.loadedDueDate());
+    return problem ? this.i18n.t('challengeForm.validation.' + problem) : '';
+  });
+
+  /** Save is enabled only once every field holds a value the engine accepts. */
+  readonly canSave = computed(
+    () =>
+      !this.isSubmitting() &&
+      !this.publishing() &&
+      !this.titleError() &&
+      !this.descriptionError() &&
+      !this.retriesError() &&
+      !this.approvalThresholdError() &&
+      !this.deadlineError() &&
+      !this.settingsForm()?.hasErrors(),
+  );
+
+  /** Explains a disabled Save while nothing is in flight. */
+  readonly showSaveBlocked = computed(
+    () => !this.canSave() && !this.isSubmitting() && !this.publishing(),
+  );
 
   private readonly loadedChallengeId = signal<string | null>(null);
 
@@ -302,7 +339,8 @@ export class ChallengeDetailPageComponent {
         this.mandatory.set(challenge.mandatory);
         this.retries.set(String(challenge.retries));
         this.approvalThreshold.set(String(challenge.approvalThreshold));
-        this.deadline.set((challenge.deadline ?? '').slice(0, 16));
+        this.deadline.set(toDateTimeLocal(challenge.deadline));
+        this.loadedDueDate.set(challenge.deadline);
         this.settings.set(challenge.settings);
         this.baseVersion.set(challenge.currentVersion || 1);
         this.loadedChallengeId.set(id ?? null);
@@ -343,15 +381,13 @@ export class ChallengeDetailPageComponent {
     if (!this.resolvedChallenge() || this.isSubmitting() || this.publishing()) {
       return;
     }
-    this.hasSubmitted.set(true);
+    // The publish panel has its own primary action; never create a version from there,
+    // e.g. when the form submits with Enter while that tab is visible.
+    if (this.isPublishTab()) {
+      return;
+    }
 
-    if (
-      this.titleError() ||
-      this.descriptionError() ||
-      this.retriesError() ||
-      this.approvalThresholdError() ||
-      this.settingsForm()?.hasErrors()
-    ) {
+    if (!this.canSave()) {
       afterNextRender(
         () => {
           const field = this.host.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]');
@@ -379,7 +415,7 @@ export class ChallengeDetailPageComponent {
       mandatory: this.mandatory(),
       retries: Number(this.retries().trim()),
       approvalThreshold: Number(this.approvalThreshold().trim()),
-      dueDate: this.deadline() || null,
+      dueDate: dueDateToSend(this.deadline(), this.loadedDueDate()),
       settings: this.settings(),
       baseVersion: this.baseVersion(),
     };
@@ -400,9 +436,9 @@ export class ChallengeDetailPageComponent {
         this.mandatory.set(updated.mandatory);
         this.retries.set(String(updated.retries));
         this.approvalThreshold.set(String(updated.approvalThreshold));
-        this.deadline.set((updated.dueDate ?? '').slice(0, 16));
+        this.deadline.set(toDateTimeLocal(updated.dueDate));
+        this.loadedDueDate.set(updated.dueDate ?? null);
         this.settings.set(resolveChallengeSettings(updated.settings));
-        this.hasSubmitted.set(false);
         this.versionsResource.reload();
         this.catalogResource.reload();
       },
@@ -410,6 +446,14 @@ export class ChallengeDetailPageComponent {
         this.isSubmitting.set(false);
         this.errorMessage.set(
           challengeErrorMessage(err, this.i18n.t('challengeForm.errors.update')),
+        );
+        afterNextRender(
+          () => {
+            this.host.nativeElement
+              .querySelector<HTMLElement>('.edit-challenge-form > generic-callout[role="alert"]')
+              ?.focus();
+          },
+          { injector: this.injector },
         );
       },
     });

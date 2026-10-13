@@ -21,6 +21,7 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroup, CohortParticipant } from '../../data-access/cohort-groups.models';
 import {
@@ -33,16 +34,16 @@ import {
   MoveParticipantsRequest,
 } from '../../ui/cohort-group-members-manager/cohort-group-members-manager.component';
 
-function groupErrorMessage(error: HttpErrorResponse, fallback: string): string {
+function groupErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I18nPort): string {
   const body: unknown = error.error;
   if (typeof body === 'object' && body !== null && 'message' in body) {
     const message = body.message;
     if (typeof message === 'string' && message.trim()) return message;
   }
-  if (error.status === 403) return 'No tenés permisos para administrar grupos en esta cohorte.';
-  if (error.status === 404) return 'La cohorte, el grupo o el estudiante ya no está disponible.';
-  if (error.status === 409) return 'Ya existe un grupo activo con ese nombre.';
-  return fallback;
+  if (error.status === 403) return i18n.t('courses.groups.errors.forbidden');
+  if (error.status === 404) return i18n.t('courses.groups.errors.notFound');
+  if (error.status === 409) return i18n.t('courses.groups.errors.conflict');
+  return i18n.t(fallback);
 }
 
 interface MembershipChangeResult {
@@ -64,49 +65,50 @@ interface MembershipChangeResult {
     GenericSpinner,
     CohortGroupCreateModalComponent,
     CohortGroupMembersManagerComponent,
+    TPipe,
   ],
   template: `
     <section class="groups-page">
       <header class="page-header">
         <div>
-          <span class="eyebrow">Organización de la cohorte</span>
-          <h1>Grupos</h1>
-          <p>Creá grupos y administrá qué estudiantes participan en cada uno.</p>
+          <span class="eyebrow">{{ 'courses.groups.eyebrow' | t }}</span>
+          <h1>{{ 'courses.groups.title' | t }}</h1>
+          <p>{{ 'courses.groups.subtitle' | t }}</p>
         </div>
         @if (canWrite()) {
           <generic-button variant="primary" size="sm" (click)="openCreateModal()">
-            Crear grupo
+            {{ 'courses.groups.create' | t }}
           </generic-button>
         }
       </header>
 
       @if (successMessage()) {
-        <generic-callout tone="green" title="Cambios guardados">
+        <generic-callout tone="green" [title]="'courses.general.savedTitle' | t">
           <p>{{ successMessage() }}</p>
         </generic-callout>
       }
       @if (actionError()) {
-        <generic-callout tone="red" title="No se pudo completar la acción">
+        <generic-callout tone="red" [title]="'courses.general.actionErrorTitle' | t">
           <p>{{ actionError() }}</p>
         </generic-callout>
       }
 
       @if (groupsResource.isLoading()) {
-        <div class="loading-state"><generic-spinner label="Cargando grupos..." /></div>
+        <div class="loading-state"><generic-spinner [label]="'courses.groups.loading' | t" /></div>
       } @else if (groupsResource.error()) {
         <generic-empty-state
-          title="No se pudieron cargar los grupos"
-          description="Verificá la conexión con el backend y volvé a intentar."
+          [title]="'courses.groups.loadErrorTitle' | t"
+          [description]="'courses.groups.loadErrorBody' | t"
         >
           <generic-icon icon name="user" [size]="28" />
           <generic-button action variant="ghost" size="sm" (click)="groupsResource.reload()">
-            Reintentar
+            {{ 'courses.common.retry' | t }}
           </generic-button>
         </generic-empty-state>
       } @else if (groups().length === 0) {
         <generic-empty-state
-          title="Todavía no hay grupos"
-          description="Creá el primer grupo para comenzar a organizar a los estudiantes."
+          [title]="'courses.groups.emptyTitle' | t"
+          [description]="'courses.groups.emptyBody' | t"
         >
           <span icon class="empty-group-icon" aria-hidden="true">
             <generic-icon name="user" [size]="26" label="" />
@@ -114,12 +116,12 @@ interface MembershipChangeResult {
           </span>
           @if (canWrite()) {
             <generic-button action variant="primary" size="sm" (click)="openCreateModal()">
-              Crear primer grupo
+              {{ 'courses.groups.createFirst' | t }}
             </generic-button>
           }
         </generic-empty-state>
       } @else {
-        <section class="group-list" aria-label="Grupos de la cohorte">
+        <section class="group-list" [attr.aria-label]="'courses.groups.listAria' | t">
           @for (group of groups(); track group.id) {
             <generic-card [tone]="selectedGroupId() === group.id ? 'cyan' : 'default'" padding="sm">
               <div class="group-card-content">
@@ -129,14 +131,21 @@ interface MembershipChangeResult {
                 </span>
                 <div class="group-copy">
                   <h2>{{ group.name }}</h2>
-                  <generic-badge tone="neutral" size="sm">Grupo activo</generic-badge>
+                  <generic-badge tone="neutral" size="sm">
+                    {{ 'courses.groups.active' | t }}
+                  </generic-badge>
                 </div>
                 <generic-button
                   [variant]="selectedGroupId() === group.id ? 'primary' : 'ghost'"
                   size="sm"
                   (click)="selectGroup(group.id)"
                 >
-                  {{ selectedGroupId() === group.id ? 'Seleccionado' : 'Administrar' }}
+                  {{
+                    (selectedGroupId() === group.id
+                      ? 'courses.groups.selected'
+                      : 'courses.groups.manage'
+                    ) | t
+                  }}
                 </generic-button>
               </div>
             </generic-card>
@@ -145,14 +154,16 @@ interface MembershipChangeResult {
 
         @if (selectedGroup(); as group) {
           @if (studentsResource.isLoading()) {
-            <div class="loading-state"><generic-spinner label="Cargando estudiantes..." /></div>
+            <div class="loading-state">
+              <generic-spinner [label]="'courses.groups.loadingStudents' | t" />
+            </div>
           } @else if (studentsResource.error()) {
             <generic-empty-state
-              title="No se pudieron cargar los estudiantes"
-              description="Reintentá para continuar administrando integrantes."
+              [title]="'courses.groups.studentsErrorTitle' | t"
+              [description]="'courses.groups.studentsErrorBody' | t"
             >
               <generic-button action variant="ghost" size="sm" (click)="studentsResource.reload()">
-                Reintentar
+                {{ 'courses.common.retry' | t }}
               </generic-button>
             </generic-empty-state>
           } @else {
@@ -280,6 +291,7 @@ interface MembershipChangeResult {
 export class CohortGroupsPageComponent {
   private readonly service = inject(CohortGroupsService);
   private readonly facade = inject(CohortContextFacade);
+  private readonly i18n = inject(I18nPort);
 
   readonly cohortId = input<string>();
   readonly activeCohortId = computed(() => this.cohortId() ?? this.facade.cohort()?.id);
@@ -372,11 +384,11 @@ export class CohortGroupsPageComponent {
           this.isCreateModalOpen.set(false);
           this.selectedGroupId.set(group.id);
           this.pendingCreatedGroupId.set(group.id);
-          this.successMessage.set(`El grupo “${group.name}” se creó correctamente.`);
+          this.successMessage.set(this.i18n.t('courses.groups.created', { name: group.name }));
           this.groupsResource.reload();
         },
         error: (error: HttpErrorResponse) =>
-          this.createError.set(groupErrorMessage(error, 'No se pudo crear el grupo.')),
+          this.createError.set(groupErrorMessage(error, 'courses.groups.createError', this.i18n)),
       });
   }
 
@@ -441,21 +453,16 @@ export class CohortGroupsPageComponent {
             updatedParticipants.forEach(participant => updated.set(participant.id!, participant));
             return updated;
           });
-          const noun = updatedParticipants.length === 1 ? 'estudiante' : 'estudiantes';
           this.successMessage.set(
-            'Se movieron ' +
-              updatedParticipants.length +
-              ' ' +
-              noun +
-              ' a ' +
-              targetGroup.name +
-              '.',
+            this.i18n.t('courses.groups.moved', {
+              count: updatedParticipants.length,
+              noun: this.studentNoun(updatedParticipants.length),
+              group: targetGroup.name,
+            }),
           );
         }
         if (errors.length > 0) {
-          this.actionError.set(
-            groupErrorMessage(errors[0], 'No se pudieron mover algunos estudiantes.'),
-          );
+          this.actionError.set(groupErrorMessage(errors[0], 'courses.groups.moveError', this.i18n));
         }
       });
   }
@@ -501,22 +508,23 @@ export class CohortGroupsPageComponent {
             updatedParticipants.forEach(participant => updated.set(participant.id!, participant));
             return updated;
           });
-          const noun = updatedParticipants.length === 1 ? 'estudiante' : 'estudiantes';
           this.successMessage.set(
-            'Se actualizaron ' +
-              updatedParticipants.length +
-              ' ' +
-              noun +
-              ' de ' +
-              group.name +
-              '.',
+            this.i18n.t('courses.groups.updated', {
+              count: updatedParticipants.length,
+              noun: this.studentNoun(updatedParticipants.length),
+              group: group.name,
+            }),
           );
         }
         if (errors.length > 0) {
           this.actionError.set(
-            groupErrorMessage(errors[0], 'No se pudieron actualizar algunos estudiantes.'),
+            groupErrorMessage(errors[0], 'courses.groups.updateError', this.i18n),
           );
         }
       });
+  }
+
+  private studentNoun(count: number): string {
+    return this.i18n.t(count === 1 ? 'courses.groups.student' : 'courses.groups.students');
   }
 }

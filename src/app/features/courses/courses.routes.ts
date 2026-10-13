@@ -6,6 +6,7 @@ import { courseChatGuard } from './data-access/course-chat.guard';
 import { CohortGeneralPageComponent } from './pages/cohort-general-page/cohort-general-page.component';
 import { CohortLayoutPageComponent } from './pages/cohort-layout-page/cohort-layout-page.component';
 import { CourseListPageComponent } from './pages/course-list-page/course-list-page.component';
+import { provideRoadmapEditor } from '../roadmap/embeds';
 
 /**
  * Routes for the courses feature.
@@ -51,7 +52,8 @@ export const COURSES_ROUTES: Routes = [
             m => m.SectionSettingsPageComponent,
           ),
       },
-      { path: 'general', component: CohortGeneralPageComponent },
+      // The course content also edits the roadmap nodes of each section: one roadmap store per page.
+      { path: 'general', component: CohortGeneralPageComponent, providers: provideRoadmapEditor() },
       { path: 'sections', pathMatch: 'full', redirectTo: 'general' },
       {
         path: 'sections/:sectionId',
@@ -59,6 +61,8 @@ export const COURSES_ROUTES: Routes = [
           import('./pages/cohort-section-detail-page/cohort-section-detail-page.component').then(
             m => m.CohortSectionDetailPageComponent,
           ),
+        // Same section container as `general`: it lists the unit's challenges from the roadmap store.
+        providers: provideRoadmapEditor(),
       },
       {
         path: 'participants',
@@ -68,8 +72,8 @@ export const COURSES_ROUTES: Routes = [
             m => m.CohortParticipantsPageComponent,
           ),
         data: {
-          title: 'Participantes',
-          description: 'Nómina completa de alumnos y equipo docente de la cohorte.',
+          title: 'courses.routes.participants.title',
+          description: 'courses.routes.participants.description',
         },
       },
       {
@@ -90,8 +94,8 @@ export const COURSES_ROUTES: Routes = [
             m => m.CohortInvitationsPageComponent,
           ),
         data: {
-          title: 'Invitaciones',
-          description: 'Estado, reenvío y exportación de las invitaciones de la cohorte.',
+          title: 'courses.routes.invitations.title',
+          description: 'courses.routes.invitations.description',
         },
       },
       {
@@ -107,8 +111,8 @@ export const COURSES_ROUTES: Routes = [
             m => m.CohortSubmodulePageComponent,
           ),
         data: {
-          title: 'Asistencias',
-          description: 'Registro y seguimiento de asistencias a clase.',
+          title: 'courses.routes.attendance.title',
+          description: 'courses.routes.attendance.description',
         },
       },
       {
@@ -119,8 +123,8 @@ export const COURSES_ROUTES: Routes = [
             m => m.CohortSubmodulePageComponent,
           ),
         data: {
-          title: 'Calificaciones',
-          description: 'Libro de calificaciones y evaluaciones de la cursada.',
+          title: 'courses.routes.grades.title',
+          description: 'courses.routes.grades.description',
         },
       },
       {
@@ -131,8 +135,8 @@ export const COURSES_ROUTES: Routes = [
             m => m.CohortGroupsPageComponent,
           ),
         data: {
-          title: 'Grupos',
-          description: 'Creación de grupos y administración de sus estudiantes.',
+          title: 'courses.routes.groups.title',
+          description: 'courses.routes.groups.description',
         },
       },
       {

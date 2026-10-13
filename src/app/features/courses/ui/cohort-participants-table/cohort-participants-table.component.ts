@@ -1,7 +1,9 @@
 import { NgStyle } from '@angular/common';
-import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 
 import { GenericBadge, GenericEmptyState, GenericPagination } from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import { CohortGroup } from '../../data-access/cohort-groups.models';
 import {
@@ -22,7 +24,7 @@ import {
 @Component({
   selector: 'app-cohort-participants-table',
   standalone: true,
-  imports: [NgStyle, GenericBadge, GenericEmptyState, GenericPagination],
+  imports: [NgStyle, GenericBadge, GenericEmptyState, GenericPagination, TPipe],
   templateUrl: './cohort-participants-table.component.html',
   styleUrl: './cohort-participants-table.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -31,6 +33,8 @@ import {
   },
 })
 export class CohortParticipantsTableComponent {
+  private readonly i18n = inject(I18nPort);
+
   /** List of participants for the active page. */
   readonly participants = input.required<CohortParticipant[]>();
 
@@ -58,11 +62,11 @@ export class CohortParticipantsTableComponent {
   /** Total count of items matching the query. */
   readonly total = input<number>(0);
 
-  /** Empty state title when no participants match. */
-  readonly emptyTitle = input<string>('No hay participantes');
+  /** i18n key of the empty state title when no participants match. */
+  readonly emptyTitle = input<string>('courses.participants.emptyTitle');
 
-  /** Empty state description when no participants match. */
-  readonly emptyDescription = input<string>('No hay participantes registrados en esta cohorte.');
+  /** i18n key of the empty state description when no participants match. */
+  readonly emptyDescription = input<string>('courses.participants.emptyDescription');
 
   /** Emitted when edit mode is toggled for a participant. */
   readonly editRow = output<CohortParticipant>();
@@ -98,13 +102,10 @@ export class CohortParticipantsTableComponent {
   /** ID of the participant whose dropdown is open. */
   readonly openDropdownParticipantId = signal<string | null>(null);
 
-  /** Available roles list for role dropdown. */
-  readonly availableRoles: { value: CohortParticipantRole; label: string }[] = [
-    { value: 'STUDENT', label: 'Estudiante' },
-    { value: 'PROFESSOR', label: 'Profesor Titular/Adjunto' },
-    { value: 'PROFESSOR_READ_ONLY', label: 'Profesor Observador (Solo Lectura)' },
-    { value: 'GESTOR', label: 'Gestor' },
-  ];
+  /** Available roles list for role dropdown; labels are i18n keys. */
+  readonly availableRoles: { value: CohortParticipantRole; label: string }[] = (
+    ['STUDENT', 'PROFESSOR', 'PROFESSOR_READ_ONLY', 'GESTOR'] as const
+  ).map(value => ({ value, label: `courses.participantsTable.roles.${value}` }));
 
   getDisplayName(participant: CohortParticipant): string {
     if (participant.fullName?.trim()) {
@@ -115,10 +116,12 @@ export class CohortParticipantsTableComponent {
   }
 
   formatTime(participantOrDate: CohortParticipant | string | null | undefined): string {
+    const translate = (key: string, params?: Record<string, string | number>): string =>
+      this.i18n.t(key, params);
     if (typeof participantOrDate === 'object' && participantOrDate !== null) {
-      return formatRelativeTime(getParticipantLastConnection(participantOrDate));
+      return formatRelativeTime(getParticipantLastConnection(participantOrDate), translate);
     }
-    return formatRelativeTime(participantOrDate);
+    return formatRelativeTime(participantOrDate, translate);
   }
 
   getRoleTone(role: CohortParticipantRole): 'cyan' | 'magenta' | 'neutral' {
@@ -126,7 +129,7 @@ export class CohortParticipantsTableComponent {
   }
 
   getRoleLabel(role: CohortParticipantRole): string {
-    return getParticipantRoleBadge(role).label;
+    return this.translateLabel(getParticipantRoleBadge(role).label);
   }
 
   getStatusTone(status: string): 'green' | 'gold' | 'neutral' {
@@ -134,7 +137,12 @@ export class CohortParticipantsTableComponent {
   }
 
   getStatusLabel(status: string): string {
-    return getParticipantStatusBadge(status).label;
+    return this.translateLabel(getParticipantStatusBadge(status).label);
+  }
+
+  /** Translates a label key; values that are not keys (unknown backend codes) are shown as is. */
+  private translateLabel(label: string): string {
+    return this.i18n.has(label) ? this.i18n.t(label) : label;
   }
 
   isInactive(participant: CohortParticipant): boolean {

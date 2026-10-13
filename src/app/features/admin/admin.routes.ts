@@ -120,7 +120,10 @@ export const ADMIN_ROUTES: Routes = [
       {
         path: 'ai-consumption',
         canMatch: [permissionGuard('editGlobalConfig')],
-        loadComponent: loadPlaceholder,
+        loadComponent: () =>
+          import('./slices/17-ai-consumption/pages/ai-consumption-summary/ai-consumption-summary.component').then(
+            m => m.AiConsumptionSummaryComponent,
+          ),
         data: { sectionTitle: 'Resumen' },
       },
       {
@@ -132,19 +135,28 @@ export const ADMIN_ROUTES: Routes = [
       {
         path: 'ai-consumption/domains/:domain',
         canMatch: [permissionGuard('editGlobalConfig')],
-        loadComponent: loadPlaceholder,
+        loadComponent: () =>
+          import('./slices/17-ai-consumption/pages/domain-detail-page/domain-detail-page.component').then(
+            m => m.DomainDetailPageComponent,
+          ),
         data: { sectionTitle: 'Detalle del dominio' },
       },
       {
         path: 'ai-consumption/domains',
         canMatch: [permissionGuard('editGlobalConfig')],
-        loadComponent: loadPlaceholder,
+        loadComponent: () =>
+          import('./slices/17-ai-consumption/pages/domains-ranking-page/domains-ranking-page.component').then(
+            m => m.DomainsRankingPageComponent,
+          ),
         data: { sectionTitle: 'Dominios' },
       },
       {
         path: 'ai-consumption/timeseries',
         canMatch: [permissionGuard('editGlobalConfig')],
-        loadComponent: loadPlaceholder,
+        loadComponent: () =>
+          import('./slices/17-ai-consumption/pages/ai-consumption-timeseries-page/ai-consumption-timeseries-page.component').then(
+            m => m.AiConsumptionTimeseriesPageComponent,
+          ),
         data: { sectionTitle: 'Evolución del costo' },
       },
       {

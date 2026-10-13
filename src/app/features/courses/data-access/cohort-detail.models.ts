@@ -19,6 +19,10 @@ export interface CourseCohortDetail {
   settings?: Record<string, unknown>;
   aiEnabled?: boolean;
   calibrationStatus?: CalibrationStatus;
+  shortDescription?: string;
+  longDescription?: string;
+  courseBaseShortDescription?: string;
+  courseBaseLongDescription?: string;
 }
 
 /**

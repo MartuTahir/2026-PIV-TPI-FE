@@ -5,6 +5,7 @@ import { GenericBadge, GenericButton, GenericEmptyState, GenericSpinner } from '
 
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { toCourseInventoryView } from '../../data-access/course-inventory.models';
 import { courseBalance } from '../../data-access/course-balance';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
@@ -24,6 +25,7 @@ import { CourseMarketHeaderComponent } from '../../ui/course-market-header';
     GenericEmptyState,
     GenericSpinner,
     CourseMarketHeaderComponent,
+    TPipe,
   ],
   template: `
     <section class="course-market-page">
@@ -37,8 +39,8 @@ import { CourseMarketHeaderComponent } from '../../ui/course-market-header';
       <div class="inventory" aria-live="polite">
         @if (isUnavailable()) {
           <generic-empty-state
-            title="Inventario no disponible"
-            description="Esta sección es exclusiva para alumnos inscriptos en el curso."
+            [title]="'marketplace.misc.inventory.unavailableTitle' | t"
+            [description]="'marketplace.misc.inventory.unavailableDescription' | t"
           >
             <generic-button
               action
@@ -46,26 +48,26 @@ import { CourseMarketHeaderComponent } from '../../ui/course-market-header';
               size="sm"
               [routerLink]="['/marketplace/course', courseId()]"
             >
-              Ir a la vitrina
+              {{ 'marketplace.misc.inventory.toShowcase' | t }}
             </generic-button>
           </generic-empty-state>
         } @else if (itemsResource.isLoading()) {
           <div class="state" aria-busy="true">
-            <generic-spinner label="Cargando tu inventario..." />
+            <generic-spinner [label]="'marketplace.misc.inventory.loading' | t" />
           </div>
         } @else if (itemsResource.error()) {
           <generic-empty-state
-            title="No pudimos cargar tu inventario"
-            description="Volvé a intentarlo en unos segundos."
+            [title]="'marketplace.misc.inventory.loadFailedTitle' | t"
+            [description]="'marketplace.misc.inventory.loadFailedDescription' | t"
           >
             <generic-button action variant="ghost" size="sm" (click)="itemsResource.reload()">
-              Reintentar
+              {{ 'marketplace.misc.inventory.retry' | t }}
             </generic-button>
           </generic-empty-state>
         } @else if (items().length === 0) {
           <generic-empty-state
-            title="Todavía no tenés ítems en este curso"
-            description="Lo que compres en la vitrina del curso aparece acá."
+            [title]="'marketplace.misc.inventory.emptyTitle' | t"
+            [description]="'marketplace.misc.inventory.emptyDescription' | t"
           >
             <generic-button
               action
@@ -73,11 +75,11 @@ import { CourseMarketHeaderComponent } from '../../ui/course-market-header';
               size="sm"
               [routerLink]="['/marketplace/course', courseId()]"
             >
-              Ir a la vitrina
+              {{ 'marketplace.misc.inventory.toShowcase' | t }}
             </generic-button>
           </generic-empty-state>
         } @else {
-          <ul class="item-list" aria-label="Ítems de tu inventario en este curso">
+          <ul class="item-list" [attr.aria-label]="'marketplace.misc.inventory.listAria' | t">
             @for (item of items(); track item.id) {
               <li class="item-row">
                 <div class="item-main">
@@ -85,7 +87,7 @@ import { CourseMarketHeaderComponent } from '../../ui/course-market-header';
                   <p class="item-meta">
                     {{ item.typeLabel }}
                     @if (item.acquiredOn) {
-                      · comprado el {{ item.acquiredOn }}
+                      {{ 'marketplace.misc.inventory.boughtOn' | t: { date: item.acquiredOn } }}
                     }
                   </p>
                 </div>
@@ -152,6 +154,7 @@ import { CourseMarketHeaderComponent } from '../../ui/course-market-header';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CourseInventoryPageComponent {
+  private readonly i18n = inject(I18nPort);
   private readonly accounting = inject(AccountingApiService);
   private readonly context = inject(CourseMarketContextService);
   private readonly userAccounting = inject(AccountingService).userAccounting;
@@ -160,7 +163,10 @@ export class CourseInventoryPageComponent {
 
   readonly itemsResource = this.accounting.myItemsResource(() => this.courseId());
 
-  readonly items = computed(() => toCourseInventoryView(this.itemsResource.value()?.items ?? []));
+  readonly items = computed(() => {
+    this.i18n.lang();
+    return toCourseInventoryView(this.i18n, this.itemsResource.value()?.items ?? []);
+  });
 
   readonly courseName = this.context.courseName(() => this.courseId());
 
