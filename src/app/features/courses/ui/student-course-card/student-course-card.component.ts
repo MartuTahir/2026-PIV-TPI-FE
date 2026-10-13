@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
@@ -30,6 +31,7 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
   selector: 'app-student-course-card',
   standalone: true,
   imports: [
+    RouterLink,
     GenericBadge,
     GenericButton,
     GenericIcon,
