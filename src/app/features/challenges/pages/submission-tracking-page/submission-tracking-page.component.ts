@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -39,6 +38,7 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { challengeErrorStatus } from '../../data-access/challenge-error-message';
 import {
   TrackingContext,
   TrackingRow,
@@ -139,7 +139,8 @@ export class SubmissionTrackingPageComponent {
     const resourceError: unknown = this.resource.error();
     const error =
       resourceError instanceof Error && resourceError.cause ? resourceError.cause : resourceError;
-    return error instanceof HttpErrorResponse && error.status === 403
+    // Motor's 403 arrives as `ApiError` through the interceptor, a raw one as `HttpErrorResponse`.
+    return challengeErrorStatus(error) === 403
       ? 'submissionTracking.forbidden'
       : 'submissionTracking.loadError';
   });
@@ -303,7 +304,7 @@ export class SubmissionTrackingPageComponent {
           if (!this.sameContext(context)) return;
           this.mutationError.set(
             this.i18n.t(
-              error instanceof HttpErrorResponse && error.status === 409
+              challengeErrorStatus(error) === 409
                 ? 'submissionTracking.closedError'
                 : 'submissionTracking.annulError',
             ),

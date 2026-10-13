@@ -153,6 +153,7 @@ export class SubmissionTrackingService {
     );
   }
 
+  /** The tracking page explains every failure next to the reason, so no global toast repeats it. */
   annul(context: TrackingContext, attemptId: string, reason: string): Observable<unknown> {
     return this.http.post(
       this.challenges +
@@ -162,6 +163,7 @@ export class SubmissionTrackingService {
         encodeURIComponent(attemptId) +
         '/anulacion',
       { reason: reason.trim() },
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
     );
   }
 

@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import { TrackingContext, TrackingSnapshot } from './submission-tracking.models';
 import { SubmissionTrackingService } from './submission-tracking.service';
@@ -158,6 +159,8 @@ describe('SubmissionTrackingService', () => {
     const request = http.expectOne(root + '/intentos/attempt-1/anulacion');
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual({ reason: 'Teacher decision' });
+    // The page explains the failure next to the reason, so the global toast stays quiet.
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush({ status: 'FAILED', closure_reason: 'CANCELLED' });
   });
   it('uses the engine manual grading endpoint with the score', () => {
