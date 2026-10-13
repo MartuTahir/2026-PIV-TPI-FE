@@ -24,6 +24,7 @@ const GATE_REASONS: ReadonlySet<string> = new Set<GateReason>([
   'course_archived',
   'content_not_read',
   'prerequisite_pending',
+  'unit_prerequisite_pending',
   'no_lives',
   'group_restricted',
   'unknown',

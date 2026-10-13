@@ -1,32 +1,44 @@
 import { HttpResourceRef } from '@angular/common/http';
-import { signal } from '@angular/core';
+import { Component, input, model, output, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { GenericCountdownTimer } from '@2026-p4-fe/ui';
+
 import { elementOf, textOf } from '../../../../../testing/dom.testing';
 import { AssessmentSessionStatus, PairingCode } from '../../data-access/assessment-pairing.models';
 import {
   AssessmentPairingError,
   AssessmentPairingService,
 } from '../../data-access/assessment-pairing.service';
+import {
+  AttemptDetail,
+  AttemptStatus,
+  ChallengeType,
+  Difficulty,
+  PracticalChallengeDetail,
+  ProgrammingLanguage,
+} from '../../data-access/practical-challenges.models';
+import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
 import { ViewportService } from '../../data-access/viewport.service';
+import { LaunchFlowComponent } from '../../ui/launch-flow/launch-flow.component';
 
 import {
   AttemptLaunchPageComponent,
   SESSION_STATUS_POLL_MS,
-  secondsUntil,
 } from './attempt-launch-page.component';
 
 const ATTEMPT = '3e51e1e1-c2b8-4a7b-afd0-edfe1882b4a8';
 const IMAGE = `ghcr.io/2026-p4-be/tpi-desktop@sha256:${'0123456789abcdef'.repeat(4)}`;
+const CODE_LIFETIME_MS = 5 * 60_000;
 
 const code = (value = '7KQ2-M9XP', desktopImageRef: string | null = IMAGE): PairingCode => ({
   code: value,
-  expiresAt: new Date(Date.now() + 5 * 60_000).toISOString(),
+  expiresAt: new Date(Date.now() + CODE_LIFETIME_MS).toISOString(),
   launchUri: `tpi-assessment://pair?code=${value}`,
   ...(desktopImageRef === null ? {} : { desktopImageRef }),
 });
@@ -39,42 +51,119 @@ const problem = (slug: string, status: number, retryAfter?: string): AssessmentP
     retryAfter,
   });
 
+const STATEMENT = [
+  'Escribí un método sumaPares que reciba un arreglo de enteros y devuelva la suma de los pares.',
+  '',
+  'Ejemplo',
+  '  entrada: [2, 3, 4, 5, 6]',
+  '  salida: 12',
+  ...Array.from({ length: 40 }, (_, line) => `Línea de relleno ${line}`),
+].join('\n');
+
+const attemptDetail = (overrides: Partial<AttemptDetail> = {}): AttemptDetail => ({
+  id: ATTEMPT,
+  practicalChallengeId: 'challenge-1',
+  challengeTitle: 'Suma de números pares',
+  statement: STATEMENT,
+  challengeRepositoryUrl: null,
+  challengeVersionCommitSha: null,
+  status: AttemptStatus.Started,
+  creationDatetime: '2026-10-01T10:00:00Z',
+  ...overrides,
+});
+
+const challengeDetail: PracticalChallengeDetail = {
+  id: 'challenge-1',
+  title: 'Suma de números pares',
+  statement: STATEMENT,
+  difficulty: Difficulty.Basic,
+  type: ChallengeType.AlgorithmsWithAutomaticTests,
+  language: ProgrammingLanguage.Java,
+  repositoryUrl: 'https://example.test/repo',
+  versionCommitSha: 'abc',
+};
+
+/** A kit countdown that never emits `expired`, like one the student paused. */
+@Component({ selector: 'generic-countdown-timer', template: '' })
+class SilentCountdownTimer {
+  readonly durationSeconds = input.required<number>();
+  readonly paused = model(false);
+  readonly expired = output<void>();
+}
+
 /**
- * Stand-in for the status `httpResource`: `answer` is what the backend answered (undefined while
- * it failed), `attemptId` the attempt the page asked for, and `reload` counts the polls.
+ * Stand-in for an `httpResource`: `answer` is what the backend answered (undefined while it
+ * failed or has not answered), and `id` the identifier the page asked for.
  */
-class FakeStatusResource {
-  readonly answer = signal<AssessmentSessionStatus | undefined>({ session: 'NONE' });
-  attemptId: () => string | undefined = () => undefined;
+class FakeResource<T> {
+  readonly answer = signal<T | undefined>(undefined);
+  readonly loading = signal(false);
+  readonly failure = signal<unknown>(undefined);
+  id: () => string | undefined = () => undefined;
   readonly reload = vi.fn(() => true);
-  readonly hasValue = (): boolean => this.attemptId() !== undefined && this.answer() !== undefined;
-  readonly value = (): AssessmentSessionStatus | undefined =>
-    this.attemptId() === undefined ? undefined : this.answer();
+  readonly hasValue = (): boolean =>
+    this.id() !== undefined && this.answer() !== undefined && this.failure() === undefined;
+  readonly value = (): T | undefined => (this.id() === undefined ? undefined : this.answer());
+  readonly isLoading = (): boolean => this.loading();
+  readonly error = (): unknown => this.failure();
+  asRef(): HttpResourceRef<T | undefined> {
+    return this as unknown as HttpResourceRef<T | undefined>;
+  }
 }
 
 describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
   let fixture: ComponentFixture<AttemptLaunchPageComponent>;
   let requestCode: ReturnType<typeof vi.fn<(id: string) => Observable<PairingCode>>>;
-  let statusResource: FakeStatusResource;
+  let statusResource: FakeResource<AssessmentSessionStatus>;
+  let attemptResource: FakeResource<AttemptDetail>;
+  let challengeResource: FakeResource<PracticalChallengeDetail>;
   const isDesktop = signal(true);
 
   beforeEach(() => {
     vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-10-13T12:00:00Z'));
     isDesktop.set(true);
     requestCode = vi.fn((_id: string) => of(code()));
-    statusResource = new FakeStatusResource();
-    const sessionStatusResource = (
-      attemptId: () => string | undefined,
-    ): HttpResourceRef<AssessmentSessionStatus | undefined> => {
-      statusResource.attemptId = attemptId;
-      return statusResource as unknown as HttpResourceRef<AssessmentSessionStatus | undefined>;
-    };
+    statusResource = new FakeResource<AssessmentSessionStatus>();
+    statusResource.answer.set({ session: 'NONE' });
+    attemptResource = new FakeResource<AttemptDetail>();
+    attemptResource.answer.set(attemptDetail());
+    challengeResource = new FakeResource<PracticalChallengeDetail>();
+    challengeResource.answer.set(challengeDetail);
     TestBed.configureTestingModule({
       imports: [AttemptLaunchPageComponent],
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
-        { provide: AssessmentPairingService, useValue: { requestCode, sessionStatusResource } },
+        {
+          provide: AssessmentPairingService,
+          useValue: {
+            requestCode,
+            sessionStatusResource: (
+              attemptId: () => string | undefined,
+            ): HttpResourceRef<AssessmentSessionStatus | undefined> => {
+              statusResource.id = attemptId;
+              return statusResource.asRef();
+            },
+          },
+        },
+        {
+          provide: PracticalChallengesService,
+          useValue: {
+            attemptContextResource: (
+              attemptId: () => string | undefined,
+            ): HttpResourceRef<AttemptDetail | undefined> => {
+              attemptResource.id = attemptId;
+              return attemptResource.asRef();
+            },
+            challengeContextResource: (
+              challengeId: () => string | undefined,
+            ): HttpResourceRef<PracticalChallengeDetail | undefined> => {
+              challengeResource.id = challengeId;
+              return challengeResource.asRef();
+            },
+          },
+        },
         { provide: ViewportService, useValue: { isDesktop } },
       ],
     });
@@ -91,221 +180,773 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
     fixture.detectChanges();
   }
 
+  function query<T extends Element = HTMLElement>(selector: string): T | null {
+    return elementOf(fixture).querySelector<T>(selector);
+  }
+
   function click(testId: string): void {
-    const button = elementOf(fixture).querySelector<HTMLElement>(`[data-testid="${testId}"]`);
+    const button = query(`[data-testid="${testId}"]`);
     expect(button).not.toBeNull();
     button?.click();
     fixture.detectChanges();
   }
 
+  /** Picks a terminal in the segmented control (0 = PowerShell, 1 = cmd). */
   function selectShell(index: number): void {
-    const radios = elementOf(fixture).querySelectorAll<HTMLInputElement>('input[name="shell"]');
-    radios[index]?.click();
+    const options = elementOf(fixture).querySelectorAll<HTMLButtonElement>(
+      'generic-segmented button',
+    );
+    options[index]?.click();
     fixture.detectChanges();
   }
 
-  it('SWF-003: requests a code and shows the docker pull and the docker run with that code', () => {
-    render();
-    click('request-command');
-
-    expect(requestCode).toHaveBeenCalledWith(ATTEMPT);
-    const text = textOf(fixture);
-    expect(text).toContain(`docker pull '${IMAGE}'`);
-    expect(text).toContain('docker run --rm --name tpi-desktop');
-    expect(text).toContain('-e TPI_PAIRING_CODE=7KQ2-M9XP');
-  });
-
-  it('switches the command to cmd quoting', () => {
-    render();
-    click('request-command');
-    selectShell(1);
-
-    expect(textOf(fixture)).toContain(`docker pull ${IMAGE}`);
-    expect(textOf(fixture)).not.toContain(`'${IMAGE}'`);
-  });
-
-  it('SWF-004: another code replaces the one in the command', () => {
-    render();
-    click('request-command');
-    requestCode.mockReturnValue(of(code('ABCD-EFGH')));
-
-    click('request-command');
-
-    expect(textOf(fixture)).toContain('TPI_PAIRING_CODE=ABCD-EFGH');
-    expect(textOf(fixture)).not.toContain('7KQ2-M9XP');
-  });
-
-  it('without a published image shows the code alone and says why', () => {
-    requestCode.mockReturnValue(of(code('7KQ2-M9XP', null)));
-    render();
-    click('request-command');
-
-    expect(textOf(fixture)).toContain('La app todavía no está publicada');
-    expect(textOf(fixture)).toContain('7KQ2-M9XP');
-    expect(textOf(fixture)).not.toContain('docker run');
-  });
-
-  it('lists what to do when the console prints an error', () => {
-    render();
-    click('request-command');
-
-    expect(textOf(fixture)).toContain('Si la terminal muestra un error');
-    expect(textOf(fixture)).toContain('docker stop tpi-desktop');
-    expect(textOf(fixture)).toContain('wsl --shutdown');
-  });
-
-  it('SWF-004: an ineligible project explains why and shows no command', () => {
-    requestCode.mockReturnValue(throwError(() => problem('environment-not-eligible', 409)));
-    render();
-    click('request-command');
-
-    expect(textOf(fixture)).toContain('regenerarlo');
-    expect(textOf(fixture)).not.toContain('docker run');
-    const button = elementOf(fixture).querySelector('[data-testid="request-command"] button');
-    expect((button as HTMLButtonElement | null)?.disabled).toBe(true);
-  });
-
-  it('waits the time a rate limit asked for before allowing another code', () => {
-    requestCode.mockReturnValueOnce(throwError(() => problem('rate-limited', 429, '30')));
-    render();
-    click('request-command');
-    expect(textOf(fixture)).toContain('30 segundos');
-
-    click('request-command');
-    expect(requestCode).toHaveBeenCalledTimes(1);
-
-    vi.advanceTimersByTime(30_000);
-    fixture.detectChanges();
-    click('request-command');
-    expect(requestCode).toHaveBeenCalledTimes(2);
-  });
-
-  it('SWF-005: shows the session status and reads it again while the page is open', () => {
-    statusResource.answer.set({
-      session: 'ACTIVE',
-      connection: 'OFFLINE',
-      deadline: new Date(Date.now() + 3_600_000).toISOString(),
-    });
-    render();
-
-    expect(statusResource.attemptId()).toBe(ATTEMPT);
-    expect(textOf(fixture)).toContain('sin conexión');
-    expect(textOf(fixture)).toContain('Plazo');
-    vi.advanceTimersByTime(SESSION_STATUS_POLL_MS);
-    expect(statusResource.reload).toHaveBeenCalledTimes(1);
-  });
-
-  it('SWF-005: a failed read keeps the last status shown', () => {
-    statusResource.answer.set({ session: 'ACTIVE', connection: 'ONLINE' });
-    render();
-    statusResource.answer.set(undefined);
-    fixture.detectChanges();
-
-    expect(textOf(fixture)).toContain('vinculada y conectada');
-  });
-
-  it('never puts a countdown or the last signal time inside a live region', () => {
-    statusResource.answer.set({
-      session: 'ACTIVE',
-      connection: 'ONLINE',
-      lastSignalAt: new Date(Date.now() - 5_000).toISOString(),
-      deadline: new Date(Date.now() + 3_600_000).toISOString(),
-    });
-    render();
-    click('request-command');
-
-    expect(textOf(fixture)).toContain('vinculada y conectada');
-    expect(
-      elementOf(fixture).querySelector('[data-testid="deadline"] generic-countdown-timer'),
-    ).not.toBeNull();
-    const live = elementOf(fixture).querySelectorAll(
-      '[aria-live], [role="status"], [role="alert"]',
+  function stepProgress(): Record<string, string | null> {
+    const steps = Array.from(elementOf(fixture).querySelectorAll('.step'));
+    return Object.fromEntries(
+      steps.map(step => [step.getAttribute('data-step') ?? '', step.getAttribute('data-progress')]),
     );
-    for (const region of Array.from(live)) {
-      expect(region.querySelector('generic-countdown-timer')).toBeNull();
-      expect(region.textContent).not.toContain('Última señal');
-      expect(region.textContent).not.toContain('Plazo');
-    }
-  });
+  }
 
-  it('lets the student request a code when the backend answers the status with null fields', () => {
-    statusResource.answer.set({
-      session: 'NONE',
-      connection: null,
-      lastSignalAt: null,
-      deadline: new Date(Date.now() + 3_600_000).toISOString(),
-      closedAt: null,
-      closeReason: null,
-      acceptingPendingActivityUntil: null,
+  describe('launch flow', () => {
+    it('SWF-003: requests a code and shows the docker pull and the docker run with that code', () => {
+      render();
+      click('request-command');
+
+      expect(requestCode).toHaveBeenCalledWith(ATTEMPT);
+      const text = textOf(fixture);
+      expect(text).toContain(`docker pull '${IMAGE}'`);
+      expect(text).toContain('docker run --rm --name tpi-desktop');
+      expect(text).toContain('-e TPI_PAIRING_CODE=7KQ2-M9XP');
     });
-    render();
-    click('request-command');
 
-    expect(requestCode).toHaveBeenCalledWith(ATTEMPT);
-    expect(textOf(fixture)).toContain('docker run');
+    it('switching the terminal changes both commands', () => {
+      render();
+      click('request-command');
+      expect(textOf(fixture)).toContain(`docker pull '${IMAGE}'`);
+
+      selectShell(1);
+
+      expect(textOf(fixture)).toContain(`docker pull ${IMAGE}`);
+      expect(textOf(fixture)).not.toContain(`'${IMAGE}'`);
+      expect(query('[data-testid="run-command"]')?.textContent).toContain(` ${IMAGE}`);
+      expect(query('[data-testid="run-command"]')?.textContent).not.toContain(`'${IMAGE}'`);
+    });
+
+    it('SWF-004: another code replaces the one in the command', () => {
+      render();
+      click('request-command');
+      requestCode.mockReturnValue(of(code('ABCD-EFGH')));
+
+      click('request-command');
+
+      expect(textOf(fixture)).toContain('TPI_PAIRING_CODE=ABCD-EFGH');
+      expect(textOf(fixture)).not.toContain('7KQ2-M9XP');
+    });
+
+    it('without a published image shows the code alone and says why', () => {
+      requestCode.mockReturnValue(of(code('7KQ2-M9XP', null)));
+      render();
+      click('request-command');
+
+      expect(textOf(fixture)).toContain('La app todavía no está publicada');
+      expect(textOf(fixture)).toContain('7KQ2-M9XP');
+      expect(textOf(fixture)).not.toContain('docker run');
+      expect(Object.keys(stepProgress())).toEqual(['run', 'consent']);
+    });
+
+    it('SWF-004: an ineligible project explains why and shows no command', () => {
+      requestCode.mockReturnValue(throwError(() => problem('environment-not-eligible', 409)));
+      render();
+      click('request-command');
+
+      expect(textOf(fixture)).toContain('regenerarlo');
+      expect(textOf(fixture)).not.toContain('docker run');
+      const button = query('[data-testid="request-command"] button');
+      expect((button as HTMLButtonElement | null)?.disabled).toBe(true);
+    });
+
+    it('waits the time a rate limit asked for before allowing another code', () => {
+      requestCode.mockReturnValueOnce(throwError(() => problem('rate-limited', 429, '30')));
+      render();
+      click('request-command');
+      expect(textOf(fixture)).toContain('30 segundos');
+
+      click('request-command');
+      expect(requestCode).toHaveBeenCalledTimes(1);
+
+      vi.advanceTimersByTime(30_000);
+      fixture.detectChanges();
+      click('request-command');
+      expect(requestCode).toHaveBeenCalledTimes(2);
+    });
+
+    it('lets the student request a code when the backend answers the status with null fields', () => {
+      statusResource.answer.set({
+        session: 'NONE',
+        connection: null,
+        lastSignalAt: null,
+        deadline: new Date(Date.now() + 3_600_000).toISOString(),
+        closedAt: null,
+        closeReason: null,
+        acceptingPendingActivityUntil: null,
+      });
+      render();
+      click('request-command');
+
+      expect(requestCode).toHaveBeenCalledWith(ATTEMPT);
+      expect(textOf(fixture)).toContain('docker run');
+    });
+
+    it('explains why the command could not be built from an unpinned image', () => {
+      requestCode.mockReturnValue(of(code('7KQ2-M9XP', 'ghcr.io/2026-p4-be/tpi-desktop:latest')));
+      render();
+      click('request-command');
+
+      expect(textOf(fixture)).toContain('No se pudo armar el comando');
+      expect(textOf(fixture)).toContain('fijada por digest');
+      expect(textOf(fixture)).not.toContain('La app todavía no está publicada');
+      expect(textOf(fixture)).not.toContain('docker run');
+    });
   });
 
-  it('SWF-005: an attempt closed while a code is shown stops offering the command', () => {
-    render();
-    click('request-command');
-    expect(textOf(fixture)).toContain('docker run');
+  describe('states of the flow', () => {
+    it('empty: invites to open the app and offers the one primary action', () => {
+      render();
 
-    statusResource.answer.set({ session: 'ENDED', closedAt: 'x', closeReason: 'EXPIRED' });
-    fixture.detectChanges();
+      expect(textOf(fixture)).toContain('Abrí la app para empezar');
+      expect(query('[data-testid="request-command"]')).not.toBeNull();
+      expect(query('.steps')).toBeNull();
+      expect(query('[data-testid="run-command"]')).toBeNull();
+    });
 
-    expect(textOf(fixture)).toContain('venció el plazo');
-    expect(textOf(fixture)).not.toContain('docker run');
-    expect(textOf(fixture)).not.toContain('7KQ2-M9XP');
+    it('live: shows the three steps with real progress, the countdown and the pair code', () => {
+      render();
+      click('request-command');
+
+      expect(stepProgress()).toEqual({ pull: 'done', run: 'active', consent: 'todo' });
+      expect(query('.step[data-step="run"]')?.getAttribute('aria-current')).toBe('step');
+      expect(query('.step[data-step="run"] generic-countdown-timer')).not.toBeNull();
+      expect(query('[data-testid="waiting"]')?.textContent).toContain(
+        'Esperando que la app se conecte',
+      );
+      expect(query('[data-testid="pair-code"]')?.textContent).toContain('7KQ2-M9XP');
+      expect(textOf(fixture)).toContain('El código vale una sola vez y vence en');
+    });
+
+    it('expired: the countdown reaching zero swaps the commands for one action', () => {
+      render();
+      click('request-command');
+
+      vi.advanceTimersByTime(CODE_LIFETIME_MS + 1_000);
+      fixture.detectChanges();
+
+      expect(stepProgress()['run']).toBe('blocked');
+      expect(textOf(fixture)).toContain('El código venció');
+      expect(query('[data-testid="run-command"]')).toBeNull();
+      expect(query('[data-testid="pair-code"]')).toBeNull();
+      expect(query('[data-testid="waiting"]')).toBeNull();
+
+      click('request-command');
+      expect(requestCode).toHaveBeenCalledTimes(2);
+      expect(stepProgress()['run']).toBe('active');
+      expect(query('[data-testid="run-command"]')).not.toBeNull();
+    });
+
+    it('connected: confirms the app is open, hides the commands and shows the last signal', () => {
+      statusResource.answer.set({
+        session: 'ACTIVE',
+        connection: 'ONLINE',
+        lastSignalAt: new Date(Date.now() - 12_000).toISOString(),
+      });
+      render();
+
+      expect(textOf(fixture)).toContain('Tu app está conectada');
+      expect(textOf(fixture)).toContain('botón “Entregar” de la app');
+      expect(query('[data-testid="last-signal"]')?.textContent).toContain('Última señal recibida');
+      expect(elementOf(fixture).querySelectorAll('[data-testid="last-signal"]')).toHaveLength(1);
+      expect(query('.steps')).toBeNull();
+      expect(query('[data-testid="run-command"]')).toBeNull();
+    });
+
+    it('connected: lists the whole path as done above the confirmation', () => {
+      statusResource.answer.set({ session: 'ACTIVE', connection: 'ONLINE' });
+      render();
+
+      const items = Array.from(
+        elementOf(fixture).querySelectorAll('[data-testid="done-steps"] li'),
+        item => item.textContent?.trim(),
+      );
+      expect(items).toEqual([
+        'Descargaste la app',
+        'Abriste la app',
+        'Aceptaste el consentimiento',
+      ]);
+    });
+
+    it('connected: asking for another code brings the commands back until the app drops', () => {
+      statusResource.answer.set({ session: 'ACTIVE', connection: 'ONLINE' });
+      render();
+
+      click('request-command');
+      expect(stepProgress()).toEqual({ pull: 'done', run: 'active', consent: 'todo' });
+      expect(textOf(fixture)).not.toContain('Tu app está conectada');
+
+      statusResource.answer.set({ session: 'ACTIVE', connection: 'OFFLINE' });
+      fixture.detectChanges();
+      statusResource.answer.set({ session: 'ACTIVE', connection: 'ONLINE' });
+      fixture.detectChanges();
+
+      expect(textOf(fixture)).toContain('Tu app está conectada');
+    });
+
+    it('connected without a reported connection is not shown as connected', () => {
+      statusResource.answer.set({ session: 'ACTIVE' });
+      render();
+
+      expect(textOf(fixture)).not.toContain('Tu app está conectada');
+      expect(textOf(fixture)).toContain('Abrí la app para empezar');
+    });
+
+    it('SWF-005: an attempt closed while a code is shown stops offering the command', () => {
+      render();
+      click('request-command');
+      expect(textOf(fixture)).toContain('docker run');
+
+      statusResource.answer.set({ session: 'ENDED', closedAt: 'x', closeReason: 'EXPIRED' });
+      fixture.detectChanges();
+
+      expect(textOf(fixture)).toContain('venció el plazo');
+      expect(textOf(fixture)).not.toContain('docker run');
+      expect(textOf(fixture)).not.toContain('7KQ2-M9XP');
+    });
+
+    it('SWF-005: a closed attempt offers no command', () => {
+      statusResource.answer.set({ session: 'ENDED', closedAt: 'x', closeReason: 'SUBMIT' });
+      render();
+
+      expect(textOf(fixture)).toContain('entregado desde la app');
+      expect(textOf(fixture)).toContain('Este intento está cerrado');
+      expect(query('[data-testid="request-command"]')).toBeNull();
+      expect(requestCode).not.toHaveBeenCalled();
+    });
   });
 
-  it('explains why the command could not be built from an unpinned image', () => {
-    requestCode.mockReturnValue(of(code('7KQ2-M9XP', 'ghcr.io/2026-p4-be/tpi-desktop:latest')));
-    render();
-    click('request-command');
+  describe('expiry of the code', () => {
+    it('the kit pause cannot hold the countdown: it is forced off and its button is hidden', () => {
+      render();
+      click('request-command');
+      const timer = query('.step[data-step="run"] generic-countdown-timer');
+      const pause = timer?.querySelector<HTMLButtonElement>('button');
+      expect(pause).toBeTruthy();
 
-    expect(textOf(fixture)).toContain('No se pudo armar el comando');
-    expect(textOf(fixture)).toContain('fijada por digest');
-    expect(textOf(fixture)).not.toContain('La app todavía no está publicada');
-    expect(textOf(fixture)).not.toContain('docker run');
+      pause?.click();
+      fixture.detectChanges();
+      fixture.detectChanges();
+
+      expect(timer?.querySelector('[data-paused]')).toBeNull();
+      expect(getComputedStyle(pause!).display).toBe('none');
+      vi.advanceTimersByTime(CODE_LIFETIME_MS + 1_000);
+      fixture.detectChanges();
+      expect(textOf(fixture)).toContain('El código venció');
+      expect(query('[data-testid="run-command"]')).toBeNull();
+    });
+
+    it('does not hide the "Pedir otro código" button next to the countdown', () => {
+      render();
+      click('request-command');
+
+      const another = query('.step__validity [data-testid="request-command"] button');
+      expect(another).not.toBeNull();
+      expect(getComputedStyle(another!).display).not.toBe('none');
+    });
+
+    it('expires the code by its date even if the kit countdown never emits', () => {
+      TestBed.overrideComponent(LaunchFlowComponent, {
+        remove: { imports: [GenericCountdownTimer] },
+        add: { imports: [SilentCountdownTimer] },
+      });
+      render();
+      click('request-command');
+      expect(textOf(fixture)).toContain('docker run');
+
+      vi.advanceTimersByTime(CODE_LIFETIME_MS - 1_000);
+      fixture.detectChanges();
+      expect(textOf(fixture)).toContain('docker run');
+
+      vi.advanceTimersByTime(2_000);
+      fixture.detectChanges();
+      expect(textOf(fixture)).toContain('El código venció');
+      expect(textOf(fixture)).not.toContain('docker run');
+      expect(textOf(fixture)).not.toContain('7KQ2-M9XP');
+      expect(stepProgress()['run']).toBe('blocked');
+    });
+
+    it('stops ticking once the code expired and starts again with the next code', () => {
+      TestBed.overrideComponent(LaunchFlowComponent, {
+        remove: { imports: [GenericCountdownTimer] },
+        add: { imports: [SilentCountdownTimer] },
+      });
+      render();
+      click('request-command');
+      vi.advanceTimersByTime(CODE_LIFETIME_MS + 1_000);
+      fixture.detectChanges();
+      const timersWhenExpired = vi.getTimerCount();
+
+      requestCode.mockReturnValue(of(code('ABCD-EFGH')));
+      click('request-command');
+
+      expect(vi.getTimerCount()).toBeGreaterThan(timersWhenExpired);
+      expect(textOf(fixture)).toContain('TPI_PAIRING_CODE=ABCD-EFGH');
+    });
+
+    it('a code that arrives already expired shows the expired state at once', () => {
+      requestCode.mockReturnValue(
+        of({ ...code(), expiresAt: new Date(Date.now() - 1_000).toISOString() }),
+      );
+      render();
+      click('request-command');
+
+      expect(textOf(fixture)).toContain('El código venció');
+      expect(query('[data-testid="run-command"]')).toBeNull();
+    });
   });
 
-  it('SWF-005: a closed attempt offers no command', () => {
-    statusResource.answer.set({ session: 'ENDED', closedAt: 'x', closeReason: 'SUBMIT' });
-    render();
-    click('request-command');
+  describe('attempt change', () => {
+    const OTHER = '9b0c1d2e-aaaa-bbbb-cccc-0123456789ab';
 
-    expect(textOf(fixture)).toContain('entregado desde la app');
-    expect(requestCode).not.toHaveBeenCalled();
+    it('forgets the code, the failure and the connection dismissal of the previous attempt', () => {
+      render();
+      click('request-command');
+      expect(textOf(fixture)).toContain('TPI_PAIRING_CODE=7KQ2-M9XP');
+
+      fixture.componentRef.setInput('attemptId', OTHER);
+      fixture.detectChanges();
+
+      expect(textOf(fixture)).not.toContain('7KQ2-M9XP');
+      expect(textOf(fixture)).not.toContain('docker run');
+      expect(textOf(fixture)).toContain('Abrí la app para empezar');
+      expect(statusResource.id()).toBe(OTHER);
+
+      fixture.componentRef.setInput('attemptId', ATTEMPT);
+      fixture.detectChanges();
+      expect(textOf(fixture)).not.toContain('7KQ2-M9XP');
+    });
+
+    it('drops the failure and the wait of the previous attempt and clears its timer', () => {
+      requestCode.mockReturnValueOnce(throwError(() => problem('rate-limited', 429, '30')));
+      render();
+      click('request-command');
+      expect(textOf(fixture)).toContain('30 segundos');
+
+      fixture.componentRef.setInput('attemptId', OTHER);
+      fixture.detectChanges();
+
+      expect(textOf(fixture)).not.toContain('30 segundos');
+      click('request-command');
+      expect(requestCode).toHaveBeenLastCalledWith(OTHER);
+      expect(textOf(fixture)).toContain('docker run');
+    });
+
+    it('ignores the answer of a request made for the previous attempt', () => {
+      const pending = new Subject<PairingCode>();
+      requestCode.mockReturnValueOnce(pending);
+      render();
+      click('request-command');
+
+      fixture.componentRef.setInput('attemptId', OTHER);
+      fixture.detectChanges();
+      pending.next(code('LATE-CODE'));
+      fixture.detectChanges();
+
+      expect(textOf(fixture)).not.toContain('LATE-CODE');
+      expect(textOf(fixture)).toContain('Abrí la app para empezar');
+    });
+
+    it('clears the pending rate-limit timer when the page is destroyed', () => {
+      requestCode.mockReturnValueOnce(throwError(() => problem('rate-limited', 429, '30')));
+      render();
+      click('request-command');
+      const before = vi.getTimerCount();
+
+      fixture.destroy();
+
+      expect(vi.getTimerCount()).toBeLessThan(before);
+      expect(() => vi.advanceTimersByTime(60_000)).not.toThrow();
+    });
   });
 
-  it('SWF-007 and SWF-008: shows the Windows requirements and what is recorded', () => {
-    render();
-    expect(textOf(fixture)).toContain('Docker Desktop');
-    expect(textOf(fixture)).toContain('WSLg');
-    expect(textOf(fixture)).toContain('cinco años');
+  describe('focus', () => {
+    const active = (): Element | null => document.activeElement;
+
+    it('does not move focus on the first render', () => {
+      render();
+
+      expect(active()).toBe(document.body);
+    });
+
+    it('moves focus to the heading of the card when the commands appear', () => {
+      render();
+      click('request-command');
+
+      expect(active()).toBe(query('#launch-flow-title'));
+    });
+
+    it('moves focus to "Pedir otro código" when the code expires', () => {
+      render();
+      click('request-command');
+      query('[data-testid="run-command"] button')!.focus();
+
+      vi.advanceTimersByTime(CODE_LIFETIME_MS + 1_000);
+      fixture.detectChanges();
+
+      expect(textOf(fixture)).toContain('El código venció');
+      expect(active()).toBe(query('[data-focus-target="expired"] button'));
+    });
+
+    it('moves focus back to the heading when a new code arrives', () => {
+      render();
+      click('request-command');
+      vi.advanceTimersByTime(CODE_LIFETIME_MS + 1_000);
+      fixture.detectChanges();
+      requestCode.mockReturnValue(of(code('ABCD-EFGH')));
+
+      click('request-command');
+
+      expect(textOf(fixture)).toContain('TPI_PAIRING_CODE=ABCD-EFGH');
+      expect(active()).toBe(query('#launch-flow-title'));
+    });
+
+    it('does not steal focus from something outside the flow', () => {
+      render();
+      click('request-command');
+      const outside = document.createElement('input');
+      document.body.appendChild(outside);
+      outside.focus();
+
+      vi.advanceTimersByTime(CODE_LIFETIME_MS + 1_000);
+      fixture.detectChanges();
+
+      expect(textOf(fixture)).toContain('El código venció');
+      expect(active()).toBe(outside);
+      outside.remove();
+    });
   });
 
-  it('shows the desktop-only notice on a phone and reads nothing', () => {
-    isDesktop.set(false);
-    render();
-    expect(textOf(fixture)).toContain('Requiere una computadora');
-    expect(statusResource.attemptId()).toBeUndefined();
-    vi.advanceTimersByTime(SESSION_STATUS_POLL_MS);
-    expect(statusResource.reload).not.toHaveBeenCalled();
+  describe('what to solve', () => {
+    it('uses the challenge title as the only h1, with the eyebrow above it', () => {
+      render();
+
+      const headings = elementOf(fixture).querySelectorAll('h1');
+      expect(headings).toHaveLength(1);
+      expect(headings[0]?.textContent?.trim()).toBe('Suma de números pares');
+      expect(textOf(fixture)).toContain('Desafío práctico');
+    });
+
+    it('shows a title skeleton while the attempt loads', () => {
+      attemptResource.answer.set(undefined);
+      attemptResource.loading.set(true);
+      render();
+
+      expect(query('h1 generic-skeleton')).not.toBeNull();
+      expect(query('h1')?.textContent).toContain('Resolver el desafío práctico');
+      expect(query('[data-testid="statement-loading"]')).not.toBeNull();
+    });
+
+    it('falls back to the generic title when the attempt cannot be read, and still launches', () => {
+      attemptResource.answer.set(undefined);
+      attemptResource.failure.set(new Error('boom'));
+      render();
+
+      expect(query('h1')?.textContent?.trim()).toBe('Resolver el desafío práctico');
+      expect(query('h1 generic-skeleton')).toBeNull();
+      expect(textOf(fixture)).toContain('No pudimos cargar la consigna');
+      expect(query('[data-testid="statement"]')).toBeNull();
+
+      click('request-command');
+      expect(textOf(fixture)).toContain('docker run');
+    });
+
+    it('falls back to the generic title when the attempt has no title', () => {
+      attemptResource.answer.set(attemptDetail({ challengeTitle: '  ' }));
+      render();
+
+      expect(query('h1')?.textContent?.trim()).toBe('Resolver el desafío práctico');
+    });
+
+    it('shows the whole statement as written, never truncated', () => {
+      render();
+
+      expect(query('[data-testid="statement"]')?.textContent).toBe(STATEMENT);
+    });
+
+    it('shows language, difficulty and modality as chips', () => {
+      render();
+
+      const chips = Array.from(
+        elementOf(fixture).querySelectorAll('.brief__chips generic-badge'),
+        chip => chip.textContent?.trim(),
+      );
+      expect(chips).toEqual(['Java', 'Dificultad: Básica', 'Algoritmo con pruebas automáticas']);
+    });
+
+    it('shows badge skeletons while the challenge facts load', () => {
+      challengeResource.answer.set(undefined);
+      challengeResource.loading.set(true);
+      render();
+
+      expect(query('[data-testid="chips-loading"]')).not.toBeNull();
+      expect(elementOf(fixture).querySelectorAll('[data-testid="chips-loading"] li')).toHaveLength(
+        3,
+      );
+      expect(query('.brief__chips generic-badge')).toBeNull();
+    });
+
+    it('shows badge skeletons while the attempt that names the challenge loads', () => {
+      attemptResource.answer.set(undefined);
+      attemptResource.loading.set(true);
+      render();
+
+      expect(query('[data-testid="chips-loading"]')).not.toBeNull();
+    });
+
+    it('omits the chips when the challenge cannot be read, keeping title and statement', () => {
+      challengeResource.answer.set(undefined);
+      challengeResource.failure.set(new Error('boom'));
+      render();
+
+      expect(query('[data-testid="chips-loading"]')).toBeNull();
+      expect(query('.brief__chips')).toBeNull();
+      expect(query('h1')?.textContent?.trim()).toBe('Suma de números pares');
+      expect(query('[data-testid="statement"]')?.textContent).toBe(STATEMENT);
+      expect(textOf(fixture)).not.toContain('No pudimos cargar la consigna');
+      click('request-command');
+      expect(textOf(fixture)).toContain('docker run');
+    });
+
+    it('shows no chips while the challenge is unknown but keeps the statement', () => {
+      challengeResource.answer.set(undefined);
+      render();
+
+      expect(query('.brief__chips')).toBeNull();
+      expect(query('[data-testid="statement"]')).not.toBeNull();
+    });
+
+    it('reads the attempt and the challenge only for a valid attempt on a computer', () => {
+      render();
+
+      expect(attemptResource.id()).toBe(ATTEMPT);
+      expect(challengeResource.id()).toBe('challenge-1');
+    });
+
+    it('does not ask for the challenge until the attempt names it', () => {
+      attemptResource.answer.set(undefined);
+      attemptResource.loading.set(true);
+      render();
+
+      expect(attemptResource.id()).toBe(ATTEMPT);
+      expect(challengeResource.id()).toBeUndefined();
+
+      attemptResource.loading.set(false);
+      attemptResource.answer.set(attemptDetail({ practicalChallengeId: 'challenge-2' }));
+      fixture.detectChanges();
+      expect(challengeResource.id()).toBe('challenge-2');
+    });
+
+    it('writes "1 día" in the singular in the deadline sentence', () => {
+      statusResource.answer.set({
+        session: 'ACTIVE',
+        connection: 'OFFLINE',
+        deadline: new Date(Date.now() + (24 + 2) * 3_600_000 + 5 * 60_000).toISOString(),
+      });
+      render();
+
+      expect(query('[data-testid="deadline"]')?.textContent).toMatch(/· faltan 1 día 2 h$/);
+      expect(query('[data-testid="deadline"]')?.textContent).not.toContain('1 días');
+    });
+
+    it('writes the deadline as a sentence with days and hours, not as a countdown', () => {
+      statusResource.answer.set({
+        session: 'ACTIVE',
+        connection: 'OFFLINE',
+        deadline: new Date(Date.now() + (17 * 24 + 4) * 3_600_000 + 5 * 60_000).toISOString(),
+      });
+      render();
+
+      const deadline = query('[data-testid="deadline"]');
+      expect(deadline?.textContent).toMatch(
+        /^Plazo: \d{2}\/\d{2}, \d{2}:\d{2} · faltan 17 días 4 h$/,
+      );
+      expect(deadline?.querySelector('generic-countdown-timer')).toBeNull();
+    });
+
+    it('moves the deadline sentence on with every status read', () => {
+      statusResource.answer.set({
+        session: 'ACTIVE',
+        connection: 'OFFLINE',
+        deadline: new Date(Date.now() + 61 * 60_000).toISOString(),
+      });
+      render();
+      expect(query('[data-testid="deadline"]')?.textContent).toContain('faltan 1 h 1 min');
+
+      vi.advanceTimersByTime(SESSION_STATUS_POLL_MS * 6);
+      fixture.detectChanges();
+
+      expect(query('[data-testid="deadline"]')?.textContent).toContain('faltan 1 h');
+      expect(query('[data-testid="deadline"]')?.textContent).not.toContain('1 h 1 min');
+    });
+
+    it('shows the deadline only once on the page', () => {
+      statusResource.answer.set({
+        session: 'ACTIVE',
+        connection: 'OFFLINE',
+        deadline: new Date(Date.now() + 3_600_000).toISOString(),
+      });
+      render();
+
+      expect(elementOf(fixture).querySelectorAll('[data-testid="deadline"]')).toHaveLength(1);
+      expect(textOf(fixture).match(/Plazo:/g)).toHaveLength(1);
+    });
+
+    it('shows no deadline for a closed attempt', () => {
+      statusResource.answer.set({
+        session: 'ENDED',
+        closedAt: 'x',
+        closeReason: 'SUBMIT',
+        deadline: new Date(Date.now() + 3_600_000).toISOString(),
+      });
+      render();
+
+      expect(query('[data-testid="deadline"]')).toBeNull();
+    });
   });
 
-  it('refuses a malformed attempt id without calling the backend', () => {
-    render('../admin');
-    expect(textOf(fixture)).toContain('No se pudo abrir el intento');
-    expect(statusResource.attemptId()).toBeUndefined();
-  });
-});
+  describe('status and help', () => {
+    it('SWF-005: shows the session status and reads it again while the page is open', () => {
+      statusResource.answer.set({
+        session: 'ACTIVE',
+        connection: 'OFFLINE',
+        deadline: new Date(Date.now() + 3_600_000).toISOString(),
+      });
+      render();
 
-describe('secondsUntil', () => {
-  it('counts whole seconds and never goes negative', () => {
-    const now = Date.parse('2026-10-07T12:00:00Z');
-    expect(secondsUntil('2026-10-07T12:05:00Z', now)).toBe(300);
-    expect(secondsUntil('2026-10-07T11:00:00Z', now)).toBe(0);
-    expect(secondsUntil('not a date', now)).toBe(0);
+      expect(statusResource.id()).toBe(ATTEMPT);
+      expect(query('[data-testid="session-status"]')?.textContent).toContain('sin conexión');
+      expect(textOf(fixture)).toContain('Plazo');
+      vi.advanceTimersByTime(SESSION_STATUS_POLL_MS);
+      expect(statusResource.reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('SWF-005: a failed read keeps the last status shown', () => {
+      statusResource.answer.set({ session: 'ACTIVE', connection: 'ONLINE' });
+      render();
+      statusResource.answer.set(undefined);
+      fixture.detectChanges();
+
+      expect(query('[data-testid="session-status"]')?.textContent).toContain(
+        'vinculada y conectada',
+      );
+    });
+
+    it('keeps the status sentence alone in the live region, away from times and countdowns', () => {
+      statusResource.answer.set({
+        session: 'ACTIVE',
+        connection: 'ONLINE',
+        lastSignalAt: new Date(Date.now() - 5_000).toISOString(),
+        deadline: new Date(Date.now() + 3_600_000).toISOString(),
+      });
+      render();
+      click('request-command');
+
+      const polite = elementOf(fixture).querySelectorAll('[aria-live]');
+      expect(polite).toHaveLength(1);
+      expect(polite[0]?.textContent?.trim()).toBe('La app está vinculada y conectada.');
+      expect(polite[0]?.contains(query('[data-testid="session-status"]'))).toBe(true);
+      const live = elementOf(fixture).querySelectorAll(
+        '[aria-live], [role="status"], [role="alert"]',
+      );
+      for (const region of Array.from(live)) {
+        expect(region.querySelector('generic-countdown-timer')).toBeNull();
+        expect(region.textContent).not.toContain('Última señal');
+        expect(region.textContent).not.toContain('Plazo');
+      }
+    });
+
+    it('shows the last signal in the status card whenever the app sent one', () => {
+      statusResource.answer.set({
+        session: 'ACTIVE',
+        connection: 'OFFLINE',
+        lastSignalAt: new Date(Date.now() - 90_000).toISOString(),
+      });
+      render();
+
+      const lastSignal = query('.how [data-testid="last-signal"]');
+      expect(lastSignal?.textContent?.trim()).toMatch(/^Última señal recibida: \d{2}:\d{2}:\d{2}$/);
+      expect(lastSignal?.closest('[aria-live]')).toBeNull();
+    });
+
+    it('shows no last signal when the app never sent one', () => {
+      render();
+
+      expect(query('[data-testid="last-signal"]')).toBeNull();
+    });
+
+    it('explains how the challenge is solved next to the status', () => {
+      render();
+
+      expect(textOf(fixture)).toContain('Cómo se resuelve');
+      expect(textOf(fixture)).toContain('corre en Docker en tu computadora');
+      expect(query('[data-testid="session-status"]')?.textContent).toContain(
+        'Todavía no vinculaste la app',
+      );
+    });
+
+    it('folds the three help sections by default, each with a summary', () => {
+      render();
+
+      const sections = elementOf(fixture).querySelectorAll('app-launch-help details');
+      expect(sections).toHaveLength(3);
+      for (const section of Array.from(sections)) {
+        expect(section.hasAttribute('open')).toBe(false);
+      }
+      expect(textOf(fixture)).toContain('Windows 10/11 · Docker Desktop con WSL 2');
+      expect(textOf(fixture)).toContain('se guarda 5 años');
+    });
+
+    it('lists what to do when the console prints an error, with the count', () => {
+      render();
+
+      expect(textOf(fixture)).toContain('Si la terminal muestra un error');
+      expect(textOf(fixture)).toContain('docker stop tpi-desktop');
+      expect(textOf(fixture)).toContain('wsl --shutdown');
+      expect(query('app-launch-help .tpi-count')?.textContent?.trim()).toBe('8');
+    });
+
+    it('SWF-007 and SWF-008: shows the Windows requirements and what is recorded', () => {
+      render();
+      expect(textOf(fixture)).toContain('Docker Desktop');
+      expect(textOf(fixture)).toContain('WSLg');
+      expect(textOf(fixture)).toContain('cinco años');
+    });
+  });
+
+  describe('guards', () => {
+    it('shows the desktop-only notice on a phone and reads nothing', () => {
+      isDesktop.set(false);
+      render();
+      expect(textOf(fixture)).toContain('Requiere una computadora');
+      expect(statusResource.id()).toBeUndefined();
+      expect(attemptResource.id()).toBeUndefined();
+      expect(query('h1 generic-skeleton')).toBeNull();
+      vi.advanceTimersByTime(SESSION_STATUS_POLL_MS);
+      expect(statusResource.reload).not.toHaveBeenCalled();
+    });
+
+    it('refuses a malformed attempt id without calling the backend', () => {
+      render('../admin');
+      expect(textOf(fixture)).toContain('No se pudo abrir el intento');
+      expect(statusResource.id()).toBeUndefined();
+      expect(attemptResource.id()).toBeUndefined();
+      expect(challengeResource.id()).toBeUndefined();
+    });
   });
 });

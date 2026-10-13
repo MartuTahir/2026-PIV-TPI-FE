@@ -111,10 +111,11 @@
       "deadlineDate": "Deadline date",
       "deadlineTime": "Deadline time",
       "deadlineTimeHint": "Optional · defaults to 23:59",
-      "deadlineHint": "Required: the latest date and time to complete the challenge."
+      "deadlineHint": "Required: the latest date and time to complete the challenge.",
+      "deadlineDateHint": "Required: the last day to complete the challenge."
     },
     "validation": {
-      "deadlineRequired": "Enter the submission deadline date and time to save.",
+      "deadlineRequired": "Enter the challenge's submission deadline.",
       "deadlinePast": "Choose a deadline later than now.",
       "titleRequired": "Enter a challenge title.",
       "titleTooLong": "The title cannot exceed 100 characters.",
@@ -135,6 +136,7 @@
     },
     "saveSuccess": "Changes saved successfully.",
     "saveBlocked": "To save, set the deadline and fix the highlighted fields.",
+    "createBlocked": "To create the challenge, fill in the title and the deadline and fix the highlighted fields.",
     "publishSuccess": "Challenge published successfully.",
     "delete": {
       "title": "Delete challenge",
@@ -188,19 +190,28 @@
     },
     "summary": {
       "ariaLabel": "Evidence summary",
+      "eyebrow": "Attempt evidence",
+      "title": "Session evidence",
+      "attempt": "Attempt",
       "anchors": {
         "title": "Daily anchors",
         "empty": "This attempt does not have published daily anchors yet."
       },
       "sessions": {
         "title": "Sessions",
-        "empty": "This attempt does not have assessment sessions."
+        "empty": "This attempt does not have assessment sessions.",
+        "state": "State",
+        "started": "Started",
+        "ended": "Ended"
       },
       "chain": {
         "title": "Chain status"
       },
       "confidence": {
-        "title": "Confidence counts"
+        "title": "Confidence counts",
+        "empty": "There are no events to show yet.",
+        "barLabel": "Confidence distribution: {{ attested }} attested by the server, {{ corroborated }} corroborated, and {{ clientReported }} reported by the device.",
+        "hint": "Select one to filter the events."
       },
       "flags": {
         "title": "Flags"
@@ -234,6 +245,8 @@
         "description": "This attempt has no flags to review."
       },
       "viewEvidence": "View evidence for {{ label }}",
+      "goToEvent": "Go to event",
+      "goToSession": "Whole session",
       "labels": {
         "chainBreak": "The event chain does not close between two present events.",
         "unexplainedGap": "Part of the timeline has no recorded explanation.",
@@ -261,6 +274,15 @@
       }
     },
     "timeline": {
+      "title": "Timeline",
+      "overviewTitle": "Chronology",
+      "eventsTitle": "Events",
+      "overviewLabel": "Horizontal event chronology",
+      "overviewEmpty": "There are no events to place on the timeline yet.",
+      "sessionBand": "Session - {{ id }}",
+      "gapBreak": "Break",
+      "gapUnexplained": "Unexplained",
+      "gapUnexplainedShort": "Gap",
       "filters": {
         "type": "Type",
         "allTypes": "All",
@@ -295,6 +317,7 @@
       "titleAvailable": "View details",
       "titleErased": "This event's content was retired; you can view the notice",
       "titleUnavailable": "This event's content is not available",
+      "close": "Close",
       "action": "View details",
       "drawer": {
         "title": "Fact: {{ type }} · {{ timestamp }}",
@@ -532,6 +555,7 @@
     "create": "Create challenge",
     "marketplace": "Marketplace",
     "theoreticalBank": "Theoretical challenges",
+    "theoretical": "Theoretical",
     "loading": "Loading challenges…",
     "errorTitle": "Could not load challenges",
     "errorDescription": "The catalog could not be retrieved. Please try again shortly.",
@@ -5502,28 +5526,19 @@
     "backToRoadmap": "Back to roadmap",
     "notOpenTitle": "The attempt could not be opened",
     "notOpenBody": "Go back to the challenge and open it again.",
-    "lead": "Practical challenges are solved in the assessment app, which runs in Docker on your computer. From here you generate the command that opens it and see your session status and the deadline.",
     "statusTitle": "App status",
     "lastSignal": "Last signal received: {{ time }}",
-    "deadline": "Deadline: {{ date }} — time left:",
     "requestFailedTitle": "The code could not be requested",
     "requestAnother": "Request another code",
-    "generate": "Generate the command to open the app",
-    "submitHint": "To submit, use the \"Submit\" button in the assessment app.",
-    "commandTitle": "Open the app with Docker",
+    "generate": "Generate the command",
     "terminalLabel": "Terminal",
     "commandErrorTitle": "The command could not be built",
     "contactTeacher": "Ask your teacher.",
-    "pullIntro": "1. Download the app (it can take several minutes, only the first time):",
-    "runIntro": "Open the app with your code (the command expires along with the code):",
-    "runIntroNumbered": "2. Open the app with your code (the command expires along with the code):",
     "imageMissingTitle": "The app is not published yet",
     "imageMissingBody": "There is no assessment app image available yet. Use the code below once the app is installed, or ask your teacher.",
-    "codeTitle": "Your code",
     "codeExpiredTitle": "The code expired",
     "codeExpiredBody": "Request another code. If the app is already open, type it in its window.",
-    "codeValidity": "It works only once and expires in",
-    "codeValidityHint": ". If the app is already open, type it in \"Type the pairing code\".",
+    "codeValidity": "The code works only once and expires in",
     "troubleTitle": "If the terminal shows an error",
     "diagnosticsIntro": "To check that Docker and WSL are ready you can run:",
     "requirementsTitle": "Your computer's requirements",
@@ -5534,12 +5549,6 @@
     "requirementsNote": "Having a suitable computer is each student's responsibility.",
     "recordTitle": "What is recorded while you solve",
     "recordBody": "The app records the activity inside the assessment environment: files, terminal, Git versions and conversations with the AI tutor. It does not record the rest of your computer. Records are kept for five years and are seen by your course teachers. The app shows you the full text and asks you to accept it before you start.",
-    "steps": {
-      "pull": "Download the app with the first command (only the first time)",
-      "run": "Paste the second command in the same terminal and press Enter",
-      "consent": "In the app window, read and accept the consent",
-      "code": "If the code expired, request another one here and type it in the app"
-    },
     "shells": {
       "cmd": "Command Prompt (cmd)"
     },
@@ -5608,7 +5617,55 @@
         "symptom": "The app says the code is not valid",
         "remedy": "The code expires after 5 minutes and works only once. Request another code here and type it in the app's field: there is no need to run the command again."
       }
-    }
+    },
+    "eyebrow": "Practical challenge",
+    "briefChipsLabel": "Challenge details",
+    "difficultyChip": "Difficulty: {{ level }}",
+    "deadlineSummary": "Deadline: {{ date }} · {{ left }}",
+    "timeLeft": {
+      "remaining": "{{ amount }} left",
+      "lessThanMinute": "less than 1 min left",
+      "elapsed": "the deadline has passed",
+      "oneDay": "1 day",
+      "days": "{{ count }} days",
+      "hours": "{{ count }} h",
+      "minutes": "{{ count }} min"
+    },
+    "statementErrorTitle": "The statement could not be loaded",
+    "statementErrorBody": "You can still open the app. Reload the page to try again.",
+    "howTitle": "How it is solved",
+    "howBody": "Practical challenges are solved in the assessment app, which runs in Docker on your computer. From here you generate the command that opens it and see your session status.",
+    "emptyTitle": "Open the app to start",
+    "emptyBody": "We generate a command with a one-time code. You paste it in your terminal and the app opens with this attempt.",
+    "liveTitle": "Open the app",
+    "stepTitle": {
+      "pull": "Download the app",
+      "run": "Paste this command in the same terminal and press Enter",
+      "consent": "In the app window, read and accept the consent"
+    },
+    "stepPullNote": "(only the first time, it can take a few minutes)",
+    "stepState": {
+      "done": "Step done",
+      "active": "Current step",
+      "todo": "Pending step",
+      "blocked": "Step that needs attention"
+    },
+    "waitingForApp": "Waiting for the app to connect…",
+    "pairHint": "Is the app already open? Type this code in it:",
+    "connectedTitle": "Your app is connected",
+    "connectedBody": "Solve the challenge in the app window. To submit, use the “Submit” button in the app.",
+    "connectedReopen": "If you closed the window by mistake, request another code and open it again.",
+    "doneStep": {
+      "pull": "You downloaded the app",
+      "run": "You opened the app",
+      "consent": "You accepted the consent"
+    },
+    "closedTitle": "This attempt is closed",
+    "closedBody": "The app can no longer be opened for this attempt.",
+    "helpTitle": "Help",
+    "troubleSummary": "“docker is not recognized”, “Cannot connect to the Docker daemon”, “no display”, invalid code…",
+    "requirementsSummary": "Windows 10/11 · Docker Desktop with WSL 2 · 8 GB of memory · 15 GB free",
+    "recordSummary": "Files, terminal, Git and tutor chat · kept for 5 years · seen by your teachers"
   },
   "attemptWorkspace": {
     "invalidNoticeTitle": "Invalid opening notice",
@@ -6635,7 +6692,9 @@
       "milestone": "📍 «{{ name }}» is the milestone of the unit: it has no place on the map.",
       "noPlace": "📍 «{{ name }}» has no place on this map.",
       "thatNode": "That node"
-    }
+    },
+    "unitLockedTitle": "This unit is still locked",
+    "backToArchipelago": "Back to the archipelago"
   },
   "npcDialogue": {
     "talkWith": "Talk with {{ name }}",
@@ -6692,7 +6751,8 @@
       "node_unavailable": "This node is not available",
       "course_archived": "The course is archived",
       "not_enrolled": "You are not enrolled in this course",
-      "unknown": "Not available for now"
+      "unknown": "Not available for now",
+      "unit_prerequisite_pending": "You still have to complete an earlier unit"
     },
     "material": {
       "FILE": "File",
@@ -6833,8 +6893,6 @@
     "notFound": "Subject not found",
     "toList": "Back to the list",
     "untitled": "(untitled)",
-    "rulesForbidden": "You are not a teacher of this course: you cannot change its rules.",
-    "rulesFailed": "The rules could not be saved. Try again.",
     "newNode": "New node",
     "editNode": "Edit node",
     "unitInCourses": "Units are managed in Subjects: from here only their nodes are edited."
@@ -6904,8 +6962,6 @@
     "optional": "Optional",
     "material": "Material: {{ label }}",
     "xp": "{{ label }} · {{ xp }} XP",
-    "prereqOne": "🔗 {{ n }} prerequisite ({{ mode }})",
-    "prereqMany": "🔗 {{ n }} prerequisites ({{ mode }})",
     "link": "↗ link",
     "moveUp": "Move node up",
     "moveDown": "Move node down",
@@ -6931,7 +6987,9 @@
     "removePendingAria": "{{ name }} is not a node yet: there is nothing to remove",
     "noNodeYet": "Reading not set up",
     "newChallengeHeading": "New challenge",
-    "biome": "Unit biome"
+    "biome": "Unit biome",
+    "unitRules": "🔒 Unit rules",
+    "unitRulesAria": "Rules of the unit {{ name }}"
   },
   "islandCard": {
     "complete": "✅ Completed",
@@ -6943,7 +7001,9 @@
     "enterTitle": "Enter the challenges of this island [Enter]",
     "docking": "⛵ DOCKING AT THE PORT...",
     "hoverCta": "⛵ Click to sail and dock",
-    "towers": "{{ n }} {{ word }}"
+    "towers": "{{ n }} {{ word }}",
+    "locked": "🔒 Locked",
+    "lockedTitle": "Complete the required units to enter"
   },
   "worldsPage": {
     "back": "← My courses",
@@ -6970,6 +7030,11 @@
       "cemetery": "Cemetery",
       "pirate": "Pirate island",
       "meadow": "Meadow"
+    },
+    "unitLocked": {
+      "one": "To enter, complete the unit: {{ name }}",
+      "all": "To enter, complete the units: {{ names }}",
+      "any": "To enter, complete any of these units: {{ names }}"
     }
   },
   "roadmapStore": {
@@ -7015,73 +7080,52 @@
     "courseAdded": "Course created ✓",
     "courseAddFailed": "The course could not be created",
     "courseRemoved": "Course removed ✓",
-    "courseRemoveFailed": "The course could not be removed"
+    "courseRemoveFailed": "The course could not be removed",
+    "nodeAddedUnchained": "Node added, but it could not be made to require the previous one: set its rules.",
+    "unitRulesSaved": "Unit rules saved",
+    "unitRulesFailed": "The unit rules could not be saved"
   },
   "rulesWizard": {
-    "title": "🔗 Rules assistant",
-    "subtitle": "Mode and prerequisites of the node before saving",
+    "modeQuestion": "Do they all count or is one enough?",
+    "modeAll": "All the ticked ones",
+    "modeAny": "Any of the ticked ones",
+    "cancel": "Cancel",
+    "save": "✓ Save rules",
     "step": {
-      "node": "1. Node",
+      "prerequisites": "1. Prerequisites",
       "mode": "2. Mode",
-      "prerequisites": "3. Prerequisites",
-      "review": "4. Review"
+      "modeSkipped": "2. Mode (not needed)",
+      "review": "3. Review"
     },
-    "mode": {
-      "AND": "All",
-      "OR": "Any"
+    "next": "Next →",
+    "back": "← Back",
+    "close": "Close",
+    "reviewTitle": "Check before saving",
+    "reviewRule": "Rule",
+    "node": {
+      "titleFor": "🔗 Rules of «{{ name }}»",
+      "subtitle": "Which nodes of this unit the student has to complete before entering this one.",
+      "question": "Which nodes of the unit have to be completed before?",
+      "firstTitle": "It is the first node of its unit",
+      "firstBody": "It has no nodes before it in its unit: it opens as soon as the student can enter the unit.",
+      "reviewSubject": "Node",
+      "open": "Open on entering the unit",
+      "requiresOne": "Requires: {{ name }}",
+      "requiresAll": "Requires: {{ names }} (all)",
+      "requiresAny": "Requires: {{ names }} (any)"
     },
-    "modeDesc": {
-      "AND": "Students must pass all the prerequisites.",
-      "OR": "Passing any one of the prerequisites is enough."
-    },
-    "nodeQuestion": "Which node requires the prerequisites?",
-    "noNodesTitle": "No nodes",
-    "noNodesBody": "First create a node in the builder; the assistant will list it here.",
-    "node": "Node",
-    "nodePlaceholder": "Pick the node…",
-    "nextMode": "Next: mode →",
-    "modeQuestion": "How are they combined?",
-    "modeLabel": "Mode",
-    "warnTitle": "Heads up",
-    "warnBody": "With a single prerequisite, «Any» works the same as «All».",
-    "backNode": "← Node",
-    "nextPrereq": "Next: prerequisites →",
-    "prereqQuestion": "What has to be passed first?",
-    "closesCycle": "⛔ It closes a cycle with «{{ name }}».",
-    "noCandidatesTitle": "No candidates",
-    "noCandidatesBody": "There are no other nodes in the course to ask for as a prerequisite.",
-    "firstNodeTitle": "First way in",
-    "firstNodeBody": "It is the first node of the roadmap: asking for prerequisites leaves students with no way in.",
-    "otherUnitTitle": "Depends on another unit",
-    "otherUnitBody": "A node of the first unit that depends on another unit makes the start harder.",
-    "backMode": "← Mode",
-    "nextReview": "Next: review →",
-    "reviewTitle": "Review before saving",
-    "reviewNode": "Node",
-    "reviewMode": "Mode",
-    "reviewPrereq": "Prerequisites",
-    "none": "None: it stays open to everyone.",
-    "backPrereq": "← Prerequisites",
-    "save": "✓ Save rules"
-  },
-  "unlockRules": {
-    "title": "🔓 Unlock rules",
-    "hint": "Choose which nodes the student has to pass before being able to enter this one.",
-    "howMany": "How many prerequisites are needed?",
-    "allName": "All",
-    "allDesc": "(AND): they have to pass all the marked nodes.",
-    "anyName": "Any",
-    "anyDesc": "(OR): passing one of the marked nodes is enough.",
-    "prerequisites": "Prerequisites",
-    "closesCycle": "(not possible: it would close a cycle)",
-    "noOthers": "There are no other nodes in this course.",
-    "none": "ℹ️ No prerequisites: the node is available with no conditions.",
-    "saving": "Saving…",
-    "save": "Save rules",
-    "discard": "Discard changes",
-    "firstNode": "It is the first node of the roadmap: it normally has no prerequisites, because it is where the student starts.",
-    "firstUnit": "The first unit should not depend on other units: it is where the student starts.",
-    "single": "With a single prerequisite, \"All\" and \"Any\" work the same."
+    "unit": {
+      "titleFor": "🔒 Rules of the unit «{{ name }}»",
+      "subtitle": "Which units the student has to complete (all their mandatory nodes) before entering this one.",
+      "question": "Which units have to be completed before?",
+      "firstTitle": "It is the first unit",
+      "firstBody": "There are no units before it: it is open from the start of the course.",
+      "reviewSubject": "Unit",
+      "open": "Unit open from the start",
+      "requiresOne": "Opens on completing: {{ name }}",
+      "requiresAll": "Opens on completing: {{ names }} (all)",
+      "requiresAny": "Opens on completing: {{ names }} (any)"
+    }
   },
   "inventoryRm": {
     "status": {
@@ -7170,7 +7214,8 @@
     "group_restricted": "Your group cannot enter this challenge yet",
     "unknown": "Not available for now",
     "openFailed": "⚠️ The attempt could not be opened. Try again.",
-    "blocked": "🔒 {{ reason }}"
+    "blocked": "🔒 {{ reason }}",
+    "unit_prerequisite_pending": "You still have to complete an earlier unit"
   },
   "avatarEditor": {
     "toMap": "To the map",
@@ -7532,13 +7577,15 @@
     "columnCreated": "Created"
   },
   "myQuizzes": {
-    "title": "My quizzes",
-    "searching": "Looking for your quizzes...",
-    "loadFailedTitle": "We could not load your quizzes",
+    "title": "My theoretical challenges",
+    "searching": "Looking for your theoretical challenges...",
+    "loadFailedTitle": "We could not load your theoretical challenges",
     "loadFailedBody": "The theoretical challenges service did not respond. Try again in a few seconds.",
     "retry": "Retry",
-    "emptyTitle": "You have not built any quiz yet",
-    "emptyDescription": "Choose questions from your bank and build your first quiz."
+    "emptyTitle": "You have no theoretical challenges yet",
+    "emptyDescription": "Create a theoretical challenge from the catalog to see it here.",
+    "open": "Open",
+    "openNamed": "Open {{ title }}"
   },
   "presentationMode": {
     "legend": "Play mode",
@@ -7584,10 +7631,11 @@
   },
   "theoryNav": {
     "aria": "Theoretical challenges",
-    "quizzes": "My quizzes",
+    "quizzes": "My theoretical challenges",
     "bank": "Question bank",
     "generate": "Generate with AI",
-    "corrections": "Pending grading"
+    "corrections": "Pending grading",
+    "back": "Challenge catalog"
   },
   "desktopOnly": {
     "title": "A computer is required",

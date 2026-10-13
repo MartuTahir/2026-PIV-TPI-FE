@@ -4,6 +4,12 @@
       {{ 'hexWorld.backToClasses' | t }}
     </generic-button>
   </generic-empty-state>
+} @else if (unitRulesLock(); as lockText) {
+  <generic-empty-state [title]="'hexWorld.unitLockedTitle' | t" [description]="'🔒 ' + lockText">
+    <generic-button action variant="cyan" size="sm" [routerLink]="['/roadmap/play', aid()]">
+      {{ 'hexWorld.backToArchipelago' | t }}
+    </generic-button>
+  </generic-empty-state>
 } @else {
   <div
     class="hex rm-dark"

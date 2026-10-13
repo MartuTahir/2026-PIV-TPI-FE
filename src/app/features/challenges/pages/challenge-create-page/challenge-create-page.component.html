@@ -90,7 +90,10 @@
           <generic-input
             type="date"
             [label]="'challengeForm.fields.deadlineDate' | t"
+            [hint]="'challengeForm.fields.deadlineDateHint' | t"
+            [required]="true"
             [(value)]="deadlineDate"
+            [error]="deadlineError()"
             [disabled]="submitting()"
           />
           <generic-input
@@ -152,10 +155,13 @@
     }
   </form>
   <footer class="page-actions">
+    @if (showCreateBlocked()) {
+      <p class="create-blocked" role="status">{{ 'challengeForm.createBlocked' | t }}</p>
+    }
     <generic-button variant="ghost" [disabled]="submitting()" (click)="onCancel()">
       {{ 'challengeForm.cancel' | t }}
     </generic-button>
-    <generic-button variant="primary" [disabled]="submitting()" (click)="onSubmit()">
+    <generic-button variant="primary" [disabled]="!canCreate()" (click)="onSubmit()">
       {{ (submitting() ? 'challengeForm.creating' : 'teacherCatalog.create') | t }}
     </generic-button>
   </footer>

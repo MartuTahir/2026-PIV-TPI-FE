@@ -8,6 +8,13 @@ import { formatDate } from '@angular/common';
 export const EVIDENCE_TIMESTAMP_FORMAT = 'medium';
 
 /**
+ * Display format of the chart ticks: time only, without seconds. The full
+ * `medium` instant is far too wide for a tick label and the labels overlapped
+ * each other on the axis.
+ */
+export const EVIDENCE_TICK_FORMAT = 'shortTime';
+
+/**
  * Formats one backend instant for display with the active language locale.
  * @param value ISO-8601 instant, or null/blank when the wire carried none
  * @param locale locale of the active language (`I18nPort.locale`)
@@ -15,4 +22,14 @@ export const EVIDENCE_TIMESTAMP_FORMAT = 'medium';
  */
 export function formatEvidenceTimestamp(value: string | null | undefined, locale: string): string {
   return value ? formatDate(value, EVIDENCE_TIMESTAMP_FORMAT, locale) : '?';
+}
+
+/**
+ * Formats one backend instant as a short time, for the chart ticks.
+ * @param value ISO-8601 instant
+ * @param locale locale of the active language (`I18nPort.locale`)
+ * @returns the formatted time
+ */
+export function formatEvidenceTick(value: string, locale: string): string {
+  return formatDate(value, EVIDENCE_TICK_FORMAT, locale);
 }
