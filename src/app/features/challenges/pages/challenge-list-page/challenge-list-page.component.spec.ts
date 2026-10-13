@@ -7,6 +7,7 @@ import { Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 
@@ -48,6 +49,8 @@ describe('ChallengeListPageComponent', () => {
   const withdraw = vi.fn<(id: string) => Observable<void>>();
   const updateChallenge =
     vi.fn<(id: string, payload: UpdateChallengeRequest) => Observable<unknown>>();
+  const updateChallengeStatus =
+    vi.fn<(id: string, status: Challenge['status']) => Observable<Challenge>>();
   const navigate = vi.fn<(commands: unknown[], extras?: unknown) => Promise<boolean>>(() =>
     Promise.resolve(true),
   );
@@ -64,6 +67,7 @@ describe('ChallengeListPageComponent', () => {
     publish.mockReset();
     withdraw.mockReset();
     updateChallenge.mockReset();
+    updateChallengeStatus.mockReset();
     value.set(undefined);
     error.set(undefined);
     versionsValue.set(undefined);
@@ -75,6 +79,7 @@ describe('ChallengeListPageComponent', () => {
           provide: ChallengesService,
           useValue: {
             updateChallenge,
+            updateChallengeStatus,
             getChallengesResource: (
               filters: () => ChallengeQueryFilters,
             ): {
@@ -105,6 +110,7 @@ describe('ChallengeListPageComponent', () => {
           },
         },
         provideSpanishI18n(),
+        { provide: AuthService, useValue: { currentUser: signal({ id: 'professor-1' }) } },
         { provide: Router, useValue: { navigate } },
         {
           provide: TokenStoreService,
@@ -374,6 +380,64 @@ describe('ChallengeListPageComponent', () => {
     value.set({ content: [createdChallenge], page: 0, size: 10, totalElements: 1, totalPages: 1 });
 
     expect(page.currentChallenges()).toEqual([createdChallenge]);
+  });
+
+  describe('publishing from the catalog', () => {
+    beforeEach(() => {
+      value.set({
+        content: [createdChallenge],
+        page: 0,
+        size: 5,
+        totalElements: 1,
+        totalPages: 1,
+      });
+    });
+
+    it('publishes the draft in Motor, updates its row and stays on the catalog', () => {
+      updateChallengeStatus.mockReturnValue(of({ ...createdChallenge, status: 'PUBLISHED' }));
+
+      page.publishChallenge(createdChallenge);
+
+      expect(updateChallengeStatus).toHaveBeenCalledWith('challenge-1', 'PUBLISHED');
+      expect(value()?.content[0].status).toBe('PUBLISHED');
+      expect(page.publishFeedback()?.tone).toBe('success');
+      expect(reload).toHaveBeenCalledTimes(1);
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('blocks a repeated publish while the first request is pending', () => {
+      const pending = new Subject<Challenge>();
+      updateChallengeStatus.mockReturnValue(pending);
+
+      page.publishChallenge(createdChallenge);
+      page.publishChallenge(createdChallenge);
+
+      expect(updateChallengeStatus).toHaveBeenCalledTimes(1);
+      expect(page.publishingChallengeId()).toBe('challenge-1');
+      pending.next({ ...createdChallenge, status: 'PUBLISHED' });
+      pending.complete();
+      expect(page.publishingChallengeId()).toBeNull();
+    });
+
+    it('keeps the draft and explains a rejected publication', () => {
+      updateChallengeStatus.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 409 })),
+      );
+
+      page.publishChallenge(createdChallenge);
+
+      expect(value()?.content[0].status).toBe('DRAFT');
+      expect(page.publishFeedback()?.tone).toBe('danger');
+      expect(page.publishingChallengeId()).toBeNull();
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('ignores publication of a non-draft or a challenge owned by another author', () => {
+      page.publishChallenge({ ...createdChallenge, status: 'PUBLISHED' });
+      page.publishChallenge({ ...createdChallenge, authorId: 'other-professor' });
+
+      expect(updateChallengeStatus).not.toHaveBeenCalled();
+    });
   });
 
   describe('marketplace sharing', () => {

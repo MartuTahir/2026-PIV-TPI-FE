@@ -68,6 +68,14 @@
         {{ feedback.key | t: { title: feedback.title } }}
       </generic-callout>
     }
+    @if (publishFeedback(); as feedback) {
+      <generic-callout
+        [tone]="feedback.tone"
+        [attr.role]="feedback.tone === 'danger' ? 'alert' : 'status'"
+      >
+        {{ feedback.message }}
+      </generic-callout>
+    }
   </div>
 
   <p class="visually-hidden" aria-live="polite">
@@ -130,7 +138,7 @@
               (selectChallenge)="openDrawerDetails($event)"
               (openHistory)="openDrawerHistory($event)"
               (edit)="openPanelEdit($event)"
-              (publish)="openPublish($event)"
+              (publish)="publishChallenge($event)"
               (remove)="openDelete($event)"
               (content)="openContent($event)"
               (share)="onShare($event)"
@@ -156,7 +164,7 @@
                 (save)="saveFromPanel($event)"
                 (closed)="closeDrawer()"
                 (retryVersions)="versionsResource.reload()"
-                (publish)="openPublish($event)"
+                (publish)="publishChallenge($event)"
                 (content)="openContent($event)"
                 (openFull)="openDetail($event)"
                 (remove)="openDelete($event)"

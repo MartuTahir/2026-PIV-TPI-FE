@@ -37,6 +37,7 @@ import { ChallengeMarketplaceService } from '../../data-access/challenge-marketp
 import { Challenge, UpdateChallengeRequest } from '../../types/challenge-response';
 import { challengeErrorMessage } from '../../data-access/challenge-error-message';
 import { ChallengeFilters, DEFAULT_CHALLENGE_FILTERS } from '../../types/challenge-filters';
+import { canManageChallenge } from '../../utils/challenge-authoring.util';
 import { TeacherCatalogTableComponent } from '../../ui/teacher-catalog-table/teacher-catalog-table.component';
 import { ChallengeSidePanelComponent } from '../../ui/challenge-side-panel/challenge-side-panel.component';
 import { ChallengeDeleteModalComponent } from '../../components/challenge-delete-modal/challenge-delete-modal.component';
@@ -111,6 +112,8 @@ export class ChallengeListPageComponent {
 
   readonly selectedDeleteChallenge = signal<Challenge | null>(null);
   readonly isDeleteModalOpen = signal(false);
+  readonly publishingChallengeId = signal<string | null>(null);
+  readonly publishFeedback = signal<{ tone: 'success' | 'danger'; message: string } | null>(null);
 
   private readonly serverFilters = computed(
     () => {
@@ -345,9 +348,45 @@ export class ChallengeListPageComponent {
     this.setPanelEditing(true);
   }
 
-  /** Publishing lives in its own panel of the edition page. */
-  openPublish(challenge: Challenge): void {
-    void this.router.navigate(['/challenges', challenge.id], { queryParams: { tab: 'publish' } });
+  /** Publishes a draft from the catalog using the same Motor transition as the detail page. */
+  publishChallenge(challenge: Challenge): void {
+    if (
+      this.publishingChallengeId() ||
+      challenge.status !== 'DRAFT' ||
+      !canManageChallenge(challenge, this.currentUserId(), this.isAdmin())
+    ) {
+      return;
+    }
+
+    this.publishingChallengeId.set(challenge.id);
+    this.publishFeedback.set(null);
+    this.service.updateChallengeStatus(challenge.id, 'PUBLISHED').subscribe({
+      next: published => {
+        this.itemsResource.value.update(page =>
+          page
+            ? {
+                ...page,
+                content: page.content.map(item =>
+                  item.id === challenge.id ? { ...item, status: published.status } : item,
+                ),
+              }
+            : page,
+        );
+        this.publishFeedback.set({
+          tone: 'success',
+          message: this.i18n.t('teacherCatalog.publication.success', { title: challenge.title }),
+        });
+        this.publishingChallengeId.set(null);
+        this.itemsResource.reload();
+      },
+      error: (failure: unknown) => {
+        this.publishFeedback.set({
+          tone: 'danger',
+          message: challengeErrorMessage(failure, this.i18n.t('challengeForm.errors.publish')),
+        });
+        this.publishingChallengeId.set(null);
+      },
+    });
   }
 
   openDetail(challenge: Challenge): void {

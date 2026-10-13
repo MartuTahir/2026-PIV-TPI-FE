@@ -449,6 +449,9 @@
     "materialReference": "Referencia del material",
     "publish": "Publicar",
     "publishNamed": "Publicar {{ title }}",
+    "publication": {
+      "success": "«{{ title }}» se publicó correctamente."
+    },
     "edit": "Editar",
     "editNamed": "Editar {{ title }}",
     "history": "Historial",
