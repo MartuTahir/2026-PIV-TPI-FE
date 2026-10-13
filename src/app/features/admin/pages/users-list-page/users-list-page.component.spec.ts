@@ -384,6 +384,49 @@ describe('UsersListPageComponent', () => {
       // THEN: no stale navigation happens
       expect(routerNavigateSpy).not.toHaveBeenCalled();
     });
+
+    it('matches full names without looking at the case', async () => {
+      await load(buildUsers(25));
+
+      // WHEN: the ADMIN types a name in a different case
+      type('nombre2');
+
+      // THEN: the lower-cased filter still finds every "Nombre2*" row
+      expect(rows().length).toBeGreaterThanOrEqual(3);
+      expect(firstCells().some(text => text.includes('Nombre2'))).toBe(true);
+    });
+
+    it('trims surrounding spaces before filtering', async () => {
+      await load(buildUsers(25));
+
+      // WHEN: the ADMIN searches with accidental leading/trailing spaces
+      type('  Nombre2  ');
+
+      // THEN: the spaces are padding, the query still matches
+      expect(rows().length).toBeGreaterThanOrEqual(3);
+    });
+
+    it('finds users by their whole email address', async () => {
+      await load(buildUsers(25));
+
+      // WHEN: the ADMIN searches for an exact email
+      type('user3@example.com');
+
+      // THEN: exactly one row remains and it is that account
+      expect(rows().length).toBe(1);
+      expect(rows()[0].textContent).toContain('user3@example.com');
+    });
+
+    it('returns no rows when nothing matches, keeping the URL untouched', async () => {
+      await load(buildUsers(25));
+
+      // WHEN: a query without matches is typed
+      type('zzz-no-existe');
+
+      // THEN: the table is empty and the debounce has not fired yet
+      expect(rows().length).toBe(0);
+      expect(routerNavigateSpy).not.toHaveBeenCalled();
+    });
   });
 });
 
