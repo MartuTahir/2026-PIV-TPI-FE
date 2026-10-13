@@ -1,10 +1,16 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { vi } from 'vitest';
+
 import {
-  COURSE_NOT_PICKED_MESSAGE,
+  COURSE_APPLY_DELAY_MS,
   COURSE_REQUIRED_MESSAGE,
+  COURSE_TYPED_HINT,
   TeacherPanelCourseFormComponent,
 } from './course-form.component';
+
+const COURSE_UUID = '3f2b8c1e-5d4a-4b7e-9c10-2a6d8e4f1b73';
+const OTHER_UUID = '9a1c7e52-0b3d-4f68-8e2a-5c4d7b1f3a90';
 
 describe('TeacherPanelCourseFormComponent', () => {
   let fixture: ComponentFixture<TeacherPanelCourseFormComponent>;
@@ -20,13 +26,31 @@ describe('TeacherPanelCourseFormComponent', () => {
     fixture.detectChanges();
   });
 
+  /** What Enter does in the typed field: a native submit of the form. */
   const submit = (): void => fixture.componentInstance.submit(new Event('submit'));
 
+  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+  const field = (): HTMLInputElement => {
+    const input = host().querySelector<HTMLInputElement>('generic-input input');
+    if (!input) {
+      throw new Error('The kit input was not rendered');
+    }
+    return input;
+  };
+
+  /** Types into the real input of the kit, as the user does. */
+  function type(value: string): void {
+    field().value = value;
+    field().dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  }
+
   it('submit_courseTyped_emitsTheTrimmedCourse', () => {
-    // GIVEN
+    // GIVEN a course typed with spaces around it
     fixture.componentInstance.draft.set('  CURS-1  ');
 
-    // WHEN
+    // WHEN Enter sends the form
     submit();
 
     // THEN
@@ -35,10 +59,10 @@ describe('TeacherPanelCourseFormComponent', () => {
   });
 
   it('submit_blankCourse_asksForOneAndEmitsNothing', () => {
-    // GIVEN
+    // GIVEN a field with only spaces
     fixture.componentInstance.draft.set('   ');
 
-    // WHEN
+    // WHEN Enter sends the form
     submit();
 
     // THEN
@@ -47,11 +71,11 @@ describe('TeacherPanelCourseFormComponent', () => {
   });
 
   it('submit_afterAnError_clearsTheErrorOnceACourseIsTyped', () => {
-    // GIVEN
+    // GIVEN an empty field that was sent, and then a course typed
     submit();
     fixture.componentInstance.draft.set('CURS-2');
 
-    // WHEN
+    // WHEN Enter sends it again
     submit();
 
     // THEN
@@ -60,18 +84,19 @@ describe('TeacherPanelCourseFormComponent', () => {
   });
 
   it('submit_anyCase_preventsTheNativeFormSubmission', () => {
-    // GIVEN
+    // GIVEN a native submit event that can be cancelled
     const event = new Event('submit', { cancelable: true });
 
-    // WHEN
+    // WHEN the form handles it
     fixture.componentInstance.submit(event);
 
-    // THEN: the browser must not reload the page
+    // THEN the browser must not reload the page
     expect(event.defaultPrevented).toBe(true);
   });
 
   it('courseId_input_prefillsTheField', () => {
-    // GIVEN / WHEN
+    // GIVEN the course on screen comes from the route
+    // WHEN the input arrives
     fixture.componentRef.setInput('courseId', 'CURS-7');
     fixture.detectChanges();
 
@@ -80,11 +105,11 @@ describe('TeacherPanelCourseFormComponent', () => {
   });
 
   it('courseId_inputChanges_followsTheNewCourse', () => {
-    // GIVEN
+    // GIVEN a course on screen
     fixture.componentRef.setInput('courseId', 'CURS-7');
     fixture.detectChanges();
 
-    // WHEN
+    // WHEN the route moves to another one
     fixture.componentRef.setInput('courseId', 'CURS-8');
     fixture.detectChanges();
 
@@ -92,45 +117,141 @@ describe('TeacherPanelCourseFormComponent', () => {
     expect(fixture.componentInstance.draft()).toBe('CURS-8');
   });
 
-  it('form_buttonClicked_submitsThroughTheRealDom', () => {
-    // GIVEN: the course typed in the real input of the kit
-    const element = fixture.nativeElement as HTMLElement;
-    const input = element.querySelector<HTMLInputElement>('generic-input input');
-    if (!input) {
-      throw new Error('The kit input was not rendered');
-    }
-    input.value = 'CURS-DOM';
-    input.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-
-    // WHEN: the submit button is clicked
-    element.querySelector<HTMLButtonElement>('generic-button button')?.click();
-
-    // THEN
-    expect(selected).toEqual(['CURS-DOM']);
-  });
-
   it('form_enterPressedInTheField_submitsTheForm', () => {
-    // GIVEN
-    const element = fixture.nativeElement as HTMLElement;
+    // GIVEN a course typed in the field
     fixture.componentInstance.draft.set('CURS-ENTER');
     fixture.detectChanges();
 
-    // WHEN: a native form submit is what Enter triggers
-    element.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+    // WHEN a native form submit is what Enter triggers
+    host()
+      .querySelector('form')
+      ?.dispatchEvent(new Event('submit', { cancelable: true }));
 
     // THEN
     expect(selected).toEqual(['CURS-ENTER']);
   });
 
   it('courses_none_offersOnlyTheTypedFieldAndNoWayToAList', () => {
-    // GIVEN / WHEN: no courses input
-    const element = fixture.nativeElement as HTMLElement;
-
-    // THEN
+    // GIVEN the form without a list of courses
+    // WHEN it is rendered
+    // THEN there is only the typed field and no way to switch to a list
     expect(fixture.componentInstance.mode()).toBe('typed');
-    expect(element.querySelector('generic-select')).toBeNull();
-    expect(element.querySelector('.mode-switch')).toBeNull();
+    expect(host().querySelector('generic-select')).toBeNull();
+    expect(host().querySelector('.mode-switch')).toBeNull();
+  });
+
+  describe('a typed identifier opens its panel by itself', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('typing_aCompleteIdentifier_opensItOnceTheTypingPauses', () => {
+      // GIVEN a complete identifier typed in the field
+      type(COURSE_UUID);
+
+      // WHEN the pause is shorter, and then complete
+      vi.advanceTimersByTime(COURSE_APPLY_DELAY_MS - 1);
+      const beforeThePause = [...selected];
+      vi.advanceTimersByTime(1);
+
+      // THEN it waits for the pause and then asks for the course once
+      expect(beforeThePause).toEqual([]);
+      expect(selected).toEqual([COURSE_UUID]);
+    });
+
+    it('typing_moreBeforeThePause_startsTheWaitAgain', () => {
+      // GIVEN a complete identifier that is replaced before the pause ends
+      type(COURSE_UUID);
+      vi.advanceTimersByTime(COURSE_APPLY_DELAY_MS - 200);
+      type(OTHER_UUID);
+
+      // WHEN the time of the first one would have passed
+      vi.advanceTimersByTime(COURSE_APPLY_DELAY_MS - 200);
+      const afterTheFirst = [...selected];
+      vi.advanceTimersByTime(200);
+
+      // THEN only the last identifier is asked for, once
+      expect(afterTheFirst).toEqual([]);
+      expect(selected).toEqual([OTHER_UUID]);
+    });
+
+    it('typing_aHalfWrittenIdentifier_asksForNothing', () => {
+      // GIVEN an identifier that is still being typed
+      type(COURSE_UUID.slice(0, 20));
+
+      // WHEN a long time passes
+      vi.advanceTimersByTime(COURSE_APPLY_DELAY_MS * 10);
+
+      // THEN no panel is asked for: it would answer 404
+      expect(selected).toEqual([]);
+    });
+
+    it('typing_somethingThatIsNotAnIdentifier_waitsForEnter', () => {
+      // GIVEN text that does not look like a course identifier
+      type('CURS-1');
+
+      // WHEN a long time passes
+      vi.advanceTimersByTime(COURSE_APPLY_DELAY_MS * 10);
+      const afterTheWait = [...selected];
+      submit();
+
+      // THEN only Enter asks for it
+      expect(afterTheWait).toEqual([]);
+      expect(selected).toEqual(['CURS-1']);
+    });
+
+    it('typing_theCourseAlreadyOnScreen_asksForNothing', () => {
+      // GIVEN the panel of that course is already open
+      fixture.componentRef.setInput('courseId', COURSE_UUID);
+      fixture.detectChanges();
+
+      // WHEN the pause passes with its identifier in the field
+      vi.advanceTimersByTime(COURSE_APPLY_DELAY_MS * 10);
+
+      // THEN it is not asked for again
+      expect(fixture.componentInstance.draft()).toBe(COURSE_UUID);
+      expect(selected).toEqual([]);
+    });
+
+    it('typing_thenClearingTheField_asksForNothing', () => {
+      // GIVEN a complete identifier that is erased before the pause ends
+      type(COURSE_UUID);
+      type('');
+
+      // WHEN a long time passes
+      vi.advanceTimersByTime(COURSE_APPLY_DELAY_MS * 10);
+
+      // THEN
+      expect(selected).toEqual([]);
+    });
+
+    it('enter_beforeThePause_sendsTheCourseOnlyOnce', () => {
+      // GIVEN a complete identifier that Enter sends before the pause ends
+      type(COURSE_UUID);
+      submit();
+
+      // WHEN the pause passes
+      vi.advanceTimersByTime(COURSE_APPLY_DELAY_MS * 10);
+
+      // THEN the pause does not send it a second time
+      expect(selected).toEqual([COURSE_UUID]);
+    });
+
+    it('destroy_beforeThePause_asksForNothing', () => {
+      // GIVEN a complete identifier typed and the form closed before the pause ends
+      type(COURSE_UUID);
+      fixture.destroy();
+
+      // WHEN the pause passes
+      vi.advanceTimersByTime(COURSE_APPLY_DELAY_MS * 10);
+
+      // THEN a form that is gone does not open a panel
+      expect(selected).toEqual([]);
+    });
   });
 
   describe('with a list of courses', () => {
@@ -144,59 +265,62 @@ describe('TeacherPanelCourseFormComponent', () => {
       fixture.detectChanges();
     });
 
-    const element = (): HTMLElement => fixture.nativeElement as HTMLElement;
-
-    it('courses_given_offersThemInTheKitSelect', () => {
-      // GIVEN / WHEN: the courses of beforeEach
-
-      // THEN
-      const labels = Array.from(element().querySelectorAll('generic-select option'))
-        .filter(option => (option as HTMLOptionElement).value !== '')
-        .map(option => option.textContent?.trim());
-      expect(fixture.componentInstance.mode()).toBe('list');
-      expect(labels).toEqual(['Programación IV · En curso', 'Programación III · Finalizado']);
-      expect(element().querySelector('generic-input')).toBeNull();
-    });
-
-    it('submit_coursePicked_emitsItsId', () => {
-      // GIVEN
-      fixture.componentInstance.picked.set('CURS-2');
-
-      // WHEN
-      submit();
-
-      // THEN
-      expect(selected).toEqual(['CURS-2']);
-    });
-
-    it('submit_nothingPicked_asksToPickOneAndEmitsNothing', () => {
-      // GIVEN / WHEN
-      submit();
-
-      // THEN
-      expect(selected).toEqual([]);
-      expect(fixture.componentInstance.error()).toBe(COURSE_NOT_PICKED_MESSAGE);
-    });
-
-    it('form_optionChosenInTheRealSelect_submitsIt', () => {
-      // GIVEN
-      const select = element().querySelector<HTMLSelectElement>('generic-select select');
+    const choose = (value: string): void => {
+      const select = host().querySelector<HTMLSelectElement>('generic-select select');
       if (!select) {
         throw new Error('The kit select was not rendered');
       }
-      select.value = 'CURS-1';
+      select.value = value;
       select.dispatchEvent(new Event('change'));
       fixture.detectChanges();
+    };
 
-      // WHEN
-      element().querySelector<HTMLButtonElement>('button[type="submit"]')?.click();
+    it('courses_given_offersThemInTheKitSelect', () => {
+      // GIVEN the courses of beforeEach
+      // WHEN the form renders them
+      const labels = Array.from(host().querySelectorAll('generic-select option'))
+        .filter(option => (option as HTMLOptionElement).value !== '')
+        .map(option => option.textContent?.trim());
 
       // THEN
+      expect(fixture.componentInstance.mode()).toBe('list');
+      expect(labels).toEqual(['Programación IV · En curso', 'Programación III · Finalizado']);
+      expect(host().querySelector('generic-input')).toBeNull();
+    });
+
+    it('select_courseChosen_opensItAtOnceWithNoButtonToConfirm', () => {
+      // GIVEN the list of courses
+      // WHEN the user chooses one in the real select
+      choose('CURS-1');
+
+      // THEN the course is asked for right away
       expect(selected).toEqual(['CURS-1']);
+      expect(host().querySelector('button[type="submit"]')).toBeNull();
+    });
+
+    it('select_courseChosen_isTheOneThePanelShows', () => {
+      // GIVEN the list of courses
+      // WHEN the user chooses the second one
+      choose('CURS-2');
+
+      // THEN the select keeps it picked
+      expect(fixture.componentInstance.picked()).toBe('CURS-2');
+    });
+
+    it('select_theRouteMovesToACourseOfTheList_asksForNothing', () => {
+      // GIVEN the list of courses
+      // WHEN the route, not the user, brings the form to one of them
+      fixture.componentRef.setInput('courseId', 'CURS-2');
+      fixture.detectChanges();
+
+      // THEN the select shows it and nothing is sent again
+      expect(fixture.componentInstance.picked()).toBe('CURS-2');
+      expect(selected).toEqual([]);
     });
 
     it('courseId_inTheList_isPickedInTheSelect', () => {
-      // GIVEN / WHEN
+      // GIVEN the list of courses
+      // WHEN the course on screen is one of them
       fixture.componentRef.setInput('courseId', 'CURS-2');
       fixture.detectChanges();
 
@@ -206,7 +330,8 @@ describe('TeacherPanelCourseFormComponent', () => {
     });
 
     it('courseId_notInTheList_showsItInTheTypedField', () => {
-      // GIVEN / WHEN: an ADMIN looking at a course that is not theirs
+      // GIVEN the list of courses
+      // WHEN an ADMIN looks at a course that is not theirs
       fixture.componentRef.setInput('courseId', 'OTHER-9');
       fixture.detectChanges();
 
@@ -216,44 +341,46 @@ describe('TeacherPanelCourseFormComponent', () => {
     });
 
     it('switchMode_fromTheList_typesAnIdentifierAndSubmitsIt', () => {
-      // GIVEN
-      element().querySelector<HTMLButtonElement>('.mode-switch button')?.click();
+      // GIVEN the user moves from the list to the typed field and writes an identifier
+      host().querySelector<HTMLButtonElement>('.mode-switch button')?.click();
       fixture.detectChanges();
       fixture.componentInstance.draft.set(' OTHER-9 ');
 
-      // WHEN
+      // WHEN Enter sends it
       submit();
 
       // THEN
-      expect(element().querySelector('generic-input')).not.toBeNull();
+      expect(host().querySelector('generic-input')).not.toBeNull();
       expect(selected).toEqual(['OTHER-9']);
     });
 
     it('switchMode_anyWay_clearsTheErrorAndCanGoBackToTheList', () => {
-      // GIVEN
-      submit();
+      // GIVEN the typed field sent empty, which shows its message
       fixture.componentInstance.switchMode();
+      fixture.componentInstance.draft.set('');
+      submit();
+      expect(fixture.componentInstance.error()).toBe(COURSE_REQUIRED_MESSAGE);
 
-      // WHEN
+      // WHEN the user goes back to the list
       fixture.componentInstance.switchMode();
       fixture.detectChanges();
 
-      // THEN
+      // THEN the message is gone and the way back to the typed field is offered again
       expect(fixture.componentInstance.error()).toBe('');
       expect(fixture.componentInstance.mode()).toBe('list');
-      expect(element().querySelector('.mode-switch')?.textContent).toContain(
+      expect(host().querySelector('.mode-switch')?.textContent).toContain(
         'Escribir el identificador',
       );
     });
 
     it('switchButton_isNotASubmit_soItNeverEmits', () => {
-      // GIVEN
-      const button = element().querySelector<HTMLButtonElement>('.mode-switch button');
+      // GIVEN the button that moves between the list and the typed field
+      const button = host().querySelector<HTMLButtonElement>('.mode-switch button');
 
-      // WHEN
+      // WHEN it is clicked
       button?.click();
 
-      // THEN
+      // THEN it only switches the way to give the course
       expect(button?.getAttribute('type')).toBe('button');
       expect(selected).toEqual([]);
     });
@@ -262,72 +389,80 @@ describe('TeacherPanelCourseFormComponent', () => {
   // --- What the user sees in the real typed field (no courses given, so there is no list), which
   // the specs above read from the signals ---
 
-  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
-
-  const field = (): HTMLInputElement => {
-    const input = host().querySelector<HTMLInputElement>('generic-input input');
-    if (!input) {
-      throw new Error('The kit input was not rendered');
-    }
-    return input;
-  };
-
-  function type(value: string): void {
-    field().value = value;
-    field().dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-  }
-
-  const clickSubmit = (): void => {
-    host().querySelector<HTMLButtonElement>('generic-button button')?.click();
-    fixture.detectChanges();
-  };
-
-  it('form_rendered_namesTheFieldAndTheButton', () => {
-    // GIVEN / WHEN: the form as it is first rendered
-
-    // THEN
+  it('form_rendered_namesTheFieldAndSaysHowThePanelOpens', () => {
+    // GIVEN the form as it is first rendered
+    // WHEN the user reads it
+    // THEN the field and its hint are there, and there is no button to confirm
     expect(host().querySelector('generic-input label')?.textContent?.trim()).toBe('Curso');
     expect(field().placeholder).toBe('Identificador del curso');
-    expect(host().querySelector('generic-button button')?.textContent?.trim()).toBe('Ver panel');
+    expect(host().querySelector('generic-input .tpi-hint')?.textContent?.trim()).toBe(
+      COURSE_TYPED_HINT,
+    );
+    expect(host().querySelector('button[type="submit"]')).toBeNull();
+    expect(host().textContent).not.toContain('Ver panel');
     expect(host().textContent).not.toContain(COURSE_REQUIRED_MESSAGE);
   });
 
-  it('form_blankFieldButtonClicked_showsTheMessageAndEmitsNothing', () => {
-    // GIVEN
+  it('form_blankFieldEnter_showsTheMessageAndEmitsNothing', () => {
+    // GIVEN a field with only spaces
     type('   ');
 
-    // WHEN
-    clickSubmit();
+    // WHEN Enter sends the form
+    host()
+      .querySelector('form')
+      ?.dispatchEvent(new Event('submit', { cancelable: true }));
+    fixture.detectChanges();
 
     // THEN
     expect(selected).toEqual([]);
     expect(host().textContent).toContain(COURSE_REQUIRED_MESSAGE);
   });
 
+  it('typing_afterTheMessage_clearsItAtOnce', () => {
+    // GIVEN the message of an empty field that was sent
+    host()
+      .querySelector('form')
+      ?.dispatchEvent(new Event('submit', { cancelable: true }));
+    fixture.detectChanges();
+    expect(host().textContent).toContain(COURSE_REQUIRED_MESSAGE);
+
+    // WHEN the user starts typing
+    type('C');
+
+    // THEN the message is gone, and the hint is back
+    expect(host().textContent).not.toContain(COURSE_REQUIRED_MESSAGE);
+    expect(host().querySelector('generic-input .tpi-hint')?.textContent?.trim()).toBe(
+      COURSE_TYPED_HINT,
+    );
+  });
+
   it('courseId_inputChangesAfterTyping_replacesWhatWasTyped', () => {
-    // GIVEN: the user typed a course and did not send it
+    // GIVEN the user typed a course and did not send it
     fixture.componentRef.setInput('courseId', 'CURS-7');
     fixture.detectChanges();
     type('CURS-DRAFT');
 
-    // WHEN: the route moves to another course
+    // WHEN the route moves to another course
     fixture.componentRef.setInput('courseId', 'CURS-8');
     fixture.detectChanges();
 
-    // THEN: the field follows the course on screen
+    // THEN the field follows the course on screen
     expect(field().value).toBe('CURS-8');
   });
 
   it('submit_sameCourseTwice_emitsEachTime', () => {
-    // GIVEN
+    // GIVEN a course typed in the field
     type('CURS-1');
 
-    // WHEN
-    clickSubmit();
-    clickSubmit();
+    // WHEN Enter sends it twice
+    host()
+      .querySelector('form')
+      ?.dispatchEvent(new Event('submit', { cancelable: true }));
+    host()
+      .querySelector('form')
+      ?.dispatchEvent(new Event('submit', { cancelable: true }));
 
-    // THEN: the form keeps no memory of what it already sent
+    // THEN the form keeps no memory of what it already sent
     expect(selected).toEqual(['CURS-1', 'CURS-1']);
   });
 });

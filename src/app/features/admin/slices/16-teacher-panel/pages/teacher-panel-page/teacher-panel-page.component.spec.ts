@@ -1196,7 +1196,7 @@ describe('TeacherPanelPageComponent', () => {
       expect(element().textContent).toContain('Panel cargado. Mostrando 3 de 3 alumnos.');
     });
 
-    it('should navigate to the panel of the course picked in the list', async () => {
+    it('should navigate to the panel of the course picked in the list, at once', async () => {
       // GIVEN
       fixture.detectChanges();
       answerMyCourses([cohort({ id: 'CURS-5' })]);
@@ -1206,15 +1206,13 @@ describe('TeacherPanelPageComponent', () => {
         throw new Error('The kit select was not rendered');
       }
 
-      // WHEN
+      // WHEN: choosing it is enough, there is no button to confirm
       select.value = 'CURS-5';
       select.dispatchEvent(new Event('change'));
       fixture.detectChanges();
-      element()
-        .querySelector<HTMLButtonElement>('app-teacher-panel-course-form button[type="submit"]')
-        ?.click();
 
       // THEN
+      expect(navigate).toHaveBeenCalledTimes(1);
       expect(navigate).toHaveBeenCalledWith(['/admin/reports/teacher', 'CURS-5']);
     });
   });
@@ -1255,14 +1253,15 @@ describe('TeacherPanelPageComponent', () => {
     return input;
   }
 
+  /** Types the course and sends it with Enter, which is a native submit of the form. */
   function submitCourse(value: string): void {
     const input = courseField();
     input.value = value;
     input.dispatchEvent(new Event('input'));
     fixture.detectChanges();
     element()
-      .querySelector<HTMLButtonElement>('app-teacher-panel-course-form generic-button button')
-      ?.click();
+      .querySelector('app-teacher-panel-course-form form')
+      ?.dispatchEvent(new Event('submit', { cancelable: true }));
     fixture.detectChanges();
   }
 

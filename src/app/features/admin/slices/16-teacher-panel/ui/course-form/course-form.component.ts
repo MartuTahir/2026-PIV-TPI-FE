@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  effect,
   input,
   linkedSignal,
   output,
@@ -9,11 +10,20 @@ import {
 
 import { GenericButton, GenericInput, GenericSelect, GenericSelectOption } from '@2026-p4-fe/ui';
 
-/** Shown when the form is sent with the course field empty. */
+/** Shown when the typed field is sent with the course empty. */
 export const COURSE_REQUIRED_MESSAGE = 'Indicá el curso del panel.';
 
-/** Shown when the form is sent from the list without picking a course. */
-export const COURSE_NOT_PICKED_MESSAGE = 'Elegí un curso de la lista.';
+/** Under the typed field: there is no button, so it says how the panel opens. */
+export const COURSE_TYPED_HINT = 'El panel se abre al completar el identificador, o con Enter.';
+
+/** Pause after the last key before a complete identifier opens its panel. */
+export const COURSE_APPLY_DELAY_MS = 500;
+
+/**
+ * A course is identified by a UUID (T02). Only a complete one is worth asking the panel for: one
+ * that is still being typed would answer 404.
+ */
+const COURSE_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** How the course is given: picked from the user's courses, or typed by its identifier. */
 export type CourseFormMode = 'list' | 'typed';
@@ -23,6 +33,9 @@ export type CourseFormMode = 'list' | 'typed';
  * without them (an ADMIN who teaches none, or a list that could not be read) the course is typed by
  * its identifier, as before. Typing stays one click away from the list, because an ADMIN may look
  * at a course that is not theirs.
+ *
+ * There is no button to confirm: a course picked from the list opens its panel at once, and a typed
+ * identifier opens it when it is complete and the typing pauses, or at once with Enter.
  */
 @Component({
   selector: 'app-teacher-panel-course-form',
@@ -64,20 +77,65 @@ export class TeacherPanelCourseFormComponent {
 
   readonly error = signal('');
 
+  protected readonly typedHint = COURSE_TYPED_HINT;
+
+  /**
+   * Last course sent. A pause that ends after Enter already sent the same identifier does not send
+   * it twice. It starts again when the route moves to another course.
+   */
+  private readonly sent = linkedSignal<string | undefined, string>({
+    source: () => this.courseId(),
+    computation: () => '',
+  });
+
+  /**
+   * Opens the panel by itself once a complete identifier has stopped changing. Typing again, or
+   * closing the form, cancels the wait; the course already on screen or already sent is not asked
+   * for again.
+   */
+  private readonly openTypedCourse = effect(onCleanup => {
+    const typed = this.draft().trim();
+    const alreadyThere = typed === this.courseId() || typed === this.sent();
+    if (this.mode() !== 'typed' || !COURSE_ID_PATTERN.test(typed) || alreadyThere) {
+      return;
+    }
+    const timer = setTimeout(() => this.send(typed), COURSE_APPLY_DELAY_MS);
+    onCleanup(() => clearTimeout(timer));
+  });
+
   /** Moves between the list and the typed identifier; only offered when there is a list. */
   switchMode(): void {
     this.mode.set(this.mode() === 'list' ? 'typed' : 'list');
     this.error.set('');
   }
 
+  /** A course chosen in the list opens its panel at once. */
+  pick(course: string): void {
+    this.picked.set(course);
+    if (course.trim() !== '') {
+      this.send(course.trim());
+    }
+  }
+
+  /** Typing takes back the message of an empty field. */
+  type(value: string): void {
+    this.draft.set(value);
+    this.error.set('');
+  }
+
+  /** Enter in the typed field: opens the panel of what was typed without waiting for the pause. */
   submit(event: Event): void {
     event.preventDefault();
-    const fromList = this.mode() === 'list';
-    const course = (fromList ? this.picked() : this.draft()).trim();
+    const course = this.draft().trim();
     if (course === '') {
-      this.error.set(fromList ? COURSE_NOT_PICKED_MESSAGE : COURSE_REQUIRED_MESSAGE);
+      this.error.set(COURSE_REQUIRED_MESSAGE);
       return;
     }
+    this.send(course);
+  }
+
+  private send(course: string): void {
+    this.sent.set(course);
     this.error.set('');
     this.courseSelected.emit(course);
   }
