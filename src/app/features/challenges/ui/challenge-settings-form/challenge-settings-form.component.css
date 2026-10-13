@@ -55,6 +55,12 @@
   color: var(--tpi-text-secondary);
 }
 
+.settings-error {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-danger);
+}
+
 @media (width <= 40rem) {
   .settings-row {
     grid-template-columns: minmax(0, 1fr);

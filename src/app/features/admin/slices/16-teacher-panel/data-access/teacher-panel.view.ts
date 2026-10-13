@@ -352,6 +352,34 @@ function courseDateText(date: string, locale: string): string {
   }
 }
 
+/** What the course name and its status and dates are read from: a cohort of either T02 endpoint. */
+export type CohortNameSource = Pick<MyCohortSummary, 'status' | 'startDate' | 'endDate'> & {
+  courseBaseName?: string | null;
+  settings?: Record<string, unknown>;
+};
+
+/**
+ * Name of the course of a cohort: its course base name or, when T02 leaves it empty, the display
+ * name kept in its settings (as `CoursesService.getCohortById` reads it). Empty when it has neither.
+ */
+export function cohortName(cohort: CohortNameSource): string {
+  // An empty course base name counts as missing, not only a null one.
+  const baseName = cohort.courseBaseName?.trim() ?? '';
+  if (baseName !== '') {
+    return baseName;
+  }
+  const displayName = cohort.settings?.['displayName'];
+  return typeof displayName === 'string' ? displayName.trim() : '';
+}
+
+/** Status and dates of a cohort, e.g. "En curso · 03/08/2026 – 27/11/2026". */
+export function cohortStatusAndDates(cohort: CohortNameSource, locale: string): string {
+  return (
+    `${COHORT_STATUS_LABELS[cohort.status] ?? cohort.status} · ` +
+    `${courseDateText(cohort.startDate, locale)} – ${courseDateText(cohort.endDate, locale)}`
+  );
+}
+
 /**
  * Options of the course picker: each cohort by its course name, status and dates, so two cohorts of
  * the same course can be told apart. Running courses come first and, within a status, the most
@@ -374,10 +402,43 @@ export function toCourseOptions(
     )
     .map(cohort => ({
       value: cohort.id,
-      label:
-        `${cohort.courseBaseName} · ${COHORT_STATUS_LABELS[cohort.status] ?? cohort.status} · ` +
-        `${courseDateText(cohort.startDate, locale)} – ${courseDateText(cohort.endDate, locale)}`,
+      label: `${cohort.courseBaseName} · ${cohortStatusAndDates(cohort, locale)}`,
     }));
+}
+
+/** Shown next to the identifier of a course whose name could not be read. */
+export const COURSE_NAME_UNAVAILABLE = 'No se pudo leer el nombre del curso.';
+
+/** The course on screen, as the panel names it above the students. */
+export interface CourseHeadingView {
+  /** Name of the course, or its identifier when the name could not be read. */
+  name: string;
+  /** Status and dates of the cohort, or why only the identifier is shown. */
+  detail: string;
+  /** False when `name` is the identifier: the screen then prints it as code. */
+  hasName: boolean;
+}
+
+/**
+ * How the panel names its course: by the course name, with the status and dates of the cohort so
+ * two cohorts of the same course can be told apart, instead of the UUID an ADMIN typed. When the
+ * cohort could not be read (T02 down, a 404, a cohort without a name) it falls back to the
+ * identifier, so the screen always says which course it shows.
+ *
+ * @param courseId the course the panel shows
+ * @param cohort that cohort as T02 answered it, from the user's list or read by its id; undefined
+ *   when it could not be read
+ * @param locale the app `LOCALE_ID` the dates are formatted with
+ */
+export function toCourseHeading(
+  courseId: string,
+  cohort: CohortNameSource | undefined,
+  locale: string,
+): CourseHeadingView {
+  const name = cohort ? cohortName(cohort) : '';
+  return cohort && name !== ''
+    ? { name, detail: cohortStatusAndDates(cohort, locale), hasName: true }
+    : { name: courseId, detail: COURSE_NAME_UNAVAILABLE, hasName: false };
 }
 
 /** What the screen says when the panel cannot be shown. */

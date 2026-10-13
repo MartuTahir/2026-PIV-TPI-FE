@@ -165,7 +165,10 @@ export const ADMIN_ROUTES: Routes = [
       {
         path: 'ai-consumption/users',
         canMatch: [permissionGuard('editGlobalConfig')],
-        loadComponent: loadPlaceholder,
+        loadComponent: () =>
+          import('./slices/17-ai-consumption/pages/ai-consumption-users-page/ai-consumption-users-page.component').then(
+            m => m.AiConsumptionUsersPageComponent,
+          ),
         data: { sectionTitle: 'Usuarios y cursos' },
       },
       // 06-ingestion-monitor (ADMIN-only, as /backoffice/reports/health and /ingestion)

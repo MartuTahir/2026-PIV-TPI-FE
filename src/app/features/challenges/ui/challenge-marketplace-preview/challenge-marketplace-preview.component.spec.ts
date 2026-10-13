@@ -55,7 +55,7 @@ describe('ChallengeMarketplacePreviewComponent', () => {
     }).compileComponents();
     fixture = TestBed.createComponent(ChallengeMarketplacePreviewComponent);
     fixture.componentRef.setInput('preview', preview);
-    fixture.componentRef.setInput('difficultyLabel', 'Intermedio');
+    fixture.componentRef.setInput('difficultyLabel', 'Medio');
     fixture.componentRef.setInput('sharedAtText', '11/10/2026');
     fixture.detectChanges();
     root = fixture.nativeElement as HTMLElement;
