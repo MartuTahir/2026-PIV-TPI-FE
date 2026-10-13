@@ -21,6 +21,7 @@ import {
   UpdateChallengeRequest,
 } from '../../types/challenge-response';
 import { ChallengeListPageComponent } from './challenge-list-page.component';
+import { CATALOG_VIEW_KEY } from './challenge-list-page.component';
 
 const createdChallenge: Challenge = {
   id: 'challenge-1',
@@ -72,6 +73,11 @@ describe('ChallengeListPageComponent', () => {
     error.set(undefined);
     versionsValue.set(undefined);
     versionsError.set(undefined);
+    try {
+      localStorage.removeItem(CATALOG_VIEW_KEY);
+    } catch {
+      // The catalog still works when browser storage is unavailable.
+    }
 
     TestBed.configureTestingModule({
       providers: [
@@ -181,16 +187,54 @@ describe('ChallengeListPageComponent', () => {
     ]);
   });
 
-  it('keeps local search on the loaded page without changing the server query', () => {
+  it('keeps local search on the loaded page and restarts from the first page', () => {
     value.set({ content: [createdChallenge], page: 2, size: 4, totalElements: 12, totalPages: 3 });
     page.setPage(2);
     const before = readFilters();
     page.updateFilters({ search: ' CHALLENGE ' });
-    expect(readFilters()).toBe(before);
+    expect(readFilters().page).toBe(0);
+    expect(readFilters()).toEqual({ ...before, page: 0 });
     expect(page.filteredChallenges()).toEqual([createdChallenge]);
     page.updateFilters({ search: 'absent' });
     expect(page.filteredChallenges()).toEqual([]);
     expect(page.paginationInfo().totalPages).toBe(3);
+  });
+
+  it('restarts from the first page when the material or mandatory criteria change', () => {
+    value.set({ content: [createdChallenge], page: 1, size: 4, totalElements: 8, totalPages: 2 });
+    page.setPage(1);
+    expect(readFilters().page).toBe(1);
+
+    page.setMaterial('WITH');
+    expect(page.material()).toBe('WITH');
+    expect(readFilters().page).toBe(0);
+
+    page.setPage(1);
+    page.updateFilters({ mandatoryOnly: true });
+    expect(readFilters().page).toBe(0);
+    expect(page.hasLocalFilters()).toBe(true);
+  });
+
+  it('scopes search, material and mandatory-only to the loaded page', () => {
+    expect(page.hasLocalFilters()).toBe(false);
+
+    page.updateFilters({ search: 'challenge' });
+    expect(page.hasLocalFilters()).toBe(true);
+
+    page.resetFilters();
+    expect(page.hasLocalFilters()).toBe(false);
+
+    page.setMaterial('WITHOUT');
+    expect(page.hasLocalFilters()).toBe(true);
+
+    page.resetFilters();
+    page.updateFilters({ mandatoryOnly: true });
+    expect(page.hasLocalFilters()).toBe(true);
+  });
+
+  it('maps the pager summary from the global Motor response', () => {
+    value.set({ content: [createdChallenge], page: 1, size: 4, totalElements: 12, totalPages: 3 });
+    expect(page.resultSummary()).toEqual({ from: 5, to: 5, total: 12 });
   });
 
   it('filters material and mandatory state using returned data only', () => {
@@ -609,5 +653,64 @@ describe('ChallengeListPageComponent', () => {
     page.openDrawerDetails(createdChallenge);
     page.resetFilters();
     expect(page.selectedChallengeId()).toBeNull();
+  });
+
+  describe('catalog view', () => {
+    it('defaults to the dense list and remembers the cards choice', () => {
+      expect(page.viewMode()).toBe('list');
+
+      page.setViewMode('cards');
+      expect(page.viewMode()).toBe('cards');
+      expect(localStorage.getItem(CATALOG_VIEW_KEY)).toBe('cards');
+    });
+
+    it('keeps filters and page when the view changes', () => {
+      value.set({ content: [createdChallenge], page: 1, size: 4, totalElements: 8, totalPages: 2 });
+      page.setStatus('DRAFT');
+      page.setPage(1);
+
+      page.setViewMode('cards');
+
+      expect(page.viewMode()).toBe('cards');
+      expect(readFilters().page).toBe(1);
+      expect(readFilters().status).toBe('DRAFT');
+    });
+  });
+
+  it('closes the panel when publishing removes the draft from the DRAFT tab', () => {
+    value.set({ content: [createdChallenge], page: 0, size: 5, totalElements: 1, totalPages: 1 });
+    page.setStatus('DRAFT');
+    page.openDrawerDetails(createdChallenge);
+    expect(page.selectedChallengeId()).toBe('challenge-1');
+
+    updateChallengeStatus.mockReturnValue(of({ ...createdChallenge, status: 'PUBLISHED' }));
+    page.publishChallenge(createdChallenge);
+
+    expect(page.selectedChallengeId()).toBeNull();
+    expect(page.selectedChallenge()).toBeNull();
+    expect(page.publishFeedback()?.tone).toBe('success');
+  });
+
+  it('exposes the panel relationship on the row trigger and returns focus on close', async () => {
+    value.set({ content: [createdChallenge], page: 0, size: 5, totalElements: 1, totalPages: 1 });
+    const fixture = TestBed.createComponent(ChallengeListPageComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    fixture.componentInstance.openDrawerDetails(createdChallenge);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const element = fixture.nativeElement as HTMLElement;
+    const trigger = element.querySelector<HTMLElement>('[data-challenge-trigger="challenge-1"]');
+    expect(trigger?.getAttribute('aria-expanded')).toBe('true');
+    expect(trigger?.getAttribute('aria-controls')).toBe('challenge-side-panel');
+    expect(element.querySelector('#challenge-side-panel')).not.toBeNull();
+
+    fixture.componentInstance.closeDrawer(true);
+    await new Promise<void>(resolve => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    });
+    expect(document.activeElement).toBe(trigger);
   });
 });
