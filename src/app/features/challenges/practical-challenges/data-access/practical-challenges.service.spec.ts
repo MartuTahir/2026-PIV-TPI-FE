@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 
@@ -114,6 +115,27 @@ describe('PracticalChallengesService', () => {
 
     expect(resourceCallbacks[0]()).toBe('/practical-challenge/attempts/intento-1');
     expect(resourceCallbacks[1]()).toBe('/practical-challenge/challenges/desafio-1');
+  });
+
+  it('reads the attempt and challenge of the ids the caller gives, apart from the selection', () => {
+    const service = TestBed.inject(PracticalChallengesService);
+    const attemptId = signal<string | undefined>(undefined);
+    const challengeId = signal<string | undefined>(undefined);
+    const before = resourceCallbacks.length;
+
+    TestBed.runInInjectionContext(() => {
+      service.attemptContextResource(() => attemptId());
+      service.challengeContextResource(() => challengeId());
+    });
+
+    const [attempt, challenge] = resourceCallbacks.slice(before);
+    expect(attempt()).toBeUndefined();
+    expect(challenge()).toBeUndefined();
+    attemptId.set('intento-9');
+    challengeId.set('desafio-9');
+    expect(attempt()).toBe('/practical-challenge/attempts/intento-9');
+    expect(challenge()).toBe('/practical-challenge/challenges/desafio-9');
+    expect(resourceCallbacks[0]()).toBeUndefined();
   });
 
   describe('result polling', () => {
