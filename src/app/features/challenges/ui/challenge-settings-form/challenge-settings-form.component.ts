@@ -1,13 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-  linkedSignal,
-  model,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, model } from '@angular/core';
 
 import {
   GenericDisclosure,
@@ -19,15 +11,17 @@ import {
 
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
 import {
+  CHALLENGE_ITEM_EFFECTS,
+  CHALLENGE_SETTINGS_DEFAULTS,
   ChallengeCountedAttempt,
   ChallengeGradingMode,
+  ChallengeItemEffect,
   ChallengeLatePolicy,
-  ChallengeLifeAtStakePolicy,
   ChallengeResultsVisibility,
   ChallengeScoreRounding,
   ChallengeSettings,
   ChallengeTimeLimitAction,
-  CHALLENGE_SETTINGS_DEFAULTS,
+  MAX_ITEMS_PER_ATTEMPT,
 } from '../../types/challenge-settings';
 
 /** Integer options; an empty input falls back to the engine default where the field is required. */
@@ -45,18 +39,9 @@ type BooleanField =
   | 'qualityVariationEnabled'
   | 'aiAdjustmentEnabled'
   | 'itemsAllowed'
-  | 'recoveryAllowed'
-  | 'llmAllowed'
-  | 'visibleBeforeOpen';
-
-type InstantField = 'opensAt' | 'closesAt';
-
-/** Item effects accepted by the engine. */
-const ITEM_EFFECT = /^[A-Z][A-Z0-9_]{0,39}$/;
+  | 'llmAllowed';
 
 /** Engine limits mirrored so the form blocks what the backend would answer 400 for. */
-const MAX_EFFECTS = 20;
-const MAX_ITEMS_PER_ATTEMPT = 20;
 const MAX_XP_MULTIPLIER = 10;
 const XP_MULTIPLIER_DECIMALS = 2;
 
@@ -71,47 +56,22 @@ const INTEGER_RANGES: Record<IntegerField, { min: number; max: number }> = {
   maxItemsPerAttempt: { min: 0, max: MAX_ITEMS_PER_ATTEMPT },
 };
 
-/** Names typed in the effects field, uppercased and without empty entries. */
-const parseEffectTokens = (text: string): string[] =>
-  text
-    .split(',')
-    .map(effect => effect.trim().toUpperCase())
-    .filter(effect => effect !== '');
-
 /** More decimals than the engine stores for the XP multiplier. */
 const exceedsXpDecimals = (value: number): boolean =>
   Math.abs(value * 100 - Math.round(value * 100)) > 1e-9;
-
-const sameEffects = (left: string[], right: string[]): boolean =>
-  left.length === right.length && left.every((effect, index) => effect === right[index]);
 
 /** Text of a control value, ignoring anything that is not a string or a number. */
 const asText = (value: unknown): string =>
   typeof value === 'string' || typeof value === 'number' ? String(value) : '';
 
-/** Local value a datetime-local input handles, in the browser zone. */
-export function toLocalInputValue(instant: string | null): string {
-  if (!instant) {
-    return '';
-  }
-  const date = new Date(instant);
-  if (Number.isNaN(date.getTime())) {
-    return '';
-  }
-  const pad = (part: number): string => String(part).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(
-    date.getHours(),
-  )}:${pad(date.getMinutes())}`;
-}
+/** Sequence for ids that must not repeat between form instances. */
+let nextFormId = 0;
 
-/** Engine instant from a datetime-local value, or null when the field is empty. */
-export function fromLocalInputValue(value: string): string | null {
-  if (!value) {
-    return null;
-  }
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
-}
+/** Both names of an effect: the alias the form offers and the Accounting wire code. */
+const effectNames = (alias: ChallengeItemEffect): readonly string[] => {
+  const effect = CHALLENGE_ITEM_EFFECTS.find(candidate => candidate.alias === alias);
+  return effect ? [effect.alias, effect.wireCode] : [alias];
+};
 
 /**
  * Configurable behavior of a challenge version (G09-HU37), presentational only.
@@ -138,14 +98,10 @@ export class ChallengeSettingsFormComponent {
   readonly disabled = input(false);
   readonly activeSection = input<string | null>(null);
 
-  /** Raw effect list being typed: separators survive while the parsed set is unchanged. */
-  readonly effectsDraft = linkedSignal<string[], string>({
-    source: () => this.settings().allowedItemEffects,
-    computation: (effects, previous) =>
-      previous && sameEffects(parseEffectTokens(previous.value), effects)
-        ? previous.value
-        : effects.join(', '),
-  });
+  /** Effects the engine accepts, offered one checkbox each. */
+  readonly itemEffects = CHALLENGE_ITEM_EFFECTS.map(effect => effect.alias);
+  /** Ties the effects hint to its group; unique because two forms can share a page. */
+  readonly effectsHintId = `challenge-settings-effects-hint-${nextFormId++}`;
 
   /** Whether the time-limit expiration action is disabled (timeLimitMinutes has no value). */
   readonly isTimeLimitDisabled = computed(() => {
@@ -201,11 +157,6 @@ export class ChallengeSettingsFormComponent {
         'challengeSettings.options.countedAttempt',
         t,
       ),
-      lifeAtStakePolicy: this.toOptions(
-        ['NEVER', 'LAST_ATTEMPT', 'EVERY_ATTEMPT'],
-        'challengeSettings.options.lifeAtStakePolicy',
-        t,
-      ),
       resultsVisibility: this.toOptions(
         ['ON_CORRECTION', 'AFTER_CLOSE'],
         'challengeSettings.options.resultsVisibility',
@@ -223,14 +174,6 @@ export class ChallengeSettingsFormComponent {
     const settings = this.settings();
     const t = (key: string, params?: I18nParams): string => this.i18n.t(key, params);
     const errors: Record<string, string> = {};
-
-    if (
-      settings.opensAt &&
-      settings.closesAt &&
-      new Date(settings.opensAt) >= new Date(settings.closesAt)
-    ) {
-      errors['window'] = t('challengeSettings.window.orderError');
-    }
 
     for (const field of Object.keys(INTEGER_RANGES) as IntegerField[]) {
       const value = settings[field];
@@ -261,28 +204,11 @@ export class ChallengeSettingsFormComponent {
       });
     }
 
-    if (settings.itemsAllowed) {
-      const effects = parseEffectTokens(this.effectsDraft());
-      const invalid = effects.find(effect => !ITEM_EFFECT.test(effect));
-      if (invalid !== undefined) {
-        errors['allowedItemEffects'] = t('challengeSettings.validation.effectsInvalid', {
-          value: invalid,
-        });
-      } else if (effects.length > MAX_EFFECTS) {
-        errors['allowedItemEffects'] = t('challengeSettings.validation.effectsTooMany', {
-          maximum: MAX_EFFECTS,
-        });
-      }
-    }
-
     return errors;
   });
 
   /** Whether any setting would be rejected on save. */
   readonly hasErrors = computed(() => Object.keys(this.errors()).length > 0);
-
-  /** Both bounds must arrive in order; the engine answers 400 otherwise. */
-  readonly windowError = computed(() => this.errors()['window'] ?? '');
 
   /** Penalty required by the policy, or out of the accepted range. */
   readonly latePenaltyError = computed(() => this.errors()['latePenaltyPercent'] ?? '');
@@ -296,8 +222,10 @@ export class ChallengeSettingsFormComponent {
     return value === null ? '' : String(value);
   }
 
-  instantValue(field: InstantField): string {
-    return toLocalInputValue(this.settings()[field]);
+  /** Whether the effect is allowed, by its alias or by its Accounting wire code. */
+  effectChecked(alias: ChallengeItemEffect): boolean {
+    const names = effectNames(alias);
+    return this.settings().allowedItemEffects.some(effect => names.includes(effect));
   }
 
   xpValue(): string {
@@ -354,11 +282,19 @@ export class ChallengeSettingsFormComponent {
     }));
   }
 
-  setInstant(field: InstantField, value: unknown): void {
-    const instant = fromLocalInputValue(asText(value));
-    this.settings.update(current =>
-      field === 'opensAt' ? { ...current, opensAt: instant } : { ...current, closesAt: instant },
-    );
+  /**
+   * Allows or forbids one effect. Other effects keep the name they were saved with, so an
+   * untouched effect saved as its wire code is not reported as a change.
+   */
+  setEffect(alias: ChallengeItemEffect, allowed: boolean): void {
+    if (this.isItemsDisabled()) {
+      return;
+    }
+    const names = effectNames(alias);
+    this.settings.update(current => {
+      const others = current.allowedItemEffects.filter(effect => !names.includes(effect));
+      return { ...current, allowedItemEffects: allowed ? [...others, alias] : others };
+    });
   }
 
   setBoolean(field: BooleanField, value: boolean): void {
@@ -376,10 +312,6 @@ export class ChallengeSettingsFormComponent {
           return { ...current, qualityVariationEnabled: value };
         case 'aiAdjustmentEnabled':
           return { ...current, aiAdjustmentEnabled: value };
-        case 'recoveryAllowed':
-          return { ...current, recoveryAllowed: value };
-        case 'visibleBeforeOpen':
-          return { ...current, visibleBeforeOpen: value };
       }
     });
   }
@@ -411,22 +343,8 @@ export class ChallengeSettingsFormComponent {
     this.settings.update(current => ({ ...current, countedAttempt: value }));
   }
 
-  setLifeAtStakePolicy(value: ChallengeLifeAtStakePolicy): void {
-    this.settings.update(current => ({ ...current, lifeAtStakePolicy: value }));
-  }
-
   setResultsVisibility(value: ChallengeResultsVisibility): void {
     this.settings.update(current => ({ ...current, resultsVisibility: value }));
-  }
-
-  /** Keeps every typed name; invalid ones are reported instead of silently dropped. */
-  setEffects(value: unknown): void {
-    if (this.isItemsDisabled()) {
-      return;
-    }
-    const text = asText(value);
-    this.effectsDraft.set(text);
-    this.settings.update(current => ({ ...current, allowedItemEffects: parseEffectTokens(text) }));
   }
 
   private toOptions(
