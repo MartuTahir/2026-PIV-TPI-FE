@@ -319,6 +319,10 @@ describe('ChallengeDetailPageComponent', () => {
     component.onSubmit();
 
     expect(serviceStub.updateCalls).toBe(0);
+    // The basic fields are fine, so the notice must not ask for the due date.
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.save-blocked')?.textContent?.trim(),
+    ).toBe('Para guardar, corregí los campos marcados en las pestañas de configuración.');
   });
 
   it('uses the score scale of the loaded version for the threshold', () => {

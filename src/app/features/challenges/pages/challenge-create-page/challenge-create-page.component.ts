@@ -290,8 +290,8 @@ export class ChallengeCreatePageComponent {
     this.approvalThreshold.set(strVal);
   }
 
-  /** Checks overall form validity */
-  readonly isFormValid = computed(() => {
+  /** Whether the basic information panel holds values the engine accepts. */
+  readonly basicFieldsValid = computed(() => {
     const t = this.title().trim();
     if (!t || t.length > 100) {
       return false;
@@ -319,20 +319,27 @@ export class ChallengeCreatePageComponent {
     ) {
       return false;
     }
-    if (dueDateProblem(this.deadline(), null)) {
-      return false;
-    }
-    if (this.isAdvancedMode() && this.settingsForm()?.hasErrors()) {
-      return false;
-    }
-    return true;
+    return !dueDateProblem(this.deadline(), null);
   });
+
+  /** The advanced settings count only while that mode is on. */
+  readonly settingsInvalid = computed(
+    () => this.isAdvancedMode() && !!this.settingsForm()?.hasErrors(),
+  );
+
+  /** Checks overall form validity */
+  readonly isFormValid = computed(() => this.basicFieldsValid() && !this.settingsInvalid());
 
   /** Create is enabled only once every field holds a value the engine accepts. */
   readonly canCreate = computed(() => !this.submitting() && this.isFormValid());
 
   /** Explains a disabled Create while nothing is in flight. */
   readonly showCreateBlocked = computed(() => !this.submitting() && !this.isFormValid());
+
+  /** Points the blocked notice at the advanced settings when only they hold the problem. */
+  readonly createBlockedKey = computed(() =>
+    this.basicFieldsValid() ? 'challengeForm.createBlockedSettings' : 'challengeForm.createBlocked',
+  );
 
   setTab(id: string): void {
     if (!this.submitting()) {

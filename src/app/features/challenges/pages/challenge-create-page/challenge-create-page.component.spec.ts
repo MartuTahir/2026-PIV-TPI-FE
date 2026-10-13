@@ -312,6 +312,10 @@ describe('ChallengeCreatePageComponent', () => {
     await fixture.whenStable();
     expect(component.activeTab()).toBe('window');
     expect(serviceStub.callCount).toBe(0);
+    // Title and deadline are set, so the notice points at the advanced settings instead.
+    expect(blockedNote()).toBe(
+      'Para crear el desafío, corregí los campos marcados en la configuración avanzada.',
+    );
   });
 
   it('submits valid payload and opens the authoring page', () => {

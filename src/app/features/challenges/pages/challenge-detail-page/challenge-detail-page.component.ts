@@ -350,24 +350,35 @@ export class ChallengeDetailPageComponent {
     };
   }
 
+  /** Whether the basic information panel holds values the engine accepts. */
+  readonly basicFieldsValid = computed(
+    () =>
+      !this.titleError() &&
+      !this.descriptionError() &&
+      !this.difficultyError() &&
+      !this.retriesError() &&
+      !this.approvalThresholdError() &&
+      !this.deadlineError(),
+  );
+
   /** Save is enabled only once every field holds a value the engine accepts. */
   readonly canSave = computed(
     () =>
       !this.isSubmitting() &&
       !this.publishing() &&
       !this.isArchived() &&
-      !this.titleError() &&
-      !this.descriptionError() &&
-      !this.difficultyError() &&
-      !this.retriesError() &&
-      !this.approvalThresholdError() &&
-      !this.deadlineError() &&
+      this.basicFieldsValid() &&
       !this.settingsForm()?.hasErrors(),
   );
 
   /** Explains a disabled Save while nothing is in flight. */
   readonly showSaveBlocked = computed(
     () => !this.canSave() && !this.isSubmitting() && !this.publishing() && !this.isArchived(),
+  );
+
+  /** Points the blocked notice at the advanced settings when only they hold the problem. */
+  readonly saveBlockedKey = computed(() =>
+    this.basicFieldsValid() ? 'challengeForm.saveBlockedSettings' : 'challengeForm.saveBlocked',
   );
 
   private readonly loadedChallengeId = signal<string | null>(null);

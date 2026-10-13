@@ -153,6 +153,8 @@
     "saveSuccess": "Changes saved successfully.",
     "saveBlocked": "To save, set the deadline and fix the highlighted fields.",
     "createBlocked": "To create the challenge, fill in the title and the deadline and fix the highlighted fields.",
+    "saveBlockedSettings": "To save, fix the highlighted fields in the settings tabs.",
+    "createBlockedSettings": "To create the challenge, fix the highlighted fields in the advanced settings.",
     "publishSuccess": "Challenge published successfully.",
     "delete": {
       "title": "Delete challenge",
