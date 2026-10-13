@@ -58,6 +58,8 @@ export class TeacherCatalogTableComponent {
   readonly publish = output<Challenge>();
   readonly remove = output<Challenge>();
   readonly content = output<Challenge>();
+  /** Opens the student attempts view for the challenge. */
+  readonly viewStudentAttempts = output<Challenge>();
   /** Shares the challenge in the professors' marketplace (G09-HU46). */
   readonly share = output<Challenge>();
   /** Withdraws the challenge from the professors' marketplace. */
@@ -105,6 +107,7 @@ export class TeacherCatalogTableComponent {
     const editable = manage && item.status !== 'ARCHIVED';
     const actions: GenericMenuItem[] = [
       { id: 'details', label: this.i18n.t('teacherCatalog.viewDetails') },
+      { id: 'studentAttempts', label: this.i18n.t('teacherCatalog.studentAttempts') },
     ];
     if (editable) {
       actions.push({ id: 'edit', label: this.i18n.t('teacherCatalog.edit') });
@@ -134,6 +137,9 @@ export class TeacherCatalogTableComponent {
 
   onActionSelect(item: Challenge, actionId: string): void {
     switch (actionId) {
+      case 'studentAttempts':
+        this.viewStudentAttempts.emit(item);
+        break;
       case 'details':
         this.selectChallenge.emit(item);
         break;

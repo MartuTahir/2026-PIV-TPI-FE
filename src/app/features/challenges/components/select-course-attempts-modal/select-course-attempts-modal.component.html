@@ -1,0 +1,59 @@
+<generic-modal
+  [open]="open()"
+  (openChange)="open.set($event)"
+  (closed)="onCancel()"
+  [title]="'studentAttempts.modal.title' | t"
+  [subtitle]="'studentAttempts.modal.subtitle' | t"
+  [closeLabel]="'studentAttempts.modal.close' | t"
+  size="sm"
+>
+  @if (challenge(); as ch) {
+    <div class="target-challenge-info">
+      <span class="challenge-label">{{ 'studentAttempts.modal.challengeLabel' | t }}:</span>
+      <strong>{{ ch.title }}</strong>
+    </div>
+  }
+
+  @if (cohortsError()) {
+    <generic-callout tone="danger" [title]="'studentAttempts.modal.errorTitle' | t" role="alert">
+      <p>{{ cohortsError() }}</p>
+    </generic-callout>
+  }
+
+  @if (isLoadingCohorts()) {
+    <div class="loading-state">
+      <generic-spinner size="md" />
+      <p>{{ 'studentAttempts.modal.loadingCohorts' | t }}</p>
+    </div>
+  } @else if (!cohortsError() && cohorts().length === 0) {
+    <generic-callout tone="warning" [title]="'studentAttempts.modal.noCoursesTitle' | t">
+      <p>{{ 'studentAttempts.modal.noCoursesMessage' | t }}</p>
+    </generic-callout>
+  } @else if (cohorts().length > 0) {
+    <div class="course-select-form">
+      <label for="course-select-id" class="form-label">
+        {{ 'studentAttempts.modal.selectCourseLabel' | t }}
+      </label>
+      <generic-select
+        id="course-select-id"
+        [value]="selectedCourseId()"
+        [options]="courseOptions"
+        [placeholder]="'studentAttempts.modal.selectCoursePlaceholder' | t"
+        (valueChange)="onCourseChange($event)"
+      />
+    </div>
+  }
+
+  <div footer class="modal-footer-actions">
+    <generic-button variant="ghost" (click)="onCancel()">
+      {{ 'studentAttempts.modal.cancel' | t }}
+    </generic-button>
+    <generic-button
+      variant="primary"
+      [disabled]="isLoadingCohorts() || !selectedCourseId()"
+      (click)="onConfirm()"
+    >
+      {{ 'studentAttempts.modal.confirm' | t }}
+    </generic-button>
+  </div>
+</generic-modal>

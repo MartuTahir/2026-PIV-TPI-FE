@@ -468,6 +468,7 @@
     "sidePanelSection": "Side panel section",
     "sidePanelAria": "Challenge details",
     "viewDetails": "View details",
+    "studentAttempts": "View student attempts",
     "detailsNamed": "View information about {{ title }}",
     "openChallenge": "Open challenge",
     "loadContentNamed": "Add content to {{ title }}",
@@ -638,6 +639,77 @@
       "failed": "Closed without result",
       "unknown": "Unrecognized status",
       "unavailable": "Could not load"
+    }
+  },
+  "studentAttempts": {
+    "title": "Student Attempts",
+    "backToCatalog": "Back to catalog",
+    "courseLabel": "Course",
+    "challengeIdLabel": "Challenge ID",
+    "filtersLabel": "Attempt filters and search",
+    "searchPlaceholder": "Search by name, student ID or UUID...",
+    "unknownStudent": "Unknown student ({{ id }})",
+    "legajo": "Student ID",
+    "late": "Late submission",
+    "baseScoreAbbr": "base: {{ score }}",
+    "durationMinutes": "{{ count }} min",
+    "tableAriaLabel": "Student attempts table",
+    "noAttemptsTitle": "No attempts found",
+    "noAttemptsDescription": "There are no attempts registered for the selected filters.",
+    "modal": {
+      "title": "Select Course",
+      "subtitle": "Choose the cohort or course to view attempts for this challenge",
+      "close": "Close",
+      "challengeLabel": "Challenge",
+      "loadError": "Error loading assigned courses",
+      "errorTitle": "Error",
+      "loadingCohorts": "Loading courses...",
+      "noCoursesTitle": "No assigned courses",
+      "noCoursesMessage": "You have no assigned courses or cohorts with teaching permissions.",
+      "selectCourseLabel": "Course / Cohort",
+      "selectCoursePlaceholder": "Select a course",
+      "cancel": "Cancel",
+      "confirm": "View attempts"
+    },
+    "filters": {
+      "statusLabel": "Filter by status",
+      "allStatuses": "All statuses"
+    },
+    "statuses": {
+      "PROVISIONING": "Provisioning",
+      "STARTED": "In progress",
+      "SUBMITTED": "Submitted",
+      "EVALUATING": "Evaluating",
+      "COMPLETED": "Completed",
+      "PENDING_MANUAL": "Pending manual grading",
+      "FAILED": "Failed",
+      "CLOSED": "Closed"
+    },
+    "verdicts": {
+      "PASSED": "Passed",
+      "FAILED": "Failed",
+      "PENDING": "Pending",
+      "CLOSED_EXTRAORDINARY": "Extraordinary closure"
+    },
+    "dates": {
+      "started": "Started",
+      "finished": "Finished"
+    },
+    "columns": {
+      "student": "Student",
+      "attemptNumber": "Attempt",
+      "status": "Status",
+      "score": "Score",
+      "verdict": "Verdict",
+      "duration": "Duration",
+      "dates": "Dates"
+    },
+    "errors": {
+      "title": "Error loading attempts",
+      "forbidden": "You do not have teaching permissions for this course",
+      "notFound": "The challenge or course was not found",
+      "serviceUnavailable": "The service is currently unavailable. Please try again later.",
+      "generic": "An error occurred while loading student attempts."
     }
   },
   "challengeLibrary": {

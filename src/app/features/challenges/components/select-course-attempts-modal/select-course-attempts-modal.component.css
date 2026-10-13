@@ -1,0 +1,45 @@
+.target-challenge-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  background-color: var(--tpi-surface, #1e293b);
+  border: 1px solid var(--tpi-border, #334155);
+  border-radius: 6px;
+  margin-bottom: 16px;
+}
+
+.challenge-label {
+  font-size: 0.8125rem;
+  color: var(--tpi-text-secondary, #94a3b8);
+}
+
+.course-select-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+  margin-bottom: 12px;
+}
+
+.form-label {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--tpi-text, #f8fafc);
+}
+
+.loading-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px 0;
+  color: var(--tpi-text-secondary, #94a3b8);
+}
+
+.modal-footer-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}

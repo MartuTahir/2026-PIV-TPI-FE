@@ -89,6 +89,7 @@ describe('TeacherCatalogTableComponent', () => {
     const items = component.rowActionsFor(draft);
     expect(items.map(i => i.id)).toEqual([
       'details',
+      'studentAttempts',
       'edit',
       'content',
       'publish',
@@ -102,6 +103,13 @@ describe('TeacherCatalogTableComponent', () => {
     });
     component.onActionSelect(draft, 'publish');
     expect(publishFired).toBe(true);
+
+    let attemptsFired = false;
+    component.viewStudentAttempts.subscribe(() => {
+      attemptsFired = true;
+    });
+    component.onActionSelect(draft, 'studentAttempts');
+    expect(attemptsFired).toBe(true);
 
     let historyFired = false;
     component.openHistory.subscribe(() => {
@@ -134,7 +142,7 @@ describe('TeacherCatalogTableComponent', () => {
     await fixture.whenStable();
 
     const nonAuthorActions = component.rowActionsFor(draft);
-    expect(nonAuthorActions.map(i => i.id)).toEqual(['details', 'history']);
+    expect(nonAuthorActions.map(i => i.id)).toEqual(['details', 'studentAttempts', 'history']);
 
     fixture.componentRef.setInput('isAdmin', true);
     await fixture.whenStable();

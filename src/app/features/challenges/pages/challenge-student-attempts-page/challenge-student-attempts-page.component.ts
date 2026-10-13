@@ -1,0 +1,329 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
+
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCallout,
+  GenericEmptyState,
+  GenericSearchField,
+  GenericSelect,
+  GenericSelectOption,
+  GenericSkeleton,
+  GenericTable,
+  GenericTableCell,
+  GenericTableColumn,
+  GenericTableRow,
+  GenericTitle,
+} from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { CoursesService } from '../../../courses/data-access/courses.service';
+import { ChallengesService } from '../../data-access/challenges.service';
+import {
+  AttemptStatus,
+  CourseAttempt,
+  EnrichedCourseAttempt,
+  StudentInfo,
+} from '../../data-access/student-attempts.models';
+import { StudentAttemptsService } from '../../data-access/student-attempts.service';
+
+@Component({
+  selector: 'app-challenge-student-attempts-page',
+  standalone: true,
+  imports: [
+    GenericTitle,
+    GenericButton,
+    GenericBadge,
+    GenericCallout,
+    GenericEmptyState,
+    GenericSearchField,
+    GenericSelect,
+    GenericSkeleton,
+    GenericTable,
+    GenericTableCell,
+    TPipe,
+  ],
+  templateUrl: './challenge-student-attempts-page.component.html',
+  styleUrl: './challenge-student-attempts-page.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ChallengeStudentAttemptsPageComponent {
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly attemptsService = inject(StudentAttemptsService);
+  private readonly challengesService = inject(ChallengesService);
+  private readonly coursesService = inject(CoursesService);
+  readonly i18n = inject(I18nPort);
+
+  private readonly params = toSignal(this.route.paramMap, {
+    initialValue: this.route.snapshot.paramMap,
+  });
+
+  readonly courseId = computed(() => this.params().get('courseId')?.trim() ?? '');
+  readonly challengeId = computed(() => this.params().get('challengeId')?.trim() ?? '');
+
+  readonly statusFilter = signal<AttemptStatus | 'ALL'>('ALL');
+  readonly searchQuery = signal<string>('');
+
+  readonly studentsMap = signal<Map<string, StudentInfo>>(new Map());
+  readonly isLoadingStudents = signal(false);
+  readonly courseName = signal<string>('');
+
+  readonly attemptsResource = this.attemptsService.getAttemptsResource(
+    this.courseId,
+    this.challengeId,
+    this.statusFilter,
+  );
+
+  readonly versionsResource = this.challengesService.getChallengeVersionsResource(this.challengeId);
+
+  readonly challengeTitle = computed(() => {
+    const versions = this.versionsResource.value();
+    return versions?.[0]?.title ?? this.challengeId();
+  });
+
+  readonly statusOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'ALL', label: this.i18n.t('studentAttempts.filters.allStatuses') },
+      { value: 'PROVISIONING', label: this.i18n.t('studentAttempts.statuses.PROVISIONING') },
+      { value: 'STARTED', label: this.i18n.t('studentAttempts.statuses.STARTED') },
+      { value: 'SUBMITTED', label: this.i18n.t('studentAttempts.statuses.SUBMITTED') },
+      { value: 'EVALUATING', label: this.i18n.t('studentAttempts.statuses.EVALUATING') },
+      { value: 'COMPLETED', label: this.i18n.t('studentAttempts.statuses.COMPLETED') },
+      { value: 'PENDING_MANUAL', label: this.i18n.t('studentAttempts.statuses.PENDING_MANUAL') },
+      { value: 'FAILED', label: this.i18n.t('studentAttempts.statuses.FAILED') },
+    ];
+  });
+
+  readonly errorMessage = computed<string | null>(() => {
+    const err = this.attemptsResource.error();
+    if (!err) return null;
+
+    if (err instanceof HttpErrorResponse) {
+      if (err.status === 403) {
+        return this.i18n.t('studentAttempts.errors.forbidden');
+      }
+      if (err.status === 404) {
+        return this.i18n.t('studentAttempts.errors.notFound');
+      }
+      if (err.status === 503) {
+        return this.i18n.t('studentAttempts.errors.serviceUnavailable');
+      }
+    }
+    return this.i18n.t('studentAttempts.errors.generic');
+  });
+
+  readonly enrichedAttempts = computed<EnrichedCourseAttempt[]>(() => {
+    const attempts = this.attemptsResource.value() ?? [];
+    const map = this.studentsMap();
+    const query = this.searchQuery().trim().toLowerCase();
+
+    return attempts
+      .map(attempt => {
+        const student = map.get(attempt.studentId);
+        const studentName = student?.fullName ?? attempt.studentId;
+        const studentNumber = student?.studentNumber ?? null;
+        const studentEmail = student?.email ?? null;
+
+        return {
+          ...attempt,
+          studentName,
+          studentNumber,
+          studentEmail,
+        };
+      })
+      .filter(item => {
+        if (!query) return true;
+        return (
+          item.studentName.toLowerCase().includes(query) ||
+          (item.studentNumber?.toLowerCase().includes(query) ?? false) ||
+          item.studentId.toLowerCase().includes(query)
+        );
+      });
+  });
+
+  readonly columns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    return [
+      { key: 'student', header: this.i18n.t('studentAttempts.columns.student') },
+      {
+        key: 'attemptNumber',
+        header: this.i18n.t('studentAttempts.columns.attemptNumber'),
+        align: 'center',
+      },
+      { key: 'status', header: this.i18n.t('studentAttempts.columns.status') },
+      { key: 'score', header: this.i18n.t('studentAttempts.columns.score'), align: 'center' },
+      { key: 'verdict', header: this.i18n.t('studentAttempts.columns.verdict'), align: 'center' },
+      { key: 'duration', header: this.i18n.t('studentAttempts.columns.duration'), align: 'center' },
+      { key: 'dates', header: this.i18n.t('studentAttempts.columns.dates') },
+    ];
+  });
+
+  readonly tableRows = computed<GenericTableRow[]>(() =>
+    this.enrichedAttempts().map(item => ({ id: item.attemptId })),
+  );
+
+  private readonly rowMap = computed(
+    () => new Map(this.enrichedAttempts().map(item => [item.attemptId, item])),
+  );
+
+  constructor() {
+    this.isLoadingStudents.set(false);
+
+    effect(() => {
+      const cId = this.courseId();
+      if (!cId) return;
+
+      this.coursesService.getCohortById(cId).subscribe({
+        next: detail => {
+          this.courseName.set(detail.courseBaseName || cId);
+        },
+        error: () => {
+          this.courseName.set(cId);
+        },
+      });
+    });
+  }
+
+  rowFor(row: GenericTableRow): EnrichedCourseAttempt {
+    return this.rowMap().get(String(row['id']))!;
+  }
+
+  onStatusChange(status: string): void {
+    this.statusFilter.set(status as AttemptStatus | 'ALL');
+  }
+
+  onSearchChange(query: string): void {
+    this.searchQuery.set(query);
+  }
+
+  formatUnknownStudent(studentId: string): string {
+    return studentId;
+  }
+
+  isExtraordinaryClosure(attempt: CourseAttempt): boolean {
+    return attempt.closureReason != null;
+  }
+
+  isInProgress(attempt: CourseAttempt): boolean {
+    return ['STARTED', 'SUBMITTED', 'EVALUATING', 'PROVISIONING', 'PENDING_MANUAL'].includes(
+      attempt.status,
+    );
+  }
+
+  displayScore(attempt: CourseAttempt): string {
+    if (this.isExtraordinaryClosure(attempt) || this.isInProgress(attempt)) {
+      return '—';
+    }
+
+    if (attempt.effectiveScore != null) {
+      const eff = this.formatScore(attempt.effectiveScore);
+      if (attempt.score != null && attempt.score !== attempt.effectiveScore) {
+        return `${eff} (${this.i18n.t('studentAttempts.baseScoreAbbr', { score: this.formatScore(attempt.score) })})`;
+      }
+      return eff;
+    }
+
+    if (attempt.score != null) {
+      return this.formatScore(attempt.score);
+    }
+
+    return '—';
+  }
+
+  private formatScore(score: number): string {
+    return new Intl.NumberFormat(this.i18n.lang()).format(score);
+  }
+
+  statusTone(
+    attempt: CourseAttempt,
+  ): 'primary' | 'secondary' | 'success' | 'danger' | 'gold' | 'neutral' {
+    if (this.isExtraordinaryClosure(attempt)) {
+      return 'danger';
+    }
+    switch (attempt.status) {
+      case 'PROVISIONING':
+        return 'secondary';
+      case 'STARTED':
+        return 'primary';
+      case 'SUBMITTED':
+      case 'EVALUATING':
+      case 'PENDING_MANUAL':
+        return 'gold';
+      case 'COMPLETED':
+        return attempt.verdict === 'PASSED'
+          ? 'success'
+          : attempt.verdict === 'FAILED'
+            ? 'danger'
+            : 'neutral';
+      case 'FAILED':
+        return 'danger';
+      default:
+        return 'neutral';
+    }
+  }
+
+  statusLabel(attempt: CourseAttempt): string {
+    if (attempt.closureReason != null) {
+      return `${this.i18n.t('studentAttempts.statuses.CLOSED')}: ${attempt.closureReason}`;
+    }
+    return this.i18n.t('studentAttempts.statuses.' + attempt.status);
+  }
+
+  verdictTone(attempt: CourseAttempt): 'success' | 'danger' | 'gold' | 'neutral' {
+    if (!attempt.verdict || this.isExtraordinaryClosure(attempt)) {
+      return 'neutral';
+    }
+    switch (attempt.verdict) {
+      case 'PASSED':
+        return 'success';
+      case 'FAILED':
+        return 'danger';
+      case 'PENDING':
+        return 'gold';
+      default:
+        return 'neutral';
+    }
+  }
+
+  verdictLabel(attempt: CourseAttempt): string {
+    if (this.isExtraordinaryClosure(attempt)) {
+      return this.i18n.t('studentAttempts.verdicts.CLOSED_EXTRAORDINARY');
+    }
+    if (!attempt.verdict) {
+      return '—';
+    }
+    return this.i18n.t('studentAttempts.verdicts.' + attempt.verdict);
+  }
+
+  formatDuration(durationMinutes: number | null): string {
+    if (durationMinutes == null) return '—';
+    return this.i18n.t('studentAttempts.durationMinutes', { count: durationMinutes });
+  }
+
+  formatDate(isoDate: string | null): string {
+    if (!isoDate) return '—';
+    const parsed = new Date(isoDate);
+    if (Number.isNaN(parsed.getTime())) return '—';
+
+    return new Intl.DateTimeFormat(this.i18n.lang() === 'es' ? 'es-AR' : 'en', {
+      dateStyle: 'short',
+      timeStyle: 'short',
+    }).format(parsed);
+  }
+
+  goBack(): void {
+    void this.router.navigate(['/challenges']);
+  }
+}

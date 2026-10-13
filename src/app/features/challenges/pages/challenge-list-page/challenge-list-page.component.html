@@ -135,6 +135,7 @@
               (content)="openContent($event)"
               (share)="onShare($event)"
               (unshare)="onUnshare($event)"
+              (viewStudentAttempts)="openStudentAttempts($event)"
             />
           </div>
 
@@ -210,4 +211,11 @@
       (deleted)="onChallengeDeleted()"
     />
   }
+
+  <app-select-course-attempts-modal
+    [(open)]="isSelectCourseModalOpen"
+    [challenge]="selectedAttemptsChallenge()"
+    (courseSelected)="onCourseSelectedForAttempts($event)"
+    (cancelled)="selectedAttemptsChallenge.set(null)"
+  />
 </section>
