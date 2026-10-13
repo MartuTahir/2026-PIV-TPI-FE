@@ -22,6 +22,7 @@ import {
   ChallengeSettings,
   ChallengeTimeLimitAction,
   MAX_ITEMS_PER_ATTEMPT,
+  unknownItemEffects,
 } from '../../types/challenge-settings';
 
 /** Integer options; an empty input falls back to the engine default where the field is required. */
@@ -100,8 +101,10 @@ export class ChallengeSettingsFormComponent {
 
   /** Effects the engine accepts, offered one checkbox each. */
   readonly itemEffects = CHALLENGE_ITEM_EFFECTS.map(effect => effect.alias);
-  /** Ties the effects hint to its group; unique because two forms can share a page. */
-  readonly effectsHintId = `challenge-settings-effects-hint-${nextFormId++}`;
+  /** Ties the effects hint and error to their group; unique because two forms can share a page. */
+  private readonly formId = nextFormId++;
+  readonly effectsHintId = `challenge-settings-effects-hint-${this.formId}`;
+  readonly effectsErrorId = `challenge-settings-effects-error-${this.formId}`;
 
   /** Whether the time-limit expiration action is disabled (timeLimitMinutes has no value). */
   readonly isTimeLimitDisabled = computed(() => {
@@ -204,8 +207,20 @@ export class ChallengeSettingsFormComponent {
       });
     }
 
+    // The engine refuses these names; dropping them quietly could leave the list empty,
+    // which allows every effect, so the professor has to choose the effects again.
+    const unknownEffects = unknownItemEffects(settings.allowedItemEffects);
+    if (unknownEffects.length > 0) {
+      errors['allowedItemEffects'] = t('challengeSettings.items.unknownEffects', {
+        effects: unknownEffects.join(', '),
+      });
+    }
+
     return errors;
   });
+
+  /** Effect names the engine no longer accepts, waiting for the professor to choose again. */
+  readonly effectsError = computed(() => this.errors()['allowedItemEffects'] ?? '');
 
   /** Whether any setting would be rejected on save. */
   readonly hasErrors = computed(() => Object.keys(this.errors()).length > 0);
@@ -284,7 +299,8 @@ export class ChallengeSettingsFormComponent {
 
   /**
    * Allows or forbids one effect. Other effects keep the name they were saved with, so an
-   * untouched effect saved as its wire code is not reported as a change.
+   * untouched effect saved as its wire code is not reported as a change. Names the engine no
+   * longer accepts are dropped here: checking or unchecking is the professor's explicit choice.
    */
   setEffect(alias: ChallengeItemEffect, allowed: boolean): void {
     if (this.isItemsDisabled()) {
@@ -292,7 +308,10 @@ export class ChallengeSettingsFormComponent {
     }
     const names = effectNames(alias);
     this.settings.update(current => {
-      const others = current.allowedItemEffects.filter(effect => !names.includes(effect));
+      const unknown = unknownItemEffects(current.allowedItemEffects);
+      const others = current.allowedItemEffects.filter(
+        effect => !names.includes(effect) && !unknown.includes(effect),
+      );
       return { ...current, allowedItemEffects: allowed ? [...others, alias] : others };
     });
   }
