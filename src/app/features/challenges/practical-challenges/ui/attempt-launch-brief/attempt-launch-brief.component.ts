@@ -1,0 +1,125 @@
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+
+import { GenericBadge, GenericCallout, GenericCard, GenericSkeleton } from '@2026-p4-fe/ui';
+
+import { TPipe } from '../../../../../core/i18n';
+
+/** One fact about the challenge, shown as a chip. */
+export interface LaunchBriefChip {
+  readonly label: string;
+  readonly tone: 'neutral' | 'success' | 'gold' | 'danger';
+}
+
+/**
+ * Presentational summary of what the student has to solve: the facts of the challenge as chips,
+ * the deadline as a sentence and the full statement. The statement is plain text shown whole, never
+ * truncated. While it loads a skeleton stands in, and when it could not be read a non-blocking
+ * notice takes its place, because the launch flow must work without it.
+ */
+@Component({
+  selector: 'app-attempt-launch-brief',
+  imports: [GenericBadge, GenericCallout, GenericCard, GenericSkeleton, TPipe],
+  template: `
+    <generic-card>
+      <section class="brief" aria-labelledby="launch-brief-title">
+        @if (chips().length > 0 || deadlineText()) {
+          <div class="brief__meta">
+            @if (chips().length > 0) {
+              <ul class="brief__chips" [attr.aria-label]="'attemptLaunch.briefChipsLabel' | t">
+                @for (chip of chips(); track chip.label) {
+                  <li>
+                    <generic-badge [tone]="chip.tone">{{ chip.label }}</generic-badge>
+                  </li>
+                }
+              </ul>
+            }
+            @if (deadlineText(); as deadline) {
+              <!-- Plain text on purpose: it is never inside a live region. -->
+              <p class="brief__deadline" data-testid="deadline">{{ deadline }}</p>
+            }
+          </div>
+        }
+
+        <h2 id="launch-brief-title" class="brief__title">
+          {{ 'practicalLabels.contextTitle' | t }}
+        </h2>
+        @if (loading()) {
+          <div aria-busy="true" data-testid="statement-loading">
+            <generic-skeleton variant="text" [lines]="4" />
+          </div>
+        } @else if (failed()) {
+          <generic-callout tone="warning" [title]="'attemptLaunch.statementErrorTitle' | t">
+            <p>{{ 'attemptLaunch.statementErrorBody' | t }}</p>
+          </generic-callout>
+        } @else if (statement()) {
+          <p class="brief__statement" data-testid="statement">{{ statement() }}</p>
+        }
+      </section>
+    </generic-card>
+  `,
+  styles: [
+    `
+      :host {
+        display: block;
+        min-width: 0;
+      }
+
+      .brief {
+        display: flex;
+        flex-direction: column;
+        gap: 0.875rem;
+        min-width: 0;
+      }
+
+      .brief__meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.625rem 1.25rem;
+      }
+
+      .brief__chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.375rem;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .brief__deadline {
+        margin: 0;
+        font-size: 0.875rem;
+        font-variant-numeric: tabular-nums;
+        color: var(--tpi-text-secondary);
+      }
+
+      .brief__title {
+        margin: 0;
+        font-size: 1.125rem;
+      }
+
+      .brief__statement {
+        margin: 0;
+        max-width: 72ch;
+        line-height: 1.65;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+    `,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class AttemptLaunchBriefComponent {
+  /** Facts of the challenge (language, difficulty, modality); empty while they are unknown. */
+  readonly chips = input<readonly LaunchBriefChip[]>([]);
+  /** The deadline as a sentence, or null without a deadline. */
+  readonly deadlineText = input<string | null>(null);
+  /** Statement of the challenge, plain text. */
+  readonly statement = input<string | null>(null);
+  /** The statement is still loading. */
+  readonly loading = input(false);
+  /** The statement could not be read. */
+  readonly failed = input(false);
+}
