@@ -37,7 +37,7 @@ describe('ChallengeSettingsFormComponent', () => {
   it('drops item options when items are disabled', () => {
     fixture.componentRef.setInput(
       'settings',
-      settings({ allowedItemEffects: ['PROTECT_LIFE'], maxItemsPerAttempt: 2 }),
+      settings({ allowedItemEffects: ['SHIELD'], maxItemsPerAttempt: 2 }),
     );
 
     component.setBoolean('itemsAllowed', false);
@@ -76,26 +76,55 @@ describe('ChallengeSettingsFormComponent', () => {
     expect(component.latePenaltyError()).toBe('');
   });
 
-  it('converts the attempt window to instants and back', () => {
-    component.setInstant('opensAt', '2026-10-10T12:00');
+  it('allows and forbids each effect with its checkbox', () => {
+    component.setEffect('SHIELD', true);
+    component.setEffect('BOOST_XP', true);
 
-    expect(component.settings().opensAt).toBe(new Date('2026-10-10T12:00').toISOString());
+    expect(component.settings().allowedItemEffects).toEqual(['SHIELD', 'BOOST_XP']);
+    expect(component.effectChecked('SHIELD')).toBe(true);
+    expect(component.effectChecked('BOOST_COINS')).toBe(false);
 
-    component.setInstant('opensAt', '');
+    component.setEffect('SHIELD', false);
 
-    expect(component.settings().opensAt).toBeNull();
+    expect(component.settings().allowedItemEffects).toEqual(['BOOST_XP']);
   });
 
-  it('keeps the typed effects and reports the invalid names', () => {
-    component.setEffects('protect_life, boost_xp, bad effect');
+  it('treats an effect saved with its Accounting code as the same effect and keeps its name', () => {
+    fixture.componentRef.setInput('settings', settings({ allowedItemEffects: ['XP_MULTIPLIER'] }));
 
-    expect(component.settings().allowedItemEffects).toEqual([
-      'PROTECT_LIFE',
-      'BOOST_XP',
-      'BAD EFFECT',
-    ]);
-    expect(component.errorFor('allowedItemEffects')).not.toBe('');
-    expect(component.hasErrors()).toBe(true);
+    expect(component.effectChecked('BOOST_XP')).toBe(true);
+
+    component.setEffect('SHIELD', true);
+
+    expect(component.settings().allowedItemEffects).toEqual(['XP_MULTIPLIER', 'SHIELD']);
+
+    component.setEffect('BOOST_XP', false);
+
+    expect(component.settings().allowedItemEffects).toEqual(['SHIELD']);
+  });
+
+  it('allows at most three items per attempt, as the engine does', () => {
+    component.setInteger('maxItemsPerAttempt', '4');
+
+    expect(component.errorFor('maxItemsPerAttempt')).toBe('Ingresá un valor entre 0 y 3.');
+
+    component.setInteger('maxItemsPerAttempt', '3');
+
+    expect(component.errorFor('maxItemsPerAttempt')).toBe('');
+    expect(component.hasErrors()).toBe(false);
+  });
+
+  it('no longer offers the options the engine stopped applying', async () => {
+    await fixture.whenStable();
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+    expect(text).not.toContain('Apertura de intentos');
+    expect(text).not.toContain('Vida en juego');
+    expect(text).not.toContain('desafío de recuperación');
+    expect(text).not.toContain('Visible antes de la apertura');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('input[type="datetime-local"]'),
+    ).toBeNull();
   });
 
   it('accepts the default settings as valid', () => {
@@ -119,27 +148,6 @@ describe('ChallengeSettingsFormComponent', () => {
     component.setXpMultiplier('1.05');
 
     expect(component.errorFor('xpMultiplier')).toBe('');
-  });
-
-  it('rejects more effects than the engine admits', () => {
-    component.setEffects(Array.from({ length: 21 }, (_, index) => `EFFECT_${index}`).join(', '));
-
-    expect(component.errorFor('allowedItemEffects')).not.toBe('');
-  });
-
-  it('keeps the typed separators while the parsed effects do not change', () => {
-    component.setEffects('PROTECT_LIFE,');
-
-    expect(component.effectsDraft()).toBe('PROTECT_LIFE,');
-  });
-
-  it('reports an out-of-order attempt window', () => {
-    fixture.componentRef.setInput(
-      'settings',
-      settings({ opensAt: '2026-10-11T12:00:00Z', closesAt: '2026-10-10T12:00:00Z' }),
-    );
-
-    expect(component.windowError()).not.toBe('');
   });
 
   it('retains edited values when a settings group is closed and reopened', async () => {
@@ -259,49 +267,52 @@ describe('ChallengeSettingsFormComponent', () => {
     expect(component.isItemsDisabled()).toBe(true);
 
     const root = fixture.nativeElement as HTMLElement;
-    const effectsInput = Array.from(root.querySelectorAll('generic-input')).find(el =>
-      el.textContent?.includes('Efectos permitidos'),
-    );
+    const effects = root.querySelector<HTMLFieldSetElement>('fieldset.settings-effects');
     const maxItemsInput = Array.from(root.querySelectorAll('generic-input')).find(el =>
       el.textContent?.includes('items por intento'),
     );
 
-    expect(effectsInput?.classList.contains('control-disabled')).toBe(true);
-    expect(effectsInput?.querySelector('input')?.disabled).toBe(true);
+    expect(effects?.classList.contains('control-disabled')).toBe(true);
+    const effectBoxes = Array.from(effects?.querySelectorAll('input[type="checkbox"]') ?? []);
+    expect(effectBoxes.length).toBe(3);
+    expect(effectBoxes.every(box => (box as HTMLInputElement).disabled)).toBe(true);
     expect(maxItemsInput?.classList.contains('control-disabled')).toBe(true);
     expect(maxItemsInput?.querySelector('input')?.disabled).toBe(true);
 
-    component.setEffects('PROTECT_LIFE');
+    component.setEffect('SHIELD', true);
     expect(component.settings().allowedItemEffects).toEqual([]);
 
-    component.setInteger('maxItemsPerAttempt', 5);
+    component.setInteger('maxItemsPerAttempt', 2);
     expect(component.settings().maxItemsPerAttempt).toBeNull();
   });
 
   it('enables item fields when itemsAllowed is true', async () => {
     fixture.componentRef.setInput(
       'settings',
-      settings({ itemsAllowed: true, allowedItemEffects: ['PROTECT_LIFE'], maxItemsPerAttempt: 2 }),
+      settings({ itemsAllowed: true, allowedItemEffects: ['SHIELD'], maxItemsPerAttempt: 2 }),
     );
     await fixture.whenStable();
 
     expect(component.isItemsDisabled()).toBe(false);
 
     const root = fixture.nativeElement as HTMLElement;
-    const effectsInput = Array.from(root.querySelectorAll('generic-input')).find(el =>
-      el.textContent?.includes('Efectos permitidos'),
-    );
+    const effects = root.querySelector<HTMLFieldSetElement>('fieldset.settings-effects');
     const maxItemsInput = Array.from(root.querySelectorAll('generic-input')).find(el =>
       el.textContent?.includes('items por intento'),
     );
 
-    expect(effectsInput?.classList.contains('control-disabled')).toBe(false);
-    expect(effectsInput?.querySelector('input')?.disabled).toBe(false);
+    expect(effects?.classList.contains('control-disabled')).toBe(false);
+    expect(effects?.textContent).toContain('Escudo');
+    const shield = Array.from(effects?.querySelectorAll('generic-checkbox') ?? []).find(box =>
+      box.textContent?.includes('Escudo'),
+    );
+    expect(shield?.querySelector('input')?.checked).toBe(true);
+    expect(shield?.querySelector('input')?.disabled).toBe(false);
     expect(maxItemsInput?.classList.contains('control-disabled')).toBe(false);
     expect(maxItemsInput?.querySelector('input')?.disabled).toBe(false);
 
-    component.setInteger('maxItemsPerAttempt', 5);
-    expect(component.settings().maxItemsPerAttempt).toBe(5);
+    component.setInteger('maxItemsPerAttempt', 3);
+    expect(component.settings().maxItemsPerAttempt).toBe(3);
   });
 
   it('does not render the complexity field in the lives section', async () => {

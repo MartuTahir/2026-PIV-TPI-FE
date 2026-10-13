@@ -22,11 +22,14 @@ import { map } from 'rxjs';
 
 import { AccountingApiService } from '../../data-access/accounting-http/accounting-api.service';
 import {
-  MOVEMENT_PERIODS,
+  CUSTOM_PERIOD,
+  customWindow,
+  periodMonths,
   periodStart,
   toWalletMovements,
 } from '../../data-access/accounting-movements';
 import type {
+  MovementPeriod,
   MovementResource,
   MovementResourceFilter,
 } from '../../data-access/accounting-movements';
@@ -45,8 +48,12 @@ import { WalletInventoryPanelComponent } from '../../ui/wallet-inventory-panel/w
 import { WalletMovementsComponent } from '../../ui/wallet-movements/wallet-movements.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
-/** Most movements requested per ledger; the list filters and groups them locally. */
-const MOVEMENTS_PAGE_SIZE = 200;
+/**
+ * Most movements requested per ledger, the maximum both history endpoints accept (a larger size
+ * is a 400). The list filters, groups and pages them locally, so it pages only these: when a
+ * ledger holds more, `truncatedAt` tells the list to say that the totals and pages are partial.
+ */
+const MOVEMENTS_PAGE_SIZE = 100;
 
 /** True when the ledger holds more movements than the page received. */
 function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
@@ -105,7 +112,10 @@ export class AccountingPageComponent {
       ? { label: this.label('accounting.page.inventory'), href: '/accounting/inventory' }
       : { label: this.label('accounting.page.wallet'), href: '/accounting' },
   );
-  protected readonly period = signal('3');
+  protected readonly period = signal<MovementPeriod>('3');
+  /** Days of the custom period (`yyyy-mm-dd`), only used while the period is `custom`. */
+  protected readonly rangeFrom = signal('');
+  protected readonly rangeTo = signal('');
   /** The course lives in the URL (`?course=`) so wallet and inventory share it and links keep it. */
   private readonly courseParam = toSignal(
     this.route.queryParamMap.pipe(map(params => params.get('course'))),
@@ -164,12 +174,31 @@ export class AccountingPageComponent {
     this.data.courses().map(c => ({ id: c.courseId, label: c.courseName })),
   );
 
+  /** Window of the custom range, or why it cannot be asked for yet; undefined for a fixed period. */
+  private readonly customRange = computed(() => {
+    const period = this.period();
+    return period === CUSTOM_PERIOD ? customWindow(this.rangeFrom(), this.rangeTo()) : undefined;
+  });
+  /** Why the custom range is not asked for yet, for the list to explain it. */
+  protected readonly rangeProblem = computed(() => {
+    const range = this.customRange();
+    return typeof range === 'string' ? range : undefined;
+  });
+
+  /** Window of the picked period; undefined while a custom range is incomplete or invalid. */
+  private readonly movementsWindow = computed(() => {
+    const period = this.period();
+    if (period === CUSTOM_PERIOD) {
+      const range = this.customRange();
+      return typeof range === 'string' ? undefined : range;
+    }
+    return { from: periodStart(periodMonths(period)) };
+  });
+
   private readonly movementsQuery = computed(() => {
     const courseId = this.courseId();
-    const months = MOVEMENT_PERIODS.find(p => p.value === this.period())?.months ?? 3;
-    return courseId
-      ? { courseId, size: MOVEMENTS_PAGE_SIZE, from: periodStart(months) }
-      : undefined;
+    const window = this.movementsWindow();
+    return courseId && window ? { courseId, size: MOVEMENTS_PAGE_SIZE, ...window } : undefined;
   });
 
   private readonly coinsResource = this.api.myCoinsMovementsResource(() => this.movementsQuery());

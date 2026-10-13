@@ -18,6 +18,7 @@ export const CHALLENGES_ROUTES: Routes = [
     path: '',
     pathMatch: 'full',
     canMatch: [permissionGuard('authorChallenges')],
+    title: () => inject(I18nPort).t('teacherCatalog.title'),
     component: ChallengeListPageComponent,
   },
   {
@@ -73,6 +74,7 @@ export const CHALLENGES_ROUTES: Routes = [
   {
     path: ':challengeId',
     canMatch: [permissionGuard('authorChallenges')],
+    title: () => inject(I18nPort).t('challengeForm.editTitle'),
     component: ChallengeDetailPageComponent,
   },
   {

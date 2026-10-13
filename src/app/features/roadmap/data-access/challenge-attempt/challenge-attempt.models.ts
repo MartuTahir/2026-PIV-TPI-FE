@@ -42,4 +42,6 @@ export interface OpenAttemptCommand {
   /** Challenge configured on the node; the gate can override it with the Motor's own id. */
   challengeId: string;
   nodeType: AttemptNodeType;
+  /** Unit the node belongs to, so the attempt can offer a way back to that unit (roadmap). */
+  sectionId?: string;
 }

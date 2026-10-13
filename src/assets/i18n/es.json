@@ -95,6 +95,7 @@
     "publishError": "No se pudo publicar el desafío",
     "published": "Desafío publicado",
     "publishing": "Publicando...",
+    "publishDescription": "Publicá la definición guardada sin avisar a los alumnos. Guardá los cambios antes de publicar para no publicar una versión anterior.",
     "fields": {
       "title": "Título del desafío",
       "titlePlaceholder": "Ej. Introducción a algoritmos",
@@ -111,10 +112,11 @@
       "deadlineDate": "Fecha límite",
       "deadlineTime": "Hora límite",
       "deadlineTimeHint": "Opcional · por defecto 23:59",
-      "deadlineHint": "Obligatoria: fecha y hora máxima para completar el desafío."
+      "deadlineHint": "Obligatoria: fecha y hora máxima para completar el desafío.",
+      "deadlineDateHint": "Obligatoria: último día para completar el desafío."
     },
     "validation": {
-      "deadlineRequired": "Indicá la fecha y hora límite de entrega para poder guardar.",
+      "deadlineRequired": "Indicá la fecha límite de entrega del desafío.",
       "deadlinePast": "Elegí una fecha límite posterior al momento actual.",
       "titleRequired": "El título es requerido y no puede estar vacío.",
       "titleTooLong": "El título no puede superar los 100 caracteres.",
@@ -135,6 +137,7 @@
     },
     "saveSuccess": "Los cambios se guardaron exitosamente.",
     "saveBlocked": "Para guardar, completá la fecha límite y corregí los campos marcados.",
+    "createBlocked": "Para crear el desafío, completá el título y la fecha límite y corregí los campos marcados.",
     "publishSuccess": "Desafío publicado correctamente.",
     "delete": {
       "title": "Eliminar desafío",
@@ -544,6 +547,11 @@
     "materialReference": "Referencia del material",
     "publish": "Publicar",
     "publishNamed": "Publicar {{ title }}",
+    "publication": {
+      "success": "«{{ title }}» se publicó correctamente.",
+      "incomplete": "Todavía falta confirmar el contenido o asociar el material de este desafío. Completalo y volvé a publicar.",
+      "unavailable": "No pudimos conectar con el Motor de Desafíos. Revisá la conexión y volvé a intentar."
+    },
     "edit": "Editar",
     "editNamed": "Editar {{ title }}",
     "history": "Historial",
@@ -698,6 +706,11 @@
     "previousPage": "Página anterior",
     "nextPage": "Página siguiente",
     "page": "Página",
+    "view": {
+      "label": "Vista",
+      "cards": "Tarjetas",
+      "list": "Lista"
+    },
     "close": "Cerrar vista previa",
     "type": "Tipo",
     "difficulty": "Dificultad",
@@ -800,22 +813,17 @@
   },
   "challengeSettings": {
     "window": {
-      "title": "Ventana y tiempo",
-      "opensAt": "Apertura de intentos",
-      "closesAt": "Cierre de intentos",
+      "title": "Tiempo y entregas",
       "timeLimitMinutes": "Límite de tiempo (minutos)",
       "onTimeLimit": "Al vencer el tiempo",
       "cooldownMinutes": "Espera entre intentos (minutos)",
       "latePolicy": "Entregas tardías",
       "latePenaltyPercent": "Penalización por entrega tardía (%)",
-      "orderError": "La apertura debe ser anterior al cierre.",
       "latePenaltyRequired": "Indicá la penalización para esta política."
     },
     "validation": {
       "range": "Ingresá un valor entre {{ min }} y {{ max }}.",
-      "xpMultiplier": "Ingresá un valor entre 0 y {{ maximum }}, con hasta {{ decimals }} decimales.",
-      "effectsInvalid": "El efecto \"{{ value }}\" no es válido.",
-      "effectsTooMany": "Se permiten hasta {{ maximum }} efectos."
+      "xpMultiplier": "Ingresá un valor entre 0 y {{ maximum }}, con hasta {{ decimals }} decimales."
     },
     "grading": {
       "title": "Calificación",
@@ -837,18 +845,20 @@
       "title": "Items",
       "itemsAllowed": "Permitir items",
       "allowedItemEffects": "Efectos permitidos",
-      "effectsHint": "Separados por coma; vacío habilita todos los efectos.",
-      "maxItemsPerAttempt": "Máximo de items por intento"
+      "effectsHint": "Si no marcás ninguno, se permiten todos.",
+      "maxItemsPerAttempt": "Máximo de items por intento",
+      "effects": {
+        "SHIELD": "Escudo: si el intento falla, no se pierde la vida",
+        "BOOST_XP": "Más experiencia (×1,5)",
+        "BOOST_COINS": "Más monedas (×2)"
+      }
     },
     "lives": {
-      "title": "Vidas y variantes",
-      "lifeAtStakePolicy": "Vida en juego en intentos normales",
-      "recoveryAllowed": "Sirve como desafío de recuperación",
+      "title": "Variantes",
       "llmAllowed": "Admite variante LLM"
     },
     "visibility": {
       "title": "Visibilidad",
-      "visibleBeforeOpen": "Visible antes de la apertura",
       "resultsVisibility": "Momento de ver nota y veredicto"
     },
     "options": {
@@ -876,11 +886,6 @@
         "BEST": "Mejor intento",
         "LAST": "Último intento",
         "FIRST_PASSED": "Primer aprobado"
-      },
-      "lifeAtStakePolicy": {
-        "NEVER": "Nunca",
-        "LAST_ATTEMPT": "Último intento",
-        "EVERY_ATTEMPT": "Todos los intentos"
       },
       "resultsVisibility": {
         "ON_CORRECTION": "Al corregir",
@@ -2483,7 +2488,8 @@
       "header": {
         "title": "Desafío teórico",
         "subtitle": "Respondé las preguntas.",
-        "forwardOnly": "Este cuestionario es de solo avanzar: cada respuesta queda fija al pasar a la siguiente."
+        "forwardOnly": "Este cuestionario es de solo avanzar: cada respuesta queda fija al pasar a la siguiente.",
+        "backToRoadmap": "Volver al roadmap"
       },
       "modeSwitch": {
         "label": "Jugar en modo clásico",
@@ -3968,7 +3974,15 @@
       "periods": {
         "1": "Último mes",
         "3": "Últimos 3 meses",
-        "12": "Último año"
+        "12": "Último año",
+        "custom": "Personalizado"
+      },
+      "rangeFrom": "Desde",
+      "rangeTo": "Hasta",
+      "range": {
+        "incomplete": "Elegí las dos fechas para ver los movimientos del rango.",
+        "invalid": "La fecha \"desde\" tiene que ser anterior o igual a la fecha \"hasta\".",
+        "future": "La fecha \"hasta\" no puede ser posterior a hoy."
       },
       "inPeriod": "En este período:",
       "coinsUnit": "monedas",
@@ -3980,6 +3994,13 @@
       "emptyDescription": "No hay movimientos con estos filtros en el período elegido.",
       "today": "Hoy",
       "yesterday": "Ayer",
+      "pagination": {
+        "noun": "movimientos",
+        "nav": "Paginación de",
+        "previous": "Página anterior",
+        "next": "Página siguiente",
+        "page": "Página"
+      },
       "units": {
         "coinOne": "moneda",
         "coinOther": "monedas",
@@ -5520,30 +5541,22 @@
   },
   "attemptLaunch": {
     "title": "Resolver el desafío práctico",
+    "backToRoadmap": "Volver al roadmap",
     "notOpenTitle": "No se pudo abrir el intento",
     "notOpenBody": "Volvé al desafío y abrilo de nuevo.",
-    "lead": "Los desafíos prácticos se resuelven en la app de evaluación, que corre en Docker en tu computadora. Desde acá generás el comando que la abre, ves el estado de tu sesión y el plazo.",
     "statusTitle": "Estado de la app",
     "lastSignal": "Última señal recibida: {{ time }}",
-    "deadline": "Plazo: {{ date }} — quedan",
     "requestFailedTitle": "No se pudo pedir el código",
     "requestAnother": "Pedir otro código",
-    "generate": "Generar el comando para abrir la app",
-    "submitHint": "Para entregar, usá el botón \"Entregar\" de la app de evaluación.",
-    "commandTitle": "Abrí la app con Docker",
+    "generate": "Generar el comando",
     "terminalLabel": "Terminal",
     "commandErrorTitle": "No se pudo armar el comando",
     "contactTeacher": "Consultá a tu docente.",
-    "pullIntro": "1. Descargá la app (puede tardar varios minutos solo la primera vez):",
-    "runIntro": "Abrí la app con tu código (el comando vence junto con el código):",
-    "runIntroNumbered": "2. Abrí la app con tu código (el comando vence junto con el código):",
     "imageMissingTitle": "La app todavía no está publicada",
     "imageMissingBody": "Todavía no hay una imagen de la app de evaluación disponible. Usá el código de abajo cuando la app esté instalada, o consultá a tu docente.",
-    "codeTitle": "Tu código",
     "codeExpiredTitle": "El código venció",
     "codeExpiredBody": "Pedí otro código. Si la app ya está abierta, escribilo en su ventana.",
-    "codeValidity": "Vale una sola vez y vence en",
-    "codeValidityHint": ". Si la app ya está abierta, escribilo en \"Type the pairing code\".",
+    "codeValidity": "El código vale una sola vez y vence en",
     "troubleTitle": "Si la terminal muestra un error",
     "diagnosticsIntro": "Para revisar que Docker y WSL estén listos podés ejecutar:",
     "requirementsTitle": "Requisitos de tu computadora",
@@ -5554,12 +5567,6 @@
     "requirementsNote": "Contar con un equipo adecuado es responsabilidad de cada estudiante.",
     "recordTitle": "Qué se registra mientras resolvés",
     "recordBody": "La app registra la actividad dentro del entorno de evaluación: archivos, terminal, versiones de Git y conversaciones con el tutor de IA. No registra el resto de tu computadora. Los registros se conservan cinco años y los ven tus docentes del curso. La app te muestra el texto completo y te pide aceptarlo antes de empezar.",
-    "steps": {
-      "pull": "Descargá la app con el primer comando (solo la primera vez)",
-      "run": "Pegá el segundo comando en la misma terminal y presioná Enter",
-      "consent": "En la ventana de la app, leé y aceptá el consentimiento",
-      "code": "Si el código venció, pedí otro acá y escribilo en la app"
-    },
     "shells": {
       "cmd": "Símbolo del sistema (cmd)"
     },
@@ -5628,7 +5635,55 @@
         "symptom": "La app dice que el código no es válido",
         "remedy": "El código vence a los 5 minutos y sirve una sola vez. Pedí otro código acá y escribilo en el campo de la app: no hace falta volver a ejecutar el comando."
       }
-    }
+    },
+    "eyebrow": "Desafío práctico",
+    "briefChipsLabel": "Datos del desafío",
+    "difficultyChip": "Dificultad: {{ level }}",
+    "deadlineSummary": "Plazo: {{ date }} · {{ left }}",
+    "timeLeft": {
+      "remaining": "faltan {{ amount }}",
+      "lessThanMinute": "falta menos de 1 min",
+      "elapsed": "el plazo venció",
+      "oneDay": "1 día",
+      "days": "{{ count }} días",
+      "hours": "{{ count }} h",
+      "minutes": "{{ count }} min"
+    },
+    "statementErrorTitle": "No pudimos cargar la consigna",
+    "statementErrorBody": "Podés abrir la app igual. Recargá la página para volver a intentarlo.",
+    "howTitle": "Cómo se resuelve",
+    "howBody": "Los desafíos prácticos se resuelven en la app de evaluación, que corre en Docker en tu computadora. Desde acá generás el comando que la abre y ves el estado de tu sesión.",
+    "emptyTitle": "Abrí la app para empezar",
+    "emptyBody": "Generamos un comando con un código de un solo uso. Lo pegás en tu terminal y la app se abre con este intento.",
+    "liveTitle": "Abrí la app",
+    "stepTitle": {
+      "pull": "Descargá la app",
+      "run": "Pegá este comando en la misma terminal y presioná Enter",
+      "consent": "En la ventana de la app, leé y aceptá el consentimiento"
+    },
+    "stepPullNote": "(solo la primera vez, puede tardar unos minutos)",
+    "stepState": {
+      "done": "Paso hecho",
+      "active": "Paso actual",
+      "todo": "Paso pendiente",
+      "blocked": "Paso que necesita atención"
+    },
+    "waitingForApp": "Esperando que la app se conecte…",
+    "pairHint": "¿La app ya está abierta? Escribí este código en ella:",
+    "connectedTitle": "Tu app está conectada",
+    "connectedBody": "Resolvé el desafío en la ventana de la app. Para entregar, usá el botón “Entregar” de la app.",
+    "connectedReopen": "Si cerraste la ventana por error, pedí otro código y volvé a abrirla.",
+    "doneStep": {
+      "pull": "Descargaste la app",
+      "run": "Abriste la app",
+      "consent": "Aceptaste el consentimiento"
+    },
+    "closedTitle": "Este intento está cerrado",
+    "closedBody": "Ya no se puede abrir la app para este intento.",
+    "helpTitle": "Ayuda",
+    "troubleSummary": "“docker no se reconoce”, “Cannot connect to the Docker daemon”, “no display”, código inválido…",
+    "requirementsSummary": "Windows 10/11 · Docker Desktop con WSL 2 · 8 GB de memoria · 15 GB libres",
+    "recordSummary": "Archivos, terminal, Git y chat con el tutor · se guarda 5 años · lo ven tus docentes"
   },
   "attemptWorkspace": {
     "invalidNoticeTitle": "Aviso de apertura inválido",
