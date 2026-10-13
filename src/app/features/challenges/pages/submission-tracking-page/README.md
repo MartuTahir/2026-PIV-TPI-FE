@@ -84,9 +84,10 @@ and navigates through the router, without reloading the application. The catalog
 the inbound entry: the row action of a published challenge opens its side panel with
 the tracking section, where the professor picks one of their own cohorts and confirms
 it before navigating. A draft exposes no entry, since no attempt can exist yet. On the
-return trip the catalog expands the requested row and prefills the cohort from the
-query parameters, so open tracking never happens without that explicit confirmation.
-This screen does not modify the catalog or shell.
+return trip the catalog expands the requested row — moving to the page that holds it
+when it is not the loaded one — and prefills the cohort from the query parameters, so
+open tracking never happens without that explicit confirmation. This screen does not
+modify the catalog or shell.
 
 ## Verification
 

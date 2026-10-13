@@ -282,6 +282,21 @@ export class ChallengeSidePanelComponent {
       )?.label ?? '',
   );
 
+  /** A draft cannot have attempts yet, so the entry is offered only once it is published. */
+  readonly trackingAvailable = computed(
+    () => this.canViewTracking() && this.challenge().status !== 'DRAFT',
+  );
+
+  /** The confirmation requires a selection the authoritative options still offer. */
+  readonly trackingConfirmable = computed(() => {
+    const chosen = this.trackingSelection()?.cohortId;
+    return (
+      this.trackingAvailable() &&
+      !!chosen &&
+      this.trackingOptions().cohorts.some(cohort => cohort.value === chosen)
+    );
+  });
+
   chooseCohort(cohortId: string): void {
     const cohort = this.trackingOptions().cohorts.find(option => option.value === cohortId);
     this.trackingSelection.set(
@@ -291,7 +306,7 @@ export class ChallengeSidePanelComponent {
 
   /** A selection is always confirmed by the user; opening tracking never happens on change. */
   confirmTracking(): void {
-    if (this.trackingSelection()?.cohortId) {
+    if (this.trackingConfirmable()) {
       this.openTracking.emit();
     }
   }

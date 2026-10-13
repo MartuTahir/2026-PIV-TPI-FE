@@ -160,7 +160,7 @@
           }
         </dl>
 
-        @if (canViewTracking()) {
+        @if (trackingAvailable()) {
           <generic-disclosure
             [title]="'teacherCatalog.tracking.title' | t"
             [summary]="'teacherCatalog.tracking.summary' | t"
@@ -201,7 +201,7 @@
                   class="tracking-open"
                   variant="primary"
                   size="sm"
-                  [disabled]="!trackingSelection()?.cohortId"
+                  [disabled]="!trackingConfirmable()"
                   (click)="confirmTracking()"
                 >
                   {{ 'teacherCatalog.tracking.open' | t }}
