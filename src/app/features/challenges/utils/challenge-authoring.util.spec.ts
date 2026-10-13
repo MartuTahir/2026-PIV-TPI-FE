@@ -1,5 +1,10 @@
 import { Challenge } from '../types/challenge-response';
-import { canManageChallenge, formatChallengeDate } from './challenge-authoring.util';
+import {
+  canManageChallenge,
+  dueDateProblem,
+  dueDateToSend,
+  formatChallengeDate,
+} from './challenge-authoring.util';
 
 describe('canManageChallenge', () => {
   const challenge: Challenge = {
@@ -58,5 +63,37 @@ describe('formatChallengeDate', () => {
     expect(formatted).toContain('15');
     expect(formatted).toContain('10');
     expect(formatted).toContain('2026');
+  });
+});
+
+describe('dueDateProblem', () => {
+  const now = new Date('2026-10-12T10:00').getTime();
+
+  it('requires a due date even when the loaded version had none', () => {
+    expect(dueDateProblem('', null, now)).toBe('deadlineRequired');
+    expect(dueDateProblem('', '2026-10-20T18:00:00', now)).toBe('deadlineRequired');
+  });
+
+  it('accepts a new or moved due date only when it lies after now', () => {
+    expect(dueDateProblem('2026-10-12T10:01', null, now)).toBe('');
+    expect(dueDateProblem('2026-10-12T10:00', null, now)).toBe('deadlinePast');
+    expect(dueDateProblem('2026-10-01T10:00', '2026-10-20T18:00:00', now)).toBe('deadlinePast');
+    expect(dueDateProblem('not-a-date', null, now)).toBe('deadlinePast');
+  });
+
+  it('keeps the loaded due date even after it passed', () => {
+    expect(dueDateProblem('2026-10-01T09:30', '2026-10-01T09:30:45', now)).toBe('');
+  });
+});
+
+describe('dueDateToSend', () => {
+  it('sends the loaded value while the input still shows it', () => {
+    expect(dueDateToSend('2026-10-01T09:30', '2026-10-01T09:30:45')).toBe('2026-10-01T09:30:45');
+  });
+
+  it('sends the input once the professor moves it, and null when empty', () => {
+    expect(dueDateToSend('2026-11-01T09:30', '2026-10-01T09:30:45')).toBe('2026-11-01T09:30');
+    expect(dueDateToSend('2026-11-01T09:30', null)).toBe('2026-11-01T09:30');
+    expect(dueDateToSend('', '2026-10-01T09:30:45')).toBeNull();
   });
 });
