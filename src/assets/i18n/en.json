@@ -904,7 +904,7 @@
       },
       "resultsVisibility": {
         "ON_CORRECTION": "On correction",
-        "AFTER_CLOSE": "After closing"
+        "AFTER_CLOSE": "After the due date"
       }
     }
   },

@@ -904,7 +904,7 @@
       },
       "resultsVisibility": {
         "ON_CORRECTION": "Al corregir",
-        "AFTER_CLOSE": "Al cerrar"
+        "AFTER_CLOSE": "Después de la fecha límite"
       }
     }
   },
