@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 
 import { GenericEmptyState } from '@2026-p4-fe/ui';
 
+import { I18nPort } from '../../../../core/i18n';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { courseBalance } from '../../data-access/course-balance';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
@@ -75,6 +76,7 @@ export type ComingSoonIcon = 'clock' | 'users';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CourseMarketComingSoonPageComponent {
+  private readonly i18n = inject(I18nPort);
   private readonly context = inject(CourseMarketContextService);
   private readonly accounting = inject(AccountingService).userAccounting;
 
@@ -89,11 +91,15 @@ export class CourseMarketComingSoonPageComponent {
   /** Section icon from the route data. */
   readonly icon = input<ComingSoonIcon>();
 
-  readonly titleText = computed(() => this.title() ?? 'Próximamente en este curso');
+  readonly titleText = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(this.title() ?? 'marketplace.misc.comingSoon.defaultTitle');
+  });
 
-  readonly descriptionText = computed(
-    () => this.description() ?? 'Esta sección del mercado todavía no está disponible.',
-  );
+  readonly descriptionText = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(this.description() ?? 'marketplace.misc.comingSoon.defaultDescription');
+  });
 
   protected readonly iconName = computed<ComingSoonIcon>(() => this.icon() ?? 'clock');
 

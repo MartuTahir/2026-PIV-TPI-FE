@@ -1,3 +1,4 @@
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
@@ -6,6 +7,7 @@ import { Router } from '@angular/router';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { authInterceptor } from '../../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -19,6 +21,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
   let httpTesting: HttpTestingController;
   let navigate: ReturnType<typeof vi.fn>;
   let toastInfo: ReturnType<typeof vi.fn>;
+  let clearLocalSession: ReturnType<typeof vi.fn>;
 
   const command: OpenAttemptCommand = {
     courseId: 'c-1',
@@ -30,14 +33,19 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
   beforeEach(() => {
     navigate = vi.fn().mockResolvedValue(true);
     toastInfo = vi.fn();
+    clearLocalSession = vi.fn();
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideSpanishI18n(),
+        provideHttpClient(withInterceptors([authInterceptor, caseConverterInterceptor])),
         provideHttpClientTesting(),
         HttpGenericService,
         ChallengesService,
         ChallengeAttemptService,
-        { provide: AuthService, useValue: { currentUser: signal({ id: 'stu-1' }) } },
+        {
+          provide: AuthService,
+          useValue: { currentUser: signal({ id: 'stu-1' }), clearLocalSession },
+        },
         { provide: ToastService, useValue: { info: toastInfo } },
         { provide: Router, useValue: { navigate } },
       ],
@@ -116,6 +124,29 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     expect(navigate).toHaveBeenCalledWith(['/challenges/practical/attempts', 'att-2'], {
       queryParams: { desafioId: 'chal-1', alumnoId: 'stu-1' },
     });
+  });
+
+  it('keeps the session and opens the attempt when the gate returns not-authenticated', () => {
+    service.open(command);
+
+    httpTesting
+      .expectOne(gateUrl)
+      .flush(
+        { type: '/errors/not-authenticated', title: 'Not Authenticated', status: 401 },
+        { status: 401, statusText: 'Unauthorized' },
+      );
+
+    expect(clearLocalSession).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+
+    httpTesting
+      .expectOne('/api/engine-challenge/challenges/chal-1/intentos')
+      .flush({ attempt_id: 'att-401', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
+
+    expect(navigate).toHaveBeenCalledWith(['/challenges/practical/attempts', 'att-401'], {
+      queryParams: { desafioId: 'chal-1', alumnoId: 'stu-1' },
+    });
+    expect(service.opening()).toBe(false);
   });
 
   it('never lets a second click open a second attempt while the round-trip is in flight', () => {

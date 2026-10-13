@@ -7,12 +7,16 @@ import {
   orderingItems,
   placedPlank,
   savedOrder,
-  stationOf,
+  Station,
+  stationOf as stationWithWords,
   stopAtBlocked,
   withCollected,
   withDelivery,
   withPlank,
 } from './walkway-stations';
+
+const WORDS = { true: 'Verdadero', false: 'Falso' };
+const stationOf = (question: StudentQuestion): Station | null => stationWithWords(question, WORDS);
 
 describe('walkway stations', () => {
   const question = (type: string, payload: unknown): StudentQuestion => ({
@@ -279,7 +283,7 @@ describe('walkway stations', () => {
   it('shows the answer of each blank as the sign does', () => {
     const options = { payload: { options: ['JVM', 'CLR'] } };
     expect(blankAnswerText(options, { selectedIndex: 1 })).toBe('CLR');
-    expect(blankAnswerText({}, { value: false })).toBe('Falso');
+    expect(blankAnswerText({}, { value: false }, WORDS)).toBe('Falso');
     expect(blankAnswerText({}, { value: 3.5 })).toBe('3,5');
     expect(blankAnswerText({}, { answer: 'O(n)' })).toBe('O(n)');
     expect(blankAnswerText({}, undefined)).toBeNull();

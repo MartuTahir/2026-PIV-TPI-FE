@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { SectionResourcesEditorComponent } from './section-resources-editor.component';
 
 describe('SectionResourcesEditorComponent', () => {
@@ -7,6 +8,7 @@ describe('SectionResourcesEditorComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
+      providers: [provideSpanishI18n()],
       imports: [SectionResourcesEditorComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(SectionResourcesEditorComponent);

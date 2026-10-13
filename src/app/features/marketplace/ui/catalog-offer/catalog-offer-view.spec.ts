@@ -1,3 +1,4 @@
+import { spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseCatalogManageOffer } from '../../data-access/catalog-manage.models';
 import { lackWords, toCatalogOfferView } from './catalog-offer-view';
 
@@ -26,9 +27,12 @@ function expectFields<T extends object>(actual: T, expected: Partial<T>): void {
   expect(picked).toEqual(expected);
 }
 
+const i18n = spanishI18n();
+
 describe('toCatalogOfferView', () => {
   it('maps each item type to its label, tone and sprite kind', () => {
     const life = toCatalogOfferView(
+      i18n,
       offer({
         itemType: 'LIFE',
         configuration: { itemType: 'LIFE', livesGranted: 2 },
@@ -38,6 +42,7 @@ describe('toCatalogOfferView', () => {
     expectFields(life, { typeLabel: 'Vida extra', tone: 'danger', kind: 'heart', tier: 2 });
 
     const xp = toCatalogOfferView(
+      i18n,
       offer({
         itemType: 'BOOST_XP',
         configuration: { itemType: 'BOOST_XP', multiplier: 1.5, boostMode: 'TTL' },
@@ -47,6 +52,7 @@ describe('toCatalogOfferView', () => {
     expectFields(xp, { tone: 'secondary', kind: 'xp-boost', tier: 2 });
 
     const coins = toCatalogOfferView(
+      i18n,
       offer({
         itemType: 'BOOST_COINS',
         configuration: { itemType: 'BOOST_COINS', multiplier: 2, boostMode: 'TTL' },
@@ -59,6 +65,7 @@ describe('toCatalogOfferView', () => {
   it('grows the sprite tier with the strength, clamped to what the kit supports', () => {
     const shield = (charges: number): number =>
       toCatalogOfferView(
+        i18n,
         offer({ configuration: { itemType: 'SHIELD', charges, applicableChallenges: 'ALL' } }),
         'ACTIVE',
       ).tier;
@@ -66,6 +73,7 @@ describe('toCatalogOfferView', () => {
 
     const boost = (multiplier: number): number =>
       toCatalogOfferView(
+        i18n,
         offer({
           itemType: 'BOOST_XP',
           configuration: { itemType: 'BOOST_XP', multiplier, boostMode: 'TTL' },
@@ -76,42 +84,44 @@ describe('toCatalogOfferView', () => {
   });
 
   it('labels the publication state and flags non-active offers as paused', () => {
-    expectFields(toCatalogOfferView(offer(), 'ACTIVE'), {
+    expectFields(toCatalogOfferView(i18n, offer(), 'ACTIVE'), {
       statusLabel: 'Activa',
       paused: false,
     });
-    expectFields(toCatalogOfferView(offer({ active: false }), 'INACTIVE'), {
+    expectFields(toCatalogOfferView(i18n, offer({ active: false }), 'INACTIVE'), {
       statusLabel: 'Pausada',
       paused: true,
     });
-    expectFields(toCatalogOfferView(offer(), 'EXPIRED'), {
+    expectFields(toCatalogOfferView(i18n, offer(), 'EXPIRED'), {
       statusLabel: 'Vencida',
       paused: true,
     });
   });
 
   it('describes unlimited, limited and sold-out stock', () => {
-    expect(toCatalogOfferView(offer(), 'ACTIVE').stock).toEqual({
+    expect(toCatalogOfferView(i18n, offer(), 'ACTIVE').stock).toEqual({
       text: 'Stock ilimitado',
       urgent: false,
     });
     expect(
-      toCatalogOfferView(offer({ totalStock: 10, availableStock: 4, unitsSold: 6 }), 'ACTIVE')
+      toCatalogOfferView(i18n, offer({ totalStock: 10, availableStock: 4, unitsSold: 6 }), 'ACTIVE')
         .stock,
     ).toEqual({ text: '4 de 10 disponibles', urgent: false });
     expect(
-      toCatalogOfferView(offer({ totalStock: 2, availableStock: 0, unitsSold: 2 }), 'ACTIVE').stock,
+      toCatalogOfferView(i18n, offer({ totalStock: 2, availableStock: 0, unitsSold: 2 }), 'ACTIVE')
+        .stock,
     ).toEqual({ text: 'Agotada', urgent: true });
   });
 
   it('derives the available units from the sold ones when the backend omits them', () => {
-    expect(toCatalogOfferView(offer({ totalStock: 10, unitsSold: 3 }), 'ACTIVE').stock.text).toBe(
-      '7 de 10 disponibles',
-    );
+    expect(
+      toCatalogOfferView(i18n, offer({ totalStock: 10, unitsSold: 3 }), 'ACTIVE').stock.text,
+    ).toBe('7 de 10 disponibles');
   });
 
   it('lists stock, sold units and validity as facts, in that order', () => {
     const view = toCatalogOfferView(
+      i18n,
       offer({ totalStock: 5, availableStock: 5, unitsSold: 0, itemValidityDays: 7 }),
       'ACTIVE',
     );
@@ -122,24 +132,24 @@ describe('toCatalogOfferView', () => {
       '0 vendidas',
       'Vence a los 7 días',
     ]);
-    expect(toCatalogOfferView(offer(), 'ACTIVE').validity).toBeNull();
-    expect(toCatalogOfferView(offer({ itemValidityDays: 1 }), 'ACTIVE').validity).toBe(
+    expect(toCatalogOfferView(i18n, offer(), 'ACTIVE').validity).toBeNull();
+    expect(toCatalogOfferView(i18n, offer({ itemValidityDays: 1 }), 'ACTIVE').validity).toBe(
       'Vence al día',
     );
   });
 
   it('falls back to an empty effect when the backend sent no summary', () => {
-    expect(toCatalogOfferView(offer({ effectSummary: undefined }), 'ACTIVE').effect).toBe('');
+    expect(toCatalogOfferView(i18n, offer({ effectSummary: undefined }), 'ACTIVE').effect).toBe('');
   });
 });
 
 describe('lackWords', () => {
   it('is singular for exactly one coin', () => {
-    expect(lackWords(1)).toEqual({ verb: 'Te falta', unit: 'moneda' });
+    expect(lackWords(i18n, 1)).toEqual({ verb: 'Te falta', unit: 'moneda' });
   });
 
   it('is plural otherwise', () => {
-    expect(lackWords(2)).toEqual({ verb: 'Te faltan', unit: 'monedas' });
-    expect(lackWords(300)).toEqual({ verb: 'Te faltan', unit: 'monedas' });
+    expect(lackWords(i18n, 2)).toEqual({ verb: 'Te faltan', unit: 'monedas' });
+    expect(lackWords(i18n, 300)).toEqual({ verb: 'Te faltan', unit: 'monedas' });
   });
 });

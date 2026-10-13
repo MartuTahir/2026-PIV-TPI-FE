@@ -56,6 +56,13 @@ const REAL_ROUTE_PATHS = [
 
 const PLACEHOLDER_ROUTES: readonly (readonly [string, string])[] = [
   ['llm/golden-set/cases', 'Casos del golden set'],
+  // 17-ai-consumption: each owner moves their line to REAL_ROUTE_PATHS when the screen lands.
+  ['ai-consumption', 'Resumen'],
+  ['ai-consumption/providers', 'Saldo por proveedor'],
+  ['ai-consumption/domains/:domain', 'Detalle del dominio'],
+  ['ai-consumption/domains', 'Dominios'],
+  ['ai-consumption/timeseries', 'Evolución del costo'],
+  ['ai-consumption/users', 'Usuarios y cursos'],
 ];
 
 const REDIRECT_ROUTES: readonly (readonly [string, string])[] = [
@@ -202,6 +209,13 @@ describe('ADMIN_ROUTES', () => {
       'llm/golden-set/runs',
       'reports/kpis',
       'ingestion',
+      // T07 llm-service answers /api/llm/admin/** to ADMIN only.
+      'ai-consumption',
+      'ai-consumption/providers',
+      'ai-consumption/domains/:domain',
+      'ai-consumption/domains',
+      'ai-consumption/timeseries',
+      'ai-consumption/users',
     ];
 
     /** Only the slice of TokenStoreService that permissionGuard and PermissionsService read. */

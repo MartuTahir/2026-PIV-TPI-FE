@@ -13,10 +13,6 @@ time {
   font-size: var(--fs-small);
 }
 
-.status-label {
-  text-transform: uppercase;
-}
-
 .fact-difficulty {
   display: flex;
   align-items: center;
@@ -70,7 +66,10 @@ time {
 
 .title-toggle {
   justify-content: flex-start;
+  block-size: auto;
+  min-block-size: 0;
   padding: 0;
+  line-height: inherit;
   text-align: left;
   white-space: normal;
   overflow-wrap: anywhere;
@@ -98,4 +97,13 @@ time {
   display: flex;
   align-items: center;
   justify-content: flex-end;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

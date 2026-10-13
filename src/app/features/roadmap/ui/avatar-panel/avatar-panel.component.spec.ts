@@ -1,3 +1,4 @@
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AvatarPanelComponent } from './avatar-panel.component';
@@ -9,7 +10,10 @@ describe('AvatarPanel (guitar picker)', () => {
 
   async function create(): Promise<ComponentFixture<AvatarPanelComponent>> {
     TestBed.resetTestingModule();
-    await TestBed.configureTestingModule({ imports: [AvatarPanelComponent] }).compileComponents();
+    await TestBed.configureTestingModule({
+      imports: [AvatarPanelComponent],
+      providers: [provideSpanishI18n()],
+    }).compileComponents();
     const fixture = TestBed.createComponent(AvatarPanelComponent);
     fixture.detectChanges();
     await fixture.whenStable();

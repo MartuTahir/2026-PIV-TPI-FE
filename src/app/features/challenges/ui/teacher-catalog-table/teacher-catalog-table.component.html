@@ -8,26 +8,27 @@
   >
     <ng-template genericTableCell="title" let-row>
       @let item = rowFor(row);
-      <div class="table-identity">
-        <button
-          genericButton
-          variant="quiet"
-          type="button"
-          class="title-toggle"
-          [class.is-selected]="item.id === selectedChallengeId()"
-          (click)="selectChallenge.emit(item)"
-        >
-          <span>{{ item.title }}</span>
-        </button>
-        <ng-container
-          [ngTemplateOutlet]="requirementBadge"
-          [ngTemplateOutletContext]="{ $implicit: item }"
-        />
-        @if (item.sharingId) {
-          <generic-badge class="shared-badge" tone="secondary" appearance="soft">
-            {{ 'teacherCatalog.shared' | t }}
-          </generic-badge>
-        }
+      <div class="cell-stack">
+        <div class="table-identity">
+          <button
+            genericButton
+            variant="quiet"
+            type="button"
+            class="title-toggle"
+            [class.is-selected]="item.id === selectedChallengeId()"
+            (click)="selectChallenge.emit(item)"
+          >
+            <span>{{ item.title }}</span>
+          </button>
+          @if (item.sharingId) {
+            <generic-badge class="shared-badge" tone="secondary" appearance="soft" size="sm">
+              {{ 'teacherCatalog.shared' | t }}
+            </generic-badge>
+          }
+        </div>
+        <span class="fact-note">
+          {{ (item.mandatory ? 'teacherCatalog.mandatory' : 'teacherCatalog.optional') | t }}
+        </span>
       </div>
     </ng-template>
 
@@ -47,7 +48,8 @@
       @if (dueItem.dueDate) {
         <time [attr.datetime]="dueItem.dueDate">{{ formatDate(dueItem.dueDate) }}</time>
       } @else {
-        {{ 'teacherCatalog.noDueDate' | t }}
+        <span class="fact-note" aria-hidden="true">—</span>
+        <span class="visually-hidden">{{ 'teacherCatalog.noDueDate' | t }}</span>
       }
     </ng-template>
 
@@ -97,12 +99,6 @@
   </generic-table>
 </div>
 
-<ng-template #requirementBadge let-item>
-  <generic-badge tone="neutral" appearance="outline">
-    {{ (item.mandatory ? 'teacherCatalog.mandatory' : 'teacherCatalog.optional') | t }}
-  </generic-badge>
-</ng-template>
-
 <ng-template #difficultyIndicator let-item>
   <span class="fact-difficulty">
     <span class="pips" [attr.data-level]="item.difficulty" aria-hidden="true">
@@ -116,9 +112,9 @@
 
 <ng-template #statusBadge let-item>
   <generic-badge
-    [tone]="item.status === 'PUBLISHED' ? 'success' : 'neutral'"
-    [appearance]="item.status === 'PUBLISHED' ? 'soft' : 'outline'"
+    [tone]="statusTone(item)"
+    [appearance]="item.status === 'ARCHIVED' ? 'outline' : 'soft'"
   >
-    <span class="status-label">{{ 'teacherCatalog.statuses.' + item.status | t }}</span>
+    {{ 'teacherCatalog.statuses.' + item.status | t }}
   </generic-badge>
 </ng-template>

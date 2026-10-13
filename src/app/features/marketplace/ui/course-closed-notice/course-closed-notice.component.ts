@@ -1,16 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
 import { GenericCallout } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
+
 /** Who reads the notice: students buy, professors publish and edit. */
 export type CourseClosedAudience = 'student' | 'professor';
-
-const MESSAGES: Readonly<Record<CourseClosedAudience, string>> = {
-  student:
-    'La cursada terminó. Podés seguir viendo la vitrina y tus compras anteriores, pero ya no se pueden hacer compras nuevas.',
-  professor:
-    'La cursada terminó. El catálogo y las ventas quedan en solo lectura: no se pueden publicar ni editar ofertas.',
-};
 
 /**
  * Presentational notice shown when Courses archived the course, so its market is
@@ -19,10 +14,10 @@ const MESSAGES: Readonly<Record<CourseClosedAudience, string>> = {
  */
 @Component({
   selector: 'app-course-closed-notice',
-  imports: [GenericCallout],
+  imports: [GenericCallout, TPipe],
   template: `
     <div role="status">
-      <generic-callout tone="gold" title="Curso cerrado">
+      <generic-callout tone="gold" [title]="'marketplace.errors.closedNotice.title' | t">
         <p>{{ message() }}</p>
       </generic-callout>
     </div>
@@ -35,7 +30,12 @@ const MESSAGES: Readonly<Record<CourseClosedAudience, string>> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CourseClosedNoticeComponent {
+  private readonly i18n = inject(I18nPort);
+
   readonly audience = input<CourseClosedAudience>('student');
 
-  protected readonly message = computed(() => MESSAGES[this.audience()]);
+  protected readonly message = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(`marketplace.errors.closedNotice.${this.audience()}`);
+  });
 }

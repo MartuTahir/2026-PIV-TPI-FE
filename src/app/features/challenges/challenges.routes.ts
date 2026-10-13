@@ -13,6 +13,7 @@ import { ChallengeSolvePageComponent } from './pages/challenge-solve-page/challe
 export const CHALLENGES_ROUTES: Routes = [
   {
     path: '',
+    pathMatch: 'full',
     canMatch: [permissionGuard('authorChallenges')],
     component: ChallengeListPageComponent,
   },

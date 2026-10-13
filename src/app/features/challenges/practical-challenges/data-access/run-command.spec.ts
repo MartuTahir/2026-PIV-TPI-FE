@@ -33,7 +33,7 @@ const EXAMPLE: RunCommandInput = {
 
 const built = (input: RunCommandInput, shell: 'powershell' | 'cmd' | 'bash'): RunCommand => {
   const result = buildRunCommand(input, shell);
-  if (!result.ok) throw new Error(result.error.message);
+  if (!result.ok) throw new Error(result.error.code);
   return result.value;
 };
 
@@ -233,13 +233,9 @@ describe('runCommandArgs validation (C6)', () => {
     }
   });
 
-  it('every error has a sentence the web page can show', () => {
+  it('reports the code of the rejection and never echoes the rejected value', () => {
     const result = runCommandArgs({ ...EXAMPLE, pairingCode: 'nope' });
-    expect(result.ok).toBe(false);
-    if (result.ok) return;
-    expect(result.error.message.length).toBeGreaterThan(20);
-    // Never echoes the rejected value (it could be anything the page received).
-    expect(result.error.message).not.toContain('nope');
+    expect(result).toEqual({ ok: false, error: { code: 'invalid-pairing-code' } });
   });
 });
 

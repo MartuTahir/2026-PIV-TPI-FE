@@ -3,26 +3,45 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   model,
   output,
+  signal,
+  untracked,
+  viewChild,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericCheckbox,
   GenericIconButton,
-  GenericSegmented,
-  GenericSegmentedOption,
+  GenericInput,
+  GenericSelect,
+  GenericSelectOption,
+  GenericTextarea,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { Challenge, ChallengeVersion } from '../../types/challenge-response';
-import { canManageChallenge, formatChallengeDate } from '../../utils/challenge-authoring.util';
+import {
+  Challenge,
+  ChallengeDifficulty,
+  ChallengeVersion,
+  UpdateChallengeRequest,
+} from '../../types/challenge-response';
+import { ChallengeSettings, resolveChallengeSettings } from '../../types/challenge-settings';
+import { ChallengeSettingsFormComponent } from '../challenge-settings-form/challenge-settings-form.component';
+import {
+  CHALLENGE_DESCRIPTION_MAX,
+  canManageChallenge,
+  challengeStatusTone,
+  formatChallengeDate,
+  toDateTimeLocal,
+} from '../../utils/challenge-authoring.util';
 
 /**
  * Side panel for challenge details and version history, next to the catalog table.
@@ -33,12 +52,15 @@ import { canManageChallenge, formatChallengeDate } from '../../utils/challenge-a
   standalone: true,
   imports: [
     DatePipe,
-    RouterLink,
     GenericBadge,
     GenericButton,
     GenericCallout,
+    ChallengeSettingsFormComponent,
+    GenericCheckbox,
     GenericIconButton,
-    GenericSegmented,
+    GenericInput,
+    GenericSelect,
+    GenericTextarea,
     GenericSpinner,
     TPipe,
   ],
@@ -56,7 +78,6 @@ export class ChallengeSidePanelComponent {
   readonly activeTab = model<'details' | 'history'>('details');
   readonly currentUserId = input<string | null>(null);
   readonly isAdmin = input(false);
-  readonly canViewHistory = input(false);
 
   readonly versions = input<readonly ChallengeVersion[] | undefined>(undefined);
   readonly versionsLoading = input(false);
@@ -64,21 +85,136 @@ export class ChallengeSidePanelComponent {
 
   readonly closed = output<void>();
   readonly retryVersions = output<void>();
-  readonly edit = output<Challenge>();
   readonly publish = output<Challenge>();
   readonly content = output<Challenge>();
+  readonly openFull = output<Challenge>();
   readonly remove = output<Challenge>();
 
-  readonly tabOptions = computed<GenericSegmentedOption[]>(() => {
+  /** Quick edit of the basic definition; the page saves it and closes the mode on success. */
+  readonly editing = model(false);
+  readonly saving = input(false);
+  readonly saveError = input<string | null>(null);
+  readonly save = output<UpdateChallengeRequest>();
+
+  readonly descriptionMax = CHALLENGE_DESCRIPTION_MAX;
+  readonly title = signal('');
+  readonly description = signal('');
+  readonly difficulty = signal<ChallengeDifficulty>('MEDIUM');
+  readonly retries = signal('');
+  readonly approvalThreshold = signal('');
+  readonly deadline = signal('');
+  readonly mandatory = signal(true);
+  readonly settings = signal<ChallengeSettings>(resolveChallengeSettings(undefined));
+  private readonly settingsForm = viewChild(ChallengeSettingsFormComponent);
+  private readonly submitted = signal(false);
+  /** Version the form was filled from, so a reload mid-edit cannot skip the concurrency check. */
+  private baseVersion = 0;
+
+  /** Follows the edited score scale, so the threshold is checked against what will be saved. */
+  readonly maxScore = computed(() =>
+    this.editing()
+      ? this.settings().maxScore
+      : resolveChallengeSettings(this.challenge().settings).maxScore,
+  );
+
+  readonly difficultyOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    const options: GenericSegmentedOption[] = [
-      { value: 'details', label: this.i18n.t('teacherCatalog.detailsTab') },
-    ];
-    if (this.canViewHistory()) {
-      options.push({ value: 'history', label: this.i18n.t('teacherCatalog.history') });
-    }
-    return options;
+    return ['BASIC', 'MEDIUM', 'ADVANCED'].map(value => ({
+      value,
+      label: this.i18n.t('teacherCatalog.difficulties.' + value),
+    }));
   });
+
+  readonly titleError = computed(() => {
+    if (!this.submitted()) return '';
+    const value = this.title().trim();
+    if (!value) return this.i18n.t('challengeForm.validation.titleRequired');
+    return value.length > 100 ? this.i18n.t('challengeForm.validation.titleTooLong') : '';
+  });
+
+  readonly descriptionError = computed(() => {
+    if (!this.submitted()) return '';
+    return this.description().trim().length > CHALLENGE_DESCRIPTION_MAX
+      ? this.i18n.t('challengeForm.validation.descriptionTooLong')
+      : '';
+  });
+
+  readonly retriesError = computed(() => {
+    if (!this.submitted()) return '';
+    return isWholeNumber(this.retries())
+      ? ''
+      : this.i18n.t('challengeForm.validation.retriesInvalid');
+  });
+
+  readonly thresholdError = computed(() => {
+    if (!this.submitted()) return '';
+    const maximum = this.maxScore();
+    return isWholeNumber(this.approvalThreshold()) &&
+      Number(this.approvalThreshold().trim()) <= maximum
+      ? ''
+      : this.i18n.t('challengeForm.validation.thresholdInvalid', { maximum });
+  });
+
+  /** Only the id, so a reload that returns a new object for the same challenge keeps unsaved edits. */
+  private readonly challengeId = computed(() => this.challenge().id);
+
+  constructor() {
+    // Fill the form whenever edit mode opens or another challenge is selected while it is open.
+    effect(() => {
+      // Reading the id first keeps it tracked even when edit mode stays open.
+      if (this.challengeId() && this.editing()) untracked(() => this.fillForm());
+    });
+  }
+
+  startEdit(): void {
+    this.editing.set(true);
+  }
+
+  private fillForm(): void {
+    const item = this.challenge();
+    this.title.set(item.title);
+    this.description.set(item.description ?? '');
+    this.difficulty.set(item.difficulty);
+    this.retries.set(String(item.retries));
+    this.approvalThreshold.set(String(item.approvalThreshold));
+    this.deadline.set(toDateTimeLocal(item.dueDate));
+    this.mandatory.set(item.mandatory);
+    this.settings.set(resolveChallengeSettings(item.settings));
+    this.baseVersion = item.currentVersion;
+    this.submitted.set(false);
+  }
+
+  setDifficulty(value: string): void {
+    if (value === 'BASIC' || value === 'MEDIUM' || value === 'ADVANCED') {
+      this.difficulty.set(value);
+    }
+  }
+
+  submitEdit(): void {
+    this.submitted.set(true);
+    if (
+      this.titleError() ||
+      this.descriptionError() ||
+      this.retriesError() ||
+      this.thresholdError() ||
+      this.settingsForm()?.hasErrors()
+    ) {
+      return;
+    }
+    this.save.emit({
+      title: this.title().trim(),
+      description: this.description().trim(),
+      difficulty: this.difficulty(),
+      mandatory: this.mandatory(),
+      retries: Number(this.retries().trim()),
+      approvalThreshold: Number(this.approvalThreshold().trim()),
+      dueDate: this.deadline() || null,
+      settings: this.settings(),
+      baseVersion: this.baseVersion,
+    });
+  }
+
+  readonly statusTone = computed(() => challengeStatusTone(this.challenge().status));
 
   readonly sortedVersions = computed<readonly ChallengeVersion[]>(() => {
     const list = this.versions();
@@ -87,7 +223,8 @@ export class ChallengeSidePanelComponent {
   });
 
   onEscape(event: Event): void {
-    if (event.defaultPrevented) {
+    // Closing mid-edit would drop unsaved changes; Cancel is the way out of edit mode.
+    if (event.defaultPrevented || this.editing()) {
       return;
     }
     const target = event.target instanceof Element ? event.target : null;
@@ -98,12 +235,6 @@ export class ChallengeSidePanelComponent {
       return;
     }
     this.closed.emit();
-  }
-
-  setTab(tab: string): void {
-    if (tab === 'details' || (tab === 'history' && this.canViewHistory())) {
-      this.activeTab.set(tab);
-    }
   }
 
   canManage(item: Challenge): boolean {
@@ -131,4 +262,9 @@ export class ChallengeSidePanelComponent {
       this.i18n.lang(),
     );
   }
+}
+
+/** Plain digits only: `Number()` alone would accept `1e1`, `0x10` or `1.0`. */
+function isWholeNumber(value: string): boolean {
+  return /^\d+$/.test(value.trim());
 }

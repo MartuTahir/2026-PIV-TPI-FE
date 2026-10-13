@@ -1,3 +1,4 @@
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { OfferFormComponent } from './offer-form.component';
@@ -92,7 +93,10 @@ describe('OfferFormComponent', () => {
   let component: OfferFormComponent;
 
   beforeEach(async () => {
-    await TestBed.configureTestingModule({ imports: [OfferFormComponent] }).compileComponents();
+    await TestBed.configureTestingModule({
+      imports: [OfferFormComponent],
+      providers: [provideSpanishI18n()],
+    }).compileComponents();
     fixture = TestBed.createComponent(OfferFormComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();

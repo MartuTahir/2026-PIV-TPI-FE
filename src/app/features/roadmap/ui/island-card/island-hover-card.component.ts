@@ -2,12 +2,13 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 import { GenericBadge } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../core/i18n';
 import type { Section } from '../../domain/world-gen/world-types';
 
 /** Glass card of an island of the archipelago (dark: it floats over the sea scene). */
 @Component({
   selector: 'app-island-hover-card',
-  imports: [GenericBadge],
+  imports: [GenericBadge, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
@@ -24,7 +25,9 @@ import type { Section } from '../../domain/world-gen/world-types';
           <div class="hover-tags">
             <generic-badge tone="gold" size="sm">{{ biomeLabel() }}</generic-badge>
             @if (complete()) {
-              <generic-badge tone="green" size="sm">✅ Completa</generic-badge>
+              <generic-badge tone="green" size="sm">
+                {{ 'islandCard.completeShort' | t }}
+              </generic-badge>
             }
           </div>
         </div>
@@ -36,13 +39,24 @@ import type { Section } from '../../domain/world-gen/world-types';
 
       <div class="hover-stats">
         <span class="hover-stat">
-          🏰 {{ section().modules.length }}
-          {{ section().modules.length === 1 ? 'torre' : 'torres' }}
+          🏰
+          {{
+            'islandCard.towers'
+              | t
+                : {
+                    n: section().modules.length,
+                    word:
+                      (section().modules.length === 1
+                        ? 'islandCard.towerOne'
+                        : 'islandCard.towerMany'
+                      ) | t,
+                  }
+          }}
         </span>
         <span class="hover-stars">⭐ {{ visited() }}/{{ total() }}</span>
       </div>
 
-      <div class="hover-cta">⛵ Clic para navegar y atracar</div>
+      <div class="hover-cta">{{ 'islandCard.hoverCta' | t }}</div>
     </div>
   `,
   styles: `

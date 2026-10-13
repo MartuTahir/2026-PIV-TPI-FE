@@ -164,9 +164,9 @@
                           tone="magenta"
                           appearance="solid"
                           size="sm"
-                          [attr.title]="mechanicHints[mechanic]"
+                          [attr.title]="'arcadeAssets.mechanic.' + mechanic + '.hint' | t"
                         >
-                          {{ mechanicLabels[mechanic] }}
+                          {{ 'arcadeAssets.mechanic.' + mechanic + '.label' | t }}
                         </generic-badge>
                       }
                     </div>

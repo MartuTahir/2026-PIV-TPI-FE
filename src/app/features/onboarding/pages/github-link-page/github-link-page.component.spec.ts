@@ -4,12 +4,14 @@ import { Observable, of } from 'rxjs';
 import { vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { GitLinkService } from '../../data-access/git-link.service';
 import { GithubLinkPageComponent } from './github-link-page.component';
 
 describe('GithubLinkPageComponent', () => {
+  const t = (key: string, params?: Record<string, string | number>): string =>
+    spanishI18n().t(key, params);
   let fixture: ComponentFixture<GithubLinkPageComponent>;
   let host: HTMLElement;
   let navigate: ReturnType<typeof vi.fn>;
@@ -58,8 +60,8 @@ describe('GithubLinkPageComponent', () => {
       button?.click();
       fixture.detectChanges();
     };
-    click('Siguiente');
-    click('Continuar');
+    click(t('onboarding.next'));
+    click(t('onboarding.continue'));
   }
 
   it('shows a loading state and enters when a provider is already linked', () => {
@@ -68,8 +70,8 @@ describe('GithubLinkPageComponent', () => {
     setup();
 
     expect(host.querySelector('generic-spinner')).not.toBeNull();
-    expect(host.textContent).toContain('Entrando al portal…');
-    expect(host.textContent).not.toContain('¡Bienvenido!');
+    expect(host.textContent).toContain(t('onboarding.entering'));
+    expect(host.textContent).not.toContain(t('onboarding.welcomeTitle'));
     expect(navigate).toHaveBeenCalledWith('/dashboard');
   });
 
@@ -80,7 +82,7 @@ describe('GithubLinkPageComponent', () => {
     finishTour();
 
     expect(navigate).toHaveBeenCalledWith('/dashboard');
-    expect(host.textContent).not.toContain('Vinculá al menos un proveedor');
+    expect(host.textContent).not.toContain(t('onboarding.steps.repositories.body'));
   });
 
   it('shows the provider step when a link is still required', () => {
@@ -90,6 +92,58 @@ describe('GithubLinkPageComponent', () => {
     finishTour();
 
     expect(navigate).not.toHaveBeenCalled();
-    expect(host.textContent).toContain('Vinculá al menos un proveedor');
+    expect(host.textContent).toContain(t('onboarding.steps.repositories.body'));
+  });
+
+  it('shows named, locked progress steps and account highlights with a line icon', () => {
+    onboardingPending = false;
+    links = [];
+    setup();
+
+    const stepper = host.querySelector('generic-stepper');
+    const stepButtons = stepper?.querySelectorAll('button');
+    expect(stepper?.textContent).toContain(t('onboarding.stepper.account'));
+    expect(stepper?.textContent).toContain(t('onboarding.stepper.security'));
+    expect(stepper?.textContent).toContain(t('onboarding.stepper.repositories'));
+    expect(stepper?.querySelector('[aria-current="step"]')).not.toBeNull();
+    expect(Array.from(stepButtons ?? []).every(button => button.disabled)).toBe(true);
+    expect(host.textContent).toContain(t('onboarding.stepCount', { current: 1, total: 3 }));
+    expect(host.querySelector('generic-icon')).not.toBeNull();
+    expect(host.textContent).toContain(t('onboarding.steps.account.highlights.challenges'));
+    expect(host.textContent).toContain(t('onboarding.steps.account.highlights.roadmap'));
+    expect(host.textContent).toContain(t('onboarding.steps.account.highlights.explore'));
+    expect(host.textContent).not.toMatch(/\p{Extended_Pictographic}/u);
+  });
+
+  it('shows security highlights on the second tour step', () => {
+    onboardingPending = false;
+    links = [];
+    setup();
+
+    const nextButton = Array.from(host.querySelectorAll('button')).find(
+      item => item.textContent?.trim() === t('onboarding.next'),
+    );
+    nextButton?.click();
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain(t('onboarding.stepCount', { current: 2, total: 3 }));
+    expect(host.textContent).toContain(t('onboarding.steps.security.title'));
+    expect(host.textContent).toContain(t('onboarding.steps.security.highlights.emailCode'));
+  });
+
+  it('explains both providers and the invitation email in the repository step', () => {
+    onboardingPending = true;
+    links = [];
+    setup();
+    finishTour();
+
+    expect(host.textContent).toContain(t('onboarding.stepCount', { current: 3, total: 3 }));
+    expect(host.textContent).toContain('GitHub');
+    expect(host.textContent).toContain('Bitbucket');
+    expect(host.textContent).toContain(t('onboarding.steps.repositories.highlights.oneIsEnough'));
+    expect(host.textContent).toContain(t('onboarding.steps.repositories.highlights.providers'));
+    expect(host.textContent).toContain(
+      t('onboarding.steps.repositories.highlights.invitationEmail'),
+    );
   });
 });

@@ -1,7 +1,9 @@
+import { formatDate } from '@angular/common';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { EvidenceGap, TimelineItem } from '../../evidence-panel.models';
+import { EVIDENCE_TIMESTAMP_FORMAT } from '../../evidence-timestamps';
 import { EvidenceTimelineComponent, TIMELINE_TYPE_FILTERS } from './evidence-timeline.component';
 
 /** One timeline item, minimal but complete. */
@@ -74,6 +76,15 @@ describe('EvidenceTimelineComponent', () => {
     render([first]);
 
     expect(component.rows()).toEqual([{ kind: 'item', item: first }]);
+  });
+
+  it('formats the server instant in local time, never the raw ISO string', () => {
+    const serverTs = '2026-01-01T00:05:00Z';
+    render([item({ serverTs })]);
+
+    const shown = formatDate(serverTs, EVIDENCE_TIMESTAMP_FORMAT, 'es-AR');
+    expect(component.timestamp(serverTs)).toBe(shown);
+    expect(component.timestamp(serverTs)).not.toContain('T00:05:00Z');
   });
 
   it('reports the loaded count and the complete-history state', () => {
@@ -235,9 +246,9 @@ describe('EvidenceTimelineComponent', () => {
   it('labels a gap row accessibly with its kind, range and status', () => {
     const silence = component.rowLabel({ kind: 'gap', gap: gap() });
 
-    expect(silence).toBe(
-      'Hueco por latido (2026-01-01T00:10:00Z a 2026-01-01T00:15:00Z), UNEXPLAINED',
-    );
+    const from = formatDate('2026-01-01T00:10:00Z', EVIDENCE_TIMESTAMP_FORMAT, 'es-AR');
+    const to = formatDate('2026-01-01T00:15:00Z', EVIDENCE_TIMESTAMP_FORMAT, 'es-AR');
+    expect(silence).toBe(`Hueco por latido (${from} a ${to}), UNEXPLAINED`);
 
     const seq = component.rowLabel({
       kind: 'gap',

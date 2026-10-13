@@ -5,6 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, Subject, of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseContent, CourseContentDownload } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
 import { SectionResourcesContainerComponent } from './section-resources-container.component';
@@ -59,7 +60,7 @@ describe('SectionResourcesContainerComponent', () => {
     service = new CourseContentServiceStub();
     await TestBed.configureTestingModule({
       imports: [SectionResourcesContainerComponent],
-      providers: [{ provide: CourseContentService, useValue: service }],
+      providers: [provideSpanishI18n(), { provide: CourseContentService, useValue: service }],
     }).compileComponents();
 
     fixture = TestBed.createComponent(SectionResourcesContainerComponent);

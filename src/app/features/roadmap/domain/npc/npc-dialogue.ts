@@ -1,6 +1,9 @@
 // Characters of the moon world (space biome): one guards each challenge of the section, hands the
 // student its annexes (there are no chests on the moon) and sends them to the challenge; a librarian
-// keeps every annex already read. Pure data and functions, no Angular nor 3D.
+// keeps every annex already read. Pure data and functions, no Angular nor 3D; the texts come from
+// the dictionary through the translation port.
+
+import type { I18nPort } from '../../../../core/i18n';
 
 /**
  * Model family: decides scale and clip names in the 3D engine. The kit ones come from the space
@@ -9,12 +12,13 @@
 export type NpcKind = 'alien' | 'astronaut' | 'mech' | 'adventurer';
 
 export interface NpcCharacter {
+  /** Dictionary key of its name. */
   name: string;
   kind: NpcKind;
   /** File in the space decoration folder (gltf/decoration/space/); empty for an adventurer. */
   file: string;
   emoji: string;
-  /** How it opens every conversation. */
+  /** Dictionary key of how it opens every conversation. */
   greeting: string;
   /** Color multiplied over its texture, to tell apart characters sharing a model. */
   tint?: number;
@@ -28,69 +32,81 @@ export interface NpcCharacter {
  * characters sharing one are told apart by a tint and/or size.
  */
 export const NPC_CAST: readonly NpcCharacter[] = [
-  { name: 'Zorg', kind: 'alien', file: 'alien_npc.glb', emoji: '👽', greeting: '¡Bzzt bzzt!' },
   {
-    name: 'Comandante Nova',
+    name: 'npc.name.zorg',
+    kind: 'alien',
+    file: 'alien_npc.glb',
+    emoji: '👽',
+    greeting: '¡Bzzt bzzt!',
+  },
+  {
+    name: 'npc.name.nova',
     kind: 'astronaut',
     file: 'astronaut_1.glb',
     emoji: '🧑‍🚀',
-    greeting: '¡Hola, cadete!',
+    greeting: 'npc.greeting.nova',
   },
-  { name: 'R0-B1', kind: 'mech', file: 'mech_1.glb', emoji: '🤖', greeting: 'BIP-BOP. Saludos.' },
   {
-    name: 'Blip',
+    name: 'npc.name.r0b1',
+    kind: 'mech',
+    file: 'mech_1.glb',
+    emoji: '🤖',
+    greeting: 'BIP-BOP. Saludos.',
+  },
+  {
+    name: 'npc.name.blip',
     kind: 'alien',
     file: 'alien_npc.glb',
     emoji: '👾',
-    greeting: '¡Blip blip!',
+    greeting: 'npc.greeting.blip',
     tint: 0xb98cff,
     size: 0.85,
   },
   {
-    name: 'Teniente Vega',
+    name: 'npc.name.vega',
     kind: 'astronaut',
     file: 'astronaut_2.glb',
     emoji: '🧑‍🚀',
-    greeting: 'Aquí Vega, ¿me copiás?',
+    greeting: 'npc.greeting.vega',
   },
   {
-    name: 'K-9000',
+    name: 'npc.name.k9000',
     kind: 'mech',
     file: 'mech_2.glb',
     emoji: '🤖',
-    greeting: 'ZZZT. Unidad activa.',
+    greeting: 'npc.greeting.k9000',
   },
   {
-    name: 'Quorx',
+    name: 'npc.name.quorx',
     kind: 'alien',
     file: 'alien_npc.glb',
     emoji: '👽',
-    greeting: '¡Grrblx! Digo... ¡hola!',
+    greeting: 'npc.greeting.quorx',
     tint: 0xffa860,
     size: 1.15,
   },
   {
-    name: 'Doctora Luna',
+    name: 'npc.name.luna',
     kind: 'astronaut',
     file: 'astronaut_1.glb',
     emoji: '🧑‍🚀',
-    greeting: '¡Qué bueno verte por mi laboratorio!',
+    greeting: 'npc.greeting.luna',
     tint: 0x9fd8ff,
   },
   {
-    name: 'Z3-TA',
+    name: 'npc.name.z3ta',
     kind: 'mech',
     file: 'mech_1.glb',
     emoji: '🤖',
-    greeting: 'BEEP. Te detecté.',
+    greeting: 'npc.greeting.z3ta',
     tint: 0x9cffb0,
   },
   {
-    name: 'Atlas',
+    name: 'npc.name.atlas',
     kind: 'mech',
     file: 'mech_2.glb',
     emoji: '🤖',
-    greeting: 'CLANK. Hola, humano.',
+    greeting: 'npc.greeting.atlas',
     tint: 0xffd27a,
     size: 1.15,
   },
@@ -107,15 +123,12 @@ export function castFor(index: number): NpcCharacter {
  * 3D engine with the modular avatar, not from the space kit: `file` is unused).
  */
 export const LIBRARIAN: NpcCharacter = {
-  name: 'Archibaldo',
+  name: 'npc.name.archibaldo',
   kind: 'adventurer',
   file: '',
   emoji: '🧙',
-  greeting: '¡Pasá, pasá!',
+  greeting: 'npc.greeting.archibaldo',
 };
-
-/** Where the librarian waits, as the other characters say it. */
-const LIBRARY_PLACE = 'en la Biblioteca, al principio del camino';
 
 /** Kind of challenge a character guards. */
 export type NpcChallengeKind = 'theoretical' | 'practical';
@@ -156,10 +169,17 @@ export interface NpcLine {
   options: { id: NpcAction; label: string }[];
 }
 
-const NEXT = { id: 'next', label: 'Seguir ▶' } as const;
-const BYE = { id: 'bye', label: 'Chau 👋' } as const;
+const t = (i18n: I18nPort, key: string, params?: Record<string, string | number>): string =>
+  i18n.t(`npc.talk.${key}`, params);
 
-const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+const next = (i18n: I18nPort): NpcLine['options'][0] => ({ id: 'next', label: t(i18n, 'next') });
+const bye = (i18n: I18nPort): NpcLine['options'][0] => ({ id: 'bye', label: t(i18n, 'bye') });
+
+const annexCount = (i18n: I18nPort, n: number): string =>
+  t(i18n, n === 1 ? 'annexOne' : 'annexMany', { n });
+
+const challengeCount = (i18n: I18nPort, n: number): string =>
+  t(i18n, n === 1 ? 'challengeOne' : 'challengeMany', { n });
 
 /** Option that opens an annex. */
 export const annexOption = (
@@ -176,54 +196,65 @@ export function annexIdOf(action: string): string | null {
 }
 
 /** What is left of the unit, or that it is done. */
-function unitLine(ctx: NpcChallengeContext): string {
+function unitLine(i18n: I18nPort, ctx: NpcChallengeContext): string {
   const u = ctx.unit;
   const annexesLeft = u.annexesTotal - u.annexesRead;
   const challengesLeft = u.challengesTotal - u.challengesPassed;
-  const done = `En «${ctx.sectionTitle}» llevás ${u.annexesRead}/${u.annexesTotal} anexos leídos y ${u.challengesPassed}/${u.challengesTotal} desafíos superados.`;
-  if (annexesLeft <= 0 && challengesLeft <= 0) {
-    return `${done} ¡Completaste la unidad! El castillo del final te espera. 🏰`;
-  }
+  const progress = t(i18n, 'progress', {
+    section: ctx.sectionTitle,
+    annexesRead: u.annexesRead,
+    annexesTotal: u.annexesTotal,
+    passed: u.challengesPassed,
+    total: u.challengesTotal,
+  });
+  if (annexesLeft <= 0 && challengesLeft <= 0) return t(i18n, 'complete', { progress });
   const left = [
-    annexesLeft > 0 ? plural(annexesLeft, 'anexo', 'anexos') : '',
-    challengesLeft > 0 ? plural(challengesLeft, 'desafío', 'desafíos') : '',
+    annexesLeft > 0 ? annexCount(i18n, annexesLeft) : '',
+    challengesLeft > 0 ? challengeCount(i18n, challengesLeft) : '',
   ]
     .filter(Boolean)
-    .join(' y ');
-  return `${done} Para completarla te ${annexesLeft + challengesLeft === 1 ? 'falta' : 'faltan'} ${left}. 📊`;
+    .join(t(i18n, 'and'));
+  return t(i18n, annexesLeft + challengesLeft === 1 ? 'missingOne' : 'missingMany', {
+    progress,
+    left,
+  });
 }
 
 /**
  * Where the talk ends: the annexes still unread of this challenge (one option each), then the
  * challenge itself: the theoretical one is taken from here, the practical one at its tower.
  */
-function challengeStep(ctx: NpcChallengeContext): NpcLine {
+function challengeStep(i18n: I18nPort, ctx: NpcChallengeContext): NpcLine {
   const unread = ctx.annexes.filter(a => !a.read);
+  const title = ctx.challengeTitle;
   if (unread.length > 0) {
     const text =
       unread.length === 1
-        ? 'Antes del desafío tenés que ver este anexo. Tocalo y te lo abro:'
-        : `Antes del desafío tenés que ver estos ${unread.length} anexos. Elegí uno y te lo abro:`;
-    return { text, options: [...unread.map(a => annexOption(a)), { id: 'bye', label: 'Después' }] };
+        ? t(i18n, 'oneAnnexFirst')
+        : t(i18n, 'manyAnnexFirst', { n: unread.length });
+    return {
+      text,
+      options: [...unread.map(a => annexOption(a)), { id: 'bye', label: t(i18n, 'later') }],
+    };
   }
   if (ctx.challenge === 'practical') {
     return ctx.passed
-      ? { text: `Ya superaste la torre «${ctx.challengeTitle}». ¡Bien hecho! 🏅`, options: [BYE] }
+      ? { text: t(i18n, 'towerPassed', { title }), options: [bye(i18n)] }
       : {
-          text: `Ya viste todo lo que necesitás. La torre «${ctx.challengeTitle}» está abierta: ¡andá a resolverla! ⚔️`,
-          options: [{ id: 'bye', label: 'Voy a la torre ⚔️' }],
+          text: t(i18n, 'towerOpen', { title }),
+          options: [{ id: 'bye', label: t(i18n, 'toTower') }],
         };
   }
   return ctx.passed
     ? {
-        text: 'Mi desafío ya lo superaste. ¡Bien hecho! Si querés, podés intentarlo de nuevo.',
-        options: [{ id: 'go', label: 'Intentarlo de nuevo 🔁' }, BYE],
+        text: t(i18n, 'quizPassed'),
+        options: [{ id: 'go', label: t(i18n, 'retry') }, bye(i18n)],
       }
     : {
-        text: `Ya viste todo lo que necesitás. ¿Te animás a resolver «${ctx.challengeTitle}»?`,
+        text: t(i18n, 'quizOpen', { title }),
         options: [
-          { id: 'go', label: 'Ir al desafío 🚀' },
-          { id: 'bye', label: 'Todavía no' },
+          { id: 'go', label: t(i18n, 'toQuiz') },
+          { id: 'bye', label: t(i18n, 'notYet') },
         ],
       };
 }
@@ -231,32 +262,51 @@ function challengeStep(ctx: NpcChallengeContext): NpcLine {
 /**
  * The conversation, one line per step: who the character is, what is left of the unit, and then
  * its challenge (its annexes first). Every line but the last just continues.
+ * @param i18n translation port
+ * @param ctx where the student stands
+ * @returns the lines of the talk
  */
-export function challengeTalk(ctx: NpcChallengeContext): NpcLine[] {
-  const kind = ctx.challenge === 'theoretical' ? 'teórico' : 'práctico';
+export function challengeTalk(i18n: I18nPort, ctx: NpcChallengeContext): NpcLine[] {
   const intro: NpcLine = {
-    text: `${ctx.character.greeting} Soy ${ctx.character.name} y custodio el desafío ${kind} «${ctx.challengeTitle}».`,
-    options: [NEXT],
+    text: t(i18n, 'intro', {
+      greeting: i18n.t(ctx.character.greeting),
+      name: i18n.t(ctx.character.name),
+      kind: t(i18n, ctx.challenge === 'theoretical' ? 'kindTheoretical' : 'kindPractical'),
+      title: ctx.challengeTitle,
+    }),
+    options: [next(i18n)],
   };
-  return [intro, { text: unitLine(ctx), options: [NEXT] }, challengeStep(ctx)];
+  return [intro, { text: unitLine(i18n, ctx), options: [next(i18n)] }, challengeStep(i18n, ctx)];
 }
 
 /** Back from reading an annex: where to see it again, and what comes next. */
-export function afterReadingLine(ctx: NpcChallengeContext, annexTitle: string): NpcLine {
-  const next = challengeStep(ctx);
+export function afterReadingLine(
+  i18n: I18nPort,
+  ctx: NpcChallengeContext,
+  annexTitle: string,
+): NpcLine {
+  const step = challengeStep(i18n, ctx);
   return {
-    text: `¡Listo! Guardé «${annexTitle}» en la Biblioteca: podés volver a verlo cuando quieras con ${LIBRARIAN.name}, ${LIBRARY_PLACE}. 📚 ${next.text}`,
-    options: next.options,
+    text: t(i18n, 'afterReading', {
+      annex: annexTitle,
+      librarian: i18n.t(LIBRARIAN.name),
+      next: step.text,
+    }),
+    options: step.options,
   };
 }
 
 /** Last words before sending the student to the challenge (no choices: the page moves on). */
-export function departureLine(ctx: Pick<NpcChallengeContext, 'challengeTitle'>): NpcLine {
-  return { text: `¡Así me gusta! Te llevo al desafío «${ctx.challengeTitle}»... 🚀`, options: [] };
+export function departureLine(
+  i18n: I18nPort,
+  ctx: Pick<NpcChallengeContext, 'challengeTitle'>,
+): NpcLine {
+  return { text: t(i18n, 'departure', { title: ctx.challengeTitle }), options: [] };
 }
 
 /** What the librarian knows: the annexes read in the unit and the ones of no challenge it holds. */
 export interface LibrarianContext {
+  character?: NpcCharacter;
   sectionTitle: string;
   /** Every annex of the unit already read: they can be opened again. */
   read: NpcAnnex[];
@@ -266,11 +316,21 @@ export interface LibrarianContext {
   fromChests: boolean;
 }
 
-/** The librarian's talk: who it is, then the annexes to hand and the ones to see again. */
-export function librarianTalk(ctx: LibrarianContext): NpcLine[] {
+/**
+ * The librarian's talk: who it is, then the annexes to hand and the ones to see again.
+ * @param i18n translation port
+ * @param ctx what the librarian knows
+ * @returns the lines of the talk
+ */
+export function librarianTalk(i18n: I18nPort, ctx: LibrarianContext): NpcLine[] {
+  const character = ctx.character ?? LIBRARIAN;
   const intro: NpcLine = {
-    text: `${LIBRARIAN.greeting} Soy ${LIBRARIAN.name} y esta es la Biblioteca 📚. Guardo todos los anexos de «${ctx.sectionTitle}» que vas leyendo.`,
-    options: [NEXT],
+    text: t(i18n, 'libraryIntro', {
+      greeting: i18n.t(character.greeting),
+      name: i18n.t(character.name),
+      section: ctx.sectionTitle,
+    }),
+    options: [next(i18n)],
   };
   const pending = ctx.held.filter(a => !a.read);
   const again = ctx.read.map(a => annexOption(a, `🔁 ${a.emoji} ${a.title}`));
@@ -278,28 +338,36 @@ export function librarianTalk(ctx: LibrarianContext): NpcLine[] {
     return [
       intro,
       {
-        text: ctx.fromChests
-          ? 'Todavía no leíste ningún anexo. Abrí los cofres del camino: lo que leas, yo te lo guardo acá.'
-          : 'Todavía no leíste ningún anexo. Hablá con los guardianes de cada desafío: lo que te den, yo te lo guardo acá.',
-        options: [BYE],
+        text: t(i18n, ctx.fromChests ? 'libraryEmptyChests' : 'libraryEmptyGuards'),
+        options: [bye(i18n)],
       },
     ];
   }
   const parts = [
     pending.length > 0
-      ? `Tengo ${plural(pending.length, 'anexo', 'anexos')} de la unidad para vos.`
+      ? t(i18n, 'libraryPending', { count: annexCount(i18n, pending.length) })
       : '',
     again.length > 0
-      ? `${again.length === 1 ? 'Tenés guardado' : 'Tenés guardados'} ${plural(again.length, 'anexo', 'anexos')}: ¿cuál querés volver a ver?`
+      ? t(i18n, again.length === 1 ? 'libraryAgainOne' : 'libraryAgainMany', {
+          count: annexCount(i18n, again.length),
+        })
       : '',
   ].filter(Boolean);
   return [
     intro,
-    { text: parts.join(' '), options: [...pending.map(a => annexOption(a)), ...again, BYE] },
+    {
+      text: parts.join(' '),
+      options: [...pending.map(a => annexOption(a)), ...again, bye(i18n)],
+    },
   ];
 }
 
-/** Hint of a practical tower whose annexes are still unread: who has them. */
-export function towerHint(keeper: NpcCharacter): string {
-  return `Primero hablá con ${keeper.name} ${keeper.emoji}: tiene los anexos de este desafío.`;
+/**
+ * Hint of a practical tower whose annexes are still unread: who has them.
+ * @param i18n translation port
+ * @param keeper the character holding the annexes
+ * @returns the hint
+ */
+export function towerHint(i18n: I18nPort, keeper: NpcCharacter): string {
+  return t(i18n, 'towerHint', { name: i18n.t(keeper.name), emoji: keeper.emoji });
 }

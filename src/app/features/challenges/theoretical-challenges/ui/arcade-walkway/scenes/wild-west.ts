@@ -2,9 +2,7 @@ import { ART, SceneArt } from '../scene-types';
 
 /** The scene of the WILD_WEST world (see its CREDITS.md in `wild-west/`). */
 export const WILD_WEST_SCENE: SceneArt = {
-  label: 'Lejano Oeste',
-  description:
-    'Un cañón del desierto al atardecer; el hombre cactus y los forajidos hacen las preguntas.',
+  key: 'WILD_WEST',
   machineSkin: 'wood',
   backdrop: '#d98cd9',
   layers: [

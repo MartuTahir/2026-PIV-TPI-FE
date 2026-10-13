@@ -98,7 +98,7 @@ export function conversationKindLabel(kind: ConversationKind): string {
     case 'ADMIN_DIRECT':
       return 'Administración';
     case 'GROUP':
-      return 'Grupo del curso';
+      return 'Sala grupal';
   }
 }
 
