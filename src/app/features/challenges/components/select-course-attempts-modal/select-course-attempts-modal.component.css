@@ -38,6 +38,20 @@
   color: var(--tpi-text-secondary, #94a3b8);
 }
 
+.manual-input-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+  margin-bottom: 12px;
+}
+
+.toggle-mode-container {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 4px;
+}
+
 .modal-footer-actions {
   display: flex;
   justify-content: flex-end;

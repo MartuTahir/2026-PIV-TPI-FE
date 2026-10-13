@@ -77,6 +77,22 @@ describe('SelectCourseAttemptsModalComponent', () => {
     expect(component.open()).toBe(false);
   });
 
+  it('emits courseSelected with manual course ID when in manual mode', () => {
+    let emitted: { challenge: Challenge; courseId: string } | undefined;
+    component.courseSelected.subscribe(event => {
+      emitted = event;
+    });
+
+    component.isManualMode.set(true);
+    component.manualCourseId.set('dafa123c-89f5-4721-922b-ac286923a11c');
+    component.onConfirm();
+
+    expect(emitted).toBeDefined();
+    expect(emitted?.challenge.id).toBe('ch-1');
+    expect(emitted?.courseId).toBe('dafa123c-89f5-4721-922b-ac286923a11c');
+    expect(component.open()).toBe(false);
+  });
+
   it('emits cancelled on cancel', () => {
     let cancelled = false;
     component.cancelled.subscribe(() => {

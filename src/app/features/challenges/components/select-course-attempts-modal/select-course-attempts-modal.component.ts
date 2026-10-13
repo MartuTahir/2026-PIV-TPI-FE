@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   effect,
   inject,
   input,
@@ -12,6 +13,7 @@ import {
 import {
   GenericButton,
   GenericCallout,
+  GenericInput,
   GenericModal,
   GenericSelect,
   GenericSelectOption,
@@ -32,6 +34,7 @@ import { Challenge } from '../../types/challenge-response';
     GenericModal,
     GenericButton,
     GenericCallout,
+    GenericInput,
     GenericSelect,
     GenericSpinner,
     TPipe,
@@ -60,6 +63,15 @@ export class SelectCourseAttemptsModalComponent {
   readonly cohortsError = signal<string | null>(null);
   readonly cohorts = signal<MyCohortSummary[]>([]);
   readonly selectedCourseId = signal<string>('');
+  readonly manualCourseId = signal<string>('');
+  readonly isManualMode = signal<boolean>(false);
+
+  readonly effectiveCourseId = computed(() => {
+    if (this.isManualMode() || this.cohorts().length === 0) {
+      return this.manualCourseId().trim();
+    }
+    return this.selectedCourseId().trim();
+  });
 
   constructor() {
     effect(() => {
@@ -80,6 +92,8 @@ export class SelectCourseAttemptsModalComponent {
     this.isLoadingCohorts.set(true);
     this.cohortsError.set(null);
     this.selectedCourseId.set('');
+    this.manualCourseId.set('');
+    this.isManualMode.set(false);
 
     this.coursesService.getMyCohorts().subscribe({
       next: items => {
@@ -102,7 +116,7 @@ export class SelectCourseAttemptsModalComponent {
 
   onConfirm(): void {
     const ch = this.challenge();
-    const cId = this.selectedCourseId();
+    const cId = this.effectiveCourseId();
     if (!ch || !cId) {
       return;
     }

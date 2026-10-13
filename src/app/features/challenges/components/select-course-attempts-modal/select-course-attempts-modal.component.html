@@ -29,19 +29,49 @@
     <generic-callout tone="warning" [title]="'studentAttempts.modal.noCoursesTitle' | t">
       <p>{{ 'studentAttempts.modal.noCoursesMessage' | t }}</p>
     </generic-callout>
-  } @else if (cohorts().length > 0) {
-    <div class="course-select-form">
-      <label for="course-select-id" class="form-label">
-        {{ 'studentAttempts.modal.selectCourseLabel' | t }}
-      </label>
-      <generic-select
-        id="course-select-id"
-        [value]="selectedCourseId()"
-        [options]="courseOptions"
-        [placeholder]="'studentAttempts.modal.selectCoursePlaceholder' | t"
-        (valueChange)="onCourseChange($event)"
+
+    <div class="manual-input-section">
+      <generic-input
+        [label]="'studentAttempts.modal.manualCourseIdLabel' | t"
+        [placeholder]="'studentAttempts.modal.manualCourseIdPlaceholder' | t"
+        [value]="manualCourseId()"
+        (valueChange)="manualCourseId.set($event)"
       />
     </div>
+  } @else if (cohorts().length > 0) {
+    @if (isManualMode()) {
+      <div class="manual-input-section">
+        <generic-input
+          [label]="'studentAttempts.modal.manualCourseIdLabel' | t"
+          [placeholder]="'studentAttempts.modal.manualCourseIdPlaceholder' | t"
+          [value]="manualCourseId()"
+          (valueChange)="manualCourseId.set($event)"
+        />
+        <div class="toggle-mode-container">
+          <generic-button variant="link" size="sm" type="button" (click)="isManualMode.set(false)">
+            {{ 'studentAttempts.modal.switchToSelect' | t }}
+          </generic-button>
+        </div>
+      </div>
+    } @else {
+      <div class="course-select-form">
+        <label for="course-select-id" class="form-label">
+          {{ 'studentAttempts.modal.selectCourseLabel' | t }}
+        </label>
+        <generic-select
+          id="course-select-id"
+          [value]="selectedCourseId()"
+          [options]="courseOptions"
+          [placeholder]="'studentAttempts.modal.selectCoursePlaceholder' | t"
+          (valueChange)="onCourseChange($event)"
+        />
+        <div class="toggle-mode-container">
+          <generic-button variant="link" size="sm" type="button" (click)="isManualMode.set(true)">
+            {{ 'studentAttempts.modal.switchToManual' | t }}
+          </generic-button>
+        </div>
+      </div>
+    }
   }
 
   <div footer class="modal-footer-actions">
@@ -50,7 +80,7 @@
     </generic-button>
     <generic-button
       variant="primary"
-      [disabled]="isLoadingCohorts() || !selectedCourseId()"
+      [disabled]="isLoadingCohorts() || !effectiveCourseId()"
       (click)="onConfirm()"
     >
       {{ 'studentAttempts.modal.confirm' | t }}
