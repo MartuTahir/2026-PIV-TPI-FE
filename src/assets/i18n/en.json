@@ -3103,6 +3103,51 @@
         "platform": "Platform",
         "unattributed": "No domain reported"
       },
+      "summary": {
+        "title": "Month summary",
+        "description": "What the AI spent in the chosen month, how much is left of the monthly ceiling and the balance of the providers.",
+        "filters": {
+          "label": "Summary filters",
+          "month": "Month",
+          "includeNonAi": "Include courses without AI",
+          "includeNonAiHint": "Also adds the usage of the courses that do not use AI."
+        },
+        "month": {
+          "measured": "Data of {{ month }}",
+          "cost": "Cost of the month",
+          "calls": "Calls",
+          "partial": "Current month (partial)",
+          "closed": "Closed month",
+          "tokensIn": "Input tokens",
+          "tokensOut": "Output tokens",
+          "ceiling": "Monthly ceiling",
+          "projected": "Projected month-end cost",
+          "projectedHint": "Linear estimate up to the end of the month."
+        },
+        "ceiling": {
+          "title": "Monthly ceiling usage",
+          "percent": "{{ percent }} of the ceiling",
+          "barLabel": "Monthly ceiling usage: {{ cost }} of {{ ceiling }}",
+          "levels": {
+            "ok": "Normal usage",
+            "warning": "Warning: getting close to the ceiling",
+            "critical": "Critical: the ceiling is about to run out",
+            "exceeded": "Ceiling reached or exceeded",
+            "unknown": "No ceiling data"
+          }
+        },
+        "balance": {
+          "title": "Total balance of the providers",
+          "hint": "Sum of the providers with usage, based on the declared funded total.",
+          "funded": "Funded",
+          "consumed": "Consumed",
+          "remaining": "Remaining"
+        },
+        "empty": {
+          "title": "No usage in this month",
+          "description": "There were no AI calls in the chosen month. Try another month or include the courses without AI."
+        }
+      },
       "timeseries": {
         "title": "Cost over time",
         "subtitle": "AI cost per day, week or month, in total or by domain.",
@@ -6580,8 +6625,7 @@
     "promptPress": "Press",
     "promptTalkTo": "to talk to {{ name }}",
     "talk": "Talk 💬",
-    "worldLoading": "Loading hexagonal world",
-    "worldLoadingPct": "Loading hexagonal world… {{ pct }}%",
+    "worldLoading": "Loading…",
     "worldErrorTitle": "The world could not be loaded",
     "noMandatory": "no mandatory readings",
     "readCount": "{{ read }} of {{ total }}",
@@ -6917,18 +6961,12 @@
   "worldsPage": {
     "back": "← My courses",
     "backTitle": "Back to My courses",
-    "title": "🌍 Archipelago of {{ name }}",
-    "subtitle": "Set sail in your little boat across the 3D nautical map and explore every island.",
-    "modes": "View mode",
-    "mode3d": "🗺️ 3D Map",
-    "mode3dTitle": "Interactive real-time 3D Diorama view over the nautical map",
-    "mode25d": "🧭 Nautical Chart",
-    "mode25dTitle": "Illustrated maritime Nautical Chart view",
-    "avatarTitle": "Edit your 3D character",
-    "avatar": "🧍 My character",
+    "title": "🌍 {{ name }} Archipelago",
     "hint": "⛵ Click or drag on the water to sail · Click on an island to dock",
-    "islandsAria": "Islands of the archipelago",
-    "stars": "⭐ {{ visited }}/{{ total }}",
+    "no3d": "Your browser cannot show the 3D archipelago map.",
+    "loading": "Loading…",
+    "loadError": "We could not load the archipelago",
+    "retry": "Try again",
     "notFound": "Archipelago not found",
     "backToClasses": "Back to My courses",
     "updated": "🗺️ Archipelago updated",

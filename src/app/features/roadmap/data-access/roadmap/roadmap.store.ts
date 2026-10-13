@@ -147,6 +147,12 @@ export class RoadmapStore {
   // can build it from the template. Any other failure keeps it false.
   private readonly _roadmapMissing = signal(false);
   readonly roadmapMissing = this._roadmapMissing.asReadonly();
+  // How the read of the open course ended, so a screen tells "still loading" from "it failed":
+  // without it, a failure other than 404 looked the same as a read still in flight.
+  private readonly _roadmapStatus = signal<'idle' | 'loading' | 'ready' | 'missing' | 'error'>(
+    'idle',
+  );
+  readonly roadmapStatus = this._roadmapStatus.asReadonly();
   readonly sections = computed(() => this._roadmap()?.sections ?? []);
   readonly connections = computed(() => this._roadmap()?.connections ?? []);
   // Courses files each unit can link to its content nodes (HU-04, T-04.3), by section id. Only
@@ -267,6 +273,7 @@ export class RoadmapStore {
     this._courseCohortId.set(courseCohortId);
     this._roadmap.set(null);
     this._roadmapMissing.set(false);
+    this._roadmapStatus.set('loading');
     this._materials.set({});
     this._materialsStatus.set('idle');
     this._sectionSync.set({ status: 'idle' });
@@ -293,6 +300,8 @@ export class RoadmapStore {
           retiredUnitsAfterSync(this._roadmap(), roadmap, this._retiredUnits()),
         );
         this._roadmap.set(roadmap);
+        this._roadmapMissing.set(false);
+        this._roadmapStatus.set('ready');
         this._roadmapMissing.set(false);
         this._sectionSync.set({ status: 'idle' });
         if (!options.quiet) this.feedback.ok(this.i18n.t('roadmapStore.syncOk'));
@@ -358,11 +367,13 @@ export class RoadmapStore {
         if (this.courseCohortId() !== courseCohortId) return;
         this._roadmap.set(r);
         this._roadmapMissing.set(false);
+        this._roadmapStatus.set('ready');
       },
       error: (err: unknown) => {
         if (this.courseCohortId() !== courseCohortId) return;
         this._roadmap.set(null);
         this._roadmapMissing.set(isNotFound(err));
+        this._roadmapStatus.set(isNotFound(err) ? 'missing' : 'error');
       },
     });
   }

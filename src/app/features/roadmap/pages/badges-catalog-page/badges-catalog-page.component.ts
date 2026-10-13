@@ -287,7 +287,7 @@ function createErrorKey(err: unknown): string {
       gap: 1rem;
     }
     .catalog-count {
-      font-size: 10px;
+      font-size: 0.75rem;
       opacity: 0.8;
     }
     .catalog-form {

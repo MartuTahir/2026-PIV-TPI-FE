@@ -376,8 +376,8 @@
 
     @if (loading()) {
       <div class="hex-overlay">
-        <generic-spinner size="lg" [label]="'hexWorld.worldLoading' | t" />
-        <p class="hex-loading ui-font">{{ 'hexWorld.worldLoadingPct' | t: { pct: pct() } }}</p>
+        <generic-spinner class="hex-spinner" size="lg" [label]="'hexWorld.worldLoading' | t" />
+        <p class="hex-loading" aria-hidden="true">{{ 'hexWorld.worldLoading' | t }}</p>
       </div>
     }
     @if (error()) {

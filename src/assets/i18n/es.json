@@ -3103,6 +3103,51 @@
         "platform": "Plataforma",
         "unattributed": "Sin dominio informado"
       },
+      "summary": {
+        "title": "Resumen del mes",
+        "description": "Cuánto gastó la IA en el mes elegido, cuánto queda del techo mensual y el saldo de los proveedores.",
+        "filters": {
+          "label": "Filtros del resumen",
+          "month": "Mes",
+          "includeNonAi": "Incluir cursos sin IA",
+          "includeNonAiHint": "Suma también el consumo de los cursos que no usan IA."
+        },
+        "month": {
+          "measured": "Datos de {{ month }}",
+          "cost": "Costo del mes",
+          "calls": "Llamadas",
+          "partial": "Mes en curso (parcial)",
+          "closed": "Mes cerrado",
+          "tokensIn": "Tokens de entrada",
+          "tokensOut": "Tokens de salida",
+          "ceiling": "Techo mensual",
+          "projected": "Proyección de cierre",
+          "projectedHint": "Estimación lineal hasta el fin de mes."
+        },
+        "ceiling": {
+          "title": "Uso del techo mensual",
+          "percent": "{{ percent }} del techo",
+          "barLabel": "Uso del techo mensual: {{ cost }} de {{ ceiling }}",
+          "levels": {
+            "ok": "Uso normal",
+            "warning": "Atención: se acerca al techo",
+            "critical": "Crítico: el techo está por agotarse",
+            "exceeded": "Techo alcanzado o superado",
+            "unknown": "Sin dato del techo"
+          }
+        },
+        "balance": {
+          "title": "Saldo total de proveedores",
+          "hint": "Suma de los proveedores con uso, según el total aportado que se declaró.",
+          "funded": "Aportado",
+          "consumed": "Consumido",
+          "remaining": "Restante"
+        },
+        "empty": {
+          "title": "Sin consumo en este mes",
+          "description": "No hubo llamadas de IA en el mes elegido. Probá con otro mes o incluí los cursos sin IA."
+        }
+      },
       "timeseries": {
         "title": "Evolución del costo",
         "subtitle": "Costo de IA por día, semana o mes, en total o por dominio.",
@@ -6580,8 +6625,7 @@
     "promptPress": "Pulsa",
     "promptTalkTo": "para hablar con {{ name }}",
     "talk": "Hablar 💬",
-    "worldLoading": "Cargando mundo hexagonal",
-    "worldLoadingPct": "Cargando mundo hexagonal… {{ pct }}%",
+    "worldLoading": "Cargando…",
     "worldErrorTitle": "No se pudo cargar el mundo",
     "noMandatory": "sin lecturas obligatorias",
     "readCount": "{{ read }} de {{ total }}",
@@ -6917,18 +6961,12 @@
   "worldsPage": {
     "back": "← Mis cursos",
     "backTitle": "Volver a Mis cursos",
-    "title": "🌍 Archipiélago de {{ name }}",
-    "subtitle": "Zarpa en tu barquito por el mapa náutico 3D y explora cada isla.",
-    "modes": "Modo de vista",
-    "mode3d": "🗺️ Mapa 3D",
-    "mode3dTitle": "Vista Diorama 3D interactiva en tiempo real sobre el mapa náutico",
-    "mode25d": "🧭 Carta Náutica",
-    "mode25dTitle": "Vista Carta Náutica marítima ilustrada",
-    "avatarTitle": "Modificar tu personaje 3D",
-    "avatar": "🧍 Mi personaje",
+    "title": "🌍 Archipiélago {{ name }}",
     "hint": "⛵ Clic o arrastra en el agua para navegar · Clic en una isla para atracar",
-    "islandsAria": "Islas del archipiélago",
-    "stars": "⭐ {{ visited }}/{{ total }}",
+    "no3d": "Tu navegador no puede mostrar el mapa 3D del archipiélago.",
+    "loading": "Cargando…",
+    "loadError": "No pudimos cargar el archipiélago",
+    "retry": "Reintentar",
     "notFound": "Archipiélago no encontrado",
     "backToClasses": "Volver a Mis cursos",
     "updated": "🗺️ Archipiélago actualizado",
