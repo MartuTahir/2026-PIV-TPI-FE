@@ -426,6 +426,55 @@ describe('ChallengeDetailPageComponent', () => {
       expect(panel?.querySelectorAll('input, select, textarea').length).toBe(0);
     });
 
+    it('hides the save action on the publish tab and explains the publish prerequisite', async () => {
+      component.setTab('publish');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const root = fixture.nativeElement as HTMLElement;
+      expect(component.isPublishTab()).toBe(true);
+      expect(root.querySelector('section[data-form-view="publish"]')?.textContent).toContain(
+        'Guardá los cambios antes de publicar',
+      );
+      const footerText = root.querySelector('.page-actions')?.textContent ?? '';
+      expect(footerText).not.toContain('Guardar cambios');
+      expect(footerText).toContain('Cancelar');
+    });
+
+    it('keeps the save action on editable tabs', async () => {
+      component.setTab('publish');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      component.setTab('basic');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const root = fixture.nativeElement as HTMLElement;
+      expect(component.isPublishTab()).toBe(false);
+      expect(root.querySelector('.page-actions')?.textContent).toContain('Guardar cambios');
+    });
+
+    it('does not create a version when the form submits from the publish tab', () => {
+      component.setTab('publish');
+      component.onSubmit();
+
+      expect(serviceStub.updateCalls).toBe(0);
+    });
+
+    it('moves focus to the publish error so the failure is announced', async () => {
+      serviceStub.shouldFailUpdateStatus = true;
+      component.setTab('publish');
+      fixture.detectChanges();
+      component.onPublishChallenge();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(document.activeElement?.getAttribute('role')).toBe('alert');
+      expect(component.canPublish()).toBe(true);
+    });
+
     for (const status of ['PUBLISHED', 'ARCHIVED'] as const) {
       it(`hides the publication panel and tab for ${status} and refuses to publish`, async () => {
         serviceStub.catalogValue.update(value => (value ? { ...value, status } : value));
