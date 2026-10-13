@@ -1,4 +1,5 @@
 import { DatePipe } from '@angular/common';
+import { ActivatedRoute, Router } from '@angular/router';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -79,6 +80,12 @@ export function secondsUntil(instant: string, nowMs: number): number {
   template: `
     <section class="launch">
       <h1 class="launch__title">{{ 'attemptLaunch.title' | t }}</h1>
+
+      @if (roadmapLink) {
+        <generic-button variant="ghost" size="sm" (click)="backToRoadmap()">
+          {{ 'attemptLaunch.backToRoadmap' | t }}
+        </generic-button>
+      }
 
       @if (!isDesktop()) {
         <app-desktop-only-notice />
@@ -324,10 +331,28 @@ export function secondsUntil(instant: string, nowMs: number): number {
 export class AttemptLaunchPageComponent {
   private readonly pairing = inject(AssessmentPairingService);
   private readonly viewport = inject(ViewportService);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   protected readonly i18n = inject(I18nPort);
 
   /** Attempt id, bound from the `attempts/:attemptId` route parameter. */
   readonly attemptId = input<string>();
+
+  /**
+   * Unit the attempt was opened from, when the entry point provided it: the page then offers a
+   * direct way back to that unit in the roadmap. Null when the course or the unit is unknown.
+   */
+  get roadmapLink(): readonly string[] | null {
+    const courseId = this.route.snapshot.queryParamMap.get('courseId');
+    const sectionId = this.route.snapshot.queryParamMap.get('sectionId');
+    return courseId && sectionId ? ['/roadmap/play', courseId, sectionId] : null;
+  }
+
+  /** Returns to the unit (roadmap world) the challenge was opened from. */
+  backToRoadmap(): void {
+    const link = this.roadmapLink;
+    if (link) void this.router.navigate(link);
+  }
 
   readonly runSteps = computed(() => {
     this.i18n.lang();

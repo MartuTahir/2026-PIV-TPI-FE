@@ -2461,7 +2461,8 @@
       "header": {
         "title": "Desafío teórico",
         "subtitle": "Respondé las preguntas.",
-        "forwardOnly": "Este cuestionario es de solo avanzar: cada respuesta queda fija al pasar a la siguiente."
+        "forwardOnly": "Este cuestionario es de solo avanzar: cada respuesta queda fija al pasar a la siguiente.",
+        "backToRoadmap": "Volver al roadmap"
       },
       "modeSwitch": {
         "label": "Jugar en modo clásico",
@@ -5498,6 +5499,7 @@
   },
   "attemptLaunch": {
     "title": "Resolver el desafío práctico",
+    "backToRoadmap": "Volver al roadmap",
     "notOpenTitle": "No se pudo abrir el intento",
     "notOpenBody": "Volvé al desafío y abrilo de nuevo.",
     "lead": "Los desafíos prácticos se resuelven en la app de evaluación, que corre en Docker en tu computadora. Desde acá generás el comando que la abre, ves el estado de tu sesión y el plazo.",

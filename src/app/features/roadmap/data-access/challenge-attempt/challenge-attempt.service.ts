@@ -92,7 +92,7 @@ export class ChallengeAttemptService {
         finalize(() => this._opening.set(false)),
       )
       .subscribe({
-        next: attempt => void this.navigate(command.nodeType, attempt, studentId),
+        next: attempt => void this.navigate(command, attempt, studentId),
         error: () => this.toast.info(this.i18n.t('attemptGate.openFailed')),
       });
   }
@@ -124,16 +124,22 @@ export class ChallengeAttemptService {
       );
   }
 
-  /** Same tab: the theoretical attempt by id, the practical one with its challenge and student. */
+  /**
+   * Same tab: the theoretical attempt by id, the practical one with its challenge and student.
+   * The course and unit travel as query params so the attempt can offer a way back to its unit.
+   */
   private navigate(
-    nodeType: OpenAttemptCommand['nodeType'],
+    command: OpenAttemptCommand,
     attempt: StartAttemptResponse,
     studentId: string,
   ): Promise<boolean> {
-    return nodeType === 'theoretical-challenge'
-      ? this.router.navigate(['/challenges/theoretical/attempts', attempt.attemptId])
+    const back = { courseId: command.courseId, sectionId: command.sectionId ?? '' };
+    return command.nodeType === 'theoretical-challenge'
+      ? this.router.navigate(['/challenges/theoretical/attempts', attempt.attemptId], {
+          queryParams: back,
+        })
       : this.router.navigate(['/challenges/practical/attempts', attempt.attemptId], {
-          queryParams: { desafioId: attempt.challengeId, alumnoId: studentId },
+          queryParams: { desafioId: attempt.challengeId, alumnoId: studentId, ...back },
         });
   }
 }

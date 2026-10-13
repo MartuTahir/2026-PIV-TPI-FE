@@ -11,7 +11,7 @@ import {
 
 import { finalize } from 'rxjs';
 
-import { GenericCallout } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
@@ -23,6 +23,9 @@ import {
   SectionResourceListComponent,
 } from '../../ui/section-resource-list/section-resource-list.component';
 import { RoadmapSectionNodesComponent, type SectionResource } from '../../../roadmap/embeds';
+import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
+import type { Activity } from '../../../roadmap/data-access/roadmap/roadmap.models';
+import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 
 /**
  * Smart section-level resource loader used by the cohort overview. For whoever edits the course,
@@ -31,7 +34,13 @@ import { RoadmapSectionNodesComponent, type SectionResource } from '../../../roa
 @Component({
   selector: 'app-section-resources-container',
   standalone: true,
-  imports: [GenericCallout, RoadmapSectionNodesComponent, SectionResourceListComponent, TPipe],
+  imports: [
+    GenericButton,
+    GenericCallout,
+    RoadmapSectionNodesComponent,
+    SectionResourceListComponent,
+    TPipe,
+  ],
   template: `
     @if (fileOpenError()) {
       <div class="resource-error">
@@ -48,6 +57,22 @@ import { RoadmapSectionNodesComponent, type SectionResource } from '../../../roa
         (openResource)="openFileById($event)"
       />
     } @else {
+      @if (challengeNodes().length) {
+        <ul class="challenge-list">
+          @for (node of challengeNodes(); track node.id) {
+            <li>
+              <generic-button
+                variant="primary"
+                size="sm"
+                [disabled]="opening()"
+                (click)="openChallenge(node)"
+              >
+                {{ node.name }}
+              </generic-button>
+            </li>
+          }
+        </ul>
+      }
       <app-section-resource-list
         [contents]="contents()"
         [isLoading]="contentsResource.isLoading()"
@@ -63,6 +88,14 @@ import { RoadmapSectionNodesComponent, type SectionResource } from '../../../roa
     .resource-error p {
       margin: 0;
     }
+    .challenge-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      margin: 0 0 0.75rem;
+      padding: 0;
+      list-style: none;
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -73,6 +106,42 @@ export class SectionResourcesContainerComponent {
 
   readonly courseCohortId = input.required<string>();
   readonly courseSectionId = input.required<string>();
+
+  /** Attempts service: the same entry the 3D world uses, so the student opens the challenge here. */
+  private readonly attempts = inject(ChallengeAttemptService);
+  /** True while the gate + attempt round-trip is in flight. */
+  readonly opening = this.attempts.opening;
+  /** Roadmap unit store, provided on the courses route; absent on pages that only read resources. */
+  private readonly store = inject(RoadmapStore, { optional: true });
+
+  /** Roadmap unit the section maps to, matched by name (same rule as the editor's node list). */
+  private readonly unit = computed(() => this.store?.unitOfCourseSection(this.sectionTitle()));
+
+  /** Challenge nodes of the unit, in order: the student's direct entry to each one. */
+  readonly challengeNodes = computed<readonly Activity[]>(() =>
+    (this.unit()?.activities ?? []).filter(
+      node =>
+        (node.type === 'theoretical-challenge' || node.type === 'practical-challenge') &&
+        !!node.challengeId,
+    ),
+  );
+
+  /**
+   * Opens the challenge attempt from the simplified view. The unit travels with the attempt so the
+   * attempt screen can offer a way back to that unit in the roadmap.
+   * @param node the challenge node tapped
+   */
+  openChallenge(node: Activity): void {
+    const unit = this.unit();
+    if (!node.challengeId || !unit) return;
+    this.attempts.open({
+      courseId: this.courseCohortId(),
+      nodeId: node.id,
+      challengeId: node.challengeId,
+      nodeType: node.type as 'theoretical-challenge' | 'practical-challenge',
+      sectionId: unit.id,
+    });
+  }
   readonly contentsResource = this.contentService.listSectionContents(
     () => this.courseCohortId(),
     () => this.courseSectionId(),

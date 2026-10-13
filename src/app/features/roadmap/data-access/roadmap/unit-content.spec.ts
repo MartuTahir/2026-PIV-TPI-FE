@@ -186,4 +186,22 @@ describe('unitNodeEntriesOf (HU-14)', () => {
     expect(entries[0]).toMatchObject({ status: 'locked', blockReason: 'unknown' });
     expect(entries[0].title).toBeUndefined();
   });
+
+  it('keeps a content node visible when its progress row is momentarily missing (#536)', () => {
+    // The progress resource reloading to empty, or the detail arriving first: the unlocked content
+    // node must not flicker to locked and disappear until the row comes back.
+    const entries = unitNodeEntriesOf(section, progress([]), [
+      { id: 'c-1', status: 'unlocked', title: 'Read me', type: 'theory', isMandatory: true },
+    ]);
+
+    expect(entries[0]).toMatchObject({ status: 'enabled', title: 'Read me' });
+    expect(entries[0].blockReason).toBeUndefined();
+  });
+
+  it('still locks a content node when progress says locked', () => {
+    const entries = unitNodeEntriesOf(section, progress([{ nodeId: 'c-1', status: 'locked' }]), []);
+
+    expect(entries[0]).toMatchObject({ status: 'locked' });
+    expect(entries[0].title).toBeUndefined();
+  });
 });

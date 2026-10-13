@@ -520,7 +520,21 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private celebrated = false;
   private syncSub?: Subscription;
 
+  /**
+   * New nodes created while the student is in another tab (e.g. an attempt) must show up without a
+   * full reload: when the tab becomes visible again, re-read the roadmap, the unit's content and the
+   * reading progress. The 3D world's layout is built once in `initWorld`, so this refreshes the data
+   * and the node list, not the towers.
+   */
+  private readonly onVisibility = (): void => {
+    if (document.visibilityState !== 'visible' || !this.aid()) return;
+    this.store.reload();
+    this.unitContent.reload();
+    this.readingProgress.reload();
+  };
+
   constructor() {
+    document.addEventListener('visibilitychange', this.onVisibility);
     // A renewal ends when the reload brings a new detail of the SAME node (or fails); `reload()`
     // only schedules the request, so a still-resolved status with the old detail is not the end.
     // If the student moves to another node first, the renewal is dropped without opening anything.
@@ -609,7 +623,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.localPassed.set(this.visits.passed(id));
 
     // Character created in the avatar editor (modular config); without config, legacy Knight.
+    // The avatar is scoped to the course: load what the backend has for it before building.
     let avatarSpec: Avatar | AvatarBuild = 'Knight';
+    await this.avatarModular.useCourse(id);
     const saved = this.avatarModular.read();
     if (saved) {
       this.avatarName.set(saved.characterClass);
@@ -925,6 +941,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         nodeId: t.moduleId,
         challengeId: activity.challengeId,
         nodeType: activity.type,
+        sectionId: this.activeUnitId(),
       });
       return;
     }
@@ -1127,6 +1144,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    document.removeEventListener('visibilitychange', this.onVisibility);
     clearTimeout(this.departureTimer);
     this.syncSub?.unsubscribe();
     this.world3d.destroy();

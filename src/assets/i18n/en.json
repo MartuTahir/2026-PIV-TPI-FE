@@ -2461,7 +2461,8 @@
       "header": {
         "title": "Theoretical challenge",
         "subtitle": "Answer the questions.",
-        "forwardOnly": "This quiz is forward only: each answer is fixed once you move on to the next one."
+        "forwardOnly": "This quiz is forward only: each answer is fixed once you move on to the next one.",
+        "backToRoadmap": "Back to roadmap"
       },
       "modeSwitch": {
         "label": "Play in classic mode",
@@ -5498,6 +5499,7 @@
   },
   "attemptLaunch": {
     "title": "Solve the practical challenge",
+    "backToRoadmap": "Back to roadmap",
     "notOpenTitle": "The attempt could not be opened",
     "notOpenBody": "Go back to the challenge and open it again.",
     "lead": "Practical challenges are solved in the assessment app, which runs in Docker on your computer. From here you generate the command that opens it and see your session status and the deadline.",
