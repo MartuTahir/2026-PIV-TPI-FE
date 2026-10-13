@@ -13,14 +13,6 @@
     </div>
   </header>
 
-  <generic-tabs
-    class="status-tabs"
-    idPrefix="challenge-catalog-status"
-    [tabs]="statusOptions()"
-    [activeId]="activeFilters().status"
-    (tabChange)="setStatus($event.id)"
-  />
-
   <div class="filter-bar" role="search">
     <generic-search-field
       class="filter-search"
@@ -29,6 +21,12 @@
       [clearLabel]="'teacherCatalog.clear' | t"
       [value]="activeFilters().search"
       (valueChange)="updateFilters({ search: $event })"
+    />
+    <generic-segmented
+      [label]="'teacherCatalog.columns.status' | t"
+      [options]="statusOptions()"
+      [value]="activeFilters().status"
+      (valueChange)="setStatus($event)"
     />
     <button
       genericButton
@@ -88,8 +86,8 @@
         {{ 'teacherCatalog.reset' | t }} ({{ activeFilterCount() }})
       </generic-button>
     }
-    <p class="page-hint">{{ 'teacherCatalog.pageHint' | t }}</p>
   </div>
+  <p class="page-hint">{{ 'teacherCatalog.pageHint' | t }}</p>
 
   <div class="sharing-feedback" role="status" aria-live="polite">
     @if (sharingFeedback(); as feedback) {
@@ -125,12 +123,7 @@
     }
   </p>
 
-  <div
-    role="tabpanel"
-    [id]="'challenge-catalog-status-panel-' + activeFilters().status"
-    [attr.aria-labelledby]="'challenge-catalog-status-tab-' + activeFilters().status"
-    [attr.aria-busy]="itemsResource.isLoading()"
-  >
+  <div [attr.aria-busy]="itemsResource.isLoading()">
     <!-- Only before the first value: a reload keeps the table and an open quick edit mounted. -->
     @if (itemsResource.isLoading() && !itemsResource.hasValue()) {
       <p role="status">{{ 'teacherCatalog.loading' | t }}</p>

@@ -23,8 +23,8 @@ import {
   GenericSelectOption,
   GenericSkeleton,
   GenericCheckbox,
-  GenericTabs,
-  GenericTabItem,
+  GenericSegmented,
+  GenericSegmentedOption,
   GenericTitle,
   GenericViewToggle,
   ViewMode,
@@ -68,7 +68,7 @@ export const CATALOG_VIEW_KEY = 'tpi.view.challenges.catalog';
     ChallengeSidePanelComponent,
     ChallengeDeleteModalComponent,
     GenericTitle,
-    GenericTabs,
+    GenericSegmented,
     GenericSearchField,
     GenericSelect,
     GenericPagination,
@@ -196,13 +196,13 @@ export class ChallengeListPageComponent {
     });
   }
 
-  readonly statusOptions = computed<GenericTabItem[]>(() => {
+  readonly statusOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
     return [
-      { id: 'ALL', label: this.i18n.t('teacherCatalog.all') },
-      { id: 'DRAFT', label: this.i18n.t('teacherCatalog.drafts') },
-      { id: 'PUBLISHED', label: this.i18n.t('teacherCatalog.published') },
-      { id: 'ARCHIVED', label: this.i18n.t('teacherCatalog.archived') },
+      { value: 'ALL', label: this.i18n.t('teacherCatalog.all') },
+      { value: 'DRAFT', label: this.i18n.t('teacherCatalog.drafts') },
+      { value: 'PUBLISHED', label: this.i18n.t('teacherCatalog.published') },
+      { value: 'ARCHIVED', label: this.i18n.t('teacherCatalog.archived') },
     ];
   });
 

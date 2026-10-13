@@ -38,7 +38,7 @@
 }
 
 .filter-search {
-  flex: 1 1 18rem;
+  flex: 1 1 100%;
   min-width: 0;
 }
 
@@ -74,7 +74,6 @@
 }
 
 .page-hint {
-  flex-basis: 100%;
   margin: 0;
   font-size: 0.8125rem;
   color: var(--tpi-text-secondary);

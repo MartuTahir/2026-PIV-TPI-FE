@@ -188,7 +188,7 @@ describe('ChallengeListPageComponent', () => {
     expect(readFilters().status).toBe('ARCHIVED');
     expect(readFilters().page).toBe(0);
     expect(page.paginationInfo().totalElements).toBe(12);
-    expect(page.statusOptions().map(option => option.id)).toEqual([
+    expect(page.statusOptions().map(option => option.value)).toEqual([
       'ALL',
       'DRAFT',
       'PUBLISHED',
