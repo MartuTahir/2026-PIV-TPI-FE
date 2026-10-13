@@ -1,5 +1,8 @@
 import { Challenge } from '../types/challenge-response';
 
+/** Longest description the backend accepts, shared by the create, detail and quick edit forms. */
+export const CHALLENGE_DESCRIPTION_MAX = 500;
+
 /**
  * Determines whether the user can manage (edit, publish, content, remove) a challenge.
  * An administrator can manage all challenges; authors can manage their own challenges.
@@ -31,5 +34,54 @@ export function formatChallengeDate(
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
+    hourCycle: 'h23',
   }).format(date);
+}
+
+/** Badge tone for a challenge status, shared by the catalog table and side panel. */
+export function challengeStatusTone(status: Challenge['status']): 'success' | 'neutral' {
+  return status === 'PUBLISHED' ? 'success' : 'neutral';
+}
+
+/**
+ * Cuts an ISO date down to the `YYYY-MM-DDTHH:mm` a `datetime-local` input expects.
+ * Any zone suffix or seconds are dropped as-is, so a `Z`/offset value shows that zone's time;
+ * convert to local once the backend contract fixes whether due dates carry a zone.
+ */
+export function toDateTimeLocal(value: string | null | undefined): string {
+  return (value ?? '').slice(0, 16);
+}
+
+/** Why an edit cannot be saved with this due date, as a `challengeForm.validation` key. */
+export type DueDateProblem = '' | 'deadlineRequired' | 'deadlinePast';
+
+/**
+ * Mirrors the engine rule for edits (G09-HU33): the due date is required, and a new or moved one
+ * must lie after `now`. Keeping the loaded deadline is fine even after it passed. The browser reads
+ * a `datetime-local` value as local time.
+ */
+export function dueDateProblem(
+  input: string,
+  loaded: string | null | undefined,
+  now: number = Date.now(),
+): DueDateProblem {
+  if (!input) {
+    return 'deadlineRequired';
+  }
+  if (input === toDateTimeLocal(loaded)) {
+    return '';
+  }
+  const time = new Date(input).getTime();
+  return Number.isNaN(time) || time <= now ? 'deadlinePast' : '';
+}
+
+/**
+ * Due date sent on an edit: the loaded value itself while the input still shows it, so seconds
+ * the input cannot display are not reported to the engine as a moved deadline.
+ */
+export function dueDateToSend(input: string, loaded: string | null | undefined): string | null {
+  if (!input) {
+    return null;
+  }
+  return loaded && input === toDateTimeLocal(loaded) ? loaded : input;
 }

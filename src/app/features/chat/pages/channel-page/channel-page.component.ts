@@ -295,6 +295,8 @@ import {
 
     .thread__chat {
       display: block;
+      max-height: 16rem;
+      overflow-y: auto;
     }
 
     .thread__blocked-container {

@@ -4,39 +4,42 @@
     <a
       routerLink="/challenges/theoretical/bank"
       class="back-link"
-      aria-label="Volver al banco de preguntas"
-      title="Volver al banco de preguntas"
+      [attr.aria-label]="'theoryBankUi.editor.backToBank' | t"
+      [title]="'theoryBankUi.editor.backToBank' | t"
     >
       ←
     </a>
     <h1 class="page-title">
       @if (isEditMode()) {
-        Editar pregunta
+        {{ 'theoryBankUi.editor.editTitle' | t }}
       } @else {
-        Nueva pregunta
+        {{ 'theoryBankUi.editor.newTitle' | t }}
       }
     </h1>
     @if (isEditMode() && activeItem(); as item) {
       <generic-badge tone="cyan" appearance="outline" size="sm">
-        v{{ item.versionNumber }} de {{ item.totalVersions }}
+        {{
+          'theoryBankUi.editor.version'
+            | t: { number: item.versionNumber, total: item.totalVersions }
+        }}
       </generic-badge>
     }
     @if (isEditMode()) {
       <generic-button class="delete-action" variant="ghost" size="sm" (click)="openDeleteModal()">
-        🗑️ Dar de baja
+        🗑️ {{ 'theoryBankUi.editor.discard' | t }}
       </generic-button>
     }
   </header>
 
   @if (isLoading()) {
     <div class="loading-state">
-      <generic-spinner label="Cargando datos de la pregunta..." />
+      <generic-spinner [label]="'theoryBankUi.editor.loading' | t" />
     </div>
   } @else {
     <!-- Feedback Alerts -->
     @if (generalError()) {
       <div class="alert-container">
-        <generic-callout tone="red" title="Atención">
+        <generic-callout tone="red" [title]="'theoryBankUi.editor.attention' | t">
           <p>{{ generalError() }}</p>
         </generic-callout>
       </div>
@@ -44,7 +47,7 @@
 
     @if (successMessage()) {
       <div class="alert-container">
-        <generic-callout tone="green" title="Éxito">
+        <generic-callout tone="green" [title]="'theoryBankUi.editor.success' | t">
           <p>{{ successMessage() }}</p>
         </generic-callout>
       </div>
@@ -62,8 +65,8 @@
         >
           <generic-select
             formLead
-            label="Tipo de pregunta"
-            [options]="typeOptions"
+            [label]="'theoryBankUi.editor.typeLabel' | t"
+            [options]="typeOptions()"
             [value]="selectedType()"
             (valueChange)="selectedType.set($any($event))"
             [disabled]="isEditMode()"
@@ -75,16 +78,16 @@
       <!-- Form Submission Controls -->
       <footer class="form-actions-footer">
         <generic-button variant="ghost" size="md" routerLink="/challenges/theoretical/bank">
-          Cancelar
+          {{ 'theoryBankUi.editor.cancel' | t }}
         </generic-button>
 
         <generic-button variant="magenta" size="md" [type]="'submit'" [disabled]="isSaving()">
           @if (isSaving()) {
-            Guardando...
+            {{ 'theoryBankUi.editor.saving' | t }}
           } @else if (isEditMode()) {
-            Guardar como v{{ nextVersion() }}
+            {{ 'theoryBankUi.editor.saveAs' | t: { number: nextVersion() } }}
           } @else {
-            Crear pregunta
+            {{ 'theoryBankUi.editor.create' | t }}
           }
         </generic-button>
       </footer>
@@ -94,8 +97,8 @@
   <!-- Logical Deletion Modal (HU59 #3023) -->
   <generic-modal
     [open]="isDeleteModalOpen()"
-    [title]="'Confirmar Baja de Pregunta'"
-    [subtitle]="'Identificador #' + itemId()"
+    [title]="'theoryBankUi.editor.confirmTitle' | t"
+    [subtitle]="'theoryBankUi.editor.identifier' | t: { id: itemId() ?? '' }"
     [size]="'md'"
     [dismissable]="!isDeleting()"
     (closed)="closeDeleteModal()"
@@ -103,14 +106,13 @@
     <div class="modal-body-content">
       <p class="modal-warning">
         ⚠️
-        <strong>Atención:</strong>
-        Esta acción dará de
-        <strong>baja lógica</strong>
-        la pregunta del banco pedagógico.
+        <strong>{{ 'theoryBankUi.editor.warningStrong' | t }}</strong>
+        {{ 'theoryBankUi.editor.warningBefore' | t }}
+        <strong>{{ 'theoryBankUi.editor.warningLogical' | t }}</strong>
+        {{ 'theoryBankUi.editor.warningAfter' | t }}
       </p>
       <p class="modal-detail">
-        La pregunta ya no estará disponible para nuevos cuestionarios, pero se preservarán intactas
-        todas las versiones anteriores y entregas de alumnos asociadas.
+        {{ 'theoryBankUi.editor.detail' | t }}
       </p>
       @if (activeItem(); as item) {
         <blockquote class="question-preview">«{{ item.statement }}»</blockquote>
@@ -124,7 +126,7 @@
         [disabled]="isDeleting()"
         (click)="closeDeleteModal()"
       >
-        Cancelar
+        {{ 'theoryBankUi.editor.cancel' | t }}
       </generic-button>
       <generic-button
         variant="magenta"
@@ -133,9 +135,9 @@
         (click)="confirmDelete()"
       >
         @if (isDeleting()) {
-          Dando de baja...
+          {{ 'theoryBankUi.editor.discarding' | t }}
         } @else {
-          Confirmar Baja
+          {{ 'theoryBankUi.editor.confirm' | t }}
         }
       </generic-button>
     </div>

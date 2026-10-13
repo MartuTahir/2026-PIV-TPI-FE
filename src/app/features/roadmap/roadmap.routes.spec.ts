@@ -1,3 +1,4 @@
+import { provideSpanishI18n } from '../../core/i18n/i18n-testing';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -10,7 +11,11 @@ import { ROADMAP_ROUTES } from './roadmap.routes';
 describe('ROADMAP_ROUTES', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideRouter(ROADMAP_ROUTES), provideSessionRole('teacher')],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter(ROADMAP_ROUTES),
+        provideSessionRole('teacher'),
+      ],
     });
   });
 

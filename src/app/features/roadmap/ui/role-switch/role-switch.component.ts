@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { Router } from '@angular/router';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { RoadmapRoleService, Role } from '../../data-access/session/roadmap-role.service';
 
 import { GenericButton } from '@2026-p4-fe/ui';
@@ -14,12 +15,12 @@ interface RoleView {
 
 /** Top-bar buttons that switch between the student and the teacher view (teachers and admins only). */
 @Component({
-  imports: [GenericButton],
+  imports: [GenericButton, TPipe],
   selector: 'app-role-switch',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     role: 'group',
-    'aria-label': 'Cambiar de vista',
+    '[attr.aria-label]': 'ariaLabel()',
   },
   template: `
     @if (roles.canSwitch()) {
@@ -30,7 +31,7 @@ interface RoleView {
           [attr.aria-pressed]="isActive(view.role)"
           (click)="switchTo(view)"
         >
-          {{ view.icon }} {{ view.label }}
+          {{ view.icon }} {{ view.label | t }}
         </generic-button>
       }
     }
@@ -46,10 +47,16 @@ interface RoleView {
 export class RoleSwitchComponent {
   protected readonly roles = inject(RoadmapRoleService);
   private readonly router = inject(Router);
+  private readonly i18n = inject(I18nPort);
+
+  protected readonly ariaLabel = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t('roadmapShell.switchView');
+  });
 
   protected readonly views: RoleView[] = [
-    { role: 'STUDENT', label: 'Alumno', icon: '🎓', home: '/roadmap/student' },
-    { role: 'TEACHER', label: 'Profesor', icon: '👨‍🏫', home: '/roadmap/teacher' },
+    { role: 'STUDENT', label: 'roadmapShell.student', icon: '🎓', home: '/roadmap/student' },
+    { role: 'TEACHER', label: 'roadmapShell.teacher', icon: '👨‍🏫', home: '/roadmap/teacher' },
   ];
 
   protected isActive(role: Role): boolean {

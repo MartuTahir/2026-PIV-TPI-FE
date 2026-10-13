@@ -1,6 +1,7 @@
+import { provideSpanishI18n, spanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, beforeEach } from 'vitest';
 
 import {
   AttemptResult,
@@ -10,7 +11,13 @@ import {
 
 import { AttemptResultComponent, outcomeOf, toResultRows } from './attempt-result.component';
 
+const i18n = spanishI18n();
+
 describe('AttemptResultComponent', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+  });
+
   let fixture: ComponentFixture<AttemptResultComponent>;
 
   const question = (itemVersionId: number, statement: string): StudentQuestion => ({
@@ -220,6 +227,7 @@ describe('AttemptResultComponent', () => {
 
     it('shows a penalty divided by 10, with its sign', () => {
       const [row] = toResultRows(
+        i18n,
         [{ itemVersionId: 10, pointsObtained: -5, pointsPossible: 25 }],
         QUESTIONS,
         10,
@@ -247,6 +255,7 @@ describe('AttemptResultComponent', () => {
 
     it('still lists a graded question missing from the view, at the end', () => {
       const rows = toResultRows(
+        i18n,
         [
           { itemVersionId: 99, pointsObtained: 5, pointsPossible: 10 },
           { itemVersionId: 10, pointsObtained: 10, pointsPossible: 10 },
@@ -262,6 +271,7 @@ describe('AttemptResultComponent', () => {
 
     it('shows a penalized question with its negative points', () => {
       const [row] = toResultRows(
+        i18n,
         [{ itemVersionId: 10, pointsObtained: -5, pointsPossible: 25 }],
         QUESTIONS,
       );

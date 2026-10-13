@@ -28,10 +28,10 @@ describe('inventory.models', () => {
     });
 
     it.each([
-      ['AVAILABLE', 'disponible'],
-      ['EQUIPPED', 'equipado'],
-      ['RESERVED', 'reservado'],
-      ['CONSUMED', 'consumido'],
+      ['AVAILABLE', 'inventoryRm.status.AVAILABLE'],
+      ['EQUIPPED', 'inventoryRm.status.EQUIPPED'],
+      ['RESERVED', 'inventoryRm.status.RESERVED'],
+      ['CONSUMED', 'inventoryRm.status.CONSUMED'],
     ])('labels %s as "%s"', (status, label) => {
       expect(inventoryStatusLabel(status)).toBe(label);
     });

@@ -1,7 +1,8 @@
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { Activity, Connection, Section } from '../../data-access/roadmap/roadmap.models';
 import { UnlockRulesFormComponent, type UnlockRulesChange } from './unlock-rules-form.component';
 
@@ -31,6 +32,8 @@ const SECTIONS = [section('u1', [node('n1'), node('n2')]), section('u2', [node('
 const CONNECTIONS = [edge('n1', 'n2'), edge('n2', 'n3')];
 
 describe('UnlockRulesFormComponent (HU-13, T-13.4)', () => {
+  beforeEach(() => TestBed.configureTestingModule({ providers: [provideSpanishI18n()] }));
+
   function create(
     nodeId: string,
     extra: Partial<Activity> = {},

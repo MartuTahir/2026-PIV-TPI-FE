@@ -43,8 +43,8 @@ import { ExternalGroupsFormComponent } from '../external-groups-form/external-gr
             <app-external-groups-form
               [saving]="saving()"
               [bind]="bindResult()"
-              [initialTelegramUrl]="groupsResource.value()?.telegramJoinUrl ?? ''"
-              [initialDiscordUrl]="groupsResource.value()?.discordJoinUrl ?? ''"
+              [initialTelegramUrl]="groupsResource.value()?.telegram_join_url ?? ''"
+              [initialDiscordUrl]="groupsResource.value()?.discord_join_url ?? ''"
               (saved)="save($event)"
               (requestBindCode)="requestBindCode()"
             />
@@ -130,7 +130,7 @@ function joinUrl(
     return null;
   }
   if (network === 'telegram') {
-    return view.telegramReady && view.telegramJoinUrl ? view.telegramJoinUrl : null;
+    return view.telegram_ready && view.telegram_join_url ? view.telegram_join_url : null;
   }
-  return view.discordReady && view.discordJoinUrl ? view.discordJoinUrl : null;
+  return view.discord_ready && view.discord_join_url ? view.discord_join_url : null;
 }

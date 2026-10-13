@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, model } from '@angular/core';
 
+import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
   GenericBadge,
   GenericButton,
@@ -22,11 +23,7 @@ import {
 } from '../statement-view/statement-view.component';
 
 import { DEFAULT_GRADE_SCALE, GradeScale, formatInScale } from '../../data-access/grade-scale';
-import {
-  ClozeBlankPayload,
-  THEORY_ITEM_TYPE_LABELS,
-  TheoryItemType,
-} from '../../data-access/theory-bank.models';
+import { ClozeBlankPayload, theoryItemTypeLabel } from '../../data-access/theory-bank.models';
 import {
   CalculatedStudentPayload,
   formatCalculatedOption,
@@ -55,18 +52,6 @@ import {
   withPair,
 } from './theory-question-answer.models';
 
-/** The two options a `TRUE_FALSE` question offers. */
-const TRUE_FALSE_OPTIONS: GenericRadioOption[] = [
-  { value: 'true', label: 'Verdadero' },
-  { value: 'false', label: 'Falso' },
-];
-
-/** The two options a `TRUE_FALSE` blank of a `CLOZE` question offers, as a select. */
-const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
-  { value: 'true', label: 'Verdadero' },
-  { value: 'false', label: 'Falso' },
-];
-
 /**
  * One theory question the student answers (HU61, HU70 #3473). The answer is a two-way
  * `response` model already in the shape the backend corrector reads, so the
@@ -87,6 +72,7 @@ const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
     GenericTextarea,
     StatementTextPipe,
     StatementViewComponent,
+    TPipe,
   ],
   template: `
     <generic-card padding="md">
@@ -101,14 +87,14 @@ const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
             {{ typeLabel() }}
           </generic-badge>
           <generic-badge tone="gold" appearance="outline" size="sm">
-            {{ pointsLabel() }} pts
+            {{ 'theoryQuestion.points' | t: { points: pointsLabel() } }}
           </generic-badge>
         </div>
       </header>
 
       @if (!answerable()) {
-        <generic-callout tone="gold" title="Tipo de pregunta sin respuesta en este front">
-          <p>Todavia no se puede responder una pregunta de tipo {{ type() }} desde aca.</p>
+        <generic-callout tone="gold" [title]="'theoryQuestion.unsupportedTitle' | t">
+          <p>{{ 'theoryQuestion.unsupportedBody' | t: { type: type() } }}</p>
         </generic-callout>
       } @else {
         @if (isCalculated() && calculatedValues().length > 0) {
@@ -160,7 +146,7 @@ const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
           }
           @case ('SHORT_ANSWER') {
             <generic-input
-              placeholder="Tu respuesta"
+              [placeholder]="'theoryQuestion.answerShort' | t"
               [disabled]="disabled()"
               [value]="textValue('answer')"
               (valueChange)="response.set({ answer: $event })"
@@ -171,7 +157,7 @@ const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
               <p class="open-answer-instructions">{{ openInstructions() }}</p>
             }
             <generic-textarea
-              placeholder="Escribí tu respuesta"
+              [placeholder]="'theoryQuestion.answerOpen' | t"
               [rows]="6"
               [disabled]="disabled()"
               [value]="textValue('answer')"
@@ -181,7 +167,7 @@ const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
           @case ('NUMERIC') {
             <generic-input
               type="number"
-              placeholder="Tu respuesta numérica"
+              [placeholder]="'theoryQuestion.answerNumeric' | t"
               [disabled]="disabled()"
               [value]="textValue('value')"
               (valueChange)="setNumber($event)"
@@ -190,7 +176,7 @@ const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
           @case ('CALCULATED') {
             <generic-input
               type="number"
-              placeholder="Tu respuesta numérica"
+              [placeholder]="'theoryQuestion.answerNumeric' | t"
               [disabled]="disabled()"
               [value]="textValue('value')"
               (valueChange)="setNumber($event)"
@@ -199,7 +185,7 @@ const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
           @case ('CALCULATED_SIMPLE') {
             <generic-input
               type="number"
-              placeholder="Tu respuesta numérica"
+              [placeholder]="'theoryQuestion.answerNumeric' | t"
               [disabled]="disabled()"
               [value]="textValue('value')"
               (valueChange)="setNumber($event)"
@@ -228,7 +214,7 @@ const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
                         [disabled]="position === 0"
                         (click)="reorder(position, position - 1)"
                       >
-                        Subir
+                        {{ 'theoryQuestion.moveUp' | t }}
                       </generic-button>
                       <generic-button
                         variant="ghost"
@@ -236,7 +222,7 @@ const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
                         [disabled]="position === order().length - 1"
                         (click)="reorder(position, position + 1)"
                       >
-                        Bajar
+                        {{ 'theoryQuestion.moveDown' | t }}
                       </generic-button>
                     </span>
                   }
@@ -250,7 +236,7 @@ const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
                 {{ segment.textBefore }}
                 @if (segment.gap; as gap) {
                   <generic-select
-                    placeholder="Elegí"
+                    [placeholder]="'theoryQuestion.choose' | t"
                     [options]="indexedOptions(gap.options)"
                     [disabled]="disabled()"
                     [value]="gapValue(gapIndex)"
@@ -269,8 +255,8 @@ const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
                     @case ('MULTIPLE_CHOICE') {
                       <generic-select
                         class="cloze-blank"
-                        placeholder="Elegí"
-                        [attr.aria-label]="'Hueco ' + (segment.blankIndex + 1)"
+                        [placeholder]="'theoryQuestion.choose' | t"
+                        [attr.aria-label]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
                         [options]="indexedOptions(blankOptions(segment.blank))"
                         [disabled]="disabled()"
                         [value]="clozeField(segment.blankIndex, 'selectedIndex')"
@@ -280,9 +266,9 @@ const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
                     @case ('TRUE_FALSE') {
                       <generic-select
                         class="cloze-blank"
-                        placeholder="Elegí"
-                        [attr.aria-label]="'Hueco ' + (segment.blankIndex + 1)"
-                        [options]="clozeTrueFalseOptions"
+                        [placeholder]="'theoryQuestion.choose' | t"
+                        [attr.aria-label]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
+                        [options]="clozeTrueFalseOptions()"
                         [disabled]="disabled()"
                         [value]="clozeField(segment.blankIndex, 'value')"
                         (valueChange)="chooseClozeBoolean(segment.blankIndex, $event)"
@@ -291,8 +277,8 @@ const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
                     @case ('SHORT_ANSWER') {
                       <generic-input
                         class="cloze-blank"
-                        placeholder="Tu respuesta"
-                        [attr.aria-label]="'Hueco ' + (segment.blankIndex + 1)"
+                        [placeholder]="'theoryQuestion.answerShort' | t"
+                        [attr.aria-label]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
                         [disabled]="disabled()"
                         [value]="clozeField(segment.blankIndex, 'answer')"
                         (valueChange)="setClozeText(segment.blankIndex, $event)"
@@ -302,15 +288,17 @@ const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
                       <generic-input
                         class="cloze-blank cloze-number"
                         type="number"
-                        placeholder="Número"
-                        [attr.aria-label]="'Hueco ' + (segment.blankIndex + 1)"
+                        [placeholder]="'theoryQuestion.number' | t"
+                        [attr.aria-label]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
                         [disabled]="disabled()"
                         [value]="clozeField(segment.blankIndex, 'value')"
                         (valueChange)="setClozeNumber(segment.blankIndex, $event)"
                       />
                     }
                     @default {
-                      <span class="cloze-unavailable">Hueco no disponible en este front</span>
+                      <span class="cloze-unavailable">
+                        {{ 'theoryQuestion.gapUnavailable' | t }}
+                      </span>
                     }
                   }
                 }
@@ -324,7 +312,7 @@ const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
                 <div class="matching-row">
                   <span>{{ left }}</span>
                   <generic-select
-                    placeholder="Elegí el par"
+                    [placeholder]="'theoryQuestion.choosePair' | t"
                     [options]="rightOptions()"
                     [disabled]="disabled()"
                     [value]="rightFor(left)"
@@ -455,6 +443,8 @@ const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TheoryQuestionAnswerComponent {
+  private readonly i18n = inject(I18nPort);
+
   /** Position of the question in the attempt, from 1. */
   readonly index = input.required<number>();
 
@@ -483,9 +473,10 @@ export class TheoryQuestionAnswerComponent {
   protected readonly answerable = computed(() => isAnswerable(this.type()));
 
   /** User-facing label of {@link type}. */
-  protected readonly typeLabel = computed(
-    () => THEORY_ITEM_TYPE_LABELS[this.type() as TheoryItemType] ?? this.type(),
-  );
+  protected readonly typeLabel = computed(() => {
+    this.i18n.lang();
+    return theoryItemTypeLabel(this.i18n, this.type());
+  });
 
   /** The points in the scale of the content, e.g. "2,50" for 25 on a scale of 10. */
   protected readonly pointsLabel = computed(() => formatInScale(this.points(), this.gradeScale()));
@@ -562,7 +553,7 @@ export class TheoryQuestionAnswerComponent {
 
   /** `TRUE_FALSE` options, disabled after submitting. */
   protected readonly trueFalseOptions = computed<GenericRadioOption[]>(() =>
-    TRUE_FALSE_OPTIONS.map(option => ({ ...option, disabled: this.disabled() })),
+    this.booleanChoices().map(option => ({ ...option, disabled: this.disabled() })),
   );
 
   /** The chosen `TRUE_FALSE` value as the radio group needs it. */
@@ -612,7 +603,18 @@ export class TheoryQuestionAnswerComponent {
   });
 
   /** The options of a `TRUE_FALSE` blank of a `CLOZE` question. */
-  protected readonly clozeTrueFalseOptions = CLOZE_TRUE_FALSE_OPTIONS;
+  protected readonly clozeTrueFalseOptions = computed((): GenericSelectOption[] =>
+    this.booleanChoices(),
+  );
+
+  /** True and false, worded in the active language. */
+  private readonly booleanChoices = computed(() => {
+    this.i18n.lang();
+    return [
+      { value: 'true', label: this.i18n.t('theoryQuestion.true') },
+      { value: 'false', label: this.i18n.t('theoryQuestion.false') },
+    ];
+  });
 
   /** The instructions of an `OPEN_ANSWER` question (HU13); its rubric never gets here. */
   protected readonly openInstructions = computed(

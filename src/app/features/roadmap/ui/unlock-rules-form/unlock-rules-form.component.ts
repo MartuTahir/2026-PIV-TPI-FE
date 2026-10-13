@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  inject,
   input,
   linkedSignal,
   output,
@@ -9,6 +10,7 @@ import {
 
 import { GenericButton } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   prerequisiteModeOf,
   type Activity,
@@ -41,11 +43,10 @@ interface CandidateGroup {
   nodes: Candidate[];
 }
 
+/** Dictionary keys of the first unit warnings. */
 const FIRST_UNIT_WARNING: Record<FirstUnitWarning, string> = {
-  'first-node':
-    'Es el primer nodo del roadmap: normalmente no lleva prerrequisitos, porque es por donde empieza el alumno.',
-  'first-unit-depends-on-other-unit':
-    'La primera unidad no debería depender de otras unidades: es por donde empieza el alumno.',
+  'first-node': 'unlockRules.firstNode',
+  'first-unit-depends-on-other-unit': 'unlockRules.firstUnit',
 };
 
 /**
@@ -57,15 +58,15 @@ const FIRST_UNIT_WARNING: Record<FirstUnitWarning, string> = {
 @Component({
   selector: 'app-unlock-rules-form',
   standalone: true,
-  imports: [GenericButton],
+  imports: [GenericButton, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="rules" [attr.aria-labelledby]="'rules-title-' + node().id">
-      <h3 class="rules-title" [id]="'rules-title-' + node().id">🔓 Reglas de desbloqueo</h3>
-      <p class="hint">Elegí qué nodos tiene que superar el alumno antes de poder entrar a este.</p>
+      <h3 class="rules-title" [id]="'rules-title-' + node().id">{{ 'unlockRules.title' | t }}</h3>
+      <p class="hint">{{ 'unlockRules.hint' | t }}</p>
 
       <fieldset class="box">
-        <legend>¿Cuántos prerrequisitos hacen falta?</legend>
+        <legend>{{ 'unlockRules.howMany' | t }}</legend>
         <label class="option">
           <input
             type="radio"
@@ -75,8 +76,8 @@ const FIRST_UNIT_WARNING: Record<FirstUnitWarning, string> = {
             (change)="mode.set('AND')"
           />
           <span>
-            <strong>Todas</strong>
-            (AND): tiene que superar todos los nodos marcados.
+            <strong>{{ 'unlockRules.allName' | t }}</strong>
+            {{ 'unlockRules.allDesc' | t }}
           </span>
         </label>
         <label class="option">
@@ -88,14 +89,14 @@ const FIRST_UNIT_WARNING: Record<FirstUnitWarning, string> = {
             (change)="mode.set('OR')"
           />
           <span>
-            <strong>Alguna</strong>
-            (OR): alcanza con superar uno de los nodos marcados.
+            <strong>{{ 'unlockRules.anyName' | t }}</strong>
+            {{ 'unlockRules.anyDesc' | t }}
           </span>
         </label>
       </fieldset>
 
       <fieldset class="box">
-        <legend>Prerrequisitos</legend>
+        <legend>{{ 'unlockRules.prerequisites' | t }}</legend>
         @for (group of groups(); track group.id) {
           <p class="group">{{ group.name }}</p>
           @for (candidate of group.nodes; track candidate.id) {
@@ -109,19 +110,19 @@ const FIRST_UNIT_WARNING: Record<FirstUnitWarning, string> = {
               <span>
                 {{ candidate.name }}
                 @if (candidate.closesCycle) {
-                  <em>(no se puede: cerraría un ciclo)</em>
+                  <em>{{ 'unlockRules.closesCycle' | t }}</em>
                 }
               </span>
             </label>
           }
         } @empty {
-          <p class="hint">No hay otros nodos en este curso.</p>
+          <p class="hint">{{ 'unlockRules.noOthers' | t }}</p>
         }
       </fieldset>
 
       <div class="notes" role="status" aria-live="polite">
         @if (selectedIds().length === 0) {
-          <p class="note">ℹ️ Sin prerrequisitos: el nodo queda disponible sin condiciones.</p>
+          <p class="note">{{ 'unlockRules.none' | t }}</p>
         }
         @for (warning of warnings(); track warning) {
           <p class="note warn">⚠️ {{ warning }}</p>
@@ -133,10 +134,10 @@ const FIRST_UNIT_WARNING: Record<FirstUnitWarning, string> = {
 
       <div class="actions">
         <generic-button variant="green" size="sm" [disabled]="!canSave()" (click)="save()">
-          {{ saving() ? 'Guardando…' : 'Guardar reglas' }}
+          {{ (saving() ? 'unlockRules.saving' : 'unlockRules.save') | t }}
         </generic-button>
         <generic-button variant="ghost" size="sm" [disabled]="!canSave()" (click)="discard()">
-          Descartar cambios
+          {{ 'unlockRules.discard' | t }}
         </generic-button>
       </div>
     </section>
@@ -209,6 +210,8 @@ const FIRST_UNIT_WARNING: Record<FirstUnitWarning, string> = {
   ],
 })
 export class UnlockRulesFormComponent {
+  private readonly i18n = inject(I18nPort);
+
   /** Node whose rules are edited. */
   readonly node = input.required<Activity>();
   /** Sections of the course, in order: candidates are grouped by them. */
@@ -250,11 +253,12 @@ export class UnlockRulesFormComponent {
 
   readonly warnings = computed<string[]>(() => {
     const selected = this.selectedIds();
-    const warnings = firstUnitWarnings(this.sections(), this.node().id, selected).map(
-      warning => FIRST_UNIT_WARNING[warning],
+    this.i18n.lang();
+    const warnings = firstUnitWarnings(this.sections(), this.node().id, selected).map(warning =>
+      this.i18n.t(FIRST_UNIT_WARNING[warning]),
     );
     if (this.mode() === 'OR' && selected.length === 1) {
-      warnings.push('Con un solo prerrequisito, "Todas" y "Alguna" funcionan igual.');
+      warnings.push(this.i18n.t('unlockRules.single'));
     }
     return warnings;
   });

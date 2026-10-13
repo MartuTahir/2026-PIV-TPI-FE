@@ -211,7 +211,7 @@ export class SalesSummaryPageComponent {
     const error = this.summary.error();
     if (!error || isMarketForbidden(error)) return undefined;
     this.i18n.lang();
-    return marketErrorMessage(error, this.i18n.t('salesSummary.error.fallback'));
+    return marketErrorMessage(this.i18n, error, this.i18n.t('salesSummary.error.fallback'));
   });
 
   constructor() {

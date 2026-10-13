@@ -64,6 +64,20 @@ function flatten(node: unknown, prefix = ''): Record<string, string> {
 }
 
 /**
+ * The entries of the real Spanish dictionary under some prefixes, flat, for specs that run on
+ * `provideFakeI18n` (keys echoed back) but need the real text of a few groups.
+ * @param prefixes top-level groups to keep, e.g. `'attemptResult'`
+ * @returns the flat key -> text entries of those groups
+ */
+export function spanishSubset(...prefixes: string[]): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(flatten(es)).filter(([key]) =>
+      prefixes.some(prefix => key.startsWith(`${prefix}.`)),
+    ),
+  );
+}
+
+/**
  * `FakeI18nPort` backed by the real Spanish dictionary, for plain functions tested outside a TestBed.
  * Registers `es-AR` like `provideI18n()` does, so pipes formatting with `locale()` work in specs.
  */

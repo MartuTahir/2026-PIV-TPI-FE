@@ -1,3 +1,4 @@
+import { spanishI18n } from '../../../core/i18n/i18n-testing';
 import { HttpErrorResponse } from '@angular/common/http';
 
 import {
@@ -30,6 +31,8 @@ function apiError(
   } as ProblemDetails;
   return new ApiError(problem, problemTypeSlug(problem));
 }
+
+const i18n = spanishI18n();
 
 describe('marketProblemOf', () => {
   it('reads status, detail and field errors from the ApiError thrown by authInterceptor', () => {
@@ -130,27 +133,31 @@ describe('isMarketForbidden', () => {
 describe('marketErrorMessage', () => {
   it('shows the problem detail', () => {
     expect(
-      marketErrorMessage(apiError('validation-error', 400, 'Campos inválidos'), 'fallback'),
+      marketErrorMessage(i18n, apiError('validation-error', 400, 'Campos inválidos'), 'fallback'),
     ).toBe('Campos inválidos');
   });
 
   it('shows the real status when there is no detail', () => {
-    expect(marketErrorMessage(new HttpErrorResponse({ status: 502 }), 'fallback')).toBe(
+    expect(marketErrorMessage(i18n, new HttpErrorResponse({ status: 502 }), 'fallback')).toBe(
       'La solicitud falló (estado 502).',
     );
   });
 
   it('shows a connection message when there was no response', () => {
-    expect(marketErrorMessage(new HttpErrorResponse({ status: 0 }), 'fallback')).toBe(
+    expect(marketErrorMessage(i18n, new HttpErrorResponse({ status: 0 }), 'fallback')).toBe(
       'No pudimos conectar con el Mercado. Probá de nuevo en unos momentos.',
     );
   });
 
   it('shows the Spanish default message instead of a technical English one', () => {
     expect(
-      marketErrorMessage(new Error('SSE connection closed for order 1'), 'No pudimos cargar.'),
+      marketErrorMessage(
+        i18n,
+        new Error('SSE connection closed for order 1'),
+        'No pudimos cargar.',
+      ),
     ).toBe('No pudimos cargar.');
-    expect(marketErrorMessage(undefined, 'No pudimos cargar.')).toBe('No pudimos cargar.');
+    expect(marketErrorMessage(i18n, undefined, 'No pudimos cargar.')).toBe('No pudimos cargar.');
   });
 });
 

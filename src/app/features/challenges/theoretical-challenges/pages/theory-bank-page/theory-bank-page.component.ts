@@ -28,11 +28,12 @@ import {
   BANK_SORT_FIELDS,
   BankPage,
   BankSort,
-  THEORY_ITEM_TYPE_LABELS,
+  theoryItemTypeLabel,
   THEORY_ITEM_TYPES,
   TheoryItemSummary,
   isTheoryItemType,
 } from '../../data-access/theory-bank.models';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
 import { BankPagerComponent } from '../../ui/bank-pager/bank-pager.component';
 import { TheoryBankTableComponent } from '../../ui/theory-bank-table/theory-bank-table.component';
@@ -54,14 +55,14 @@ export const SEARCH_MIN_LENGTH = 2;
  * understands. The table does not sort by itself: it would only reorder the
  * current page, and by the text it shows (a date as dd/mm/yyyy, "v2 de 3").
  */
-export const SORT_OPTIONS: GenericSelectOption[] = [
-  { value: DEFAULT_SORT, label: 'Más nuevas primero' },
-  { value: 'item_id,asc', label: 'Más antiguas primero' },
-  { value: 'updated_at,desc', label: 'Editadas más recientemente' },
-  { value: 'updated_at,asc', label: 'Editadas hace más tiempo' },
-  { value: 'statement,asc', label: 'Enunciado de la A a la Z' },
-  { value: 'statement,desc', label: 'Enunciado de la Z a la A' },
-  { value: 'version_number,desc', label: 'Con más versiones primero' },
+export const SORT_OPTIONS: readonly { value: string; key: string }[] = [
+  { value: DEFAULT_SORT, key: 'newest' },
+  { value: 'item_id,asc', key: 'oldest' },
+  { value: 'updated_at,desc', key: 'recentlyEdited' },
+  { value: 'updated_at,asc', key: 'leastRecentlyEdited' },
+  { value: 'statement,asc', key: 'statementAsc' },
+  { value: 'statement,desc', key: 'statementDesc' },
+  { value: 'version_number,desc', key: 'mostVersions' },
 ];
 
 /**
@@ -97,34 +98,44 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
     GenericSpinner,
     GenericTitle,
     TheoryBankTableComponent,
+    TPipe,
   ],
   template: `
     <app-theory-nav />
     <section class="bank-page">
       <header class="bank-header">
         <div class="bank-title">
-          <generic-title [level]="2">Banco de preguntas</generic-title>
+          <generic-title [level]="2">{{ 'theoryBankUi.title' | t }}</generic-title>
           @if (items.hasValue()) {
             <generic-badge tone="cyan" appearance="outline">
-              {{ totalItems() }} {{ totalItems() === 1 ? 'pregunta' : 'preguntas' }}
+              {{
+                (totalItems() === 1 ? 'theoryBankUi.countOne' : 'theoryBankUi.countMany')
+                  | t: { n: totalItems() }
+              }}
             </generic-badge>
           }
         </div>
         <div class="bank-header-actions">
           <generic-button variant="secondary" (click)="goToGenerator()">
-            Generar con IA
+            {{ 'theoryBankUi.generate' | t }}
           </generic-button>
           <generic-button variant="magenta" (click)="goToCreateQuestion()">
-            Nueva pregunta
+            {{ 'theoryBankUi.newQuestion' | t }}
           </generic-button>
         </div>
       </header>
 
       @if (showCreatedBanner()) {
         <div class="created-banner" role="status">
-          <span>{{ created() ? 'Pregunta #' + created() + ' creada' : 'Pregunta creada' }}</span>
+          <span>
+            {{
+              created()
+                ? ('theoryBankUi.createdNumbered' | t: { id: created() ?? '' })
+                : ('theoryBankUi.created' | t)
+            }}
+          </span>
           <generic-button variant="ghost" size="sm" (click)="dismissCreatedBanner()">
-            Cerrar
+            {{ 'theoryBankUi.close' | t }}
           </generic-button>
         </div>
       }
@@ -133,29 +144,33 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
         <div class="bank-search">
           <generic-input
             type="search"
-            label="Buscar por enunciado"
-            placeholder="Ej.: encapsulamiento"
+            [label]="'theoryBankUi.searchLabel' | t"
+            [placeholder]="'theoryBankUi.searchPlaceholder' | t"
             [value]="searchInput()"
             (valueChange)="onSearchInput($event)"
             (keydown.enter)="applySearch()"
           />
-          <generic-button variant="secondary" (click)="applySearch()">Buscar</generic-button>
+          <generic-button variant="secondary" (click)="applySearch()">
+            {{ 'theoryBankUi.search' | t }}
+          </generic-button>
           @if (service.search()) {
-            <generic-button variant="ghost" (click)="clearSearch()">Limpiar</generic-button>
+            <generic-button variant="ghost" (click)="clearSearch()">
+              {{ 'theoryBankUi.clear' | t }}
+            </generic-button>
           }
         </div>
         <div class="bank-filter">
           <generic-select
-            label="Tipo de pregunta"
-            [options]="typeOptions"
+            [label]="'theoryBankUi.typeLabel' | t"
+            [options]="typeOptions()"
             [value]="selectedTypeValue()"
             (valueChange)="onTypeChange($event)"
           />
         </div>
         <div class="bank-filter">
           <generic-select
-            label="Ordenar por"
-            [options]="sortOptions"
+            [label]="'theoryBankUi.sortLabel' | t"
+            [options]="sortOptions()"
             [value]="selectedSortValue()"
             (valueChange)="onSortChange($event)"
           />
@@ -163,39 +178,39 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
       </div>
 
       @if (items.isLoading() && !lastPage()) {
-        <generic-spinner label="Buscando tus preguntas..." />
+        <generic-spinner [label]="'theoryBankUi.searching' | t" />
       } @else if (items.error() && !lastPage()) {
-        <generic-callout tone="red" title="No pudimos traer el banco">
-          <p>El servicio de desafíos teóricos no respondió. Probá de nuevo en unos segundos.</p>
+        <generic-callout tone="red" [title]="'theoryBankUi.loadFailedTitle' | t">
+          <p>{{ 'theoryBankUi.loadFailedBody' | t }}</p>
           <generic-button variant="ghost" size="sm" (click)="items.reload()">
-            Reintentar
+            {{ 'theoryBankUi.retry' | t }}
           </generic-button>
         </generic-callout>
       } @else if (totalItems() === 0) {
         <generic-empty-state [title]="emptyTitle()" [description]="emptyDescription()">
           @if (service.search()) {
             <generic-button action variant="ghost" (click)="clearSearch()">
-              Limpiar búsqueda
+              {{ 'theoryBankUi.clearSearch' | t }}
             </generic-button>
           } @else {
             <generic-button action variant="magenta" (click)="goToCreateQuestion()">
-              Nueva pregunta
+              {{ 'theoryBankUi.newQuestion' | t }}
             </generic-button>
           }
         </generic-empty-state>
       } @else {
         <div class="bank-table-container">
           @if (items.error()) {
-            <generic-callout tone="red" title="No pudimos actualizar las preguntas">
-              <p>El servicio no respondió al filtrar. Probá de nuevo en unos segundos.</p>
+            <generic-callout tone="red" [title]="'theoryBankUi.refreshFailedTitle' | t">
+              <p>{{ 'theoryBankUi.refreshFailedBody' | t }}</p>
               <generic-button variant="ghost" size="sm" (click)="items.reload()">
-                Reintentar
+                {{ 'theoryBankUi.retry' | t }}
               </generic-button>
             </generic-callout>
           }
           <app-theory-bank-table [items]="pageItems()" (rowClick)="onRowClick($event)" />
           <app-bank-pager
-            label="Paginación del banco"
+            [label]="'theoryBankUi.pagerLabel' | t"
             [page]="currentPage()"
             [totalPages]="totalPages()"
             (pageChange)="goToPage($event)"
@@ -284,6 +299,7 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
 export class TheoryBankPageComponent implements OnInit {
   protected readonly service = inject(TheoryBankService);
   private readonly router = inject(Router);
+  private readonly i18n = inject(I18nPort);
 
   /** Optional item ID when arriving from question-editor-page upon creation. */
   readonly created = input<string | undefined>();
@@ -302,7 +318,13 @@ export class TheoryBankPageComponent implements OnInit {
   readonly searchInput = signal(this.service.search());
 
   /** Orders offered in the "Ordenar por" select. */
-  readonly sortOptions = SORT_OPTIONS;
+  readonly sortOptions = computed((): GenericSelectOption[] => {
+    this.i18n.lang();
+    return SORT_OPTIONS.map(({ value, key }) => ({
+      value,
+      label: this.i18n.t(`theoryBankUi.sort.${key}`),
+    }));
+  });
 
   /** Value shown by the "Ordenar por" select. */
   readonly selectedSortValue = computed(() => {
@@ -329,10 +351,16 @@ export class TheoryBankPageComponent implements OnInit {
   });
 
   /** Options of the type filter: every type first, then one per type. */
-  readonly typeOptions: GenericSelectOption[] = [
-    { value: ALL_TYPES, label: 'Todos los tipos' },
-    ...THEORY_ITEM_TYPES.map(type => ({ value: type, label: THEORY_ITEM_TYPE_LABELS[type] })),
-  ];
+  readonly typeOptions = computed((): GenericSelectOption[] => {
+    this.i18n.lang();
+    return [
+      { value: ALL_TYPES, label: this.i18n.t('theoryBankUi.allTypes') },
+      ...THEORY_ITEM_TYPES.map(type => ({
+        value: type,
+        label: theoryItemTypeLabel(this.i18n, type),
+      })),
+    ];
+  });
 
   /** Value shown by the type filter. */
   readonly selectedTypeValue = computed(() => this.service.selectedType() ?? ALL_TYPES);
@@ -362,22 +390,28 @@ export class TheoryBankPageComponent implements OnInit {
 
   /** Title of the empty state, which depends on the search and the filter applied. */
   readonly emptyTitle = computed(() => {
+    this.i18n.lang();
     const search = this.service.search();
     const type = this.service.selectedType();
     if (search) {
-      return `Ninguna pregunta coincide con «${search}»`;
+      return this.i18n.t('theoryBankUi.emptySearch', { search });
     }
     return type
-      ? `No tenés preguntas de tipo ${THEORY_ITEM_TYPE_LABELS[type].toLowerCase()}`
-      : 'Todavía no cargaste ninguna pregunta';
+      ? this.i18n.t('theoryBankUi.emptyType', {
+          type: theoryItemTypeLabel(this.i18n, type).toLowerCase(),
+        })
+      : this.i18n.t('theoryBankUi.emptyBank');
   });
 
   /** Hint of the empty state: how to find something, or how to start the bank. */
-  readonly emptyDescription = computed(() =>
-    this.service.search() || this.service.selectedType()
-      ? 'Probá con otras palabras o con otro tipo de pregunta.'
-      : 'Cuando cargues una pregunta, va a aparecer acá con su número de versión.',
-  );
+  readonly emptyDescription = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.service.search() || this.service.selectedType()
+        ? 'theoryBankUi.emptyTryOther'
+        : 'theoryBankUi.emptyStart',
+    );
+  });
 
   /**
    * Updates typed text in the signal without triggering network requests while typing.

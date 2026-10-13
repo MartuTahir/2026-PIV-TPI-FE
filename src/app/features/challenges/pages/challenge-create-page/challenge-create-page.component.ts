@@ -37,6 +37,7 @@ import {
   isChallengeSettingsSection,
 } from '../../types/challenge-form-sections';
 import { challengeErrorMessage } from '../../data-access/challenge-error-message';
+import { CHALLENGE_DESCRIPTION_MAX } from '../../utils/challenge-authoring.util';
 
 /** Routed creation form with optional settings kept separate from the basic definition. */
 @Component({
@@ -82,6 +83,7 @@ export class ChallengeCreatePageComponent {
 
   /** Form field signals */
   readonly title = signal('');
+  readonly descriptionMax = CHALLENGE_DESCRIPTION_MAX;
   readonly description = signal('');
   readonly type = signal<ChallengeType>('PRACTICAL');
   readonly difficulty = signal<'BASIC' | 'MEDIUM' | 'ADVANCED'>('MEDIUM');
@@ -144,7 +146,7 @@ export class ChallengeCreatePageComponent {
   /** Validation: Description (optional, max 500 chars) */
   readonly descriptionError = computed(() => {
     this.i18n.lang();
-    if (this.description().trim().length > 500) {
+    if (this.description().trim().length > CHALLENGE_DESCRIPTION_MAX) {
       return this.i18n.t('challengeForm.validation.descriptionTooLong');
     }
     return '';
@@ -247,7 +249,7 @@ export class ChallengeCreatePageComponent {
     if (!t || t.length > 100) {
       return false;
     }
-    if (this.description().trim().length > 500) {
+    if (this.description().trim().length > CHALLENGE_DESCRIPTION_MAX) {
       return false;
     }
     if (this.type() !== 'PRACTICAL' && this.type() !== 'THEORETICAL') {

@@ -1,4 +1,5 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
+import { I18nPort } from '../../../../core/i18n';
 import { PixelGrid, PixelIconComponent } from '../pixel-icon/pixel-icon.component';
 
 /**
@@ -58,6 +59,8 @@ const EMPTY_COLORS: Record<number, string> = {
   `,
 })
 export class LivesComponent {
+  private readonly i18n = inject(I18nPort);
+
   readonly current = input.required<number>();
   readonly max = input(3);
   readonly size = input(14);
@@ -74,6 +77,7 @@ export class LivesComponent {
 
   protected readonly label = computed(() => {
     const filled = Math.max(0, Math.min(this.max(), this.current()));
-    return `${filled} de ${this.max()} vidas`;
+    this.i18n.lang();
+    return this.i18n.t('roadmapShell.lives', { filled, max: this.max() });
   });
 }

@@ -36,6 +36,7 @@ import {
 } from '../../data-access/section.models';
 import { SectionRestrictionsService } from '../../data-access/section-restrictions.service';
 import { SectionsService } from '../../data-access/sections.service';
+import { ExternalGroupsPanelComponent } from '../../../notifications/ui/external-groups-panel/external-groups-panel.component';
 import { SectionDeleteConfirmModalComponent } from '../../ui/section-delete-confirm-modal/section-delete-confirm-modal.component';
 import {
   SectionFormModalComponent,
@@ -70,6 +71,7 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
     GenericEmptyState,
     GenericIcon,
     GenericSpinner,
+    ExternalGroupsPanelComponent,
     SectionDeleteConfirmModalComponent,
     SectionFormModalComponent,
     GeneralSectionCardComponent,
@@ -78,6 +80,16 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
   ],
   template: `
     <section class="general-page-container" [attr.aria-label]="'courses.general.aria' | t">
+      @if (canWrite() && cohortId() && !isArchived()) {
+        <div class="staff-actions-bar" aria-label="Acciones de gestión">
+          <generic-button variant="gold" size="sm" (click)="openMarketplace()">
+            {{ 'courses.general.manageMarketplace' | t }}
+          </generic-button>
+        </div>
+      }
+
+      <app-external-groups-panel [courseId]="cohortId() ?? ''" [canConfigure]="canWrite()" />
+
       @if (sectionSuccess()) {
         <generic-callout tone="green" [title]="'courses.general.savedTitle' | t">
           <p>{{ sectionSuccess() }}</p>
@@ -219,6 +231,12 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
       display: flex;
       flex-direction: column;
       gap: 1.5rem;
+    }
+    .staff-actions-bar {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
     }
     .sections-workspace {
       background: var(--tpi-surface);
@@ -390,6 +408,7 @@ export class CohortGeneralPageComponent {
   readonly orderedSections = signal<SectionResponse[]>([]);
   readonly isReordering = signal(false);
   readonly reorderError = signal('');
+
   constructor() {
     effect(() => {
       this.cohortId();
@@ -738,5 +757,12 @@ export class CohortGeneralPageComponent {
           );
         },
       });
+  }
+
+  openMarketplace(): void {
+    const currentCohortId = this.cohortId();
+    if (currentCohortId && !this.isArchived()) {
+      void this.router.navigate(['/marketplace/manage', currentCohortId]);
+    }
   }
 }

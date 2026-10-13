@@ -12,6 +12,15 @@ import { ChallengeSolvePageComponent } from './pages/challenge-solve-page/challe
  */
 export const CHALLENGES_ROUTES: Routes = [
   {
+    path: 'attempts',
+    canMatch: [permissionGuard('viewOwnAttempts')],
+    title: () => inject(I18nPort).t('myAttempts.title'),
+    loadComponent: () =>
+      import('./pages/my-attempts-page/my-attempts-page.component').then(
+        m => m.MyAttemptsPageComponent,
+      ),
+  },
+  {
     path: '',
     pathMatch: 'full',
     canMatch: [permissionGuard('authorChallenges')],

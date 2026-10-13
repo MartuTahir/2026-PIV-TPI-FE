@@ -178,6 +178,7 @@ describe('biome round trip (editor <-> roadmap)', () => {
       'cyberpunk',
       'zombie',
       'cemetery',
+      'pirate',
     ] as const) {
       expect(toEditorBiome(toRoadmapBiome(biome))).toBe(biome);
     }
@@ -201,5 +202,10 @@ describe('biome round trip (editor <-> roadmap)', () => {
   it('maps the cemetery biome to the roadmap Cemetery name', () => {
     expect(toRoadmapBiome('cemetery')).toBe('Cemetery');
     expect(toEditorBiome('Cemetery')).toBe('cemetery');
+  });
+
+  it('maps the pirate biome to the roadmap pirate name', () => {
+    expect(toRoadmapBiome('pirate')).toBe('pirate');
+    expect(toEditorBiome('pirate')).toBe('pirate');
   });
 });

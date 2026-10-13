@@ -40,7 +40,17 @@
         [attr.aria-label]="'navbar.account.open' | t: { name: fullName() }"
         (click)="toggleMenu()"
       >
-        <span class="tpi-initials" aria-hidden="true">{{ initials() }}</span>
+        @if (photoUrl(); as url) {
+          <img
+            class="me-photo"
+            [src]="url"
+            alt=""
+            (error)="onPhotoError()"
+            (load)="onPhotoLoad()"
+          />
+        } @else {
+          <span class="tpi-initials" aria-hidden="true">{{ initials() }}</span>
+        }
         <span class="me-name" aria-hidden="true">
           <span>{{ shortName() }}</span>
           <span class="me-role">{{ roleKey() | t }}</span>
@@ -53,7 +63,11 @@
       @if (menuOpen()) {
         <div class="menu" id="account-menu">
           <div class="menu-head">
-            <span class="tpi-initials tpi-lg avatar" aria-hidden="true">{{ initials() }}</span>
+            @if (photoUrl(); as url) {
+              <img class="me-photo avatar" [src]="url" alt="" (error)="onPhotoError()" />
+            } @else {
+              <span class="tpi-initials tpi-lg avatar" aria-hidden="true">{{ initials() }}</span>
+            }
             <div class="menu-user">
               <p class="menu-name">{{ fullName() }}</p>
               <div class="menu-meta">

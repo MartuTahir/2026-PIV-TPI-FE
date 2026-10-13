@@ -3,13 +3,14 @@ import { ChangeDetectionStrategy, Component, input, model } from '@angular/core'
 import { PresentationMode } from '../../data-access/content-catalog.models';
 import { DEFAULT_WORLD, RoadmapWorld } from '../../data-access/roadmap-world';
 import { StudentQuestion } from '../../data-access/student-attempt.models';
+import { TPipe } from '../../../../../core/i18n';
 import { ArcadeWalkwayComponent } from '../arcade-walkway/arcade-walkway.component';
 
 /** One choice of the picker, with what it promises to the professor. */
 interface ModeOption {
   mode: PresentationMode;
-  label: string;
-  description: string;
+  labelKey: string;
+  descriptionKey: string;
 }
 
 /**
@@ -28,14 +29,13 @@ const SAMPLE_QUESTIONS: StudentQuestion[] = [1, 2, 3].map(itemVersionId => ({
 const MODE_OPTIONS: readonly ModeOption[] = [
   {
     mode: 'CLASSIC',
-    label: 'Clásico',
-    description: 'Todas las preguntas en una sola página, como hasta ahora.',
+    labelKey: 'presentationMode.classicLabel',
+    descriptionKey: 'presentationMode.classicDescription',
   },
   {
     mode: 'ARCADE',
-    label: 'Arcade',
-    description:
-      'Una pasarela 2D: la mascota del alumno camina y los personajes le hacen las preguntas.',
+    labelKey: 'presentationMode.arcadeLabel',
+    descriptionKey: 'presentationMode.arcadeDescription',
   },
 ];
 
@@ -50,13 +50,13 @@ const MODE_OPTIONS: readonly ModeOption[] = [
  */
 @Component({
   selector: 'app-presentation-mode-picker',
-  imports: [ArcadeWalkwayComponent],
+  imports: [ArcadeWalkwayComponent, TPipe],
   template: `
     <fieldset class="mode-picker">
       <!-- The step already shows the name; the legend only names the group for screen readers. -->
-      <legend class="visually-hidden">Modo de juego</legend>
+      <legend class="visually-hidden">{{ 'presentationMode.legend' | t }}</legend>
       @if (savedMode() === 'CLASSIC') {
-        <p class="hint">Un cuestionario clásico no puede pasar a arcade.</p>
+        <p class="hint">{{ 'presentationMode.classicLocked' | t }}</p>
       }
       <div class="mode-options">
         @for (option of options; track option.mode) {
@@ -84,7 +84,7 @@ const MODE_OPTIONS: readonly ModeOption[] = [
                 <div class="classic-sample">
                   @for (n of [1, 2, 3]; track n) {
                     <div class="sample-question">
-                      <p>{{ n }}. ¿Qué protocolo es orientado a conexión?</p>
+                      <p>{{ 'presentationMode.sampleQuestion' | t: { n } }}</p>
                       <span class="sample-choice">TCP</span>
                       <span class="sample-choice">UDP</span>
                     </div>
@@ -92,8 +92,8 @@ const MODE_OPTIONS: readonly ModeOption[] = [
                 </div>
               }
             </div>
-            <span class="mode-label">{{ option.label }}</span>
-            <span class="mode-description">{{ option.description }}</span>
+            <span class="mode-label">{{ option.labelKey | t }}</span>
+            <span class="mode-description">{{ option.descriptionKey | t }}</span>
           </label>
         }
       </div>

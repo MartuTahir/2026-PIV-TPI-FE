@@ -134,6 +134,7 @@ export const NAVIGATION_BY_ROLE: Record<Role, RoleNavigation> = {
     primary: [
       dashboard,
       courses,
+      { path: '/challenges/attempts', labelKey: 'myAttempts.title', icon: 'swords' },
       ranking,
       { path: '/accounting', labelKey: 'navbar.items.economy', icon: 'coin' },
     ],

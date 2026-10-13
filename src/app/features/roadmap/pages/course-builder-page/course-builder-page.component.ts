@@ -10,6 +10,7 @@ import {
   GenericEmptyState,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { Biome } from '../../data-access/roadmap/biomes';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
 import type {
@@ -94,13 +95,14 @@ const NODE_ICON: Record<NodeType, string> = {
     GenericCard,
     GenericButton,
     GenericEmptyState,
+    TPipe,
   ],
   template: `
     <div class="rm-page">
       <!-- Top navigation bar -->
       <div class="rm-bar">
         <generic-button variant="ghost" size="sm" routerLink="/roadmap/teacher">
-          ← Asignaturas
+          {{ 'courseBuilder.subjects' | t }}
         </generic-button>
         <div class="rm-bar-actions">
           <generic-button
@@ -108,7 +110,7 @@ const NODE_ICON: Record<NodeType, string> = {
             size="sm"
             [routerLink]="['/roadmap/teacher/map', store.courseCohortId()]"
           >
-            🗺️ Generar Mapa
+            {{ 'courseBuilder.generateMap' | t }}
           </generic-button>
           <app-role-switch />
         </div>
@@ -116,15 +118,23 @@ const NODE_ICON: Record<NodeType, string> = {
 
       <!-- Course header -->
       <div class="builder-head">
-        <h1 class="builder-title title-font">🧩 {{ store.roadmap()?.name || 'Curso nuevo' }}</h1>
-        <generic-badge tone="cyan">🌍 {{ counts().sections }} unidades</generic-badge>
-        <generic-badge tone="cyan">🎯 {{ counts().nodes }} nodos</generic-badge>
-        <generic-badge tone="cyan">🔗 {{ counts().prerequisites }} prerrequisitos</generic-badge>
+        <h1 class="builder-title title-font">
+          🧩 {{ store.roadmap()?.name || ('courseBuilder.newCourse' | t) }}
+        </h1>
+        <generic-badge tone="cyan">
+          {{ 'courseBuilder.unitsBadge' | t: { n: counts().sections } }}
+        </generic-badge>
+        <generic-badge tone="cyan">
+          {{ 'courseBuilder.nodesBadge' | t: { n: counts().nodes } }}
+        </generic-badge>
+        <generic-badge tone="cyan">
+          {{ 'courseBuilder.prereqBadge' | t: { n: counts().prerequisites } }}
+        </generic-badge>
       </div>
 
       <div class="sections-bar">
         <p class="sections-hint">
-          Las unidades se gestionan en Cursos: desde acá solo se editan sus nodos.
+          {{ 'courseBuilder.sectionsHint' | t }}
         </p>
         <generic-button
           variant="secondary"
@@ -132,17 +142,21 @@ const NODE_ICON: Record<NodeType, string> = {
           [disabled]="syncing()"
           (click)="store.syncSections()"
         >
-          {{ syncing() ? 'Sincronizando…' : 'Sincronizar con Materias' }}
+          {{ (syncing() ? 'courseBuilder.syncing' : 'courseBuilder.sync') | t }}
         </generic-button>
       </div>
 
       @let sync = store.sectionSync();
       @if (sync.status === 'error') {
-        <generic-callout class="sync-error" tone="danger" title="No se sincronizaron las unidades">
+        <generic-callout
+          class="sync-error"
+          tone="danger"
+          [title]="'courseBuilder.syncErrorTitle' | t"
+        >
           <p>{{ sync.message }}</p>
           @if (sync.retryable) {
             <generic-button action variant="ghost" size="sm" (click)="store.syncSections()">
-              Reintentar
+              {{ 'courseBuilder.retry' | t }}
             </generic-button>
           }
         </generic-callout>
@@ -153,22 +167,23 @@ const NODE_ICON: Record<NodeType, string> = {
         <generic-callout
           class="retired-units"
           tone="warning"
-          title="Unidades dadas de baja en Materias"
+          [title]="'courseBuilder.retiredTitle' | t"
         >
-          <p>
-            Ya no se ven en el recorrido, junto con sus nodos. Los alumnos conservan el progreso que
-            tenían en ellas, y si la unidad se reactiva en Materias vuelve con sus nodos.
-          </p>
+          <p>{{ 'courseBuilder.retiredBody' | t }}</p>
           <ul class="retired-list">
             @for (unit of retired; track unit.id) {
               <li>
                 {{ unit.name }} —
-                {{ unit.nodeCount === 1 ? '1 nodo' : unit.nodeCount + ' nodos' }}
+                {{
+                  unit.nodeCount === 1
+                    ? ('courseBuilder.nodeOne' | t)
+                    : ('courseBuilder.nodeMany' | t: { n: unit.nodeCount })
+                }}
               </li>
             }
           </ul>
           <generic-button action variant="ghost" size="sm" (click)="store.dismissRetiredUnits()">
-            Entendido
+            {{ 'courseBuilder.understood' | t }}
           </generic-button>
         </generic-callout>
       }
@@ -183,7 +198,7 @@ const NODE_ICON: Record<NodeType, string> = {
 
               <!-- 3D Biome badge -->
               <generic-badge tone="gold" appearance="outline" size="sm">
-                {{ biomeInfo(un.biome).icon }} {{ biomeInfo(un.biome).label }}
+                {{ biomeInfo(un.biome).icon }} {{ biomeInfo(un.biome).label | t }}
               </generic-badge>
 
               <span class="spacer"></span>
@@ -192,9 +207,9 @@ const NODE_ICON: Record<NodeType, string> = {
               <a
                 class="section-link"
                 [routerLink]="coursesSectionsLink()"
-                [attr.aria-label]="'Ver la unidad ' + un.name + ' en Cursos'"
+                [attr.aria-label]="'courseBuilder.viewUnitAria' | t: { name: un.name }"
               >
-                ↗ Ver en Cursos
+                {{ 'courseBuilder.viewInCourses' | t }}
               </a>
             </div>
 
@@ -205,47 +220,59 @@ const NODE_ICON: Record<NodeType, string> = {
                   <span class="node-icon" aria-hidden="true">{{ nodeIcon[no.type] }}</span>
                   <span class="node-name">{{ no.name }}</span>
                   <generic-badge tone="cyan" appearance="outline" size="sm">
-                    {{ nodeTypeLabel[no.type] }}
+                    {{ nodeTypeLabel[no.type] | t }}
                   </generic-badge>
                   @if (no.available === false) {
                     <generic-badge tone="red" appearance="outline" size="sm">
-                      No disponible
+                      {{ 'courseBuilder.unavailable' | t }}
                     </generic-badge>
                   } @else {
                     <generic-badge tone="green" appearance="outline" size="sm">
-                      Disponible
+                      {{ 'courseBuilder.available' | t }}
                     </generic-badge>
                   }
                   @if (no.type === 'theory') {
                     <generic-badge tone="neutral" appearance="outline" size="sm">
-                      {{ no.isMandatory ? 'Obligatoria' : 'Opcional' }}
+                      {{
+                        (no.isMandatory ? 'courseBuilder.mandatory' : 'courseBuilder.optional') | t
+                      }}
                     </generic-badge>
                     <generic-badge tone="neutral" appearance="outline" size="sm">
-                      Material: {{ materialLabel(un.id, no.contentId) }}
+                      {{
+                        'courseBuilder.material' | t: { label: materialLabel(un.id, no.contentId) }
+                      }}
                     </generic-badge>
                   }
                   @if (no.difficulty) {
                     <generic-badge tone="gold" appearance="outline" size="sm">
-                      {{ difficultyLabel[no.difficulty] }} · {{ xpByDifficulty[no.difficulty] }} XP
+                      {{
+                        'courseBuilder.xp'
+                          | t
+                            : {
+                                label: difficultyLabel[no.difficulty],
+                                xp: xpByDifficulty[no.difficulty],
+                              }
+                      }}
                     </generic-badge>
                   }
                   @let pCount = prerequisiteCountFor(no.id);
                   @if (pCount > 0) {
                     <generic-badge tone="neutral" appearance="outline" size="sm">
-                      🔗 {{ pCount }} {{ pCount === 1 ? 'prerrequisito' : 'prerrequisitos' }} ({{
-                        no.prerequisiteMode ?? 'AND'
-                      }})
+                      {{
+                        (pCount === 1 ? 'courseBuilder.prereqOne' : 'courseBuilder.prereqMany')
+                          | t: { n: pCount, mode: no.prerequisiteMode ?? 'AND' }
+                      }}
                     </generic-badge>
                   }
                   @if (no.resourceUrl) {
                     <a [href]="no.resourceUrl" target="_blank" rel="noopener" class="node-link">
-                      ↗ enlace
+                      {{ 'courseBuilder.link' | t }}
                     </a>
                   }
                   <span class="spacer"></span>
                   <button
                     (click)="store.moveActivity(un.id, no.id, 'up')"
-                    aria-label="Subir nodo"
+                    [attr.aria-label]="'courseBuilder.moveUp' | t"
                     class="icon-btn"
                     [disabled]="$index === 0"
                   >
@@ -253,17 +280,17 @@ const NODE_ICON: Record<NodeType, string> = {
                   </button>
                   <button
                     (click)="store.moveActivity(un.id, no.id, 'down')"
-                    aria-label="Bajar nodo"
+                    [attr.aria-label]="'courseBuilder.moveDown' | t"
                     class="icon-btn"
                     [disabled]="$last"
                   >
                     ↓
                   </button>
                   <generic-button variant="ghost" size="sm" (click)="editNode(un.id, no)">
-                    Editar
+                    {{ 'courseBuilder.edit' | t }}
                   </generic-button>
                   <generic-button variant="cyan" size="sm" (click)="openRules(no.id)">
-                    🔗 Reglas
+                    {{ 'courseBuilder.rules' | t }}
                   </generic-button>
                   <generic-button
                     variant="magenta"
@@ -274,30 +301,30 @@ const NODE_ICON: Record<NodeType, string> = {
                   </generic-button>
                 </div>
               } @empty {
-                <p class="node-empty">Todavía no hay nodos en esta unidad.</p>
+                <p class="node-empty">{{ 'courseBuilder.noNodes' | t }}</p>
               }
               <generic-button variant="ghost" size="sm" (click)="newNode(un.id)">
-                + Nodo
+                {{ 'courseBuilder.addNode' | t }}
               </generic-button>
               <generic-button variant="cyan" size="sm" (click)="openWizard(un.id)">
-                🧩 Asistente
+                {{ 'courseBuilder.wizard' | t }}
               </generic-button>
             </div>
           </generic-card>
         } @empty {
           @if (store.roadmapMissing()) {
             <generic-empty-state
-              title="Este curso todavía no tiene roadmap"
-              description="Crealo desde la plantilla estándar (lectura, práctica y desafío integrador por unidad). Las unidades se gestionan en Cursos."
+              [title]="'courseBuilder.noRoadmapTitle' | t"
+              [description]="'courseBuilder.noRoadmapBody' | t"
             >
               <generic-button action variant="gold" (click)="store.initFromTemplate()">
-                Crear desde plantilla
+                {{ 'courseBuilder.fromTemplate' | t }}
               </generic-button>
             </generic-empty-state>
           } @else {
             <generic-empty-state
-              title="Sin unidades"
-              description="Este curso todavía no tiene unidades. Se crean y ordenan desde Cursos."
+              [title]="'courseBuilder.noUnitsTitle' | t"
+              [description]="'courseBuilder.noUnitsBody' | t"
             />
           }
         }
@@ -306,7 +333,7 @@ const NODE_ICON: Record<NodeType, string> = {
       @if (editing(); as e) {
         <app-entity-editor-dialog
           kind="node"
-          [heading]="e.heading"
+          [heading]="e.heading | t"
           [initialTitle]="e.title"
           [initialDescription]="e.description"
           [initialBiome]="e.biome"
@@ -483,6 +510,7 @@ export class CourseBuilderPageComponent {
   protected readonly xpByDifficulty = XP_BY_DIFFICULTY;
   protected readonly sectionColor = SECTION_COLOR;
   readonly store = inject(RoadmapStore);
+  private readonly i18n = inject(I18nPort);
   private readonly challenges = inject(ChallengesService);
   /** Motor challenge pool (HU-47) read for the node dialog and the assistant. */
   readonly challengePoolStore = inject(ChallengePoolStore);
@@ -524,12 +552,15 @@ export class CourseBuilderPageComponent {
 
   /** Title Courses gives to the material of a reading node, or why there is none to show. */
   materialLabel(sectionId: string, contentId: string | undefined): string {
-    if (!contentId) return 'Sin material';
+    this.i18n.lang();
+    if (!contentId) return this.i18n.t('courseBuilder.noMaterial');
     const title = this.store.materialTitle(sectionId, contentId);
     if (title) return title;
-    return this.store.materialChoicesOf(sectionId).status === 'loading'
-      ? 'cargando…'
-      : 'no disponible en Materias';
+    return this.i18n.t(
+      this.store.materialChoicesOf(sectionId).status === 'loading'
+        ? 'courseBuilder.loadingMaterial'
+        : 'courseBuilder.materialMissing',
+    );
   }
 
   biomeInfo(biome?: Biome): { icon: string; label: string } {
@@ -550,7 +581,7 @@ export class CourseBuilderPageComponent {
     this.editing.set({
       isNew: true,
       sectionId,
-      heading: 'Nuevo nodo',
+      heading: 'courseBuilder.newNodeHeading',
       title: '',
       description: '',
       biome: 'meadow',
@@ -564,7 +595,7 @@ export class CourseBuilderPageComponent {
       isNew: false,
       sectionId,
       nodeId: node.id,
-      heading: 'Editar nodo',
+      heading: 'courseBuilder.editNodeHeading',
       title: node.name,
       description: node.description ?? '',
       biome: 'meadow',

@@ -1,3 +1,4 @@
+import { TPipe } from '../../../../core/i18n';
 import { Component, computed, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
@@ -15,20 +16,20 @@ import { GenericButton, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';
 @Component({
   selector: 'app-teacher-home-page',
   standalone: true,
-  imports: [RouterLink, RoleSwitchComponent, GenericButton, GenericCard, GenericEmptyState],
+  imports: [RouterLink, RoleSwitchComponent, GenericButton, GenericCard, GenericEmptyState, TPipe],
   template: `
     <div class="rm-page">
       <!-- Top bar with role and shortcuts -->
       <div class="rm-bar">
-        <h2 class="rm-bar-title title-font">VISTA DEL PROFESOR</h2>
+        <h2 class="rm-bar-title title-font">{{ 'teacherHome.bar' | t }}</h2>
         <div class="rm-bar-actions">
           <app-role-switch />
         </div>
       </div>
 
       <!-- Main title -->
-      <h1 class="rm-heading title-font">🎮 Roadmap — constructor de cursos</h1>
-      <p class="rm-lead">Crea una asignatura y constrúyela por unidades y nodos.</p>
+      <h1 class="rm-heading title-font">{{ 'teacherHome.heading' | t }}</h1>
+      <p class="rm-lead">{{ 'teacherHome.lead' | t }}</p>
 
       <!-- Quick subject creation form -->
       <div class="rm-section">
@@ -36,13 +37,13 @@ import { GenericButton, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';
           <div class="create-form">
             <input
               #n
-              placeholder="Nombre (p. ej. Programación 1º)"
-              aria-label="Nombre de la nueva asignatura"
+              [placeholder]="'teacherHome.placeholder' | t"
+              [attr.aria-label]="'teacherHome.nameAria' | t"
               class="create-input"
               (keydown.enter)="create(n.value); n.value = ''"
             />
             <generic-button size="sm" (click)="create(n.value); n.value = ''">
-              + Nueva
+              {{ 'teacherHome.new' | t }}
             </generic-button>
           </div>
         </generic-card>
@@ -58,8 +59,15 @@ import { GenericButton, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';
                   {{ a.name }}
                 </a>
                 <p class="subject-desc">
-                  {{ a.sections }} {{ a.sections === 1 ? 'unidad' : 'unidades' }} · {{ a.nodes }}
-                  {{ a.nodes === 1 ? 'nodo' : 'nodos' }}
+                  {{
+                    (a.sections === 1 ? 'teacherHome.unitOne' : 'teacherHome.unitMany')
+                      | t: { n: a.sections }
+                  }}
+                  ·
+                  {{
+                    (a.nodes === 1 ? 'teacherHome.nodeOne' : 'teacherHome.nodeMany')
+                      | t: { n: a.nodes }
+                  }}
                 </p>
               </div>
 
@@ -68,37 +76,37 @@ import { GenericButton, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';
                   size="sm"
                   [routerLink]="['/roadmap/teacher/build', a.courseCohortId]"
                 >
-                  🧩 Editar Curso
+                  {{ 'teacherHome.edit' | t }}
                 </generic-button>
                 <generic-button
                   size="sm"
                   variant="green"
                   [routerLink]="['/roadmap/teacher/map', a.courseCohortId]"
                 >
-                  🗺️ Mapa
+                  {{ 'teacherHome.map' | t }}
                 </generic-button>
                 <generic-button
                   size="sm"
                   variant="gold"
                   [routerLink]="['/roadmap/badges', a.courseCohortId]"
                 >
-                  🏅 Insignias
+                  {{ 'teacherHome.badges' | t }}
                 </generic-button>
                 <generic-button
                   size="sm"
                   variant="magenta"
-                  aria-label="Eliminar {{ a.name }}"
+                  [attr.aria-label]="'teacherHome.removeAria' | t: { name: a.name }"
                   (click)="store.removeCourse(a.courseCohortId)"
                 >
-                  Eliminar
+                  {{ 'teacherHome.remove' | t }}
                 </generic-button>
               </div>
             </div>
           </generic-card>
         } @empty {
           <generic-empty-state
-            title="Aún no hay asignaturas"
-            description="Crea la primera arriba 👆"
+            [title]="'teacherHome.emptyTitle' | t"
+            [description]="'teacherHome.emptyBody' | t"
           />
         }
       </div>
