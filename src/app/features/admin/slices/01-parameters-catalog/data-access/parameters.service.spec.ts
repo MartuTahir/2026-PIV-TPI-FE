@@ -128,19 +128,53 @@ describe('ParametersService wire contract', () => {
     expect(resource.value()?.[0].value).toEqual({ initial_lives: 3, max_lives: 3 });
   });
 
-  it('parametersResource_camelCaseValueKey_keepsTheKeyAsStored', async () => {
+  it('parametersResource_levelKeysAndCamelCaseKeys_keepTheKeysAsStored', async () => {
     // GIVEN
     const service = TestBed.inject(ParametersService);
     const resource = TestBed.runInInjectionContext(() => service.parametersResource());
     TestBed.tick();
 
     // WHEN
-    httpTesting
-      .expectOne('/api/backoffice/parameters')
-      .flush([{ key: 'PAR-09', value: { levelCurve: [0, 500] }, version: 1, status: 'CONFIRMED' }]);
+    httpTesting.expectOne('/api/backoffice/parameters').flush([
+      {
+        key: 'PAR-07',
+        value: { avatarBorder: 150, badgeGlow: 300 },
+        version: 1,
+        status: 'CONFIRMED',
+      },
+      { key: 'PAR-09', value: { level_1: 0, level_2: 250 }, version: 1, status: 'CONFIRMED' },
+    ]);
     await TestBed.inject(ApplicationRef).whenStable();
 
     // THEN
-    expect(resource.value()?.[0].value).toEqual({ levelCurve: [0, 500] });
+    expect(resource.value()?.map(param => param.value)).toEqual([
+      { avatarBorder: 150, badgeGlow: 300 },
+      { level_1: 0, level_2: 250 },
+    ]);
   });
+
+  const notAnArray: { label: string; body: object | null }[] = [
+    { label: 'Null', body: null },
+    {
+      label: 'AnEnvelope',
+      body: { data: [{ key: 'PAR-01', value: 10, version: 1, status: 'CONFIRMED' }] },
+    },
+  ];
+
+  for (const { label, body } of notAnArray) {
+    it(`parametersResource_bodyIs${label}_readsAsNoParameters`, async () => {
+      // GIVEN
+      const service = TestBed.inject(ParametersService);
+      const resource = TestBed.runInInjectionContext(() => service.parametersResource());
+      TestBed.tick();
+
+      // WHEN
+      httpTesting.expectOne('/api/backoffice/parameters').flush(body);
+      await TestBed.inject(ApplicationRef).whenStable();
+
+      // THEN
+      expect(resource.error()).toBeUndefined();
+      expect(resource.value()).toEqual([]);
+    });
+  }
 });
