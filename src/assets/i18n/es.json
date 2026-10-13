@@ -95,6 +95,7 @@
     "publishError": "No se pudo publicar el desafío",
     "published": "Desafío publicado",
     "publishing": "Publicando...",
+    "publishDescription": "Publicá la definición guardada sin avisar a los alumnos. Guardá los cambios antes de publicar para no publicar una versión anterior.",
     "fields": {
       "title": "Título del desafío",
       "titlePlaceholder": "Ej. Introducción a algoritmos",
@@ -546,6 +547,11 @@
     "materialReference": "Referencia del material",
     "publish": "Publicar",
     "publishNamed": "Publicar {{ title }}",
+    "publication": {
+      "success": "«{{ title }}» se publicó correctamente.",
+      "incomplete": "Todavía falta confirmar el contenido o asociar el material de este desafío. Completalo y volvé a publicar.",
+      "unavailable": "No pudimos conectar con el Motor de Desafíos. Revisá la conexión y volvé a intentar."
+    },
     "edit": "Editar",
     "editNamed": "Editar {{ title }}",
     "history": "Historial",
@@ -700,6 +706,11 @@
     "previousPage": "Página anterior",
     "nextPage": "Página siguiente",
     "page": "Página",
+    "view": {
+      "label": "Vista",
+      "cards": "Tarjetas",
+      "list": "Lista"
+    },
     "close": "Cerrar vista previa",
     "type": "Tipo",
     "difficulty": "Dificultad",

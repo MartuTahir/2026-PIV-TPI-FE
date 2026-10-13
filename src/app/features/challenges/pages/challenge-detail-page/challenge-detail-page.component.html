@@ -37,7 +37,12 @@
     />
     <form class="edit-challenge-form" (submit)="$event.preventDefault(); onSubmit()" novalidate>
       @if (errorMessage()) {
-        <generic-callout tone="danger" [title]="'challengeForm.saveError' | t" role="alert">
+        <generic-callout
+          tone="danger"
+          [title]="'challengeForm.saveError' | t"
+          role="alert"
+          tabindex="-1"
+        >
           <p>{{ errorMessage() }}</p>
         </generic-callout>
       }
@@ -156,10 +161,16 @@
           [attr.aria-busy]="publishing()"
         >
           @if (publishError()) {
-            <generic-callout tone="danger" [title]="'challengeForm.publishError' | t" role="alert">
+            <generic-callout
+              tone="danger"
+              [title]="'challengeForm.publishError' | t"
+              role="alert"
+              tabindex="-1"
+            >
               <p>{{ publishError() }}</p>
             </generic-callout>
           }
+          <p class="publish-hint">{{ 'challengeForm.publishDescription' | t }}</p>
           <generic-button
             type="button"
             variant="primary"
@@ -176,15 +187,18 @@
           <p class="save-blocked" role="status">{{ 'challengeForm.saveBlocked' | t }}</p>
         }
         <generic-button
+          type="button"
           variant="ghost"
           [disabled]="isSubmitting() || publishing()"
           (click)="goBack()"
         >
           {{ 'challengeForm.cancel' | t }}
         </generic-button>
-        <generic-button type="submit" variant="primary" [disabled]="!canSave()">
-          {{ (isSubmitting() ? 'challengeForm.saving' : 'challengeForm.save') | t }}
-        </generic-button>
+        @if (!isPublishTab()) {
+          <generic-button type="submit" variant="primary" [disabled]="!canSave()">
+            {{ (isSubmitting() ? 'challengeForm.saving' : 'challengeForm.save') | t }}
+          </generic-button>
+        }
       </footer>
     </form>
   }
