@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -28,6 +29,7 @@ import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { FreshnessHeaderBadgeComponent } from '../../../06-ingestion-monitor/ui/freshness-header-badge/freshness-header-badge.component';
 import {
   RiskFilter,
+  TeacherPanel,
   TrendFilter,
   countTrends,
   filterByTrend,
@@ -58,12 +60,17 @@ import { TeacherPanelFilterMenuComponent } from '../../ui/filter-menu/filter-men
 import { TeacherPanelRiskSummaryComponent } from '../../ui/risk-summary/risk-summary.component';
 import { TeacherPanelStudentDetailComponent } from '../../ui/student-detail/student-detail.component';
 
+/** How often the panel is read again while a course stays on screen. */
+export const PANEL_REFRESH_MS = 60_000;
+
 /**
  * Smart page of the teacher panel (HU12). The course comes from the `courseId` route parameter
  * (`withComponentInputBinding`), so asking for another course reloads the panel without leaving
  * the page. It lists the students of the course most urgent first, filtered by risk level, with
  * their name and email looked up in users-service for the students on screen, and shows how fresh
- * the data behind them is. A professor outside the course gets a 403 and no data.
+ * the data behind them is. A professor outside the course gets a 403 and no data. There is no
+ * refresh button: the panel is read again by itself every minute, in silence, and a read that fails
+ * keeps the last data on screen with a note.
  */
 @Component({
   selector: 'app-teacher-panel-page',
@@ -92,6 +99,7 @@ export class TeacherPanelPageComponent {
   private readonly teacherPanel = inject(TeacherPanelService);
   private readonly userLookup = inject(UserLookupService);
   private readonly locale = inject(LOCALE_ID);
+  private readonly document = inject(DOCUMENT);
 
   /** Course from the `reports/teacher/:courseId` route; absent on `reports/teacher`. */
   readonly courseId = input<string | undefined>(undefined);
@@ -119,15 +127,40 @@ export class TeacherPanelPageComponent {
     ),
   );
 
-  // value() throws while a resource is in error, so it is only read once hasValue() says so.
-  readonly panel = computed(() =>
-    this.panelResource.hasValue() ? this.panelResource.value() : undefined,
-  );
+  /**
+   * Last panel that loaded fine for the course on screen. Reading it again in the background keeps
+   * it, and so does a read that fails: the table and the open detail stay with the latest data
+   * instead of vanishing. Another course starts from nothing. value() throws while a resource is in
+   * error, so it is only read once hasValue() says so.
+   */
+  private readonly lastPanel = linkedSignal<
+    { course: string | undefined; panel: TeacherPanel | undefined },
+    TeacherPanel | undefined
+  >({
+    source: () => ({
+      course: this.course(),
+      panel: this.panelResource.hasValue() ? this.panelResource.value() : undefined,
+    }),
+    computation: (current, previous) => {
+      if (current.panel) {
+        return current.panel;
+      }
+      return previous && previous.source.course === current.course ? previous.value : undefined;
+    },
+  });
 
-  /** Why the panel cannot be shown; null while it loads or when it loaded. */
+  readonly panel = this.lastPanel.asReadonly();
+
+  /** Why the panel cannot be shown at all: its first read failed. Null with a panel on screen. */
   readonly failure = computed(() => {
     const error = this.panelResource.error();
-    return error ? describePanelFailure(error) : null;
+    return error && !this.panel() ? describePanelFailure(error) : null;
+  });
+
+  /** Why the panel on screen could not be updated; the last data stays. */
+  readonly refreshFailure = computed(() => {
+    const error = this.panelResource.error();
+    return error && this.panel() ? describePanelFailure(error) : null;
   });
 
   /** Who each student is, for the accounts looked up so far; a student not in it is shown by id. */
@@ -237,10 +270,37 @@ export class TeacherPanelPageComponent {
     this.userLookup.request(this.visibleStudentIds());
   });
 
-  /** True while the panel is read again with the previous one still on screen. */
-  readonly refreshing = computed(
-    () => this.panelResource.isLoading() && this.panel() !== undefined,
-  );
+  /**
+   * Reads the panel again every minute while a course is on screen, so a panel left open does not
+   * show an old one. It never stacks: it skips a read still in flight and the minutes after a read
+   * that failed (the user retries from the note, so a backend that is down is not asked again and
+   * again). It skips the minutes of a hidden tab and reads once the tab is visible again. Another
+   * course restarts the minute and leaving the page stops it.
+   */
+  private readonly keepPanelFresh = effect(onCleanup => {
+    if (!this.course()) {
+      return;
+    }
+    let missedWhileHidden = false;
+    const timer = setInterval(() => {
+      if (this.document.visibilityState === 'hidden') {
+        missedWhileHidden = true;
+        return;
+      }
+      this.readAgainInBackground();
+    }, PANEL_REFRESH_MS);
+    const onVisibilityChange = (): void => {
+      if (missedWhileHidden && this.document.visibilityState === 'visible') {
+        missedWhileHidden = false;
+        this.readAgainInBackground();
+      }
+    };
+    this.document.addEventListener('visibilitychange', onVisibilityChange);
+    onCleanup(() => {
+      clearInterval(timer);
+      this.document.removeEventListener('visibilitychange', onVisibilityChange);
+    });
+  });
 
   /** The student of the open detail, built from the whole panel so a filter does not close it. */
   readonly selectedRow = computed(() => {
@@ -257,16 +317,14 @@ export class TeacherPanelPageComponent {
   /**
    * Short status for screen readers (aria-live): the panel appears below the form and the rows
    * change with the filter without moving the focus, so the change is announced instead. A
-   * failure is not repeated here: its message already has role="alert".
+   * failure is not repeated here: its message already has role="alert". A read in the background
+   * keeps the same text, so the minute never makes the region speak.
    */
   readonly status = computed(() => {
-    if (this.refreshing()) {
-      return 'Actualizando el panel.';
-    }
-    if (this.panelResource.isLoading()) {
+    const panel = this.panel();
+    if (!panel && this.panelResource.isLoading()) {
       return 'Cargando el panel del curso.';
     }
-    const panel = this.panel();
     return panel
       ? `Panel cargado. Mostrando ${this.rows().length} de ${panel.students.length} alumnos.`
       : '';
@@ -299,11 +357,24 @@ export class TeacherPanelPageComponent {
   }
 
   /**
-   * Reads the panel again: asking for the course already on screen does not navigate anywhere. The
-   * names already resolved are kept; only the lookups that failed are tried again.
+   * The retry of a failed read: asking for the course already on screen does not navigate anywhere.
+   * The names already resolved are kept; only the lookups that failed are tried again.
    */
   refresh(): void {
     this.panelResource.reload();
     this.userLookup.retryFailed();
+  }
+
+  /** Asks again for the names that could not be read, without reading the panel again. */
+  retryNames(): void {
+    this.userLookup.retryFailed();
+  }
+
+  /** The read of the minute, unless one is open or the last one failed. */
+  private readAgainInBackground(): void {
+    if (this.panelResource.isLoading() || this.panelResource.error()) {
+      return;
+    }
+    this.panelResource.reload();
   }
 }

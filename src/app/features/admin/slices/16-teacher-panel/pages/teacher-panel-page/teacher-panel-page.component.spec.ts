@@ -21,7 +21,7 @@ import { AdminUser } from '../../../../data-access/admin-users.model';
 import { StudentActivitySummary } from '../../../../data-access/reports.models';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { TeacherPanel } from '../../data-access/teacher-panel.models';
-import { TeacherPanelPageComponent } from './teacher-panel-page.component';
+import { PANEL_REFRESH_MS, TeacherPanelPageComponent } from './teacher-panel-page.component';
 
 const PANEL_URL = '/api/backoffice/reports/courses/CURS-1/teacher';
 const USERS_URL = '/api/users';
@@ -103,6 +103,8 @@ describe('TeacherPanelPageComponent', () => {
   let lookups: TestRequest[];
 
   beforeEach(async () => {
+    // Only the timer of the refresh is faked: requests and rendering keep their real clock.
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     navigate = vi.fn();
     lookups = [];
     await TestBed.configureTestingModule({
@@ -124,6 +126,8 @@ describe('TeacherPanelPageComponent', () => {
     answerMyCourses();
     answerLookups();
     http.verify();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
   });
 
   function element(): HTMLElement {
@@ -239,6 +243,23 @@ describe('TeacherPanelPageComponent', () => {
 
   const dialog = (): HTMLElement | null => element().querySelector('[role="dialog"]');
 
+  /** Retry of the warning about the names of the students (the yellow callout). */
+  const retryNamesButton = (): HTMLElement | null =>
+    element().querySelector<HTMLElement>('generic-callout.names-warning generic-button');
+
+  /** The minute that makes the page read the panel again by itself: there is no button for it. */
+  function letTheRefreshTimePass(): void {
+    vi.advanceTimersByTime(PANEL_REFRESH_MS);
+    fixture.detectChanges();
+  }
+
+  /** Hides or shows the browser tab and tells the page, as the browser does. */
+  function setTabVisibility(state: 'hidden' | 'visible'): void {
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
+    document.dispatchEvent(new Event('visibilitychange'));
+    fixture.detectChanges();
+  }
+
   it('should ask for a course and request nothing when the route has none', async () => {
     await settle();
 
@@ -303,9 +324,8 @@ describe('TeacherPanelPageComponent', () => {
     expect(lookups.length).toBe(3);
     lookups = [];
 
-    // WHEN: the user refreshes
-    element().querySelector<HTMLElement>('.header-actions generic-button')?.click();
-    fixture.detectChanges();
+    // WHEN: the minute passes and the panel is read again
+    letTheRefreshTimePass();
     http.expectOne(PANEL_URL).flush(panel());
     await settle([]);
 
@@ -388,20 +408,19 @@ describe('TeacherPanelPageComponent', () => {
     expect(row).toContain('—');
   });
 
-  it('should try again only the lookups that failed when the user asks to refresh', async () => {
+  it('should try again only the lookups that failed when the user asks for the names again', async () => {
     // GIVEN: users-service was down, so no student could be read
     openCourse();
     await answer(panel(), 500);
     lookups = [];
 
-    // WHEN
-    const refresh = element().querySelector<HTMLElement>('.header-actions generic-button');
-    refresh?.click();
+    // WHEN: the user retries from the warning about the names
+    retryNamesButton()?.click();
     fixture.detectChanges();
-    http.expectOne(PANEL_URL).flush(panel());
     await settle();
 
-    // THEN: they are asked for again, once each, and now have a name
+    // THEN: they are asked for again, once each, and now have a name, and the panel was not read again
+    http.expectNone(PANEL_URL);
     expect(lookedUpUrls()).toEqual(profileUrls('green-01', 'red-0001', 'yellow01'));
     expect(listedNames()).toEqual(['Rosa Rojo', 'Yago Amarillo', 'Gabriela Verde']);
     expect(element().textContent).not.toContain('No se pudo leer el directorio de usuarios');
@@ -828,7 +847,7 @@ describe('TeacherPanelPageComponent', () => {
       expect(lookups.length).toBe(20);
     });
 
-    it('should try the failed page again on refresh and name its students once it answers', async () => {
+    it('should try the failed page again when asked for the names and name its students once it answers', async () => {
       // GIVEN: the user is on the second page, which failed
       openCourse();
       http.expectOne(PANEL_URL).flush(manyStudents());
@@ -837,10 +856,9 @@ describe('TeacherPanelPageComponent', () => {
       await settleFailingOtherPages(500);
       lookups = [];
 
-      // WHEN: the user refreshes and users-service is back
-      element().querySelector<HTMLElement>('.header-actions generic-button')?.click();
+      // WHEN: the user retries the names and users-service is back
+      retryNamesButton()?.click();
       fixture.detectChanges();
-      http.expectOne(PANEL_URL).flush(manyStudents());
       await settle(ids.map(id => account(id, 'Gabriela', id)));
 
       // THEN: only the ten that failed are asked for again
@@ -949,8 +967,7 @@ describe('TeacherPanelPageComponent', () => {
     openCourse();
     await answer(panel());
 
-    element().querySelector<HTMLElement>('.header-actions generic-button')?.click();
-    fixture.detectChanges();
+    letTheRefreshTimePass();
 
     expect(element().querySelector('generic-table')).not.toBeNull();
     expect(element().querySelector('app-teacher-panel-risk-summary')).not.toBeNull();
@@ -959,22 +976,126 @@ describe('TeacherPanelPageComponent', () => {
     await settle();
   });
 
-  it('should say it is refreshing and not allow a second refresh meanwhile', async () => {
+  it('should read the panel again without announcing it, and not twice while one read is open', async () => {
+    // GIVEN: a panel on screen
+    openCourse();
+    await answer(panel());
+    const announced = liveStatus();
+
+    // WHEN: the minute passes twice before the first read answers
+    letTheRefreshTimePass();
+    letTheRefreshTimePass();
+
+    // THEN: one read is open and the live region says nothing new for a refresh nobody asked
+    const open = http.match(PANEL_URL);
+    expect(open.length).toBe(1);
+    expect(liveStatus()).toBe(announced);
+    open[0].flush(panel());
+    await settle();
+    expect(liveStatus()).toBe('Panel cargado. Mostrando 3 de 3 alumnos.');
+  });
+
+  it('should have no refresh button: the panel is read again by itself', async () => {
+    // GIVEN / WHEN: a panel on screen
     openCourse();
     await answer(panel());
 
-    const refresh = element().querySelector<HTMLElement>('.header-actions generic-button');
-    refresh?.click();
-    fixture.detectChanges();
+    // THEN: the header keeps its freshness and has no button
+    expect(element().querySelector('.header-actions')).not.toBeNull();
+    expect(element().querySelector('.header-actions generic-button')).toBeNull();
+    expect(element().textContent).not.toContain('Actualizar');
+  });
 
-    expect(refresh?.textContent).toContain('Actualizando...');
-    expect(refresh?.querySelector('button')?.disabled).toBe(true);
-    expect(element().querySelector('p.visually-hidden[aria-live="polite"]')?.textContent).toContain(
-      'Actualizando el panel.',
-    );
+  it('should read the panel again every minute, and not before', async () => {
+    // GIVEN: a panel on screen
+    openCourse();
+    await answer(panel());
+
+    // WHEN: a moment short of the minute passes
+    vi.advanceTimersByTime(PANEL_REFRESH_MS - 1);
+
+    // THEN: nothing is read yet, and the minute reads it once, and again the next minute
+    http.expectNone(PANEL_URL);
+    vi.advanceTimersByTime(1);
+    fixture.detectChanges();
     http.expectOne(PANEL_URL).flush(panel());
     await settle();
-    expect(refresh?.textContent).toContain('Actualizar');
+    letTheRefreshTimePass();
+    http.expectOne(PANEL_URL).flush(panel());
+    await settle();
+  });
+
+  it('should read nothing by itself while no course is on screen', async () => {
+    // GIVEN: the page without a course
+    await settle();
+
+    // WHEN: many minutes pass
+    vi.advanceTimersByTime(PANEL_REFRESH_MS * 5);
+
+    // THEN
+    http.expectNone(() => true);
+  });
+
+  it('should skip the minute while the tab is hidden and read the panel once it is visible again', async () => {
+    // GIVEN: a panel on screen and the tab in the background
+    openCourse();
+    await answer(panel());
+    setTabVisibility('hidden');
+
+    // WHEN: the minute passes
+    letTheRefreshTimePass();
+
+    // THEN: nothing is read for a tab nobody sees
+    http.expectNone(PANEL_URL);
+
+    // AND WHEN: the user comes back to the tab
+    setTabVisibility('visible');
+
+    // THEN: the panel is read at once, so what they see is not an old one
+    http.expectOne(PANEL_URL).flush(panel());
+    await settle();
+  });
+
+  it('should not read the panel again just because the tab became visible', async () => {
+    // GIVEN: a panel on screen
+    openCourse();
+    await answer(panel());
+
+    // WHEN: the tab is hidden and shown again before any minute is missed
+    setTabVisibility('hidden');
+    setTabVisibility('visible');
+
+    // THEN
+    http.expectNone(PANEL_URL);
+  });
+
+  it('should wait a whole minute again after another course is requested', async () => {
+    // GIVEN: almost a minute into the panel of CURS-1
+    openCourse();
+    await answer(panel());
+    vi.advanceTimersByTime(PANEL_REFRESH_MS - 1000);
+
+    // WHEN: another course is requested and answers
+    openCourse('CURS-2');
+    http.expectOne(PANEL_2_URL).flush(panel({ courseId: 'CURS-2' }));
+    await settle();
+    vi.advanceTimersByTime(2000);
+
+    // THEN: the minute of the first course does not read the second one early
+    http.expectNone(PANEL_2_URL);
+  });
+
+  it('should stop reading by itself once the page is gone', async () => {
+    // GIVEN: a panel on screen
+    openCourse();
+    await answer(panel());
+
+    // WHEN: the page is destroyed and minutes pass
+    fixture.destroy();
+    vi.advanceTimersByTime(PANEL_REFRESH_MS * 3);
+
+    // THEN
+    http.expectNone(PANEL_URL);
   });
 
   it('should keep the open detail while the panel is read again', async () => {
@@ -982,8 +1103,7 @@ describe('TeacherPanelPageComponent', () => {
     await answer(panel());
     openDetailOf(0);
 
-    element().querySelector<HTMLElement>('.header-actions generic-button')?.click();
-    fixture.detectChanges();
+    letTheRefreshTimePass();
 
     expect(dialog()?.getAttribute('aria-label')).toBe('Rosa Rojo');
     http.expectOne(PANEL_URL).flush(panel());
@@ -1085,14 +1205,12 @@ describe('TeacherPanelPageComponent', () => {
     http.expectNone(() => true);
   });
 
-  it('should read the panel again, and only the panel, when the user asks to refresh', async () => {
+  it('should read the panel again, and only the panel, every minute', async () => {
     openCourse();
     await answer(panel());
     lookups = [];
 
-    const refresh = element().querySelector<HTMLElement>('.header-actions generic-button');
-    refresh?.click();
-    fixture.detectChanges();
+    letTheRefreshTimePass();
 
     http
       .expectOne(PANEL_URL)
@@ -1239,11 +1357,6 @@ describe('TeacherPanelPageComponent', () => {
   const retryButton = (): HTMLElement | null =>
     element().querySelector<HTMLElement>('generic-callout generic-button');
 
-  function clickRefresh(): void {
-    element().querySelector<HTMLElement>('.header-actions generic-button')?.click();
-    fixture.detectChanges();
-  }
-
   /** The real field of the course form. */
   function courseField(): HTMLInputElement {
     const input = element().querySelector<HTMLInputElement>('app-teacher-panel-course-form input');
@@ -1350,21 +1463,62 @@ describe('TeacherPanelPageComponent', () => {
     expect(liveStatus()).toBe('');
   });
 
-  it('should show the failure and a retry when reading the panel again fails', async () => {
-    // GIVEN: a panel on screen
+  it('should keep the panel and say it could not be updated when reading it again fails', async () => {
+    // GIVEN: a panel on screen with a detail open
     openCourse();
     await answer(panel());
+    openDetailOf(0);
 
-    // WHEN: the refresh is answered with an error
-    clickRefresh();
+    // WHEN: the minute passes and the read is answered with an error
+    letTheRefreshTimePass();
     http.expectOne(PANEL_URL).flush({ message: 'down' }, { status: 500, statusText: 'x' });
     await settle();
 
-    // THEN
-    expect(element().querySelector('[role="alert"]')?.textContent).toContain(
-      'No se pudo cargar el panel',
-    );
+    // THEN: the last data and the detail stay, and a note offers a retry without an alert
+    expect(element().querySelector('generic-table')).not.toBeNull();
+    expect(dialog()?.getAttribute('aria-label')).toBe('Rosa Rojo');
+    const note = element().querySelector('generic-callout [role="status"]');
+    expect(note?.textContent).toContain('No se pudo actualizar el panel');
+    expect(note?.textContent).toContain('Se muestran los últimos datos');
+    expect(element().querySelector('[role="alert"]')).toBeNull();
     expect(retryButton()).not.toBeNull();
+  });
+
+  it('should not read the panel again by itself while the last read failed', async () => {
+    // GIVEN: a read that failed after the panel was on screen
+    openCourse();
+    await answer(panel());
+    letTheRefreshTimePass();
+    http.expectOne(PANEL_URL).flush({ message: 'down' }, { status: 500, statusText: 'x' });
+    await settle();
+
+    // WHEN: more minutes pass
+    letTheRefreshTimePass();
+    letTheRefreshTimePass();
+
+    // THEN: the backend that is down is not asked again and again, the user retries
+    http.expectNone(PANEL_URL);
+  });
+
+  it('should read the panel again, and take the note away, when the user retries after a failed read', async () => {
+    // GIVEN: a read that failed after the panel was on screen
+    openCourse();
+    await answer(panel());
+    letTheRefreshTimePass();
+    http.expectOne(PANEL_URL).flush({ message: 'down' }, { status: 500, statusText: 'x' });
+    await settle();
+
+    // WHEN: the user retries and it answers
+    retryButton()?.click();
+    fixture.detectChanges();
+    http.expectOne(PANEL_URL).flush(panel());
+    await settle();
+
+    // THEN: the note is gone and the panel is read by itself again
+    expect(element().querySelector('generic-callout [role="status"]')).toBeNull();
+    letTheRefreshTimePass();
+    http.expectOne(PANEL_URL).flush(panel());
+    await settle();
   });
 
   it('should take the previous course off the screen as soon as another one is requested', async () => {
@@ -1537,7 +1691,7 @@ describe('TeacherPanelPageComponent', () => {
     openDetailOf(0);
 
     // WHEN: the refreshed panel comes without them
-    clickRefresh();
+    letTheRefreshTimePass();
     http
       .expectOne(PANEL_URL)
       .flush(

@@ -15,9 +15,6 @@
                nothing true about a report whose backend simply did not report freshness. -->
           <generic-badge tone="neutral">Frescura no informada</generic-badge>
         }
-        <generic-button variant="ghost" size="sm" [disabled]="refreshing()" (click)="refresh()">
-          {{ refreshing() ? 'Actualizando...' : 'Actualizar' }}
-        </generic-button>
       </div>
     }
   </header>
@@ -54,6 +51,15 @@
       }
     </generic-callout>
   } @else if (panel(); as data) {
+    @if (refreshFailure(); as problem) {
+      <generic-callout class="refresh-note" tone="warning" title="No se pudo actualizar el panel">
+        <p>Se muestran los últimos datos.</p>
+        @if (problem.retryable) {
+          <generic-button variant="ghost" size="sm" (click)="refresh()">Reintentar</generic-button>
+        }
+      </generic-callout>
+    }
+
     <app-teacher-panel-risk-summary
       [distribution]="data.riskDistribution"
       [total]="data.students.length"
@@ -63,11 +69,12 @@
     />
 
     @if (directoryUnavailable()) {
-      <generic-callout tone="warning" title="Alumnos sin nombre">
+      <generic-callout class="names-warning" tone="warning" title="Alumnos sin nombre">
         <p>
           No se pudo leer el directorio de usuarios, así que los alumnos se muestran por su
           identificador.
         </p>
+        <generic-button variant="ghost" size="sm" (click)="retryNames()">Reintentar</generic-button>
       </generic-callout>
     }
 
