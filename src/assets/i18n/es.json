@@ -139,6 +139,10 @@
       "approvalThreshold": "El servidor no aceptó este puntaje. Tiene que estar dentro de la escala de puntaje.",
       "dueDate": "El servidor tomó esta fecha límite como vencida. Elegí una fecha y hora más adelante."
     },
+    "archived": {
+      "title": "Desafío archivado",
+      "description": "Podés consultar su definición, pero un desafío archivado ya no se puede editar."
+    },
     "errors": {
       "invalidId": "Identificador de desafío no válido.",
       "create": "Ocurrió un error al intentar crear el desafío en el servidor.",

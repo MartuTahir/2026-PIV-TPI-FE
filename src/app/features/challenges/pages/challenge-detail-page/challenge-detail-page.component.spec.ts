@@ -427,6 +427,50 @@ describe('ChallengeDetailPageComponent', () => {
     expect(component.canSave()).toBe(true);
   });
 
+  describe('archived challenge', () => {
+    beforeEach(async () => {
+      serviceStub.catalogValue.update(value => (value ? { ...value, status: 'ARCHIVED' } : value));
+      await fixture.whenStable();
+    });
+
+    it('shows the definition read-only and without a save action', () => {
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelector('generic-callout[tone="info"]')?.textContent).toContain(
+        'Podés consultar su definición, pero un desafío archivado ya no se puede editar.',
+      );
+      const fields = [
+        ...root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
+          'section[data-form-view="basic"] :is(input, textarea, select)',
+        ),
+      ];
+      expect(fields.length).toBeGreaterThan(0);
+      expect(fields.filter(field => !field.disabled)).toEqual([]);
+      expect(root.querySelector('[type="submit"]')).toBeNull();
+      expect(root.querySelector('.save-blocked')).toBeNull();
+    });
+
+    it('never sends an edit the engine would refuse as a conflict', () => {
+      component.title.set('Otro título');
+      component.onSubmit();
+
+      expect(component.canSave()).toBe(false);
+      expect(serviceStub.updateCalls).toBe(0);
+    });
+
+    it('does not ask for a due date on a legacy version without one', async () => {
+      serviceStub.mockVersions.update(versions =>
+        versions?.map(version => ({ ...version, dueDate: null })),
+      );
+      fixture.componentRef.setInput('challengeId', 'legacy-challenge-id');
+      await fixture.whenStable();
+
+      const root = fixture.nativeElement as HTMLElement;
+      expect(
+        root.querySelector('input[type="datetime-local"]')?.getAttribute('aria-invalid'),
+      ).toBeNull();
+    });
+  });
+
   it('does not change header challenge title while editing title input, only after saving', () => {
     expect(component.challengeTitle()).toBe('Desafío de Algoritmos');
 

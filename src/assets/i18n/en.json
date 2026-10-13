@@ -139,6 +139,10 @@
       "approvalThreshold": "The server did not accept this score. It must be inside the score scale.",
       "dueDate": "The server considered this due date past. Pick a later date and time."
     },
+    "archived": {
+      "title": "Archived challenge",
+      "description": "You can review its definition, but an archived challenge can no longer be edited."
+    },
     "errors": {
       "invalidId": "Invalid challenge identifier.",
       "create": "An error occurred while creating the challenge.",

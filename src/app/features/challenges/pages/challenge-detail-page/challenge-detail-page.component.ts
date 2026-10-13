@@ -192,6 +192,12 @@ export class ChallengeDetailPageComponent {
 
   readonly showPublishSection = computed(() => this.resolvedChallenge()?.status === 'DRAFT');
 
+  /** The engine refuses every edit of an archived challenge, so its page is read-only. */
+  readonly isArchived = computed(() => this.resolvedChallenge()?.status === 'ARCHIVED');
+
+  /** Fields stay read-only while a save is in flight and for an archived challenge. */
+  readonly fieldsLocked = computed(() => this.isSubmitting() || this.isArchived());
+
   /** Whether the publish panel is the visible tab; the save action stays hidden there. */
   readonly isPublishTab = computed(
     () => this.activeTab() === 'publish' && this.showPublishSection(),
@@ -349,6 +355,7 @@ export class ChallengeDetailPageComponent {
     () =>
       !this.isSubmitting() &&
       !this.publishing() &&
+      !this.isArchived() &&
       !this.titleError() &&
       !this.descriptionError() &&
       !this.difficultyError() &&
@@ -360,7 +367,7 @@ export class ChallengeDetailPageComponent {
 
   /** Explains a disabled Save while nothing is in flight. */
   readonly showSaveBlocked = computed(
-    () => !this.canSave() && !this.isSubmitting() && !this.publishing(),
+    () => !this.canSave() && !this.isSubmitting() && !this.publishing() && !this.isArchived(),
   );
 
   private readonly loadedChallengeId = signal<string | null>(null);
@@ -416,7 +423,12 @@ export class ChallengeDetailPageComponent {
    * Submits the updated challenge definition.
    */
   onSubmit(): void {
-    if (!this.resolvedChallenge() || this.isSubmitting() || this.publishing()) {
+    if (
+      !this.resolvedChallenge() ||
+      this.isSubmitting() ||
+      this.publishing() ||
+      this.isArchived()
+    ) {
       return;
     }
     // The publish panel has its own primary action; never create a version from there,
