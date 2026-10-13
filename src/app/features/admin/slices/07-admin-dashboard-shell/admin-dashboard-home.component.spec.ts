@@ -229,12 +229,15 @@ describe('AdminDashboardHomeComponent', () => {
       expect(statTexts()[2]).toContain('Muestra insuficiente');
     });
 
-    it('lists the latest changes of the audit', async () => {
+    it('lists the latest changes of the audit by name, and an unnamed one as it came', async () => {
       create('all');
       await settle();
 
-      expect(text()).toContain('PARAMETER_CONFIRMED');
-      expect(host().querySelectorAll('.feed li').length).toBe(2);
+      const feed = Array.from(host().querySelectorAll('.feed li span'), span =>
+        span.textContent?.trim(),
+      );
+      expect(feed).toEqual(['Parámetro confirmado', 'MODEL_RETIRED']);
+      expect(text()).not.toContain('PARAMETER_CONFIRMED');
     });
 
     it('measures the risk of the course in three bars named and counted in text, not only in color', async () => {
@@ -338,6 +341,105 @@ describe('AdminDashboardHomeComponent', () => {
       }
     });
 
+    it('keeps the last data when a reload fails, and says it is not the latest', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      try {
+        create('all');
+        await settle();
+        const readAt = fixture.componentInstance.updatedAt();
+        expect(host().querySelector('generic-callout')).toBeNull();
+
+        // WHEN every request of the next minute fails
+        vi.advanceTimersByTime(HOME_REFRESH_MS);
+        await settle(Object.fromEntries(Object.keys(HEALTHY).map(path => [path, FAIL])));
+
+        // THEN the blocks and the navigation counters keep what they had
+        expect(statTexts()[0]).toContain('3');
+        expect(statTexts()[1]).toContain('de 120');
+        expect(statTexts()[2]).toContain('82%');
+        expect(host().querySelectorAll('.feed li').length).toBe(2);
+        expect(TestBed.inject(BackofficeStatusService).activeAlertCount()).toBe(3);
+        expect(text()).not.toContain('No se pudieron cargar estos datos.');
+        // ...the time of the last good read does not move, and a warning says the data is older
+        expect(fixture.componentInstance.updatedAt()).toBe(readAt);
+        const warning = host().querySelector('generic-callout');
+        expect(warning?.textContent).toContain('Sin actualizar');
+        expect(warning?.textContent).toContain('Se muestran los de las');
+
+        // WHEN the following minute reads fine again
+        vi.advanceTimersByTime(HOME_REFRESH_MS);
+        await settle();
+
+        // THEN the warning goes away
+        expect(host().querySelector('generic-callout')).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('skips the minute while the tab is hidden, and reads again as soon as it comes back', async () => {
+      let visibility: DocumentVisibilityState = 'visible';
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get: () => visibility,
+      });
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      try {
+        create('all');
+        await settle();
+
+        // WHEN a minute goes by with the tab hidden
+        visibility = 'hidden';
+        vi.advanceTimersByTime(HOME_REFRESH_MS);
+        await tick();
+
+        // THEN nothing is read
+        http.expectNone(() => true);
+
+        // WHEN the tab comes back
+        visibility = 'visible';
+        document.dispatchEvent(new Event('visibilitychange'));
+        await tick();
+
+        // THEN the blocks are read again at once
+        const again = http.match(() => true).map(req => req.request.url);
+        expect(again.some(url => url.includes(ALERTS))).toBe(true);
+        expect(again.some(url => url.includes(AUDIT))).toBe(true);
+      } finally {
+        vi.useRealTimers();
+        // Drops the stub, so the prototype getter of `document` answers again.
+        delete (document as { visibilityState?: unknown }).visibilityState;
+      }
+    });
+
+    it('does not read again on coming back when no minute was skipped', async () => {
+      create('all');
+      await settle();
+
+      // WHEN the tab is shown again before any minute went by
+      document.dispatchEvent(new Event('visibilitychange'));
+      await tick();
+
+      // THEN
+      http.expectNone(() => true);
+    });
+
+    it('stops listening to the tab once the overview is left', async () => {
+      const remove = vi.spyOn(document, 'removeEventListener');
+      try {
+        create('all');
+        await settle();
+
+        // WHEN
+        fixture.destroy();
+
+        // THEN
+        expect(remove.mock.calls.some(([type]) => type === 'visibilitychange')).toBe(true);
+      } finally {
+        remove.mockRestore();
+      }
+    });
+
     it('explains there is no course to look at instead of drawing an empty chart', async () => {
       create('all');
       await settle({ ...HEALTHY, [ALERTS]: [], [PLATFORM]: [kpi(null, 90)] });
@@ -406,18 +508,26 @@ describe('blockStateOf', () => {
     hasValue: (): boolean => hasValue,
   });
 
-  const CASES: readonly (readonly [string, Parameters<typeof blockStateOf>[0], BlockState])[] = [
-    ['no request (the role cannot read it)', undefined, 'ready'],
-    ['a failed request', request(new Error('x'), false, false), 'error'],
-    ['a failed reload that still has the old value', request(new Error('x'), false, true), 'error'],
-    ['the first read', request(undefined, true, false), 'loading'],
-    ['a reload with the old value on screen', request(undefined, true, true), 'ready'],
-    ['an idle request', request(undefined, false, false), 'ready'],
+  const CASES: readonly (readonly [
+    string,
+    Parameters<typeof blockStateOf>[0],
+    boolean,
+    BlockState,
+  ])[] = [
+    ['no request (the role cannot read it)', undefined, false, 'ready'],
+    ['a failed request', request(new Error('x'), false, false), false, 'error'],
+    ['a failed reload with nothing kept', request(new Error('x'), false, true), false, 'error'],
+    ['a failed reload that keeps older data', request(new Error('x'), false, false), true, 'ready'],
+    ['the first read', request(undefined, true, false), false, 'loading'],
+    ['a reload with the old value on screen', request(undefined, true, true), false, 'ready'],
+    ['a reload that keeps older data', request(undefined, true, false), true, 'ready'],
+    ['an idle request', request(undefined, false, false), false, 'ready'],
   ];
 
-  for (const [name, input, expected] of CASES) {
+  for (const [name, input, kept, expected] of CASES) {
     it(`blockStateOf_${name.replaceAll(' ', '_')}_returns_${expected}`, () => {
-      expect(blockStateOf(input)).toBe(expected);
+      // GIVEN / WHEN / THEN
+      expect(blockStateOf(input, kept)).toBe(expected);
     });
   }
 });

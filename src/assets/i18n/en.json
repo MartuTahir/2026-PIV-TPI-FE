@@ -3372,6 +3372,11 @@
           "many": "{{ count }} things need your attention"
         },
         "updatedAt": "Updated {{ time }}",
+        "stale": {
+          "title": "Not refreshed",
+          "body": "Some data could not be read again. Showing the data from {{ time }}; it retries in a minute.",
+          "bodyNoTime": "Some data could not be read again. Showing the latest data received; it retries in a minute."
+        },
         "course": {
           "label": "Course",
           "none": "No courses",

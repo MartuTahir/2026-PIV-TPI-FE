@@ -35,6 +35,17 @@
       </div>
     </header>
 
+    <!-- A failed reload keeps the last data on screen; this says it is not the latest. -->
+    @if (refreshFailed()) {
+      <generic-callout tone="warning" [title]="'admin.backoffice.home.stale.title' | t">
+        @if (updatedAt(); as at) {
+          {{ 'admin.backoffice.home.stale.body' | t: { time: (at | date: 'HH:mm') ?? '' } }}
+        } @else {
+          {{ 'admin.backoffice.home.stale.bodyNoTime' | t }}
+        }
+      </generic-callout>
+    }
+
     <section class="band" [attr.aria-label]="'admin.backoffice.home.stats.label' | t">
       <a class="stat" routerLink="/admin/alerts">
         <generic-stat
@@ -143,7 +154,7 @@
                       <time [attr.datetime]="entry.occurredAt">
                         {{ entry.occurredAt | date: 'dd/MM HH:mm' }}
                       </time>
-                      <span>{{ entry.eventType }}</span>
+                      <span>{{ entry.label }}</span>
                     </li>
                   }
                 </ul>
