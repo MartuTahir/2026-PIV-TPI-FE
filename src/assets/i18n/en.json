@@ -2966,6 +2966,24 @@
     }
   },
   "admin": {
+    "userCreate": {
+      "title": "New user",
+      "subtitle": "Choose the account role",
+      "roleLabel": "Role",
+      "roles": {
+        "ADMIN": "Administrator",
+        "GESTOR": "Manager",
+        "PROFESSOR": "Professor"
+      },
+      "hintAdmin": "Administrator account: created right away.",
+      "hintInvite": "Managers and professors receive an e-mail link to finish signing up.",
+      "createAdmin": "Create administrator",
+      "sendInvitation": "Send invitation",
+      "creating": "Creating…",
+      "sending": "Sending…",
+      "adminCreatedTitle": "Administrator created",
+      "invitationSentTitle": "Invitation sent"
+    },
     "whitelist": {
       "inviteLabel": "Invite by email",
       "inviteHint": "The person will receive a link to complete registration.",

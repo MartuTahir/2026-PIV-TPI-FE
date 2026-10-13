@@ -1,8 +1,8 @@
 @if (embedded()) {
   <form class="panel-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
     <app-side-panel
-      heading="Nuevo administrador"
-      subtitle="Solo cuentas ADMIN"
+      [heading]="'admin.userCreate.title' | t"
+      [subtitle]="'admin.userCreate.subtitle' | t"
       closeLabel="Cerrar alta de usuario"
       [closeDisabled]="loading()"
       (closed)="cancelled.emit()"
@@ -16,7 +16,7 @@
           Cancelar
         </generic-button>
         <generic-button type="submit" variant="primary" [disabled]="loading()">
-          {{ loading() ? 'Creando…' : 'Crear administrador' }}
+          {{ submitLabel() }}
         </generic-button>
       </ng-container>
     </app-side-panel>
@@ -26,7 +26,7 @@
     <a routerLink="/admin/users" class="back-link">&larr; Volver a usuarios</a>
 
     <generic-card tone="cyan" padding="md" class="card">
-      <generic-title [level]="2">Nuevo administrador</generic-title>
+      <generic-title [level]="2">{{ 'admin.userCreate.title' | t }}</generic-title>
       <ng-container [ngTemplateOutlet]="intro" />
 
       <form [formGroup]="form" (ngSubmit)="submit()" class="form" novalidate>
@@ -38,7 +38,7 @@
           [disabled]="loading()"
           class="submit"
         >
-          {{ loading() ? 'Creando...' : 'Crear administrador' }}
+          {{ submitLabel() }}
         </generic-button>
       </form>
     </generic-card>
@@ -47,41 +47,47 @@
 
 <ng-template #intro>
   <p class="lead">
-    Profesores y gestores entran por la
-    <a routerLink="/admin/whitelist">lista de accesos</a>
-    y los alumnos se registran solos.
+    {{ (isAdminRole() ? 'admin.userCreate.hintAdmin' : 'admin.userCreate.hintInvite') | t }}
   </p>
 </ng-template>
 
 <ng-template #fields>
-  <div class="form-row">
-    <generic-input
-      label="Nombres"
-      autocomplete="off"
-      [required]="true"
-      [value]="form.controls.firstNames.value"
-      (valueChange)="form.controls.firstNames.setValue($event)"
-      (focusout)="form.controls.firstNames.markAsTouched()"
-      [error]="
-        form.controls.firstNames.invalid && form.controls.firstNames.touched
-          ? 'Ingresá el nombre.'
-          : ''
-      "
-    />
-    <generic-input
-      label="Apellidos"
-      autocomplete="off"
-      [required]="true"
-      [value]="form.controls.lastNames.value"
-      (valueChange)="form.controls.lastNames.setValue($event)"
-      (focusout)="form.controls.lastNames.markAsTouched()"
-      [error]="
-        form.controls.lastNames.invalid && form.controls.lastNames.touched
-          ? 'Ingresá el apellido.'
-          : ''
-      "
-    />
-  </div>
+  <generic-select
+    [label]="'admin.userCreate.roleLabel' | t"
+    [options]="roleOptions()"
+    [value]="role()"
+    (valueChange)="setRole($any($event))"
+  />
+  @if (isAdminRole()) {
+    <div class="form-row">
+      <generic-input
+        label="Nombres"
+        autocomplete="off"
+        [required]="true"
+        [value]="form.controls.firstNames.value"
+        (valueChange)="form.controls.firstNames.setValue($event)"
+        (focusout)="form.controls.firstNames.markAsTouched()"
+        [error]="
+          form.controls.firstNames.invalid && form.controls.firstNames.touched
+            ? 'Ingresá el nombre.'
+            : ''
+        "
+      />
+      <generic-input
+        label="Apellidos"
+        autocomplete="off"
+        [required]="true"
+        [value]="form.controls.lastNames.value"
+        (valueChange)="form.controls.lastNames.setValue($event)"
+        (focusout)="form.controls.lastNames.markAsTouched()"
+        [error]="
+          form.controls.lastNames.invalid && form.controls.lastNames.touched
+            ? 'Ingresá el apellido.'
+            : ''
+        "
+      />
+    </div>
+  }
   <generic-input
     label="Email"
     type="email"
@@ -95,22 +101,24 @@
       form.controls.email.invalid && form.controls.email.touched ? 'Ingresá un email válido.' : ''
     "
   />
-  <generic-input
-    label="Contraseña inicial"
-    type="password"
-    placeholder="Contraseña temporal para su primer ingreso"
-    autocomplete="new-password"
-    [required]="true"
-    [revealable]="true"
-    [value]="form.controls.password.value"
-    (valueChange)="form.controls.password.setValue($event)"
-    (focusout)="form.controls.password.markAsTouched()"
-    [error]="
-      form.controls.password.invalid && form.controls.password.touched
-        ? 'Ingresá una contraseña.'
-        : ''
-    "
-  />
+  @if (isAdminRole()) {
+    <generic-input
+      label="Contraseña inicial"
+      type="password"
+      placeholder="Contraseña temporal para su primer ingreso"
+      autocomplete="new-password"
+      [required]="true"
+      [revealable]="true"
+      [value]="form.controls.password.value"
+      (valueChange)="form.controls.password.setValue($event)"
+      (focusout)="form.controls.password.markAsTouched()"
+      [error]="
+        form.controls.password.invalid && form.controls.password.touched
+          ? 'Ingresá una contraseña.'
+          : ''
+      "
+    />
+  }
 
   @if (errorMessage()) {
     <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div>
