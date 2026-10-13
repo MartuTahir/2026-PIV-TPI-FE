@@ -49,7 +49,7 @@
 
 <ng-template #intro>
   <p class="lead">
-    {{ 'admin.userCreate.hintInvite' | t }}
+    {{ (canInviteAdmin ? 'admin.userCreate.hintInviteAdmin' : 'admin.userCreate.hintInvite') | t }}
   </p>
 </ng-template>
 

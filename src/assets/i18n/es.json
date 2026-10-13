@@ -2999,7 +2999,8 @@
         "GESTOR": "Gestor",
         "PROFESSOR": "Profesor"
       },
-      "hintInvite": "Los administradores, gestores y profesores reciben un enlace por correo para completar el alta.",
+      "hintInviteAdmin": "Los administradores, gestores y profesores reciben un enlace por correo para completar el alta.",
+      "hintInvite": "Los gestores y profesores reciben un enlace por correo para completar el alta.",
       "sendInvitation": "Enviar invitación",
       "sending": "Enviando…",
       "invitationSentTitle": "Invitación enviada",

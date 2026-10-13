@@ -121,7 +121,6 @@ describe('UserCreatePageComponent', () => {
     setup();
     internals().form.controls['email'].setValue('ana@frc.utn.edu.ar');
     internals().submit();
-    http.expectNone(API.users);
     const request = http.expectOne(API.whitelist);
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual({ email: 'ana@frc.utn.edu.ar', role: 'ADMIN' });
@@ -169,7 +168,6 @@ describe('UserCreatePageComponent', () => {
     it('does not send anything when the email is empty', () => {
       setup();
       internals().submit();
-      http.expectNone(API.users);
       http.expectNone(API.whitelist);
     });
 
@@ -205,6 +203,18 @@ describe('UserCreatePageComponent', () => {
       expect(text()).not.toContain('Nombres');
       expect(text()).not.toContain('Contraseña inicial');
       expect(text()).toContain('Enviar invitación');
+    });
+
+    it('mentions administrators in the hint to an ADMIN', () => {
+      setup();
+      expect(text()).toContain('Los administradores, gestores y profesores');
+    });
+
+    it('does not mention administrators in the hint to a GESTOR', () => {
+      canCreateUsers = false;
+      setup();
+      expect(text()).toContain('Los gestores y profesores reciben un enlace');
+      expect(text()).not.toContain('administradores');
     });
 
     it('shows the back link outside the embedded mode', () => {

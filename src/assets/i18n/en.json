@@ -2999,7 +2999,8 @@
         "GESTOR": "Manager",
         "PROFESSOR": "Professor"
       },
-      "hintInvite": "Administrators, managers and professors receive an e-mail link to finish signing up.",
+      "hintInviteAdmin": "Administrators, managers and professors receive an e-mail link to finish signing up.",
+      "hintInvite": "Managers and professors receive an e-mail link to finish signing up.",
       "sendInvitation": "Send invitation",
       "sending": "Sending…",
       "invitationSentTitle": "Invitation sent",

@@ -98,6 +98,15 @@ describe('StaffInvitationComponent', () => {
     expect(text).toContain('Texto de los términos vigentes');
   });
 
+  it('shows an error instead of the terms when they cannot be loaded', () => {
+    create();
+    loadTerms.mockReturnValue(throwError(() => new Error('down')));
+    continueFromLink();
+    const text = (fixture.nativeElement as HTMLElement).textContent;
+    expect(text).toContain('No pudimos cargar los términos vigentes');
+    expect(text).not.toContain('Términos y condiciones (versión');
+  });
+
   it('submits the accepted identity fields without requesting an email', () => {
     create();
     continueFromLink();

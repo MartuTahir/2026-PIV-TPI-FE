@@ -75,6 +75,8 @@ export class UserCreatePageComponent {
   protected readonly role = signal<WhitelistableRole>(
     this.permissions.can('createUsers') ? 'ADMIN' : 'GESTOR',
   );
+  /** Only an ADMIN may invite administrators, so only an ADMIN sees them in the hint. */
+  protected readonly canInviteAdmin = this.permissions.can('createUsers');
   protected readonly submitLabel = computed(() => {
     this.i18n.lang();
     return this.i18n.t(`admin.userCreate.${this.loading() ? 'sending' : 'sendInvitation'}`);
