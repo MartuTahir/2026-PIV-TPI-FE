@@ -4,6 +4,9 @@
       <generic-title [level]="1">{{ 'teacherCatalog.title' | t }}</generic-title>
     </div>
     <div class="page-actions">
+      <generic-button variant="ghost" (click)="openTheoreticalPage()">
+        {{ 'teacherCatalog.theoretical' | t }}
+      </generic-button>
       <generic-button variant="ghost" (click)="openMarketplacePage()">
         {{ 'teacherCatalog.marketplace' | t }}
       </generic-button>
