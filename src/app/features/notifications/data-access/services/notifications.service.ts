@@ -287,7 +287,11 @@ export class NotificationsService {
     if (!this.isChatNotification(notification)) {
       return false;
     }
-    return [notification.deliveryStatus, notification.moderationStatus, notification.notificationType]
+    return [
+      notification.deliveryStatus,
+      notification.moderationStatus,
+      notification.notificationType,
+    ]
       .filter((value): value is string => typeof value === 'string')
       .some(value => value.trim().toUpperCase().includes('BLOCKED'));
   }

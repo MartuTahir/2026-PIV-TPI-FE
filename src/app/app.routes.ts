@@ -76,6 +76,14 @@ export const routes: Routes = [
               import('./features/challenges/challenges.routes').then(m => m.CHALLENGES_ROUTES),
           },
 
+          // Student attempt history: its own mount so it does not depend on the
+          // authoring hub above, which only PROFESSOR opens.
+          {
+            path: 'attempts',
+            loadChildren: () =>
+              import('./features/challenges/attempts.routes').then(m => m.ATTEMPTS_ROUTES),
+          },
+
           // ── G07: AI Tutor & Evaluation ─────────────────────────────
           {
             path: 'ai-tutor',

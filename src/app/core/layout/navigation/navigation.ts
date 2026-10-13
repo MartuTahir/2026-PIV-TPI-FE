@@ -134,7 +134,9 @@ export const NAVIGATION_BY_ROLE: Record<Role, RoleNavigation> = {
     primary: [
       dashboard,
       courses,
-      { path: '/challenges/attempts', labelKey: 'myAttempts.title', icon: 'swords' },
+      // For a student the challenges section is their own attempt history:
+      // `/challenges` itself is the authoring catalog (PROFESSOR only).
+      { path: '/attempts', labelKey: 'navbar.items.challenges', icon: 'swords' },
       ranking,
       { path: '/accounting', labelKey: 'navbar.items.economy', icon: 'coin' },
     ],
