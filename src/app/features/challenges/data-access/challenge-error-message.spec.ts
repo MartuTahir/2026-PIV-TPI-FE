@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
 
-import { ApiError, ProblemDetails } from '../../../core/models/problem-details.model';
+import { ApiError } from '../../../core/models/problem-details.model';
 import {
   challengeErrorMessage,
   challengeErrorReason,
@@ -20,7 +20,7 @@ function apiError(status: number, extensions: Record<string, unknown> = {}): Api
     ...extensions,
   };
   // Extension members ride along as they do on the wire; ProblemDetails only names the standard ones.
-  return new ApiError(problem as ProblemDetails, null);
+  return new ApiError(problem, null);
 }
 
 describe('challengeErrorStatus', () => {
