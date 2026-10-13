@@ -470,6 +470,11 @@ export class ChallengeListPageComponent {
     void this.router.navigate(['/challenges/new']);
   }
 
+  /** Opens the theoretical challenges area (quizzes, question bank, AI generator). */
+  openTheoreticalPage(): void {
+    void this.router.navigate(['/challenges/theoretical']);
+  }
+
   /** Opens the professors' shared challenge marketplace (G09-HU46). */
   openMarketplacePage(): void {
     void this.router.navigate(['/challenges/marketplace']);

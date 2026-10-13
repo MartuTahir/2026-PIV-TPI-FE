@@ -4,22 +4,54 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
-import { DEV_ATTEMPT_LINKS, DEV_GATE } from '../../data-access/dev-attempts';
-import { ContentCatalogService } from '../../data-access/content-catalog.service';
-import { ContentPage, ContentSummary } from '../../data-access/content-catalog.models';
-import { MyQuizzesPageComponent, DEV_CHALLENGE_ID } from './my-quizzes-page.component';
+import { ChallengesService } from '../../../data-access/challenges.service';
+import { Challenge, ChallengeResponse } from '../../../types/challenge-response';
+import { ChallengeQueryFilters } from '../../../types/challenge-response';
+import { MyQuizzesPageComponent } from './my-quizzes-page.component';
+
+const challenge = (overrides: Partial<Challenge> = {}): Challenge => ({
+  id: 'challenge-1',
+  authorId: 'prof-1',
+  type: 'THEORETICAL',
+  status: 'PUBLISHED',
+  incomplete: false,
+  currentVersion: 1,
+  title: 'Redes I',
+  description: null,
+  difficulty: 'MEDIUM',
+  mandatory: true,
+  retries: 2,
+  approvalThreshold: 70,
+  dueDate: null,
+  createdAt: '2026-03-01T00:00:00',
+  ...overrides,
+});
+
+const pageOf = (content: Challenge[], totalElements = content.length): ChallengeResponse => ({
+  content,
+  page: 0,
+  size: 20,
+  totalElements,
+  totalPages: Math.max(1, Math.ceil(totalElements / 20)),
+});
 
 describe('MyQuizzesPageComponent', () => {
-  const pageValue = signal<ContentPage | undefined>(undefined);
-  const pageLoading = signal(false);
-  const pageError = signal<Error | undefined>(undefined);
+  const value = signal<ChallengeResponse | undefined>(undefined);
+  const loading = signal(false);
+  const error = signal<Error | undefined>(undefined);
+  const reload = vi.fn();
+  let filters: (() => ChallengeQueryFilters | undefined) | undefined;
 
-  const catalogStub = {
-    page: {
-      value: pageValue,
-      isLoading: pageLoading,
-      error: pageError,
-      reload: vi.fn(),
+  const serviceStub = {
+    getChallengesResource: (fn?: () => ChallengeQueryFilters | undefined): object => {
+      filters = fn;
+      return {
+        value,
+        isLoading: loading,
+        error,
+        hasValue: (): boolean => value() !== undefined,
+        reload,
+      };
     },
   };
 
@@ -35,145 +67,81 @@ describe('MyQuizzesPageComponent', () => {
   afterEach(() => vi.restoreAllMocks());
 
   beforeEach(() => {
-    pageValue.set(undefined);
-    pageLoading.set(false);
-    pageError.set(undefined);
-    catalogStub.page.reload.mockClear();
+    value.set(undefined);
+    loading.set(false);
+    error.set(undefined);
+    reload.mockClear();
+    filters = undefined;
 
     TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
-        { provide: ContentCatalogService, useValue: catalogStub },
+        { provide: ChallengesService, useValue: serviceStub },
       ],
     });
   });
 
-  it('shows the title alone, without a subtitle that repeats it', () => {
+  it('titles the page "Mis desafíos teóricos" and offers no quiz authoring link', () => {
+    value.set(pageOf([challenge()]));
     const { fixture } = render();
     const root = fixture.nativeElement as HTMLElement;
 
-    expect(root.textContent).toContain('Mis cuestionarios');
-    expect(root.querySelector('generic-subtitle')).toBeNull();
+    expect(root.textContent).toContain('Mis desafíos teóricos');
+    expect(root.textContent).not.toContain('Armar cuestionario');
+    expect(root.querySelector('.dev-authoring-link')).toBeNull();
   });
 
-  it('renders spinner when contents are loading', () => {
-    pageLoading.set(true);
+  it('asks the engine only for theoretical challenges', () => {
+    render();
+
+    expect(filters?.()).toMatchObject({ type: 'THEORETICAL', page: 0 });
+  });
+
+  it('renders spinner when challenges are loading', () => {
+    loading.set(true);
     const { fixture } = render();
 
-    const root = fixture.nativeElement as HTMLElement;
-    const spinner = root.querySelector('generic-spinner');
-    expect(spinner).toBeTruthy();
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-spinner')).toBeTruthy();
   });
 
   it('renders callout and reloads when an error happens', () => {
-    pageError.set(new Error('Network down'));
+    error.set(new Error('Network down'));
     const { fixture } = render();
-
     const root = fixture.nativeElement as HTMLElement;
-    const callout = root.querySelector('generic-callout');
-    expect(callout).toBeTruthy();
 
-    const retryButton = root.querySelector<HTMLButtonElement>('generic-callout generic-button');
-    retryButton?.click();
-    expect(catalogStub.page.reload).toHaveBeenCalled();
+    expect(root.querySelector('generic-callout')).toBeTruthy();
+    root.querySelector<HTMLButtonElement>('generic-callout generic-button')?.click();
+    expect(reload).toHaveBeenCalled();
   });
 
-  it('renders empty state when there are no contents (totalItems === 0)', () => {
-    pageValue.set({
-      items: [],
-      page: 0,
-      size: 20,
-      totalElements: 0,
-      totalPages: 0,
-    });
+  it('renders the empty state when there are no theoretical challenges', () => {
+    value.set(pageOf([]));
     const { fixture } = render();
+    const emptyState = (fixture.nativeElement as HTMLElement).querySelector('generic-empty-state');
 
-    const root = fixture.nativeElement as HTMLElement;
-    const emptyState = root.querySelector('generic-empty-state');
-    expect(emptyState).toBeTruthy();
-    expect(emptyState?.textContent).toContain('Todavía no armaste ningún cuestionario');
-    expect(emptyState?.textContent).toContain(
-      'Elegí preguntas de tu banco y armá tu primer cuestionario.',
-    );
+    expect(emptyState?.textContent).toContain('Todavía no tenés desafíos teóricos');
   });
 
-  it('navigates to dev authoring when clicking action in empty state', () => {
-    pageValue.set({
-      items: [],
-      page: 0,
-      size: 20,
-      totalElements: 0,
-      totalPages: 0,
-    });
+  it('lists the challenges with their difficulty, deadline and status', () => {
+    value.set(pageOf([challenge(), challenge({ id: 'c2', title: 'Redes II', status: 'DRAFT' })]));
+    const { fixture } = render();
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+    expect(text).toContain('Redes I');
+    expect(text).toContain('Redes II');
+    expect(text).toContain('Intermedio');
+    expect(text).toContain('Sin vencimiento');
+    expect(text).toContain('Borrador');
+  });
+
+  it('opens the challenge detail', () => {
+    value.set(pageOf([challenge()]));
     const { component } = render();
-    const router = TestBed.inject(Router);
-    const navigateSpy = vi.spyOn(router, 'navigate');
+    const navigateSpy = vi.spyOn(TestBed.inject(Router), 'navigate');
 
-    component.goToCompose();
+    component.openChallenge(challenge());
 
-    expect(navigateSpy).toHaveBeenCalledWith([
-      '/challenges/theoretical/authoring',
-      DEV_CHALLENGE_ID,
-    ]);
-  });
-
-  it('renders development authoring link pointing to dev challenge (HU70 #3470)', () => {
-    const { fixture } = render();
-    const root = fixture.nativeElement as HTMLElement;
-    const devLink = root.querySelector<HTMLAnchorElement>('.dev-authoring-link');
-
-    expect(devLink).toBeTruthy();
-    expect(devLink?.getAttribute('href')).toBe(
-      `/challenges/theoretical/authoring/${DEV_CHALLENGE_ID}`,
-    );
-  });
-
-  it('offers no test attempt link, not even in development mode', () => {
-    vi.spyOn(DEV_GATE, 'isOpen').mockReturnValue(true);
-    const { fixture } = render();
-    const root = fixture.nativeElement as HTMLElement;
-
-    for (const link of DEV_ATTEMPT_LINKS) {
-      expect(root.textContent).not.toContain(link.label);
-    }
-    expect(root.querySelector('a[href^="/challenges/theoretical/attempts/"]')).toBeNull();
-  });
-
-  it('renders quiz list table when items exist', () => {
-    const summaryItem: ContentSummary = {
-      contentId: 'content-1',
-      totalPoints: 100,
-      correction: 'IMMEDIATE',
-      itemCount: 5,
-      createdAt: '2026-03-01T00:00:00Z',
-    };
-
-    pageValue.set({
-      items: [summaryItem],
-      page: 0,
-      size: 20,
-      totalElements: 1,
-      totalPages: 1,
-    });
-    const { fixture } = render();
-
-    const root = fixture.nativeElement as HTMLElement;
-    const table = root.querySelector('app-quiz-list-table');
-    expect(table).toBeTruthy();
-  });
-
-  it('navigates to preview when goToPreview is called', () => {
-    const { component } = render();
-    const router = TestBed.inject(Router);
-    const navigateSpy = vi.spyOn(router, 'navigate');
-
-    component.goToPreview('content-123');
-
-    expect(navigateSpy).toHaveBeenCalledWith([
-      '/challenges/theoretical/quizzes',
-      'content-123',
-      'preview',
-    ]);
+    expect(navigateSpy).toHaveBeenCalledWith(['/challenges', 'challenge-1']);
   });
 });
