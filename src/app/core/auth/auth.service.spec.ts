@@ -75,3 +75,64 @@ describe('AuthService role appearance', () => {
     expect(localStorage.getItem(APPEARANCE_KEY)).toBe('arcade');
   });
 });
+
+describe('AuthService profile photo', () => {
+  let httpMock: HttpTestingController;
+  let auth: AuthService;
+
+  beforeEach(() => {
+    localStorage.clear();
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    httpMock = TestBed.inject(HttpTestingController);
+    auth = TestBed.inject(AuthService);
+    auth.restoreSession().subscribe({ error: () => undefined });
+    httpMock
+      .expectOne(API.me)
+      .flush({ ...meFor('STUDENT'), avatarUrl: 'https://files.example/ana-1.png' });
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+    TestBed.resetTestingModule();
+  });
+
+  it('keeps the photo url of the account in the session', () => {
+    expect(auth.currentUser()?.avatarUrl).toBe('https://files.example/ana-1.png');
+  });
+
+  it('follows the photo the profile sets or removes', () => {
+    auth.setAvatarUrl('https://files.example/ana-2.png');
+    expect(auth.currentUser()?.avatarUrl).toBe('https://files.example/ana-2.png');
+
+    auth.setAvatarUrl(null);
+    expect(auth.currentUser()?.avatarUrl).toBeNull();
+  });
+
+  it('fetches a fresh url when the signed one expired', () => {
+    auth.refreshAvatarUrl();
+    httpMock
+      .expectOne(API.me)
+      .flush({ ...meFor('STUDENT'), avatarUrl: 'https://files.example/ana-fresh.png' });
+
+    expect(auth.currentUser()?.avatarUrl).toBe('https://files.example/ana-fresh.png');
+  });
+
+  it('ignores a refresh that answers after the photo was removed', () => {
+    auth.refreshAvatarUrl();
+    auth.setAvatarUrl(null);
+    httpMock
+      .expectOne(API.me)
+      .flush({ ...meFor('STUDENT'), avatarUrl: 'https://files.example/ana-1.png' });
+
+    expect(auth.currentUser()?.avatarUrl).toBeNull();
+  });
+
+  it('keeps the current url when the refresh fails', () => {
+    auth.refreshAvatarUrl();
+    httpMock.expectOne(API.me).flush(null, { status: 500, statusText: 'Server Error' });
+
+    expect(auth.currentUser()?.avatarUrl).toBe('https://files.example/ana-1.png');
+  });
+});
