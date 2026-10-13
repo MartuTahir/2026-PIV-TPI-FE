@@ -6,7 +6,12 @@ import { GenericBackLink, GenericButton, GenericEmptyState, GenericStat } from '
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
-import { AiDomain, ConsumptionFilters, isAiDomain } from '../../data-access/ai-consumption.models';
+import {
+  AiDomain,
+  ConsumptionFilters,
+  isAiDomain,
+  normalizeConsumptionFilters,
+} from '../../data-access/ai-consumption.models';
 import { domainLabelKey } from '../../data-access/ai-domain-labels';
 import { AiConsumptionService, toFilterParams } from '../../data-access/ai-consumption.service';
 import { toConsumptionProblem } from '../../data-access/consumption-error';
@@ -290,11 +295,11 @@ export class DomainDetailPageComponent {
 
   readonly filters = computed<ConsumptionFilters>(() => {
     const q = this.queryParamMap();
-    return {
+    return normalizeConsumptionFilters({
       from: q.get('from') ?? undefined,
       to: q.get('to') ?? undefined,
       includeNonAi: q.get('include_non_ai') === 'true',
-    };
+    });
   });
 
   readonly queryParams = computed(() => {

@@ -177,4 +177,36 @@ describe('DomainsRankingPageComponent', () => {
     expect(host.textContent).toContain('El servicio de IA no responde en este momento.');
     expect(host.querySelector('generic-button')).not.toBeNull();
   });
+
+  it('normalizes inverted date range when navigating to invalid URL parameters', async () => {
+    harness = await RouterTestingHarness.create();
+    const component = await harness.navigateByUrl(
+      '/admin/ai-consumption/domains?from=2026-04-30&to=2026-04-01',
+      DomainsRankingPageComponent,
+    );
+
+    expect(component.from()).toBe('2026-04-30');
+    expect(component.to()).toBe('2026-04-01');
+    expect(component.filters().from).toBe('2026-04-30');
+    expect(component.filters().to).toBe('2026-04-30');
+  });
+
+  it('clamps to date to avoid inverted range in URL when from change exceeds current to', async () => {
+    harness = await RouterTestingHarness.create();
+    const component = await harness.navigateByUrl(
+      '/admin/ai-consumption/domains?from=2026-04-01&to=2026-04-10',
+      DomainsRankingPageComponent,
+    );
+
+    const router = TestBed.inject(Router);
+    const host = harness.routeNativeElement!;
+    const fromInput = host.querySelector<HTMLInputElement>('#filter-from')!;
+    fromInput.value = '2026-04-20';
+    fromInput.dispatchEvent(new Event('change'));
+    await harness.fixture.whenStable();
+
+    expect(router.url).toContain('from=2026-04-20');
+    expect(router.url).toContain('to=2026-04-20');
+    expect(component.filters().to).toBe('2026-04-20');
+  });
 });

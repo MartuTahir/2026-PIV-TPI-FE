@@ -6,7 +6,10 @@ import { GenericCheckbox, GenericViewToggle, ViewMode } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../../core/i18n';
 
-import { ConsumptionFilters } from '../../data-access/ai-consumption.models';
+import {
+  ConsumptionFilters,
+  normalizeConsumptionFilters,
+} from '../../data-access/ai-consumption.models';
 import { AiConsumptionService } from '../../data-access/ai-consumption.service';
 import { toConsumptionProblem } from '../../data-access/consumption-error';
 import { ConsumptionStateComponent } from '../../ui/consumption-state/consumption-state.component';
@@ -232,14 +235,11 @@ export class DomainsRankingPageComponent {
   });
 
   readonly filters = computed<ConsumptionFilters>(() => {
-    const f = this.from();
-    const t = this.to();
-    const validTo = f && t && f > t ? f : t;
-    return {
-      from: f,
-      to: validTo,
+    return normalizeConsumptionFilters({
+      from: this.from(),
+      to: this.to(),
       includeNonAi: this.includeNonAi(),
-    };
+    });
   });
 
   readonly query = this.service.domainsResource(this.filters);
@@ -262,9 +262,14 @@ export class DomainsRankingPageComponent {
 
   onFromChange(event: Event): void {
     const val = (event.target as HTMLInputElement).value;
+    const currentTo = this.to();
+    const newTo = val && currentTo && val > currentTo ? val : currentTo;
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { from: val ? val : null },
+      queryParams: {
+        from: val ? val : null,
+        ...(newTo !== currentTo ? { to: newTo } : {}),
+      },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
@@ -272,9 +277,11 @@ export class DomainsRankingPageComponent {
 
   onToChange(event: Event): void {
     const val = (event.target as HTMLInputElement).value;
+    const currentFrom = this.from();
+    const newTo = val && currentFrom && currentFrom > val ? currentFrom : val;
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { to: val ? val : null },
+      queryParams: { to: newTo ? newTo : null },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });

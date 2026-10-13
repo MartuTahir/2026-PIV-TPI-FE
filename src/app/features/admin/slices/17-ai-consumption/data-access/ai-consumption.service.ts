@@ -15,6 +15,7 @@ import {
   CourseBudgetRequest,
   DomainDetail,
   DomainsConsumption,
+  normalizeConsumptionFilters,
   ProviderConsumption,
   ProviderFundsRequest,
   ProvidersConsumption,
@@ -43,12 +44,13 @@ type QueryParams = Record<string, string | number | boolean>;
  * @returns the parameters to send.
  */
 export function toFilterParams(filters: ConsumptionFilters): QueryParams {
-  const params: QueryParams = { include_non_ai: filters.includeNonAi };
-  if (filters.from) {
-    params['from'] = filters.from;
+  const normalized = normalizeConsumptionFilters(filters);
+  const params: QueryParams = { include_non_ai: normalized.includeNonAi };
+  if (normalized.from) {
+    params['from'] = normalized.from;
   }
-  if (filters.to) {
-    params['to'] = filters.to;
+  if (normalized.to) {
+    params['to'] = normalized.to;
   }
   return params;
 }

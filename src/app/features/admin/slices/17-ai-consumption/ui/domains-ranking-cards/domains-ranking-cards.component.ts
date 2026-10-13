@@ -25,7 +25,7 @@ import { formatPercent, formatUsd } from '../../data-access/decimal-usd';
           <generic-card>
             <header class="card-header">
               <h3 class="domain-title">{{ item.label }}</h3>
-              <generic-badge variant="primary">{{ item.costFormatted }}</generic-badge>
+              <generic-badge tone="primary">{{ item.costFormatted }}</generic-badge>
             </header>
 
             <dl class="metrics-grid">
@@ -92,12 +92,6 @@ import { formatPercent, formatUsd } from '../../data-access/decimal-usd';
       font-weight: 700;
       margin: 0;
       color: var(--tpi-text, #f8fafc);
-    }
-    .cost-badge {
-      font-family: var(--font-arcade, monospace);
-      font-weight: 700;
-      font-size: 1rem;
-      color: var(--tpi-primary, #60a5fa);
     }
     .metrics-grid {
       display: grid;

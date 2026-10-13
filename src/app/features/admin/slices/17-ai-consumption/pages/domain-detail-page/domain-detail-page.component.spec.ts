@@ -265,4 +265,15 @@ describe('DomainDetailPageComponent', () => {
 
     expect(reloadedCount).toBe(1);
   });
+
+  it('normalizes inverted date range when navigating to invalid URL parameters', async () => {
+    harness = await RouterTestingHarness.create();
+    const component = await harness.navigateByUrl(
+      '/admin/ai-consumption/domains/tutor?from=2026-04-30&to=2026-04-01',
+      DomainDetailPageComponent,
+    );
+
+    expect(component.filters().from).toBe('2026-04-30');
+    expect(component.filters().to).toBe('2026-04-30');
+  });
 });
