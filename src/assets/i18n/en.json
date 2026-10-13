@@ -451,7 +451,9 @@
     "publish": "Publish",
     "publishNamed": "Publish {{ title }}",
     "publication": {
-      "success": "\"{{ title }}\" was published successfully."
+      "success": "\"{{ title }}\" was published successfully.",
+      "incomplete": "This challenge still needs confirmed content or associated material. Complete it and try publishing again.",
+      "unavailable": "We could not connect to the Challenge Engine. Check your connection and try again."
     },
     "edit": "Edit",
     "editNamed": "Edit {{ title }}",

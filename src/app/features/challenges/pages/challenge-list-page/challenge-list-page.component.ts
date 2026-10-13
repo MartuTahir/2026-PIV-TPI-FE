@@ -31,6 +31,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
@@ -464,7 +465,7 @@ export class ChallengeListPageComponent {
       error: (failure: unknown) => {
         this.publishFeedback.set({
           tone: 'danger',
-          message: challengeErrorMessage(failure, this.i18n.t('challengeForm.errors.publish')),
+          message: publicationErrorMessage(failure, this.i18n),
         });
         this.publishingChallengeId.set(null);
       },
@@ -661,6 +662,25 @@ function sharingErrorKey(failure: unknown): string {
     return 'teacherCatalog.sharing.forbidden';
   }
   return 'teacherCatalog.sharing.error';
+}
+
+/** Explains the common publish failures where Motor's response is not actionable. */
+function publicationErrorMessage(failure: unknown, i18n: I18nPort): string {
+  if (failure instanceof ApiError && failure.slug === 'incomplete-challenge') {
+    return i18n.t('teacherCatalog.publication.incomplete');
+  }
+  if (failure instanceof HttpErrorResponse) {
+    if (failure.status === 409) return i18n.t('teacherCatalog.publication.incomplete');
+    if (
+      failure.status === 0 ||
+      failure.status === 502 ||
+      failure.status === 503 ||
+      (failure.status === 403 && failure.error === 'Invalid CORS request')
+    ) {
+      return i18n.t('teacherCatalog.publication.unavailable');
+    }
+  }
+  return challengeErrorMessage(failure, i18n.t('challengeForm.errors.publish'));
 }
 
 /** Cards by default only for browsing screens; the catalog default is the dense list. */

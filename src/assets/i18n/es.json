@@ -451,7 +451,9 @@
     "publish": "Publicar",
     "publishNamed": "Publicar {{ title }}",
     "publication": {
-      "success": "«{{ title }}» se publicó correctamente."
+      "success": "«{{ title }}» se publicó correctamente.",
+      "incomplete": "Todavía falta confirmar el contenido o asociar el material de este desafío. Completalo y volvé a publicar.",
+      "unavailable": "No pudimos conectar con el Motor de Desafíos. Revisá la conexión y volvé a intentar."
     },
     "edit": "Editar",
     "editNamed": "Editar {{ title }}",

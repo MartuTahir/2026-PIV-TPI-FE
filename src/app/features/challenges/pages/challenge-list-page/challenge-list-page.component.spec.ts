@@ -481,8 +481,20 @@ describe('ChallengeListPageComponent', () => {
 
       expect(value()?.content[0].status).toBe('DRAFT');
       expect(page.publishFeedback()?.tone).toBe('danger');
+      expect(page.publishFeedback()?.message).toContain('contenido');
       expect(page.publishingChallengeId()).toBeNull();
       expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('explains a rejected local proxy request as a connection problem', () => {
+      updateChallengeStatus.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 403, error: 'Invalid CORS request' })),
+      );
+
+      page.publishChallenge(createdChallenge);
+
+      expect(page.publishFeedback()?.message).toContain('conectar');
+      expect(value()?.content[0].status).toBe('DRAFT');
     });
 
     it('ignores publication of a non-draft or a challenge owned by another author', () => {
