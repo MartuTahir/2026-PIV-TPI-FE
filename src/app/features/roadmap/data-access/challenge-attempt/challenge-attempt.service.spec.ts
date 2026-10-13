@@ -28,6 +28,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     nodeId: 'n-1',
     challengeId: 'chal-1',
     nodeType: 'practical-challenge',
+    sectionId: 's-1',
   };
 
   beforeEach(() => {
@@ -82,7 +83,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     attempt.flush({ attempt_id: 'att-1', challenge_id: 'chal-9', status: 'IN_PROGRESS' });
 
     expect(navigate).toHaveBeenCalledWith(['/challenges/practical/attempts', 'att-1'], {
-      queryParams: { desafioId: 'chal-9', alumnoId: 'stu-1' },
+      queryParams: { desafioId: 'chal-9', alumnoId: 'stu-1', courseId: 'c-1', sectionId: 's-1' },
     });
     expect(service.opening()).toBe(false);
     expect(toastInfo).not.toHaveBeenCalled();
@@ -122,7 +123,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     attempt.flush({ attempt_id: 'att-2', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
 
     expect(navigate).toHaveBeenCalledWith(['/challenges/practical/attempts', 'att-2'], {
-      queryParams: { desafioId: 'chal-1', alumnoId: 'stu-1' },
+      queryParams: { desafioId: 'chal-1', alumnoId: 'stu-1', courseId: 'c-1', sectionId: 's-1' },
     });
   });
 
@@ -144,7 +145,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       .flush({ attempt_id: 'att-401', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
 
     expect(navigate).toHaveBeenCalledWith(['/challenges/practical/attempts', 'att-401'], {
-      queryParams: { desafioId: 'chal-1', alumnoId: 'stu-1' },
+      queryParams: { desafioId: 'chal-1', alumnoId: 'stu-1', courseId: 'c-1', sectionId: 's-1' },
     });
     expect(service.opening()).toBe(false);
   });

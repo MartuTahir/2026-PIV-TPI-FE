@@ -191,7 +191,14 @@ describe('unitNodeEntriesOf (HU-14)', () => {
     // The progress resource reloading to empty, or the detail arriving first: the unlocked content
     // node must not flicker to locked and disappear until the row comes back.
     const entries = unitNodeEntriesOf(section, progress([]), [
-      { id: 'c-1', status: 'unlocked', title: 'Read me', type: 'theory', isMandatory: true },
+      {
+        id: 'c-1',
+        status: 'unlocked',
+        title: 'Read me',
+        type: 'theory',
+        isMandatory: true,
+        readByMe: false,
+      },
     ]);
 
     expect(entries[0]).toMatchObject({ status: 'enabled', title: 'Read me' });
