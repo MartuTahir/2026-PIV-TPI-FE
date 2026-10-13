@@ -1,11 +1,13 @@
-import { DOCUMENT } from '@angular/common';
+import { DOCUMENT, formatDate } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
+  effect,
   inject,
   linkedSignal,
+  LOCALE_ID,
   signal,
 } from '@angular/core';
 
@@ -30,10 +32,20 @@ import {
 /** How often the freshness and the open source's events are reloaded while the page stays open. */
 export const FRESHNESS_REFRESH_MS = 60_000;
 
+/** A read that is done and answered fine: not loading, not failed, with a value. */
+function readFine(resource: {
+  hasValue: () => boolean;
+  isLoading: () => boolean;
+  error: () => unknown;
+}): boolean {
+  return resource.hasValue() && !resource.isLoading() && !resource.error();
+}
+
 /**
  * Ingestion monitor (S7, HU08/HU10) in two views: first one card per source with
  * its freshness and counters; opening a card shows that source's latest events.
- * Each block loads and fails independently.
+ * Each block loads and fails independently. There is no refresh button: both views
+ * say when they were last updated and that they update every minute.
  */
 @Component({
   selector: 'app-ingestion-monitor-page',
@@ -72,6 +84,9 @@ export const FRESHNESS_REFRESH_MS = 60_000;
             </generic-badge>
             <span class="view-age">{{ ageOf(stats) }}</span>
           }
+          @if (updatedAtText(); as updated) {
+            <span class="view-updated">{{ updated }}</span>
+          }
         </div>
 
         @if (eventsRefreshFailed()) {
@@ -100,6 +115,9 @@ export const FRESHNESS_REFRESH_MS = 60_000;
         <!-- Overview: only the state of each source; the events are one click away. -->
         <div class="view-head">
           <h3>Temas</h3>
+          @if (updatedAtText(); as updated) {
+            <span class="view-updated">{{ updated }}</span>
+          }
         </div>
 
         @if (hasFreshness()) {
@@ -156,6 +174,12 @@ export const FRESHNESS_REFRESH_MS = 60_000;
         color: var(--tpi-text-secondary);
       }
 
+      .view-updated {
+        margin-left: auto;
+        font-size: 0.875rem;
+        color: var(--tpi-text-secondary);
+      }
+
       .visually-hidden {
         position: absolute;
         width: 1px;
@@ -172,7 +196,10 @@ export class IngestionMonitorPageComponent {
   private readonly service = inject(IngestionMonitorService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
+  private readonly locale = inject(LOCALE_ID);
   private timer: ReturnType<typeof setInterval> | undefined;
+  /** True when a minute was skipped with the tab hidden: coming back reads everything at once. */
+  private missedWhileHidden = false;
 
   /** Source whose events are open; empty shows the overview of every source. */
   readonly selectedSourceTeam = signal('');
@@ -230,6 +257,27 @@ export class IngestionMonitorPageComponent {
     this.sourceStats().find(stats => stats.sourceTeam === this.selectedSourceTeam()),
   );
 
+  /**
+   * When everything on screen last read fine: the freshness and, with a source open, its events.
+   * A failed read leaves it where it was, next to the "Sin actualizar" note.
+   */
+  readonly updatedAt = signal<Date | null>(null);
+
+  /** "Actualizado 14:05 · se actualiza cada minuto", once something loaded. */
+  readonly updatedAtText = computed(() => {
+    const at = this.updatedAt();
+    return at
+      ? `Actualizado ${formatDate(at, 'HH:mm', this.locale)} · se actualiza cada minuto`
+      : '';
+  });
+
+  private readonly markUpdated = effect(() => {
+    const eventsRead = this.selectedSourceTeam() === '' || readFine(this.eventsResource);
+    if (readFine(this.freshnessResource) && eventsRead) {
+      this.updatedAt.set(new Date());
+    }
+  });
+
   protected readonly sourceName = sourceLabel;
   protected readonly freshnessOf = describeFreshness;
   protected readonly ageOf = (stats: SourceIngestionStats): string =>
@@ -237,7 +285,17 @@ export class IngestionMonitorPageComponent {
 
   constructor() {
     this.startPolling();
-    this.destroyRef.onDestroy(() => this.stopPolling());
+    const onVisibilityChange = (): void => {
+      if (this.missedWhileHidden && this.document.visibilityState === 'visible') {
+        this.missedWhileHidden = false;
+        this.reloadAll();
+      }
+    };
+    this.document.addEventListener('visibilitychange', onVisibilityChange);
+    this.destroyRef.onDestroy(() => {
+      this.stopPolling();
+      this.document.removeEventListener('visibilitychange', onVisibilityChange);
+    });
   }
 
   openSource(sourceTeam: string): void {
@@ -255,19 +313,25 @@ export class IngestionMonitorPageComponent {
    * The backend computes "minutes since the last event" when it answers, so
    * a page left open would show an old freshness without a periodic reload.
    * The events of the open source follow the same pace; the overview shows none.
-   * A tab in the background skips the reload: nobody is looking at it.
+   * A tab in the background skips the reload: nobody is looking at it. Coming
+   * back to it reads everything at once, so the freshness is not a minute old.
    */
   private startPolling(): void {
     this.stopPolling();
     this.timer = setInterval(() => {
       if (this.document.visibilityState === 'hidden') {
+        this.missedWhileHidden = true;
         return;
       }
-      this.freshnessResource.reload();
-      if (this.selectedSourceTeam() !== '') {
-        this.eventsResource.reload();
-      }
+      this.reloadAll();
     }, FRESHNESS_REFRESH_MS);
+  }
+
+  private reloadAll(): void {
+    this.freshnessResource.reload();
+    if (this.selectedSourceTeam() !== '') {
+      this.eventsResource.reload();
+    }
   }
 
   private stopPolling(): void {

@@ -306,6 +306,104 @@ describe('IngestionMonitorPageComponent', () => {
     }
   });
 
+  it('tabBackAfterAMissedPeriod_readsEverythingAtOnce', async () => {
+    // GIVEN: a source open and a period skipped while the tab was hidden
+    vi.useFakeTimers();
+    const visibility = vi.spyOn(document, 'visibilityState', 'get');
+    try {
+      await createFixture({ value: [stats] }, { value: [event] });
+      openSource();
+      visibility.mockReturnValue('hidden');
+      vi.advanceTimersByTime(FRESHNESS_REFRESH_MS);
+
+      // WHEN: the tab comes back, as the browser tells it
+      visibility.mockReturnValue('visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+
+      // THEN: no waiting for the next minute
+      expect(freshness.reloadCalls).toBe(1);
+      expect(events.reloadCalls).toBe(1);
+    } finally {
+      visibility.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it('tabBackWithoutAMissedPeriod_readsNothingMore', async () => {
+    // GIVEN: the tab hidden for less than a period
+    const visibility = vi.spyOn(document, 'visibilityState', 'get');
+    try {
+      await createFixture({ value: [stats] }, { value: [event] });
+      visibility.mockReturnValue('hidden');
+      document.dispatchEvent(new Event('visibilitychange'));
+
+      // WHEN
+      visibility.mockReturnValue('visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+
+      // THEN: the data on screen is still the latest
+      expect(freshness.reloadCalls).toBe(0);
+    } finally {
+      visibility.mockRestore();
+    }
+  });
+
+  it('pageDestroyed_tabComesBack_readsNothing', async () => {
+    // GIVEN: a period skipped while hidden, then the page left
+    vi.useFakeTimers();
+    const visibility = vi.spyOn(document, 'visibilityState', 'get');
+    try {
+      await createFixture({ value: [stats] }, { value: [event] });
+      visibility.mockReturnValue('hidden');
+      vi.advanceTimersByTime(FRESHNESS_REFRESH_MS);
+      fixture.destroy();
+
+      // WHEN
+      visibility.mockReturnValue('visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+
+      // THEN: the listener went with the page
+      expect(freshness.reloadCalls).toBe(0);
+    } finally {
+      visibility.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it('bothViews_loaded_sayWhenTheyWereUpdatedAndThatTheyUpdateEveryMinute', async () => {
+    // GIVEN / WHEN
+    await createFixture({ value: [stats] }, { value: [event] });
+    const overview = element().querySelector('.view-updated')?.textContent?.trim() ?? '';
+    openSource();
+    const detail = element().querySelector('.view-updated')?.textContent?.trim() ?? '';
+
+    // THEN
+    expect(overview).toMatch(/^Actualizado \d{2}:\d{2} · se actualiza cada minuto$/);
+    expect(detail).toMatch(/^Actualizado \d{2}:\d{2} · se actualiza cada minuto$/);
+  });
+
+  it('reloadFails_keepsTheTimeOfTheLastGoodRead', async () => {
+    // GIVEN: the freshness read fine
+    await createFixture({ value: [stats] }, { value: [event] });
+    const before = fixture.componentInstance.updatedAt();
+    expect(before).not.toBeNull();
+
+    // WHEN: a later reload fails
+    freshness.set({ error: new Error('503') });
+    fixture.detectChanges();
+
+    // THEN: "Actualizado" stays where it was
+    expect(fixture.componentInstance.updatedAt()).toBe(before);
+  });
+
+  it('nothingLoadedYet_saysNoTime', async () => {
+    // GIVEN / WHEN: the first read is still on its way
+    await createFixture({ isLoading: true }, { isLoading: true });
+
+    // THEN
+    expect(element().querySelector('.view-updated')).toBeNull();
+  });
+
   it('tabHidden_refreshIntervalElapses_skipsTheReloadUntilItIsVisibleAgain', async () => {
     // GIVEN
     vi.useFakeTimers();

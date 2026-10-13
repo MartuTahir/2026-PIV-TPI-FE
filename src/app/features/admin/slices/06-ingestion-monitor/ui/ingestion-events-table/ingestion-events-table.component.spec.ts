@@ -95,12 +95,11 @@ describe('IngestionEventsTableComponent', () => {
     const element = fixture.nativeElement as HTMLElement;
     const cell = element.querySelector('.cell-title');
     expect(cell?.textContent?.trim()).toBe('Desafío completado');
-    expect(cell?.getAttribute('title')).toBe(
-      'Código: CHALLENGE_COMPLETED · Tópico: challenges.results',
-    );
     expect(element.querySelector('table')?.textContent).not.toContain('CHALLENGE_COMPLETED');
     expect(element.querySelector('thead')?.textContent).toContain('Identificador');
     expect(element.querySelector('thead')?.textContent).not.toContain('eventId');
+    // The code only shows up in the tooltip, once the name is focused.
+    expect(tooltipOf(cell)).toBe('Código: CHALLENGE_COMPLETED · Tópico: challenges.results');
   });
 
   it('render_unknownEventType_keepsTheRawCodeSoTheMissingMappingShows', () => {
@@ -113,8 +112,37 @@ describe('IngestionEventsTableComponent', () => {
     // THEN
     const cell = (fixture.nativeElement as HTMLElement).querySelector('.cell-title');
     expect(cell?.textContent?.trim()).toBe('BRAND_NEW_TYPE');
-    expect(cell?.getAttribute('title')).toContain('BRAND_NEW_TYPE');
+    expect(tooltipOf(cell)).toContain('BRAND_NEW_TYPE');
   });
+
+  it('eventName_focusedWithTheKeyboard_showsTheCodeAndTopicAndIsDescribedByThem', () => {
+    // GIVEN
+    fixture.componentRef.setInput('events', [event]);
+    fixture.detectChanges();
+    const cell = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.cell-title');
+
+    // WHEN: the name is reached with Tab, not with the mouse
+    expect(cell?.getAttribute('tabindex')).toBe('0');
+    expect(cell?.hasAttribute('title')).toBe(false);
+    const text = tooltipOf(cell);
+
+    // THEN: the tooltip opens and describes the focused name
+    const bubble = (fixture.nativeElement as HTMLElement).querySelector('[role="tooltip"]');
+    expect(text).toBe('Código: CHALLENGE_COMPLETED · Tópico: challenges.results');
+    expect(cell?.getAttribute('aria-describedby')).toBe(bubble?.id);
+  });
+
+  /** Focuses the element as the keyboard does and reads the tooltip it opens. */
+  function tooltipOf(cell: Element | null): string {
+    expect(cell).not.toBeNull();
+    cell!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    fixture.detectChanges();
+    return (
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('[role="tooltip"]')
+        ?.textContent?.trim() ?? ''
+    );
+  }
 
   it('render_emptyEvents_showsEmptyStateAndNoRows', () => {
     // GIVEN

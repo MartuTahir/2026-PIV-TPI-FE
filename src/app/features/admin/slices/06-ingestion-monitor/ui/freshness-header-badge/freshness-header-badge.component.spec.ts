@@ -124,8 +124,8 @@ describe('summarizeFreshness', () => {
   });
 
   it('summarizeFreshness_moreThanThreeStaleSources_listsThreeAndCountsTheRest', () => {
-    // GIVEN: T01 is not a source the backoffice knows, so its code is shown as it arrives
-    const stats = ['T01', 'T02', 'T03', 'T05', 'T07'].map((sourceTeam, index) =>
+    // GIVEN: T99 is not a team with a name yet, so its code is shown as it arrives
+    const stats = ['T99', 'T02', 'T03', 'T05', 'T07'].map((sourceTeam, index) =>
       buildStats({ sourceTeam, minutesSinceLastEvent: 20 + index, stale: true }),
     );
 
@@ -135,7 +135,7 @@ describe('summarizeFreshness', () => {
     // THEN
     expect(status.label).toBe('⚠ Datos desactualizados: hace 24 min');
     expect(status.detail).toBe(
-      'Sin datos recientes de T01 (hace 20 min), Cursos (hace 21 min), Desafíos (hace 22 min) y 2 más. Umbral: 15 min.',
+      'Sin datos recientes de T99 (hace 20 min), Cursos (hace 21 min), Desafíos (hace 22 min) y 2 más. Umbral: 15 min.',
     );
   });
 

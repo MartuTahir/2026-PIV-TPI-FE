@@ -1,12 +1,4 @@
-/** Spanish name of the teams (source codes) the backoffice ingests events from. */
-const SOURCE_TEAMS: Record<string, string> = {
-  T02: 'Cursos',
-  T03: 'Desafíos',
-  T05: 'Prácticos',
-  T07: 'Evaluación con IA',
-  T08: 'Banco',
-  T10: 'Roadmap',
-};
+import { teamName } from '../../../data-access/team-names';
 
 /** Spanish label of the event types those teams publish; the list is open on the backend. */
 const EVENT_TYPES: Record<string, string> = {
@@ -27,12 +19,15 @@ const EVENT_TYPES: Record<string, string> = {
   NODE_UNLOCKED: 'Nodo desbloqueado',
 };
 
-/** Readable name of a source team; an unknown code is shown as the backend sent it. */
+/**
+ * Readable name of a source team, from the names every admin screen shares; an unknown code is
+ * shown as the backend sent it.
+ */
 export function sourceLabel(sourceTeam: string): string {
-  return SOURCE_TEAMS[sourceTeam] ?? sourceTeam;
+  return teamName(sourceTeam);
 }
 
 /** Readable name of an event type; an unknown one stays as sent, so a missing mapping is visible. */
 export function eventLabel(type: string): string {
-  return EVENT_TYPES[type] ?? type;
+  return Object.hasOwn(EVENT_TYPES, type) ? EVENT_TYPES[type] : type;
 }

@@ -16,4 +16,13 @@ describe('ingestion-labels', () => {
   it('eventLabel_unknownType_keepsTheRawCode', () => {
     expect(eventLabel('V2_EVENT__NEW')).toBe('V2_EVENT__NEW');
   });
+
+  it('labels_codeNamedLikeAPrototypeMember_keepTheCode', () => {
+    expect(eventLabel('toString')).toBe('toString');
+    expect(sourceLabel('constructor')).toBe('constructor');
+  });
+
+  it('sourceLabel_T07_usesTheNameTheReportBuilderUsesToo', () => {
+    expect(sourceLabel('T07')).toBe('Evaluación con IA');
+  });
 });

@@ -5,6 +5,7 @@ import {
   ReportRunRequest,
   ReportTemplate,
 } from '../../../data-access/reports.models';
+import { TEAM_NAMES } from '../../../data-access/team-names';
 
 /** Catalog of the metrics a report can compute (15-T1). */
 export const REPORT_METRICS_ENDPOINT = '/backoffice/reports/metrics';
@@ -46,16 +47,7 @@ export const METRIC_LABELS: Record<ReportMetric, string> = {
  * and the reason says "su fuente de datos". T12 is this Backoffice: its own metrics (risk
  * distribution) are always available, so it only shows if that ever changes.
  */
-export const METRIC_SOURCE_NAMES: Readonly<Partial<Record<string, string>>> = {
-  T01: 'Usuarios',
-  T02: 'Cursos',
-  T03: 'Desafíos',
-  T05: 'Prácticos',
-  T07: 'Evaluación LLM',
-  T08: 'Banco',
-  T10: 'Roadmap',
-  T12: 'Backoffice',
-};
+export const METRIC_SOURCE_NAMES: Readonly<Partial<Record<string, string>>> = TEAM_NAMES;
 
 /** Reason of a metric its source never supplies, when the generic one would say too little. */
 export const NOT_PROVIDED_REASONS: Readonly<Partial<Record<ReportMetric, string>>> = {
