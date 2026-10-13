@@ -184,21 +184,17 @@ export class SubmissionTrackingPageComponent {
   }
 
   stateLabel(row: TrackingRow): string {
-    return this.i18n.t(
-      'submissionTracking.states.' + (row.unavailable ? 'unavailable' : trackingState(row.attempt)),
-    );
+    return this.i18n.t('submissionTracking.states.' + trackingState(row.attempt));
   }
 
   /** Outlined badges mark closures without an academic result, apart from a failed grade. */
   stateAppearance(row: TrackingRow): 'soft' | 'outline' {
-    return row.unavailable ||
-      ['cancelled', 'expired', 'abandoned', 'failed'].includes(trackingState(row.attempt))
+    return ['cancelled', 'expired', 'abandoned', 'failed'].includes(trackingState(row.attempt))
       ? 'outline'
       : 'soft';
   }
 
   stateTone(row: TrackingRow): 'primary' | 'gold' | 'success' | 'danger' | 'neutral' {
-    if (row.unavailable) return 'neutral';
     switch (trackingState(row.attempt)) {
       case 'solving':
       case 'provisioning':

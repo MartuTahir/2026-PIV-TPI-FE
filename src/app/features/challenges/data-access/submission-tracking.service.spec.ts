@@ -51,10 +51,16 @@ describe('SubmissionTrackingService', () => {
     status: 'VALIDATED',
     ...extra,
   });
-  const history = (studentId: string): string =>
-    root + '/attempts?courseId=cohort-1&studentId=' + studentId;
+  const attempts = '/api/engine-challenge/courses/cohort-1/challenges/challenge-1/attempts';
+  const attempt = (id: string, studentId: string, extra: object = {}): object => ({
+    attempt_id: id,
+    student_id: studentId,
+    course_id: 'cohort-1',
+    challenge_id: 'challenge-1',
+    ...extra,
+  });
 
-  it('loads every roster/enrollment page and one cohort-scoped history per validated student', () => {
+  it('loads every roster/enrollment page and the cohort attempts in one request', () => {
     let result: TrackingSnapshot | undefined;
     service.load(context).subscribe(value => (result = value));
     flushContext();
@@ -68,26 +74,29 @@ describe('SubmissionTrackingService', () => {
         total_pages: 2,
       });
     }
-    http.expectOne(history('s1')).flush([
-      {
-        attempt_id: 'a1',
+    http.expectOne(attempts).flush([
+      attempt('a1', 's1', {
         attempt_number: 1,
         status: 'COMPLETED',
         score: 8,
         effective_score: 6.4,
         verdict: 'FAILED',
         late: true,
-      },
-      { attempt_id: 'a2', attempt_number: 2, status: 'STARTED', started_at: '2026-10-04T10:00:00' },
+      }),
+      attempt('a2', 's1', {
+        attempt_number: 2,
+        status: 'STARTED',
+        started_at: '2026-10-04T10:00:00',
+      }),
+      // A student whose enrollment was never validated stays out, as before.
+      attempt('a3', 's3', { attempt_number: 1, status: 'STARTED' }),
     ]);
-    http.expectOne(history('s2')).flush([]);
-    // No challenge-wide listing, per-attempt detail or request for a never-validated student.
+    // No per-student history and no per-attempt detail.
+    http.expectNone(request => request.url.startsWith(root + '/attempts'));
     http.expectNone(root + '/intentos');
-    http.expectNone(history('s3'));
     expect(result?.enrollments).toHaveLength(3);
     expect(result?.roster).toHaveLength(3);
     expect(result?.challenge.title).toBe('Real challenge');
-    expect(result?.failedStudentIds).toEqual([]);
     expect(result?.attempts).toEqual([
       expect.objectContaining({ attemptId: 'a2', studentId: 's1', courseId: 'cohort-1' }),
       expect.objectContaining({
@@ -109,17 +118,6 @@ describe('SubmissionTrackingService', () => {
     expect(result?.attempts).toEqual([]);
     expect(result?.rosterUnavailable).toBe(false);
   });
-  it('keeps the students that loaded and flags the one whose history failed', () => {
-    let result: TrackingSnapshot | undefined;
-    service.load(context).subscribe(value => (result = value));
-    flushContext();
-    flushPage('enrollments', [enrolled('s1'), enrolled('s2')]);
-    flushPage('students', []);
-    http.expectOne(history('s1')).flush([{ attempt_id: 'a1', status: 'STARTED' }]);
-    http.expectOne(history('s2')).flush({}, { status: 500, statusText: 'Server Error' });
-    expect(result?.attempts).toHaveLength(1);
-    expect(result?.failedStudentIds).toEqual(['s2']);
-  });
   it('degrades to unavailable names when only the roster fails', () => {
     let result: TrackingSnapshot | undefined;
     service.load(context).subscribe(value => (result = value));
@@ -131,14 +129,14 @@ describe('SubmissionTrackingService', () => {
     expect(result?.roster).toEqual([]);
     expect(result?.rosterUnavailable).toBe(true);
   });
-  it('fails the query when every history is rejected, keeping the HTTP status', () => {
+  it('fails the query when the attempts read is rejected, keeping the HTTP status', () => {
     const next = vi.fn();
     const error = vi.fn();
     service.load(context).subscribe({ next, error });
     flushContext();
     flushPage('enrollments', [enrolled('s1')]);
     flushPage('students', []);
-    http.expectOne(history('s1')).flush({}, { status: 403, statusText: 'Forbidden' });
+    http.expectOne(attempts).flush({}, { status: 403, statusText: 'Forbidden' });
     expect(next).not.toHaveBeenCalled();
     expect(error).toHaveBeenCalledWith(expect.objectContaining({ status: 403 }));
   });

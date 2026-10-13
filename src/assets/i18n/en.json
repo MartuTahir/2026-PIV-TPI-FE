@@ -626,7 +626,6 @@
     "errorTitle": "The operation could not be completed",
     "loadError": "We could not load the tracking data. Try again.",
     "partialTitle": "Incomplete tracking",
-    "partialAttempts": "We could not load the attempts of {{ count }} student(s). They are listed as \"Could not load\" and are not counted in any other state.",
     "partialRoster": "We could not load the cohort roster: names are unavailable.",
     "forbidden": "You do not have permission to access some tracking data. Check your cohort assignment.",
     "retry": "Try again",
@@ -683,8 +682,7 @@
       "expired": "Expired",
       "abandoned": "Abandoned",
       "failed": "Closed without result",
-      "unknown": "Unrecognized status",
-      "unavailable": "Could not load"
+      "unknown": "Unrecognized status"
     }
   },
   "challengeLibrary": {

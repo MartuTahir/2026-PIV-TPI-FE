@@ -2,20 +2,7 @@ import { HttpContext } from '@angular/common/http';
 import { inject, Injectable, ResourceRef } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 
-import {
-  EMPTY,
-  Observable,
-  catchError,
-  expand,
-  forkJoin,
-  from,
-  map,
-  mergeMap,
-  of,
-  reduce,
-  switchMap,
-  toArray,
-} from 'rxjs';
+import { EMPTY, Observable, catchError, expand, forkJoin, map, of, reduce, switchMap } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
@@ -37,8 +24,8 @@ interface CoursePage<T> {
   totalPages: number;
 }
 
-/** Motor attempt-history item: already scoped to one student and cohort, so it carries no ids. */
-type AttemptHistoryItem = Pick<TrackingAttempt, 'attemptId' | 'status'> &
+/** Item of Motor's professor view of a challenge in a course: it names the student of each attempt. */
+type CourseAttemptItem = Pick<TrackingAttempt, 'attemptId' | 'studentId' | 'status'> &
   Partial<
     Pick<
       TrackingAttempt,
@@ -80,8 +67,8 @@ export class SubmissionTrackingService {
       ).pipe(catchError(() => of(null))),
       students: this.allPages<EnrollmentResponse>(cohortPath + '/enrollments').pipe(
         switchMap(enrollments =>
-          this.histories(context, trackingStudentIds(enrollments, context.cohortId)).pipe(
-            map(histories => ({ enrollments, ...histories })),
+          this.attempts(context, trackingStudentIds(enrollments, context.cohortId)).pipe(
+            map(attempts => ({ enrollments, attempts })),
           ),
         ),
       ),
@@ -122,60 +109,47 @@ export class SubmissionTrackingService {
   }
 
   /**
-   * Motor filters by cohort and student on the server, so nothing from other cohorts is
-   * downloaded. One failing student is reported; only a total failure fails the query.
+   * Every attempt of the challenge in the cohort in one request, instead of one per student:
+   * Motor filters by cohort and challenge on the server and names the student of each attempt.
+   * Only students that may own attempts in the cohort are kept, as with the per-student reads.
    */
-  private histories(
-    context: TrackingContext,
-    studentIds: string[],
-  ): Observable<Pick<TrackingSnapshot, 'attempts' | 'failedStudentIds'>> {
-    const endpoint = this.challenges + '/' + encodeURIComponent(context.challengeId) + '/attempts';
-    return from(studentIds).pipe(
-      // Bounded concurrency; switching context cancels all pending HTTP requests.
-      mergeMap(
-        studentId =>
-          this.http
-            .get<AttemptHistoryItem[]>(endpoint, {
-              params: { courseId: context.cohortId, studentId },
-            })
-            .pipe(
-              map(items => ({ studentId, items, error: undefined })),
-              catchError((error: unknown) => of({ studentId, items: null, error })),
-            ),
-        4,
+  private attempts(context: TrackingContext, studentIds: string[]): Observable<TrackingAttempt[]> {
+    const endpoint =
+      '/engine-challenge/courses/' +
+      encodeURIComponent(context.cohortId) +
+      '/challenges/' +
+      encodeURIComponent(context.challengeId) +
+      '/attempts';
+    const students = new Set(studentIds);
+    if (!students.size) {
+      return of([]);
+    }
+    return this.http.get<CourseAttemptItem[]>(endpoint).pipe(
+      map(items =>
+        items
+          .filter(item => students.has(item.studentId))
+          .map(item => ({
+            attemptId: item.attemptId,
+            challengeId: context.challengeId,
+            courseId: context.cohortId,
+            studentId: item.studentId,
+            attemptNumber: item.attemptNumber ?? null,
+            status: item.status,
+            startedAt: item.startedAt ?? null,
+            submittedAt: item.submittedAt ?? null,
+            completedAt: item.completedAt ?? null,
+            score: item.score ?? null,
+            effectiveScore: item.effectiveScore ?? null,
+            verdict: item.verdict ?? null,
+            closureReason: item.closureReason ?? null,
+            late: item.late ?? false,
+          }))
+          .sort(
+            (a, b) =>
+              (b.startedAt ?? '').localeCompare(a.startedAt ?? '') ||
+              a.attemptId.localeCompare(b.attemptId),
+          ),
       ),
-      toArray(),
-      map(results => {
-        const failed = results.filter(result => result.items === null);
-        if (failed.length && failed.length === results.length) throw failed[0].error;
-        return {
-          failedStudentIds: failed.map(result => result.studentId),
-          attempts: results
-            .flatMap(result =>
-              (result.items ?? []).map(item => ({
-                attemptId: item.attemptId,
-                challengeId: context.challengeId,
-                courseId: context.cohortId,
-                studentId: result.studentId,
-                attemptNumber: item.attemptNumber ?? null,
-                status: item.status,
-                startedAt: item.startedAt ?? null,
-                submittedAt: item.submittedAt ?? null,
-                completedAt: item.completedAt ?? null,
-                score: item.score ?? null,
-                effectiveScore: item.effectiveScore ?? null,
-                verdict: item.verdict ?? null,
-                closureReason: item.closureReason ?? null,
-                late: item.late ?? false,
-              })),
-            )
-            .sort(
-              (a, b) =>
-                (b.startedAt ?? '').localeCompare(a.startedAt ?? '') ||
-                a.attemptId.localeCompare(b.attemptId),
-            ),
-        };
-      }),
     );
   }
 

@@ -626,7 +626,6 @@
     "errorTitle": "No se pudo completar la operación",
     "loadError": "No pudimos cargar los datos del seguimiento. Volvé a intentar.",
     "partialTitle": "Seguimiento incompleto",
-    "partialAttempts": "No pudimos cargar los intentos de {{ count }} alumno(s). Figuran como «No se pudo cargar» y no se cuentan en ningún otro estado.",
     "partialRoster": "No pudimos cargar la nómina de la cohorte: los nombres no están disponibles.",
     "forbidden": "No tenés permiso para consultar uno de los datos de este seguimiento. Verificá tu asignación a la cohorte.",
     "retry": "Reintentar",
@@ -683,8 +682,7 @@
       "expired": "Vencido",
       "abandoned": "Abandonado",
       "failed": "Cerrado sin resultado",
-      "unknown": "Estado no reconocido",
-      "unavailable": "No se pudo cargar"
+      "unknown": "Estado no reconocido"
     }
   },
   "challengeLibrary": {

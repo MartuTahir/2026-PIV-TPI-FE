@@ -74,7 +74,6 @@ const data: TrackingSnapshot = {
       completedAt: null,
     },
   ],
-  failedStudentIds: [],
   rosterUnavailable: false,
 };
 
@@ -336,14 +335,14 @@ describe('SubmissionTrackingPageComponent', () => {
     expect(page.stateAppearance(cancelled)).toBe('outline');
     expect(page.stateAppearance(notPassed)).toBe('soft');
   });
-  it('shows the rows that loaded with a warning when one history or the roster failed', () => {
-    response.set({ ...data, attempts: [], failedStudentIds: ['s1'], rosterUnavailable: true });
+  it('keeps the attempts with a warning when only the roster failed', () => {
+    response.set({ ...data, rosterUnavailable: true });
     const fixture = render();
     const element = fixture.nativeElement as HTMLElement;
     expect(element.textContent).toContain('Seguimiento incompleto');
-    expect(element.textContent).toContain('No se pudo cargar');
+    expect(element.textContent).toContain('No pudimos cargar la nómina de la cohorte');
     expect(element.querySelector('generic-table')).not.toBeNull();
-    expect(fixture.componentInstance.summary()).toMatchObject({ notStarted: 0, unavailable: 1 });
+    expect(fixture.componentInstance.rows().length).toBeGreaterThan(0);
   });
   it('routes each breadcrumb to its own page and never from the current one', () => {
     const page = render().componentInstance;
