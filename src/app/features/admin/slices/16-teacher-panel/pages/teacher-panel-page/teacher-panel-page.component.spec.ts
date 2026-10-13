@@ -28,6 +28,12 @@ const USERS_URL = '/api/users';
 /** users-service lookup of one account; the panel never reads the whole directory. */
 const PROFILE_URL = '/api/users/profile/';
 const MY_COURSES_URL = '/api/course/course-cohorts/me';
+/** One cohort of T02, read by its id to name the course on screen. */
+const COHORT_URL = '/api/course/course-cohorts/';
+
+/** True for the read of one cohort by its id, not for `/me`. */
+const isCohortRead = (url: string): boolean =>
+  url.startsWith(COHORT_URL) && !url.startsWith(MY_COURSES_URL);
 
 const cohort = (overrides: Partial<MyCohortSummary> = {}): MyCohortSummary => ({
   id: 'CURS-1',
@@ -122,6 +128,7 @@ describe('TeacherPanelPageComponent', () => {
     // leaves that request open, and only the panel requests must be accounted for. The same goes
     // for the lookups of a page nobody answered: the tests about them read `lookups` instead.
     answerMyCourses();
+    answerCohort();
     answerLookups();
     http.verify();
   });
@@ -141,6 +148,34 @@ describe('TeacherPanelPageComponent', () => {
   }
 
   /**
+   * Answers the read of the cohort on screen by its id, if it is still open: with that cohort by
+   * default, with the given body, or with an error when `body` is a status. settle() answers it
+   * with the default unless a test answered it first.
+   */
+  function answerCohort(body: object | number = {}): void {
+    http
+      .match(request => isCohortRead(request.url))
+      .forEach(request => {
+        if (typeof body === 'number') {
+          request.flush({ message: 'denied' }, { status: body, statusText: 'x' });
+          return;
+        }
+        const id = decodeURIComponent(request.request.url.slice(COHORT_URL.length));
+        request.flush({ ...cohort({ id }), courseBaseId: 'BASE-1', ...body });
+      });
+  }
+
+  /**
+   * The cohort is read by its id only once the list of the user's courses has answered without it,
+   * a macrotask later: waits for that turn and answers it, so whenStable() does not wait on it.
+   */
+  async function readCohortIfAsked(): Promise<void> {
+    await new Promise(resolve => setTimeout(resolve));
+    fixture.detectChanges();
+    answerCohort();
+  }
+
+  /**
    * Renders and answers what the page asks for meanwhile. The lookups of the students go out only
    * once the table is on screen, so they are answered here, round after round, until none is open.
    */
@@ -148,6 +183,7 @@ describe('TeacherPanelPageComponent', () => {
     do {
       fixture.detectChanges();
       answerMyCourses();
+      await readCohortIfAsked();
       await fixture.whenStable();
       fixture.detectChanges();
     } while (answerLookups(users) > 0);
@@ -767,6 +803,7 @@ describe('TeacherPanelPageComponent', () => {
       do {
         fixture.detectChanges();
         answerMyCourses();
+        await readCohortIfAsked();
         await fixture.whenStable();
         fixture.detectChanges();
         open = http.match(request => request.url.startsWith(PROFILE_URL));
@@ -1581,5 +1618,127 @@ describe('TeacherPanelPageComponent', () => {
 
     expect(navigate).toHaveBeenCalledTimes(1);
     expect(navigate).toHaveBeenCalledWith(['/admin/reports/teacher', 'CURS-9']);
+  });
+
+  describe('name of the course on screen', () => {
+    const heading = (): HTMLElement | null => element().querySelector('.course-heading');
+
+    it('should show an ADMIN the course by its name, status and dates instead of its id', async () => {
+      // GIVEN: an ADMIN, whom T02 lists no cohorts to, typed the UUID of the course
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
+      openCourse();
+
+      // WHEN: settle() answers the cohort read by its id
+      await answer(panel());
+
+      // THEN
+      expect(heading()?.querySelector('generic-title')?.textContent?.trim()).toBe(
+        'Programación IV',
+      );
+      expect(heading()?.textContent).toContain('En curso · 03/08/2026 – 27/11/2026');
+      expect(heading()?.querySelector('code')).toBeNull();
+    });
+
+    it('should read the cohort by its id as an optional request that raises no toast', async () => {
+      // GIVEN
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
+      openCourse();
+
+      // WHEN
+      const read = http.expectOne(request => isCohortRead(request.url));
+
+      // THEN
+      expect(read.request.url).toBe(`${COHORT_URL}CURS-1`);
+      expect(read.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      read.flush({ ...cohort(), courseBaseId: 'BASE-1' });
+      await answer(panel());
+    });
+
+    it('should not flash the id while the name is on its way', async () => {
+      // GIVEN
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
+      openCourse();
+      http.expectOne(PANEL_URL).flush(panel());
+      fixture.detectChanges();
+
+      // WHEN: the cohort has not answered yet
+      // THEN
+      expect(heading()).toBeNull();
+      await settle();
+      expect(heading()?.textContent).toContain('Programación IV');
+    });
+
+    for (const status of [403, 404, 500]) {
+      it(`should show the id, as code, and say the name could not be read on a ${status}`, async () => {
+        // GIVEN
+        TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
+        openCourse();
+        fixture.detectChanges();
+
+        // WHEN
+        answerCohort(status);
+        await answer(panel());
+
+        // THEN: the panel still works; the course is named by its id
+        expect(heading()?.querySelector('code')?.textContent).toBe('CURS-1');
+        expect(heading()?.textContent).toContain('No se pudo leer el nombre del curso.');
+        expect(element().textContent).toContain('Panel cargado. Mostrando 3 de 3 alumnos.');
+      });
+    }
+
+    it('should show the id when T02 sends the cohort without a name', async () => {
+      // GIVEN
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
+      openCourse();
+      fixture.detectChanges();
+
+      // WHEN
+      answerCohort({ courseBaseName: '' });
+      await answer(panel());
+
+      // THEN
+      expect(heading()?.querySelector('code')?.textContent).toBe('CURS-1');
+    });
+
+    it('should name the course from the list of a PROFESSOR, with no extra request', async () => {
+      // GIVEN: a PROFESSOR looking at one of their courses
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
+      openCourse();
+      answerMyCourses([cohort({ courseBaseName: 'Programación IV' })]);
+      fixture.detectChanges();
+
+      // WHEN
+      await answer(panel());
+
+      // THEN: the list already named it, so the cohort is not read by its id
+      http.expectNone(request => isCohortRead(request.url));
+      expect(heading()?.querySelector('generic-title')?.textContent?.trim()).toBe(
+        'Programación IV',
+      );
+    });
+
+    it('should read by its id a course that is not in the list of the PROFESSOR', async () => {
+      // GIVEN: the list does not have the course on screen
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
+      openCourse();
+      answerMyCourses([cohort({ id: 'OTHER', courseBaseName: 'Programación III' })]);
+      // The cohort is read a macrotask after the list answers without it.
+      await new Promise(resolve => setTimeout(resolve));
+      fixture.detectChanges();
+
+      // WHEN
+      const read = http.expectOne(request => isCohortRead(request.url));
+      read.flush({ ...cohort({ courseBaseName: 'Bases de Datos' }), courseBaseId: 'BASE-2' });
+      await answer(panel());
+
+      // THEN
+      expect(heading()?.querySelector('generic-title')?.textContent?.trim()).toBe('Bases de Datos');
+    });
+
+    it('should show no course name while there is no course', async () => {
+      await settle();
+
+      expect(heading()).toBeNull();
+    });
   });
 });

@@ -139,6 +139,64 @@ describe('TeacherPanelService', () => {
     expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
+  it('courseResource_withACourse_readsThatCohortOfT02', () => {
+    // GIVEN
+    const courseId = signal<string | undefined>('  CURS-2W2 ');
+
+    // WHEN
+    service.courseResource(courseId);
+
+    // THEN: trimmed, one cohort by its id
+    const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
+    expect(request.url).toBe('/course/course-cohorts/CURS-2W2');
+  });
+
+  it('courseResource_withACourse_marksTheRequestAsOptionalSoAFailureRaisesNoToast', () => {
+    // GIVEN: without the name the page shows the identifier
+    const courseId = signal<string | undefined>('CURS-2W2');
+
+    // WHEN
+    service.courseResource(courseId);
+
+    // THEN
+    const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
+    expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('courseResource_courseWithReservedCharacters_encodesThePath', () => {
+    // GIVEN: an id typed by hand must not be able to change the path
+    const courseId = signal<string | undefined>('a/b?c');
+
+    // WHEN
+    service.courseResource(courseId);
+
+    // THEN
+    const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
+    expect(request.url).toBe('/course/course-cohorts/a%2Fb%3Fc');
+  });
+
+  it('courseResource_withoutCourse_requestsNothing', () => {
+    // GIVEN: no course, or the user's list already names it
+    const courseId = signal<string | undefined>(undefined);
+
+    // WHEN
+    service.courseResource(courseId);
+
+    // THEN
+    expect(httpService.capturedRequestFns[0]()).toBeUndefined();
+  });
+
+  it('courseResource_blankCourse_requestsNothing', () => {
+    // GIVEN
+    const courseId = signal<string | undefined>('   ');
+
+    // WHEN
+    service.courseResource(courseId);
+
+    // THEN
+    expect(httpService.capturedRequestFns[0]()).toBeUndefined();
+  });
+
   it('myCoursesResource_admin_requestsNothing', () => {
     // GIVEN: an ADMIN, whom T02 answers with a 403 that would end up as a toast
     canListOwnCohorts.set(false);

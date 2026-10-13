@@ -14,6 +14,10 @@ import {
   RISK_NOT_COMPUTED_WORDS,
   UNKNOWN_STUDENT_NAME,
   COHORT_STATUS_LABELS,
+  COURSE_NAME_UNAVAILABLE,
+  cohortName,
+  cohortStatusAndDates,
+  toCourseHeading,
   activityText,
   countedText,
   describePanelFailure,
@@ -1041,5 +1045,105 @@ describe('toCourseOptions', () => {
       DRAFT: 'Sin empezar',
       ARCHIVED: 'Finalizado',
     });
+  });
+});
+
+describe('course on screen', () => {
+  // The app keeps Angular's default LOCALE_ID; the page passes whatever it is.
+  const LOCALE = 'en-US';
+
+  const cohort = (overrides: Partial<MyCohortSummary> = {}): MyCohortSummary => ({
+    id: 'C-1',
+    courseBaseName: 'Programación IV',
+    status: 'ACTIVE',
+    startDate: '2026-08-03',
+    endDate: '2026-11-27',
+    ...overrides,
+  });
+
+  it('cohortName_withCourseBaseName_isThatName', () => {
+    // GIVEN
+    const source = cohort({ courseBaseName: '  Programación IV ' });
+
+    // WHEN
+    const name = cohortName(source);
+
+    // THEN
+    expect(name).toBe('Programación IV');
+  });
+
+  it('cohortName_withoutCourseBaseName_fallsBackToTheDisplayNameOfTheSettings', () => {
+    // GIVEN: T02 sometimes leaves the course base name empty, as CoursesService already handles
+    const source = { ...cohort({ courseBaseName: '' }), settings: { displayName: 'Prog IV 2W2' } };
+
+    // WHEN
+    const name = cohortName(source);
+
+    // THEN
+    expect(name).toBe('Prog IV 2W2');
+  });
+
+  it('cohortName_withNoNameAtAll_isEmpty', () => {
+    // GIVEN: no course base name and a display name that is not text
+    const source = { ...cohort({ courseBaseName: '' }), settings: { displayName: 42 } };
+
+    // WHEN
+    const name = cohortName(source);
+
+    // THEN
+    expect(name).toBe('');
+  });
+
+  it('cohortStatusAndDates_aCohort_isItsStatusInWordsAndItsDates', () => {
+    // GIVEN
+    const source = cohort({ status: 'ARCHIVED' });
+
+    // WHEN
+    const text = cohortStatusAndDates(source, LOCALE);
+
+    // THEN
+    expect(text).toBe('Finalizado · 03/08/2026 – 27/11/2026');
+  });
+
+  it('toCourseHeading_aNamedCohort_showsTheNameAndItsStatusAndDates', () => {
+    // GIVEN
+    const source = cohort();
+
+    // WHEN
+    const heading = toCourseHeading('C-1', source, LOCALE);
+
+    // THEN
+    expect(heading).toEqual({
+      name: 'Programación IV',
+      detail: 'En curso · 03/08/2026 – 27/11/2026',
+      hasName: true,
+    });
+  });
+
+  it('toCourseHeading_cohortNotRead_fallsBackToTheIdAndSaysWhy', () => {
+    // GIVEN: T02 did not answer, or answered with an error
+    const source = undefined;
+
+    // WHEN
+    const heading = toCourseHeading('6f1c0e2a-uuid', source, LOCALE);
+
+    // THEN
+    expect(heading).toEqual({
+      name: '6f1c0e2a-uuid',
+      detail: COURSE_NAME_UNAVAILABLE,
+      hasName: false,
+    });
+  });
+
+  it('toCourseHeading_cohortWithoutName_fallsBackToTheId', () => {
+    // GIVEN
+    const source = cohort({ courseBaseName: '' });
+
+    // WHEN
+    const heading = toCourseHeading('C-1', source, LOCALE);
+
+    // THEN
+    expect(heading.name).toBe('C-1');
+    expect(heading.hasName).toBe(false);
   });
 });
