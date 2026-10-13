@@ -206,9 +206,6 @@
             {{ 'profile.activity.title' | t }}
           </generic-title>
         </div>
-        <generic-button variant="ghost" size="md" (click)="historyRequested.emit()">
-          {{ 'profile.activity.viewHistory' | t }}
-        </generic-button>
       </header>
       <dl class="details-grid">
         @if (act.last; as last) {

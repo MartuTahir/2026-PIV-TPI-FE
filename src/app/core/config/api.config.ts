@@ -63,8 +63,6 @@ export const API = {
   onboarding: `${API_BASE}/api/users/me/onboarding`,
   // Own extended profile (country, city, time zone, bio, e-mail visibility, access times).
   profileDetails: `${API_BASE}/api/users/me/profile-details`,
-  // Own successful logins, newest first. Paged: `page` (zero-based) and `size`.
-  accessHistory: `${API_BASE}/api/users/me/access-history`,
   avatarUploadUrl: `${API_BASE}/api/users/me/avatar/upload-url`,
   avatar: `${API_BASE}/api/users/me/avatar`,
   profile: (id: string) => `${API_BASE}/api/users/profile/${id}`,

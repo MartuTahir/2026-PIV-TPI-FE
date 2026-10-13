@@ -115,7 +115,6 @@
               [errorMessage]="detailsError()"
               (editRequested)="startEditingDetails()"
               (cancelled)="cancelEditingDetails()"
-              (historyRequested)="requestHistory()"
               (saved)="saveDetails($event)"
             />
           }
@@ -254,8 +253,6 @@
               </section>
             </generic-card>
           </div>
-
-          <app-access-history-panel #historyPanel [(open)]="historyPanelOpen" />
 
           <div class="security-row">
             <generic-card>

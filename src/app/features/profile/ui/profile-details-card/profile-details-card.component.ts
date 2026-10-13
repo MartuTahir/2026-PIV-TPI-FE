@@ -132,7 +132,6 @@ export class ProfileDetailsCardComponent {
   readonly errorMessage = input<string | null>(null);
 
   readonly editRequested = output<void>();
-  readonly historyRequested = output<void>();
   readonly cancelled = output<void>();
   readonly saved = output<UpdateProfileDetailsRequest>();
 
