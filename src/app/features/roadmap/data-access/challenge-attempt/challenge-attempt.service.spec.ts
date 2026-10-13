@@ -89,6 +89,23 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     expect(toastInfo).not.toHaveBeenCalled();
   });
 
+  it('sends no way back to a unit when the command does not name one', () => {
+    service.open({ ...command, sectionId: undefined });
+
+    httpTesting.expectOne(gateUrl).flush({
+      data: { eligible: true, reason: null, challenge_id: 'chal-1', attempt_type: 'NORMAL' },
+      success: true,
+      timestamp: '2026-10-11T00:00:00Z',
+    });
+    httpTesting
+      .expectOne('/api/engine-challenge/challenges/chal-1/intentos')
+      .flush({ attempt_id: 'att-3', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
+
+    expect(navigate).toHaveBeenCalledWith(['/challenges/practical/attempts', 'att-3'], {
+      queryParams: { desafioId: 'chal-1', alumnoId: 'stu-1' },
+    });
+  });
+
   it('shows the gate reason and never creates an attempt when the node is blocked', () => {
     service.open(command);
 

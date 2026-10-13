@@ -89,8 +89,11 @@ export class AvatarModularService {
     { hMesh?: THREE.SkinnedMesh; vMesh?: THREE.SkinnedMesh; bMesh?: THREE.SkinnedMesh }
   >();
 
-  /** Config loaded from the backend for the active course; null falls back to localStorage. */
-  private readonly remote = signal<AvatarModularConfig | null>(null);
+  /**
+   * Config loaded from the backend for the active course: `null` when the course has no avatar yet,
+   * `undefined` when there is no answer (no course, or the backend failed) and localStorage applies.
+   */
+  private readonly remote = signal<AvatarModularConfig | null | undefined>(undefined);
   /** Course the avatar is currently bound to, when a course is open. */
   private courseId: string | null = null;
   /** Pending debounced backend write. */
@@ -98,7 +101,9 @@ export class AvatarModularService {
 
   /** Config saved by the avatar editor; `null` if the student has not created their character yet. */
   read(): AvatarModularConfig | null {
-    return this.remote() ?? readConfigModular();
+    // A course without avatar stays empty: the global key may hold another course's character.
+    const remote = this.remote();
+    return remote === undefined ? readConfigModular() : remote;
   }
 
   /** Persists the panel's config (`modular_character_config`) and, with a course, the backend (#203). */
@@ -122,20 +127,20 @@ export class AvatarModularService {
    */
   async useCourse(courseId: string | null): Promise<void> {
     this.courseId = courseId;
-    if (!courseId) {
-      this.remote.set(null);
-      return;
-    }
+    this.remote.set(undefined);
+    if (!courseId) return;
     try {
       const response = await firstValueFrom(
         this.http.get<ApiResponse<{ avatar: AvatarSavedModular | null }>>(
           `/roadmap/courses/${courseId}/students/me/avatar`,
         ),
       );
+      // A slower answer for a course the student already left must not replace the current one.
+      if (this.courseId !== courseId) return;
       const saved = response.data?.avatar;
       this.remote.set(saved ? sanitizeConfigModular(saved) : null);
     } catch {
-      this.remote.set(null);
+      if (this.courseId === courseId) this.remote.set(undefined);
     }
   }
 

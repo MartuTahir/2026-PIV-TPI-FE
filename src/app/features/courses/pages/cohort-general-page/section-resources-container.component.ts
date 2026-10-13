@@ -3,9 +3,11 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 
@@ -113,6 +115,15 @@ export class SectionResourcesContainerComponent {
   readonly opening = this.attempts.opening;
   /** Roadmap unit store, provided on the courses route; absent on pages that only read resources. */
   private readonly store = inject(RoadmapStore, { optional: true });
+
+  constructor() {
+    // Read-only viewers have no course status widget opening the store: open it here so the
+    // student sees the unit's challenges too. A no-op when the page already opened this course.
+    effect(() => {
+      const id = this.courseCohortId();
+      untracked(() => this.store?.ensureOpen(id));
+    });
+  }
 
   /** Roadmap unit the section maps to, matched by name (same rule as the editor's node list). */
   private readonly unit = computed(() => this.store?.unitOfCourseSection(this.sectionTitle()));

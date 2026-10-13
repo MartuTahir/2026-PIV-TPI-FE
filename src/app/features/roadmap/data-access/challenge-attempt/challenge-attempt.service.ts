@@ -133,7 +133,9 @@ export class ChallengeAttemptService {
     attempt: StartAttemptResponse,
     studentId: string,
   ): Promise<boolean> {
-    const back = { courseId: command.courseId, sectionId: command.sectionId ?? '' };
+    const back = command.sectionId
+      ? { courseId: command.courseId, sectionId: command.sectionId }
+      : {};
     return command.nodeType === 'theoretical-challenge'
       ? this.router.navigate(['/challenges/theoretical/attempts', attempt.attemptId], {
           queryParams: back,

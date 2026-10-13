@@ -282,6 +282,15 @@ export class RoadmapStore {
   }
 
   /**
+   * Opens the course only if it is not the one already open: lets several widgets of one page ask
+   * for the same course without each one clearing and refetching the roadmap.
+   */
+  ensureOpen(courseCohortId: string): void {
+    if (this._hasOpened() && this._courseCohortId() === courseCohortId) return;
+    this.open(courseCohortId);
+  }
+
+  /**
    * Brings the units of the open course in line with the sections of Courses (HU-37, T-37.2).
    * The answer is the roadmap already reconciled, so it replaces the open one without a second
    * read. A failure is not a toast: the editor shows it above the units, with a retry.
