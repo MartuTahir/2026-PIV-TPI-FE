@@ -1,6 +1,7 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { Component, input, model, output, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -133,6 +134,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       imports: [AttemptLaunchPageComponent],
       providers: [
         provideSpanishI18n(),
+        provideRouter([]),
         {
           provide: AssessmentPairingService,
           useValue: {
