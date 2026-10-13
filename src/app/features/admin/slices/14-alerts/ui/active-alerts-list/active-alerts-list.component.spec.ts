@@ -76,4 +76,53 @@ describe('ActiveAlertsListComponent', () => {
 
     expect(resolvedAlert).toEqual(mockAlerts[0]);
   });
+
+  it('renders technical backend breach details as user-friendly Spanish text', () => {
+    const backendAlert: Alert = {
+      id: 'al-backend',
+      thresholdId: 'th-1',
+      indicator: 'FAILURE_RATE',
+      courseId: null,
+      currentValue: 55,
+      status: 'ACTIVE',
+      triggeredAt: '2026-10-13T12:00:00Z',
+      resolvedAt: null,
+      details:
+        'Indicator FAILURE_RATE breached threshold: current value=55 (boundaries: min=null, max=50)',
+    };
+
+    fixture.componentRef.setInput('alerts', [backendAlert]);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const detailsEl = root.querySelector('.alert-details');
+
+    expect(detailsEl?.textContent).toContain(
+      'El valor registrado (55 %) superó el límite máximo tolerado de 50 %.',
+    );
+    expect(detailsEl?.textContent).not.toContain('breached threshold');
+    expect(detailsEl?.textContent).not.toContain('boundaries');
+  });
+
+  it('renders manually resolved alerts with friendly Spanish text', () => {
+    const resolvedAlert: Alert = {
+      id: 'al-res',
+      thresholdId: 'th-1',
+      indicator: 'INACTIVITY_DAYS',
+      courseId: null,
+      currentValue: 25,
+      status: 'RESOLVED',
+      triggeredAt: '2026-10-10T12:00:00Z',
+      resolvedAt: '2026-10-11T12:00:00Z',
+      details: 'Alert resolved manually by administrator',
+    };
+
+    fixture.componentRef.setInput('alerts', [resolvedAlert]);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const detailsEl = root.querySelector('.alert-details');
+
+    expect(detailsEl?.textContent).toContain('Alerta resuelta manualmente por el administrador.');
+  });
 });

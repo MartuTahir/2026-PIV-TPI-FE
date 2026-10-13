@@ -124,3 +124,10 @@
   color: var(--tpi-text-secondary);
   border-bottom: 1px solid var(--tpi-border);
 }
+
+.pager {
+  display: flex;
+  justify-content: center;
+  padding: 0.75rem 1.5rem;
+  border-block-start: 1px solid var(--border-subtle);
+}

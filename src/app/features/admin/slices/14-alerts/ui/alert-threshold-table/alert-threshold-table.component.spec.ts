@@ -57,6 +57,17 @@ describe('AlertThresholdTableComponent', () => {
     expect(rows.length).toBe(2);
   });
 
+  it('renders user-friendly indicator name and does not render raw enum codes', () => {
+    fixture.componentRef.setInput('thresholds', mockThresholds);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const indicatorCell = root.querySelector('tbody tr td');
+    expect(indicatorCell?.textContent).toContain('Tasa de reprobación');
+    expect(indicatorCell?.textContent).not.toContain('FAILURE_RATE');
+    expect(root.querySelector('.indicator-code')).toBeNull();
+  });
+
   /** Opens the three-dots menu of the first row and picks an item by its label. */
   function pickRowAction(label: string): void {
     const root = fixture.nativeElement as HTMLElement;

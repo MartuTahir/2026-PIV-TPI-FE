@@ -820,22 +820,17 @@
   },
   "challengeSettings": {
     "window": {
-      "title": "Window and time",
-      "opensAt": "Attempts open at",
-      "closesAt": "Attempts close at",
+      "title": "Time and submissions",
       "timeLimitMinutes": "Time limit (minutes)",
       "onTimeLimit": "When the time limit is reached",
       "cooldownMinutes": "Wait between attempts (minutes)",
       "latePolicy": "Late submissions",
       "latePenaltyPercent": "Late penalty (%)",
-      "orderError": "Opening must be before closing.",
       "latePenaltyRequired": "Set the penalty for this policy."
     },
     "validation": {
       "range": "Enter a value between {{ min }} and {{ max }}.",
-      "xpMultiplier": "Enter a value between 0 and {{ maximum }}, with up to {{ decimals }} decimals.",
-      "effectsInvalid": "The effect \"{{ value }}\" is not valid.",
-      "effectsTooMany": "Up to {{ maximum }} effects are allowed."
+      "xpMultiplier": "Enter a value between 0 and {{ maximum }}, with up to {{ decimals }} decimals."
     },
     "grading": {
       "title": "Grading",
@@ -857,18 +852,20 @@
       "title": "Items",
       "itemsAllowed": "Allow items",
       "allowedItemEffects": "Allowed effects",
-      "effectsHint": "Comma separated; empty allows every effect.",
-      "maxItemsPerAttempt": "Max items per attempt"
+      "effectsHint": "If none is checked, every effect is allowed.",
+      "maxItemsPerAttempt": "Max items per attempt",
+      "effects": {
+        "SHIELD": "Shield: a failed attempt keeps the life",
+        "BOOST_XP": "More experience (×1.5)",
+        "BOOST_COINS": "More coins (×2)"
+      }
     },
     "lives": {
-      "title": "Lives and variants",
-      "lifeAtStakePolicy": "Life at stake on normal attempts",
-      "recoveryAllowed": "Can serve as a recovery challenge",
+      "title": "Variants",
       "llmAllowed": "Admits an LLM variant"
     },
     "visibility": {
       "title": "Visibility",
-      "visibleBeforeOpen": "Visible before opening",
       "resultsVisibility": "When score and verdict are shown"
     },
     "options": {
@@ -896,11 +893,6 @@
         "BEST": "Best attempt",
         "LAST": "Last attempt",
         "FIRST_PASSED": "First passed"
-      },
-      "lifeAtStakePolicy": {
-        "NEVER": "Never",
-        "LAST_ATTEMPT": "Last attempt",
-        "EVERY_ATTEMPT": "Every attempt"
       },
       "resultsVisibility": {
         "ON_CORRECTION": "On correction",
@@ -3989,7 +3981,15 @@
       "periods": {
         "1": "Last month",
         "3": "Last 3 months",
-        "12": "Last year"
+        "12": "Last year",
+        "custom": "Custom"
+      },
+      "rangeFrom": "From",
+      "rangeTo": "To",
+      "range": {
+        "incomplete": "Pick both dates to see the movements of the range.",
+        "invalid": "The \"from\" date must be on or before the \"to\" date.",
+        "future": "The \"to\" date cannot be after today."
       },
       "inPeriod": "In this period:",
       "coinsUnit": "coins",
@@ -4001,6 +4001,13 @@
       "emptyDescription": "There are no movements with these filters in the chosen period.",
       "today": "Today",
       "yesterday": "Yesterday",
+      "pagination": {
+        "noun": "movements",
+        "nav": "Pagination of",
+        "previous": "Previous page",
+        "next": "Next page",
+        "page": "Page"
+      },
       "units": {
         "coinOne": "coin",
         "coinOther": "coins",

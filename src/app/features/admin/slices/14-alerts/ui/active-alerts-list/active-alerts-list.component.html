@@ -36,7 +36,7 @@
           </div>
 
           @if (alert.details) {
-            <p class="alert-details">{{ alert.details }}</p>
+            <p class="alert-details">{{ getAlertDescription(alert) }}</p>
           }
 
           <div class="timestamps-row">
