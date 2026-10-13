@@ -1,11 +1,6 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, viewChild } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import {
   GenericBadge,
@@ -30,26 +25,17 @@ import { ConsumptionStateComponent } from '../../ui/consumption-state/consumptio
 import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/estimated-amounts-note.component';
 import { ProviderFundsDrawerComponent } from '../../ui/provider-funds-drawer/provider-funds-drawer.component';
 
-/** Local storage key used to persist view preference per list-views design guidelines. */
-export const CONSUMPTION_PROVIDERS_VIEW_STORAGE_KEY = 'tpi.view.admin.consumption-providers';
-
-/** Safely reads the user view preference from localStorage. */
-export function readConsumptionProvidersViewPreference(): ViewMode {
-  try {
-    const val = localStorage.getItem(CONSUMPTION_PROVIDERS_VIEW_STORAGE_KEY);
-    return val === 'cards' || val === 'list' ? val : 'list';
-  } catch {
-    return 'list';
-  }
-}
-
-/** Safely persists the user view preference to localStorage. */
-export function writeConsumptionProvidersViewPreference(mode: ViewMode): void {
-  try {
-    localStorage.setItem(CONSUMPTION_PROVIDERS_VIEW_STORAGE_KEY, mode);
-  } catch {
-    // Ignore restricted storage environments
-  }
+/** A provider as the table and the cards show it: every amount already formatted once. */
+export interface ProviderView {
+  providerKey: string;
+  displayName: string;
+  funded: string;
+  consumed: string;
+  remaining: string;
+  consumedPct: string;
+  liveStatus: ProviderConsumption['liveStatus'];
+  /** Date and time of the last funds update, or null when it was never set. */
+  lastUpdate: string | null;
 }
 
 /**
@@ -58,7 +44,8 @@ export function writeConsumptionProvidersViewPreference(mode: ViewMode): void {
  *
  * Displays AI providers with their current funded balance, consumed cost, remaining funds,
  * and live credit state. Allows administrators to update funded balance via a side drawer
- * with idempotent mutations.
+ * with idempotent mutations. The view (`view=cards`) and the filter (`include_non_ai`) live in
+ * the URL, as in the other screens of the slice.
  */
 @Component({
   selector: 'app-consumption-providers-page',
@@ -150,7 +137,7 @@ export function writeConsumptionProvidersViewPreference(mode: ViewMode): void {
 
               <ng-template genericTableCell="lastUpdate" let-row>
                 @if (row['lastUpdate']; as update) {
-                  <span class="update-date">{{ formatDate(update) }}</span>
+                  <span class="update-date">{{ update }}</span>
                 } @else {
                   <span class="muted">—</span>
                 }
@@ -173,7 +160,7 @@ export function writeConsumptionProvidersViewPreference(mode: ViewMode): void {
           </div>
         } @else {
           <div class="cards-grid" role="list">
-            @for (item of items(); track item.providerKey) {
+            @for (item of cards(); track item.providerKey) {
               <generic-card role="listitem" class="provider-card">
                 <div class="card-header">
                   <div>
@@ -196,40 +183,32 @@ export function writeConsumptionProvidersViewPreference(mode: ViewMode): void {
                     <span class="metric-label">
                       {{ 'admin.aiConsumption.providers.cards.funded' | t }}
                     </span>
-                    <span class="metric-value">{{ formatAmount(item.fundedUsd) }}</span>
+                    <span class="metric-value">{{ item.funded }}</span>
                   </div>
                   <div class="metric">
                     <span class="metric-label">
                       {{ 'admin.aiConsumption.providers.cards.consumed' | t }}
                     </span>
-                    <span class="metric-value">{{ formatAmount(item.consumedUsd) }}</span>
+                    <span class="metric-value">{{ item.consumed }}</span>
                   </div>
                   <div class="metric">
                     <span class="metric-label">
                       {{ 'admin.aiConsumption.providers.cards.remaining' | t }}
                     </span>
-                    <span class="metric-value remaining">
-                      {{ formatAmount(item.remainingUsd) }}
-                    </span>
+                    <span class="metric-value remaining">{{ item.remaining }}</span>
                   </div>
                   <div class="metric">
                     <span class="metric-label">
                       {{ 'admin.aiConsumption.providers.cards.consumedPct' | t }}
                     </span>
-                    <span class="metric-value">
-                      {{ formatPercentValue(item.consumedUsd, item.fundedUsd) }}
-                    </span>
+                    <span class="metric-value">{{ item.consumedPct }}</span>
                   </div>
                 </div>
 
                 <div class="card-footer">
                   <span class="update-info">
-                    @if (item.lastFundsUpdate; as update) {
-                      {{ 'admin.aiConsumption.providers.cards.lastUpdate' | t }}:
-                      {{ formatDate(update.at) }}
-                    } @else {
-                      {{ 'admin.aiConsumption.providers.cards.lastUpdate' | t }}: —
-                    }
+                    {{ 'admin.aiConsumption.providers.cards.lastUpdate' | t }}:
+                    {{ item.lastUpdate ?? '—' }}
                   </span>
                   <generic-button
                     variant="secondary"
@@ -238,7 +217,7 @@ export function writeConsumptionProvidersViewPreference(mode: ViewMode): void {
                       'admin.aiConsumption.providers.actions.setFundsAria'
                         | t: { provider: item.displayName }
                     "
-                    (click)="openFundsDrawer(item)"
+                    (click)="openFundsDrawerByKey(item.providerKey)"
                   >
                     {{ 'admin.aiConsumption.providers.actions.setFunds' | t }}
                   </generic-button>
@@ -275,12 +254,12 @@ export function writeConsumptionProvidersViewPreference(mode: ViewMode): void {
       font-size: 1.5rem;
       font-weight: 700;
       margin: 0 0 0.25rem 0;
-      color: var(--tpi-text, #f8fafc);
+      color: var(--tpi-text);
     }
 
     .page-subtitle {
       font-size: 0.875rem;
-      color: var(--tpi-text-secondary, #94a3b8);
+      color: var(--tpi-text-secondary);
       margin: 0;
     }
 
@@ -294,8 +273,8 @@ export function writeConsumptionProvidersViewPreference(mode: ViewMode): void {
       display: flex;
       align-items: center;
       padding: 0.75rem 1rem;
-      background: var(--tpi-surface, #1e1f21);
-      border: 1px solid var(--tpi-border, #282f3d);
+      background: var(--tpi-surface);
+      border: 1px solid var(--tpi-border);
       border-radius: 6px;
     }
 
@@ -311,22 +290,22 @@ export function writeConsumptionProvidersViewPreference(mode: ViewMode): void {
 
     .provider-name {
       font-weight: 600;
-      color: var(--tpi-text, #f8fafc);
+      color: var(--tpi-text);
     }
 
     .provider-key {
       font-size: 0.75rem;
-      color: var(--tpi-text-secondary, #94a3b8);
+      color: var(--tpi-text-secondary);
       font-family: monospace;
     }
 
     .update-date {
       font-size: 0.8125rem;
-      color: var(--tpi-text-secondary, #94a3b8);
+      color: var(--tpi-text-secondary);
     }
 
     .muted {
-      color: var(--tpi-text-secondary, #94a3b8);
+      color: var(--tpi-text-secondary);
     }
 
     .cards-grid {
@@ -354,7 +333,7 @@ export function writeConsumptionProvidersViewPreference(mode: ViewMode): void {
       font-size: 1.125rem;
       font-weight: 600;
       margin: 0;
-      color: var(--tpi-text, #f8fafc);
+      color: var(--tpi-text);
     }
 
     .card-metrics {
@@ -373,17 +352,17 @@ export function writeConsumptionProvidersViewPreference(mode: ViewMode): void {
       font-size: 0.75rem;
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      color: var(--tpi-text-secondary, #94a3b8);
+      color: var(--tpi-text-secondary);
     }
 
     .metric-value {
       font-size: 0.9375rem;
       font-weight: 600;
-      color: var(--tpi-text, #f8fafc);
+      color: var(--tpi-text);
     }
 
     .metric-value.remaining {
-      color: var(--tpi-primary, #60a5fa);
+      color: var(--tpi-primary);
     }
 
     .card-footer {
@@ -393,12 +372,12 @@ export function writeConsumptionProvidersViewPreference(mode: ViewMode): void {
       gap: 0.5rem;
       margin-top: auto;
       padding-top: 0.75rem;
-      border-top: 1px solid var(--tpi-border, #282f3d);
+      border-top: 1px solid var(--tpi-border);
     }
 
     .update-info {
       font-size: 0.75rem;
-      color: var(--tpi-text-secondary, #94a3b8);
+      color: var(--tpi-text-secondary);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -406,11 +385,19 @@ export function writeConsumptionProvidersViewPreference(mode: ViewMode): void {
 export class ConsumptionProvidersPageComponent {
   private readonly service = inject(AiConsumptionService);
   private readonly i18n = inject(I18nPort);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   readonly fundsDrawer = viewChild<ProviderFundsDrawerComponent>('fundsDrawer');
 
-  readonly includeNonAi = signal<boolean>(false);
-  readonly viewMode = signal<ViewMode>(readConsumptionProvidersViewPreference());
+  private readonly queryParamMap = toSignal(this.route.queryParamMap, { requireSync: true });
+
+  /** Whether courses without AI are counted (`include_non_ai=true` in the URL). */
+  readonly includeNonAi = computed(() => this.queryParamMap().get('include_non_ai') === 'true');
+  /** Table by default; `view=cards` in the URL shows the cards. */
+  readonly viewMode = computed<ViewMode>(() =>
+    this.queryParamMap().get('view') === 'cards' ? 'cards' : 'list',
+  );
 
   readonly query = this.service.providersResource(this.includeNonAi);
 
@@ -474,32 +461,31 @@ export class ConsumptionProvidersPageComponent {
     ];
   });
 
-  readonly rows = computed<GenericTableRow[]>(() => {
+  /** Every provider formatted once for the active locale; the table and the cards both read it. */
+  readonly cards = computed<ProviderView[]>(() => {
     const locale = this.i18n.locale();
-    return this.items().map(item => {
-      const pct = percentOf(item.consumedUsd, item.fundedUsd);
-      return {
-        id: item.providerKey,
-        provider: item.displayName,
-        providerKey: item.providerKey,
-        displayName: item.displayName,
-        funded: formatUsd(item.fundedUsd, locale),
-        consumed: formatUsd(item.consumedUsd, locale),
-        remaining: formatUsd(item.remainingUsd, locale),
-        consumedPct: formatPercent(pct, locale),
-        liveStatus: item.liveStatus,
-        lastUpdate: item.lastFundsUpdate ? item.lastFundsUpdate.at : null,
-      };
-    });
+    return this.items().map(item => ({
+      providerKey: item.providerKey,
+      displayName: item.displayName,
+      funded: formatUsd(item.fundedUsd, locale),
+      consumed: formatUsd(item.consumedUsd, locale),
+      remaining: formatUsd(item.remainingUsd, locale),
+      consumedPct: formatPercent(percentOf(item.consumedUsd, item.fundedUsd), locale),
+      liveStatus: item.liveStatus,
+      lastUpdate: item.lastFundsUpdate ? formatDateTime(item.lastFundsUpdate.at, locale) : null,
+    }));
   });
 
+  readonly rows = computed<GenericTableRow[]>(() =>
+    this.cards().map(card => ({ ...card, id: card.providerKey, provider: card.displayName })),
+  );
+
   onViewModeChange(mode: ViewMode): void {
-    this.viewMode.set(mode);
-    writeConsumptionProvidersViewPreference(mode);
+    this.navigate({ view: mode === 'cards' ? 'cards' : null });
   }
 
   onIncludeNonAiChange(checked: boolean): void {
-    this.includeNonAi.set(checked);
+    this.navigate({ include_non_ai: checked ? 'true' : null });
   }
 
   openFundsDrawer(provider: ProviderConsumption): void {
@@ -517,25 +503,31 @@ export class ConsumptionProvidersPageComponent {
     this.query.reload();
   }
 
-  protected formatAmount(amount: string): string {
-    return formatUsd(amount, this.i18n.locale());
+  /** Keeps the view and the filter in the URL, without a new history entry per click. */
+  private navigate(queryParams: Record<string, string | null>): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams,
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
+}
 
-  protected formatPercentValue(consumed: string, funded: string): string {
-    const pct = percentOf(consumed, funded);
-    return formatPercent(pct, this.i18n.locale());
+/**
+ * Date and time of a funds update in the given locale (the update is a moment, not a day), or the
+ * value as it came when it is not a date.
+ */
+export function formatDateTime(isoString: string, locale: string): string {
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) {
+    return isoString;
   }
-
-  protected formatDate(isoString: string): string {
-    try {
-      const date = new Date(isoString);
-      return date.toLocaleDateString(this.i18n.locale(), {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-      });
-    } catch {
-      return isoString;
-    }
-  }
+  return date.toLocaleString(locale, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
 }

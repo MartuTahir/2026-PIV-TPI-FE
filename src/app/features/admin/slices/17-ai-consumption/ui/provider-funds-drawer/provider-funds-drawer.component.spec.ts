@@ -4,6 +4,7 @@ import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { ProviderConsumption, ProviderFundsRequest } from '../../data-access/ai-consumption.models';
 import { AiConsumptionService } from '../../data-access/ai-consumption.service';
@@ -173,9 +174,50 @@ describe('ProviderFundsDrawerComponent', () => {
 
     component.submit();
 
-    expect(component.amountError()).toContain('diferente');
+    expect(component.amountError()).toBe(
+      TestBed.inject(I18nPort).t('admin.aiConsumption.drawer.errors.amountUnchanged'),
+    );
     expect(aiServiceMock.updateProviderFunds).not.toHaveBeenCalled();
     expect(component.isAmountUnchanged()).toBe(true);
+  });
+
+  it('submit_sameTotalWrittenWithoutDecimals_isStillUnchanged', () => {
+    // GIVEN the current total is "500.0000" and the admin types it as "500"
+    component.openFor(mockProvider);
+    component.amount.set('500');
+    component.reason.set('Some reason');
+
+    // WHEN
+    component.submit();
+
+    // THEN no request: it is the same money
+    expect(component.isAmountUnchanged()).toBe(true);
+    expect(component.amountError()).toBe(
+      TestBed.inject(I18nPort).t('admin.aiConsumption.drawer.errors.amountUnchanged'),
+    );
+    expect(aiServiceMock.updateProviderFunds).not.toHaveBeenCalled();
+  });
+
+  it('saveButton_withTheCurrentTotal_staysEnabledAndExplainsOnClick', () => {
+    // GIVEN the drawer just opened, with the current total already in the field
+    component.openFor(mockProvider);
+    component.reason.set('Some reason');
+    fixture.detectChanges();
+    const save = Array.from(
+      document.body.querySelectorAll<HTMLButtonElement>('.drawer-actions button'),
+    ).at(-1);
+    expect(save).toBeDefined();
+
+    // WHEN
+    expect(save!.disabled).toBe(false);
+    save!.click();
+    fixture.detectChanges();
+
+    // THEN the field says why nothing was saved
+    expect(component.amountError()).toBe(
+      TestBed.inject(I18nPort).t('admin.aiConsumption.drawer.errors.amountUnchanged'),
+    );
+    expect(aiServiceMock.updateProviderFunds).not.toHaveBeenCalled();
   });
 
   it('handles 503 retry_after and locks submission temporarily', () => {

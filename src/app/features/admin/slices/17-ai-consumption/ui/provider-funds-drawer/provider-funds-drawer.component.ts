@@ -26,7 +26,7 @@ import {
   describeConsumptionError,
   toConsumptionProblem,
 } from '../../data-access/consumption-error';
-import { formatUsd, isValidUsdAmount } from '../../data-access/decimal-usd';
+import { formatUsd, isValidUsdAmount, sameUsdAmount } from '../../data-access/decimal-usd';
 import { IdempotencyKeyTracker } from '../../data-access/idempotency-key';
 import { ProviderConsumption, ProviderFundsRequest } from '../../data-access/ai-consumption.models';
 import { AiConsumptionService } from '../../data-access/ai-consumption.service';
@@ -142,7 +142,7 @@ import { AiConsumptionService } from '../../data-access/ai-consumption.service';
           </generic-button>
           <generic-button
             variant="primary"
-            [disabled]="isSubmitting() || retryLocked() || isAmountUnchanged()"
+            [disabled]="isSubmitting() || retryLocked()"
             (click)="submit()"
           >
             {{
@@ -157,27 +157,27 @@ import { AiConsumptionService } from '../../data-access/ai-consumption.service';
   `,
   styles: `
     .current-summary {
-      padding: var(--space-3, 0.75rem);
-      margin-bottom: var(--space-4, 1rem);
-      background: var(--tpi-surface-alt, #1e293b);
-      border: 1px solid var(--tpi-border, #334155);
+      padding: 0.75rem;
+      margin-bottom: 1rem;
+      background: var(--tpi-surface-alt);
+      border: 1px solid var(--tpi-border);
       border-radius: 0.375rem;
       display: flex;
       flex-direction: column;
-      gap: var(--space-1, 0.25rem);
+      gap: 0.25rem;
     }
 
     .summary-line {
       margin: 0;
       font-size: 0.875rem;
-      color: var(--tpi-text-secondary, #94a3b8);
+      color: var(--tpi-text-secondary);
     }
 
     .funds-form {
       display: flex;
       flex-direction: column;
-      gap: var(--space-4, 1rem);
-      padding: var(--space-2, 0.5rem) 0;
+      gap: 1rem;
+      padding: 0.5rem 0;
     }
 
     .form-field {
@@ -186,18 +186,18 @@ import { AiConsumptionService } from '../../data-access/ai-consumption.service';
     }
 
     .retry-hint {
-      margin-top: var(--space-1, 0.25rem);
+      margin-top: 0.25rem;
       font-size: 0.875rem;
     }
 
     .callout-actions {
-      margin-top: var(--space-2, 0.5rem);
+      margin-top: 0.5rem;
     }
 
     .drawer-actions {
       display: flex;
       justify-content: flex-end;
-      gap: var(--space-2, 0.5rem);
+      gap: 0.5rem;
       width: 100%;
     }
   `,
@@ -249,11 +249,14 @@ export class ProviderFundsDrawerComponent {
     this.open.set(true);
   }
 
-  readonly isAmountUnchanged = computed<boolean>(() => {
-    const current = (this.provider()?.fundedUsd ?? '').trim();
-    const entered = this.amount().trim();
-    return current !== '' && entered === current;
-  });
+  /**
+   * True when the amount is the total the provider already has, however it is written ("500" and
+   * "500.0000" alike): saving it would leave an audit record with no change. The save button stays
+   * enabled, so the field says why instead of a button that is disabled without a reason.
+   */
+  readonly isAmountUnchanged = computed<boolean>(() =>
+    sameUsdAmount(this.amount(), this.provider()?.fundedUsd ?? ''),
+  );
 
   protected readonly drawerTitle = computed<string>(() => {
     this.i18n.lang();
@@ -301,7 +304,7 @@ export class ProviderFundsDrawerComponent {
     } else if (!isValidUsdAmount(rawAmount)) {
       this.amountError.set(this.i18n.t('admin.aiConsumption.drawer.errors.amountInvalid'));
       hasValidationError = true;
-    } else if (rawAmount === (targetProvider.fundedUsd ?? '').trim()) {
+    } else if (sameUsdAmount(rawAmount, targetProvider.fundedUsd ?? '')) {
       this.amountError.set(this.i18n.t('admin.aiConsumption.drawer.errors.amountUnchanged'));
       hasValidationError = true;
     }
