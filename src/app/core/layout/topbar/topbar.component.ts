@@ -32,6 +32,8 @@ export interface TopbarUser {
   readonly lastName: string;
   readonly role: Role;
   readonly legajo?: string | null;
+  /** Presigned photo url; the initials show when it is missing or no longer loads. */
+  readonly avatarUrl?: string | null;
 }
 
 /**
@@ -65,6 +67,8 @@ export class TopbarComponent {
   readonly user = input<TopbarUser | null>(null);
   readonly homePath = input('/dashboard');
   readonly signOut = output<void>();
+  /** The photo url stopped loading (they expire), so the owner should fetch a fresh one. */
+  readonly photoExpired = output<void>();
 
   private readonly account = viewChild.required<ElementRef<HTMLElement>>('account');
   private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
@@ -96,6 +100,15 @@ export class TopbarComponent {
     const user = this.user();
     if (!user) return '';
     return `${user.firstName.charAt(0)}${user.lastName.charAt(0)}`.toUpperCase();
+  });
+
+  private readonly failedPhoto = signal<string | null>(null);
+  private photoRetried = false;
+
+  /** The photo to show: none when the user has no photo or this url already failed to load. */
+  protected readonly photoUrl = computed(() => {
+    const url = this.user()?.avatarUrl ?? null;
+    return url && url !== this.failedPhoto() ? url : null;
   });
 
   protected readonly isStudent = computed(() => this.user()?.role === 'STUDENT');
@@ -133,6 +146,18 @@ export class TopbarComponent {
 
   protected setAppearance(appearance: string): void {
     this.appearanceService.set(appearance as AppearanceName);
+  }
+
+  /** Falls back to the initials, and asks once for a fresh url in case this one expired. */
+  protected onPhotoError(): void {
+    this.failedPhoto.set(this.user()?.avatarUrl ?? null);
+    if (this.photoRetried) return;
+    this.photoRetried = true;
+    this.photoExpired.emit();
+  }
+
+  protected onPhotoLoad(): void {
+    this.photoRetried = false;
   }
 
   protected onSignOut(): void {

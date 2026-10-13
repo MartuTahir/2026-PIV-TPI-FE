@@ -31,6 +31,7 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
   selector: 'app-student-course-card',
   standalone: true,
   imports: [
+    RouterLink,
     GenericBadge,
     GenericButton,
     GenericIcon,

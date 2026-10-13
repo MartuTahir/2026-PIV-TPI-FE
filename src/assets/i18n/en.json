@@ -110,9 +110,12 @@
       "deadline": "Submission deadline",
       "deadlineDate": "Deadline date",
       "deadlineTime": "Deadline time",
-      "deadlineTimeHint": "Optional · defaults to 23:59"
+      "deadlineTimeHint": "Optional · defaults to 23:59",
+      "deadlineHint": "Required: the latest date and time to complete the challenge."
     },
     "validation": {
+      "deadlineRequired": "Enter the submission deadline date and time to save.",
+      "deadlinePast": "Choose a deadline later than now.",
       "titleRequired": "Enter a challenge title.",
       "titleTooLong": "The title cannot exceed 100 characters.",
       "descriptionTooLong": "The description cannot exceed 500 characters.",
@@ -131,6 +134,7 @@
       "publish": "An error occurred while publishing the challenge."
     },
     "saveSuccess": "Changes saved successfully.",
+    "saveBlocked": "To save, set the deadline and fix the highlighted fields.",
     "publishSuccess": "Challenge published successfully.",
     "delete": {
       "title": "Delete challenge",
@@ -1487,8 +1491,23 @@
       "city": "City",
       "timeZone": "Time zone",
       "timeZonePlaceholder": "Choose a time zone",
+      "workplace": "Workplace",
+      "socials": "Social networks",
+      "networks": {
+        "linkedin": "LinkedIn",
+        "github": "GitHub",
+        "instagram": "Instagram",
+        "website": "Website"
+      },
+      "placeholders": {
+        "linkedin": "linkedin.com/in/username",
+        "github": "github.com/username",
+        "instagram": "instagram.com/username",
+        "website": "yoursite.com"
+      },
       "localTime": "it is now {{ time }}",
       "notSet": "Not specified",
+      "opensInNewTab": "(opens in a new tab)",
       "emailVisible": "Show my email to course members",
       "yes": "Yes",
       "no": "No",
@@ -1499,6 +1518,10 @@
       "errors": {
         "maxLength": "Maximum {{ max }} characters.",
         "html": "HTML code is not allowed.",
+        "http": "Enter an http or https address.",
+        "linkedin": "Enter a LinkedIn profile (linkedin.com/in/username).",
+        "github": "Enter a GitHub profile (github.com/username).",
+        "instagram": "Enter an Instagram profile (instagram.com/username).",
         "invalid": "Check the data: a field is not valid.",
         "failed": "We could not save the changes. Try again."
       }
@@ -2966,6 +2989,47 @@
     }
   },
   "admin": {
+    "userCreate": {
+      "title": "New user",
+      "subtitle": "Choose the account role",
+      "roleLabel": "Role",
+      "roles": {
+        "ADMIN": "Administrator",
+        "GESTOR": "Manager",
+        "PROFESSOR": "Professor"
+      },
+      "hintAdmin": "Administrator account: created right away.",
+      "hintInvite": "Managers and professors receive an e-mail link to finish signing up.",
+      "createAdmin": "Create administrator",
+      "sendInvitation": "Send invitation",
+      "creating": "Creating…",
+      "sending": "Sending…",
+      "adminCreatedTitle": "Administrator created",
+      "adminCreatedBody": "{{ name }} has been registered.",
+      "invitationSentTitle": "Invitation sent",
+      "cancel": "Cancel",
+      "closeLabel": "Close user creation",
+      "backToUsers": "Back to users",
+      "fields": {
+        "firstNames": "First names",
+        "lastNames": "Last names",
+        "email": "Email",
+        "emailPlaceholder": "name@frc.utn.edu.ar",
+        "password": "Initial password",
+        "passwordPlaceholder": "Temporary password for the first sign-in"
+      },
+      "fieldErrors": {
+        "firstNames": "Enter the first name.",
+        "lastNames": "Enter the last name.",
+        "email": "Enter a valid email.",
+        "password": "Enter a password."
+      },
+      "errors": {
+        "duplicateEmail": "An account with that email already exists.",
+        "validation": "Check the data you entered.",
+        "generic": "We could not create the user. Try again."
+      }
+    },
     "whitelist": {
       "inviteLabel": "Invite by email",
       "inviteHint": "The person will receive a link to complete registration.",
@@ -3028,16 +3092,68 @@
         "unexpected": "Something unexpected went wrong. Try again later."
       },
       "domains": {
-        "tutor": "AI tutor",
-        "agent": "Agent",
+        "tutor": "Tutor",
+        "agent": "Mention / Agent",
         "personalizedChallenge": "Personalized challenges",
         "evaluator": "Evaluator",
-        "rag": "Course material search (RAG)",
-        "moderation": "Moderation",
-        "generator": "Content generator",
-        "openAnswerGrader": "Open answer grading",
+        "rag": "RAG",
+        "moderation": "Moderator",
+        "generator": "Theoretical challenge generator",
+        "openAnswerGrader": "Theoretical challenge grader",
         "platform": "Platform",
         "unattributed": "No domain reported"
+      },
+      "domainsRanking": {
+        "title": "Usage by domain",
+        "subtitle": "AI spending attribution by platform functional area.",
+        "tableCaption": "Domain usage ranking",
+        "domain": "Domain",
+        "calls": "Calls",
+        "tokens": "Tokens (In / Out)",
+        "cost": "Cost (USD)",
+        "avgCost": "Avg / call",
+        "errors": "Errors",
+        "errorRate": "Error rate",
+        "shareChart": "Cost share",
+        "shareChartCaption": "Percentage cost distribution by domain",
+        "shareList": "Accessible share breakdown",
+        "viewCards": "Cards",
+        "viewList": "List",
+        "viewMode": "View mode",
+        "filterFrom": "From",
+        "filterTo": "To",
+        "includeNonAi": "Include courses without AI",
+        "filtersAria": "Consumption filters",
+        "actions": "Actions",
+        "viewDetail": "View detail",
+        "viewDetailAria": "View details for domain {{ domain }}",
+        "emptyTitle": "No usage recorded",
+        "emptyDescription": "No LLM calls were recorded in any domain for the selected period.",
+        "emptyCostDescription": "No cost recorded in this period for the registered domains."
+      },
+      "domainDetail": {
+        "title": "Domain detail",
+        "subtitle": "Usage metrics and breakdown of consumed models.",
+        "backToRanking": "Back to domains",
+        "backNavAria": "Return navigation",
+        "notFoundTitle": "Domain not found",
+        "notFoundDescription": "The requested domain does not exist in the institutional catalog.",
+        "periodEmptyTitle": "No usage in this period",
+        "periodEmptyDescription": "This domain had no recorded calls for the selected dates.",
+        "metricsTitle": "General metrics",
+        "totalCost": "Total cost",
+        "totalCalls": "Total calls",
+        "avgCostPerCall": "Avg cost per call",
+        "errorRate": "Error rate",
+        "latencyTitle": "Latency",
+        "latencyP50": "Median (p50)",
+        "latencyP95": "95th percentile (p95)",
+        "latencyUnit": "{{ value }} ms",
+        "modelsTitle": "Models used",
+        "modelsCaption": "Calls and cost breakdown by model",
+        "provider": "Provider",
+        "model": "Model",
+        "noModels": "No models recorded for this domain in this period."
       }
     },
     "backoffice": {
@@ -6613,7 +6729,8 @@
       "japan": "⛩️ Japan",
       "zombie": "🧟 Zombie",
       "cyberpunk": "🌃 Cyberpunk",
-      "cemetery": "🪦 Cemetery"
+      "cemetery": "🪦 Cemetery",
+      "pirate": "🏴‍☠️ Pirate island"
     },
     "type": "Type",
     "resourceUrl": "Resource URL",

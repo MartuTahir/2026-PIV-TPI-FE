@@ -206,13 +206,11 @@ export class AdminSupportPageComponent {
   }
 
   openSupport(): void {
-    const recipientId = this.selectedUserId();
+    const recipient = (this.directory.value() ?? []).find(
+      user => user.id === this.selectedUserId(),
+    );
     const reason = this.reason().trim();
-    if (!recipientId || !reason) {
-      return;
-    }
-    const recipient = (this.directory.value() ?? []).find(user => user.id === recipientId);
-    if (!recipient) {
+    if (!recipient || !reason) {
       return;
     }
     this.openError.set(null);
