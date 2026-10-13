@@ -90,7 +90,8 @@ export interface CreateChallengeRequest {
   mandatory: boolean;
   retries: number;
   approvalThreshold: number;
-  dueDate?: string | null;
+  /** Required submission deadline (`YYYY-MM-DDTHH:mm`, no zone); the engine refuses a past one. */
+  dueDate: string;
   settings?: ChallengeSettings;
 }
 
