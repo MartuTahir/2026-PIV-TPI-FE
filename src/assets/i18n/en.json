@@ -4437,6 +4437,7 @@
     "contentActions": {
       "add": "+ Add content",
       "resource": "Activity or resource",
+      "challenge": "Challenge",
       "subsection": "Subsection"
     },
     "sectionErrors": {
@@ -4485,7 +4486,8 @@
       "deletedStatus": "The section {{ title }} was removed.",
       "deleteError": "Couldn't remove the section.",
       "loadOrderError": "Couldn't load the sections to reorder.",
-      "saveOrderError": "Couldn't save the order. The previous one was restored."
+      "saveOrderError": "Couldn't save the order. The previous one was restored.",
+      "roadmapMap": "🗺️ View roadmap map"
     },
     "sectionCard": {
       "outOfIndex": "Not in the index",
@@ -6305,9 +6307,9 @@
   "hexWorld": {
     "notFound": "World not found",
     "loadFailed": "Could not load the world",
-    "backToClasses": "← Back to My classes",
-    "backTitle": "Back to My classes",
-    "myClasses": "← My classes",
+    "backToClasses": "← Back to My courses",
+    "backTitle": "Back to My courses",
+    "myClasses": "← My courses",
     "worlds": "Worlds",
     "readingTitle": "Mandatory reading progress of the unit",
     "listToggleTitle": "Show or hide the list of nodes of the unit",
@@ -6340,7 +6342,7 @@
     "noNodes": "This unit has no nodes yet.",
     "completed": "Unit completed!",
     "chests": "{{ title }} · {{ visited }}/{{ total }} chests",
-    "backClassesCaps": "← MY CLASSES",
+    "backClassesCaps": "← MY COURSES",
     "castleWaits": "The castle awaits…",
     "castleHint": "Complete towers and chests. Follow the road 👣",
     "materialFailed": "We could not open the material, try again",
@@ -6565,8 +6567,6 @@
     "create": "✓ Create node"
   },
   "courseMap": {
-    "back": "← Back to the editor",
-    "unit": "+ Unit",
     "expandAll": "Expand all",
     "collapseAll": "Collapse all",
     "mapOf": "Map of {{ name }}",
@@ -6591,10 +6591,9 @@
     "untitled": "(untitled)",
     "rulesForbidden": "You are not a teacher of this course: you cannot change its rules.",
     "rulesFailed": "The rules could not be saved. Try again.",
-    "newUnit": "New unit",
     "newNode": "New node",
-    "editUnit": "Edit unit",
-    "editNode": "Edit node"
+    "editNode": "Edit node",
+    "unitInCourses": "Units are managed in Subjects: from here only their nodes are edited."
   },
   "entityEditor": {
     "defaultHeading": "Edit",
@@ -6637,25 +6636,23 @@
     "materialHintFiles": "Files of the section of this unit in Subjects.",
     "materialHintNone": "This unit has no files in Subjects. Upload them in its section to be able to link them."
   },
-  "courseBuilder": {
-    "subjects": "← Subjects",
-    "generateMap": "🗺️ Generate Map",
+  "courseEditor": {
+    "backToCourse": "← Back to the subject",
     "newCourse": "New course",
     "unitsBadge": "🌍 {{ n }} units",
     "nodesBadge": "🎯 {{ n }} nodes",
     "prereqBadge": "🔗 {{ n }} prerequisites",
-    "sectionsHint": "Units are managed in Courses: from here only their nodes are edited.",
-    "syncing": "Syncing…",
-    "sync": "Sync with Subjects",
-    "syncErrorTitle": "The units were not synced",
+    "syncing": "Updating the units from Subjects…",
+    "syncErrorTitle": "The units were not updated from Subjects",
     "retry": "Retry",
     "retiredTitle": "Units retired in Subjects",
     "retiredBody": "They no longer show in the path, along with their nodes. Students keep the progress they had in them, and if the unit is reactivated in Subjects it comes back with its nodes.",
     "nodeOne": "1 node",
     "nodeMany": "{{ n }} nodes",
     "understood": "Got it",
-    "viewUnitAria": "View the unit {{ name }} in Courses",
-    "viewInCourses": "↗ View in Courses",
+    "editInCourse": "↗ Edit the nodes in the subject"
+  },
+  "courseBuilder": {
     "unavailable": "Not available",
     "available": "Available",
     "mandatory": "Mandatory",
@@ -6670,18 +6667,25 @@
     "edit": "Edit",
     "rules": "🔗 Rules",
     "noNodes": "There are no nodes in this unit yet.",
-    "addNode": "+ Node",
     "wizard": "🧩 Assistant",
-    "noRoadmapTitle": "This course has no roadmap yet",
-    "noRoadmapBody": "Create it from the standard template (reading, practice and integrating challenge per unit). Units are managed in Courses.",
-    "fromTemplate": "Create from template",
-    "noUnitsTitle": "No units",
-    "noUnitsBody": "This course has no units yet. They are created and ordered in Courses.",
     "noMaterial": "No material",
     "loadingMaterial": "loading…",
     "materialMissing": "not available in Subjects",
     "newNodeHeading": "New node",
     "editNodeHeading": "Edit node"
+  },
+  "roadmapNodes": {
+    "heading": "Nodes",
+    "aria": "Nodes of {{ title }}",
+    "notInRoadmap": "This section is not a roadmap unit yet: it is added on its own when the roadmap syncs.",
+    "openFileAria": "Open {{ title }}",
+    "newTab": "in a new tab",
+    "editAria": "Edit the node {{ name }}",
+    "rulesAria": "Rules of the node {{ name }}",
+    "removeAria": "Remove the node {{ name }}",
+    "removePendingAria": "{{ name }} is not a node yet: there is nothing to remove",
+    "noNodeYet": "Reading not set up",
+    "newChallengeHeading": "New challenge"
   },
   "islandCard": {
     "complete": "✅ Completed",
@@ -6696,8 +6700,8 @@
     "towers": "{{ n }} {{ word }}"
   },
   "worldsPage": {
-    "back": "← My classes",
-    "backTitle": "Back to my classes",
+    "back": "← My courses",
+    "backTitle": "Back to My courses",
     "title": "🌍 Archipelago of {{ name }}",
     "subtitle": "Set sail in your little boat across the 3D nautical map and explore every island.",
     "modes": "View mode",
@@ -6711,7 +6715,7 @@
     "islandsAria": "Islands of the archipelago",
     "stars": "⭐ {{ visited }}/{{ total }}",
     "notFound": "Archipelago not found",
-    "backToClasses": "Back to My classes",
+    "backToClasses": "Back to My courses",
     "updated": "🗺️ Archipelago updated",
     "enterDock": "⛵ SAIL TO THIS ISLAND →",
     "enterIn": "⛵ SAIL / ENTER THE ISLAND →",
@@ -6911,8 +6915,7 @@
     "unitMany": "{{ n }} units",
     "nodeOne": "{{ n }} node",
     "nodeMany": "{{ n }} nodes",
-    "edit": "🧩 Edit Course",
-    "map": "🗺️ Map",
+    "edit": "🧩 Edit roadmap",
     "badges": "🏅 Badges",
     "removeAria": "Delete {{ name }}",
     "remove": "Delete",

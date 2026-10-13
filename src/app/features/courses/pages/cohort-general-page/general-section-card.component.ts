@@ -95,8 +95,11 @@ export interface SectionCardAction {
               }
             }
             <app-section-resources-container
+              #rootResources
               [courseCohortId]="section().courseCohortId"
               [courseSectionId]="section().id"
+              [editNodes]="canWrite()"
+              [sectionTitle]="section().title"
             />
             <div class="section-meta">
               @if (section().settings.presentation.showActivityCount) {
@@ -132,7 +135,7 @@ export interface SectionCardAction {
                 <generic-dropdown
                   [label]="'courses.contentActions.add' | t"
                   [items]="contentActionItems(true)"
-                  (itemSelect)="action.emit({ section: section(), item: $event })"
+                  (itemSelect)="onContentAction(section(), $event, rootResources)"
                 />
               </div>
             }
@@ -217,15 +220,18 @@ export interface SectionCardAction {
                         }
                       </header>
                       <app-section-resources-container
+                        #subsectionResources
                         [courseCohortId]="subsection.courseCohortId"
                         [courseSectionId]="subsection.id"
+                        [editNodes]="canWrite()"
+                        [sectionTitle]="subsection.title"
                       />
                       @if (canWrite()) {
                         <div class="content-actions subsection-actions">
                           <generic-dropdown
                             [label]="'courses.contentActions.add' | t"
                             [items]="contentActionItems(false)"
-                            (itemSelect)="action.emit({ section: subsection, item: $event })"
+                            (itemSelect)="onContentAction(subsection, $event, subsectionResources)"
                           />
                         </div>
                       }
@@ -489,7 +495,23 @@ export class GeneralSectionCardComponent {
 
   contentActionItems(canAddSubsection: boolean): GenericMenuItem[] {
     this.i18n.lang();
-    return buildContentActionItems(canAddSubsection, key => this.i18n.t(key));
+    return buildContentActionItems(canAddSubsection, key => this.i18n.t(key), true);
+  }
+
+  /**
+   * An entry of "+ Add content": a challenge opens the node dialog of the section's roadmap nodes,
+   * right here; the rest is handled by the page.
+   */
+  onContentAction(
+    section: SectionResponse,
+    item: GenericMenuItem,
+    resources: SectionResourcesContainerComponent,
+  ): void {
+    if (item.id === 'add-challenge') {
+      resources.addChallenge();
+      return;
+    }
+    this.action.emit({ section, item });
   }
 
   sectionActionItems(section: SectionResponse): GenericMenuItem[] {

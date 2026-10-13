@@ -76,12 +76,13 @@ describe('TeacherHomePageComponent (courses in nodes)', () => {
     expect(text(fixture)).toContain(`${seed.sections} unidades`);
   });
 
-  it('links the editor and the map with the courseCohortId', async () => {
+  it('links the one course editor (list and map are its tabs) and the badges', async () => {
     const fixture = await create();
 
-    expect(links(fixture)).toContain(`/roadmap/teacher/build/${COURSE_SEED_ID}`);
-    expect(links(fixture)).toContain(`/roadmap/teacher/map/${COURSE_SEED_ID}`);
+    expect(links(fixture)).toContain(`/roadmap/teacher/course/${COURSE_SEED_ID}`);
     expect(links(fixture)).toContain(`/roadmap/badges/${COURSE_SEED_ID}`);
+    expect(links(fixture).some(link => link?.includes('/teacher/map/'))).toBe(false);
+    expect(text(fixture)).not.toContain('Mapa');
   });
 
   it('creates a course and opens its editor', async () => {
@@ -96,7 +97,7 @@ describe('TeacherHomePageComponent (courses in nodes)', () => {
     const created = fixture.componentInstance.store.courses().find(c => c.name === 'Álgebra');
     expect(created).toBeTruthy();
     expect(fixture.componentInstance.store.courses().filter(c => !c.name.trim())).toEqual([]);
-    expect(router.url).toBe(`/roadmap/teacher/build/${created?.courseCohortId}`);
+    expect(router.url).toBe(`/roadmap/teacher/course/${created?.courseCohortId}`);
     expect(text(fixture)).toContain('Álgebra');
   });
 

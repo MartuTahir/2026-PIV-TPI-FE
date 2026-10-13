@@ -31,6 +31,18 @@ describe('ROADMAP_ROUTES', () => {
     expect(TestBed.inject(Router).url).toBe('/teacher');
   });
 
+  it.each([
+    ['/teacher/build/test-cohort', '/teacher/course/test-cohort/map'],
+    ['/teacher/section/test-cohort', '/teacher/course/test-cohort/map'],
+    ['/teacher/map/test-cohort', '/teacher/course/test-cohort/map'],
+    ['/teacher/course/test-cohort', '/teacher/course/test-cohort/map'],
+    ['/teacher/course/test-cohort/list', '/teacher/course/test-cohort/map'],
+  ])('opens %s on the map of the course (%s)', async (url, target) => {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(url);
+    expect(TestBed.inject(Router).url).toBe(target);
+  });
+
   it.each(['/teacher', '/student', '/badges/test-cohort'])(
     'renders %s with the data ports provided by the route injector',
     async url => {

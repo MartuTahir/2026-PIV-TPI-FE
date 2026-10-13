@@ -55,7 +55,10 @@ import { GenericButton, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';
           <generic-card>
             <div class="subject-row">
               <div class="subject-info">
-                <a [routerLink]="['/roadmap/teacher/build', a.courseCohortId]" class="subject-name">
+                <a
+                  [routerLink]="['/roadmap/teacher/course', a.courseCohortId]"
+                  class="subject-name"
+                >
                   {{ a.name }}
                 </a>
                 <p class="subject-desc">
@@ -74,16 +77,9 @@ import { GenericButton, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';
               <div class="rm-bar-actions">
                 <generic-button
                   size="sm"
-                  [routerLink]="['/roadmap/teacher/build', a.courseCohortId]"
+                  [routerLink]="['/roadmap/teacher/course', a.courseCohortId]"
                 >
                   {{ 'teacherHome.edit' | t }}
-                </generic-button>
-                <generic-button
-                  size="sm"
-                  variant="green"
-                  [routerLink]="['/roadmap/teacher/map', a.courseCohortId]"
-                >
-                  {{ 'teacherHome.map' | t }}
                 </generic-button>
                 <generic-button
                   size="sm"
@@ -200,7 +196,7 @@ export class TeacherHomePageComponent {
   create(name: string): void {
     if (!name.trim()) return;
     this.store.createCourse(name, course => {
-      void this.router.navigate(['/roadmap/teacher/build', course.courseCohortId]);
+      void this.router.navigate(['/roadmap/teacher/course', course.courseCohortId]);
     });
   }
 }

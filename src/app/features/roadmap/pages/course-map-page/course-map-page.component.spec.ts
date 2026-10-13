@@ -1,12 +1,13 @@
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, provideRouter } from '@angular/router';
+import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { signal } from '@angular/core';
 
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
+import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { emptyChallengePoolCatalog } from '../../data-access/challenge-pool/challenge-pool.models';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
@@ -31,16 +32,12 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
           provide: ChallengePoolStore,
           useValue: { catalog: signal(emptyChallengePoolCatalog()), reload: (): void => undefined },
         },
-        {
-          provide: ActivatedRoute,
-          useValue: {
-            snapshot: {
-              paramMap: { get: (k: string): string | null => (k === 'id' ? COURSE_SEED_ID : null) },
-            },
-          },
-        },
       ],
     }).compileComponents();
+    // The editor page around the map opens the course and reads its Courses materials.
+    const store = TestBed.inject(RoadmapStore);
+    store.open(COURSE_SEED_ID);
+    store.loadMaterials();
     const fixture = TestBed.createComponent(CourseMapPageComponent);
     fixture.detectChanges();
     return fixture;
@@ -55,32 +52,26 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     expect(kinds[0]).toBe('course');
     expect(kinds).toContain('section');
     expect(kinds).toContain('node');
-    expect(component.counts().sections).toBeGreaterThan(0);
-    expect(component.counts().nodes).toBeGreaterThan(0);
-    expect(component.counts().edges).toBe(component.store.connections().length);
     expect(component.edges().length).toBeGreaterThan(0);
   });
 
-  it('shows the toolbar with course name and node counts', async () => {
-    const fixture = await create();
-    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-
-    expect(text).toContain('🌍');
-    expect(text).toContain('🎯');
-    expect(text).toContain('+ Unidad');
-  });
-
-  it('creates a section from the dialog and selects it', async () => {
+  it('leaves the units to Courses: none is created, edited or removed from the map (T-37.1)', async () => {
     const fixture = await create();
     const component = fixture.componentInstance;
-    const before = component.sections().length;
+    const root = fixture.nativeElement as HTMLElement;
+    const sectionId = component.sections()[0]?.id ?? '';
 
-    component.openNewSection();
-    component.onSave({ title: 'Nueva unidad', description: '' });
+    expect(root.textContent).not.toContain('+ Unidad');
+    component.select(sectionId);
     fixture.detectChanges();
 
-    expect(component.sections().length).toBe(before + 1);
-    expect(component.selected()?.kind).toBe('section');
+    const labels = Array.from(root.querySelectorAll('.side-actions generic-button')).map(
+      b => b.textContent?.trim() ?? '',
+    );
+    expect(labels.some(l => l.includes('Editar') || l.includes('Borrar'))).toBe(false);
+    expect(labels.some(l => l.includes('Subir') || l.includes('Bajar'))).toBe(false);
+    expect(root.textContent).toContain('Las unidades se gestionan en Materias');
+    expect('openNewSection' in component).toBe(false);
   });
 
   it('creates a node inside a section with the chosen type', async () => {
@@ -90,7 +81,6 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     const before = component.countsFor(sectionId).nodes;
 
     component.openNewNode(sectionId);
-    expect(component.dlg()?.kind).toBe('node');
     component.onSave({
       title: 'Quiz',
       description: '',
@@ -143,7 +133,7 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     expect(component.dlg()?.contentId).toBe(material.contentId);
   });
 
-  it('removes the selected node and moves sections', async () => {
+  it('removes the selected node, and moving a selected unit changes nothing', async () => {
     const fixture = await create();
     const component = fixture.componentInstance;
     const sectionId = component.sections()[0]?.id ?? '';
@@ -162,7 +152,7 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     component.select(last.id);
     component.moveSelected(-1);
     fixture.detectChanges();
-    expect(component.sections().map(s => s.id)).not.toEqual(orderBefore);
+    expect(component.sections().map(s => s.id)).toEqual(orderBefore);
   });
 
   it('collapses a section hiding its nodes', async () => {

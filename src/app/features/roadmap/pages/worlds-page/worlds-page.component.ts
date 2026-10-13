@@ -46,11 +46,7 @@ const MODE_STORAGE_KEY = 'educa_islands_mode';
         <!-- Top HUD Header -->
         <header class="worlds-header">
           <div class="worlds-heading">
-            <a
-              routerLink="/roadmap/student"
-              class="worlds-back"
-              [title]="'worldsPage.backTitle' | t"
-            >
+            <a routerLink="/courses" class="worlds-back" [title]="'worldsPage.backTitle' | t">
               {{ 'worldsPage.back' | t }}
             </a>
             <div>
@@ -389,7 +385,7 @@ const MODE_STORAGE_KEY = 'educa_islands_mode';
       </div>
     } @else {
       <generic-empty-state [title]="'worldsPage.notFound' | t">
-        <generic-button action variant="cyan" size="sm" routerLink="/roadmap/student">
+        <generic-button action variant="cyan" size="sm" routerLink="/courses">
           {{ 'worldsPage.backToClasses' | t }}
         </generic-button>
       </generic-empty-state>
