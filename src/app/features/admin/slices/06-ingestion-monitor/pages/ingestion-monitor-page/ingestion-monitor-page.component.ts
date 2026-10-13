@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -19,7 +20,7 @@ import {
 import { IngestedEvent, SourceIngestionStats } from '../../data-access/ingestion-event.model';
 import { IngestionMonitorService } from '../../data-access/ingestion-monitor.service';
 import { IngestionEventsTableComponent } from '../../ui/ingestion-events-table/ingestion-events-table.component';
-import { sourceLabel } from '../../ui/ingestion-labels';
+import { sourceLabel } from '../../data-access/ingestion-labels';
 import {
   describeAge,
   describeFreshness,
@@ -170,6 +171,8 @@ export const FRESHNESS_REFRESH_MS = 60_000;
 export class IngestionMonitorPageComponent {
   private readonly service = inject(IngestionMonitorService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly document = inject(DOCUMENT);
+  private timer: ReturnType<typeof setInterval> | undefined;
 
   /** Source whose events are open; empty shows the overview of every source. */
   readonly selectedSourceTeam = signal('');
@@ -233,23 +236,42 @@ export class IngestionMonitorPageComponent {
     describeAge(stats.minutesSinceLastEvent);
 
   constructor() {
-    // The backend computes "minutes since the last event" when it answers, so
-    // a page left open would show an old freshness without a periodic reload.
-    // The events of the open source follow the same pace; the overview shows none.
-    const timer = setInterval(() => {
+    this.startPolling();
+    this.destroyRef.onDestroy(() => this.stopPolling());
+  }
+
+  openSource(sourceTeam: string): void {
+    this.selectedSourceTeam.set(sourceTeam);
+    // Opening a source loads its events right away: restart the pace so the
+    // next reload is a full period away, not whatever was left of the old one.
+    this.startPolling();
+  }
+
+  closeSource(): void {
+    this.selectedSourceTeam.set('');
+  }
+
+  /**
+   * The backend computes "minutes since the last event" when it answers, so
+   * a page left open would show an old freshness without a periodic reload.
+   * The events of the open source follow the same pace; the overview shows none.
+   * A tab in the background skips the reload: nobody is looking at it.
+   */
+  private startPolling(): void {
+    this.stopPolling();
+    this.timer = setInterval(() => {
+      if (this.document.visibilityState === 'hidden') {
+        return;
+      }
       this.freshnessResource.reload();
       if (this.selectedSourceTeam() !== '') {
         this.eventsResource.reload();
       }
     }, FRESHNESS_REFRESH_MS);
-    this.destroyRef.onDestroy(() => clearInterval(timer));
   }
 
-  openSource(sourceTeam: string): void {
-    this.selectedSourceTeam.set(sourceTeam);
-  }
-
-  closeSource(): void {
-    this.selectedSourceTeam.set('');
+  private stopPolling(): void {
+    clearInterval(this.timer);
+    this.timer = undefined;
   }
 }

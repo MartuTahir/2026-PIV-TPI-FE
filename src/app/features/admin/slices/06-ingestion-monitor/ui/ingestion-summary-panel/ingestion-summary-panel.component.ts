@@ -5,7 +5,7 @@ import { ArcadeTone, GenericBadge, GenericEmptyState } from '@2026-p4-fe/ui';
 
 import { SourceIngestionStats } from '../../data-access/ingestion-event.model';
 import { DEFAULT_THRESHOLD_MINUTES } from '../freshness-header-badge/freshness-header-badge.component';
-import { sourceLabel } from '../ingestion-labels';
+import { sourceLabel } from '../../data-access/ingestion-labels';
 
 /** Freshness badge content; the label always carries text, never color alone. */
 export interface FreshnessBadge {

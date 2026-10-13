@@ -197,13 +197,12 @@ describe('IngestionMonitorPageComponent', () => {
   it('bothViews_dataLoaded_haveNoManualRefreshButton', async () => {
     // GIVEN / WHEN
     await createFixture({ value: [stats] }, { value: [event] });
-    const buttons = (): number => element().querySelectorAll('.view-head generic-button').length;
-    const overviewButtons = buttons();
+    const overviewText = element().textContent;
     openSource();
 
-    // THEN: the detail keeps only the way back to the overview
-    expect(overviewButtons).toBe(0);
-    expect(buttons()).toBe(1);
+    // THEN: the screens refresh by themselves, so neither offers to do it by hand
+    expect(overviewText).not.toContain('Actualizar');
+    expect(element().textContent).not.toContain('Actualizar');
   });
 
   it('sourceOpen_everyRefreshInterval_alsoReloadsItsEventsUntilClosed', async () => {
@@ -266,20 +265,74 @@ describe('IngestionMonitorPageComponent', () => {
     expect(fixture.componentInstance.events()).toEqual([]);
   });
 
-  it('eventsReloadFails_thenAnotherSourceOpened_dropsTheOldSourceEvents', async () => {
-    // GIVEN: T03 events on screen and a failed reload
+  it('eventsLoaded_thenAnotherSourceOpened_showsSpinnerNotTheOldSourceTable', async () => {
+    // GIVEN: T03 events on screen
     await createFixture({ value: [stats] }, { value: [event] });
     openSource();
-    events.set({ error: new Error('503') });
-    fixture.detectChanges();
 
-    // WHEN
+    // WHEN: a real httpResource changes params, so it is loading with no value
+    events.set({ isLoading: true });
     openSource('T02');
 
     // THEN: T03 events are not shown as if they were T02's
     expect(fixture.componentInstance.events()).toEqual([]);
     expect(element().querySelector('app-ingestion-events-table')).toBeNull();
-    expect(element().textContent).toContain('No se pudieron cargar los eventos de ingesta.');
+    expect(element().querySelector('generic-spinner')).not.toBeNull();
+  });
+
+  it('sourceOpened_midPeriod_restartsTheReloadPaceInsteadOfReloadingAgain', async () => {
+    // GIVEN: the page has been open almost a full period
+    vi.useFakeTimers();
+    try {
+      await createFixture({ value: [stats] }, { value: [event] });
+      vi.advanceTimersByTime(FRESHNESS_REFRESH_MS - 1000);
+
+      // WHEN: a source is opened one second before the old tick
+      openSource();
+      vi.advanceTimersByTime(2000);
+
+      // THEN: no reload right after the events were requested
+      expect(events.reloadCalls).toBe(0);
+      expect(freshness.reloadCalls).toBe(0);
+
+      // WHEN: a full period passes since the source was opened
+      vi.advanceTimersByTime(FRESHNESS_REFRESH_MS - 2000);
+
+      // THEN
+      expect(events.reloadCalls).toBe(1);
+      expect(freshness.reloadCalls).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('tabHidden_refreshIntervalElapses_skipsTheReloadUntilItIsVisibleAgain', async () => {
+    // GIVEN
+    vi.useFakeTimers();
+    const visibility = vi.spyOn(document, 'visibilityState', 'get');
+    try {
+      await createFixture({ value: [stats] }, { value: [event] });
+      openSource();
+
+      // WHEN: the tab goes to the background for a period
+      visibility.mockReturnValue('hidden');
+      vi.advanceTimersByTime(FRESHNESS_REFRESH_MS);
+
+      // THEN
+      expect(freshness.reloadCalls).toBe(0);
+      expect(events.reloadCalls).toBe(0);
+
+      // WHEN: it comes back
+      visibility.mockReturnValue('visible');
+      vi.advanceTimersByTime(FRESHNESS_REFRESH_MS);
+
+      // THEN
+      expect(freshness.reloadCalls).toBe(1);
+      expect(events.reloadCalls).toBe(1);
+    } finally {
+      visibility.mockRestore();
+      vi.useRealTimers();
+    }
   });
 
   it('pageOpen_everyRefreshInterval_reloadsFreshnessUntilDestroyed', async () => {

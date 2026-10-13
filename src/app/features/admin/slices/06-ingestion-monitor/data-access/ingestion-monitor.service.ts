@@ -29,20 +29,22 @@ export class IngestionMonitorService {
 
   /**
    * Reactive query for the latest ingested events. Re-fetches whenever
-   * `sourceTeam` changes; an empty value requests every source.
+   * `sourceTeam` changes; an empty value requests nothing (the overview shows no events).
    */
   eventsResource(sourceTeam: () => string): HttpResourceRef<IngestedEvent[] | undefined> {
-    return this.httpService.resource<IngestedEvent[]>((): HttpResourceRequest =>
+    return this.httpService.resource<IngestedEvent[]>((): HttpResourceRequest | undefined =>
       buildEventsRequest(sourceTeam()),
     );
   }
 }
 
-/** Builds the request for `GET /backoffice/reports/ingestion/events`, omitting an empty `sourceTeam`. */
-export function buildEventsRequest(sourceTeam: string): HttpResourceRequest {
-  const params: Record<string, string | number> = { limit: INGESTION_EVENTS_LIMIT };
-  if (sourceTeam !== '') {
-    params['sourceTeam'] = sourceTeam;
+/** Builds the request for `GET /backoffice/reports/ingestion/events`; no source, no request. */
+export function buildEventsRequest(sourceTeam: string): HttpResourceRequest | undefined {
+  if (sourceTeam === '') {
+    return undefined;
   }
-  return { url: '/backoffice/reports/ingestion/events', params };
+  return {
+    url: '/backoffice/reports/ingestion/events',
+    params: { limit: INGESTION_EVENTS_LIMIT, sourceTeam },
+  };
 }

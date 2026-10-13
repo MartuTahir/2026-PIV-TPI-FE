@@ -17,7 +17,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { IngestedEvent } from '../../data-access/ingestion-event.model';
-import { eventLabel } from '../ingestion-labels';
+import { eventLabel } from '../../data-access/ingestion-labels';
 
 /**
  * Local-time format of the table timestamps. Largest unit first, so the

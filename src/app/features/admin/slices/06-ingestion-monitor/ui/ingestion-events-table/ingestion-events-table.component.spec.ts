@@ -103,7 +103,7 @@ describe('IngestionEventsTableComponent', () => {
     expect(element.querySelector('thead')?.textContent).not.toContain('eventId');
   });
 
-  it('render_unknownEventType_showsAReadableFallbackInsteadOfTheEnum', () => {
+  it('render_unknownEventType_keepsTheRawCodeSoTheMissingMappingShows', () => {
     // GIVEN
     fixture.componentRef.setInput('events', [{ ...event, eventType: 'BRAND_NEW_TYPE' }]);
 
@@ -112,7 +112,7 @@ describe('IngestionEventsTableComponent', () => {
 
     // THEN
     const cell = (fixture.nativeElement as HTMLElement).querySelector('.cell-title');
-    expect(cell?.textContent?.trim()).toBe('Brand new type');
+    expect(cell?.textContent?.trim()).toBe('BRAND_NEW_TYPE');
     expect(cell?.getAttribute('title')).toContain('BRAND_NEW_TYPE');
   });
 

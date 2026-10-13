@@ -32,8 +32,7 @@ export function sourceLabel(sourceTeam: string): string {
   return SOURCE_TEAMS[sourceTeam] ?? sourceTeam;
 }
 
-/** Readable name of an event type; an unknown one drops the SCREAMING_SNAKE ("NEW_TYPE" → "New type"). */
+/** Readable name of an event type; an unknown one stays as sent, so a missing mapping is visible. */
 export function eventLabel(type: string): string {
-  const words = type.replaceAll('_', ' ').trim().toLowerCase();
-  return EVENT_TYPES[type] ?? words.charAt(0).toUpperCase() + words.slice(1);
+  return EVENT_TYPES[type] ?? type;
 }
