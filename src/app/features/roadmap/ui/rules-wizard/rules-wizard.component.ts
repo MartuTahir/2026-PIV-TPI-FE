@@ -1,10 +1,9 @@
-﻿import {
-  Component,
+import {
   ChangeDetectionStrategy,
+  Component,
   computed,
   inject,
   input,
-  OnInit,
   output,
   signal,
 } from '@angular/core';
@@ -12,67 +11,43 @@
 import {
   GenericButton,
   GenericCallout,
-  GenericCard,
   GenericCheckbox,
   GenericDrawer,
   GenericRadioGroup,
-  GenericSelect,
+  type GenericStep,
   GenericStepper,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import type {
-  Connection,
-  PrerequisiteMode,
-  Section,
-} from '../../data-access/roadmap/roadmap.models';
-import { prerequisiteModeOf } from '../../data-access/roadmap/roadmap.models';
-import {
-  firstUnitWarnings,
-  nodesThatWouldCloseCycle,
-  prerequisitesOf,
-} from '../../domain/unlock-rules';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import type { PrerequisiteMode } from '../../data-access/roadmap/roadmap.models';
+import type { RuleCandidate } from '../../domain/unlock-rules';
 
-export type RulesWizardStepId = 'node' | 'mode' | 'prerequisites' | 'review';
+/** What the rule belongs to: a node (requires nodes of its unit) or a unit (requires units). */
+export type RulesKind = 'node' | 'unit';
 
-export interface RulesWizardResult {
-  nodeId: string;
+/** The rule as chosen: what has to be completed before, and whether all or any of it. */
+export interface RulesChoice {
   mode: PrerequisiteMode;
-  prerequisiteNodeIds: string[];
+  prerequisiteIds: string[];
 }
 
-interface WizardStep {
-  id: RulesWizardStepId;
-  label: string;
-  locked?: boolean;
-}
+export type RulesStepId = 'prerequisites' | 'mode' | 'review';
 
-const STEPS: WizardStep[] = [
-  { id: 'node', label: 'rulesWizard.step.node' },
-  { id: 'mode', label: 'rulesWizard.step.mode' },
-  { id: 'prerequisites', label: 'rulesWizard.step.prerequisites' },
-  { id: 'review', label: 'rulesWizard.step.review' },
+const STEP_ORDER: RulesStepId[] = ['prerequisites', 'mode', 'review'];
+
+/** «Todos los marcados» / «Cualquiera de los marcados». */
+const MODE_OPTIONS: { value: PrerequisiteMode; label: string }[] = [
+  { value: 'AND', label: 'rulesWizard.modeAll' },
+  { value: 'OR', label: 'rulesWizard.modeAny' },
 ];
 
-const MODES: PrerequisiteMode[] = ['AND', 'OR'];
-
-/** Dictionary keys of the mode labels and descriptions. */
-const MODE_LABEL: Record<PrerequisiteMode, string> = {
-  AND: 'rulesWizard.mode.AND',
-  OR: 'rulesWizard.mode.OR',
-};
-
-const MODE_DESCRIPTION: Record<PrerequisiteMode, string> = {
-  AND: 'rulesWizard.modeDesc.AND',
-  OR: 'rulesWizard.modeDesc.OR',
-};
-
 /**
- * Four-step unlock-rules assistant (HU-13, T-13.1): node, mode
- * AND/OR, prerequisites and review. Reuses the domain warnings
- * (`unlock-rules`): cycle-closing candidates are disabled and the first
- * unit only warns. Emits the effective rule for `RoadmapStore.updateRules`.
+ * Rules editor of a node or a unit, opened from it: what has to be completed before. The caller
+ * passes the candidates (for a node, the nodes above it in its unit; for a unit, the units before
+ * it — see `nodeRuleCandidates` / `unitRuleCandidates`) and the saved rule. Three steps:
+ * prerequisites, «todos / cualquiera» (only with two or more, skipped otherwise) and review.
+ * With nothing to require it only says so.
  */
 @Component({
   selector: 'app-rules-wizard',
@@ -82,162 +57,114 @@ const MODE_DESCRIPTION: Record<PrerequisiteMode, string> = {
     OverlayFocusDirective,
     GenericButton,
     GenericCallout,
-    GenericCard,
     GenericCheckbox,
     GenericDrawer,
     GenericRadioGroup,
-    GenericSelect,
     GenericStepper,
     TPipe,
   ],
   template: `
     <generic-drawer
       [open]="true"
-      size="lg"
-      [title]="'rulesWizard.title' | t"
-      [subtitle]="'rulesWizard.subtitle' | t"
+      size="md"
+      [title]="key('titleFor') | t: { name: subject() }"
+      [subtitle]="key('subtitle') | t"
       (closed)="cancelled.emit()"
     >
-      <generic-stepper
-        [steps]="steps()"
-        [currentIndex]="activeIndex()"
-        (stepClick)="onStepClick($event.index)"
-      />
-
-      <!-- Paso 1: nodo destino -->
-      @if (activeStepId() === 'node') {
+      @if (candidates().length === 0) {
+        <!-- Nothing before it: no steps to go through. -->
         <div class="pane">
-          <h3>{{ 'rulesWizard.nodeQuestion' | t }}</h3>
-          @if (nodeOptions().length === 0) {
-            <generic-callout tone="gold" [title]="'rulesWizard.noNodesTitle' | t">
-              {{ 'rulesWizard.noNodesBody' | t }}
-            </generic-callout>
-          } @else {
-            <generic-select
-              [label]="'rulesWizard.node' | t"
-              [placeholder]="'rulesWizard.nodePlaceholder' | t"
-              [options]="nodeOptions()"
-              [(value)]="nodeIdValue"
-            />
-          }
-          <div class="actions">
-            <span class="spacer"></span>
-            <generic-button variant="cyan" (click)="goToStep('mode')" [disabled]="!nodeId()">
-              {{ 'rulesWizard.nextMode' | t }}
-            </generic-button>
-          </div>
-        </div>
-      }
-
-      <!-- Paso 2: modo de combinación -->
-      @if (activeStepId() === 'mode') {
-        <div class="pane">
-          <h3>{{ 'rulesWizard.modeQuestion' | t }}</h3>
-          <generic-radio-group
-            name="rule-mode"
-            [label]="'rulesWizard.modeLabel' | t"
-            [options]="modeOptions()"
-            [(value)]="modeValue"
-          />
-          <generic-callout tone="neutral" [title]="MODE_LABEL[mode()] | t">
-            {{ MODE_DESCRIPTION[mode()] | t }}
+          <generic-callout tone="neutral" [title]="key('firstTitle') | t">
+            {{ key('firstBody') | t }}
           </generic-callout>
-          @if (mode() === 'OR' && selectedIds().length <= 1) {
-            <generic-callout tone="gold" [title]="'rulesWizard.warnTitle' | t">
-              {{ 'rulesWizard.warnBody' | t }}
-            </generic-callout>
-          }
           <div class="actions">
-            <generic-button variant="ghost" (click)="goToStep('node')">
-              {{ 'rulesWizard.backNode' | t }}
-            </generic-button>
             <span class="spacer"></span>
-            <generic-button variant="cyan" (click)="goToStep('prerequisites')">
-              {{ 'rulesWizard.nextPrereq' | t }}
+            <generic-button variant="ghost" (click)="cancelled.emit()">
+              {{ 'rulesWizard.close' | t }}
             </generic-button>
           </div>
         </div>
-      }
+      } @else {
+        <generic-stepper
+          [steps]="steps()"
+          [currentIndex]="activeIndex()"
+          (stepClick)="onStepClick($event.index)"
+        />
 
-      <!-- Paso 3: prerrequisitos con advertencias -->
-      @if (activeStepId() === 'prerequisites') {
-        <div class="pane">
-          <h3>{{ 'rulesWizard.prereqQuestion' | t }}</h3>
-          @for (candidate of candidates(); track candidate.id) {
-            <generic-checkbox
-              [label]="candidate.name"
-              [description]="candidate.unit"
-              [disabled]="candidate.blocked"
-              [checked]="isSelected(candidate.id)"
-              (checkedChange)="toggle(candidate.id, $event)"
+        <!-- Step 1: what has to be completed before -->
+        @if (activeStep() === 'prerequisites') {
+          <div class="pane">
+            <h3>{{ key('question') | t }}</h3>
+            <div class="candidates">
+              @for (candidate of candidates(); track candidate.id) {
+                <generic-checkbox
+                  [label]="candidate.name"
+                  [description]="candidate.detail ?? ''"
+                  [disabled]="candidate.blocked"
+                  [checked]="isSelected(candidate.id)"
+                  (checkedChange)="toggle(candidate.id, $event)"
+                />
+              }
+            </div>
+            <p class="summary" aria-live="polite">{{ summary() }}</p>
+            <div class="actions">
+              <generic-button variant="ghost" (click)="cancelled.emit()">
+                {{ 'rulesWizard.cancel' | t }}
+              </generic-button>
+              <span class="spacer"></span>
+              <generic-button variant="cyan" (click)="next()">
+                {{ 'rulesWizard.next' | t }}
+              </generic-button>
+            </div>
+          </div>
+        }
+
+        <!-- Step 2: all or any, only with two or more prerequisites -->
+        @if (activeStep() === 'mode') {
+          <div class="pane">
+            <generic-radio-group
+              name="rule-mode"
+              [label]="'rulesWizard.modeQuestion' | t"
+              [options]="modeOptions()"
+              [(value)]="modeValue"
             />
-            @if (candidate.blocked) {
-              <p class="warn">{{ 'rulesWizard.closesCycle' | t: { name: nodeName() } }}</p>
-            }
-          } @empty {
-            <generic-callout tone="gold" [title]="'rulesWizard.noCandidatesTitle' | t">
-              {{ 'rulesWizard.noCandidatesBody' | t }}
-            </generic-callout>
-          }
-          @for (warning of warnings(); track warning) {
-            @if (warning === 'first-node') {
-              <generic-callout tone="gold" [title]="'rulesWizard.firstNodeTitle' | t">
-                {{ 'rulesWizard.firstNodeBody' | t }}
-              </generic-callout>
-            } @else {
-              <generic-callout tone="gold" [title]="'rulesWizard.otherUnitTitle' | t">
-                {{ 'rulesWizard.otherUnitBody' | t }}
-              </generic-callout>
-            }
-          }
-          <div class="actions">
-            <generic-button variant="ghost" (click)="goToStep('mode')">
-              {{ 'rulesWizard.backMode' | t }}
-            </generic-button>
-            <span class="spacer"></span>
-            <generic-button variant="cyan" (click)="goToStep('review')">
-              {{ 'rulesWizard.nextReview' | t }}
-            </generic-button>
+            <div class="actions">
+              <generic-button variant="ghost" (click)="back()">
+                {{ 'rulesWizard.back' | t }}
+              </generic-button>
+              <span class="spacer"></span>
+              <generic-button variant="cyan" (click)="next()">
+                {{ 'rulesWizard.next' | t }}
+              </generic-button>
+            </div>
           </div>
-        </div>
-      }
+        }
 
-      <!-- Paso 4: revisión y guardado -->
-      @if (activeStepId() === 'review') {
-        <div class="pane">
-          <h3>{{ 'rulesWizard.reviewTitle' | t }}</h3>
-          <generic-card tone="default" padding="md">
+        <!-- Step 3: review and save -->
+        @if (activeStep() === 'review') {
+          <div class="pane">
+            <h3>{{ 'rulesWizard.reviewTitle' | t }}</h3>
             <dl class="review">
               <div>
-                <dt>{{ 'rulesWizard.reviewNode' | t }}</dt>
-                <dd>{{ nodeName() }}</dd>
+                <dt>{{ key('reviewSubject') | t }}</dt>
+                <dd>{{ subject() }}</dd>
               </div>
               <div>
-                <dt>{{ 'rulesWizard.reviewMode' | t }}</dt>
-                <dd>{{ MODE_LABEL[mode()] | t }}</dd>
-              </div>
-              <div>
-                <dt>{{ 'rulesWizard.reviewPrereq' | t }}</dt>
-                <dd>
-                  @if (selectedIds().length === 0) {
-                    {{ 'rulesWizard.none' | t }}
-                  } @else {
-                    {{ selectedNames().join(', ') }}
-                  }
-                </dd>
+                <dt>{{ 'rulesWizard.reviewRule' | t }}</dt>
+                <dd>{{ summary() }}</dd>
               </div>
             </dl>
-          </generic-card>
-          <div class="actions">
-            <generic-button variant="ghost" (click)="goToStep('prerequisites')">
-              {{ 'rulesWizard.backPrereq' | t }}
-            </generic-button>
-            <span class="spacer"></span>
-            <generic-button variant="green" (click)="save()">
-              {{ 'rulesWizard.save' | t }}
-            </generic-button>
+            <div class="actions">
+              <generic-button variant="ghost" (click)="back()">
+                {{ 'rulesWizard.back' | t }}
+              </generic-button>
+              <span class="spacer"></span>
+              <generic-button variant="green" (click)="save()">
+                {{ 'rulesWizard.save' | t }}
+              </generic-button>
+            </div>
           </div>
-        </div>
+        }
       }
     </generic-drawer>
   `,
@@ -248,25 +175,19 @@ const MODE_DESCRIPTION: Record<PrerequisiteMode, string> = {
     .pane {
       display: grid;
       gap: 0.75rem;
-      margin-top: 1rem;
     }
     .pane h3 {
       margin: 0;
       font-size: 1rem;
     }
-    .actions {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      margin-top: 0.25rem;
+    .candidates {
+      display: grid;
+      gap: 0.25rem;
     }
-    .spacer {
-      flex: 1;
-    }
-    .warn {
-      margin: -0.25rem 0 0;
-      font-size: 0.75rem;
-      color: var(--accent-danger, #f87171);
+    .summary {
+      margin: 0;
+      font-size: 0.875rem;
+      color: var(--tpi-text-secondary);
     }
     .review {
       display: grid;
@@ -279,168 +200,162 @@ const MODE_DESCRIPTION: Record<PrerequisiteMode, string> = {
       font-size: 0.875rem;
     }
     .review dt {
-      min-width: 7rem;
-      opacity: 0.7;
+      min-width: 5rem;
+      color: var(--tpi-text-secondary);
     }
     .review dd {
       margin: 0;
       font-weight: 600;
       overflow-wrap: anywhere;
     }
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 0.25rem;
+    }
+    .spacer {
+      flex: 1;
+    }
   `,
 })
-export class RulesWizardComponent implements OnInit {
+export class RulesWizardComponent {
   private readonly i18n = inject(I18nPort);
-  protected readonly MODE_DESCRIPTION = MODE_DESCRIPTION;
-  protected readonly MODE_LABEL = MODE_LABEL;
 
-  /** Units with their nodes, to pick target and candidates. */
-  readonly sections = input.required<Section[]>();
+  /** Whose rule it is: the texts follow it. */
+  readonly kind = input<RulesKind>('node');
+  /** Name of the node or unit whose rule is edited. */
+  readonly subject = input.required<string>();
+  /** What the rule can require, in course order. */
+  readonly candidates = input.required<readonly RuleCandidate[]>();
+  /** Saved prerequisites, the starting point. */
+  readonly selected = input<readonly string[]>([]);
+  /** Saved mode, the starting point. */
+  readonly mode = input<PrerequisiteMode>('AND');
 
-  /** Live course edges, for cycle computation. */
-  readonly connections = input.required<Connection[]>();
-
-  /** Preselected node (the one that opened the assistant). */
-  readonly initialNodeId = input<string>('');
-
-  /** Effective rule ready to save. */
-  readonly completed = output<RulesWizardResult>();
-
-  /** The teacher closed without saving. */
+  readonly completed = output<RulesChoice>();
   readonly cancelled = output<void>();
 
-  private readonly activeStep = signal<RulesWizardStepId>('node');
-  readonly activeStepId = this.activeStep.asReadonly();
-  protected readonly activeIndex = computed(() => STEPS.findIndex(s => s.id === this.activeStep()));
+  private readonly picked = signal<string[] | null>(null);
+  private readonly pickedMode = signal<PrerequisiteMode | null>(null);
 
-  readonly nodeId = signal('');
-  readonly mode = signal<PrerequisiteMode>('AND');
-  private readonly selected = signal<string[]>([]);
+  readonly selectedIds = computed(() => this.picked() ?? [...this.selected()]);
+  readonly chosenMode = computed(() => this.pickedMode() ?? this.mode());
 
-  readonly selectedIds = this.selected.asReadonly();
-
-  /** Bridge for the select: switching node reloads its saved mode and prerequisites. */
-  get nodeIdValue(): string {
-    return this.nodeId();
+  /** String bridge of the radio group with the mode union. */
+  get modeValue(): string {
+    return this.chosenMode();
   }
-  set nodeIdValue(id: string | undefined) {
-    if (id !== undefined) this.selectNode(id);
+  set modeValue(value: string | undefined) {
+    if (value === 'AND' || value === 'OR') this.pickedMode.set(value);
   }
-
-  /** Every course node with its unit. */
-  private readonly allNodes = computed(() =>
-    this.sections().flatMap(s => s.activities.map(a => ({ ...a, unit: s.name }))),
-  );
-
-  protected readonly nodeOptions = computed(() =>
-    this.allNodes().map(n => ({ value: n.id, label: `${n.name} (${n.unit})` })),
-  );
-
-  protected readonly nodeName = computed(
-    () => this.allNodes().find(n => n.id === this.nodeId())?.name ?? '—',
-  );
-
-  protected readonly steps = computed<WizardStep[]>(() => {
-    this.i18n.lang();
-    return STEPS.map(step => ({
-      ...step,
-      label: this.i18n.t(step.label),
-      locked: step.id !== 'node' && step.id !== 'mode' && !this.nodeId(),
-    }));
-  });
 
   protected readonly modeOptions = computed(() => {
     this.i18n.lang();
-    return MODES.map(m => ({
-      value: m,
-      label: this.i18n.t(MODE_LABEL[m]),
-      description: this.i18n.t(MODE_DESCRIPTION[m]),
-    }));
+    return MODE_OPTIONS.map(option => ({ ...option, label: this.i18n.t(option.label) }));
   });
 
-  /** String bridge of the radio with the mode union. */
-  get modeValue(): string {
-    return this.mode();
-  }
-  set modeValue(value: string | undefined) {
-    if (value === 'AND' || value === 'OR') this.mode.set(value);
-  }
+  /** Step on screen: prerequisites, then all/any (only with two or more), then review. */
+  readonly activeStep = signal<RulesStepId>('prerequisites');
+  protected readonly activeIndex = computed(() => STEP_ORDER.indexOf(this.activeStep()));
 
-  /** Cycle-flagged candidates; the node itself is never a candidate. */
-  protected readonly candidates = computed(() => {
-    const blocked = nodesThatWouldCloseCycle(this.connections(), this.nodeId());
-    const picked = new Set(this.selected());
-    return this.allNodes()
-      .filter(n => n.id !== this.nodeId())
-      .map(n => ({ ...n, blocked: blocked.has(n.id), picked: picked.has(n.id) }));
+  /** Whether «todos / cualquiera» applies: with fewer than two prerequisites it means nothing. */
+  readonly modeApplies = computed(() => this.selectedIds().length >= 2);
+
+  protected readonly steps = computed<GenericStep[]>(() => {
+    this.i18n.lang();
+    return [
+      { id: 'prerequisites', label: this.i18n.t('rulesWizard.step.prerequisites') },
+      {
+        id: 'mode',
+        label: this.i18n.t(
+          this.modeApplies() ? 'rulesWizard.step.mode' : 'rulesWizard.step.modeSkipped',
+        ),
+        locked: !this.modeApplies(),
+      },
+      { id: 'review', label: this.i18n.t('rulesWizard.step.review') },
+    ];
   });
 
-  protected readonly selectedNames = computed(() =>
-    this.selected().map(id => this.allNodes().find(n => n.id === id)?.name ?? id),
-  );
+  /** What the rule will say once saved, in words. */
+  protected readonly summary = computed(() => {
+    this.i18n.lang();
+    const names = this.selectedIds()
+      .map(id => this.candidates().find(candidate => candidate.id === id)?.name)
+      .filter((name): name is string => !!name);
+    const rule = describeRule(names, this.chosenMode(), this.kind());
+    return this.i18n.t(rule.key, rule.params);
+  });
 
-  protected readonly warnings = computed(() =>
-    firstUnitWarnings(this.sections(), this.nodeId(), this.selected()),
-  );
-
-  ngOnInit(): void {
-    if (this.initialNodeId()) this.selectNode(this.initialNodeId());
+  /** Dictionary key of a text that depends on whether it is a node or a unit rule. */
+  protected key(text: string): string {
+    return `rulesWizard.${this.kind()}.${text}`;
   }
 
-  /**
-   * Points the wizard at a node, reloading its saved mode and prerequisites
-   * so switching target never drags the previous selection along.
-   */
-  selectNode(id: string): void {
-    this.nodeId.set(id);
-    const target = this.allNodes().find(n => n.id === id);
-    this.mode.set(target ? prerequisiteModeOf(target) : 'AND');
-    this.selected.set(prerequisitesOf(this.connections(), id));
+  /** Forward: the mode step is skipped when it does not apply. */
+  next(): void {
+    if (this.activeStep() === 'prerequisites') {
+      this.activeStep.set(this.modeApplies() ? 'mode' : 'review');
+    } else if (this.activeStep() === 'mode') {
+      this.activeStep.set('review');
+    }
   }
 
-  /** Toggling of a candidate (blocked ones never arrive: the checkbox travels disabled). */
-  toggle(id: string, checked: boolean): void {
-    this.selected.update(ids =>
-      checked ? [...new Set([...ids, id])] : ids.filter(current => current !== id),
-    );
+  /** Backwards: the mode step is skipped when it does not apply. */
+  back(): void {
+    if (this.activeStep() === 'review') {
+      this.activeStep.set(this.modeApplies() ? 'mode' : 'prerequisites');
+    } else if (this.activeStep() === 'mode') {
+      this.activeStep.set('prerequisites');
+    }
+  }
+
+  /** A click on the stepper: any step but the mode while it does not apply. */
+  onStepClick(index: number): void {
+    const step = STEP_ORDER[index];
+    if (!step || (step === 'mode' && !this.modeApplies())) return;
+    this.activeStep.set(step);
   }
 
   /** Whether the candidate is ticked. */
   isSelected(id: string): boolean {
-    return this.selected().includes(id);
+    return this.selectedIds().includes(id);
   }
 
-  /** Click on a stepper step: only backwards or to unlocked steps. */
-  onStepClick(index: number): void {
-    const step = STEPS[index];
-    if (!step) return;
-    if (index <= this.activeIndex()) {
-      this.activeStep.set(step.id);
-      return;
-    }
-    if ((step.id === 'mode' || step.id === 'prerequisites') && this.nodeId()) {
-      this.activeStep.set(step.id);
-    }
-    if (step.id === 'review' && this.nodeId()) this.activeStep.set(step.id);
+  /** Ticks or unticks a candidate (blocked ones never arrive: their checkbox is disabled). */
+  toggle(id: string, checked: boolean): void {
+    const current = this.selectedIds();
+    this.picked.set(
+      checked ? [...new Set([...current, id])] : current.filter(selected => selected !== id),
+    );
   }
 
-  /** Advance following each step rules. */
-  goToStep(step: RulesWizardStepId): void {
-    if (step === 'node' || step === 'mode') {
-      if (step === 'node' || this.nodeId()) this.activeStep.set(step);
-      return;
-    }
-    if (this.nodeId()) this.activeStep.set(step);
-  }
-
-  /** Emits the effective rule in screen order, never the node itself nor a cycle. */
+  /** Emits the rule in course order; with fewer than two prerequisites the mode is «todos». */
   save(): void {
-    if (!this.nodeId()) return;
-    const forbidden = nodesThatWouldCloseCycle(this.connections(), this.nodeId());
-    const order = new Map(this.allNodes().map((n, index) => [n.id, index] as const));
-    const ids = [...this.selected()]
-      .filter(id => !forbidden.has(id))
-      .sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0));
-    this.completed.emit({ nodeId: this.nodeId(), mode: this.mode(), prerequisiteNodeIds: ids });
+    const order = new Map(this.candidates().map((candidate, index) => [candidate.id, index]));
+    const position = (id: string): number => order.get(id) ?? Number.MAX_SAFE_INTEGER;
+    const ids = [...this.selectedIds()].sort((a, b) => position(a) - position(b));
+    this.completed.emit({
+      mode: ids.length >= 2 ? this.chosenMode() : 'AND',
+      prerequisiteIds: ids,
+    });
   }
+}
+
+/**
+ * The rule in words, as the editor and the rows show it: nothing required, one, or all / any of
+ * several. Node and unit rules read differently («Requiere: …» / «Se abre al completar: …»).
+ */
+export function describeRule(
+  names: readonly string[],
+  mode: PrerequisiteMode,
+  kind: RulesKind = 'node',
+): { key: string; params: Record<string, string> } {
+  const prefix = `rulesWizard.${kind}`;
+  if (names.length === 0) return { key: `${prefix}.open`, params: {} };
+  if (names.length === 1) return { key: `${prefix}.requiresOne`, params: { name: names[0] } };
+  return {
+    key: mode === 'OR' ? `${prefix}.requiresAny` : `${prefix}.requiresAll`,
+    params: { names: names.join(', ') },
+  };
 }

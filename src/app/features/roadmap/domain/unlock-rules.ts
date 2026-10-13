@@ -7,6 +7,71 @@ import type {
   Section,
 } from '../data-access/roadmap/roadmap.models';
 
+/**
+ * Nodes above `nodeId` in its own unit. Only they can be its prerequisites: node rules live inside
+ * a unit (the order between units is a rule of the units, not of their nodes), never point forward
+ * and can never close a cycle. Empty for the first node of a unit and for an unknown node.
+ */
+export function nodesBefore(sections: Section[], nodeId: string): Activity[] {
+  for (const section of sections) {
+    const index = section.activities.findIndex(activity => activity.id === nodeId);
+    if (index >= 0) return section.activities.slice(0, index);
+  }
+  return [];
+}
+
+/** Something a rule can require: a node or a unit, with what to show under its name. */
+export interface RuleCandidate {
+  readonly id: string;
+  readonly name: string;
+  readonly detail?: string;
+  /** Requiring it would close a cycle. */
+  readonly blocked: boolean;
+}
+
+/**
+ * What the rule of a node can require: the nodes above it in its unit, plus any prerequisite saved
+ * before (so it can be removed). A node that would close a cycle comes blocked unless saved.
+ */
+export function nodeRuleCandidates(
+  sections: Section[],
+  connections: Connection[],
+  nodeId: string,
+): RuleCandidate[] {
+  const before = new Set(nodesBefore(sections, nodeId).map(node => node.id));
+  const saved = new Set(prerequisitesOf(connections, nodeId));
+  const blocked = nodesThatWouldCloseCycle(connections, nodeId);
+  return sections.flatMap(section =>
+    section.activities
+      .filter(node => before.has(node.id) || saved.has(node.id))
+      .map(node => ({
+        id: node.id,
+        name: node.name,
+        detail: section.name,
+        blocked: blocked.has(node.id) && !saved.has(node.id),
+      })),
+  );
+}
+
+/**
+ * What the rule of a unit can require: the units before it in the course, plus any unit saved
+ * before (so it can be removed). Requiring a later unit never makes sense, so it is not offered.
+ */
+export function unitRuleCandidates(sections: Section[], sectionId: string): RuleCandidate[] {
+  const index = sections.findIndex(section => section.id === sectionId);
+  if (index < 0) return [];
+  const saved = new Set(sections[index].prerequisiteSectionIds ?? []);
+  return sections
+    .filter((section, i) => (i < index || saved.has(section.id)) && section.id !== sectionId)
+    .map(section => ({ id: section.id, name: section.name, blocked: false }));
+}
+
+/** Node right above `nodeId` in its unit: the one it requires by default. Undefined for the first. */
+export function previousInUnit(section: Section, nodeId: string): Activity | undefined {
+  const index = section.activities.findIndex(activity => activity.id === nodeId);
+  return index > 0 ? section.activities[index - 1] : undefined;
+}
+
 /** Current prerequisites of a node: the origins of the edges that point to it. */
 export function prerequisitesOf(connections: Connection[], nodeId: string): string[] {
   return connections.filter(c => c.nodeDestinationId === nodeId).map(c => c.nodeOriginId);

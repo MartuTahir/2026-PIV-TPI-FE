@@ -4,7 +4,14 @@ import { RouterLink } from '@angular/router';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
-import type { Activity, IconKey, NodeType } from '../../data-access/roadmap/roadmap.models';
+import type {
+  Activity,
+  IconKey,
+  NodeType,
+  PrerequisiteMode,
+} from '../../data-access/roadmap/roadmap.models';
+import { prerequisiteModeOf } from '../../data-access/roadmap/roadmap.models';
+import { nodeRuleCandidates, prerequisitesOf, type RuleCandidate } from '../../domain/unlock-rules';
 import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
 import { VisitService } from '../../data-access/roadmap/visit.service';
 import {
@@ -17,9 +24,9 @@ import {
 } from '../../ui/entity-editor-dialog/editor-mappers';
 import { ENTITY_KIND_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
 import {
-  UnlockRulesFormComponent,
-  type UnlockRulesChange,
-} from '../../ui/unlock-rules-form/unlock-rules-form.component';
+  type RulesChoice,
+  RulesWizardComponent,
+} from '../../ui/rules-wizard/rules-wizard.component';
 
 import { GenericBadge, GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
 
@@ -91,14 +98,6 @@ function nodeRadius(type: NodeType): number {
   return 18;
 }
 
-/** Text for a rejected rules save: 403 has its own message, the rest carries the server's. */
-function rulesErrorMessage(i18n: I18nPort, err: unknown): string {
-  const status = (err as { status?: unknown } | null)?.status;
-  if (status === 403) return i18n.t('courseMap.rulesForbidden');
-  if (err instanceof Error && err.message) return err.message;
-  return i18n.t('courseMap.rulesFailed');
-}
-
 function linesFor(s: string, untitled: string): string[] {
   const t = s.trim() || untitled;
   if (t.length <= 16) return [t];
@@ -128,7 +127,7 @@ function linesFor(s: string, untitled: string): string[] {
   imports: [
     RouterLink,
     EntityEditorDialogComponent,
-    UnlockRulesFormComponent,
+    RulesWizardComponent,
     GenericBadge,
     GenericButton,
     GenericEmptyState,
@@ -299,6 +298,9 @@ function linesFor(s: string, untitled: string): string[] {
                 <generic-button variant="ghost" size="sm" (click)="moveSelected(1)">
                   {{ 'courseMap.moveDown' | t }}
                 </generic-button>
+                <generic-button variant="cyan" size="sm" class="wide" (click)="openRules(s.id)">
+                  {{ 'courseBuilder.rules' | t }}
+                </generic-button>
               }
 
               @if (s.kind === 'section') {
@@ -318,17 +320,6 @@ function linesFor(s: string, untitled: string): string[] {
                 </generic-button>
               }
             </div>
-
-            @if (selectedActivity(); as activity) {
-              <app-unlock-rules-form
-                [node]="activity"
-                [sections]="sections()"
-                [connections]="store.connections()"
-                [error]="rulesError()"
-                [saving]="savingRules()"
-                (saved)="saveRules(activity.id, $event)"
-              />
-            }
           } @else {
             <h2 class="side-heading title-font">{{ 'courseMap.mapView' | t }}</h2>
             <p class="side-text">{{ 'courseMap.mapHint' | t }}</p>
@@ -348,6 +339,19 @@ function linesFor(s: string, untitled: string): string[] {
           }
         </aside>
       </div>
+
+      <!-- Unlock rules of the selected node: the same editor as the course content. -->
+      @if (rulesNodeId(); as nodeId) {
+        <app-rules-wizard
+          kind="node"
+          [subject]="nodeNameOf(nodeId)"
+          [candidates]="nodeCandidates(nodeId)"
+          [selected]="savedPrerequisitesOf(nodeId)"
+          [mode]="savedModeOf(nodeId)"
+          (cancelled)="rulesNodeId.set(null)"
+          (completed)="onRulesSave(nodeId, $event)"
+        />
+      }
 
       <!-- Editing modal -->
       @if (dlg(); as d) {
@@ -683,9 +687,8 @@ export class CourseMapPageComponent {
     if (s?.kind !== 'node' || !s.sectionId) return null;
     return this.store.sectionById(s.sectionId)?.activities.find(a => a.id === s.id) ?? null;
   });
-  /** Unlock rules form (HU-13): last rejected save and in-flight flag. */
-  readonly rulesError = signal<string | null>(null);
-  readonly savingRules = signal(false);
+  /** Node whose unlock rules are open (HU-13), or null. */
+  readonly rulesNodeId = signal<string | null>(null);
   readonly allCollapsed = computed(() => {
     const sections = this.store.sections();
     return !!sections.length && sections.every(u => this.collapsed().includes(u.id));
@@ -740,23 +743,41 @@ export class CourseMapPageComponent {
 
   select(id: string): void {
     this.selId.set(id);
-    this.rulesError.set(null);
   }
 
-  /** Saves the unlock rules of a node (HU-13); the map redraws its edges from the store. */
-  saveRules(nodeId: string, change: UnlockRulesChange): void {
-    this.savingRules.set(true);
-    this.rulesError.set(null);
-    this.store.updateRules(
-      nodeId,
-      change.mode,
-      change.prerequisiteNodeIds,
-      () => this.savingRules.set(false),
-      err => {
-        this.savingRules.set(false);
-        this.rulesError.set(rulesErrorMessage(this.i18n, err));
-      },
+  /** Opens the unlock rules of a node: the same editor as the course content. */
+  openRules(nodeId: string): void {
+    this.rulesNodeId.set(nodeId);
+  }
+
+  /** Saves the rules; the map redraws its edges from the store. On error the editor stays open. */
+  onRulesSave(nodeId: string, choice: RulesChoice): void {
+    this.store.updateRules(nodeId, choice.mode, choice.prerequisiteIds, () =>
+      this.rulesNodeId.set(null),
     );
+  }
+
+  /** Name of a node, for the title of its rules. */
+  nodeNameOf(nodeId: string): string {
+    return this.allActivities().find(node => node.id === nodeId)?.name ?? '';
+  }
+
+  /** What the rule of a node can require: the nodes above it in its unit. */
+  nodeCandidates(nodeId: string): RuleCandidate[] {
+    return nodeRuleCandidates(this.sections(), this.store.connections(), nodeId);
+  }
+
+  savedPrerequisitesOf(nodeId: string): string[] {
+    return prerequisitesOf(this.store.connections(), nodeId);
+  }
+
+  savedModeOf(nodeId: string): PrerequisiteMode {
+    const node = this.allActivities().find(candidate => candidate.id === nodeId);
+    return node ? prerequisiteModeOf(node) : 'AND';
+  }
+
+  private allActivities(): Activity[] {
+    return this.sections().flatMap(section => section.activities);
   }
 
   reset(): void {
@@ -806,7 +827,7 @@ export class CourseMapPageComponent {
     if (!d) return;
     if (d.isNew) {
       if (!r.title.trim()) return;
-      this.store.addActivity(d.sectionId, newNodeFromEditor(r), () => {
+      this.store.addActivityAfterPrevious(d.sectionId, newNodeFromEditor(r), () => {
         const activities = this.store.sectionById(d.sectionId)?.activities ?? [];
         const a = activities[activities.length - 1];
         if (a) this.selId.set(a.id);

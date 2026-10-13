@@ -44,6 +44,7 @@ import {
   BackendNodeType,
   BackendRoadmapResponse,
   BackendRulesRequest,
+  BackendSectionRulesRequest,
   BackendRulesResponse,
   BackendSectionRequest,
   BackendSectionResponse,
@@ -188,6 +189,10 @@ export function backendSectionToSection(section: BackendSectionResponse): Sectio
     xpThreshold: 0,
     order: section.sortOrder,
     biome: fromBackendBiome(section.biome),
+    ...(section.prerequisiteMode ? { prerequisiteMode: section.prerequisiteMode } : {}),
+    ...(section.prerequisiteSectionIds?.length
+      ? { prerequisiteSectionIds: [...section.prerequisiteSectionIds] }
+      : {}),
     activities: section.nodes.map(backendNodeToActivity),
   };
 }
@@ -298,6 +303,14 @@ export function toBackendRulesBody(
   prerequisiteNodeIds: string[],
 ): BackendRulesRequest {
   return { mode, prerequisiteNodeIds };
+}
+
+/** Unit rules -> backend `PATCH /sections/{sectionId}/rules` body. */
+export function toBackendSectionRulesBody(
+  mode: PrerequisiteMode,
+  prerequisiteSectionIds: string[],
+): BackendSectionRulesRequest {
+  return { mode, prerequisiteSectionIds };
 }
 
 /** Backend rules response -> front rules (keeps requested ids as fallback). */

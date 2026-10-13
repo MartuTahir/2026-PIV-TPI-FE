@@ -14,6 +14,8 @@ export type GateReason =
   | 'course_archived'
   | 'content_not_read'
   | 'prerequisite_pending'
+  // A required unit (all its mandatory nodes) is still to be completed.
+  | 'unit_prerequisite_pending'
   | 'no_lives'
   | 'group_restricted'
   | 'unknown';
