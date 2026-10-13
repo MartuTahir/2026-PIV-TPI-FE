@@ -138,6 +138,80 @@ describe('PracticalChallengesService', () => {
     expect(resourceCallbacks[0]()).toBeUndefined();
   });
 
+  describe('context resources', () => {
+    const contextResources = (
+      service: PracticalChallengesService,
+      attemptId: () => string | undefined,
+      challengeId: () => string | undefined,
+    ): { attempt: () => string | undefined; challenge: () => string | undefined } => {
+      const before = resourceCallbacks.length;
+      TestBed.runInInjectionContext(() => {
+        service.attemptContextResource(attemptId);
+        service.challengeContextResource(challengeId);
+      });
+      const [attempt, challenge] = resourceCallbacks.slice(before);
+      return { attempt, challenge };
+    };
+
+    it('requests the attempt and challenge URLs of the ids the caller gives', () => {
+      const service = TestBed.inject(PracticalChallengesService);
+      const { attempt, challenge } = contextResources(
+        service,
+        () => 'intento-7',
+        () => 'desafio-7',
+      );
+
+      expect(attempt()).toBe(attemptEndpoint('intento-7'));
+      expect(attempt()).toBe('/practical-challenge/attempts/intento-7');
+      expect(challenge()).toBe(challengeEndpoint('desafio-7'));
+      expect(challenge()).toBe('/practical-challenge/challenges/desafio-7');
+    });
+
+    it('sends no request until the caller has an id, and none for an empty id', () => {
+      const service = TestBed.inject(PracticalChallengesService);
+      const attemptId = signal<string | undefined>(undefined);
+      const challengeId = signal<string | undefined>(undefined);
+      const { attempt, challenge } = contextResources(service, attemptId, challengeId);
+
+      expect(attempt()).toBeUndefined();
+      expect(challenge()).toBeUndefined();
+      attemptId.set('');
+      challengeId.set('');
+      expect(attempt()).toBeUndefined();
+      expect(challenge()).toBeUndefined();
+    });
+
+    it('follows the id as it changes, one URL per id', () => {
+      const service = TestBed.inject(PracticalChallengesService);
+      const attemptId = signal<string | undefined>('intento-1');
+      const { attempt } = contextResources(service, attemptId, () => undefined);
+
+      expect(attempt()).toBe('/practical-challenge/attempts/intento-1');
+      attemptId.set('intento-2');
+      expect(attempt()).toBe('/practical-challenge/attempts/intento-2');
+      attemptId.set(undefined);
+      expect(attempt()).toBeUndefined();
+    });
+
+    it('returns a resource of its own each time, apart from the selected attempt', () => {
+      const service = TestBed.inject(PracticalChallengesService);
+      service.select({ intentoId: 'intento-1', desafioId: 'desafio-1', alumnoId: 'alumno-1' });
+      const before = resourceStubs.length;
+
+      const first = TestBed.runInInjectionContext(() =>
+        service.attemptContextResource(() => 'intento-9'),
+      );
+      const second = TestBed.runInInjectionContext(() =>
+        service.attemptContextResource(() => 'intento-9'),
+      );
+
+      expect(resourceStubs.length).toBe(before + 2);
+      expect(first).not.toBe(second);
+      expect(first).not.toBe(service.attempt);
+      expect(resourceCallbacks[0]()).toBe('/practical-challenge/attempts/intento-1');
+    });
+  });
+
   describe('result polling', () => {
     it('keeps the evaluation result disabled until polling starts', () => {
       const service = TestBed.inject(PracticalChallengesService);
