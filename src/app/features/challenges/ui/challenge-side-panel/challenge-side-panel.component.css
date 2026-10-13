@@ -15,6 +15,16 @@
   border-radius: var(--radius-card);
 }
 
+/* Programmatic focus target when the panel opens: keep the outline subtle. */
+.side-panel:focus {
+  outline: none;
+}
+
+.side-panel:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: -2px;
+}
+
 .panel-header {
   display: flex;
   flex-direction: column;

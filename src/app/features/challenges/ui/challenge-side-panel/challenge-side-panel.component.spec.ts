@@ -107,6 +107,11 @@ describe('ChallengeSidePanelComponent', () => {
     expect(closed).toBe(true);
   });
 
+  it('exposes a focus target for the catalog reveal and focus return', () => {
+    expect(element.querySelector('.side-panel')?.getAttribute('tabindex')).toBe('-1');
+    expect(element.querySelector('[data-panel-close]')).not.toBeNull();
+  });
+
   it('emits openFull to reach the full challenge page', () => {
     let opened: string | undefined;
     component.openFull.subscribe(item => (opened = item.id));

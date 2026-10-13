@@ -1,4 +1,4 @@
-<div class="side-panel" role="region" [attr.aria-label]="challenge().title">
+<div class="side-panel" role="region" [attr.aria-label]="challenge().title" tabindex="-1">
   <header class="panel-header">
     <div class="title-group">
       <div class="title-row">
@@ -7,6 +7,7 @@
           genericIconButton
           size="sm"
           type="button"
+          data-panel-close
           [attr.aria-label]="'teacherCatalog.closeDetails' | t"
           (click)="closed.emit()"
         >
