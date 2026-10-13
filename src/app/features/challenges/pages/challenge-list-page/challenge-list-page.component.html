@@ -91,7 +91,12 @@
     }
   </div>
   <p class="page-hint">{{ 'teacherCatalog.pageHint' | t }}</p>
-  @if (!itemsResource.isLoading() && !itemsResource.error() && paginationInfo().totalPages <= 1) {
+  @if (
+    !itemsResource.isLoading() &&
+    !itemsResource.error() &&
+    paginationInfo().totalPages <= 1 &&
+    filteredChallenges().length > 0
+  ) {
     <p class="results-count" aria-hidden="true">
       @if (hasLocalFilters()) {
         {{ 'teacherCatalog.results' | t: { count: filteredChallenges().length } }}
