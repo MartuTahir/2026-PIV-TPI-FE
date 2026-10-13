@@ -16,6 +16,7 @@ import {
 } from '../../data-access/profile-details.models';
 import { ProfileService } from '../../data-access/profile.service';
 import { ProfileDetailsCardComponent } from '../../ui/profile-details-card/profile-details-card.component';
+import { AccessHistoryPanelComponent } from '../access-history-panel/access-history-panel.component';
 import { ProfilePageComponent } from './profile-page.component';
 
 const ME: MeResponse = {
@@ -210,6 +211,20 @@ describe('ProfilePageComponent (extended profile)', () => {
       expect(root.textContent).toContain('Cambiar contraseña');
       expect(root.textContent).toContain('Cerrar sesión');
       expect(root.textContent).not.toContain('Datos del perfil');
+    });
+
+    it('expands the access history panel when "View history" is pressed on the details card', () => {
+      const root = setUp();
+
+      buttonByText(root, 'Ver historial').click();
+      fixture.detectChanges();
+
+      expect(root.querySelector('[role="tabpanel"]')?.getAttribute('aria-label')).toBe(
+        'Seguridad y sesión',
+      );
+      const panel = fixture.debugElement.query(By.directive(AccessHistoryPanelComponent))
+        .componentInstance as AccessHistoryPanelComponent;
+      expect(panel.open()).toBe(true);
     });
   });
 

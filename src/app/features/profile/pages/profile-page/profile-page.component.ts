@@ -2,11 +2,15 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -62,6 +66,7 @@ import { AccentPickerComponent } from '../../ui/accent-picker/accent-picker.comp
 import { GoogleAccountPanelComponent } from '../../ui/google-account-card/google-account-panel.component';
 import { LinkedProvidersComponent } from '../../ui/linked-providers/linked-providers.component';
 import { ProfileBioComponent } from '../../ui/profile-bio/profile-bio.component';
+import { AccessHistoryPanelComponent } from '../access-history-panel/access-history-panel.component';
 import { ProfileStudentsPanelComponent } from '../profile-students-panel/profile-students-panel.component';
 import { ProfileCoursesPanelComponent } from '../../ui/profile-courses-panel/profile-courses-panel.component';
 import { ProfileDetailsCardComponent } from '../../ui/profile-details-card/profile-details-card.component';
@@ -112,6 +117,7 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     SecondaryEmailPanelComponent,
     ProfileBioComponent,
     ProfileCoursesPanelComponent,
+    AccessHistoryPanelComponent,
     ProfileStudentsPanelComponent,
     ProfileDetailsCardComponent,
     ProfileIdentityComponent,
@@ -122,6 +128,7 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
 })
 export class ProfilePageComponent {
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   private readonly profileService = inject(ProfileService);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
@@ -169,6 +176,11 @@ export class ProfilePageComponent {
 
   /** Active tab id: 'account', 'appearance' or 'security' (as in the redesign mock). */
   protected readonly activeTab = signal('account');
+  /** Bound to the access history panel's own `open` model; "View history" expands it. */
+  protected readonly historyPanelOpen = signal(false);
+  private readonly historyPanel = viewChild<unknown, ElementRef<HTMLElement>>('historyPanel', {
+    read: ElementRef,
+  });
   protected readonly theme = this.themeService.theme;
   protected readonly appearance = this.appearanceService.appearance;
   protected readonly accent = this.accentService.accent;
@@ -452,6 +464,15 @@ export class ProfilePageComponent {
           this.errorMessage(error, DETAILS_ERROR_KEYS, 'profile.details.errors.failed'),
         );
       },
+    });
+  }
+
+  /** "View history" on the details card: jump to the security tab with the panel expanded. */
+  protected requestHistory(): void {
+    this.activeTab.set('security');
+    this.historyPanelOpen.set(true);
+    afterNextRender(() => this.historyPanel()?.nativeElement.scrollIntoView({ block: 'start' }), {
+      injector: this.injector,
     });
   }
 

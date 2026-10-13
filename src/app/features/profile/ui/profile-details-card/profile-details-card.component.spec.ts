@@ -145,6 +145,16 @@ describe('ProfileDetailsCardComponent', () => {
       expect(root.textContent).not.toContain('Actividad de la cuenta');
     });
 
+    it('asks to see the access history from the activity block', () => {
+      const root = setUp({ ...FILLED, lastAccessAt: new Date().toISOString() });
+      let requested = false;
+      fixture.componentInstance.historyRequested.subscribe(() => (requested = true));
+
+      buttonByText(root, 'Ver historial de accesos').click();
+
+      expect(requested).toBe(true);
+    });
+
     it('keeps "hace X" current while the card stays open, without a page reload', () => {
       vi.useFakeTimers();
       try {
@@ -192,6 +202,7 @@ describe('ProfileDetailsCardComponent', () => {
 
       expect(root.textContent).toContain('Actividad de la cuenta');
       expect(root.textContent).toContain('hace 2 horas');
+      expect(root.textContent).toContain('Ver historial de accesos');
     });
 
     it('discards the edits when Cancelar is pressed: its native button must not submit the form', () => {
