@@ -1,7 +1,9 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { AppearanceService } from '@2026-p4-fe/ui';
+import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { StudentCourse } from '../../data-access/student-courses.models';
@@ -25,7 +27,11 @@ describe('StudentCourseCardComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [StudentCourseCardComponent],
-      providers: [provideSpanishI18n(), provideRouter([])],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([]),
+        { provide: ExternalGroupsService, useValue: quietGroups() },
+      ],
     }).compileComponents();
     fixture = TestBed.createComponent(StudentCourseCardComponent);
     fixture.componentRef.setInput('course', course);
@@ -214,4 +220,27 @@ describe('StudentCourseCardComponent', () => {
     expect(element().textContent).toContain('#Angular');
     expect(element().textContent).toContain('#Spring Boot');
   });
+
+  it('renders external groups panel in both grid and list views', () => {
+    // Grid view
+    expect(element().querySelector('app-external-groups-panel.grid-groups')).not.toBeNull();
+
+    // List view
+    fixture.componentRef.setInput('view', 'list');
+    fixture.detectChanges();
+    expect(element().querySelector('app-external-groups-panel.row-groups')).not.toBeNull();
+  });
 });
+
+function quietGroups(): Pick<ExternalGroupsService, 'watch'> {
+  const value = signal(undefined);
+  return {
+    watch: () =>
+      ({
+        value,
+        isLoading: (): boolean => false,
+        error: (): undefined => undefined,
+        reload: (): undefined => undefined,
+      }) as unknown as ReturnType<ExternalGroupsService['watch']>,
+  };
+}

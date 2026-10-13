@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { Observable, of } from 'rxjs';
 
 import { HttpGenericService, RequestOptions } from '../../../../core/http/http-generic.service';
+import { SKIP_CASE_CONVERSION } from '../../../../core/interceptors/case-converter.interceptor';
 import { ExternalGroupView, TelegramBindCodeResponse } from '../external-groups.model';
 import { ExternalGroupsService } from './external-groups.service';
 
@@ -26,10 +27,10 @@ class HttpGenericServiceStub {
     this.putBody = body;
     this.options = options;
     return of({
-      telegramJoinUrl: 'https://t.me/piv',
-      discordJoinUrl: null,
-      telegramReady: true,
-      discordReady: false,
+      telegram_join_url: 'https://t.me/piv',
+      discord_join_url: null,
+      telegram_ready: true,
+      discord_ready: false,
     } as unknown as T);
   }
 
@@ -37,8 +38,8 @@ class HttpGenericServiceStub {
     this.postEndpoint = endpoint;
     this.options = options;
     return of({
-      deepLink: 'https://t.me/bot?start=BIND-1',
-      expiresAt: '2026-10-08T12:00:00Z',
+      deep_link: 'https://t.me/bot?start=BIND-1',
+      expires_at: '2026-10-08T12:00:00Z',
     } as unknown as T);
   }
 }
@@ -61,7 +62,7 @@ describe('ExternalGroupsService', () => {
     const request = httpStub.capturedRequestFns[0]() as HttpResourceRequest;
 
     expect(request.url).toBe('/notifications/courses/course%201/external-groups');
-    expect(request.context).toBeUndefined();
+    expect(request.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
   });
 
   it('skips the query when the course id is empty', () => {
@@ -76,9 +77,9 @@ describe('ExternalGroupsService', () => {
 
     service
       .save('course-1', {
-        telegramInviteUrl: 'https://t.me/piv',
-        discordInviteUrl: null,
-        discordWebhookUrl: 'https://discord.com/api/webhooks/1',
+        telegram_invite_url: 'https://t.me/piv',
+        discord_invite_url: null,
+        discord_webhook_url: 'https://discord.com/api/webhooks/1',
       })
       .subscribe(response => {
         saved = response;
@@ -89,15 +90,15 @@ describe('ExternalGroupsService', () => {
 
     expect(httpStub.putEndpoint).toBe('/notifications/courses/course-1/external-groups');
     expect(httpStub.putBody).toEqual({
-      telegramInviteUrl: 'https://t.me/piv',
-      discordInviteUrl: null,
-      discordWebhookUrl: 'https://discord.com/api/webhooks/1',
+      telegram_invite_url: 'https://t.me/piv',
+      discord_invite_url: null,
+      discord_webhook_url: 'https://discord.com/api/webhooks/1',
     });
     expect(httpStub.postEndpoint).toBe(
       '/notifications/courses/course-1/external-groups/telegram/bind-code',
     );
-    expect(httpStub.options).toBeUndefined();
-    expect(saved?.telegramJoinUrl).toBe('https://t.me/piv');
-    expect(code?.deepLink).toBe('https://t.me/bot?start=BIND-1');
+    expect(httpStub.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+    expect(saved?.telegram_join_url).toBe('https://t.me/piv');
+    expect(code?.deep_link).toBe('https://t.me/bot?start=BIND-1');
   });
 });
