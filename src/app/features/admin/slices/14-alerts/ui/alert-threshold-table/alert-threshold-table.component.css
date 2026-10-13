@@ -6,8 +6,3 @@
   display: block;
   font-weight: 600;
 }
-
-.indicator-code {
-  font-size: 0.75rem;
-  color: var(--tpi-text-secondary);
-}
