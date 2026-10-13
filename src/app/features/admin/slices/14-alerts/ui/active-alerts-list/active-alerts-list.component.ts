@@ -8,6 +8,7 @@ import {
   ALERT_INDICATOR_UNITS,
   Alert,
 } from '../../data-access/alerts.models';
+import { formatAlertDescription } from '../../data-access/alerts-formatter';
 
 /**
  * Presentational component rendering the list of active/resolved internal alerts.
@@ -40,5 +41,12 @@ export class ActiveAlertsListComponent {
   formatValue(alert: Alert): string {
     const unit = ALERT_INDICATOR_UNITS[alert.indicator] ?? '';
     return unit ? `${alert.currentValue} ${unit}` : `${alert.currentValue}`;
+  }
+
+  /**
+   * Translates and formats the technical alert details into a friendly Spanish description.
+   */
+  getAlertDescription(alert: Alert): string {
+    return formatAlertDescription(alert);
   }
 }
