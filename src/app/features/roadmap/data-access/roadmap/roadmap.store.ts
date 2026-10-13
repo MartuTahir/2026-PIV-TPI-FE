@@ -284,9 +284,12 @@ export class RoadmapStore {
   /**
    * Brings the units of the open course in line with the sections of Courses (HU-37, T-37.2).
    * The answer is the roadmap already reconciled, so it replaces the open one without a second
-   * read. A failure is not a toast: the editor shows it next to the button, with a retry.
+   * read. A failure is not a toast: the editor shows it above the units, with a retry.
+   *
+   * @param options.quiet the editor syncs on its own when it opens: no success toast, and a 404
+   *   (sync turned off or no units in Courses yet) is not an error, there was just nothing to do.
    */
-  syncSections(): void {
+  syncSections(options: { quiet?: boolean } = {}): void {
     if (this._sectionSync().status === 'syncing') return;
     const courseCohortId = this.courseCohortId();
     this._sectionSync.set({ status: 'syncing' });
@@ -301,11 +304,13 @@ export class RoadmapStore {
         this._roadmapStatus.set('ready');
         this._roadmapMissing.set(false);
         this._sectionSync.set({ status: 'idle' });
-        this.feedback.ok(this.i18n.t('roadmapStore.syncOk'));
+        if (!options.quiet) this.feedback.ok(this.i18n.t('roadmapStore.syncOk'));
       },
       error: (err: unknown) => {
         if (this.courseCohortId() !== courseCohortId) return;
-        this._sectionSync.set(syncFailure(this.i18n, err));
+        this._sectionSync.set(
+          options.quiet && isNotFound(err) ? { status: 'idle' } : syncFailure(this.i18n, err),
+        );
       },
     });
   }
@@ -438,6 +443,17 @@ export class RoadmapStore {
 
   sectionById(sectionId: string): Section | undefined {
     return this.sections().find(u => u.id === sectionId);
+  }
+
+  /**
+   * Unit of the open roadmap that a Courses section became (HU-36). They are paired by name, as
+   * the sync keeps each unit named after its section and the roadmap does not carry the section
+   * id. Undefined when no unit or more than one shares the name, so a wrong unit is never guessed.
+   */
+  unitOfCourseSection(sectionTitle: string): Section | undefined {
+    const name = sectionTitle.trim().toLowerCase();
+    const units = this.sections().filter(u => u.name.trim().toLowerCase() === name);
+    return units.length === 1 ? units[0] : undefined;
   }
 
   addActivity(sectionId: string, dto: NewActivity, onOk: () => void = noop): void {

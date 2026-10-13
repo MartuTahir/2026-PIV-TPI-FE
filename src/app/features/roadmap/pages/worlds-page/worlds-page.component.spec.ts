@@ -119,6 +119,14 @@ describe('WorldsComponent (island map)', () => {
     expect(document.documentElement.dataset['theme']).toBe(before);
   });
 
+  it('leads back to Mis cursos in Courses, where the roadmap is entered from', async () => {
+    const fixture = await create();
+    const back = fixture.debugElement.query(By.css('a.worlds-back')).nativeElement as HTMLElement;
+
+    expect(back.getAttribute('href')).toBe('/courses');
+    expect(back.textContent).toContain('Mis cursos');
+  });
+
   it('titles the archipelago with the course name from Courses', async () => {
     const fixture = await create();
     const title = fixture.debugElement.query(By.css('.worlds-title')).nativeElement as HTMLElement;

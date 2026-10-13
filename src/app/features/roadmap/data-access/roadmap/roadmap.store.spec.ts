@@ -141,6 +141,34 @@ describe('RoadmapStore', () => {
     expect(store.roadmapMissing()).toBe(false);
   });
 
+  describe('unitOfCourseSection() (HU-36)', () => {
+    it('finds the unit named after a Courses section, ignoring case and spaces', () => {
+      store.open(COURSE_SEED_ID);
+      const unit = store.sections()[0];
+
+      expect(store.unitOfCourseSection(`  ${unit.name.toUpperCase()} `)?.id).toBe(unit.id);
+    });
+
+    it('guesses nothing when no unit or more than one shares the name', () => {
+      store.open(COURSE_SEED_ID);
+      const current = store.roadmap();
+      if (!current) throw new Error('The seed course has no roadmap');
+      vi.spyOn(port, 'syncSections').mockReturnValue(
+        of({
+          ...current,
+          sections: [
+            current.sections[0],
+            { ...current.sections[1], name: current.sections[0].name },
+          ],
+        }),
+      );
+      store.syncSections();
+
+      expect(store.unitOfCourseSection('Una sección que no existe')).toBeUndefined();
+      expect(store.unitOfCourseSection(current.sections[0].name)).toBeUndefined();
+    });
+  });
+
   describe('syncSections() (HU-37, T-37.2)', () => {
     function failWith(status: number): void {
       vi.spyOn(port, 'syncSections').mockReturnValue(
@@ -215,6 +243,30 @@ describe('RoadmapStore', () => {
       store.syncSections();
 
       expect(store.sectionSync()).toMatchObject({ status: 'error', retryable: false });
+    });
+
+    it('a quiet sync says nothing on success and takes a 404 as nothing to sync', () => {
+      store.open(COURSE_SEED_ID);
+      const ok = vi.spyOn(TestBed.inject(SaveFeedbackService), 'ok');
+
+      store.syncSections({ quiet: true });
+
+      expect(ok).not.toHaveBeenCalled();
+      expect(store.sectionSync()).toEqual({ status: 'idle' });
+
+      failWith(404);
+      store.syncSections({ quiet: true });
+
+      expect(store.sectionSync()).toEqual({ status: 'idle' });
+    });
+
+    it('a quiet sync still reports Courses down, with a retry', () => {
+      store.open(COURSE_SEED_ID);
+      failWith(503);
+
+      store.syncSections({ quiet: true });
+
+      expect(store.sectionSync()).toMatchObject({ status: 'error', retryable: true });
     });
 
     it('forgets a failed sync when another course is opened', () => {

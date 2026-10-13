@@ -4695,6 +4695,7 @@
     "contentActions": {
       "add": "+ Añadir contenido",
       "resource": "Actividad o recurso",
+      "challenge": "Desafío",
       "subsection": "Subsección"
     },
     "sectionErrors": {
@@ -4743,7 +4744,8 @@
       "deletedStatus": "Se dio de baja la sección {{ title }}.",
       "deleteError": "No se pudo dar de baja la sección.",
       "loadOrderError": "No se pudieron cargar las secciones para ordenar.",
-      "saveOrderError": "No se pudo guardar el orden. Se restauró el anterior."
+      "saveOrderError": "No se pudo guardar el orden. Se restauró el anterior.",
+      "roadmapMap": "🗺️ Ver mapa del roadmap"
     },
     "sectionCard": {
       "outOfIndex": "Fuera del índice",
@@ -6563,9 +6565,9 @@
   "hexWorld": {
     "notFound": "Mundo no encontrado",
     "loadFailed": "No se pudo cargar el mundo",
-    "backToClasses": "← Volver a Mis clases",
-    "backTitle": "Volver a Mis clases",
-    "myClasses": "← Mis clases",
+    "backToClasses": "← Volver a Mis cursos",
+    "backTitle": "Volver a Mis cursos",
+    "myClasses": "← Mis cursos",
     "worlds": "Mundos",
     "readingTitle": "Avance de lectura obligatoria de la unidad",
     "listToggleTitle": "Mostrar u ocultar la lista de nodos de la unidad",
@@ -6598,7 +6600,7 @@
     "noNodes": "Esta unidad todavía no tiene nodos.",
     "completed": "¡Unidad completada!",
     "chests": "{{ title }} · {{ visited }}/{{ total }} cofres",
-    "backClassesCaps": "← MIS CLASES",
+    "backClassesCaps": "← MIS CURSOS",
     "castleWaits": "El castillo aguarda…",
     "castleHint": "Completa torres y cofres. Sigue el camino 👣",
     "materialFailed": "No pudimos abrir el material, intentá de nuevo",
@@ -6822,8 +6824,6 @@
     "create": "✓ Crear nodo"
   },
   "courseMap": {
-    "back": "← Volver al editor",
-    "unit": "+ Unidad",
     "expandAll": "Expandir todo",
     "collapseAll": "Colapsar todo",
     "mapOf": "Mapa de {{ name }}",
@@ -6848,10 +6848,9 @@
     "untitled": "(sin título)",
     "rulesForbidden": "No sos profesor de este curso: no podés cambiar sus reglas.",
     "rulesFailed": "No se pudieron guardar las reglas. Intentá de nuevo.",
-    "newUnit": "Nueva unidad",
     "newNode": "Nuevo nodo",
-    "editUnit": "Editar unidad",
-    "editNode": "Editar nodo"
+    "editNode": "Editar nodo",
+    "unitInCourses": "Las unidades se gestionan en Materias: desde acá solo se editan sus nodos."
   },
   "entityEditor": {
     "defaultHeading": "Editar",
@@ -6895,25 +6894,23 @@
     "materialHintFiles": "Archivos de la sección de esta unidad en Materias.",
     "materialHintNone": "Esta unidad no tiene archivos en Materias. Cargalos en su sección para poder vincularlos."
   },
-  "courseBuilder": {
-    "subjects": "← Asignaturas",
-    "generateMap": "🗺️ Generar Mapa",
+  "courseEditor": {
+    "backToCourse": "← Volver a la materia",
     "newCourse": "Curso nuevo",
     "unitsBadge": "🌍 {{ n }} unidades",
     "nodesBadge": "🎯 {{ n }} nodos",
     "prereqBadge": "🔗 {{ n }} prerrequisitos",
-    "sectionsHint": "Las unidades se gestionan en Cursos: desde acá solo se editan sus nodos.",
-    "syncing": "Sincronizando…",
-    "sync": "Sincronizar con Materias",
-    "syncErrorTitle": "No se sincronizaron las unidades",
+    "syncing": "Actualizando las unidades desde Materias…",
+    "syncErrorTitle": "No se actualizaron las unidades desde Materias",
     "retry": "Reintentar",
     "retiredTitle": "Unidades dadas de baja en Materias",
     "retiredBody": "Ya no se ven en el recorrido, junto con sus nodos. Los alumnos conservan el progreso que tenían en ellas, y si la unidad se reactiva en Materias vuelve con sus nodos.",
     "nodeOne": "1 nodo",
     "nodeMany": "{{ n }} nodos",
     "understood": "Entendido",
-    "viewUnitAria": "Ver la unidad {{ name }} en Cursos",
-    "viewInCourses": "↗ Ver en Cursos",
+    "editInCourse": "↗ Editar los nodos en la materia"
+  },
+  "courseBuilder": {
     "unavailable": "No disponible",
     "available": "Disponible",
     "mandatory": "Obligatoria",
@@ -6928,18 +6925,26 @@
     "edit": "Editar",
     "rules": "🔗 Reglas",
     "noNodes": "Todavía no hay nodos en esta unidad.",
-    "addNode": "+ Nodo",
     "wizard": "🧩 Asistente",
-    "noRoadmapTitle": "Este curso todavía no tiene roadmap",
-    "noRoadmapBody": "Crealo desde la plantilla estándar (lectura, práctica y desafío integrador por unidad). Las unidades se gestionan en Cursos.",
-    "fromTemplate": "Crear desde plantilla",
-    "noUnitsTitle": "Sin unidades",
-    "noUnitsBody": "Este curso todavía no tiene unidades. Se crean y ordenan desde Cursos.",
     "noMaterial": "Sin material",
     "loadingMaterial": "cargando…",
     "materialMissing": "no disponible en Materias",
     "newNodeHeading": "Nuevo nodo",
     "editNodeHeading": "Editar nodo"
+  },
+  "roadmapNodes": {
+    "heading": "Nodos",
+    "aria": "Nodos de {{ title }}",
+    "notInRoadmap": "Esta sección todavía no es una unidad del roadmap: se suma sola al sincronizar con el roadmap.",
+    "openFileAria": "Abrir {{ title }}",
+    "newTab": "en una pestaña nueva",
+    "editAria": "Editar el nodo {{ name }}",
+    "rulesAria": "Reglas del nodo {{ name }}",
+    "removeAria": "Quitar el nodo {{ name }}",
+    "removePendingAria": "{{ name }} todavía no es un nodo: no hay nada que quitar",
+    "noNodeYet": "Lectura sin configurar",
+    "newChallengeHeading": "Nuevo desafío",
+    "biome": "Bioma de la unidad"
   },
   "islandCard": {
     "complete": "✅ Completada",
@@ -6954,8 +6959,8 @@
     "towers": "{{ n }} {{ word }}"
   },
   "worldsPage": {
-    "back": "← Mis clases",
-    "backTitle": "Volver a mis clases",
+    "back": "← Mis cursos",
+    "backTitle": "Volver a Mis cursos",
     "title": "🌍 Archipiélago {{ name }}",
     "hint": "⛵ Clic o arrastra en el agua para navegar · Clic en una isla para atracar",
     "no3d": "Tu navegador no puede mostrar el mapa 3D del archipiélago.",
@@ -6963,7 +6968,7 @@
     "loadError": "No pudimos cargar el archipiélago",
     "retry": "Reintentar",
     "notFound": "Archipiélago no encontrado",
-    "backToClasses": "Volver a Mis clases",
+    "backToClasses": "Volver a Mis cursos",
     "updated": "🗺️ Archipiélago actualizado",
     "enterDock": "⛵ ZARPAR HACIA ESTA ISLA →",
     "enterIn": "⛵ ZARPAR / ENTRAR A LA ISLA →",
@@ -7164,8 +7169,7 @@
     "unitMany": "{{ n }} unidades",
     "nodeOne": "{{ n }} nodo",
     "nodeMany": "{{ n }} nodos",
-    "edit": "🧩 Editar Curso",
-    "map": "🗺️ Mapa",
+    "edit": "🧩 Editar roadmap",
     "badges": "🏅 Insignias",
     "emptyTitle": "Aún no tenés asignaturas",
     "emptyBody": "Cuando tengas cursos asignados en Cursos, van a aparecer acá."

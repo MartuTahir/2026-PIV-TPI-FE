@@ -1,6 +1,6 @@
 @if (missing()) {
   <generic-empty-state [title]="'hexWorld.notFound' | t">
-    <generic-button action variant="cyan" size="sm" routerLink="/roadmap/student">
+    <generic-button action variant="cyan" size="sm" routerLink="/courses">
       {{ 'hexWorld.backToClasses' | t }}
     </generic-button>
   </generic-empty-state>
@@ -17,7 +17,7 @@
       <generic-button
         variant="green"
         size="sm"
-        routerLink="/roadmap/student"
+        routerLink="/courses"
         [title]="'hexWorld.backTitle' | t"
       >
         {{ 'hexWorld.myClasses' | t }}
@@ -188,12 +188,7 @@
                 | t: { title: title(), visited: visitedIds().length, total: total() }
             }}
           </p>
-          <generic-button
-            variant="cyan"
-            size="sm"
-            class="hud-btn hud-btn-lg"
-            routerLink="/roadmap/student"
-          >
+          <generic-button variant="cyan" size="sm" class="hud-btn hud-btn-lg" routerLink="/courses">
             {{ 'hexWorld.backClassesCaps' | t }}
           </generic-button>
         } @else {
