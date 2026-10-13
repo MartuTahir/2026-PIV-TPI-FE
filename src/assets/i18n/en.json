@@ -532,6 +532,7 @@
     "create": "Create challenge",
     "marketplace": "Marketplace",
     "theoreticalBank": "Theoretical challenges",
+    "theoretical": "Theoretical",
     "loading": "Loading challenges…",
     "errorTitle": "Could not load challenges",
     "errorDescription": "The catalog could not be retrieved. Please try again shortly.",
@@ -1055,6 +1056,7 @@
       "password": "Password",
       "confirmPassword": "Repeat password",
       "acceptTerms": "I accept the current terms and conditions.",
+      "termsTitle": "Terms and conditions (version {{ version }})",
       "continue": "Continue",
       "existingAccount": "Already have an account?",
       "signIn": "Sign in normally",
@@ -2998,36 +3000,20 @@
         "GESTOR": "Manager",
         "PROFESSOR": "Professor"
       },
-      "hintAdmin": "Administrator account: created right away.",
+      "hintInviteAdmin": "Administrators, managers and professors receive an e-mail link to finish signing up.",
       "hintInvite": "Managers and professors receive an e-mail link to finish signing up.",
-      "createAdmin": "Create administrator",
       "sendInvitation": "Send invitation",
-      "creating": "Creating…",
       "sending": "Sending…",
-      "adminCreatedTitle": "Administrator created",
-      "adminCreatedBody": "{{ name }} has been registered.",
       "invitationSentTitle": "Invitation sent",
       "cancel": "Cancel",
       "closeLabel": "Close user creation",
       "backToUsers": "Back to users",
       "fields": {
-        "firstNames": "First names",
-        "lastNames": "Last names",
         "email": "Email",
-        "emailPlaceholder": "name@frc.utn.edu.ar",
-        "password": "Initial password",
-        "passwordPlaceholder": "Temporary password for the first sign-in"
+        "emailPlaceholder": "name@frc.utn.edu.ar"
       },
       "fieldErrors": {
-        "firstNames": "Enter the first name.",
-        "lastNames": "Enter the last name.",
-        "email": "Enter a valid email.",
-        "password": "Enter a password."
-      },
-      "errors": {
-        "duplicateEmail": "An account with that email already exists.",
-        "validation": "Check the data you entered.",
-        "generic": "We could not create the user. Try again."
+        "email": "Enter a valid email."
       }
     },
     "whitelist": {
@@ -7533,13 +7519,15 @@
     "columnCreated": "Created"
   },
   "myQuizzes": {
-    "title": "My quizzes",
-    "searching": "Looking for your quizzes...",
-    "loadFailedTitle": "We could not load your quizzes",
+    "title": "My theoretical challenges",
+    "searching": "Looking for your theoretical challenges...",
+    "loadFailedTitle": "We could not load your theoretical challenges",
     "loadFailedBody": "The theoretical challenges service did not respond. Try again in a few seconds.",
     "retry": "Retry",
-    "emptyTitle": "You have not built any quiz yet",
-    "emptyDescription": "Choose questions from your bank and build your first quiz."
+    "emptyTitle": "You have no theoretical challenges yet",
+    "emptyDescription": "Create a theoretical challenge from the catalog to see it here.",
+    "open": "Open",
+    "openNamed": "Open {{ title }}"
   },
   "presentationMode": {
     "legend": "Play mode",
@@ -7585,10 +7573,11 @@
   },
   "theoryNav": {
     "aria": "Theoretical challenges",
-    "quizzes": "My quizzes",
+    "quizzes": "My theoretical challenges",
     "bank": "Question bank",
     "generate": "Generate with AI",
-    "corrections": "Pending grading"
+    "corrections": "Pending grading",
+    "back": "Challenge catalog"
   },
   "desktopOnly": {
     "title": "A computer is required",

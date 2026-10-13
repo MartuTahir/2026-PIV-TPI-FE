@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Observable, of, throwError } from 'rxjs';
+import { NEVER, Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import {
@@ -107,6 +107,27 @@ describe('LinkedProvidersComponent', () => {
     expect(toastError).toHaveBeenCalledWith(
       'Ya tenés una cuenta de GitHub vinculada a esta cuenta.',
     );
+  });
+
+  it('re-enables the buttons when the page is restored from the back/forward cache', () => {
+    start.mockReturnValue(NEVER);
+    const pageShow = (persisted: boolean): void => {
+      const event = new Event('pageshow');
+      Object.defineProperty(event, 'persisted', { value: persisted });
+      window.dispatchEvent(event);
+      fixture.detectChanges();
+    };
+    const isDisabled = (): boolean => row('Bitbucket').querySelector('button')?.disabled ?? false;
+
+    row('GitHub').querySelector('button')?.click();
+    fixture.detectChanges();
+    expect(isDisabled()).toBe(true);
+
+    pageShow(false);
+    expect(isDisabled()).toBe(true);
+
+    pageShow(true);
+    expect(isDisabled()).toBe(false);
   });
 
   it('asks before unlinking', () => {

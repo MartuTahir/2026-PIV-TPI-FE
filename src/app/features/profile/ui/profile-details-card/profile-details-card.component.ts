@@ -128,6 +128,8 @@ export class ProfileDetailsCardComponent {
 
   readonly details = input.required<ProfileDetails>();
   readonly editing = input(false);
+  /** Shows the "view access history" link. The page turns it off while the history is hidden. */
+  readonly historyEnabled = input(true);
   readonly saving = input(false);
   readonly errorMessage = input<string | null>(null);
 

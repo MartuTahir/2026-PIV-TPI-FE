@@ -49,7 +49,7 @@
 
 <ng-template #intro>
   <p class="lead">
-    {{ (isAdminRole() ? 'admin.userCreate.hintAdmin' : 'admin.userCreate.hintInvite') | t }}
+    {{ (canInviteAdmin ? 'admin.userCreate.hintInviteAdmin' : 'admin.userCreate.hintInvite') | t }}
   </p>
 </ng-template>
 
@@ -60,36 +60,6 @@
     [value]="role()"
     (valueChange)="setRole($any($event))"
   />
-  @if (isAdminRole()) {
-    <div class="form-row">
-      <generic-input
-        [label]="'admin.userCreate.fields.firstNames' | t"
-        autocomplete="off"
-        [required]="true"
-        [value]="form.controls.firstNames.value"
-        (valueChange)="form.controls.firstNames.setValue($event)"
-        (focusout)="form.controls.firstNames.markAsTouched()"
-        [error]="
-          form.controls.firstNames.invalid && form.controls.firstNames.touched
-            ? ('admin.userCreate.fieldErrors.firstNames' | t)
-            : ''
-        "
-      />
-      <generic-input
-        [label]="'admin.userCreate.fields.lastNames' | t"
-        autocomplete="off"
-        [required]="true"
-        [value]="form.controls.lastNames.value"
-        (valueChange)="form.controls.lastNames.setValue($event)"
-        (focusout)="form.controls.lastNames.markAsTouched()"
-        [error]="
-          form.controls.lastNames.invalid && form.controls.lastNames.touched
-            ? ('admin.userCreate.fieldErrors.lastNames' | t)
-            : ''
-        "
-      />
-    </div>
-  }
   <generic-input
     [label]="'admin.userCreate.fields.email' | t"
     type="email"
@@ -105,24 +75,6 @@
         : ''
     "
   />
-  @if (isAdminRole()) {
-    <generic-input
-      [label]="'admin.userCreate.fields.password' | t"
-      type="password"
-      [placeholder]="'admin.userCreate.fields.passwordPlaceholder' | t"
-      autocomplete="new-password"
-      [required]="true"
-      [revealable]="true"
-      [value]="form.controls.password.value"
-      (valueChange)="form.controls.password.setValue($event)"
-      (focusout)="form.controls.password.markAsTouched()"
-      [error]="
-        form.controls.password.invalid && form.controls.password.touched
-          ? ('admin.userCreate.fieldErrors.password' | t)
-          : ''
-      "
-    />
-  }
 
   @if (errorMessage()) {
     <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div>
