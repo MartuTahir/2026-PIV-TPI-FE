@@ -502,6 +502,45 @@ describe('ReportConfigFormComponent', () => {
     expect(renderedText()).toContain(FUTURE_DATE_MESSAGE);
   });
 
+  it('dateFields_wearTheKitFieldClasses_soTheyAlignWithTheKitInputs', () => {
+    // GIVEN the form, with the kit's template picker and course input next to the two date fields
+    const element = fixture.nativeElement as HTMLElement;
+
+    // WHEN the period fields are read
+    const fields = ['report-from', 'report-to'].map(id => ({
+      input: element.querySelector<HTMLInputElement>(`#${id}`),
+      label: element.querySelector(`label[for="${id}"]`),
+    }));
+
+    // THEN each one is a kit field (label above a control), not a hand-made copy of it
+    for (const { input, label } of fields) {
+      expect(input?.classList.contains('tpi-control')).toBe(true);
+      expect(label?.parentElement?.classList.contains('tpi-field')).toBe(true);
+      expect(input?.parentElement).toBe(label?.parentElement);
+    }
+    expect(element.querySelector('.field-label, .field-input, .field-error')).toBeNull();
+  });
+
+  it('dateFieldError_wearsTheKitErrorClassAndDescribesTheInput', () => {
+    // GIVEN a valid definition and a future day typed into the start field
+    fillValidDefinition();
+    const element = fixture.nativeElement as HTMLElement;
+    const from = element.querySelector<HTMLInputElement>('#report-from');
+    if (from) {
+      from.value = '2999-01-01';
+      from.dispatchEvent(new Event('input'));
+    }
+
+    // WHEN the form renders the error
+    fixture.detectChanges();
+
+    // THEN the message uses the kit's error style and is the description of the input
+    const error = element.querySelector('#report-from-error');
+    expect(error?.classList.contains('tpi-err')).toBe(true);
+    expect(error?.getAttribute('role')).toBe('alert');
+    expect(from?.getAttribute('aria-describedby')).toBe('report-from-error');
+  });
+
   it('saveAsTemplate_withoutName_marksTheFieldInvalidAndDescribesIt', () => {
     // GIVEN: the name field only exists inside the open dialog
     fillValidDefinition();
