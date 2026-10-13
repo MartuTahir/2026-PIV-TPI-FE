@@ -38,6 +38,7 @@ function user(id: string, createdAt?: string): AdminUser {
 describe('UsersListPageComponent', () => {
   let fixture: ComponentFixture<UsersListPageComponent>;
   let http: HttpTestingController;
+  let routerNavigateSpy: MockInstance<Router['navigate']>;
   let canEdit: boolean;
   let deniedCapability: string | null;
 
@@ -316,6 +317,9 @@ describe('UsersListPageComponent', () => {
   describe('search field', () => {
     const searchInput = (): HTMLInputElement =>
       host().querySelector<HTMLInputElement>('generic-search-field input')!;
+    const clearButton = (): HTMLButtonElement =>
+      host().querySelector<HTMLButtonElement>('.toolbar-clear button')!;
+    const pageRows = (): number => rows().length;
 
     /** Types a value into the search box as the ADMIN would, field event included. */
     function type(text: string): void {
@@ -329,16 +333,34 @@ describe('UsersListPageComponent', () => {
       vi.useRealTimers();
     });
 
-    it('filters the table on every keystroke without waiting for the debounce', async () => {
+    it('filters the table on every keystroke without touching the URL', async () => {
       await load(buildUsers(25));
 
       // WHEN: the ADMIN types "Nombre2"
       type('Nombre2');
 
-      // THEN: the list is already narrowed, the URL has not been touched yet
+      // THEN: the list is already narrowed to the six "Nombre2*" rows, the URL is untouched
       expect(searchInput().value).toBe('Nombre2');
-      expect(rows().length).toBeGreaterThanOrEqual(3);
+      expect(pageRows()).toBe(6);
       expect(routerNavigateSpy).not.toHaveBeenCalled();
+    });
+
+    it('keeps what is being typed even if a resolved navigation carries an older query', async () => {
+      // GIVEN: a first search was applied, so the URL is about to carry "Nom"
+      await load(buildUsers(25));
+      vi.useFakeTimers();
+      type('Nom');
+      await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS);
+      expect(routerNavigateSpy).toHaveBeenCalledTimes(1);
+
+      // WHEN: the ADMIN keeps typing while the URL input still resolves "Nom"
+      type('Nombre2');
+      fixture.componentRef.setInput('q', 'Nom');
+      fixture.detectChanges();
+
+      // THEN: only external URL changes overwrite the box; the debounce never clobbers it
+      expect(searchInput().value).toBe('Nombre2');
+      expect(pageRows()).toBe(6);
     });
 
     it('writes the query to the URL once the typing stops', async () => {
@@ -360,7 +382,22 @@ describe('UsersListPageComponent', () => {
       expect(patch?.queryParams).toEqual({ q: 'Nom', page: null });
     });
 
-    it('stays in the same URL when the typed query is cleared', async () => {
+    it('returns to the first page as soon as the query changes', async () => {
+      await load(buildUsers(25));
+      vi.useFakeTimers();
+      fixture.componentRef.setInput('page', '2');
+      await fixture.whenStable();
+      expect(pageRows()).toBe(8);
+
+      // WHEN: the ADMIN types a query broad enough to fill page one
+      type('Nombre1');
+
+      // THEN: the page resets locally before the debounce, so page one is shown at once
+      expect(pageRows()).toBe(8);
+      expect(firstCells()[0]).toContain('Nombre19');
+    });
+
+    it('removes q from the URL when the query is cleared', async () => {
       await load(buildUsers(25));
       vi.useFakeTimers();
       type('abc');
@@ -369,7 +406,41 @@ describe('UsersListPageComponent', () => {
 
       expect(routerNavigateSpy).toHaveBeenCalledTimes(1);
       expect(routerNavigateSpy.mock.calls[0][1]?.queryParams).toEqual({ q: null, page: null });
-      expect(rows().length).toBe(8);
+      expect(pageRows()).toBe(8);
+    });
+
+    it('drops the pending search when the ADMIN clears the filters before the debounce', async () => {
+      await load(buildUsers(25));
+      vi.useFakeTimers();
+
+      // WHEN: the ADMIN types and clears the filters before the 350 ms pass
+      type('abc');
+      clearButton().click();
+      fixture.detectChanges();
+      await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS);
+
+      // THEN: the pending search never fires; only the clear navigation happens
+      expect(routerNavigateSpy).toHaveBeenCalledTimes(1);
+      expect(routerNavigateSpy.mock.calls[0][1]?.queryParams).toEqual({
+        q: null,
+        role: null,
+        status: null,
+        page: null,
+      });
+      expect(searchInput().value).toBe('');
+      expect(pageRows()).toBe(8);
+    });
+
+    it('does not navigate when the typed query is unchanged', async () => {
+      await load(buildUsers(25));
+      vi.useFakeTimers();
+
+      // WHEN: the ADMIN types spaces only, so the applied query stays empty
+      type('   ');
+      await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS);
+
+      // THEN: nothing to apply, no navigation
+      expect(routerNavigateSpy).not.toHaveBeenCalled();
     });
 
     it('does not navigate after the page is unmounted mid-typing', async () => {
@@ -392,7 +463,7 @@ describe('UsersListPageComponent', () => {
       type('nombre2');
 
       // THEN: the lower-cased filter still finds every "Nombre2*" row
-      expect(rows().length).toBeGreaterThanOrEqual(3);
+      expect(pageRows()).toBe(6);
       expect(firstCells().some(text => text.includes('Nombre2'))).toBe(true);
     });
 
@@ -403,7 +474,7 @@ describe('UsersListPageComponent', () => {
       type('  Nombre2  ');
 
       // THEN: the spaces are padding, the query still matches
-      expect(rows().length).toBeGreaterThanOrEqual(3);
+      expect(pageRows()).toBe(6);
     });
 
     it('finds users by their whole email address', async () => {
@@ -413,7 +484,7 @@ describe('UsersListPageComponent', () => {
       type('user3@example.com');
 
       // THEN: exactly one row remains and it is that account
-      expect(rows().length).toBe(1);
+      expect(pageRows()).toBe(1);
       expect(rows()[0].textContent).toContain('user3@example.com');
     });
 
@@ -424,11 +495,8 @@ describe('UsersListPageComponent', () => {
       type('zzz-no-existe');
 
       // THEN: the table is empty and the debounce has not fired yet
-      expect(rows().length).toBe(0);
+      expect(pageRows()).toBe(0);
       expect(routerNavigateSpy).not.toHaveBeenCalled();
     });
   });
 });
-
-/** The router of the test bed; spies assert that the debounce holds navigation back. */
-let routerNavigateSpy: MockInstance<Router['navigate']>;
