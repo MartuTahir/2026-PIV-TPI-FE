@@ -495,17 +495,24 @@
     "detailsNamed": "View information about {{ title }}",
     "openChallenge": "Open challenge",
     "loadContentNamed": "Add content to {{ title }}",
-    "shared": "Shared in the marketplace",
-    "share": "Share in the marketplace",
-    "shareNamed": "Share {{ title }} in the marketplace",
-    "unshare": "Withdraw from the marketplace",
-    "unshareNamed": "Withdraw {{ title }} from the marketplace",
+    "shared": "In the shared catalog",
+    "share": "Share with other professors",
+    "shareNamed": "Share {{ title }} with other professors",
+    "unshare": "Stop sharing",
+    "unshareNamed": "Stop sharing {{ title }}",
     "sharing": {
-      "shared": "\"{{ title }}\" is now shared in the professors' marketplace.",
-      "withdrawn": "\"{{ title }}\" was withdrawn from the professors' marketplace.",
+      "shared": "\"{{ title }}\" is now in the shared catalog.",
+      "withdrawn": "\"{{ title }}\" was withdrawn from the shared catalog.",
       "rejected": "Could not share \"{{ title }}\": it must be theoretical, have material and content confirmed by Theory.",
+      "refusals": {
+        "practical": "Could not share \"{{ title }}\": only theoretical challenges can be shared.",
+        "archived": "Could not share \"{{ title }}\" because it is archived.",
+        "incomplete": "Could not share \"{{ title }}\" because it has no material yet. Load the content and try again.",
+        "no_content": "Could not share \"{{ title }}\" because Theory has no content for this challenge. Add the questions and try again.",
+        "unconfirmed": "Could not share \"{{ title }}\" because Theory has not confirmed the content yet. Try again in a few minutes."
+      },
       "forbidden": "Only the author or an administrator can share \"{{ title }}\".",
-      "error": "The marketplace failed while processing \"{{ title }}\". Please try again."
+      "error": "The shared catalog failed while processing \"{{ title }}\". Please try again."
     },
     "removeNamed": "Delete {{ title }}",
     "columns": {
@@ -530,9 +537,9 @@
       "ARCHIVED": "Archived"
     },
     "difficulties": {
-      "BASIC": "Basic",
-      "MEDIUM": "Intermediate",
-      "ADVANCED": "Advanced"
+      "BASIC": "Easy",
+      "MEDIUM": "Medium",
+      "ADVANCED": "Hard"
     },
     "withMaterial": "With material",
     "withoutMaterial": "Without material",
@@ -559,7 +566,7 @@
     "remove": "Delete",
     "loadContent": "Add content",
     "create": "Create challenge",
-    "marketplace": "Marketplace",
+    "marketplace": "Shared catalog",
     "theoreticalBank": "Theoretical challenges",
     "theoretical": "Theoretical",
     "loading": "Loading challenges…",
@@ -729,9 +736,9 @@
       "PRACTICAL": "Practical"
     },
     "difficulties": {
-      "BASIC": "Basic",
-      "MEDIUM": "Intermediate",
-      "ADVANCED": "Advanced"
+      "BASIC": "Easy",
+      "MEDIUM": "Medium",
+      "ADVANCED": "Hard"
     }
   },
   "challengeHistory": {
@@ -740,9 +747,9 @@
     "yes": "Yes",
     "no": "No",
     "difficulties": {
-      "BASIC": "Basic",
-      "MEDIUM": "Intermediate",
-      "ADVANCED": "Advanced"
+      "BASIC": "Easy",
+      "MEDIUM": "Medium",
+      "ADVANCED": "Hard"
     },
     "title": "Version history",
     "catalog": "Challenge catalog",
@@ -2890,12 +2897,12 @@
     "retry": "Retry"
   },
   "challengeMarketplace": {
-    "title": "Challenge marketplace",
+    "title": "Shared catalog",
     "catalog": "Challenge catalog",
-    "breadcrumb": "Marketplace",
-    "navigation": "Marketplace navigation",
+    "breadcrumb": "Shared catalog",
+    "navigation": "Shared catalog navigation",
     "description": "Theoretical challenges shared by other professors. The newest appear first.",
-    "filters": "Marketplace filters",
+    "filters": "Shared catalog filters",
     "search": "Search by title",
     "searchPlaceholder": "E.g. recursion",
     "clearSearch": "Clear search",
@@ -2904,9 +2911,9 @@
     "authorNote": "The author is shown by identifier until the professor's name is available.",
     "loading": "Loading shared challenges…",
     "results": "{{ count }} shared challenges",
-    "errorTitle": "We couldn't load the marketplace",
+    "errorTitle": "We couldn't load the shared catalog",
     "loadError": "Something went wrong while fetching the shared challenges. Try again.",
-    "forbidden": "Only professors can see the challenge marketplace.",
+    "forbidden": "Only professors can see the shared catalog.",
     "retry": "Retry",
     "listLabel": "Shared challenges",
     "unavailable": "Unavailable",
@@ -2916,7 +2923,7 @@
     "sharedAt": "Published",
     "version": "Version",
     "empty": "No shared challenges yet",
-    "emptyDetail": "When a professor publishes a theoretical challenge to the marketplace, it shows up here.",
+    "emptyDetail": "When a professor shares a theoretical challenge, it shows up here.",
     "noMatches": "No challenge matches the filters",
     "noMatchesDetail": "Try another title or difficulty.",
     "clearFilters": "Clear filters",
@@ -2924,7 +2931,7 @@
     "noun": "challenges",
     "showing": "Showing",
     "of": "of",
-    "pagination": "Marketplace pagination",
+    "pagination": "Shared catalog pagination",
     "previousPage": "Previous page",
     "nextPage": "Next page",
     "page": "Page",
@@ -2944,8 +2951,8 @@
       "completedDetail": "You now have an independent copy as a draft.",
       "openDraft": "Open the draft",
       "failed": "Could not copy",
-      "forbidden": "Only professors can copy challenges from the marketplace.",
-      "notFound": "The challenge is no longer available in the marketplace.",
+      "forbidden": "Only professors can copy challenges from the shared catalog.",
+      "notFound": "The challenge is no longer available in the shared catalog.",
       "conflict": "The copy could not be completed with these data. Try again.",
       "unavailable": "The content service is unavailable. Try again in a few minutes.",
       "generic": "Something went wrong while copying the challenge. Try again."
@@ -2958,9 +2965,9 @@
       "actions": "Actions"
     },
     "difficulties": {
-      "BASIC": "Basic",
-      "MEDIUM": "Intermediate",
-      "ADVANCED": "Advanced"
+      "BASIC": "Easy",
+      "MEDIUM": "Medium",
+      "ADVANCED": "Hard"
     },
     "preview": {
       "open": "Preview",
@@ -3010,9 +3017,9 @@
       },
       "errors": {
         "gone": "This challenge is no longer shared.",
-        "noContent": "Theoretical no longer has this challenge's content.",
+        "noContent": "Theoretical no longer has this challenge's content. Its author has to share it again.",
         "unavailable": "Theoretical is unavailable. Try again in a few minutes.",
-        "forbidden": "Only professors can view the challenge marketplace.",
+        "forbidden": "Only professors can view the shared catalog.",
         "generic": "We couldn't load the preview. Try again."
       }
     }

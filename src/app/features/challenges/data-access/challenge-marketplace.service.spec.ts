@@ -10,6 +10,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { HttpGenericService } from '../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import { MarketplaceFilters, MarketplacePage } from '../types/challenge-marketplace';
 import { ChallengeMarketplaceService } from './challenge-marketplace.service';
@@ -241,6 +242,7 @@ describe('ChallengeMarketplaceService', () => {
 
     const request = http.expectOne(sharingUrl);
     expect(request.request.method).toBe('PUT');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush({
       challenge_id: 'challenge-1',
       sharing_id: 'sharing-1',
@@ -263,6 +265,7 @@ describe('ChallengeMarketplaceService', () => {
 
     const request = http.expectOne(sharingUrl);
     expect(request.request.method).toBe('DELETE');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush(null, { status: 204, statusText: 'No Content' });
 
     expect(done).toBe(true);
