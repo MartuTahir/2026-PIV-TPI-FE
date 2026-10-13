@@ -47,7 +47,7 @@ describe('DomainCostShareChartComponent', () => {
     const chart = host.querySelector('generic-chart');
     expect(chart).not.toBeNull();
 
-    const table = host.querySelector('.share-table');
+    const table = host.querySelector('generic-table');
     expect(table).not.toBeNull();
 
     const text = host.textContent ?? '';
@@ -76,7 +76,7 @@ describe('DomainCostShareChartComponent', () => {
 
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('generic-chart')).toBeNull();
-    expect(host.querySelector('.share-table')).toBeNull();
-    expect(host.textContent).toContain('No se registraron llamadas a LLM');
+    expect(host.querySelector('generic-table')).toBeNull();
+    expect(host.textContent).toContain('Sin costo en el período');
   });
 });

@@ -1,6 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
-import { GenericChart, GenericChartPoint } from '@2026-p4-fe/ui';
+import {
+  GenericChart,
+  GenericChartPoint,
+  GenericTable,
+  GenericTableCell,
+  GenericTableColumn,
+  GenericTableRow,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
@@ -8,7 +15,8 @@ import { DomainConsumption } from '../../data-access/ai-consumption.models';
 import { domainLabelKey } from '../../data-access/ai-domain-labels';
 import { formatPercent, formatUsd } from '../../data-access/decimal-usd';
 
-interface DomainShareItem {
+interface DomainShareItem extends GenericTableRow {
+  [key: string]: string | number | boolean | null;
   readonly domain: string;
   readonly label: string;
   readonly costUsd: string;
@@ -24,7 +32,7 @@ interface DomainShareItem {
 @Component({
   selector: 'app-domain-cost-share-chart',
   standalone: true,
-  imports: [GenericChart, TPipe],
+  imports: [GenericChart, GenericTable, GenericTableCell, TPipe],
   template: `
     <section class="share-chart-section" aria-labelledby="share-chart-heading">
       <h3 id="share-chart-heading" class="sr-only">
@@ -41,37 +49,32 @@ interface DomainShareItem {
             />
           </div>
 
-          <div class="table-container">
-            <table
-              class="share-table"
-              [attr.aria-label]="'admin.aiConsumption.domainsRanking.shareList' | t"
+          <div
+            class="table-container"
+            role="region"
+            [attr.aria-label]="'admin.aiConsumption.domainsRanking.shareList' | t"
+          >
+            <generic-table
+              [columns]="columns()"
+              [rows]="shares()"
+              [searchable]="false"
+              [pageSize]="shares().length"
             >
-              <thead>
-                <tr>
-                  <th scope="col">{{ 'admin.aiConsumption.domainsRanking.domain' | t }}</th>
-                  <th scope="col" class="num-col">
-                    {{ 'admin.aiConsumption.domainsRanking.cost' | t }}
-                  </th>
-                  <th scope="col" class="num-col">
-                    {{ 'admin.aiConsumption.domainsRanking.shareChart' | t }}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (item of shares(); track item.domain) {
-                  <tr>
-                    <td>{{ item.label }}</td>
-                    <td class="num-col">{{ item.costFormatted }}</td>
-                    <td class="num-col share-pct">{{ item.percentFormatted }}</td>
-                  </tr>
-                }
-              </tbody>
-            </table>
+              <ng-template genericTableCell="domain" let-row>
+                <span>{{ row.label }}</span>
+              </ng-template>
+              <ng-template genericTableCell="cost" let-row>
+                <span class="num-cell">{{ row.costFormatted }}</span>
+              </ng-template>
+              <ng-template genericTableCell="share" let-row>
+                <span class="num-cell share-pct">{{ row.percentFormatted }}</span>
+              </ng-template>
+            </generic-table>
           </div>
         </div>
       } @else {
         <p class="empty-notice">
-          {{ 'admin.aiConsumption.domainsRanking.emptyDescription' | t }}
+          {{ 'admin.aiConsumption.domainsRanking.emptyCostDescription' | t }}
         </p>
       }
     </section>
@@ -114,31 +117,15 @@ interface DomainShareItem {
       justify-content: center;
     }
     .table-container {
-      overflow-x: auto;
+      min-width: 0;
     }
-    .share-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.875rem;
-    }
-    .share-table th,
-    .share-table td {
-      padding: 0.5rem 0.75rem;
-      text-align: left;
-      border-bottom: 1px solid var(--tpi-border, #282f3d);
-    }
-    .share-table th {
-      color: var(--tpi-text-secondary, #94a3b8);
-      font-weight: 600;
-    }
-    .share-table td {
-      color: var(--tpi-text, #f8fafc);
-    }
-    .num-col {
+    .num-cell {
+      display: block;
       text-align: right;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
     }
     .share-pct {
-      font-family: var(--font-arcade, monospace);
       font-weight: 600;
     }
     .empty-notice {
@@ -154,6 +141,20 @@ export class DomainCostShareChartComponent {
   readonly items = input.required<readonly DomainConsumption[]>();
 
   private readonly i18n = inject(I18nPort);
+
+  protected readonly columns = computed<GenericTableColumn[]>(() => [
+    { key: 'domain', header: this.i18n.t('admin.aiConsumption.domainsRanking.domain') },
+    {
+      key: 'cost',
+      header: this.i18n.t('admin.aiConsumption.domainsRanking.cost'),
+      align: 'right',
+    },
+    {
+      key: 'share',
+      header: this.i18n.t('admin.aiConsumption.domainsRanking.shareChart'),
+      align: 'right',
+    },
+  ]);
 
   protected readonly shares = computed<DomainShareItem[]>(() => {
     const list = this.items();

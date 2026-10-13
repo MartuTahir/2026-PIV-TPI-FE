@@ -1,8 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { GenericBackLink, GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
+import { GenericBackLink, GenericButton, GenericEmptyState, GenericStat } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
@@ -26,6 +26,7 @@ import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/e
     GenericBackLink,
     GenericButton,
     GenericEmptyState,
+    GenericStat,
     TPipe,
     ConsumptionStateComponent,
     DomainModelsTableComponent,
@@ -79,36 +80,28 @@ import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/e
               </h3>
 
               <div class="kpi-grid">
-                <div class="kpi-card">
-                  <span class="kpi-label">
-                    {{ 'admin.aiConsumption.domainDetail.totalCost' | t }}
-                  </span>
-                  <span class="kpi-value highlight">{{ formatCost(data.costUsd) }}</span>
-                </div>
+                <generic-stat
+                  [label]="'admin.aiConsumption.domainDetail.totalCost' | t"
+                  [value]="formatCost(data.costUsd)"
+                  tone="primary"
+                />
 
-                <div class="kpi-card">
-                  <span class="kpi-label">
-                    {{ 'admin.aiConsumption.domainDetail.totalCalls' | t }}
-                  </span>
-                  <span class="kpi-value">{{ formatNumber(data.calls) }}</span>
-                </div>
+                <generic-stat
+                  [label]="'admin.aiConsumption.domainDetail.totalCalls' | t"
+                  [value]="formatNumber(data.calls)"
+                />
 
-                <div class="kpi-card">
-                  <span class="kpi-label">
-                    {{ 'admin.aiConsumption.domainDetail.avgCostPerCall' | t }}
-                  </span>
-                  <span class="kpi-value">{{ formatCost(data.avgCostPerCallUsd) }}</span>
-                </div>
+                <generic-stat
+                  [label]="'admin.aiConsumption.domainDetail.avgCostPerCall' | t"
+                  [value]="formatCost(data.avgCostPerCallUsd)"
+                />
 
-                <div class="kpi-card">
-                  <span class="kpi-label">
-                    {{ 'admin.aiConsumption.domainDetail.errorRate' | t }}
-                  </span>
-                  <span class="kpi-value" [class.danger]="data.errors > 0">
-                    {{ formatErrorRate(data.errorRatePct) }}
-                    <small class="error-count">({{ formatNumber(data.errors) }})</small>
-                  </span>
-                </div>
+                <generic-stat
+                  [label]="'admin.aiConsumption.domainDetail.errorRate' | t"
+                  [value]="formatErrorRate(data.errorRatePct)"
+                  [hint]="'(' + formatNumber(data.errors) + ')'"
+                  [tone]="data.errors > 0 ? 'danger' : 'neutral'"
+                />
               </div>
             </section>
 
@@ -124,7 +117,7 @@ import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/e
                   <span class="latency-val font-mono">
                     {{
                       'admin.aiConsumption.domainDetail.latencyUnit'
-                        | t: { value: data.latencyMs.p50 }
+                        | t: { value: formatNumber(data.latencyMs.p50) }
                     }}
                   </span>
                 </div>
@@ -136,7 +129,7 @@ import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/e
                   <span class="latency-val font-mono">
                     {{
                       'admin.aiConsumption.domainDetail.latencyUnit'
-                        | t: { value: data.latencyMs.p95 }
+                        | t: { value: formatNumber(data.latencyMs.p95) }
                     }}
                   </span>
                 </div>
@@ -274,21 +267,11 @@ export class DomainDetailPageComponent {
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
 
-  readonly domain = input<string | undefined>(undefined);
-  readonly view = input<string | undefined>(undefined);
-
-  private readonly paramMap = this.route.paramMap ? toSignal(this.route.paramMap) : undefined;
-  private readonly queryParamMap = this.route.queryParamMap
-    ? toSignal(this.route.queryParamMap)
-    : undefined;
+  private readonly paramMap = toSignal(this.route.paramMap, { requireSync: true });
+  private readonly queryParamMap = toSignal(this.route.queryParamMap, { requireSync: true });
 
   readonly rawDomain = computed(() => {
-    return (
-      this.domain() ??
-      this.paramMap?.()?.get('domain') ??
-      this.route.snapshot?.paramMap?.get('domain') ??
-      ''
-    );
+    return this.paramMap().get('domain') ?? '';
   });
 
   readonly isValidDomain = computed(() => {
@@ -306,17 +289,16 @@ export class DomainDetailPageComponent {
   });
 
   readonly filters = computed<ConsumptionFilters>(() => {
-    const q = this.queryParamMap?.() ?? this.route.snapshot?.queryParamMap;
+    const q = this.queryParamMap();
     return {
-      from: q?.get('from') ?? undefined,
-      to: q?.get('to') ?? undefined,
-      includeNonAi: q?.get('include_non_ai') === 'true',
+      from: q.get('from') ?? undefined,
+      to: q.get('to') ?? undefined,
+      includeNonAi: q.get('include_non_ai') === 'true',
     };
   });
 
   readonly queryParams = computed(() => {
-    const view =
-      this.view() ?? (this.queryParamMap?.() ?? this.route.snapshot?.queryParamMap)?.get('view');
+    const view = this.queryParamMap().get('view');
     return {
       ...toFilterParams(this.filters()),
       ...(view ? { view } : {}),
@@ -348,7 +330,7 @@ export class DomainDetailPageComponent {
   });
 
   protected onBackClick(event: MouseEvent): void {
-    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey) {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
       return;
     }
     event.preventDefault();

@@ -2360,7 +2360,8 @@
         "viewDetail": "Ver detalle",
         "viewDetailAria": "Ver detalle del dominio {{ domain }}",
         "emptyTitle": "No hay consumo registrado",
-        "emptyDescription": "No se registraron llamadas a LLM en ningún dominio para el período seleccionado."
+        "emptyDescription": "No se registraron llamadas a LLM en ningún dominio para el período seleccionado.",
+        "emptyCostDescription": "Sin costo en el período para los dominios registrados."
       },
       "domainDetail": {
         "title": "Detalle del dominio",

@@ -140,10 +140,22 @@ export class DomainModelsTableComponent {
   protected readonly columns = computed<GenericTableColumn[]>(() => [
     { key: 'providerKey', header: this.i18n.t('admin.aiConsumption.domainDetail.provider') },
     { key: 'model', header: this.i18n.t('admin.aiConsumption.domainDetail.model') },
-    { key: 'calls', header: this.i18n.t('admin.aiConsumption.domainsRanking.calls') },
-    { key: 'tokens', header: this.i18n.t('admin.aiConsumption.domainsRanking.tokens') },
-    { key: 'cost', header: this.i18n.t('admin.aiConsumption.domainsRanking.cost') },
-    { key: 'errors', header: this.i18n.t('admin.aiConsumption.domainsRanking.errors') },
+    {
+      key: 'calls',
+      header: this.i18n.t('admin.aiConsumption.domainsRanking.calls'),
+      align: 'right',
+    },
+    {
+      key: 'tokens',
+      header: this.i18n.t('admin.aiConsumption.domainsRanking.tokens'),
+      align: 'right',
+    },
+    { key: 'cost', header: this.i18n.t('admin.aiConsumption.domainsRanking.cost'), align: 'right' },
+    {
+      key: 'errors',
+      header: this.i18n.t('admin.aiConsumption.domainsRanking.errors'),
+      align: 'right',
+    },
   ]);
 
   protected readonly rows = computed<DomainModelRow[]>(() => {

@@ -1,6 +1,7 @@
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 
@@ -47,44 +48,37 @@ const MOCK_DOMAINS_DATA: DomainsConsumption = {
 };
 
 describe('DomainsRankingPageComponent', () => {
-  let fixture: ComponentFixture<DomainsRankingPageComponent>;
+  let harness: RouterTestingHarness;
   let mockService: Partial<AiConsumptionService>;
+  let currentResponse: DomainsConsumption | null = MOCK_DOMAINS_DATA;
+  let currentError: unknown = null;
 
-  const createComponent = (
-    queryParams: Record<string, string> = {},
-    serviceResponse: DomainsConsumption | null = MOCK_DOMAINS_DATA,
-    serviceError: unknown = null,
-  ): void => {
+  beforeEach(() => {
+    currentResponse = MOCK_DOMAINS_DATA;
+    currentError = null;
+
     mockService = {
       domainsResource: (): HttpResourceRef<DomainsConsumption | undefined> =>
-        createMockResource(serviceResponse, serviceError),
+        createMockResource(currentResponse, currentError),
     };
 
     TestBed.configureTestingModule({
       imports: [DomainsRankingPageComponent],
       providers: [
-        provideRouter([]),
+        provideRouter([
+          { path: 'admin/ai-consumption/domains', component: DomainsRankingPageComponent },
+        ]),
         provideSpanishI18n(),
         { provide: AiConsumptionService, useValue: mockService },
-        {
-          provide: ActivatedRoute,
-          useValue: {
-            snapshot: {
-              queryParamMap: convertToParamMap(queryParams),
-            },
-          },
-        },
       ],
     });
+  });
 
-    fixture = TestBed.createComponent(DomainsRankingPageComponent);
-    fixture.detectChanges();
-  };
+  it('renders ranking title, notice, chart and table by default', async () => {
+    harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/admin/ai-consumption/domains', DomainsRankingPageComponent);
 
-  it('renders ranking title, notice, chart and table by default', () => {
-    createComponent();
-
-    const host = fixture.nativeElement as HTMLElement;
+    const host = harness.routeNativeElement!;
     expect(host.textContent).toContain('Consumo por dominio');
     expect(host.textContent).toContain('Importes estimados');
     expect(host.querySelector('app-domain-cost-share-chart')).not.toBeNull();
@@ -92,40 +86,93 @@ describe('DomainsRankingPageComponent', () => {
     expect(host.querySelector('app-domains-ranking-cards')).toBeNull();
   });
 
-  it('initializes filters from route query parameters', () => {
-    createComponent({
-      from: '2026-09-01',
-      to: '2026-09-30',
-      include_non_ai: 'true',
-      view: 'cards',
-    });
+  it('initializes filters from route query parameters', async () => {
+    harness = await RouterTestingHarness.create();
+    const component = await harness.navigateByUrl(
+      '/admin/ai-consumption/domains?from=2026-09-01&to=2026-09-30&include_non_ai=true&view=cards',
+      DomainsRankingPageComponent,
+    );
 
-    const component = fixture.componentInstance;
     expect(component.from()).toBe('2026-09-01');
     expect(component.to()).toBe('2026-09-30');
     expect(component.includeNonAi()).toBe(true);
     expect(component.viewMode()).toBe('cards');
 
-    const host = fixture.nativeElement as HTMLElement;
+    const host = harness.routeNativeElement!;
     expect(host.querySelector('app-domains-ranking-cards')).not.toBeNull();
     expect(host.querySelector('app-domains-ranking-table')).toBeNull();
   });
 
-  it('renders empty state when there are no domain items', () => {
-    createComponent({}, { ...MOCK_DOMAINS_DATA, items: [] });
+  it('reactively updates filters and view mode when URL query parameters change', async () => {
+    harness = await RouterTestingHarness.create();
+    const component = await harness.navigateByUrl(
+      '/admin/ai-consumption/domains',
+      DomainsRankingPageComponent,
+    );
 
-    const host = fixture.nativeElement as HTMLElement;
+    expect(component.from()).toBeUndefined();
+    expect(component.to()).toBeUndefined();
+    expect(component.includeNonAi()).toBe(false);
+    expect(component.viewMode()).toBe('list');
+
+    await harness.navigateByUrl(
+      '/admin/ai-consumption/domains?from=2026-10-01&to=2026-10-10&include_non_ai=true&view=cards',
+      DomainsRankingPageComponent,
+    );
+
+    expect(component.from()).toBe('2026-10-01');
+    expect(component.to()).toBe('2026-10-10');
+    expect(component.includeNonAi()).toBe(true);
+    expect(component.viewMode()).toBe('cards');
+  });
+
+  it('navigates merging query parameters on filter changes and view mode change', async () => {
+    harness = await RouterTestingHarness.create();
+    const component = await harness.navigateByUrl(
+      '/admin/ai-consumption/domains?from=2026-10-01',
+      DomainsRankingPageComponent,
+    );
+
+    const router = TestBed.inject(Router);
+
+    component.onViewModeChange('cards');
+    await harness.fixture.whenStable();
+    expect(router.url).toContain('from=2026-10-01');
+    expect(router.url).toContain('view=cards');
+
+    component.onIncludeNonAiChange(true);
+    await harness.fixture.whenStable();
+    expect(router.url).toContain('from=2026-10-01');
+    expect(router.url).toContain('view=cards');
+    expect(router.url).toContain('include_non_ai=true');
+
+    const host = harness.routeNativeElement!;
+    const toInput = host.querySelector<HTMLInputElement>('#filter-to')!;
+    toInput.value = '2026-10-15';
+    toInput.dispatchEvent(new Event('change'));
+    await harness.fixture.whenStable();
+    expect(router.url).toContain('to=2026-10-15');
+  });
+
+  it('renders empty state when there are no domain items', async () => {
+    currentResponse = { ...MOCK_DOMAINS_DATA, items: [] };
+    harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/admin/ai-consumption/domains', DomainsRankingPageComponent);
+
+    const host = harness.routeNativeElement!;
     expect(host.textContent).toContain('No hay consumo registrado');
   });
 
-  it('renders error state with retry button when service fails', () => {
-    createComponent(
-      {},
-      null,
-      new HttpErrorResponse({ status: 503, error: { error: 'dependency_unavailable' } }),
-    );
+  it('renders error state with retry button when service fails', async () => {
+    currentResponse = null;
+    currentError = new HttpErrorResponse({
+      status: 503,
+      error: { error: 'dependency_unavailable' },
+    });
+    harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/admin/ai-consumption/domains', DomainsRankingPageComponent);
 
-    const host = fixture.nativeElement as HTMLElement;
+    const host = harness.routeNativeElement!;
     expect(host.textContent).toContain('No se pudo cargar el consumo');
     expect(host.textContent).toContain('El servicio de IA no responde en este momento.');
     expect(host.querySelector('generic-button')).not.toBeNull();

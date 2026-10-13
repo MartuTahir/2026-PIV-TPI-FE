@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { GenericViewToggle, ViewMode } from '@2026-p4-fe/ui';
+import { GenericCheckbox, GenericViewToggle, ViewMode } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../../core/i18n';
 
@@ -24,6 +24,7 @@ import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/e
   selector: 'app-domains-ranking-page',
   standalone: true,
   imports: [
+    GenericCheckbox,
     GenericViewToggle,
     TPipe,
     ConsumptionStateComponent,
@@ -89,15 +90,11 @@ import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/e
         </div>
 
         <div class="filter-checkbox-field">
-          <label class="checkbox-label">
-            <input
-              type="checkbox"
-              class="checkbox-control"
-              [checked]="includeNonAi()"
-              (change)="onIncludeNonAiChange($event)"
-            />
-            <span>{{ 'admin.aiConsumption.domainsRanking.includeNonAi' | t }}</span>
-          </label>
+          <generic-checkbox
+            [label]="'admin.aiConsumption.domainsRanking.includeNonAi' | t"
+            [checked]="includeNonAi()"
+            (checkedChange)="onIncludeNonAiChange($event)"
+          />
         </div>
       </div>
 
@@ -224,44 +221,26 @@ export class DomainsRankingPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
-  private readonly queryParamMap = this.route.queryParamMap
-    ? toSignal(this.route.queryParamMap)
-    : undefined;
+  private readonly queryParamMap = toSignal(this.route.queryParamMap, { requireSync: true });
 
-  readonly from = computed(() => {
-    return (
-      this.queryParamMap?.()?.get('from') ??
-      this.route.snapshot?.queryParamMap?.get('from') ??
-      undefined
-    );
-  });
-
-  readonly to = computed(() => {
-    return (
-      this.queryParamMap?.()?.get('to') ??
-      this.route.snapshot?.queryParamMap?.get('to') ??
-      undefined
-    );
-  });
-
-  readonly includeNonAi = computed(() => {
-    const val =
-      this.queryParamMap?.()?.get('include_non_ai') ??
-      this.route.snapshot?.queryParamMap?.get('include_non_ai');
-    return val === 'true';
-  });
-
+  readonly from = computed(() => this.queryParamMap().get('from') ?? undefined);
+  readonly to = computed(() => this.queryParamMap().get('to') ?? undefined);
+  readonly includeNonAi = computed(() => this.queryParamMap().get('include_non_ai') === 'true');
   readonly viewMode = computed<ViewMode>(() => {
-    const v =
-      this.queryParamMap?.()?.get('view') ?? this.route.snapshot?.queryParamMap?.get('view');
+    const v = this.queryParamMap().get('view');
     return v === 'cards' ? 'cards' : 'list';
   });
 
-  readonly filters = computed<ConsumptionFilters>(() => ({
-    from: this.from(),
-    to: this.to(),
-    includeNonAi: this.includeNonAi(),
-  }));
+  readonly filters = computed<ConsumptionFilters>(() => {
+    const f = this.from();
+    const t = this.to();
+    const validTo = f && t && f > t ? f : t;
+    return {
+      from: f,
+      to: validTo,
+      includeNonAi: this.includeNonAi(),
+    };
+  });
 
   readonly query = this.service.domainsResource(this.filters);
 
@@ -272,7 +251,7 @@ export class DomainsRankingPageComponent {
     return error ? toConsumptionProblem(error) : null;
   });
 
-  protected onViewModeChange(mode: ViewMode): void {
+  onViewModeChange(mode: ViewMode): void {
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { view: mode === 'cards' ? 'cards' : null },
@@ -281,7 +260,7 @@ export class DomainsRankingPageComponent {
     });
   }
 
-  protected onFromChange(event: Event): void {
+  onFromChange(event: Event): void {
     const val = (event.target as HTMLInputElement).value;
     void this.router.navigate([], {
       relativeTo: this.route,
@@ -291,7 +270,7 @@ export class DomainsRankingPageComponent {
     });
   }
 
-  protected onToChange(event: Event): void {
+  onToChange(event: Event): void {
     const val = (event.target as HTMLInputElement).value;
     void this.router.navigate([], {
       relativeTo: this.route,
@@ -301,8 +280,7 @@ export class DomainsRankingPageComponent {
     });
   }
 
-  protected onIncludeNonAiChange(event: Event): void {
-    const checked = (event.target as HTMLInputElement).checked;
+  onIncludeNonAiChange(checked: boolean): void {
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { include_non_ai: checked ? 'true' : null },

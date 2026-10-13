@@ -1,27 +1,39 @@
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
+import { Component } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 
-import { DomainDetail } from '../../data-access/ai-consumption.models';
+import { AiDomain, DomainDetail } from '../../data-access/ai-consumption.models';
 import { AiConsumptionService } from '../../data-access/ai-consumption.service';
 import { DomainDetailPageComponent } from './domain-detail-page.component';
 
+@Component({
+  template: '',
+  standalone: true,
+})
+class DummyRankingComponent {}
+
 function createMockResource<T>(
-  data: T | null,
-  error: unknown,
+  data: () => T | null | undefined,
+  error: () => unknown,
   onReload?: () => void,
 ): HttpResourceRef<T | undefined> {
   return {
-    value: () => (error ? undefined : (data ?? undefined)),
+    value: () => {
+      if (error()) return undefined;
+      const val = data();
+      return val ?? undefined;
+    },
     isLoading: () => false,
-    error: () => error,
+    error: () => error(),
     reload: () => {
       onReload?.();
       return true;
     },
-    status: () => (error ? 'error' : 'resolved'),
+    status: () => (error() ? 'error' : 'resolved'),
   } as unknown as HttpResourceRef<T | undefined>;
 }
 
@@ -55,177 +67,202 @@ const MOCK_DETAIL_DATA: DomainDetail = {
 };
 
 describe('DomainDetailPageComponent', () => {
-  let fixture: ComponentFixture<DomainDetailPageComponent>;
+  let harness: RouterTestingHarness;
   let mockService: Partial<AiConsumptionService>;
-  let navigatedCalls: { path: unknown[]; extras?: unknown }[] = [];
+  let currentResponseFactory: ((domain?: AiDomain) => DomainDetail | null) | null = null;
+  let currentError: unknown = null;
+  let reloadedCount = 0;
 
-  const createComponent = (
-    domainParam = 'tutor',
-    queryParams: Record<string, string> = {},
-    serviceResponse: DomainDetail | null = MOCK_DETAIL_DATA,
-    serviceError: unknown = null,
-  ): void => {
-    navigatedCalls = [];
+  beforeEach(() => {
+    currentResponseFactory = null;
+    currentError = null;
+    reloadedCount = 0;
+
     mockService = {
-      domainDetailResource: (): HttpResourceRef<DomainDetail | undefined> =>
-        createMockResource(serviceResponse, serviceError),
-    };
-
-    TestBed.configureTestingModule({
-      imports: [DomainDetailPageComponent],
-      providers: [
-        {
-          provide: Router,
-          useValue: {
-            navigate: (path: unknown[], extras?: unknown): Promise<boolean> => {
-              navigatedCalls.push({ path, extras });
-              return Promise.resolve(true);
-            },
-          },
-        },
-        provideSpanishI18n(),
-        { provide: AiConsumptionService, useValue: mockService },
-        {
-          provide: ActivatedRoute,
-          useValue: {
-            snapshot: {
-              paramMap: convertToParamMap({ domain: domainParam }),
-              queryParamMap: convertToParamMap(queryParams),
-            },
-          },
-        },
-      ],
-    });
-
-    fixture = TestBed.createComponent(DomainDetailPageComponent);
-    fixture.detectChanges();
-  };
-
-  it('renders domain title, KPIs, latency and models table for a valid domain', () => {
-    createComponent('tutor');
-
-    const host = fixture.nativeElement as HTMLElement;
-    expect(host.textContent).toContain('Tutor');
-    expect(host.textContent).toContain('US$ 60,00');
-    expect(host.textContent).toContain('240 ms');
-    expect(host.textContent).toContain('850 ms');
-    expect(host.textContent).toContain('gpt-4o');
-  });
-
-  it('shows not-found state when the domain route parameter is invalid', () => {
-    createComponent('invalid_domain_slug');
-
-    const host = fixture.nativeElement as HTMLElement;
-    expect(host.textContent).toContain('Dominio no encontrado');
-    expect(host.querySelector('app-domain-models-table')).toBeNull();
-  });
-
-  it('shows empty state when domain has 0 calls in the period', () => {
-    createComponent('tutor', {}, { ...MOCK_DETAIL_DATA, calls: 0, models: [] });
-
-    const host = fixture.nativeElement as HTMLElement;
-    expect(host.textContent).toContain('Sin consumo en este período');
-  });
-
-  it('navigates back to domains ranking preserving query parameters on back button click', () => {
-    createComponent('tutor', { from: '2026-10-01', to: '2026-10-10', include_non_ai: 'true' });
-
-    const host = fixture.nativeElement as HTMLElement;
-    const backLink = host.querySelector<HTMLAnchorElement>('.back-nav generic-back-link');
-    expect(backLink).not.toBeNull();
-
-    backLink?.dispatchEvent(new MouseEvent('click', { cancelable: true }));
-
-    expect(navigatedCalls.length).toBe(1);
-    expect(navigatedCalls[0].path).toEqual(['/admin/ai-consumption/domains']);
-    expect(navigatedCalls[0].extras).toEqual({
-      queryParams: {
-        from: '2026-10-01',
-        to: '2026-10-10',
-        include_non_ai: true,
-      },
-    });
-  });
-
-  it('preserves view parameter on back button click when arriving from cards view', () => {
-    createComponent('tutor', {
-      from: '2026-10-01',
-      to: '2026-10-10',
-      include_non_ai: 'false',
-      view: 'cards',
-    });
-
-    const host = fixture.nativeElement as HTMLElement;
-    const backLink = host.querySelector<HTMLAnchorElement>('.back-nav generic-back-link');
-    expect(backLink).not.toBeNull();
-
-    backLink?.dispatchEvent(new MouseEvent('click', { cancelable: true }));
-
-    expect(navigatedCalls.length).toBe(1);
-    expect(navigatedCalls[0].path).toEqual(['/admin/ai-consumption/domains']);
-    expect(navigatedCalls[0].extras).toEqual({
-      queryParams: {
-        from: '2026-10-01',
-        to: '2026-10-10',
-        include_non_ai: false,
-        view: 'cards',
-      },
-    });
-  });
-
-  it('renders error state with retry button when service fails', () => {
-    createComponent(
-      'tutor',
-      {},
-      null,
-      new HttpErrorResponse({ status: 503, error: { error: 'dependency_unavailable' } }),
-    );
-
-    const host = fixture.nativeElement as HTMLElement;
-    expect(host.textContent).toContain('No se pudo cargar el consumo');
-    expect(host.textContent).toContain('El servicio de IA no responde en este momento.');
-    expect(host.querySelector('generic-button')).not.toBeNull();
-  });
-
-  it('triggers reload when retry button is clicked in error state', () => {
-    let reloaded = false;
-    mockService = {
-      domainDetailResource: (): HttpResourceRef<DomainDetail | undefined> =>
+      domainDetailResource: (domainGetter): HttpResourceRef<DomainDetail | undefined> =>
         createMockResource<DomainDetail>(
-          null,
-          new HttpErrorResponse({ status: 503, error: { error: 'dependency_unavailable' } }),
           () => {
-            reloaded = true;
+            const domain = domainGetter();
+            if (!domain) return undefined;
+            if (currentResponseFactory) {
+              return currentResponseFactory(domain);
+            }
+            return {
+              ...MOCK_DETAIL_DATA,
+              domain,
+            };
+          },
+          () => currentError,
+          () => {
+            reloadedCount++;
           },
         ),
     };
 
     TestBed.configureTestingModule({
-      imports: [DomainDetailPageComponent],
+      imports: [DomainDetailPageComponent, DummyRankingComponent],
       providers: [
-        { provide: Router, useValue: { navigate: (): Promise<boolean> => Promise.resolve(true) } },
+        provideRouter([
+          { path: 'admin/ai-consumption/domains', component: DummyRankingComponent },
+          { path: 'admin/ai-consumption/domains/:domain', component: DomainDetailPageComponent },
+        ]),
         provideSpanishI18n(),
         { provide: AiConsumptionService, useValue: mockService },
-        {
-          provide: ActivatedRoute,
-          useValue: {
-            snapshot: {
-              paramMap: convertToParamMap({ domain: 'tutor' }),
-              queryParamMap: convertToParamMap({}),
-            },
-          },
-        },
       ],
     });
+  });
 
-    fixture = TestBed.createComponent(DomainDetailPageComponent);
-    fixture.detectChanges();
+  it('renders domain title, KPIs using GenericStat, latency and models table for a valid domain', async () => {
+    harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/admin/ai-consumption/domains/tutor', DomainDetailPageComponent);
 
-    const host = fixture.nativeElement as HTMLElement;
+    const host = harness.routeNativeElement!;
+    expect(host.textContent).toContain('Tutor');
+    expect(host.textContent).toContain('US$ 60,00');
+    expect(host.textContent).toContain('240 ms');
+    expect(host.textContent).toContain('850 ms');
+    expect(host.textContent).toContain('gpt-4o');
+
+    const statElements = host.querySelectorAll('generic-stat');
+    expect(statElements.length).toBe(4);
+  });
+
+  it('reactively updates targetDomain and view without recreating component when navigating between domains', async () => {
+    harness = await RouterTestingHarness.create();
+    const component1 = await harness.navigateByUrl(
+      '/admin/ai-consumption/domains/tutor',
+      DomainDetailPageComponent,
+    );
+
+    expect(component1.targetDomain()).toBe('tutor');
+    expect(harness.routeNativeElement?.textContent).toContain('Tutor');
+
+    const component2 = await harness.navigateByUrl(
+      '/admin/ai-consumption/domains/evaluator',
+      DomainDetailPageComponent,
+    );
+
+    expect(component2).toBe(component1);
+    expect(component2.targetDomain()).toBe('evaluator');
+    expect(harness.routeNativeElement?.textContent).toContain('Evaluador');
+  });
+
+  it('shows not-found state when the domain route parameter is invalid', async () => {
+    harness = await RouterTestingHarness.create();
+    const component = await harness.navigateByUrl(
+      '/admin/ai-consumption/domains/invalid_domain_slug',
+      DomainDetailPageComponent,
+    );
+
+    expect(component.isValidDomain()).toBe(false);
+    const host = harness.routeNativeElement!;
+    expect(host.textContent).toContain('Dominio no encontrado');
+    expect(host.querySelector('app-domain-models-table')).toBeNull();
+  });
+
+  it('shows empty state when domain has 0 calls in the period', async () => {
+    currentResponseFactory = (domain): DomainDetail => ({
+      ...MOCK_DETAIL_DATA,
+      domain: domain ?? 'tutor',
+      calls: 0,
+      models: [],
+    });
+
+    harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/admin/ai-consumption/domains/tutor', DomainDetailPageComponent);
+
+    const host = harness.routeNativeElement!;
+    expect(host.textContent).toContain('Sin consumo en este período');
+  });
+
+  it('navigates back to domains ranking preserving query parameters on back button click', async () => {
+    harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(
+      '/admin/ai-consumption/domains/tutor?from=2026-10-01&to=2026-10-10&include_non_ai=true',
+      DomainDetailPageComponent,
+    );
+
+    const host = harness.routeNativeElement!;
+    const backLink = host.querySelector<HTMLAnchorElement>('.back-nav generic-back-link');
+    expect(backLink).not.toBeNull();
+
+    backLink?.dispatchEvent(new MouseEvent('click', { cancelable: true, button: 0 }));
+    await harness.fixture.whenStable();
+
+    const router = TestBed.inject(Router);
+    expect(router.url).toContain('/admin/ai-consumption/domains');
+    expect(router.url).toContain('from=2026-10-01');
+    expect(router.url).toContain('to=2026-10-10');
+    expect(router.url).toContain('include_non_ai=true');
+  });
+
+  it('preserves view parameter on back button click when arriving from cards view', async () => {
+    harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(
+      '/admin/ai-consumption/domains/tutor?from=2026-10-01&to=2026-10-10&include_non_ai=false&view=cards',
+      DomainDetailPageComponent,
+    );
+
+    const host = harness.routeNativeElement!;
+    const backLink = host.querySelector<HTMLAnchorElement>('.back-nav generic-back-link');
+    expect(backLink).not.toBeNull();
+
+    backLink?.dispatchEvent(new MouseEvent('click', { cancelable: true, button: 0 }));
+    await harness.fixture.whenStable();
+
+    const router = TestBed.inject(Router);
+    expect(router.url).toContain('/admin/ai-consumption/domains');
+    expect(router.url).toContain('include_non_ai=false');
+    expect(router.url).toContain('from=2026-10-01');
+    expect(router.url).toContain('to=2026-10-10');
+    expect(router.url).toContain('view=cards');
+  });
+
+  it('does not trigger SPA navigation on back link when auxiliary or modifier keys are pressed', async () => {
+    harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(
+      '/admin/ai-consumption/domains/tutor?from=2026-10-01',
+      DomainDetailPageComponent,
+    );
+
+    const router = TestBed.inject(Router);
+    const initialUrl = router.url;
+
+    const host = harness.routeNativeElement!;
+    const backLink = host.querySelector<HTMLAnchorElement>('.back-nav generic-back-link');
+
+    backLink?.dispatchEvent(new MouseEvent('click', { cancelable: true, button: 1 }));
+    await harness.fixture.whenStable();
+    expect(router.url).toBe(initialUrl);
+
+    backLink?.dispatchEvent(
+      new MouseEvent('click', { cancelable: true, button: 0, ctrlKey: true }),
+    );
+    await harness.fixture.whenStable();
+    expect(router.url).toBe(initialUrl);
+
+    backLink?.dispatchEvent(new MouseEvent('click', { cancelable: true, button: 0, altKey: true }));
+    await harness.fixture.whenStable();
+    expect(router.url).toBe(initialUrl);
+  });
+
+  it('renders error state with retry button when service fails and triggers reload on click', async () => {
+    currentError = new HttpErrorResponse({
+      status: 503,
+      error: { error: 'dependency_unavailable' },
+    });
+
+    harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/admin/ai-consumption/domains/tutor', DomainDetailPageComponent);
+
+    const host = harness.routeNativeElement!;
+    expect(host.textContent).toContain('No se pudo cargar el consumo');
+    expect(host.textContent).toContain('El servicio de IA no responde en este momento.');
+
     const retryBtn = host.querySelector<HTMLButtonElement>('generic-button button');
     expect(retryBtn).not.toBeNull();
     retryBtn?.click();
 
-    expect(reloaded).toBe(true);
+    expect(reloadedCount).toBe(1);
   });
 });

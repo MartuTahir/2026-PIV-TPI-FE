@@ -153,12 +153,32 @@ export class DomainsRankingTableComponent {
 
   protected readonly columns = computed<GenericTableColumn[]>(() => [
     { key: 'domain', header: this.i18n.t('admin.aiConsumption.domainsRanking.domain') },
-    { key: 'calls', header: this.i18n.t('admin.aiConsumption.domainsRanking.calls') },
-    { key: 'tokens', header: this.i18n.t('admin.aiConsumption.domainsRanking.tokens') },
-    { key: 'cost', header: this.i18n.t('admin.aiConsumption.domainsRanking.cost') },
-    { key: 'avgCost', header: this.i18n.t('admin.aiConsumption.domainsRanking.avgCost') },
-    { key: 'errors', header: this.i18n.t('admin.aiConsumption.domainsRanking.errors') },
-    { key: 'action', header: this.i18n.t('admin.aiConsumption.domainsRanking.actions') },
+    {
+      key: 'calls',
+      header: this.i18n.t('admin.aiConsumption.domainsRanking.calls'),
+      align: 'right',
+    },
+    {
+      key: 'tokens',
+      header: this.i18n.t('admin.aiConsumption.domainsRanking.tokens'),
+      align: 'right',
+    },
+    { key: 'cost', header: this.i18n.t('admin.aiConsumption.domainsRanking.cost'), align: 'right' },
+    {
+      key: 'avgCost',
+      header: this.i18n.t('admin.aiConsumption.domainsRanking.avgCost'),
+      align: 'right',
+    },
+    {
+      key: 'errors',
+      header: this.i18n.t('admin.aiConsumption.domainsRanking.errors'),
+      align: 'right',
+    },
+    {
+      key: 'action',
+      header: this.i18n.t('admin.aiConsumption.domainsRanking.actions'),
+      align: 'right',
+    },
   ]);
 
   protected readonly queryParams = computed(() => {

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { GenericCard, ViewMode } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericCard, ViewMode } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
@@ -17,7 +17,7 @@ import { formatPercent, formatUsd } from '../../data-access/decimal-usd';
 @Component({
   selector: 'app-domains-ranking-cards',
   standalone: true,
-  imports: [GenericCard, RouterLink, TPipe],
+  imports: [GenericBadge, GenericCard, RouterLink, TPipe],
   template: `
     <ul class="cards-grid" role="list">
       @for (item of cards(); track item.domain) {
@@ -25,7 +25,7 @@ import { formatPercent, formatUsd } from '../../data-access/decimal-usd';
           <generic-card>
             <header class="card-header">
               <h3 class="domain-title">{{ item.label }}</h3>
-              <span class="cost-badge">{{ item.costFormatted }}</span>
+              <generic-badge variant="primary">{{ item.costFormatted }}</generic-badge>
             </header>
 
             <dl class="metrics-grid">
@@ -78,7 +78,7 @@ import { formatPercent, formatUsd } from '../../data-access/decimal-usd';
       margin: 0;
     }
     .card-item {
-      display: contents;
+      display: block;
     }
     .card-header {
       display: flex;
