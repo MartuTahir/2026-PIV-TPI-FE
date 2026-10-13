@@ -1,13 +1,5 @@
 import { AccountStatus, Role } from '../../../core/models/auth.model';
 
-/** RF-ROL-03 - este alta manual crea solo ADMIN; matches backend `CreateUserRequest`. */
-export interface CreateUserRequest {
-  firstNames: string;
-  lastNames: string;
-  email: string;
-  password: string;
-}
-
 export interface AdminUser {
   id: string;
   firstNames: string;
