@@ -89,7 +89,10 @@
         <generic-input
           type="datetime-local"
           [label]="'challengeForm.fields.deadline' | t"
+          [hint]="'challengeForm.fields.deadlineHint' | t"
+          [required]="true"
           [(value)]="deadline"
+          [error]="deadlineError()"
           [disabled]="saving()"
         />
         <generic-checkbox
@@ -100,6 +103,9 @@
           [disabled]="saving()"
         />
         <app-challenge-settings-form [(settings)]="settings" [disabled]="saving()" />
+        @if (showSaveBlocked()) {
+          <p class="save-blocked" role="status">{{ 'challengeForm.saveBlocked' | t }}</p>
+        }
         <div class="edit-actions">
           <generic-button
             variant="secondary"
@@ -109,7 +115,7 @@
           >
             {{ 'challengeForm.cancel' | t }}
           </generic-button>
-          <generic-button type="submit" variant="primary" size="sm" [disabled]="saving()">
+          <generic-button type="submit" variant="primary" size="sm" [disabled]="!canSave()">
             {{ (saving() ? 'challengeForm.saving' : 'challengeForm.save') | t }}
           </generic-button>
         </div>

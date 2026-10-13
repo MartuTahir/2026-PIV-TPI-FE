@@ -22,6 +22,7 @@ const mockChallenge: Challenge = {
   mandatory: true,
   retries: 3,
   approvalThreshold: 70,
+  dueDate: '2099-12-31T23:59:00',
   createdAt: '2026-10-01T10:00:00Z',
 };
 
@@ -331,5 +332,41 @@ describe('ChallengeSidePanelComponent', () => {
     component.submitEdit();
     expect(emitted).toBe(false);
     expect(component.titleError()).not.toBe('');
+  });
+
+  it('keeps Save disabled until the quick edit has a due date', async () => {
+    let payload: UpdateChallengeRequest | undefined;
+    component.save.subscribe(value => (payload = value));
+    fixture.componentRef.setInput('challenge', { ...mockChallenge, dueDate: null });
+    component.startEdit();
+    await fixture.whenStable();
+    const save = (): HTMLButtonElement | null =>
+      element.querySelector('#quick-edit-form .edit-actions button[type="submit"]');
+
+    expect(component.deadlineError()).toBe(
+      'Indicá la fecha y hora límite de entrega para poder guardar.',
+    );
+    expect(save()?.disabled).toBe(true);
+    expect(element.querySelector('#quick-edit-form .save-blocked')).not.toBeNull();
+    component.submitEdit();
+    expect(payload).toBeUndefined();
+
+    component.deadline.set('2099-03-01T12:00');
+    await fixture.whenStable();
+    expect(save()?.disabled).toBe(false);
+    component.submitEdit();
+    expect(payload?.dueDate).toBe('2099-03-01T12:00');
+  });
+
+  it('refuses a new due date that already passed in the quick edit', async () => {
+    let emitted = false;
+    component.save.subscribe(() => (emitted = true));
+    component.startEdit();
+    await fixture.whenStable();
+
+    component.deadline.set('2020-01-01T10:00');
+    component.submitEdit();
+    expect(emitted).toBe(false);
+    expect(component.deadlineError()).toBe('Elegí una fecha límite posterior al momento actual.');
   });
 });

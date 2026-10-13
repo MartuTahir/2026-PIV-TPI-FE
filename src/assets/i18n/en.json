@@ -110,9 +110,12 @@
       "deadline": "Submission deadline",
       "deadlineDate": "Deadline date",
       "deadlineTime": "Deadline time",
-      "deadlineTimeHint": "Optional · defaults to 23:59"
+      "deadlineTimeHint": "Optional · defaults to 23:59",
+      "deadlineHint": "Required: the latest date and time to complete the challenge."
     },
     "validation": {
+      "deadlineRequired": "Enter the submission deadline date and time to save.",
+      "deadlinePast": "Choose a deadline later than now.",
       "titleRequired": "Enter a challenge title.",
       "titleTooLong": "The title cannot exceed 100 characters.",
       "descriptionTooLong": "The description cannot exceed 500 characters.",
@@ -131,6 +134,7 @@
       "publish": "An error occurred while publishing the challenge."
     },
     "saveSuccess": "Changes saved successfully.",
+    "saveBlocked": "To save, set the deadline and fix the highlighted fields.",
     "publishSuccess": "Challenge published successfully.",
     "delete": {
       "title": "Delete challenge",

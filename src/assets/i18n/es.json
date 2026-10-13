@@ -110,9 +110,12 @@
       "deadline": "Fecha límite de entrega",
       "deadlineDate": "Fecha límite",
       "deadlineTime": "Hora límite",
-      "deadlineTimeHint": "Opcional · por defecto 23:59"
+      "deadlineTimeHint": "Opcional · por defecto 23:59",
+      "deadlineHint": "Obligatoria: fecha y hora máxima para completar el desafío."
     },
     "validation": {
+      "deadlineRequired": "Indicá la fecha y hora límite de entrega para poder guardar.",
+      "deadlinePast": "Elegí una fecha límite posterior al momento actual.",
       "titleRequired": "El título es requerido y no puede estar vacío.",
       "titleTooLong": "El título no puede superar los 100 caracteres.",
       "descriptionTooLong": "La descripción no puede superar los 500 caracteres.",
@@ -131,6 +134,7 @@
       "publish": "Ocurrió un error al intentar publicar el desafío."
     },
     "saveSuccess": "Los cambios se guardaron exitosamente.",
+    "saveBlocked": "Para guardar, completá la fecha límite y corregí los campos marcados.",
     "publishSuccess": "Desafío publicado correctamente.",
     "delete": {
       "title": "Eliminar desafío",
