@@ -97,13 +97,17 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(newRoute?.canMatch?.[0]).toBeDefined();
   });
 
-  it('renders the empty integration-invalid state without fabricating files', () => {
+  it('keeps the workspace panes visible in the empty integration-invalid state', () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     render([]);
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      'plantilla todavía no tiene archivos',
-    );
-    expect((fixture.nativeElement as HTMLElement).querySelector('monaco-tree')).toBeNull();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).toContain('plantilla todavía no tiene archivos');
+    expect(host.querySelector('.explorer')).not.toBeNull();
+    expect(host.querySelector('.editor')).not.toBeNull();
+    expect(
+      host.querySelector('.editor app-template-file-editor .explorer__empty')?.textContent,
+    ).toContain('Agregá un archivo para empezar a editarlo.');
+    expect(host.querySelector('monaco-tree .monaco-tree-row')).toBeNull();
   });
 
   it('renders a fetch error with a retry action', () => {

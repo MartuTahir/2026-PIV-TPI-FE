@@ -128,16 +128,7 @@ interface TreeNode extends MonacoTreeElement {
             <generic-spinner label="Cargando archivos de la plantilla…" />
             <p>Cargando archivos de la plantilla…</p>
           </section>
-        } @else if (treeFiles().length === 0) {
-          <section class="state state-empty" role="status">
-            <i class="codicon codicon-folder-opened" aria-hidden="true"></i>
-            <h2>La plantilla todavía no tiene archivos</h2>
-            <p>
-              Este desafío no recibió archivos de plantilla. Volvé al catálogo o contactá a quien
-              administra la integración.
-            </p>
-          </section>
-        } @else if (selectedFile(); as file) {
+        } @else if (filesResource.hasValue()) {
           <section class="editor-layout" aria-label="Editor de archivos">
             <aside class="explorer" aria-label="Explorador de archivos">
               <div class="panel-heading">
@@ -148,6 +139,9 @@ interface TreeNode extends MonacoTreeElement {
                 <i class="codicon codicon-folder" aria-hidden="true"></i>
                 PROYECTO
               </div>
+              @if (treeFiles().length === 0) {
+                <p class="group-note" role="status">La plantilla todavía no tiene archivos</p>
+              }
               <div
                 class="tree-wrap"
                 role="tree"
@@ -238,19 +232,21 @@ interface TreeNode extends MonacoTreeElement {
               }
             </aside>
             <section class="editor" aria-label="Editor de código">
-              <nav class="file-tabs" aria-label="Archivos abiertos">
-                <button type="button" class="file-tab" [class.file-tab--active]="true">
-                  <i class="codicon codicon-file-code" aria-hidden="true"></i>
-                  {{ fileName(file.path) }}
-                  @if (isDirty(file.path)) {
-                    <span class="dirty-mark" aria-label="Modificado"></span>
-                  }
-                </button>
-              </nav>
-              <div class="pathbar">
-                <i class="codicon codicon-folder" aria-hidden="true"></i>
-                <span>{{ file.path }}</span>
-              </div>
+              @if (selectedFile(); as file) {
+                <nav class="file-tabs" aria-label="Archivos abiertos">
+                  <button type="button" class="file-tab" [class.file-tab--active]="true">
+                    <i class="codicon codicon-file-code" aria-hidden="true"></i>
+                    {{ fileName(file.path) }}
+                    @if (isDirty(file.path)) {
+                      <span class="dirty-mark" aria-label="Modificado"></span>
+                    }
+                  </button>
+                </nav>
+                <div class="pathbar">
+                  <i class="codicon codicon-folder" aria-hidden="true"></i>
+                  <span>{{ file.path }}</span>
+                </div>
+              }
               <app-template-file-editor
                 [files]="draftFiles()"
                 [selectedPath]="selectedPath() ?? undefined"
