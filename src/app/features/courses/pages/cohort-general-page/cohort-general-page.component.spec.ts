@@ -351,6 +351,19 @@ describe('CohortGeneralPageComponent', () => {
     });
     fixture.detectChanges();
 
+    fixture.componentInstance.restrictionConfigurations.set({
+      dependent: {
+        operator: 'ALL',
+        onUnmet: 'LOCKED',
+        conditions: [
+          {
+            type: 'SECTION_COMPLETED',
+            requiredSectionId: sectionsService.section.id,
+          },
+        ],
+      },
+    });
+
     fixture.componentInstance.toggleSectionCompletion({
       ...sectionsService.section,
       accessState: 'AVAILABLE',
@@ -377,19 +390,6 @@ describe('CohortGeneralPageComponent', () => {
 
     expect(sectionsService.completeSection).not.toHaveBeenCalled();
     expect(sectionsService.uncompleteSection).not.toHaveBeenCalled();
-  });
-
-  it('does not request editorial restrictions for a student', () => {
-    restrictionsService.getRestrictions.mockClear();
-    facade.setMembership({
-      courseCohortId: mockCohort.id,
-      role: 'STUDENT',
-      canRead: true,
-      canWrite: false,
-    });
-    fixture.detectChanges();
-
-    expect(restrictionsService.getRestrictions).not.toHaveBeenCalled();
   });
 
   it('shows the PDFs assigned to a section and requests an inline URL when opened', () => {
