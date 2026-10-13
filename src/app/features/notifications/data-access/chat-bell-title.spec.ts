@@ -33,6 +33,8 @@ describe('chat bell title', () => {
     expect(normalizeChatTitle('Alumno: Ana Paz te envió un mensaje')).toBe(
       'Ana Paz te envió un mensaje',
     );
-    expect(normalizeChatTitle('Alumno: regularizó inscripción')).toBe('Alumno: regularizó inscripción');
+    expect(normalizeChatTitle('Alumno: regularizó inscripción')).toBe(
+      'Alumno: regularizó inscripción',
+    );
   });
 });
