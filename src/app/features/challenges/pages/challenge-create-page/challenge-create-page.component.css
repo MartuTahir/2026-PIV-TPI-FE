@@ -12,7 +12,17 @@
 
 .page-header {
   display: grid;
+  gap: 0.5rem;
+}
+
+.title-block {
+  display: grid;
   gap: 0.25rem;
+}
+
+.page-subtitle {
+  margin: 0;
+  color: var(--tpi-text-secondary);
 }
 
 /* Fill the viewport below the topbar: the form centers in the free space and the actions stay bottom-right. */
@@ -132,13 +142,4 @@
   display: flex;
   justify-content: flex-end;
   gap: 0.75rem;
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }

@@ -22,6 +22,7 @@ import {
   GenericSelect,
   GenericTextarea,
   GenericSelectOption,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -45,6 +46,7 @@ import { CHALLENGE_DESCRIPTION_MAX } from '../../utils/challenge-authoring.util'
   standalone: true,
   imports: [
     GenericBreadcrumb,
+    GenericTitle,
     ChallengeFormTabsComponent,
     ChallengeSettingsFormComponent,
     GenericInput,

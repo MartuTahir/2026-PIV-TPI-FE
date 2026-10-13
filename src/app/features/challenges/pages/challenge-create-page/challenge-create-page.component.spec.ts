@@ -82,6 +82,18 @@ describe('ChallengeCreatePageComponent', () => {
     expect(component.approvalThreshold()).toBe('70');
   });
 
+  it('exposes a single visible level-one heading below the breadcrumb', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const headings = root.querySelectorAll('h1');
+    expect(headings).toHaveLength(1);
+    expect(headings[0].textContent).toContain('Crear desafío');
+    expect(headings[0].classList.contains('visually-hidden')).toBe(false);
+    expect(root.querySelector('nav')).not.toBeNull();
+    expect(
+      root.querySelector('[role="tablist"]') ?? root.querySelector('[role="tab"]'),
+    ).not.toBeNull();
+  });
+
   it('keeps destination selection out of Motor creation and navigates with metadata only', () => {
     component.title.set('Programming');
     fixture.detectChanges();

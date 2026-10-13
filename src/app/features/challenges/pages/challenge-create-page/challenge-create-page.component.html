@@ -5,7 +5,10 @@
       [navLabel]="'challengeLibrary.navigation' | t"
       (itemClick)="$event.id === 'catalog' && onCancel()"
     />
-    <h1 class="visually-hidden">{{ 'challengeForm.createTitle' | t }}</h1>
+    <div class="title-block">
+      <generic-title [level]="1">{{ 'challengeForm.createTitle' | t }}</generic-title>
+      <p class="page-subtitle">{{ 'challengeForm.createSubtitle' | t }}</p>
+    </div>
   </header>
   <app-challenge-form-tabs
     [activeId]="activeTab()"
