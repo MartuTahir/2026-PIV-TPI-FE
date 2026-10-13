@@ -84,8 +84,8 @@ describe('ChallengeCreatePageComponent', () => {
 
   it('exposes a single visible level-one heading below the breadcrumb', () => {
     const root = fixture.nativeElement as HTMLElement;
-    const headings = root.querySelectorAll('h1');
-    expect(headings).toHaveLength(1);
+    const headings = root.querySelectorAll('h1, [role="heading"][aria-level="1"]');
+    expect(headings.length).toBe(1);
     expect(headings[0].textContent).toContain('Crear desafío');
     expect(headings[0].classList.contains('visually-hidden')).toBe(false);
     expect(root.querySelector('nav')).not.toBeNull();
