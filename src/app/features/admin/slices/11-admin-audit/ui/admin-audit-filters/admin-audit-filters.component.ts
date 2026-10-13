@@ -17,6 +17,7 @@ import {
   GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../../../core/i18n';
 import { AuditFilters, EMPTY_AUDIT_FILTERS } from '../../data-access/admin-audit.models';
 import { todayIsoDate } from '../../../../utils/date-range.util';
 import { GROUPED_EVENT_CATEGORIES } from '../audit-event-types';
@@ -44,7 +45,7 @@ export const PERIOD_OPTIONS: GenericSelectOption[] = [
 @Component({
   selector: 'app-admin-audit-filters',
   standalone: true,
-  imports: [GenericSearchField, GenericSelect, GenericButton, GenericButtonStyle],
+  imports: [GenericSearchField, GenericSelect, GenericButton, GenericButtonStyle, TPipe],
   templateUrl: './admin-audit-filters.component.html',
   styleUrl: './admin-audit-filters.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

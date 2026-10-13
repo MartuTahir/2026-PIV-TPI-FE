@@ -1,6 +1,7 @@
 import { outputToObservable } from '@angular/core/rxjs-interop';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { AuditFilters, EMPTY_AUDIT_FILTERS } from '../../data-access/admin-audit.models';
 import {
   AdminAuditFiltersComponent,
@@ -17,6 +18,7 @@ describe('AdminAuditFiltersComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [AdminAuditFiltersComponent],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
     fixture = TestBed.createComponent(AdminAuditFiltersComponent);
     component = fixture.componentInstance;

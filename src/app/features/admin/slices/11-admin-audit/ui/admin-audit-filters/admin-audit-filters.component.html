@@ -60,8 +60,8 @@
           </div>
 
           <div class="popover-body">
-            @for (category of groupedCategories; track category.name) {
-              <div class="category-header">── {{ category.name }} ──</div>
+            @for (category of groupedCategories; track category.nameKey) {
+              <div class="category-header">── {{ category.nameKey | t }} ──</div>
               @for (item of category.events; track item.value) {
                 <label class="checkbox-option">
                   <input
@@ -70,7 +70,7 @@
                     [checked]="selectedEvents().includes(item.value)"
                     (change)="toggleEvent(item.value)"
                   />
-                  <span>{{ item.label }}</span>
+                  <span>{{ item.labelKey | t }}</span>
                 </label>
               }
             }

@@ -3326,6 +3326,42 @@
           "navLabel": "Quick links",
           "none": "Your role has no Backoffice sections available."
         }
+      },
+      "audit": {
+        "events": {
+          "parameterChanged": "Parameter change",
+          "parameterConfirmed": "Parameter confirmed",
+          "adminAssigned": "Administrator added",
+          "adminRevoked": "Administrator removed",
+          "accessApproved": "Access approved",
+          "accessRejected": "Access rejected",
+          "emailEnabled": "Email enabled",
+          "emailRemoved": "Email removed",
+          "credentialCreated": "Credential created",
+          "credentialEnabled": "Credential enabled",
+          "credentialDisabled": "Credential disabled",
+          "modelsDiscovered": "Models discovered",
+          "dltReplayed": "DLT replay",
+          "other": "Other event"
+        },
+        "eventGroups": {
+          "parameters": "Parameters",
+          "security": "Security and access",
+          "credentials": "Credentials",
+          "system": "System and DLT"
+        },
+        "roles": {
+          "service": "Service",
+          "other": "Other role"
+        },
+        "sources": {
+          "backoffice": "Backoffice",
+          "users": "Users",
+          "other": "Other service"
+        },
+        "actor": {
+          "system": "System"
+        }
       }
     }
   },

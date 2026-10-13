@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { formatDate } from '@angular/common';
 
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { AuditEntry } from '../../data-access/admin-audit.models';
 import {
   AUDIT_TIMESTAMP_FORMAT,
@@ -27,6 +28,7 @@ describe('AdminAuditTableComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [AdminAuditTableComponent],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
     fixture = TestBed.createComponent(AdminAuditTableComponent);
     component = fixture.componentInstance;
@@ -85,6 +87,74 @@ describe('AdminAuditTableComponent', () => {
 
     // THEN
     expect(component.rows()[0]['occurredAt']).toBe('not-a-date');
+  });
+
+  it('template_knownCodes_showsTheirNamesInsteadOfTheBackendCodes', () => {
+    // GIVEN
+    fixture.componentRef.setInput('entries', [entry]);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    const element = fixture.nativeElement as HTMLElement;
+    const text = element.textContent ?? '';
+    const [actorAndRole, source] = Array.from(element.querySelectorAll('.cell-sub'), sub =>
+      sub.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(text).toContain('Cambio de parámetro');
+    expect(text).not.toContain('PARAMETER_CHANGED');
+    expect(actorAndRole).toBe('usr-admin-1 · Administrador');
+    expect(source).toBe('Backoffice');
+  });
+
+  it('template_serviceRoleAndSystemActor_showsServiceAndSystem', () => {
+    // GIVEN
+    fixture.componentRef.setInput('entries', [{ ...entry, actorId: 'SYSTEM_ALIGN', role: 'MS' }]);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    const sub = (fixture.nativeElement as HTMLElement).querySelector('.cell-sub');
+    expect(sub?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Sistema · Servicio');
+    expect(sub?.querySelector('[title="SYSTEM_ALIGN"]')).not.toBeNull();
+  });
+
+  it('template_unknownCodes_showsCatchAllNamesWithTheRawCodeAsTooltip', () => {
+    // GIVEN
+    fixture.componentRef.setInput('entries', [
+      { ...entry, eventType: 'PARAMETER_REVERTED', role: 'AUDITOR', source: 'chat-service' },
+    ]);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    const element = fixture.nativeElement as HTMLElement;
+    const text = element.textContent ?? '';
+    expect(text).toContain('Otro evento');
+    expect(text).toContain('Otro rol');
+    expect(text).toContain('Otro servicio');
+    expect(element.querySelector('generic-badge')?.getAttribute('title')).toBe(
+      'PARAMETER_REVERTED',
+    );
+    expect(element.querySelector('[title="AUDITOR"]')).not.toBeNull();
+    expect(element.querySelector('[title="chat-service"]')).not.toBeNull();
+  });
+
+  it('template_missingRoleAndSource_showsThePlaceholder', () => {
+    // GIVEN
+    fixture.componentRef.setInput('entries', [{ ...entry, role: null, source: null }]);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain(MISSING_VALUE);
+    expect(text).not.toContain('Otro rol');
+    expect(text).not.toContain('Otro servicio');
   });
 
   it('template_noEntries_showsEmptyState', () => {

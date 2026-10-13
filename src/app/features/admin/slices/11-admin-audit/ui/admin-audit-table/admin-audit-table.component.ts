@@ -18,8 +18,16 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../../../core/i18n';
 import { AuditEntry } from '../../data-access/admin-audit.models';
-import { eventLabel, eventTone } from '../audit-event-types';
+import {
+  auditActorLabelKey,
+  auditRoleLabelKey,
+  auditSourceLabelKey,
+  eventLabelKey,
+  eventTone,
+  isKnownEventType,
+} from '../audit-event-types';
 
 /** Local-time format of the audit timestamps; largest unit first, so text sort is chronological. */
 export const AUDIT_TIMESTAMP_FORMAT = 'yyyy-MM-dd HH:mm:ss';
@@ -44,7 +52,7 @@ const TRACE_PREVIEW_LENGTH = 8;
 @Component({
   selector: 'app-admin-audit-table',
   standalone: true,
-  imports: [GenericBadge, GenericEmptyState, GenericTable, GenericTableCell],
+  imports: [GenericBadge, GenericEmptyState, GenericTable, GenericTableCell, TPipe],
   template: `
     @if (entries().length === 0) {
       <generic-empty-state
@@ -58,18 +66,37 @@ const TRACE_PREVIEW_LENGTH = 8;
         [searchable]="false"
         [pageSize]="entries().length"
       >
+        <!-- Backend codes are shown by name; an unnamed or system value keeps the raw code in
+             the tooltip, so the entry can still be traced. -->
         <ng-template genericTableCell="action" let-row>
+          @let actorKey = actorLabelKey(row.actor);
+          @let roleKey = roleLabelKey(row.role);
           <div class="cell-line">
-            <generic-badge [tone]="tone(row.action)" size="sm">
-              {{ label(row.action) }}
+            <generic-badge
+              [tone]="tone(row.action)"
+              size="sm"
+              [attr.title]="knownEvent(row.action) ? null : row.action"
+            >
+              {{ eventKey(row.action) | t }}
             </generic-badge>
-            <span class="cell-sub">{{ row.actor }} · {{ row.role }}</span>
+            <span class="cell-sub">
+              <span [attr.title]="actorKey ? row.actor : null">
+                {{ actorKey ? (actorKey | t) : row.actor }}
+              </span>
+              ·
+              <span [attr.title]="rawHint(roleKey, row.role)">
+                {{ roleKey ? (roleKey | t) : row.role }}
+              </span>
+            </span>
           </div>
         </ng-template>
         <ng-template genericTableCell="resource" let-row>
+          @let sourceKey = sourceLabelKey(row.source);
           <div class="cell-line">
             <span class="cell-title">{{ row.resource }}</span>
-            <span class="cell-sub">{{ row.source }}</span>
+            <span class="cell-sub" [attr.title]="rawHint(sourceKey, row.source)">
+              {{ sourceKey ? (sourceKey | t) : row.source }}
+            </span>
           </div>
         </ng-template>
         <ng-template genericTableCell="trace" let-row>
@@ -193,9 +220,21 @@ export class AdminAuditTableComponent {
   readonly copiedTrace = signal<string | null>(null);
 
   readonly columns = COLUMNS;
-  protected readonly label = (type: unknown): string => eventLabel(String(type));
+  protected readonly eventKey = (type: unknown): string => eventLabelKey(String(type));
+  protected readonly knownEvent = (type: unknown): boolean => isKnownEventType(String(type));
   protected readonly tone = (type: unknown): ReturnType<typeof eventTone> =>
     eventTone(String(type));
+  // The rows keep the raw codes, so the columns sort by them; only the template names them.
+  // "—" is a missing value and stays as it is.
+  protected readonly actorLabelKey = (actor: unknown): string | null =>
+    actor === MISSING_VALUE ? null : auditActorLabelKey(String(actor));
+  protected readonly roleLabelKey = (role: unknown): string | null =>
+    role === MISSING_VALUE ? null : auditRoleLabelKey(String(role));
+  protected readonly sourceLabelKey = (source: unknown): string | null =>
+    source === MISSING_VALUE ? null : auditSourceLabelKey(String(source));
+  /** The raw code as a tooltip, only when it was replaced by a catch-all name ("Other …"). */
+  protected readonly rawHint = (key: string | null, raw: unknown): string | null =>
+    key?.endsWith('.other') ? String(raw) : null;
 
   readonly rows = computed<GenericTableRow[]>(() =>
     this.entries().map(entry => ({

@@ -3326,6 +3326,42 @@
           "navLabel": "Accesos rápidos",
           "none": "Tu rol no tiene secciones del Backoffice disponibles."
         }
+      },
+      "audit": {
+        "events": {
+          "parameterChanged": "Cambio de parámetro",
+          "parameterConfirmed": "Parámetro confirmado",
+          "adminAssigned": "Alta de administrador",
+          "adminRevoked": "Baja de administrador",
+          "accessApproved": "Acceso aprobado",
+          "accessRejected": "Acceso rechazado",
+          "emailEnabled": "Email habilitado",
+          "emailRemoved": "Email quitado",
+          "credentialCreated": "Credencial creada",
+          "credentialEnabled": "Credencial activada",
+          "credentialDisabled": "Credencial desactivada",
+          "modelsDiscovered": "Modelos descubiertos",
+          "dltReplayed": "Reproceso desde DLT",
+          "other": "Otro evento"
+        },
+        "eventGroups": {
+          "parameters": "Parámetros",
+          "security": "Seguridad y accesos",
+          "credentials": "Credenciales",
+          "system": "Sistema y DLT"
+        },
+        "roles": {
+          "service": "Servicio",
+          "other": "Otro rol"
+        },
+        "sources": {
+          "backoffice": "Backoffice",
+          "users": "Usuarios",
+          "other": "Otro servicio"
+        },
+        "actor": {
+          "system": "Sistema"
+        }
       }
     }
   },
