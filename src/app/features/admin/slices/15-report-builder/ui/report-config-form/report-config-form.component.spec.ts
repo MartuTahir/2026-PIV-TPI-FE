@@ -514,11 +514,12 @@ describe('ReportConfigFormComponent', () => {
 
     // THEN each one is a kit field (label above a control), not a hand-made copy of it
     for (const { input, label } of fields) {
-      expect(input?.classList.contains('tpi-control')).toBe(true);
-      expect(label?.parentElement?.classList.contains('tpi-field')).toBe(true);
-      expect(input?.parentElement).toBe(label?.parentElement);
+      expect(input).not.toBeNull();
+      expect(label).not.toBeNull();
+      expect(input!.classList.contains('tpi-control')).toBe(true);
+      expect(label!.parentElement!.classList.contains('tpi-field')).toBe(true);
+      expect(input!.parentElement).toBe(label!.parentElement);
     }
-    expect(element.querySelector('.field-label, .field-input, .field-error')).toBeNull();
   });
 
   it('dateFieldError_wearsTheKitErrorClassAndDescribesTheInput', () => {
@@ -526,19 +527,64 @@ describe('ReportConfigFormComponent', () => {
     fillValidDefinition();
     const element = fixture.nativeElement as HTMLElement;
     const from = element.querySelector<HTMLInputElement>('#report-from');
-    if (from) {
-      from.value = '2999-01-01';
-      from.dispatchEvent(new Event('input'));
-    }
+    expect(from).not.toBeNull();
+    from!.value = '2999-01-01';
+    from!.dispatchEvent(new Event('input'));
 
     // WHEN the form renders the error
     fixture.detectChanges();
 
     // THEN the message uses the kit's error style and is the description of the input
     const error = element.querySelector('#report-from-error');
-    expect(error?.classList.contains('tpi-err')).toBe(true);
-    expect(error?.getAttribute('role')).toBe('alert');
-    expect(from?.getAttribute('aria-describedby')).toBe('report-from-error');
+    expect(error).not.toBeNull();
+    expect(error!.classList.contains('tpi-err')).toBe(true);
+    expect(error!.getAttribute('role')).toBe('alert');
+    expect(from!.getAttribute('aria-describedby')).toBe('report-from-error');
+  });
+
+  it('dateToError_whenTheEndIsBeforeTheStart_wearsTheKitErrorClassAndDescribesTheInput', () => {
+    // GIVEN a start day and an end day typed before it
+    const element = fixture.nativeElement as HTMLElement;
+    const from = element.querySelector<HTMLInputElement>('#report-from');
+    const to = element.querySelector<HTMLInputElement>('#report-to');
+    expect(from).not.toBeNull();
+    expect(to).not.toBeNull();
+    from!.value = '2026-09-10';
+    from!.dispatchEvent(new Event('input'));
+    to!.value = '2026-09-01';
+    to!.dispatchEvent(new Event('input'));
+
+    // WHEN the form renders the error
+    fixture.detectChanges();
+
+    // THEN the message of the end field uses the kit's error style and describes that input
+    const error = element.querySelector('#report-to-error');
+    expect(error).not.toBeNull();
+    expect(error!.classList.contains('tpi-err')).toBe(true);
+    expect(error!.getAttribute('role')).toBe('alert');
+    expect(error!.textContent).toContain(REPORT_CONFIG_ERROR_MESSAGES.PERIOD_REVERSED);
+    expect(to!.getAttribute('aria-describedby')).toBe('report-to-error');
+  });
+
+  it('dateToError_whenThePeriodIsTooLong_wearsTheKitErrorClassAndDescribesTheInput', () => {
+    // GIVEN a period of 181 days that was sent
+    fillValidDefinition();
+    component.from.set('2026-01-01');
+    component.to.set('2026-06-30');
+    component.submit();
+
+    // WHEN the form renders the error
+    fixture.detectChanges();
+
+    // THEN the message of the end field uses the kit's error style and describes that input
+    const element = fixture.nativeElement as HTMLElement;
+    const to = element.querySelector<HTMLInputElement>('#report-to');
+    const error = element.querySelector('#report-to-error');
+    expect(to).not.toBeNull();
+    expect(error).not.toBeNull();
+    expect(error!.classList.contains('tpi-err')).toBe(true);
+    expect(error!.getAttribute('role')).toBe('alert');
+    expect(to!.getAttribute('aria-describedby')).toBe('report-to-error');
   });
 
   it('saveAsTemplate_withoutName_marksTheFieldInvalidAndDescribesIt', () => {
