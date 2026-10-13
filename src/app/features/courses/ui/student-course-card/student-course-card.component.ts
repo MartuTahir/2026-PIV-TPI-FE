@@ -38,7 +38,6 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
     GenericProgress,
     ExternalGroupsPanelComponent,
     TPipe,
-    RouterLink,
   ],
   template: `
     @if (view() === 'list') {
