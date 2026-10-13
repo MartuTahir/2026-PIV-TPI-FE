@@ -7020,10 +7020,11 @@
   "teacherHome": {
     "bar": "TEACHER VIEW",
     "heading": "🎮 Roadmap — course builder",
-    "lead": "Create a subject and build it out of units and nodes.",
-    "placeholder": "Name (e.g. Programming 1)",
-    "nameAria": "Name of the new subject",
-    "new": "+ New",
+    "lead": "Pick a subject to edit its nodes and their order.",
+    "loading": "Loading subjects...",
+    "errorTitle": "The subjects could not be loaded",
+    "errorBody": "Check that the Courses backend is up and try again.",
+    "retry": "Retry",
     "unitOne": "{{ n }} unit",
     "unitMany": "{{ n }} units",
     "nodeOne": "{{ n }} node",
@@ -7031,10 +7032,8 @@
     "edit": "🧩 Edit Course",
     "map": "🗺️ Map",
     "badges": "🏅 Badges",
-    "removeAria": "Delete {{ name }}",
-    "remove": "Delete",
-    "emptyTitle": "There are no subjects yet",
-    "emptyBody": "Create the first one above 👆"
+    "emptyTitle": "You have no subjects yet",
+    "emptyBody": "Once you are assigned courses in Courses, they will show up here."
   },
   "attemptGate": {
     "prerequisite_pending": "You still need to complete a previous node",
