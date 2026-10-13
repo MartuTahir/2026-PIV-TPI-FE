@@ -384,9 +384,9 @@ describe('UsersListPageComponent', () => {
 
     it('returns to the first page as soon as the query changes', async () => {
       await load(buildUsers(25));
-      vi.useFakeTimers();
       fixture.componentRef.setInput('page', '2');
       await fixture.whenStable();
+      vi.useFakeTimers();
       expect(pageRows()).toBe(8);
 
       // WHEN: the ADMIN types a query broad enough to fill page one
@@ -397,10 +397,11 @@ describe('UsersListPageComponent', () => {
       expect(firstCells()[0]).toContain('Nombre19');
     });
 
-    it('removes q from the URL when the query is cleared', async () => {
+    it('removes q from the URL when an applied query is cleared', async () => {
       await load(buildUsers(25));
+      fixture.componentRef.setInput('q', 'abc');
+      await fixture.whenStable();
       vi.useFakeTimers();
-      type('abc');
       type('');
       await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS);
 
