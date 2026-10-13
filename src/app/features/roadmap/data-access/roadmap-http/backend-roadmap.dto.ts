@@ -79,6 +79,9 @@ export interface BackendSectionResponse {
   sortOrder: number;
   /** Biome chosen by the teacher; null or absent means meadow. */
   biome?: BackendBiome | null;
+  /** Unit rules (`prerequisite_mode` / `prerequisite_section_ids`); absent until the backend sends them. */
+  prerequisiteMode?: PrerequisiteMode | null;
+  prerequisiteSectionIds?: string[] | null;
   nodes: BackendNodeResponse[];
 }
 
@@ -170,6 +173,12 @@ export interface BackendPrerequisiteModeRequest {
 export interface BackendRulesRequest {
   mode: PrerequisiteMode;
   prerequisiteNodeIds: string[];
+}
+
+/** Body of `PATCH /sections/{sectionId}/rules` (unit rules), as `prerequisite_section_ids` on the wire. */
+export interface BackendSectionRulesRequest {
+  mode: PrerequisiteMode;
+  prerequisiteSectionIds: string[];
 }
 
 /** Response of `PATCH /nodes/{nodeId}/rules`. */

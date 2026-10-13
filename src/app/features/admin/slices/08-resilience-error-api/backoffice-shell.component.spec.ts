@@ -326,7 +326,7 @@ describe('BackofficeShellComponent', () => {
       const { shell } = await openAt('/admin/ai-consumption/domains/open_answer_grader');
 
       expect(trail(shell)).toBe(
-        'Backoffice / Consumo de IA / Dominios / Corrección de respuestas abiertas',
+        'Backoffice / Consumo de IA / Dominios / Corrector de desafíos teóricos',
       );
     });
 

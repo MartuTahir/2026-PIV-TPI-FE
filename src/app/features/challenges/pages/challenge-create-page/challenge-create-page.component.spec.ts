@@ -26,6 +26,9 @@ const mockCreatedChallenge: Challenge = {
   createdAt: '2026-09-27T00:00:00Z',
 };
 
+/** A deadline date far enough ahead to stay valid. */
+const FUTURE_DATE = '2099-12-31';
+
 class ChallengesServiceStub {
   lastPayload: CreateChallengeRequest | undefined;
   callCount = 0;
@@ -65,6 +68,26 @@ describe('ChallengeCreatePageComponent', () => {
     component = fixture.componentInstance;
   });
 
+  /** Fills the two fields that start empty: the title and the deadline date. */
+  function fillRequired(title = 'Algoritmos'): void {
+    component.title.set(title);
+    component.deadlineDate.set(FUTURE_DATE);
+  }
+
+  function createButton(): HTMLButtonElement | undefined {
+    return [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        '.page-actions button',
+      ),
+    ].at(-1);
+  }
+
+  function blockedNote(): string | undefined {
+    return (fixture.nativeElement as HTMLElement)
+      .querySelector('.create-blocked')
+      ?.textContent?.trim();
+  }
+
   it('initializes on basic information with defaults and standard mode (settings tabs locked)', () => {
     expect(component.activeTab()).toBe('basic');
     expect(component.isAdvancedMode()).toBe(false);
@@ -95,7 +118,7 @@ describe('ChallengeCreatePageComponent', () => {
   });
 
   it('keeps destination selection out of Motor creation and navigates with metadata only', () => {
-    component.title.set('Programming');
+    fillRequired('Programming');
     fixture.detectChanges();
     component.onSubmit();
     expect(
@@ -167,7 +190,7 @@ describe('ChallengeCreatePageComponent', () => {
 
   it('opens theoretical authoring for a theoretical challenge', () => {
     serviceStub.result = { ...mockCreatedChallenge, type: 'THEORETICAL' };
-    component.title.set('Algoritmos');
+    fillRequired();
     component.type.set('THEORETICAL');
     component.onSubmit();
     expect(navigate).toHaveBeenCalledWith([
@@ -224,7 +247,7 @@ describe('ChallengeCreatePageComponent', () => {
   });
 
   it('accepts retries above three, which PAR-13 now allows', () => {
-    component.title.set('Algoritmos');
+    fillRequired();
     component.retries.set('5');
     component.onSubmit();
 
@@ -234,7 +257,7 @@ describe('ChallengeCreatePageComponent', () => {
   });
 
   it('takes the threshold cap from the configured score scale', () => {
-    component.title.set('Algoritmos');
+    fillRequired();
     component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, maxScore: 200 });
     component.approvalThreshold.set('150');
     component.onSubmit();
@@ -256,7 +279,7 @@ describe('ChallengeCreatePageComponent', () => {
   });
 
   it('blocks the submit when the engine would reject a setting', async () => {
-    component.title.set('Algoritmos');
+    fillRequired();
     component.toggleAdvancedMode(true);
     component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, timeLimitMinutes: 99999 });
     fixture.detectChanges();
@@ -276,6 +299,7 @@ describe('ChallengeCreatePageComponent', () => {
     component.mandatory.set(true);
     component.retries.set('2');
     component.approvalThreshold.set('70');
+    component.deadlineDate.set(FUTURE_DATE);
 
     component.onSubmit();
 
@@ -288,7 +312,8 @@ describe('ChallengeCreatePageComponent', () => {
       mandatory: true,
       retries: 2,
       approvalThreshold: 70,
-      dueDate: null,
+      // Without a chosen time the deadline closes at the end of that day.
+      dueDate: '2099-12-31T23:59',
       settings: { ...CHALLENGE_SETTINGS_DEFAULTS },
     });
     expect(navigate).toHaveBeenCalledWith([
@@ -297,6 +322,50 @@ describe('ChallengeCreatePageComponent', () => {
       'authoring',
       mockCreatedChallenge.id,
     ]);
+  });
+
+  describe('required deadline', () => {
+    it('keeps Create disabled and says why until the title and a deadline are set', () => {
+      expect(createButton()?.disabled).toBe(true);
+      expect(blockedNote()).toBe(
+        'Para crear el desafío, completá el título y la fecha límite y corregí los campos marcados.',
+      );
+      // Before a submit attempt the note explains the disabled button; the fields show no error.
+      expect(component.deadlineError()).toBe('');
+
+      component.title.set('Algoritmos');
+      fixture.detectChanges();
+      expect(createButton()?.disabled).toBe(true);
+
+      component.deadlineDate.set(FUTURE_DATE);
+      fixture.detectChanges();
+      expect(component.canCreate()).toBe(true);
+      expect(createButton()?.disabled).toBe(false);
+      expect(blockedNote()).toBeUndefined();
+    });
+
+    it('reports a missing deadline on submit and focuses it without calling the engine', async () => {
+      component.title.set('Algoritmos');
+      component.onSubmit();
+      await fixture.whenStable();
+
+      expect(component.deadlineError()).toBe('Indicá la fecha límite de entrega del desafío.');
+      const dateInput = (fixture.nativeElement as HTMLElement).querySelector('input[type="date"]');
+      expect(document.activeElement).toBe(dateInput);
+      expect(serviceStub.callCount).toBe(0);
+    });
+
+    it('refuses a deadline that already passed as soon as it is entered', () => {
+      fillRequired();
+      component.deadlineDate.set('2020-01-01');
+      component.deadlineTime.set('10:00');
+      fixture.detectChanges();
+
+      expect(component.deadlineError()).toBe('Elegí una fecha límite posterior al momento actual.');
+      expect(createButton()?.disabled).toBe(true);
+      component.onSubmit();
+      expect(serviceStub.callCount).toBe(0);
+    });
   });
 
   it('cancels without submitting and returns to the catalog', () => {

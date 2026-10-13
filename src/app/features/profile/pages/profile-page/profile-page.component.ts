@@ -176,6 +176,8 @@ export class ProfilePageComponent {
 
   /** Active tab id: 'account', 'appearance' or 'security' (as in the redesign mock). */
   protected readonly activeTab = signal('account');
+  /** The access history duplicates the active sessions list, so it is hidden for now. */
+  protected readonly accessHistoryVisible = false;
   /** Bound to the access history panel's own `open` model; "View history" expands it. */
   protected readonly historyPanelOpen = signal(false);
   private readonly historyPanel = viewChild<unknown, ElementRef<HTMLElement>>('historyPanel', {

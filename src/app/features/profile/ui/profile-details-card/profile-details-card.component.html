@@ -15,56 +15,108 @@
     <form class="form" novalidate [formGroup]="form" (ngSubmit)="submit()">
       <!-- Native controls: the kit's inputs don't link label, field and error (task #4196). -->
       <fieldset class="fields" [disabled]="saving()">
-        <div class="field">
-          <label class="label" for="profile-country">{{ 'profile.details.country' | t }}</label>
-          <div class="select-wrap">
-            <select #countrySelect id="profile-country" class="control" formControlName="country">
-              <option value="">{{ 'profile.details.countryPlaceholder' | t }}</option>
-              @for (option of countries; track option.value) {
-                <option [value]="option.value">{{ option.label }}</option>
-              }
-            </select>
+        <div class="pair-grid">
+          <div class="field">
+            <label class="label" for="profile-country">{{ 'profile.details.country' | t }}</label>
+            <div class="select-wrap">
+              <select #countrySelect id="profile-country" class="control" formControlName="country">
+                <option value="">{{ 'profile.details.countryPlaceholder' | t }}</option>
+                @for (option of countries; track option.value) {
+                  <option [value]="option.value">{{ option.label }}</option>
+                }
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="label" for="profile-city">{{ 'profile.details.city' | t }}</label>
+            <input
+              #cityInput
+              id="profile-city"
+              class="control"
+              type="text"
+              formControlName="city"
+              [class.has-error]="cityError()"
+              [attr.aria-invalid]="cityError() ? true : null"
+              [attr.aria-describedby]="cityError() ? 'profile-city-error' : null"
+            />
+            <!-- Always rendered: screen readers announce text added to an existing alert region. -->
+            <span id="profile-city-error" class="error" role="alert">{{ cityError() }}</span>
+          </div>
+
+          <div class="field">
+            <label class="label" for="profile-time-zone">
+              {{ 'profile.details.timeZone' | t }}
+            </label>
+            <div class="select-wrap">
+              <select id="profile-time-zone" class="control" formControlName="timeZone">
+                <option value="">{{ 'profile.details.timeZonePlaceholder' | t }}</option>
+                @for (option of timeZones(); track option.value) {
+                  <option [value]="option.value">{{ option.label }}</option>
+                }
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="label" for="profile-workplace">
+              {{ 'profile.details.workplace' | t }}
+            </label>
+            <input
+              #workplaceInput
+              id="profile-workplace"
+              class="control"
+              type="text"
+              formControlName="workplace"
+              [class.has-error]="workplaceError()"
+              [attr.aria-invalid]="workplaceError() ? true : null"
+              [attr.aria-describedby]="workplaceError() ? 'profile-workplace-error' : null"
+            />
+            <span id="profile-workplace-error" class="error" role="alert">
+              {{ workplaceError() }}
+            </span>
+          </div>
+
+          <div class="email-line">
+            <generic-switch
+              [label]="'profile.details.emailVisible' | t"
+              [checked]="form.controls.emailVisibleToCourse.value"
+              (checkedChange)="form.controls.emailVisibleToCourse.setValue($event)"
+              [disabled]="saving()"
+            />
           </div>
         </div>
 
-        <div class="field">
-          <label class="label" for="profile-city">{{ 'profile.details.city' | t }}</label>
-          <input
-            #cityInput
-            id="profile-city"
-            class="control"
-            type="text"
-            formControlName="city"
-            [class.has-error]="cityError()"
-            [attr.aria-invalid]="cityError() ? true : null"
-            [attr.aria-describedby]="cityError() ? 'profile-city-error' : null"
-          />
-          <!-- Always rendered: screen readers announce text added to an existing alert region. -->
-          <span id="profile-city-error" class="error" role="alert">{{ cityError() }}</span>
-        </div>
-
-        <div class="field">
-          <label class="label" for="profile-time-zone">{{ 'profile.details.timeZone' | t }}</label>
-          <div class="select-wrap">
-            <select id="profile-time-zone" class="control" formControlName="timeZone">
-              <option value="">{{ 'profile.details.timeZonePlaceholder' | t }}</option>
-              @for (option of timeZones(); track option.value) {
-                <option [value]="option.value">{{ option.label }}</option>
-              }
-            </select>
+        <div class="socials">
+          <p class="socials-label">{{ 'profile.details.socials' | t }}</p>
+          <div class="pair-grid">
+            @for (slot of linkSlots; track slot.id) {
+              <div class="field">
+                <label class="label" [attr.for]="slot.id">{{ slot.labelKey | t }}</label>
+                <input
+                  #linkInput
+                  [id]="slot.id"
+                  class="control"
+                  type="url"
+                  inputmode="url"
+                  autocomplete="url"
+                  [placeholder]="slot.placeholderKey | t"
+                  [formControlName]="slot.control"
+                  [class.has-error]="linkErrors()[slot.control]"
+                  [attr.aria-invalid]="linkErrors()[slot.control] ? true : null"
+                  [attr.aria-describedby]="linkErrors()[slot.control] ? slot.id + '-error' : null"
+                />
+                <span [id]="slot.id + '-error'" class="error" role="alert">
+                  {{ linkErrors()[slot.control] }}
+                </span>
+              </div>
+            }
           </div>
         </div>
-
-        <generic-switch
-          [label]="'profile.details.emailVisible' | t"
-          [checked]="form.controls.emailVisibleToCourse.value"
-          (checkedChange)="form.controls.emailVisibleToCourse.setValue($event)"
-          [disabled]="saving()"
-        />
       </fieldset>
 
       <!-- Always rendered so screen readers announce the message when it appears. -->
-      <div role="alert">
+      <div id="profile-save-error" role="alert">
         @if (errorMessage()) {
           <generic-callout tone="red" [title]="'profile.details.saveErrorTitle' | t">
             <p>{{ errorMessage() }}</p>
@@ -88,25 +140,61 @@
       </div>
     </form>
   } @else {
-    <dl class="details-grid">
-      @for (row of rows(); track row.key) {
-        <div class="detail-item" [class.wide]="row.wide">
-          <dt>{{ row.label | t }}</dt>
-          <dd>
-            @if (row.value === null) {
-              {{ 'profile.details.notSet' | t }}
+    <div class="details-grid">
+      <dl class="details-rows">
+        @for (row of rows(); track row.key) {
+          <div class="detail-item" [class.wide]="row.wide">
+            <dt>{{ row.label | t }}</dt>
+            <dd>
+              @if (row.value === null) {
+                {{ 'profile.details.notSet' | t }}
+              } @else {
+                {{ row.value }}
+              }
+              @if (row.extra) {
+                <span class="extra">
+                  · {{ 'profile.details.localTime' | t: { time: row.extra } }}
+                </span>
+              }
+            </dd>
+          </div>
+        }
+      </dl>
+
+      <div class="socials">
+        <p class="socials-label">{{ 'profile.details.socials' | t }}</p>
+        <div class="social-list">
+          @for (link of socialRows(); track link.network) {
+            @if (link.href) {
+              <a class="social-link" [href]="link.href" target="_blank" rel="noopener noreferrer">
+                <span class="visually-hidden">{{ 'profile.details.opensInNewTab' | t }}</span>
+                <span class="social-mark">
+                  <app-social-network-icon [network]="link.network" />
+                </span>
+                <span class="social-text">
+                  <span class="social-name">
+                    {{ 'profile.details.networks.' + link.network | t }}
+                  </span>
+                  <span class="social-visible">{{ link.visible }}</span>
+                </span>
+              </a>
             } @else {
-              {{ row.value }}
+              <div class="social-link social-link-empty">
+                <span class="social-mark">
+                  <app-social-network-icon [network]="link.network" />
+                </span>
+                <span class="social-text">
+                  <span class="social-name">
+                    {{ 'profile.details.networks.' + link.network | t }}
+                  </span>
+                  <span class="social-visible">{{ 'profile.details.notSet' | t }}</span>
+                </span>
+              </div>
             }
-            @if (row.extra) {
-              <span class="extra">
-                · {{ 'profile.details.localTime' | t: { time: row.extra } }}
-              </span>
-            }
-          </dd>
+          }
         </div>
-      }
-    </dl>
+      </div>
+    </div>
   }
 
   <!-- Its own section, outside the form/read-view split: visible while editing too, as before. -->
@@ -118,9 +206,11 @@
             {{ 'profile.activity.title' | t }}
           </generic-title>
         </div>
-        <generic-button variant="ghost" size="md" (click)="historyRequested.emit()">
-          {{ 'profile.activity.viewHistory' | t }}
-        </generic-button>
+        @if (historyEnabled()) {
+          <generic-button variant="ghost" size="md" (click)="historyRequested.emit()">
+            {{ 'profile.activity.viewHistory' | t }}
+          </generic-button>
+        }
       </header>
       <dl class="details-grid">
         @if (act.last; as last) {

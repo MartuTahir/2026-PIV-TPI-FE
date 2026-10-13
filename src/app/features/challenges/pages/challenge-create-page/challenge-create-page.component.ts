@@ -38,7 +38,7 @@ import {
   isChallengeSettingsSection,
 } from '../../types/challenge-form-sections';
 import { challengeErrorMessage } from '../../data-access/challenge-error-message';
-import { CHALLENGE_DESCRIPTION_MAX } from '../../utils/challenge-authoring.util';
+import { CHALLENGE_DESCRIPTION_MAX, dueDateProblem } from '../../utils/challenge-authoring.util';
 
 /** Routed creation form with optional settings kept separate from the basic definition. */
 @Component({
@@ -92,7 +92,7 @@ export class ChallengeCreatePageComponent {
   readonly mandatory = signal(true);
   readonly retries = signal('2');
   readonly approvalThreshold = signal('70');
-  /** Engine due date (HU33), split into the `date` and `time` inputs. */
+  /** Required engine due date (HU33), split into the `date` and `time` inputs. */
   readonly deadlineDate = signal('');
   readonly deadlineTime = signal('');
   /** Local `YYYY-MM-DDTHH:mm`; a date without time closes at the end of that day. */
@@ -194,6 +194,19 @@ export class ChallengeCreatePageComponent {
     return '';
   });
 
+  /**
+   * Validation: due date (G09-HU33). The engine refuses a creation without one or with one that
+   * already passed; a missing date is reported once the user tried to create.
+   */
+  readonly deadlineError = computed(() => {
+    this.i18n.lang();
+    const problem = dueDateProblem(this.deadline(), null);
+    if (!problem || (problem === 'deadlineRequired' && !this.hasSubmitted())) {
+      return '';
+    }
+    return this.i18n.t('challengeForm.validation.' + problem);
+  });
+
   /** Validation: Approval Threshold (inside the score scale) */
   readonly approvalThresholdError = computed(() => {
     this.i18n.lang();
@@ -274,11 +287,20 @@ export class ChallengeCreatePageComponent {
     ) {
       return false;
     }
+    if (dueDateProblem(this.deadline(), null)) {
+      return false;
+    }
     if (this.isAdvancedMode() && this.settingsForm()?.hasErrors()) {
       return false;
     }
     return true;
   });
+
+  /** Create is enabled only once every field holds a value the engine accepts. */
+  readonly canCreate = computed(() => !this.submitting() && this.isFormValid());
+
+  /** Explains a disabled Create while nothing is in flight. */
+  readonly showCreateBlocked = computed(() => !this.submitting() && !this.isFormValid());
 
   setTab(id: string): void {
     if (!this.submitting()) {
@@ -422,7 +444,7 @@ export class ChallengeCreatePageComponent {
       mandatory: this.mandatory(),
       retries: Number(this.retries().trim()),
       approvalThreshold: Number(this.approvalThreshold().trim()),
-      dueDate: this.deadline() || null,
+      dueDate: this.deadline(),
       settings: this.isAdvancedMode() ? this.settings() : { ...CHALLENGE_SETTINGS_DEFAULTS },
     };
 

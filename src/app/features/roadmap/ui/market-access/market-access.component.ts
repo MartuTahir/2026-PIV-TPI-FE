@@ -94,7 +94,7 @@ export type MarketAccessMode = 'enter-shop' | 'open-market';
     }
     .market-access-hint {
       margin-top: 0.125rem;
-      font-size: 10px;
+      font-size: 0.75rem;
       color: var(--tpi-text-secondary, #d1d5db);
     }
     .market-access-key {
@@ -102,9 +102,9 @@ export type MarketAccessMode = 'enter-shop' | 'open-market';
       border: 1px solid color-mix(in srgb, var(--tpi-warning, #fbbf24) 50%, transparent);
       border-radius: 0.25rem;
       background: color-mix(in srgb, var(--tpi-warning, #f59e0b) 20%, transparent);
-      font:
-        700 0.75rem ui-monospace,
-        monospace;
+      font-family: var(--font-ui);
+      font-size: 0.75rem;
+      font-weight: 700;
       color: var(--tpi-warning, #fcd34d);
     }
     .market-access-cta {

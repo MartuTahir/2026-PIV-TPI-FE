@@ -144,21 +144,33 @@ export class SectionResourceListComponent {
 
   private readonly i18n = inject(I18nPort);
 
-  protected iconName(content: CourseContent): 'pdf' | 'folder' | 'link' | 'video' {
-    if (content.type === 'LINK') return 'link';
-    if (content.type === 'VIDEO_EXTERNAL') return 'video';
-    return content.contentType === 'application/pdf' ? 'pdf' : 'folder';
+  protected iconName(content: CourseContent): ContentIconName {
+    return contentIconName(content);
   }
 
   protected resourceDetails(content: CourseContent): string {
-    if (content.type === 'LINK') return this.i18n.t('courses.resourceList.externalLink');
-    if (content.type === 'VIDEO_EXTERNAL') return this.i18n.t('courses.resourceList.externalVideo');
-    return this.i18n.t('courses.resourceList.file', { size: this.fileSize(content.size) });
+    return contentDetails(this.i18n, content);
   }
+}
 
-  private fileSize(size: number | null): string {
-    if (size === null) return this.i18n.t('courses.resourceList.sizeUnavailable');
-    if (size < 1024 * 1024) return `${Math.max(1, Math.round(size / 1024))} KB`;
-    return `${(size / (1024 * 1024)).toFixed(1)} MB`;
-  }
+/** Icon of a section resource: what kind of file or link it is. */
+export type ContentIconName = 'pdf' | 'folder' | 'link' | 'video';
+
+export function contentIconName(content: CourseContent): ContentIconName {
+  if (content.type === 'LINK') return 'link';
+  if (content.type === 'VIDEO_EXTERNAL') return 'video';
+  return content.contentType === 'application/pdf' ? 'pdf' : 'folder';
+}
+
+/** Second line of a section resource: «Archivo · 240 KB», «Enlace externo»... */
+export function contentDetails(i18n: I18nPort, content: CourseContent): string {
+  if (content.type === 'LINK') return i18n.t('courses.resourceList.externalLink');
+  if (content.type === 'VIDEO_EXTERNAL') return i18n.t('courses.resourceList.externalVideo');
+  return i18n.t('courses.resourceList.file', { size: fileSize(i18n, content.size) });
+}
+
+function fileSize(i18n: I18nPort, size: number | null): string {
+  if (size === null) return i18n.t('courses.resourceList.sizeUnavailable');
+  if (size < 1024 * 1024) return `${Math.max(1, Math.round(size / 1024))} KB`;
+  return `${(size / (1024 * 1024)).toFixed(1)} MB`;
 }

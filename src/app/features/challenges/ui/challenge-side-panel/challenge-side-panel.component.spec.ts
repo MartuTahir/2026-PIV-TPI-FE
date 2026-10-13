@@ -358,9 +358,7 @@ describe('ChallengeSidePanelComponent', () => {
     const save = (): HTMLButtonElement | null =>
       element.querySelector('#quick-edit-form .edit-actions button[type="submit"]');
 
-    expect(component.deadlineError()).toBe(
-      'Indicá la fecha y hora límite de entrega para poder guardar.',
-    );
+    expect(component.deadlineError()).toBe('Indicá la fecha límite de entrega del desafío.');
     expect(save()?.disabled).toBe(true);
     expect(element.querySelector('#quick-edit-form .save-blocked')).not.toBeNull();
     component.submitEdit();

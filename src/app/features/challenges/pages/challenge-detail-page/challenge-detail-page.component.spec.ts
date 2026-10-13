@@ -217,9 +217,7 @@ describe('ChallengeDetailPageComponent', () => {
     it('keeps Save disabled and says why while the loaded version has no due date', () => {
       loadVersionDue(null);
 
-      expect(component.deadlineError()).toBe(
-        'Indicá la fecha y hora límite de entrega para poder guardar.',
-      );
+      expect(component.deadlineError()).toBe('Indicá la fecha límite de entrega del desafío.');
       expect(component.canSave()).toBe(false);
       expect(saveButton()?.disabled).toBe(true);
       expect(
