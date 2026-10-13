@@ -210,6 +210,7 @@ describe('roadmap-mapper', () => {
       'Japan',
       'Cyberpunk',
       'Cemetery',
+      'pirate',
     ] as const) {
       expect(fromBackendBiome(toBackendBiome(biome))).toBe(biome);
     }
