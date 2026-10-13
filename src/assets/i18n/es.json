@@ -1491,8 +1491,23 @@
       "city": "Ciudad",
       "timeZone": "Zona horaria",
       "timeZonePlaceholder": "Elegí una zona horaria",
+      "workplace": "Lugar de trabajo",
+      "socials": "Redes",
+      "networks": {
+        "linkedin": "LinkedIn",
+        "github": "GitHub",
+        "instagram": "Instagram",
+        "website": "Sitio web"
+      },
+      "placeholders": {
+        "linkedin": "linkedin.com/in/usuario",
+        "github": "github.com/usuario",
+        "instagram": "instagram.com/usuario",
+        "website": "tusitio.com"
+      },
       "localTime": "ahora son las {{ time }}",
       "notSet": "Sin especificar",
+      "opensInNewTab": "(se abre en una pestaña nueva)",
       "emailVisible": "Mostrar mi email a los integrantes del curso",
       "yes": "Sí",
       "no": "No",
@@ -1503,6 +1518,10 @@
       "errors": {
         "maxLength": "Máximo {{ max }} caracteres.",
         "html": "No se permite código HTML.",
+        "http": "Ingresá una dirección http o https.",
+        "linkedin": "Ingresá un perfil de LinkedIn (linkedin.com/in/usuario).",
+        "github": "Ingresá un perfil de GitHub (github.com/usuario).",
+        "instagram": "Ingresá un perfil de Instagram (instagram.com/usuario).",
         "invalid": "Revisá los datos: algún campo no es válido.",
         "failed": "No pudimos guardar los cambios. Probá de nuevo."
       }

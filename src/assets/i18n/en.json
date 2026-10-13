@@ -1491,8 +1491,23 @@
       "city": "City",
       "timeZone": "Time zone",
       "timeZonePlaceholder": "Choose a time zone",
+      "workplace": "Workplace",
+      "socials": "Social networks",
+      "networks": {
+        "linkedin": "LinkedIn",
+        "github": "GitHub",
+        "instagram": "Instagram",
+        "website": "Website"
+      },
+      "placeholders": {
+        "linkedin": "linkedin.com/in/username",
+        "github": "github.com/username",
+        "instagram": "instagram.com/username",
+        "website": "yoursite.com"
+      },
       "localTime": "it is now {{ time }}",
       "notSet": "Not specified",
+      "opensInNewTab": "(opens in a new tab)",
       "emailVisible": "Show my email to course members",
       "yes": "Yes",
       "no": "No",
@@ -1503,6 +1518,10 @@
       "errors": {
         "maxLength": "Maximum {{ max }} characters.",
         "html": "HTML code is not allowed.",
+        "http": "Enter an http or https address.",
+        "linkedin": "Enter a LinkedIn profile (linkedin.com/in/username).",
+        "github": "Enter a GitHub profile (github.com/username).",
+        "instagram": "Enter an Instagram profile (instagram.com/username).",
         "invalid": "Check the data: a field is not valid.",
         "failed": "We could not save the changes. Try again."
       }
