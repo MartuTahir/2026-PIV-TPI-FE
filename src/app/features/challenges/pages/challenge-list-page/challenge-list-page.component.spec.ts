@@ -7,6 +7,7 @@ import { Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 
@@ -418,6 +419,28 @@ describe('ChallengeListPageComponent', () => {
       expect(page.sharingBusyId()).toBeNull();
     });
 
+    it('names the cause of a refusal the interceptor turned into an ApiError', () => {
+      publish.mockReturnValue(throwError(() => marketplaceRefusal('incomplete')));
+
+      page.onShare(theoretical);
+
+      expect(page.sharingFeedback()).toEqual({
+        tone: 'danger',
+        key: 'teacherCatalog.sharing.refusals.incomplete',
+        title: 'Challenge',
+      });
+    });
+
+    it('keeps the general refusal text for a 409 with an unknown cause', () => {
+      publish.mockReturnValueOnce(throwError(() => marketplaceRefusal('future_rule')));
+      page.onShare(theoretical);
+      expect(page.sharingFeedback()?.key).toBe('teacherCatalog.sharing.rejected');
+
+      publish.mockReturnValueOnce(throwError(() => marketplaceRefusal(undefined)));
+      page.onShare(theoretical);
+      expect(page.sharingFeedback()?.key).toBe('teacherCatalog.sharing.rejected');
+    });
+
     it('distinguishes a 403 from other failures', () => {
       publish.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 403 })));
       page.onShare(theoretical);
@@ -450,7 +473,7 @@ describe('ChallengeListPageComponent', () => {
 
       const status = (fixture.nativeElement as HTMLElement).querySelector('.sharing-feedback');
       expect(status?.getAttribute('role')).toBe('status');
-      expect(status?.textContent).toContain('se retiró del marketplace de profesores');
+      expect(status?.textContent).toContain('se retiró del catálogo compartido');
     });
   });
 
@@ -464,7 +487,7 @@ describe('ChallengeListPageComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/challenges', 'c-9']);
   });
 
-  it('opens the marketplace catalog from the header button', async () => {
+  it('opens the shared catalog from the header button', async () => {
     const fixture = TestBed.createComponent(ChallengeListPageComponent);
     await fixture.whenStable();
 
@@ -473,8 +496,9 @@ describe('ChallengeListPageComponent', () => {
         '.page-head .page-actions generic-button',
       ),
     );
-    const marketplace = actions.find(button => button.textContent?.includes('Marketplace')) as
-      HTMLElement | undefined;
+    const marketplace = actions.find(button =>
+      button.textContent?.includes('Catálogo compartido'),
+    ) as HTMLElement | undefined;
     expect(marketplace).toBeDefined();
     marketplace!.click();
 
@@ -547,3 +571,17 @@ describe('ChallengeListPageComponent', () => {
     expect(page.selectedChallengeId()).toBeNull();
   });
 });
+
+/** A refused publication as the auth interceptor hands it over: an `ApiError`, not the raw response. */
+function marketplaceRefusal(reason: string | undefined): ApiError {
+  const problem = {
+    type: 'https://tpi.utn.frc/errors/marketplace-publication-rejected',
+    title: 'Marketplace publication rejected',
+    status: 409,
+    detail: 'Challenge challenge-1 cannot be shared in the marketplace',
+    instance: '/api/engine-challenge/challenges/challenge-1/sharing',
+    requestId: 'request-1',
+    ...(reason === undefined ? {} : { reason }),
+  };
+  return new ApiError(problem, null);
+}

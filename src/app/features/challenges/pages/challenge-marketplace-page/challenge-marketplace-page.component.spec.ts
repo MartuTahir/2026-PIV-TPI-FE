@@ -7,11 +7,14 @@ import {
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
+import { throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { mockOverlayLayout, press } from '../../../../core/a11y/testing/overlay-focus-test-helpers';
+import { ApiError } from '../../../../core/models/problem-details.model';
+import { ChallengeMarketplaceCopyService } from '../../data-access/challenge-marketplace-copy.service';
 import {
   ChallengeMarketplacePageComponent,
   MARKETPLACE_COPY_POLL_MS,
@@ -314,9 +317,9 @@ describe('ChallengeMarketplacePageComponent', () => {
 
     it.each([
       [404, 'Este desafío ya no está compartido.', false],
-      [409, 'Teóricos ya no tiene el contenido de este desafío.', false],
-      [401, 'Solo los profesores pueden ver el marketplace de desafíos.', false],
-      [403, 'Solo los profesores pueden ver el marketplace de desafíos.', false],
+      [409, 'Quien lo compartió tiene que volver a publicarlo.', false],
+      [401, 'Solo los profesores pueden ver el catálogo compartido.', false],
+      [403, 'Solo los profesores pueden ver el catálogo compartido.', false],
       [503, 'Teóricos no está disponible.', true],
       [500, 'No se pudo cargar la vista previa.', true],
     ])('maps preview status %i to its recovery message', async (status, message, retry) => {
@@ -510,7 +513,7 @@ describe('ChallengeMarketplacePageComponent', () => {
       fixture.detectChanges();
 
       expect(root.querySelector('generic-callout')?.textContent).toContain(
-        'Solo los profesores pueden ver el marketplace de desafíos.',
+        'Solo los profesores pueden ver el catálogo compartido.',
       );
     });
 
@@ -699,6 +702,32 @@ describe('ChallengeMarketplacePageComponent', () => {
       const status = root.querySelector('.copy-status')!;
       expect(status.textContent).toContain('No se pudo copiar');
       expect(status.textContent).toContain('No se pudo completar la copia con estos datos');
+    });
+
+    it('ends the attempt on a refusal that arrives as ApiError instead of replaying it', async () => {
+      await respond();
+      vi.useFakeTimers();
+      // What the auth interceptor hands over for a problem+json 404: an ApiError, not the response.
+      const problem = {
+        type: 'https://tpi.utn.frc/errors/marketplace-copy-not-found',
+        title: 'Not Found',
+        status: 404,
+        detail: 'The shared challenge is no longer available',
+        instance: '/api/engine-challenge/challenges/marketplace/c1/copy',
+        requestId: 'request-1',
+        code: 'MARKETPLACE_COPY_NOT_FOUND',
+      };
+      const requestCopy = vi
+        .spyOn(TestBed.inject(ChallengeMarketplaceCopyService), 'requestCopy')
+        .mockReturnValue(throwError(() => new ApiError(problem, null)));
+
+      copyButton().click();
+      vi.advanceTimersByTime(MARKETPLACE_COPY_POLL_MS * 3);
+
+      expect(requestCopy).toHaveBeenCalledTimes(1);
+      expect(component.copyState()?.phase).toBe('failed');
+      expect(component.copyState()?.errorCode).toBe('MARKETPLACE_COPY_NOT_FOUND');
+      expect(component.copyErrorKey()).toBe('challengeMarketplace.copy.notFound');
     });
 
     it('ignores a second click while the attempt is still in flight', async () => {

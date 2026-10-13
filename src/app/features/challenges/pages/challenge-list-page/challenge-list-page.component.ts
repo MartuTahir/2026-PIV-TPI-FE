@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -35,7 +34,11 @@ import { TokenStoreService } from '../../../../core/services/token-store.service
 import { ChallengesService } from '../../data-access/challenges.service';
 import { ChallengeMarketplaceService } from '../../data-access/challenge-marketplace.service';
 import { Challenge, UpdateChallengeRequest } from '../../types/challenge-response';
-import { challengeErrorMessage } from '../../data-access/challenge-error-message';
+import {
+  challengeErrorMessage,
+  challengeErrorReason,
+  challengeErrorStatus,
+} from '../../data-access/challenge-error-message';
 import { ChallengeFilters, DEFAULT_CHALLENGE_FILTERS } from '../../types/challenge-filters';
 import { TeacherCatalogTableComponent } from '../../ui/teacher-catalog-table/teacher-catalog-table.component';
 import { ChallengeSidePanelComponent } from '../../ui/challenge-side-panel/challenge-side-panel.component';
@@ -507,12 +510,25 @@ export interface SharingFeedback {
   title: string;
 }
 
-/** A 409 means the engine rejected the publication (incomplete or unconfirmed content). */
+/** Causes the engine names in the `reason` of a refused publication (G09-HU46). */
+const SHARING_REFUSALS = new Set([
+  'practical',
+  'archived',
+  'incomplete',
+  'no_content',
+  'unconfirmed',
+]);
+
+/** A 409 names why the engine refused the publication; an unknown cause keeps the general text. */
 function sharingErrorKey(failure: unknown): string {
-  if (failure instanceof HttpErrorResponse && failure.status === 409) {
-    return 'teacherCatalog.sharing.rejected';
+  const status = challengeErrorStatus(failure);
+  if (status === 409) {
+    const reason = challengeErrorReason(failure);
+    return reason && SHARING_REFUSALS.has(reason)
+      ? 'teacherCatalog.sharing.refusals.' + reason
+      : 'teacherCatalog.sharing.rejected';
   }
-  if (failure instanceof HttpErrorResponse && failure.status === 403) {
+  if (status === 403) {
     return 'teacherCatalog.sharing.forbidden';
   }
   return 'teacherCatalog.sharing.error';

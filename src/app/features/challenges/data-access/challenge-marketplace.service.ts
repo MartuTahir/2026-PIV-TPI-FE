@@ -1,8 +1,9 @@
-import { HttpParams, HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpParams, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import {
   MARKETPLACE_MAX_PAGE_SIZE,
   MarketplaceFilters,
@@ -50,12 +51,14 @@ export class ChallengeMarketplaceService {
    * unchanged challenge returns the same publication.
    */
   publish(challengeId: string): Observable<MarketplaceSharing> {
-    return this.httpService.put<MarketplaceSharing>(this.sharingUrl(challengeId), null);
+    return this.httpService.put<MarketplaceSharing>(this.sharingUrl(challengeId), null, {
+      context: inlineErrors(),
+    });
   }
 
   /** Withdraws the publication; withdrawing a challenge that is not shared changes nothing. */
   withdraw(challengeId: string): Observable<void> {
-    return this.httpService.delete<void>(this.sharingUrl(challengeId));
+    return this.httpService.delete<void>(this.sharingUrl(challengeId), { context: inlineErrors() });
   }
 
   private sharingUrl(challengeId: string): string {
@@ -80,6 +83,14 @@ export class ChallengeMarketplaceService {
     }
     return params;
   }
+}
+
+/**
+ * The catalog page announces each sharing failure in place with its cause, so the global
+ * toast (which would repeat the engine's English detail) stays quiet.
+ */
+function inlineErrors(): HttpContext {
+  return new HttpContext().set(SKIP_ERROR_TOAST, true);
 }
 
 /** Keeps the page size inside the range the engine accepts, so a bad value never reaches it. */

@@ -1,7 +1,9 @@
+import { HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { CopyOperation } from '../types/challenge-marketplace-copy';
 
 /**
@@ -31,7 +33,7 @@ export class ChallengeMarketplaceCopyService {
     return this.httpService.post<CopyOperation>(
       `/engine-challenge/challenges/marketplace/${challengeId}/copy`,
       { sharingId },
-      { headers: { 'Idempotency-Key': idempotencyKey } },
+      { headers: { 'Idempotency-Key': idempotencyKey }, context: inlineErrors() },
     );
   }
 
@@ -44,6 +46,15 @@ export class ChallengeMarketplaceCopyService {
   getOperation(operationId: string): Observable<CopyOperation> {
     return this.httpService.get<CopyOperation>(
       `/engine-challenge/challenges/copy-operations/${operationId}`,
+      { context: inlineErrors() },
     );
   }
+}
+
+/**
+ * The marketplace page shows every copy failure on the card and retries the transient ones,
+ * so the global toast would repeat it on each retry.
+ */
+function inlineErrors(): HttpContext {
+  return new HttpContext().set(SKIP_ERROR_TOAST, true);
 }

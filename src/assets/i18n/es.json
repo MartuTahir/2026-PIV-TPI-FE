@@ -471,17 +471,24 @@
     "detailsNamed": "Ver información de {{ title }}",
     "openChallenge": "Abrir desafío",
     "loadContentNamed": "Cargar contenido de {{ title }}",
-    "shared": "Compartido en el marketplace",
-    "share": "Compartir en el marketplace",
-    "shareNamed": "Compartir {{ title }} en el marketplace",
-    "unshare": "Retirar del marketplace",
-    "unshareNamed": "Retirar {{ title }} del marketplace",
+    "shared": "En el catálogo compartido",
+    "share": "Compartir con otros profesores",
+    "shareNamed": "Compartir {{ title }} con otros profesores",
+    "unshare": "Dejar de compartir",
+    "unshareNamed": "Dejar de compartir {{ title }}",
     "sharing": {
-      "shared": "«{{ title }}» quedó compartido en el marketplace de profesores.",
-      "withdrawn": "«{{ title }}» se retiró del marketplace de profesores.",
+      "shared": "«{{ title }}» quedó publicado en el catálogo compartido.",
+      "withdrawn": "«{{ title }}» se retiró del catálogo compartido.",
       "rejected": "No se pudo compartir «{{ title }}»: debe ser teórico, tener material y contenido confirmado por Teóricos.",
+      "refusals": {
+        "practical": "No se pudo compartir «{{ title }}»: solo se comparten los desafíos teóricos.",
+        "archived": "No se pudo compartir «{{ title }}» porque está archivado.",
+        "incomplete": "No se pudo compartir «{{ title }}» porque todavía no tiene material. Cargá el contenido y volvé a intentar.",
+        "no_content": "No se pudo compartir «{{ title }}» porque Teóricos no tiene contenido para este desafío. Cargá las preguntas y volvé a intentar.",
+        "unconfirmed": "No se pudo compartir «{{ title }}» porque Teóricos todavía no confirmó el contenido. Probá de nuevo en unos minutos."
+      },
       "forbidden": "Solo el autor o un administrador puede compartir «{{ title }}».",
-      "error": "Ocurrió un error con el marketplace al procesar «{{ title }}». Intentá de nuevo."
+      "error": "Ocurrió un error con el catálogo compartido al procesar «{{ title }}». Intentá de nuevo."
     },
     "removeNamed": "Eliminar {{ title }}",
     "columns": {
@@ -506,9 +513,9 @@
       "ARCHIVED": "Archivado"
     },
     "difficulties": {
-      "BASIC": "Básico",
-      "MEDIUM": "Intermedio",
-      "ADVANCED": "Avanzado"
+      "BASIC": "Fácil",
+      "MEDIUM": "Medio",
+      "ADVANCED": "Difícil"
     },
     "withMaterial": "Con material",
     "withoutMaterial": "Sin material",
@@ -530,7 +537,7 @@
     "remove": "Eliminar",
     "loadContent": "Cargar contenido",
     "create": "Crear desafío",
-    "marketplace": "Marketplace",
+    "marketplace": "Catálogo compartido",
     "theoreticalBank": "Desafíos teóricos",
     "loading": "Cargando desafíos…",
     "errorTitle": "Error al cargar desafíos",
@@ -694,9 +701,9 @@
       "PRACTICAL": "Práctico"
     },
     "difficulties": {
-      "BASIC": "Básico",
-      "MEDIUM": "Intermedio",
-      "ADVANCED": "Avanzado"
+      "BASIC": "Fácil",
+      "MEDIUM": "Medio",
+      "ADVANCED": "Difícil"
     }
   },
   "challengeHistory": {
@@ -705,9 +712,9 @@
     "yes": "Sí",
     "no": "No",
     "difficulties": {
-      "BASIC": "Básico",
-      "MEDIUM": "Intermedio",
-      "ADVANCED": "Avanzado"
+      "BASIC": "Fácil",
+      "MEDIUM": "Medio",
+      "ADVANCED": "Difícil"
     },
     "title": "Historial de versiones",
     "catalog": "Catálogo de desafíos",
@@ -2861,12 +2868,12 @@
     "retry": "Reintentar"
   },
   "challengeMarketplace": {
-    "title": "Marketplace de desafíos",
+    "title": "Catálogo compartido",
     "catalog": "Catálogo de desafíos",
-    "breadcrumb": "Marketplace",
-    "navigation": "Navegación del marketplace",
+    "breadcrumb": "Catálogo compartido",
+    "navigation": "Navegación del catálogo compartido",
     "description": "Desafíos teóricos que otros profesores compartieron. Los más recientes aparecen primero.",
-    "filters": "Filtros del marketplace",
+    "filters": "Filtros del catálogo compartido",
     "search": "Buscar por título",
     "searchPlaceholder": "Ej.: recursión",
     "clearSearch": "Limpiar búsqueda",
@@ -2875,9 +2882,9 @@
     "authorNote": "El autor se muestra por su identificador hasta que esté disponible el nombre del profesor.",
     "loading": "Cargando desafíos compartidos…",
     "results": "{{ count }} desafíos compartidos",
-    "errorTitle": "No pudimos cargar el marketplace",
+    "errorTitle": "No pudimos cargar el catálogo compartido",
     "loadError": "Ocurrió un error al consultar los desafíos compartidos. Probá de nuevo.",
-    "forbidden": "Solo los profesores pueden ver el marketplace de desafíos.",
+    "forbidden": "Solo los profesores pueden ver el catálogo compartido.",
     "retry": "Reintentar",
     "listLabel": "Desafíos compartidos",
     "unavailable": "No disponible",
@@ -2887,7 +2894,7 @@
     "sharedAt": "Publicado",
     "version": "Versión",
     "empty": "Todavía no hay desafíos compartidos",
-    "emptyDetail": "Cuando un profesor publique un desafío teórico en el marketplace, aparecerá acá.",
+    "emptyDetail": "Cuando un profesor comparta un desafío teórico, aparecerá acá.",
     "noMatches": "Ningún desafío coincide con los filtros",
     "noMatchesDetail": "Probá con otro título u otra dificultad.",
     "clearFilters": "Limpiar filtros",
@@ -2895,7 +2902,7 @@
     "noun": "desafíos",
     "showing": "Mostrando",
     "of": "de",
-    "pagination": "Paginación del marketplace",
+    "pagination": "Paginación del catálogo compartido",
     "previousPage": "Página anterior",
     "nextPage": "Página siguiente",
     "page": "Página",
@@ -2915,8 +2922,8 @@
       "completedDetail": "Ya tenés una copia independiente como borrador.",
       "openDraft": "Abrir el borrador",
       "failed": "No se pudo copiar",
-      "forbidden": "Solo los profesores pueden copiar desafíos del marketplace.",
-      "notFound": "El desafío ya no está disponible en el marketplace.",
+      "forbidden": "Solo los profesores pueden copiar desafíos del catálogo compartido.",
+      "notFound": "El desafío ya no está disponible en el catálogo compartido.",
       "conflict": "No se pudo completar la copia con estos datos. Probá de nuevo.",
       "unavailable": "El servicio de contenido no está disponible. Probá de nuevo en unos minutos.",
       "generic": "Ocurrió un error al copiar el desafío. Probá de nuevo."
@@ -2929,9 +2936,9 @@
       "actions": "Acciones"
     },
     "difficulties": {
-      "BASIC": "Básico",
-      "MEDIUM": "Intermedio",
-      "ADVANCED": "Avanzado"
+      "BASIC": "Fácil",
+      "MEDIUM": "Medio",
+      "ADVANCED": "Difícil"
     },
     "preview": {
       "open": "Vista previa",
@@ -2981,9 +2988,9 @@
       },
       "errors": {
         "gone": "Este desafío ya no está compartido.",
-        "noContent": "Teóricos ya no tiene el contenido de este desafío.",
+        "noContent": "Teóricos ya no tiene el contenido de este desafío. Quien lo compartió tiene que volver a publicarlo.",
         "unavailable": "Teóricos no está disponible. Probá de nuevo en unos minutos.",
-        "forbidden": "Solo los profesores pueden ver el marketplace de desafíos.",
+        "forbidden": "Solo los profesores pueden ver el catálogo compartido.",
         "generic": "No se pudo cargar la vista previa. Probá de nuevo."
       }
     }
