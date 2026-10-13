@@ -921,7 +921,9 @@ export class StudentCourseCardComponent {
     (this.course().professors ?? []).filter(prof => this.profLabel(prof) !== ''),
   );
 
-  private readonly teamLabels = computed(() => this.teamMembers().map(prof => this.profLabel(prof)));
+  private readonly teamLabels = computed(() =>
+    this.teamMembers().map(prof => this.profLabel(prof)),
+  );
 
   protected readonly teamNames = computed(() => this.teamLabels().join(', '));
 
@@ -934,7 +936,7 @@ export class StudentCourseCardComponent {
 
   /** Name, or the email when the name is blank, so a teacher reads the same everywhere. */
   protected profLabel(prof: StudentProfessor): string {
-    return prof.name.trim() || prof.email?.trim() || '';
+    return prof.name.trim() || (prof.email?.trim() ?? '');
   }
 
   protected profInitial(name: string): string {
