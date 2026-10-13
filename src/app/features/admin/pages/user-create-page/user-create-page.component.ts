@@ -89,11 +89,19 @@ export class UserCreatePageComponent {
   protected readonly loading = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
 
+  constructor() {
+    this.syncRoleControls();
+  }
+
   protected setRole(value: string): void {
     if (!this.roleOptions().some(option => option.value === value)) return;
     this.role.set(value as WhitelistableRole);
     this.errorMessage.set(null);
-    // Only an ADMIN account is created with a name and password; an invitation needs just the email.
+    this.syncRoleControls();
+  }
+
+  /** Only an ADMIN account is created with a name and password; an invitation needs just the email. */
+  private syncRoleControls(): void {
     for (const control of [
       this.form.controls.firstNames,
       this.form.controls.lastNames,
@@ -102,6 +110,12 @@ export class UserCreatePageComponent {
       if (this.isAdminRole()) control.enable();
       else control.disable();
     }
+  }
+
+  /** Clears the form after a success, so a panel kept alive by its parent reopens empty. */
+  private resetForm(): void {
+    this.form.reset();
+    this.errorMessage.set(null);
   }
 
   submit(): void {
@@ -122,9 +136,10 @@ export class UserCreatePageComponent {
         this.loading.set(false);
         this.toast.success(
           this.i18n.t('admin.userCreate.adminCreatedTitle'),
-          `${firstNames} ${lastNames} fue dado de alta.`,
+          this.i18n.t('admin.userCreate.adminCreatedBody', { name: `${firstNames} ${lastNames}` }),
         );
         if (this.embedded()) {
+          this.resetForm();
           this.created.emit();
         } else {
           void this.router.navigateByUrl('/admin/users');
@@ -132,14 +147,15 @@ export class UserCreatePageComponent {
       },
       error: (error: unknown) => {
         this.loading.set(false);
+        const key = 'admin.userCreate.errors.';
         if (error instanceof ApiError && error.slug === 'duplicate-email') {
-          this.errorMessage.set('Ya existe una cuenta con ese email.');
+          this.errorMessage.set(this.i18n.t(`${key}duplicateEmail`));
         } else if (error instanceof ApiError && error.slug === 'validation') {
-          this.errorMessage.set('Revisá los datos ingresados.');
+          this.errorMessage.set(this.i18n.t(`${key}validation`));
         } else if (error instanceof ApiError) {
           this.errorMessage.set(error.message);
         } else {
-          this.errorMessage.set('No pudimos crear el usuario. Probá de nuevo.');
+          this.errorMessage.set(this.i18n.t(`${key}generic`));
         }
       },
     });
@@ -148,7 +164,7 @@ export class UserCreatePageComponent {
   /** GESTOR / PROFESSOR: authorizes the email, and the backend issues the invitation link. */
   private invite(): void {
     const { email } = this.form.getRawValue();
-    this.adminService.addEmailToWhitelist({ email: email.trim(), role: this.role() }).subscribe({
+    this.adminService.addEmailToWhitelist({ email, role: this.role() }).subscribe({
       next: () => {
         this.loading.set(false);
         this.toast.success(
@@ -156,6 +172,7 @@ export class UserCreatePageComponent {
           this.i18n.t('admin.whitelist.invitationCreated'),
         );
         if (this.embedded()) {
+          this.resetForm();
           this.created.emit();
         } else {
           void this.router.navigateByUrl('/admin/users');

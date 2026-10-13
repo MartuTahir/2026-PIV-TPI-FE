@@ -2982,7 +2982,30 @@
       "creating": "Creando…",
       "sending": "Enviando…",
       "adminCreatedTitle": "Administrador creado",
-      "invitationSentTitle": "Invitación enviada"
+      "adminCreatedBody": "{{ name }} fue dado de alta.",
+      "invitationSentTitle": "Invitación enviada",
+      "cancel": "Cancelar",
+      "closeLabel": "Cerrar alta de usuario",
+      "backToUsers": "Volver a usuarios",
+      "fields": {
+        "firstNames": "Nombres",
+        "lastNames": "Apellidos",
+        "email": "Email",
+        "emailPlaceholder": "nombre@frc.utn.edu.ar",
+        "password": "Contraseña inicial",
+        "passwordPlaceholder": "Contraseña temporal para su primer ingreso"
+      },
+      "fieldErrors": {
+        "firstNames": "Ingresá el nombre.",
+        "lastNames": "Ingresá el apellido.",
+        "email": "Ingresá un email válido.",
+        "password": "Ingresá una contraseña."
+      },
+      "errors": {
+        "duplicateEmail": "Ya existe una cuenta con ese email.",
+        "validation": "Revisá los datos ingresados.",
+        "generic": "No pudimos crear el usuario. Probá de nuevo."
+      }
     },
     "whitelist": {
       "inviteLabel": "Invitar por email",
