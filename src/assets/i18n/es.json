@@ -3502,8 +3502,7 @@
           "credentialEnabled": "Credencial activada",
           "credentialDisabled": "Credencial desactivada",
           "modelsDiscovered": "Modelos descubiertos",
-          "dltReplayed": "Reproceso desde DLT",
-          "other": "Otro evento"
+          "dltReplayed": "Reproceso desde DLT"
         },
         "eventGroups": {
           "parameters": "Parámetros",
@@ -3512,16 +3511,54 @@
           "system": "Sistema y DLT"
         },
         "roles": {
-          "service": "Servicio",
-          "other": "Otro rol"
+          "service": "Servicio"
         },
         "sources": {
           "backoffice": "Backoffice",
-          "users": "Usuarios",
-          "other": "Otro servicio"
+          "users": "Usuarios"
         },
         "actor": {
           "system": "Sistema"
+        },
+        "table": {
+          "columns": {
+            "occurredAt": "Cuándo",
+            "event": "Evento",
+            "resource": "Recurso y detalle",
+            "trace": "Traza"
+          },
+          "emptyTitle": "Sin registros de auditoría",
+          "emptyDescription": "No hay acciones administrativas para los filtros elegidos.",
+          "copyTrace": "Copiar traza",
+          "copyTraceOf": "Copiar traza {{ id }}",
+          "copied": "Copiado"
+        },
+        "filters": {
+          "label": "Filtros de la auditoría",
+          "searchLabel": "Buscar en auditoría",
+          "searchPlaceholder": "Buscar por usuario, email o recurso…",
+          "eventType": "Tipo de evento",
+          "allEvents": "Todos los eventos",
+          "selectedOne": "1 seleccionado",
+          "selectedMany": "{{ count }} seleccionados",
+          "selectAll": "Seleccionar todos",
+          "clearSelection": "Limpiar",
+          "period": "Fecha",
+          "periods": {
+            "last7Days": "Últimos 7 días",
+            "today": "Hoy",
+            "last24Hours": "Últimas 24 horas",
+            "last30Days": "Últimos 30 días",
+            "any": "Cualquier fecha",
+            "custom": "Personalizado…"
+          },
+          "clear": "Limpiar filtros",
+          "apply": "Aplicar",
+          "customRange": "Rango personalizado:",
+          "from": "Desde:",
+          "to": "Hasta:",
+          "invertedRange": "La fecha \"desde\" debe ser anterior a la fecha \"hasta\".",
+          "futureDate": "No podés elegir una fecha futura."
         }
       }
     }

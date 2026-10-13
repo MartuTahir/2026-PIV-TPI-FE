@@ -17,24 +17,28 @@ import {
   GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { AuditFilters, EMPTY_AUDIT_FILTERS } from '../../data-access/admin-audit.models';
 import { todayIsoDate } from '../../../../utils/date-range.util';
-import { GROUPED_EVENT_CATEGORIES } from '../audit-event-types';
+import { GROUPED_EVENT_CATEGORIES } from '../../data-access/audit-event-types';
 
-/** Message shown when the time range is inverted. */
-export const INVERTED_RANGE_MESSAGE = 'La fecha "desde" debe ser anterior a la fecha "hasta".';
+/** i18n prefix of the filter texts. */
+const FILTER_KEYS = 'admin.backoffice.audit.filters';
 
-/** Message shown when a custom range date is in the future: the history has nothing there yet. */
-export const FUTURE_DATE_MESSAGE = 'No podés elegir una fecha futura.';
+/** i18n key of the message shown when the time range is inverted. */
+export const INVERTED_RANGE_KEY = `${FILTER_KEYS}.invertedRange`;
 
-export const PERIOD_OPTIONS: GenericSelectOption[] = [
-  { value: '7d', label: 'Últimos 7 días' },
-  { value: 'today', label: 'Hoy' },
-  { value: '24h', label: 'Últimas 24 horas' },
-  { value: '30d', label: 'Últimos 30 días' },
-  { value: 'any', label: 'Cualquier fecha' },
-  { value: 'custom', label: 'Personalizado…' },
+/** i18n key shown when a custom range date is in the future: the history has nothing there yet. */
+export const FUTURE_DATE_KEY = `${FILTER_KEYS}.futureDate`;
+
+/** Periods of the date filter, by value and the i18n key of their name. */
+export const PERIOD_OPTIONS: { value: string; labelKey: string }[] = [
+  { value: '7d', labelKey: `${FILTER_KEYS}.periods.last7Days` },
+  { value: 'today', labelKey: `${FILTER_KEYS}.periods.today` },
+  { value: '24h', labelKey: `${FILTER_KEYS}.periods.last24Hours` },
+  { value: '30d', labelKey: `${FILTER_KEYS}.periods.last30Days` },
+  { value: 'any', labelKey: `${FILTER_KEYS}.periods.any` },
+  { value: 'custom', labelKey: `${FILTER_KEYS}.periods.custom` },
 ];
 
 /**
@@ -52,12 +56,16 @@ export const PERIOD_OPTIONS: GenericSelectOption[] = [
 })
 export class AdminAuditFiltersComponent {
   private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly i18n = inject(I18nPort);
 
   /** Emitted with trimmed values when the ADMIN applies or clears the filters. */
   readonly filtersApplied = output<AuditFilters>();
 
   readonly groupedCategories = GROUPED_EVENT_CATEGORIES;
-  readonly periodOptions = PERIOD_OPTIONS;
+  readonly periodOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return PERIOD_OPTIONS.map(({ value, labelKey }) => ({ value, label: this.i18n.t(labelKey) }));
+  });
 
   readonly search = signal('');
   readonly selectedEvents = signal<string[]>([]);
@@ -72,11 +80,14 @@ export class AdminAuditFiltersComponent {
   readonly isCustomPeriod = computed(() => this.period() === 'custom');
 
   readonly eventTriggerLabel = computed(() => {
+    this.i18n.lang();
     const count = this.selectedEvents().length;
     if (count === 0) {
-      return 'Todos los eventos';
+      return this.i18n.t(`${FILTER_KEYS}.allEvents`);
     }
-    return `${count} seleccionado${count === 1 ? '' : 's'}`;
+    return count === 1
+      ? this.i18n.t(`${FILTER_KEYS}.selectedOne`)
+      : this.i18n.t(`${FILTER_KEYS}.selectedMany`, { count });
   });
 
   readonly isAllEventsSelected = computed(() => {
@@ -85,16 +96,17 @@ export class AdminAuditFiltersComponent {
   });
 
   // Plain string comparison is enough: the values are zero-padded `yyyy-MM-dd` in local time.
+  /** i18n key of the range error, or '' when the range is valid. */
   readonly rangeError = computed(() => {
     if (this.period() !== 'custom') {
       return '';
     }
     const today = this.today();
     if (this.customFrom() > today || this.customTo() > today) {
-      return FUTURE_DATE_MESSAGE;
+      return FUTURE_DATE_KEY;
     }
     if (this.customFrom() && this.customTo() && this.customFrom() > this.customTo()) {
-      return INVERTED_RANGE_MESSAGE;
+      return INVERTED_RANGE_KEY;
     }
     return '';
   });

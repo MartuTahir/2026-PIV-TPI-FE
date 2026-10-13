@@ -1,12 +1,9 @@
-import { isSystemAuthor } from '../../04-parameter-history/data-access/parameter-history.view';
+import { isSystemActor } from '../../../data-access/system-actor';
 
 type BadgeTone = 'primary' | 'secondary' | 'gold' | 'success' | 'danger' | 'neutral';
 
 /** i18n prefix of every label of the audit screen. */
 const AUDIT_KEYS = 'admin.backoffice.audit';
-
-/** i18n key of an event type nobody has named yet. */
-export const OTHER_EVENT_KEY = `${AUDIT_KEYS}.events.other`;
 
 /** i18n key and badge tone of the event types the backoffice audits. */
 const EVENT_TYPES: Record<string, { labelKey: string; tone: BadgeTone }> = {
@@ -25,18 +22,17 @@ const EVENT_TYPES: Record<string, { labelKey: string; tone: BadgeTone }> = {
   DLT_REPLAYED: { labelKey: `${AUDIT_KEYS}.events.dltReplayed`, tone: 'neutral' },
 };
 
-/** True when the event type has a name of its own; otherwise the screen shows "Other event". */
-export function isKnownEventType(type: string): boolean {
-  return Object.hasOwn(EVENT_TYPES, type);
-}
-
-/** i18n key of the readable name of an event type; an unknown type gets the "other" key. */
-export function eventLabelKey(type: string): string {
-  return isKnownEventType(type) ? EVENT_TYPES[type].labelKey : OTHER_EVENT_KEY;
+/**
+ * i18n key of the readable name of an event type, or null when the type has no name yet.
+ * An unnamed type is shown as the backend sent it, so two different events never look alike
+ * on a screen whose job is to trace them.
+ */
+export function eventLabelKey(type: string): string | null {
+  return Object.hasOwn(EVENT_TYPES, type) ? EVENT_TYPES[type].labelKey : null;
 }
 
 export function eventTone(type: string): BadgeTone {
-  return isKnownEventType(type) ? EVENT_TYPES[type].tone : 'neutral';
+  return Object.hasOwn(EVENT_TYPES, type) ? EVENT_TYPES[type].tone : 'neutral';
 }
 
 /** Grouped event categories for structured multi-selection. */
@@ -70,12 +66,17 @@ const EVENT_GROUPS: { group: string; types: string[] }[] = [
 export const GROUPED_EVENT_CATEGORIES: EventCategoryGroup[] = EVENT_GROUPS.map(
   ({ group, types }) => ({
     nameKey: `${AUDIT_KEYS}.eventGroups.${group}`,
-    events: types.map(value => ({ value, labelKey: eventLabelKey(value) })),
+    events: types.map(value => ({ value, labelKey: EVENT_TYPES[value].labelKey })),
   }),
 );
 
-/** Platform roles that already have a translated name (the same labels as `RoleLabelPipe`). */
-const PERSON_ROLES = new Set(['ADMIN', 'GESTOR', 'PROFESSOR', 'STUDENT']);
+/**
+ * i18n key of a service-to-service call (`MS`, the Gateway's service role). A person's role is
+ * named by `RoleLabelPipe`, which also returns any other value unchanged.
+ */
+export function serviceRoleLabelKey(role: string | null | undefined): string | null {
+  return role?.trim() === 'MS' ? `${AUDIT_KEYS}.roles.service` : null;
+}
 
 /** Service names the audit reports as its source, by i18n key. */
 const SOURCE_KEYS: Record<string, string> = {
@@ -84,31 +85,13 @@ const SOURCE_KEYS: Record<string, string> = {
   'users-service': `${AUDIT_KEYS}.sources.users`,
 };
 
-/**
- * i18n key of the actor's role: a person's role reuses `navbar.roles`, a service call (`MS`)
- * is "Service", and any other value is "Other role". Null when the entry has no role.
- */
-export function auditRoleLabelKey(role: string | null | undefined): string | null {
-  const value = role?.trim();
-  if (!value) {
-    return null;
-  }
-  if (PERSON_ROLES.has(value)) {
-    return `navbar.roles.${value}`;
-  }
-  return value === 'MS' ? `${AUDIT_KEYS}.roles.service` : `${AUDIT_KEYS}.roles.other`;
-}
-
-/** i18n key of the service that reported the entry; null when the entry has no source. */
+/** i18n key of the service that reported the entry, or null when it has no name yet. */
 export function auditSourceLabelKey(source: string | null | undefined): string | null {
-  const value = source?.trim();
-  if (!value) {
-    return null;
-  }
-  return Object.hasOwn(SOURCE_KEYS, value) ? SOURCE_KEYS[value] : `${AUDIT_KEYS}.sources.other`;
+  const value = source?.trim() ?? '';
+  return Object.hasOwn(SOURCE_KEYS, value) ? SOURCE_KEYS[value] : null;
 }
 
-/** i18n key for an actor written by the platform itself (`SYSTEM*`); null for a real account. */
+/** i18n key for an actor written by the platform itself (`SYSTEM*`); null for an account. */
 export function auditActorLabelKey(actorId: string | null | undefined): string | null {
-  return actorId?.trim() && isSystemAuthor(actorId) ? `${AUDIT_KEYS}.actor.system` : null;
+  return isSystemActor(actorId) ? `${AUDIT_KEYS}.actor.system` : null;
 }

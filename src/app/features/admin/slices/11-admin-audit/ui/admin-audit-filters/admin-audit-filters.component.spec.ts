@@ -5,8 +5,8 @@ import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { AuditFilters, EMPTY_AUDIT_FILTERS } from '../../data-access/admin-audit.models';
 import {
   AdminAuditFiltersComponent,
-  FUTURE_DATE_MESSAGE,
-  INVERTED_RANGE_MESSAGE,
+  FUTURE_DATE_KEY,
+  INVERTED_RANGE_KEY,
   calculatePeriodBounds,
 } from './admin-audit-filters.component';
 
@@ -119,8 +119,60 @@ describe('AdminAuditFiltersComponent', () => {
     component.apply();
 
     // THEN
-    expect(component.rangeError()).toBe(INVERTED_RANGE_MESSAGE);
+    expect(component.rangeError()).toBe(INVERTED_RANGE_KEY);
     expect(emitted).toEqual([]);
+  });
+
+  it('rangeError_shown_isTiedToBothDateFields', () => {
+    // GIVEN
+    component.period.set('custom');
+    component.customFrom.set('2026-09-28');
+    component.customTo.set('2026-09-27');
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN: the message is read out with the fields it is about, not only seen next to them
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('#customRangeError')?.textContent?.trim()).toBe(
+      'La fecha "desde" debe ser anterior a la fecha "hasta".',
+    );
+    for (const id of ['customFrom', 'customTo']) {
+      const field = element.querySelector(`#${id}`);
+      expect(field?.getAttribute('aria-invalid')).toBe('true');
+      expect(field?.getAttribute('aria-describedby')).toBe('customRangeError');
+    }
+  });
+
+  it('dateFields_validRange_areNotMarkedInvalid', () => {
+    // GIVEN
+    component.period.set('custom');
+    component.customFrom.set('2026-09-20');
+    component.customTo.set('2026-09-27');
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('#customRangeError')).toBeNull();
+    expect(element.querySelector('#customFrom')?.hasAttribute('aria-invalid')).toBe(false);
+    expect(element.querySelector('#customTo')?.hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  it('periodOptions_spanish_namesEveryPeriod', () => {
+    // GIVEN / WHEN
+    const labels = component.periodOptions().map(option => option.label);
+
+    // THEN
+    expect(labels).toEqual([
+      'Últimos 7 días',
+      'Hoy',
+      'Últimas 24 horas',
+      'Últimos 30 días',
+      'Cualquier fecha',
+      'Personalizado…',
+    ]);
   });
 
   it('rangeError_customPeriodWithAFutureDate_blocksApply', () => {
@@ -133,7 +185,7 @@ describe('AdminAuditFiltersComponent', () => {
     component.apply();
 
     // THEN
-    expect(component.rangeError()).toBe(FUTURE_DATE_MESSAGE);
+    expect(component.rangeError()).toBe(FUTURE_DATE_KEY);
     expect(emitted).toEqual([]);
   });
 

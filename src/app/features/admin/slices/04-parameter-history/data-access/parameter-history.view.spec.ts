@@ -90,6 +90,15 @@ describe('isSystemAuthor', () => {
   it('should treat an account id as a real author', () => {
     expect(isSystemAuthor('usr-admin-1')).toBe(false);
   });
+
+  it('should not take an id that only starts with SYSTEM for the platform', () => {
+    // The history then names it as any other author, as the audit does.
+    expect(isSystemAuthor('SYSTEMATIC-REVIEWER')).toBe(false);
+    expect(formatHistoryAuthor('SYSTEMATIC-REVIEWER')).toEqual({
+      displayName: 'SYSTEMATIC-REVIEWER',
+      tooltip: 'SYSTEMATIC-REVIEWER',
+    });
+  });
 });
 
 describe('historyAuthorIds', () => {

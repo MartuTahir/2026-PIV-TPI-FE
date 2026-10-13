@@ -1,7 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { formatDate } from '@angular/common';
 
-import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import en from '../../../../../../../assets/i18n/en.json';
+import { I18nPort } from '../../../../../../core/i18n';
+import { FakeI18nPort, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { AuditEntry } from '../../data-access/admin-audit.models';
 import {
   AUDIT_TIMESTAMP_FORMAT,
@@ -21,6 +23,23 @@ const entry: AuditEntry = {
   payload: { resource: 'PAR-13' },
 };
 
+/** Flattens a nested dictionary into dot-separated keys, e.g. `admin.backoffice.audit.events`. */
+function flatten(node: unknown, prefix = ''): Record<string, string> {
+  if (typeof node !== 'object' || node === null) return { [prefix]: String(node) };
+  return Object.entries(node).reduce<Record<string, string>>(
+    (flat, [key, value]) => ({ ...flat, ...flatten(value, prefix ? `${prefix}.${key}` : key) }),
+    {},
+  );
+}
+
+/** Text of every `.cell-sub` of the table, whitespace collapsed. */
+function subLines(fixture: ComponentFixture<AdminAuditTableComponent>): (string | undefined)[] {
+  const element = fixture.nativeElement as HTMLElement;
+  return Array.from(element.querySelectorAll('.cell-sub'), sub =>
+    sub.textContent?.replace(/\s+/g, ' ').trim(),
+  );
+}
+
 describe('AdminAuditTableComponent', () => {
   let fixture: ComponentFixture<AdminAuditTableComponent>;
   let component: AdminAuditTableComponent;
@@ -34,22 +53,23 @@ describe('AdminAuditTableComponent', () => {
     component = fixture.componentInstance;
   });
 
-  it('rows_entryGiven_mapsActorActionResourceAndDate', () => {
+  it('rows_entryGiven_holdTheVisibleTextOfEveryCell', () => {
     // GIVEN
     fixture.componentRef.setInput('entries', [entry]);
 
     // WHEN
     fixture.detectChanges();
 
-    // THEN
+    // THEN: the rows hold what the ADMIN reads, so sorting a column follows the visible text
     expect(component.rows()).toEqual([
       {
         occurredAt: formatDate(entry.occurredAt, AUDIT_TIMESTAMP_FORMAT, 'en-US'),
         actor: 'usr-admin-1',
-        role: 'ADMIN',
-        action: 'PARAMETER_CHANGED',
+        role: 'Administrador',
+        action: 'Cambio de parámetro',
+        actionCode: 'PARAMETER_CHANGED',
         resource: 'PAR-13',
-        source: 'tema-12-backoffice-service',
+        source: 'Backoffice',
         correlationId: 'corr-1',
         trace: 'corr-1…',
       },
@@ -78,6 +98,19 @@ describe('AdminAuditTableComponent', () => {
     expect(row['trace']).toBe(MISSING_VALUE);
   });
 
+  it('rows_blankRoleAndSource_showsPlaceholders', () => {
+    // GIVEN
+    fixture.componentRef.setInput('entries', [{ ...entry, role: '  ', source: '' }]);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    const [row] = component.rows();
+    expect(row['role']).toBe(MISSING_VALUE);
+    expect(row['source']).toBe(MISSING_VALUE);
+  });
+
   it('rows_unparseableDate_keepsTheRawValue', () => {
     // GIVEN
     fixture.componentRef.setInput('entries', [{ ...entry, occurredAt: 'not-a-date' }]);
@@ -97,15 +130,10 @@ describe('AdminAuditTableComponent', () => {
     fixture.detectChanges();
 
     // THEN
-    const element = fixture.nativeElement as HTMLElement;
-    const text = element.textContent ?? '';
-    const [actorAndRole, source] = Array.from(element.querySelectorAll('.cell-sub'), sub =>
-      sub.textContent?.replace(/\s+/g, ' ').trim(),
-    );
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Cambio de parámetro');
     expect(text).not.toContain('PARAMETER_CHANGED');
-    expect(actorAndRole).toBe('usr-admin-1 · Administrador');
-    expect(source).toBe('Backoffice');
+    expect(subLines(fixture)).toEqual(['usr-admin-1 · Administrador', 'Backoffice']);
   });
 
   it('template_serviceRoleAndSystemActor_showsServiceAndSystem', () => {
@@ -116,15 +144,14 @@ describe('AdminAuditTableComponent', () => {
     fixture.detectChanges();
 
     // THEN
-    const sub = (fixture.nativeElement as HTMLElement).querySelector('.cell-sub');
-    expect(sub?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Sistema · Servicio');
-    expect(sub?.querySelector('[title="SYSTEM_ALIGN"]')).not.toBeNull();
+    expect(subLines(fixture)[0]).toBe('Sistema · Servicio');
   });
 
-  it('template_unknownCodes_showsCatchAllNamesWithTheRawCodeAsTooltip', () => {
-    // GIVEN
+  it('template_unknownCodes_showsThemAsTheyCame', () => {
+    // GIVEN: codes with no name yet must stay apart, not collapse into one "Other …" text
     fixture.componentRef.setInput('entries', [
       { ...entry, eventType: 'PARAMETER_REVERTED', role: 'AUDITOR', source: 'chat-service' },
+      { ...entry, eventId: 'evt-3', eventType: 'PARAMETER_ARCHIVED', source: 'quiz-service' },
     ]);
 
     // WHEN
@@ -132,29 +159,42 @@ describe('AdminAuditTableComponent', () => {
 
     // THEN
     const element = fixture.nativeElement as HTMLElement;
-    const text = element.textContent ?? '';
-    expect(text).toContain('Otro evento');
-    expect(text).toContain('Otro rol');
-    expect(text).toContain('Otro servicio');
-    expect(element.querySelector('generic-badge')?.getAttribute('title')).toBe(
-      'PARAMETER_REVERTED',
+    const badges = Array.from(element.querySelectorAll('generic-badge'), badge =>
+      badge.textContent?.trim(),
     );
-    expect(element.querySelector('[title="AUDITOR"]')).not.toBeNull();
-    expect(element.querySelector('[title="chat-service"]')).not.toBeNull();
+    expect(badges).toEqual(['PARAMETER_REVERTED', 'PARAMETER_ARCHIVED']);
+    expect(subLines(fixture)).toEqual([
+      'usr-admin-1 · AUDITOR',
+      'chat-service',
+      'usr-admin-1 · Administrador',
+      'quiz-service',
+    ]);
   });
 
-  it('template_missingRoleAndSource_showsThePlaceholder', () => {
+  it('columns_spanish_namesEveryHeader', () => {
+    // GIVEN / WHEN
+    fixture.componentRef.setInput('entries', [entry]);
+
+    // THEN
+    expect(component.columns().map(column => column.header)).toEqual([
+      'Cuándo',
+      'Evento',
+      'Recurso y detalle',
+      'Traza',
+    ]);
+  });
+
+  it('template_copyButton_isNamedWithTheTraceItCopies', () => {
     // GIVEN
-    fixture.componentRef.setInput('entries', [{ ...entry, role: null, source: null }]);
+    fixture.componentRef.setInput('entries', [entry]);
 
     // WHEN
     fixture.detectChanges();
 
     // THEN
-    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain(MISSING_VALUE);
-    expect(text).not.toContain('Otro rol');
-    expect(text).not.toContain('Otro servicio');
+    const button = (fixture.nativeElement as HTMLElement).querySelector('.copy-btn');
+    expect(button?.getAttribute('aria-label')).toBe('Copiar traza corr-1');
+    expect(button?.getAttribute('title')).toBe('Copiar traza');
   });
 
   it('template_noEntries_showsEmptyState', () => {
@@ -166,8 +206,39 @@ describe('AdminAuditTableComponent', () => {
 
     // THEN
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('generic-empty-state')).not.toBeNull();
+    expect(element.querySelector('generic-empty-state')?.textContent).toContain(
+      'Sin registros de auditoría',
+    );
     expect(element.querySelector('generic-table')).toBeNull();
+  });
+});
+
+describe('AdminAuditTableComponent in English', () => {
+  it('rowsAndColumns_englishActive_followTheLanguage', async () => {
+    // GIVEN
+    await TestBed.configureTestingModule({
+      imports: [AdminAuditTableComponent],
+      providers: [{ provide: I18nPort, useValue: new FakeI18nPort(flatten(en)) }],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(AdminAuditTableComponent);
+    fixture.componentRef.setInput('entries', [{ ...entry, role: 'MS', actorId: 'SYSTEM' }]);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    const component = fixture.componentInstance;
+    expect(component.columns().map(column => column.header)).toEqual([
+      'When',
+      'Event',
+      'Resource and detail',
+      'Trace',
+    ]);
+    const [row] = component.rows();
+    expect(row['action']).toBe('Parameter change');
+    expect(row['actor']).toBe('System');
+    expect(row['role']).toBe('Service');
+    expect(row['source']).toBe('Backoffice');
   });
 });
 

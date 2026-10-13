@@ -3502,8 +3502,7 @@
           "credentialEnabled": "Credential enabled",
           "credentialDisabled": "Credential disabled",
           "modelsDiscovered": "Models discovered",
-          "dltReplayed": "DLT replay",
-          "other": "Other event"
+          "dltReplayed": "DLT replay"
         },
         "eventGroups": {
           "parameters": "Parameters",
@@ -3512,16 +3511,54 @@
           "system": "System and DLT"
         },
         "roles": {
-          "service": "Service",
-          "other": "Other role"
+          "service": "Service"
         },
         "sources": {
           "backoffice": "Backoffice",
-          "users": "Users",
-          "other": "Other service"
+          "users": "Users"
         },
         "actor": {
           "system": "System"
+        },
+        "table": {
+          "columns": {
+            "occurredAt": "When",
+            "event": "Event",
+            "resource": "Resource and detail",
+            "trace": "Trace"
+          },
+          "emptyTitle": "No audit records",
+          "emptyDescription": "There are no administrative actions for the chosen filters.",
+          "copyTrace": "Copy trace",
+          "copyTraceOf": "Copy trace {{ id }}",
+          "copied": "Copied"
+        },
+        "filters": {
+          "label": "Audit filters",
+          "searchLabel": "Search the audit",
+          "searchPlaceholder": "Search by user, email or resource…",
+          "eventType": "Event type",
+          "allEvents": "All events",
+          "selectedOne": "1 selected",
+          "selectedMany": "{{ count }} selected",
+          "selectAll": "Select all",
+          "clearSelection": "Clear",
+          "period": "Date",
+          "periods": {
+            "last7Days": "Last 7 days",
+            "today": "Today",
+            "last24Hours": "Last 24 hours",
+            "last30Days": "Last 30 days",
+            "any": "Any date",
+            "custom": "Custom…"
+          },
+          "clear": "Clear filters",
+          "apply": "Apply",
+          "customRange": "Custom range:",
+          "from": "From:",
+          "to": "To:",
+          "invertedRange": "The \"from\" date must be before the \"to\" date.",
+          "futureDate": "You cannot choose a future date."
         }
       }
     }

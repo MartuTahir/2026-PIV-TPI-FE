@@ -18,16 +18,16 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { RoleLabelPipe } from '../../../../../../core/utils/role-label.pipe';
 import { AuditEntry } from '../../data-access/admin-audit.models';
 import {
   auditActorLabelKey,
-  auditRoleLabelKey,
   auditSourceLabelKey,
   eventLabelKey,
   eventTone,
-  isKnownEventType,
-} from '../audit-event-types';
+  serviceRoleLabelKey,
+} from '../../data-access/audit-event-types';
 
 /** Local-time format of the audit timestamps; largest unit first, so text sort is chronological. */
 export const AUDIT_TIMESTAMP_FORMAT = 'yyyy-MM-dd HH:mm:ss';
@@ -35,12 +35,8 @@ export const AUDIT_TIMESTAMP_FORMAT = 'yyyy-MM-dd HH:mm:ss';
 /** Placeholder for a value T01 did not report. */
 export const MISSING_VALUE = '—';
 
-const COLUMNS: GenericTableColumn[] = [
-  { key: 'occurredAt', header: 'Cuándo', sortable: true },
-  { key: 'action', header: 'Evento', sortable: true },
-  { key: 'resource', header: 'Recurso y detalle', sortable: true },
-  { key: 'trace', header: 'Traza' },
-];
+/** i18n prefix of the table texts. */
+const TABLE_KEYS = 'admin.backoffice.audit.table';
 
 /** Characters of the correlation id shown in the trace column; the full id goes in the tooltip. */
 const TRACE_PREVIEW_LENGTH = 8;
@@ -48,55 +44,42 @@ const TRACE_PREVIEW_LENGTH = 8;
 /**
  * Presentational table of one page of the administrative audit history
  * (S2, HU03): actor, action, resource, date, and copyable trace.
+ *
+ * Backend codes are shown by their name in the active language; a code that has no name yet is
+ * shown as it came, so two different values never look alike on a screen meant to trace them.
+ * The rows hold the visible text, so sorting a column follows what the ADMIN reads.
  */
 @Component({
   selector: 'app-admin-audit-table',
   standalone: true,
   imports: [GenericBadge, GenericEmptyState, GenericTable, GenericTableCell, TPipe],
+  // RoleLabelPipe names the person roles exactly as the rest of the app does.
+  providers: [RoleLabelPipe],
   template: `
     @if (entries().length === 0) {
       <generic-empty-state
-        title="Sin registros de auditoría"
-        description="No hay acciones administrativas para los filtros elegidos."
+        [title]="'admin.backoffice.audit.table.emptyTitle' | t"
+        [description]="'admin.backoffice.audit.table.emptyDescription' | t"
       />
     } @else {
+      <!-- TODO(ui-kit): GenericTable takes no caption or aria-label and renders its headers
+           without scope (issue drafted, not opened yet); name the table once the kit accepts it. -->
       <generic-table
-        [columns]="columns"
+        [columns]="columns()"
         [rows]="rows()"
         [searchable]="false"
         [pageSize]="entries().length"
       >
-        <!-- Backend codes are shown by name; an unnamed or system value keeps the raw code in
-             the tooltip, so the entry can still be traced. -->
         <ng-template genericTableCell="action" let-row>
-          @let actorKey = actorLabelKey(row.actor);
-          @let roleKey = roleLabelKey(row.role);
           <div class="cell-line">
-            <generic-badge
-              [tone]="tone(row.action)"
-              size="sm"
-              [attr.title]="knownEvent(row.action) ? null : row.action"
-            >
-              {{ eventKey(row.action) | t }}
-            </generic-badge>
-            <span class="cell-sub">
-              <span [attr.title]="actorKey ? row.actor : null">
-                {{ actorKey ? (actorKey | t) : row.actor }}
-              </span>
-              ·
-              <span [attr.title]="rawHint(roleKey, row.role)">
-                {{ roleKey ? (roleKey | t) : row.role }}
-              </span>
-            </span>
+            <generic-badge [tone]="tone(row.actionCode)" size="sm">{{ row.action }}</generic-badge>
+            <span class="cell-sub">{{ row.actor }} · {{ row.role }}</span>
           </div>
         </ng-template>
         <ng-template genericTableCell="resource" let-row>
-          @let sourceKey = sourceLabelKey(row.source);
           <div class="cell-line">
             <span class="cell-title">{{ row.resource }}</span>
-            <span class="cell-sub" [attr.title]="rawHint(sourceKey, row.source)">
-              {{ sourceKey ? (sourceKey | t) : row.source }}
-            </span>
+            <span class="cell-sub">{{ row.source }}</span>
           </div>
         </ng-template>
         <ng-template genericTableCell="trace" let-row>
@@ -106,8 +89,15 @@ const TRACE_PREVIEW_LENGTH = 8;
               <button
                 type="button"
                 class="copy-btn"
-                [attr.aria-label]="'Copiar traza ' + row.correlationId"
-                [attr.title]="copiedTrace() === row.correlationId ? 'Copiado' : 'Copiar traza'"
+                [attr.aria-label]="
+                  'admin.backoffice.audit.table.copyTraceOf' | t: { id: row.correlationId }
+                "
+                [attr.title]="
+                  (copiedTrace() === row.correlationId
+                    ? 'admin.backoffice.audit.table.copied'
+                    : 'admin.backoffice.audit.table.copyTrace'
+                  ) | t
+                "
                 (click)="copyTrace(row.correlationId, $event)"
               >
                 @if (copiedTrace() === row.correlationId) {
@@ -188,14 +178,17 @@ const TRACE_PREVIEW_LENGTH = 8;
       align-items: center;
       gap: 0.375rem;
     }
+    /* At least 24x24 px, the WCAG 2.2 target size. */
     .copy-btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      min-width: 1.5rem;
+      min-height: 1.5rem;
       padding: 0.25rem;
       border: none;
       background: transparent;
-      color: var(--tpi-text-secondary, #94a3b8);
+      color: var(--tpi-text-secondary);
       border-radius: 0.25rem;
       cursor: pointer;
       transition:
@@ -203,51 +196,58 @@ const TRACE_PREVIEW_LENGTH = 8;
         background-color 0.15s;
     }
     .copy-btn:hover {
-      color: var(--tpi-text, #f8fafc);
+      color: var(--tpi-text);
       background: color-mix(in srgb, var(--tpi-text) 10%, transparent);
     }
     .copy-btn:focus-visible {
-      outline: 2px solid var(--tpi-primary, #38bdf8);
+      outline: 2px solid var(--tpi-primary);
       outline-offset: 1px;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .copy-btn {
+        transition: none;
+      }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AdminAuditTableComponent {
   private readonly locale = inject(LOCALE_ID);
+  private readonly i18n = inject(I18nPort);
+  private readonly roleLabel = inject(RoleLabelPipe);
 
   readonly entries = input.required<AuditEntry[]>();
   readonly copiedTrace = signal<string | null>(null);
 
-  readonly columns = COLUMNS;
-  protected readonly eventKey = (type: unknown): string => eventLabelKey(String(type));
-  protected readonly knownEvent = (type: unknown): boolean => isKnownEventType(String(type));
-  protected readonly tone = (type: unknown): ReturnType<typeof eventTone> =>
-    eventTone(String(type));
-  // The rows keep the raw codes, so the columns sort by them; only the template names them.
-  // "—" is a missing value and stays as it is.
-  protected readonly actorLabelKey = (actor: unknown): string | null =>
-    actor === MISSING_VALUE ? null : auditActorLabelKey(String(actor));
-  protected readonly roleLabelKey = (role: unknown): string | null =>
-    role === MISSING_VALUE ? null : auditRoleLabelKey(String(role));
-  protected readonly sourceLabelKey = (source: unknown): string | null =>
-    source === MISSING_VALUE ? null : auditSourceLabelKey(String(source));
-  /** The raw code as a tooltip, only when it was replaced by a catch-all name ("Other …"). */
-  protected readonly rawHint = (key: string | null, raw: unknown): string | null =>
-    key?.endsWith('.other') ? String(raw) : null;
+  readonly columns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    const header = (column: string): string => this.i18n.t(`${TABLE_KEYS}.columns.${column}`);
+    return [
+      { key: 'occurredAt', header: header('occurredAt'), sortable: true },
+      { key: 'action', header: header('event'), sortable: true },
+      { key: 'resource', header: header('resource'), sortable: true },
+      { key: 'trace', header: header('trace') },
+    ];
+  });
 
-  readonly rows = computed<GenericTableRow[]>(() =>
-    this.entries().map(entry => ({
+  protected readonly tone = (code: unknown): ReturnType<typeof eventTone> =>
+    eventTone(String(code));
+
+  /** One row per entry with the visible text of every cell; `actionCode` keeps the badge tone. */
+  readonly rows = computed<GenericTableRow[]>(() => {
+    this.i18n.lang();
+    return this.entries().map(entry => ({
       occurredAt: this.formatTimestamp(entry.occurredAt),
-      actor: entry.actorId ?? MISSING_VALUE,
-      role: entry.role ?? MISSING_VALUE,
-      action: entry.eventType,
+      actor: this.named(auditActorLabelKey(entry.actorId), entry.actorId),
+      role: this.roleName(entry.role),
+      action: this.named(eventLabelKey(entry.eventType), entry.eventType),
+      actionCode: entry.eventType,
       resource: resourceOf(entry),
-      source: entry.source ?? MISSING_VALUE,
+      source: this.named(auditSourceLabelKey(entry.source), entry.source),
       correlationId: entry.correlationId ?? '',
       trace: traceOf(entry),
-    })),
-  );
+    }));
+  });
 
   copyTrace(trace: string, event?: Event): void {
     event?.stopPropagation();
@@ -260,6 +260,23 @@ export class AdminAuditTableComponent {
         }
       }, 2000);
     }
+  }
+
+  /** The name behind an i18n key; without one, the code as it came, or "—" when it is missing. */
+  private named(key: string | null, raw: string | null | undefined): string {
+    if (key) {
+      return this.i18n.t(key);
+    }
+    return raw?.trim() ? raw : MISSING_VALUE;
+  }
+
+  /** A service call is named here; a person's role (or any other value) by `RoleLabelPipe`. */
+  private roleName(role: string | null | undefined): string {
+    if (!role?.trim()) {
+      return MISSING_VALUE;
+    }
+    const serviceKey = serviceRoleLabelKey(role);
+    return serviceKey ? this.i18n.t(serviceKey) : this.roleLabel.transform(role);
   }
 
   private formatTimestamp(value: string): string {
