@@ -133,7 +133,11 @@ describe('EvidenceSummaryHeaderComponent', () => {
     const emitted: string[] = [];
     component.flagClicked.subscribe(flag => emitted.push(flag.code));
 
-    const button = (fixture.nativeElement as HTMLElement).querySelector('button')!;
+    const button = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('button'),
+    ).find(candidate =>
+      (candidate.getAttribute('aria-label') ?? '').includes('El reloj del equipo'),
+    )!;
     button.click();
 
     expect(emitted).toEqual(['CLOCK_SKEW']);
