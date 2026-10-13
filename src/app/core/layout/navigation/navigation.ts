@@ -136,7 +136,7 @@ export const NAVIGATION_BY_ROLE: Record<Role, RoleNavigation> = {
       courses,
       // For a student the challenges section is their own attempt history:
       // `/challenges` itself is the authoring catalog (PROFESSOR only).
-      { path: '/challenges/attempts', labelKey: 'navbar.items.challenges', icon: 'swords' },
+      { path: '/attempts', labelKey: 'navbar.items.challenges', icon: 'swords' },
       ranking,
       { path: '/accounting', labelKey: 'navbar.items.economy', icon: 'coin' },
     ],
