@@ -4,6 +4,7 @@ import {
   computed,
   inject,
   input,
+  linkedSignal,
   model,
   output,
   signal,
@@ -14,18 +15,23 @@ import {
   GenericEmptyState,
   GenericIcon,
   GenericInput,
+  GenericPagination,
   GenericSelect,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 import type { GenericSelectOption } from '@2026-p4-fe/ui';
 
 import {
+  CUSTOM_PERIOD,
   MOVEMENT_PERIODS,
   filterMovements,
   groupMovementsByDay,
+  isMovementPeriod,
   summarizeMovements,
 } from '../../data-access/accounting-movements';
 import type {
+  CustomRangeProblem,
+  MovementPeriod,
   MovementResourceFilter,
   WalletMovement,
 } from '../../data-access/accounting-movements';
@@ -34,10 +40,14 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 /** Resources the list can be narrowed to; labels are `accounting.movements.resources.*`. */
 const RESOURCES = ['all', 'coins', 'lives'] as const;
 
+/** Movements shown per page of the list. */
+export const MOVEMENTS_PER_PAGE = 20;
+
 /**
- * Wallet movements of one course: filters (resource, name, period), the totals
- * of the whole period and the filtered movements grouped by day. The resource and period
- * are models so the page can drive them (shortcuts of the stats strip, fetch window).
+ * Wallet movements of one course: filters (resource, name, period or a from/to range), the totals
+ * of the whole period and the filtered movements grouped by day, one numbered page at a time. The
+ * resource, period and range are models so the page can drive them (shortcuts of the stats strip,
+ * fetch window).
  */
 @Component({
   selector: 'app-wallet-movements',
@@ -47,6 +57,7 @@ const RESOURCES = ['all', 'coins', 'lives'] as const;
     GenericEmptyState,
     GenericIcon,
     GenericInput,
+    GenericPagination,
     GenericSelect,
     GenericSpinner,
   ],
@@ -73,11 +84,29 @@ const RESOURCES = ['all', 'coins', 'lives'] as const;
           [label]="'accounting.movements.period' | t"
           [options]="periodOptions()"
           [value]="period()"
-          (valueChange)="period.set($event)"
+          (valueChange)="onPeriodChange($event)"
         />
+        @if (isCustom()) {
+          <generic-input
+            type="date"
+            [label]="'accounting.movements.rangeFrom' | t"
+            [value]="rangeFrom()"
+            (valueChange)="rangeFrom.set($event)"
+          />
+          <generic-input
+            type="date"
+            [label]="'accounting.movements.rangeTo' | t"
+            [value]="rangeTo()"
+            (valueChange)="rangeTo.set($event)"
+          />
+        }
       </div>
 
-      @if (!loading() && !error()) {
+      @if (rangeProblem(); as problem) {
+        <p class="notice" role="note">
+          {{ 'accounting.movements.range.' + problem | t }}
+        </p>
+      } @else if (!loading() && !error()) {
         <p class="summary" aria-live="polite">
           {{ 'accounting.movements.inPeriod' | t }}
           <b class="up">+{{ format(totals().coinsGained) }}</b>
@@ -95,7 +124,9 @@ const RESOURCES = ['all', 'coins', 'lives'] as const;
       }
 
       <div class="body" aria-live="polite">
-        @if (loading()) {
+        @if (rangeProblem()) {
+          <!-- Nothing was asked for: the notice above says what is missing. -->
+        } @else if (loading()) {
           <div class="state" aria-busy="true">
             <generic-spinner [label]="'accounting.movements.loading' | t" />
           </div>
@@ -141,6 +172,26 @@ const RESOURCES = ['all', 'coins', 'lives'] as const;
               }
             </ul>
           }
+          @if (filtered().length > perPage) {
+            <!--
+              The kit has no switch to hide its parts: a blank summaryText replaces the
+              "from-to of total" line and no pageSizeOptions drops the page size select.
+            -->
+            <generic-pagination
+              class="pager"
+              summaryText=" "
+              [noun]="'accounting.movements.pagination.noun' | t"
+              [navLabel]="'accounting.movements.pagination.nav' | t"
+              [previousLabel]="'accounting.movements.pagination.previous' | t"
+              [nextLabel]="'accounting.movements.pagination.next' | t"
+              [pageLabel]="'accounting.movements.pagination.page' | t"
+              [page]="page()"
+              [pageSize]="perPage"
+              [pageSizeOptions]="[]"
+              [total]="filtered().length"
+              (pageChange)="page.set($event)"
+            />
+          }
         }
       </div>
     </section>
@@ -157,8 +208,15 @@ export class WalletMovementsComponent {
   readonly truncatedAt = input<number | null>(null);
 
   readonly resource = model<MovementResourceFilter>('all');
-  /** Months back, one of `MOVEMENT_PERIODS`. */
-  readonly period = model('3');
+  /** Why the custom range is not asked for yet, worked out by the page that asks for it. */
+  readonly rangeProblem = input<CustomRangeProblem | undefined>(undefined);
+
+  /** Months back, one of `MOVEMENT_PERIODS`, or `custom` for the from/to range. */
+  readonly period = model<MovementPeriod>('3');
+  /** First day of the custom range (`yyyy-mm-dd`), included. */
+  readonly rangeFrom = model('');
+  /** Last day of the custom range (`yyyy-mm-dd`), included. */
+  readonly rangeTo = model('');
 
   /** Emitted when "Reintentar" of the error state is pressed. */
   readonly retry = output<void>();
@@ -172,17 +230,36 @@ export class WalletMovementsComponent {
       label: this.text(`accounting.movements.resources.${value}`),
     })),
   );
-  protected readonly periodOptions = computed<GenericSelectOption[]>(() =>
-    MOVEMENT_PERIODS.map(({ value, labelKey }) => ({ value, label: this.text(labelKey) })),
-  );
+  protected readonly periodOptions = computed<GenericSelectOption[]>(() => [
+    ...MOVEMENT_PERIODS.map(({ value, labelKey }) => ({ value, label: this.text(labelKey) })),
+    { value: CUSTOM_PERIOD, label: this.text('accounting.movements.periods.custom') },
+  ]);
+  protected readonly isCustom = computed(() => this.period() === CUSTOM_PERIOD);
+  protected readonly perPage = MOVEMENTS_PER_PAGE;
   private readonly number = computed(() => new Intl.NumberFormat(this.i18n.locale()));
   private readonly clock = computed(
     () => new Intl.DateTimeFormat(this.i18n.locale(), { hour: '2-digit', minute: '2-digit' }),
   );
 
-  private readonly filtered = computed(() =>
+  protected readonly filtered = computed(() =>
     filterMovements(this.movements(), this.resource(), this.query()),
   );
+  /**
+   * What the list shows: the filters and the ids of the filtered movements. A string, so a new
+   * array with the same movements (a reload that brings the same ones) does not count as a change.
+   */
+  private readonly listKey = computed(() =>
+    [this.resource(), this.query(), ...this.filtered().map(movement => movement.id)].join('\n'),
+  );
+  /** Zero-based page of the list; back to the first one when a filter or the movements change. */
+  protected readonly page = linkedSignal<string, number>({
+    source: this.listKey,
+    computation: () => 0,
+  });
+  private readonly pageMovements = computed(() => {
+    const start = this.page() * MOVEMENTS_PER_PAGE;
+    return this.filtered().slice(start, start + MOVEMENTS_PER_PAGE);
+  });
   /** The whole period, whatever the filters: the label says "En este período". */
   protected readonly totals = computed(() => summarizeMovements(this.movements()));
   protected readonly spentCoins = computed(() => Math.abs(this.totals().coinsSpent));
@@ -192,7 +269,7 @@ export class WalletMovementsComponent {
     ),
   );
   protected readonly groups = computed(() =>
-    groupMovementsByDay(this.filtered(), {
+    groupMovementsByDay(this.pageMovements(), {
       locale: this.i18n.locale(),
       today: this.text('accounting.movements.today'),
       yesterday: this.text('accounting.movements.yesterday'),
@@ -202,6 +279,12 @@ export class WalletMovementsComponent {
   protected onResourceChange(value: string): void {
     if (value === 'all' || value === 'coins' || value === 'lives') {
       this.resource.set(value);
+    }
+  }
+
+  protected onPeriodChange(value: string): void {
+    if (isMovementPeriod(value)) {
+      this.period.set(value);
     }
   }
 
