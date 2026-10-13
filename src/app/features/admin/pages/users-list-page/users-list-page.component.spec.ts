@@ -39,6 +39,7 @@ describe('UsersListPageComponent', () => {
   let fixture: ComponentFixture<UsersListPageComponent>;
   let http: HttpTestingController;
   let canEdit: boolean;
+  let deniedCapability: string | null;
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const rows = (): HTMLElement[] => Array.from(host().querySelectorAll<HTMLElement>('tbody tr'));
@@ -52,6 +53,7 @@ describe('UsersListPageComponent', () => {
 
   beforeEach(() => {
     canEdit = true;
+    deniedCapability = null;
     TestBed.configureTestingModule({
       imports: [UsersListPageComponent],
       providers: [
@@ -62,7 +64,7 @@ describe('UsersListPageComponent', () => {
         {
           provide: PermissionsService,
           useValue: {
-            can: (): boolean => true,
+            can: (capability: string): boolean => capability !== deniedCapability,
             canEditUser: (): boolean => canEdit,
             assignableRoles: (): string[] => ['STUDENT', 'PROFESSOR', 'GESTOR', 'ADMIN'],
           },
@@ -72,6 +74,23 @@ describe('UsersListPageComponent', () => {
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(UsersListPageComponent);
     fixture.detectChanges();
+  });
+
+  it('shows the new user button to whoever can manage the whitelist', async () => {
+    await load(buildUsers(3));
+    expect(host().querySelector('.toolbar-new')).not.toBeNull();
+  });
+
+  it('hides the new user button without the manageWhitelist capability', async () => {
+    deniedCapability = 'manageWhitelist';
+    await load(buildUsers(3));
+    expect(host().querySelector('.toolbar-new')).toBeNull();
+  });
+
+  it('keeps the new user button for a GESTOR who cannot create users directly', async () => {
+    deniedCapability = 'createUsers';
+    await load(buildUsers(3));
+    expect(host().querySelector('.toolbar-new')).not.toBeNull();
   });
 
   it('renders one page of 8 rows out of 25 users', async () => {

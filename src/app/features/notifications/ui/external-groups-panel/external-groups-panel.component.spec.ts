@@ -11,18 +11,18 @@ import { ExternalGroupsService } from '../../data-access/services/external-group
 import { ExternalGroupsPanelComponent } from './external-groups-panel.component';
 
 const readyView: ExternalGroupView = {
-  telegramJoinUrl: 'https://t.me/piv',
-  discordJoinUrl: 'https://discord.gg/piv',
-  telegramReady: true,
-  discordReady: true,
+  telegram_join_url: 'https://t.me/piv',
+  discord_join_url: 'https://discord.gg/piv',
+  telegram_ready: true,
+  discord_ready: true,
 };
 
 describe('ExternalGroupsPanelComponent', () => {
   let fixture: ComponentFixture<ExternalGroupsPanelComponent>;
   const view = signal<ExternalGroupView | undefined>(readyView);
   const bind: TelegramBindCodeResponse = {
-    deepLink: 'https://t.me/bot?start=abc',
-    expiresAt: '2026-10-08T12:00:00Z',
+    deep_link: 'https://t.me/bot?start=abc',
+    expires_at: '2026-10-08T12:00:00Z',
   };
 
   function host(): HTMLElement {
@@ -82,7 +82,7 @@ describe('ExternalGroupsPanelComponent', () => {
   });
 
   it('hides a join link when that network is not ready', async () => {
-    view.set({ ...readyView, telegramReady: false, discordReady: false });
+    view.set({ ...readyView, telegram_ready: false, discord_ready: false });
     await create(false);
 
     expect(host().querySelector('a')).toBeNull();
@@ -107,7 +107,7 @@ describe('ExternalGroupsPanelComponent', () => {
     const deepLink = [...host().querySelectorAll('a')].find(link =>
       link.textContent?.includes('Vincular bot de Telegram'),
     );
-    expect(deepLink?.getAttribute('href')).toBe(bind.deepLink);
+    expect(deepLink?.getAttribute('href')).toBe(bind.deep_link);
     expect(deepLink?.getAttribute('target')).toBe('_blank');
     expect(deepLink?.getAttribute('rel')).toBe('noopener noreferrer');
   });
@@ -127,9 +127,9 @@ describe('ExternalGroupsPanelComponent', () => {
     fixture.detectChanges();
 
     expect(payload).toEqual({
-      telegramInviteUrl: 'https://t.me/piv',
-      discordInviteUrl: 'https://discord.gg/piv',
-      discordWebhookUrl: null,
+      telegram_invite_url: 'https://t.me/piv',
+      discord_invite_url: 'https://discord.gg/piv',
+      discord_webhook_url: null,
     });
   });
 });

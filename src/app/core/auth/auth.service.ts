@@ -50,6 +50,8 @@ interface CurrentUser {
   lastName: string;
   role: string;
   legajo?: string | null;
+  /** Presigned photo url (valid ~1h), or null when the user has no photo. */
+  avatarUrl?: string | null;
 }
 
 /** localStorage key used by the UI kit's AppearanceService. */
@@ -269,6 +271,23 @@ export class AuthService {
     return this.http.get<MeResponse>(API.me);
   }
 
+  /** Keeps the photo shown in the shell in sync when the profile changes or removes it. */
+  setAvatarUrl(avatarUrl: string | null): void {
+    this.currentUser.update(user => (user ? { ...user, avatarUrl } : user));
+  }
+
+  /** Asks for a fresh photo url: the presigned one expires after about an hour. */
+  refreshAvatarUrl(): void {
+    const requested = this.currentUser()?.avatarUrl;
+    this.me().subscribe({
+      // A photo changed or removed meanwhile wins over this older answer.
+      next: me => {
+        if (this.currentUser()?.avatarUrl === requested) this.setAvatarUrl(me.avatarUrl ?? null);
+      },
+      error: () => undefined,
+    });
+  }
+
   private storeCurrentUser(me: MeResponse): void {
     this.tokenStore.setFromMe(me);
     publishDevGatewayIdentity(me.id, [me.role]);
@@ -285,6 +304,7 @@ export class AuthService {
       lastName: me.lastNames,
       role: legacyRole,
       legajo: me.legajo ?? null,
+      avatarUrl: me.avatarUrl ?? null,
     });
     this.applyRoleAppearance(me.role);
   }

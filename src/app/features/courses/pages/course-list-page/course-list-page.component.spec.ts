@@ -7,6 +7,7 @@ import { Observable, of, throwError } from 'rxjs';
 
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { User } from '../../../auth/data-access/auth.models';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
@@ -208,6 +209,7 @@ describe('CourseListPageComponent', () => {
         { provide: CoursesService, useValue: coursesService },
         { provide: AuthService, useValue: authService },
         { provide: AccountingService, useValue: accountingService },
+        { provide: ExternalGroupsService, useValue: quietGroups() },
       ],
     }).compileComponents();
 
@@ -811,3 +813,16 @@ describe('CourseListPageComponent', () => {
     });
   });
 });
+
+function quietGroups(): Pick<ExternalGroupsService, 'watch'> {
+  const value = signal(undefined);
+  return {
+    watch: () =>
+      ({
+        value,
+        isLoading: (): boolean => false,
+        error: (): undefined => undefined,
+        reload: (): undefined => undefined,
+      }) as unknown as ReturnType<ExternalGroupsService['watch']>,
+  };
+}

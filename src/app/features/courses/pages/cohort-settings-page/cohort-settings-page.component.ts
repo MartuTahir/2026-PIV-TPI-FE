@@ -39,6 +39,7 @@ import { CourseBaseResponse } from '../../data-access/course-base.models';
 import { CloneCourseCohortRequest, CourseCohortItem } from '../../data-access/course-cohort.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { CohortArchiveCardComponent } from '../../ui/cohort-archive-card/cohort-archive-card.component';
+import { ExternalGroupsPanelComponent } from '../../../notifications/ui/external-groups-panel/external-groups-panel.component';
 import { CohortSettingsFormComponent } from '../../ui/cohort-settings-form/cohort-settings-form.component';
 import {
   CourseCohortFormModalComponent,
@@ -130,6 +131,7 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
   imports: [
     CohortArchiveCardComponent,
     CourseCohortFormModalComponent,
+    ExternalGroupsPanelComponent,
     OverlayFocusDirective,
     CohortSettingsFormComponent,
     GenericBadge,
@@ -233,7 +235,7 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
 
       @if (cohort(); as current) {
         <div class="settings-content-grid">
-          <!-- Columna principal (izquierda): Formulario de ajustes -->
+          <!-- Columna principal (izquierda): Formulario de ajustes + Grupos Externos -->
           <div class="settings-form-column">
             <app-cohort-settings-form
               [settings]="settings()"
@@ -243,6 +245,10 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
               [readOnly]="readOnlyReason() !== ''"
               [submitting]="isSaving()"
               (saved)="save($event)"
+            />
+            <app-external-groups-panel
+              [courseId]="current.id"
+              [canConfigure]="readOnlyReason() === ''"
             />
           </div>
 

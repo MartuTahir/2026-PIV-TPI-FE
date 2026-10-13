@@ -110,9 +110,12 @@
       "deadline": "Fecha límite de entrega",
       "deadlineDate": "Fecha límite",
       "deadlineTime": "Hora límite",
-      "deadlineTimeHint": "Opcional · por defecto 23:59"
+      "deadlineTimeHint": "Opcional · por defecto 23:59",
+      "deadlineHint": "Obligatoria: fecha y hora máxima para completar el desafío."
     },
     "validation": {
+      "deadlineRequired": "Indicá la fecha y hora límite de entrega para poder guardar.",
+      "deadlinePast": "Elegí una fecha límite posterior al momento actual.",
       "titleRequired": "El título es requerido y no puede estar vacío.",
       "titleTooLong": "El título no puede superar los 100 caracteres.",
       "descriptionTooLong": "La descripción no puede superar los 500 caracteres.",
@@ -131,6 +134,7 @@
       "publish": "Ocurrió un error al intentar publicar el desafío."
     },
     "saveSuccess": "Los cambios se guardaron exitosamente.",
+    "saveBlocked": "Para guardar, completá la fecha límite y corregí los campos marcados.",
     "publishSuccess": "Desafío publicado correctamente.",
     "delete": {
       "title": "Eliminar desafío",
@@ -1487,8 +1491,23 @@
       "city": "Ciudad",
       "timeZone": "Zona horaria",
       "timeZonePlaceholder": "Elegí una zona horaria",
+      "workplace": "Lugar de trabajo",
+      "socials": "Redes",
+      "networks": {
+        "linkedin": "LinkedIn",
+        "github": "GitHub",
+        "instagram": "Instagram",
+        "website": "Sitio web"
+      },
+      "placeholders": {
+        "linkedin": "linkedin.com/in/usuario",
+        "github": "github.com/usuario",
+        "instagram": "instagram.com/usuario",
+        "website": "tusitio.com"
+      },
       "localTime": "ahora son las {{ time }}",
       "notSet": "Sin especificar",
+      "opensInNewTab": "(se abre en una pestaña nueva)",
       "emailVisible": "Mostrar mi email a los integrantes del curso",
       "yes": "Sí",
       "no": "No",
@@ -1499,6 +1518,10 @@
       "errors": {
         "maxLength": "Máximo {{ max }} caracteres.",
         "html": "No se permite código HTML.",
+        "http": "Ingresá una dirección http o https.",
+        "linkedin": "Ingresá un perfil de LinkedIn (linkedin.com/in/usuario).",
+        "github": "Ingresá un perfil de GitHub (github.com/usuario).",
+        "instagram": "Ingresá un perfil de Instagram (instagram.com/usuario).",
         "invalid": "Revisá los datos: algún campo no es válido.",
         "failed": "No pudimos guardar los cambios. Probá de nuevo."
       }
@@ -2966,6 +2989,47 @@
     }
   },
   "admin": {
+    "userCreate": {
+      "title": "Nuevo usuario",
+      "subtitle": "Elegí el rol de la cuenta",
+      "roleLabel": "Rol",
+      "roles": {
+        "ADMIN": "Administrador",
+        "GESTOR": "Gestor",
+        "PROFESSOR": "Profesor"
+      },
+      "hintAdmin": "Cuenta de administrador: se crea al instante.",
+      "hintInvite": "Los gestores y profesores reciben un enlace por correo para completar el alta.",
+      "createAdmin": "Crear administrador",
+      "sendInvitation": "Enviar invitación",
+      "creating": "Creando…",
+      "sending": "Enviando…",
+      "adminCreatedTitle": "Administrador creado",
+      "adminCreatedBody": "{{ name }} fue dado de alta.",
+      "invitationSentTitle": "Invitación enviada",
+      "cancel": "Cancelar",
+      "closeLabel": "Cerrar alta de usuario",
+      "backToUsers": "Volver a usuarios",
+      "fields": {
+        "firstNames": "Nombres",
+        "lastNames": "Apellidos",
+        "email": "Email",
+        "emailPlaceholder": "nombre@frc.utn.edu.ar",
+        "password": "Contraseña inicial",
+        "passwordPlaceholder": "Contraseña temporal para su primer ingreso"
+      },
+      "fieldErrors": {
+        "firstNames": "Ingresá el nombre.",
+        "lastNames": "Ingresá el apellido.",
+        "email": "Ingresá un email válido.",
+        "password": "Ingresá una contraseña."
+      },
+      "errors": {
+        "duplicateEmail": "Ya existe una cuenta con ese email.",
+        "validation": "Revisá los datos ingresados.",
+        "generic": "No pudimos crear el usuario. Probá de nuevo."
+      }
+    },
     "whitelist": {
       "inviteLabel": "Invitar por email",
       "inviteHint": "La persona recibirá un enlace para completar el alta.",
@@ -3028,16 +3092,165 @@
         "unexpected": "Ocurrió un error inesperado. Probá de nuevo más tarde."
       },
       "domains": {
-        "tutor": "Tutor IA",
-        "agent": "Agente",
+        "tutor": "Tutor",
+        "agent": "Mención / Agente",
         "personalizedChallenge": "Desafíos personalizados",
         "evaluator": "Evaluador",
-        "rag": "Búsqueda en materiales (RAG)",
-        "moderation": "Moderación",
-        "generator": "Generador de contenidos",
-        "openAnswerGrader": "Corrección de respuestas abiertas",
+        "rag": "RAG",
+        "moderation": "Moderador",
+        "generator": "Generador de desafíos teóricos",
+        "openAnswerGrader": "Corrector de desafíos teóricos",
         "platform": "Plataforma",
         "unattributed": "Sin dominio informado"
+      },
+      "timeseries": {
+        "title": "Evolución del costo",
+        "subtitle": "Costo de IA por día, semana o mes, en total o por dominio.",
+        "domainScope": "Dominio: {{ domain }}",
+        "allDomains": "Todos los dominios",
+        "resultsLabel": "Resultados",
+        "refreshing": "Actualizando con los filtros nuevos…",
+        "fixRange": "Corregí el rango de fechas para ver la evolución.",
+        "empty": "No hay consumo en el rango",
+        "emptyHint": "Probá con otro rango de fechas, otro dominio o incluyendo los cursos sin IA.",
+        "chartNote": "Montos redondeados al centavo. Abrí «Ver detalle» en un período para ver sus cifras exactas.",
+        "chartNoteClipped": "Montos redondeados al centavo. Abrí «Ver detalle» en un período para ver sus cifras exactas. «Recortado»: el período empieza o termina fuera del rango y solo suma los días de adentro.",
+        "showDetail": "Ver detalle",
+        "hideDetail": "Ocultar detalle",
+        "detail": {
+          "periodStart": "Desde",
+          "periodEnd": "Hasta",
+          "cost": "Costo exacto",
+          "calls": "Llamadas",
+          "average": "Costo por llamada",
+          "tokensIn": "Tokens de entrada",
+          "tokensOut": "Tokens de salida",
+          "status": "Estado"
+        },
+        "periodsNoun": "períodos",
+        "pageAnnouncement": "Períodos {{ first }} a {{ last }} de {{ total }}",
+        "resultsAnnouncement": "{{ lead }} {{ caption }}. Períodos: {{ count }}. Total: {{ total }}.",
+        "resultsAnnouncementEmpty": "{{ lead }} No hay consumo en el rango.",
+        "resultsLead": {
+          "loaded": "Resultados cargados.",
+          "updated": "Resultados actualizados."
+        },
+        "pagination": {
+          "showing": "Mostrando",
+          "of": "de",
+          "pageSize": "Por página",
+          "nav": "Paginación de",
+          "previous": "Página anterior",
+          "next": "Página siguiente",
+          "page": "Página"
+        },
+        "suffix": {
+          "partial": "(parcial)",
+          "clipped": "(recortado)",
+          "upcoming": "(por venir)"
+        },
+        "summary": {
+          "label": "Totales del rango",
+          "cost": "Costo total",
+          "calls": "Llamadas",
+          "callsHint": "En {{ periods }} períodos",
+          "average": "Costo por llamada",
+          "averageHint": "Promedio del rango",
+          "tokens": "Tokens",
+          "tokensHint": "{{ in }} de entrada · {{ out }} de salida",
+          "change": "{{ percent }} % frente a {{ range }}",
+          "noPreviousCost": "Sin consumo en {{ range }} para comparar",
+          "comparing": "Comparando con el período anterior…",
+          "comparisonFailed": "No se pudo cargar el período anterior para comparar.",
+          "retryComparison": "Reintentar la comparación",
+          "noComparison": "Sin comparación con el período anterior"
+        },
+        "chartCaption": {
+          "day": "Costo por día",
+          "week": "Costo por semana",
+          "month": "Costo por mes"
+        },
+        "granularity": {
+          "day": "Día",
+          "week": "Semana",
+          "month": "Mes"
+        },
+        "filters": {
+          "label": "Filtros de la evolución",
+          "granularity": "Agrupar por",
+          "domain": "Dominio",
+          "from": "Desde",
+          "fromHint": "Fecha en UTC.",
+          "to": "Hasta",
+          "rangeHint": "Fecha en UTC. Rango de hasta 12 meses.",
+          "includeNonAi": "Incluir cursos sin IA",
+          "includeNonAiHint": "Por defecto se excluyen. Marcalo para sumar también el consumo registrado en cursos que no tienen la IA habilitada."
+        },
+        "range": {
+          "missing": "Completá las dos fechas.",
+          "invalidDate": "Ingresá una fecha válida.",
+          "yearOutOfRange": "Las fechas tienen que estar entre los años 2000 y 2100.",
+          "fromAfterTo": "«Hasta» no puede ser anterior a «Desde».",
+          "tooLong": "El rango no puede superar los 12 meses."
+        },
+        "status": {
+          "partial": "Parcial",
+          "upcoming": "Por venir",
+          "clipped": "Recortado",
+          "closed": "Cerrado"
+        }
+      },
+      "domainsRanking": {
+        "title": "Consumo por dominio",
+        "subtitle": "Atribución del gasto de IA por área funcional de la plataforma.",
+        "tableCaption": "Ranking de consumo por dominio",
+        "domain": "Dominio",
+        "calls": "Llamadas",
+        "tokens": "Tokens (Entrada / Salida)",
+        "cost": "Costo (USD)",
+        "avgCost": "Promedio / llamada",
+        "errors": "Errores",
+        "errorRate": "Tasa de error",
+        "shareChart": "Participación en el costo",
+        "shareChartCaption": "Distribución porcentual del costo por dominio",
+        "shareList": "Desglose accesible de participación",
+        "viewCards": "Tarjetas",
+        "viewList": "Lista",
+        "viewMode": "Modo de vista",
+        "filterFrom": "Desde",
+        "filterTo": "Hasta",
+        "includeNonAi": "Incluir cursos sin IA",
+        "filtersAria": "Filtros de consumo",
+        "actions": "Acciones",
+        "viewDetail": "Ver detalle",
+        "viewDetailAria": "Ver detalle del dominio {{ domain }}",
+        "emptyTitle": "No hay consumo registrado",
+        "emptyDescription": "No se registraron llamadas a LLM en ningún dominio para el período seleccionado.",
+        "emptyCostDescription": "Sin costo en el período para los dominios registrados."
+      },
+      "domainDetail": {
+        "title": "Detalle del dominio",
+        "subtitle": "Métricas de uso y desglose de modelos consumidos.",
+        "backToRanking": "Volver a dominios",
+        "backNavAria": "Navegación de retorno",
+        "notFoundTitle": "Dominio no encontrado",
+        "notFoundDescription": "El dominio solicitado no existe en el catálogo institucional.",
+        "periodEmptyTitle": "Sin consumo en este período",
+        "periodEmptyDescription": "Este dominio no tuvo llamadas registradas en las fechas seleccionadas.",
+        "metricsTitle": "Métricas generales",
+        "totalCost": "Costo total",
+        "totalCalls": "Llamadas totales",
+        "avgCostPerCall": "Costo promedio por llamada",
+        "errorRate": "Tasa de error",
+        "latencyTitle": "Latencia",
+        "latencyP50": "Mediana (p50)",
+        "latencyP95": "Percentil 95 (p95)",
+        "latencyUnit": "{{ value }} ms",
+        "modelsTitle": "Modelos utilizados",
+        "modelsCaption": "Desglose de llamadas y costo por modelo",
+        "provider": "Proveedor",
+        "model": "Modelo",
+        "noModels": "No hay modelos registrados para este dominio en el período."
       }
     },
     "backoffice": {
@@ -6612,7 +6825,8 @@
       "japan": "⛩️ Japón",
       "zombie": "🧟 Zombie",
       "cyberpunk": "🌃 Cyberpunk",
-      "cemetery": "🪦 Cementerio"
+      "cemetery": "🪦 Cementerio",
+      "pirate": "🏴‍☠️ Isla pirata"
     },
     "type": "Tipo",
     "resourceUrl": "URL del recurso",
@@ -6908,20 +7122,19 @@
   "teacherHome": {
     "bar": "VISTA DEL PROFESOR",
     "heading": "🎮 Roadmap — constructor de cursos",
-    "lead": "Crea una asignatura y constrúyela por unidades y nodos.",
-    "placeholder": "Nombre (p. ej. Programación 1º)",
-    "nameAria": "Nombre de la nueva asignatura",
-    "new": "+ Nueva",
+    "lead": "Elegí una asignatura para editar sus nodos y su orden.",
+    "loading": "Cargando asignaturas...",
+    "errorTitle": "No se pudieron cargar las asignaturas",
+    "errorBody": "Verificá que el backend de Cursos esté activo e intentá nuevamente.",
+    "retry": "Reintentar",
     "unitOne": "{{ n }} unidad",
     "unitMany": "{{ n }} unidades",
     "nodeOne": "{{ n }} nodo",
     "nodeMany": "{{ n }} nodos",
     "edit": "🧩 Editar roadmap",
     "badges": "🏅 Insignias",
-    "removeAria": "Eliminar {{ name }}",
-    "remove": "Eliminar",
-    "emptyTitle": "Aún no hay asignaturas",
-    "emptyBody": "Crea la primera arriba 👆"
+    "emptyTitle": "Aún no tenés asignaturas",
+    "emptyBody": "Cuando tengas cursos asignados en Cursos, van a aparecer acá."
   },
   "attemptGate": {
     "prerequisite_pending": "Te falta completar un nodo previo",

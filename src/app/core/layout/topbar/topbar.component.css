@@ -101,6 +101,20 @@
   }
 }
 
+/* The photo takes the initials' place and shape: rounded square in arcade, circle in sober. */
+.me-photo {
+  display: block;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  object-fit: cover;
+  border-radius: var(--radius-control);
+}
+
+:host-context([data-appearance='sober']) .me-photo {
+  border-radius: 50%;
+}
+
 .menu-head {
   display: flex;
   align-items: center;

@@ -55,6 +55,60 @@ describe('TopbarComponent', () => {
     expect(trigger().textContent).toContain('Profesor');
   });
 
+  describe('profile photo', () => {
+    const URL_A = 'https://files.example/fabio-a.png';
+    const withPhoto = (url: string | null): void => {
+      fixture.componentRef.setInput('user', {
+        firstName: 'Fabio',
+        lastName: 'Bruschetti',
+        role: 'PROFESSOR',
+        avatarUrl: url,
+      });
+      fixture.detectChanges();
+    };
+    const chipPhoto = (): HTMLImageElement | null => trigger().querySelector('img.me-photo');
+
+    it('shows the photo instead of the initials, in the chip and in the account menu', () => {
+      withPhoto(URL_A);
+      trigger().click();
+      fixture.detectChanges();
+
+      expect(chipPhoto()?.getAttribute('src')).toBe(URL_A);
+      expect(trigger().querySelector('.tpi-initials')).toBeNull();
+      expect(menu()?.querySelector('.menu-head img.me-photo')?.getAttribute('src')).toBe(URL_A);
+      expect(menu()?.querySelector('.menu-head .tpi-initials')).toBeNull();
+    });
+
+    it('keeps the initials when the user has no photo', () => {
+      withPhoto(null);
+
+      expect(chipPhoto()).toBeNull();
+      expect(trigger().textContent).toContain('FB');
+    });
+
+    it('falls back to the initials and asks for a fresh url once when the photo fails', () => {
+      let expired = 0;
+      fixture.componentInstance.photoExpired.subscribe(() => (expired += 1));
+      withPhoto(URL_A);
+
+      chipPhoto()!.dispatchEvent(new Event('error'));
+      fixture.detectChanges();
+
+      expect(chipPhoto()).toBeNull();
+      expect(trigger().textContent).toContain('FB');
+      expect(expired).toBe(1);
+
+      // The fresh url shows up; if it fails too, it does not ask again.
+      withPhoto('https://files.example/fabio-b.png');
+      expect(chipPhoto()?.getAttribute('src')).toBe('https://files.example/fabio-b.png');
+      chipPhoto()!.dispatchEvent(new Event('error'));
+      fixture.detectChanges();
+
+      expect(chipPhoto()).toBeNull();
+      expect(expired).toBe(1);
+    });
+  });
+
   it('switches the theme with the topbar button, not from the account menu', () => {
     const theme = TestBed.inject(ThemeService);
     theme.set('dark');

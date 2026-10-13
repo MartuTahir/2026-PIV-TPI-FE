@@ -63,35 +63,30 @@ modo claro/oscuro de la navbar aplica solo.
   y `.rm-dark`, que aplica los tokens del tema oscuro a las escenas sobre fondos 3D.
 - Varios componentes pasan los 2 kB (aviso, no error, del build de producción); el límite duro es 4 kB.
 
-## Unidades de solo lectura (HU-37)
+## Nodos editados desde Cursos (HU-37)
 
-Las unidades (secciones) son de Cursos: el editor de lista (`pages/course-builder-page`) las muestra de solo
-lectura y enlaza a `/courses/:cohortId/sections` (T-37.1). No ofrece alta, renombre, orden ni baja de unidades.
+Las unidades (secciones) son de Cursos, y sus nodos se editan donde vive la sección: «Contenido del curso»
+(`/courses/:cohortId/general`). La página de Cursos usa los componentes de `embeds/` (API pública en
+`embeds/index.ts`, proveedores con `provideRoadmapEditor()`):
 
-El botón «Sincronizar con Materias» (T-37.2) llama a `POST /roadmap/courses/:cohortId/sections/sync` (HU-36) y
-reemplaza el roadmap abierto por el que responde, sin volver a leerlo. Un fallo se muestra junto al botón, no
-como toast: con Cursos caído (503) ofrece «Reintentar»; con el curso archivado (409), la sincronización apagada
-o sin unidades en Cursos (404) o sin permiso (403) solo lo explica, porque reintentar daría lo mismo. El mock
-(`InMemoryRoadmapAdapter`) no tiene Cursos con qué reconciliar y devuelve el roadmap como está.
+- `RoadmapCourseStatusComponent` abre la materia una vez por página y, después de leer el roadmap, la sincroniza
+  sola con Cursos (`POST /roadmap/courses/:cohortId/sections/sync`, HU-36, T-37.2; ya no hay botón). Con Cursos
+  caído (503) ofrece «Reintentar»; con el curso archivado (409) o sin permiso (403) solo lo explica, y un 404
+  (sincronización apagada o sin unidades en Cursos) no muestra nada. Si la sincronización saca una unidad con
+  nodos, avisa con su nombre y cuántos nodos tenía (T-37.3) hasta que el profesor lo cierra con «Entendido».
+- `RoadmapSectionNodesComponent` es la lista «Nodos» de una sección: la unidad es la que se llama como la
+  sección (`RoadmapStore.unitOfCourseSection`). Los recursos de la sección son sus nodos de lectura (un archivo
+  por `contentId`, un link por su URL); uno sin nodo se crea al editarlo o darle reglas. Arriba, «Bioma de la
+  unidad» cambia solo el bioma (el nombre y el orden son de Cursos). Los diálogos se dibujan en un contenedor
+  propio al final del `body`, fuera del contexto de apilado de la tarjeta.
 
-Si la sincronización saca del roadmap una unidad que tenía nodos (su sección se dio de baja en Cursos, HU-17),
-el editor lo avisa debajo del botón con el nombre de cada unidad y cuántos nodos tenía (T-37.3). La respuesta
-del sync no nombra las bajas, así que `RoadmapStore` las deduce comparando las unidades abiertas con las que
-vuelven: una unidad sin nodos se va sin aviso. El aviso queda hasta que el profesor lo cierra con «Entendido»,
-abre otra materia o la unidad se reactiva en Cursos. Vive en memoria: no sobrevive a una recarga, ni aparece si
-la baja la produjo la sincronización de otro profesor.
+`/roadmap/teacher/course/:id` queda como el mapa de la materia (sin edición de unidades); las rutas viejas del
+editor de lista redirigen ahí.
 
-- **Pendiente — bioma de la unidad**: el bioma es un dato propio del roadmap (no viene de Cursos) y **debe poder
-  editarse**. Hasta T-37.1 se cambiaba desde el diálogo «Editar unidad», junto con el nombre; al quitar ese diálogo
-  el editor de lista quedó sin forma de cambiarlo. Falta un control que edite solo el bioma, sin tocar nombre ni
-  orden (hoy `RoadmapStore.editSection` manda nombre, `xpThreshold` y bioma juntos), y confirmar con el back
-  (HU-36) que el bioma se conserva al sincronizar las unidades con Cursos.
-- **Pendiente — enlace por unidad**: el enlace va a la lista de secciones de la cohorte. Cuando `Section` traiga el
-  id de la sección de Cursos (`course_section_id`, HU-36) debe apuntar a `/courses/:cohortId/sections/:sectionId`.
-- **Pendiente — mapa del profesor**: `pages/course-map-page` todavía permite crear, editar, mover y borrar
-  unidades; T-37.1 solo cubrió el editor de lista.
-- **Pendiente — plantilla**: «Crear desde plantilla» sigue creando unidades propias hasta que la sincronización
-  con Cursos (HU-36) la reemplace.
+- **Pendiente — id de la sección**: sección y unidad se emparejan por nombre. Cuando `Section` traiga
+  `course_section_id` (HU-36) el emparejamiento debe ser por id.
+- **Pendiente — plantilla**: `RoadmapStore.initFromTemplate` llama a `init-mvp`, que el back ya no tiene; no se
+  usa desde la UI y se puede borrar.
 
 ## Pendiente para integrarlo en el monolito
 
