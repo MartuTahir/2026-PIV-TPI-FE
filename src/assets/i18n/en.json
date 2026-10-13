@@ -606,6 +606,11 @@
     "previousPage": "Previous page",
     "nextPage": "Next page",
     "page": "Page",
+    "view": {
+      "label": "View",
+      "cards": "Cards",
+      "list": "List"
+    },
     "close": "Close preview",
     "type": "Type",
     "difficulty": "Difficulty",

@@ -606,6 +606,11 @@
     "previousPage": "Página anterior",
     "nextPage": "Página siguiente",
     "page": "Página",
+    "view": {
+      "label": "Vista",
+      "cards": "Tarjetas",
+      "list": "Lista"
+    },
     "close": "Cerrar vista previa",
     "type": "Tipo",
     "difficulty": "Dificultad",
