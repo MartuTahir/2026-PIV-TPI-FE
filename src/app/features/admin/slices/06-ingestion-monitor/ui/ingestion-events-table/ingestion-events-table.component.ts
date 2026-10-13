@@ -17,6 +17,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { IngestedEvent } from '../../data-access/ingestion-event.model';
+import { eventLabel } from '../ingestion-labels';
 
 /**
  * Local-time format of the table timestamps. Largest unit first, so the
@@ -29,7 +30,7 @@ export const EVENT_TIMESTAMP_FORMAT = 'yyyy-MM-dd HH:mm:ss';
 const COLUMNS: GenericTableColumn[] = [
   { key: 'receivedAt', header: 'Recibido', sortable: true },
   { key: 'eventType', header: 'Evento', sortable: true },
-  { key: 'eventId', header: 'eventId' },
+  { key: 'eventId', header: 'Identificador' },
 ];
 
 /** Characters of the eventId shown in the table; the full id goes in the tooltip. */
@@ -54,9 +55,14 @@ export const EVENTS_PAGE_SIZE = 8;
       />
     } @else {
       <generic-table [columns]="columns" [rows]="rows()" [searchable]="false" [pageSize]="pageSize">
-        <!-- The Kafka topic is the same for every event of a source: tooltip, not a second line. -->
+        <!-- The backend code and the Kafka topic are technical detail: tooltip, not a second line. -->
         <ng-template genericTableCell="eventType" let-row>
-          <span class="cell-title" [attr.title]="'Tópico: ' + row.topic">{{ row.eventType }}</span>
+          <span
+            class="cell-title"
+            [attr.title]="'Código: ' + row.eventTypeCode + ' · Tópico: ' + row.topic"
+          >
+            {{ row.eventType }}
+          </span>
         </ng-template>
         <ng-template genericTableCell="eventId" let-row>
           <span class="mono-id" [attr.title]="row.eventId">{{ shortId(row.eventId) }}</span>
@@ -106,7 +112,9 @@ export class IngestionEventsTableComponent {
       receivedAt: formatDate(event.receivedAt, EVENT_TIMESTAMP_FORMAT, this.locale),
       sourceTeam: event.sourceTeam,
       topic: event.topic,
-      eventType: event.eventType,
+      // The table sorts by this value, so the column sorts by what is shown.
+      eventType: eventLabel(event.eventType),
+      eventTypeCode: event.eventType,
       producer: event.producer,
       occurredAt: formatDate(event.occurredAt, EVENT_TIMESTAMP_FORMAT, this.locale),
       eventId: event.eventId,

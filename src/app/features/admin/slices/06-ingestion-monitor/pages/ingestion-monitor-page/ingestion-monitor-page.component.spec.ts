@@ -145,7 +145,7 @@ describe('IngestionMonitorPageComponent', () => {
     expect(capturedSourceTeam?.()).toBe('T03');
     expect(element().querySelector('app-ingestion-events-table')).not.toBeNull();
     expect(element().querySelector('app-ingestion-summary-panel')).toBeNull();
-    expect(element().querySelector('.view-head h3')?.textContent).toContain('T03');
+    expect(element().querySelector('.view-head h3')?.textContent).toBe('Desafíos');
 
     // WHEN
     fixture.componentInstance.closeSource();
@@ -194,16 +194,92 @@ describe('IngestionMonitorPageComponent', () => {
     expect(element().querySelector('generic-spinner')).toBeNull();
   });
 
-  it('refreshClicked_reloadsFreshnessAndEvents', async () => {
+  it('bothViews_dataLoaded_haveNoManualRefreshButton', async () => {
+    // GIVEN / WHEN
+    await createFixture({ value: [stats] }, { value: [event] });
+    const buttons = (): number => element().querySelectorAll('.view-head generic-button').length;
+    const overviewButtons = buttons();
+    openSource();
+
+    // THEN: the detail keeps only the way back to the overview
+    expect(overviewButtons).toBe(0);
+    expect(buttons()).toBe(1);
+  });
+
+  it('sourceOpen_everyRefreshInterval_alsoReloadsItsEventsUntilClosed', async () => {
+    // GIVEN
+    vi.useFakeTimers();
+    try {
+      await createFixture({ value: [stats] }, { value: [event] });
+      openSource();
+
+      // WHEN
+      vi.advanceTimersByTime(FRESHNESS_REFRESH_MS * 2);
+      fixture.componentInstance.closeSource();
+      vi.advanceTimersByTime(FRESHNESS_REFRESH_MS);
+
+      // THEN
+      expect(events.reloadCalls).toBe(2);
+      expect(freshness.reloadCalls).toBe(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('eventsReloading_withPreviousValue_keepsTheTableInsteadOfSpinner', async () => {
     // GIVEN
     await createFixture({ value: [stats] }, { value: [event] });
+    openSource();
 
-    // WHEN
-    element().querySelector<HTMLElement>('.refresh')?.click();
+    // WHEN: the periodic reload is in flight
+    events.set({ value: [event], isLoading: true });
+    fixture.detectChanges();
 
     // THEN
-    expect(freshness.reloadCalls).toBe(1);
+    expect(element().querySelector('app-ingestion-events-table')).not.toBeNull();
+    expect(element().querySelector('generic-spinner')).toBeNull();
+  });
+
+  it('eventsReloadFails_afterGoodData_keepsTheTableWithANoticeAndRetry', async () => {
+    // GIVEN
+    await createFixture({ value: [stats] }, { value: [event] });
+    openSource();
+
+    // WHEN: the periodic reload answers 5xx
+    events.set({ error: new Error('503') });
+    fixture.detectChanges();
+
+    // THEN
+    expect(fixture.componentInstance.events()).toEqual([event]);
+    expect(element().querySelector('app-ingestion-events-table')).not.toBeNull();
+    expect(element().textContent).toContain('No se pudieron actualizar los eventos');
+    expect(element().textContent).not.toContain('No se pudieron cargar los eventos de ingesta.');
+
+    // WHEN
+    element().querySelector<HTMLElement>('generic-callout generic-button')?.click();
+    events.set({ value: [] });
+    fixture.detectChanges();
+
+    // THEN
     expect(events.reloadCalls).toBe(1);
+    expect(element().textContent).not.toContain('No se pudieron actualizar los eventos');
+    expect(fixture.componentInstance.events()).toEqual([]);
+  });
+
+  it('eventsReloadFails_thenAnotherSourceOpened_dropsTheOldSourceEvents', async () => {
+    // GIVEN: T03 events on screen and a failed reload
+    await createFixture({ value: [stats] }, { value: [event] });
+    openSource();
+    events.set({ error: new Error('503') });
+    fixture.detectChanges();
+
+    // WHEN
+    openSource('T02');
+
+    // THEN: T03 events are not shown as if they were T02's
+    expect(fixture.componentInstance.events()).toEqual([]);
+    expect(element().querySelector('app-ingestion-events-table')).toBeNull();
+    expect(element().textContent).toContain('No se pudieron cargar los eventos de ingesta.');
   });
 
   it('pageOpen_everyRefreshInterval_reloadsFreshnessUntilDestroyed', async () => {

@@ -16,16 +16,17 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
-import { SourceIngestionStats } from '../../data-access/ingestion-event.model';
+import { IngestedEvent, SourceIngestionStats } from '../../data-access/ingestion-event.model';
 import { IngestionMonitorService } from '../../data-access/ingestion-monitor.service';
 import { IngestionEventsTableComponent } from '../../ui/ingestion-events-table/ingestion-events-table.component';
+import { sourceLabel } from '../../ui/ingestion-labels';
 import {
   describeAge,
   describeFreshness,
   IngestionSummaryPanelComponent,
 } from '../../ui/ingestion-summary-panel/ingestion-summary-panel.component';
 
-/** How often the freshness is reloaded while the page stays open. */
+/** How often the freshness and the open source's events are reloaded while the page stays open. */
 export const FRESHNESS_REFRESH_MS = 60_000;
 
 /**
@@ -63,21 +64,28 @@ export const FRESHNESS_REFRESH_MS = 60_000;
         <!-- Detail view: the events of one source, with its state repeated as context. -->
         <div class="view-head">
           <generic-button variant="ghost" size="sm" (click)="closeSource()">← Temas</generic-button>
-          <h3>{{ team }}</h3>
+          <h3>{{ sourceName(team) }}</h3>
           @if (selectedStats(); as stats) {
             <generic-badge [tone]="freshnessOf(stats).tone" size="sm">
               {{ freshnessOf(stats).label }}
             </generic-badge>
             <span class="view-age">{{ ageOf(stats) }}</span>
           }
-          <generic-button class="refresh" variant="ghost" size="sm" (click)="refresh()">
-            Actualizar
-          </generic-button>
         </div>
 
-        @if (eventsResource.isLoading()) {
+        @if (eventsRefreshFailed()) {
+          <generic-callout tone="warning" title="Sin actualizar">
+            <p>No se pudieron actualizar los eventos; se muestran los últimos recibidos.</p>
+            <generic-button variant="ghost" size="sm" (click)="eventsResource.reload()">
+              Reintentar
+            </generic-button>
+          </generic-callout>
+        }
+
+        <!-- A background reload keeps the table: spinner and error only without events to show. -->
+        @if (!hasEvents() && eventsResource.isLoading()) {
           <generic-spinner label="Cargando eventos de ingesta..." />
-        } @else if (eventsResource.error()) {
+        } @else if (!hasEvents() && eventsResource.error()) {
           <generic-callout tone="danger" title="Error">
             <p>No se pudieron cargar los eventos de ingesta.</p>
             <generic-button variant="ghost" size="sm" (click)="eventsResource.reload()">
@@ -91,9 +99,6 @@ export const FRESHNESS_REFRESH_MS = 60_000;
         <!-- Overview: only the state of each source; the events are one click away. -->
         <div class="view-head">
           <h3>Temas</h3>
-          <generic-button class="refresh" variant="ghost" size="sm" (click)="refresh()">
-            Actualizar
-          </generic-button>
         </div>
 
         @if (hasFreshness()) {
@@ -150,10 +155,6 @@ export const FRESHNESS_REFRESH_MS = 60_000;
         color: var(--tpi-text-secondary);
       }
 
-      .refresh {
-        margin-left: auto;
-      }
-
       .visually-hidden {
         position: absolute;
         width: 1px;
@@ -197,14 +198,36 @@ export class IngestionMonitorPageComponent {
     () => this.hasFreshness() && Boolean(this.freshnessResource.error()),
   );
   readonly sourceStats = computed(() => this.lastFreshness() ?? []);
-  readonly events = computed(() =>
-    this.eventsResource.hasValue() ? this.eventsResource.value() : [],
+
+  /**
+   * Last events of the open source that loaded fine. A background reload keeps
+   * them, and so does a failed one; another source starts from scratch.
+   */
+  private readonly lastEvents = linkedSignal<
+    { team: string; loaded: IngestedEvent[] | undefined },
+    IngestedEvent[] | undefined
+  >({
+    source: () => ({
+      team: this.selectedSourceTeam(),
+      loaded: this.eventsResource.hasValue() ? this.eventsResource.value() : undefined,
+    }),
+    computation: (current, previous) =>
+      current.loaded ?? (previous?.source.team === current.team ? previous.value : undefined),
+  });
+
+  /** True once the events of the open source loaded at least once. */
+  readonly hasEvents = computed(() => this.lastEvents() !== undefined);
+  /** True when the latest events reload failed and older events stay on screen. */
+  readonly eventsRefreshFailed = computed(
+    () => this.hasEvents() && Boolean(this.eventsResource.error()),
   );
+  readonly events = computed(() => this.lastEvents() ?? []);
   /** Stats of the open source, for the detail header. */
   readonly selectedStats = computed(() =>
     this.sourceStats().find(stats => stats.sourceTeam === this.selectedSourceTeam()),
   );
 
+  protected readonly sourceName = sourceLabel;
   protected readonly freshnessOf = describeFreshness;
   protected readonly ageOf = (stats: SourceIngestionStats): string =>
     describeAge(stats.minutesSinceLastEvent);
@@ -212,7 +235,13 @@ export class IngestionMonitorPageComponent {
   constructor() {
     // The backend computes "minutes since the last event" when it answers, so
     // a page left open would show an old freshness without a periodic reload.
-    const timer = setInterval(() => this.freshnessResource.reload(), FRESHNESS_REFRESH_MS);
+    // The events of the open source follow the same pace; the overview shows none.
+    const timer = setInterval(() => {
+      this.freshnessResource.reload();
+      if (this.selectedSourceTeam() !== '') {
+        this.eventsResource.reload();
+      }
+    }, FRESHNESS_REFRESH_MS);
     this.destroyRef.onDestroy(() => clearInterval(timer));
   }
 
@@ -222,11 +251,5 @@ export class IngestionMonitorPageComponent {
 
   closeSource(): void {
     this.selectedSourceTeam.set('');
-  }
-
-  /** Reloads the freshness and the latest events on demand. */
-  refresh(): void {
-    this.freshnessResource.reload();
-    this.eventsResource.reload();
   }
 }
