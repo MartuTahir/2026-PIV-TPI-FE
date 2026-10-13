@@ -6903,10 +6903,11 @@
   "teacherHome": {
     "bar": "VISTA DEL PROFESOR",
     "heading": "🎮 Roadmap — constructor de cursos",
-    "lead": "Crea una asignatura y constrúyela por unidades y nodos.",
-    "placeholder": "Nombre (p. ej. Programación 1º)",
-    "nameAria": "Nombre de la nueva asignatura",
-    "new": "+ Nueva",
+    "lead": "Elegí una asignatura para editar sus nodos y su orden.",
+    "loading": "Cargando asignaturas...",
+    "errorTitle": "No se pudieron cargar las asignaturas",
+    "errorBody": "Verificá que el backend de Cursos esté activo e intentá nuevamente.",
+    "retry": "Reintentar",
     "unitOne": "{{ n }} unidad",
     "unitMany": "{{ n }} unidades",
     "nodeOne": "{{ n }} nodo",
@@ -6914,10 +6915,8 @@
     "edit": "🧩 Editar Curso",
     "map": "🗺️ Mapa",
     "badges": "🏅 Insignias",
-    "removeAria": "Eliminar {{ name }}",
-    "remove": "Eliminar",
-    "emptyTitle": "Aún no hay asignaturas",
-    "emptyBody": "Crea la primera arriba 👆"
+    "emptyTitle": "Aún no tenés asignaturas",
+    "emptyBody": "Cuando tengas cursos asignados en Cursos, van a aparecer acá."
   },
   "attemptGate": {
     "prerequisite_pending": "Te falta completar un nodo previo",
