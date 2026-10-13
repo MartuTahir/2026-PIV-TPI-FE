@@ -107,6 +107,31 @@ export function filterStudents<T extends StudentActivitySummary>(
     : students.filter(student => student.riskLevel === filter);
 }
 
+/**
+ * Light read of the freshness of every source of ingestion: the same one the Monitor de datos uses.
+ * The panel carries a freshness of its own, but it is read together with the whole panel, so the
+ * badge follows the sources with this read instead, every few seconds. ADMIN only on the backend,
+ * where it is two small reads (the counters of each source and the PAR-23 threshold).
+ */
+export const SOURCES_FRESHNESS_ENDPOINT = '/backoffice/reports/health/freshness';
+
+/**
+ * The freshness the badge shows: for each source the panel reads from, the live stats when the
+ * light read has them, and otherwise the ones the panel came with (a source that never published
+ * has no live row and keeps counting as late). Sources the panel does not read from are left out,
+ * and the order of the panel is kept.
+ *
+ * @param own freshness the panel came with
+ * @param live freshness of every source of the platform, as the light read answers it
+ */
+export function mergeLiveFreshness(
+  own: readonly SourceIngestionStats[],
+  live: readonly SourceIngestionStats[],
+): SourceIngestionStats[] {
+  const liveByTeam = new Map(live.map(stats => [stats.sourceTeam, stats]));
+  return own.map(stats => liveByTeam.get(stats.sourceTeam) ?? stats);
+}
+
 /** Lowercase and without accents, so "María" and "maria" are the same thing to a search. */
 const forSearch = (text: string): string =>
   text

@@ -6,6 +6,7 @@ import { HttpGenericService } from '../../../../../core/http/http-generic.servic
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { Capability, PermissionsService } from '../../../../../core/services/permissions.service';
 
+import { SOURCES_FRESHNESS_ENDPOINT } from './teacher-panel.models';
 import { MY_COURSES_PAGE_SIZE, TeacherPanelService } from './teacher-panel.service';
 
 class HttpGenericServiceStub {
@@ -137,6 +138,41 @@ describe('TeacherPanelService', () => {
     // THEN
     const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
     expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('freshnessResource_enabled_asksForTheFreshnessOfEverySource', () => {
+    // GIVEN the panel on screen carries a freshness
+    const enabled = signal(true);
+
+    // WHEN
+    service.freshnessResource(enabled);
+
+    // THEN: the light read, not the panel
+    const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
+    expect(request.url).toBe(SOURCES_FRESHNESS_ENDPOINT);
+  });
+
+  it('freshnessResource_enabled_marksTheRequestAsOptionalSoAFailureRaisesNoToast', () => {
+    // GIVEN: the badge keeps the freshness of the panel when this read cannot be made
+    const enabled = signal(true);
+
+    // WHEN
+    service.freshnessResource(enabled);
+
+    // THEN
+    const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
+    expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('freshnessResource_notEnabled_requestsNothing', () => {
+    // GIVEN: no panel on screen, or a panel without freshness
+    const enabled = signal(false);
+
+    // WHEN
+    service.freshnessResource(enabled);
+
+    // THEN: the resource stays idle
+    expect(httpService.capturedRequestFns[0]()).toBeUndefined();
   });
 
   it('myCoursesResource_admin_requestsNothing', () => {

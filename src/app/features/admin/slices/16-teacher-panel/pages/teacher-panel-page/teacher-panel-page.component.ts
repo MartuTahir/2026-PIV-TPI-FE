@@ -36,6 +36,7 @@ import {
   filterByName,
   filterByTrend,
   filterStudents,
+  mergeLiveFreshness,
   sortStudentsByUrgency,
   toFreshnessStats,
   toIdentityMap,
@@ -65,6 +66,12 @@ import { TeacherPanelStudentDetailComponent } from '../../ui/student-detail/stud
 /** How often the panel is read again while a course stays on screen. */
 export const PANEL_REFRESH_MS = 60_000;
 
+/** How often the freshness of the sources behind the panel is read: a light read, not the panel. */
+export const FRESHNESS_REFRESH_MS = 5_000;
+
+/** Ticks of the freshness between two tries after a failed read: once a minute, like the panel. */
+const FRESHNESS_RETRY_TICKS = PANEL_REFRESH_MS / FRESHNESS_REFRESH_MS;
+
 /**
  * Smart page of the teacher panel (HU12). The course comes from the `courseId` route parameter
  * (`withComponentInputBinding`), so asking for another course reloads the panel without leaving
@@ -73,7 +80,8 @@ export const PANEL_REFRESH_MS = 60_000;
  * the data behind them is. The teacher can search them by name: that asks for the name of every
  * student of the course, not only the ten on screen. A professor outside the course gets a 403 and no data. There is no
  * refresh button: the panel is read again by itself every minute, in silence, and a read that fails
- * keeps the last data on screen with a note.
+ * keeps the last data on screen with a note. The freshness badge follows the sources every five
+ * seconds with a light read of its own.
  */
 @Component({
   selector: 'app-teacher-panel-page',
@@ -329,16 +337,20 @@ export class TeacherPanelPageComponent {
 
   /**
    * Reads the panel again every minute while a course is on screen, so a panel left open does not
-   * show an old one. It never stacks: it skips a read still in flight and the minutes after a read
-   * that failed (the user retries from the note, so a backend that is down is not asked again and
-   * again). It skips the minutes of a hidden tab and reads once the tab is visible again. Another
-   * course restarts the minute and leaving the page stops it.
+   * show an old one, and the freshness of its sources every five seconds, so the badge follows the
+   * events as they arrive. Neither stacks: each skips a read still in flight and the ticks after a
+   * read that failed (the panel is retried by the user from the note, so a backend that is down is
+   * not asked again and again; the freshness is tried again once a minute). Both skip the ticks of
+   * a hidden tab and read once the tab is visible again. Another course restarts them and leaving
+   * the page stops them.
    */
   private readonly keepPanelFresh = effect(onCleanup => {
     if (!this.course()) {
       return;
     }
     let missedWhileHidden = false;
+    let freshnessMissedWhileHidden = false;
+    let freshnessTicks = 0;
     const timer = setInterval(() => {
       if (this.document.visibilityState === 'hidden') {
         missedWhileHidden = true;
@@ -346,15 +358,31 @@ export class TeacherPanelPageComponent {
       }
       this.readAgainInBackground();
     }, PANEL_REFRESH_MS);
+    const freshnessTimer = setInterval(() => {
+      freshnessTicks += 1;
+      if (this.document.visibilityState === 'hidden') {
+        freshnessMissedWhileHidden = true;
+        return;
+      }
+      this.readFreshnessAgain(freshnessTicks % FRESHNESS_RETRY_TICKS === 0);
+    }, FRESHNESS_REFRESH_MS);
     const onVisibilityChange = (): void => {
-      if (missedWhileHidden && this.document.visibilityState === 'visible') {
+      if (this.document.visibilityState !== 'visible') {
+        return;
+      }
+      if (missedWhileHidden) {
         missedWhileHidden = false;
         this.readAgainInBackground();
+      }
+      if (freshnessMissedWhileHidden) {
+        freshnessMissedWhileHidden = false;
+        this.readFreshnessAgain(true);
       }
     };
     this.document.addEventListener('visibilitychange', onVisibilityChange);
     onCleanup(() => {
       clearInterval(timer);
+      clearInterval(freshnessTimer);
       this.document.removeEventListener('visibilitychange', onVisibilityChange);
     });
   });
@@ -366,10 +394,32 @@ export class TeacherPanelPageComponent {
     return student ? toStudentRows([student], this.identities())[0] : null;
   });
 
-  readonly freshnessStats = computed(() => toFreshnessStats(this.panel()?.freshness ?? null));
+  /** The freshness the panel came with: the sources it reads from and how late they were. */
+  private readonly panelFreshness = computed(() =>
+    toFreshnessStats(this.panel()?.freshness ?? null),
+  );
 
   /** False when the backend sent no freshness, or no source to measure it from. */
-  readonly hasFreshness = computed(() => this.freshnessStats().length > 0);
+  readonly hasFreshness = computed(() => this.panelFreshness().length > 0);
+
+  /**
+   * Freshness of every source, read on its own while the panel on screen carries one. It is
+   * optional: it is ADMIN only on the backend, so when it cannot be read the badge keeps the
+   * freshness the panel came with, and no toast is raised.
+   */
+  private readonly sourcesFreshnessResource = this.teacherPanel.freshnessResource(() =>
+    this.hasFreshness(),
+  );
+
+  /**
+   * What the badge shows: for the sources the panel reads from, the last light read when there is
+   * one, and the freshness the panel came with otherwise.
+   */
+  readonly freshnessStats = computed(() =>
+    this.sourcesFreshnessResource.hasValue()
+      ? mergeLiveFreshness(this.panelFreshness(), this.sourcesFreshnessResource.value() ?? [])
+      : this.panelFreshness(),
+  );
 
   /**
    * Short status for screen readers (aria-live): the panel appears below the form and the rows
@@ -429,6 +479,18 @@ export class TeacherPanelPageComponent {
   /** Asks again for the names that could not be read, without reading the panel again. */
   retryNames(): void {
     this.userLookup.retryFailed();
+  }
+
+  /**
+   * The light read of the freshness, unless there is nothing to follow, one is open, or the last
+   * one failed and it is not yet time to try again (`retryAllowed`).
+   */
+  private readFreshnessAgain(retryAllowed: boolean): void {
+    const resource = this.sourcesFreshnessResource;
+    if (!this.hasFreshness() || resource.isLoading() || (resource.error() && !retryAllowed)) {
+      return;
+    }
+    resource.reload();
   }
 
   /** The read of the minute, unless one is open or the last one failed. */

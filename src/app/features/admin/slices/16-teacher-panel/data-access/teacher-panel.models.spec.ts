@@ -4,12 +4,14 @@ import {
   StudentActivitySummary,
 } from '../../../data-access/reports.models';
 import { UserLookup } from '../../../data-access/user-lookup.service';
+import { SourceIngestionStats } from '../../06-ingestion-monitor/data-access/ingestion-event.model';
 
 import {
   NO_DATA_LABEL,
   RISK_FACTOR_LABELS,
   RISK_TREND_LABELS,
   RiskTrend,
+  SOURCES_FRESHNESS_ENDPOINT,
   StudentIdentity,
   approvalRateLabel,
   countAtLevel,
@@ -18,6 +20,7 @@ import {
   filterByTrend,
   describeRiskFactors,
   filterStudents,
+  mergeLiveFreshness,
   riskTrendOf,
   toIdentityMap,
   sortStudentsByUrgency,
@@ -378,6 +381,82 @@ describe('filterByName', () => {
 
     // THEN
     expect(result).toEqual([]);
+  });
+});
+
+describe('mergeLiveFreshness', () => {
+  const stats = (team: string, minutes: number | null, stale = false): SourceIngestionStats => ({
+    sourceTeam: team,
+    lastEventAt: minutes === null ? null : '2026-10-04T10:00:00Z',
+    eventsProcessed: 10,
+    duplicatesDiscarded: 0,
+    deadLettered: 0,
+    stale,
+    minutesSinceLastEvent: minutes,
+    thresholdMinutes: 15,
+  });
+
+  /** What the panel came with: T03 is late, and T05 never published. */
+  const own = [stats('T03', 20, true), stats('T05', null, true)];
+
+  it('mergeLiveFreshness_theSourceIsRead_takesItsLiveStats', () => {
+    // GIVEN the live read says T03 caught up
+    const live = [stats('T03', 1)];
+
+    // WHEN
+    const result = mergeLiveFreshness(own, live);
+
+    // THEN
+    expect(result[0]).toEqual(stats('T03', 1));
+  });
+
+  it('mergeLiveFreshness_aSourceThePanelDoesNotRead_isLeftOut', () => {
+    // GIVEN the live read lists every source of the platform
+    const live = [stats('T03', 1), stats('T02', 90, true), stats('T09', 4)];
+
+    // WHEN
+    const result = mergeLiveFreshness(own, live);
+
+    // THEN only what the panel reads from is judged
+    expect(result.map(source => source.sourceTeam)).toEqual(['T03', 'T05']);
+  });
+
+  it('mergeLiveFreshness_aSourceWithoutALiveEntry_keepsTheOneOfThePanel', () => {
+    // GIVEN T05 never published, so the live read has no row for it
+    const live = [stats('T03', 1)];
+
+    // WHEN
+    const result = mergeLiveFreshness(own, live);
+
+    // THEN it stays, and keeps counting as late
+    expect(result[1]).toEqual(stats('T05', null, true));
+  });
+
+  it('mergeLiveFreshness_anyLiveRead_keepsTheOrderOfThePanel', () => {
+    // GIVEN the live read in another order
+    const live = [stats('T05', 3), stats('T03', 1)];
+
+    // WHEN
+    const result = mergeLiveFreshness(own, live);
+
+    // THEN
+    expect(result.map(source => source.sourceTeam)).toEqual(['T03', 'T05']);
+  });
+
+  it('mergeLiveFreshness_noLiveRead_returnsTheOnesOfThePanelAsACopy', () => {
+    // GIVEN / WHEN
+    const result = mergeLiveFreshness(own, []);
+
+    // THEN
+    expect(result).toEqual(own);
+    expect(result).not.toBe(own);
+  });
+});
+
+describe('SOURCES_FRESHNESS_ENDPOINT', () => {
+  it('SOURCES_FRESHNESS_ENDPOINT_isTheLightReadOfTheIngestionStats', () => {
+    // GIVEN / WHEN / THEN: the same read the Monitor de datos uses, without the panel
+    expect(SOURCES_FRESHNESS_ENDPOINT).toBe('/backoffice/reports/health/freshness');
   });
 });
 

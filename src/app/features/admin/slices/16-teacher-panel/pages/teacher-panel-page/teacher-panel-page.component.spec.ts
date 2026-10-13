@@ -18,12 +18,19 @@ import {
   MyCohortSummary,
 } from '../../../../../courses/data-access/course-cohort.models';
 import { AdminUser } from '../../../../data-access/admin-users.model';
-import { StudentActivitySummary } from '../../../../data-access/reports.models';
+import { SourceFreshness, StudentActivitySummary } from '../../../../data-access/reports.models';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
+import { SourceIngestionStats } from '../../../06-ingestion-monitor/data-access/ingestion-event.model';
 import { TeacherPanel } from '../../data-access/teacher-panel.models';
-import { PANEL_REFRESH_MS, TeacherPanelPageComponent } from './teacher-panel-page.component';
+import {
+  FRESHNESS_REFRESH_MS,
+  PANEL_REFRESH_MS,
+  TeacherPanelPageComponent,
+} from './teacher-panel-page.component';
 
 const PANEL_URL = '/api/backoffice/reports/courses/CURS-1/teacher';
+/** Light read of the freshness of every source: what the badge follows every few seconds. */
+const FRESHNESS_URL = '/api/backoffice/reports/health/freshness';
 const USERS_URL = '/api/users';
 /** users-service lookup of one account; the panel never reads the whole directory. */
 const PROFILE_URL = '/api/users/profile/';
@@ -101,12 +108,18 @@ describe('TeacherPanelPageComponent', () => {
   let navigate: ReturnType<typeof vi.fn>;
   /** Every account lookup the page sent, in order. */
   let lookups: TestRequest[];
+  /** Every read of the freshness of the sources the page sent, in order. */
+  let freshnessReads: TestRequest[];
+  /** What those reads are answered with: the stats of the sources, or an error status. */
+  let freshness: SourceIngestionStats[] | number;
 
   beforeEach(async () => {
     // Only the timer of the refresh is faked: requests and rendering keep their real clock.
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     navigate = vi.fn();
     lookups = [];
+    freshnessReads = [];
+    freshness = [];
     await TestBed.configureTestingModule({
       imports: [TeacherPanelPageComponent],
       providers: [
@@ -125,6 +138,7 @@ describe('TeacherPanelPageComponent', () => {
     // for the lookups of a page nobody answered: the tests about them read `lookups` instead.
     answerMyCourses();
     answerLookups();
+    answerFreshness();
     http.verify();
     vi.restoreAllMocks();
     vi.useRealTimers();
@@ -152,7 +166,7 @@ describe('TeacherPanelPageComponent', () => {
     do {
       fixture.detectChanges();
       answerMyCourses();
-      await fixture.whenStable();
+      await whenStableAnsweringFreshness();
       fixture.detectChanges();
     } while (answerLookups(users) > 0);
   }
@@ -189,6 +203,40 @@ describe('TeacherPanelPageComponent', () => {
       open = http.match(request => request.url.startsWith(PROFILE_URL));
     }
     return answered;
+  }
+
+  /**
+   * Answers the reads of the freshness that are open, with what `freshness` holds (the stats of the
+   * sources, or an error status). Returns how many it answered. The panel without a freshness never
+   * asks for it, so tests that do not care never see it.
+   */
+  function answerFreshness(): number {
+    const open = http.match(FRESHNESS_URL);
+    for (const request of open) {
+      freshnessReads.push(request);
+      if (typeof freshness === 'number') {
+        request.flush({ message: 'denied' }, { status: freshness, statusText: 'x' });
+      } else {
+        request.flush(freshness);
+      }
+    }
+    return open.length;
+  }
+
+  /**
+   * Waits for the page to be stable while it answers the reads of the freshness. The page sends
+   * that read while it settles, and a read nobody answers would keep it from ever being stable.
+   */
+  async function whenStableAnsweringFreshness(): Promise<void> {
+    let stable = false;
+    const waiting = fixture.whenStable().then(() => {
+      stable = true;
+    });
+    while (!stable) {
+      answerFreshness();
+      await new Promise(resolve => setTimeout(resolve));
+    }
+    await waiting;
   }
 
   /** Urls of the lookups sent so far, sorted so the order of the queue does not matter. */
@@ -1701,6 +1749,268 @@ describe('TeacherPanelPageComponent', () => {
 
     // THEN
     expect(dialog()).toBeNull();
+  });
+
+  describe('freshness of the sources behind the panel', () => {
+    const source = (
+      team: string,
+      status: 'FRESH' | 'STALE' | 'NO_EVENTS',
+      minutes: number | null,
+    ): SourceFreshness => ({
+      sourceTeam: team,
+      status,
+      lastEventAt: minutes === null ? null : '2026-10-04T10:00:00Z',
+      minutesSinceLastEvent: minutes,
+    });
+
+    /** A panel that carries the freshness of the given sources, as the backend sends it. */
+    const withFreshness = (...sources: SourceFreshness[]): TeacherPanel =>
+      panel({
+        freshness: {
+          asOf: '2026-10-04T10:00:00Z',
+          stale: sources.some(item => item.status !== 'FRESH'),
+          thresholdMinutes: 15,
+          sources,
+        },
+      });
+
+    const stats = (team: string, minutes: number, stale = false): SourceIngestionStats => ({
+      sourceTeam: team,
+      lastEventAt: '2026-10-04T10:00:00Z',
+      eventsProcessed: 10,
+      duplicatesDiscarded: 0,
+      deadLettered: 0,
+      stale,
+      minutesSinceLastEvent: minutes,
+      thresholdMinutes: 15,
+    });
+
+    const badge = (): string =>
+      element().querySelector('app-freshness-header-badge')?.textContent?.trim() ?? '';
+    const badgeDetail = (): string =>
+      element().querySelector('app-freshness-header-badge .visually-hidden')?.textContent?.trim() ??
+      '';
+
+    /** Lets the time pass and answers what the page asks for meanwhile. */
+    async function pass(ms: number): Promise<void> {
+      vi.advanceTimersByTime(ms);
+      fixture.detectChanges();
+      await settle();
+    }
+
+    it('should read the freshness of the sources on its own once the panel carries one', async () => {
+      // GIVEN: the panel says T03 is late, and the light read says it caught up
+      freshness = [stats('T03', 1)];
+      openCourse();
+
+      // WHEN
+      await answer(withFreshness(source('T03', 'STALE', 20)));
+
+      // THEN: one light read, at once, and the badge follows it
+      expect(freshnessReads.length).toBe(1);
+      expect(badge()).toContain('Datos sincronizados');
+    });
+
+    it('should not read the freshness on its own when the panel carries none', async () => {
+      // GIVEN: a panel without freshness
+      openCourse();
+      await answer(panel({ freshness: null }));
+
+      // WHEN: a long time passes
+      vi.advanceTimersByTime(FRESHNESS_REFRESH_MS * 5);
+
+      // THEN: there are no sources to follow, so nothing is asked for
+      http.expectNone(FRESHNESS_URL);
+      expect(freshnessReads.length).toBe(0);
+    });
+
+    it('should read the freshness again every five seconds, and not before', async () => {
+      // GIVEN: a panel with freshness, read once
+      freshness = [stats('T03', 1)];
+      openCourse();
+      await answer(withFreshness(source('T03', 'FRESH', 1)));
+      expect(freshnessReads.length).toBe(1);
+
+      // WHEN: a moment short of five seconds passes
+      vi.advanceTimersByTime(FRESHNESS_REFRESH_MS - 1);
+
+      // THEN: nothing yet, and then one read per five seconds
+      http.expectNone(FRESHNESS_URL);
+      await pass(1);
+      expect(freshnessReads.length).toBe(2);
+      await pass(FRESHNESS_REFRESH_MS);
+      expect(freshnessReads.length).toBe(3);
+    });
+
+    it('should not read the whole panel every five seconds, only the freshness', async () => {
+      // GIVEN: a panel with freshness
+      freshness = [stats('T03', 1)];
+      openCourse();
+      await answer(withFreshness(source('T03', 'FRESH', 1)));
+
+      // WHEN: eleven times five seconds pass, a moment short of the minute of the panel
+      for (let tick = 0; tick < 11; tick++) {
+        await pass(FRESHNESS_REFRESH_MS);
+      }
+
+      // THEN: the freshness was read every time and the panel not once
+      expect(freshnessReads.length).toBe(12);
+      http.expectNone(PANEL_URL);
+    });
+
+    it('should show in the badge the minutes the last read of the sources says', async () => {
+      // GIVEN: the sources are 21 minutes late
+      freshness = [stats('T03', 21, true)];
+      openCourse();
+      await answer(withFreshness(source('T03', 'STALE', 20)));
+      expect(badge()).toContain('hace 21 min');
+
+      // WHEN: an event arrives and the next read says T03 is up to date
+      freshness = [stats('T03', 0)];
+      await pass(FRESHNESS_REFRESH_MS);
+
+      // THEN: the badge follows it without waiting for the minute of the panel
+      expect(badge()).toContain('Datos sincronizados');
+    });
+
+    it('should judge only the sources the panel reads from, and keep the ones that never published', async () => {
+      // GIVEN: the light read lists every source of the platform, T02 is very late
+      freshness = [stats('T03', 1), stats('T02', 90, true)];
+      openCourse();
+
+      // WHEN: the panel reads T03, and T05 never published
+      await answer(withFreshness(source('T03', 'FRESH', 1), source('T05', 'NO_EVENTS', null)));
+
+      // THEN: T05 keeps the data late, and T02 does not count
+      expect(badge()).toContain('sin eventos recibidos');
+      expect(badgeDetail()).toContain('T05 (sin eventos)');
+      expect(badgeDetail()).not.toContain('T02');
+    });
+
+    it('should skip the reads of a hidden tab and read the freshness once it is visible again', async () => {
+      // GIVEN: a panel with freshness and the tab in the background
+      freshness = [stats('T03', 1)];
+      openCourse();
+      await answer(withFreshness(source('T03', 'FRESH', 1)));
+      setTabVisibility('hidden');
+
+      // WHEN: time passes
+      vi.advanceTimersByTime(FRESHNESS_REFRESH_MS * 3);
+
+      // THEN: nothing is read for a tab nobody sees
+      http.expectNone(FRESHNESS_URL);
+
+      // AND WHEN: the user comes back
+      setTabVisibility('visible');
+      await settle();
+
+      // THEN: the badge is brought up to date at once
+      expect(freshnessReads.length).toBe(2);
+    });
+
+    it('should not read the freshness just because the tab became visible', async () => {
+      // GIVEN: a panel with freshness
+      freshness = [stats('T03', 1)];
+      openCourse();
+      await answer(withFreshness(source('T03', 'FRESH', 1)));
+
+      // WHEN: the tab is hidden and shown again before any read is missed
+      setTabVisibility('hidden');
+      setTabVisibility('visible');
+
+      // THEN
+      http.expectNone(FRESHNESS_URL);
+    });
+
+    it('should keep the freshness of the panel, quietly, when the read of the sources fails', async () => {
+      // GIVEN: the light read is denied (it is ADMIN only on the backend)
+      freshness = 403;
+      openCourse();
+
+      // WHEN
+      await answer(withFreshness(source('T03', 'STALE', 20)));
+
+      // THEN: the badge keeps what the panel brought, with no alert for it
+      expect(freshnessReads.length).toBe(1);
+      expect(badge()).toContain('hace 20 min');
+      expect(element().querySelector('[role="alert"]')).toBeNull();
+      expect(liveStatus()).toBe('Panel cargado. Mostrando 3 de 3 alumnos.');
+    });
+
+    it('should try again only once a minute after a failed read of the freshness', async () => {
+      // GIVEN: a failed read
+      freshness = 403;
+      openCourse();
+      await answer(withFreshness(source('T03', 'STALE', 20)));
+
+      // WHEN: eleven times five seconds pass
+      vi.advanceTimersByTime(FRESHNESS_REFRESH_MS * 11);
+
+      // THEN: the backend that denies it is not asked every five seconds
+      http.expectNone(FRESHNESS_URL);
+
+      // AND WHEN: the minute comes, with the read of the panel, and the sources answer now
+      freshness = [stats('T03', 2)];
+      vi.advanceTimersByTime(FRESHNESS_REFRESH_MS);
+      fixture.detectChanges();
+      http.expectOne(PANEL_URL).flush(withFreshness(source('T03', 'STALE', 21)));
+      await settle();
+
+      // THEN: one retry, and the badge is live again
+      expect(freshnessReads.length).toBe(2);
+      expect(badge()).toContain('Datos sincronizados');
+    });
+
+    it('should not stack a read of the freshness on one that is still open', async () => {
+      // GIVEN: the panel arrived and its freshness read has not been answered
+      openCourse();
+      http.expectOne(PANEL_URL).flush(withFreshness(source('T03', 'FRESH', 1)));
+      let open: TestRequest[] = [];
+      for (let attempt = 0; attempt < 20 && open.length === 0; attempt++) {
+        fixture.detectChanges();
+        await new Promise(resolve => setTimeout(resolve));
+        open = http.match(FRESHNESS_URL);
+      }
+      expect(open.length).toBe(1);
+
+      // WHEN: five seconds pass twice with that read still open (it is not answered, so the
+      // resource keeps loading)
+      vi.advanceTimersByTime(FRESHNESS_REFRESH_MS * 2);
+      fixture.detectChanges();
+
+      // THEN: no second read was sent
+      http.expectNone(FRESHNESS_URL);
+    });
+
+    it('should stop reading the freshness once the page is gone', async () => {
+      // GIVEN: a panel with freshness
+      freshness = [stats('T03', 1)];
+      openCourse();
+      await answer(withFreshness(source('T03', 'FRESH', 1)));
+
+      // WHEN: the page is destroyed and time passes
+      fixture.destroy();
+      vi.advanceTimersByTime(FRESHNESS_REFRESH_MS * 10);
+
+      // THEN
+      http.expectNone(FRESHNESS_URL);
+    });
+
+    it('should not announce a freshness read to a screen reader', async () => {
+      // GIVEN: a panel with freshness
+      freshness = [stats('T03', 1)];
+      openCourse();
+      await answer(withFreshness(source('T03', 'FRESH', 1)));
+      const announced = liveStatus();
+
+      // WHEN: a read changes the badge
+      freshness = [stats('T03', 9, true)];
+      await pass(FRESHNESS_REFRESH_MS);
+
+      // THEN: the badge is up to date and the live region says nothing new
+      expect(badge()).toContain('hace 9 min');
+      expect(liveStatus()).toBe(announced);
+    });
   });
 
   describe('search by name', () => {
