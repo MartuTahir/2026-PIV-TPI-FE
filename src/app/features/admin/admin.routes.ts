@@ -150,7 +150,10 @@ export const ADMIN_ROUTES: Routes = [
       {
         path: 'ai-consumption/timeseries',
         canMatch: [permissionGuard('editGlobalConfig')],
-        loadComponent: loadPlaceholder,
+        loadComponent: () =>
+          import('./slices/17-ai-consumption/pages/ai-consumption-timeseries-page/ai-consumption-timeseries-page.component').then(
+            m => m.AiConsumptionTimeseriesPageComponent,
+          ),
         data: { sectionTitle: 'Evolución del costo' },
       },
       {
