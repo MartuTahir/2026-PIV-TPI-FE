@@ -110,9 +110,12 @@
       "deadline": "Fecha límite de entrega",
       "deadlineDate": "Fecha límite",
       "deadlineTime": "Hora límite",
-      "deadlineTimeHint": "Opcional · por defecto 23:59"
+      "deadlineTimeHint": "Opcional · por defecto 23:59",
+      "deadlineHint": "Obligatoria: fecha y hora máxima para completar el desafío."
     },
     "validation": {
+      "deadlineRequired": "Indicá la fecha y hora límite de entrega para poder guardar.",
+      "deadlinePast": "Elegí una fecha límite posterior al momento actual.",
       "titleRequired": "El título es requerido y no puede estar vacío.",
       "titleTooLong": "El título no puede superar los 100 caracteres.",
       "descriptionTooLong": "La descripción no puede superar los 500 caracteres.",
@@ -131,6 +134,7 @@
       "publish": "Ocurrió un error al intentar publicar el desafío."
     },
     "saveSuccess": "Los cambios se guardaron exitosamente.",
+    "saveBlocked": "Para guardar, completá la fecha límite y corregí los campos marcados.",
     "publishSuccess": "Desafío publicado correctamente.",
     "delete": {
       "title": "Eliminar desafío",
@@ -2967,6 +2971,47 @@
     }
   },
   "admin": {
+    "userCreate": {
+      "title": "Nuevo usuario",
+      "subtitle": "Elegí el rol de la cuenta",
+      "roleLabel": "Rol",
+      "roles": {
+        "ADMIN": "Administrador",
+        "GESTOR": "Gestor",
+        "PROFESSOR": "Profesor"
+      },
+      "hintAdmin": "Cuenta de administrador: se crea al instante.",
+      "hintInvite": "Los gestores y profesores reciben un enlace por correo para completar el alta.",
+      "createAdmin": "Crear administrador",
+      "sendInvitation": "Enviar invitación",
+      "creating": "Creando…",
+      "sending": "Enviando…",
+      "adminCreatedTitle": "Administrador creado",
+      "adminCreatedBody": "{{ name }} fue dado de alta.",
+      "invitationSentTitle": "Invitación enviada",
+      "cancel": "Cancelar",
+      "closeLabel": "Cerrar alta de usuario",
+      "backToUsers": "Volver a usuarios",
+      "fields": {
+        "firstNames": "Nombres",
+        "lastNames": "Apellidos",
+        "email": "Email",
+        "emailPlaceholder": "nombre@frc.utn.edu.ar",
+        "password": "Contraseña inicial",
+        "passwordPlaceholder": "Contraseña temporal para su primer ingreso"
+      },
+      "fieldErrors": {
+        "firstNames": "Ingresá el nombre.",
+        "lastNames": "Ingresá el apellido.",
+        "email": "Ingresá un email válido.",
+        "password": "Ingresá una contraseña."
+      },
+      "errors": {
+        "duplicateEmail": "Ya existe una cuenta con ese email.",
+        "validation": "Revisá los datos ingresados.",
+        "generic": "No pudimos crear el usuario. Probá de nuevo."
+      }
+    },
     "whitelist": {
       "inviteLabel": "Invitar por email",
       "inviteHint": "La persona recibirá un enlace para completar el alta.",

@@ -399,6 +399,7 @@ export class ProfilePageComponent {
       next: me => {
         this.photoBusy.set(false);
         this.me.set(me);
+        this.authService.setAvatarUrl(me.avatarUrl ?? null);
         this.toast.success(this.i18n.t(doneKey));
       },
       error: (error: unknown) => {

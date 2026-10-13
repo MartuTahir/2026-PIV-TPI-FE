@@ -110,9 +110,12 @@
       "deadline": "Submission deadline",
       "deadlineDate": "Deadline date",
       "deadlineTime": "Deadline time",
-      "deadlineTimeHint": "Optional · defaults to 23:59"
+      "deadlineTimeHint": "Optional · defaults to 23:59",
+      "deadlineHint": "Required: the latest date and time to complete the challenge."
     },
     "validation": {
+      "deadlineRequired": "Enter the submission deadline date and time to save.",
+      "deadlinePast": "Choose a deadline later than now.",
       "titleRequired": "Enter a challenge title.",
       "titleTooLong": "The title cannot exceed 100 characters.",
       "descriptionTooLong": "The description cannot exceed 500 characters.",
@@ -131,6 +134,7 @@
       "publish": "An error occurred while publishing the challenge."
     },
     "saveSuccess": "Changes saved successfully.",
+    "saveBlocked": "To save, set the deadline and fix the highlighted fields.",
     "publishSuccess": "Challenge published successfully.",
     "delete": {
       "title": "Delete challenge",
@@ -2967,6 +2971,47 @@
     }
   },
   "admin": {
+    "userCreate": {
+      "title": "New user",
+      "subtitle": "Choose the account role",
+      "roleLabel": "Role",
+      "roles": {
+        "ADMIN": "Administrator",
+        "GESTOR": "Manager",
+        "PROFESSOR": "Professor"
+      },
+      "hintAdmin": "Administrator account: created right away.",
+      "hintInvite": "Managers and professors receive an e-mail link to finish signing up.",
+      "createAdmin": "Create administrator",
+      "sendInvitation": "Send invitation",
+      "creating": "Creating…",
+      "sending": "Sending…",
+      "adminCreatedTitle": "Administrator created",
+      "adminCreatedBody": "{{ name }} has been registered.",
+      "invitationSentTitle": "Invitation sent",
+      "cancel": "Cancel",
+      "closeLabel": "Close user creation",
+      "backToUsers": "Back to users",
+      "fields": {
+        "firstNames": "First names",
+        "lastNames": "Last names",
+        "email": "Email",
+        "emailPlaceholder": "name@frc.utn.edu.ar",
+        "password": "Initial password",
+        "passwordPlaceholder": "Temporary password for the first sign-in"
+      },
+      "fieldErrors": {
+        "firstNames": "Enter the first name.",
+        "lastNames": "Enter the last name.",
+        "email": "Enter a valid email.",
+        "password": "Enter a password."
+      },
+      "errors": {
+        "duplicateEmail": "An account with that email already exists.",
+        "validation": "Check the data you entered.",
+        "generic": "We could not create the user. Try again."
+      }
+    },
     "whitelist": {
       "inviteLabel": "Invite by email",
       "inviteHint": "The person will receive a link to complete registration.",
