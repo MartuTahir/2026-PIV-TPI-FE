@@ -65,6 +65,11 @@
   justify-self: start;
 }
 
+.publish-hint {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
 .page-actions {
   display: flex;
   flex-wrap: wrap;

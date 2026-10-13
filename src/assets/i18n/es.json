@@ -25,6 +25,7 @@
     "publishError": "No se pudo publicar el desafío",
     "published": "Desafío publicado",
     "publishing": "Publicando...",
+    "publishDescription": "Publicá la definición guardada sin avisar a los alumnos. Guardá los cambios antes de publicar para no publicar una versión anterior.",
     "fields": {
       "title": "Título del desafío",
       "titlePlaceholder": "Ej. Introducción a algoritmos",
