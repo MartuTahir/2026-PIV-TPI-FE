@@ -1,3 +1,4 @@
+import { provideSpanishI18n } from '../../core/i18n/i18n-testing';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -10,7 +11,11 @@ import { ROADMAP_ROUTES } from './roadmap.routes';
 describe('ROADMAP_ROUTES', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideRouter(ROADMAP_ROUTES), provideSessionRole('teacher')],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter(ROADMAP_ROUTES),
+        provideSessionRole('teacher'),
+      ],
     });
   });
 
@@ -24,6 +29,18 @@ describe('ROADMAP_ROUTES', () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/login');
     expect(TestBed.inject(Router).url).toBe('/teacher');
+  });
+
+  it.each([
+    ['/teacher/build/test-cohort', '/teacher/course/test-cohort/map'],
+    ['/teacher/section/test-cohort', '/teacher/course/test-cohort/map'],
+    ['/teacher/map/test-cohort', '/teacher/course/test-cohort/map'],
+    ['/teacher/course/test-cohort', '/teacher/course/test-cohort/map'],
+    ['/teacher/course/test-cohort/list', '/teacher/course/test-cohort/map'],
+  ])('opens %s on the map of the course (%s)', async (url, target) => {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(url);
+    expect(TestBed.inject(Router).url).toBe(target);
   });
 
   it.each(['/teacher', '/student', '/badges/test-cohort'])(

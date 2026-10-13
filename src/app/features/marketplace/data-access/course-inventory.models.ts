@@ -1,21 +1,16 @@
+import { I18nPort } from '../../../core/i18n';
 import {
   BackendInventoryItem,
   BackendItemStatus,
 } from '../../accounting/data-access/accounting-http/backend-accounting.dto';
 
-const ITEM_TYPE_LABELS: Record<string, string> = {
-  SHIELD: 'Escudo',
-  BOOST_XP: 'Potenciador de XP',
-  BOOST_COINS: 'Potenciador de monedas',
-  LIFE: 'Vida extra',
-  LOOT_CHEST: 'Cofre',
-};
+const KNOWN_ITEM_TYPES = new Set(['SHIELD', 'BOOST_XP', 'BOOST_COINS', 'LIFE', 'LOOT_CHEST']);
 
-const STATUS_VIEWS: Record<BackendItemStatus, InventoryStatusView> = {
-  AVAILABLE: { label: 'Disponible', tone: 'green' },
-  EQUIPPED: { label: 'Equipado', tone: 'cyan' },
-  RESERVED: { label: 'Reservado', tone: 'gold' },
-  CONSUMED: { label: 'Consumido', tone: 'neutral' },
+const STATUS_TONES: Record<BackendItemStatus, InventoryStatusView['tone']> = {
+  AVAILABLE: 'green',
+  EQUIPPED: 'cyan',
+  RESERVED: 'gold',
+  CONSUMED: 'neutral',
 };
 
 /** How an item status is shown: its label and badge tone. */
@@ -46,8 +41,12 @@ const STATUS_ORDER: Record<BackendItemStatus, number> = {
  * Maps the Accounting inventory of a course to the rows of the market
  * inventory: usable items first, then newest first within each status.
  * Item types are an open catalog, so an unknown type shows its raw code.
+ * @param i18n translation port, read in the active language
+ * @param items the Accounting inventory of the course
+ * @returns the rows to render
  */
 export function toCourseInventoryView(
+  i18n: I18nPort,
   items: readonly BackendInventoryItem[],
 ): CourseInventoryItemView[] {
   return [...items]
@@ -59,17 +58,19 @@ export function toCourseInventoryView(
     .map(item => ({
       id: item.itemInstanceId,
       name: item.itemName,
-      typeLabel: ITEM_TYPE_LABELS[item.itemType] ?? item.itemType,
-      status: STATUS_VIEWS[item.status] ?? { label: item.status ?? '', tone: 'neutral' },
-      acquiredOn: formatDay(item.createdDatetime),
+      typeLabel: KNOWN_ITEM_TYPES.has(item.itemType)
+        ? i18n.t(`marketplace.misc.inventory.type.${item.itemType}`)
+        : item.itemType,
+      status:
+        item.status in STATUS_TONES
+          ? {
+              label: i18n.t(`marketplace.misc.inventory.status.${item.status}`),
+              tone: STATUS_TONES[item.status],
+            }
+          : { label: item.status ?? '', tone: 'neutral' },
+      acquiredOn: formatDay(item.createdDatetime, i18n.locale()),
     }));
 }
-
-const DAY_FORMAT = new Intl.DateTimeFormat('es-AR', {
-  day: '2-digit',
-  month: '2-digit',
-  year: 'numeric',
-});
 
 /**
  * Purchase day as the user sees it (`DD/MM/YYYY`). A timestamp with a zone
@@ -82,7 +83,7 @@ const DAY_FORMAT = new Intl.DateTimeFormat('es-AR', {
  * sent a zoneless server time (UTC in a container), the zoneless branch would
  * show the server's day, not the user's.
  */
-export function formatDay(dateTime: string | null | undefined): string {
+export function formatDay(dateTime: string | null | undefined, locale = 'es-AR'): string {
   if (!dateTime) {
     return '';
   }
@@ -93,7 +94,11 @@ export function formatDay(dateTime: string | null | undefined): string {
   if (/(Z|[+-]\d{2}:?\d{2})$/i.test(dateTime)) {
     const time = Date.parse(dateTime);
     if (!Number.isNaN(time)) {
-      return DAY_FORMAT.format(new Date(time));
+      return new Intl.DateTimeFormat(locale, {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      }).format(new Date(time));
     }
   }
   const [, year, month, day] = match;

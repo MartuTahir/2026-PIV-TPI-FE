@@ -132,6 +132,7 @@ describe('worldBiomeOf', () => {
     expect(worldBiomeOf('Zombie')).toBe('zombie');
     expect(worldBiomeOf('pirate')).toBe('pirate');
     expect(worldBiomeOf('Forest')).toBe('meadow');
+    expect(worldBiomeOf('Japan')).toBe('japan');
     expect(worldBiomeOf('Cyberpunk')).toBe('cyberpunk');
     expect(worldBiomeOf('Cemetery')).toBe('cemetery');
     expect(worldBiomeOf(undefined)).toBe('meadow');

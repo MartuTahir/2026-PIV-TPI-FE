@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
 import { GenericCallout, GenericCalloutTone, GenericCard } from '@2026-p4-fe/ui';
 
@@ -14,6 +14,7 @@ import {
   AttemptResultStatus,
   StudentQuestion,
 } from '../../data-access/student-attempt.models';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { StatementViewComponent } from '../statement-view/statement-view.component';
 
 /** How a graded question went, told with text and an icon, never by color alone. */
@@ -29,22 +30,6 @@ export interface ResultRow {
   pointsLabel: string;
 }
 
-/** What the student reads for a state that has no grade yet. */
-interface StatusNotice {
-  tone: GenericCalloutTone;
-  title: string;
-  message: string;
-}
-
-/** Text of each outcome. */
-const OUTCOME_LABELS: Readonly<Record<QuestionOutcome, string>> = {
-  pending: 'Pendiente de corrección',
-  correct: 'Correcta',
-  partial: 'Parcialmente correcta',
-  incorrect: 'Incorrecta',
-  penalized: 'Incorrecta, con penalización',
-};
-
 /** Icon of each outcome, shown next to its text. */
 const OUTCOME_ICONS: Readonly<Record<QuestionOutcome, string>> = {
   pending: '◷',
@@ -54,32 +39,12 @@ const OUTCOME_ICONS: Readonly<Record<QuestionOutcome, string>> = {
   penalized: '✗',
 };
 
-/** Notice of each state without a grade (CA3). `OPEN` and `GRADED` show none. */
-const STATUS_NOTICES: Readonly<Partial<Record<AttemptResultStatus, StatusNotice>>> = {
-  DEADLINE_PASSED: {
-    tone: 'gold',
-    title: 'Pendiente de corrección',
-    message:
-      'Venció el plazo. Si todavía no entregaste, entregá ahora: se toman las respuestas ' +
-      'que guardaste antes del plazo.',
-  },
-  UNDER_REVIEW: {
-    tone: 'cyan',
-    title: 'En corrección por el profesor',
-    message:
-      'Este desafío tiene preguntas que corrige un profesor. Vas a ver tu nota cuando lo haga.',
-  },
-  NO_ANSWERS: {
-    tone: 'neutral',
-    title: 'Entregado sin respuestas',
-    message:
-      'El intento se cerró sin ninguna respuesta guardada, así que no hay nada para corregir.',
-  },
-  CORRECTION_EXPIRED: {
-    tone: 'gold',
-    title: 'Venció el plazo de corrección',
-    message: 'El profesor no corrigió este desafío a tiempo, así que el intento se cerró sin nota.',
-  },
+/** Tone of the notice of each state without a grade (CA3). `OPEN` and `GRADED` show none. */
+const NOTICE_TONES: Readonly<Partial<Record<AttemptResultStatus, GenericCalloutTone>>> = {
+  DEADLINE_PASSED: 'gold',
+  UNDER_REVIEW: 'cyan',
+  NO_ANSWERS: 'neutral',
+  CORRECTION_EXPIRED: 'gold',
 };
 
 /**
@@ -103,12 +68,14 @@ export const outcomeOf = (item: AttemptResultItem): QuestionOutcome => {
 /**
  * Builds the detail per question in the order the student saw the questions.
  * A graded question missing from the view is still listed, after the others.
+ * @param i18n      translation port, read in the active language
  * @param items     the graded questions, with their points on 100
  * @param questions the questions of the student view
  * @param scale     the scale the points show in (HU71)
  * @returns one row per graded question
  */
 export const toResultRows = (
+  i18n: I18nPort,
   items: readonly AttemptResultItem[],
   questions: readonly StudentQuestion[],
   scale: GradeScale = DEFAULT_GRADE_SCALE,
@@ -121,7 +88,7 @@ export const toResultRows = (
     }),
     ...items
       .filter(item => !questions.some(question => question.itemVersionId === item.itemVersionId))
-      .map(item => ({ item, statement: 'Pregunta' })),
+      .map(item => ({ item, statement: i18n.t('attemptResult.question') })),
   ];
   return ordered.map(({ item, statement }, index) => {
     const outcome = outcomeOf(item);
@@ -129,7 +96,7 @@ export const toResultRows = (
       position: index + 1,
       statement,
       outcome,
-      outcomeLabel: OUTCOME_LABELS[outcome],
+      outcomeLabel: i18n.t(`attemptResult.outcome.${outcome}`),
       icon: OUTCOME_ICONS[outcome],
       pointsLabel: `${item.pointsObtained === null ? '—' : formatInScale(item.pointsObtained, scale)} / ${formatInScale(item.pointsPossible, scale)}`,
     };
@@ -143,7 +110,7 @@ export const toResultRows = (
  */
 @Component({
   selector: 'app-attempt-result',
-  imports: [StatementViewComponent, GenericCallout, GenericCard],
+  imports: [StatementViewComponent, GenericCallout, GenericCard, TPipe],
   template: `
     @if (notice(); as current) {
       <generic-callout [tone]="current.tone" [title]="current.title">
@@ -155,10 +122,17 @@ export const toResultRows = (
       (detail() && result().status === 'UNDER_REVIEW' && rows().length > 0)
     ) {
       <generic-card padding="md">
-        <h3>{{ result().status === 'GRADED' ? 'Resultado' : 'Corrección parcial' }}</h3>
+        <h3>
+          {{
+            (result().status === 'GRADED'
+              ? 'attemptResult.result'
+              : 'attemptResult.partialCorrection'
+            ) | t
+          }}
+        </h3>
         @if (result().status === 'GRADED') {
           <p class="grade">
-            Tu nota:
+            {{ 'attemptResult.yourGrade' | t }}
             <strong>{{ gradeLabel() }}</strong>
             / {{ scale() }}
           </p>
@@ -166,11 +140,13 @@ export const toResultRows = (
         @if (detail() && rows().length > 0) {
           @if (result().status === 'GRADED') {
             <p class="summary">
-              {{ correctCount() }} de {{ rows().length }}
-              {{ rows().length === 1 ? 'pregunta correcta' : 'preguntas correctas' }}
+              {{
+                (rows().length === 1 ? 'attemptResult.correctOne' : 'attemptResult.correctMany')
+                  | t: { correct: correctCount(), total: rows().length }
+              }}
             </p>
           }
-          <ol class="result-list" aria-label="Detalle por pregunta">
+          <ol class="result-list" [attr.aria-label]="'attemptResult.detail' | t">
             @for (row of rows(); track row.position) {
               <li class="result-row" [class]="'outcome-' + row.outcome">
                 <span class="outcome-icon" aria-hidden="true">{{ row.icon }}</span>
@@ -182,7 +158,9 @@ export const toResultRows = (
                   />
                   <p class="outcome-label">{{ row.outcomeLabel }}</p>
                 </div>
-                <span class="points">{{ row.pointsLabel }} pts</span>
+                <span class="points">
+                  {{ 'attemptResult.points' | t: { points: row.pointsLabel } }}
+                </span>
               </li>
             }
           </ol>
@@ -258,6 +236,8 @@ export const toResultRows = (
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AttemptResultComponent {
+  private readonly i18n = inject(I18nPort);
+
   /** The result of the attempt, as the backend resolved it. */
   readonly result = input.required<AttemptResult>();
 
@@ -271,7 +251,18 @@ export class AttemptResultComponent {
   readonly detail = input(true);
 
   /** The notice of a state without a grade, or null when there is none to show. */
-  readonly notice = computed(() => STATUS_NOTICES[this.result().status] ?? null);
+  readonly notice = computed(() => {
+    this.i18n.lang();
+    const status = this.result().status;
+    const tone = NOTICE_TONES[status];
+    return tone
+      ? {
+          tone,
+          title: this.i18n.t(`attemptResult.notice.${status}.title`),
+          message: this.i18n.t(`attemptResult.notice.${status}.message`),
+        }
+      : null;
+  });
 
   /** The scale of the content: the grade and the points arrive on 100 (HU71). */
   readonly scale = computed(() => gradeScaleOf(this.result().gradeScale));
@@ -280,7 +271,10 @@ export class AttemptResultComponent {
   readonly gradeLabel = computed(() => formatInScale(this.result().grade ?? 0, this.scale()));
 
   /** The detail per question, in the order the student saw them. */
-  readonly rows = computed(() => toResultRows(this.result().items, this.questions(), this.scale()));
+  readonly rows = computed(() => {
+    this.i18n.lang();
+    return toResultRows(this.i18n, this.result().items, this.questions(), this.scale());
+  });
 
   /** How many questions got every point. */
   readonly correctCount = computed(

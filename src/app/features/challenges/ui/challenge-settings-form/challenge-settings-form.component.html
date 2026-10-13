@@ -118,7 +118,7 @@
         />
       </div>
 
-      <generic-switch
+      <generic-checkbox
         [label]="'challengeSettings.grading.thresholdInclusive' | t"
         [checked]="settings().thresholdInclusive"
         (checkedChange)="setBoolean('thresholdInclusive', $event)"
@@ -151,13 +151,13 @@
       </div>
 
       <div class="settings-switches">
-        <generic-switch
+        <generic-checkbox
           [label]="'challengeSettings.rewards.qualityVariationEnabled' | t"
           [checked]="settings().qualityVariationEnabled"
           (checkedChange)="setBoolean('qualityVariationEnabled', $event)"
           [disabled]="disabled()"
         />
-        <generic-switch
+        <generic-checkbox
           [label]="'challengeSettings.rewards.aiAdjustmentEnabled' | t"
           [checked]="settings().aiAdjustmentEnabled"
           (checkedChange)="setBoolean('aiAdjustmentEnabled', $event)"
@@ -169,7 +169,7 @@
 
   <ng-template #itemsFields>
     <div class="settings-section">
-      <generic-switch
+      <generic-checkbox
         [label]="'challengeSettings.items.itemsAllowed' | t"
         [checked]="settings().itemsAllowed"
         (checkedChange)="setBoolean('itemsAllowed', $event)"
@@ -212,13 +212,13 @@
       />
 
       <div class="settings-switches">
-        <generic-switch
+        <generic-checkbox
           [label]="'challengeSettings.lives.recoveryAllowed' | t"
           [checked]="settings().recoveryAllowed"
           (checkedChange)="setBoolean('recoveryAllowed', $event)"
           [disabled]="disabled()"
         />
-        <generic-switch
+        <generic-checkbox
           [label]="'challengeSettings.lives.llmAllowed' | t"
           [checked]="settings().llmAllowed"
           (checkedChange)="setBoolean('llmAllowed', $event)"
@@ -231,7 +231,7 @@
   <ng-template #visibilityFields>
     <div class="settings-section">
       <div class="settings-row">
-        <generic-switch
+        <generic-checkbox
           [label]="'challengeSettings.visibility.visibleBeforeOpen' | t"
           [checked]="settings().visibleBeforeOpen"
           (checkedChange)="setBoolean('visibleBeforeOpen', $event)"

@@ -13,6 +13,7 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../core/i18n';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 
@@ -34,6 +35,7 @@ import { CoursesService } from '../../../courses/data-access/courses.service';
   selector: 'app-my-courses-page',
   standalone: true,
   imports: [
+    TPipe,
     RouterLink,
     RoleSwitchComponent,
     GenericBadge,
@@ -45,35 +47,35 @@ import { CoursesService } from '../../../courses/data-access/courses.service';
   template: `
     <div class="rm-page">
       <div class="rm-bar">
-        <h2 class="rm-bar-title title-font">MIS CLASES</h2>
+        <h2 class="rm-bar-title title-font">{{ 'myCourses.bar' | t }}</h2>
         <div class="rm-bar-actions">
           <generic-button
             routerLink="/roadmap/student/avatar"
             variant="gold"
             size="sm"
-            title="Personalizar tu avatar"
+            [title]="'myCourses.avatarTitle' | t"
           >
-            🧍 Mi avatar
+            {{ 'myCourses.avatar' | t }}
           </generic-button>
           <app-role-switch />
         </div>
       </div>
 
-      <h1 class="rm-heading title-font">🎓 Mis clases</h1>
-      <p class="rm-lead">Elegí una clase para ver sus mundos y entrar a sus unidades.</p>
+      <h1 class="rm-heading title-font">{{ 'myCourses.heading' | t }}</h1>
+      <p class="rm-lead">{{ 'myCourses.lead' | t }}</p>
 
       <div class="rm-list" aria-live="polite">
         @if (loadState() === 'loading') {
           <div class="rm-state" aria-busy="true">
-            <generic-spinner label="Cargando tus clases..." />
+            <generic-spinner [label]="'myCourses.loading' | t" />
           </div>
         } @else if (loadState() === 'error') {
           <generic-empty-state
-            title="No pudimos cargar tus clases"
-            description="Hubo un problema al consultar tus cursos. Volvé a intentarlo en unos segundos."
+            [title]="'myCourses.errorTitle' | t"
+            [description]="'myCourses.errorBody' | t"
           >
             <generic-button action variant="ghost" size="sm" (click)="load()">
-              Reintentar
+              {{ 'myCourses.retry' | t }}
             </generic-button>
           </generic-empty-state>
         } @else {
@@ -86,11 +88,17 @@ import { CoursesService } from '../../../courses/data-access/courses.service';
                     <div class="course-info">
                       <p class="course-name">{{ c.name }}</p>
                       <p class="course-meta">
-                        {{ c.nodes }} {{ c.nodes === 1 ? 'nodo' : 'nodos' }}
+                        {{
+                          (c.nodes === 1 ? 'myCourses.nodeOne' : 'myCourses.nodeMany')
+                            | t: { n: c.nodes }
+                        }}
                       </p>
                     </div>
                     <generic-badge tone="cyan">
-                      {{ c.sections }} {{ c.sections === 1 ? 'unidad' : 'unidades' }}
+                      {{
+                        (c.sections === 1 ? 'myCourses.unitOne' : 'myCourses.unitMany')
+                          | t: { n: c.sections }
+                      }}
                     </generic-badge>
                   </div>
                 </a>
@@ -99,21 +107,21 @@ import { CoursesService } from '../../../courses/data-access/courses.service';
                   variant="secondary"
                   size="sm"
                 >
-                  Ranking
+                  {{ 'myCourses.ranking' | t }}
                 </generic-button>
                 <generic-button
                   [routerLink]="['/marketplace/course', c.courseCohortId]"
                   variant="gold"
                   size="sm"
                 >
-                  Abrir vitrina
+                  {{ 'myCourses.shop' | t }}
                 </generic-button>
               </div>
             </generic-card>
           } @empty {
             <generic-empty-state
-              title="Aún no hay clases disponibles"
-              description="Pedile a tu profesor que cree la primera 👆"
+              [title]="'myCourses.emptyTitle' | t"
+              [description]="'myCourses.emptyBody' | t"
             />
           }
         }

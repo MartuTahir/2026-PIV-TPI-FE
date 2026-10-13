@@ -5,8 +5,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, Subject, of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseContent, CourseContentDownload } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
+import { provideRoadmapEditorTesting } from '../../../roadmap/embeds/roadmap-editor.testing';
 import { SectionResourcesContainerComponent } from './section-resources-container.component';
 
 const FILE_CONTENT: CourseContent = {
@@ -59,7 +61,11 @@ describe('SectionResourcesContainerComponent', () => {
     service = new CourseContentServiceStub();
     await TestBed.configureTestingModule({
       imports: [SectionResourcesContainerComponent],
-      providers: [{ provide: CourseContentService, useValue: service }],
+      providers: [
+        provideSpanishI18n(),
+        provideRoadmapEditorTesting(),
+        { provide: CourseContentService, useValue: service },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(SectionResourcesContainerComponent);
@@ -129,5 +135,34 @@ describe('SectionResourcesContainerComponent', () => {
     expect(popup.close).toHaveBeenCalled();
     expect(fixture.componentInstance.openingContentId()).toBeNull();
     expect(fixture.componentInstance.fileOpenError()).toContain('No pudimos generar el acceso');
+  });
+
+  it('lists the resources as reading nodes, with their node actions, for whoever edits', () => {
+    fixture.componentRef.setInput('editNodes', true);
+    fixture.componentRef.setInput('sectionTitle', 'Unidad sin roadmap');
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.querySelector('app-section-resource-list')).toBeNull();
+    expect(host.querySelector('app-roadmap-section-nodes h4')?.textContent).toContain('Nodos');
+    expect(fixture.componentInstance.resources()).toEqual([
+      {
+        id: FILE_CONTENT.id,
+        title: FILE_CONTENT.title,
+        kind: 'FILE',
+        icon: 'pdf',
+        detail: 'Archivo · 2 KB',
+        url: null,
+      },
+    ]);
+    expect(host.textContent).toContain('Guía.pdf');
+    expect(host.textContent).toContain('Editar');
+  });
+
+  it('keeps the plain resource list for whoever only reads the course', () => {
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.querySelector('app-section-resource-list')).not.toBeNull();
+    expect(host.querySelector('app-roadmap-section-nodes')).toBeNull();
   });
 });

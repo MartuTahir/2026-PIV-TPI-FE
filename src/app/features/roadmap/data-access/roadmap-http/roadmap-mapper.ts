@@ -44,6 +44,7 @@ import {
   BackendNodeType,
   BackendRoadmapResponse,
   BackendRulesRequest,
+  BackendSectionRulesRequest,
   BackendRulesResponse,
   BackendSectionRequest,
   BackendSectionResponse,
@@ -139,9 +140,9 @@ export function backendNodeToActivity(node: BackendNodeResponse): Activity {
 
 /**
  * Front biome (3D asset folder names, what the editor and the worlds read) <-> backend biome.
- * The editor only produces Forest (meadow), Desert, Snow, Nether (lava), Space, Cyberpunk, Zombie
- * and Cemetery, so those round-trip (backend `ZOMBIE`, `CYBERPUNK` and `CEMETERY`); 'pirate' only
- * travels back from saved sections (PIRATE_ISLAND) and is saved as such. Sandstone (mock data
+ * The editor produces Forest (meadow), Desert, Snow, Nether (lava), Space, Cyberpunk, Zombie,
+ * Cemetery and pirate, so those round-trip (backend `ZOMBIE`, `CYBERPUNK`, `CEMETERY` and
+ * `PIRATE_ISLAND`). Sandstone (mock data
  * only) has no map of its own and is saved as meadow.
  */
 const TO_BACKEND_BIOME: Record<Biome, BackendBiome> = {
@@ -152,6 +153,7 @@ const TO_BACKEND_BIOME: Record<Biome, BackendBiome> = {
   Snow: 'SNOW',
   Nether: 'LAVA',
   Space: 'SPACE',
+  Japan: 'JAPAN',
   Cyberpunk: 'CYBERPUNK',
   Cemetery: 'CEMETERY',
   pirate: 'PIRATE_ISLAND',
@@ -162,6 +164,7 @@ const FROM_BACKEND_BIOME: Record<BackendBiome, Biome> = {
   SNOW: 'Snow',
   LAVA: 'Nether',
   SPACE: 'Space',
+  JAPAN: 'Japan',
   ZOMBIE: 'Zombie',
   CYBERPUNK: 'Cyberpunk',
   CEMETERY: 'Cemetery',
@@ -186,6 +189,10 @@ export function backendSectionToSection(section: BackendSectionResponse): Sectio
     xpThreshold: 0,
     order: section.sortOrder,
     biome: fromBackendBiome(section.biome),
+    ...(section.prerequisiteMode ? { prerequisiteMode: section.prerequisiteMode } : {}),
+    ...(section.prerequisiteSectionIds?.length
+      ? { prerequisiteSectionIds: [...section.prerequisiteSectionIds] }
+      : {}),
     activities: section.nodes.map(backendNodeToActivity),
   };
 }
@@ -298,6 +305,14 @@ export function toBackendRulesBody(
   return { mode, prerequisiteNodeIds };
 }
 
+/** Unit rules -> backend `PATCH /sections/{sectionId}/rules` body. */
+export function toBackendSectionRulesBody(
+  mode: PrerequisiteMode,
+  prerequisiteSectionIds: string[],
+): BackendSectionRulesRequest {
+  return { mode, prerequisiteSectionIds };
+}
+
 /** Backend rules response -> front rules (keeps requested ids as fallback). */
 export function backendRulesToNodeRules(
   nodeId: string,
@@ -353,6 +368,7 @@ const KNOWN_BLOCK_REASONS: ReadonlySet<string> = new Set<NodeBlockReason>([
   'course_archived',
   'content_not_read',
   'prerequisite_pending',
+  'unit_prerequisite_pending',
   'no_lives',
   'node_unavailable',
 ]);

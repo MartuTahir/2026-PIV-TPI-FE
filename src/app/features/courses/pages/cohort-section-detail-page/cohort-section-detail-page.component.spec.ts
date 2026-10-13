@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { Observable, of } from 'rxjs';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
   DEFAULT_SECTION_SETTINGS_RESPONSE,
@@ -70,6 +71,7 @@ describe('CohortSectionDetailPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [CohortSectionDetailPageComponent],
       providers: [
+        provideSpanishI18n(),
         provideRouter([]),
         { provide: SectionsService, useValue: service },
         { provide: CohortContextFacade, useValue: new FacadeStub() },
@@ -113,7 +115,7 @@ describe('CohortSectionDetailPageComponent', () => {
     };
 
     component.goBack();
-    expect(navigated).toEqual(['/courses', 'cohort-1', 'sections']);
+    expect(navigated).toEqual(['/courses', 'cohort-1', 'general']);
   });
 
   it('navigates to roadmap when openInRoadmap is called', () => {

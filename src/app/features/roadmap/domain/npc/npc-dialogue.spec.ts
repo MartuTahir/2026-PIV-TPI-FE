@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+
+import { spanishI18n } from '../../../../core/i18n/i18n-testing';
 import {
   LIBRARIAN,
   NPC_CAST,
@@ -12,6 +14,8 @@ import {
   type NpcAnnex,
   type NpcChallengeContext,
 } from './npc-dialogue';
+
+const i18n = spanishI18n();
 
 const annex = (id: string, read = false): NpcAnnex => ({
   id,
@@ -54,10 +58,12 @@ describe('castFor', () => {
 
 describe('challengeTalk', () => {
   it('introduces the character and its challenge, then the unit, then the challenge itself', () => {
-    const [intro, unit, last] = challengeTalk(ctx());
-    expect(intro.text).toContain(NPC_CAST[0].name);
+    const [intro, unit, last] = challengeTalk(i18n, ctx());
+    expect(intro.text).toContain(i18n.t(NPC_CAST[0].name));
     expect(intro.text).toContain('desafío teórico «Variables»');
-    expect(challengeTalk(ctx({ challenge: 'practical' }))[0].text).toContain('desafío práctico');
+    expect(challengeTalk(i18n, ctx({ challenge: 'practical' }))[0].text).toContain(
+      'desafío práctico',
+    );
     expect(unit.text).toContain('«Introducción»');
     expect([intro, unit].every(l => l.options.map(o => o.id).join() === 'next')).toBe(true);
     expect(last.options.map(o => o.id)).toEqual(['go', 'bye']);
@@ -65,7 +71,7 @@ describe('challengeTalk', () => {
 
   it('tells what is left to complete the unit (singular and plural)', () => {
     const unit = (u: NpcChallengeContext['unit']): string =>
-      challengeTalk(ctx({ unit: u }))[1].text;
+      challengeTalk(i18n, ctx({ unit: u }))[1].text;
     expect(
       unit({ annexesRead: 1, annexesTotal: 4, challengesPassed: 0, challengesTotal: 2 }),
     ).toContain(
@@ -80,45 +86,51 @@ describe('challengeTalk', () => {
   });
 
   it('hands only the unread annexes of its own challenge, one option each', () => {
-    const last = challengeTalk(ctx({ annexes: [annex('a', true), annex('b'), annex('c')] })).at(
-      -1,
-    )!;
+    const last = challengeTalk(
+      i18n,
+      ctx({ annexes: [annex('a', true), annex('b'), annex('c')] }),
+    ).at(-1)!;
     expect(last.text).toContain('estos 2 anexos');
     expect(last.options.map(o => o.id)).toEqual(['annex:b', 'annex:c', 'bye']);
     expect(last.options[0].label).toBe('📄 Anexo b');
-    const one = challengeTalk(ctx({ annexes: [annex('a')] })).at(-1)!;
+    const one = challengeTalk(i18n, ctx({ annexes: [annex('a')] })).at(-1)!;
     expect(one.text).toContain('este anexo');
     expect(annexIdOf(one.options[0].id)).toBe('a');
     expect(annexIdOf('go')).toBeNull();
   });
 
   it('a practical keeper sends the student to its tower once the annexes are read', () => {
-    const last = challengeTalk(ctx({ challenge: 'practical', annexes: [annex('a', true)] })).at(
-      -1,
-    )!;
+    const last = challengeTalk(
+      i18n,
+      ctx({ challenge: 'practical', annexes: [annex('a', true)] }),
+    ).at(-1)!;
     expect(last.text).toContain('La torre «Variables» está abierta');
     expect(last.options.map(o => o.id)).toEqual(['bye']);
-    const passed = challengeTalk(ctx({ challenge: 'practical', passed: true })).at(-1)!;
+    const passed = challengeTalk(i18n, ctx({ challenge: 'practical', passed: true })).at(-1)!;
     expect(passed.text).toContain('Ya superaste la torre');
   });
 
   it('a theoretical keeper offers a retry once the challenge is passed', () => {
-    const last = challengeTalk(ctx({ passed: true })).at(-1)!;
+    const last = challengeTalk(i18n, ctx({ passed: true })).at(-1)!;
     expect(last.text).toContain('ya lo superaste');
     expect(last.options[0]).toEqual({ id: 'go', label: 'Intentarlo de nuevo 🔁' });
   });
 
   it('after an annex says where to see it again (the librarian) and what comes next', () => {
-    const line = afterReadingLine(ctx({ annexes: [annex('a', true), annex('b')] }), 'Anexo a');
+    const line = afterReadingLine(
+      i18n,
+      ctx({ annexes: [annex('a', true), annex('b')] }),
+      'Anexo a',
+    );
     expect(line.text).toContain('¡Listo! Guardé «Anexo a» en la Biblioteca');
-    expect(line.text).toContain(LIBRARIAN.name);
+    expect(line.text).toContain(i18n.t(LIBRARIAN.name));
     expect(line.options.map(o => o.id)).toEqual(['annex:b', 'bye']);
-    const done = afterReadingLine(ctx({ annexes: [annex('a', true)] }), 'Anexo a');
+    const done = afterReadingLine(i18n, ctx({ annexes: [annex('a', true)] }), 'Anexo a');
     expect(done.options.map(o => o.id)).toEqual(['go', 'bye']);
   });
 
   it('says goodbye with no choices before leaving for the challenge', () => {
-    const line = departureLine(ctx());
+    const line = departureLine(i18n, ctx());
     expect(line.text).toContain('«Variables»');
     expect(line.options).toEqual([]);
   });
@@ -127,18 +139,20 @@ describe('challengeTalk', () => {
 describe('librarianTalk', () => {
   it('has nothing to show before any annex is read, and says where annexes come from', () => {
     const empty = { sectionTitle: 'Introducción', read: [], held: [] };
-    const [intro, moon] = librarianTalk({ ...empty, fromChests: false });
-    expect(intro.text).toContain(LIBRARIAN.name);
+    const [intro, moon] = librarianTalk(i18n, { ...empty, fromChests: false });
+    expect(intro.text).toContain(i18n.t(LIBRARIAN.name));
     expect(intro.text).toContain('Biblioteca');
     expect(moon.text).toContain('Todavía no leíste ningún anexo');
     expect(moon.text).toContain('guardianes');
     expect(moon.options.map(o => o.id)).toEqual(['bye']);
     // Every other biome keeps its chests
-    expect(librarianTalk({ ...empty, fromChests: true })[1].text).toContain('Abrí los cofres');
+    expect(librarianTalk(i18n, { ...empty, fromChests: true })[1].text).toContain(
+      'Abrí los cofres',
+    );
   });
 
   it('offers the annexes read again, and hands the unread ones of no challenge', () => {
-    const last = librarianTalk({
+    const last = librarianTalk(i18n, {
       sectionTitle: 'S',
       read: [annex('a', true)],
       held: [annex('a', true), annex('h')],
@@ -153,6 +167,6 @@ describe('librarianTalk', () => {
 
 describe('towerHint', () => {
   it('names who holds the annexes of the tower', () => {
-    expect(towerHint(NPC_CAST[2])).toContain(`Primero hablá con ${NPC_CAST[2].name}`);
+    expect(towerHint(i18n, NPC_CAST[2])).toContain(`Primero hablá con ${i18n.t(NPC_CAST[2].name)}`);
   });
 });

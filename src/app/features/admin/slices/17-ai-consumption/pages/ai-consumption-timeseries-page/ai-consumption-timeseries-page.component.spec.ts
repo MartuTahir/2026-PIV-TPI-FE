@@ -1,0 +1,967 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import {
+  HttpTestingController,
+  TestRequest,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { caseConverterInterceptor } from '../../../../../../core/interceptors/case-converter.interceptor';
+
+import { AI_CONSUMPTION_API_BASE } from '../../data-access/ai-consumption.service';
+import { AiConsumptionTimeseriesPageComponent } from './ai-consumption-timeseries-page.component';
+
+/** Body exactly as llm-service sends it (snake_case), from its `timeseries-week.json` example. */
+const WEEK_BODY = {
+  granularity: 'week',
+  timezone: 'UTC',
+  domain: null,
+  period: { from: '2026-10-01', to: '2026-10-10' },
+  include_non_ai: false,
+  estimated: true,
+  points: [
+    {
+      period_start: '2026-09-28',
+      period_end: '2026-10-04',
+      cost_usd: '1.8000',
+      calls: 150,
+      tokens_in: 70000,
+      tokens_out: 24000,
+      is_partial: false,
+    },
+    {
+      period_start: '2026-10-05',
+      period_end: '2026-10-11',
+      cost_usd: '3.2000',
+      calls: 262,
+      tokens_in: 113200,
+      tokens_out: 37400,
+      is_partial: true,
+    },
+  ],
+};
+
+/** The same weeks inside a range that covers them whole. */
+const WHOLE_WEEKS_BODY = { ...WEEK_BODY, period: { from: '2026-09-28', to: '2026-10-11' } };
+
+/** URL of the timeseries endpoint of the base service. */
+const TIMESERIES_URL = `/api${AI_CONSUMPTION_API_BASE}/timeseries`;
+
+const ZERO_BODY = {
+  ...WEEK_BODY,
+  points: WEEK_BODY.points.map(point => ({
+    ...point,
+    cost_usd: '0.0000',
+    calls: 0,
+    tokens_in: 0,
+    tokens_out: 0,
+  })),
+};
+
+/** Twelve whole weeks, from 2026-07-20 to 2026-10-11: more than one page of eight. */
+const TWELVE_WEEKS_BODY = {
+  ...WEEK_BODY,
+  period: { from: '2026-07-20', to: '2026-10-11' },
+  points: Array.from({ length: 12 }, (_, index) => {
+    const start = new Date(Date.UTC(2026, 6, 20 + index * 7));
+    const end = new Date(Date.UTC(2026, 6, 26 + index * 7));
+    return {
+      ...WEEK_BODY.points[0],
+      period_start: start.toISOString().slice(0, 10),
+      period_end: end.toISOString().slice(0, 10),
+      cost_usd: `${index + 1}.0000`,
+      is_partial: false,
+    };
+  }),
+};
+
+/** A range that ends after today (2026-10-12): the last week has not come yet. */
+const FUTURE_WEEKS_BODY = {
+  ...WEEK_BODY,
+  period: { from: '2026-10-05', to: '2026-10-25' },
+  points: [
+    { ...WEEK_BODY.points[1], period_start: '2026-10-12', period_end: '2026-10-18' },
+    {
+      ...WEEK_BODY.points[0],
+      period_start: '2026-10-19',
+      period_end: '2026-10-25',
+      cost_usd: '0.0000',
+      calls: 0,
+      tokens_in: 0,
+      tokens_out: 0,
+    },
+  ],
+};
+
+/** Previous range, asked by months: only its total cost is read. */
+const PREVIOUS_BODY = {
+  ...WEEK_BODY,
+  granularity: 'month',
+  points: [{ ...WEEK_BODY.points[0], cost_usd: '4.0000', is_partial: false }],
+};
+
+describe('AiConsumptionTimeseriesPageComponent', () => {
+  let fixture: ComponentFixture<AiConsumptionTimeseriesPageComponent> | undefined;
+  let http: HttpTestingController;
+  let router: Router;
+
+  const page = (): AiConsumptionTimeseriesPageComponent => fixture!.componentInstance;
+  const host = (): HTMLElement => fixture!.nativeElement as HTMLElement;
+  const text = (): string => host().textContent ?? '';
+
+  /** Requests of the shown range; the one of the previous range ends before it starts. */
+  function pending(): TestRequest[] {
+    const to = page().to();
+    return http.match(req => req.url === TIMESERIES_URL && req.params.get('to') === to);
+  }
+
+  function previousPending(): TestRequest[] {
+    const to = page().to();
+    return http.match(req => req.url === TIMESERIES_URL && req.params.get('to') !== to);
+  }
+
+  function lastRequest(): TestRequest {
+    const requests = pending();
+    expect(requests.length).toBeGreaterThan(0);
+    return requests[requests.length - 1];
+  }
+
+  /** Runs the effects and renders. Never awaits stability: a pending request keeps the app unstable. */
+  async function settle(): Promise<void> {
+    TestBed.tick();
+    await new Promise(resolve => setTimeout(resolve));
+    fixture!.detectChanges();
+  }
+
+  /**
+   * Lets the answered request reach the view. The comparison request is answered first: a pending
+   * request keeps the app unstable.
+   */
+  async function afterResponse(previous: object = PREVIOUS_BODY): Promise<void> {
+    // The comparison is asked only once the current series has arrived.
+    await settle();
+    previousPending().forEach(request => request.flush(previous));
+    await fixture!.whenStable();
+    fixture!.detectChanges();
+  }
+
+  async function respond(body: object, previous: object = PREVIOUS_BODY): Promise<void> {
+    await settle();
+    lastRequest().flush(body);
+    await afterResponse(previous);
+  }
+
+  async function fail(status: number, body: object): Promise<void> {
+    await settle();
+    lastRequest().flush(body, { status, statusText: 'Error' });
+    await afterResponse();
+  }
+
+  /**
+   * Opens the screen on a URL. The screen of a previous `create` is destroyed first and its
+   * cancelled requests dropped, so only one component is alive and `http.verify()` sees only the
+   * requests of this one.
+   */
+  async function create(url = '/'): Promise<void> {
+    fixture?.destroy();
+    http.match(() => true);
+    await router.navigateByUrl(url);
+    fixture = TestBed.createComponent(AiConsumptionTimeseriesPageComponent);
+    fixture.detectChanges();
+  }
+
+  // --- The filters, used through the template of app-timeseries-filters, as the admin does. ---
+
+  const filters = (): HTMLElement => host().querySelector('app-timeseries-filters')!;
+
+  function pickGranularity(label: string): void {
+    const option = Array.from(
+      filters().querySelectorAll<HTMLButtonElement>('generic-segmented button'),
+    ).find(button => button.textContent?.trim() === label);
+    expect(option).toBeDefined();
+    option!.click();
+  }
+
+  function pickDomain(value: string): void {
+    const select = filters().querySelector<HTMLSelectElement>('select')!;
+    select.value = value;
+    select.dispatchEvent(new Event('change'));
+  }
+
+  /** Types a date in "Desde" (0) or "Hasta" (1). */
+  function typeDate(field: 0 | 1, value: string): void {
+    const input = filters().querySelectorAll<HTMLInputElement>('input[type="date"]')[field];
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+  }
+
+  function toggleNonAi(): void {
+    filters().querySelector<HTMLInputElement>('generic-checkbox input[type="checkbox"]')!.click();
+  }
+
+  const summaryText = (): string =>
+    host().querySelector('app-timeseries-summary')?.textContent ?? '';
+
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-12T15:00:00Z'));
+    TestBed.configureTestingModule({
+      imports: [AiConsumptionTimeseriesPageComponent],
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        provideSpanishI18n(),
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    router = TestBed.inject(Router);
+    fixture = undefined;
+    await create();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('opens with weeks of the last three months, for every domain', async () => {
+    await settle();
+    const params = lastRequest().request.params;
+
+    expect(params.get('granularity')).toBe('week');
+    expect(params.get('from')).toBe('2026-08-01');
+    expect(params.get('to')).toBe('2026-10-12');
+    expect(params.get('include_non_ai')).toBe('false');
+    expect(params.has('domain')).toBe(false);
+  });
+
+  it('asks the previous range only after the current one has arrived, not alongside it', async () => {
+    await settle();
+    expect(previousPending()).toHaveLength(0);
+
+    lastRequest().flush(WEEK_BODY);
+    await settle();
+    const [previous] = previousPending();
+
+    expect(previous.request.params.get('from')).toBe('2026-05-20');
+    expect(previous.request.params.get('to')).toBe('2026-07-31');
+    expect(previous.request.params.get('granularity')).toBe('month');
+  });
+
+  it('shows a loading status while the first request is pending', async () => {
+    await settle();
+
+    const status = host().querySelector('generic-spinner [role="status"]');
+    expect(status?.getAttribute('aria-label')).toBe('Cargando el consumo de IA…');
+    expect(host().querySelector('.results')?.getAttribute('aria-busy')).toBe('true');
+  });
+
+  it('leads with the totals of the range and the change against the previous one', async () => {
+    await respond(WEEK_BODY);
+
+    const summary = summaryText();
+    expect(summary).toContain('Costo total');
+    expect(summary).toContain('US$ 5,00');
+    expect(summary).toContain('+25 % frente a 20/05/2026–31/07/2026');
+    expect(summary).toContain('412');
+    expect(summary).toContain('US$ 0,0121');
+  });
+
+  it('says when the previous range had no cost to compare against', async () => {
+    await respond(WEEK_BODY, ZERO_BODY);
+
+    expect(text()).toContain('Sin consumo en 20/05/2026–31/07/2026 para comparar');
+  });
+
+  describe('comparison with the previous range', () => {
+    const retryComparisonButton = (): HTMLButtonElement | undefined =>
+      Array.from(host().querySelectorAll<HTMLButtonElement>('.retry-comparison button')).find(
+        button => button.textContent?.includes('Reintentar la comparación'),
+      );
+
+    /** Answers the series, then fails the request of the previous range. */
+    async function failComparison(): Promise<void> {
+      await settle();
+      lastRequest().flush(WEEK_BODY);
+      await settle();
+      previousPending().forEach(request =>
+        request.flush(
+          { status: 503, error: 'dependency_unavailable' },
+          { status: 503, statusText: 'Error' },
+        ),
+      );
+      await fixture!.whenStable();
+      fixture!.detectChanges();
+    }
+
+    it('says the comparison failed instead of "Sin comparación", and offers to retry it', async () => {
+      await failComparison();
+
+      expect(summaryText()).toContain('No se pudo cargar el período anterior para comparar.');
+      expect(summaryText()).not.toContain('Sin comparación');
+      expect(summaryText()).toContain('US$ 5,00');
+      expect(retryComparisonButton()).toBeDefined();
+    });
+
+    it('asks only the previous range again when the admin retries the comparison', async () => {
+      await failComparison();
+
+      retryComparisonButton()!.click();
+      await settle();
+      expect(pending()).toHaveLength(0);
+      const [previous] = previousPending();
+      previous.flush(PREVIOUS_BODY);
+      await fixture!.whenStable();
+      fixture!.detectChanges();
+
+      expect(summaryText()).toContain('+25 % frente a 20/05/2026–31/07/2026');
+      expect(retryComparisonButton()).toBeUndefined();
+    });
+
+    it('keeps the last comparison while new filters load, instead of "Sin comparación"', async () => {
+      await respond(WEEK_BODY);
+
+      pickDomain('tutor');
+      await settle();
+
+      expect(host().querySelector('.data.is-stale')).not.toBeNull();
+      expect(summaryText()).toContain('+25 % frente a 20/05/2026–31/07/2026');
+      expect(summaryText()).not.toContain('Sin comparación');
+      // Still one request at a time: the comparison of the new filters waits for their series.
+      expect(previousPending()).toHaveLength(0);
+    });
+
+    it('says it is comparing while the comparison of the new filters loads', async () => {
+      await respond(WEEK_BODY);
+
+      pickDomain('tutor');
+      await settle();
+      lastRequest().flush({ ...WEEK_BODY, domain: 'tutor' });
+      await settle();
+
+      const [previous] = previousPending();
+      expect(previous.request.params.get('domain')).toBe('tutor');
+      expect(summaryText()).toContain('Comparando con el período anterior…');
+
+      previous.flush({ ...PREVIOUS_BODY, domain: 'tutor' });
+      await fixture!.whenStable();
+      fixture!.detectChanges();
+      expect(summaryText()).toContain('+25 % frente a');
+    });
+
+    it('does not ask the previous range again when only the granularity changes', async () => {
+      await respond(WEEK_BODY);
+
+      pickGranularity('Mes');
+      await settle();
+      expect(summaryText()).toContain('+25 % frente a');
+      lastRequest().flush({ ...WEEK_BODY, granularity: 'month' });
+      await settle();
+
+      expect(previousPending()).toHaveLength(0);
+      expect(summaryText()).toContain('+25 % frente a 20/05/2026–31/07/2026');
+      http.verify();
+    });
+  });
+
+  /** Opens the detail of the period in row index of the chart and returns its text. */
+  function openDetail(index: number): string {
+    const row = host().querySelectorAll('app-timeseries-chart .bar-row')[index];
+    row.querySelector<HTMLButtonElement>('.bar-toggle button')?.click();
+    fixture!.detectChanges();
+    return host().querySelectorAll('app-timeseries-chart .bar-row')[index].textContent ?? '';
+  }
+
+  it('shows no second table: the periods are listed once, in the chart', async () => {
+    await respond(WHOLE_WEEKS_BODY);
+
+    expect(host().querySelector('table')).toBeNull();
+    expect(text()).not.toContain('Detalle por período');
+    expect(host().querySelector('.bar-detail')).toBeNull();
+  });
+
+  it('opens the exact figures of one period under its row, with UTC dates', async () => {
+    await respond(WHOLE_WEEKS_BODY);
+
+    const first = openDetail(0);
+    expect(first).toContain('28/09/2026');
+    expect(first).toContain('04/10/2026');
+    expect(first).toContain('US$ 1,8000');
+    expect(first).toContain('150');
+    expect(first).toContain('70.000');
+    expect(first).toContain('Cerrado');
+    expect(host().querySelectorAll('.bar-detail')).toHaveLength(1);
+
+    expect(openDetail(1)).toContain('Parcial');
+  });
+
+  it('marks incomplete periods in the chart labels, not only with color', async () => {
+    await respond(WEEK_BODY);
+
+    const rows = Array.from(host().querySelectorAll('app-timeseries-chart .bar-row')).map(row => [
+      row.querySelector('.bar-label')?.textContent?.trim(),
+      row.querySelector('.bar-amount')?.textContent?.trim(),
+    ]);
+    expect(rows).toEqual([
+      ['28/09 (recortado)', 'US$ 1,80'],
+      ['05/10 (parcial)', 'US$ 3,20'],
+    ]);
+  });
+
+  it('marks a closed period the range cuts as clipped and says what that means', async () => {
+    await respond(WEEK_BODY);
+
+    expect(openDetail(0)).toContain('Recortado');
+    expect(text()).toContain('solo suma los días de adentro');
+  });
+
+  it('marks a period after today as upcoming, not as a closed period in zero', async () => {
+    await respond(FUTURE_WEEKS_BODY);
+
+    const labels = Array.from(host().querySelectorAll('app-timeseries-chart .bar-label')).map(
+      label => label.textContent?.trim(),
+    );
+    expect(labels).toEqual(['12/10 (parcial)', '19/10 (por venir)']);
+    const upcoming = openDetail(1);
+    expect(upcoming).toContain('Por venir');
+    expect(upcoming).not.toContain('Cerrado');
+  });
+
+  describe('edges of an incomplete period', () => {
+    const labels = (): (string | undefined)[] =>
+      Array.from(host().querySelectorAll('app-timeseries-chart .bar-label')).map(label =>
+        label.textContent?.trim(),
+      );
+    const closedWeek = WEEK_BODY.points[0];
+
+    it('takes a closed period that starts today as current, not as upcoming', async () => {
+      await respond({
+        ...WEEK_BODY,
+        granularity: 'day',
+        period: { from: '2026-10-12', to: '2026-10-12' },
+        points: [{ ...closedWeek, period_start: '2026-10-12', period_end: '2026-10-12' }],
+      });
+
+      expect(labels()).toEqual(['12/10']);
+    });
+
+    it('marks as clipped a period that only ends after the range', async () => {
+      await respond({
+        ...WEEK_BODY,
+        period: { from: '2026-09-28', to: '2026-10-01' },
+        points: [closedWeek],
+      });
+
+      expect(labels()).toEqual(['28/09 (recortado)']);
+    });
+
+    it('marks as clipped a period that only starts before the range', async () => {
+      await respond({
+        ...WEEK_BODY,
+        period: { from: '2026-09-30', to: '2026-10-04' },
+        points: [closedWeek],
+      });
+
+      expect(labels()).toEqual(['28/09 (recortado)']);
+    });
+
+    it('leaves unmarked a period that matches the range exactly', async () => {
+      await respond({
+        ...WEEK_BODY,
+        period: { from: '2026-09-28', to: '2026-10-04' },
+        points: [closedWeek],
+      });
+
+      expect(labels()).toEqual(['28/09']);
+    });
+  });
+
+  it('tells that amounts are estimated and how, the UTC dates and the domain shown', async () => {
+    await respond(WEEK_BODY);
+
+    expect(text()).toContain('Importes estimados');
+    expect(text()).toContain('tabla de precios');
+    expect(text()).toContain('Fecha en UTC.');
+    expect(text()).toContain('Dominio: Todos los dominios');
+  });
+
+  it('keeps the last answer on screen, marked as stale, while new filters load', async () => {
+    await respond(WEEK_BODY);
+
+    pickGranularity('Mes');
+    await settle();
+
+    expect(host().querySelector('.data.is-stale')).not.toBeNull();
+    expect(host().querySelector('app-timeseries-chart')).not.toBeNull();
+    const status = host().querySelector('.refreshing [role="status"]');
+    expect(status?.getAttribute('aria-label')).toBe('Actualizando con los filtros nuevos…');
+  });
+
+  it('clears the old answer when the range turns invalid while it is on screen', async () => {
+    await respond(WEEK_BODY);
+
+    typeDate(0, '2026-10-20');
+    await settle();
+
+    expect(pending()).toHaveLength(0);
+    expect(host().querySelector('app-timeseries-chart')).toBeNull();
+    expect(host().querySelector('app-timeseries-summary')).toBeNull();
+    expect(host().querySelector('.data.is-stale')).toBeNull();
+    expect(text()).toContain('Corregí el rango de fechas para ver la evolución.');
+    expect(text()).toContain('«Hasta» no puede ser anterior a «Desde».');
+    expect(host().querySelector('.results')?.getAttribute('aria-busy')).toBe('false');
+  });
+
+  /** Text of the live region read by a screen reader. */
+  const announcement = (): string =>
+    host().querySelector('[aria-live="polite"]')?.textContent?.trim() ?? '';
+
+  describe('screen reader announcements', () => {
+    it('has its live region on the page before the first answer, so the answer is spoken', async () => {
+      await create();
+
+      expect(host().querySelector('[aria-live="polite"]')).not.toBeNull();
+      expect(announcement()).toBe('');
+    });
+
+    it('says what the answer brings once it arrives: grouping, periods and total', async () => {
+      await respond(TWELVE_WEEKS_BODY);
+
+      expect(announcement()).toBe(
+        'Resultados cargados. Costo por semana. Períodos: 12. Total: US$ 78,00.',
+      );
+    });
+
+    it('keeps quiet while new filters load and speaks again when their answer arrives', async () => {
+      await respond(TWELVE_WEEKS_BODY);
+
+      pickGranularity('Mes');
+      await settle();
+      expect(announcement()).toContain('Costo por semana');
+
+      lastRequest().flush({ ...TWELVE_WEEKS_BODY, granularity: 'month' });
+      await afterResponse();
+      expect(announcement()).toContain('Costo por mes');
+      // Only the first answer says "cargados"; the next ones say they updated.
+      expect(announcement()).toMatch(/^Resultados actualizados./);
+    });
+
+    it('says there is no consumption when every period is zero, with the empty state on screen', async () => {
+      await respond(ZERO_BODY);
+
+      expect(announcement()).toBe('Resultados cargados. No hay consumo en el rango.');
+    });
+  });
+
+  describe('pagination', () => {
+    const chartLabels = (): string[] =>
+      Array.from(host().querySelectorAll('app-timeseries-chart .bar-label')).map(
+        label => label.textContent?.trim() ?? '',
+      );
+
+    /** Clicks "Página siguiente" in the pager under the chart. */
+    function nextPage(): void {
+      host()
+        .querySelector<HTMLButtonElement>('.pagination button[aria-label="Página siguiente"]')!
+        .click();
+      fixture!.detectChanges();
+      // The focus moves after the next render, as in the browser.
+      TestBed.tick();
+    }
+
+    it('shows at most 8 periods, with one pager under them', async () => {
+      await respond(TWELVE_WEEKS_BODY);
+
+      expect(chartLabels()).toHaveLength(8);
+      expect(page().pageBars()).toHaveLength(8);
+      expect(chartLabels()[0]).toBe('20/07');
+      const pagers = host().querySelectorAll('.pagination generic-pagination');
+      expect(pagers).toHaveLength(1);
+      expect(pagers[0].textContent).toContain('Mostrando');
+      expect(pagers[0].textContent).toContain('12');
+      expect(pagers[0].textContent).toContain('períodos');
+    });
+
+    it('moves to the next page from the pager and focuses the chart heading, which says the range', async () => {
+      await respond(TWELVE_WEEKS_BODY);
+      const before = announcement();
+      // What a screen reader reads is the text the heading has when it takes the focus.
+      const heading = host().querySelector<HTMLElement>('#h-chart [role="heading"]')!;
+      let readOnFocus = '';
+      heading.addEventListener('focus', () => (readOnFocus = heading.textContent ?? ''));
+
+      nextPage();
+
+      expect(chartLabels()).toEqual(['14/09', '21/09', '28/09', '05/10']);
+      expect(document.activeElement).toBe(heading);
+      expect(readOnFocus).toContain('Períodos 9 a 12 de 12');
+      expect(readOnFocus).not.toContain('Períodos 1 a 8');
+      // Only the heading tells the change: the live region does not say it a second time.
+      expect(announcement()).toBe(before);
+    });
+
+    it('keeps the length of a drawn bar from page to page, measured against the whole range', async () => {
+      await respond(TWELVE_WEEKS_BODY);
+      const bars = (): HTMLElement[] =>
+        Array.from(
+          host().querySelectorAll<HTMLElement>('app-timeseries-chart [role="progressbar"]'),
+        );
+      /** Drawn length of each bar, in percent of the track. */
+      const widths = (): number[] =>
+        bars().map(bar => parseFloat(bar.querySelector<HTMLElement>('span')?.style.width ?? ''));
+
+      // First page: US$ 1 to 8 against the most expensive week of the range (US$ 12).
+      expect(bars()[0].getAttribute('aria-valuemax')).toBe('12');
+      expect(widths()[5]).toBeCloseTo(50);
+
+      nextPage();
+
+      // Second page: US$ 9 to 12, still against US$ 12 and not against the longest bar shown.
+      expect(bars().map(bar => bar.getAttribute('aria-valuemax'))).toEqual([
+        '12',
+        '12',
+        '12',
+        '12',
+      ]);
+      [75, (10 / 12) * 100, (11 / 12) * 100, 100].forEach((expected, index) =>
+        expect(widths()[index]).toBeCloseTo(expected),
+      );
+    });
+
+    it('goes back to the first page when a filter changes', async () => {
+      await respond(TWELVE_WEEKS_BODY);
+      nextPage();
+
+      pickDomain('tutor');
+      await settle();
+      lastRequest().flush({ ...TWELVE_WEEKS_BODY, domain: 'tutor' });
+      await afterResponse();
+
+      expect(page().page()).toBe(0);
+      expect(chartLabels()[0]).toBe('20/07');
+    });
+
+    it('keeps the page and its open detail while new filters load, until their answer arrives', async () => {
+      await respond(TWELVE_WEEKS_BODY);
+      nextPage();
+      openDetail(0);
+
+      pickDomain('tutor');
+      await settle();
+      expect(page().page()).toBe(1);
+      expect(chartLabels()[0]).toBe('14/09');
+      expect(host().querySelector('app-timeseries-chart .bar-detail')).not.toBeNull();
+
+      lastRequest().flush({ ...TWELVE_WEEKS_BODY, domain: 'tutor' });
+      await afterResponse();
+      expect(page().page()).toBe(0);
+      expect(chartLabels()[0]).toBe('20/07');
+    });
+
+    it('closes an open detail when the admin leaves its page, and does not reopen it on return', async () => {
+      await respond(TWELVE_WEEKS_BODY);
+      openDetail(0);
+      expect(host().querySelector('app-timeseries-chart .bar-detail')).not.toBeNull();
+
+      nextPage();
+      host()
+        .querySelector<HTMLButtonElement>('.pagination button[aria-label="Página anterior"]')!
+        .click();
+      fixture!.detectChanges();
+
+      expect(chartLabels()[0]).toBe('20/07');
+      expect(host().querySelector('app-timeseries-chart .bar-detail')).toBeNull();
+    });
+
+    it('shows no pager when every period fits in one page', async () => {
+      await respond(WEEK_BODY);
+
+      expect(host().querySelector('generic-pagination')).toBeNull();
+    });
+  });
+
+  it('sends the chosen domain and leaves it out again for every domain', async () => {
+    await respond(WEEK_BODY);
+
+    pickDomain('tutor');
+    await settle();
+    const tutor = lastRequest();
+    expect(tutor.request.params.get('domain')).toBe('tutor');
+    tutor.flush({ ...WEEK_BODY, domain: 'tutor' });
+    await afterResponse();
+    expect(text()).toContain('Dominio: Tutor');
+
+    pickDomain('');
+    await settle();
+    expect(lastRequest().request.params.has('domain')).toBe(false);
+  });
+
+  it('always sends the granularity the admin picks', async () => {
+    await respond(WEEK_BODY);
+
+    pickGranularity('Mes');
+    await settle();
+
+    expect(lastRequest().request.params.get('granularity')).toBe('month');
+  });
+
+  it('counts the courses without AI when the admin checks it', async () => {
+    await respond(WEEK_BODY);
+
+    toggleNonAi();
+    await settle();
+
+    expect(page().includeNonAi()).toBe(true);
+    expect(lastRequest().request.params.get('include_non_ai')).toBe('true');
+    expect(router.url).toContain('include_non_ai=true');
+  });
+
+  it('sends the dates the admin types', async () => {
+    await respond(WEEK_BODY);
+
+    typeDate(0, '2026-01-01');
+    typeDate(1, '2026-03-31');
+    await settle();
+
+    const params = lastRequest().request.params;
+    expect(params.get('from')).toBe('2026-01-01');
+    expect(params.get('to')).toBe('2026-03-31');
+  });
+
+  describe('filters in the URL', () => {
+    it('replaces the URL entry, so Back leaves the screen instead of undoing a filter', async () => {
+      await respond(WEEK_BODY);
+      const navigate = vi.spyOn(router, 'navigate');
+
+      pickGranularity('Mes');
+      await settle();
+
+      expect(navigate).toHaveBeenCalledWith([], expect.objectContaining({ replaceUrl: true }));
+    });
+
+    it('keeps the parameters of the URL that are not filters', async () => {
+      await create('/?utm=keep');
+      await respond(WEEK_BODY);
+
+      pickGranularity('Mes');
+      await settle();
+
+      expect(router.url).toContain('granularity=month');
+      expect(router.url).toContain('utm=keep');
+    });
+
+    it('keeps the filters in the URL, so the view survives a reload', async () => {
+      await respond(WEEK_BODY);
+
+      pickGranularity('Día');
+      pickDomain('tutor');
+      await settle();
+
+      const url = router.url;
+      expect(url).toContain('granularity=day');
+      expect(url).toContain('domain=tutor');
+      expect(url).toContain('from=2026-08-01');
+      expect(url).toContain('to=2026-10-12');
+    });
+
+    it('opens with the filters of the URL', async () => {
+      await create(
+        '/?granularity=month&domain=rag&from=2026-01-01&to=2026-06-30&include_non_ai=true',
+      );
+      await settle();
+
+      const request = lastRequest();
+      const params = request.request.params;
+      expect(params.get('granularity')).toBe('month');
+      expect(params.get('domain')).toBe('rag');
+      expect(params.get('from')).toBe('2026-01-01');
+      expect(params.get('to')).toBe('2026-06-30');
+      expect(params.get('include_non_ai')).toBe('true');
+
+      request.flush({ ...WEEK_BODY, granularity: 'month', domain: 'rag' });
+      await afterResponse();
+      http.verify();
+    });
+
+    it('opens with the default range when the dates in the URL are empty', async () => {
+      await create('/?from=&to=');
+      await settle();
+
+      const params = lastRequest().request.params;
+      expect(params.get('from')).toBe('2026-08-01');
+      expect(params.get('to')).toBe('2026-10-12');
+    });
+
+    it('ignores a granularity or domain in the URL that does not exist', async () => {
+      await create('/?granularity=year&domain=nope');
+      await settle();
+
+      const request = lastRequest();
+      expect(request.request.params.get('granularity')).toBe('week');
+      expect(request.request.params.has('domain')).toBe(false);
+
+      request.flush(WEEK_BODY);
+      await afterResponse();
+      http.verify();
+    });
+
+    it('follows the URL when it changes under the screen (Back/Forward, a shared link)', async () => {
+      await respond(WEEK_BODY);
+
+      await router.navigateByUrl('/?granularity=month&domain=rag&from=2026-01-01&to=2026-06-30');
+      await settle();
+
+      expect(page().granularity()).toBe('month');
+      expect(page().domain()).toBe('rag');
+      expect(page().from()).toBe('2026-01-01');
+      const params = lastRequest().request.params;
+      expect(params.get('granularity')).toBe('month');
+      expect(params.get('domain')).toBe('rag');
+      expect(params.get('to')).toBe('2026-06-30');
+    });
+
+    it('goes back to the default view on a clean link of the menu', async () => {
+      await create('/?granularity=month&domain=rag&from=2026-01-01&to=2026-06-30');
+      await respond({ ...WEEK_BODY, granularity: 'month', domain: 'rag' });
+
+      await router.navigateByUrl('/');
+      await settle();
+
+      expect(page().granularity()).toBe('week');
+      expect(page().domain()).toBe('');
+      expect(page().from()).toBe('2026-08-01');
+      expect(page().to()).toBe('2026-10-12');
+      const params = lastRequest().request.params;
+      expect(params.get('granularity')).toBe('week');
+      expect(params.has('domain')).toBe(false);
+    });
+
+    it('writes only a valid range in the URL and keeps the date being typed', async () => {
+      await respond(WEEK_BODY);
+
+      typeDate(1, '0002-10-12');
+      await settle();
+
+      expect(router.url).toContain('to=2026-10-12');
+      expect(page().to()).toBe('0002-10-12');
+      expect(page().toError()).toBe('Las fechas tienen que estar entre los años 2000 y 2100.');
+    });
+  });
+
+  it('does not ask for a range longer than 12 months and says why on "Hasta"', async () => {
+    await respond(WEEK_BODY);
+
+    typeDate(0, '2025-10-12');
+    typeDate(1, '2026-10-12');
+    await settle();
+
+    expect(pending()).toHaveLength(0);
+    expect(page().toError()).toBe('El rango no puede superar los 12 meses.');
+    expect(page().fromError()).toBe('');
+    expect(text()).toContain('El rango no puede superar los 12 meses.');
+  });
+
+  it('asks for a range of exactly 12 months', async () => {
+    await respond(WEEK_BODY);
+
+    typeDate(0, '2025-10-12');
+    typeDate(1, '2026-10-11');
+    await settle();
+
+    const params = lastRequest().request.params;
+    expect(params.get('from')).toBe('2025-10-12');
+    expect(params.get('to')).toBe('2026-10-11');
+  });
+
+  it('keeps naming the domain of the answer on screen while another domain loads', async () => {
+    await respond(WEEK_BODY);
+
+    pickDomain('tutor');
+    await settle();
+    expect(host().querySelector('.scope-item')?.textContent).toContain(
+      'Dominio: Todos los dominios',
+    );
+
+    lastRequest().flush({ ...WEEK_BODY, domain: 'tutor' });
+    await afterResponse();
+    expect(host().querySelector('.scope-item')?.textContent).toContain('Dominio: Tutor');
+  });
+
+  it('reads today again with every answer, so a screen left open past midnight catches up', async () => {
+    const tomorrow = {
+      ...WEEK_BODY.points[0],
+      period_start: '2026-10-13',
+      period_end: '2026-10-13',
+    };
+    const body = {
+      ...WEEK_BODY,
+      granularity: 'day',
+      period: { from: '2026-10-13', to: '2026-10-13' },
+      points: [tomorrow],
+    };
+    const labels = (): (string | undefined)[] =>
+      Array.from(host().querySelectorAll('app-timeseries-chart .bar-label')).map(label =>
+        label.textContent?.trim(),
+      );
+    await respond(body);
+    expect(labels()).toEqual(['13/10 (por venir)']);
+
+    vi.setSystemTime(new Date('2026-10-13T15:00:00Z'));
+    pickDomain('tutor');
+    await settle();
+    lastRequest().flush({ ...body, domain: 'tutor' });
+    await afterResponse();
+
+    expect(labels()).toEqual(['13/10']);
+  });
+
+  it('shows the range problem on the date that has to change, not on the other one', async () => {
+    await respond(WEEK_BODY);
+
+    typeDate(0, '2025-10-12');
+    typeDate(1, '2026-10-12');
+    await settle();
+
+    const [from, to] = Array.from(filters().querySelectorAll('generic-input'));
+    expect(to.textContent).toContain('El rango no puede superar los 12 meses.');
+    expect(from.textContent).not.toContain('El rango no puede superar los 12 meses.');
+  });
+
+  it('says there is no consumption when every period is zero', async () => {
+    await respond(ZERO_BODY);
+
+    expect(text()).toContain('No hay consumo en el rango');
+    expect(host().querySelector('app-timeseries-chart')).toBeNull();
+    expect(host().querySelector('app-timeseries-summary')).toBeNull();
+  });
+
+  const retryButton = (): HTMLButtonElement | undefined =>
+    Array.from(host().querySelectorAll('button')).find(button =>
+      button.textContent?.includes('Reintentar'),
+    );
+
+  it('shows the 422 of the server, naming the filter it refused', async () => {
+    await fail(422, { status: 422, error: 'invalid_parameter', parameter: 'to' });
+
+    expect(text()).toContain('Revisá el filtro «to»: no es válido.');
+    expect(host().querySelector('app-timeseries-chart')).toBeNull();
+  });
+
+  it('holds the retry of a 503 for the time the service asked', async () => {
+    await fail(503, { status: 503, error: 'dependency_unavailable', retry_after: 30 });
+
+    expect(text()).toContain('Podés reintentar en 30 segundos.');
+    expect(retryButton()?.disabled).toBe(true);
+  });
+
+  it('asks again when the admin retries a 503', async () => {
+    await fail(503, { status: 503, error: 'dependency_unavailable' });
+
+    retryButton()?.click();
+    await settle();
+    expect(pending()).toHaveLength(1);
+  });
+});

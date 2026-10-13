@@ -42,6 +42,19 @@ describe('ConfidenceLabelComponent', () => {
     expect(text()).toContain('cruce de fuentes, no una verdad');
   });
 
+  it('rides the explanation inline only in the compact mode', () => {
+    fixture.componentRef.setInput('label', 'ATTESTED');
+    fixture.detectChanges();
+    const container = (fixture.nativeElement as HTMLElement).querySelector('.confidence');
+
+    expect(container?.classList.contains('confidence--inline')).toBe(false);
+
+    fixture.componentRef.setInput('compact', true);
+    fixture.detectChanges();
+
+    expect(container?.classList.contains('confidence--inline')).toBe(true);
+  });
+
   it('prefers the backend explanation when it is present (CON-500)', () => {
     fixture.componentRef.setInput('label', 'CORROBORATED');
     fixture.componentRef.setInput(

@@ -8,6 +8,7 @@ import {
 } from '@angular/router';
 import { firstValueFrom, isObservable, Observable, of, throwError } from 'rxjs';
 
+import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { CohortContextFacade } from './cohort-context.facade';
 import { CourseCohortDetail } from './cohort-detail.models';
 import { ACCESS_DENIED_PATH } from './cohort-membership.guard';
@@ -58,6 +59,7 @@ describe('cohortProfessorGuard', () => {
 
     TestBed.configureTestingModule({
       providers: [
+        provideSpanishI18n(),
         CohortContextFacade,
         { provide: CohortMembershipService, useValue: membershipService },
         { provide: CoursesService, useValue: new CoursesServiceStub() },

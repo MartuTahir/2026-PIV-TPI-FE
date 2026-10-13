@@ -3,84 +3,66 @@
     <div>
       <generic-title [level]="1">{{ 'teacherCatalog.title' | t }}</generic-title>
     </div>
-    <generic-button variant="primary" (click)="openCreatePage()">
-      {{ 'teacherCatalog.create' | t }}
-    </generic-button>
+    <div class="page-actions">
+      <generic-button variant="ghost" (click)="openTheoreticalPage()">
+        {{ 'teacherCatalog.theoretical' | t }}
+      </generic-button>
+      <generic-button variant="ghost" (click)="openMarketplacePage()">
+        {{ 'teacherCatalog.marketplace' | t }}
+      </generic-button>
+      <generic-button variant="primary" (click)="openCreatePage()">
+        {{ 'teacherCatalog.create' | t }}
+      </generic-button>
+    </div>
   </header>
 
-  <div class="catalog-topbar">
-    <generic-tabs
-      [tabs]="tabs()"
-      [activeId]="activeFilters().status"
-      (activeIdChange)="setStatus($event)"
-    />
-  </div>
-
-  <div class="filter-bar">
+  <div class="filter-bar" role="search">
     <generic-search-field
+      class="filter-search"
       [label]="'teacherCatalog.search' | t"
       [placeholder]="'teacherCatalog.search' | t"
       [clearLabel]="'teacherCatalog.clear' | t"
       [value]="activeFilters().search"
       (valueChange)="updateFilters({ search: $event })"
     />
-    <button
-      genericButton
-      variant="ghost"
-      type="button"
-      class="filter-toggle"
-      aria-controls="catalog-filters"
-      [attr.aria-expanded]="filtersOpen()"
-      (click)="toggleFilters()"
-    >
-      <generic-icon name="sliders" [size]="16" />
-      {{ 'teacherCatalog.filters' | t }}
-      @if (activeFilterCount() > 0) {
-        <generic-badge tone="primary" size="sm">{{ activeFilterCount() }}</generic-badge>
-      }
-    </button>
-  </div>
-
-  <div class="filter-panel" id="catalog-filters" [hidden]="!filtersOpen()">
+    <generic-segmented
+      [label]="'teacherCatalog.columns.status' | t"
+      [options]="statusOptions()"
+      [value]="activeFilters().status"
+      (valueChange)="setStatus($event)"
+    />
     <generic-select
+      class="filter-select"
       [label]="'teacherCatalog.type' | t"
       [options]="typeOptions()"
       [value]="activeFilters().type"
       (valueChange)="setType($event)"
     />
     <generic-select
+      class="filter-select"
       [label]="'teacherCatalog.material' | t"
       [options]="materialOptions()"
       [value]="material()"
       (valueChange)="setMaterial($event)"
     />
     <generic-select
+      class="filter-select"
       [label]="'teacherCatalog.difficulty' | t"
       [options]="difficultyOptions()"
       [value]="activeFilters().difficulty"
       (valueChange)="setDifficulty($event)"
     />
-    <generic-switch
+    <generic-checkbox
+      class="filter-check"
       [label]="'teacherCatalog.mandatoryOnly' | t"
       [checked]="activeFilters().mandatoryOnly"
       (checkedChange)="updateFilters({ mandatoryOnly: $event })"
     />
-    <generic-button
-      class="reset-filters"
-      variant="quiet"
-      [disabled]="!hasActiveFilters()"
-      (click)="resetFilters()"
-    >
-      {{ 'teacherCatalog.reset' | t }}
-    </generic-button>
-  </div>
-
-  <div class="results-toolbar">
-    <p class="result-count" aria-live="polite">
-      @if (!itemsResource.isLoading() && !itemsResource.error()) {
-        {{ 'teacherCatalog.results' | t: { count: filteredChallenges().length } }}
-      }
-    </p>
+    @if (hasActiveFilters()) {
+      <generic-button class="reset-filters" variant="link" size="sm" (click)="resetFilters()">
+        {{ 'teacherCatalog.reset' | t }} ({{ activeFilterCount() }})
+      </generic-button>
+    }
   </div>
 
   <div class="sharing-feedback" role="status" aria-live="polite">
@@ -91,8 +73,15 @@
     }
   </div>
 
+  <p class="visually-hidden" aria-live="polite">
+    @if (!itemsResource.isLoading() && !itemsResource.error()) {
+      {{ 'teacherCatalog.results' | t: { count: filteredChallenges().length } }}
+    }
+  </p>
+
   <div [attr.aria-busy]="itemsResource.isLoading()">
-    @if (itemsResource.isLoading()) {
+    <!-- Only before the first value: a reload keeps the table and an open quick edit mounted. -->
+    @if (itemsResource.isLoading() && !itemsResource.hasValue()) {
       <p role="status">{{ 'teacherCatalog.loading' | t }}</p>
       <div class="loading" aria-hidden="true">
         @for (placeholder of [0, 1, 2, 3]; track placeholder) {
@@ -143,7 +132,7 @@
               [sharingBusyId]="sharingBusyId()"
               (selectChallenge)="openDrawerDetails($event)"
               (openHistory)="openDrawerHistory($event)"
-              (edit)="openDetail($event)"
+              (edit)="openPanelEdit($event)"
               (publish)="openPublish($event)"
               (remove)="openDelete($event)"
               (content)="openContent($event)"
@@ -160,15 +149,19 @@
                 (activeTabChange)="setDrawerTab($event)"
                 [currentUserId]="currentUserId()"
                 [isAdmin]="isAdmin()"
-                [canViewHistory]="canViewHistory()"
                 [versions]="versionsList()"
                 [versionsLoading]="versionsResource.isLoading()"
                 [versionsError]="versionsResource.error() ? ('challengeHistory.error' | t) : null"
+                [editing]="panelEditing()"
+                (editingChange)="setPanelEditing($event)"
+                [saving]="panelSaving()"
+                [saveError]="panelSaveError()"
+                (save)="saveFromPanel($event)"
                 (closed)="closeDrawer()"
                 (retryVersions)="versionsResource.reload()"
-                (edit)="openDetail($event)"
                 (publish)="openPublish($event)"
                 (content)="openContent($event)"
+                (openFull)="openDetail($event)"
                 (remove)="openDelete($event)"
               />
             </aside>
@@ -177,16 +170,31 @@
       }
 
       @if (paginationInfo().totalPages > 1) {
-        <div class="pagination">
+        @let pageSize = itemsResource.value()?.size ?? activeFilters().size;
+        <div class="pager-row">
+          <p class="pager-summary">
+            {{
+              'teacherCatalog.rangeSummary'
+                | t
+                  : {
+                      from: paginationInfo().page * pageSize + 1,
+                      to:
+                        paginationInfo().page * pageSize +
+                        (itemsResource.value()?.content?.length ?? 0),
+                      total: paginationInfo().totalElements,
+                    }
+            }}
+          </p>
+          <!-- The kit has no centred layout: its summary is blanked and rendered on the left by this page. -->
           <generic-pagination
+            class="pager"
+            summaryText=" "
             [page]="paginationInfo().page"
             (pageChange)="setPage($event)"
-            [pageSize]="itemsResource.value()?.size ?? activeFilters().size"
+            [pageSize]="pageSize"
             [pageSizeOptions]="[]"
             [total]="paginationInfo().totalElements"
             [noun]="'teacherCatalog.noun' | t"
-            [showingLabel]="'teacherCatalog.showing' | t"
-            [ofLabel]="'teacherCatalog.of' | t"
             [navLabel]="'teacherCatalog.pagination' | t"
             [previousLabel]="'teacherCatalog.previous' | t"
             [nextLabel]="'teacherCatalog.next' | t"

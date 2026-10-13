@@ -10,10 +10,10 @@ export type CatalogManageBlock = 'ARCHIVED' | 'READ_ONLY';
 export type CatalogManageEligibility =
   { readonly canManage: true } | { readonly canManage: false; readonly reason: CatalogManageBlock };
 
-/** Spanish label shown next to a blocked cohort card instead of the manage action. */
-export const CATALOG_MANAGE_BLOCK_LABELS: Record<CatalogManageBlock, string> = {
-  ARCHIVED: 'Archivado',
-  READ_ONLY: 'Solo lectura',
+/** Dictionary key of the label shown next to a blocked cohort card instead of the manage action. */
+export const CATALOG_MANAGE_BLOCK_KEYS: Record<CatalogManageBlock, string> = {
+  ARCHIVED: 'marketplace.misc.vitrina.block.ARCHIVED',
+  READ_ONLY: 'marketplace.misc.vitrina.block.READ_ONLY',
 };
 
 /** Whether Courses closed the cohort: its market is read-only. The single definition of "closed". */

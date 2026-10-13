@@ -1,3 +1,4 @@
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { HttpErrorResponse, HttpResourceRef, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
@@ -99,6 +100,7 @@ describe('PublishOfferPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [PublishOfferPageComponent],
       providers: [
+        provideSpanishI18n(),
         provideRouter([]),
         { provide: CatalogManageService, useValue: service },
         courseMarketContextDouble(courseClosed),
@@ -237,6 +239,7 @@ describe('PublishOfferPageComponent · forbidden state (professor-catalog-entry 
     await TestBed.configureTestingModule({
       imports: [PublishOfferPageComponent],
       providers: [
+        provideSpanishI18n(),
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -366,6 +369,7 @@ describe('PublishOfferPageComponent · redesigned editor shell', () => {
     await TestBed.configureTestingModule({
       imports: [PublishOfferPageComponent],
       providers: [
+        provideSpanishI18n(),
         provideRouter([]),
         { provide: CatalogManageService, useValue: service },
         courseMarketContextDouble(closed, {

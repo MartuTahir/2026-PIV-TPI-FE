@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Observable, of } from 'rxjs';
 import { vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { HttpGenericService } from '../../../core/http';
 
 import { SectionRestrictionConfiguration } from './course-section.models';
@@ -26,7 +27,11 @@ describe('SectionRestrictionsService', () => {
   beforeEach(() => {
     http = new HttpGenericServiceStub();
     TestBed.configureTestingModule({
-      providers: [SectionRestrictionsService, { provide: HttpGenericService, useValue: http }],
+      providers: [
+        provideSpanishI18n(),
+        SectionRestrictionsService,
+        { provide: HttpGenericService, useValue: http },
+      ],
     });
     service = TestBed.inject(SectionRestrictionsService);
   });

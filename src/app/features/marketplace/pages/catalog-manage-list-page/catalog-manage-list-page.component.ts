@@ -1,3 +1,4 @@
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -36,18 +37,14 @@ export type CohortCardMode = 'manage' | 'enter';
 
 const PAGE_SIZE = 10;
 
-export const DEFAULT_HEADING = 'Vitrinas';
-export const DEFAULT_SUBTITLE =
-  'Lo que cada cohorte puede comprar con sus monedas. Elegí una para publicar o editar ofertas.';
+/** Dictionary keys of the headings; the routes pass them as data and the page translates them. */
+export const DEFAULT_HEADING = 'marketplace.misc.list.defaultHeading';
+export const DEFAULT_SUBTITLE = 'marketplace.misc.list.defaultSubtitle';
 
-export const STUDENT_HEADING = 'Economía';
-export const STUDENT_SUBTITLE =
-  'Cada curso tiene su propia vitrina y sus propias monedas. Elegí dónde querés gastar.';
+export const STUDENT_HEADING = 'marketplace.misc.list.studentHeading';
+export const STUDENT_SUBTITLE = 'marketplace.misc.list.studentSubtitle';
 
-const SCOPE_OPTIONS: GenericSegmentedOption[] = [
-  { value: 'active', label: 'Activas' },
-  { value: 'all', label: 'Todas' },
-];
+const SCOPE_VALUES = ['active', 'all'] as const;
 
 /**
  * Course picker of the marketplace, for every role. In `manage` mode (a
@@ -71,12 +68,13 @@ const SCOPE_OPTIONS: GenericSegmentedOption[] = [
     GenericSegmented,
     GenericViewToggle,
     ShopCourseItemComponent,
+    TPipe,
     VitrinaCardComponent,
   ],
   template: `
     <section class="catalog-manage-page">
       @if (pickerMode() === 'enter') {
-        <app-economy-breadcrumb [section]="{ label: 'Mercado', href: '/marketplace' }" />
+        <app-economy-breadcrumb [section]="{ label: marketLabel(), href: '/marketplace' }" />
       }
 
       <header class="page-header">
@@ -87,13 +85,18 @@ const SCOPE_OPTIONS: GenericSegmentedOption[] = [
         <div class="head-tools">
           @if (pickerMode() === 'manage') {
             <generic-segmented
-              label="Qué cohortes mostrar"
-              [options]="scopeOptions"
+              [label]="'marketplace.misc.list.scopeLabel' | t"
+              [options]="scopeOptions()"
               [(value)]="scope"
             />
           }
           <generic-view-toggle
-            [groupLabel]="'Vista de ' + (pickerMode() === 'manage' ? 'las cohortes' : 'los cursos')"
+            [groupLabel]="
+              (pickerMode() === 'manage'
+                ? 'marketplace.misc.list.viewCohorts'
+                : 'marketplace.misc.list.viewCourses'
+              ) | t
+            "
             [(mode)]="view"
           />
         </div>
@@ -120,7 +123,7 @@ const SCOPE_OPTIONS: GenericSegmentedOption[] = [
               class="vit-list"
               [attr.data-view]="view()"
               role="status"
-              [attr.aria-label]="'Cargando tus ' + noun()"
+              [attr.aria-label]="'marketplace.misc.list.loadingAria' | t: { noun: noun() }"
               aria-busy="true"
             >
               @for (placeholder of skeletons; track placeholder) {
@@ -129,40 +132,40 @@ const SCOPE_OPTIONS: GenericSegmentedOption[] = [
             </div>
           } @else if (error()) {
             <generic-empty-state
-              [title]="'No pudimos cargar tus ' + noun()"
-              description="Revisá tu conexión e intentá de nuevo."
+              [title]="'marketplace.misc.list.loadFailedTitle' | t: { noun: noun() }"
+              [description]="'marketplace.misc.list.loadFailedDescription' | t"
             >
               <generic-button action variant="ghost" size="sm" (click)="reload()">
-                Reintentar
+                {{ 'marketplace.misc.list.retry' | t }}
               </generic-button>
             </generic-empty-state>
           } @else if (cohorts().length === 0) {
             @if (pickerMode() === 'enter') {
               <generic-empty-state
-                title="No tenés cursos activos"
-                description="Cuando estés inscripto en un curso, vas a poder entrar a su mercado desde acá."
+                [title]="'marketplace.misc.list.noCoursesTitle' | t"
+                [description]="'marketplace.misc.list.noCoursesDescription' | t"
               >
                 <generic-button action variant="gold" size="sm" routerLink="/roadmap/student">
-                  Ir a mis clases
+                  {{ 'marketplace.misc.list.toMyClasses' | t }}
                 </generic-button>
               </generic-empty-state>
             } @else if (onlyActive()) {
               <generic-empty-state
                 icon="chest"
-                title="No tenés cohortes activas"
-                description="Las cohortes en borrador o archivadas siguen disponibles en la lista completa."
+                [title]="'marketplace.misc.list.noActiveTitle' | t"
+                [description]="'marketplace.misc.list.noActiveDescription' | t"
               >
                 <generic-button action variant="secondary" size="sm" (click)="scope.set('all')">
-                  Ver todas las cohortes
+                  {{ 'marketplace.misc.list.seeAll' | t }}
                 </generic-button>
               </generic-empty-state>
             } @else {
               <generic-empty-state
-                title="No tenés cohortes asociadas"
-                description="Todavía no tenés ninguna cohorte para gestionar."
+                [title]="'marketplace.misc.list.noCohortsTitle' | t"
+                [description]="'marketplace.misc.list.noCohortsDescription' | t"
               >
                 <generic-button action variant="gold" size="sm" routerLink="/courses">
-                  Ir a mis cursos
+                  {{ 'marketplace.misc.list.toMyCourses' | t }}
                 </generic-button>
               </generic-empty-state>
             }
@@ -172,9 +175,10 @@ const SCOPE_OPTIONS: GenericSegmentedOption[] = [
               [attr.data-view]="view()"
               role="region"
               [attr.aria-label]="
-                pickerMode() === 'enter'
-                  ? 'Cursos para entrar al mercado'
-                  : 'Cohortes disponibles para gestionar'
+                (pickerMode() === 'enter'
+                  ? 'marketplace.misc.list.regionEnter'
+                  : 'marketplace.misc.list.regionManage'
+                ) | t
               "
             >
               @for (cohort of cohorts(); track cohort.id) {
@@ -191,28 +195,40 @@ const SCOPE_OPTIONS: GenericSegmentedOption[] = [
             </div>
 
             @if (totalPages() > 1) {
-              <nav class="pagination-bar" [attr.aria-label]="'Paginación de ' + noun()">
+              <nav
+                class="pagination-bar"
+                [attr.aria-label]="'marketplace.misc.list.paginationAria' | t: { noun: noun() }"
+              >
                 <span class="pagination-info">
-                  Página {{ page() + 1 }} de {{ totalPages() }} ({{ totalElements() }} {{ noun() }})
+                  {{
+                    'marketplace.misc.list.pageInfo'
+                      | t
+                        : {
+                            page: page() + 1,
+                            pages: totalPages(),
+                            total: totalElements(),
+                            noun: noun(),
+                          }
+                  }}
                 </span>
                 <div class="pagination-buttons">
                   <generic-button
                     variant="ghost"
                     size="sm"
                     [disabled]="page() === 0"
-                    aria-label="Página anterior"
+                    [attr.aria-label]="'marketplace.misc.list.previousAria' | t"
                     (click)="prevPage()"
                   >
-                    Anterior
+                    {{ 'marketplace.misc.list.previous' | t }}
                   </generic-button>
                   <generic-button
                     variant="ghost"
                     size="sm"
                     [disabled]="page() >= totalPages() - 1"
-                    aria-label="Página siguiente"
+                    [attr.aria-label]="'marketplace.misc.list.nextAria' | t"
                     (click)="nextPage()"
                   >
-                    Siguiente
+                    {{ 'marketplace.misc.list.next' | t }}
                   </generic-button>
                 </div>
               </nav>
@@ -344,6 +360,7 @@ const SCOPE_OPTIONS: GenericSegmentedOption[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CatalogManageListPageComponent {
+  private readonly i18n = inject(I18nPort);
   private readonly coursesService = inject(CoursesService);
   private readonly catalogSummaryService = inject(CatalogSummaryService);
 
@@ -358,9 +375,20 @@ export class CatalogManageListPageComponent {
   /** Line under the heading, set per entry point through the route data. */
   readonly subtitle = input<string>();
 
-  readonly headingText = computed(() => this.heading() ?? DEFAULT_HEADING);
+  readonly headingText = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(this.heading() ?? DEFAULT_HEADING);
+  });
 
-  readonly subtitleText = computed(() => this.subtitle() ?? DEFAULT_SUBTITLE);
+  readonly subtitleText = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(this.subtitle() ?? DEFAULT_SUBTITLE);
+  });
+
+  protected readonly marketLabel = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t('marketplace.misc.list.market');
+  });
 
   /**
    * `manage` lists every cohort a professor teaches, to manage its vitrina;
@@ -379,7 +407,13 @@ export class CatalogManageListPageComponent {
    */
   readonly status = input<CohortStatus | 'ALL'>();
 
-  readonly scopeOptions = SCOPE_OPTIONS;
+  readonly scopeOptions = computed((): GenericSegmentedOption[] => {
+    this.i18n.lang();
+    return SCOPE_VALUES.map(value => ({
+      value,
+      label: this.i18n.t(`marketplace.misc.list.scope${value === 'active' ? 'Active' : 'All'}`),
+    }));
+  });
 
   /** Which cohorts a professor sees: the route's status decides where it starts. */
   readonly scope = linkedSignal<string>(() => (this.status() === 'ACTIVE' ? 'active' : 'all'));
@@ -399,7 +433,14 @@ export class CatalogManageListPageComponent {
   );
 
   /** How the listed items are named: `cursos` for students, `cohortes` for professors. */
-  readonly noun = computed(() => (this.pickerMode() === 'enter' ? 'cursos' : 'cohortes'));
+  readonly noun = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.pickerMode() === 'enter'
+        ? 'marketplace.misc.list.nounCourses'
+        : 'marketplace.misc.list.nounCohorts',
+    );
+  });
 
   /** Current page; the first one again whenever the listed status changes. */
   readonly page = linkedSignal({ source: this.cohortStatus, computation: () => 0 });
@@ -431,11 +472,21 @@ export class CatalogManageListPageComponent {
 
   /** Outcome of the list in enter mode, read by the mounted status region. */
   readonly statusMessage = computed(() => {
-    if (this.isLoading()) return `Cargando tus ${this.noun()}`;
-    if (this.error()) return `No pudimos cargar tus ${this.noun()}`;
-    if (this.cohorts().length === 0) return 'No tenés cursos activos';
+    this.i18n.lang();
+    if (this.isLoading())
+      return this.i18n.t('marketplace.misc.list.loadingAria', { noun: this.noun() });
+    if (this.error())
+      return this.i18n.t('marketplace.misc.list.loadFailedTitle', { noun: this.noun() });
+    if (this.cohorts().length === 0) return this.i18n.t('marketplace.misc.list.noCoursesTitle');
     const total = this.totalElements();
-    return `${total} ${total === 1 ? 'curso' : 'cursos'}`;
+    return this.i18n.t(
+      total === 1
+        ? 'marketplace.misc.list.statusCourseOne'
+        : 'marketplace.misc.list.statusCourseMany',
+      {
+        total,
+      },
+    );
   });
 
   /**

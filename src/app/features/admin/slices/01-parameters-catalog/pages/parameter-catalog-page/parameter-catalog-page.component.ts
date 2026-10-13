@@ -177,6 +177,8 @@ export class ParameterCatalogPageComponent {
 
   /** Parameter being edited; `null` keeps the modal closed. */
   readonly selectedParamForEdit = signal<ParameterToEdit | null>(null);
+  /** The edit panel while it is open, to ask it before its unsaved changes are replaced. */
+  private readonly editPanel = viewChild(ParameterEditModalComponent);
   /** Parameter whose history is open in the side panel; `null` keeps it closed. */
   readonly historyKey = signal<string | null>(null);
   readonly historyResource = this.historyService.historyResource(() => this.historyKey() ?? '');
@@ -315,14 +317,20 @@ export class ParameterCatalogPageComponent {
     this.parametersResource.reload();
   }
 
+  /**
+   * Opens a parameter in the side panel. If the panel already holds changes that were not
+   * saved, it asks the admin first instead of replacing them without a word.
+   */
   openEditModal(param: GlobalParameter): void {
     if (this.isReadOnly()) {
       return;
     }
-    this.historyKey.set(null);
-    this.idempotencyKey = generateIdempotencyKey();
-    this.saveError.set('');
-    this.selectedParamForEdit.set({ key: param.key, value: param.value, version: param.version });
+    this.leaveOpenEditor(() => {
+      this.historyKey.set(null);
+      this.idempotencyKey = generateIdempotencyKey();
+      this.saveError.set('');
+      this.selectedParamForEdit.set({ key: param.key, value: param.value, version: param.version });
+    });
   }
 
   closeEditModal(): void {
@@ -360,8 +368,20 @@ export class ParameterCatalogPageComponent {
     if (this.saving()) {
       return;
     }
-    this.selectedParamForEdit.set(null);
-    this.historyKey.set(key);
+    this.leaveOpenEditor(() => {
+      this.selectedParamForEdit.set(null);
+      this.historyKey.set(key);
+    });
+  }
+
+  /** Runs `next` right away, or after the open edit panel lets its unsaved changes go. */
+  private leaveOpenEditor(next: () => void): void {
+    const panel = this.editPanel();
+    if (panel) {
+      panel.requestLeave(next);
+    } else {
+      next();
+    }
   }
 
   closeHistory(): void {

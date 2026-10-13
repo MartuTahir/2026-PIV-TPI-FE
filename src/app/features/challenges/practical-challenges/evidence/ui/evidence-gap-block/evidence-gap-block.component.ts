@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { EvidenceGap } from '../../evidence-panel.models';
+import { formatEvidenceTimestamp } from '../../evidence-timestamps';
 
 /**
  * Presents a gap as an explicit block (DSH-003). A reconciled gap is information,
@@ -21,9 +22,9 @@ import { EvidenceGap } from '../../evidence-panel.models';
       gap: 0.5rem;
       align-items: flex-start;
       padding: 0.5rem 0.75rem;
-      border-left: 3px solid var(--tpi-border, #e5e7eb);
+      border-left: 3px solid var(--tpi-border, #c3ccd8);
       background: var(--tpi-surface, #ffffff);
-      color: var(--tpi-text-secondary, #4b5563);
+      color: var(--tpi-text-secondary, #475669);
     }
     .gap--reconciled {
       border-left-style: dashed;
@@ -62,7 +63,7 @@ export class EvidenceGapBlockComponent {
         reconciled
           ? 'evidencePanel.gaps.silence.reconciled'
           : 'evidencePanel.gaps.silence.unexplained',
-        { from: gap.fromAt ?? '?', to: gap.toAt ?? '?' },
+        { from: this.timestamp(gap.fromAt), to: this.timestamp(gap.toAt) },
       );
     }
     return this.i18n.t(
@@ -72,4 +73,13 @@ export class EvidenceGapBlockComponent {
       { from: gap.from, to: gap.to },
     );
   });
+
+  /**
+   * One backend instant, formatted for display with the active language locale.
+   * @param value ISO-8601 instant, or null/blank when the wire carried none
+   * @returns the formatted instant, or `?`
+   */
+  timestamp(value: string | null | undefined): string {
+    return formatEvidenceTimestamp(value, this.i18n.locale());
+  }
 }

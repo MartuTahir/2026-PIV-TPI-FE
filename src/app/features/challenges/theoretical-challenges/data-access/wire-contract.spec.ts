@@ -1,3 +1,4 @@
+import { spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationRef } from '@angular/core';
@@ -27,6 +28,8 @@ import { TheoryBankService } from './theory-bank.service';
  * flushed bodies are what the backend sends, with keys taken from its DTOs
  * (`@JsonProperty`), and the subscriptions read the camelCase models.
  */
+const i18n = spanishI18n();
+
 describe('theoretical-challenge wire contract (snake_case)', () => {
   let controller: HttpTestingController;
 
@@ -327,7 +330,7 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
       { status: 422, statusText: 'Unprocessable Entity' },
     );
 
-    const { fieldErrors } = parseBackendError(error);
+    const { fieldErrors } = parseBackendError(i18n, error);
     expect(fieldErrors['points']).toBe('content.points.total_mismatch');
     expect(fieldErrors['sum']).toBe('90.00');
   });
@@ -351,7 +354,7 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
       { status: 400, statusText: 'Bad Request' },
     );
 
-    const { fieldErrors } = parseBackendError(error);
+    const { fieldErrors } = parseBackendError(i18n, error);
     expect(Object.keys(fieldErrors)).toEqual(['criterion.correct_index']);
     expect(fieldErrors['criterion.correct_index']).toBe('Debe marcar la opción correcta');
   });

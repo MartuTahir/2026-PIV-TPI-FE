@@ -3,6 +3,7 @@ import {
   ElementRef,
   HostListener,
   OnDestroy,
+  type Signal,
   computed,
   effect,
   inject,
@@ -10,24 +11,37 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Subscription } from 'rxjs';
+import { Subscription, catchError, map, of } from 'rxjs';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
+import { CoursesService } from '../../../courses/data-access/courses.service';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
 import type { Biome, Section } from '../../domain/world-gen/world-types';
 import { VisitService } from '../../data-access/roadmap/visit.service';
 import { worldSectionOf } from '../../domain/world-gen/from-nodes';
-import { genIslandsLayout } from '../../domain/world-gen/world-gen';
+import { unitLockMessage, unitLockOf } from '../../domain/unlock-rules';
 import { IslandDockCardComponent } from '../../ui/island-card/island-dock-card.component';
 import { IslandHoverCardComponent } from '../../ui/island-card/island-hover-card.component';
 import { Archipelago3dService, type ArchipelagoSection } from '../../engine/archipelago-3d.service';
 
-import { GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
+import { GenericButton, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
-const MODE_STORAGE_KEY = 'educa_islands_mode';
+/** Whether the browser can draw the 3D archipelago; without WebGL the page shows a notice. */
+function supportsWebgl(): boolean {
+  if (typeof document === 'undefined') return false;
+  try {
+    const canvas = document.createElement('canvas');
+    return !!(canvas.getContext('webgl') ?? canvas.getContext('experimental-webgl'));
+  } catch {
+    return false;
+  }
+}
 
-// Map of the course's island archipelago: one island per section with its biome,
-// interactive navigation by little boat and a dual selector (3D Diorama / 2.5D Nautical Chart).
+// Map of the course's island archipelago: one island per section with its biome and
+// interactive navigation by little boat on the 3D diorama.
 @Component({
   selector: 'app-worlds-page',
   standalone: true,
@@ -37,66 +51,34 @@ const MODE_STORAGE_KEY = 'educa_islands_mode';
     IslandDockCardComponent,
     GenericButton,
     GenericEmptyState,
+    GenericSpinner,
+    TPipe,
   ],
   template: `
-    @if (course(); as a) {
+    @if (course()) {
       <div class="worlds rm-dark" data-theme="dark">
         <!-- Top HUD Header -->
         <header class="worlds-header">
           <div class="worlds-heading">
-            <a routerLink="/roadmap/student" class="worlds-back" title="Volver a mis clases">
-              ← Mis clases
+            <a routerLink="/courses" class="worlds-back" [title]="'worldsPage.backTitle' | t">
+              {{ 'worldsPage.back' | t }}
             </a>
             <div>
-              <h1 class="worlds-title title-font">🌍 Archipiélago de {{ a.name }}</h1>
-              <p class="worlds-subtitle">
-                Zarpa en tu barquito por el mapa náutico 3D y explora cada isla.
-              </p>
+              <h1 class="worlds-title">
+                {{ 'worldsPage.title' | t: { name: courseName() } }}
+              </h1>
             </div>
           </div>
-
-          <!-- View mode selector (3D map vs Nautical Chart) -->
-          <div class="worlds-modes" role="tablist" aria-label="Modo de vista">
-            <button
-              (click)="changeMode('3d')"
-              class="worlds-mode ui-font"
-              [class.worlds-mode-on]="mode() === '3d'"
-              role="tab"
-              [attr.aria-selected]="mode() === '3d'"
-              title="Vista Diorama 3D interactiva en tiempo real sobre el mapa náutico"
-            >
-              🗺️ Mapa 3D
-            </button>
-            <button
-              (click)="changeMode('2.5d')"
-              class="worlds-mode ui-font"
-              [class.worlds-mode-on]="mode() === '2.5d'"
-              role="tab"
-              [attr.aria-selected]="mode() === '2.5d'"
-              title="Vista Carta Náutica marítima ilustrada"
-            >
-              🧭 Carta Náutica
-            </button>
-          </div>
-
-          <generic-button
-            variant="gold"
-            size="sm"
-            title="Modificar tu personaje 3D"
-            routerLink="/roadmap/student/avatar"
-          >
-            🧍 Mi personaje
-          </generic-button>
         </header>
 
         <!-- Main Navigation Area -->
         <main class="worlds-stage">
-          @if (mode() === '3d') {
+          @if (webgl) {
             <!-- Three.js 3D Canvas -->
             <div class="worlds-3d" (pointerleave)="hoveredId.set(null)">
               <canvas #cv3d class="worlds-canvas"></canvas>
-              <div class="worlds-hint ui-font">
-                ⛵ Clic o arrastra en el agua para navegar · Clic en una isla para atracar
+              <div class="worlds-hint">
+                {{ 'worldsPage.hint' | t }}
               </div>
 
               <!-- Glassmorphism Floating Card on Hover over the Island -->
@@ -115,244 +97,7 @@ const MODE_STORAGE_KEY = 'educa_islands_mode';
               }
             </div>
           } @else {
-            <!-- Illustrated 2.5D Nautical Chart -->
-            <div class="nautical-map-container">
-              <div
-                class="parchment-map"
-                tabindex="0"
-                (keydown.arrowright)="move(1)"
-                (keydown.arrowdown)="move(1)"
-                (keydown.arrowleft)="move(-1)"
-                (keydown.arrowup)="move(-1)"
-                (keydown.enter)="enter()"
-                role="listbox"
-                aria-label="Islas del archipiélago"
-              >
-                <svg
-                  [attr.viewBox]="'0 0 ' + map().w + ' ' + map().h"
-                  class="chart-svg"
-                  role="presentation"
-                >
-                  <defs>
-                    <radialGradient id="oceanShine" cx="50%" cy="50%" r="60%">
-                      <stop offset="0%" stop-color="#fff8e7" stop-opacity="0.3" />
-                      <stop offset="100%" stop-color="#1e3a8a" stop-opacity="0" />
-                    </radialGradient>
-                    <filter id="shadowDrop" x="-10%" y="-10%" width="130%" height="130%">
-                      <feDropShadow
-                        dx="3"
-                        dy="5"
-                        stdDeviation="4"
-                        flood-color="#000000"
-                        flood-opacity="0.4"
-                      />
-                    </filter>
-                  </defs>
-
-                  <!-- Decorative compass rose -->
-                  <g
-                    transform="translate(140, 110) scale(0.65)"
-                    opacity="0.35"
-                    pointer-events="none"
-                  >
-                    <circle
-                      cx="0"
-                      cy="0"
-                      r="50"
-                      fill="none"
-                      stroke="#8b5a2b"
-                      stroke-width="2"
-                      stroke-dasharray="4 3"
-                    />
-                    <polygon points="0,-75 14,-14 0,0 -14,-14" fill="#8b5a2b" />
-                    <polygon points="0,-75 0,0 -14,-14" fill="#582f0e" />
-                    <polygon points="75,0 14,14 0,0 14,-14" fill="#8b5a2b" />
-                    <polygon points="75,0 0,0 14,-14" fill="#582f0e" />
-                    <polygon points="0,75 -14,14 0,0 14,14" fill="#8b5a2b" />
-                    <polygon points="0,75 0,0 14,14" fill="#582f0e" />
-                    <polygon points="-75,0 -14,-14 0,0 -14,14" fill="#8b5a2b" />
-                    <polygon points="-75,0 0,0 -14,14" fill="#582f0e" />
-                    <text
-                      x="0"
-                      y="-82"
-                      text-anchor="middle"
-                      font-family="serif"
-                      font-weight="bold"
-                      font-size="22"
-                      fill="#582f0e"
-                    >
-                      N
-                    </text>
-                  </g>
-
-                  <!-- Bathymetry curves and water ripples -->
-                  @for (f of rows(); track f) {
-                    <path
-                      [attr.d]="wave(f)"
-                      fill="none"
-                      stroke="#a07844"
-                      stroke-opacity="0.22"
-                      stroke-width="2.5"
-                      stroke-linecap="round"
-                    />
-                  }
-
-                  <!-- Traced sea route -->
-                  <path
-                    [attr.d]="map().route"
-                    fill="none"
-                    stroke="#a06020"
-                    stroke-opacity="0.6"
-                    stroke-width="5"
-                    stroke-dasharray="14 10"
-                    stroke-linecap="round"
-                  />
-
-                  <!-- Archipelago Islands -->
-                  @for (s of map().islands; track s.id) {
-                    <g
-                      (click)="choose(s.id)"
-                      (dblclick)="enter()"
-                      role="option"
-                      tabindex="0"
-                      [attr.aria-selected]="s.id === chosenId()"
-                      [attr.aria-label]="nameOf(s.id)"
-                      (keydown.enter)="choose(s.id); enter()"
-                      class="island"
-                    >
-                      <!-- Outer beach -->
-                      <circle
-                        [attr.cx]="s.cx"
-                        [attr.cy]="s.cy"
-                        [attr.r]="s.r + 14"
-                        [attr.fill]="beachColor(s.id)"
-                        fill-opacity="0.95"
-                        filter="url(#shadowDrop)"
-                      />
-
-                      <!-- Biome terrain -->
-                      <circle
-                        [attr.cx]="s.cx"
-                        [attr.cy]="s.cy"
-                        [attr.r]="s.r"
-                        [attr.fill]="colorFor(s.id)"
-                        stroke="#ffffff"
-                        stroke-opacity="0.4"
-                        stroke-width="3"
-                      />
-
-                      <!-- Completed or selected ring -->
-                      @if (complete(s.id)) {
-                        <circle
-                          [attr.cx]="s.cx"
-                          [attr.cy]="s.cy"
-                          [attr.r]="s.r + 6"
-                          fill="none"
-                          stroke="#10b981"
-                          stroke-width="5"
-                        />
-                      }
-                      @if (s.id === chosenId()) {
-                        <circle
-                          [attr.cx]="s.cx"
-                          [attr.cy]="s.cy"
-                          [attr.r]="s.r + 6"
-                          fill="none"
-                          stroke="#8b5cf6"
-                          stroke-width="6"
-                          class="island-pulse"
-                        />
-                      }
-
-                      <!-- Biome icon -->
-                      <text
-                        [attr.x]="s.cx"
-                        [attr.y]="s.cy + 15"
-                        text-anchor="middle"
-                        font-size="44"
-                      >
-                        {{ emojiFor(s.id) }}
-                      </text>
-
-                      @if (complete(s.id)) {
-                        <text
-                          [attr.x]="s.cx + s.r - 8"
-                          [attr.y]="s.cy - s.r + 22"
-                          text-anchor="middle"
-                          font-size="26"
-                        >
-                          ✅
-                        </text>
-                      }
-
-                      <text
-                        [attr.x]="s.cx"
-                        [attr.y]="s.cy + s.r + 28"
-                        text-anchor="middle"
-                        font-size="22"
-                        fill="#2b1a09"
-                        font-weight="bold"
-                        font-family="sans-serif"
-                      >
-                        {{ shortTitle(s.id) }}
-                      </text>
-
-                      <rect
-                        [attr.x]="s.cx - 56"
-                        [attr.y]="s.cy + s.r + 38"
-                        width="112"
-                        height="28"
-                        rx="8"
-                        fill="#3b2311"
-                        fill-opacity="0.85"
-                      />
-                      <text
-                        [attr.x]="s.cx"
-                        [attr.y]="s.cy + s.r + 58"
-                        text-anchor="middle"
-                        font-size="18"
-                        fill="#fef08a"
-                      >
-                        ⭐ {{ visitedOf(s.id) }}/{{ attachmentsOf(s.id) }}
-                      </text>
-                    </g>
-                  }
-
-                  <!-- Navigable 2.5D little boat -->
-                  <g
-                    class="boat-2d"
-                    [attr.transform]="'translate(' + boat2dPos().x + ',' + boat2dPos().y + ')'"
-                  >
-                    <!-- Hull -->
-                    <path
-                      d="M-18,6 L-12,16 L12,16 L18,6 Z"
-                      fill="#854d0e"
-                      stroke="#451a03"
-                      stroke-width="2.5"
-                    />
-                    <!-- Mast -->
-                    <line x1="0" y1="6" x2="0" y2="-22" stroke="#451a03" stroke-width="3" />
-                    <!-- Sail -->
-                    <path
-                      d="M0,-20 Q16,-8 0,4 Z"
-                      fill="#ffffff"
-                      stroke="#cbd5e1"
-                      stroke-width="2"
-                    />
-                    <!-- Flag -->
-                    <polygon points="0,-22 9,-18 0,-14" fill="#ef4444" />
-                    <!-- Wake ripple -->
-                    <path
-                      d="M-22,14 Q-12,18 0,14 Q12,18 22,14"
-                      fill="none"
-                      stroke="#ffffff"
-                      stroke-width="2.5"
-                      stroke-linecap="round"
-                    />
-                  </g>
-                </svg>
-              </div>
-            </div>
+            <generic-empty-state [title]="'worldsPage.no3d' | t" />
           }
         </main>
 
@@ -367,6 +112,7 @@ const MODE_STORAGE_KEY = 'educa_islands_mode';
             [total]="attachmentsOf(u.id)"
             [docking]="docking()"
             [label]="enterLabel(u.id)"
+            [lockedMessage]="lockMessage(u.id)"
             (enter)="enter()"
           />
         }
@@ -378,42 +124,26 @@ const MODE_STORAGE_KEY = 'educa_islands_mode';
           </div>
         }
       </div>
-    } @else {
-      <generic-empty-state title="Archipiélago no encontrado">
-        <generic-button action variant="cyan" size="sm" routerLink="/roadmap/student">
-          Volver a Mis clases
+    } @else if (store.roadmapStatus() === 'missing') {
+      <generic-empty-state [title]="'worldsPage.notFound' | t">
+        <generic-button action variant="cyan" size="sm" routerLink="/courses">
+          {{ 'worldsPage.backToClasses' | t }}
         </generic-button>
       </generic-empty-state>
+    } @else if (store.roadmapStatus() === 'error') {
+      <generic-empty-state [title]="'worldsPage.loadError' | t">
+        <generic-button action variant="secondary" size="sm" (click)="store.reload()">
+          {{ 'worldsPage.retry' | t }}
+        </generic-button>
+      </generic-empty-state>
+    } @else {
+      <div class="worlds-loading">
+        <generic-spinner size="lg" [label]="'worldsPage.loading' | t" />
+        <p aria-hidden="true">{{ 'worldsPage.loading' | t }}</p>
+      </div>
     }
   `,
   styles: `
-    .nautical-map-container {
-      background:
-        radial-gradient(120% 90% at 50% 0%, #1e3a5f 0%, transparent 60%),
-        linear-gradient(180deg, #0b1f3a 0%, #061224 100%);
-    }
-
-    .parchment-map {
-      background: radial-gradient(circle at 50% 40%, #fdf6e2 0%, #faecd0 50%, #f1d7ac 100%);
-      box-shadow:
-        inset 0 0 40px rgba(92, 53, 17, 0.35),
-        0 16px 36px rgba(0, 0, 0, 0.6);
-    }
-
-    .parchment-map:focus-visible {
-      outline: 2px solid #8b5cf6;
-      outline-offset: 4px;
-    }
-
-    svg g:focus-visible {
-      outline: none;
-    }
-
-    svg g:focus-visible circle {
-      stroke: #8b5cf6;
-      stroke-width: 6;
-    }
-
     :host {
       display: block;
     }
@@ -452,9 +182,9 @@ const MODE_STORAGE_KEY = 'educa_islands_mode';
     .worlds-back {
       padding: 0.25rem 0.5rem;
       border-radius: 0.25rem;
-      font:
-        0.75rem/1 ui-monospace,
-        monospace;
+      font-family: var(--font-ui);
+      font-size: 0.875rem;
+      line-height: 1;
       color: #d1d5db;
       text-decoration: none;
     }
@@ -468,46 +198,21 @@ const MODE_STORAGE_KEY = 'educa_islands_mode';
       display: flex;
       align-items: center;
       gap: 0.375rem;
-      font-size: 0.875rem;
+      font-family: var(--font-display);
+      font-size: 1.125rem;
       font-weight: 700;
       color: var(--accent-gold-fill);
     }
 
-    .worlds-subtitle {
-      display: none;
-      font-size: 10px;
-      color: #9ca3af;
-    }
-
-    .worlds-modes {
+    .worlds-loading {
       display: flex;
+      flex-direction: column;
       align-items: center;
-      gap: 0.25rem;
-      padding: 0.25rem;
-      border-radius: 0.75rem;
-      background: rgb(0 0 0 / 0.6);
-      border: 1px solid rgb(255 255 255 / 0.15);
-      box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.3);
-    }
-
-    .worlds-mode {
-      padding: 0.25rem 0.625rem;
-      border: 0;
-      border-radius: 0.5rem;
-      background: transparent;
-      font-size: 9px;
-      color: #d1d5db;
-      cursor: pointer;
-      transition: all 0.15s;
-    }
-
-    .worlds-mode:hover {
-      color: #fff;
-    }
-
-    .worlds-mode-on {
-      background: var(--accent-primary-fill);
-      color: #fff;
+      justify-content: center;
+      gap: 0.75rem;
+      min-height: calc(100vh - var(--roadmap-navbar-h));
+      font-family: var(--font-ui);
+      color: var(--text-secondary);
     }
 
     .worlds-stage {
@@ -543,46 +248,9 @@ const MODE_STORAGE_KEY = 'educa_islands_mode';
       border-radius: 0.5rem;
       background: rgb(0 0 0 / 0.6);
       backdrop-filter: blur(4px);
-      font-size: 8px;
+      font-family: var(--font-ui);
+      font-size: 0.75rem;
       color: rgb(255 255 255 / 0.8);
-      pointer-events: none;
-    }
-
-    .nautical-map-container {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      width: 100%;
-      height: 100%;
-      padding: 1rem;
-      overflow: auto;
-    }
-
-    .parchment-map {
-      position: relative;
-      width: 100%;
-      max-width: 64rem;
-      padding: 0.5rem;
-      border: 4px solid #b48a4e;
-      border-radius: 1rem;
-    }
-
-    .chart-svg {
-      display: block;
-      width: 100%;
-      height: auto;
-    }
-
-    .island {
-      cursor: pointer;
-    }
-
-    .island-pulse {
-      animation: generic-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-    }
-
-    .boat-2d {
-      transition: all 0.7s ease-out;
       pointer-events: none;
     }
 
@@ -630,17 +298,13 @@ const MODE_STORAGE_KEY = 'educa_islands_mode';
         padding-inline: 1.5rem;
       }
       .worlds-title {
-        font-size: 1rem;
-      }
-    }
-    @media (min-width: 768px) {
-      .worlds-subtitle {
-        display: block;
+        font-size: 1.25rem;
       }
     }
   `,
 })
 export class WorldsPageComponent implements OnDestroy {
+  private readonly i18n = inject(I18nPort);
   readonly store = inject(RoadmapStore);
   /**
    * The open course as the archipelago draws it (phase 4b): each section of nodes translated to
@@ -664,13 +328,15 @@ export class WorldsPageComponent implements OnDestroy {
   private readonly cv3d = viewChild<ElementRef<HTMLCanvasElement>>('cv3d');
 
   protected readonly courseId: string;
-  protected readonly mode = signal<'3d' | '2.5d'>(this.detectModeInitial());
+  /** Without WebGL the 3D archipelago cannot be drawn: the page shows a notice instead. */
+  protected readonly webgl = supportsWebgl();
+  /** Course name from Courses (the roadmap only knows the cohort id); empty until it arrives. */
+  protected readonly courseName: Signal<string>;
   protected readonly docking = signal(false);
   protected readonly toast = signal<string | null>(null);
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
   private syncSub?: Subscription;
-  // Guards the automatic first init: `changeMode()` still starts the engine on its own (with its
-  // own setTimeout) whenever the teacher toggles back into 3D by hand.
+  // Guards the automatic first init of the 3D engine.
   private engineStarted = false;
   // What the 3D engine last drew (see `progressKey`), to skip rebuilding identical islands.
   private drawnProgressKey = '';
@@ -696,30 +362,18 @@ export class WorldsPageComponent implements OnDestroy {
     return { x: clampedX, y, flipY };
   });
 
-  protected readonly map = computed(() => {
-    const sections = this.course()?.sections ?? [];
-    return genIslandsLayout(
-      sections.map(u => ({ id: u.id, attachments: this.attachmentsOf(u.id) })),
-    );
-  });
-
-  protected readonly rows = computed(() => {
-    const n = this.map().islands.length;
-    return Array.from({ length: Math.ceil(n / 3) }, (_, f) => f);
-  });
-
-  // Position of the animated little boat on the 2.5D Nautical Chart
-  protected readonly boat2dPos = computed(() => {
-    const eid = this.chosenId();
-    const isl = this.map().islands.find(s => s.id === eid) ?? this.map().islands[0];
-    if (!isl) return { x: 200, y: 150 };
-    // Located next to the island's edge
-    return { x: isl.cx + isl.r * 0.8, y: isl.cy + isl.r * 0.4 };
-  });
-
   constructor() {
     const id = inject(ActivatedRoute).snapshot.paramMap.get('id') ?? '';
     this.courseId = id;
+    this.courseName = toSignal(
+      inject(CoursesService)
+        .getCohortById(id)
+        .pipe(
+          map(cohort => cohortDisplayName(cohort)),
+          catchError(() => of('')),
+        ),
+      { initialValue: '' },
+    );
     this.store.open(id);
     this.chosenId.set(this.course()?.sections[0]?.id ?? null);
 
@@ -730,14 +384,12 @@ export class WorldsPageComponent implements OnDestroy {
       }
     });
 
-    // First automatic start of the 3D engine. `store.open(id)` above is an HTTP call: `course()`
-    // (and the canvas behind its `@if`) are not there yet on the tick ngAfterViewInit used to run
-    // on, so the engine never started until the teacher toggled the view mode by hand (which does
-    // work, since `changeMode()` waits for the canvas with its own setTimeout). This effect keeps
+    // First start of the 3D engine. `store.open(id)` above is an HTTP call: `course()` (and the
+    // canvas behind its `@if`) are not there yet on the first tick, so this effect keeps
     // re-checking both `course()` and the `cv3d` viewChild until they are both ready, then starts
-    // it once — same fix, without depending on a fixed delay.
+    // it once, without depending on a fixed delay.
     effect(() => {
-      if (this.engineStarted || this.mode() !== '3d') return;
+      if (this.engineStarted || !this.webgl) return;
       if (!this.course() || !this.cv3d()) return;
       this.engineStarted = true;
       this.startEngine3d();
@@ -749,7 +401,7 @@ export class WorldsPageComponent implements OnDestroy {
     // islands show actually changed, not on every progress refetch.
     effect(() => {
       this.store.completedNodeIds();
-      if (!this.engineStarted || this.mode() !== '3d') return;
+      if (!this.engineStarted) return;
       untracked(() => {
         const sections = this.sections3d();
         const key = this.progressKey(sections);
@@ -770,7 +422,7 @@ export class WorldsPageComponent implements OnDestroy {
     this.store.open(this.courseId);
     const currentSections = this.course()?.sections ?? [];
 
-    if (this.mode() === '3d') {
+    if (this.engineStarted) {
       const sections = this.sections3d();
       this.drawnProgressKey = this.progressKey(sections);
       this.archipelago3d.updateSections(sections);
@@ -780,7 +432,7 @@ export class WorldsPageComponent implements OnDestroy {
       this.chosenId.set(currentSections[0]?.id ?? null);
     }
 
-    this.showToast('🗺️ Archipiélago actualizado');
+    this.showToast(this.i18n.t('worldsPage.updated'));
   }
 
   private showToast(msg: string): void {
@@ -789,36 +441,6 @@ export class WorldsPageComponent implements OnDestroy {
     this.toastTimer = setTimeout(() => {
       this.toast.set(null);
     }, 3200);
-  }
-
-  private detectModeInitial(): '3d' | '2.5d' {
-    if (typeof window === 'undefined') return '2.5d';
-    try {
-      const saved = localStorage.getItem(MODE_STORAGE_KEY);
-      if (saved === '3d' || saved === '2.5d') return saved;
-      // Test whether the environment supports WebGL (for compatibility in headless tests)
-      const canvas = document.createElement('canvas');
-      const gl = canvas.getContext('webgl') ?? canvas.getContext('experimental-webgl');
-      if (!gl) return '2.5d';
-    } catch {
-      return '2.5d';
-    }
-    return '3d';
-  }
-
-  protected changeMode(m: '3d' | '2.5d'): void {
-    this.mode.set(m);
-    try {
-      localStorage.setItem(MODE_STORAGE_KEY, m);
-    } catch {
-      /* Storage unavailable: the preference is just not persisted. */
-    }
-
-    if (m === '3d') {
-      setTimeout(() => this.startEngine3d(), 50);
-    } else {
-      this.archipelago3d.destroy();
-    }
   }
 
   private startEngine3d(): void {
@@ -847,7 +469,7 @@ export class WorldsPageComponent implements OnDestroy {
   @HostListener('window:resize')
   protected onResize(): void {
     const canvas = this.cv3d()?.nativeElement;
-    if (canvas && this.mode() === '3d') {
+    if (canvas && this.engineStarted) {
       this.archipelago3d.resize(canvas.clientWidth, canvas.clientHeight);
     }
   }
@@ -870,25 +492,20 @@ export class WorldsPageComponent implements OnDestroy {
   protected choose(id: string, navigate = true): void {
     const prev = this.chosenId();
     this.chosenId.set(id);
-    if (this.mode() === '3d' && navigate && prev !== id && !this.docking()) {
+    if (this.engineStarted && navigate && prev !== id && !this.docking()) {
       this.archipelago3d.sailToward(id);
     }
-  }
-
-  protected move(dir: 1 | -1): void {
-    const ids = this.course()?.sections.map(u => u.id) ?? [];
-    if (ids.length === 0) return;
-    const i = ids.indexOf(this.chosenId() ?? '');
-    const nextId = ids[(i + dir + ids.length) % ids.length];
-    this.choose(nextId, true);
   }
 
   protected enter(): void {
     const a = this.course();
     const uid = this.chosenId();
     if (!a || !uid || this.docking()) return;
+    // A unit that waits for others is not entered: the card already says which ones.
+    if (this.lockMessage(uid)) return;
 
-    if (this.mode() === '3d') {
+    // Without the 3D engine there is no boat to sail: the dock card enters the island directly.
+    if (this.engineStarted) {
       if (this.archipelago3d.isDockedIn(uid)) {
         void this.router.navigate(['/roadmap/play', a.id, uid]);
       } else {
@@ -903,51 +520,17 @@ export class WorldsPageComponent implements OnDestroy {
     }
   }
 
-  protected wave(row: number): string {
-    const y = 60 + row * 270;
-    return `M80,${y} q40,-16 80,0 t80,0 t80,0 t80,0 t80,0 t80,0 t80,0 t80,0 t80,0 t80,0 t80,0 t80,0`;
+  /** What the student has to complete before entering the unit, or null when it is open. */
+  protected lockMessage(sectionId: string): string | null {
+    this.i18n.lang();
+    const lock = unitLockOf(this.store.sections(), this.store.progress(), sectionId);
+    if (!lock) return null;
+    const message = unitLockMessage(lock);
+    return this.i18n.t(message.key, message.params);
   }
 
   private section(id: string): Section | undefined {
     return this.course()?.sections.find(x => x.id === id);
-  }
-
-  protected nameOf(id: string): string {
-    return this.section(id)?.title ?? id;
-  }
-
-  protected shortTitle(id: string): string {
-    const t = this.nameOf(id);
-    return t.length > 22 ? t.slice(0, 21) + '…' : t;
-  }
-
-  protected colorFor(id: string): string {
-    const b = this.section(id)?.biome;
-    if (b === 'desert') return '#f59e0b';
-    if (b === 'snow') return '#e0f2fe';
-    if (b === 'lava') return '#1f242d';
-    if (b === 'space') return '#475569';
-    if (b === 'zombie') return '#5d634f';
-    if (b === 'cyberpunk') return '#2b0a4a';
-    if (b === 'cemetery') return '#4f5d58';
-    if (b === 'pirate') return '#0891b2';
-    return this.section(id)?.color ?? '#22c55e';
-  }
-
-  protected beachColor(id: string): string {
-    const b = this.section(id)?.biome;
-    if (b === 'lava') return '#44403c';
-    if (b === 'space') return '#9ca3af';
-    if (b === 'cyberpunk') return '#00e5ff';
-    if (b === 'snow') return '#bae6fd';
-    if (b === 'zombie') return '#4d5242';
-    if (b === 'cemetery') return '#6f7480';
-    if (b === 'pirate') return '#ead9a0';
-    return '#fde68a';
-  }
-
-  protected emojiFor(id: string): string {
-    return this.biomeEmoji(this.section(id)?.biome);
   }
 
   private attachmentIds(sectionId: string): string[] {
@@ -964,6 +547,7 @@ export class WorldsPageComponent implements OnDestroy {
     if (biome === 'snow') return '❄️';
     if (biome === 'lava') return '🌋';
     if (biome === 'space') return '🚀';
+    if (biome === 'japan') return '⛩️';
     if (biome === 'zombie') return '🧟';
     if (biome === 'cyberpunk') return '🌃';
     if (biome === 'cemetery') return '🪦';
@@ -972,15 +556,8 @@ export class WorldsPageComponent implements OnDestroy {
   }
 
   protected biomeLabel(biome: Biome | undefined): string {
-    if (biome === 'desert') return 'Desert';
-    if (biome === 'snow') return 'Snow';
-    if (biome === 'lava') return 'Lava';
-    if (biome === 'space') return 'Moon';
-    if (biome === 'zombie') return 'Zombie';
-    if (biome === 'cyberpunk') return 'Cyberpunk';
-    if (biome === 'cemetery') return 'Cementerio';
-    if (biome === 'pirate') return 'Isla pirata';
-    return 'Pradera';
+    this.i18n.lang();
+    return this.i18n.t(`worldsPage.biome.${biome ?? 'meadow'}`);
   }
 
   /** Islands as the 3D engine draws them, with the student's current progress. */
@@ -1013,9 +590,12 @@ export class WorldsPageComponent implements OnDestroy {
 
   /** Text of the button of the island card, depending on whether the boat is already docked there. */
   protected enterLabel(sectionId: string): string {
-    return this.mode() === '3d' && !this.archipelago3d.isDockedIn(sectionId)
-      ? '⛵ ZARPAR HACIA ESTA ISLA →'
-      : '⛵ ZARPAR / ENTRAR A LA ISLA →';
+    this.i18n.lang();
+    return this.i18n.t(
+      this.engineStarted && !this.archipelago3d.isDockedIn(sectionId)
+        ? 'worldsPage.enterDock'
+        : 'worldsPage.enterIn',
+    );
   }
 
   /**

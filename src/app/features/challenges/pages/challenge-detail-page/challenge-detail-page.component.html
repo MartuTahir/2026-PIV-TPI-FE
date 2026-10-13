@@ -77,7 +77,7 @@
           [error]="descriptionError()"
           [disabled]="isSubmitting()"
           [rows]="3"
-          [maxLength]="100"
+          [maxLength]="descriptionMax"
           [showCount]="true"
         />
         <div class="form-row">
@@ -113,13 +113,16 @@
           <generic-input
             type="datetime-local"
             [label]="'challengeForm.fields.deadline' | t"
+            [hint]="'challengeForm.fields.deadlineHint' | t"
+            [required]="true"
             [(value)]="deadline"
+            [error]="deadlineError()"
             [disabled]="isSubmitting()"
           />
         </div>
-        <generic-switch
+        <generic-checkbox
           [label]="'challengeForm.fields.mandatory' | t"
-          [hint]="'challengeForm.fields.mandatoryHint' | t"
+          [description]="'challengeForm.fields.mandatoryHint' | t"
           [checked]="mandatory()"
           (checkedChange)="mandatory.set($event)"
           [disabled]="isSubmitting()"
@@ -169,6 +172,9 @@
       }
 
       <footer class="page-actions">
+        @if (showSaveBlocked()) {
+          <p class="save-blocked" role="status">{{ 'challengeForm.saveBlocked' | t }}</p>
+        }
         <generic-button
           variant="ghost"
           [disabled]="isSubmitting() || publishing()"
@@ -176,7 +182,7 @@
         >
           {{ 'challengeForm.cancel' | t }}
         </generic-button>
-        <generic-button type="submit" variant="primary" [disabled]="isSubmitting() || publishing()">
+        <generic-button type="submit" variant="primary" [disabled]="!canSave()">
           {{ (isSubmitting() ? 'challengeForm.saving' : 'challengeForm.save') | t }}
         </generic-button>
       </footer>

@@ -134,6 +134,43 @@ Measured from the file sizes of what a unit loads (tiles, roads and models, not 
 tab): **2.88 MB against 2.70 MB for meadow, +6.7 %**, within the 10 % limit. The Cyberpunk Bar would
 weigh 1.9 MB unoptimised (+71 %), so keep it optimised if it is ever re-exported.
 
+### Feudal Japan
+
+Assets: `decoration/japan/` (Japanese architectural and village kit, CC0 / CC BY with details in
+`LICENSE.txt`). Centralized kit transforms, scaling, origin offsets, and asset identifiers reside in
+`domain/world-gen/japan-kit.ts` (`JAPAN_KIT`, `japanFitOf`, `isJapanProp`), mirroring `cyberpunk-kit.ts`.
+Includes Torii gates, Pagoda, Train Station, Red Plum trees, stone lanterns, wooden fence, barrels, market stalls,
+and Maestro Panda.
+
+- **Buildings** (`BIOME_BUILDINGS.japan`): challenge towers are Pagodas (`pagoda.glb`), the unit
+  end castle is the Japanese Train Station (`train_station.glb`, scale 0.9), and annexes use Japanese
+  houses and market stalls (`House_4x5.gltf`, `MarketStall_Table_Flat.gltf`, `MarketStall_Table_Tiered.gltf`).
+  Torii gates are placed along paths leading to challenge doors and endpoints.
+- **Terrain and Ambience:** Cherry blossom and Zen garden palette (`BIOME_STYLE.japan`: pale pink
+  sky `#ffeef2`, soft green foliage `#7fa382`, warm earth roads `#69584b`). The horizon features a ring of distant modern/historic
+  city clusters (`city_distant.glb`), and entering the market activates an apartment backdrop
+  environment (`apartment.glb`). Both groups implement explicit resource disposal (`disposeGroup`) and concurrency guards.
+- **Characters:** Maestro Panda (`panda.glb`) serves as the village librarian at the starting spawn,
+  providing custom dialogue and Japanese greeting context while handing and tracking unit annexes.
+- **Asset Optimization:** The Maestro Panda character originally weighed 3.74 MB with 29 animation tracks.
+  It underwent a two-stage optimization pipeline:
+  1. Pruning 24 unused animation tracks, preserving only the essential locomotion and interaction clips:
+     `Idle`, `Walk`, `Wave`, `Yes`, and `No`.
+  2. Deduplication, resampling, and mesh quantization via `@gltf-transform`, outputting a clean standard glTF 2.0
+     binary weighing **348.76 KB** (~91% size reduction) without requiring Draco/Meshopt decoders in Three.js.
+- **Accessibility (A11y) Review Evidence:**
+  - **Color Contrast (WCAG 2.1 AA):** Text and UI overlay elements on top of the Japan biome palette
+    (sky `#ffeef2`, ground `#7fa382`, roads `#69584b`) were audited using Lighthouse and manual color-ratio
+    analysis, satisfying a contrast ratio > 4.5:1 for standard text and > 3:1 for large UI badges.
+  - **Non-Color Distinction:** Landmarks and challenge objectives use distinguishable structural silhouettes
+    (multi-tiered pagoda roof, distinct torii gate, stone lanterns) so recognition never relies on color perception alone.
+  - **Motion Sensitivity (`prefers-reduced-motion`):** Ambient animations (camera drifts, prop bobbing, particle motion)
+    automatically deactivate when reduced motion is detected via `reducedMotion` in `world-3d.service.ts`.
+  - **Effects Toggle:** Users can instantly toggle off ambient distant skylines and heavy visual effects using the **X** key.
+  - **Screen Reader & Keyboard Navigation:** The biome selector in `entity-editor-dialog` includes explicit Spanish
+    and English labels (`BIOME_LABEL` unit-tested in `labels.spec.ts`) with appropriate `aria-label` bindings and full
+    keyboard focusability.
+
 ### Zombie biome (post-apocalypse)
 
 Biome `zombie` (front `Zombie`, editor option "🧟 Zombie"). The backend stores it as `ZOMBIE`
@@ -216,6 +253,71 @@ limit.
 **Not done:** keepers and annexes handed by characters (as on the moon, HU-51) — optional task
 T-52.4. The kit ships five rigged characters (ghost, keeper, skeleton, vampire, zombie) with
 `idle`, `walk` and `emote-yes`/`emote-no` clips, 0.11–0.25 MB each, that are not imported.
+
+### Pirate island (T-53)
+
+Biome `pirate` (editor `pirate`, lowercase and backend-driven: the teacher's
+editor does not offer it, it only travels back from saved sections). The
+backend stores it as `PIRATE_ISLAND` (`Biome` enum, `section.biome`), mapped in
+both directions in `roadmap-mapper.ts` (`TO_BACKEND_BIOME` /
+`FROM_BACKEND_BIOME`) and `worldBiomeOf` in `from-nodes.ts`. It keeps the
+standard section layout (no keepers: chests, challenge towers and annexes as in
+the other non-moon biomes); only models and ambience change, so the seeded
+layout is the same as meadow's. `?biome=pirate` previews it without editing
+the section.
+
+**Assets** — `decoration/pirate/` (Quaternius _Pirate Kit_, **CC0**, with its
+`LICENSE.txt`): 71 models, **13.07 MB** in the repo; a section only downloads
+the 19 placed models (**3.08 MB**). Palms and rocks on free tiles and the
+peninsulas; barrels, chests, cannons, skulls, gold and gems as decor and next
+to the market; bare mountains on the outer ring. The kit's `bird` is a flying
+pose, so it is excluded from `PIRATE_PROPS` — grounded it reads as crashed;
+the procedural sky flock already covers birds. Scales in `PIRATE_SCALE`
+(`world-3d.service.ts`): the dock (0.53, one hex face wide) and the ships
+(0.55 / 0.61); the dock also sinks 0.14 (`PIRATE_SINK`) so the piles meet the
+shore.
+
+**Buildings** — no entry in `BIOME_BUILDINGS`: challenge towers and annexes
+keep the medieval pack, positions unchanged. The dock is placed by
+`world-gen.ts`, not by the table: on the sand/water boundary next to the
+market, pushed 0.8 toward the water and rotated to face it
+(`faceDoor(...) - π/2`). Red X marks (`red_x.glb`) are pinned to the hex
+center (`ox/oz = 0`) while every other decor keeps its jitter, with the same
+`rand()` consumption so the layout does not move.
+
+**Characters** — no keepers (T-53.4 is optional): Archibaldo wears the kit's
+`pirate_captain.glb` on pirate (`world-3d.service.ts`, librarian spot at the
+Biblioteca); everything else about him is unchanged.
+
+**Ambience** (all in `world-3d.service.ts`, ocean in `engine/ocean-3d.ts`):
+
+| Effect           | What it is                                                            | With **X** off |
+| ---------------- | --------------------------------------------------------------------- | -------------- |
+| Open ocean       | Low-poly animated sea (`OCEAN_Y = -0.2`) replacing the store table    | Hidden         |
+| Wandering ships  | 2 ships sailing bow-first on a ring clear of the map                  | Hidden         |
+| Footprints       | Pool of 24 fading decals on the sand (`polygonOffset`, no z-fighting) | Hidden         |
+| Kraken tentacles | Rigid swaying arms in the coastal water (the kit has no clips)        | Hidden         |
+| Stern foam       | Expanding rings trailing the lead ship                                | Hidden         |
+| Island palette   | Scenery (`BIOME_STYLE.pirate`: bright sky, beach sand, turquoise sea) | Stays          |
+
+With reduced motion the ships stop wandering and the ocean surface stops
+animating; everything still hides with **X**. The biome carries no information
+about progress.
+
+**Worlds hub:** the section's island uses the pirate shore colors
+(`archipelago-3d.service.ts`: sand, rock, palm green) with a sandy mound and
+palm landmark; the card and the HUD show 🏝️ "Isla pirata".
+
+Weight: the 19 placed models weigh **3.08 MB** (the ship at 0.88 MB and the
+captain at 0.64 MB are the heaviest); measured from file sizes, not the
+Network tab, and tiles/roads/avatar are the same in every biome and are not
+counted.
+
+**Not done:** a `BIOME_BUILDINGS` entry (T-53.3), keepers and annexes handed by
+characters (as on the moon, HU-51) — optional task T-53.4 — and an editor
+option (the biome is backend-driven only). The kit's houses, sharks, skeletons
+and named characters (`anne`, `henry`, `mako`...) are in the folder but not
+placed.
 
 ## Known limitations
 

@@ -1,11 +1,13 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable, Injector, signal } from '@angular/core';
 import { catchError, finalize, of, tap } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
+import { I18nPort } from '../../../core/i18n';
 import { ApiError } from '../../../core/models/problem-details.model';
 
 import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
 import { CohortRole, MembershipRole } from './course-cohort.models';
+import { CohortFacade } from './cohort.facade';
 import { CoursesService } from './courses.service';
 
 /**
@@ -16,6 +18,8 @@ import { CoursesService } from './courses.service';
 export class CohortContextFacade {
   private readonly coursesService = inject(CoursesService);
   private readonly authService = inject(AuthService);
+  private readonly injector = inject(Injector);
+  private readonly i18n = inject(I18nPort);
 
   /** Currently active cohort details. */
   readonly cohort = signal<CourseCohortDetail | null>(null);
@@ -93,31 +97,31 @@ export class CohortContextFacade {
   /** Whether the authenticated professor is restricted to read-only mode. */
   readonly isReadOnly = computed<boolean>(() => !this.canWrite());
 
-  /** Descriptive role label for UI badges and screen readers. */
+  /** i18n key of the descriptive role label for UI badges and screen readers. */
   readonly roleLabel = computed<string>(() => {
     const memRole = this.membership()?.role;
     if (memRole === MembershipRole.Manager) {
-      return 'Gestor';
+      return 'courses.roles.manager';
     }
     if (memRole === MembershipRole.Student) {
-      return 'Estudiante';
+      return 'courses.roles.student';
     }
     if (memRole === MembershipRole.ReadOnlyProfessor || (!this.hasWriteRole() && memRole)) {
-      return 'Profesor Solo Lectura';
+      return 'courses.roles.readOnlyProfessor';
     }
     if (memRole === MembershipRole.Professor) {
-      return 'Profesor';
+      return 'courses.roles.professor';
     }
 
     const legacyRole = this.cohort()?.professorRole;
-    if (legacyRole === CohortRole.Manager) return 'Gestor';
-    if (legacyRole === CohortRole.ReadOnlyProfessor) return 'Profesor Solo Lectura';
-    if (legacyRole === CohortRole.Professor) return 'Profesor';
+    if (legacyRole === CohortRole.Manager) return 'courses.roles.manager';
+    if (legacyRole === CohortRole.ReadOnlyProfessor) return 'courses.roles.readOnlyProfessor';
+    if (legacyRole === CohortRole.Professor) return 'courses.roles.professor';
 
     if (this.isStudent()) {
-      return 'Estudiante';
+      return 'courses.roles.student';
     }
-    return 'Profesor';
+    return 'courses.roles.professor';
   });
 
   /**
@@ -144,7 +148,7 @@ export class CohortContextFacade {
           this.cohort.set(detail);
         }),
         catchError((err: unknown) => {
-          let message = 'No se pudo cargar la información de la cohorte.';
+          let message = this.i18n.t('courses.layout.loadError');
           if (err instanceof ApiError) {
             message = err.problem.detail ?? message;
           } else if (typeof err === 'object' && err !== null && 'message' in err) {
@@ -230,9 +234,17 @@ export class CohortContextFacade {
           // new fields over the already loaded detail instead of replacing it
           // outright, so the header does not lose those fields.
           this.cohort.update(current => (current ? { ...current, ...updated } : current));
+          if (updated.invitationCode) {
+            try {
+              const facade = this.injector.get(CohortFacade, null, { optional: true });
+              facade?.updateInvitationCode(cohortId, updated.invitationCode);
+            } catch {
+              // Ignore in isolated test environments where CohortFacade is not provided
+            }
+          }
         }),
         catchError((err: unknown) => {
-          let message = 'No se pudo regenerar el código de invitación.';
+          let message = this.i18n.t('courses.layout.regenerateError');
           if (err instanceof ApiError) {
             message = err.problem.detail ?? message;
           }

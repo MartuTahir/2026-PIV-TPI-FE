@@ -31,12 +31,12 @@ export function isKnownInventoryStatus(status: InventoryStatus): status is Known
   return (KNOWN_INVENTORY_STATUSES as readonly string[]).includes(status);
 }
 
-/** Spanish label per known status; unknown values fall back to the raw string. */
+/** Dictionary key of the label per known status; unknown values fall back to the raw string. */
 export const INVENTORY_STATUS_LABEL: Record<KnownInventoryStatus, string> = {
-  AVAILABLE: 'disponible',
-  EQUIPPED: 'equipado',
-  RESERVED: 'reservado',
-  CONSUMED: 'consumido',
+  AVAILABLE: 'inventoryRm.status.AVAILABLE',
+  EQUIPPED: 'inventoryRm.status.EQUIPPED',
+  RESERVED: 'inventoryRm.status.RESERVED',
+  CONSUMED: 'inventoryRm.status.CONSUMED',
 };
 
 export function inventoryStatusLabel(status: InventoryStatus): string {

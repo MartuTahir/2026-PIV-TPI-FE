@@ -1,10 +1,13 @@
+import { HttpContext } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { EMPTY, Observable, catchError, finalize, map, of, switchMap } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
 import { ApiResponse } from '../../../../core/models/api-response.model';
+import { SILENT_AUTH_CHECK } from '../../../../core/interceptors/auth.interceptor';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { I18nPort } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import { StartAttemptResponse } from '../../../challenges/types/challenge-response';
@@ -16,22 +19,12 @@ import {
   OpenAttemptCommand,
 } from './challenge-attempt.models';
 
-/** Copy the student reads when the gate blocks the entry, one line per v3 reason. */
-const GATE_REASON_MESSAGE: Record<GateReason, string> = {
-  prerequisite_pending: 'Te falta completar un nodo previo',
-  content_not_read: 'Te falta leer el material obligatorio de la unidad',
-  no_lives: 'No tenés vidas disponibles',
-  course_archived: 'El curso está archivado',
-  not_enrolled: 'No estás inscripto en este curso',
-  group_restricted: 'Tu comisión todavía no puede entrar a este desafío',
-  unknown: 'No disponible por ahora',
-};
-
 const GATE_REASONS: ReadonlySet<string> = new Set<GateReason>([
   'not_enrolled',
   'course_archived',
   'content_not_read',
   'prerequisite_pending',
+  'unit_prerequisite_pending',
   'no_lives',
   'group_restricted',
   'unknown',
@@ -64,6 +57,7 @@ function toGateReason(raw: string | null | undefined): GateReason | null {
  */
 @Injectable({ providedIn: 'root' })
 export class ChallengeAttemptService {
+  private readonly i18n = inject(I18nPort);
   private readonly http = inject(HttpGenericService);
   private readonly challenges = inject(ChallengesService);
   private readonly auth = inject(AuthService);
@@ -83,7 +77,11 @@ export class ChallengeAttemptService {
       .pipe(
         switchMap(eligibility => {
           if (eligibility && !eligibility.eligible) {
-            this.toast.info(`🔒 ${GATE_REASON_MESSAGE[eligibility.reason ?? 'unknown']}`);
+            this.toast.info(
+              this.i18n.t('attemptGate.blocked', {
+                reason: this.i18n.t(`attemptGate.${eligibility.reason ?? 'unknown'}`),
+              }),
+            );
             return EMPTY;
           }
           return this.challenges.startAttempt(eligibility?.challengeId ?? command.challengeId, {
@@ -96,7 +94,7 @@ export class ChallengeAttemptService {
       )
       .subscribe({
         next: attempt => void this.navigate(command.nodeType, attempt, studentId),
-        error: () => this.toast.info('⚠️ No se pudo abrir el intento. Intentá nuevamente.'),
+        error: () => this.toast.info(this.i18n.t('attemptGate.openFailed')),
       });
   }
 
@@ -114,6 +112,7 @@ export class ChallengeAttemptService {
     return this.http
       .get<ApiResponse<GateDecision>>(
         `/roadmap/courses/${courseId}/students/${studentId}/nodes/${nodeId}/eligibility`,
+        { context: new HttpContext().set(SILENT_AUTH_CHECK, true) },
       )
       .pipe(
         map(response => ({

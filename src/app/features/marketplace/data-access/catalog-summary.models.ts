@@ -1,3 +1,5 @@
+import { I18nPort } from '../../../core/i18n';
+
 /**
  * Catalog figures of one cohort, as returned by tpi-market
  * `GET /api/market/courses/catalog/summary`.
@@ -25,8 +27,16 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
  * Relative age of the last catalog change, by calendar day: `Actualizada hoy`,
  * `Actualizada ayer`, `Actualizada hace N días`, or the date after a month.
  * Returns an empty string when there is no (valid) timestamp.
+ * @param i18n translation port, read in the active language
+ * @param lastUpdatedAt the last change, as the backend sends it
+ * @param today the day to compare with
+ * @returns the label
  */
-export function lastUpdatedLabel(lastUpdatedAt: string | null, today: Date = new Date()): string {
+export function lastUpdatedLabel(
+  i18n: I18nPort,
+  lastUpdatedAt: string | null,
+  today: Date = new Date(),
+): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(lastUpdatedAt ?? '');
   if (!match) {
     return '';
@@ -37,13 +47,13 @@ export function lastUpdatedLabel(lastUpdatedAt: string | null, today: Date = new
   const days = Math.round((current - updated) / MS_PER_DAY);
 
   if (days <= 0) {
-    return 'Actualizada hoy';
+    return i18n.t('marketplace.misc.vitrina.updated.today');
   }
   if (days === 1) {
-    return 'Actualizada ayer';
+    return i18n.t('marketplace.misc.vitrina.updated.yesterday');
   }
   if (days < 30) {
-    return `Actualizada hace ${days} días`;
+    return i18n.t('marketplace.misc.vitrina.updated.daysAgo', { days });
   }
-  return `Actualizada el ${day}/${month}/${year}`;
+  return i18n.t('marketplace.misc.vitrina.updated.on', { date: `${day}/${month}/${year}` });
 }

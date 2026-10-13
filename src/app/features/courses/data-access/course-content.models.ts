@@ -133,17 +133,18 @@ export function mimeTypeFor(fileName: string): string | null {
  * Checks a file before asking for the upload URL. This is only for UX: the
  * backend is the authority and validates everything again.
  *
- * @returns an error message, or an empty string when the file can be uploaded
+ * @returns the i18n key of an error message (it takes the `maxMb` param), or an empty
+ * string when the file can be uploaded
  */
 export function validateContentFile(file: File): string {
   if (file.size < 1) {
-    return 'El archivo está vacío.';
+    return 'courses.content.errors.emptyFile';
   }
   if (mimeTypeFor(file.name) === null) {
-    return 'Tipo de archivo no permitido. Podés subir PDF, Word, Excel, PowerPoint, CSV, TXT o imágenes (PNG, JPG, WEBP).';
+    return 'courses.content.errors.fileType';
   }
   if (file.size > MAX_CONTENT_FILE_BYTES) {
-    return `El archivo supera el máximo de ${MAX_CONTENT_FILE_MB} MB.`;
+    return 'courses.content.errors.fileTooLarge';
   }
   return '';
 }
@@ -153,44 +154,38 @@ export function validateContentFile(file: File): string {
  * are accepted: anything else (for example `javascript:`) would run in the
  * browser of whoever opens it.
  *
- * @returns an error message, or an empty string when the address is valid
+ * @returns the i18n key of an error message (it takes the `maxLength` param), or an empty
+ * string when the address is valid
  */
 export function validateExternalUrl(raw: string): string {
   const value = raw.trim();
   if (!value) {
-    return 'La URL es obligatoria.';
+    return 'courses.content.errors.urlRequired';
   }
   if (value.length > CONTENT_URL_MAX_LENGTH) {
-    return `La URL no puede superar los ${CONTENT_URL_MAX_LENGTH} caracteres.`;
+    return 'courses.content.errors.urlTooLong';
   }
   if (/\s/.test(value)) {
-    return 'La URL no puede contener espacios.';
+    return 'courses.content.errors.urlSpaces';
   }
   let url: URL;
   try {
     url = new URL(value);
   } catch {
-    return 'La URL no es válida.';
+    return 'courses.content.errors.urlInvalid';
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    return 'La URL debe empezar con http:// o https://.';
+    return 'courses.content.errors.urlProtocol';
   }
   if (url.username || url.password) {
-    return 'La URL no puede incluir usuario ni contraseña.';
+    return 'courses.content.errors.urlCredentials';
   }
   return '';
 }
 
-/** Label of a content type, for the user. */
+/** i18n key of the label of a content type, for the user. */
 export function contentTypeLabel(type: CourseContentType): string {
-  switch (type) {
-    case 'FILE':
-      return 'Archivo';
-    case 'LINK':
-      return 'Enlace';
-    case 'VIDEO_EXTERNAL':
-      return 'Video externo';
-  }
+  return `courses.content.types.${type}`;
 }
 
 /** Icon of a content item: a PDF, a video, a link or a generic file. */

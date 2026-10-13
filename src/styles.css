@@ -19,6 +19,13 @@ html {
   overflow-x: hidden;
 }
 
+/* The virtual scroll content wrapper must fill the viewport: left to its
+   shrink-to-fit width, a long unbreakable row content stretches every row and
+   the viewport overflows sideways (evidence timeline rows). */
+.cdk-virtual-scroll-content-wrapper {
+  width: 100%;
+}
+
 body {
   /* `clip`, not `hidden`: with both on html and body, body becomes its own scroll container
      and the sticky sidebar sticks to it instead of to the viewport. */

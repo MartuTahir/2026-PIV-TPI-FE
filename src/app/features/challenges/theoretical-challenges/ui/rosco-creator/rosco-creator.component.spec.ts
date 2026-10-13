@@ -1,8 +1,9 @@
 import '@angular/compiler';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { RoscoGeneratedQuestion } from '../../data-access/rosco.models';
 import {
   ROSCO_ALPHABET,
@@ -13,6 +14,10 @@ import {
 } from './rosco-creator.component';
 
 describe('RoscoCreatorComponent helpers (HU75)', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+  });
+
   it('PR475: keeps typing and selection when the parent recreates initial questions', () => {
     const fixture = TestBed.createComponent(RoscoCreatorComponent);
     const questions: RoscoGeneratedQuestion[] = [

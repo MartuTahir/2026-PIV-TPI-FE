@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
+import { TPipe } from '../../../../core/i18n';
 import { GenericButton, GenericCallout, GenericEmptyState } from '@2026-p4-fe/ui';
 
 import { MAX_LIVES } from '../../data-access/mocks/inventory.seed';
@@ -21,6 +22,7 @@ import { LivesComponent } from '../lives/lives.component';
   selector: 'app-inventory-hud',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    TPipe,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
@@ -29,36 +31,45 @@ import { LivesComponent } from '../lives/lives.component';
   ],
   template: `
     <header class="head">
-      <h2 class="title title-font">MI INVENTARIO</h2>
+      <h2 class="title title-font">{{ 'inventoryRm.title' | t }}</h2>
       <div class="lives-block">
         <app-lives [current]="view().currentLives" [max]="maxLives" [size]="18" />
-        <span class="lives-label ui-font">{{ view().currentLives }} de {{ maxLives }} vidas</span>
+        <span class="lives-label ui-font">
+          {{ 'inventoryRm.lives' | t: { current: view().currentLives, max: maxLives } }}
+        </span>
       </div>
     </header>
 
     <p class="tally ui-font">
-      {{ view().freeLives }} libres · {{ view().reservedLives }} reservadas ·
-      {{ view().availableBalance }} monedas
+      {{
+        'inventoryRm.tally'
+          | t
+            : {
+                free: view().freeLives,
+                reserved: view().reservedLives,
+                coins: view().availableBalance,
+              }
+      }}
     </p>
 
     @if (view().stale) {
-      <generic-callout class="stale" tone="gold" title="Datos desactualizados">
+      <generic-callout class="stale" tone="gold" [title]="'inventoryRm.staleTitle' | t">
         <p>
-          {{
-            view().notice ?? 'Accounting no respondió; se muestra la última información conocida.'
-          }}
+          {{ view().notice ?? ('inventoryRm.staleDefault' | t) }}
         </p>
-        <p class="stale-at ui-font">Última lectura: {{ view().retrievedAt }}</p>
+        <p class="stale-at ui-font">
+          {{ 'inventoryRm.lastRead' | t: { at: view().retrievedAt } }}
+        </p>
         <generic-button variant="ghost" size="sm" (click)="refresh.emit()">
-          volver a intentar
+          {{ 'inventoryRm.retry' | t }}
         </generic-button>
       </generic-callout>
     }
 
     @if (view().items.length === 0) {
       <generic-empty-state
-        title="Todavía no tenés ítems"
-        description="Los ítems se consiguen completando desafíos."
+        [title]="'inventoryRm.emptyTitle' | t"
+        [description]="'inventoryRm.emptyBody' | t"
       />
     } @else {
       <ul class="items">

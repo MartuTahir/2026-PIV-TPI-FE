@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
+import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
   GenericBadge,
   GenericCard,
@@ -18,7 +19,7 @@ import {
   StatementViewComponent,
 } from '../statement-view/statement-view.component';
 import { DEFAULT_GRADE_SCALE, GradeScale, formatInScale } from '../../data-access/grade-scale';
-import { THEORY_ITEM_TYPE_LABELS, TheoryItemType } from '../../data-access/theory-bank.models';
+import { TheoryItemType, theoryItemTypeLabel } from '../../data-access/theory-bank.models';
 import {
   CalculatedStudentPayload,
   formatCalculatedOption,
@@ -35,18 +36,6 @@ import {
   splitClozeSegments,
   splitMissingWordText,
 } from './theory-question-view.models';
-
-/** The two disabled options a `TRUE_FALSE` question always offers. */
-const TRUE_FALSE_OPTIONS: GenericRadioOption[] = [
-  { value: 'true', label: 'Verdadero', disabled: true },
-  { value: 'false', label: 'Falso', disabled: true },
-];
-
-/** The two options a `TRUE_FALSE` blank of a `CLOZE` question shows, as a select. */
-const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
-  { value: 'true', label: 'Verdadero' },
-  { value: 'false', label: 'Falso' },
-];
 
 /**
  * Read-only view of one theory question, laid out the same way for every
@@ -66,6 +55,7 @@ const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
     GenericTextarea,
     StatementTextPipe,
     StatementViewComponent,
+    TPipe,
   ],
   template: `
     <generic-card padding="md">
@@ -77,7 +67,7 @@ const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
           </generic-badge>
           @if (pointsLabel(); as label) {
             <generic-badge tone="gold" appearance="outline" size="sm">
-              {{ label }} pts
+              {{ 'theoryQuestion.points' | t: { points: label } }}
             </generic-badge>
           }
         </div>
@@ -94,19 +84,27 @@ const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
           />
         }
         @case ('TRUE_FALSE') {
-          <generic-radio-group name="true-false" [options]="trueFalseOptions" />
+          <generic-radio-group name="true-false" [options]="trueFalseOptions()" />
         }
         @case ('SHORT_ANSWER') {
-          <generic-input placeholder="Respuesta corta" [disabled]="true" />
+          <generic-input [placeholder]="'theoryQuestion.viewShort' | t" [disabled]="true" />
         }
         @case ('NUMERIC') {
-          <generic-input type="number" placeholder="Respuesta numerica" [disabled]="true" />
+          <generic-input
+            type="number"
+            [placeholder]="'theoryQuestion.viewNumeric' | t"
+            [disabled]="true"
+          />
         }
         @case ('OPEN_ANSWER') {
           @if (openInstructions()) {
             <p class="open-answer-instructions">{{ openInstructions() }}</p>
           }
-          <generic-textarea placeholder="Respuesta abierta" [rows]="4" [disabled]="true" />
+          <generic-textarea
+            [placeholder]="'theoryQuestion.viewOpen' | t"
+            [rows]="4"
+            [disabled]="true"
+          />
         }
         @case ('ORDERING') {
           <ol class="ordering-list">
@@ -162,7 +160,7 @@ const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
                   @case ('MULTIPLE_CHOICE') {
                     <generic-select
                       class="cloze-blank"
-                      [attr.aria-label]="'Hueco ' + (segment.blankIndex + 1)"
+                      [attr.aria-label]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
                       [options]="clozeChoiceOptions(segment)"
                       [disabled]="true"
                     />
@@ -170,30 +168,30 @@ const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
                   @case ('TRUE_FALSE') {
                     <generic-select
                       class="cloze-blank"
-                      [attr.aria-label]="'Hueco ' + (segment.blankIndex + 1)"
-                      [options]="trueFalseSelectOptions"
+                      [attr.aria-label]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
+                      [options]="trueFalseSelectOptions()"
                       [disabled]="true"
                     />
                   }
                   @case ('SHORT_ANSWER') {
                     <generic-input
                       class="cloze-blank"
-                      [attr.aria-label]="'Hueco ' + (segment.blankIndex + 1)"
-                      placeholder="Respuesta corta"
+                      [attr.aria-label]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
+                      [placeholder]="'theoryQuestion.viewShort' | t"
                       [disabled]="true"
                     />
                   }
                   @case ('NUMERIC') {
                     <generic-input
                       class="cloze-blank cloze-number"
-                      [attr.aria-label]="'Hueco ' + (segment.blankIndex + 1)"
+                      [attr.aria-label]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
                       type="number"
-                      placeholder="Número"
+                      [placeholder]="'theoryQuestion.number' | t"
                       [disabled]="true"
                     />
                   }
                   @default {
-                    <span class="cloze-unavailable">Hueco no disponible en este front</span>
+                    <span class="cloze-unavailable">{{ 'theoryQuestion.gapUnavailable' | t }}</span>
                   }
                 }
               }
@@ -227,7 +225,11 @@ const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
             [disabled]="true"
           />
         } @else {
-          <generic-input type="number" placeholder="Respuesta numérica" [disabled]="true" />
+          <generic-input
+            type="number"
+            [placeholder]="'theoryQuestion.viewNumeric' | t"
+            [disabled]="true"
+          />
         }
       }
     </generic-card>
@@ -340,6 +342,8 @@ const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TheoryQuestionViewComponent {
+  private readonly i18n = inject(I18nPort);
+
   /** The question statement. */
   readonly statement = input.required<string>();
 
@@ -365,9 +369,10 @@ export class TheoryQuestionViewComponent {
   });
 
   /** User-facing label of {@link type}. */
-  protected readonly typeLabel = computed(
-    () => THEORY_ITEM_TYPE_LABELS[this.type()] ?? this.type(),
-  );
+  protected readonly typeLabel = computed(() => {
+    this.i18n.lang();
+    return theoryItemTypeLabel(this.i18n, this.type());
+  });
 
   /** Options of a `MULTIPLE_CHOICE` question, mapped to the shared choice shape. */
   protected readonly multipleChoiceOptions = computed<GenericChoiceOption[]>(() => {
@@ -376,7 +381,18 @@ export class TheoryQuestionViewComponent {
   });
 
   /** The two disabled options every `TRUE_FALSE` question offers. */
-  protected readonly trueFalseOptions = TRUE_FALSE_OPTIONS;
+  protected readonly trueFalseOptions = computed((): GenericRadioOption[] =>
+    this.booleanChoices().map(option => ({ ...option, disabled: true })),
+  );
+
+  /** True and false, worded in the active language. */
+  private readonly booleanChoices = computed(() => {
+    this.i18n.lang();
+    return [
+      { value: 'true', label: this.i18n.t('theoryQuestion.true') },
+      { value: 'false', label: this.i18n.t('theoryQuestion.false') },
+    ];
+  });
 
   /** Instructions of an `OPEN_ANSWER` question (HU13). The rubric is not in the payload. */
   protected readonly openInstructions = computed(
@@ -411,7 +427,9 @@ export class TheoryQuestionViewComponent {
   });
 
   /** The two options of a `TRUE_FALSE` blank, as a select needs them. */
-  protected readonly trueFalseSelectOptions = CLOZE_TRUE_FALSE_OPTIONS;
+  protected readonly trueFalseSelectOptions = computed((): GenericSelectOption[] =>
+    this.booleanChoices(),
+  );
 
   /**
    * Options of a `MULTIPLE_CHOICE` blank of a `CLOZE` question, identified by their index.

@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { SectionRestrictionConfiguration } from '../../data-access/course-section.models';
 import { SectionRestrictionEditorComponent } from './section-restriction-editor.component';
 
@@ -9,6 +10,7 @@ describe('SectionRestrictionEditorComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
+      providers: [provideSpanishI18n()],
       imports: [SectionRestrictionEditorComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(SectionRestrictionEditorComponent);
@@ -51,7 +53,7 @@ describe('SectionRestrictionEditorComponent', () => {
     const component = fixture.componentInstance;
     const compiled = fixture.nativeElement as HTMLElement;
 
-    expect(component.operatorOptions.map(option => option.label)).toEqual(['Todas', 'Alguna']);
+    expect(component.operatorOptions().map(option => option.label)).toEqual(['Todas', 'Alguna']);
     expect(compiled.textContent).not.toContain('Cómo se evalúa');
     expect(compiled.textContent).not.toContain('(AND)');
     expect(compiled.textContent).not.toContain('(OR)');

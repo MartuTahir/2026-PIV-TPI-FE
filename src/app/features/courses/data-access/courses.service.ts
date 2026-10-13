@@ -1,6 +1,6 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { catchError, map, Observable, throwError } from 'rxjs';
+import { catchError, forkJoin, map, Observable, of, switchMap, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { mapBlobProblem } from '../../../core/http/blob-problem';
@@ -265,10 +265,80 @@ export class CoursesService {
   /**
    * Retrieves detailed information of a course cohort by its ID.
    * Includes fallback to /course-cohorts/me if the direct /course-cohorts/{id} endpoint
-   * is not yet available in the backend environment.
+   * is not yet available in the backend environment, and recovers course base name
+   * and professors if the backend returns them empty.
    */
   getCohortById(id: string): Observable<CourseCohortDetail> {
     return this.httpService.get<CourseCohortDetail>(`/course/course-cohorts/${id}`).pipe(
+      switchMap(cohort => {
+        const needsCourseBaseName = !cohort.courseBaseName && !cohort.settings?.['displayName'];
+        const needsProfessors =
+          !Array.isArray(cohort.settings?.['professors']) ||
+          (cohort.settings['professors'] as unknown[]).length === 0;
+
+        if (!needsCourseBaseName && !needsProfessors) {
+          return of(cohort);
+        }
+
+        const nameObs$ = needsCourseBaseName
+          ? this.httpService
+              .get<CourseCohortPageResponse>(`/course/course-cohorts/me?size=100`)
+              .pipe(
+                map(page => page.content.find(c => c.id === id)?.courseBaseName ?? ''),
+                catchError(() => of('')),
+              )
+          : of(cohort.courseBaseName);
+
+        const profsObs$ = needsProfessors
+          ? this.httpService
+              .get<{
+                content?: {
+                  userId?: string;
+                  id?: string;
+                  fullName?: string;
+                  firstName?: string;
+                  lastName?: string;
+                  email?: string;
+                  role?: string;
+                }[];
+              }>(`/course/course-cohorts/${id}/participants?role=PROFESSOR&size=20`)
+              .pipe(
+                map(res => {
+                  const items = res?.content ?? [];
+                  return items.map(p => {
+                    const composed = `${p.firstName ?? ''} ${p.lastName ?? ''}`.trim();
+                    const name = p.fullName ?? (composed.length > 0 ? composed : 'Profesor');
+                    return {
+                      id: p.userId ?? p.id,
+                      name,
+                      email: p.email,
+                      role: p.role ?? 'Profesor',
+                    };
+                  });
+                }),
+                catchError(() => of([])),
+              )
+          : of([]);
+
+        return forkJoin({ name: nameObs$, profs: profsObs$ }).pipe(
+          map(({ name, profs }) => {
+            if (profs.length === 0 && (cohort.courseBaseName || !name)) {
+              return cohort;
+            }
+            const updatedSettings = cohort.settings ? { ...cohort.settings } : {};
+            if (profs.length > 0) {
+              updatedSettings['professors'] = profs;
+            }
+            return {
+              ...cohort,
+              courseBaseName: cohort.courseBaseName || name,
+              ...(cohort.settings !== undefined || profs.length > 0
+                ? { settings: updatedSettings }
+                : {}),
+            };
+          }),
+        );
+      }),
       catchError(() => {
         // Fallback for tpi-course environments where GET /course-cohorts/{id} (US-07)
         // is not yet merged: look up within professor's cohorts (/me).
@@ -290,6 +360,10 @@ export class CoursesService {
                 professorRole: match.professorRole,
                 invitationCode: match.invitationCode,
                 settings: match.settings,
+                shortDescription: match.shortDescription ?? match.courseBaseShortDescription,
+                longDescription: match.longDescription ?? match.courseBaseLongDescription,
+                courseBaseShortDescription: match.courseBaseShortDescription,
+                courseBaseLongDescription: match.courseBaseLongDescription,
               } satisfies CourseCohortDetail;
             }),
           );

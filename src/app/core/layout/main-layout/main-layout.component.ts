@@ -50,6 +50,7 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
           [user]="user()"
           [homePath]="navigation().primary[0]?.path ?? '/dashboard'"
           (signOut)="signOut()"
+          (photoExpired)="refreshAvatar()"
         />
         <main id="main" class="content" tabindex="-1" #main>
           <router-outlet />
@@ -146,6 +147,7 @@ export class MainLayoutComponent {
       firstName: current.firstName,
       lastName: current.lastName,
       legajo: current.legajo ?? null,
+      avatarUrl: current.avatarUrl ?? null,
       role: primaryRole(this.tokenStore.roles()),
     };
   });
@@ -165,6 +167,10 @@ export class MainLayoutComponent {
   protected skipToMain(event: Event): void {
     event.preventDefault();
     this.main().nativeElement.focus();
+  }
+
+  protected refreshAvatar(): void {
+    this.authService.refreshAvatarUrl();
   }
 
   protected signOut(): void {

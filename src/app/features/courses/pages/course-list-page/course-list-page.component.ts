@@ -9,14 +9,21 @@ import {
   GenericCallout,
   GenericEmptyState,
   GenericPagination,
+  GenericSearchField,
+  GenericSelect,
   GenericSpinner,
   GenericTabItem,
   GenericTabs,
+  GenericViewToggle,
+  ViewMode,
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ToastService } from '../../../../core/services/toast.service';
 import { CourseBalance } from '../../../accounting/data-access/accounting.models';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
+import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import { CourseBaseResponse, CreateCourseBaseRequest } from '../../data-access/course-base.models';
 import {
   CloneCourseCohortRequest,
@@ -66,22 +73,30 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
     GenericCallout,
     GenericEmptyState,
     GenericPagination,
+    GenericSearchField,
+    GenericSelect,
     GenericSpinner,
     GenericTabs,
+    GenericViewToggle,
+    TPipe,
   ],
   template: `
     @if (isStudentView()) {
       <section class="course-page">
         @if (isLoading()) {
-          <div class="state-container" aria-label="Cargando cursos" aria-busy="true">
-            <generic-spinner label="Cargando tus cursos..." />
+          <div
+            class="state-container"
+            [attr.aria-label]="'courses.list.loadingAria' | t"
+            aria-busy="true"
+          >
+            <generic-spinner [label]="'courses.list.student.loading' | t" />
           </div>
         } @else if (error()) {
-          <generic-callout tone="danger" title="Error al cargar tus cursos">
-            <p>No se pudieron obtener tus cursos. Verificá que el backend esté activo.</p>
+          <generic-callout tone="danger" [title]="'courses.list.student.errorTitle' | t">
+            <p>{{ 'courses.list.student.errorBody' | t }}</p>
             <div class="retry-action">
               <generic-button variant="ghost" size="sm" (click)="reloadCohorts()">
-                Reintentar
+                {{ 'courses.common.retry' | t }}
               </generic-button>
             </div>
           </generic-callout>
@@ -99,10 +114,8 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
       <section class="course-page">
         <header class="page-header">
           <div class="page-titles">
-            <h1>Mis Cursos</h1>
-            <p class="page-subtitle">
-              Visualizá y gestioná las cohortes a las que estás asociado según tus permisos.
-            </p>
+            <h1>{{ 'courses.list.title' | t }}</h1>
+            <p class="page-subtitle">{{ 'courses.list.subtitle' | t }}</p>
           </div>
           <div class="header-actions">
             @if (isGestor()) {
@@ -111,7 +124,10 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
                 [disabled]="isLoadingInstitution()"
                 (click)="openCreateModal()"
               >
-                {{ isLoadingInstitution() ? 'Cargando...' : 'Crear curso base' }}
+                {{
+                  (isLoadingInstitution() ? 'courses.common.loading' : 'courses.list.createSubject')
+                    | t
+                }}
               </generic-button>
             }
             <generic-button
@@ -119,41 +135,31 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
               [disabled]="isLoadingCohortData()"
               (click)="openCreateCohortModal()"
             >
-              {{ isLoadingCohortData() ? 'Cargando...' : 'Crear cohorte' }}
+              {{
+                (isLoadingCohortData() ? 'courses.common.loading' : 'courses.list.createCourse') | t
+              }}
             </generic-button>
           </div>
         </header>
 
-        @if (institutionLookupError()) {
-          <generic-callout tone="danger" title="No se pudo cargar la institución">
-            <p>{{ institutionLookupError() }}</p>
-          </generic-callout>
-        }
-
-        @if (cohortLookupError()) {
-          <generic-callout tone="danger" title="No se pudieron cargar los cursos bases">
-            <p>{{ cohortLookupError() }}</p>
-          </generic-callout>
-        }
-
         @if (createdCourseName()) {
-          <generic-callout tone="success" title="Curso base creado">
-            <p>“{{ createdCourseName() }}” se creó correctamente.</p>
+          <generic-callout tone="success" [title]="'courses.list.subjectCreatedTitle' | t">
+            <p>{{ 'courses.list.subjectCreatedBody' | t: { name: createdCourseName() } }}</p>
           </generic-callout>
         }
 
         @if (createdCohort(); as cohort) {
-          <generic-callout tone="success" title="Cohorte creada exitosamente">
+          <generic-callout tone="success" [title]="'courses.list.courseCreatedTitle' | t">
             <p>
-              Cohorte registrada desde
+              {{ 'courses.list.courseCreatedFrom' | t }}
               <strong>{{ cohort.startDate }}</strong>
-              hasta
+              {{ 'courses.list.courseCreatedUntil' | t }}
               <strong>{{ cohort.endDate }}</strong>
-              en estado
+              {{ 'courses.list.courseCreatedStatus' | t }}
               <strong>{{ statusLabel(cohort.status) }}</strong>
               .
               @if (cohort.invitationCode) {
-                Código de invitación:
+                {{ 'courses.list.invitationCode' | t }}
                 <code>{{ cohort.invitationCode }}</code>
               }
             </p>
@@ -161,67 +167,108 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
         }
 
         @if (deletedCohortMessage()) {
-          <generic-callout tone="success" title="Borrador dado de baja">
+          <generic-callout tone="success" [title]="'courses.list.courseDeletedTitle' | t">
             <p>{{ deletedCohortMessage() }}</p>
           </generic-callout>
         }
 
         <!-- Status Filter Tabs (WAI-ARIA accessible via Tab and Arrow keys) -->
-        <nav class="filter-tabs-nav" aria-label="Filtro de cohortes por estado">
+        <nav class="filter-tabs-nav" [attr.aria-label]="'courses.list.filterAria' | t">
           <generic-tabs
-            [tabs]="tabs"
+            [tabs]="tabs()"
             [activeId]="selectedTab()"
             (activeIdChange)="onTabChange($event)"
           />
         </nav>
 
+        <div class="toolbar">
+          <div class="toolbar-left">
+            <generic-search-field
+              class="toolbar-search"
+              [label]="'courses.list.searchLabel' | t"
+              [placeholder]="'courses.list.searchPlaceholder' | t"
+              [clearLabel]="'courses.list.searchClear' | t"
+              [(value)]="search"
+            />
+            <div class="toolbar-sort" role="group" [attr.aria-label]="'courses.list.sortAria' | t">
+              <generic-select
+                [options]="sortOptions()"
+                [value]="sort()"
+                (valueChange)="onSortChange($event)"
+              />
+            </div>
+          </div>
+          <generic-view-toggle
+            [groupLabel]="'courses.list.view.group' | t"
+            [cardsLabel]="'courses.list.view.cards' | t"
+            [cardsTitle]="'courses.list.view.cardsTitle' | t"
+            [listLabel]="'courses.list.view.list' | t"
+            [listTitle]="'courses.list.view.listTitle' | t"
+            [(mode)]="view"
+          />
+        </div>
+
         <!-- Cohorts Grid & UI States -->
         <main class="cohorts-section" aria-live="polite">
           @if (isLoading()) {
-            <div class="state-container" aria-label="Cargando cohortes" aria-busy="true">
-              <generic-spinner label="Cargando tus cursos y cohortes..." />
+            <div
+              class="state-container"
+              [attr.aria-label]="'courses.list.loadingAria' | t"
+              aria-busy="true"
+            >
+              <generic-spinner [label]="'courses.list.loadingBoard' | t" />
             </div>
           } @else if (error()) {
-            <generic-callout tone="danger" title="Error al cargar las cohortes">
-              <p>
-                No se pudieron obtener las cohortes asignadas. Verificá que el backend esté activo.
-              </p>
+            <generic-callout tone="danger" [title]="'courses.list.boardErrorTitle' | t">
+              <p>{{ 'courses.list.boardErrorBody' | t }}</p>
               <div class="retry-action">
                 <generic-button variant="ghost" size="sm" (click)="reloadCohorts()">
-                  Reintentar
+                  {{ 'courses.common.retry' | t }}
                 </generic-button>
               </div>
             </generic-callout>
-          } @else if (cohorts().length === 0) {
+          } @else if (visibleCohorts().length === 0) {
             <generic-empty-state
-              title="No se encontraron cohortes"
-              [description]="emptyStateDescription()"
+              [title]="'courses.list.emptyTitle' | t"
+              [description]="
+                (search().trim().length > 0 ? 'courses.list.emptySearch' : emptyStateDescription())
+                  | t
+              "
             />
-          } @else {
-            <div class="cohorts-grid" role="region" aria-label="Listado de cohortes del profesor">
-              @for (cohort of cohorts(); track cohort.id) {
+          } @else if (view() === 'list') {
+            <div class="cohorts-rows" role="region" [attr.aria-label]="'courses.list.gridAria' | t">
+              @for (cohort of visibleCohorts(); track cohort.id) {
                 <app-cohort-card
                   [cohort]="cohort"
                   [currentUser]="currentUser()"
+                  [view]="view()"
                   (viewCohort)="onViewCohort($event)"
-                  (manageCohort)="onManageCohort($event)"
-                  (cloneCohort)="onCloneCohort($event)"
-                  (deleteCohort)="onDeleteCohort($event)"
                 />
               }
             </div>
+          } @else {
+            <div class="cohorts-grid" role="region" [attr.aria-label]="'courses.list.gridAria' | t">
+              @for (cohort of visibleCohorts(); track cohort.id) {
+                <app-cohort-card
+                  [cohort]="cohort"
+                  [currentUser]="currentUser()"
+                  [view]="view()"
+                  (viewCohort)="onViewCohort($event)"
+                />
+              }
+            </div>
+          }
 
-            @if (totalPages() > 1) {
-              <generic-pagination
-                class="pagination"
-                [page]="page()"
-                (pageChange)="goToPage($event)"
-                [pageSize]="pageSize()"
-                [pageSizeOptions]="[]"
-                [total]="totalElements()"
-                noun="cohortes"
-              />
-            }
+          @if (totalPages() > 1 && visibleCohorts().length > 0) {
+            <generic-pagination
+              class="pagination"
+              [page]="page()"
+              (pageChange)="goToPage($event)"
+              [pageSize]="pageSize()"
+              [pageSizeOptions]="[]"
+              [total]="totalElements()"
+              [noun]="'courses.list.paginationNoun' | t"
+            />
           }
         </main>
       </section>
@@ -290,11 +337,18 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
       margin: 0;
     }
 
+    /* Same heading scale as the market pages: the kit's h1 tokens. */
     h1 {
       color: var(--tpi-text);
       font-family: var(--font-retro);
-      font-size: clamp(1.5rem, 3.5vw, 2.25rem);
-      letter-spacing: -0.02em;
+      font-size: var(--fs-h1-px);
+      line-height: 1.55;
+      letter-spacing: 0.02em;
+    }
+
+    :host-context([data-appearance='sober']) h1 {
+      font-size: var(--fs-h1);
+      line-height: 1.15;
     }
 
     .page-subtitle {
@@ -305,6 +359,42 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
 
     .filter-tabs-nav {
       margin-bottom: 0.5rem;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.75rem 1rem;
+      margin-bottom: 1.5rem;
+      background: var(--tpi-surface);
+      border: 1px solid var(--tpi-border);
+      border-radius: var(--radius-card, 12px);
+    }
+
+    .toolbar-left {
+      display: flex;
+      flex: 1 1 auto;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.75rem;
+      min-width: 0;
+    }
+
+    .toolbar-search {
+      flex: 1 1 15rem;
+      max-width: 20rem;
+    }
+
+    .toolbar-sort {
+      flex: 0 1 15rem;
+    }
+
+    .cohorts-rows {
+      display: grid;
+      gap: 0.75rem;
     }
 
     /* The kit styles its own tabs since 0.5.0 (.tpi-tabs/.tpi-tab);
@@ -327,7 +417,8 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
 
     .cohorts-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr));
+      /* The cards are square: narrower columns keep them from turning into tall blocks. */
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
       gap: 1.5rem;
       align-items: stretch;
     }
@@ -354,6 +445,8 @@ export class CourseListPageComponent {
   readonly currentUser = this.auth.currentUser;
   private readonly appearance = inject(AppearanceService);
   private readonly accounting = inject(AccountingService);
+  private readonly i18n = inject(I18nPort);
+  private readonly toast = inject(ToastService);
 
   /**
    * Students see the redesigned variant; every other role keeps the
@@ -389,25 +482,27 @@ export class CourseListPageComponent {
   });
 
   /** Appearance wording of the card action (mock formal/gamer labels). */
-  readonly enterLabel = computed(() =>
-    this.appearance.appearance() === 'arcade' ? 'Entrar al Mundo' : 'Continuar cursada',
-  );
+  readonly enterLabel = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.appearance.appearance() === 'arcade'
+        ? 'courses.list.student.enterArcade'
+        : 'courses.list.student.enterFormal',
+    );
+  });
 
   statusLabel(status: string): string {
-    const labels: Record<string, string> = {
-      ACTIVE: 'Activa',
-      DRAFT: 'Borrador',
-      ARCHIVED: 'Archivada',
-    };
-    return labels[status] ?? status;
+    const key = `courses.status.${status}`;
+    return this.i18n.has(key) ? this.i18n.t(key) : status;
   }
 
-  readonly tabs: GenericTabItem[] = [
-    { id: 'ACTIVE', label: 'Activas' },
-    { id: 'DRAFT', label: 'Borradores' },
-    { id: 'ARCHIVED', label: 'Archivadas' },
-    { id: 'ALL', label: 'Todas' },
-  ];
+  readonly tabs = computed<GenericTabItem[]>(() => {
+    this.i18n.lang();
+    return (['ACTIVE', 'DRAFT', 'ARCHIVED', 'ALL'] as const).map(id => ({
+      id,
+      label: this.i18n.t(`courses.list.tabs.${id}`),
+    }));
+  });
 
   constructor() {
     if (this.isStudentView()) {
@@ -429,12 +524,55 @@ export class CourseListPageComponent {
   readonly emptyStateDescription = this.facade.emptyStateDescription;
   readonly isGestor = this.facade.isGestor;
 
+  // Toolbar state
+  readonly search = signal('');
+  readonly sort = signal<'recent' | 'name'>('recent');
+  readonly view = signal<ViewMode>('cards');
+
+  readonly sortOptions = computed(() => {
+    this.i18n.lang();
+    return [
+      { value: 'recent', label: this.i18n.t('courses.list.sortRecent') },
+      { value: 'name', label: this.i18n.t('courses.list.sortName') },
+    ];
+  });
+
+  readonly visibleCohorts = computed(() => {
+    let list = this.cohorts();
+    const query = this.search().trim().toLowerCase();
+    if (query.length > 0) {
+      list = list.filter(cohort => {
+        const name = (cohortDisplayName(cohort) ?? '').toLowerCase();
+        const baseName = (cohort.courseBaseName ?? '').toLowerCase();
+        const shortDesc = (
+          cohort.shortDescription ??
+          cohort.courseBaseShortDescription ??
+          ''
+        ).toLowerCase();
+        return name.includes(query) || baseName.includes(query) || shortDesc.includes(query);
+      });
+    }
+    if (this.sort() === 'name') {
+      return [...list].sort((a, b) => {
+        const nameA = cohortDisplayName(a);
+        const nameB = cohortDisplayName(b);
+        return nameA.localeCompare(nameB);
+      });
+    }
+    return list;
+  });
+
+  onSortChange(value: string): void {
+    if (value === 'recent' || value === 'name') {
+      this.sort.set(value);
+    }
+  }
+
   // Modal & Course Base state
   readonly isCreateModalOpen = signal(false);
   readonly isLoadingInstitution = signal(false);
   readonly isSubmitting = signal(false);
   readonly institutionId = signal<string | null>(null);
-  readonly institutionLookupError = signal('');
   readonly requestError = signal('');
   readonly createdCourseName = signal('');
 
@@ -445,10 +583,18 @@ export class CourseListPageComponent {
   readonly selectedCohortToClone = signal<CourseCohortItem | null>(null);
   readonly availableCourseBases = signal<CourseBaseResponse[]>([]);
   readonly availableProfessors = signal<ProfessorOption[]>([]);
-  readonly cohortLookupError = signal('');
   readonly cohortRequestError = signal('');
   readonly createdCohort = signal<CourseCohortResponse | null>(null);
   readonly deletedCohortMessage = signal('');
+
+  /** Toasts a failed lookup: a 403 explains the role limit, anything else shows the backend text. */
+  private notifyError(error: HttpErrorResponse, fallbackKey: string, forbiddenKey: string): void {
+    this.toast.error(
+      error.status === 403
+        ? this.i18n.t(forbiddenKey)
+        : backendErrorMessage(error, this.i18n.t(fallbackKey)),
+    );
+  }
 
   onTabChange(tabId: string): void {
     this.facade.setTab(tabId as CohortStatus | 'ALL');
@@ -498,17 +644,18 @@ export class CourseListPageComponent {
       return;
     }
     this.deletedCohortMessage.set('');
-    this.cohortLookupError.set('');
     this.service.deactivateCourseCohort(cohort.id).subscribe({
       next: () => {
         this.deletedCohortMessage.set(
-          `Borrador "${cohort.courseBaseName}" desactivado correctamente.`,
+          this.i18n.t('courses.list.draftDeactivated', { name: cohort.courseBaseName }),
         );
         this.reloadCohorts();
       },
       error: (error: HttpErrorResponse) => {
-        this.cohortLookupError.set(
-          backendErrorMessage(error, 'No se pudo dar de baja el borrador de la cohorte.'),
+        this.notifyError(
+          error,
+          'courses.list.errors.deactivateDraft',
+          'courses.list.errors.deactivateDraftForbidden',
         );
       },
     });
@@ -520,7 +667,6 @@ export class CourseListPageComponent {
     }
     this.requestError.set('');
     this.createdCourseName.set('');
-    this.institutionLookupError.set('');
     if (this.institutionId()) {
       this.isCreateModalOpen.set(true);
       return;
@@ -536,8 +682,10 @@ export class CourseListPageComponent {
           this.isCreateModalOpen.set(true);
         },
         error: (error: HttpErrorResponse) => {
-          this.institutionLookupError.set(
-            backendErrorMessage(error, 'Revisá que el backend esté activo.'),
+          this.notifyError(
+            error,
+            'courses.common.backendDown',
+            'courses.list.errors.createSubjectForbidden',
           );
         },
       });
@@ -563,10 +711,7 @@ export class CourseListPageComponent {
         },
         error: (error: HttpErrorResponse) => {
           this.requestError.set(
-            backendErrorMessage(
-              error,
-              'Revisá que el backend esté activo y que la institución exista.',
-            ),
+            backendErrorMessage(error, this.i18n.t('courses.list.errors.createSubject')),
           );
         },
       });
@@ -574,7 +719,6 @@ export class CourseListPageComponent {
 
   openCreateCohortModal(originCohort?: CourseCohortItem): void {
     this.selectedCohortToClone.set(originCohort ?? null);
-    this.cohortLookupError.set('');
     this.cohortRequestError.set('');
     this.createdCohort.set(null);
 
@@ -600,11 +744,10 @@ export class CourseListPageComponent {
           this.isCreateCohortModalOpen.set(true);
         },
         error: (error: HttpErrorResponse) => {
-          this.cohortLookupError.set(
-            backendErrorMessage(
-              error,
-              'No se pudieron cargar los cursos bases. Revisá que el backend esté activo.',
-            ),
+          this.notifyError(
+            error,
+            'courses.list.errors.loadSubjects',
+            'courses.list.errors.createCourseForbidden',
           );
         },
       });
@@ -632,10 +775,7 @@ export class CourseListPageComponent {
         },
         error: (error: HttpErrorResponse) => {
           this.cohortRequestError.set(
-            backendErrorMessage(
-              error,
-              'Revisá que el backend esté activo y que los datos de la cohorte sean válidos.',
-            ),
+            backendErrorMessage(error, this.i18n.t('courses.list.errors.createCourse')),
           );
         },
       });
@@ -656,10 +796,7 @@ export class CourseListPageComponent {
         },
         error: (error: HttpErrorResponse) => {
           this.cohortRequestError.set(
-            backendErrorMessage(
-              error,
-              'No se pudo clonar la cohorte. Revisá que el backend esté activo y los datos sean válidos.',
-            ),
+            backendErrorMessage(error, this.i18n.t('courses.list.errors.cloneCourse')),
           );
         },
       });

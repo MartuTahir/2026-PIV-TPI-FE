@@ -8,6 +8,7 @@ import {
   backendNodeToActivity,
   backendProgressToProgress,
   backendRoadmapToRoadmap,
+  backendSectionToSection,
   backendRulesToNodeRules,
   backendNodeTypeToFront,
   frontIconKeyToBackend,
@@ -22,9 +23,30 @@ import {
   toNodeBlockReason,
 } from './roadmap-mapper';
 import type { NodeBlockReason } from '../roadmap/roadmap.models';
-import { BackendNodeProgressView, BackendRoadmapResponse } from './backend-roadmap.dto';
+import {
+  BackendBiome,
+  BackendNodeProgressView,
+  BackendRoadmapResponse,
+} from './backend-roadmap.dto';
 
 describe('roadmap-mapper', () => {
+  it('reads the rules of a unit, and leaves a unit without them open', () => {
+    const withRules = backendSectionToSection({
+      id: 's-2',
+      name: 'Unidad 2',
+      sortOrder: 2,
+      prerequisiteMode: 'OR',
+      prerequisiteSectionIds: ['s-1'],
+      nodes: [],
+    });
+    const open = backendSectionToSection({ id: 's-1', name: 'Unidad 1', sortOrder: 1, nodes: [] });
+
+    expect(withRules.prerequisiteMode).toBe('OR');
+    expect(withRules.prerequisiteSectionIds).toEqual(['s-1']);
+    expect(open.prerequisiteSectionIds).toBeUndefined();
+    expect(open.prerequisiteMode).toBeUndefined();
+  });
+
   it('translates every front node type to its backend counterpart', () => {
     expect(frontNodeTypeToBackend('theory')).toBe('CONTENT');
     expect(frontNodeTypeToBackend('theoretical-challenge')).toBe('THEORETICAL_CHALLENGE');
@@ -203,12 +225,16 @@ describe('roadmap-mapper', () => {
       'Snow',
       'Nether',
       'Space',
+      'Japan',
       'Cyberpunk',
       'Cemetery',
+      'pirate',
     ] as const) {
       expect(fromBackendBiome(toBackendBiome(biome))).toBe(biome);
     }
     expect(toBackendBiome('Nether')).toBe('LAVA');
+    expect(toBackendBiome('Space')).toBe('SPACE');
+    expect(toBackendBiome('Japan')).toBe('JAPAN');
     expect(toBackendBiome('Cyberpunk')).toBe('CYBERPUNK');
     expect(toBackendBiome('Forest')).toBe('MEADOW');
     // Mock-only biome with no map of its own: drawn and saved as meadow
@@ -220,6 +246,8 @@ describe('roadmap-mapper', () => {
     expect(toBackendBiome(undefined)).toBeNull();
     expect(fromBackendBiome(null)).toBeUndefined();
     expect(fromBackendBiome(undefined)).toBeUndefined();
+    // A biome the front does not know yet (the backend enum can grow first) draws as meadow
+    expect(fromBackendBiome('ATLANTIS' as BackendBiome)).toBeUndefined();
   });
 
   it('reads backend PIRATE_ISLAND as front pirate instead of meadow', () => {

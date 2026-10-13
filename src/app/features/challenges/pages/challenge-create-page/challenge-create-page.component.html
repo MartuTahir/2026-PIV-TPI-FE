@@ -1,17 +1,18 @@
 <section class="create-page">
   <header class="page-header">
-    <generic-title [level]="1">{{ 'challengeForm.createTitle' | t }}</generic-title>
-    <generic-button variant="ghost" [disabled]="submitting()" (click)="onCancel()">
-      {{ 'challengeForm.backToList' | t }}
-    </generic-button>
-  </header>
-  @if (isAdvancedMode()) {
-    <app-challenge-form-tabs
-      [activeId]="activeTab()"
-      [disabled]="submitting()"
-      (activeIdChange)="setTab($event)"
+    <generic-breadcrumb
+      [items]="breadcrumbs()"
+      [navLabel]="'challengeLibrary.navigation' | t"
+      (itemClick)="$event.id === 'catalog' && onCancel()"
     />
-  }
+    <h1 class="visually-hidden">{{ 'challengeForm.createTitle' | t }}</h1>
+  </header>
+  <app-challenge-form-tabs
+    [activeId]="activeTab()"
+    [disabled]="submitting()"
+    [settingsLocked]="!isAdvancedMode()"
+    (activeIdChange)="setTab($event)"
+  />
   <form class="create-challenge-form" (submit)="$event.preventDefault(); onSubmit()" novalidate>
     @if (errorMessage()) {
       <generic-callout tone="danger" [title]="'challengeForm.createError' | t" role="alert">
@@ -21,15 +22,14 @@
     <section
       class="form-section"
       data-form-view="basic"
-      [hidden]="isAdvancedMode() && activeTab() !== 'basic'"
-      [attr.role]="isAdvancedMode() ? 'tabpanel' : null"
+      [hidden]="activeTab() !== 'basic'"
+      role="tabpanel"
       id="challenge-form-panel-basic"
-      [attr.aria-labelledby]="isAdvancedMode() ? 'challenge-form-tab-basic' : null"
+      aria-labelledby="challenge-form-tab-basic"
     >
       <generic-input
         [label]="'challengeForm.fields.title' | t"
         [placeholder]="'challengeForm.fields.titlePlaceholder' | t"
-        [hint]="'challengeForm.fields.titleHint' | t"
         [required]="true"
         [maxlength]="100"
         [(value)]="title"
@@ -39,12 +39,12 @@
       <generic-textarea
         [label]="'challengeForm.fields.description' | t"
         [placeholder]="'challengeForm.fields.descriptionPlaceholder' | t"
+        [maxLength]="descriptionMax"
+        [showCount]="true"
+        [rows]="3"
         [(value)]="description"
         [error]="descriptionError()"
         [disabled]="submitting()"
-        [rows]="3"
-        [maxLength]="100"
-        [showCount]="true"
       />
 
       <div class="form-grid">
@@ -86,16 +86,28 @@
           [disabled]="submitting()"
         />
 
-        <generic-input
-          type="datetime-local"
-          [label]="'challengeForm.fields.deadline' | t"
-          [(value)]="deadline"
-          [disabled]="submitting()"
-        />
-        <div class="mandatory-switch-cell">
-          <generic-switch
+        <div class="deadline-inputs">
+          <generic-input
+            type="date"
+            [label]="'challengeForm.fields.deadlineDate' | t"
+            [hint]="'challengeForm.fields.deadlineDateHint' | t"
+            [required]="true"
+            [(value)]="deadlineDate"
+            [error]="deadlineError()"
+            [disabled]="submitting()"
+          />
+          <generic-input
+            type="time"
+            [label]="'challengeForm.fields.deadlineTime' | t"
+            [hint]="'challengeForm.fields.deadlineTimeHint' | t"
+            [(value)]="deadlineTime"
+            [disabled]="submitting() || !deadlineDate()"
+          />
+        </div>
+        <div class="mandatory-check-cell">
+          <generic-checkbox
             [label]="'challengeForm.fields.mandatory' | t"
-            [hint]="'challengeForm.fields.mandatoryHint' | t"
+            [description]="'challengeForm.fields.mandatoryHint' | t"
             [checked]="mandatory()"
             (checkedChange)="mandatory.set($event)"
             [disabled]="submitting()"
@@ -104,26 +116,23 @@
       </div>
 
       <div class="advanced-toggle-block">
-        <generic-switch
+        <generic-checkbox
           [label]="'challengeForm.advancedSettings.switchLabel' | t"
-          [hint]="'challengeForm.advancedSettings.switchHint' | t"
           [checked]="isAdvancedMode() && !showResetModal()"
           (checkedChange)="toggleAdvancedMode($event)"
           [disabled]="submitting()"
         />
 
         @if (!isAdvancedMode()) {
-          <generic-callout
-            tone="neutral"
-            [title]="'challengeForm.advancedSettings.standardSummaryTitle' | t"
-          >
-            <ul class="standard-summary-list">
-              <li>{{ 'challengeForm.advancedSettings.summaryGrading' | t }}</li>
-              <li>{{ 'challengeForm.advancedSettings.summaryWindow' | t }}</li>
-              <li>{{ 'challengeForm.advancedSettings.summaryLlm' | t }}</li>
-              <li>{{ 'challengeForm.advancedSettings.summaryResults' | t }}</li>
-            </ul>
-          </generic-callout>
+          <p class="standard-summary">
+            <span class="standard-summary-title">
+              {{ 'challengeForm.advancedSettings.standardSummaryTitle' | t }}
+            </span>
+            {{ 'challengeForm.advancedSettings.summaryGrading' | t }} ·
+            {{ 'challengeForm.advancedSettings.summaryWindow' | t }} ·
+            {{ 'challengeForm.advancedSettings.summaryLlm' | t }} ·
+            {{ 'challengeForm.advancedSettings.summaryResults' | t }}
+          </p>
         }
       </div>
     </section>
@@ -146,10 +155,13 @@
     }
   </form>
   <footer class="page-actions">
+    @if (showCreateBlocked()) {
+      <p class="create-blocked" role="status">{{ 'challengeForm.createBlocked' | t }}</p>
+    }
     <generic-button variant="ghost" [disabled]="submitting()" (click)="onCancel()">
       {{ 'challengeForm.cancel' | t }}
     </generic-button>
-    <generic-button variant="primary" [disabled]="submitting()" (click)="onSubmit()">
+    <generic-button variant="primary" [disabled]="!canCreate()" (click)="onSubmit()">
       {{ (submitting() ? 'challengeForm.creating' : 'teacherCatalog.create') | t }}
     </generic-button>
   </footer>

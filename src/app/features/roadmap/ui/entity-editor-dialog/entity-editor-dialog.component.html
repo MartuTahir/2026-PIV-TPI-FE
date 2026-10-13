@@ -1,21 +1,26 @@
-<generic-drawer [open]="true" size="md" [title]="heading()" (closed)="cancelled.emit()">
+<generic-drawer
+  [open]="true"
+  size="md"
+  [title]="heading() || ('entityEditor.defaultHeading' | t)"
+  (closed)="cancelled.emit()"
+>
   <label class="field">
-    Título
+    {{ 'entityEditor.title' | t }}
     <input
       [value]="title()"
       (input)="title.set(inputValue($event))"
-      placeholder="Nombre o título..."
+      [placeholder]="'entityEditor.titlePlaceholder' | t"
       class="field-input"
     />
   </label>
 
   <label class="field">
-    Descripción
+    {{ 'entityEditor.description' | t }}
     <textarea
       [value]="description()"
       (input)="description.set(inputValue($event))"
       rows="2"
-      placeholder="Descripción u objetivos..."
+      [placeholder]="'entityEditor.descriptionPlaceholder' | t"
       class="field-input"
     ></textarea>
   </label>
@@ -23,7 +28,7 @@
   @if (kind() === 'section') {
     <div class="field-grid">
       <label class="field">
-        Color
+        {{ 'entityEditor.color' | t }}
         <div class="color-row">
           <input
             type="color"
@@ -36,16 +41,18 @@
       </label>
 
       <label class="field">
-        Bioma (Mundo 3D)
+        {{ 'entityEditor.biome' | t }}
         <select [value]="biome()" (change)="biome.set(inputBiome($event))" class="field-input">
-          <option value="meadow">🌿 Pradera</option>
-          <option value="desert">🏜️ Desierto</option>
-          <option value="snow">❄️ Nieve</option>
-          <option value="lava">🌋 Lava</option>
-          <option value="space">🚀 Luna</option>
-          <option value="zombie">🧟 Zombie</option>
-          <option value="cyberpunk">🌃 Cyberpunk</option>
-          <option value="cemetery">🪦 Cementerio</option>
+          <option value="meadow">{{ 'entityEditor.biomes.meadow' | t }}</option>
+          <option value="desert">{{ 'entityEditor.biomes.desert' | t }}</option>
+          <option value="snow">{{ 'entityEditor.biomes.snow' | t }}</option>
+          <option value="lava">{{ 'entityEditor.biomes.lava' | t }}</option>
+          <option value="space">{{ 'entityEditor.biomes.space' | t }}</option>
+          <option value="japan">{{ 'entityEditor.biomes.japan' | t }}</option>
+          <option value="zombie">{{ 'entityEditor.biomes.zombie' | t }}</option>
+          <option value="cyberpunk">{{ 'entityEditor.biomes.cyberpunk' | t }}</option>
+          <option value="cemetery">{{ 'entityEditor.biomes.cemetery' | t }}</option>
+          <option value="pirate">{{ 'entityEditor.biomes.pirate' | t }}</option>
         </select>
       </label>
     </div>
@@ -54,7 +61,7 @@
   @if (kind() === 'attachment') {
     <div class="field-grid">
       <label class="field">
-        Tipo
+        {{ 'entityEditor.type' | t }}
         <select [value]="type()" (change)="type.set(inputType($event))" class="field-input">
           @for (t of types; track t) {
             <option [value]="t">{{ iconOf(t) }} {{ typeLabel[t] }}</option>
@@ -62,7 +69,7 @@
         </select>
       </label>
       <label class="field">
-        URL del recurso
+        {{ 'entityEditor.resourceUrl' | t }}
         <input
           [value]="url()"
           (input)="url.set(inputValue($event))"
@@ -76,14 +83,14 @@
   @if (kind() === 'node') {
     <div class="field-grid">
       <label class="field">
-        Tipo de nodo
+        {{ 'entityEditor.nodeType' | t }}
         <select
           [value]="nodeType()"
           (change)="changeNodeType(inputNodeType($event))"
           class="field-input"
         >
           @for (t of nodeTypes; track t) {
-            <option [value]="t">{{ nodeTypeLabel[t] }}</option>
+            <option [value]="t">{{ nodeTypeLabel[t] | t }}</option>
           }
         </select>
       </label>
@@ -91,25 +98,24 @@
         <div class="field-full">
           @switch (materials().status) {
             @case ('loading') {
-              <generic-spinner size="sm" label="Cargando los materiales de la unidad" />
+              <generic-spinner size="sm" [label]="'entityEditor.materialsLoading' | t" />
             }
             @case ('error') {
-              <generic-callout tone="danger" title="No se pudieron cargar los materiales">
-                Materias no respondió. El material vinculado no se modifica hasta que se carguen.
+              <generic-callout tone="danger" [title]="'entityEditor.materialsErrorTitle' | t">
+                {{ 'entityEditor.materialsErrorBody' | t }}
                 <generic-button action variant="ghost" size="sm" (click)="retryMaterials.emit()">
-                  Reintentar
+                  {{ 'entityEditor.retry' | t }}
                 </generic-button>
               </generic-callout>
             }
             @case ('unmatched') {
-              <generic-callout tone="warning" title="Unidad sin sección en Materias">
-                No hay una sección de Materias con el nombre de esta unidad, así que no se puede
-                elegir material. Revisá que la unidad esté sincronizada con Materias.
+              <generic-callout tone="warning" [title]="'entityEditor.unmatchedTitle' | t">
+                {{ 'entityEditor.unmatchedBody' | t }}
               </generic-callout>
             }
             @default {
               <generic-select
-                label="Material de la unidad"
+                [label]="'entityEditor.material' | t"
                 [options]="materialOptions()"
                 [hint]="materialHint()"
                 [(value)]="contentId"
@@ -119,7 +125,7 @@
         </div>
         <div class="field-full">
           <generic-checkbox
-            label="Lectura obligatoria"
+            [label]="'entityEditor.mandatory' | t"
             [checked]="isMandatory()"
             (checkedChange)="isMandatory.set($event)"
           />
@@ -174,7 +180,7 @@
           }
         </div>
         <div class="field field-full">
-          Ícono
+          {{ 'entityEditor.icon' | t }}
           <div class="icon-options">
             @for (code of iconKeys; track code) {
               <button
@@ -182,7 +188,7 @@
                 class="icon-option"
                 [class.icon-option-on]="iconKey() === code"
                 [attr.aria-pressed]="iconKey() === code"
-                [attr.title]="iconKeyLabel[code]"
+                [attr.title]="iconKeyLabel[code] | t"
                 (click)="iconKey.set(code)"
               >
                 <app-icon-3d [iconKey]="code" [size]="60" />
@@ -193,14 +199,14 @@
       }
       @if (isPolicyType()) {
         <label class="field field-full">
-          Política de vidas
+          {{ 'entityEditor.livesPolicy' | t }}
           <select
             [value]="livesPolicy()"
             (change)="livesPolicy.set(inputLivesPolicy($event))"
             class="field-input"
           >
             @for (p of livesPolicies; track p) {
-              <option [value]="p">{{ livesPolicyLabel[p] }}</option>
+              <option [value]="p">{{ livesPolicyLabel[p] | t }}</option>
             }
           </select>
         </label>
@@ -208,20 +214,26 @@
       @if (!isNew()) {
         <div class="field-full">
           <generic-checkbox
-            label="Disponible"
+            [label]="'entityEditor.available' | t"
             [checked]="available()"
             (checkedChange)="available.set($event)"
           />
         </div>
       }
       @if (retriesFromMotor() !== null) {
-        <p class="field-hint">Reintentos (Motor): {{ retriesFromMotor() }} · solo lectura</p>
+        <p class="field-hint">
+          {{ 'entityEditor.retries' | t: { n: retriesFromMotor() ?? 0 } }}
+        </p>
       }
     </div>
   }
 
   <div footer class="dialog-actions">
-    <generic-button variant="ghost" size="sm" (click)="cancelled.emit()">Cancelar</generic-button>
-    <generic-button size="sm" [disabled]="!title().trim()" (click)="save()">Guardar</generic-button>
+    <generic-button variant="ghost" size="sm" (click)="cancelled.emit()">
+      {{ 'entityEditor.cancel' | t }}
+    </generic-button>
+    <generic-button size="sm" [disabled]="!title().trim()" (click)="save()">
+      {{ 'entityEditor.save' | t }}
+    </generic-button>
   </div>
 </generic-drawer>

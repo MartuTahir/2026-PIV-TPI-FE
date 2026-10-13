@@ -1,10 +1,11 @@
+import { spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { HttpErrorResponse } from '@angular/common/http';
 
 import { describe, expect, it } from 'vitest';
 
 import {
   countClozeBlanks,
-  ERROR_TRANSLATIONS,
+  ERROR_CODES,
   parseBackendError,
   splitClozeText,
 } from './theory-bank.models';
@@ -127,26 +128,26 @@ const BACKEND_KEYS_OF_EDITABLE_TYPES = [
   'content.wizard.attempts_in_progress',
 ];
 
-describe('ERROR_TRANSLATIONS', () => {
+const i18n = spanishI18n();
+
+describe('ERROR_CODES', () => {
   it('uses snake_case for every item error code segment', () => {
-    for (const key of Object.keys(ERROR_TRANSLATIONS).filter(key => key.startsWith('item.'))) {
+    for (const key of [...ERROR_CODES].filter(key => key.startsWith('item.'))) {
       expect(key).toMatch(/^item(\.[a-z0-9_]+)+$/);
     }
   });
 
   it('uses snake_case for every wizard quiz error code segment (HU52)', () => {
-    for (const key of Object.keys(ERROR_TRANSLATIONS).filter(key => key.startsWith('content.'))) {
+    for (const key of [...ERROR_CODES].filter(key => key.startsWith('content.'))) {
       expect(key).toMatch(/^content\.wizard(\.[a-z0-9_]+)+$/);
     }
   });
   it.each(BACKEND_KEYS_OF_EDITABLE_TYPES)('translates the backend key %s', key => {
-    expect(ERROR_TRANSLATIONS[key]).toBeTruthy();
+    expect(i18n.has(`theoryBank.errors.${key}`)).toBe(true);
   });
 
   it('only holds keys the backend sends', () => {
-    expect(Object.keys(ERROR_TRANSLATIONS).sort()).toEqual(
-      [...BACKEND_KEYS_OF_EDITABLE_TYPES].sort(),
-    );
+    expect([...ERROR_CODES].sort()).toEqual([...BACKEND_KEYS_OF_EDITABLE_TYPES].sort());
   });
 });
 
@@ -155,13 +156,14 @@ describe('parseBackendError', () => {
     new HttpErrorResponse({ status: 400, error: { status: 400, message } });
 
   it('maps a single field error to its i18n text', () => {
-    expect(parseBackendError(badRequest('statement: item.statement.required'))).toEqual({
+    expect(parseBackendError(i18n, badRequest('statement: item.statement.required'))).toEqual({
       fieldErrors: { statement: 'El enunciado no puede estar vacío' },
     });
   });
 
   it('maps every field of a multi-field message', () => {
     const parsed = parseBackendError(
+      i18n,
       badRequest(
         'criterion.pairs: item.criterion.matching.unpaired_left_element; ' +
           'payload.left: item.payload.matching.duplicate_left_elements; ' +
@@ -179,7 +181,9 @@ describe('parseBackendError', () => {
   });
 
   it('keeps the raw text of an unknown i18n key', () => {
-    expect(parseBackendError(badRequest('payload: item.payload.unknown')).fieldErrors).toEqual({
+    expect(
+      parseBackendError(i18n, badRequest('payload: item.payload.unknown')).fieldErrors,
+    ).toEqual({
       payload: 'item.payload.unknown',
     });
   });
@@ -190,13 +194,13 @@ describe('parseBackendError', () => {
       error: { status: 422, message: 'type: item.type.deferred' },
     });
 
-    expect(parseBackendError(deferred)).toEqual({
+    expect(parseBackendError(i18n, deferred)).toEqual({
       fieldErrors: { type: 'Este tipo de pregunta está diferido y todavía no se puede usar' },
     });
   });
 
   it('turns a message without a field into a translated general error', () => {
-    expect(parseBackendError(badRequest('item.type.required'))).toEqual({
+    expect(parseBackendError(i18n, badRequest('item.type.required'))).toEqual({
       fieldErrors: {},
       generalError: 'El tipo de pregunta es obligatorio',
     });
@@ -208,7 +212,7 @@ describe('parseBackendError', () => {
       error: { status: 404, message: 'Item not found with id: 7' },
     });
 
-    expect(parseBackendError(notFound)).toEqual({
+    expect(parseBackendError(i18n, notFound)).toEqual({
       fieldErrors: {},
       generalError: 'Item not found with id: 7',
     });
@@ -217,6 +221,7 @@ describe('parseBackendError', () => {
   it('keeps the general problems of a message that also has field errors', () => {
     expect(
       parseBackendError(
+        i18n,
         badRequest('el cuerpo no es un JSON valido; statement: item.statement.required'),
       ),
     ).toEqual({
@@ -228,20 +233,20 @@ describe('parseBackendError', () => {
   it('reads a plain string body as the message', () => {
     const error = new HttpErrorResponse({ status: 400, error: 'type: item.type.required' });
 
-    expect(parseBackendError(error).fieldErrors).toEqual({
+    expect(parseBackendError(i18n, error).fieldErrors).toEqual({
       type: 'El tipo de pregunta es obligatorio',
     });
   });
 
   it('falls back to a generic validation message when the body has no message', () => {
-    expect(parseBackendError({ error: {} })).toEqual({
+    expect(parseBackendError(i18n, { error: {} })).toEqual({
       fieldErrors: {},
       generalError: 'Error de validación en el servidor',
     });
   });
 
   it('falls back to an unexpected-error message for a non-object error', () => {
-    expect(parseBackendError(undefined)).toEqual({
+    expect(parseBackendError(i18n, undefined)).toEqual({
       fieldErrors: {},
       generalError: 'Ocurrió un error inesperado al procesar la solicitud',
     });
@@ -274,13 +279,13 @@ describe('parseBackendError of a CLOZE blank', () => {
       },
     });
 
-    expect(parseBackendError(error)).toEqual({
+    expect(parseBackendError(i18n, error)).toEqual({
       fieldErrors: { 'payload.blanks[1].options': 'Debe ingresar al menos 2 opciones' },
     });
   });
 
   it('translates the calculated question errors next to the field that holds them (HU38)', () => {
-    const { fieldErrors } = parseBackendError({
+    const { fieldErrors } = parseBackendError(i18n, {
       error: {
         message:
           'payload.variables[1].name: item.payload.calculated.variable_name_invalid; ' +

@@ -34,7 +34,11 @@ const CONFIDENCE_TONES: Readonly<Record<ConfidenceLabel, 'green' | 'gold' | 'neu
   selector: 'app-confidence-label',
   imports: [GenericBadge],
   template: `
-    <span class="confidence" [attr.title]="explanationText()">
+    <span
+      class="confidence"
+      [class.confidence--inline]="compact()"
+      [attr.title]="explanationText()"
+    >
       <generic-badge [tone]="tone()" appearance="outline" size="sm">
         {{ labelText() }}
       </generic-badge>
@@ -43,17 +47,33 @@ const CONFIDENCE_TONES: Readonly<Record<ConfidenceLabel, 'green' | 'gold' | 'neu
     </span>
   `,
   styles: `
+    :host {
+      min-width: 0;
+    }
     .confidence {
       display: inline-flex;
       flex-direction: column;
       gap: 0.125rem;
+      min-width: 0;
+    }
+    .confidence--inline {
+      flex-direction: row;
+      align-items: center;
+      gap: 0.375rem;
+      max-width: 100%;
     }
     .confidence__hint {
-      color: var(--tpi-text-secondary, #4b5563);
+      color: var(--tpi-text-secondary, #475669);
     }
     .confidence__explanation {
-      color: var(--tpi-text-secondary, #4b5563);
+      color: var(--tpi-text-secondary, #475669);
       font-size: 0.75rem;
+    }
+    .confidence--inline .confidence__explanation {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -63,6 +83,12 @@ export class ConfidenceLabelComponent {
 
   /** The label to present. */
   readonly label = input.required<ConfidenceLabel>();
+
+  /**
+   * Whether the explanation rides next to the badge on one line (timeline rows)
+   * instead of under it (summary blocks).
+   */
+  readonly compact = input(false);
 
   /**
    * The backend's own explanation of the label (CON-500), authoritative when

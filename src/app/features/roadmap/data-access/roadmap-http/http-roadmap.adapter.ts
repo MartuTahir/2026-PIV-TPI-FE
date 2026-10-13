@@ -57,6 +57,7 @@ import {
   toBackendNodeBody,
   toBackendNodePatchBody,
   toBackendRulesBody,
+  toBackendSectionRulesBody,
   fromBackendBiome,
   toBackendSectionBody,
 } from './roadmap-mapper';
@@ -577,6 +578,25 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       }),
       this.fail('removeConnection'),
     );
+  }
+
+  /** Unit rules (PATCH /sections/{sectionId}/rules): the units to complete before this one. */
+  override updateSectionRules(
+    courseCohortId: string,
+    sectionId: string,
+    mode: PrerequisiteMode,
+    prerequisiteSectionIds: string[],
+  ): Observable<void> {
+    void courseCohortId;
+    return this.http
+      .patch<unknown>(
+        `${ROADMAP_API_PREFIX}/sections/${sectionId}/rules`,
+        toBackendSectionRulesBody(mode, prerequisiteSectionIds),
+      )
+      .pipe(
+        map((): void => undefined),
+        this.fail('updateSectionRules'),
+      );
   }
 
   override updateRules(
