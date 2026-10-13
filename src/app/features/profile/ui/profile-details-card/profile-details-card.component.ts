@@ -31,9 +31,9 @@ import {
   ProfileDetails,
   ProfileNetwork,
   SOCIAL_LINK_MAX_LENGTH,
-  SocialLinkView,
   SocialNetwork,
   UpdateProfileDetailsRequest,
+  WORKPLACE_MAX_LENGTH,
   assignLinkSlots,
   buildProfileDetailsUpdate,
   containsHtml,
@@ -251,7 +251,7 @@ export class ProfileDetailsCardComponent {
   }
 
   protected workplaceError(): string {
-    return this.textError(this.form.controls.workplace.value, CITY_MAX_LENGTH);
+    return this.textError(this.form.controls.workplace.value, WORKPLACE_MAX_LENGTH);
   }
 
   protected linkSlotError(control: ProfileNetwork): string {
@@ -281,7 +281,12 @@ export class ProfileDetailsCardComponent {
       timeZone: raw.timeZone,
       emailVisibleToCourse: raw.emailVisibleToCourse,
       workplace: raw.workplace,
-      socialLinks: PROFILE_NETWORKS.map(network => raw[network]),
+      socialLinks: {
+        github: raw.github,
+        linkedin: raw.linkedin,
+        instagram: raw.instagram,
+        website: raw.website,
+      },
     });
     if (body === null) {
       this.cancelled.emit();
@@ -313,14 +318,9 @@ export class ProfileDetailsCardComponent {
 
 /** One row per network. A missing address has no href; the template shows "not set". */
 function networkRows(links: readonly string[] | null | undefined): SocialRow[] {
-  const byNetwork = new Map<ProfileNetwork, SocialLinkView>();
-  for (const link of links ?? []) {
-    const described = describeSocialLink(link);
-    if (!described || described.network === 'generic' || byNetwork.has(described.network)) continue;
-    byNetwork.set(described.network, described);
-  }
+  const slots = assignLinkSlots(links);
   return PROFILE_NETWORKS.map(network => {
-    const stored = byNetwork.get(network);
+    const stored = slots[network] ? describeSocialLink(slots[network]) : null;
     return stored
       ? { network, visible: stored.visible, href: stored.href }
       : { network, visible: '', href: null };

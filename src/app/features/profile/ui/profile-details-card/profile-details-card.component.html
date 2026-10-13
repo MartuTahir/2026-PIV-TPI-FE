@@ -139,23 +139,25 @@
     </form>
   } @else {
     <div class="details-grid">
-      @for (row of rows(); track row.key) {
-        <div class="detail-item" [class.wide]="row.wide">
-          <dt>{{ row.label | t }}</dt>
-          <dd>
-            @if (row.value === null) {
-              {{ 'profile.details.notSet' | t }}
-            } @else {
-              {{ row.value }}
-            }
-            @if (row.extra) {
-              <span class="extra">
-                · {{ 'profile.details.localTime' | t: { time: row.extra } }}
-              </span>
-            }
-          </dd>
-        </div>
-      }
+      <dl class="details-rows">
+        @for (row of rows(); track row.key) {
+          <div class="detail-item" [class.wide]="row.wide">
+            <dt>{{ row.label | t }}</dt>
+            <dd>
+              @if (row.value === null) {
+                {{ 'profile.details.notSet' | t }}
+              } @else {
+                {{ row.value }}
+              }
+              @if (row.extra) {
+                <span class="extra">
+                  · {{ 'profile.details.localTime' | t: { time: row.extra } }}
+                </span>
+              }
+            </dd>
+          </div>
+        }
+      </dl>
 
       <div class="socials">
         <p class="socials-label">{{ 'profile.details.socials' | t }}</p>

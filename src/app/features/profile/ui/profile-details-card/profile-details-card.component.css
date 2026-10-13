@@ -142,6 +142,11 @@
   }
 }
 
+/* Keeps the rows a list for assistive tech while the grid lays out their items. */
+.details-rows {
+  display: contents;
+}
+
 .detail-item dt {
   color: var(--tpi-text-secondary, #888);
   font-size: 0.75rem;

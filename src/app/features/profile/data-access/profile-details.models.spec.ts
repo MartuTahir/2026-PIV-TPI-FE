@@ -1,6 +1,7 @@
 import {
   ProfileDetails,
   ProfileDetailsFormValue,
+  assignLinkSlots,
   buildProfileDetailsUpdate,
   containsHtml,
   normalizeSocialLink,
@@ -26,8 +27,10 @@ const UNCHANGED: ProfileDetailsFormValue = {
   timeZone: 'America/Argentina/Cordoba',
   emailVisibleToCourse: false,
   workplace: '',
-  socialLinks: ['', '', '', ''],
+  socialLinks: { github: '', linkedin: '', instagram: '', website: '' },
 };
+
+const NO_LINKS = { github: '', linkedin: '', instagram: '', website: '' };
 
 describe('profile details models', () => {
   describe('social links', () => {
@@ -63,7 +66,7 @@ describe('profile details models', () => {
       expect(socialLinkError('https://github.com/ana', 'linkedin')).toBe(
         'profile.details.errors.linkedin',
       );
-      expect(normalizeSocialLink('https://linkedin.com')).toBeNull();
+      expect(normalizeSocialLink('javascript:alert(1)')).toBeNull();
     });
 
     it('rejects an address that is not one of the allowed networks', () => {
@@ -78,11 +81,34 @@ describe('profile details models', () => {
   });
 
   describe('social link rules shared with the backend', () => {
-    it('rejects a known network address that is not a profile, in the website field too', () => {
-      expect(socialLinkError('https://github.com/ana/repo', 'website')).toBe(
-        'profile.details.errors.github',
+    it('lets the website be any http(s) address, even a page of a known network', () => {
+      expect(socialLinkError('https://github.com/ana/repo', 'website')).toBe('');
+      expect(socialLinkError('https://linkedin.com/company/acme', 'website')).toBe('');
+      expect(normalizeSocialLink('https://linkedin.com/company/acme')).toBe(
+        'https://linkedin.com/company/acme',
       );
-      expect(normalizeSocialLink('https://linkedin.com/company/acme')).toBeNull();
+    });
+
+    it('lets the website repeat a real profile that is also in its own field', () => {
+      expect(socialLinkError('https://github.com/ana', 'website')).toBe('');
+      expect(socialLinkError('https://linkedin.com/in/ana-gomez', 'website')).toBe('');
+      expect(socialLinkError('https://instagram.com/ana', 'website')).toBe('');
+    });
+
+    it('treats host and port as an address without a scheme', () => {
+      expect(normalizeSocialLink('example.com:8080/me')).toBe('https://example.com:8080/me');
+      expect(normalizeSocialLink('localhost:3000')).toBe('https://localhost:3000/');
+      expect(socialLinkError('example.com:8080/me', 'website')).toBe('');
+    });
+
+    it('rejects an address with credentials', () => {
+      expect(socialLinkError('https://github.com@evil.example/x', 'website')).toBe(
+        'profile.details.errors.http',
+      );
+      expect(socialLinkError('https://user:pw@site.com', 'website')).toBe(
+        'profile.details.errors.http',
+      );
+      expect(normalizeSocialLink('https://user:pw@site.com')).toBeNull();
     });
 
     it('treats a subdomain of github.com as a website', () => {
@@ -161,21 +187,22 @@ describe('profile details models', () => {
       const body = buildProfileDetailsUpdate(CURRENT, {
         ...UNCHANGED,
         workplace: 'Mercado Libre',
-        socialLinks: ['linkedin.com/in/ana', '', 'https://github.com/ana', ''],
+        socialLinks: {
+          ...NO_LINKS,
+          linkedin: 'linkedin.com/in/ana',
+          github: 'https://github.com/ana',
+        },
       });
 
       expect(body).toEqual({
         workplace: 'Mercado Libre',
-        socialLinks: ['https://linkedin.com/in/ana', 'https://github.com/ana'],
+        socialLinks: ['https://github.com/ana', 'https://linkedin.com/in/ana'],
       });
     });
 
     it('sends an empty list to clear the links', () => {
       const current = { ...CURRENT, socialLinks: ['https://github.com/ana'] };
-      const body = buildProfileDetailsUpdate(current, {
-        ...UNCHANGED,
-        socialLinks: ['', '', '', ''],
-      });
+      const body = buildProfileDetailsUpdate(current, { ...UNCHANGED, socialLinks: NO_LINKS });
 
       expect(body).toEqual({ socialLinks: [] });
     });
@@ -187,10 +214,87 @@ describe('profile details models', () => {
       };
       const body = buildProfileDetailsUpdate(current, {
         ...UNCHANGED,
-        socialLinks: ['https://github.com/ana', 'https://linkedin.com/in/ana', '', ''],
+        socialLinks: {
+          ...NO_LINKS,
+          github: 'https://github.com/ana',
+          linkedin: 'https://linkedin.com/in/ana',
+        },
       });
 
       expect(body).toBeNull();
+    });
+
+    it('sends the website last, even when it repeats a profile', () => {
+      const body = buildProfileDetailsUpdate(CURRENT, {
+        ...UNCHANGED,
+        socialLinks: {
+          github: 'https://github.com/ana',
+          linkedin: '',
+          instagram: 'https://instagram.com/ana',
+          website: 'https://instagram.com/ana',
+        },
+      });
+
+      expect(body).toEqual({
+        socialLinks: [
+          'https://github.com/ana',
+          'https://instagram.com/ana',
+          'https://instagram.com/ana',
+        ],
+      });
+    });
+
+    it('sends every change together: the one-per-field links and the other fields', () => {
+      const current = {
+        ...CURRENT,
+        socialLinks: ['https://github.com/ana', 'https://ana.dev'],
+      };
+      const body = buildProfileDetailsUpdate(current, {
+        ...UNCHANGED,
+        city: 'Rosario',
+        socialLinks: {
+          ...NO_LINKS,
+          github: 'https://github.com/ana',
+          website: 'https://blog.ana.dev',
+        },
+      });
+
+      expect(body).toEqual({
+        city: 'Rosario',
+        socialLinks: ['https://github.com/ana', 'https://blog.ana.dev/'],
+      });
+    });
+  });
+
+  describe('assignLinkSlots', () => {
+    it('puts each profile in its own field and any other address in the website', () => {
+      expect(
+        assignLinkSlots([
+          'https://github.com/ana',
+          'https://linkedin.com/in/ana-gomez',
+          'https://ana.dev',
+        ]),
+      ).toEqual({
+        github: 'https://github.com/ana',
+        linkedin: 'https://linkedin.com/in/ana-gomez',
+        instagram: '',
+        website: 'https://ana.dev',
+      });
+    });
+
+    it('gives a repeated profile to the website, like the backend', () => {
+      expect(assignLinkSlots(['https://github.com/ana', 'https://github.com/ana'])).toEqual({
+        github: 'https://github.com/ana',
+        linkedin: '',
+        instagram: '',
+        website: 'https://github.com/ana',
+      });
+    });
+
+    it('keeps a page of a known network in the website field', () => {
+      expect(assignLinkSlots(['https://github.com/ana/repo']).website).toBe(
+        'https://github.com/ana/repo',
+      );
     });
   });
 });

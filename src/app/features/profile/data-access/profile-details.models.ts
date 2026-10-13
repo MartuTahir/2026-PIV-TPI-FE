@@ -1,5 +1,8 @@
-/** Max length of `city` and `workplace`, counted after whitespace normalization. */
+/** Max length of `city`, counted after whitespace normalization. */
 export const CITY_MAX_LENGTH = 100;
+
+/** Max length of `workplace`, counted after whitespace normalization. */
+export const WORKPLACE_MAX_LENGTH = 100;
 
 /** Max length of one social profile address. */
 export const SOCIAL_LINK_MAX_LENGTH = 300;
@@ -11,12 +14,11 @@ export const SOCIAL_LINK_LIMIT = 4;
 export const DESCRIPTION_MAX_LENGTH = 250;
 
 /** Which mark to draw next to a saved address. `website` is any other http(s) address. */
-export type SocialNetwork = 'linkedin' | 'github' | 'instagram' | 'website' | 'generic';
+export type SocialNetwork = 'linkedin' | 'github' | 'instagram' | 'website';
 
 /** A saved address, ready to show as a row. */
 export interface SocialLinkView {
   network: SocialNetwork;
-  name: string;
   /** Host and path, without the scheme. */
   visible: string;
   href: string;
@@ -69,8 +71,8 @@ export interface ProfileDetailsFormValue {
   timeZone: string;
   emailVisibleToCourse: boolean;
   workplace: string;
-  /** Four slots. Empty strings are not sent. */
-  socialLinks: readonly string[];
+  /** One value per field. Empty strings are not sent. */
+  socialLinks: Readonly<Record<SocialNetwork, string>>;
 }
 
 /** Same whitespace rule as the backend: trim and collapse runs of whitespace. */
@@ -86,8 +88,8 @@ export function containsHtml(value: string): boolean {
   return HTML_TAG.test(value);
 }
 
-/** A network the profile form has its own field for. */
-export type ProfileNetwork = Exclude<SocialNetwork, 'generic'>;
+/** A field the profile form has its own input for. `website` takes any http(s) address. */
+export type ProfileNetwork = SocialNetwork;
 
 /** One field per network, in the order the form and the read view show them. */
 export const PROFILE_NETWORKS: readonly ProfileNetwork[] = [
@@ -97,15 +99,11 @@ export const PROFILE_NETWORKS: readonly ProfileNetwork[] = [
   'instagram',
 ];
 
-const KNOWN_NETWORKS: {
-  domain: string;
-  network: ProfileNetwork;
-  name: string;
-}[] = [
-  { domain: 'linkedin.com', network: 'linkedin', name: 'LinkedIn' },
-  { domain: 'github.com', network: 'github', name: 'GitHub' },
-  { domain: 'instagram.com', network: 'instagram', name: 'Instagram' },
-];
+/**
+ * Order the addresses are sent in. The backend gives a profile to its own network
+ * first and any later one to the website, so the website goes last.
+ */
+const SEND_ORDER: readonly ProfileNetwork[] = ['github', 'linkedin', 'instagram', 'website'];
 
 /** GitHub paths that are site sections, not a person's profile. */
 const GITHUB_RESERVED = new Set([
@@ -178,6 +176,9 @@ const PROFILE_ERROR: Record<Exclude<ProfileNetwork, 'website'>, string> = {
   instagram: 'profile.details.errors.instagram',
 };
 
+/** A URI scheme; `host:8080` is a port, not a scheme. */
+const SCHEME = /^[a-z][a-z0-9+.-]*:(?!\d+(?:[/?#]|$))/i;
+
 /** Host without a trailing dot or a leading `www.`. */
 function bareHost(hostname: string): string {
   const host = hostname.toLowerCase().replace(/\.+$/, '');
@@ -188,59 +189,28 @@ function matchesDomain(host: string, domain: string): boolean {
   return host === domain || host.endsWith(`.${domain}`);
 }
 
-/** Same rule as the backend: only LinkedIn has subdomains with profiles (`ar.linkedin.com`). */
-function knownNetwork(hostname: string): (typeof KNOWN_NETWORKS)[number] | undefined {
-  const host = bareHost(hostname);
-  return KNOWN_NETWORKS.find(item =>
-    item.network === 'linkedin' ? matchesDomain(host, item.domain) : host === item.domain,
-  );
-}
-
 /** Path used to recognize a profile. A single trailing slash does not count. */
 function profilePath(pathname: string): string {
   if (pathname.length > 1 && pathname.endsWith('/')) return pathname.slice(0, -1);
   return pathname || '/';
 }
 
-function isGitHubProfile(host: string, path: string): boolean {
-  const username = path.slice(1).toLowerCase();
-  return host === 'github.com' && GITHUB_USER.test(path) && !GITHUB_RESERVED.has(username);
-}
-
-function isInstagramProfile(host: string, path: string): boolean {
-  return (
-    host === 'instagram.com' &&
-    INSTAGRAM_USER.test(path) &&
-    !INSTAGRAM_RESERVED.has(path.slice(1).toLowerCase())
-  );
-}
-
-/** Whether the address is a profile of that one network. A website is any other http(s) address. */
-function isProfileOf(url: URL, network: ProfileNetwork): boolean {
-  const host = bareHost(url.hostname);
-  const path = profilePath(url.pathname);
-  if (network === 'linkedin')
-    return matchesDomain(host, 'linkedin.com') && LINKEDIN_PROFILE.test(path);
-  if (network === 'github') return isGitHubProfile(host, path);
-  if (network === 'instagram') return isInstagramProfile(host, path);
-  return network === 'website';
-}
-
 /**
- * Message key when a known network's address is not a profile of that network.
- * Empty for a real profile, and for any other http(s) address.
+ * Same rule as the backend: a real LinkedIn (any country subdomain), GitHub or
+ * Instagram profile belongs to its network; any other address is a website.
  */
-function knownProfileError(url: URL): string {
+function networkOf(url: URL): ProfileNetwork {
   const host = bareHost(url.hostname);
   const path = profilePath(url.pathname);
-  const known = knownNetwork(url.hostname);
-  if (known?.network === 'linkedin')
-    return LINKEDIN_PROFILE.test(path) ? '' : PROFILE_ERROR.linkedin;
-  if (known?.network === 'github') return isGitHubProfile(host, path) ? '' : PROFILE_ERROR.github;
-  if (known?.network === 'instagram') {
-    return isInstagramProfile(host, path) ? '' : PROFILE_ERROR.instagram;
+  const username = path.slice(1).toLowerCase();
+  if (matchesDomain(host, 'linkedin.com') && LINKEDIN_PROFILE.test(path)) return 'linkedin';
+  if (host === 'github.com' && GITHUB_USER.test(path) && !GITHUB_RESERVED.has(username)) {
+    return 'github';
   }
-  return '';
+  if (host === 'instagram.com' && INSTAGRAM_USER.test(path) && !INSTAGRAM_RESERVED.has(username)) {
+    return 'instagram';
+  }
+  return 'website';
 }
 
 interface ParsedHttpUrl {
@@ -251,12 +221,12 @@ interface ParsedHttpUrl {
 
 /**
  * Parses an http(s) address. `null` when the text is blank, HTML, too long,
- * or not an http(s) URL. Does not check that a known network is a profile.
+ * carries credentials, or is not an http(s) URL.
  */
 function parseHttpUrl(value: string): ParsedHttpUrl | null {
   const trimmed = value.trim();
   if (!trimmed || containsHtml(trimmed) || trimmed.length > SOCIAL_LINK_MAX_LENGTH) return null;
-  const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  const withScheme = SCHEME.test(trimmed) ? trimmed : `https://${trimmed}`;
   if (withScheme.length > SOCIAL_LINK_MAX_LENGTH) return null;
   let url: URL;
   try {
@@ -265,26 +235,23 @@ function parseHttpUrl(value: string): ParsedHttpUrl | null {
     return null;
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
-  if (!url.hostname) return null;
+  if (!url.hostname || url.username || url.password) return null;
   return { url, stored: url.href };
 }
 
 /**
  * Turns what the person typed into the absolute URL the service stores.
  * A blank slot is `null`. An address without a scheme is stored as `https://`.
- * Returns `null` when the text is not an http(s) address. A known network that is
- * not a profile is dropped, whatever field it came from (the backend rejects it too).
+ * Returns `null` when the text is not an http(s) address.
  */
 export function normalizeSocialLink(value: string): string | null {
-  const parsed = parseHttpUrl(value);
-  if (!parsed) return null;
-  if (knownProfileError(parsed.url)) return null;
-  return parsed.stored;
+  return parseHttpUrl(value)?.stored ?? null;
 }
 
 /**
- * Message key for one network's field. Empty when the slot is blank or a
- * profile of that network. A GitHub address in the LinkedIn field is an error.
+ * Message key for one field. Empty when the slot is blank or valid: the LinkedIn,
+ * GitHub and Instagram fields need a profile of that network; the website takes
+ * any http(s) address, even a profile that is also in its own field.
  * The card translates the key.
  */
 export function socialLinkError(value: string, network: ProfileNetwork): string {
@@ -294,11 +261,11 @@ export function socialLinkError(value: string, network: ProfileNetwork): string 
   if (trimmed.length > SOCIAL_LINK_MAX_LENGTH) return 'profile.details.errors.maxLength';
   const parsed = parseHttpUrl(trimmed);
   if (!parsed) return 'profile.details.errors.http';
-  if (network === 'website') return knownProfileError(parsed.url);
-  return isProfileOf(parsed.url, network) ? '' : PROFILE_ERROR[network];
+  if (network === 'website') return '';
+  return networkOf(parsed.url) === network ? '' : PROFILE_ERROR[network];
 }
 
-/** How a stored address is drawn: mark, site name, and the part without the scheme. */
+/** How a stored address is drawn: mark and the part without the scheme. */
 export function describeSocialLink(url: string): SocialLinkView | null {
   let parsed: URL;
   try {
@@ -308,24 +275,12 @@ export function describeSocialLink(url: string): SocialLinkView | null {
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
   const host = bareHost(parsed.hostname);
-  const path = profilePath(parsed.pathname);
   const visiblePath = `${parsed.pathname}${parsed.search}`.replace(/\/$/, '');
-  const visible = `${host}${visiblePath && visiblePath !== '/' ? visiblePath : ''}`;
-  const network = describedNetwork(host, path);
   return {
-    network,
-    name: knownNetwork(parsed.hostname)?.name ?? host,
-    visible,
+    network: networkOf(parsed),
+    visible: `${host}${visiblePath && visiblePath !== '/' ? visiblePath : ''}`,
     href: url,
   };
-}
-
-/** A real profile stays on its network. Any other address is the website slot. */
-function describedNetwork(host: string, path: string): SocialNetwork {
-  if (matchesDomain(host, 'linkedin.com') && LINKEDIN_PROFILE.test(path)) return 'linkedin';
-  if (isGitHubProfile(host, path)) return 'github';
-  if (isInstagramProfile(host, path)) return 'instagram';
-  return 'website';
 }
 
 /** The address as the URL parser writes it, so two spellings of one address compare equal. */
@@ -339,11 +294,16 @@ function canonicalLink(link: string): string {
 
 /** Same addresses, whatever their order. */
 function sameLinks(left: readonly string[], right: readonly string[]): boolean {
-  const rightSet = new Set(right.map(canonicalLink));
-  return left.length === right.length && left.every(link => rightSet.has(canonicalLink(link)));
+  const a = left.map(canonicalLink).sort();
+  const b = right.map(canonicalLink).sort();
+  return a.length === b.length && a.every((link, index) => link === b[index]);
 }
 
-/** Puts each stored address in the field of its network. The backend allows one per network. */
+/**
+ * Puts each stored address in a field, in the order stored, like the backend:
+ * the first profile of a network takes its field and any other address is the
+ * website. The backend keeps at most one address per field, so none is lost.
+ */
 export function assignLinkSlots(
   links: readonly string[] | null | undefined,
 ): Record<ProfileNetwork, string> {
@@ -355,8 +315,9 @@ export function assignLinkSlots(
   };
   for (const link of links ?? []) {
     const described = describeSocialLink(link);
-    if (!described || described.network === 'generic' || slots[described.network]) continue;
-    slots[described.network] = link;
+    if (!described) continue;
+    const network = slots[described.network] ? 'website' : described.network;
+    if (!slots[network]) slots[network] = link;
   }
   return slots;
 }
@@ -380,10 +341,9 @@ export function buildProfileDetailsUpdate(
   const workplace = normalizeText(form.workplace);
   if (workplace !== (current.workplace ?? '')) body.workplace = workplace;
 
-  const socialLinks = form.socialLinks
-    .map(link => normalizeSocialLink(link))
-    .filter((link): link is string => link !== null)
-    .filter((link, index, all) => all.indexOf(link) === index);
+  const socialLinks = SEND_ORDER.map(network =>
+    normalizeSocialLink(form.socialLinks[network]),
+  ).filter((link): link is string => link !== null);
   if (!sameLinks(socialLinks, current.socialLinks ?? [])) body.socialLinks = socialLinks;
 
   if (form.emailVisibleToCourse !== current.emailVisibleToCourse) {
