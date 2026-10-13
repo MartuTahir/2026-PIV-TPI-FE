@@ -17,7 +17,7 @@ import type { Section } from '../../domain/world-gen/world-types';
 
         <div class="island-info">
           <div class="island-head">
-            <h2 class="island-title title-font">{{ section().title }}</h2>
+            <h2 class="island-title">{{ section().title }}</h2>
             <generic-badge tone="neutral" size="sm">{{ biomeLabel() }}</generic-badge>
             @if (complete()) {
               <generic-badge tone="green" size="sm">{{ 'islandCard.complete' | t }}</generic-badge>
@@ -114,6 +114,7 @@ import type { Section } from '../../domain/world-gen/world-types';
     }
     .island-title {
       overflow: hidden;
+      font-family: var(--font-display);
       font-size: 1rem;
       font-weight: 700;
       color: var(--accent-gold-fill);
