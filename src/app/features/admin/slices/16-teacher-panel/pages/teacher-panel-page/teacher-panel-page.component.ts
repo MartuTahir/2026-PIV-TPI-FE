@@ -18,6 +18,7 @@ import {
   GenericCallout,
   GenericCard,
   GenericEmptyState,
+  GenericInput,
   GenericSpinner,
   GenericTable,
   GenericTableAction,
@@ -32,6 +33,7 @@ import {
   TeacherPanel,
   TrendFilter,
   countTrends,
+  filterByName,
   filterByTrend,
   filterStudents,
   sortStudentsByUrgency,
@@ -68,7 +70,8 @@ export const PANEL_REFRESH_MS = 60_000;
  * (`withComponentInputBinding`), so asking for another course reloads the panel without leaving
  * the page. It lists the students of the course most urgent first, filtered by risk level, with
  * their name and email looked up in users-service for the students on screen, and shows how fresh
- * the data behind them is. A professor outside the course gets a 403 and no data. There is no
+ * the data behind them is. The teacher can search them by name: that asks for the name of every
+ * student of the course, not only the ten on screen. A professor outside the course gets a 403 and no data. There is no
  * refresh button: the panel is read again by itself every minute, in silence, and a read that fails
  * keeps the last data on screen with a note.
  */
@@ -81,6 +84,7 @@ export const PANEL_REFRESH_MS = 60_000;
     GenericCallout,
     GenericCard,
     GenericEmptyState,
+    GenericInput,
     GenericSpinner,
     GenericTable,
     GenericTitle,
@@ -178,25 +182,39 @@ export class TeacherPanelPageComponent {
     computation: () => 'ALL',
   });
 
+  /** What the teacher typed to find a student by name; another course starts without it. */
+  readonly search = linkedSignal<string | undefined, string>({
+    source: () => this.course(),
+    computation: () => '',
+  });
+
+  /** True while there is something to search for. */
+  readonly searching = computed(() => this.search().trim() !== '');
+
   private readonly students = computed(() => this.panel()?.students ?? []);
 
+  /** The students whose name matches the search, all of them without one. */
+  private readonly searched = computed(() =>
+    filterByName(this.students(), this.identities(), this.search()),
+  );
+
   /**
-   * Each menu counts the students the OTHER filter lets through, so when both are in use the numbers
-   * on the menus match what the table would show if that item were picked.
+   * Each menu counts the students the OTHER filter and the search let through, so when they are in
+   * use the numbers on the menus match what the table would show if that item were picked.
    */
   readonly filterItems = computed(() =>
-    riskFilterItems(filterByTrend(this.students(), this.trendFilter())),
+    riskFilterItems(filterByTrend(this.searched(), this.trendFilter())),
   );
 
   readonly trendItems = computed(() =>
-    trendFilterItems(filterStudents(this.students(), this.filter())),
+    trendFilterItems(filterStudents(this.searched(), this.filter())),
   );
 
   /** How many students got worse and better, for the cards of the summary. */
   readonly trendCounts = computed(() => countTrends(this.panel()?.students ?? []));
 
   readonly rows = computed(() => {
-    const students = this.panel()?.students ?? [];
+    const students = this.searched();
     const visible = filterByTrend(
       filterStudents(sortStudentsByUrgency(students), this.filter()),
       this.trendFilter(),
@@ -246,15 +264,42 @@ export class TeacherPanelPageComponent {
     return ids.some(id => failed.has(id)) && !ids.some(id => users.has(id));
   });
 
+  /** True while a search waits for the names of the students, which it needs to match them. */
+  readonly searchPending = computed(() => this.searching() && this.userLookup.pending());
+
+  /**
+   * What the search cannot do right now, in words: the names are still arriving, or some students
+   * have no name to match (users-service did not know them or could not be read). Empty when the
+   * search sees everyone.
+   */
+  readonly searchNote = computed(() => {
+    if (!this.searching()) {
+      return '';
+    }
+    if (this.userLookup.pending()) {
+      return 'Cargando los nombres de los alumnos.';
+    }
+    const identities = this.identities();
+    const missing = this.students().filter(student => !identities.has(student.studentId)).length;
+    if (missing === 0) {
+      return '';
+    }
+    return missing === 1
+      ? 'La búsqueda no incluye a 1 alumno cuyo nombre no se pudo leer.'
+      : `La búsqueda no incluye a ${missing} alumnos cuyos nombres no se pudieron leer.`;
+  });
+
   /**
    * The kit table keeps its own page number and never resets it when its rows change. After a new
-   * filter or course it would show a page that no longer exists, empty, with no pager to come back
-   * from. It starts again at the first page only for those, never because the rows were rebuilt (a
-   * refresh, or the names arriving after the panel), which would throw the user off their page.
+   * filter, search or course it would show a page that no longer exists, empty, with no pager to
+   * come back from. It starts again at the first page only for those, never because the rows were
+   * rebuilt (a refresh, or the names arriving after the panel), which would throw the user off
+   * their page.
    */
   private readonly resetPageOnNewFilter = effect(() => {
     this.filter();
     this.trendFilter();
+    this.search();
     this.course();
     this.table()?.go(1);
   });
@@ -268,6 +313,18 @@ export class TeacherPanelPageComponent {
    */
   private readonly lookUpVisibleStudents = effect(() => {
     this.userLookup.request(this.visibleStudentIds());
+  });
+
+  /**
+   * A search matches names, and a name is only known once users-service answered for that student,
+   * so while something is typed it asks for the name of every student of the course, one id each, a
+   * few at a time. The ones already asked for are skipped, so typing more, or reading the panel
+   * again, sends nothing twice. Nothing typed, nothing extra.
+   */
+  private readonly lookUpEveryStudentWhenSearching = effect(() => {
+    if (this.searching()) {
+      this.userLookup.request(this.students().map(student => student.studentId));
+    }
   });
 
   /**
@@ -318,16 +375,20 @@ export class TeacherPanelPageComponent {
    * Short status for screen readers (aria-live): the panel appears below the form and the rows
    * change with the filter without moving the focus, so the change is announced instead. A
    * failure is not repeated here: its message already has role="alert". A read in the background
-   * keeps the same text, so the minute never makes the region speak.
+   * keeps the same text, so the minute never makes the region speak. While a search waits for the
+   * names it says so, and when it cannot reach some students it says that too.
    */
   readonly status = computed(() => {
     const panel = this.panel();
-    if (!panel && this.panelResource.isLoading()) {
-      return 'Cargando el panel del curso.';
+    if (!panel) {
+      return this.panelResource.isLoading() ? 'Cargando el panel del curso.' : '';
     }
-    return panel
-      ? `Panel cargado. Mostrando ${this.rows().length} de ${panel.students.length} alumnos.`
-      : '';
+    if (this.searchPending()) {
+      return this.searchNote();
+    }
+    const shown = `Panel cargado. Mostrando ${this.rows().length} de ${panel.students.length} alumnos.`;
+    const note = this.searchNote();
+    return note ? `${shown} ${note}` : shown;
   });
 
   onCourseSelected(courseId: string): void {

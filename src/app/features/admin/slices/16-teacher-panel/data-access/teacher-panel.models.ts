@@ -107,6 +107,40 @@ export function filterStudents<T extends StudentActivitySummary>(
     : students.filter(student => student.riskLevel === filter);
 }
 
+/** Lowercase and without accents, so "María" and "maria" are the same thing to a search. */
+const forSearch = (text: string): string =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
+/**
+ * Students whose name matches what the teacher typed. Every word typed has to be in the name, in
+ * any order and without caring for case or accents ("rojo ros" finds "Rosa Rojo"). A student whose
+ * name is not known yet cannot match, so while the names arrive the result grows. Without a search
+ * it is everyone, with a name or not.
+ */
+export function filterByName<T extends StudentActivitySummary>(
+  students: readonly T[],
+  identities: ReadonlyMap<string, StudentIdentity>,
+  search: string,
+): T[] {
+  const words = forSearch(search)
+    .split(/\s+/)
+    .filter(word => word !== '');
+  if (words.length === 0) {
+    return [...students];
+  }
+  return students.filter(student => {
+    const name = identities.get(student.studentId)?.name;
+    if (!name) {
+      return false;
+    }
+    const haystack = forSearch(name);
+    return words.every(word => haystack.includes(word));
+  });
+}
+
 /** Position of a level from the most severe; a student without risk goes after all of them. */
 const severityOf = (level: RiskLevel | null): number =>
   level ? RISK_LEVELS_BY_SEVERITY.indexOf(level) : RISK_LEVELS_BY_SEVERITY.length;

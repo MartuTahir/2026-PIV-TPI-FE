@@ -90,6 +90,15 @@
           más tiempo sin actividad.
         </p>
         <div class="filters">
+          <generic-input
+            class="search"
+            type="search"
+            label="Buscar alumno"
+            placeholder="Nombre o apellido"
+            autocomplete="off"
+            [value]="search()"
+            (valueChange)="search.set($event)"
+          />
           <app-teacher-panel-filter-menu
             title="Riesgo"
             [options]="filterItems()"
@@ -105,11 +114,26 @@
         </div>
       </div>
 
+      @if (searchNote(); as note) {
+        <p class="search-note">{{ note }}</p>
+      }
+
       @if (rows().length === 0) {
-        <generic-empty-state
-          title="Ningún alumno con esos filtros"
-          description="Elegí otras opciones o volvé a ver a todos los alumnos."
-        />
+        @if (searching()) {
+          <generic-empty-state
+            title="Ningún alumno coincide con la búsqueda"
+            [description]="
+              searchPending()
+                ? 'Todavía se están cargando los nombres de los alumnos.'
+                : 'Probá con otro nombre o ajustá los filtros.'
+            "
+          />
+        } @else {
+          <generic-empty-state
+            title="Ningún alumno con esos filtros"
+            description="Elegí otras opciones o volvé a ver a todos los alumnos."
+          />
+        }
       } @else {
         <generic-table
           [columns]="columns"

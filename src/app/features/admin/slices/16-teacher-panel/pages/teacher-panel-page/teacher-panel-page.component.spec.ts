@@ -1703,6 +1703,253 @@ describe('TeacherPanelPageComponent', () => {
     expect(dialog()).toBeNull();
   });
 
+  describe('search by name', () => {
+    /** 25 students on a table of ten per page: `green-00` to `green-24`, in that order. */
+    const ids = Array.from({ length: 25 }, (_, index) => `green-${String(index).padStart(2, '0')}`);
+    /** Everyone is a Gabriela, except the one of the last page, the only Zacarías. */
+    const accounts = ids.map(id =>
+      account(id, id === 'green-24' ? 'Zacarías' : 'Gabriela', `Apellido ${id}`),
+    );
+    const manyStudents = (): TeacherPanel =>
+      panel({
+        students: ids.map(studentId => student({ studentId, riskLevel: 'GREEN' })),
+        riskDistribution: { GREEN: 25 },
+      });
+
+    const searchField = (): HTMLInputElement => {
+      const input = element().querySelector<HTMLInputElement>('generic-input input[type="search"]');
+      if (!input) {
+        throw new Error('The search field was not rendered');
+      }
+      return input;
+    };
+
+    /** Types into the real input of the kit, as the user does. */
+    function search(text: string): void {
+      searchField().value = text;
+      searchField().dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+
+    const searchNote = (): string =>
+      element().querySelector('.search-note')?.textContent?.trim() ?? '';
+
+    it('should offer a search by name above the table', async () => {
+      // GIVEN / WHEN: a panel with students
+      openCourse();
+      await answer(panel());
+
+      // THEN
+      expect(element().querySelector('generic-input.search label')?.textContent?.trim()).toBe(
+        'Buscar alumno',
+      );
+      expect(searchField().placeholder).toBe('Nombre o apellido');
+      expect(searchField().getAttribute('autocomplete')).toBe('off');
+      expect(searchNote()).toBe('');
+    });
+
+    it('should not offer the search when the course has no students', async () => {
+      // GIVEN / WHEN
+      openCourse();
+      await answer(panel({ students: [], riskDistribution: {} }));
+
+      // THEN
+      expect(element().querySelector('generic-input input[type="search"]')).toBeNull();
+    });
+
+    it('should keep only the students whose name has what was typed, in any order', async () => {
+      // GIVEN: three students with their names
+      openCourse();
+      await answer(panel());
+
+      // WHEN / THEN
+      search('rojo');
+      expect(listedNames()).toEqual(['Rosa Rojo']);
+      search('ROSA ROJO');
+      expect(listedNames()).toEqual(['Rosa Rojo']);
+      search('rojo rosa');
+      expect(listedNames()).toEqual(['Rosa Rojo']);
+      search('gabriela');
+      expect(listedNames()).toEqual(['Gabriela Verde']);
+      search('');
+      expect(listedNames()).toEqual(['Rosa Rojo', 'Yago Amarillo', 'Gabriela Verde']);
+    });
+
+    it('should say nothing matches when the search finds nobody', async () => {
+      // GIVEN: the names are known
+      openCourse();
+      await answer(panel());
+
+      // WHEN
+      search('zzz');
+
+      // THEN
+      expect(listedNames()).toEqual([]);
+      expect(element().textContent).toContain('Ningún alumno coincide con la búsqueda');
+      expect(element().textContent).toContain('Probá con otro nombre o ajustá los filtros.');
+    });
+
+    it('should ask for the names of every student, and only once each, when something is typed', async () => {
+      // GIVEN: 25 students, of whom only the ten of the first page were asked for
+      openCourse();
+      await answer(manyStudents(), accounts);
+      expect(lookedUpUrls()).toEqual(profileUrls(...ids.slice(0, 10)));
+      lookups = [];
+
+      // WHEN: the user types
+      search('a');
+      await settle(accounts);
+
+      // THEN: the other fifteen are asked for, and the first ten are not asked for again
+      expect(lookedUpUrls()).toEqual(profileUrls(...ids.slice(10)));
+      search('ab');
+      await settle(accounts);
+      expect(lookups.length).toBe(15);
+    });
+
+    it('should find a student of a page that was never on screen', async () => {
+      // GIVEN: 25 students on three pages, the Zacarías on the last one
+      openCourse();
+      await answer(manyStudents(), accounts);
+
+      // WHEN
+      search('zacar');
+      await settle(accounts);
+
+      // THEN
+      expect(listedNames()).toEqual(['Zacarías Apellido green-24']);
+    });
+
+    it('should say the names are loading, and that nobody matches yet, while they arrive', async () => {
+      // GIVEN: 25 students of whom only the first page has names
+      openCourse();
+      await answer(manyStudents(), accounts);
+
+      // WHEN: the user searches the one whose name has not arrived
+      search('zacar');
+
+      // THEN: it says why nothing is listed yet, in the page and for a screen reader
+      expect(searchNote()).toBe('Cargando los nombres de los alumnos.');
+      expect(liveStatus()).toBe('Cargando los nombres de los alumnos.');
+      expect(element().textContent).toContain('Ningún alumno coincide con la búsqueda');
+      expect(element().textContent).toContain('Todavía se están cargando los nombres');
+
+      // AND WHEN: they arrive
+      await settle(accounts);
+
+      // THEN: the note is gone and the student is listed
+      expect(searchNote()).toBe('');
+      expect(listedNames()).toEqual(['Zacarías Apellido green-24']);
+    });
+
+    it('should say how many students the search cannot reach, when their names were not found', async () => {
+      // GIVEN: users-service knows twenty of the 25 students
+      openCourse();
+      await answer(manyStudents(), accounts.slice(0, 20));
+
+      // WHEN
+      search('gabriela');
+      await settle(accounts.slice(0, 20));
+
+      // THEN
+      expect(searchNote()).toBe(
+        'La búsqueda no incluye a 5 alumnos cuyos nombres no se pudieron leer.',
+      );
+      expect(liveStatus()).toContain(
+        'La búsqueda no incluye a 5 alumnos cuyos nombres no se pudieron leer.',
+      );
+    });
+
+    it('should say it in the singular when the search cannot reach a single student', async () => {
+      // GIVEN: users-service does not know one of the 25 students
+      const allButOne = accounts.filter(user => user.id !== 'green-24');
+      openCourse();
+      await answer(manyStudents(), allButOne);
+
+      // WHEN
+      search('gabriela');
+      await settle(allButOne);
+
+      // THEN
+      expect(searchNote()).toBe('La búsqueda no incluye a 1 alumno cuyo nombre no se pudo leer.');
+    });
+
+    it('should combine the search with the filters, and count in the menus what the search leaves', async () => {
+      // GIVEN: Rosa (high risk) and Yago (medium) have an "o" in their name, Gabriela does not
+      openCourse();
+      await answer(panel());
+
+      // WHEN
+      search('o');
+
+      // THEN: the menu counts the students the search leaves, like the table shows
+      expect(listedNames()).toEqual(['Rosa Rojo', 'Yago Amarillo']);
+      expect(filterMenus()[0]).toBe('Riesgo: Todos (2)');
+
+      // AND WHEN: a filter is chosen on top of the search
+      pickFilter('Riesgo alto');
+
+      // THEN
+      expect(listedNames()).toEqual(['Rosa Rojo']);
+    });
+
+    it('should go back to the first page of the table when the search changes the rows', async () => {
+      // GIVEN: the user is on the third page of 25 students
+      openCourse();
+      await answer(manyStudents(), accounts);
+      nextPage();
+      nextPage();
+      await settle(accounts);
+      expect(pageStatus()).toBe('3 / 3');
+
+      // WHEN: the search leaves 24 students, on three pages
+      search('gabriela');
+      await settle(accounts);
+
+      // THEN: without the reset the table would show page 3 of what is now another list
+      expect(pageStatus()).toBe('1 / 3');
+    });
+
+    it('should clear the search when another course is requested', async () => {
+      // GIVEN: a search on the panel of CURS-1
+      openCourse();
+      await answer(panel());
+      search('rojo');
+      expect(listedNames()).toEqual(['Rosa Rojo']);
+
+      // WHEN: another course is requested and answers
+      openCourse('CURS-2');
+      http.expectOne(PANEL_2_URL).flush(panel({ courseId: 'CURS-2' }));
+      await settle();
+
+      // THEN: the new panel starts from everyone
+      expect(searchField().value).toBe('');
+      expect(listedNames()).toEqual(['Rosa Rojo', 'Yago Amarillo', 'Gabriela Verde']);
+    });
+
+    it('should keep asking for the names of the new students when the panel is read again during a search', async () => {
+      // GIVEN: a search open on a panel of three
+      openCourse();
+      await answer(panel());
+      search('a');
+      lookups = [];
+
+      // WHEN: the minute passes and a new student appears
+      letTheRefreshTimePass();
+      http.expectOne(PANEL_URL).flush(
+        panel({
+          students: [...panel().students, student({ studentId: 'new-0001', riskLevel: 'GREEN' })],
+        }),
+      );
+      await settle([...USERS, account('new-0001', 'Nora', 'Nueva')]);
+
+      // THEN: only the new one is asked for, and the search finds it
+      expect(lookedUpUrls()).toEqual(profileUrls('new-0001'));
+      search('nora');
+      expect(listedNames()).toEqual(['Nora Nueva']);
+    });
+  });
+
   it('should open no detail for a table action other than Detail', async () => {
     openCourse();
     await answer(panel());

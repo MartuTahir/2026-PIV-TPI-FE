@@ -40,7 +40,21 @@
 .filters {
   display: flex;
   flex-wrap: wrap;
+
+  /* The menus have no label: they line up with the control of the search, not with its label. */
+  align-items: flex-end;
   gap: 0.5rem;
+}
+
+.search {
+  flex: 1 1 14rem;
+  min-width: 12rem;
+}
+
+.search-note {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--tpi-text-secondary);
 }
 
 .header-actions {
