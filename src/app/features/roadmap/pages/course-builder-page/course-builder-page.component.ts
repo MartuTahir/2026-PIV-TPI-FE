@@ -486,7 +486,7 @@ const NODE_ICON: Record<NodeType, string> = {
     .node-link {
       max-width: 10rem;
       overflow: hidden;
-      font-size: 10px;
+      font-size: 0.75rem;
       color: var(--accent-primary);
       white-space: nowrap;
       text-overflow: ellipsis;

@@ -567,7 +567,7 @@ function linesFor(s: string, untitled: string): string[] {
       text-overflow: ellipsis;
     }
     .unit-count {
-      font-size: 10px;
+      font-size: 0.75rem;
       opacity: 0.6;
     }
     @media (min-width: 768px) {
