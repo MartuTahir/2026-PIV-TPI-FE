@@ -36,7 +36,12 @@ import { CoursePool } from '../../data-access/ai-consumption.models';
                 <p class="pool-course" [attr.title]="pool.courseCohortId">
                   {{ courseLabel(pool.courseCohortId) }}
                 </p>
-                <generic-button variant="ghost" size="sm" (click)="fixTotal(pool)">
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="disabled()"
+                  (click)="fixTotal(pool)"
+                >
                   {{ 'admin.aiConsumption.users.pools.setBudget' | t }}
                 </generic-button>
               </div>
@@ -121,6 +126,9 @@ export class CoursePoolsComponent {
 
   /** Pools of the courses of the current page. */
   readonly pools = input.required<CoursePool[]>();
+
+  /** True while a total is being saved; the fix actions disable so no drawer crosses another. */
+  readonly disabled = input(false);
 
   /** Resolved course names by id, when the caller has them. */
   readonly courseNames = input<ReadonlyMap<string, string>>(new Map());

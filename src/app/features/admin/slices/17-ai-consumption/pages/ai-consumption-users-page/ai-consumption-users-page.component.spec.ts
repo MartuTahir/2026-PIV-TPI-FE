@@ -6,7 +6,6 @@ import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../../../core/services/toast.service';
-import { AdminUsersService } from '../../../../data-access/admin-users.service';
 
 import { UsersConsumption } from '../../data-access/ai-consumption.models';
 import { AiConsumptionService } from '../../data-access/ai-consumption.service';
@@ -18,11 +17,7 @@ import {
   MOCK_USERS_PAGE,
   COURSE_UUID,
 } from '../../data-access/ai-consumption-users.fixture';
-import {
-  AiConsumptionUsersPageComponent,
-  directoryNameMap,
-  isUuid,
-} from './ai-consumption-users-page.component';
+import { AiConsumptionUsersPageComponent, isUuid } from './ai-consumption-users-page.component';
 
 /** The resource the page reads. */
 interface FakeResource {
@@ -56,11 +51,7 @@ describe('AiConsumptionUsersPageComponent', () => {
   let toast: ReturnType<typeof vi.fn>;
   let usersResourceSpy: ReturnType<typeof vi.fn>;
 
-  async function render(
-    data: UsersConsumption,
-    directory: () => unknown = () =>
-      of([{ id: MOCK_STUDENT.userId, firstNames: 'Maria', lastNames: 'Garcia' }]),
-  ): Promise<void> {
+  async function render(data: UsersConsumption): Promise<void> {
     valueSignal = signal<UsersConsumption | undefined>(data);
     errorSignal = signal<unknown>(undefined);
     loadingSignal = signal(false);
@@ -75,10 +66,6 @@ describe('AiConsumptionUsersPageComponent', () => {
       imports: [AiConsumptionUsersPageComponent],
       providers: [
         provideSpanishI18n(),
-        {
-          provide: AdminUsersService,
-          useValue: { listUsers: directory },
-        },
         {
           provide: AiConsumptionService,
           useValue: { usersResource: usersResourceSpy, setCourseBudget: setBudget },
@@ -325,25 +312,15 @@ describe('AiConsumptionUsersPageComponent', () => {
     expect(setBudget).not.toHaveBeenCalled();
   });
 
-  it('resolves the names of the directory for the ids of the page', async () => {
-    // GIVEN / WHEN
+  it('renders the users table without fetching the whole directory', async () => {
+    // GIVEN / WHEN: the page never lists the whole users directory (the names are not worth
+    // the N+1); the table keeps the abbreviated ids.
     await render(answer());
 
     // THEN
-    const names = component.directoryNames();
-    expect(names.get(MOCK_STUDENT.userId)).toBe('Maria Garcia');
-  });
-
-  it('survives a failure of the user directory and still renders the consumption', async () => {
-    // GIVEN: the directory answers a 500; names are an ornament, never a gate
-    await render(answer(), () =>
-      throwError(() => new HttpErrorResponse({ status: 500, statusText: 'Server Error' })),
-    );
-
-    // THEN: no exception, the map stays empty and the page state remains readable
-    expect(component.directoryNames().size).toBe(0);
-    expect(component.isEmpty()).toBe(false);
+    expect(text()).toContain('09819779\u2026');
     expect(component.problem()).toBeNull();
+    expect(component.isEmpty()).toBe(false);
   });
 
   it('drops the pool overlay when a new page is requested', async () => {
@@ -362,6 +339,18 @@ describe('AiConsumptionUsersPageComponent', () => {
     // THEN: the overlay is dropped, the page answer wins again
     expect(component.pools()[0].totalUsd).toBe(MOCK_COURSE_POOL.totalUsd);
   });
+
+  it('never opens a drawer while another total is being saved', async () => {
+    // GIVEN: a submission is in flight
+    await render(answer());
+    component.budgetSending.set(true);
+
+    // WHEN: the ADMIN tries to open another card
+    component.openBudgetFor(COURSE_UUID);
+
+    // THEN: nothing happens, the drawer of the in-flight course is not replaced
+    expect(component.budgetOpen()).toBe(false);
+  });
 });
 
 describe('isUuid', () => {
@@ -372,27 +361,5 @@ describe('isUuid', () => {
     expect(isUuid('abc')).toBe(false);
     expect(isUuid('34f19b88-1065-4f46')).toBe(false);
     expect(isUuid('')).toBe(false);
-  });
-});
-
-describe('directoryNameMap', () => {
-  const USERS = [
-    { id: 'a', firstNames: 'Maria', lastNames: 'Garcia' },
-    { id: 'b', firstNames: 'Juan', lastNames: 'Perez' },
-  ];
-
-  it('keeps only the users of the page and joins their names', () => {
-    // WHEN
-    const map = directoryNameMap(USERS, ['b']);
-
-    // THEN
-    expect(map.size).toBe(1);
-    expect(map.get('b')).toBe('Juan Perez');
-    expect(map.get('a')).toBeUndefined();
-  });
-
-  it('returns an empty map when there is no directory answer', () => {
-    // WHEN / THEN
-    expect(directoryNameMap([], ['a']).size).toBe(0);
   });
 });

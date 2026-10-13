@@ -6,9 +6,6 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-
-import { catchError, of } from 'rxjs';
 
 import {
   GenericButton,
@@ -21,8 +18,6 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { ToastService } from '../../../../../../core/services/toast.service';
-
-import { AdminUsersService } from '../../../../data-access/admin-users.service';
 
 import {
   ConsumptionRole,
@@ -109,14 +104,15 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
       (retry)="reload()"
     >
       @if (result(); as data) {
-        <app-users-table
-          [users]="data.items"
-          [role]="role()"
-          [pageSize]="pageSize"
-          [directoryNames]="directoryNames()"
-        />
+        <app-users-table [users]="data.items" [role]="role()" [pageSize]="pageSize" />
 
-        <div class="pager-row" aria-live="polite">
+        <div class="pager-row">
+          <p class="visually-hidden" aria-live="polite">
+            {{
+              'admin.aiConsumption.users.pager.page'
+                | t: { number: data.page.number + 1, totalPages: data.page.totalPages }
+            }}
+          </p>
           <generic-pagination
             class="pager"
             [noun]="'admin.aiConsumption.users.pager.noun' | t"
@@ -137,7 +133,11 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
 
     <!-- The pools and the fix action stay outside the empty state: a course with no usage yet
          has no rows but still needs its budget set (Luciano's review point 5). -->
-    <app-course-pools [pools]="pools()" (fixTotalRequested)="openBudgetFor($event)" />
+    <app-course-pools
+      [pools]="pools()"
+      [disabled]="budgetSending()"
+      (fixTotalRequested)="openBudgetFor($event)"
+    />
 
     <div class="budget-actions">
       @if (courseCohortId()) {
@@ -205,7 +205,6 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
 })
 export class AiConsumptionUsersPageComponent {
   private readonly service = inject(AiConsumptionService);
-  private readonly adminUsers = inject(AdminUsersService);
   private readonly i18n = inject(I18nPort);
   private readonly toasts = inject(ToastService);
 
@@ -221,7 +220,9 @@ export class AiConsumptionUsersPageComponent {
   /** Zero-based page of the current tab. */
   readonly page = signal(0);
 
-  /** The current page of the users, always sent with a valid role and size. */
+  /** The current page of the users, always sent with a valid role and size.
+   * `includeNonAi` stays false on purpose: the users of a course without AI consume nothing, so
+   * listing them would only add rows that cannot spend budget. */
   readonly query = computed<UsersQuery>(() => ({
     role: this.role(),
     courseCohortId: this.courseCohortId() ?? undefined,
@@ -283,21 +284,6 @@ export class AiConsumptionUsersPageComponent {
     return value === undefined || value.items.length === 0;
   });
 
-  /** Names the directory resolved for the rows, by user id. */
-  readonly directoryNames = computed(() => {
-    const value: UsersConsumption | undefined = this.result();
-    const ids = value?.items?.map(user => user.userId) ?? [];
-    return directoryNameMap(this.usersByName() ?? [], ids);
-  });
-
-  /** Users the directory lists once; shared by every page of the screen. A directory failure
-   * (403, 5xx or no network) degrades to an empty list, so the ids keep abbreviations and the
-   * consumption table still renders: names are an ornament, never a gate. */
-  private readonly usersByName = toSignal(
-    this.adminUsers.listUsers().pipe(catchError(() => of([]))),
-    { initialValue: [] },
-  );
-
   protected readonly roleTabs = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
     return [
@@ -323,11 +309,15 @@ export class AiConsumptionUsersPageComponent {
   /**
    * Opens the drawer over a course. The ADMIN picks it from its pool card (the card's "Fijar
    * total" emits the id); the page-wide action falls back to the course of the filter, or the
-   * first pool of the page when there is no filter.
+   * first pool of the page when there is no filter. It never opens while another submission is
+   * in flight: an answer would close or error the wrong drawer (Máximo's review).
    *
    * @param courseId course to edit; omitted picks the filtered or the first one.
    */
   openBudget(courseId?: string): void {
+    if (this.budgetSending()) {
+      return;
+    }
     const chosen = courseId ?? this.courseCohortId() ?? this.firstPoolCourse();
     this.budgetCourse.set(chosen);
     this.budgetMinimum.set(null);
@@ -346,7 +336,12 @@ export class AiConsumptionUsersPageComponent {
     return data?.coursePools[0]?.courseCohortId ?? '';
   }
 
+  /** Closes the drawer; it stays open while a submission is in flight, so its answer lands
+   * in the drawer that sent it. The next has already handled the value by then. */
   closeBudget(): void {
+    if (this.budgetSending()) {
+      return;
+    }
     this.budgetOpen.set(false);
     this.budgetError.set('');
   }
@@ -451,26 +446,4 @@ export class AiConsumptionUsersPageComponent {
  */
 export function isUuid(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value.trim());
-}
-
-/**
- * Names of the users of a page, from the resolved directory. A professor has no allocation, but
- * the map only cares about the identity: the table decides how to print each field.
- *
- * @param users users the directory listed.
- * @param ids the ids present in the current page.
- * @returns a map from user id to a display name, keeping only the ids of the page.
- */
-export function directoryNameMap(
-  users: readonly { id: string; firstNames: string; lastNames: string }[],
-  ids: readonly string[],
-): Map<string, string> {
-  const wanted = new Set(ids);
-  const map = new Map<string, string>();
-  for (const user of users) {
-    if (wanted.has(user.id)) {
-      map.set(user.id, `${user.firstNames} ${user.lastNames}`.trim());
-    }
-  }
-  return map;
 }
