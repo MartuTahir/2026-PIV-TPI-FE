@@ -26,10 +26,13 @@ describe('shell navigation', () => {
     expect(primaryPaths('STUDENT')).toEqual([
       '/dashboard',
       '/courses',
-      '/challenges/attempts',
+      '/attempts',
       '/ranking',
       '/accounting',
     ]);
+    // The student entry is labeled like the section: `/challenges` is the authoring catalog.
+    const challenges = NAVIGATION_BY_ROLE.STUDENT.primary.find(item => item.path === '/attempts');
+    expect(challenges?.labelKey).toBe('navbar.items.challenges');
     expect(NAVIGATION_BY_ROLE.STUDENT.secondary).toEqual([]);
   });
 
@@ -38,7 +41,6 @@ describe('shell navigation', () => {
       '/dashboard',
       '/courses',
       '/challenges',
-      '/roadmap',
       '/ranking',
       '/marketplace',
     ]);
@@ -58,7 +60,6 @@ describe('shell navigation', () => {
     expect(NAVIGATION_BY_ROLE.ADMIN.secondary.map(item => item.path)).toEqual([
       '/courses',
       '/challenges',
-      '/roadmap',
     ]);
   });
 

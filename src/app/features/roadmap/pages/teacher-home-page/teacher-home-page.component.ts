@@ -31,8 +31,8 @@ interface TeacherCourse extends CourseOverview {
 
 /**
  * Teacher home: the teacher's courses with the size of their roadmap, taken from Courses
- * (Topic 02) — active, draft and archived. An active or draft course links to the node editor
- * (`/roadmap/teacher/build/:id`); an archived one is listed read-only. Courses are created in
+ * (Topic 02) — active, draft and archived. An active or draft course links to its roadmap map
+ * (`/roadmap/teacher/course/:id`); an archived one is listed read-only. Courses are created in
  * Courses, so this screen never creates nor removes them.
  */
 @Component({
@@ -93,7 +93,7 @@ interface TeacherCourse extends CourseOverview {
                       <span class="subject-name subject-name--plain">{{ a.name }}</span>
                     } @else {
                       <a
-                        [routerLink]="['/roadmap/teacher/build', a.courseCohortId]"
+                        [routerLink]="['/roadmap/teacher/course', a.courseCohortId]"
                         class="subject-name"
                       >
                         {{ a.name }}
@@ -120,16 +120,9 @@ interface TeacherCourse extends CourseOverview {
                     @if (!isArchived(a)) {
                       <generic-button
                         size="sm"
-                        [routerLink]="['/roadmap/teacher/build', a.courseCohortId]"
+                        [routerLink]="['/roadmap/teacher/course', a.courseCohortId]"
                       >
                         {{ 'teacherHome.edit' | t }}
-                      </generic-button>
-                      <generic-button
-                        size="sm"
-                        variant="green"
-                        [routerLink]="['/roadmap/teacher/map', a.courseCohortId]"
-                      >
-                        {{ 'teacherHome.map' | t }}
                       </generic-button>
                       <generic-button
                         size="sm"

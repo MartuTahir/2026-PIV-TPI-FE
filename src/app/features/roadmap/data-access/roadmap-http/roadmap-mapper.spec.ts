@@ -8,6 +8,7 @@ import {
   backendNodeToActivity,
   backendProgressToProgress,
   backendRoadmapToRoadmap,
+  backendSectionToSection,
   backendRulesToNodeRules,
   backendNodeTypeToFront,
   frontIconKeyToBackend,
@@ -29,6 +30,23 @@ import {
 } from './backend-roadmap.dto';
 
 describe('roadmap-mapper', () => {
+  it('reads the rules of a unit, and leaves a unit without them open', () => {
+    const withRules = backendSectionToSection({
+      id: 's-2',
+      name: 'Unidad 2',
+      sortOrder: 2,
+      prerequisiteMode: 'OR',
+      prerequisiteSectionIds: ['s-1'],
+      nodes: [],
+    });
+    const open = backendSectionToSection({ id: 's-1', name: 'Unidad 1', sortOrder: 1, nodes: [] });
+
+    expect(withRules.prerequisiteMode).toBe('OR');
+    expect(withRules.prerequisiteSectionIds).toEqual(['s-1']);
+    expect(open.prerequisiteSectionIds).toBeUndefined();
+    expect(open.prerequisiteMode).toBeUndefined();
+  });
+
   it('translates every front node type to its backend counterpart', () => {
     expect(frontNodeTypeToBackend('theory')).toBe('CONTENT');
     expect(frontNodeTypeToBackend('theoretical-challenge')).toBe('THEORETICAL_CHALLENGE');

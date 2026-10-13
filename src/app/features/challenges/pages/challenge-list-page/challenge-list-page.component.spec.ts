@@ -7,6 +7,7 @@ import { Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 
@@ -20,6 +21,7 @@ import {
   UpdateChallengeRequest,
 } from '../../types/challenge-response';
 import { ChallengeListPageComponent } from './challenge-list-page.component';
+import { CATALOG_VIEW_KEY } from './challenge-list-page.component';
 
 const createdChallenge: Challenge = {
   id: 'challenge-1',
@@ -48,6 +50,8 @@ describe('ChallengeListPageComponent', () => {
   const withdraw = vi.fn<(id: string) => Observable<void>>();
   const updateChallenge =
     vi.fn<(id: string, payload: UpdateChallengeRequest) => Observable<unknown>>();
+  const updateChallengeStatus =
+    vi.fn<(id: string, status: Challenge['status']) => Observable<Challenge>>();
   const navigate = vi.fn<(commands: unknown[], extras?: unknown) => Promise<boolean>>(() =>
     Promise.resolve(true),
   );
@@ -64,10 +68,16 @@ describe('ChallengeListPageComponent', () => {
     publish.mockReset();
     withdraw.mockReset();
     updateChallenge.mockReset();
+    updateChallengeStatus.mockReset();
     value.set(undefined);
     error.set(undefined);
     versionsValue.set(undefined);
     versionsError.set(undefined);
+    try {
+      localStorage.removeItem(CATALOG_VIEW_KEY);
+    } catch {
+      // The catalog still works when browser storage is unavailable.
+    }
 
     TestBed.configureTestingModule({
       providers: [
@@ -75,6 +85,7 @@ describe('ChallengeListPageComponent', () => {
           provide: ChallengesService,
           useValue: {
             updateChallenge,
+            updateChallengeStatus,
             getChallengesResource: (
               filters: () => ChallengeQueryFilters,
             ): {
@@ -105,6 +116,7 @@ describe('ChallengeListPageComponent', () => {
           },
         },
         provideSpanishI18n(),
+        { provide: AuthService, useValue: { currentUser: signal({ id: 'professor-1' }) } },
         { provide: Router, useValue: { navigate } },
         {
           provide: TokenStoreService,
@@ -120,15 +132,24 @@ describe('ChallengeListPageComponent', () => {
     page = TestBed.runInInjectionContext(() => new ChallengeListPageComponent());
   });
 
-  it('shows filters inline and offers a reset with the active count', async () => {
+  it('opens filters from a labelled button and shows the active count', async () => {
     const fixture = TestBed.createComponent(ChallengeListPageComponent);
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
+    const trigger = element.querySelector<HTMLButtonElement>('.filters-trigger')!;
+    const panel = element.querySelector<HTMLElement>('.filters-panel')!;
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(panel.hidden).toBe(true);
     expect(element.querySelector('.reset-filters')).toBeNull();
 
+    trigger.click();
+    await fixture.whenStable();
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    expect(panel.hidden).toBe(false);
     element.querySelector<HTMLInputElement>('generic-checkbox input')!.click();
     await fixture.whenStable();
     expect(fixture.componentInstance.activeFilters().mandatoryOnly).toBe(true);
+    expect(trigger.textContent).toContain('(1)');
     expect(element.querySelector('.reset-filters')?.textContent).toContain('(1)');
   });
 
@@ -167,7 +188,7 @@ describe('ChallengeListPageComponent', () => {
     expect(readFilters().status).toBe('ARCHIVED');
     expect(readFilters().page).toBe(0);
     expect(page.paginationInfo().totalElements).toBe(12);
-    expect(page.statusOptions().map(option => option.value)).toEqual([
+    expect(page.statusOptions().map(option => option.id)).toEqual([
       'ALL',
       'DRAFT',
       'PUBLISHED',
@@ -175,16 +196,54 @@ describe('ChallengeListPageComponent', () => {
     ]);
   });
 
-  it('keeps local search on the loaded page without changing the server query', () => {
+  it('keeps local search on the loaded page and restarts from the first page', () => {
     value.set({ content: [createdChallenge], page: 2, size: 4, totalElements: 12, totalPages: 3 });
     page.setPage(2);
     const before = readFilters();
     page.updateFilters({ search: ' CHALLENGE ' });
-    expect(readFilters()).toBe(before);
+    expect(readFilters().page).toBe(0);
+    expect(readFilters()).toEqual({ ...before, page: 0 });
     expect(page.filteredChallenges()).toEqual([createdChallenge]);
     page.updateFilters({ search: 'absent' });
     expect(page.filteredChallenges()).toEqual([]);
     expect(page.paginationInfo().totalPages).toBe(3);
+  });
+
+  it('restarts from the first page when the material or mandatory criteria change', () => {
+    value.set({ content: [createdChallenge], page: 1, size: 4, totalElements: 8, totalPages: 2 });
+    page.setPage(1);
+    expect(readFilters().page).toBe(1);
+
+    page.setMaterial('WITH');
+    expect(page.material()).toBe('WITH');
+    expect(readFilters().page).toBe(0);
+
+    page.setPage(1);
+    page.updateFilters({ mandatoryOnly: true });
+    expect(readFilters().page).toBe(0);
+    expect(page.hasLocalFilters()).toBe(true);
+  });
+
+  it('scopes search, material and mandatory-only to the loaded page', () => {
+    expect(page.hasLocalFilters()).toBe(false);
+
+    page.updateFilters({ search: 'challenge' });
+    expect(page.hasLocalFilters()).toBe(true);
+
+    page.resetFilters();
+    expect(page.hasLocalFilters()).toBe(false);
+
+    page.setMaterial('WITHOUT');
+    expect(page.hasLocalFilters()).toBe(true);
+
+    page.resetFilters();
+    page.updateFilters({ mandatoryOnly: true });
+    expect(page.hasLocalFilters()).toBe(true);
+  });
+
+  it('maps the pager summary from the global Motor response', () => {
+    value.set({ content: [createdChallenge], page: 1, size: 4, totalElements: 12, totalPages: 3 });
+    expect(page.resultSummary()).toEqual({ from: 5, to: 5, total: 12 });
   });
 
   it('filters material and mandatory state using returned data only', () => {
@@ -376,6 +435,76 @@ describe('ChallengeListPageComponent', () => {
     expect(page.currentChallenges()).toEqual([createdChallenge]);
   });
 
+  describe('publishing from the catalog', () => {
+    beforeEach(() => {
+      value.set({
+        content: [createdChallenge],
+        page: 0,
+        size: 5,
+        totalElements: 1,
+        totalPages: 1,
+      });
+    });
+
+    it('publishes the draft in Motor, updates its row and stays on the catalog', () => {
+      updateChallengeStatus.mockReturnValue(of({ ...createdChallenge, status: 'PUBLISHED' }));
+
+      page.publishChallenge(createdChallenge);
+
+      expect(updateChallengeStatus).toHaveBeenCalledWith('challenge-1', 'PUBLISHED');
+      expect(value()?.content[0].status).toBe('PUBLISHED');
+      expect(page.publishFeedback()?.tone).toBe('success');
+      expect(reload).toHaveBeenCalledTimes(1);
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('blocks a repeated publish while the first request is pending', () => {
+      const pending = new Subject<Challenge>();
+      updateChallengeStatus.mockReturnValue(pending);
+
+      page.publishChallenge(createdChallenge);
+      page.publishChallenge(createdChallenge);
+
+      expect(updateChallengeStatus).toHaveBeenCalledTimes(1);
+      expect(page.publishingChallengeId()).toBe('challenge-1');
+      pending.next({ ...createdChallenge, status: 'PUBLISHED' });
+      pending.complete();
+      expect(page.publishingChallengeId()).toBeNull();
+    });
+
+    it('keeps the draft and explains a rejected publication', () => {
+      updateChallengeStatus.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 409 })),
+      );
+
+      page.publishChallenge(createdChallenge);
+
+      expect(value()?.content[0].status).toBe('DRAFT');
+      expect(page.publishFeedback()?.tone).toBe('danger');
+      expect(page.publishFeedback()?.message).toContain('contenido');
+      expect(page.publishingChallengeId()).toBeNull();
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('explains a rejected local proxy request as a connection problem', () => {
+      updateChallengeStatus.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 403, error: 'Invalid CORS request' })),
+      );
+
+      page.publishChallenge(createdChallenge);
+
+      expect(page.publishFeedback()?.message).toContain('conectar');
+      expect(value()?.content[0].status).toBe('DRAFT');
+    });
+
+    it('ignores publication of a non-draft or a challenge owned by another author', () => {
+      page.publishChallenge({ ...createdChallenge, status: 'PUBLISHED' });
+      page.publishChallenge({ ...createdChallenge, authorId: 'other-professor' });
+
+      expect(updateChallengeStatus).not.toHaveBeenCalled();
+    });
+  });
+
   describe('marketplace sharing', () => {
     const theoretical: Challenge = { ...createdChallenge, type: 'THEORETICAL' };
 
@@ -481,6 +610,23 @@ describe('ChallengeListPageComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/challenges/marketplace']);
   });
 
+  it('opens the theoretical challenges area from the header button', async () => {
+    const fixture = TestBed.createComponent(ChallengeListPageComponent);
+    await fixture.whenStable();
+
+    const actions = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll(
+        '.page-head .page-actions generic-button',
+      ),
+    );
+    const theoretical = actions.find(button => button.textContent?.trim() === 'Teóricos') as
+      HTMLElement | undefined;
+    expect(theoretical).toBeDefined();
+    theoretical!.click();
+
+    expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical']);
+  });
+
   it('clears selectedChallengeId when the selected challenge is no longer in filtered list', async () => {
     value.set({
       content: [createdChallenge],
@@ -545,5 +691,64 @@ describe('ChallengeListPageComponent', () => {
     page.openDrawerDetails(createdChallenge);
     page.resetFilters();
     expect(page.selectedChallengeId()).toBeNull();
+  });
+
+  describe('catalog view', () => {
+    it('defaults to the dense list and remembers the cards choice', () => {
+      expect(page.viewMode()).toBe('list');
+
+      page.setViewMode('cards');
+      expect(page.viewMode()).toBe('cards');
+      expect(localStorage.getItem(CATALOG_VIEW_KEY)).toBe('cards');
+    });
+
+    it('keeps filters and page when the view changes', () => {
+      value.set({ content: [createdChallenge], page: 1, size: 4, totalElements: 8, totalPages: 2 });
+      page.setStatus('DRAFT');
+      page.setPage(1);
+
+      page.setViewMode('cards');
+
+      expect(page.viewMode()).toBe('cards');
+      expect(readFilters().page).toBe(1);
+      expect(readFilters().status).toBe('DRAFT');
+    });
+  });
+
+  it('closes the panel when publishing removes the draft from the DRAFT tab', () => {
+    value.set({ content: [createdChallenge], page: 0, size: 5, totalElements: 1, totalPages: 1 });
+    page.setStatus('DRAFT');
+    page.openDrawerDetails(createdChallenge);
+    expect(page.selectedChallengeId()).toBe('challenge-1');
+
+    updateChallengeStatus.mockReturnValue(of({ ...createdChallenge, status: 'PUBLISHED' }));
+    page.publishChallenge(createdChallenge);
+
+    expect(page.selectedChallengeId()).toBeNull();
+    expect(page.selectedChallenge()).toBeNull();
+    expect(page.publishFeedback()?.tone).toBe('success');
+  });
+
+  it('exposes the panel relationship on the row trigger and returns focus on close', async () => {
+    value.set({ content: [createdChallenge], page: 0, size: 5, totalElements: 1, totalPages: 1 });
+    const fixture = TestBed.createComponent(ChallengeListPageComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    fixture.componentInstance.openDrawerDetails(createdChallenge);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const element = fixture.nativeElement as HTMLElement;
+    const trigger = element.querySelector<HTMLElement>('[data-challenge-trigger="challenge-1"]');
+    expect(trigger?.getAttribute('aria-expanded')).toBe('true');
+    expect(trigger?.getAttribute('aria-controls')).toBe('challenge-side-panel');
+    expect(element.querySelector('#challenge-side-panel')).not.toBeNull();
+
+    fixture.componentInstance.closeDrawer(true);
+    await new Promise<void>(resolve => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    });
+    expect(document.activeElement).toBe(trigger);
   });
 });

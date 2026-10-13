@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { GenericButton } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
 
@@ -9,8 +10,12 @@ import { TPipe } from '../../../../../core/i18n';
  */
 @Component({
   selector: 'app-theory-nav',
-  imports: [RouterLink, RouterLinkActive, TPipe],
+  imports: [GenericButton, RouterLink, RouterLinkActive, TPipe],
   template: `
+    <generic-button class="back" variant="link" size="sm" (click)="backToCatalog()">
+      <span aria-hidden="true">&larr;</span>
+      {{ 'theoryNav.back' | t }}
+    </generic-button>
     <nav class="theory-nav" [attr.aria-label]="'theoryNav.aria' | t">
       <a routerLink="/challenges/theoretical/quizzes" routerLinkActive="active">
         {{ 'theoryNav.quizzes' | t }}
@@ -28,6 +33,11 @@ import { TPipe } from '../../../../../core/i18n';
   `,
   styles: [
     `
+      .back {
+        display: inline-block;
+        margin-bottom: 0.5rem;
+      }
+
       .theory-nav {
         display: flex;
         gap: 1.25rem;
@@ -50,4 +60,11 @@ import { TPipe } from '../../../../../core/i18n';
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class TheoryNavComponent {}
+export class TheoryNavComponent {
+  private readonly router = inject(Router);
+
+  /** Returns to the challenge catalog without reloading the page. */
+  backToCatalog(): void {
+    void this.router.navigate(['/challenges']);
+  }
+}

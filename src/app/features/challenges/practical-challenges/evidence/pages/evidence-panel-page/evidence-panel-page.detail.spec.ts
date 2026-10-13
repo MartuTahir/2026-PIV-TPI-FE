@@ -174,7 +174,8 @@ describe('EvidencePanelPageComponent detail wiring', () => {
 
     expect(serviceStub.selectDetailEvent).toHaveBeenCalledTimes(1);
     expect(serviceStub.selectDetailEvent).toHaveBeenCalledWith('intento-1', 'evt-1');
-    expect(nativeText()).toContain('Hecho: FILE_CHANGED');
+    // The detail opens beside the list, naming the fact by its type.
+    expect(nativeText()).toContain('FILE_CHANGED');
 
     // The payload arrives: the drawer switches to the structured view.
     payloadValue.set({ path: 'src/Main.java', op: 'MODIFY' });
