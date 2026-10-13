@@ -1147,16 +1147,19 @@ describe('TeacherPanelPageComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/admin/reports/teacher', 'CURS-9']);
   });
 
-  it('should not ask an ADMIN for their cohorts, which T02 answers with a 403', async () => {
-    // GIVEN
+  it('should offer an ADMIN every cohort T02 lists to them in `/me`', async () => {
+    // GIVEN: T02 answers `/me` to an ADMIN with every non-deleted cohort
     TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
+    fixture.detectChanges();
 
     // WHEN
+    http
+      .expectOne(req => req.url.startsWith(MY_COURSES_URL))
+      .flush(cohortPage([cohort({ id: 'CURS-5' })]));
     await settle();
 
-    // THEN: no request at all, so no error toast; the course is typed as before
-    http.expectNone(req => req.url.startsWith(MY_COURSES_URL));
-    expect(element().querySelector('app-teacher-panel-course-form generic-input')).not.toBeNull();
+    // THEN
+    expect(element().querySelector('app-teacher-panel-course-form generic-select')).not.toBeNull();
   });
 
   describe('course picker', () => {
@@ -1623,15 +1626,28 @@ describe('TeacherPanelPageComponent', () => {
   describe('name of the course on screen', () => {
     const heading = (): HTMLElement | null => element().querySelector('.course-heading');
 
+    /**
+     * Answers the list of the user's courses without the one on screen and waits the macrotask
+     * after which the page reads that cohort by its id.
+     */
+    async function listWithoutTheCourse(): Promise<void> {
+      answerMyCourses([cohort({ id: 'OTHER', courseBaseName: 'Programación III' })]);
+      await new Promise(resolve => setTimeout(resolve));
+      fixture.detectChanges();
+    }
+
     it('should show an ADMIN the course by its name, status and dates instead of its id', async () => {
-      // GIVEN: an ADMIN, whom T02 lists no cohorts to, typed the UUID of the course
+      // GIVEN: an ADMIN, to whom T02 lists every cohort in `/me`, looking at one of them
       TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
       openCourse();
+      answerMyCourses([cohort({ courseBaseName: 'Programación IV' })]);
+      fixture.detectChanges();
 
-      // WHEN: settle() answers the cohort read by its id
+      // WHEN
       await answer(panel());
 
-      // THEN
+      // THEN: the list named it, so the cohort is not read by its id (T02 answers that with a 403)
+      http.expectNone(request => isCohortRead(request.url));
       expect(heading()?.querySelector('generic-title')?.textContent?.trim()).toBe(
         'Programación IV',
       );
@@ -1639,10 +1655,41 @@ describe('TeacherPanelPageComponent', () => {
       expect(heading()?.querySelector('code')).toBeNull();
     });
 
-    it('should read the cohort by its id as an optional request that raises no toast', async () => {
-      // GIVEN
+    it('should show an ADMIN the id when the course is not in their list and T02 denies the read', async () => {
+      // GIVEN: an ADMIN looking at a cohort beyond the list of `/me`
       TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
       openCourse();
+      await listWithoutTheCourse();
+
+      // WHEN: T02 does not serve the read by id to an ADMIN yet (tpi-course#139)
+      answerCohort(403);
+      await answer(panel());
+
+      // THEN: the panel still works; the course is named by its id
+      expect(heading()?.querySelector('code')?.textContent).toBe('CURS-1');
+      expect(heading()?.textContent).toContain('No se pudo leer el nombre del curso.');
+      expect(element().textContent).toContain('Panel cargado. Mostrando 3 de 3 alumnos.');
+    });
+
+    it('should name a course outside the list of an ADMIN once T02 serves them the read by id', async () => {
+      // GIVEN: an ADMIN looking at a cohort beyond the list of `/me`
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
+      openCourse();
+      await listWithoutTheCourse();
+
+      // WHEN: T02 answers the read by id (after tpi-course#139)
+      answerCohort({ courseBaseName: 'Bases de Datos' });
+      await answer(panel());
+
+      // THEN
+      expect(heading()?.querySelector('generic-title')?.textContent?.trim()).toBe('Bases de Datos');
+    });
+
+    it('should read the cohort by its id as an optional request that raises no toast', async () => {
+      // GIVEN: a PROFESSOR, whom T02 serves the read by id, on a course outside their list
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
+      openCourse();
+      await listWithoutTheCourse();
 
       // WHEN
       const read = http.expectOne(request => isCohortRead(request.url));
@@ -1656,8 +1703,9 @@ describe('TeacherPanelPageComponent', () => {
 
     it('should not flash the id while the name is on its way', async () => {
       // GIVEN
-      TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
       openCourse();
+      await listWithoutTheCourse();
       http.expectOne(PANEL_URL).flush(panel());
       fixture.detectChanges();
 
@@ -1671,9 +1719,9 @@ describe('TeacherPanelPageComponent', () => {
     for (const status of [403, 404, 500]) {
       it(`should show the id, as code, and say the name could not be read on a ${status}`, async () => {
         // GIVEN
-        TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
+        TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
         openCourse();
-        fixture.detectChanges();
+        await listWithoutTheCourse();
 
         // WHEN
         answerCohort(status);
@@ -1688,9 +1736,9 @@ describe('TeacherPanelPageComponent', () => {
 
     it('should show the id when T02 sends the cohort without a name', async () => {
       // GIVEN
-      TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
       openCourse();
-      fixture.detectChanges();
+      await listWithoutTheCourse();
 
       // WHEN
       answerCohort({ courseBaseName: '' });

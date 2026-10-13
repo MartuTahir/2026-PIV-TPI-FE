@@ -43,6 +43,11 @@ const RULES = {
   viewAttemptEvidence: ['PROFESSOR'],
   /** The own cohorts (T02 `GET /course/course-cohorts/me` answers 403 to an ADMIN, tpi-course#75). */
   listOwnCohorts: ['GESTOR', 'PROFESSOR', 'STUDENT'],
+  /**
+   * The course of the teacher panel picked from a list: T02 `/course-cohorts/me` answers these
+   * roles, and lists every non-deleted cohort to an ADMIN (`listCohortsForAdmin`).
+   */
+  pickTeacherPanelCourse: ['GESTOR', 'PROFESSOR', 'STUDENT', 'ADMIN'],
 } satisfies Record<string, Role[]>;
 
 export type Capability = keyof typeof RULES;

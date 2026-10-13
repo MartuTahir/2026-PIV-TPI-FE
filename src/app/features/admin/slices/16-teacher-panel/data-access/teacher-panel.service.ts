@@ -32,17 +32,15 @@ export class TeacherPanelService {
 
   /**
    * Cohorts of the signed-in user (T02 `GET /course/course-cohorts/me`), to pick the course of the
-   * panel from a list. T02 answers that endpoint with a 403 to an ADMIN, and the auth interceptor
-   * turns an unhandled error into a toast, so it is only asked for by a role T02 serves
-   * (`listOwnCohorts`). Everyone else keeps typing the course id, until T02 lets an ADMIN list the
-   * cohorts (tpi-course#75).
+   * panel from a list. It is only asked for by a role T02 serves it to (`pickTeacherPanelCourse`);
+   * to an ADMIN, T02 lists every non-deleted cohort instead of their own.
    *
    * The list is optional: when it cannot be read the form keeps the typed identifier, so the
    * failure raises no global toast (`SKIP_ERROR_TOAST`).
    */
   myCoursesResource(): HttpResourceRef<CourseCohortPageResponse | undefined> {
     return this.httpService.resource<CourseCohortPageResponse>(() =>
-      this.permissions.can('listOwnCohorts')
+      this.permissions.can('pickTeacherPanelCourse')
         ? { url: MY_COURSES_ENDPOINT, context: new HttpContext().set(SKIP_ERROR_TOAST, true) }
         : undefined,
     );
@@ -50,9 +48,10 @@ export class TeacherPanelService {
 
   /**
    * One cohort (T02 `GET /course/course-cohorts/{id}`), to show the course on screen by its name
-   * instead of its identifier. T02 answers it to any signed-in role, an ADMIN included, unlike
-   * `/me`. A blank or missing id keeps the resource idle: the page passes none when the user's own
-   * list already names the course, so a PROFESSOR asks for nothing more.
+   * instead of its identifier, when `/me` does not list it (e.g. beyond its first page). T02 does
+   * not serve it to an ADMIN yet, who gets a 403 until tpi-course#139 adds the role. A blank or
+   * missing id keeps the resource idle: the page passes none when the user's list already names
+   * the course, so nothing more is asked for.
    *
    * The name is optional: when it cannot be read the page shows the identifier, so the failure
    * raises no global toast (`SKIP_ERROR_TOAST`).

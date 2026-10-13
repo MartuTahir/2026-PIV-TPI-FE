@@ -22,11 +22,11 @@ class HttpGenericServiceStub {
 describe('TeacherPanelService', () => {
   let httpService: HttpGenericServiceStub;
   let service: TeacherPanelService;
-  const canListOwnCohorts = signal(true);
+  const canPickCourse = signal(true);
 
   beforeEach(() => {
     httpService = new HttpGenericServiceStub();
-    canListOwnCohorts.set(true);
+    canPickCourse.set(true);
     TestBed.configureTestingModule({
       providers: [
         { provide: HttpGenericService, useValue: httpService },
@@ -34,7 +34,7 @@ describe('TeacherPanelService', () => {
           provide: PermissionsService,
           useValue: {
             can: (capability: Capability): boolean =>
-              capability === 'listOwnCohorts' && canListOwnCohorts(),
+              capability === 'pickTeacherPanelCourse' && canPickCourse(),
           },
         },
       ],
@@ -116,8 +116,8 @@ describe('TeacherPanelService', () => {
   });
 
   it('myCoursesResource_roleT02Serves_asksForTheFirstPageOfTheUsersCohortsInEveryStatus', () => {
-    // GIVEN: a PROFESSOR, GESTOR or STUDENT
-    canListOwnCohorts.set(true);
+    // GIVEN: a PROFESSOR, GESTOR, STUDENT or ADMIN
+    canPickCourse.set(true);
 
     // WHEN
     service.myCoursesResource();
@@ -129,7 +129,7 @@ describe('TeacherPanelService', () => {
 
   it('myCoursesResource_roleT02Serves_marksTheRequestAsOptionalSoAFailureRaisesNoToast', () => {
     // GIVEN: the picker is a convenience; without it the form keeps the typed identifier
-    canListOwnCohorts.set(true);
+    canPickCourse.set(true);
 
     // WHEN
     service.myCoursesResource();
@@ -197,9 +197,9 @@ describe('TeacherPanelService', () => {
     expect(httpService.capturedRequestFns[0]()).toBeUndefined();
   });
 
-  it('myCoursesResource_admin_requestsNothing', () => {
-    // GIVEN: an ADMIN, whom T02 answers with a 403 that would end up as a toast
-    canListOwnCohorts.set(false);
+  it('myCoursesResource_roleT02DoesNotServe_requestsNothing', () => {
+    // GIVEN: a session without a role T02 serves `/me` to, whose 403 would end up as a toast
+    canPickCourse.set(false);
 
     // WHEN
     service.myCoursesResource();
