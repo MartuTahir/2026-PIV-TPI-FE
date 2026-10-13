@@ -9,7 +9,10 @@ import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
-import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
+import {
+  SKIP_CASE_CONVERSION,
+  caseConverterInterceptor,
+} from '../../../../../core/interceptors/case-converter.interceptor';
 
 import { PARAMETERS_ENDPOINT, ParametersService } from './parameters.service';
 
@@ -39,7 +42,9 @@ describe('ParametersService', () => {
   it('should query the parameters registry through HttpGenericService', () => {
     service.parametersResource();
 
-    expect(httpService.capturedRequestFns[0]()).toBe(PARAMETERS_ENDPOINT);
+    const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
+    expect(request.url).toBe(PARAMETERS_ENDPOINT);
+    expect(request.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
     expect(PARAMETERS_ENDPOINT).toBe('/backoffice/parameters');
   });
 });
@@ -99,12 +104,31 @@ describe('ParametersService wire contract', () => {
     ]);
   });
 
-  // The `value` of a parameter is free JSON, but the interceptor converts every key it reads,
-  // dynamic maps included. Registry values must therefore use camelCase or single-word keys
-  // (PAR-12 is { initialLives, maxLives }, PAR-14 is { average, dimension }): a snake_case key
-  // such as `max_attempts` is read back as `maxAttempts`, and the edit form would send it
-  // back changed because the mutation skips the converter.
-  it('parametersResource_valueWithSnakeCaseKey_readsTheKeyAsCamelCase', async () => {
+  // The `value` of a parameter is free JSON that the edit form sends back as is (the mutation
+  // skips the converter), so it must be read exactly as stored: since Backoffice V31 PAR-12 is
+  // { initial_lives, max_lives }, and reading it as camelCase made every save answer 400.
+  it('parametersResource_valueWithSnakeCaseKey_keepsTheKeyAsStored', async () => {
+    // GIVEN
+    const service = TestBed.inject(ParametersService);
+    const resource = TestBed.runInInjectionContext(() => service.parametersResource());
+    TestBed.tick();
+
+    // WHEN
+    httpTesting.expectOne('/api/backoffice/parameters').flush([
+      {
+        key: 'PAR-12',
+        value: { initial_lives: 3, max_lives: 3 },
+        version: 2,
+        status: 'CONFIRMED',
+      },
+    ]);
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    // THEN
+    expect(resource.value()?.[0].value).toEqual({ initial_lives: 3, max_lives: 3 });
+  });
+
+  it('parametersResource_camelCaseValueKey_keepsTheKeyAsStored', async () => {
     // GIVEN
     const service = TestBed.inject(ParametersService);
     const resource = TestBed.runInInjectionContext(() => service.parametersResource());
@@ -113,10 +137,10 @@ describe('ParametersService wire contract', () => {
     // WHEN
     httpTesting
       .expectOne('/api/backoffice/parameters')
-      .flush([{ key: 'PAR-99', value: { max_attempts: 3 }, version: 1, status: 'CONFIRMED' }]);
+      .flush([{ key: 'PAR-09', value: { levelCurve: [0, 500] }, version: 1, status: 'CONFIRMED' }]);
     await TestBed.inject(ApplicationRef).whenStable();
 
     // THEN
-    expect(resource.value()?.[0].value).toEqual({ maxAttempts: 3 });
+    expect(resource.value()?.[0].value).toEqual({ levelCurve: [0, 500] });
   });
 });
