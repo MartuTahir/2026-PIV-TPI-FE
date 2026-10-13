@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { TestBed } from '@angular/core/testing';
+import { Observable, Subject } from 'rxjs';
+import { HttpGenericService } from '../../../core/http/http-generic.service';
 import { AvatarModularService } from './avatar-modular.service';
 import { MODULAR_CONFIG_KEY, sanitizeConfigModular } from './avatar-config';
 
@@ -93,5 +95,63 @@ describe('AvatarModularService.applyHead', () => {
     expect(next.headStyle).toBe('Barbarian');
     expect(next.hairStyle).toBe('default');
     expect(next.beardStyle).toBe('long');
+  });
+});
+
+describe('AvatarModularService.useCourse (#203)', () => {
+  const pending = new Map<string, Subject<unknown>>();
+  const http = {
+    get: (url: string): Observable<unknown> => {
+      const answer = new Subject<unknown>();
+      pending.set(url, answer);
+      return answer.asObservable();
+    },
+  };
+  const answer = (courseId: string, avatar: unknown): void => {
+    const url = `/roadmap/courses/${courseId}/students/me/avatar`;
+    pending.get(url)!.next({ data: { avatar } });
+    pending.get(url)!.complete();
+  };
+
+  afterEach(() => {
+    pending.clear();
+    localStorage.removeItem(MODULAR_CONFIG_KEY);
+  });
+
+  function service(): AvatarModularService {
+    TestBed.configureTestingModule({
+      providers: [{ provide: HttpGenericService, useValue: http }],
+    });
+    return TestBed.inject(AvatarModularService);
+  }
+
+  it('ignores the answer of a course the student already left', async () => {
+    const srv = service();
+    const first = srv.useCourse('course-a');
+    const second = srv.useCourse('course-b');
+    answer('course-b', { characterClass: 'Mage' });
+    await second;
+    answer('course-a', { characterClass: 'Rogue' });
+    await first;
+
+    expect(srv.read()?.characterClass).toBe('Mage');
+  });
+
+  it('never shows the local avatar of another course when this one has none', async () => {
+    localStorage.setItem(MODULAR_CONFIG_KEY, JSON.stringify({ characterClass: 'Mage' }));
+    const srv = service();
+    const loading = srv.useCourse('course-a');
+    answer('course-a', null);
+    await loading;
+
+    expect(srv.read()).toBeNull();
+  });
+
+  it('falls back to the local avatar outside a course', async () => {
+    localStorage.setItem(MODULAR_CONFIG_KEY, JSON.stringify({ characterClass: 'Mage' }));
+    const srv = service();
+    await srv.useCourse(null);
+
+    expect(srv.read()?.characterClass).toBe('Mage');
   });
 });

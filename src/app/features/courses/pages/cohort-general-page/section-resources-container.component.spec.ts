@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseContent, CourseContentDownload } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
+import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { provideRoadmapEditorTesting } from '../../../roadmap/embeds/roadmap-editor.testing';
 import { SectionResourcesContainerComponent } from './section-resources-container.component';
 
@@ -164,5 +165,18 @@ describe('SectionResourcesContainerComponent', () => {
 
     expect(host.querySelector('app-section-resource-list')).not.toBeNull();
     expect(host.querySelector('app-roadmap-section-nodes')).toBeNull();
+  });
+
+  it('opens the cohort roadmap for a read-only viewer so the unit challenges can be listed', () => {
+    expect(TestBed.inject(RoadmapStore).courseCohortId()).toBe('cohort-1');
+  });
+
+  it('does not reopen the cohort roadmap the page already opened', () => {
+    const store = TestBed.inject(RoadmapStore);
+    const open = vi.spyOn(store, 'open');
+
+    store.ensureOpen('cohort-1');
+
+    expect(open).not.toHaveBeenCalled();
   });
 });

@@ -1,10 +1,14 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { HttpGenericService } from '../../../core/http';
+import { ApiResponse } from '../../../core/models/api-response.model';
 import {
   AvatarModularConfig,
+  AvatarSavedModular,
   readConfigModular,
   MODULAR_CONFIG_KEY,
   sanitizeConfigModular,
@@ -44,6 +48,9 @@ import {
   RgbTick,
 } from './avatar-procedural';
 
+/** Debounce before the avatar is written to the backend, after the last change. */
+const SAVE_DEBOUNCE_MS = 400;
+
 const BASE_CHARACTERS = '/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/';
 const USEFUL_BASE = '/assets/roadmap/world-3d/Assets/CharacterV2/Assets/gltf/';
 const BASE_MIXED = '/assets/roadmap/world-3d/Assets/Cosmetics/mixed/';
@@ -72,6 +79,7 @@ export interface AvatarBuild {
  */
 @Injectable({ providedIn: 'root' })
 export class AvatarModularService {
+  private readonly http = inject(HttpGenericService);
   private readonly loader = new GLTFLoader();
   private readonly classModels = new Map<string, GLTF | null>();
   private readonly mixed = new Map<string, THREE.Group | null>();
@@ -81,20 +89,80 @@ export class AvatarModularService {
     { hMesh?: THREE.SkinnedMesh; vMesh?: THREE.SkinnedMesh; bMesh?: THREE.SkinnedMesh }
   >();
 
+  /**
+   * Config loaded from the backend for the active course: `null` when the course has no avatar yet,
+   * `undefined` when there is no answer (no course, or the backend failed) and localStorage applies.
+   */
+  private readonly remote = signal<AvatarModularConfig | null | undefined>(undefined);
+  /** Course the avatar is currently bound to, when a course is open. */
+  private courseId: string | null = null;
+  /** Pending debounced backend write. */
+  private saveTimer: ReturnType<typeof setTimeout> | null = null;
+
   /** Config saved by the avatar editor; `null` if the student has not created their character yet. */
   read(): AvatarModularConfig | null {
-    return readConfigModular();
+    // A course without avatar stays empty: the global key may hold another course's character.
+    const remote = this.remote();
+    return remote === undefined ? readConfigModular() : remote;
   }
 
-  /** Persists the panel's config (`modular_character_config`). */
+  /** Persists the panel's config (`modular_character_config`) and, with a course, the backend (#203). */
   save(config: AvatarModularConfig): AvatarModularConfig {
     const sanitized = sanitizeConfigModular(config);
+    this.remote.set(sanitized);
     try {
       localStorage.setItem(MODULAR_CONFIG_KEY, JSON.stringify(sanitized));
     } catch {
       /* ignore: without storage the change does not survive a refresh */
     }
+    this.persist(sanitized);
     return sanitized;
+  }
+
+  /**
+   * Binds the avatar to a course and loads what the backend saved for it (#203), so one avatar
+   * follows the student across units and devices. Falls back to the local avatar if the backend
+   * does not answer, and to nothing outside a course.
+   * @param courseId course-cohorte, or null outside a course
+   */
+  async useCourse(courseId: string | null): Promise<void> {
+    this.courseId = courseId;
+    this.remote.set(undefined);
+    if (!courseId) return;
+    try {
+      const response = await firstValueFrom(
+        this.http.get<ApiResponse<{ avatar: AvatarSavedModular | null }>>(
+          `/roadmap/courses/${courseId}/students/me/avatar`,
+        ),
+      );
+      // A slower answer for a course the student already left must not replace the current one.
+      if (this.courseId !== courseId) return;
+      const saved = response.data?.avatar;
+      this.remote.set(saved ? sanitizeConfigModular(saved) : null);
+    } catch {
+      if (this.courseId === courseId) this.remote.set(undefined);
+    }
+  }
+
+  /**
+   * Persists the avatar for the active course, debounced (the panel saves on every change); a
+   * course-less session stays local. A failed write keeps the local avatar and retries on the
+   * next change.
+   * @param config sanitized config to store
+   */
+  private persist(config: AvatarModularConfig): void {
+    const courseId = this.courseId;
+    if (!courseId) return;
+    if (this.saveTimer) clearTimeout(this.saveTimer);
+    this.saveTimer = setTimeout(() => {
+      this.saveTimer = null;
+      this.http
+        .put<ApiResponse<{ avatar: AvatarModularConfig }>, { avatar: AvatarModularConfig }>(
+          `/roadmap/courses/${courseId}/students/me/avatar`,
+          { avatar: config },
+        )
+        .subscribe({ error: () => undefined });
+    }, SAVE_DEBOUNCE_MS);
   }
 
   /**

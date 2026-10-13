@@ -61,6 +61,8 @@ export const COURSES_ROUTES: Routes = [
           import('./pages/cohort-section-detail-page/cohort-section-detail-page.component').then(
             m => m.CohortSectionDetailPageComponent,
           ),
+        // Same section container as `general`: it lists the unit's challenges from the roadmap store.
+        providers: provideRoadmapEditor(),
       },
       {
         path: 'participants',

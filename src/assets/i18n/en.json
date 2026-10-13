@@ -813,22 +813,17 @@
   },
   "challengeSettings": {
     "window": {
-      "title": "Window and time",
-      "opensAt": "Attempts open at",
-      "closesAt": "Attempts close at",
+      "title": "Time and submissions",
       "timeLimitMinutes": "Time limit (minutes)",
       "onTimeLimit": "When the time limit is reached",
       "cooldownMinutes": "Wait between attempts (minutes)",
       "latePolicy": "Late submissions",
       "latePenaltyPercent": "Late penalty (%)",
-      "orderError": "Opening must be before closing.",
       "latePenaltyRequired": "Set the penalty for this policy."
     },
     "validation": {
       "range": "Enter a value between {{ min }} and {{ max }}.",
-      "xpMultiplier": "Enter a value between 0 and {{ maximum }}, with up to {{ decimals }} decimals.",
-      "effectsInvalid": "The effect \"{{ value }}\" is not valid.",
-      "effectsTooMany": "Up to {{ maximum }} effects are allowed."
+      "xpMultiplier": "Enter a value between 0 and {{ maximum }}, with up to {{ decimals }} decimals."
     },
     "grading": {
       "title": "Grading",
@@ -850,18 +845,20 @@
       "title": "Items",
       "itemsAllowed": "Allow items",
       "allowedItemEffects": "Allowed effects",
-      "effectsHint": "Comma separated; empty allows every effect.",
-      "maxItemsPerAttempt": "Max items per attempt"
+      "effectsHint": "If none is checked, every effect is allowed.",
+      "maxItemsPerAttempt": "Max items per attempt",
+      "effects": {
+        "SHIELD": "Shield: a failed attempt keeps the life",
+        "BOOST_XP": "More experience (×1.5)",
+        "BOOST_COINS": "More coins (×2)"
+      }
     },
     "lives": {
-      "title": "Lives and variants",
-      "lifeAtStakePolicy": "Life at stake on normal attempts",
-      "recoveryAllowed": "Can serve as a recovery challenge",
+      "title": "Variants",
       "llmAllowed": "Admits an LLM variant"
     },
     "visibility": {
       "title": "Visibility",
-      "visibleBeforeOpen": "Visible before opening",
       "resultsVisibility": "When score and verdict are shown"
     },
     "options": {
@@ -889,11 +886,6 @@
         "BEST": "Best attempt",
         "LAST": "Last attempt",
         "FIRST_PASSED": "First passed"
-      },
-      "lifeAtStakePolicy": {
-        "NEVER": "Never",
-        "LAST_ATTEMPT": "Last attempt",
-        "EVERY_ATTEMPT": "Every attempt"
       },
       "resultsVisibility": {
         "ON_CORRECTION": "On correction",
@@ -2496,7 +2488,8 @@
       "header": {
         "title": "Theoretical challenge",
         "subtitle": "Answer the questions.",
-        "forwardOnly": "This quiz is forward only: each answer is fixed once you move on to the next one."
+        "forwardOnly": "This quiz is forward only: each answer is fixed once you move on to the next one.",
+        "backToRoadmap": "Back to roadmap"
       },
       "modeSwitch": {
         "label": "Play in classic mode",
@@ -5610,6 +5603,7 @@
   },
   "attemptLaunch": {
     "title": "Solve the practical challenge",
+    "backToRoadmap": "Back to roadmap",
     "notOpenTitle": "The attempt could not be opened",
     "notOpenBody": "Go back to the challenge and open it again.",
     "statusTitle": "App status",

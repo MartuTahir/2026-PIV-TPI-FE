@@ -813,22 +813,17 @@
   },
   "challengeSettings": {
     "window": {
-      "title": "Ventana y tiempo",
-      "opensAt": "Apertura de intentos",
-      "closesAt": "Cierre de intentos",
+      "title": "Tiempo y entregas",
       "timeLimitMinutes": "Límite de tiempo (minutos)",
       "onTimeLimit": "Al vencer el tiempo",
       "cooldownMinutes": "Espera entre intentos (minutos)",
       "latePolicy": "Entregas tardías",
       "latePenaltyPercent": "Penalización por entrega tardía (%)",
-      "orderError": "La apertura debe ser anterior al cierre.",
       "latePenaltyRequired": "Indicá la penalización para esta política."
     },
     "validation": {
       "range": "Ingresá un valor entre {{ min }} y {{ max }}.",
-      "xpMultiplier": "Ingresá un valor entre 0 y {{ maximum }}, con hasta {{ decimals }} decimales.",
-      "effectsInvalid": "El efecto \"{{ value }}\" no es válido.",
-      "effectsTooMany": "Se permiten hasta {{ maximum }} efectos."
+      "xpMultiplier": "Ingresá un valor entre 0 y {{ maximum }}, con hasta {{ decimals }} decimales."
     },
     "grading": {
       "title": "Calificación",
@@ -850,18 +845,20 @@
       "title": "Items",
       "itemsAllowed": "Permitir items",
       "allowedItemEffects": "Efectos permitidos",
-      "effectsHint": "Separados por coma; vacío habilita todos los efectos.",
-      "maxItemsPerAttempt": "Máximo de items por intento"
+      "effectsHint": "Si no marcás ninguno, se permiten todos.",
+      "maxItemsPerAttempt": "Máximo de items por intento",
+      "effects": {
+        "SHIELD": "Escudo: si el intento falla, no se pierde la vida",
+        "BOOST_XP": "Más experiencia (×1,5)",
+        "BOOST_COINS": "Más monedas (×2)"
+      }
     },
     "lives": {
-      "title": "Vidas y variantes",
-      "lifeAtStakePolicy": "Vida en juego en intentos normales",
-      "recoveryAllowed": "Sirve como desafío de recuperación",
+      "title": "Variantes",
       "llmAllowed": "Admite variante LLM"
     },
     "visibility": {
       "title": "Visibilidad",
-      "visibleBeforeOpen": "Visible antes de la apertura",
       "resultsVisibility": "Momento de ver nota y veredicto"
     },
     "options": {
@@ -889,11 +886,6 @@
         "BEST": "Mejor intento",
         "LAST": "Último intento",
         "FIRST_PASSED": "Primer aprobado"
-      },
-      "lifeAtStakePolicy": {
-        "NEVER": "Nunca",
-        "LAST_ATTEMPT": "Último intento",
-        "EVERY_ATTEMPT": "Todos los intentos"
       },
       "resultsVisibility": {
         "ON_CORRECTION": "Al corregir",
@@ -2496,7 +2488,8 @@
       "header": {
         "title": "Desafío teórico",
         "subtitle": "Respondé las preguntas.",
-        "forwardOnly": "Este cuestionario es de solo avanzar: cada respuesta queda fija al pasar a la siguiente."
+        "forwardOnly": "Este cuestionario es de solo avanzar: cada respuesta queda fija al pasar a la siguiente.",
+        "backToRoadmap": "Volver al roadmap"
       },
       "modeSwitch": {
         "label": "Jugar en modo clásico",
@@ -5610,6 +5603,7 @@
   },
   "attemptLaunch": {
     "title": "Resolver el desafío práctico",
+    "backToRoadmap": "Volver al roadmap",
     "notOpenTitle": "No se pudo abrir el intento",
     "notOpenBody": "Volvé al desafío y abrilo de nuevo.",
     "statusTitle": "Estado de la app",

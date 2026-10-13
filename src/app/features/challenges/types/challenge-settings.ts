@@ -8,14 +8,24 @@ export type ChallengeTimeLimitAction = 'SUBMIT' | 'CLOSE' | 'MARK_LATE';
 export type ChallengeGradingMode = 'AUTOMATIC' | 'MANUAL' | 'MIXED';
 export type ChallengeScoreRounding = 'HALF_UP' | 'DOWN' | 'NONE';
 export type ChallengeCountedAttempt = 'BEST' | 'LAST' | 'FIRST_PASSED';
-export type ChallengeLifeAtStakePolicy = 'NEVER' | 'LAST_ATTEMPT' | 'EVERY_ATTEMPT';
 export type ChallengeResultsVisibility = 'ON_CORRECTION' | 'AFTER_CLOSE';
 
+/**
+ * Item effects the engine accepts. The form offers the local alias; the engine also
+ * accepts the Accounting wire code, so a saved one counts as the same effect.
+ */
+export const CHALLENGE_ITEM_EFFECTS = [
+  { alias: 'SHIELD', wireCode: 'ABSORB_FAILURE' },
+  { alias: 'BOOST_XP', wireCode: 'XP_MULTIPLIER' },
+  { alias: 'BOOST_COINS', wireCode: 'COIN_MULTIPLIER' },
+] as const;
+
+export type ChallengeItemEffect = (typeof CHALLENGE_ITEM_EFFECTS)[number]['alias'];
+
+/** Most items a professor may allow per attempt; null in the settings means no limit. */
+export const MAX_ITEMS_PER_ATTEMPT = 3;
+
 export interface ChallengeSettings {
-  /** First instant when attempts may open, with time zone; null when always open. */
-  opensAt: string | null;
-  /** Last instant when attempts may open, with time zone; null when never closing. */
-  closesAt: string | null;
   latePolicy: ChallengeLatePolicy;
   /** 1 to 100; only with ACCEPT_WITH_PENALTY. */
   latePenaltyPercent: number | null;
@@ -39,20 +49,16 @@ export interface ChallengeSettings {
   qualityVariationEnabled: boolean;
   aiAdjustmentEnabled: boolean;
   itemsAllowed: boolean;
+  /** Aliases or wire codes of `CHALLENGE_ITEM_EFFECTS`; empty allows every effect. */
   allowedItemEffects: string[];
-  /** 0 to 20; null means no limit. */
+  /** 0 to `MAX_ITEMS_PER_ATTEMPT`; null means no limit. */
   maxItemsPerAttempt: number | null;
-  lifeAtStakePolicy: ChallengeLifeAtStakePolicy;
-  recoveryAllowed: boolean;
   llmAllowed: boolean;
-  visibleBeforeOpen: boolean;
   resultsVisibility: ChallengeResultsVisibility;
 }
 
 /** Engine defaults, mirrored so a new challenge can start from them. */
 export const CHALLENGE_SETTINGS_DEFAULTS: ChallengeSettings = {
-  opensAt: null,
-  closesAt: null,
   latePolicy: 'ACCEPT',
   latePenaltyPercent: null,
   timeLimitMinutes: null,
@@ -71,12 +77,14 @@ export const CHALLENGE_SETTINGS_DEFAULTS: ChallengeSettings = {
   itemsAllowed: true,
   allowedItemEffects: [],
   maxItemsPerAttempt: null,
-  lifeAtStakePolicy: 'LAST_ATTEMPT',
-  recoveryAllowed: true,
   llmAllowed: true,
-  visibleBeforeOpen: true,
   resultsVisibility: 'ON_CORRECTION',
 };
+
+/** Every effect token the engine accepts: aliases and wire codes. */
+const KNOWN_ITEM_EFFECTS: ReadonlySet<string> = new Set(
+  CHALLENGE_ITEM_EFFECTS.flatMap(effect => [effect.alias, effect.wireCode]),
+);
 
 /**
  * Settings in force for a version, falling back to the engine defaults.
@@ -84,9 +92,17 @@ export const CHALLENGE_SETTINGS_DEFAULTS: ChallengeSettings = {
  * The spread also keeps options the engine may add later: the form spreads the
  * loaded object on every edit, so a PUT never resets a setting this client does
  * not know about yet (the engine replaces the whole block when `settings` is sent).
+ * Effect names saved before the engine restricted them are dropped: the engine
+ * would refuse to save them again, and the form cannot show them.
  */
 export function resolveChallengeSettings(
   settings: ChallengeSettings | undefined,
 ): ChallengeSettings {
-  return { ...CHALLENGE_SETTINGS_DEFAULTS, ...settings };
+  const resolved = { ...CHALLENGE_SETTINGS_DEFAULTS, ...settings };
+  return {
+    ...resolved,
+    allowedItemEffects: (resolved.allowedItemEffects ?? []).filter(effect =>
+      KNOWN_ITEM_EFFECTS.has(effect),
+    ),
+  };
 }
