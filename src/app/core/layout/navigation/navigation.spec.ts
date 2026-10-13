@@ -30,6 +30,11 @@ describe('shell navigation', () => {
       '/ranking',
       '/accounting',
     ]);
+    // The student entry is labeled like the section: `/challenges` is the authoring catalog.
+    const challenges = NAVIGATION_BY_ROLE.STUDENT.primary.find(
+      item => item.path === '/challenges/attempts',
+    );
+    expect(challenges?.labelKey).toBe('navbar.items.challenges');
     expect(NAVIGATION_BY_ROLE.STUDENT.secondary).toEqual([]);
   });
 
