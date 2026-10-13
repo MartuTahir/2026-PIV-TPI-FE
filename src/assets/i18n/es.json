@@ -615,7 +615,9 @@
     "previous": "Página anterior",
     "next": "Página siguiente",
     "page": "Página",
-    "reset": "Limpiar filtros"
+    "reset": "Limpiar filtros",
+    "showing": "Mostrando",
+    "of": "de"
   },
   "submissionTracking": {
     "title": "Seguimiento de entregas",
@@ -841,11 +843,16 @@
       "cooldownMinutes": "Espera entre intentos (minutos)",
       "latePolicy": "Entregas tardías",
       "latePenaltyPercent": "Penalización por entrega tardía (%)",
-      "latePenaltyRequired": "Indicá la penalización para esta política."
+      "latePenaltyRequired": "Indicá la penalización para esta política.",
+      "opensAt": "Apertura de intentos",
+      "closesAt": "Cierre de intentos",
+      "orderError": "La apertura debe ser anterior al cierre."
     },
     "validation": {
       "range": "Ingresá un valor entre {{ min }} y {{ max }}.",
-      "xpMultiplier": "Ingresá un valor entre 0 y {{ maximum }}, con hasta {{ decimals }} decimales."
+      "xpMultiplier": "Ingresá un valor entre 0 y {{ maximum }}, con hasta {{ decimals }} decimales.",
+      "effectsInvalid": "El efecto \"{{ value }}\" no es válido.",
+      "effectsTooMany": "Se permiten hasta {{ maximum }} efectos."
     },
     "grading": {
       "title": "Calificación",
@@ -878,11 +885,14 @@
     },
     "lives": {
       "title": "Variantes",
-      "llmAllowed": "Admite variante LLM"
+      "llmAllowed": "Admite variante LLM",
+      "lifeAtStakePolicy": "Vida en juego en intentos normales",
+      "recoveryAllowed": "Sirve como desafío de recuperación"
     },
     "visibility": {
       "title": "Visibilidad",
-      "resultsVisibility": "Momento de ver nota y veredicto"
+      "resultsVisibility": "Momento de ver nota y veredicto",
+      "visibleBeforeOpen": "Visible antes de la apertura"
     },
     "options": {
       "latePolicy": {
@@ -913,6 +923,11 @@
       "resultsVisibility": {
         "ON_CORRECTION": "Al corregir",
         "AFTER_CLOSE": "Al cerrar"
+      },
+      "lifeAtStakePolicy": {
+        "NEVER": "Nunca",
+        "LAST_ATTEMPT": "Último intento",
+        "EVERY_ATTEMPT": "Todos los intentos"
       }
     }
   },
@@ -3332,6 +3347,76 @@
         "provider": "Proveedor",
         "model": "Modelo",
         "noModels": "No hay modelos registrados para este dominio en el período."
+      },
+      "users": {
+        "title": "Usuarios y total del curso",
+        "subtitle": "Cuánto consume cada usuario y cuánto tiene asignado cada curso en el período.",
+        "tabLabel": "Elegí qué rol ver",
+        "studentsTab": "Alumnos",
+        "professorsTab": "Profesores",
+        "courseFilter": {
+          "label": "Curso",
+          "placeholder": "Identificador del curso (UUID)",
+          "invalid": "Ingresá un identificador de curso válido (UUID).",
+          "clear": "Quitar curso",
+          "hint": "Dejalo vacío para ver todos los cursos."
+        },
+        "emptyTitle": "No hay consumo de usuarios",
+        "emptyDescription": "Ningún usuario registró consumo de IA con esta vista y estos filtros.",
+        "columns": {
+          "user": "Usuario",
+          "course": "Curso",
+          "allocated": "Asignado",
+          "consumed": "Consumido",
+          "remaining": "Restante",
+          "calls": "Llamadas",
+          "tokens": "Tokens"
+        },
+        "userNameless": "Usuario {{ id }}",
+        "noApplicable": "No aplica",
+        "pools": {
+          "title": "Bolsas de los cursos de esta página",
+          "total": "Total",
+          "allocated": "Asignado",
+          "available": "Disponible",
+          "course": "Curso {{ id }}",
+          "empty": "No hay bolsas de cursos en esta pagina.",
+          "setBudget": "Fijar total",
+          "setBudgetLabel": "Fijar el total del curso {{ id }}"
+        },
+        "pager": {
+          "noun": "usuarios",
+          "summary": "Usuarios {{ from }}–{{ to }} de {{ total }}",
+          "previous": "Página anterior",
+          "next": "Página siguiente",
+          "page": "Página {{ number }} de {{ totalPages }}",
+          "nav": "Paginación de usuarios",
+          "showing": "Mostrando",
+          "of": "de"
+        },
+        "setBudget": "Fijar total del curso",
+        "saving": "Guardando…",
+        "saved": "Total del curso actualizado.",
+        "saveFailed": "No se pudo fijar el total del curso.",
+        "auditErrorTitle": "No se pudo leer el consumo",
+        "auditErrorHint": "El servicio no pudo auditar la consulta, así que no devolvió los datos. Probá de nuevo.",
+        "budget": {
+          "title": "Fijar total del curso",
+          "subtitle": "El total que el curso puede gastar: asignado y disponible se recalculan solo.",
+          "courseLabel": "Curso",
+          "totalLabel": "Total del curso (U$S)",
+          "totalPlaceholder": "Ej.: 50.0000",
+          "totalHelp": "Es el total vigente, no un incremento. El mínimo lo define el servidor.",
+          "reasonLabel": "Motivo",
+          "reasonPlaceholder": "Contanos por qué cambiás el total",
+          "minimumUsd": "El mínimo aceptado es {{ minimum }}.",
+          "cancel": "Cancelar",
+          "sending": "Guardando…",
+          "save": "Guardar total",
+          "invalidAmount": "El monto debe ser un numero positivo con hasta 4 decimales.",
+          "reasonRequired": "Contanos el motivo del cambio."
+        },
+        "setBudgetEmpty": "Sin curso para editar"
       }
     },
     "backoffice": {
