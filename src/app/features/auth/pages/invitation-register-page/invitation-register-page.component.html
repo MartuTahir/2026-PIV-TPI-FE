@@ -51,6 +51,7 @@
       <generic-input
         [label]="'invitation.register.password' | t"
         type="password"
+        [revealable]="true"
         [value]="form.controls.password.value"
         (valueChange)="form.controls.password.setValue($event)"
         (focusout)="form.controls.password.markAsTouched()"
@@ -67,6 +68,7 @@
     <generic-input
       [label]="'invitation.register.confirmPassword' | t"
       type="password"
+      [revealable]="true"
       [value]="form.controls.confirmPassword.value"
       (valueChange)="form.controls.confirmPassword.setValue($event)"
       (focusout)="form.controls.confirmPassword.markAsTouched()"

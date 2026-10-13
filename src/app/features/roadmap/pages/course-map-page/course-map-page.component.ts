@@ -1,5 +1,5 @@
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
@@ -8,27 +8,25 @@ import type {
   Activity,
   IconKey,
   NodeType,
-  Section,
+  PrerequisiteMode,
 } from '../../data-access/roadmap/roadmap.models';
+import { prerequisiteModeOf } from '../../data-access/roadmap/roadmap.models';
+import { nodeRuleCandidates, prerequisitesOf, type RuleCandidate } from '../../domain/unlock-rules';
 import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
 import { VisitService } from '../../data-access/roadmap/visit.service';
 import {
   EntityEditorDialogComponent,
-  type EditorKind,
   type EditorResult,
 } from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
 import {
   editedNodeFromEditor,
   newNodeFromEditor,
-  toEditorBiome,
-  toRoadmapBiome,
 } from '../../ui/entity-editor-dialog/editor-mappers';
 import { ENTITY_KIND_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
-import { RoleSwitchComponent } from '../../ui/role-switch/role-switch.component';
 import {
-  UnlockRulesFormComponent,
-  type UnlockRulesChange,
-} from '../../ui/unlock-rules-form/unlock-rules-form.component';
+  type RulesChoice,
+  RulesWizardComponent,
+} from '../../ui/rules-wizard/rules-wizard.component';
 
 import { GenericBadge, GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
 
@@ -56,10 +54,10 @@ interface E {
   y2: number;
 }
 
+/** Node dialog of the map: units are managed in Courses, so it never edits one (T-37.1). */
 interface Dlg {
   isNew: boolean;
-  kind: EditorKind;
-  sectionId?: string;
+  sectionId: string;
   nodeId?: string;
   heading: string;
   title: string;
@@ -100,14 +98,6 @@ function nodeRadius(type: NodeType): number {
   return 18;
 }
 
-/** Text for a rejected rules save: 403 has its own message, the rest carries the server's. */
-function rulesErrorMessage(i18n: I18nPort, err: unknown): string {
-  const status = (err as { status?: unknown } | null)?.status;
-  if (status === 403) return i18n.t('courseMap.rulesForbidden');
-  if (err instanceof Error && err.message) return err.message;
-  return i18n.t('courseMap.rulesFailed');
-}
-
 function linesFor(s: string, untitled: string): string[] {
   const t = s.trim() || untitled;
   if (t.length <= 16) return [t];
@@ -125,14 +115,19 @@ function linesFor(s: string, untitled: string): string[] {
   return [l1.join(' '), rest.length > 17 ? rest.slice(0, 16) + '…' : rest];
 }
 
+/**
+ * Map view of the course editor (`teacher/course/:id/map`): the roadmap of the open course drawn
+ * as a tree (course, units, nodes and prerequisites) on the `RoadmapStore` the editor page opened.
+ * Nodes are edited, moved and given rules from the side panel; units are managed in Courses, so
+ * here they can only be selected and collapsed (HU-37, T-37.1).
+ */
 @Component({
   selector: 'app-course-map-page',
   standalone: true,
   imports: [
     RouterLink,
     EntityEditorDialogComponent,
-    RoleSwitchComponent,
-    UnlockRulesFormComponent,
+    RulesWizardComponent,
     GenericBadge,
     GenericButton,
     GenericEmptyState,
@@ -140,25 +135,8 @@ function linesFor(s: string, untitled: string): string[] {
   ],
   template: `
     @if (store.roadmap(); as a) {
-      <!-- Top bar -->
       <div class="map-toolbar">
-        <generic-button
-          variant="ghost"
-          size="sm"
-          [routerLink]="['/roadmap/teacher/build', a.courseCohortId]"
-        >
-          {{ 'courseMap.back' | t }}
-        </generic-button>
-        <span class="dim-40">|</span>
-        <generic-badge tone="neutral" size="sm">🏰 {{ a.name }}</generic-badge>
-        <generic-badge tone="neutral" size="sm">🌍 {{ counts().sections }}</generic-badge>
-        <generic-badge tone="neutral" size="sm">🎯 {{ counts().nodes }}</generic-badge>
-        <generic-badge tone="neutral" size="sm">🔗 {{ counts().edges }}</generic-badge>
         <span class="spacer"></span>
-        <app-role-switch />
-        <generic-button variant="cyan" size="sm" (click)="openNewSection()">
-          {{ 'courseMap.unit' | t }}
-        </generic-button>
         <generic-button variant="ghost" size="sm" (click)="toggleAll()">
           {{ (allCollapsed() ? 'courseMap.expandAll' : 'courseMap.collapseAll') | t }}
         </generic-button>
@@ -307,23 +285,26 @@ function linesFor(s: string, untitled: string): string[] {
             }
 
             <div class="side-actions">
-              <generic-button variant="cyan" size="sm" (click)="openEdit()">
-                {{ 'courseMap.edit' | t }}
-              </generic-button>
-              <generic-button variant="magenta" size="sm" (click)="removeSelected()">
-                {{ 'courseMap.delete' | t }}
-              </generic-button>
-
-              @if (s.kind === 'section' || s.kind === 'node') {
+              @if (s.kind === 'node') {
+                <generic-button variant="cyan" size="sm" (click)="openEdit()">
+                  {{ 'courseMap.edit' | t }}
+                </generic-button>
+                <generic-button variant="magenta" size="sm" (click)="removeSelected()">
+                  {{ 'courseMap.delete' | t }}
+                </generic-button>
                 <generic-button variant="ghost" size="sm" (click)="moveSelected(-1)">
                   {{ 'courseMap.moveUp' | t }}
                 </generic-button>
                 <generic-button variant="ghost" size="sm" (click)="moveSelected(1)">
                   {{ 'courseMap.moveDown' | t }}
                 </generic-button>
+                <generic-button variant="cyan" size="sm" class="wide" (click)="openRules(s.id)">
+                  {{ 'courseBuilder.rules' | t }}
+                </generic-button>
               }
 
               @if (s.kind === 'section') {
+                <p class="side-text wide">{{ 'courseMap.unitInCourses' | t }}</p>
                 <generic-button variant="gold" size="sm" class="wide" (click)="openNewNode(s.id)">
                   {{ 'courseMap.newNodeHere' | t }}
                 </generic-button>
@@ -339,17 +320,6 @@ function linesFor(s: string, untitled: string): string[] {
                 </generic-button>
               }
             </div>
-
-            @if (selectedActivity(); as activity) {
-              <app-unlock-rules-form
-                [node]="activity"
-                [sections]="sections()"
-                [connections]="store.connections()"
-                [error]="rulesError()"
-                [saving]="savingRules()"
-                (saved)="saveRules(activity.id, $event)"
-              />
-            }
           } @else {
             <h2 class="side-heading title-font">{{ 'courseMap.mapView' | t }}</h2>
             <p class="side-text">{{ 'courseMap.mapHint' | t }}</p>
@@ -370,10 +340,23 @@ function linesFor(s: string, untitled: string): string[] {
         </aside>
       </div>
 
+      <!-- Unlock rules of the selected node: the same editor as the course content. -->
+      @if (rulesNodeId(); as nodeId) {
+        <app-rules-wizard
+          kind="node"
+          [subject]="nodeNameOf(nodeId)"
+          [candidates]="nodeCandidates(nodeId)"
+          [selected]="savedPrerequisitesOf(nodeId)"
+          [mode]="savedModeOf(nodeId)"
+          (cancelled)="rulesNodeId.set(null)"
+          (completed)="onRulesSave(nodeId, $event)"
+        />
+      }
+
       <!-- Editing modal -->
       @if (dlg(); as d) {
         <app-entity-editor-dialog
-          [kind]="d.kind"
+          kind="node"
           [heading]="d.heading | t"
           [initialTitle]="d.title"
           [initialDescription]="d.description"
@@ -384,7 +367,7 @@ function linesFor(s: string, untitled: string): string[] {
           [initialIsMandatory]="d.isMandatory ?? true"
           [initialIconKey]="d.iconKey"
           [initialContentId]="d.contentId"
-          [materials]="store.materialChoicesOf(d.sectionId ?? '')"
+          [materials]="store.materialChoicesOf(d.sectionId)"
           [challengePool]="challengePoolStore.catalog()"
           (retryMaterials)="store.loadMaterials()"
           (retryChallengePool)="challengePoolStore.reload()"
@@ -394,7 +377,12 @@ function linesFor(s: string, untitled: string): string[] {
       }
     } @else {
       <generic-empty-state [title]="'courseMap.notFound' | t">
-        <generic-button action variant="cyan" size="sm" routerLink="/roadmap/teacher">
+        <generic-button
+          action
+          variant="cyan"
+          size="sm"
+          [routerLink]="['/courses', store.courseCohortId(), 'general']"
+        >
           {{ 'courseMap.toList' | t }}
         </generic-button>
       </generic-empty-state>
@@ -413,9 +401,6 @@ function linesFor(s: string, untitled: string): string[] {
       border-bottom: 1px solid var(--border-subtle);
       background: var(--bg-surface-alt);
       font-size: 0.75rem;
-    }
-    .dim-40 {
-      opacity: 0.4;
     }
     .spacer {
       flex: 1;
@@ -567,7 +552,7 @@ function linesFor(s: string, untitled: string): string[] {
       text-overflow: ellipsis;
     }
     .unit-count {
-      font-size: 10px;
+      font-size: 0.75rem;
       opacity: 0.6;
     }
     @media (min-width: 768px) {
@@ -594,21 +579,19 @@ export class CourseMapPageComponent {
   readonly pan = signal({ x: 40, y: 40 });
   readonly selId = signal('');
   readonly collapsed = signal<string[]>([]);
-  readonly visitedIds = signal<string[]>([]);
-  readonly passedIds = signal<string[]>([]);
+  /** Nodes visited and passed in the open course, as the role switch left them in this browser. */
+  readonly visitedIds = computed(() => {
+    const id = this.store.courseCohortId();
+    return id ? this.visits.list(id) : [];
+  });
+  readonly passedIds = computed(() => {
+    const id = this.store.courseCohortId();
+    return id ? this.visits.passed(id) : [];
+  });
   readonly dlg = signal<Dlg | null>(null);
   lines = (s: string): string[] => linesFor(s, this.i18n.t('courseMap.untitled'));
   private dragging = false;
   private last = { x: 0, y: 0 };
-
-  readonly counts = computed(() => {
-    const sections = this.store.sections();
-    return {
-      sections: sections.length,
-      nodes: sections.reduce((n: number, s: Section) => n + s.activities.length, 0),
-      edges: this.store.connections().length,
-    };
-  });
 
   sectionColor(): string {
     return SECTION_COLOR;
@@ -704,9 +687,8 @@ export class CourseMapPageComponent {
     if (s?.kind !== 'node' || !s.sectionId) return null;
     return this.store.sectionById(s.sectionId)?.activities.find(a => a.id === s.id) ?? null;
   });
-  /** Unlock rules form (HU-13): last rejected save and in-flight flag. */
-  readonly rulesError = signal<string | null>(null);
-  readonly savingRules = signal(false);
+  /** Node whose unlock rules are open (HU-13), or null. */
+  readonly rulesNodeId = signal<string | null>(null);
   readonly allCollapsed = computed(() => {
     const sections = this.store.sections();
     return !!sections.length && sections.every(u => this.collapsed().includes(u.id));
@@ -720,24 +702,6 @@ export class CourseMapPageComponent {
     const h = Math.max(...ys) - Math.min(...ys) + 340;
     return `${Math.min(...xs) - 240} -130 ${Math.max(w, 900)} ${Math.max(h, 760)}`;
   });
-
-  /** Units as Courses pairs them (id and name): the materials are read again when they change. */
-  private readonly unitsKey = computed(() =>
-    this.store
-      .sections()
-      .map(section => `${section.id}:${section.name}`)
-      .join('|'),
-  );
-
-  constructor() {
-    const id = inject(ActivatedRoute).snapshot.paramMap.get('id') ?? '';
-    this.store.open(id);
-    this.refreshProgress();
-    // Courses files the reading nodes can link (HU-04, T-04.3), for the node dialog.
-    effect(() => {
-      if (this.unitsKey()) untracked(() => this.store.loadMaterials());
-    });
-  }
 
   emojiFor(n: Pick<N, 'kind' | 'nodeType'>): string {
     if (n.kind === 'course') return '🏰';
@@ -779,23 +743,41 @@ export class CourseMapPageComponent {
 
   select(id: string): void {
     this.selId.set(id);
-    this.rulesError.set(null);
   }
 
-  /** Saves the unlock rules of a node (HU-13); the map redraws its edges from the store. */
-  saveRules(nodeId: string, change: UnlockRulesChange): void {
-    this.savingRules.set(true);
-    this.rulesError.set(null);
-    this.store.updateRules(
-      nodeId,
-      change.mode,
-      change.prerequisiteNodeIds,
-      () => this.savingRules.set(false),
-      err => {
-        this.savingRules.set(false);
-        this.rulesError.set(rulesErrorMessage(this.i18n, err));
-      },
+  /** Opens the unlock rules of a node: the same editor as the course content. */
+  openRules(nodeId: string): void {
+    this.rulesNodeId.set(nodeId);
+  }
+
+  /** Saves the rules; the map redraws its edges from the store. On error the editor stays open. */
+  onRulesSave(nodeId: string, choice: RulesChoice): void {
+    this.store.updateRules(nodeId, choice.mode, choice.prerequisiteIds, () =>
+      this.rulesNodeId.set(null),
     );
+  }
+
+  /** Name of a node, for the title of its rules. */
+  nodeNameOf(nodeId: string): string {
+    return this.allActivities().find(node => node.id === nodeId)?.name ?? '';
+  }
+
+  /** What the rule of a node can require: the nodes above it in its unit. */
+  nodeCandidates(nodeId: string): RuleCandidate[] {
+    return nodeRuleCandidates(this.sections(), this.store.connections(), nodeId);
+  }
+
+  savedPrerequisitesOf(nodeId: string): string[] {
+    return prerequisitesOf(this.store.connections(), nodeId);
+  }
+
+  savedModeOf(nodeId: string): PrerequisiteMode {
+    const node = this.allActivities().find(candidate => candidate.id === nodeId);
+    return node ? prerequisiteModeOf(node) : 'AND';
+  }
+
+  private allActivities(): Activity[] {
+    return this.sections().flatMap(section => section.activities);
   }
 
   reset(): void {
@@ -803,23 +785,9 @@ export class CourseMapPageComponent {
     this.pan.set({ x: 40, y: 40 });
   }
 
-  openNewSection(): void {
-    this.dlg.set({
-      isNew: true,
-      kind: 'section',
-      heading: 'courseMap.newUnit',
-      title: '',
-      description: '',
-      biome: 'meadow',
-      nodeType: 'theory',
-      url: '',
-    });
-  }
-
   openNewNode(sectionId: string): void {
     this.dlg.set({
       isNew: true,
-      kind: 'node',
       sectionId,
       heading: 'courseMap.newNode',
       title: '',
@@ -830,117 +798,62 @@ export class CourseMapPageComponent {
     });
   }
 
+  /** Opens the dialog of the selected node; units and the course have nothing to edit here. */
   openEdit(): void {
     const s = this.selected();
-    if (!s) return;
-    if (s.kind === 'course') return;
-    if (s.kind === 'section') {
-      const u = this.store.sectionById(s.id);
-      if (!u) return;
-      this.dlg.set({
-        isNew: false,
-        kind: 'section',
-        sectionId: u.id,
-        heading: 'courseMap.editUnit',
-        title: u.name,
-        description: '',
-        biome: toEditorBiome(u.biome),
-        nodeType: 'theory',
-        url: '',
-      });
-    } else if (s.kind === 'node' && s.sectionId) {
-      const a = this.store.sectionById(s.sectionId)?.activities.find(x => x.id === s.id);
-      if (!a) return;
-      this.dlg.set({
-        isNew: false,
-        kind: 'node',
-        sectionId: s.sectionId,
-        nodeId: a.id,
-        heading: 'courseMap.editNode',
-        title: a.name,
-        description: a.description ?? '',
-        biome: 'meadow',
-        nodeType: a.type,
-        url: a.resourceUrl ?? '',
-        challengeId: a.challengeId,
-        iconKey: a.iconKey,
-        contentId: a.contentId,
-        isMandatory: a.isMandatory,
-      });
-    }
+    if (s?.kind !== 'node' || !s.sectionId) return;
+    const a = this.store.sectionById(s.sectionId)?.activities.find(x => x.id === s.id);
+    if (!a) return;
+    this.dlg.set({
+      isNew: false,
+      sectionId: s.sectionId,
+      nodeId: a.id,
+      heading: 'courseMap.editNode',
+      title: a.name,
+      description: a.description ?? '',
+      biome: 'meadow',
+      nodeType: a.type,
+      url: a.resourceUrl ?? '',
+      challengeId: a.challengeId,
+      iconKey: a.iconKey,
+      contentId: a.contentId,
+      isMandatory: a.isMandatory,
+    });
   }
 
+  /** Saves the node dialog; it only closes once the store confirms, so an error keeps the input. */
   onSave(r: EditorResult): void {
     const d = this.dlg();
     if (!d) return;
     if (d.isNew) {
       if (!r.title.trim()) return;
-      if (d.kind === 'section') {
-        this.store.addSection(
-          { name: r.title.trim(), xpThreshold: 0, biome: toRoadmapBiome(r.biome ?? 'meadow') },
-          () => {
-            const all = this.store.sections();
-            const u = all[all.length - 1];
-            if (u) this.selId.set(u.id);
-          },
-        );
-      } else if (d.kind === 'node' && d.sectionId) {
-        this.store.addActivity(d.sectionId, newNodeFromEditor(r), () => {
-          const activities = this.store.sectionById(d.sectionId ?? '')?.activities ?? [];
-          const a = activities[activities.length - 1];
-          if (a) this.selId.set(a.id);
-        });
-      }
-    } else {
-      if (d.kind === 'section' && d.sectionId) {
-        const current = this.store.sectionById(d.sectionId);
-        if (!current) return;
-        this.store.editSection(
-          d.sectionId,
-          {
-            name: r.title.trim() || current.name,
-            xpThreshold: current.xpThreshold,
-            biome: toRoadmapBiome(r.biome ?? 'meadow'),
-          },
-          () => this.dlg.set(null),
-        );
-        return;
-      }
-      if (d.kind === 'node' && d.sectionId && d.nodeId) {
-        const current = this.store
-          .sectionById(d.sectionId)
-          ?.activities.find(x => x.id === d.nodeId);
-        if (!current) return;
-        this.store.editActivity(d.sectionId, d.nodeId, editedNodeFromEditor(r, current), () =>
-          this.dlg.set(null),
-        );
-        return;
-      }
+      this.store.addActivityAfterPrevious(d.sectionId, newNodeFromEditor(r), () => {
+        const activities = this.store.sectionById(d.sectionId)?.activities ?? [];
+        const a = activities[activities.length - 1];
+        if (a) this.selId.set(a.id);
+        this.dlg.set(null);
+      });
+      return;
     }
-    this.dlg.set(null);
+    const nodeId = d.nodeId;
+    const current = this.store.sectionById(d.sectionId)?.activities.find(x => x.id === nodeId);
+    if (!nodeId || !current) return;
+    this.store.editActivity(d.sectionId, nodeId, editedNodeFromEditor(r, current), () =>
+      this.dlg.set(null),
+    );
   }
 
   removeSelected(): void {
     const s = this.selected();
-    if (!s || s.kind === 'course') return;
-    if (s.kind === 'section') this.store.removeSection(s.id);
-    else if (s.kind === 'node' && s.sectionId) this.store.removeActivity(s.sectionId, s.id);
+    if (s?.kind !== 'node' || !s.sectionId) return;
+    this.store.removeActivity(s.sectionId, s.id);
     this.selId.set('');
   }
 
   moveSelected(dir: -1 | 1): void {
     const s = this.selected();
-    if (!s) return;
-    if (s.kind === 'section') this.store.moveSection(s.id, dir === -1 ? 'up' : 'down');
-    else if (s.kind === 'node' && s.sectionId)
-      this.store.moveActivity(s.sectionId, s.id, dir === -1 ? 'up' : 'down');
-  }
-
-  private refreshProgress(): void {
-    const id = this.store.courseCohortId();
-    if (!id) return;
-    this.visitedIds.set(this.visits.list(id));
-    this.passedIds.set(this.visits.passed(id));
+    if (s?.kind !== 'node' || !s.sectionId) return;
+    this.store.moveActivity(s.sectionId, s.id, dir === -1 ? 'up' : 'down');
   }
 
   startPan(e: PointerEvent): void {

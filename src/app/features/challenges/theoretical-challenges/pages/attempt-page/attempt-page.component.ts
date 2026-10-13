@@ -190,6 +190,11 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
             }
           </div>
         }
+        @if (roadmapLink) {
+          <generic-button variant="ghost" size="sm" (click)="backToRoadmap()">
+            {{ 'theoretical.attempt.header.backToRoadmap' | t }}
+          </generic-button>
+        }
         @if (arcadeContent() && !submitted()) {
           <!-- HU74: the student can leave the arcade for the classic view, and come back, while answering. -->
           <app-toggle-switch
@@ -514,6 +519,22 @@ export class AttemptPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+
+  /**
+   * Unit the attempt was opened from, when the entry point provided it: the attempt then offers a
+   * direct way back to that unit in the roadmap. Null when the course or the unit is unknown.
+   */
+  get roadmapLink(): readonly string[] | null {
+    const courseId = this.route.snapshot.queryParamMap.get('courseId');
+    const sectionId = this.route.snapshot.queryParamMap.get('sectionId');
+    return courseId && sectionId ? ['/roadmap/play', courseId, sectionId] : null;
+  }
+
+  /** Returns to the unit (roadmap world) the challenge was opened from. */
+  backToRoadmap(): void {
+    const link = this.roadmapLink;
+    if (link) void this.router.navigate(link);
+  }
 
   /** How each question went, once graded: the marks of the walkway's characters. */
   readonly outcomes = computed<Record<number, QuestionOutcome> | null>(() => {

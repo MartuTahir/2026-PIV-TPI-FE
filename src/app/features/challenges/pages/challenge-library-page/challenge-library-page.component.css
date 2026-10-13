@@ -22,12 +22,19 @@
 
 .toolbar {
   display: grid;
-  gap: 0.5rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.75rem 1rem;
 }
 
-generic-search-field {
+.search {
   display: block;
+  min-width: 0;
   max-width: 30rem;
+}
+
+.view-toggle {
+  justify-self: end;
 }
 
 .refresh-status {
@@ -40,6 +47,29 @@ generic-search-field {
   color: var(--text-secondary);
   font-size: var(--fs-small);
   margin: 0;
+}
+
+.toolbar .note,
+.toolbar .refresh-status {
+  grid-column: 1 / -1;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.loading {
+  display: grid;
+  gap: 1rem;
+}
+
+.loading-cards {
+  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
 }
 
 .table-scroll {
@@ -55,6 +85,27 @@ generic-title:focus-visible,
 generic-table {
   display: block;
   min-width: 0;
+}
+
+.card {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.card-title {
+  overflow-wrap: anywhere;
+}
+
+.card-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2rem;
+  border-top: 1px solid var(--tpi-border);
+  padding-top: 0.75rem;
+  margin-top: auto;
 }
 
 .challenge-title {
@@ -87,7 +138,10 @@ generic-table {
 }
 
 .pagination {
+  display: flex;
+  justify-content: center;
   min-width: 0;
+  padding-block: 1rem;
 }
 
 .preview {
@@ -125,4 +179,34 @@ generic-table {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+generic-card {
+  display: block;
+  height: 100%;
+}
+
+.cards > li {
+  min-width: 0;
+}
+
+@media (width <= 40rem) {
+  .toolbar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .view-toggle {
+    justify-self: start;
+  }
+
+  .search {
+    max-width: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cards,
+  .loading {
+    scroll-behavior: auto;
+  }
 }

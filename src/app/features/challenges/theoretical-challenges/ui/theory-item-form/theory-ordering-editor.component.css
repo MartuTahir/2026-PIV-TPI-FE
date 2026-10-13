@@ -1,0 +1,94 @@
+.form-section {
+  border: 1px solid var(--tpi-border);
+  border-radius: 0.5rem;
+  padding: 1.5rem;
+  background: var(--tpi-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.section-legend {
+  font-weight: 600;
+  font-size: 1.125rem;
+  color: var(--accent-secondary);
+  padding: 0 0.5rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.section-desc {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--tpi-text-secondary);
+}
+
+.field-error-banner {
+  background: rgb(239 68 68 / 15%);
+  border-left: 4px solid var(--accent-danger);
+  color: var(--accent-danger);
+  padding: 0.75rem 1rem;
+  border-radius: 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.ordering-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.ordering-item-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--tpi-border);
+  border-radius: 0.375rem;
+  background: var(--bg-app);
+}
+
+.ordering-input {
+  flex: 1;
+}
+
+.order-rank {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--accent-gold);
+  min-width: 1.75rem;
+}
+
+.reorder-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.move-btn {
+  background: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
+  color: var(--tpi-text-secondary);
+  font-size: 0.625rem;
+  padding: 2px 6px;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.move-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.move-btn:hover:not(:disabled) {
+  color: var(--accent-secondary);
+  border-color: var(--accent-secondary);
+}
+
+.section-actions {
+  display: flex;
+  gap: 0.75rem;
+  padding-top: 0.5rem;
+}

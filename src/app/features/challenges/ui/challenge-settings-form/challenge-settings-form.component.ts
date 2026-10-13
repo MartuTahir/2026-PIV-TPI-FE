@@ -134,7 +134,7 @@ export function fromLocalInputValue(value: string): string | null {
 export class ChallengeSettingsFormComponent {
   private readonly i18n = inject(I18nPort);
 
-  readonly settings = model.required<ChallengeSettings>();
+  readonly settings = model<ChallengeSettings>({ ...CHALLENGE_SETTINGS_DEFAULTS });
   readonly disabled = input(false);
   readonly activeSection = input<string | null>(null);
 

@@ -1,0 +1,89 @@
+:host(.door.choice-door) {
+  width: 14cqh;
+  height: 20cqh;
+}
+
+:host(.door.choice-door.drawn) {
+  width: 10cqh;
+  height: 18cqh;
+  border-width: 0.9cqh;
+}
+
+:host(.choice-door.chosen) {
+  filter: drop-shadow(0 0 1.5cqh var(--walk-gold));
+}
+
+:host(.choice-door.locked) {
+  filter: grayscale(0.8) brightness(0.7);
+}
+
+:host(.skinned) {
+  background-color: transparent;
+  background-repeat: no-repeat;
+  background-position: center bottom;
+  background-size: contain;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  image-rendering: pixelated;
+}
+
+:host(.door.choice-door.skinned) {
+  width: calc(var(--px) * 32);
+  height: calc(var(--px) * 32);
+}
+
+:host(.choice-door.skinned.chosen) {
+  margin-bottom: calc(var(--px) * -2);
+}
+
+:host(.skinned.near) {
+  outline: 0;
+  filter: drop-shadow(0 0 1cqh var(--walk-neon));
+}
+
+.door-sign {
+  position: absolute;
+  top: -6.5cqh;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 5cqh;
+  padding: 0.3cqh 1cqh;
+  font-family: var(--font-retro, monospace);
+  font-size: 4cqh;
+  text-align: center;
+  color: var(--walk-gold);
+  background: var(--walk-night);
+  white-space: nowrap;
+  border: 0.5cqh solid var(--walk-ink);
+}
+
+:host(.choice-door.chosen) .door-sign {
+  color: var(--walk-night);
+  background: var(--walk-gold);
+}
+
+:host(.choice-door.near) .door-sign {
+  color: var(--walk-night);
+  background: var(--walk-ink);
+}
+
+.gap-tag {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: auto;
+  top: -12cqh;
+  padding: 0.3cqh 1cqh;
+  font-family: var(--font-retro, monospace);
+  font-size: 2.8cqh;
+  color: var(--walk-gold);
+  background: var(--walk-night);
+  white-space: nowrap;
+}
+
+@media (forced-colors: active) {
+  :host(.skinned.near) {
+    outline: 2px solid Highlight;
+  }
+}

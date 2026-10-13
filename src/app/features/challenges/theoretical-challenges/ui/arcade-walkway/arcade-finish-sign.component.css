@@ -1,0 +1,155 @@
+﻿/*
+ * The sign hangs from the top of the scene once the tour back ends: a pixel
+ * board in the scene's colors (SceneSign), which keep their contrast on a
+ * flat fill. It falls in with a swing.
+ */
+:host(.finish-sign) {
+  position: absolute;
+  z-index: 5;
+  top: 8cqh;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 1.2cqh;
+  width: max-content;
+  max-width: 70cqw;
+  padding: 3cqh 5cqh;
+  text-align: center;
+  color: var(--sign-ink);
+  background: var(--sign-board);
+  border: 0.8cqh solid var(--sign-edge);
+  box-shadow:
+    inset 0 0.8cqh 0 rgb(255 255 255 / 18%),
+    inset 0 -0.8cqh 0 rgb(0 0 0 / 25%),
+    0 1.2cqh 0 rgb(0 0 0 / 35%);
+  transform: translateX(-50%);
+  transform-origin: top center;
+  animation: sign-drop 0.7s ease-out both;
+}
+
+/* The two ropes it hangs from, up to the top of the scene. */
+:host(.finish-sign)::before,
+:host(.finish-sign)::after {
+  content: '';
+  position: absolute;
+  bottom: 100%;
+  width: 0.8cqh;
+  height: 10cqh;
+  background: var(--sign-edge);
+}
+
+:host(.finish-sign)::before {
+  left: 20%;
+}
+
+:host(.finish-sign)::after {
+  right: 20%;
+}
+
+@keyframes sign-drop {
+  0% {
+    transform: translateX(-50%) translateY(-70cqh) rotate(0deg);
+  }
+
+  60% {
+    transform: translateX(-50%) translateY(0) rotate(-4deg);
+  }
+
+  80% {
+    transform: translateX(-50%) translateY(0) rotate(3deg);
+  }
+
+  100% {
+    transform: translateX(-50%) translateY(0) rotate(0deg);
+  }
+}
+
+.finish-title {
+  margin: 0;
+  font-family: var(--font-retro, monospace);
+  font-size: 3.6cqh;
+  color: var(--sign-accent);
+}
+
+.finish-score {
+  margin: 0;
+  font-family: var(--font-retro, monospace);
+  font-size: 3cqh;
+}
+
+.finish-grade {
+  margin: 0;
+  font-family: var(--font-retro, monospace);
+  font-size: 2.4cqh;
+}
+
+:host(.finish-sign) .finish-detail {
+  margin-top: 0.5cqh;
+  font-family: var(--font-retro, monospace);
+  cursor: pointer;
+  font-size: 2.4cqh;
+  padding: 1cqh 2cqh;
+  color: var(--sign-accent-ink);
+  background: var(--sign-accent);
+  border: 0.6cqh solid var(--sign-edge);
+  text-shadow: none;
+}
+
+:host(.finish-sign) .finish-detail:focus-visible {
+  outline: 0.6cqh solid var(--sign-ink);
+  outline-offset: 0.4cqh;
+}
+
+/*
+ * A scene with its own sign art draws the board with its frame stretched
+ * from the edges, and the title on a paper ribbon over the top frame. The
+ * planks are not flat, so the texts get an outline that contrasts with the ink.
+ */
+:host(.finish-sign.art) {
+  --sign-line: 0.5cqh;
+
+  text-shadow:
+    var(--sign-line) 0 0 var(--sign-outline),
+    calc(var(--sign-line) * -1) 0 0 var(--sign-outline),
+    0 var(--sign-line) 0 var(--sign-outline),
+    0 calc(var(--sign-line) * -1) 0 var(--sign-outline);
+  padding: 0 3cqh 1cqh;
+  background: none;
+  border: calc(var(--px) * 12) solid transparent;
+  border-image: var(--sign-art-board) 12 fill / calc(var(--px) * 12) round;
+  box-shadow: none;
+  image-rendering: pixelated;
+}
+
+:host(.finish-sign.art)::before,
+:host(.finish-sign.art)::after {
+  bottom: calc(100% + var(--px) * 12);
+}
+
+/* The ribbon goes over the ropes, which hang from the board behind it. */
+:host(.finish-sign.art) .finish-title {
+  position: relative;
+  z-index: 1;
+  margin-top: calc(var(--px) * -20);
+  padding: 0 1cqh;
+  height: calc(var(--px) * 12);
+  line-height: calc(var(--px) * 12);
+  color: var(--sign-edge);
+  text-shadow: none;
+  border: solid transparent;
+  border-width: 0 calc(var(--px) * 20);
+  border-image: var(--sign-art-ribbon) 0 20 fill / 0 calc(var(--px) * 20) stretch;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host(.finish-sign) {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  :host(.finish-sign) .finish-detail:focus-visible {
+    outline: 3px solid Highlight;
+    outline-offset: 2px;
+  }
+}

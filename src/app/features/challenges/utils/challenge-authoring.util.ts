@@ -52,13 +52,14 @@ export function toDateTimeLocal(value: string | null | undefined): string {
   return (value ?? '').slice(0, 16);
 }
 
-/** Why an edit cannot be saved with this due date, as a `challengeForm.validation` key. */
+/** Why a due date blocks creating or saving, as a `challengeForm.validation` key. */
 export type DueDateProblem = '' | 'deadlineRequired' | 'deadlinePast';
 
 /**
- * Mirrors the engine rule for edits (G09-HU33): the due date is required, and a new or moved one
- * must lie after `now`. Keeping the loaded deadline is fine even after it passed. The browser reads
- * a `datetime-local` value as local time.
+ * Mirrors the engine rule for creation and edits (G09-HU33): the due date is required, and a new
+ * or moved one must lie after `now`. Keeping the loaded deadline is fine even after it passed; on
+ * creation there is none (`loaded` is null). The browser reads a `datetime-local` value as local
+ * time.
  */
 export function dueDateProblem(
   input: string,

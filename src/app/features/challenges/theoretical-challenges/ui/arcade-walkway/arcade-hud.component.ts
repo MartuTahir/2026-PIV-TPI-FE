@@ -1,0 +1,32 @@
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+
+import { TPipe } from '../../../../../core/i18n';
+
+@Component({
+  selector: 'app-arcade-hud',
+  imports: [TPipe],
+  templateUrl: './arcade-hud.component.html',
+  styleUrl: './arcade-hud.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ArcadeHudComponent {
+  readonly disabled = input(false);
+  readonly busy = input(false);
+  readonly submitted = input(false);
+  readonly hasTerrain = input(false);
+  readonly touchControls = input(false);
+  readonly speedLabel = input.required<string>();
+  readonly speedAriaLabel = input.required<string>();
+  readonly answeredCount = input.required<number>();
+  readonly questionCount = input.required<number>();
+  readonly tourStatus = input('');
+  readonly nextLabel = input.required<string>();
+
+  readonly cycleSpeed = output<void>();
+  readonly move = output<number>();
+  readonly climb = output<-1 | 0 | 1>();
+  readonly releaseMove = output<void>();
+  readonly releaseClimb = output<void>();
+  readonly interact = output<void>();
+  readonly goToNext = output<void>();
+}

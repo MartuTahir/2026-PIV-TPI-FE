@@ -29,32 +29,6 @@ describe('AdminUsersService (wire contract)', () => {
 
   afterEach(() => controller.verify());
 
-  it('sends createUser in snake_case', () => {
-    service
-      .createUser({ firstNames: 'Ana', lastNames: 'Paz', email: 'a@utn.edu.ar', password: 'x' })
-      .subscribe();
-
-    const req = controller.expectOne(r => r.method === 'POST');
-    expect(req.request.body).toEqual({
-      first_names: 'Ana',
-      last_names: 'Paz',
-      email: 'a@utn.edu.ar',
-      password: 'x',
-    });
-    req.flush({ id: 'u-1', first_names: 'Ana', last_names: 'Paz', account_status: 'ACTIVE' });
-  });
-
-  it('reads a snake_case response as camelCase', () => {
-    let firstNames: string | undefined;
-    service
-      .createUser({ firstNames: 'Ana', lastNames: 'Paz', email: 'a@utn.edu.ar', password: 'x' })
-      .subscribe(user => (firstNames = user.firstNames));
-
-    controller.expectOne(r => r.method === 'POST').flush({ id: 'u-1', first_names: 'Ana' });
-
-    expect(firstNames).toBe('Ana');
-  });
-
   it('resends an expired staff invitation using the private invitation id route', () => {
     service.resendStaffInvitation('invitation-1').subscribe();
 

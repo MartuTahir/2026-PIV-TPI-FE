@@ -6,7 +6,6 @@ import {
   AddEmailRequest,
   AdminUser,
   ChangeRoleRequest,
-  CreateUserRequest,
   CreateWhitelistRequest,
   DeleteUserRequest,
   ReviewWhitelistRequest,
@@ -21,10 +20,6 @@ export class AdminUsersService {
   /** ADMIN directory — GET /api/users (active accounts, newest first). */
   listUsers(): Observable<AdminUser[]> {
     return this.http.get<AdminUser[]>(API.users);
-  }
-
-  createUser(body: CreateUserRequest): Observable<AdminUser> {
-    return this.http.post<AdminUser>(API.users, body);
   }
 
   deleteUser(id: string, body: DeleteUserRequest): Observable<void> {

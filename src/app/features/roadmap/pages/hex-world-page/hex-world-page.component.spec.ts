@@ -450,9 +450,9 @@ describe('PlayComponent', () => {
     fixture.detectChanges();
 
     const html = fixture.nativeElement as HTMLElement;
-    const returns = [...html.querySelectorAll('[routerlink="/roadmap/student"]')];
+    const returns = [...html.querySelectorAll('[routerlink="/courses"]')];
     expect(returns.length).toBeGreaterThan(0);
-    expect(returns.some(a => a.textContent?.includes('Mis clases'))).toBe(true);
+    expect(returns.some(a => a.textContent?.includes('Mis cursos'))).toBe(true);
     expect(html.textContent).not.toContain('Ciudad 3D');
   });
 
