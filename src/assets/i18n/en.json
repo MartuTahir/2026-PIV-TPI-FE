@@ -528,6 +528,7 @@
     "create": "Create challenge",
     "marketplace": "Marketplace",
     "theoreticalBank": "Theoretical challenges",
+    "theoretical": "Theoretical",
     "loading": "Loading challenges…",
     "errorTitle": "Could not load challenges",
     "errorDescription": "The catalog could not be retrieved. Please try again shortly.",
@@ -7290,13 +7291,15 @@
     "columnCreated": "Created"
   },
   "myQuizzes": {
-    "title": "My quizzes",
-    "searching": "Looking for your quizzes...",
-    "loadFailedTitle": "We could not load your quizzes",
+    "title": "My theoretical challenges",
+    "searching": "Looking for your theoretical challenges...",
+    "loadFailedTitle": "We could not load your theoretical challenges",
     "loadFailedBody": "The theoretical challenges service did not respond. Try again in a few seconds.",
     "retry": "Retry",
-    "emptyTitle": "You have not built any quiz yet",
-    "emptyDescription": "Choose questions from your bank and build your first quiz."
+    "emptyTitle": "You have no theoretical challenges yet",
+    "emptyDescription": "Create a theoretical challenge from the catalog to see it here.",
+    "open": "Open",
+    "openNamed": "Open {{ title }}"
   },
   "presentationMode": {
     "legend": "Play mode",
@@ -7342,10 +7345,11 @@
   },
   "theoryNav": {
     "aria": "Theoretical challenges",
-    "quizzes": "My quizzes",
+    "quizzes": "My theoretical challenges",
     "bank": "Question bank",
     "generate": "Generate with AI",
-    "corrections": "Pending grading"
+    "corrections": "Pending grading",
+    "back": "Challenge catalog"
   },
   "desktopOnly": {
     "title": "A computer is required",
