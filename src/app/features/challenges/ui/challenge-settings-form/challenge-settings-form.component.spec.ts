@@ -103,6 +103,50 @@ describe('ChallengeSettingsFormComponent', () => {
     expect(component.settings().allowedItemEffects).toEqual(['SHIELD']);
   });
 
+  describe('effects saved before the engine restricted them', () => {
+    it('reports them and blocks saving instead of quietly allowing every effect', async () => {
+      fixture.componentRef.setInput('settings', settings({ allowedItemEffects: ['PROTECT_LIFE'] }));
+      await fixture.whenStable();
+
+      const message =
+        'Este desafío limitaba los items a efectos que ya no existen (PROTECT_LIFE). Marcá los efectos que querés permitir para poder guardar.';
+      expect(component.effectsError()).toBe(message);
+      expect(component.hasErrors()).toBe(true);
+      const effects = (fixture.nativeElement as HTMLElement).querySelector<HTMLFieldSetElement>(
+        'fieldset.settings-effects',
+      );
+      expect(effects?.getAttribute('aria-invalid')).toBe('true');
+      expect(effects?.getAttribute('aria-describedby')).toContain(component.effectsErrorId);
+      expect(effects?.querySelector('#' + component.effectsErrorId)?.textContent?.trim()).toBe(
+        message,
+      );
+    });
+
+    it('drops them once the professor checks an effect', () => {
+      fixture.componentRef.setInput(
+        'settings',
+        settings({ allowedItemEffects: ['PROTECT_LIFE', 'XP_MULTIPLIER'] }),
+      );
+
+      component.setEffect('SHIELD', true);
+
+      expect(component.settings().allowedItemEffects).toEqual(['XP_MULTIPLIER', 'SHIELD']);
+      expect(component.hasErrors()).toBe(false);
+    });
+
+    it('allows every effect only when the professor unchecks the last one', () => {
+      fixture.componentRef.setInput(
+        'settings',
+        settings({ allowedItemEffects: ['PROTECT_LIFE', 'SHIELD'] }),
+      );
+
+      component.setEffect('SHIELD', false);
+
+      expect(component.settings().allowedItemEffects).toEqual([]);
+      expect(component.hasErrors()).toBe(false);
+    });
+  });
+
   it('allows at most three items per attempt, as the engine does', () => {
     component.setInteger('maxItemsPerAttempt', '4');
 

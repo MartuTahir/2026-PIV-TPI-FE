@@ -161,12 +161,19 @@
         <fieldset
           class="settings-effects"
           [class.control-disabled]="isItemsDisabled()"
-          [attr.aria-describedby]="effectsHintId"
+          [attr.aria-describedby]="
+            effectsError() ? effectsHintId + ' ' + effectsErrorId : effectsHintId
+          "
+          [attr.aria-invalid]="effectsError() ? 'true' : null"
+          [attr.tabindex]="effectsError() ? -1 : null"
         >
           <legend>{{ 'challengeSettings.items.allowedItemEffects' | t }}</legend>
           <p class="settings-hint" [id]="effectsHintId">
             {{ 'challengeSettings.items.effectsHint' | t }}
           </p>
+          @if (effectsError()) {
+            <p class="settings-error" [id]="effectsErrorId">{{ effectsError() }}</p>
+          }
           @for (effect of itemEffects; track effect) {
             <generic-checkbox
               [label]="'challengeSettings.items.effects.' + effect | t"
