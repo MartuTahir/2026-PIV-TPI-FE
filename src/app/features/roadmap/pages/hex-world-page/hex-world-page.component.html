@@ -1,7 +1,13 @@
 @if (missing()) {
   <generic-empty-state [title]="'hexWorld.notFound' | t">
-    <generic-button action variant="cyan" size="sm" routerLink="/roadmap/student">
+    <generic-button action variant="cyan" size="sm" routerLink="/courses">
       {{ 'hexWorld.backToClasses' | t }}
+    </generic-button>
+  </generic-empty-state>
+} @else if (unitRulesLock(); as lockText) {
+  <generic-empty-state [title]="'hexWorld.unitLockedTitle' | t" [description]="'🔒 ' + lockText">
+    <generic-button action variant="cyan" size="sm" [routerLink]="['/roadmap/play', aid()]">
+      {{ 'hexWorld.backToArchipelago' | t }}
     </generic-button>
   </generic-empty-state>
 } @else {
@@ -17,7 +23,7 @@
       <generic-button
         variant="green"
         size="sm"
-        routerLink="/roadmap/student"
+        routerLink="/courses"
         [title]="'hexWorld.backTitle' | t"
       >
         {{ 'hexWorld.myClasses' | t }}
@@ -188,12 +194,7 @@
                 | t: { title: title(), visited: visitedIds().length, total: total() }
             }}
           </p>
-          <generic-button
-            variant="cyan"
-            size="sm"
-            class="hud-btn hud-btn-lg"
-            routerLink="/roadmap/student"
-          >
+          <generic-button variant="cyan" size="sm" class="hud-btn hud-btn-lg" routerLink="/courses">
             {{ 'hexWorld.backClassesCaps' | t }}
           </generic-button>
         } @else {
@@ -381,8 +382,8 @@
 
     @if (loading()) {
       <div class="hex-overlay">
-        <generic-spinner size="lg" [label]="'hexWorld.worldLoading' | t" />
-        <p class="hex-loading ui-font">{{ 'hexWorld.worldLoadingPct' | t: { pct: pct() } }}</p>
+        <generic-spinner class="hex-spinner" size="lg" [label]="'hexWorld.worldLoading' | t" />
+        <p class="hex-loading" aria-hidden="true">{{ 'hexWorld.worldLoading' | t }}</p>
       </div>
     }
     @if (error()) {

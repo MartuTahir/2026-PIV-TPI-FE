@@ -84,6 +84,16 @@ describe('ChallengeSidePanelComponent', () => {
     expect(element.textContent).not.toContain('70 / 100');
   });
 
+  it('disables the publish button while the catalog request is pending', async () => {
+    fixture.componentRef.setInput('publishing', true);
+    await fixture.whenStable();
+
+    const publish = Array.from(element.querySelectorAll('generic-button')).find(button =>
+      button.textContent?.includes('Publicando'),
+    );
+    expect(publish?.querySelector('button')?.disabled).toBe(true);
+  });
+
   it('emits close event when close button is clicked', () => {
     let closed = false;
     component.closed.subscribe(() => {
@@ -96,6 +106,11 @@ describe('ChallengeSidePanelComponent', () => {
     closeBtn.click();
 
     expect(closed).toBe(true);
+  });
+
+  it('exposes a focus target for the catalog reveal and focus return', () => {
+    expect(element.querySelector('.side-panel')?.getAttribute('tabindex')).toBe('-1');
+    expect(element.querySelector('[data-panel-close]')).not.toBeNull();
   });
 
   it('emits openFull to reach the full challenge page', () => {
@@ -343,9 +358,7 @@ describe('ChallengeSidePanelComponent', () => {
     const save = (): HTMLButtonElement | null =>
       element.querySelector('#quick-edit-form .edit-actions button[type="submit"]');
 
-    expect(component.deadlineError()).toBe(
-      'Indicá la fecha y hora límite de entrega para poder guardar.',
-    );
+    expect(component.deadlineError()).toBe('Indicá la fecha límite de entrega del desafío.');
     expect(save()?.disabled).toBe(true);
     expect(element.querySelector('#quick-edit-form .save-blocked')).not.toBeNull();
     component.submitEdit();

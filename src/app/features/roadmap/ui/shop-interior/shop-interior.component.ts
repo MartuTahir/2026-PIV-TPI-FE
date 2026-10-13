@@ -169,9 +169,9 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
     }
 
     .shop-keys-text {
-      font:
-        500 10px ui-monospace,
-        monospace;
+      font-family: var(--font-ui);
+      font-size: 0.75rem;
+      font-weight: 500;
       color: var(--tpi-text-secondary, #e5e7eb);
     }
 
@@ -218,7 +218,7 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
       border: 1px solid color-mix(in srgb, var(--tpi-text, #ffffff) 20%, transparent);
       border-radius: 0.25rem;
       background: rgb(0 0 0 / 40%);
-      font-size: 8px;
+      font-size: 0.75rem;
     }
 
     .veil {
@@ -268,9 +268,8 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
     }
 
     .veil-note {
-      font:
-        0.75rem ui-monospace,
-        monospace;
+      font-family: var(--font-ui);
+      font-size: 0.75rem;
       color: var(--tpi-text-secondary, #9ca3af);
     }
 

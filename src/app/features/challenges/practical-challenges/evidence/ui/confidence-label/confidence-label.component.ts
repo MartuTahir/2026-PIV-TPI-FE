@@ -63,10 +63,10 @@ const CONFIDENCE_TONES: Readonly<Record<ConfidenceLabel, 'green' | 'gold' | 'neu
       max-width: 100%;
     }
     .confidence__hint {
-      color: var(--tpi-text-secondary, #4b5563);
+      color: var(--tpi-text-secondary, #475669);
     }
     .confidence__explanation {
-      color: var(--tpi-text-secondary, #4b5563);
+      color: var(--tpi-text-secondary, #475669);
       font-size: 0.75rem;
     }
     .confidence--inline .confidence__explanation {

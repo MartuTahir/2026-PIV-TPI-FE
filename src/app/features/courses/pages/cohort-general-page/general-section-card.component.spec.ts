@@ -14,6 +14,7 @@ import {
   DEFAULT_SECTION_SETTINGS_RESPONSE,
   SectionResponse,
 } from '../../data-access/section.models';
+import { provideRoadmapEditorTesting } from '../../../roadmap/embeds/roadmap-editor.testing';
 import { GeneralSectionCardComponent, SectionCardAction } from './general-section-card.component';
 
 const SECTION: SectionResponse = {
@@ -55,6 +56,7 @@ describe('GeneralSectionCardComponent', () => {
       imports: [GeneralSectionCardComponent],
       providers: [
         provideSpanishI18n(),
+        provideRoadmapEditorTesting(),
         {
           provide: CourseContentService,
           useValue: {
@@ -85,6 +87,43 @@ describe('GeneralSectionCardComponent', () => {
     expect(host().querySelector('.content-actions')).toBeNull();
   });
 
+  it('edits the roadmap nodes of the section for whoever can write the course', () => {
+    fixture.componentRef.setInput('canWrite', true);
+    fixture.detectChanges();
+
+    expect(host().querySelector('app-roadmap-section-nodes')).not.toBeNull();
+    expect(text('app-roadmap-section-nodes h4')).toContain('Nodos');
+  });
+
+  it('opens the challenge dialog of the section from «Añadir contenido», without leaving the page', () => {
+    fixture.componentRef.setInput('canWrite', true);
+    fixture.detectChanges();
+    const emitted: SectionCardAction[] = [];
+    fixture.componentInstance.action.subscribe(action => emitted.push(action));
+    const resources = { addChallenge: vi.fn<() => void>() };
+
+    fixture.componentInstance.onContentAction(
+      SECTION,
+      { id: 'add-challenge', label: 'Desafío' },
+      resources as unknown as Parameters<GeneralSectionCardComponent['onContentAction']>[2],
+    );
+    fixture.componentInstance.onContentAction(
+      SECTION,
+      { id: 'add-resource', label: 'Actividad o recurso' },
+      resources as unknown as Parameters<GeneralSectionCardComponent['onContentAction']>[2],
+    );
+
+    expect(resources.addChallenge).toHaveBeenCalledTimes(1);
+    expect(emitted.map(action => action.item.id)).toEqual(['add-resource']);
+  });
+
+  it('shows no roadmap nodes to whoever cannot write the course', () => {
+    fixture.componentRef.setInput('canWrite', false);
+    fixture.detectChanges();
+
+    expect(host().querySelector('app-roadmap-section-nodes')).toBeNull();
+  });
+
   it('lists a subsection under its parent with its own menu and no third nesting level', () => {
     fixture.componentRef.setInput('canWrite', true);
     fixture.componentRef.setInput('subsections', [SUBSECTION]);
@@ -94,9 +133,11 @@ describe('GeneralSectionCardComponent', () => {
     const component = fixture.componentInstance;
     expect(component.contentActionItems(false)).toEqual([
       { id: 'add-resource', label: 'Actividad o recurso' },
+      { id: 'add-challenge', label: 'Desafío' },
     ]);
     expect(component.contentActionItems(true).map(item => item.id)).toEqual([
       'add-resource',
+      'add-challenge',
       'add-subsection',
     ]);
   });

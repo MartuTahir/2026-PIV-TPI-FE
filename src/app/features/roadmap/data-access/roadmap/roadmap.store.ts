@@ -147,6 +147,12 @@ export class RoadmapStore {
   // can build it from the template. Any other failure keeps it false.
   private readonly _roadmapMissing = signal(false);
   readonly roadmapMissing = this._roadmapMissing.asReadonly();
+  // How the read of the open course ended, so a screen tells "still loading" from "it failed":
+  // without it, a failure other than 404 looked the same as a read still in flight.
+  private readonly _roadmapStatus = signal<'idle' | 'loading' | 'ready' | 'missing' | 'error'>(
+    'idle',
+  );
+  readonly roadmapStatus = this._roadmapStatus.asReadonly();
   readonly sections = computed(() => this._roadmap()?.sections ?? []);
   readonly connections = computed(() => this._roadmap()?.connections ?? []);
   // Courses files each unit can link to its content nodes (HU-04, T-04.3), by section id. Only
@@ -267,6 +273,7 @@ export class RoadmapStore {
     this._courseCohortId.set(courseCohortId);
     this._roadmap.set(null);
     this._roadmapMissing.set(false);
+    this._roadmapStatus.set('loading');
     this._materials.set({});
     this._materialsStatus.set('idle');
     this._sectionSync.set({ status: 'idle' });
@@ -275,11 +282,23 @@ export class RoadmapStore {
   }
 
   /**
+   * Opens the course only if it is not the one already open: lets several widgets of one page ask
+   * for the same course without each one clearing and refetching the roadmap.
+   */
+  ensureOpen(courseCohortId: string): void {
+    if (this._hasOpened() && this._courseCohortId() === courseCohortId) return;
+    this.open(courseCohortId);
+  }
+
+  /**
    * Brings the units of the open course in line with the sections of Courses (HU-37, T-37.2).
    * The answer is the roadmap already reconciled, so it replaces the open one without a second
-   * read. A failure is not a toast: the editor shows it next to the button, with a retry.
+   * read. A failure is not a toast: the editor shows it above the units, with a retry.
+   *
+   * @param options.quiet the editor syncs on its own when it opens: no success toast, and a 404
+   *   (sync turned off or no units in Courses yet) is not an error, there was just nothing to do.
    */
-  syncSections(): void {
+  syncSections(options: { quiet?: boolean } = {}): void {
     if (this._sectionSync().status === 'syncing') return;
     const courseCohortId = this.courseCohortId();
     this._sectionSync.set({ status: 'syncing' });
@@ -291,12 +310,16 @@ export class RoadmapStore {
         );
         this._roadmap.set(roadmap);
         this._roadmapMissing.set(false);
+        this._roadmapStatus.set('ready');
+        this._roadmapMissing.set(false);
         this._sectionSync.set({ status: 'idle' });
-        this.feedback.ok(this.i18n.t('roadmapStore.syncOk'));
+        if (!options.quiet) this.feedback.ok(this.i18n.t('roadmapStore.syncOk'));
       },
       error: (err: unknown) => {
         if (this.courseCohortId() !== courseCohortId) return;
-        this._sectionSync.set(syncFailure(this.i18n, err));
+        this._sectionSync.set(
+          options.quiet && isNotFound(err) ? { status: 'idle' } : syncFailure(this.i18n, err),
+        );
       },
     });
   }
@@ -353,11 +376,13 @@ export class RoadmapStore {
         if (this.courseCohortId() !== courseCohortId) return;
         this._roadmap.set(r);
         this._roadmapMissing.set(false);
+        this._roadmapStatus.set('ready');
       },
       error: (err: unknown) => {
         if (this.courseCohortId() !== courseCohortId) return;
         this._roadmap.set(null);
         this._roadmapMissing.set(isNotFound(err));
+        this._roadmapStatus.set(isNotFound(err) ? 'missing' : 'error');
       },
     });
   }
@@ -429,6 +454,17 @@ export class RoadmapStore {
     return this.sections().find(u => u.id === sectionId);
   }
 
+  /**
+   * Unit of the open roadmap that a Courses section became (HU-36). They are paired by name, as
+   * the sync keeps each unit named after its section and the roadmap does not carry the section
+   * id. Undefined when no unit or more than one shares the name, so a wrong unit is never guessed.
+   */
+  unitOfCourseSection(sectionTitle: string): Section | undefined {
+    const name = sectionTitle.trim().toLowerCase();
+    const units = this.sections().filter(u => u.name.trim().toLowerCase() === name);
+    return units.length === 1 ? units[0] : undefined;
+  }
+
   addActivity(sectionId: string, dto: NewActivity, onOk: () => void = noop): void {
     this.port.addActivity(this.courseCohortId(), sectionId, dto).subscribe({
       next: () => {
@@ -447,6 +483,45 @@ export class RoadmapStore {
         this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeAddFailed')));
       },
     });
+  }
+
+  /**
+   * Adds a node at the end of its unit, requiring the node that was last until now: nodes unlock
+   * in the order of the unit unless the teacher sets other rules. The first node of a unit
+   * requires nothing. If the rule cannot be saved the node stays (it is shown and the form
+   * closes) and the teacher is told, so saving again does not duplicate it.
+   */
+  addActivityAfterPrevious(sectionId: string, dto: NewActivity, onOk: () => void = noop): void {
+    const previous = this.sectionById(sectionId)?.activities.at(-1);
+    this.port
+      .addActivity(this.courseCohortId(), sectionId, dto)
+      .pipe(
+        switchMap(created =>
+          previous
+            ? this.port.updateRules(this.courseCohortId(), created.id, 'AND', [previous.id]).pipe(
+                map(() => true),
+                catchError(() => of(false)),
+              )
+            : of(true),
+        ),
+      )
+      .subscribe({
+        next: chained => {
+          this.reload();
+          if (chained) this.feedback.ok(this.i18n.t('roadmapStore.nodeAdded'));
+          else this.feedback.error(this.i18n.t('roadmapStore.nodeAddedUnchained'));
+          onOk();
+        },
+        error: err => {
+          if (isContentLinkFailure(err)) {
+            this.reload();
+            this.feedback.error(this.i18n.t('roadmapStore.linkFailedOnCreate'));
+            onOk();
+            return;
+          }
+          this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeAddFailed')));
+        },
+      });
   }
 
   editActivity(
@@ -562,6 +637,32 @@ export class RoadmapStore {
         onError(err);
       },
     });
+  }
+
+  /**
+   * Replaces the rules of a unit: the units the student has to complete (every mandatory node
+   * passed) before entering it. Reloads the roadmap on success; on error the editor stays open.
+   */
+  updateSectionRules(
+    sectionId: string,
+    mode: PrerequisiteMode,
+    prerequisiteSectionIds: string[],
+    onOk: () => void = noop,
+    onError: (err: unknown) => void = noop,
+  ): void {
+    this.port
+      .updateSectionRules(this.courseCohortId(), sectionId, mode, prerequisiteSectionIds)
+      .subscribe({
+        next: () => {
+          this.reload();
+          this.feedback.ok(this.i18n.t('roadmapStore.unitRulesSaved'));
+          onOk();
+        },
+        error: err => {
+          this.feedback.error(this.message(err, this.i18n.t('roadmapStore.unitRulesFailed')));
+          onError(err);
+        },
+      });
   }
 
   /**

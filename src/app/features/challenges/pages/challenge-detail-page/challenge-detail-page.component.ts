@@ -181,6 +181,11 @@ export class ChallengeDetailPageComponent {
 
   readonly showPublishSection = computed(() => this.resolvedChallenge()?.status === 'DRAFT');
 
+  /** Whether the publish panel is the visible tab; the save action stays hidden there. */
+  readonly isPublishTab = computed(
+    () => this.activeTab() === 'publish' && this.showPublishSection(),
+  );
+
   readonly canPublish = computed(
     () =>
       this.showPublishSection() &&
@@ -218,6 +223,14 @@ export class ChallengeDetailPageComponent {
         this.publishing.set(false);
         this.publishError.set(
           challengeErrorMessage(err, this.i18n.t('challengeForm.errors.publish')),
+        );
+        afterNextRender(
+          () => {
+            this.host.nativeElement
+              .querySelector<HTMLElement>('section[data-form-view="publish"] [role="alert"]')
+              ?.focus();
+          },
+          { injector: this.injector },
         );
       },
     });
@@ -368,6 +381,11 @@ export class ChallengeDetailPageComponent {
     if (!this.resolvedChallenge() || this.isSubmitting() || this.publishing()) {
       return;
     }
+    // The publish panel has its own primary action; never create a version from there,
+    // e.g. when the form submits with Enter while that tab is visible.
+    if (this.isPublishTab()) {
+      return;
+    }
 
     if (!this.canSave()) {
       afterNextRender(
@@ -428,6 +446,14 @@ export class ChallengeDetailPageComponent {
         this.isSubmitting.set(false);
         this.errorMessage.set(
           challengeErrorMessage(err, this.i18n.t('challengeForm.errors.update')),
+        );
+        afterNextRender(
+          () => {
+            this.host.nativeElement
+              .querySelector<HTMLElement>('.edit-challenge-form > generic-callout[role="alert"]')
+              ?.focus();
+          },
+          { injector: this.injector },
         );
       },
     });

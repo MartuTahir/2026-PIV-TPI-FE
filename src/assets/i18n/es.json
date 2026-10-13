@@ -95,6 +95,7 @@
     "publishError": "No se pudo publicar el desafío",
     "published": "Desafío publicado",
     "publishing": "Publicando...",
+    "publishDescription": "Publicá la definición guardada sin avisar a los alumnos. Guardá los cambios antes de publicar para no publicar una versión anterior.",
     "fields": {
       "title": "Título del desafío",
       "titlePlaceholder": "Ej. Introducción a algoritmos",
@@ -111,10 +112,11 @@
       "deadlineDate": "Fecha límite",
       "deadlineTime": "Hora límite",
       "deadlineTimeHint": "Opcional · por defecto 23:59",
-      "deadlineHint": "Obligatoria: fecha y hora máxima para completar el desafío."
+      "deadlineHint": "Obligatoria: fecha y hora máxima para completar el desafío.",
+      "deadlineDateHint": "Obligatoria: último día para completar el desafío."
     },
     "validation": {
-      "deadlineRequired": "Indicá la fecha y hora límite de entrega para poder guardar.",
+      "deadlineRequired": "Indicá la fecha límite de entrega del desafío.",
       "deadlinePast": "Elegí una fecha límite posterior al momento actual.",
       "titleRequired": "El título es requerido y no puede estar vacío.",
       "titleTooLong": "El título no puede superar los 100 caracteres.",
@@ -135,6 +137,7 @@
     },
     "saveSuccess": "Los cambios se guardaron exitosamente.",
     "saveBlocked": "Para guardar, completá la fecha límite y corregí los campos marcados.",
+    "createBlocked": "Para crear el desafío, completá el título y la fecha límite y corregí los campos marcados.",
     "publishSuccess": "Desafío publicado correctamente.",
     "delete": {
       "title": "Eliminar desafío",
@@ -188,19 +191,28 @@
     },
     "summary": {
       "ariaLabel": "Resumen de evidencia",
+      "eyebrow": "Evidencia del intento",
+      "title": "Evidencia de la sesión",
+      "attempt": "Intento",
       "anchors": {
         "title": "Anclajes por día",
         "empty": "Este intento todavía no tiene anclajes diarios publicados."
       },
       "sessions": {
         "title": "Sesiones",
-        "empty": "Este intento no tiene sesiones de evaluación."
+        "empty": "Este intento no tiene sesiones de evaluación.",
+        "state": "Estado",
+        "started": "Inicio",
+        "ended": "Fin"
       },
       "chain": {
         "title": "Estado de la cadena"
       },
       "confidence": {
-        "title": "Conteo por confianza"
+        "title": "Conteo por confianza",
+        "empty": "Todavía no hay hechos para mostrar.",
+        "barLabel": "Distribución por confianza: {{ attested }} comprobados por el servidor, {{ corroborated }} coincidentes y {{ clientReported }} declarados por el equipo.",
+        "hint": "Tocá una para filtrar los eventos."
       },
       "flags": {
         "title": "Señales"
@@ -234,6 +246,8 @@
         "description": "Este intento no tiene señales para revisar."
       },
       "viewEvidence": "Ver evidencia de {{ label }}",
+      "goToEvent": "Ir al evento",
+      "goToSession": "Toda la sesión",
       "labels": {
         "chainBreak": "La cadena de eventos no cierra entre dos hechos presentes.",
         "unexplainedGap": "Hay un tramo de la historia sin explicación registrada.",
@@ -261,6 +275,15 @@
       }
     },
     "timeline": {
+      "title": "Línea de tiempo",
+      "overviewTitle": "Cronología",
+      "eventsTitle": "Eventos",
+      "overviewLabel": "Cronología horizontal de eventos",
+      "overviewEmpty": "Todavía no hay eventos para ubicar en la cronología.",
+      "sessionBand": "Sesión - {{ id }}",
+      "gapBreak": "Corte",
+      "gapUnexplained": "Sin explicación",
+      "gapUnexplainedShort": "Hueco",
       "filters": {
         "type": "Tipo",
         "allTypes": "Todos",
@@ -295,6 +318,7 @@
       "titleAvailable": "Ver detalle",
       "titleErased": "El contenido de este hecho fue retirado; podés ver el aviso",
       "titleUnavailable": "El contenido de este hecho no está disponible",
+      "close": "Cerrar",
       "action": "Ver detalle",
       "drawer": {
         "title": "Hecho: {{ type }} · {{ timestamp }}",
@@ -523,6 +547,11 @@
     "materialReference": "Referencia del material",
     "publish": "Publicar",
     "publishNamed": "Publicar {{ title }}",
+    "publication": {
+      "success": "«{{ title }}» se publicó correctamente.",
+      "incomplete": "Todavía falta confirmar el contenido o asociar el material de este desafío. Completalo y volvé a publicar.",
+      "unavailable": "No pudimos conectar con el Motor de Desafíos. Revisá la conexión y volvé a intentar."
+    },
     "edit": "Editar",
     "editNamed": "Editar {{ title }}",
     "history": "Historial",
@@ -532,6 +561,7 @@
     "create": "Crear desafío",
     "marketplace": "Marketplace",
     "theoreticalBank": "Desafíos teóricos",
+    "theoretical": "Teóricos",
     "loading": "Cargando desafíos…",
     "errorTitle": "Error al cargar desafíos",
     "errorDescription": "No pudimos consultar el catálogo. Reintentá en unos momentos.",
@@ -676,6 +706,11 @@
     "previousPage": "Página anterior",
     "nextPage": "Página siguiente",
     "page": "Página",
+    "view": {
+      "label": "Vista",
+      "cards": "Tarjetas",
+      "list": "Lista"
+    },
     "close": "Cerrar vista previa",
     "type": "Tipo",
     "difficulty": "Dificultad",
@@ -778,22 +813,17 @@
   },
   "challengeSettings": {
     "window": {
-      "title": "Ventana y tiempo",
-      "opensAt": "Apertura de intentos",
-      "closesAt": "Cierre de intentos",
+      "title": "Tiempo y entregas",
       "timeLimitMinutes": "Límite de tiempo (minutos)",
       "onTimeLimit": "Al vencer el tiempo",
       "cooldownMinutes": "Espera entre intentos (minutos)",
       "latePolicy": "Entregas tardías",
       "latePenaltyPercent": "Penalización por entrega tardía (%)",
-      "orderError": "La apertura debe ser anterior al cierre.",
       "latePenaltyRequired": "Indicá la penalización para esta política."
     },
     "validation": {
       "range": "Ingresá un valor entre {{ min }} y {{ max }}.",
-      "xpMultiplier": "Ingresá un valor entre 0 y {{ maximum }}, con hasta {{ decimals }} decimales.",
-      "effectsInvalid": "El efecto \"{{ value }}\" no es válido.",
-      "effectsTooMany": "Se permiten hasta {{ maximum }} efectos."
+      "xpMultiplier": "Ingresá un valor entre 0 y {{ maximum }}, con hasta {{ decimals }} decimales."
     },
     "grading": {
       "title": "Calificación",
@@ -815,18 +845,20 @@
       "title": "Items",
       "itemsAllowed": "Permitir items",
       "allowedItemEffects": "Efectos permitidos",
-      "effectsHint": "Separados por coma; vacío habilita todos los efectos.",
-      "maxItemsPerAttempt": "Máximo de items por intento"
+      "effectsHint": "Si no marcás ninguno, se permiten todos.",
+      "maxItemsPerAttempt": "Máximo de items por intento",
+      "effects": {
+        "SHIELD": "Escudo: si el intento falla, no se pierde la vida",
+        "BOOST_XP": "Más experiencia (×1,5)",
+        "BOOST_COINS": "Más monedas (×2)"
+      }
     },
     "lives": {
-      "title": "Vidas y variantes",
-      "lifeAtStakePolicy": "Vida en juego en intentos normales",
-      "recoveryAllowed": "Sirve como desafío de recuperación",
+      "title": "Variantes",
       "llmAllowed": "Admite variante LLM"
     },
     "visibility": {
       "title": "Visibilidad",
-      "visibleBeforeOpen": "Visible antes de la apertura",
       "resultsVisibility": "Momento de ver nota y veredicto"
     },
     "options": {
@@ -854,11 +886,6 @@
         "BEST": "Mejor intento",
         "LAST": "Último intento",
         "FIRST_PASSED": "Primer aprobado"
-      },
-      "lifeAtStakePolicy": {
-        "NEVER": "Nunca",
-        "LAST_ATTEMPT": "Último intento",
-        "EVERY_ATTEMPT": "Todos los intentos"
       },
       "resultsVisibility": {
         "ON_CORRECTION": "Al corregir",
@@ -1055,6 +1082,7 @@
       "password": "Contraseña",
       "confirmPassword": "Repetir contraseña",
       "acceptTerms": "Acepto los términos y condiciones vigentes.",
+      "termsTitle": "Términos y condiciones (versión {{ version }})",
       "continue": "Continuar",
       "existingAccount": "¿Ya tenés una cuenta?",
       "signIn": "Iniciá sesión normalmente",
@@ -2460,7 +2488,8 @@
       "header": {
         "title": "Desafío teórico",
         "subtitle": "Respondé las preguntas.",
-        "forwardOnly": "Este cuestionario es de solo avanzar: cada respuesta queda fija al pasar a la siguiente."
+        "forwardOnly": "Este cuestionario es de solo avanzar: cada respuesta queda fija al pasar a la siguiente.",
+        "backToRoadmap": "Volver al roadmap"
       },
       "modeSwitch": {
         "label": "Jugar en modo clásico",
@@ -2998,36 +3027,20 @@
         "GESTOR": "Gestor",
         "PROFESSOR": "Profesor"
       },
-      "hintAdmin": "Cuenta de administrador: se crea al instante.",
+      "hintInviteAdmin": "Los administradores, gestores y profesores reciben un enlace por correo para completar el alta.",
       "hintInvite": "Los gestores y profesores reciben un enlace por correo para completar el alta.",
-      "createAdmin": "Crear administrador",
       "sendInvitation": "Enviar invitación",
-      "creating": "Creando…",
       "sending": "Enviando…",
-      "adminCreatedTitle": "Administrador creado",
-      "adminCreatedBody": "{{ name }} fue dado de alta.",
       "invitationSentTitle": "Invitación enviada",
       "cancel": "Cancelar",
       "closeLabel": "Cerrar alta de usuario",
       "backToUsers": "Volver a usuarios",
       "fields": {
-        "firstNames": "Nombres",
-        "lastNames": "Apellidos",
         "email": "Email",
-        "emailPlaceholder": "nombre@frc.utn.edu.ar",
-        "password": "Contraseña inicial",
-        "passwordPlaceholder": "Contraseña temporal para su primer ingreso"
+        "emailPlaceholder": "nombre@frc.utn.edu.ar"
       },
       "fieldErrors": {
-        "firstNames": "Ingresá el nombre.",
-        "lastNames": "Ingresá el apellido.",
-        "email": "Ingresá un email válido.",
-        "password": "Ingresá una contraseña."
-      },
-      "errors": {
-        "duplicateEmail": "Ya existe una cuenta con ese email.",
-        "validation": "Revisá los datos ingresados.",
-        "generic": "No pudimos crear el usuario. Probá de nuevo."
+        "email": "Ingresá un email válido."
       }
     },
     "whitelist": {
@@ -3092,16 +3105,210 @@
         "unexpected": "Ocurrió un error inesperado. Probá de nuevo más tarde."
       },
       "domains": {
-        "tutor": "Tutor IA",
-        "agent": "Agente",
+        "tutor": "Tutor",
+        "agent": "Mención / Agente",
         "personalizedChallenge": "Desafíos personalizados",
         "evaluator": "Evaluador",
-        "rag": "Búsqueda en materiales (RAG)",
-        "moderation": "Moderación",
-        "generator": "Generador de contenidos",
-        "openAnswerGrader": "Corrección de respuestas abiertas",
+        "rag": "RAG",
+        "moderation": "Moderador",
+        "generator": "Generador de desafíos teóricos",
+        "openAnswerGrader": "Corrector de desafíos teóricos",
         "platform": "Plataforma",
         "unattributed": "Sin dominio informado"
+      },
+      "summary": {
+        "title": "Resumen del mes",
+        "description": "Cuánto gastó la IA en el mes elegido, cuánto queda del techo mensual y el saldo de los proveedores.",
+        "filters": {
+          "label": "Filtros del resumen",
+          "month": "Mes",
+          "includeNonAi": "Incluir cursos sin IA",
+          "includeNonAiHint": "Suma también el consumo de los cursos que no usan IA."
+        },
+        "month": {
+          "measured": "Datos de {{ month }}",
+          "cost": "Costo del mes",
+          "calls": "Llamadas",
+          "partial": "Mes en curso (parcial)",
+          "closed": "Mes cerrado",
+          "tokensIn": "Tokens de entrada",
+          "tokensOut": "Tokens de salida",
+          "ceiling": "Techo mensual",
+          "projected": "Proyección de cierre",
+          "projectedHint": "Estimación lineal hasta el fin de mes."
+        },
+        "ceiling": {
+          "title": "Uso del techo mensual",
+          "percent": "{{ percent }} del techo",
+          "barLabel": "Uso del techo mensual: {{ cost }} de {{ ceiling }}",
+          "levels": {
+            "ok": "Uso normal",
+            "warning": "Atención: se acerca al techo",
+            "critical": "Crítico: el techo está por agotarse",
+            "exceeded": "Techo alcanzado o superado",
+            "unknown": "Sin dato del techo"
+          }
+        },
+        "balance": {
+          "title": "Saldo total de proveedores",
+          "hint": "Suma de los proveedores con uso, según el total aportado que se declaró.",
+          "funded": "Aportado",
+          "consumed": "Consumido",
+          "remaining": "Restante"
+        },
+        "empty": {
+          "title": "Sin consumo en este mes",
+          "description": "No hubo llamadas de IA en el mes elegido. Probá con otro mes o incluí los cursos sin IA."
+        }
+      },
+      "timeseries": {
+        "title": "Evolución del costo",
+        "subtitle": "Costo de IA por día, semana o mes, en total o por dominio.",
+        "domainScope": "Dominio: {{ domain }}",
+        "allDomains": "Todos los dominios",
+        "resultsLabel": "Resultados",
+        "refreshing": "Actualizando con los filtros nuevos…",
+        "fixRange": "Corregí el rango de fechas para ver la evolución.",
+        "empty": "No hay consumo en el rango",
+        "emptyHint": "Probá con otro rango de fechas, otro dominio o incluyendo los cursos sin IA.",
+        "chartNote": "Montos redondeados al centavo. Abrí «Ver detalle» en un período para ver sus cifras exactas.",
+        "chartNoteClipped": "Montos redondeados al centavo. Abrí «Ver detalle» en un período para ver sus cifras exactas. «Recortado»: el período empieza o termina fuera del rango y solo suma los días de adentro.",
+        "showDetail": "Ver detalle",
+        "hideDetail": "Ocultar detalle",
+        "detail": {
+          "periodStart": "Desde",
+          "periodEnd": "Hasta",
+          "cost": "Costo exacto",
+          "calls": "Llamadas",
+          "average": "Costo por llamada",
+          "tokensIn": "Tokens de entrada",
+          "tokensOut": "Tokens de salida",
+          "status": "Estado"
+        },
+        "periodsNoun": "períodos",
+        "pageAnnouncement": "Períodos {{ first }} a {{ last }} de {{ total }}",
+        "resultsAnnouncement": "{{ lead }} {{ caption }}. Períodos: {{ count }}. Total: {{ total }}.",
+        "resultsAnnouncementEmpty": "{{ lead }} No hay consumo en el rango.",
+        "resultsLead": {
+          "loaded": "Resultados cargados.",
+          "updated": "Resultados actualizados."
+        },
+        "pagination": {
+          "showing": "Mostrando",
+          "of": "de",
+          "pageSize": "Por página",
+          "nav": "Paginación de",
+          "previous": "Página anterior",
+          "next": "Página siguiente",
+          "page": "Página"
+        },
+        "suffix": {
+          "partial": "(parcial)",
+          "clipped": "(recortado)",
+          "upcoming": "(por venir)"
+        },
+        "summary": {
+          "label": "Totales del rango",
+          "cost": "Costo total",
+          "calls": "Llamadas",
+          "callsHint": "En {{ periods }} períodos",
+          "average": "Costo por llamada",
+          "averageHint": "Promedio del rango",
+          "tokens": "Tokens",
+          "tokensHint": "{{ in }} de entrada · {{ out }} de salida",
+          "change": "{{ percent }} % frente a {{ range }}",
+          "noPreviousCost": "Sin consumo en {{ range }} para comparar",
+          "comparing": "Comparando con el período anterior…",
+          "comparisonFailed": "No se pudo cargar el período anterior para comparar.",
+          "retryComparison": "Reintentar la comparación",
+          "noComparison": "Sin comparación con el período anterior"
+        },
+        "chartCaption": {
+          "day": "Costo por día",
+          "week": "Costo por semana",
+          "month": "Costo por mes"
+        },
+        "granularity": {
+          "day": "Día",
+          "week": "Semana",
+          "month": "Mes"
+        },
+        "filters": {
+          "label": "Filtros de la evolución",
+          "granularity": "Agrupar por",
+          "domain": "Dominio",
+          "from": "Desde",
+          "fromHint": "Fecha en UTC.",
+          "to": "Hasta",
+          "rangeHint": "Fecha en UTC. Rango de hasta 12 meses.",
+          "includeNonAi": "Incluir cursos sin IA",
+          "includeNonAiHint": "Por defecto se excluyen. Marcalo para sumar también el consumo registrado en cursos que no tienen la IA habilitada."
+        },
+        "range": {
+          "missing": "Completá las dos fechas.",
+          "invalidDate": "Ingresá una fecha válida.",
+          "yearOutOfRange": "Las fechas tienen que estar entre los años 2000 y 2100.",
+          "fromAfterTo": "«Hasta» no puede ser anterior a «Desde».",
+          "tooLong": "El rango no puede superar los 12 meses."
+        },
+        "status": {
+          "partial": "Parcial",
+          "upcoming": "Por venir",
+          "clipped": "Recortado",
+          "closed": "Cerrado"
+        }
+      },
+      "domainsRanking": {
+        "title": "Consumo por dominio",
+        "subtitle": "Atribución del gasto de IA por área funcional de la plataforma.",
+        "tableCaption": "Ranking de consumo por dominio",
+        "domain": "Dominio",
+        "calls": "Llamadas",
+        "tokens": "Tokens (Entrada / Salida)",
+        "cost": "Costo (USD)",
+        "avgCost": "Promedio / llamada",
+        "errors": "Errores",
+        "errorRate": "Tasa de error",
+        "shareChart": "Participación en el costo",
+        "shareChartCaption": "Distribución porcentual del costo por dominio",
+        "shareList": "Desglose accesible de participación",
+        "viewCards": "Tarjetas",
+        "viewList": "Lista",
+        "viewMode": "Modo de vista",
+        "filterFrom": "Desde",
+        "filterTo": "Hasta",
+        "includeNonAi": "Incluir cursos sin IA",
+        "filtersAria": "Filtros de consumo",
+        "actions": "Acciones",
+        "viewDetail": "Ver detalle",
+        "viewDetailAria": "Ver detalle del dominio {{ domain }}",
+        "emptyTitle": "No hay consumo registrado",
+        "emptyDescription": "No se registraron llamadas a LLM en ningún dominio para el período seleccionado.",
+        "emptyCostDescription": "Sin costo en el período para los dominios registrados."
+      },
+      "domainDetail": {
+        "title": "Detalle del dominio",
+        "subtitle": "Métricas de uso y desglose de modelos consumidos.",
+        "backToRanking": "Volver a dominios",
+        "backNavAria": "Navegación de retorno",
+        "notFoundTitle": "Dominio no encontrado",
+        "notFoundDescription": "El dominio solicitado no existe en el catálogo institucional.",
+        "periodEmptyTitle": "Sin consumo en este período",
+        "periodEmptyDescription": "Este dominio no tuvo llamadas registradas en las fechas seleccionadas.",
+        "metricsTitle": "Métricas generales",
+        "totalCost": "Costo total",
+        "totalCalls": "Llamadas totales",
+        "avgCostPerCall": "Costo promedio por llamada",
+        "errorRate": "Tasa de error",
+        "latencyTitle": "Latencia",
+        "latencyP50": "Mediana (p50)",
+        "latencyP95": "Percentil 95 (p95)",
+        "latencyUnit": "{{ value }} ms",
+        "modelsTitle": "Modelos utilizados",
+        "modelsCaption": "Desglose de llamadas y costo por modelo",
+        "provider": "Proveedor",
+        "model": "Modelo",
+        "noModels": "No hay modelos registrados para este dominio en el período."
       }
     },
     "backoffice": {
@@ -4501,6 +4708,7 @@
     "contentActions": {
       "add": "+ Añadir contenido",
       "resource": "Actividad o recurso",
+      "challenge": "Desafío",
       "subsection": "Subsección"
     },
     "sectionErrors": {
@@ -4549,7 +4757,8 @@
       "deletedStatus": "Se dio de baja la sección {{ title }}.",
       "deleteError": "No se pudo dar de baja la sección.",
       "loadOrderError": "No se pudieron cargar las secciones para ordenar.",
-      "saveOrderError": "No se pudo guardar el orden. Se restauró el anterior."
+      "saveOrderError": "No se pudo guardar el orden. Se restauró el anterior.",
+      "roadmapMap": "🗺️ Ver mapa del roadmap"
     },
     "sectionCard": {
       "outOfIndex": "Fuera del índice",
@@ -5317,30 +5526,22 @@
   },
   "attemptLaunch": {
     "title": "Resolver el desafío práctico",
+    "backToRoadmap": "Volver al roadmap",
     "notOpenTitle": "No se pudo abrir el intento",
     "notOpenBody": "Volvé al desafío y abrilo de nuevo.",
-    "lead": "Los desafíos prácticos se resuelven en la app de evaluación, que corre en Docker en tu computadora. Desde acá generás el comando que la abre, ves el estado de tu sesión y el plazo.",
     "statusTitle": "Estado de la app",
     "lastSignal": "Última señal recibida: {{ time }}",
-    "deadline": "Plazo: {{ date }} — quedan",
     "requestFailedTitle": "No se pudo pedir el código",
     "requestAnother": "Pedir otro código",
-    "generate": "Generar el comando para abrir la app",
-    "submitHint": "Para entregar, usá el botón \"Entregar\" de la app de evaluación.",
-    "commandTitle": "Abrí la app con Docker",
+    "generate": "Generar el comando",
     "terminalLabel": "Terminal",
     "commandErrorTitle": "No se pudo armar el comando",
     "contactTeacher": "Consultá a tu docente.",
-    "pullIntro": "1. Descargá la app (puede tardar varios minutos solo la primera vez):",
-    "runIntro": "Abrí la app con tu código (el comando vence junto con el código):",
-    "runIntroNumbered": "2. Abrí la app con tu código (el comando vence junto con el código):",
     "imageMissingTitle": "La app todavía no está publicada",
     "imageMissingBody": "Todavía no hay una imagen de la app de evaluación disponible. Usá el código de abajo cuando la app esté instalada, o consultá a tu docente.",
-    "codeTitle": "Tu código",
     "codeExpiredTitle": "El código venció",
     "codeExpiredBody": "Pedí otro código. Si la app ya está abierta, escribilo en su ventana.",
-    "codeValidity": "Vale una sola vez y vence en",
-    "codeValidityHint": ". Si la app ya está abierta, escribilo en \"Type the pairing code\".",
+    "codeValidity": "El código vale una sola vez y vence en",
     "troubleTitle": "Si la terminal muestra un error",
     "diagnosticsIntro": "Para revisar que Docker y WSL estén listos podés ejecutar:",
     "requirementsTitle": "Requisitos de tu computadora",
@@ -5351,12 +5552,6 @@
     "requirementsNote": "Contar con un equipo adecuado es responsabilidad de cada estudiante.",
     "recordTitle": "Qué se registra mientras resolvés",
     "recordBody": "La app registra la actividad dentro del entorno de evaluación: archivos, terminal, versiones de Git y conversaciones con el tutor de IA. No registra el resto de tu computadora. Los registros se conservan cinco años y los ven tus docentes del curso. La app te muestra el texto completo y te pide aceptarlo antes de empezar.",
-    "steps": {
-      "pull": "Descargá la app con el primer comando (solo la primera vez)",
-      "run": "Pegá el segundo comando en la misma terminal y presioná Enter",
-      "consent": "En la ventana de la app, leé y aceptá el consentimiento",
-      "code": "Si el código venció, pedí otro acá y escribilo en la app"
-    },
     "shells": {
       "cmd": "Símbolo del sistema (cmd)"
     },
@@ -5425,7 +5620,55 @@
         "symptom": "La app dice que el código no es válido",
         "remedy": "El código vence a los 5 minutos y sirve una sola vez. Pedí otro código acá y escribilo en el campo de la app: no hace falta volver a ejecutar el comando."
       }
-    }
+    },
+    "eyebrow": "Desafío práctico",
+    "briefChipsLabel": "Datos del desafío",
+    "difficultyChip": "Dificultad: {{ level }}",
+    "deadlineSummary": "Plazo: {{ date }} · {{ left }}",
+    "timeLeft": {
+      "remaining": "faltan {{ amount }}",
+      "lessThanMinute": "falta menos de 1 min",
+      "elapsed": "el plazo venció",
+      "oneDay": "1 día",
+      "days": "{{ count }} días",
+      "hours": "{{ count }} h",
+      "minutes": "{{ count }} min"
+    },
+    "statementErrorTitle": "No pudimos cargar la consigna",
+    "statementErrorBody": "Podés abrir la app igual. Recargá la página para volver a intentarlo.",
+    "howTitle": "Cómo se resuelve",
+    "howBody": "Los desafíos prácticos se resuelven en la app de evaluación, que corre en Docker en tu computadora. Desde acá generás el comando que la abre y ves el estado de tu sesión.",
+    "emptyTitle": "Abrí la app para empezar",
+    "emptyBody": "Generamos un comando con un código de un solo uso. Lo pegás en tu terminal y la app se abre con este intento.",
+    "liveTitle": "Abrí la app",
+    "stepTitle": {
+      "pull": "Descargá la app",
+      "run": "Pegá este comando en la misma terminal y presioná Enter",
+      "consent": "En la ventana de la app, leé y aceptá el consentimiento"
+    },
+    "stepPullNote": "(solo la primera vez, puede tardar unos minutos)",
+    "stepState": {
+      "done": "Paso hecho",
+      "active": "Paso actual",
+      "todo": "Paso pendiente",
+      "blocked": "Paso que necesita atención"
+    },
+    "waitingForApp": "Esperando que la app se conecte…",
+    "pairHint": "¿La app ya está abierta? Escribí este código en ella:",
+    "connectedTitle": "Tu app está conectada",
+    "connectedBody": "Resolvé el desafío en la ventana de la app. Para entregar, usá el botón “Entregar” de la app.",
+    "connectedReopen": "Si cerraste la ventana por error, pedí otro código y volvé a abrirla.",
+    "doneStep": {
+      "pull": "Descargaste la app",
+      "run": "Abriste la app",
+      "consent": "Aceptaste el consentimiento"
+    },
+    "closedTitle": "Este intento está cerrado",
+    "closedBody": "Ya no se puede abrir la app para este intento.",
+    "helpTitle": "Ayuda",
+    "troubleSummary": "“docker no se reconoce”, “Cannot connect to the Docker daemon”, “no display”, código inválido…",
+    "requirementsSummary": "Windows 10/11 · Docker Desktop con WSL 2 · 8 GB de memoria · 15 GB libres",
+    "recordSummary": "Archivos, terminal, Git y chat con el tutor · se guarda 5 años · lo ven tus docentes"
   },
   "attemptWorkspace": {
     "invalidNoticeTitle": "Aviso de apertura inválido",
@@ -6369,9 +6612,9 @@
   "hexWorld": {
     "notFound": "Mundo no encontrado",
     "loadFailed": "No se pudo cargar el mundo",
-    "backToClasses": "← Volver a Mis clases",
-    "backTitle": "Volver a Mis clases",
-    "myClasses": "← Mis clases",
+    "backToClasses": "← Volver a Mis cursos",
+    "backTitle": "Volver a Mis cursos",
+    "myClasses": "← Mis cursos",
     "worlds": "Mundos",
     "readingTitle": "Avance de lectura obligatoria de la unidad",
     "listToggleTitle": "Mostrar u ocultar la lista de nodos de la unidad",
@@ -6404,7 +6647,7 @@
     "noNodes": "Esta unidad todavía no tiene nodos.",
     "completed": "¡Unidad completada!",
     "chests": "{{ title }} · {{ visited }}/{{ total }} cofres",
-    "backClassesCaps": "← MIS CLASES",
+    "backClassesCaps": "← MIS CURSOS",
     "castleWaits": "El castillo aguarda…",
     "castleHint": "Completa torres y cofres. Sigue el camino 👣",
     "materialFailed": "No pudimos abrir el material, intentá de nuevo",
@@ -6429,8 +6672,7 @@
     "promptPress": "Pulsa",
     "promptTalkTo": "para hablar con {{ name }}",
     "talk": "Hablar 💬",
-    "worldLoading": "Cargando mundo hexagonal",
-    "worldLoadingPct": "Cargando mundo hexagonal… {{ pct }}%",
+    "worldLoading": "Cargando…",
     "worldErrorTitle": "No se pudo cargar el mundo",
     "noMandatory": "sin lecturas obligatorias",
     "readCount": "{{ read }} de {{ total }}",
@@ -6453,7 +6695,9 @@
       "milestone": "📍 «{{ name }}» es el hito de la unidad: no tiene un lugar en el mapa.",
       "noPlace": "📍 «{{ name }}» no tiene un lugar en este mapa.",
       "thatNode": "Ese nodo"
-    }
+    },
+    "unitLockedTitle": "Esta unidad todavía está bloqueada",
+    "backToArchipelago": "Volver al archipiélago"
   },
   "npcDialogue": {
     "talkWith": "Charla con {{ name }}",
@@ -6510,7 +6754,8 @@
       "node_unavailable": "Este nodo no está disponible",
       "course_archived": "El curso está archivado",
       "not_enrolled": "No estás inscripto en este curso",
-      "unknown": "No disponible por ahora"
+      "unknown": "No disponible por ahora",
+      "unit_prerequisite_pending": "Te falta completar una unidad anterior"
     },
     "material": {
       "FILE": "Archivo",
@@ -6629,8 +6874,6 @@
     "create": "✓ Crear nodo"
   },
   "courseMap": {
-    "back": "← Volver al editor",
-    "unit": "+ Unidad",
     "expandAll": "Expandir todo",
     "collapseAll": "Colapsar todo",
     "mapOf": "Mapa de {{ name }}",
@@ -6653,12 +6896,9 @@
     "notFound": "Asignatura no encontrada",
     "toList": "Volver al listado",
     "untitled": "(sin título)",
-    "rulesForbidden": "No sos profesor de este curso: no podés cambiar sus reglas.",
-    "rulesFailed": "No se pudieron guardar las reglas. Intentá de nuevo.",
-    "newUnit": "Nueva unidad",
     "newNode": "Nuevo nodo",
-    "editUnit": "Editar unidad",
-    "editNode": "Editar nodo"
+    "editNode": "Editar nodo",
+    "unitInCourses": "Las unidades se gestionan en Materias: desde acá solo se editan sus nodos."
   },
   "entityEditor": {
     "defaultHeading": "Editar",
@@ -6702,51 +6942,57 @@
     "materialHintFiles": "Archivos de la sección de esta unidad en Materias.",
     "materialHintNone": "Esta unidad no tiene archivos en Materias. Cargalos en su sección para poder vincularlos."
   },
-  "courseBuilder": {
-    "subjects": "← Asignaturas",
-    "generateMap": "🗺️ Generar Mapa",
+  "courseEditor": {
+    "backToCourse": "← Volver a la materia",
     "newCourse": "Curso nuevo",
     "unitsBadge": "🌍 {{ n }} unidades",
     "nodesBadge": "🎯 {{ n }} nodos",
     "prereqBadge": "🔗 {{ n }} prerrequisitos",
-    "sectionsHint": "Las unidades se gestionan en Cursos: desde acá solo se editan sus nodos.",
-    "syncing": "Sincronizando…",
-    "sync": "Sincronizar con Materias",
-    "syncErrorTitle": "No se sincronizaron las unidades",
+    "syncing": "Actualizando las unidades desde Materias…",
+    "syncErrorTitle": "No se actualizaron las unidades desde Materias",
     "retry": "Reintentar",
     "retiredTitle": "Unidades dadas de baja en Materias",
     "retiredBody": "Ya no se ven en el recorrido, junto con sus nodos. Los alumnos conservan el progreso que tenían en ellas, y si la unidad se reactiva en Materias vuelve con sus nodos.",
     "nodeOne": "1 nodo",
     "nodeMany": "{{ n }} nodos",
     "understood": "Entendido",
-    "viewUnitAria": "Ver la unidad {{ name }} en Cursos",
-    "viewInCourses": "↗ Ver en Cursos",
+    "editInCourse": "↗ Editar los nodos en la materia"
+  },
+  "courseBuilder": {
     "unavailable": "No disponible",
     "available": "Disponible",
     "mandatory": "Obligatoria",
     "optional": "Opcional",
     "material": "Material: {{ label }}",
     "xp": "{{ label }} · {{ xp }} XP",
-    "prereqOne": "🔗 {{ n }} prerrequisito ({{ mode }})",
-    "prereqMany": "🔗 {{ n }} prerrequisitos ({{ mode }})",
     "link": "↗ enlace",
     "moveUp": "Subir nodo",
     "moveDown": "Bajar nodo",
     "edit": "Editar",
     "rules": "🔗 Reglas",
     "noNodes": "Todavía no hay nodos en esta unidad.",
-    "addNode": "+ Nodo",
     "wizard": "🧩 Asistente",
-    "noRoadmapTitle": "Este curso todavía no tiene roadmap",
-    "noRoadmapBody": "Crealo desde la plantilla estándar (lectura, práctica y desafío integrador por unidad). Las unidades se gestionan en Cursos.",
-    "fromTemplate": "Crear desde plantilla",
-    "noUnitsTitle": "Sin unidades",
-    "noUnitsBody": "Este curso todavía no tiene unidades. Se crean y ordenan desde Cursos.",
     "noMaterial": "Sin material",
     "loadingMaterial": "cargando…",
     "materialMissing": "no disponible en Materias",
     "newNodeHeading": "Nuevo nodo",
     "editNodeHeading": "Editar nodo"
+  },
+  "roadmapNodes": {
+    "heading": "Nodos",
+    "aria": "Nodos de {{ title }}",
+    "notInRoadmap": "Esta sección todavía no es una unidad del roadmap: se suma sola al sincronizar con el roadmap.",
+    "openFileAria": "Abrir {{ title }}",
+    "newTab": "en una pestaña nueva",
+    "editAria": "Editar el nodo {{ name }}",
+    "rulesAria": "Reglas del nodo {{ name }}",
+    "removeAria": "Quitar el nodo {{ name }}",
+    "removePendingAria": "{{ name }} todavía no es un nodo: no hay nada que quitar",
+    "noNodeYet": "Lectura sin configurar",
+    "newChallengeHeading": "Nuevo desafío",
+    "biome": "Bioma de la unidad",
+    "unitRules": "🔒 Reglas de la unidad",
+    "unitRulesAria": "Reglas de la unidad {{ name }}"
   },
   "islandCard": {
     "complete": "✅ Completada",
@@ -6758,25 +7004,21 @@
     "enterTitle": "Entrar a los desafíos de esta isla [Enter]",
     "docking": "⛵ ATRACANDO EN EL PUERTO...",
     "hoverCta": "⛵ Clic para navegar y atracar",
-    "towers": "{{ n }} {{ word }}"
+    "towers": "{{ n }} {{ word }}",
+    "locked": "🔒 Bloqueada",
+    "lockedTitle": "Completá las unidades requisito para entrar"
   },
   "worldsPage": {
-    "back": "← Mis clases",
-    "backTitle": "Volver a mis clases",
-    "title": "🌍 Archipiélago de {{ name }}",
-    "subtitle": "Zarpa en tu barquito por el mapa náutico 3D y explora cada isla.",
-    "modes": "Modo de vista",
-    "mode3d": "🗺️ Mapa 3D",
-    "mode3dTitle": "Vista Diorama 3D interactiva en tiempo real sobre el mapa náutico",
-    "mode25d": "🧭 Carta Náutica",
-    "mode25dTitle": "Vista Carta Náutica marítima ilustrada",
-    "avatarTitle": "Modificar tu personaje 3D",
-    "avatar": "🧍 Mi personaje",
+    "back": "← Mis cursos",
+    "backTitle": "Volver a Mis cursos",
+    "title": "🌍 Archipiélago {{ name }}",
     "hint": "⛵ Clic o arrastra en el agua para navegar · Clic en una isla para atracar",
-    "islandsAria": "Islas del archipiélago",
-    "stars": "⭐ {{ visited }}/{{ total }}",
+    "no3d": "Tu navegador no puede mostrar el mapa 3D del archipiélago.",
+    "loading": "Cargando…",
+    "loadError": "No pudimos cargar el archipiélago",
+    "retry": "Reintentar",
     "notFound": "Archipiélago no encontrado",
-    "backToClasses": "Volver a Mis clases",
+    "backToClasses": "Volver a Mis cursos",
     "updated": "🗺️ Archipiélago actualizado",
     "enterDock": "⛵ ZARPAR HACIA ESTA ISLA →",
     "enterIn": "⛵ ZARPAR / ENTRAR A LA ISLA →",
@@ -6791,6 +7033,11 @@
       "cemetery": "Cementerio",
       "pirate": "Isla pirata",
       "meadow": "Pradera"
+    },
+    "unitLocked": {
+      "one": "Para entrar completá la unidad: {{ name }}",
+      "all": "Para entrar completá las unidades: {{ names }}",
+      "any": "Para entrar completá alguna de estas unidades: {{ names }}"
     }
   },
   "roadmapStore": {
@@ -6836,73 +7083,52 @@
     "courseAdded": "Curso creado ✓",
     "courseAddFailed": "No se pudo crear el curso",
     "courseRemoved": "Curso eliminado ✓",
-    "courseRemoveFailed": "No se pudo eliminar el curso"
+    "courseRemoveFailed": "No se pudo eliminar el curso",
+    "nodeAddedUnchained": "Nodo agregado, pero no se pudo hacer que requiera al anterior: configurá sus reglas.",
+    "unitRulesSaved": "Reglas de la unidad guardadas",
+    "unitRulesFailed": "No se pudieron guardar las reglas de la unidad"
   },
   "rulesWizard": {
-    "title": "🔗 Asistente de reglas",
-    "subtitle": "Modo y prerrequisitos del nodo antes de guardar",
+    "modeQuestion": "¿Tienen que ser todos o alcanza con uno?",
+    "modeAll": "Todos los marcados",
+    "modeAny": "Cualquiera de los marcados",
+    "cancel": "Cancelar",
+    "save": "✓ Guardar reglas",
     "step": {
-      "node": "1. Nodo",
+      "prerequisites": "1. Prerrequisitos",
       "mode": "2. Modo",
-      "prerequisites": "3. Prerrequisitos",
-      "review": "4. Revisión"
+      "modeSkipped": "2. Modo (no aplica)",
+      "review": "3. Revisión"
     },
-    "mode": {
-      "AND": "Todas",
-      "OR": "Alguna"
-    },
-    "modeDesc": {
-      "AND": "El alumno debe superar todos los prerrequisitos.",
-      "OR": "Alcanza con superar alguno de los prerrequisitos."
-    },
-    "nodeQuestion": "¿Qué nodo exige los prerrequisitos?",
-    "noNodesTitle": "Sin nodos",
-    "noNodesBody": "Creá primero un nodo en el constructor; el asistente lo va a listar acá.",
-    "node": "Nodo",
-    "nodePlaceholder": "Elegí el nodo…",
-    "nextMode": "Siguiente: modo →",
-    "modeQuestion": "¿Cómo se combinan?",
-    "modeLabel": "Modo",
-    "warnTitle": "Ojo",
-    "warnBody": "Con un solo prerrequisito, «Alguna» funciona igual que «Todas».",
-    "backNode": "← Nodo",
-    "nextPrereq": "Siguiente: prerrequisitos →",
-    "prereqQuestion": "¿Qué hay que superar antes?",
-    "closesCycle": "⛔ Cierra un ciclo con «{{ name }}».",
-    "noCandidatesTitle": "Sin candidatos",
-    "noCandidatesBody": "No hay otros nodos en el curso para pedir como prerrequisito.",
-    "firstNodeTitle": "Primera vía de entrada",
-    "firstNodeBody": "Es el primer nodo del roadmap: pedirle prerrequisitos deja al alumno sin entrada.",
-    "otherUnitTitle": "Depende de otra unidad",
-    "otherUnitBody": "Un nodo de la primera unidad que depende de otra unidad complica el arranque.",
-    "backMode": "← Modo",
-    "nextReview": "Siguiente: revisión →",
+    "next": "Siguiente →",
+    "back": "← Volver",
+    "close": "Cerrar",
     "reviewTitle": "Revisá antes de guardar",
-    "reviewNode": "Nodo",
-    "reviewMode": "Modo",
-    "reviewPrereq": "Prerrequisitos",
-    "none": "Ninguno: queda abierto a todos.",
-    "backPrereq": "← Prerrequisitos",
-    "save": "✓ Guardar reglas"
-  },
-  "unlockRules": {
-    "title": "🔓 Reglas de desbloqueo",
-    "hint": "Elegí qué nodos tiene que superar el alumno antes de poder entrar a este.",
-    "howMany": "¿Cuántos prerrequisitos hacen falta?",
-    "allName": "Todas",
-    "allDesc": "(AND): tiene que superar todos los nodos marcados.",
-    "anyName": "Alguna",
-    "anyDesc": "(OR): alcanza con superar uno de los nodos marcados.",
-    "prerequisites": "Prerrequisitos",
-    "closesCycle": "(no se puede: cerraría un ciclo)",
-    "noOthers": "No hay otros nodos en este curso.",
-    "none": "ℹ️ Sin prerrequisitos: el nodo queda disponible sin condiciones.",
-    "saving": "Guardando…",
-    "save": "Guardar reglas",
-    "discard": "Descartar cambios",
-    "firstNode": "Es el primer nodo del roadmap: normalmente no lleva prerrequisitos, porque es por donde empieza el alumno.",
-    "firstUnit": "La primera unidad no debería depender de otras unidades: es por donde empieza el alumno.",
-    "single": "Con un solo prerrequisito, \"Todas\" y \"Alguna\" funcionan igual."
+    "reviewRule": "Regla",
+    "node": {
+      "titleFor": "🔗 Reglas de «{{ name }}»",
+      "subtitle": "Qué nodos de esta unidad tiene que completar el alumno antes de entrar a este.",
+      "question": "¿Qué nodos de la unidad tiene que completar antes?",
+      "firstTitle": "Es el primer nodo de la unidad",
+      "firstBody": "No tiene nodos antes en su unidad: se abre en cuanto el alumno puede entrar a la unidad.",
+      "reviewSubject": "Nodo",
+      "open": "Abierto al entrar a la unidad",
+      "requiresOne": "Requiere: {{ name }}",
+      "requiresAll": "Requiere: {{ names }} (todos)",
+      "requiresAny": "Requiere: {{ names }} (cualquiera)"
+    },
+    "unit": {
+      "titleFor": "🔒 Reglas de la unidad «{{ name }}»",
+      "subtitle": "Qué unidades tiene que completar el alumno (todos sus nodos obligatorios) antes de entrar a esta.",
+      "question": "¿Qué unidades tiene que completar antes?",
+      "firstTitle": "Es la primera unidad",
+      "firstBody": "No hay unidades antes: se abre desde el inicio del curso.",
+      "reviewSubject": "Unidad",
+      "open": "Unidad abierta desde el inicio",
+      "requiresOne": "Se abre al completar: {{ name }}",
+      "requiresAll": "Se abre al completar: {{ names }} (todas)",
+      "requiresAny": "Se abre al completar: {{ names }} (cualquiera)"
+    }
   },
   "inventoryRm": {
     "status": {
@@ -6968,21 +7194,19 @@
   "teacherHome": {
     "bar": "VISTA DEL PROFESOR",
     "heading": "🎮 Roadmap — constructor de cursos",
-    "lead": "Crea una asignatura y constrúyela por unidades y nodos.",
-    "placeholder": "Nombre (p. ej. Programación 1º)",
-    "nameAria": "Nombre de la nueva asignatura",
-    "new": "+ Nueva",
+    "lead": "Elegí una asignatura para editar sus nodos y su orden.",
+    "loading": "Cargando asignaturas...",
+    "errorTitle": "No se pudieron cargar las asignaturas",
+    "errorBody": "Verificá que el backend de Cursos esté activo e intentá nuevamente.",
+    "retry": "Reintentar",
     "unitOne": "{{ n }} unidad",
     "unitMany": "{{ n }} unidades",
     "nodeOne": "{{ n }} nodo",
     "nodeMany": "{{ n }} nodos",
-    "edit": "🧩 Editar Curso",
-    "map": "🗺️ Mapa",
+    "edit": "🧩 Editar roadmap",
     "badges": "🏅 Insignias",
-    "removeAria": "Eliminar {{ name }}",
-    "remove": "Eliminar",
-    "emptyTitle": "Aún no hay asignaturas",
-    "emptyBody": "Crea la primera arriba 👆"
+    "emptyTitle": "Aún no tenés asignaturas",
+    "emptyBody": "Cuando tengas cursos asignados en Cursos, van a aparecer acá."
   },
   "attemptGate": {
     "prerequisite_pending": "Te falta completar un nodo previo",
@@ -6993,7 +7217,8 @@
     "group_restricted": "Tu comisión todavía no puede entrar a este desafío",
     "unknown": "No disponible por ahora",
     "openFailed": "⚠️ No se pudo abrir el intento. Intentá nuevamente.",
-    "blocked": "🔒 {{ reason }}"
+    "blocked": "🔒 {{ reason }}",
+    "unit_prerequisite_pending": "Te falta completar una unidad anterior"
   },
   "avatarEditor": {
     "toMap": "Al mapa",
@@ -7355,13 +7580,15 @@
     "columnCreated": "Creado"
   },
   "myQuizzes": {
-    "title": "Mis cuestionarios",
-    "searching": "Buscando tus cuestionarios...",
-    "loadFailedTitle": "No pudimos traer tus cuestionarios",
+    "title": "Mis desafíos teóricos",
+    "searching": "Buscando tus desafíos teóricos...",
+    "loadFailedTitle": "No pudimos traer tus desafíos teóricos",
     "loadFailedBody": "El servicio de desafíos teóricos no respondió. Probá de nuevo en unos segundos.",
     "retry": "Reintentar",
-    "emptyTitle": "Todavía no armaste ningún cuestionario",
-    "emptyDescription": "Elegí preguntas de tu banco y armá tu primer cuestionario."
+    "emptyTitle": "Todavía no tenés desafíos teóricos",
+    "emptyDescription": "Creá un desafío teórico desde el catálogo para verlo acá.",
+    "open": "Abrir",
+    "openNamed": "Abrir {{ title }}"
   },
   "presentationMode": {
     "legend": "Modo de juego",
@@ -7407,10 +7634,11 @@
   },
   "theoryNav": {
     "aria": "Desafíos teóricos",
-    "quizzes": "Mis cuestionarios",
+    "quizzes": "Mis desafíos teóricos",
     "bank": "Banco de preguntas",
     "generate": "Generar con IA",
-    "corrections": "Corrección pendiente"
+    "corrections": "Corrección pendiente",
+    "back": "Catálogo de desafíos"
   },
   "desktopOnly": {
     "title": "Requiere una computadora",

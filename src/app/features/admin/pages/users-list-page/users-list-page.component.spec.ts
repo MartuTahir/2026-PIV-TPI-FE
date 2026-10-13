@@ -235,7 +235,7 @@ describe('UsersListPageComponent', () => {
     const panel = (): Element | null => host().querySelector('aside.side-panel-area');
     expect(panel()?.querySelector('app-user-create-page')).not.toBeNull();
     expect(panel()?.querySelector('button[type="submit"]')?.textContent).toContain(
-      'Crear administrador',
+      'Enviar invitación',
     );
 
     rows()[0].querySelector<HTMLButtonElement>('app-row-actions-menu button')?.click();

@@ -56,6 +56,22 @@ export interface ConsumptionFilters {
   includeNonAi: boolean;
 }
 
+/**
+ * Normalizes consumption filters ensuring `from <= to`. If `from > to`, `to` is clamped to `from`.
+ *
+ * @param filters raw consumption filters.
+ * @returns normalized consumption filters.
+ */
+export function normalizeConsumptionFilters(filters: ConsumptionFilters): ConsumptionFilters {
+  const { from, to, includeNonAi } = filters;
+  const validTo = from && to && from > to ? from : to;
+  return {
+    from,
+    to: validTo,
+    includeNonAi,
+  };
+}
+
 /** Range the service measured. */
 export interface ConsumptionPeriod {
   from: string;

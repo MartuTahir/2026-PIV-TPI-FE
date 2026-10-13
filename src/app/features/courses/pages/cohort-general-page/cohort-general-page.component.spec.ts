@@ -1,7 +1,7 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 
 import { Observable, of } from 'rxjs';
 import { vi } from 'vitest';
@@ -28,6 +28,7 @@ import {
 } from '../../data-access/section.models';
 import { SectionsService } from '../../data-access/sections.service';
 import { SectionRestrictionsService } from '../../data-access/section-restrictions.service';
+import { provideRoadmapEditorTesting } from '../../../roadmap/embeds/roadmap-editor.testing';
 import { CohortGeneralPageComponent } from './cohort-general-page.component';
 
 class CoursesServiceStub {
@@ -216,6 +217,8 @@ describe('CohortGeneralPageComponent', () => {
       imports: [CohortGeneralPageComponent],
       providers: [
         provideSpanishI18n(),
+        provideRoadmapEditorTesting(),
+        provideRouter([]),
         CohortContextFacade,
         { provide: CoursesService, useValue: service },
         { provide: SectionsService, useValue: sectionsService },
@@ -322,7 +325,10 @@ describe('CohortGeneralPageComponent', () => {
     expect(cohortIdSignal()).toBe('cohort-200');
     expect(sectionIdSignal()).toBe(sectionsService.section.id);
 
-    host.querySelector<HTMLButtonElement>('app-section-resource-list button')?.click();
+    // Whoever edits the course sees the PDF as a reading node, opened from its title.
+    host
+      .querySelector<HTMLButtonElement>('app-roadmap-section-nodes .node-title-link button')
+      ?.click();
 
     expect(contentService.getDownloadUrl).toHaveBeenCalledWith('pdf-1', true);
     expect(replace).toHaveBeenCalledWith('https://storage.test/signed-pdf');
@@ -566,6 +572,8 @@ describe('CohortGeneralPageComponent empty sections', () => {
       imports: [CohortGeneralPageComponent],
       providers: [
         provideSpanishI18n(),
+        provideRoadmapEditorTesting(),
+        provideRouter([]),
         CohortContextFacade,
         { provide: CoursesService, useValue: new CoursesServiceStub() },
         { provide: SectionsService, useValue: sectionsStub },
@@ -607,5 +615,9 @@ describe('CohortGeneralPageComponent empty sections', () => {
 
     expect(emptyFixture.componentInstance.isCreateSectionOpen()).toBe(true);
     expect(compiled.querySelector('app-section-form-modal')).toBeTruthy();
+
+    // The roadmap of the cohort is edited from here: its map and the sync of its units.
+    expect(compiled.textContent).toContain('Ver mapa del roadmap');
+    expect(compiled.querySelector('app-roadmap-course-status')).toBeTruthy();
   });
 });
