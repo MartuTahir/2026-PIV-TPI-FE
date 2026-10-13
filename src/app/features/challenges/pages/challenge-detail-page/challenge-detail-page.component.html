@@ -118,7 +118,10 @@
           <generic-input
             type="datetime-local"
             [label]="'challengeForm.fields.deadline' | t"
+            [hint]="'challengeForm.fields.deadlineHint' | t"
+            [required]="true"
             [(value)]="deadline"
+            [error]="deadlineError()"
             [disabled]="isSubmitting()"
           />
         </div>
@@ -180,6 +183,9 @@
       }
 
       <footer class="page-actions">
+        @if (showSaveBlocked()) {
+          <p class="save-blocked" role="status">{{ 'challengeForm.saveBlocked' | t }}</p>
+        }
         <generic-button
           type="button"
           variant="ghost"
@@ -189,11 +195,7 @@
           {{ 'challengeForm.cancel' | t }}
         </generic-button>
         @if (!isPublishTab()) {
-          <generic-button
-            type="submit"
-            variant="primary"
-            [disabled]="isSubmitting() || publishing()"
-          >
+          <generic-button type="submit" variant="primary" [disabled]="!canSave()">
             {{ (isSubmitting() ? 'challengeForm.saving' : 'challengeForm.save') | t }}
           </generic-button>
         }

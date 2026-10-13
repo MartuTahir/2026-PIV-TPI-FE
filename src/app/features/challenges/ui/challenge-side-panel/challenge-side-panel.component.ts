@@ -39,6 +39,8 @@ import {
   CHALLENGE_DESCRIPTION_MAX,
   canManageChallenge,
   challengeStatusTone,
+  dueDateProblem,
+  dueDateToSend,
   formatChallengeDate,
   toDateTimeLocal,
 } from '../../utils/challenge-authoring.util';
@@ -107,7 +109,8 @@ export class ChallengeSidePanelComponent {
   readonly mandatory = signal(true);
   readonly settings = signal<ChallengeSettings>(resolveChallengeSettings(undefined));
   private readonly settingsForm = viewChild(ChallengeSettingsFormComponent);
-  private readonly submitted = signal(false);
+  /** Due date the form was filled from, as the engine sent it; keeping it is always allowed. */
+  private readonly loadedDueDate = signal<string | null>(null);
   /** Version the form was filled from, so a reload mid-edit cannot skip the concurrency check. */
   private baseVersion = 0;
 
@@ -126,35 +129,51 @@ export class ChallengeSidePanelComponent {
     }));
   });
 
+  // Errors show as soon as a field is invalid: Save stays disabled until the form is complete.
   readonly titleError = computed(() => {
-    if (!this.submitted()) return '';
     const value = this.title().trim();
     if (!value) return this.i18n.t('challengeForm.validation.titleRequired');
     return value.length > 100 ? this.i18n.t('challengeForm.validation.titleTooLong') : '';
   });
 
-  readonly descriptionError = computed(() => {
-    if (!this.submitted()) return '';
-    return this.description().trim().length > CHALLENGE_DESCRIPTION_MAX
+  readonly descriptionError = computed(() =>
+    this.description().trim().length > CHALLENGE_DESCRIPTION_MAX
       ? this.i18n.t('challengeForm.validation.descriptionTooLong')
-      : '';
-  });
+      : '',
+  );
 
-  readonly retriesError = computed(() => {
-    if (!this.submitted()) return '';
-    return isWholeNumber(this.retries())
-      ? ''
-      : this.i18n.t('challengeForm.validation.retriesInvalid');
-  });
+  readonly retriesError = computed(() =>
+    isWholeNumber(this.retries()) ? '' : this.i18n.t('challengeForm.validation.retriesInvalid'),
+  );
 
   readonly thresholdError = computed(() => {
-    if (!this.submitted()) return '';
     const maximum = this.maxScore();
     return isWholeNumber(this.approvalThreshold()) &&
       Number(this.approvalThreshold().trim()) <= maximum
       ? ''
       : this.i18n.t('challengeForm.validation.thresholdInvalid', { maximum });
   });
+
+  /** The engine refuses an edit without a due date, or with a new one that already passed. */
+  readonly deadlineError = computed(() => {
+    const problem = dueDateProblem(this.deadline(), this.loadedDueDate());
+    return problem ? this.i18n.t('challengeForm.validation.' + problem) : '';
+  });
+
+  /** Save is enabled only once every field holds a value the engine accepts. */
+  readonly canSave = computed(
+    () =>
+      !this.saving() &&
+      !this.titleError() &&
+      !this.descriptionError() &&
+      !this.retriesError() &&
+      !this.thresholdError() &&
+      !this.deadlineError() &&
+      !this.settingsForm()?.hasErrors(),
+  );
+
+  /** Explains a disabled Save while nothing is in flight. */
+  readonly showSaveBlocked = computed(() => !this.canSave() && !this.saving());
 
   /** Only the id, so a reload that returns a new object for the same challenge keeps unsaved edits. */
   private readonly challengeId = computed(() => this.challenge().id);
@@ -179,10 +198,10 @@ export class ChallengeSidePanelComponent {
     this.retries.set(String(item.retries));
     this.approvalThreshold.set(String(item.approvalThreshold));
     this.deadline.set(toDateTimeLocal(item.dueDate));
+    this.loadedDueDate.set(item.dueDate ?? null);
     this.mandatory.set(item.mandatory);
     this.settings.set(resolveChallengeSettings(item.settings));
     this.baseVersion = item.currentVersion;
-    this.submitted.set(false);
   }
 
   setDifficulty(value: string): void {
@@ -192,14 +211,7 @@ export class ChallengeSidePanelComponent {
   }
 
   submitEdit(): void {
-    this.submitted.set(true);
-    if (
-      this.titleError() ||
-      this.descriptionError() ||
-      this.retriesError() ||
-      this.thresholdError() ||
-      this.settingsForm()?.hasErrors()
-    ) {
+    if (!this.canSave()) {
       return;
     }
     this.save.emit({
@@ -209,7 +221,7 @@ export class ChallengeSidePanelComponent {
       mandatory: this.mandatory(),
       retries: Number(this.retries().trim()),
       approvalThreshold: Number(this.approvalThreshold().trim()),
-      dueDate: this.deadline() || null,
+      dueDate: dueDateToSend(this.deadline(), this.loadedDueDate()),
       settings: this.settings(),
       baseVersion: this.baseVersion,
     });

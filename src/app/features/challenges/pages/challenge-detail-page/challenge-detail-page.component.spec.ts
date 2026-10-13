@@ -18,6 +18,9 @@ import {
 import { CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
 import { ChallengeDetailPageComponent } from './challenge-detail-page.component';
 
+/** Deadline of the loaded version; the engine requires one on every edit. */
+const LOADED_DUE_DATE = '2099-12-31T23:59:00';
+
 const mockUpdatedChallenge: Challenge = {
   id: 'test-challenge-id',
   authorId: 'author-1',
@@ -45,6 +48,7 @@ class ChallengesServiceStub {
       mandatory: true,
       retries: 2,
       approvalThreshold: 70,
+      dueDate: LOADED_DUE_DATE,
       changedFields: [],
       createdBy: 'author-1',
       createdAt: '2026-09-27T00:00:00Z',
@@ -188,10 +192,81 @@ describe('ChallengeDetailPageComponent', () => {
   });
 
   it('sends the due date back when editing', () => {
-    component.deadline.set('2026-11-01T09:00');
+    component.deadline.set('2099-11-01T09:00');
     component.onSubmit();
 
-    expect(serviceStub.lastUpdatePayload?.dueDate).toBe('2026-11-01T09:00');
+    expect(serviceStub.lastUpdatePayload?.dueDate).toBe('2099-11-01T09:00');
+  });
+
+  describe('required due date', () => {
+    function loadVersionDue(dueDate: string | null): void {
+      serviceStub.mockVersions.set([{ ...serviceStub.mockVersions()![0], dueDate }]);
+      fixture.destroy();
+      fixture = TestBed.createComponent(ChallengeDetailPageComponent);
+      component = fixture.componentInstance;
+      fixture.componentRef.setInput('challengeId', 'test-challenge-id');
+      fixture.detectChanges();
+    }
+
+    function saveButton(): HTMLButtonElement | null {
+      return (fixture.nativeElement as HTMLElement).querySelector(
+        '.page-actions button[type="submit"]',
+      );
+    }
+
+    it('keeps Save disabled and says why while the loaded version has no due date', () => {
+      loadVersionDue(null);
+
+      expect(component.deadlineError()).toBe(
+        'Indicá la fecha y hora límite de entrega para poder guardar.',
+      );
+      expect(component.canSave()).toBe(false);
+      expect(saveButton()?.disabled).toBe(true);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('.save-blocked')?.textContent,
+      ).toContain('completá la fecha límite');
+      component.onSubmit();
+      expect(serviceStub.updateCalls).toBe(0);
+    });
+
+    it('enables Save once the due date is filled in', () => {
+      loadVersionDue(null);
+
+      component.deadline.set('2099-05-10T18:00');
+      fixture.detectChanges();
+
+      expect(component.deadlineError()).toBe('');
+      expect(saveButton()?.disabled).toBe(false);
+      expect((fixture.nativeElement as HTMLElement).querySelector('.save-blocked')).toBeNull();
+      component.onSubmit();
+      expect(serviceStub.lastUpdatePayload?.dueDate).toBe('2099-05-10T18:00');
+    });
+
+    it('disables Save again when another field becomes invalid', () => {
+      component.title.set('');
+      fixture.detectChanges();
+
+      expect(component.titleError()).toBe('El título es requerido y no puede estar vacío.');
+      expect(saveButton()?.disabled).toBe(true);
+    });
+
+    it('refuses a new due date that already passed', () => {
+      component.deadline.set('2020-01-01T10:00');
+
+      expect(component.deadlineError()).toBe('Elegí una fecha límite posterior al momento actual.');
+      component.onSubmit();
+      expect(serviceStub.updateCalls).toBe(0);
+    });
+
+    it('keeps a loaded due date that already passed and sends it unchanged', () => {
+      loadVersionDue('2020-01-01T10:00:30');
+
+      expect(component.deadline()).toBe('2020-01-01T10:00');
+      expect(component.deadlineError()).toBe('');
+      component.title.set('Título corregido');
+      component.onSubmit();
+      expect(serviceStub.lastUpdatePayload?.dueDate).toBe('2020-01-01T10:00:30');
+    });
   });
 
   it('navigates back to /challenges when clicking goBack()', () => {
@@ -280,7 +355,7 @@ describe('ChallengeDetailPageComponent', () => {
       mandatory: true,
       retries: 3,
       approvalThreshold: 80,
-      dueDate: null,
+      dueDate: LOADED_DUE_DATE,
       settings: { ...CHALLENGE_SETTINGS_DEFAULTS },
       baseVersion: 1,
     });

@@ -139,6 +139,12 @@
   border-top: 1px solid var(--tpi-border);
 }
 
+.save-blocked {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--tpi-text-secondary);
+}
+
 .panel-footer {
   display: flex;
   align-items: center;
