@@ -3148,6 +3148,103 @@
           "description": "There were no AI calls in the chosen month. Try another month or include the courses without AI."
         }
       },
+      "timeseries": {
+        "title": "Cost over time",
+        "subtitle": "AI cost per day, week or month, in total or by domain.",
+        "domainScope": "Domain: {{ domain }}",
+        "allDomains": "All domains",
+        "resultsLabel": "Results",
+        "refreshing": "Updating with the new filters…",
+        "fixRange": "Fix the date range to see the consumption over time.",
+        "empty": "No consumption in the range",
+        "emptyHint": "Try another date range, another domain or including the courses without AI.",
+        "chartNote": "Amounts rounded to the cent. Open “See detail” on a period to see its exact figures.",
+        "chartNoteClipped": "Amounts rounded to the cent. Open “See detail” on a period to see its exact figures. “Clipped”: the period starts or ends outside the range and only adds the days inside it.",
+        "showDetail": "See detail",
+        "hideDetail": "Hide detail",
+        "detail": {
+          "periodStart": "From",
+          "periodEnd": "To",
+          "cost": "Exact cost",
+          "calls": "Calls",
+          "average": "Cost per call",
+          "tokensIn": "Input tokens",
+          "tokensOut": "Output tokens",
+          "status": "Status"
+        },
+        "periodsNoun": "periods",
+        "pageAnnouncement": "Periods {{ first }} to {{ last }} of {{ total }}",
+        "resultsAnnouncement": "{{ lead }} {{ caption }}. Periods: {{ count }}. Total: {{ total }}.",
+        "resultsAnnouncementEmpty": "{{ lead }} There is no consumption in the range.",
+        "resultsLead": {
+          "loaded": "Results loaded.",
+          "updated": "Results updated."
+        },
+        "pagination": {
+          "showing": "Showing",
+          "of": "of",
+          "pageSize": "Per page",
+          "nav": "Pagination of",
+          "previous": "Previous page",
+          "next": "Next page",
+          "page": "Page"
+        },
+        "suffix": {
+          "partial": "(partial)",
+          "clipped": "(clipped)",
+          "upcoming": "(upcoming)"
+        },
+        "summary": {
+          "label": "Totals of the range",
+          "cost": "Total cost",
+          "calls": "Calls",
+          "callsHint": "Over {{ periods }} periods",
+          "average": "Cost per call",
+          "averageHint": "Average of the range",
+          "tokens": "Tokens",
+          "tokensHint": "{{ in }} input · {{ out }} output",
+          "change": "{{ percent }}% vs {{ range }}",
+          "noPreviousCost": "No consumption in {{ range }} to compare",
+          "comparing": "Comparing with the previous period…",
+          "comparisonFailed": "The previous range could not be loaded to compare.",
+          "retryComparison": "Retry the comparison",
+          "noComparison": "No comparison with the previous period"
+        },
+        "chartCaption": {
+          "day": "Cost per day",
+          "week": "Cost per week",
+          "month": "Cost per month"
+        },
+        "granularity": {
+          "day": "Day",
+          "week": "Week",
+          "month": "Month"
+        },
+        "filters": {
+          "label": "Consumption filters",
+          "granularity": "Group by",
+          "domain": "Domain",
+          "from": "From",
+          "fromHint": "Date in UTC.",
+          "to": "To",
+          "rangeHint": "Date in UTC. Range of up to 12 months.",
+          "includeNonAi": "Include courses without AI",
+          "includeNonAiHint": "Left out by default. Check it to also add the consumption recorded in courses that do not have AI enabled."
+        },
+        "range": {
+          "missing": "Fill in both dates.",
+          "invalidDate": "Enter a valid date.",
+          "yearOutOfRange": "Dates must be between the years 2000 and 2100.",
+          "fromAfterTo": "“To” cannot be before “From”.",
+          "tooLong": "The range cannot exceed 12 months."
+        },
+        "status": {
+          "partial": "Partial",
+          "upcoming": "Upcoming",
+          "clipped": "Clipped",
+          "closed": "Closed"
+        }
+      },
       "domainsRanking": {
         "title": "Usage by domain",
         "subtitle": "AI spending attribution by platform functional area.",

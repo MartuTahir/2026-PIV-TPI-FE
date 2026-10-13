@@ -1,0 +1,98 @@
+:host {
+  /* Height of the sticky top bar of the admin shell: the focused chart heading must clear it. */
+  --sticky-bar-clearance: 5rem;
+
+  /* Short enough not to delay reading the answer, long enough not to flash. */
+  --stale-transition: 160ms;
+}
+
+/* minmax(0, 1fr) on every grid: a long period label or amount wraps inside its row instead of
+   widening the page past a phone screen. */
+.timeseries-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+
+.page-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+}
+
+.page-subtitle,
+.range-pending {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
+.scope-item {
+  color: var(--tpi-text-secondary);
+  font-size: 0.875rem;
+}
+
+.results {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+/* Totals and chart: more room between the blocks than inside each one. */
+.data {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem;
+  transition: filter var(--stale-transition) var(--ease-out);
+}
+
+.block {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+/* The previous answer stays while the new filters load. It is told apart by the labelled spinner
+   above and by its bars turning gray, not by fading: any opacity drops the secondary text under
+   4.5:1 in the light theme (WCAG 1.4.3). */
+.data.is-stale {
+  filter: grayscale(1);
+}
+
+.retry-comparison {
+  justify-self: start;
+}
+
+.refreshing {
+  justify-self: start;
+}
+
+/* Pager under the chart, centered in the content column (list-views skill). */
+.pagination {
+  display: flex;
+  justify-content: center;
+  padding-block: 0.25rem 0;
+}
+
+.pagination generic-pagination {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* The focus lands on the heading of the chart after a page change: it must be seen, and clear the
+   sticky top bar. */
+.block-heading {
+  scroll-margin-top: var(--sticky-bar-clearance);
+}
+
+/* The focus goes to the heading inside generic-title, so the ring is drawn from its host. */
+.block-heading:focus-within {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 4px;
+  border-radius: 0.25rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .data {
+    transition: none;
+  }
+}

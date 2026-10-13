@@ -3148,6 +3148,103 @@
           "description": "No hubo llamadas de IA en el mes elegido. Probá con otro mes o incluí los cursos sin IA."
         }
       },
+      "timeseries": {
+        "title": "Evolución del costo",
+        "subtitle": "Costo de IA por día, semana o mes, en total o por dominio.",
+        "domainScope": "Dominio: {{ domain }}",
+        "allDomains": "Todos los dominios",
+        "resultsLabel": "Resultados",
+        "refreshing": "Actualizando con los filtros nuevos…",
+        "fixRange": "Corregí el rango de fechas para ver la evolución.",
+        "empty": "No hay consumo en el rango",
+        "emptyHint": "Probá con otro rango de fechas, otro dominio o incluyendo los cursos sin IA.",
+        "chartNote": "Montos redondeados al centavo. Abrí «Ver detalle» en un período para ver sus cifras exactas.",
+        "chartNoteClipped": "Montos redondeados al centavo. Abrí «Ver detalle» en un período para ver sus cifras exactas. «Recortado»: el período empieza o termina fuera del rango y solo suma los días de adentro.",
+        "showDetail": "Ver detalle",
+        "hideDetail": "Ocultar detalle",
+        "detail": {
+          "periodStart": "Desde",
+          "periodEnd": "Hasta",
+          "cost": "Costo exacto",
+          "calls": "Llamadas",
+          "average": "Costo por llamada",
+          "tokensIn": "Tokens de entrada",
+          "tokensOut": "Tokens de salida",
+          "status": "Estado"
+        },
+        "periodsNoun": "períodos",
+        "pageAnnouncement": "Períodos {{ first }} a {{ last }} de {{ total }}",
+        "resultsAnnouncement": "{{ lead }} {{ caption }}. Períodos: {{ count }}. Total: {{ total }}.",
+        "resultsAnnouncementEmpty": "{{ lead }} No hay consumo en el rango.",
+        "resultsLead": {
+          "loaded": "Resultados cargados.",
+          "updated": "Resultados actualizados."
+        },
+        "pagination": {
+          "showing": "Mostrando",
+          "of": "de",
+          "pageSize": "Por página",
+          "nav": "Paginación de",
+          "previous": "Página anterior",
+          "next": "Página siguiente",
+          "page": "Página"
+        },
+        "suffix": {
+          "partial": "(parcial)",
+          "clipped": "(recortado)",
+          "upcoming": "(por venir)"
+        },
+        "summary": {
+          "label": "Totales del rango",
+          "cost": "Costo total",
+          "calls": "Llamadas",
+          "callsHint": "En {{ periods }} períodos",
+          "average": "Costo por llamada",
+          "averageHint": "Promedio del rango",
+          "tokens": "Tokens",
+          "tokensHint": "{{ in }} de entrada · {{ out }} de salida",
+          "change": "{{ percent }} % frente a {{ range }}",
+          "noPreviousCost": "Sin consumo en {{ range }} para comparar",
+          "comparing": "Comparando con el período anterior…",
+          "comparisonFailed": "No se pudo cargar el período anterior para comparar.",
+          "retryComparison": "Reintentar la comparación",
+          "noComparison": "Sin comparación con el período anterior"
+        },
+        "chartCaption": {
+          "day": "Costo por día",
+          "week": "Costo por semana",
+          "month": "Costo por mes"
+        },
+        "granularity": {
+          "day": "Día",
+          "week": "Semana",
+          "month": "Mes"
+        },
+        "filters": {
+          "label": "Filtros de la evolución",
+          "granularity": "Agrupar por",
+          "domain": "Dominio",
+          "from": "Desde",
+          "fromHint": "Fecha en UTC.",
+          "to": "Hasta",
+          "rangeHint": "Fecha en UTC. Rango de hasta 12 meses.",
+          "includeNonAi": "Incluir cursos sin IA",
+          "includeNonAiHint": "Por defecto se excluyen. Marcalo para sumar también el consumo registrado en cursos que no tienen la IA habilitada."
+        },
+        "range": {
+          "missing": "Completá las dos fechas.",
+          "invalidDate": "Ingresá una fecha válida.",
+          "yearOutOfRange": "Las fechas tienen que estar entre los años 2000 y 2100.",
+          "fromAfterTo": "«Hasta» no puede ser anterior a «Desde».",
+          "tooLong": "El rango no puede superar los 12 meses."
+        },
+        "status": {
+          "partial": "Parcial",
+          "upcoming": "Por venir",
+          "clipped": "Recortado",
+          "closed": "Cerrado"
+        }
+      },
       "domainsRanking": {
         "title": "Consumo por dominio",
         "subtitle": "Atribución del gasto de IA por área funcional de la plataforma.",
