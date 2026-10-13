@@ -375,9 +375,13 @@ export class AiConsumptionTimeseriesPageComponent {
     ];
   });
 
-  /** Domain the shown data belongs to, from the response; `null` is every domain. */
+  /**
+   * Domain the shown data belongs to, from the response; `null` is every domain. The selection is
+   * read only while there is no answer on screen, so the label changes together with the data.
+   */
   readonly domainLabel = computed(() => {
-    const domain = this.shown()?.domain ?? (this.domain() || null);
+    const shown = this.shown();
+    const domain = shown ? shown.domain : this.domain() || null;
     return domain
       ? this.i18n.t(domainLabelKey(domain))
       : this.i18n.t('admin.aiConsumption.timeseries.allDomains');
@@ -587,10 +591,12 @@ export class AiConsumptionTimeseriesPageComponent {
     this.includeNonAi.set(value);
   }
 
-  /** Asks again what failed: the series, and the comparison too when it failed as well. */
+  /**
+   * Asks the series again. Its comparison is asked once the series arrives, so a comparison that
+   * failed with the previous filters is not sent again (it has its own "Reintentar la comparación").
+   */
   retry(): void {
     this.timeseries.reload();
-    this.retryComparison();
   }
 
   /** Asks the previous range again after it failed; the totals on screen stay. */

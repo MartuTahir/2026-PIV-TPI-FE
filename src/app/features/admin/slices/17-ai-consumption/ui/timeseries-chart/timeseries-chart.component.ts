@@ -150,15 +150,12 @@ let nextChartId = 0;
 
     .bar-amount {
       white-space: nowrap;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
     }
 
     .bar-toggle {
       justify-self: end;
-    }
-
-    .bar-amount {
-      text-align: right;
-      font-variant-numeric: tabular-nums;
     }
 
     .is-incomplete .bar-label {

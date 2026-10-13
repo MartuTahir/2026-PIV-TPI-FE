@@ -661,6 +661,21 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
       expect(chartLabels()[0]).toBe('20/07');
     });
 
+    it('closes an open detail when the admin leaves its page, and does not reopen it on return', async () => {
+      await respond(TWELVE_WEEKS_BODY);
+      openDetail(0);
+      expect(host().querySelector('app-timeseries-chart .bar-detail')).not.toBeNull();
+
+      nextPage();
+      host()
+        .querySelector<HTMLButtonElement>('.pagination button[aria-label="Página anterior"]')!
+        .click();
+      fixture!.detectChanges();
+
+      expect(chartLabels()[0]).toBe('20/07');
+      expect(host().querySelector('app-timeseries-chart .bar-detail')).toBeNull();
+    });
+
     it('shows no pager when every period fits in one page', async () => {
       await respond(WEEK_BODY);
 
@@ -717,6 +732,27 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
   });
 
   describe('filters in the URL', () => {
+    it('replaces the URL entry, so Back leaves the screen instead of undoing a filter', async () => {
+      await respond(WEEK_BODY);
+      const navigate = vi.spyOn(router, 'navigate');
+
+      pickGranularity('Mes');
+      await settle();
+
+      expect(navigate).toHaveBeenCalledWith([], expect.objectContaining({ replaceUrl: true }));
+    });
+
+    it('keeps the parameters of the URL that are not filters', async () => {
+      await create('/?utm=keep');
+      await respond(WEEK_BODY);
+
+      pickGranularity('Mes');
+      await settle();
+
+      expect(router.url).toContain('granularity=month');
+      expect(router.url).toContain('utm=keep');
+    });
+
     it('keeps the filters in the URL, so the view survives a reload', async () => {
       await respond(WEEK_BODY);
 
@@ -838,6 +874,60 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
     const params = lastRequest().request.params;
     expect(params.get('from')).toBe('2025-10-12');
     expect(params.get('to')).toBe('2026-10-11');
+  });
+
+  it('keeps naming the domain of the answer on screen while another domain loads', async () => {
+    await respond(WEEK_BODY);
+
+    pickDomain('tutor');
+    await settle();
+    expect(host().querySelector('.scope-item')?.textContent).toContain(
+      'Dominio: Todos los dominios',
+    );
+
+    lastRequest().flush({ ...WEEK_BODY, domain: 'tutor' });
+    await afterResponse();
+    expect(host().querySelector('.scope-item')?.textContent).toContain('Dominio: Tutor');
+  });
+
+  it('reads today again with every answer, so a screen left open past midnight catches up', async () => {
+    const tomorrow = {
+      ...WEEK_BODY.points[0],
+      period_start: '2026-10-13',
+      period_end: '2026-10-13',
+    };
+    const body = {
+      ...WEEK_BODY,
+      granularity: 'day',
+      period: { from: '2026-10-13', to: '2026-10-13' },
+      points: [tomorrow],
+    };
+    const labels = (): (string | undefined)[] =>
+      Array.from(host().querySelectorAll('app-timeseries-chart .bar-label')).map(label =>
+        label.textContent?.trim(),
+      );
+    await respond(body);
+    expect(labels()).toEqual(['13/10 (por venir)']);
+
+    vi.setSystemTime(new Date('2026-10-13T15:00:00Z'));
+    pickDomain('tutor');
+    await settle();
+    lastRequest().flush({ ...body, domain: 'tutor' });
+    await afterResponse();
+
+    expect(labels()).toEqual(['13/10']);
+  });
+
+  it('shows the range problem on the date that has to change, not on the other one', async () => {
+    await respond(WEEK_BODY);
+
+    typeDate(0, '2025-10-12');
+    typeDate(1, '2026-10-12');
+    await settle();
+
+    const [from, to] = Array.from(filters().querySelectorAll('generic-input'));
+    expect(to.textContent).toContain('El rango no puede superar los 12 meses.');
+    expect(from.textContent).not.toContain('El rango no puede superar los 12 meses.');
   });
 
   it('says there is no consumption when every period is zero', async () => {
