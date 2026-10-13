@@ -15,7 +15,10 @@ function formatBoundary(valStr: string, unit: string): string | null {
   if (clean === 'null' || clean === '') {
     return null;
   }
-  return unit ? `${clean} ${unit}` : clean;
+  // The backend prints NUMERIC(10, 2) as "50.00"; the threshold table shows it as 50.
+  const value = Number(clean);
+  const text = Number.isFinite(value) ? String(value) : clean;
+  return unit ? `${text} ${unit}` : text;
 }
 
 /**
