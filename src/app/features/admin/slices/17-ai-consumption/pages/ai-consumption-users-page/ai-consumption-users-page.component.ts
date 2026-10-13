@@ -103,16 +103,19 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
       [emptyDescriptionKey]="'admin.aiConsumption.users.emptyDescription'"
       (retry)="reload()"
     >
+      <p class="tpi-sr-only" aria-live="polite">
+        @if (result(); as data) {
+          {{
+            'admin.aiConsumption.users.pager.page'
+              | t: { number: data.page.number + 1, totalPages: data.page.totalPages }
+          }}
+        }
+      </p>
+
       @if (result(); as data) {
         <app-users-table [users]="data.items" [role]="role()" [pageSize]="pageSize" />
 
         <div class="pager-row">
-          <p class="visually-hidden" aria-live="polite">
-            {{
-              'admin.aiConsumption.users.pager.page'
-                | t: { number: data.page.number + 1, totalPages: data.page.totalPages }
-            }}
-          </p>
           <generic-pagination
             class="pager"
             [noun]="'admin.aiConsumption.users.pager.noun' | t"
@@ -191,10 +194,6 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
       align-items: center;
       justify-content: space-between;
       gap: 0.75rem;
-    }
-    .pager-summary {
-      margin: 0;
-      color: var(--tpi-text-secondary);
     }
     .budget-actions {
       display: flex;
@@ -331,12 +330,9 @@ export class AiConsumptionUsersPageComponent {
     return data?.coursePools[0]?.courseCohortId ?? '';
   }
 
-  /** Closes the drawer; it stays open while a submission is in flight, so its answer lands
-   * in the drawer that sent it. The next has already handled the value by then. */
+  /** Closes the drawer. While a submission is in flight the drawer blocks its own dismissal
+   * (`[dismissable]="!sending()"`), so the answer always lands in the drawer that sent it. */
   closeBudget(): void {
-    if (this.budgetSending()) {
-      return;
-    }
     this.budgetOpen.set(false);
     this.budgetError.set('');
   }

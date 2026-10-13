@@ -93,9 +93,6 @@ export class UsersTableComponent {
   /** Role of the tab that asked for them; eases the "not applicable" wording. */
   readonly role = input<ConsumptionRole>('PROFESSOR');
 
-  /** Names resolved by the directory by user id, when they were available. */
-  readonly directoryNames = input<ReadonlyMap<string, string>>(new Map());
-
   /** Rows the generic table renders, with the phrases already translated. */
   readonly rows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
@@ -103,7 +100,7 @@ export class UsersTableComponent {
     const isProfessor = this.role() === 'PROFESSOR';
     return this.users().map(user => ({
       user: this.userLabel(user.userId),
-      fullId: this.directoryNames().has(user.userId) ? '' : user.userId,
+      fullId: user.userId,
       id: abbreviateUuid(user.userId, CONSUMPTION_UUID_VISIBLE),
       course: abbreviateUuid(user.courseCohortId, CONSUMPTION_UUID_VISIBLE),
       allocated: this.moneyCell(user.allocatedUsd, isProfessor, locale),
@@ -130,15 +127,11 @@ export class UsersTableComponent {
     ];
   });
 
-  /** Label of a user: the directory name, or an abbreviated id with the full one accessible. */
+  /** Label of a user: an abbreviated id, with the full one kept accessible by the caller. */
   private userLabel(userId: string): string {
-    const name = this.directoryNames().get(userId);
-    return (
-      name ??
-      this.i18n.t('admin.aiConsumption.users.userNameless', {
-        id: abbreviateUuid(userId, CONSUMPTION_UUID_VISIBLE),
-      })
-    );
+    return this.i18n.t('admin.aiConsumption.users.userNameless', {
+      id: abbreviateUuid(userId, CONSUMPTION_UUID_VISIBLE),
+    });
   }
 
   /** Amount to print, honoring the "not applicable" sentinel of a professor. */

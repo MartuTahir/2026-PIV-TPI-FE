@@ -302,6 +302,25 @@ describe('AiConsumptionUsersPageComponent', () => {
     expect(component.budgetSending()).toBe(false);
   });
 
+  it('never leaves the drawer stuck: after a failed save it can be closed and reopened', async () => {
+    // GIVEN: a save that fails while the drawer is open
+    await render(answer());
+    setBudget.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    component.openBudget(COURSE_UUID);
+    component.saveBudget({ totalUsd: '10.0000', reason: 'x' });
+    fixture.detectChanges();
+    expect(component.budgetOpen()).toBe(true);
+    expect(component.budgetSending()).toBe(false);
+
+    // WHEN: the ADMIN closes it and opens another course
+    component.closeBudget();
+    component.openBudget('b');
+
+    // THEN: it opens again with a clean error, never stuck
+    expect(component.budgetOpen()).toBe(true);
+    expect(component.budgetError()).toBe('');
+  });
+
   it('does nothing when there is no course yet to set', async () => {
     // GIVEN / WHEN
     await render(answer());

@@ -50,6 +50,7 @@ export const MINIMUM_USD_KEY = 'admin.aiConsumption.users.budget.minimumUsd';
   template: `
     <generic-drawer
       [open]="open()"
+      [dismissable]="!sending()"
       side="right"
       size="sm"
       [title]="'admin.aiConsumption.users.budget.title' | t"

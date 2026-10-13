@@ -53,4 +53,16 @@ describe('CoursePoolsComponent', () => {
     // THEN
     expect(component.pools().length).toBe(0);
   });
+
+  it('disables the fix action of every card when the input asks for it', () => {
+    // GIVEN / WHEN: a submission is in flight and the page turns the cards off
+    fixture.componentRef.setInput('disabled', true);
+    fixture.detectChanges();
+
+    // THEN: the only action is disabled, so no second drawer can be opened mid-save
+    const buttons = Array.from(host().querySelectorAll<HTMLButtonElement>('generic-button button'));
+    expect(buttons.length).toBe(1);
+    expect(buttons[0].disabled).toBe(true);
+    expect(text()).toContain('Fijar total');
+  });
 });

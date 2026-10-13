@@ -59,17 +59,6 @@ describe('UsersTableComponent', () => {
     expect(text()).toContain('No aplica');
   });
 
-  it('uses the directory name when the user was resolved', async () => {
-    // GIVEN / WHEN
-    await render('STUDENT');
-    fixture.componentRef.setInput('directoryNames', new Map([[STUDENT_UUID, 'María García']]));
-    fixture.detectChanges();
-
-    // THEN
-    expect(component.rows()[0]['user']).toBe('María García');
-    expect(component.rows()[0]['fullId']).toBe('');
-  });
-
   it('keeps the unusable fields reachable through the title when there is no name', async () => {
     // GIVEN / WHEN
     await render('PROFESSOR');

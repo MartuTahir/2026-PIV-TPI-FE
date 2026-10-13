@@ -183,6 +183,28 @@ describe('SetCourseBudgetDrawerComponent', () => {
     }
   });
 
+  it('ignores Escape while the mutation is in flight, so the drawer cannot be left stuck', () => {
+    // GIVEN: a save is in flight
+    fixture.componentRef.setInput('sending', true);
+    fixture.detectChanges();
+
+    // WHEN: the ADMIN hits Escape
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+
+    // THEN: the drawer refuses to dismiss, so it is not closed behind the save
+    expect(closedCount).toBe(0);
+  });
+
+  it('closes on Escape when no submission is in flight', () => {
+    // WHEN: the ADMIN hits Escape with nothing in flight
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+
+    // THEN
+    expect(closedCount).toBe(1);
+  });
+
   it('emits closed on the close action', () => {
     // GIVEN / WHEN
     const cancelButton = Array.from(host().querySelectorAll<HTMLButtonElement>('button')).find(
