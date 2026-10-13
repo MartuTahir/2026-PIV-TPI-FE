@@ -5,6 +5,7 @@ import { ArcadeTone, GenericBadge, GenericEmptyState } from '@2026-p4-fe/ui';
 
 import { SourceIngestionStats } from '../../data-access/ingestion-event.model';
 import { DEFAULT_THRESHOLD_MINUTES } from '../freshness-header-badge/freshness-header-badge.component';
+import { sourceLabel } from '../../data-access/ingestion-labels';
 
 /** Freshness badge content; the label always carries text, never color alone. */
 export interface FreshnessBadge {
@@ -15,6 +16,8 @@ export interface FreshnessBadge {
 /** Stats of a single source enriched with its freshness badge and age. */
 export interface SourceSummaryCard {
   stats: SourceIngestionStats;
+  /** Readable name of the source; its code stays the identifier. */
+  name: string;
   freshness: FreshnessBadge;
   /** How long ago the last event arrived, e.g. "hace 1 h 19 min"; "—" if it never published. */
   age: string;
@@ -78,11 +81,11 @@ export function describeAge(minutes: number | null): string {
               type="button"
               class="source-card"
               [class.is-late]="card.stats.stale"
-              [attr.aria-label]="'Ver eventos de ' + card.stats.sourceTeam"
+              [attr.aria-label]="'Ver eventos de ' + card.name"
               (click)="sourceSelect.emit(card.stats.sourceTeam)"
             >
               <span class="source-top">
-                <span class="source-name">{{ card.stats.sourceTeam }}</span>
+                <span class="source-name">{{ card.name }}</span>
                 <generic-badge [tone]="card.freshness.tone" size="sm">
                   {{ card.freshness.label }}
                 </generic-badge>
@@ -108,7 +111,7 @@ export function describeAge(minutes: number | null): string {
                 </span>
                 <span
                   [class.has-dead-letters]="card.stats.deadLettered > 0"
-                  title="Eventos que fallaron y quedaron en el Dead Letter Topic"
+                  title="Eventos que no se pudieron procesar"
                 >
                   <b>{{ card.stats.deadLettered }}</b>
                   con error
@@ -244,13 +247,12 @@ export class IngestionSummaryPanelComponent {
     this.stats()
       .map(stats => ({
         stats,
+        name: sourceLabel(stats.sourceTeam),
         freshness: describeFreshness(stats),
         age: describeAge(stats.minutesSinceLastEvent),
       }))
       .sort(
-        (a, b) =>
-          Number(b.stats.stale) - Number(a.stats.stale) ||
-          a.stats.sourceTeam.localeCompare(b.stats.sourceTeam),
+        (a, b) => Number(b.stats.stale) - Number(a.stats.stale) || a.name.localeCompare(b.name),
       ),
   );
 
