@@ -984,7 +984,7 @@
       }
     },
     "lives": {
-      "title": "Variants",
+      "title": "AI use",
       "llmAllowed": "Admits an LLM variant",
       "lifeAtStakePolicy": "Life at stake on normal attempts",
       "recoveryAllowed": "Can serve as a recovery challenge"

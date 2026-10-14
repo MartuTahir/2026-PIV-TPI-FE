@@ -984,7 +984,7 @@
       }
     },
     "lives": {
-      "title": "Variantes",
+      "title": "Uso de IA",
       "llmAllowed": "Admite variante LLM",
       "lifeAtStakePolicy": "Vida en juego en intentos normales",
       "recoveryAllowed": "Sirve como desafío de recuperación"
