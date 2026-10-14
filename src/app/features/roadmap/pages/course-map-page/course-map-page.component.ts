@@ -28,6 +28,10 @@ import {
 } from '../../ui/entity-editor-dialog/editor-mappers';
 import { ENTITY_KIND_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
 import {
+  NodeCreationWizardComponent,
+  type NodeWizardResult,
+} from '../../ui/node-creation-wizard/node-creation-wizard.component';
+import {
   type RulesChoice,
   RulesWizardComponent,
 } from '../../ui/rules-wizard/rules-wizard.component';
@@ -134,6 +138,7 @@ function linesFor(s: string, untitled: string): string[] {
     RouterLink,
     EntityEditorDialogComponent,
     RulesWizardComponent,
+    NodeCreationWizardComponent,
     GenericBadge,
     GenericButton,
     GenericEmptyState,
@@ -157,6 +162,9 @@ function linesFor(s: string, untitled: string): string[] {
           </li>
         </ul>
         <span class="spacer"></span>
+        <generic-button variant="cyan" size="sm" (click)="openAssistant()">
+          {{ 'courseBuilder.wizard' | t }}
+        </generic-button>
         <generic-button variant="ghost" size="sm" (click)="toggleAll()">
           {{ (allCollapsed() ? 'courseMap.expandAll' : 'courseMap.collapseAll') | t }}
         </generic-button>
@@ -397,6 +405,16 @@ function linesFor(s: string, untitled: string): string[] {
           (retryChallengePool)="challengePoolStore.reload()"
           (cancelled)="dlg.set(null)"
           (saveResult)="onSave($event)"
+        />
+      }
+      @if (assistantOpen()) {
+        <app-node-creation-wizard
+          [sections]="store.sections()"
+          [challengePool]="challengePoolStore.catalog()"
+          [saving]="assistantSaving()"
+          (cancelled)="closeAssistant()"
+          (retryChallengePool)="challengePoolStore.reload()"
+          (completed)="onAssistantSave($event)"
         />
       }
     } @else {
@@ -909,6 +927,31 @@ export class CourseMapPageComponent {
       nodeType: 'theory',
       url: '',
     });
+  }
+
+  /** Node assistant of the map toolbar: the unit is chosen in its stepper, outside the units. */
+  readonly assistantOpen = signal(false);
+  readonly assistantSaving = signal(false);
+
+  openAssistant(): void {
+    this.assistantOpen.set(true);
+  }
+
+  closeAssistant(): void {
+    this.assistantOpen.set(false);
+    this.assistantSaving.set(false);
+  }
+
+  onAssistantSave(result: NodeWizardResult): void {
+    if (this.assistantSaving()) return;
+    this.assistantSaving.set(true);
+    this.store.addActivityAt(
+      result.sectionId,
+      result.node,
+      result.position,
+      () => this.closeAssistant(),
+      () => this.assistantSaving.set(false),
+    );
   }
 
   /** Opens the dialog of the selected node; units and the course have nothing to edit here. */
