@@ -6633,14 +6633,14 @@
     "missing": {
       "prefix": "Still to complete: {{ pieces }}.",
       "statement": "the statement",
-    "starter": "the starter code",
-    "main": "the Main starter code",
-    "pom": "the Maven configuration (pom.xml)",
-    "readme": "README.md",
-    "publicTest": "a public test",
-    "privateTests": "the private tests",
-    "publicTestsOptional": "the public tests (optional)",
-    "hiddenTests": "the required hidden private tests"
+      "starter": "the starter code",
+      "main": "the Main starter code",
+      "pom": "the Maven configuration (pom.xml)",
+      "readme": "README.md",
+      "publicTest": "a public test",
+      "privateTests": "the private tests",
+      "publicTestsOptional": "the public tests (optional)",
+      "hiddenTests": "the required hidden private tests"
     }
   },
   "arcadeWalkway": {

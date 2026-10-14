@@ -6633,14 +6633,14 @@
     "missing": {
       "prefix": "Falta completar: {{ pieces }}.",
       "statement": "la consigna",
-    "starter": "el código base",
-    "main": "el código base de Main",
-    "pom": "la configuración Maven (pom.xml)",
-    "readme": "README.md",
-    "publicTest": "un test público",
-    "privateTests": "los tests privados",
-    "publicTestsOptional": "los tests públicos (opcionales)",
-    "hiddenTests": "los tests privados obligatorios"
+      "starter": "el código base",
+      "main": "el código base de Main",
+      "pom": "la configuración Maven (pom.xml)",
+      "readme": "README.md",
+      "publicTest": "un test público",
+      "privateTests": "los tests privados",
+      "publicTestsOptional": "los tests públicos (opcionales)",
+      "hiddenTests": "los tests privados obligatorios"
     }
   },
   "arcadeWalkway": {

@@ -96,10 +96,13 @@ describe('TemplateAuthoringV2PageComponent', () => {
     );
 
     expect(authoringRoute).toBeDefined();
-    expect(authoringRoute?.canMatch).toHaveLength(1);
-    expect(
-      PRACTICAL_CHALLENGES_ROUTES.some(route => route.path === 'authoring-v2/:challengeId'),
-    ).toBe(false);
+    if (!authoringRoute) throw new Error('Expected the canonical authoring route');
+    const authoringGuards = authoringRoute.canMatch ?? [];
+    expect(authoringGuards.length).toBe(1);
+    const v2Route = PRACTICAL_CHALLENGES_ROUTES.find(
+      route => route.path === 'authoring-v2/:challengeId',
+    );
+    expect(v2Route).toBeUndefined();
   });
 
   it('keeps the workspace panes visible in the empty integration-invalid state', () => {
