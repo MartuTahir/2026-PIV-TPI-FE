@@ -7436,25 +7436,6 @@
     "desktopTitle": "This section requires a computer",
     "desktopNote": "The editor and the map do not work on small screens."
   },
-  "myCourses": {
-    "bar": "MY CLASSES",
-    "avatarTitle": "Customize your avatar",
-    "avatar": "🧍 My avatar",
-    "heading": "🎓 My classes",
-    "lead": "Pick a class to see its worlds and enter its units.",
-    "loading": "Loading your classes...",
-    "errorTitle": "We could not load your classes",
-    "errorBody": "There was a problem fetching your courses. Try again in a few seconds.",
-    "retry": "Retry",
-    "nodeOne": "{{ n }} node",
-    "nodeMany": "{{ n }} nodes",
-    "unitOne": "{{ n }} unit",
-    "unitMany": "{{ n }} units",
-    "ranking": "Ranking",
-    "shop": "Open shop window",
-    "emptyTitle": "There are no classes available yet",
-    "emptyBody": "Ask your teacher to create the first one 👆"
-  },
   "teacherHome": {
     "bar": "TEACHER VIEW",
     "heading": "🎮 Roadmap — course builder",
@@ -7485,7 +7466,7 @@
     "unit_prerequisite_pending": "You still have to complete an earlier unit"
   },
   "avatarEditor": {
-    "toMap": "To the map",
+    "toCourses": "My courses",
     "title": "Your character"
   },
   "theoryBank": {
