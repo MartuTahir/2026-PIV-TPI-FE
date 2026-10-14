@@ -633,17 +633,17 @@ describe('ChallengeCreatePageComponent', () => {
   });
 
   describe('required deadline', () => {
-    it('keeps Create disabled and says why until the title and a deadline are set', () => {
-      expect(createButton()?.disabled).toBe(true);
+    it('keeps Crear operable while required fields are missing and guides what to complete', () => {
+      expect(createButton()?.disabled).toBe(false);
       expect(blockedNote()).toBe(
         'Para crear el desafío, completá el título y la fecha límite y corregí los campos marcados.',
       );
-      // Before a submit attempt the note explains the disabled button; the fields show no error.
+      // Before a submit attempt the note guides the action; the fields show no error.
       expect(component.deadlineError()).toBe('');
 
       component.title.set('Algoritmos');
       fixture.detectChanges();
-      expect(createButton()?.disabled).toBe(true);
+      expect(createButton()?.disabled).toBe(false);
 
       component.deadlineDate.set(FUTURE_DATE);
       fixture.detectChanges();
@@ -670,7 +670,7 @@ describe('ChallengeCreatePageComponent', () => {
       fixture.detectChanges();
 
       expect(component.deadlineError()).toBe('Elegí una fecha límite posterior al momento actual.');
-      expect(createButton()?.disabled).toBe(true);
+      expect(createButton()?.disabled).toBe(false);
       component.onSubmit();
       expect(serviceStub.callCount).toBe(0);
     });

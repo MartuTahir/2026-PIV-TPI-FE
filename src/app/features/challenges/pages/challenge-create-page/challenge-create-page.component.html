@@ -193,7 +193,7 @@
     <generic-button variant="ghost" [disabled]="submitting()" (click)="onCancel()">
       {{ 'challengeForm.cancel' | t }}
     </generic-button>
-    <generic-button variant="primary" [disabled]="!canCreate()" (click)="onSubmit()">
+    <generic-button variant="primary" [disabled]="submitting()" (click)="onSubmit()">
       {{ (submitting() ? 'challengeForm.creating' : 'teacherCatalog.create') | t }}
     </generic-button>
   </footer>

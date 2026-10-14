@@ -352,10 +352,10 @@ export class ChallengeCreatePageComponent {
   /** Checks overall form validity */
   readonly isFormValid = computed(() => this.basicFieldsValid() && !this.settingsInvalid());
 
-  /** Create is enabled only once every field holds a value the engine accepts. */
+  /** Create stays operable while fields are invalid so pressing it reveals what to fix. */
   readonly canCreate = computed(() => !this.submitting() && this.isFormValid());
 
-  /** Explains a disabled Create while nothing is in flight. */
+  /** Hint shown while the form is invalid and nothing is submitting; Crear stays enabled so pressing it reveals the errors. */
   readonly showCreateBlocked = computed(() => !this.submitting() && !this.isFormValid());
 
   /** Points the blocked notice at the advanced settings when only they hold the problem. */
