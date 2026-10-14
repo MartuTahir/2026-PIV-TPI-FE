@@ -136,7 +136,8 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     const component = fixture.componentInstance;
 
     expect(() => buttonByText(fixture, '+ Nodo')).toThrow();
-    expect(buttonByText(fixture, 'Asistente')).toBeDefined();
+    // The assistant button moved out of the units (sections workspace of the course).
+    expect(() => buttonByText(fixture, 'Asistente')).toThrow();
 
     component.addChallenge();
     fixture.detectChanges();
@@ -283,7 +284,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     const component = fixture.componentInstance;
     const before = section.activities.length;
 
-    buttonByText(fixture, 'Asistente').click();
+    component.openWizard(section.id);
     fixture.detectChanges();
     expect(component.wizardSectionId()).toBe(section.id);
     expect(document.body.textContent).toContain('Asistente de nodo');
