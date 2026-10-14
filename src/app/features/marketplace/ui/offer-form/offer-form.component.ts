@@ -85,6 +85,12 @@ function withOneDecimal(value: string): string {
 const MINUTES_PER_DAY = 24 * 60;
 /** Ten years; keeps `days * MINUTES_PER_DAY` far below tpi-market's Integer TTL limit. */
 const MAX_PUBLICATION_DAYS = 3650;
+/** Mirrors tpi-market: a finite stock is a whole number from 1 to 500. */
+const MAX_TOTAL_STOCK = 500;
+/** Digits the stock field takes; 500 has three. */
+const MAX_STOCK_DIGITS = String(MAX_TOTAL_STOCK).length;
+/** The only text a finite stock may hold: plain digits, at most three. */
+const STOCK_PATTERN = new RegExp(`^[0-9]{1,${MAX_STOCK_DIGITS}}$`);
 
 type StepId = 'template' | 'general' | 'pricing' | 'mechanics';
 
@@ -241,13 +247,15 @@ function cardOf(
                 />
                 <generic-input
                   [label]="'marketplace.offerForm.unitsLabel' | t"
-                  type="number"
+                  type="text"
+                  inputmode="numeric"
                   [placeholder]="'marketplace.offerForm.noLimit' | t"
                   [hint]="'marketplace.offerForm.optional' | t"
                   [value]="totalStock()"
-                  (valueChange)="onIntFieldChange('totalStock', totalStock, $event)"
-                  (keydown)="preventIntegerKey($event)"
-                  [error]="visibleError('totalStock', totalStockRawError())"
+                  (valueChange)="onStockChange($event)"
+                  (keydown)="onStockKeydown($event)"
+                  (paste)="onStockPaste($event)"
+                  [error]="stockNotice() || visibleError('totalStock', totalStockRawError())"
                 />
                 @if (itemType() !== 'LIFE') {
                   <generic-input
@@ -842,6 +850,8 @@ export class OfferFormComponent {
   readonly customDescription = signal('');
   readonly coinPrice = signal('');
   readonly totalStock = signal('');
+  /** Why the last keystroke or paste into the stock was refused; cleared on the next value. */
+  readonly stockNotice = signal('');
   readonly itemValidityDays = signal('');
   /** Publication length in days; sent as `publicationTtlMinutes` (create only). */
   readonly publicationDays = signal('');
@@ -924,9 +934,11 @@ export class OfferFormComponent {
     const offer = this.initialValue();
     const unitsSold = offer?.unitsSold ?? 0;
     const rawStock = this.totalStock().trim();
-    const totalStock = rawStock ? Number(rawStock) : undefined;
+    // Only a stock that passed validation is drawn; anything else is flagged, never guessed.
+    const stockInvalid = !!rawStock && !!this.totalStockRawError();
+    const totalStock = rawStock && !stockInvalid ? Number(rawStock) : undefined;
     const validity = Number(this.itemValidityDays());
-    return toCatalogOfferView(
+    const view = toCatalogOfferView(
       this.i18n,
       {
         id: offer?.id ?? 0,
@@ -948,6 +960,11 @@ export class OfferFormComponent {
       },
       'ACTIVE',
     );
+    if (!stockInvalid) {
+      return view;
+    }
+    const stock = { text: this.i18n.t('marketplace.offerForm.previewStockInvalid'), urgent: true };
+    return { ...view, stock, facts: [stock, ...view.facts.slice(1)] };
   });
 
   readonly applicableChallengesDisplay = computed(() => {
@@ -1026,13 +1043,28 @@ export class OfferFormComponent {
       : this.i18n.t('marketplace.offerForm.error.priceInvalid');
   });
 
+  /**
+   * Editing, whether the stock still reads as the loaded offer's. An untouched stock is
+   * not sent, so a legacy offer above the cap can keep it while other fields change.
+   */
+  readonly stockUnchanged = computed(() => {
+    const offer = this.initialValue();
+    if (!this.isEdit() || !offer) return false;
+    const loaded = offer.totalStock !== undefined ? String(offer.totalStock) : '';
+    return this.totalStock().trim() === loaded;
+  });
+
   readonly totalStockRawError = computed(() => {
     this.i18n.lang();
     const raw = this.totalStock().trim();
-    if (!raw) return '';
+    if (!raw || this.stockUnchanged()) return '';
+    // Checked as text before `Number`: "1e2", "1.5" or "-1" must not pass as a valid number.
+    if (!STOCK_PATTERN.test(raw)) return this.i18n.t('marketplace.offerForm.error.stockInvalid');
     const value = Number(raw);
-    if (!Number.isInteger(value) || value <= 0)
-      return this.i18n.t('marketplace.offerForm.error.stockInvalid');
+    if (value < 1) return this.i18n.t('marketplace.offerForm.error.stockInvalid');
+    if (value > MAX_TOTAL_STOCK) {
+      return this.i18n.t('marketplace.offerForm.error.stockMax', { max: MAX_TOTAL_STOCK });
+    }
     const unitsSold = this.initialValue()?.unitsSold;
     if (this.isEdit() && unitsSold !== undefined && value < unitsSold) {
       return this.i18n.t('marketplace.offerForm.error.stockBelowSold', { sold: unitsSold });
@@ -1274,6 +1306,63 @@ export class OfferFormComponent {
     }
   }
 
+  /** Stores the stock exactly as written: a bad value is flagged by validation, never rewritten. */
+  onStockChange(value: string): void {
+    this.touch('totalStock');
+    this.stockNotice.set('');
+    this.totalStock.set(value);
+  }
+
+  /**
+   * Refuses a keystroke that would put a non-digit or a fourth digit into the stock, and
+   * says why. Editing keys (Backspace, arrows, Tab...) and shortcuts such as Ctrl+V pass.
+   */
+  onStockKeydown(event: KeyboardEvent): void {
+    if (event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey) {
+      return;
+    }
+    if (!/^[0-9]$/.test(event.key)) {
+      this.refuseStockInput(event, 'stockDigitsOnly');
+      return;
+    }
+    if (this.stockAfterInsert(event.target, event.key).length > MAX_STOCK_DIGITS) {
+      this.refuseStockInput(event, 'stockMaxDigits');
+    }
+  }
+
+  /**
+   * Rejects a paste whole when the stock it would leave has a non-digit or more than three
+   * digits: the previous value stays and the reason is shown. Nothing is trimmed to fit.
+   */
+  onStockPaste(event: ClipboardEvent): void {
+    const pasted = event.clipboardData?.getData('text') ?? '';
+    const next = this.stockAfterInsert(event.target, pasted);
+    if (!/^[0-9]*$/.test(next) || next.length > MAX_STOCK_DIGITS) {
+      this.refuseStockInput(event, 'stockPasteRejected');
+    }
+  }
+
+  /** The stock text once `inserted` replaces the input's current selection (or is appended). */
+  private stockAfterInsert(target: EventTarget | null, inserted: string): string {
+    if (!(target instanceof HTMLInputElement)) {
+      return this.totalStock() + inserted;
+    }
+    const value = target.value;
+    const start = target.selectionStart ?? value.length;
+    const end = target.selectionEnd ?? start;
+    return value.slice(0, start) + inserted + value.slice(end);
+  }
+
+  private refuseStockInput(event: Event, reason: string): void {
+    event.preventDefault();
+    this.stockNotice.set(
+      this.i18n.t(`marketplace.offerForm.error.${reason}`, {
+        digits: MAX_STOCK_DIGITS,
+        max: MAX_TOTAL_STOCK,
+      }),
+    );
+  }
+
   onTemplateChange(templateId: string | undefined): void {
     this.touch('templateId');
     this.stepMessage.set('');
@@ -1508,7 +1597,12 @@ export class OfferFormComponent {
       // "" clears the description on the backend; `undefined` would leave it unchanged.
       customDescription: this.customDescription().trim(),
       coinPrice: Number(this.coinPrice()),
-      ...(raw ? { totalStock: Number(raw), unlimitedStock: false } : { unlimitedStock: true }),
+      // An untouched stock is left out so the backend keeps it (legacy stocks above 500 too).
+      ...(this.stockUnchanged()
+        ? {}
+        : raw
+          ? { totalStock: Number(raw), unlimitedStock: false }
+          : { unlimitedStock: true }),
       // Checked against the current time, not `isExpired()`: that computed has no clock
       // dependency, so it would miss a deadline reached while the form stayed open.
       ...(isPublicationExpired(this.initialValue()?.publicationExpiresAt)

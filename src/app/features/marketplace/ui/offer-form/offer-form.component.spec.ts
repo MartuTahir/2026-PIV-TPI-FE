@@ -999,13 +999,12 @@ describe('OfferFormComponent', () => {
         click('Siguiente');
         click('Guardar cambios');
 
+        // The stock was not touched, so it is left out and the backend keeps it.
         expect(payloads).toEqual([
           {
             customName: 'Escudo Rúnico',
             customDescription: 'Protege',
             coinPrice: 350,
-            totalStock: 10,
-            unlimitedStock: false,
             active: true,
           },
         ]);
@@ -1040,6 +1039,286 @@ describe('OfferFormComponent', () => {
       click('Publicar oferta');
 
       expect(events).toEqual([['active', false], 'submit']);
+    });
+  });
+
+  describe('stock limited to 1..500 (fix stock max 500)', () => {
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+    const legacyOffer: CourseCatalogManageOffer = {
+      id: 9,
+      courseId: 'COURSE_PROG4_2026',
+      templateId: 'tpl-shield-base',
+      itemType: 'SHIELD',
+      customName: 'Escudo Rúnico',
+      customDescription: 'Protege',
+      coinPrice: 350,
+      totalStock: 600,
+      unitsSold: 2,
+      availableStock: 598,
+      active: true,
+      configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
+    };
+
+    function seedCreate(): void {
+      fixture.componentRef.setInput('templates', ALL_TEMPLATES);
+      component.onTemplateChange('tpl-shield-base');
+      component.customName.set('Escudo Rúnico');
+      component.customDescription.set('Protege');
+      fixture.detectChanges();
+    }
+
+    function seedEdit(offer: CourseCatalogManageOffer): void {
+      fixture.componentRef.setInput('mode', 'edit');
+      fixture.componentRef.setInput('initialValue', offer);
+      fixture.detectChanges();
+    }
+
+    /** The real stock input on the pricing step, holding `value` with the caret at its end. */
+    function stockInput(value: string): HTMLInputElement {
+      component.totalStock.set(value);
+      component.activeStepId.set('pricing');
+      fixture.detectChanges();
+      const field = Array.from(host().querySelectorAll('generic-input')).find(el =>
+        el.textContent?.includes('Unidades a la venta'),
+      );
+      const input = field?.querySelector('input');
+      if (!input) throw new Error('No stock input');
+      input.value = value;
+      input.setSelectionRange(value.length, value.length);
+      return input;
+    }
+
+    function stockFieldText(): string {
+      const field = Array.from(host().querySelectorAll('generic-input')).find(el =>
+        el.textContent?.includes('Unidades a la venta'),
+      );
+      return (field?.textContent ?? '').replace(/\s+/g, ' ');
+    }
+
+    function pressKey(input: HTMLInputElement, key: string): KeyboardEvent {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      input.dispatchEvent(event);
+      fixture.detectChanges();
+      return event;
+    }
+
+    function paste(input: HTMLInputElement, clip: string): Event {
+      const event = new Event('paste', { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'clipboardData', { value: { getData: () => clip } });
+      input.dispatchEvent(event);
+      fixture.detectChanges();
+      return event;
+    }
+
+    /** Submits from the last step and returns whatever the form emitted. */
+    function submit(): unknown[] {
+      const payloads: unknown[] = [];
+      component.formSubmit.subscribe(p => payloads.push(p));
+      component.activeStepId.set('mechanics');
+      component.onNext(new Event('submit'));
+      return payloads;
+    }
+
+    const previewStock = (): string | undefined => component.previewView()?.stock.text;
+
+    it('accepts 1 and 500 and previews them exactly', () => {
+      for (const value of ['1', '500']) {
+        seedCreate();
+        component.onStockChange(value);
+
+        expect(component.totalStockRawError()).toBe('');
+        expect(previewStock()).toBe(`${value} de ${value} disponibles`);
+        const payloads = submit() as { totalStock?: number }[];
+        expect(payloads.length).toBe(1);
+        expect(payloads[0].totalStock).toBe(Number(value));
+      }
+    });
+
+    it('rejects 501 and 999 with the maximum and blocks the submit', () => {
+      for (const value of ['501', '999']) {
+        seedCreate();
+        component.onStockChange(value);
+
+        expect(component.totalStock()).toBe(value);
+        expect(component.totalStockRawError()).toBe('El stock puede ser de hasta 500 unidades.');
+        expect(previewStock()).toBe('Stock inválido');
+        expect(submit()).toEqual([]);
+      }
+    });
+
+    it('rejects 0, -1, 1.5, 1e2 and abc as typed, without correcting them', () => {
+      for (const value of ['0', '-1', '1.5', '1e2', 'abc']) {
+        seedCreate();
+        component.onStockChange(value);
+
+        expect(component.totalStock()).toBe(value);
+        expect(component.totalStockRawError()).toContain('entero positivo');
+        expect(previewStock()).toBe('Stock inválido');
+        expect(previewStock()).not.toMatch(/NaN|Infinity|ilimitado/);
+        expect(submit()).toEqual([]);
+      }
+    });
+
+    it('keeps the stock as text with a numeric keyboard, never read as empty', () => {
+      const input = stockInput('');
+
+      expect(input.type).toBe('text');
+      expect(input.getAttribute('inputmode')).toBe('numeric');
+    });
+
+    it('prevents typing a fourth digit and says why', () => {
+      seedCreate();
+      const input = stockInput('123');
+
+      expect(pressKey(input, '4').defaultPrevented).toBe(true);
+      expect(component.totalStock()).toBe('123');
+      expect(stockFieldText()).toContain('hasta 3 cifras');
+      expect(stockFieldText()).toContain('máximo 500');
+    });
+
+    it('prevents typing a non-digit and says why, without touching the value', () => {
+      seedCreate();
+      for (const key of ['e', 'E', '.', ',', '-', '+', 'a', ' ']) {
+        const input = stockInput('12');
+
+        expect(pressKey(input, key).defaultPrevented).toBe(true);
+        expect(component.totalStock()).toBe('12');
+        expect(stockFieldText()).toContain('solo dígitos');
+      }
+    });
+
+    it('lets digits within three, editing keys and shortcuts through', () => {
+      seedCreate();
+      const input = stockInput('12');
+
+      expect(pressKey(input, '5').defaultPrevented).toBe(false);
+      for (const key of ['Backspace', 'Delete', 'ArrowLeft', 'Tab', 'Enter']) {
+        expect(pressKey(stockInput('123'), key).defaultPrevented).toBe(false);
+      }
+      const replaceAll = stockInput('123');
+      replaceAll.setSelectionRange(0, 3);
+      expect(pressKey(replaceAll, '9').defaultPrevented).toBe(false);
+    });
+
+    it('rejects a paste of 12345, 1e5 or 12a whole, keeping the previous value', () => {
+      seedCreate();
+      for (const clip of ['12345', '1e5', '12a']) {
+        const input = stockInput('42');
+
+        expect(paste(input, clip).defaultPrevented).toBe(true);
+        expect(component.totalStock()).toBe('42');
+        expect(stockFieldText()).toContain('Se rechazó el pegado');
+      }
+    });
+
+    it('rejects a paste that would make the value longer than three digits', () => {
+      seedCreate();
+      const input = stockInput('42');
+
+      expect(paste(input, '10').defaultPrevented).toBe(true);
+      expect(component.totalStock()).toBe('42');
+    });
+
+    it('lets a paste of up to three digits through, also over a selection', () => {
+      seedCreate();
+      expect(paste(stockInput(''), '250').defaultPrevented).toBe(false);
+
+      const input = stockInput('123');
+      input.setSelectionRange(0, 3);
+      expect(paste(input, '45').defaultPrevented).toBe(false);
+    });
+
+    it('clears the rejection notice once an accepted value arrives', () => {
+      seedCreate();
+      pressKey(stockInput('123'), '4');
+      component.onStockChange('12');
+      fixture.detectChanges();
+
+      expect(stockFieldText()).not.toContain('hasta 3 cifras');
+    });
+
+    it('keeps unlimited stock when the field is left empty', () => {
+      seedCreate();
+      component.onStockChange('');
+
+      expect(component.totalStockRawError()).toBe('');
+      expect(previewStock()).toBe('Stock ilimitado');
+      const [payload] = submit() as { totalStock?: number }[];
+      expect(payload.totalStock).toBeUndefined();
+    });
+
+    it('keeps a backend totalStock error on the field without losing the other data', () => {
+      seedCreate();
+      component.onStockChange('300');
+      fixture.componentRef.setInput('serverErrors', {
+        totalStock: 'El stock debe estar entre 1 y 500',
+      });
+      fixture.detectChanges();
+
+      expect(component.activeStepId()).toBe('pricing');
+      expect(stockFieldText()).toContain('El stock debe estar entre 1 y 500');
+      expect(component.customName()).toBe('Escudo Rúnico');
+      expect(component.customDescription()).toBe('Protege');
+      expect(component.coinPrice()).toBe('350');
+      expect(component.totalStock()).toBe('300');
+    });
+
+    describe('edit mode', () => {
+      it('leaves an untouched legacy stock above 500 alone: no error, not sent', () => {
+        seedEdit(legacyOffer);
+
+        expect(component.totalStockRawError()).toBe('');
+        expect(previewStock()).toBe('598 de 600 disponibles');
+        const request = component.buildUpdateRequest();
+        expect('totalStock' in request).toBe(false);
+        expect('unlimitedStock' in request).toBe(false);
+        expect(submit().length).toBe(1);
+      });
+
+      it('omits the stock when an unlimited offer stays unlimited', () => {
+        seedEdit({ ...legacyOffer, totalStock: undefined, availableStock: undefined });
+
+        const request = component.buildUpdateRequest();
+        expect('totalStock' in request).toBe(false);
+        expect('unlimitedStock' in request).toBe(false);
+      });
+
+      it('applies the cap once the stock changes: 501 is blocked', () => {
+        seedEdit(legacyOffer);
+        component.onStockChange('501');
+
+        expect(component.totalStockRawError()).toBe('El stock puede ser de hasta 500 unidades.');
+        expect(previewStock()).toBe('Stock inválido');
+        expect(submit()).toEqual([]);
+      });
+
+      it('sends the new stock when it changes within the range', () => {
+        seedEdit(legacyOffer);
+        component.onStockChange('450');
+
+        const request = component.buildUpdateRequest();
+        expect(request.totalStock).toBe(450);
+        expect(request.unlimitedStock).toBe(false);
+      });
+
+      it('sends unlimitedStock: true when the stock is cleared', () => {
+        seedEdit(legacyOffer);
+        component.onStockChange('');
+
+        const request = component.buildUpdateRequest();
+        expect(request.unlimitedStock).toBe(true);
+        expect('totalStock' in request).toBe(false);
+      });
+
+      it('still rejects a changed stock below the units already sold', () => {
+        seedEdit(legacyOffer);
+        component.onStockChange('1');
+
+        expect(component.totalStockRawError()).toContain('2 unidades ya vendidas');
+        expect(previewStock()).toBe('Stock inválido');
+        expect(submit()).toEqual([]);
+      });
     });
   });
 });
