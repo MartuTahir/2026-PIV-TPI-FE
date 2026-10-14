@@ -358,9 +358,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   /** Checks overall form validity */
   readonly isFormValid = computed(() => this.basicFieldsValid() && !this.settingsInvalid());
 
-  /** Create stays operable while fields are invalid so pressing it reveals what to fix. */
-  readonly canCreate = computed(() => !this.submitting() && this.isFormValid());
-
   /** Hint shown while the form is invalid and nothing is submitting; Crear stays enabled so pressing it reveals the errors. */
   readonly showCreateBlocked = computed(() => !this.submitting() && !this.isFormValid());
 

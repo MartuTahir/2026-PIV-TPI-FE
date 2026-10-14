@@ -387,7 +387,7 @@ describe('ChallengeCreatePageComponent', () => {
     expect(component.retriesError()).toBe(
       'El máximo de reintentos permitido es 3 (lo define el Backoffice, PAR-13).',
     );
-    expect(component.canCreate()).toBe(false);
+    expect(component.isFormValid()).toBe(false);
 
     component.onSubmit();
     expect(serviceStub.callCount).toBe(0);
@@ -400,7 +400,7 @@ describe('ChallengeCreatePageComponent', () => {
     for (const retries of ['0', '1', '3']) {
       component.retries.set(retries);
       expect(component.retriesError()).toBe('');
-      expect(component.canCreate()).toBe(true);
+      expect(component.isFormValid()).toBe(true);
     }
   });
 
@@ -410,18 +410,18 @@ describe('ChallengeCreatePageComponent', () => {
     component.retries.set('50');
 
     expect(component.retriesError()).toBe('');
-    expect(component.canCreate()).toBe(true);
+    expect(component.isFormValid()).toBe(true);
   });
 
   it('applies the ceiling that arrives after the form was already filled', () => {
     parameters().value.set(null);
     fillRequired();
     component.retries.set('9');
-    expect(component.canCreate()).toBe(true);
+    expect(component.isFormValid()).toBe(true);
 
     parameters().value.set({ ...FAKE_AUTHORING_PARAMETERS, maxRetries: 4 });
 
-    expect(component.canCreate()).toBe(false);
+    expect(component.isFormValid()).toBe(false);
     expect(component.retriesError()).toContain('máximo de reintentos permitido es 4');
   });
 
@@ -589,7 +589,7 @@ describe('ChallengeCreatePageComponent', () => {
     component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, timeLimitMinutes: 99999 });
     fixture.detectChanges();
     await fixture.whenStable();
-    expect(component.canCreate()).toBe(false);
+    expect(component.isFormValid()).toBe(false);
 
     component.confirmResetToStandard();
     fixture.detectChanges();
@@ -597,7 +597,7 @@ describe('ChallengeCreatePageComponent', () => {
 
     expect(component.isAdvancedMode()).toBe(false);
     expect(component.settings()).toEqual(CHALLENGE_SETTINGS_DEFAULTS);
-    expect(component.canCreate()).toBe(true);
+    expect(component.isFormValid()).toBe(true);
   });
   it('submits valid payload and opens the authoring page', () => {
     component.title.set('Introducción a Algoritmos');
@@ -647,7 +647,7 @@ describe('ChallengeCreatePageComponent', () => {
 
       component.deadlineDate.set(FUTURE_DATE);
       fixture.detectChanges();
-      expect(component.canCreate()).toBe(true);
+      expect(component.isFormValid()).toBe(true);
       expect(createButton()?.disabled).toBe(false);
       expect(blockedNote()).toBeUndefined();
     });
