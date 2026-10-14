@@ -1,0 +1,292 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { CourseCatalogManageOffer } from '../../data-access/catalog-manage.models';
+import { togglePayload } from '../../data-access/catalog-manage-update';
+import { OfferFormComponent } from './offer-form.component';
+
+const OFFER: CourseCatalogManageOffer = {
+  id: 7,
+  courseId: 'c-1',
+  templateId: 'shield',
+  itemType: 'SHIELD',
+  customName: 'Shield',
+  customDescription: 'Protection',
+  coinPrice: 350,
+  unitsSold: 0,
+  active: true,
+  configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
+};
+
+describe('offer coin price boundaries', () => {
+  let fixture: ComponentFixture<OfferFormComponent>;
+  let component: OfferFormComponent;
+  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const text = (): string => host().textContent ?? '';
+
+  function load(price = 350): void {
+    fixture.componentRef.setInput('mode', 'edit');
+    fixture.componentRef.setInput('initialValue', { ...OFFER, coinPrice: price });
+    fixture.detectChanges();
+    component.activeStepId.set('pricing');
+    fixture.detectChanges();
+  }
+
+  function field(value?: string): HTMLInputElement {
+    if (value !== undefined) component.coinPrice.set(value);
+    fixture.detectChanges();
+    const input = Array.from(host().querySelectorAll('generic-input'))
+      .find(el => el.textContent?.includes('Precio en monedas'))
+      ?.querySelector('input');
+    if (!input) throw new Error('Missing price input');
+    if (input.type === 'text') input.setSelectionRange(input.value.length, input.value.length);
+    return input;
+  }
+
+  function input(value: string): void {
+    const element = field();
+    element.value = value;
+    element.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+  }
+
+  function insert(kind: 'keydown' | 'paste' | 'beforeinput', value: string): Event {
+    const element = field();
+    if (element.type === 'text') element.setSelectionRange(0, element.value.length);
+    const event =
+      kind === 'keydown'
+        ? new KeyboardEvent(kind, { key: value, bubbles: true, cancelable: true })
+        : kind === 'beforeinput'
+          ? new InputEvent(kind, {
+              data: value,
+              inputType: 'insertText',
+              bubbles: true,
+              cancelable: true,
+            })
+          : new Event(kind, { bubbles: true, cancelable: true });
+    if (kind === 'paste')
+      Object.defineProperty(event, 'clipboardData', { value: { getData: () => value } });
+    element.dispatchEvent(event);
+    fixture.detectChanges();
+    return event;
+  }
+
+  function submit(): unknown[] {
+    const requests: unknown[] = [];
+    const subscription = component.formSubmit.subscribe(request => requests.push(request));
+    component.activeStepId.set('mechanics');
+    component.onNext(new Event('submit'));
+    subscription.unsubscribe();
+    return requests;
+  }
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [OfferFormComponent],
+      providers: [provideSpanishI18n()],
+    }).compileComponents();
+    fixture = TestBed.createComponent(OfferFormComponent);
+    component = fixture.componentInstance;
+    load();
+  });
+
+  it('uses a text field with numeric keyboard and persistent format help', () => {
+    expect(field().type).toBe('text');
+    expect(field().getAttribute('inputmode')).toBe('numeric');
+    expect(text()).toContain('Entre 1 - 999.999 monedas. Ingresá el valor sin puntos ni comas');
+  });
+
+  it('saves and previews the exact endpoints and preserves leading zeros as positions', () => {
+    for (const value of ['1', '999999', '000001']) {
+      input(value);
+      expect(component.coinPrice()).toBe(value);
+      expect(component.coinPriceRawError()).toBe('');
+      expect(component.parsedCoinPrice()).toBe(Number(value));
+      expect(submit().length).toBe(1);
+      component.activeStepId.set('pricing');
+    }
+  });
+
+  for (const value of [
+    '1000000',
+    '-1',
+    '1.5',
+    '1e3',
+    '999.999',
+    '999,999',
+    ' 12',
+    '12 ',
+    '0000001',
+  ]) {
+    it(`rejects the whole paste, beforeinput and input fallback for ${JSON.stringify(value)}`, () => {
+      for (const kind of ['paste', 'beforeinput'] as const) {
+        expect(insert(kind, value).defaultPrevented).toBe(true);
+        expect(component.coinPrice()).toBe('350');
+        expect(text()).toContain('Se rechazó');
+      }
+      input(value);
+      expect(component.coinPrice()).toBe('350');
+      expect(field().value).toBe('350');
+      expect(text()).toContain('Se rechazó');
+    });
+
+    it(`independently blocks external assignment ${JSON.stringify(value)} and shows pending preview`, () => {
+      component.coinPrice.set(value);
+      fixture.detectChanges();
+      expect(component.coinPriceRawError()).not.toBe('');
+      expect(text()).toContain('Precio pendiente');
+      expect(component.parsedCoinPrice()).toBeNull();
+      expect(component.previewView()?.price).toBeNull();
+      expect(host().querySelector('app-offer-preview generic-offer-card')).toBeNull();
+      expect(host().querySelector('app-offer-preview generic-card')).not.toBeNull();
+      expect(submit()).toEqual([]);
+    });
+  }
+
+  it('rejects non-digit keys and seventh positions, respecting replacement and shortcuts', () => {
+    for (const key of ['-', '+', '.', ',', 'e', ' ', 'a'])
+      expect(insert('keydown', key).defaultPrevented).toBe(true);
+    const element = field('123456');
+    const seventh = new KeyboardEvent('keydown', { key: '7', bubbles: true, cancelable: true });
+    element.dispatchEvent(seventh);
+    expect(seventh.defaultPrevented).toBe(true);
+    expect(component.coinPrice()).toBe('123456');
+    expect(insert('keydown', '9').defaultPrevented).toBe(false);
+    for (const key of ['Backspace', 'Delete', 'ArrowLeft', 'Tab'])
+      expect(insert('keydown', key).defaultPrevented).toBe(false);
+    const shortcut = new KeyboardEvent('keydown', {
+      key: 'a',
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    element.dispatchEvent(shortcut);
+    expect(shortcut.defaultPrevented).toBe(false);
+    expect(insert('paste', '999999').defaultPrevented).toBe(false);
+    input('999999');
+    expect(component.coinPrice()).toBe('999999');
+  });
+
+  it('allows empty and zero during editing but blocks saving and never previews zero', () => {
+    for (const value of ['', '0', '000000']) {
+      input(value);
+      expect(component.coinPrice()).toBe(value);
+      expect(component.coinPriceRawError()).not.toBe('');
+      expect(component.parsedCoinPrice()).toBeNull();
+      expect(text()).toContain('Precio pendiente');
+      expect(submit()).toEqual([]);
+      component.activeStepId.set('pricing');
+    }
+  });
+
+  it('respects partial selection replacement and rejects a paste that would exceed six positions', () => {
+    const element = field('123456');
+    element.setSelectionRange(2, 4);
+    const event = new InputEvent('beforeinput', {
+      data: '99',
+      inputType: 'insertText',
+      bubbles: true,
+      cancelable: true,
+    });
+    element.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    input('129956');
+    expect(component.coinPrice()).toBe('129956');
+    const pasted = new Event('paste', { bubbles: true, cancelable: true });
+    Object.defineProperty(pasted, 'clipboardData', { value: { getData: () => '7' } });
+    field().dispatchEvent(pasted);
+    expect(pasted.defaultPrevented).toBe(true);
+    expect(component.coinPrice()).toBe('129956');
+  });
+
+  it('allows deleting a large legacy price progressively without accepting new out-of-range insertions', () => {
+    load(123456789);
+    const element = field();
+    element.value = '12345678';
+    element.dispatchEvent(
+      new InputEvent('input', { inputType: 'deleteContentBackward', bubbles: true }),
+    );
+    fixture.detectChanges();
+    expect(component.coinPrice()).toBe('12345678');
+    expect(component.coinPriceRawError()).not.toBe('');
+    expect(submit()).toEqual([]);
+    component.activeStepId.set('pricing');
+    input('123456');
+    expect(component.coinPriceRawError()).toBe('');
+    expect(component.buildUpdateRequest().coinPrice).toBe(123456);
+  });
+
+  it('shows maximum notice only at 999999 and keeps backend errors beside rejection feedback', () => {
+    input('123456');
+    expect(text()).not.toContain('Llegaste al máximo');
+    input('999999');
+    expect(text()).toContain('Llegaste al máximo de 999.999 monedas');
+    expect(submit().length).toBe(1);
+    component.activeStepId.set('pricing');
+    input('999998');
+    expect(text()).not.toContain('Llegaste al máximo');
+    fixture.componentRef.setInput('serverErrors', { coinPrice: 'Server price error' });
+    fixture.detectChanges();
+    insert('paste', '-1');
+    expect(text()).toContain('Server price error');
+    expect(text()).toContain('Se rechazó');
+  });
+
+  it('keeps a legacy price exact, omits it from edits and status changes, and restores exemption', () => {
+    load(1234567);
+    expect(field().value).toBe('1234567');
+    expect(component.coinPriceRawError()).toBe('');
+    expect(component.parsedCoinPrice()).toBe(1234567);
+    expect(component.previewView()?.price).toBe(1234567);
+    expect(host().querySelector('app-offer-preview generic-offer-card')).not.toBeNull();
+    expect(text()).not.toContain('Llegaste al máximo');
+    expect('coinPrice' in component.buildUpdateRequest()).toBe(false);
+    expect(submit().length).toBe(1);
+    expect('coinPrice' in togglePayload({ ...OFFER, coinPrice: 1234567 }, false)).toBe(false);
+    component.activeStepId.set('pricing');
+    input('');
+    expect(submit()).toEqual([]);
+    component.activeStepId.set('pricing');
+    input('999999');
+    expect(component.buildUpdateRequest().coinPrice).toBe(999999);
+    input('1234567');
+    expect(component.coinPrice()).toBe('1234567');
+    expect('coinPrice' in component.buildUpdateRequest()).toBe(false);
+  });
+
+  it('drops stale rejection feedback when an external or loaded price changes', () => {
+    insert('paste', '-1');
+    expect(text()).toContain('Se rechazó');
+    component.coinPrice.set('999999');
+    fixture.detectChanges();
+    expect(text()).toContain('Llegaste al máximo de 999.999 monedas');
+    expect(text()).not.toContain('Se rechazó');
+    load(1234567);
+    expect(text()).not.toContain('Llegaste al máximo');
+    expect(text()).not.toContain('Se rechazó');
+  });
+
+  it('does not exempt an out-of-range template default on create or alter it', () => {
+    fixture.componentRef.setInput('mode', 'create');
+    fixture.componentRef.setInput('initialValue', undefined);
+    fixture.componentRef.setInput('templates', [
+      {
+        templateId: 'shield',
+        itemType: 'SHIELD',
+        name: 'Shield',
+        defaultCoinPrice: 1000000,
+        parameters: [],
+        defaultConfiguration: { charges: 2, applicableChallenges: 'ALL' },
+      },
+    ]);
+    fixture.detectChanges();
+    component.onTemplateChange('shield');
+    component.activeStepId.set('pricing');
+    fixture.detectChanges();
+    expect(component.coinPrice()).toBe('1000000');
+    expect(component.coinPriceRawError()).not.toBe('');
+    expect(field().getAttribute('aria-invalid')).toBe('true');
+    expect(component.parsedCoinPrice()).toBeNull();
+    expect(submit()).toEqual([]);
+  });
+});
