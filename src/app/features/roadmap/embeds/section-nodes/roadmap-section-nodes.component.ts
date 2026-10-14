@@ -200,46 +200,46 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
               <span class="node-details">{{ detailsOf(row) }}</span>
             </span>
             <span class="node-actions">
-              <button
-                type="button"
-                class="icon-btn"
-                [attr.aria-label]="'courseBuilder.moveUp' | t"
-                [disabled]="!node || !un || first"
-                (click)="node && un && store.moveActivity(un.id, node.id, 'up')"
-              >
-                ↑
-              </button>
-              <button
-                type="button"
-                class="icon-btn"
-                [attr.aria-label]="'courseBuilder.moveDown' | t"
-                [disabled]="!node || !un || last || nextIsPending(row)"
-                (click)="node && un && store.moveActivity(un.id, node.id, 'down')"
-              >
-                ↓
-              </button>
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [disabled]="!un || !node"
-                [ariaLabel]="'roadmapNodes.editAria' | t: { name: titleOf(row) }"
-                (click)="edit(row)"
-              >
-                {{ 'courseBuilder.edit' | t }}
-              </generic-button>
-              <generic-button
-                variant="cyan"
-                size="sm"
-                [disabled]="!un || !node"
-                [ariaLabel]="'roadmapNodes.rulesAria' | t: { name: titleOf(row) }"
-                (click)="rules(row)"
-              >
-                {{ 'courseBuilder.rules' | t }}
-              </generic-button>
+              @if (node && un) {
+                <button
+                  type="button"
+                  class="icon-btn"
+                  [attr.aria-label]="'courseBuilder.moveUp' | t"
+                  [disabled]="first"
+                  (click)="store.moveActivity(un.id, node.id, 'up')"
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  class="icon-btn"
+                  [attr.aria-label]="'courseBuilder.moveDown' | t"
+                  [disabled]="last || nextIsPending(row)"
+                  (click)="store.moveActivity(un.id, node.id, 'down')"
+                >
+                  ↓
+                </button>
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [ariaLabel]="'roadmapNodes.editAria' | t: { name: titleOf(row) }"
+                  (click)="edit(row)"
+                >
+                  {{ 'courseBuilder.edit' | t }}
+                </generic-button>
+                <generic-button
+                  variant="cyan"
+                  size="sm"
+                  [ariaLabel]="'roadmapNodes.rulesAria' | t: { name: titleOf(row) }"
+                  (click)="rules(row)"
+                >
+                  {{ 'courseBuilder.rules' | t }}
+                </generic-button>
+              }
+              <!-- A material that is not a node yet only offers its ✕: no node actions to run. -->
               <generic-button
                 variant="magenta"
                 size="sm"
-                [disabled]="node ? !un : false"
                 [ariaLabel]="
                   (node ? 'roadmapNodes.removeAria' : 'roadmapNodes.removeResourceAria')
                     | t: { name: titleOf(row) }

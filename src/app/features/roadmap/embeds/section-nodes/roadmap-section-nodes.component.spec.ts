@@ -560,25 +560,18 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect(rowOf(fixture, LINK.title).querySelector('a')?.getAttribute('href')).toBe(LINK.url);
     });
 
-    it('offers every node action on a resource; move, edit and rules wait for its node', () => {
+    it('offers only the ✕ on a material that is not a node yet', () => {
       const { fixture } = mountWith([FILE]);
       const row = rowOf(fixture, FILE.title);
       const labels = Array.from(row.querySelectorAll('generic-button')).map(
         b => b.textContent?.trim() ?? '',
       );
 
-      expect(labels.some(l => l.includes('Editar'))).toBe(true);
-      expect(labels.some(l => l.includes('Reglas'))).toBe(true);
       expect(labels).toContain('✕');
-      expect(row.querySelector<HTMLButtonElement>('[aria-label="Subir nodo"]')?.disabled).toBe(
-        true,
-      );
-      expect(row.querySelector<HTMLButtonElement>('[aria-label="Bajar nodo"]')?.disabled).toBe(
-        true,
-      );
-      // Without a node, edit and rules would create one: both stay disabled, the ✕ removes the material.
-      expect(row.querySelector<HTMLButtonElement>('[aria-label^="Editar"]')?.disabled).toBe(true);
-      expect(row.querySelector<HTMLButtonElement>('[aria-label^="Reglas"]')?.disabled).toBe(true);
+      expect(labels.some(l => l.includes('Editar'))).toBe(false);
+      expect(labels.some(l => l.includes('Reglas'))).toBe(false);
+      expect(row.querySelector('[aria-label="Subir nodo"]')).toBeNull();
+      expect(row.querySelector('[aria-label="Bajar nodo"]')).toBeNull();
       expect(
         row.querySelector<HTMLButtonElement>('[aria-label^="Quitar el material"]')?.disabled,
       ).toBe(false);
