@@ -8,6 +8,9 @@
  * Existing debt lives in .harness/ui-kit-baseline.json (ratchet, same model as check-tokens):
  * a file keeps its current count but never exceeds it; new files start at zero.
  *
+ * A native <button> or <a> carrying the kit's `genericButton` directive (GenericButtonStyle) is the
+ * library's own pattern for links and host-controlled buttons, so it is not flagged.
+ *
  * Accepted exception: a reference to a UI-kit issue on the same or previous line, e.g.
  *   <!-- ui-kit#123: GenericXxx does not exist yet -->   or   // TODO(ui-kit#123): replace with GenericXxx
  *
@@ -24,15 +27,37 @@ const ROOT = process.cwd();
 const BASELINE_FILE = join(ROOT, '.harness', 'ui-kit-baseline.json');
 
 const SUGGESTIONS = {
-  button: 'GenericButton / GenericIconButton',
+  button: 'GenericButton / GenericIconButton, or <button genericButton> (GenericButtonStyle)',
   table: 'GenericTable',
   select: 'GenericSelect / GenericCombobox / GenericDropdown',
-  input: 'GenericInput / GenericCheckbox / GenericSwitch / GenericRadioGroup / GenericSearchField',
+  input:
+    'GenericInput / GenericCheckbox / GenericSwitch / GenericRadioGroup / GenericSearchField / GenericOtpInput',
   textarea: 'GenericTextarea',
   dialog: 'GenericModal / GenericDrawer',
   progress: 'GenericProgress / GenericXpBar',
 };
 const NATIVE_TAG = new RegExp(`<(${Object.keys(SUGGESTIONS).join('|')})(?=[\\s>/])`, 'g');
+const STYLED_BY_KIT = /(^|\s)genericButton(?=[\s=>/]|$)/;
+
+/** Text of the start tag that begins at `lines[index]`, column `column`; it may span lines. */
+function startTag(lines, index, column) {
+  let tag = '';
+  let quote = null;
+  for (let i = index; i < lines.length; i++) {
+    for (const char of i === index ? lines[i].slice(column) : lines[i]) {
+      tag += char;
+      if (quote) {
+        if (char === quote) quote = null;
+      } else if (char === '"' || char === "'") {
+        quote = char;
+      } else if (char === '>') {
+        return tag;
+      }
+    }
+    tag += '\n';
+  }
+  return tag;
+}
 
 const args = process.argv.slice(2);
 const update = args.includes('--update');
@@ -68,6 +93,7 @@ function scan(file) {
       const exempt = /ui-kit#\d+/.test(line) || /ui-kit#\d+/.test(lines[index - 1] ?? '');
       if (exempt) continue;
       const tag = match[1];
+      if (tag === 'button' && STYLED_BY_KIT.test(startTag(lines, index, match.index))) continue;
       counts[tag] = (counts[tag] ?? 0) + 1;
       details.push(`${toRel(file)}:${index + 1} <${tag}> -> use ${SUGGESTIONS[tag]}`);
     }
