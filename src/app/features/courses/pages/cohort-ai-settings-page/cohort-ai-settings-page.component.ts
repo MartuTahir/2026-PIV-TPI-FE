@@ -1,0 +1,46 @@
+import { DOCUMENT } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
+
+import { GenericSpinner } from '@2026-p4-fe/ui';
+
+import { TPipe } from '../../../../core/i18n';
+import { LlmScope } from '../../../admin/slices/09-llm-providers/data-access/llm-provider.models';
+import { LlmProvidersPanelComponent } from '../../../admin/slices/09-llm-providers/pages/llm-providers-panel/llm-providers-panel.component';
+import { LlmFunctionsPanelComponent } from '../../../admin/slices/10-llm-models/pages/llm-functions-panel/llm-functions-panel.component';
+import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+
+/**
+ * Curso → Configuración → IA del curso (teacher of the course or ADMIN): the course's own LLM
+ * keys and which model each AI function uses in it. Same panels as the Backoffice, with the
+ * course scope (ADR-027).
+ */
+@Component({
+  selector: 'app-cohort-ai-settings-page',
+  imports: [
+    GenericSpinner,
+    LlmFunctionsPanelComponent,
+    LlmProvidersPanelComponent,
+    RouterLink,
+    TPipe,
+  ],
+  templateUrl: './cohort-ai-settings-page.component.html',
+  styleUrl: './cohort-ai-settings-page.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class CohortAiSettingsPageComponent {
+  private readonly facade = inject(CohortContextFacade);
+  private readonly document = inject(DOCUMENT);
+
+  readonly scope = computed<LlmScope | null>(() => {
+    const id = this.facade.cohort()?.id;
+    return id ? { kind: 'course', courseId: id } : null;
+  });
+
+  /** Removing a key in use: the functions are on this same page. */
+  focusFunctions(): void {
+    document
+      .getElementById('functions-title-course')
+      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}

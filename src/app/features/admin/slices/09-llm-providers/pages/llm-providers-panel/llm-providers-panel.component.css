@@ -1,0 +1,105 @@
+:host {
+  display: block;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.intro {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.lede,
+.note {
+  max-width: 62ch;
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
+.note {
+  font-size: 0.85rem;
+}
+
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  align-items: center;
+  padding: 10px 14px;
+  font-size: 0.86rem;
+  background: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
+  border-radius: 10px;
+}
+
+.strip.down {
+  background: color-mix(in srgb, var(--tpi-danger) 12%, transparent);
+  border-color: transparent;
+}
+
+.muted {
+  color: var(--tpi-text-secondary);
+}
+
+.count {
+  font-variant-numeric: tabular-nums;
+}
+
+.dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 7px;
+  vertical-align: 1px;
+  border-radius: 50%;
+}
+
+.dot.ok {
+  background: var(--tpi-success);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tpi-success) 20%, transparent);
+}
+
+.dot.down {
+  background: var(--tpi-danger);
+}
+
+.toolbar {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.list {
+  display: grid;
+  gap: 14px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.list:not(.cards) {
+  gap: 8px;
+}
+
+.pagination {
+  display: flex;
+  justify-content: center;
+  padding-block: 1rem;
+}

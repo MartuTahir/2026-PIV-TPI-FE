@@ -1,0 +1,44 @@
+:host {
+  display: block;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.intro {
+  display: grid;
+  gap: 4px;
+}
+
+.title {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.lede {
+  max-width: 62ch;
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
+.scope {
+  padding: 10px 14px;
+  margin: 0;
+  font-size: 0.86rem;
+  background: color-mix(in srgb, var(--tpi-primary) 10%, transparent);
+  border-radius: 10px;
+}
+
+.scope b {
+  color: var(--tpi-primary);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr));
+  gap: 14px;
+  align-items: start;
+}

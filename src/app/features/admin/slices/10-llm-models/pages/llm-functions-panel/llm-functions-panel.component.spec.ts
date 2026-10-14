@@ -1,0 +1,294 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { of, throwError } from 'rxjs';
+import { vi } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { ToastService } from '../../../../../../core/services/toast.service';
+import {
+  ANTHROPIC_CARD,
+  GROQ_CARD,
+} from '../../../09-llm-providers/data-access/llm-provider.fixture';
+import {
+  GLOBAL_SCOPE,
+  LlmScope,
+  ProviderCard,
+} from '../../../09-llm-providers/data-access/llm-provider.models';
+import {
+  FakeResource,
+  fakeResource,
+} from '../../../09-llm-providers/data-access/fake-resource.testing';
+import { LlmProvidersService } from '../../../09-llm-providers/data-access/llm-providers.service';
+import { CourseAssignment, CourseDeployment } from '../../data-access/function-models.models';
+import { FunctionModelsService } from '../../data-access/function-models.service';
+import { LlmFunctionsPanelComponent } from './llm-functions-panel.component';
+
+const COURSE: LlmScope = { kind: 'course', courseId: 'c1' };
+
+describe('LlmFunctionsPanelComponent', () => {
+  let fixture: ComponentFixture<LlmFunctionsPanelComponent>;
+  let panel: LlmFunctionsPanelComponent;
+  let providers: Record<string, ReturnType<typeof vi.fn>>;
+  let models: Record<string, ReturnType<typeof vi.fn>>;
+  let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
+  let resources: Record<string, FakeResource<unknown>>;
+
+  function render(
+    scope: LlmScope = GLOBAL_SCOPE,
+    cards: readonly ProviderCard[] = [GROQ_CARD, ANTHROPIC_CARD],
+    course: { assignments?: CourseAssignment[]; deployments?: CourseDeployment[] } = {},
+  ): HTMLElement {
+    resources = {
+      cards: fakeResource<readonly ProviderCard[]>(cards),
+      tutor: fakeResource({
+        principalModelDeploymentId: 'd1',
+        backups: [{ modelDeploymentId: 'd3', priority: 1 }],
+      }),
+      moderator: fakeResource({ modelDeploymentId: 'd2' }),
+      embedding: fakeResource(undefined),
+      active: fakeResource({ id: 'd3', modelId: 'claude-haiku-5-5', credentialName: 'Anthropic' }),
+      candidate: fakeResource(null),
+      overrides: fakeResource([
+        { function: 'TUTOR', courseCohortId: 'c1', activationState: 'ACTIVE' },
+      ]),
+      assignments: fakeResource(course.assignments ?? []),
+      deployments: fakeResource(course.deployments ?? []),
+    };
+    providers = {
+      cardsResource: vi.fn(() => resources['cards']),
+      testExisting: vi.fn(() =>
+        of({
+          latencyMs: 50,
+          models: [{ modelId: 'llama-3.1-8b-instant', displayName: 'x', kind: 'chat' }],
+        }),
+      ),
+      registerModel: vi.fn(() => of({ id: 'd9', modelId: 'llama-3.1-8b-instant', kind: 'chat' })),
+    };
+    models = {
+      tutorResource: vi.fn(() => resources['tutor']),
+      singleResource: vi.fn((fn: string) =>
+        fn === 'MODERATOR' ? resources['moderator'] : resources['embedding'],
+      ),
+      activeEvaluatorResource: vi.fn(() => resources['active']),
+      evaluatorCandidateResource: vi.fn(() => resources['candidate']),
+      overridesResource: vi.fn(() => resources['overrides']),
+      courseAssignmentsResource: vi.fn(() => resources['assignments']),
+      courseDeploymentsResource: vi.fn(() => resources['deployments']),
+      saveTutor: vi.fn(() => of({})),
+      saveSingle: vi.fn(() => of({})),
+      proposeEvaluator: vi.fn(() => of({})),
+      dropEvaluatorCandidate: vi.fn(() => of(undefined)),
+      saveForCourse: vi.fn(() => of({})),
+      resetForCourse: vi.fn(() => of({})),
+    };
+    toast = { success: vi.fn(), error: vi.fn() };
+    TestBed.configureTestingModule({
+      imports: [LlmFunctionsPanelComponent],
+      providers: [
+        provideSpanishI18n(),
+        { provide: LlmProvidersService, useValue: providers },
+        { provide: FunctionModelsService, useValue: models },
+        { provide: ToastService, useValue: toast },
+      ],
+    });
+    fixture = TestBed.createComponent(LlmFunctionsPanelComponent);
+    panel = fixture.componentInstance;
+    fixture.componentRef.setInput('scope', scope);
+    fixture.detectChanges();
+    TestBed.tick();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('discoversTheModelsOfEachProviderOnce_andReadsWhatEachFunctionUses', () => {
+    const host = render();
+
+    expect(providers['testExisting']).toHaveBeenCalledTimes(2);
+    expect(
+      panel
+        .choices()
+        .some(choice => choice.modelId === 'llama-3.1-8b-instant' && !choice.deploymentId),
+    ).toBe(true);
+    expect(panel.saved('TUTOR')).toEqual({
+      principal: 'p1|llama-3.3-70b-versatile',
+      backups: ['p2|claude-haiku-5-5'],
+    });
+    expect(panel.saved('MODERATOR').principal).toBe('p1|meta-llama/llama-guard-4-12b');
+    expect(panel.saved('EMBEDDING').principal).toBeNull();
+    expect(panel.overridesOf('TUTOR')).toBe(1);
+    expect(panel.evaluatorState().activeLabel).toBe('claude-haiku-5-5 · Anthropic');
+    expect(host.querySelectorAll('app-llm-function-card').length).toBe(4);
+  });
+
+  it('savingADiscoveredModelRegistersItFirst', () => {
+    render();
+
+    panel.save('TUTOR', { principal: 'p1|llama-3.1-8b-instant', backups: ['p2|claude-haiku-5-5'] });
+
+    expect(providers['registerModel']).toHaveBeenCalledWith(
+      GLOBAL_SCOPE,
+      'p1',
+      'llama-3.1-8b-instant',
+      'chat',
+    );
+    const [principal, backups, key] = models['saveTutor'].mock.calls[0] as [
+      string,
+      string[],
+      string,
+    ];
+    expect([principal, backups]).toEqual(['d9', ['d3']]);
+    expect(key.length).toBeGreaterThan(0);
+    expect(resources['tutor'].reload).toHaveBeenCalled();
+    expect(toast.success).toHaveBeenCalledWith(
+      'Tutor actualizado',
+      'Se usa desde la próxima respuesta.',
+    );
+  });
+
+  it('theEvaluatorIsSavedAsCandidate', () => {
+    render();
+
+    panel.save('EVALUATOR', { principal: 'p2|claude-haiku-5-5', backups: [] });
+
+    expect(models['proposeEvaluator']).toHaveBeenCalledWith('d3');
+    expect(toast.success).toHaveBeenCalledWith(
+      'Candidato guardado',
+      'Calibralo para que empiece a evaluar.',
+    );
+  });
+
+  it('theProviderLimitIsExplained', () => {
+    render();
+    providers['registerModel'].mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 409, error: { error: 'model_limit' } })),
+    );
+
+    panel.save('MODERATOR', { principal: 'p1|llama-3.1-8b-instant', backups: [] });
+
+    expect(models['saveSingle']).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith(
+      'No se pudo completar la operación',
+      'Ese proveedor ya tiene 3 modelos registrados. Quitá uno que no se use o elegí otro proveedor.',
+    );
+    expect(panel.busy().MODERATOR).toBe(false);
+  });
+
+  it('testingAModelRunsItsProviderTest', () => {
+    render();
+
+    panel.test('p1|llama-3.3-70b-versatile');
+    expect(panel.tests()['p1|llama-3.3-70b-versatile']).toEqual({
+      status: 'error',
+      message: 'El proveedor ya no ofrece este modelo',
+    });
+
+    panel.test('p1|llama-3.1-8b-instant');
+    expect(panel.tests()['p1|llama-3.1-8b-instant']).toEqual({ status: 'ok', latencyMs: 50 });
+  });
+
+  it('dropsTheEvaluatorCandidate', () => {
+    render();
+    panel.dropCandidate('d9');
+    expect(models['dropEvaluatorCandidate']).toHaveBeenCalledWith('d9');
+    expect(resources['candidate'].reload).toHaveBeenCalled();
+  });
+
+  it('inACourse_mixesItsKeysWithThePlatformModelsAndSavesForTheCourse', () => {
+    const courseCard = {
+      ...ANTHROPIC_CARD,
+      id: 'c-key',
+      displayName: 'Anthropic del curso',
+      models: [{ id: 'cd1', modelId: 'claude-haiku-5-5', kind: 'chat' as const }],
+    };
+    render(COURSE, [courseCard], {
+      assignments: [
+        {
+          function: 'TUTOR',
+          source: 'COURSE',
+          principalModelDeploymentId: 'cd1',
+          backups: [{ modelDeploymentId: 'd1', priority: 1 }],
+          activationState: 'ACTIVE',
+        },
+        {
+          function: 'EVALUATOR',
+          source: 'GLOBAL',
+          principalModelDeploymentId: 'd1',
+          backups: [],
+          activationState: 'ACTIVE',
+        },
+      ],
+      deployments: [
+        { id: 'cd1', provider: 'anthropic', modelId: 'claude-haiku-5-5', state: 'ENABLED' },
+        {
+          id: 'd1',
+          provider: 'openai-compatible',
+          modelId: 'llama-3.3-70b-versatile',
+          state: 'ENABLED',
+        },
+      ],
+    });
+
+    expect(panel.saved('TUTOR')).toEqual({
+      principal: 'c-key|claude-haiku-5-5',
+      backups: ['platform|d1'],
+    });
+    expect(panel.saved('EVALUATOR')).toEqual({ principal: null, backups: [] });
+    expect(panel.courseState('TUTOR')).toEqual({
+      source: 'COURSE',
+      pending: false,
+      currentLabel: 'Anthropic del curso · claude-haiku-5-5',
+    });
+    expect(panel.overridesOf('TUTOR')).toBe(0);
+
+    panel.save('TUTOR', { principal: 'c-key|claude-haiku-5-5', backups: ['platform|d1'] });
+    expect(models['saveForCourse']).toHaveBeenCalledWith('c1', 'TUTOR', 'cd1', ['d1']);
+
+    panel.reset('TUTOR');
+    expect(models['resetForCourse']).toHaveBeenCalledWith('c1', 'TUTOR');
+    expect(toast.success).toHaveBeenCalledWith('Tutor vuelve a la configuración global');
+
+    panel.test('platform|d1');
+    expect(panel.tests()['platform|d1']).toEqual({
+      status: 'error',
+      message: 'Lo prueba la administración',
+    });
+  });
+
+  it('aCourseEvaluatorWaitsForItsCalibration', () => {
+    render(COURSE, [], {
+      assignments: [
+        {
+          function: 'EVALUATOR',
+          source: 'COURSE',
+          principalModelDeploymentId: 'd1',
+          backups: [],
+          activationState: 'PENDING_CALIBRATION',
+        },
+      ],
+      deployments: [
+        {
+          id: 'd1',
+          provider: 'openai-compatible',
+          modelId: 'llama-3.3-70b-versatile',
+          state: 'ENABLED',
+        },
+      ],
+    });
+
+    expect(panel.courseState('EVALUATOR')?.pending).toBe(true);
+    panel.save('EVALUATOR', { principal: 'platform|d1', backups: [] });
+    expect(toast.success).toHaveBeenCalledWith(
+      'Evaluador actualizado',
+      'Queda pendiente de la calibración del curso.',
+    );
+  });
+
+  it('aFailedLoadOffersRetry', () => {
+    const host = render();
+    resources['cards'].error.set(new Error('down'));
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('No se pudieron cargar los modelos');
+    panel.retry();
+    expect(resources['cards'].reload).toHaveBeenCalled();
+  });
+});

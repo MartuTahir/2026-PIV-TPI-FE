@@ -1,0 +1,467 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { concatMap, from, map, Observable, of, switchMap, toArray } from 'rxjs';
+
+import { GenericButton, GenericEmptyState, GenericSkeleton } from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { ToastService } from '../../../../../../core/services/toast.service';
+import {
+  DiscoveredModel,
+  LlmScope,
+  ProviderProblem,
+  toProviderProblem,
+} from '../../../09-llm-providers/data-access/llm-provider.models';
+import { LlmProvidersService } from '../../../09-llm-providers/data-access/llm-providers.service';
+import { ProviderTestState } from '../../../09-llm-providers/ui/llm-provider-card/llm-provider-card.component';
+import {
+  choicesOf,
+  courseChoicesOf,
+  CourseAssignment,
+  EMPTY_DRAFT,
+  FunctionDraft,
+  FUNCTIONS,
+  FunctionSpec,
+  LlmFunction,
+  MAX_MODELS_PER_PROVIDER,
+  ModelChoice,
+} from '../../data-access/function-models.models';
+import { FunctionModelsService } from '../../data-access/function-models.service';
+import {
+  CourseFunctionState,
+  EvaluatorState,
+  LlmFunctionCardComponent,
+} from '../../ui/llm-function-card/llm-function-card.component';
+
+/**
+ * Which model each AI function uses, for the platform (ADMIN) or a course (its teacher or an
+ * ADMIN), as the approved mockup shows it. The selectors offer the registered and the discovered
+ * models of every provider; picking one that is not registered registers it on save (ADR-027).
+ */
+@Component({
+  selector: 'app-llm-functions-panel',
+  imports: [GenericButton, GenericEmptyState, GenericSkeleton, LlmFunctionCardComponent, TPipe],
+  templateUrl: './llm-functions-panel.component.html',
+  styleUrl: './llm-functions-panel.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class LlmFunctionsPanelComponent {
+  private readonly providers = inject(LlmProvidersService);
+  private readonly models = inject(FunctionModelsService);
+  private readonly toast = inject(ToastService);
+  private readonly i18n = inject(I18nPort);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly scope = input.required<LlmScope>();
+  /** "Ir a Calibración" from the platform evaluator candidate. */
+  readonly goToCalibration = output<void>();
+
+  readonly functions: readonly FunctionSpec[] = FUNCTIONS;
+
+  private readonly courseId = computed(() => {
+    const scope = this.scope();
+    return scope.kind === 'course' ? scope.courseId : undefined;
+  });
+  readonly isCourse = computed(() => this.scope().kind === 'course');
+  private readonly isGlobal = (): boolean => this.scope().kind === 'global';
+  readonly cards = this.providers.cardsResource(() => this.scope());
+
+  // Platform
+  readonly tutor = this.models.tutorResource(this.isGlobal);
+  readonly moderator = this.models.singleResource('MODERATOR', this.isGlobal);
+  readonly embedding = this.models.singleResource('EMBEDDING', this.isGlobal);
+  readonly activeEvaluator = this.models.activeEvaluatorResource(this.isGlobal);
+  readonly evaluatorCandidate = this.models.evaluatorCandidateResource(this.isGlobal);
+  readonly overrides = this.models.overridesResource(this.isGlobal);
+
+  // Course
+  readonly courseAssignments = this.models.courseAssignmentsResource(() => this.courseId());
+  readonly courseDeployments = this.models.courseDeploymentsResource(() => this.courseId());
+
+  /** Models each provider offers, from one connection test per provider. */
+  readonly discovered = signal<Readonly<Record<string, readonly DiscoveredModel[]>>>({});
+  readonly tests = signal<Readonly<Record<string, ProviderTestState>>>({});
+  readonly busy = signal<Partial<Record<LlmFunction, boolean>>>({});
+  private readonly asked = new Set<string>();
+
+  readonly choices = computed<ModelChoice[]>(() =>
+    this.isCourse()
+      ? courseChoicesOf(this.cards.value(), this.discovered(), this.courseDeployments.value())
+      : choicesOf(this.cards.value(), this.discovered(), 'platform'),
+  );
+
+  readonly fullProviders = computed(() =>
+    this.cards
+      .value()
+      .filter(card => card.models.length >= MAX_MODELS_PER_PROVIDER)
+      .map(card => card.id),
+  );
+
+  readonly loading = computed(() =>
+    this.isCourse()
+      ? this.courseAssignments.isLoading() && this.courseAssignments.value().length === 0
+      : this.cards.isLoading() && this.cards.value().length === 0,
+  );
+
+  readonly failed = computed(() =>
+    this.isCourse() ? !!this.courseAssignments.error() : !!this.cards.error(),
+  );
+
+  readonly evaluatorState = computed<EvaluatorState>(() => {
+    const active = this.activeEvaluator.value();
+    const candidate = this.evaluatorCandidate.value();
+    const isCandidate = !!candidate && candidate.id !== active?.id;
+    return {
+      activeLabel: active ? `${active.modelId} · ${active.credentialName}` : null,
+      candidateId: isCandidate ? candidate.id : null,
+      candidateLabel: isCandidate ? `${candidate.modelId} · ${candidate.credentialName}` : null,
+    };
+  });
+
+  constructor() {
+    effect(() => {
+      const scope = this.scope();
+      for (const card of this.cards.value()) {
+        untracked(() => this.discover(scope, card.id));
+      }
+    });
+  }
+
+  /**
+   * @param fn a function
+   * @returns what is saved today, as selector values
+   */
+  saved(fn: LlmFunction): FunctionDraft {
+    if (this.isCourse()) {
+      const assignment = this.assignmentOf(fn);
+      if (assignment?.source !== 'COURSE') {
+        return EMPTY_DRAFT;
+      }
+      return {
+        principal: this.refOf(assignment.principalModelDeploymentId),
+        backups: assignment.backups.map(backup => this.refOf(backup.modelDeploymentId)),
+      };
+    }
+    switch (fn) {
+      case 'TUTOR': {
+        const chain = this.tutor.value();
+        return chain
+          ? {
+              principal: this.refOf(chain.principalModelDeploymentId),
+              backups: chain.backups.map(backup => this.refOf(backup.modelDeploymentId)),
+            }
+          : EMPTY_DRAFT;
+      }
+      case 'MODERATOR':
+        return {
+          principal: this.refOf(this.moderator.value()?.modelDeploymentId ?? null),
+          backups: [],
+        };
+      case 'EMBEDDING':
+        return {
+          principal: this.refOf(this.embedding.value()?.modelDeploymentId ?? null),
+          backups: [],
+        };
+      default:
+        return EMPTY_DRAFT;
+    }
+  }
+
+  /**
+   * @param fn a function
+   * @returns the course variant state, or null on the platform
+   */
+  courseState(fn: LlmFunction): CourseFunctionState | null {
+    if (!this.isCourse()) {
+      return null;
+    }
+    const assignment = this.assignmentOf(fn);
+    const choice = this.choices().find(
+      item => item.deploymentId === assignment?.principalModelDeploymentId,
+    );
+    return {
+      source: assignment?.source ?? 'GLOBAL',
+      pending: assignment?.activationState === 'PENDING_CALIBRATION',
+      currentLabel: choice ? `${choice.providerName} · ${choice.modelId}` : '',
+    };
+  }
+
+  /**
+   * @param fn a function
+   * @returns how many courses override it
+   */
+  overridesOf(fn: LlmFunction): number {
+    return this.isCourse() ? 0 : this.overrides.value().filter(item => item.function === fn).length;
+  }
+
+  /**
+   * "Probar": runs the connection test of the model's provider.
+   *
+   * @param ref selector value
+   */
+  test(ref: string): void {
+    const choice = this.choices().find(item => item.ref === ref);
+    if (!choice) {
+      return;
+    }
+    if (choice.credentialId.startsWith('platform:')) {
+      this.tests.update(current => ({
+        ...current,
+        [ref]: { status: 'error', message: this.i18n.t('admin.llm.functions.platformTest') },
+      }));
+      return;
+    }
+    this.tests.update(current => ({ ...current, [ref]: { status: 'running' } }));
+    this.providers
+      .testExisting(this.scope(), choice.credentialId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: result => {
+          const offered = result.models.some(model => model.modelId === choice.modelId);
+          this.tests.update(current => ({
+            ...current,
+            [ref]: offered
+              ? { status: 'ok', latencyMs: result.latencyMs }
+              : { status: 'error', message: this.i18n.t('admin.llm.functions.notOffered') },
+          }));
+        },
+        error: () =>
+          this.tests.update(current => ({
+            ...current,
+            [ref]: {
+              status: 'error',
+              message: this.i18n.t('admin.llm.providers.errors.unreachableShort'),
+            },
+          })),
+      });
+  }
+
+  /**
+   * Registers the models that are only discovered, then saves the function.
+   *
+   * @param fn the function
+   * @param draft what the card is saving
+   */
+  save(fn: LlmFunction, draft: FunctionDraft): void {
+    const refs = [draft.principal, ...draft.backups].filter((ref): ref is string => !!ref);
+    this.setBusy(fn, true);
+    this.registered(refs)
+      .pipe(
+        switchMap(([principal, ...backups]) => this.persist(fn, principal, backups)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: () => {
+          this.setBusy(fn, false);
+          this.toast.success(this.savedTitle(fn), this.savedBody(fn));
+          this.reload(fn);
+        },
+        error: (failure: unknown) => {
+          this.setBusy(fn, false);
+          this.toastProblem(toProviderProblem(failure));
+          this.cards.reload();
+        },
+      });
+  }
+
+  /** @param fn function to give back to the platform configuration */
+  reset(fn: LlmFunction): void {
+    const courseId = this.courseId();
+    if (!courseId) {
+      return;
+    }
+    this.setBusy(fn, true);
+    this.models
+      .resetForCourse(courseId, fn)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.setBusy(fn, false);
+          this.toast.success(
+            this.i18n.t('admin.llm.functions.toast.reset', { name: this.nameOf(fn) }),
+          );
+          this.courseAssignments.reload();
+        },
+        error: (failure: unknown) => {
+          this.setBusy(fn, false);
+          this.toastProblem(toProviderProblem(failure));
+        },
+      });
+  }
+
+  /** @param candidateId evaluator candidate to drop */
+  dropCandidate(candidateId: string): void {
+    this.setBusy('EVALUATOR', true);
+    this.models
+      .dropEvaluatorCandidate(candidateId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.setBusy('EVALUATOR', false);
+          this.toast.success(this.i18n.t('admin.llm.functions.toast.candidateDropped'));
+          this.evaluatorCandidate.reload();
+        },
+        error: (failure: unknown) => {
+          this.setBusy('EVALUATOR', false);
+          this.toastProblem(toProviderProblem(failure));
+        },
+      });
+  }
+
+  /** Retry after the screen failed to load. */
+  retry(): void {
+    this.cards.reload();
+    if (this.isCourse()) {
+      this.courseAssignments.reload();
+      this.courseDeployments.reload();
+    }
+  }
+
+  private discover(scope: LlmScope, credentialId: string): void {
+    const key = `${scope.kind === 'course' ? scope.courseId : 'global'}:${credentialId}`;
+    if (this.asked.has(key)) {
+      return;
+    }
+    this.asked.add(key);
+    this.providers
+      .testExisting(scope, credentialId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: result =>
+          this.discovered.update(current => ({ ...current, [credentialId]: result.models })),
+        // A provider that does not answer only offers its registered models.
+        error: () => undefined,
+      });
+  }
+
+  private assignmentOf(fn: LlmFunction): CourseAssignment | undefined {
+    return this.courseAssignments.value().find(item => item.function === fn);
+  }
+
+  private refOf(deploymentId: string | null): string | null {
+    if (!deploymentId) {
+      return null;
+    }
+    return this.choices().find(choice => choice.deploymentId === deploymentId)?.ref ?? null;
+  }
+
+  /** Deployment ids of the picked models, registering the ones that are only discovered. */
+  private registered(refs: readonly string[]): Observable<string[]> {
+    return from(refs).pipe(
+      concatMap(ref => {
+        const choice = this.choices().find(item => item.ref === ref);
+        if (!choice) {
+          throw new Error(`Unknown model ${ref}`);
+        }
+        if (choice.deploymentId) {
+          return of(choice.deploymentId);
+        }
+        return this.providers
+          .registerModel(
+            this.scope(),
+            choice.credentialId,
+            choice.modelId,
+            choice.kind ?? undefined,
+          )
+          .pipe(map(model => model.id));
+      }),
+      toArray(),
+    );
+  }
+
+  private persist(
+    fn: LlmFunction,
+    principal: string,
+    backups: readonly string[],
+  ): Observable<unknown> {
+    const courseId = this.courseId();
+    if (courseId) {
+      return this.models.saveForCourse(courseId, fn, principal, backups);
+    }
+    const key = crypto.randomUUID();
+    switch (fn) {
+      case 'TUTOR':
+        return this.models.saveTutor(principal, backups, key);
+      case 'EVALUATOR':
+        return this.models.proposeEvaluator(principal);
+      default:
+        return this.models.saveSingle(fn, principal, key);
+    }
+  }
+
+  private reload(fn: LlmFunction): void {
+    this.cards.reload();
+    if (this.isCourse()) {
+      this.courseAssignments.reload();
+      this.courseDeployments.reload();
+      return;
+    }
+    switch (fn) {
+      case 'TUTOR':
+        this.tutor.reload();
+        return;
+      case 'MODERATOR':
+        this.moderator.reload();
+        return;
+      case 'EMBEDDING':
+        this.embedding.reload();
+        return;
+      default:
+        this.evaluatorCandidate.reload();
+    }
+  }
+
+  private setBusy(fn: LlmFunction, value: boolean): void {
+    this.busy.update(current => ({ ...current, [fn]: value }));
+  }
+
+  private nameOf(fn: LlmFunction): string {
+    return this.i18n.t(`admin.llm.functions.${fn}.name`);
+  }
+
+  private savedTitle(fn: LlmFunction): string {
+    if (fn === 'EVALUATOR' && !this.isCourse()) {
+      return this.i18n.t('admin.llm.functions.toast.candidateSaved');
+    }
+    return fn === 'EMBEDDING'
+      ? this.i18n.t('admin.llm.functions.toast.embeddingSaved')
+      : this.i18n.t('admin.llm.functions.toast.saved', { name: this.nameOf(fn) });
+  }
+
+  private savedBody(fn: LlmFunction): string {
+    if (fn === 'EVALUATOR') {
+      return this.i18n.t(
+        this.isCourse()
+          ? 'admin.llm.functions.toast.coursePendingBody'
+          : 'admin.llm.functions.toast.candidateBody',
+      );
+    }
+    return this.i18n.t('admin.llm.functions.toast.savedBody');
+  }
+
+  private toastProblem(problem: ProviderProblem): void {
+    const detail =
+      problem.error === 'model_limit'
+        ? this.i18n.t('admin.llm.functions.limitBody')
+        : problem.status === 429
+          ? this.i18n.t('admin.llm.common.rateLimited')
+          : (problem.detail ??
+            this.i18n.t(
+              problem.status === 0 || problem.status >= 500
+                ? 'admin.llm.common.unavailable'
+                : 'admin.llm.common.unexpected',
+            ));
+    this.toast.error(this.i18n.t('admin.llm.common.failedTitle'), detail);
+  }
+}

@@ -3751,6 +3751,237 @@
           "futureDate": "You cannot choose a future date."
         }
       }
+    },
+    "llm": {
+      "common": {
+        "back": "Back",
+        "cancel": "Cancel",
+        "close": "Close",
+        "failedTitle": "The operation could not be completed",
+        "pagination": {
+          "nav": "Pagination",
+          "next": "Next",
+          "of": "of",
+          "page": "Page",
+          "pageSize": "Per page",
+          "previous": "Previous",
+          "showing": "Showing"
+        },
+        "rateLimited": "Too many requests in a row. Wait a moment and try again.",
+        "retry": "Retry",
+        "retryHint": "Check your connection and try again.",
+        "testing": "Testing…",
+        "testOk": "OK · {{ ms }} ms",
+        "unavailable": "The AI service is not available right now. Try again in a few minutes.",
+        "unexpected": "Something went wrong. Try again."
+      },
+      "providers": {
+        "title": "LLM providers",
+        "lede": "Connections to model providers. Each one has its API key; which model each function uses is chosen in LLM models.",
+        "courseTitle": "Course keys",
+        "courseLede": "API keys of this course. With its own key, the provider bills the course's account.",
+        "courseBudget": "Usage with these keys also counts against the course's AI budget.",
+        "globalNote": "Platform-wide settings. Each course can use its own keys from its settings.",
+        "add": "Add provider",
+        "insideService": "inside llm-service",
+        "noun": "providers",
+        "loadError": "The providers could not be loaded",
+        "emptyTitle": "No providers yet",
+        "empty": "Add a provider with its key so the AI functions have models to choose from.",
+        "emptyCourseTitle": "This course uses the platform keys",
+        "emptyCourse": "Add a key of your own if you want the provider to bill the course's account.",
+        "vault": {
+          "up": "Vault connected",
+          "upBody": "Keys are stored in the vault.",
+          "down": "The vault is not responding",
+          "downBody": "You can see the providers, but you cannot add or rotate keys until it is back.",
+          "downShort": "The vault is not responding",
+          "counts": "Providers: {{ providers }} · Keys: {{ keys }}"
+        },
+        "view": {
+          "label": "Providers view",
+          "cards": "Cards",
+          "list": "List"
+        },
+        "protocols": {
+          "openai-compatible": "Groq, OpenAI, OpenRouter, DeepSeek, Mistral, Ollama… Asks for the base URL and the key.",
+          "anthropic": "Claude models. Fixed URL: api.anthropic.com",
+          "gemini": "Google AI Studio. Fixed URL: generativelanguage.googleapis.com",
+          "onnx-local": "Runs inside llm-service, no key. Installed by default."
+        },
+        "card": {
+          "actions": "Actions",
+          "active": "Active",
+          "createdAt": "Loaded on {{ date }}",
+          "rotatedAt": "Rotated on {{ date }}",
+          "noKey": "No key needed",
+          "edit": "Edit",
+          "rotate": "Rotate key",
+          "test": "Test connection",
+          "remove": "Remove provider",
+          "usedBy": "Used by",
+          "inCourse": "(in a course)",
+          "unused": "No function. Available models: {{ count }}."
+        },
+        "drawer": {
+          "addTitle": "Add provider",
+          "addOpenAiTitle": "Add an OpenAI-compatible provider",
+          "addNamedTitle": "Add {{ name }}",
+          "editTitle": "Edit {{ name }}",
+          "rotateTitle": "Rotate the key of {{ name }}",
+          "step1": "Step 1 of 2 · protocol",
+          "step2": "Step 2 of 2 · connection",
+          "whichProtocol": "Which protocol does it use?",
+          "notListedTitle": "Is your provider missing?",
+          "notListedBody": "If it speaks the OpenAI protocol, pick “OpenAI compatible”. Any other protocol needs its adapter programmed in llm-service.",
+          "continue": "Continue",
+          "whichPreset": "Which one do you connect to?",
+          "presetHint": "It fills the name and the URL. You can change them.",
+          "customPreset": "Other",
+          "protocol": "Protocol",
+          "protocolFixed": "{{ name }} · cannot be changed",
+          "name": "Name",
+          "nameHint": "This is how it shows in the model lists.",
+          "url": "URL",
+          "baseUrlHint": "It must be HTTPS.",
+          "baseUrlEditHint": "If you change it, the assigned models must exist at the new destination.",
+          "keySection": "Key",
+          "keyHint": "Write-only. After saving, only the mask is shown.",
+          "newKey": "New key",
+          "show": "Show",
+          "hide": "Hide",
+          "required": "Fill in this field.",
+          "httpsOnly": "It must be an HTTPS URL.",
+          "testOk": "Connection OK · {{ ms }} ms",
+          "vaultNoteTitle": "The key is stored in the vault",
+          "vaultNoteBody": "The database only keeps the reference and the mask. If the provider rejects it, nothing is stored.",
+          "keyNotHereTitle": "The key is not edited here",
+          "keyNotHereBody": "Use “Rotate key” to change it.",
+          "currentKey": "Current key",
+          "keeps": "What stays",
+          "keepsFunctions": "The functions that use it: {{ functions }}",
+          "keepsCalibration": "The evaluator calibration",
+          "keepsProvider": "The provider and its id",
+          "rotateNoteTitle": "Replaces the key in the vault",
+          "rotateNoteBody": "It is tested against the provider first: if rejected, the current key stays active. Functions use the new key on their next call (at most 5 minutes, because of the cache).",
+          "adding": "Testing and saving…",
+          "saveEdit": "Save changes",
+          "saving": "Saving…",
+          "saveRotate": "Test and rotate",
+          "rotating": "Testing and rotating…"
+        },
+        "remove": {
+          "title": "Remove {{ name }}",
+          "body": "No function uses it. Its key is deleted from the vault and the provider no longer shows in the model lists.",
+          "inUseTitle": "Still used by: {{ usages }}",
+          "inUseBody": "Pick another model for those functions in LLM models, then remove it again.",
+          "goToModels": "Go to LLM models",
+          "removing": "Removing…"
+        },
+        "errors": {
+          "duplicatedName": "There is already a provider with that name.",
+          "duplicatedUrl": "There is already a provider with that URL.",
+          "rejectedTitle": "The key is not valid (422)",
+          "rejectedBody": "{{ detail }} Nothing was stored in the vault or the database.",
+          "rejectedShort": "Rejected by the provider",
+          "unreachableShort": "Not responding",
+          "rotateRejectedTitle": "The provider rejected the new key",
+          "rotateRejectedBody": "The current key stays active. Check the key and try again.",
+          "vaultDownTitle": "The vault is not responding (503)",
+          "vaultDownBody": "Nothing was stored. Try again in a few minutes.",
+          "vaultDownRotate": "The current key stays active. Try again in a few minutes."
+        },
+        "toast": {
+          "added": "{{ name }} added",
+          "addedBody": "Models found: {{ count }}. Assign them in LLM models.",
+          "edited": "Changes saved",
+          "editedBody": "{{ name }} updated.",
+          "rotated": "{{ name }} key rotated",
+          "rotatedBody": "The functions keep the same models.",
+          "removed": "{{ name }} removed",
+          "removedBody": "Its key was deleted from the vault."
+        }
+      },
+      "functions": {
+        "title": "Models by function",
+        "lede": "Choose which model each AI function uses. The models come from the providers you added.",
+        "courseTitle": "Course models",
+        "courseLede": "Each function uses the platform settings unless you customize it for this course.",
+        "globalScope": "Applies to every course.",
+        "globalScopeBody": "Changes apply from the next answer, with no restart.",
+        "courseScope": "Applies to this course only.",
+        "courseScopeBody": "You can pick any enabled platform model or a model from the course keys.",
+        "loadError": "The models could not be loaded",
+        "TUTOR": {
+          "name": "Tutor",
+          "description": "Answers the students in the course chat."
+        },
+        "MODERATOR": {
+          "name": "Moderator",
+          "description": "Checks messages before they reach the tutor."
+        },
+        "EVALUATOR": {
+          "name": "Evaluator",
+          "description": "Grades attempts against the rubric. A new model must pass calibration before it becomes active."
+        },
+        "EMBEDDING": {
+          "name": "Embeddings",
+          "description": "Vectorizes the course documents so the tutor can find them (RAG)."
+        },
+        "active": "Active",
+        "unsaved": "Unsaved",
+        "candidatePending": "Candidate pending",
+        "pendingCalibration": "Pending course calibration",
+        "pendingCalibrationBody": "Until then, the previous evaluator keeps being used.",
+        "overrides": "Courses that customize it: {{ count }}",
+        "principal": "Principal",
+        "backup": "Backup {{ n }}",
+        "model": "Model",
+        "changeTo": "Change to",
+        "pickModel": "Pick a model…",
+        "limitReached": "(provider limit of 3)",
+        "limitBody": "That provider already has 3 registered models. Remove one that is not used or pick another provider.",
+        "test": "Test",
+        "removeBackup": "Remove backup {{ n }}",
+        "addBackup": "Add backup",
+        "maxBackups": "(2 at most)",
+        "fallbackHint": "If the principal fails or does not answer in time, the next one is used.",
+        "courseFallbackHint": "If the course key fails, the platform key is not used unless you pick it as a backup.",
+        "cannotSave": "Cannot save",
+        "sameProvider": "The principal and the backups must come from different providers.",
+        "reindexTitle": "Reindexing needed",
+        "reindexBody": "Vectors from one model do not work with another. Saving reindexes the RAG documents; meanwhile the tutor answers without them.",
+        "inUse": "In use:",
+        "none": "none",
+        "candidate": "Candidate:",
+        "candidateBody": "The model in use keeps grading until the candidate passes calibration.",
+        "goToCalibration": "Go to Calibration",
+        "dropCandidate": "Drop candidate",
+        "usesGlobal": "Uses the platform settings ·",
+        "customized": "Customized ·",
+        "personalize": "Customize for this course",
+        "reset": "Back to the platform settings",
+        "originPlatform": "Platform",
+        "originCourse": "This course",
+        "platformTest": "Tested by the administration",
+        "notOffered": "The provider no longer offers this model",
+        "notApplied": "Changes do not apply until you save.",
+        "discard": "Discard",
+        "save": "Save",
+        "saveCandidate": "Save as candidate",
+        "saveReindex": "Save and reindex",
+        "saving": "Saving…",
+        "toast": {
+          "saved": "{{ name }} updated",
+          "savedBody": "It is used from the next answer.",
+          "embeddingSaved": "Embeddings model changed",
+          "candidateSaved": "Candidate saved",
+          "candidateBody": "Calibrate it so it starts grading.",
+          "coursePendingBody": "It is pending the course calibration.",
+          "candidateDropped": "Candidate dropped",
+          "reset": "{{ name }} is back to the platform settings"
+        }
+      }
     }
   },
   "onboarding": {
@@ -4841,6 +5072,10 @@
       "groups": {
         "title": "Groups",
         "description": "Create groups and manage their students."
+      },
+      "aiSettings": {
+        "title": "Course AI",
+        "description": "AI keys and models of the course"
       }
     },
     "archiveErrors": {
@@ -4939,7 +5174,8 @@
         "forbidden": "You don't have permission to remove this course.",
         "conflict": "The course can't be removed in its current status.",
         "generic": "Couldn't remove the course. Try again in a few minutes."
-      }
+      },
+      "aiKeysLink": "Course AI keys and models"
     },
     "settingsForm": {
       "identification": "Identification",
@@ -5861,6 +6097,12 @@
       "coinOther": "coins",
       "chat": "Chat",
       "chatAria": "Course chat: {{ name }}"
+    },
+    "aiSettings": {
+      "title": "Course AI",
+      "intro": "API keys of this course and which model each AI function uses in it.",
+      "back": "Back to settings",
+      "loading": "Loading the course…"
     }
   },
   "attemptLaunch": {

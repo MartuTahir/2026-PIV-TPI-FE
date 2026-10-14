@@ -1,0 +1,138 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ApplicationRef } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+
+import { HttpGenericService } from '../../../../../core/http/http-generic.service';
+import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
+import { FunctionModelsService } from './function-models.service';
+
+describe('FunctionModelsService', () => {
+  let service: FunctionModelsService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+        HttpGenericService,
+        FunctionModelsService,
+      ],
+    });
+    service = TestBed.inject(FunctionModelsService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('platformResources_readTheAssignmentsTheEvaluatorAndTheOverrides', async () => {
+    const tutor = TestBed.runInInjectionContext(() => service.tutorResource(() => true));
+    const moderator = TestBed.runInInjectionContext(() =>
+      service.singleResource('MODERATOR', () => true),
+    );
+    const active = TestBed.runInInjectionContext(() => service.activeEvaluatorResource(() => true));
+    const candidate = TestBed.runInInjectionContext(() =>
+      service.evaluatorCandidateResource(() => true),
+    );
+    const overrides = TestBed.runInInjectionContext(() => service.overridesResource(() => true));
+    TestBed.tick();
+
+    http.expectOne('/api/llm/model-assignments/tutor/candidates').flush({
+      function: 'TUTOR',
+      enabled: true,
+      principal_model_deployment_id: 'd1',
+      backups: [{ model_deployment_id: 'd3', priority: 1 }],
+    });
+    http.expectOne('/api/llm/model-assignments/moderator').flush({ model_deployment_id: 'd2' });
+    http
+      .expectOne('/api/llm/admin/evaluator-models/active')
+      .flush({ id: 'd3', model_id: 'claude', credential_name: 'Anthropic' });
+    http.expectOne('/api/llm/admin/evaluator-models/calibration-target').flush(null);
+    http.expectOne('/api/llm/admin/course-model-overrides').flush({
+      items: [{ function: 'TUTOR', course_cohort_id: 'c1', activation_state: 'ACTIVE' }],
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(tutor.value()?.backups[0].modelDeploymentId).toBe('d3');
+    expect(moderator.value()?.modelDeploymentId).toBe('d2');
+    expect(active.value()?.credentialName).toBe('Anthropic');
+    expect(candidate.value()).toBeNull();
+    expect(overrides.value()[0].courseCohortId).toBe('c1');
+  });
+
+  it('platformResources_doNothingInACourse', () => {
+    TestBed.runInInjectionContext(() => service.tutorResource(() => false));
+    TestBed.runInInjectionContext(() => service.overridesResource(() => false));
+    TestBed.tick();
+
+    http.expectNone(() => true);
+  });
+
+  it('saves_sendTheIdempotencyKeyAndSnakeCaseBodies', () => {
+    service.saveTutor('d1', ['d3'], 'k-1').subscribe();
+    const tutor = http.expectOne('/api/llm/model-assignments/tutor/candidates');
+    expect(tutor.request.method).toBe('PUT');
+    expect(tutor.request.headers.get('Idempotency-Key')).toBe('k-1');
+    expect(tutor.request.body).toEqual({
+      principal_model_deployment_id: 'd1',
+      backups: [{ model_deployment_id: 'd3', priority: 1 }],
+    });
+    tutor.flush({});
+
+    service.saveSingle('EMBEDDING', 'd4', 'k-2').subscribe();
+    const single = http.expectOne('/api/llm/model-assignments/embedding');
+    expect(single.request.body).toEqual({ model_deployment_id: 'd4' });
+    expect(single.request.headers.get('Idempotency-Key')).toBe('k-2');
+    single.flush({});
+  });
+
+  it('evaluatorCandidate_isProposedAndDropped', () => {
+    service.proposeEvaluator('d9').subscribe();
+    expect(
+      http.expectOne('/api/llm/admin/evaluator-models/d9/select-for-calibration').request.method,
+    ).toBe('POST');
+
+    service.dropEvaluatorCandidate('d9').subscribe();
+    expect(http.expectOne('/api/llm/admin/evaluator-models/d9').request.method).toBe('DELETE');
+  });
+
+  it('courseCalls_useTheCoursePath', async () => {
+    const assignments = TestBed.runInInjectionContext(() =>
+      service.courseAssignmentsResource(() => 'c 1'),
+    );
+    const deployments = TestBed.runInInjectionContext(() =>
+      service.courseDeploymentsResource(() => 'c 1'),
+    );
+    TestBed.tick();
+    http.expectOne('/api/llm/courses/c%201/model-assignments').flush({
+      items: [
+        {
+          function: 'EVALUATOR',
+          source: 'COURSE',
+          principal_model_deployment_id: 'd3',
+          backups: [],
+          activation_state: 'PENDING_CALIBRATION',
+        },
+      ],
+    });
+    http.expectOne('/api/llm/courses/c%201/model-deployments').flush({ items: [] });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(assignments.value()[0].activationState).toBe('PENDING_CALIBRATION');
+    expect(deployments.value()).toEqual([]);
+
+    service.saveForCourse('c 1', 'TUTOR', 'd1', ['d3']).subscribe();
+    const put = http.expectOne('/api/llm/courses/c%201/model-assignments/tutor');
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.body).toEqual({
+      principal_model_deployment_id: 'd1',
+      backups: [{ model_deployment_id: 'd3', priority: 1 }],
+    });
+    put.flush({});
+
+    service.resetForCourse('c 1', 'MODERATOR').subscribe();
+    expect(
+      http.expectOne('/api/llm/courses/c%201/model-assignments/moderator').request.method,
+    ).toBe('DELETE');
+  });
+});

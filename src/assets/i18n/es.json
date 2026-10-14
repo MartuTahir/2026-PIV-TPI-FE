@@ -3751,6 +3751,237 @@
           "futureDate": "No podés elegir una fecha futura."
         }
       }
+    },
+    "llm": {
+      "common": {
+        "back": "Atrás",
+        "cancel": "Cancelar",
+        "close": "Cerrar",
+        "failedTitle": "No se pudo completar la operación",
+        "pagination": {
+          "nav": "Paginación",
+          "next": "Siguiente",
+          "of": "de",
+          "page": "Página",
+          "pageSize": "Por página",
+          "previous": "Anterior",
+          "showing": "Mostrando"
+        },
+        "rateLimited": "Hiciste muchas solicitudes seguidas. Esperá un momento y probá de nuevo.",
+        "retry": "Reintentar",
+        "retryHint": "Revisá tu conexión y probá de nuevo.",
+        "testing": "Probando…",
+        "testOk": "OK · {{ ms }} ms",
+        "unavailable": "El servicio de IA no está disponible en este momento. Probá de nuevo en unos minutos.",
+        "unexpected": "Ocurrió un error inesperado. Probá de nuevo."
+      },
+      "providers": {
+        "title": "Proveedores LLM",
+        "lede": "Las conexiones a proveedores de modelos. Cada una tiene su clave de API; qué modelo usa cada función se elige en Modelos LLM.",
+        "courseTitle": "Claves del curso",
+        "courseLede": "Claves de API propias del curso. Con una clave propia, el proveedor le cobra a la cuenta del curso.",
+        "courseBudget": "El consumo con estas claves también descuenta del presupuesto de IA del curso.",
+        "globalNote": "Configuración global. Cada curso puede usar sus propias claves desde su configuración.",
+        "add": "Agregar proveedor",
+        "insideService": "dentro de llm-service",
+        "noun": "proveedores",
+        "loadError": "No se pudieron cargar los proveedores",
+        "emptyTitle": "Todavía no hay proveedores",
+        "empty": "Agregá un proveedor con su clave para que las funciones de IA tengan modelos para elegir.",
+        "emptyCourseTitle": "Este curso usa las claves de la plataforma",
+        "emptyCourse": "Cargá una clave propia si querés que el proveedor le cobre a la cuenta del curso.",
+        "vault": {
+          "up": "Vault conectado",
+          "upBody": "Las claves se guardan en el vault.",
+          "down": "El vault no responde",
+          "downBody": "Podés ver los proveedores, pero no agregar ni rotar claves hasta que vuelva.",
+          "downShort": "El vault no responde",
+          "counts": "Proveedores: {{ providers }} · Claves: {{ keys }}"
+        },
+        "view": {
+          "label": "Vista de proveedores",
+          "cards": "Tarjetas",
+          "list": "Lista"
+        },
+        "protocols": {
+          "openai-compatible": "Groq, OpenAI, OpenRouter, DeepSeek, Mistral, Ollama… Pedís la URL base y la clave.",
+          "anthropic": "Modelos Claude. URL fija: api.anthropic.com",
+          "gemini": "Google AI Studio. URL fija: generativelanguage.googleapis.com",
+          "onnx-local": "Corre dentro de llm-service, sin clave. Viene instalado."
+        },
+        "card": {
+          "actions": "Acciones",
+          "active": "Activo",
+          "createdAt": "Cargada el {{ date }}",
+          "rotatedAt": "Rotada el {{ date }}",
+          "noKey": "No necesita clave",
+          "edit": "Editar",
+          "rotate": "Rotar clave",
+          "test": "Probar conexión",
+          "remove": "Quitar proveedor",
+          "usedBy": "Usado por",
+          "inCourse": "(en un curso)",
+          "unused": "Ninguna función. Modelos disponibles: {{ count }}."
+        },
+        "drawer": {
+          "addTitle": "Agregar proveedor",
+          "addOpenAiTitle": "Agregar proveedor OpenAI compatible",
+          "addNamedTitle": "Agregar {{ name }}",
+          "editTitle": "Editar {{ name }}",
+          "rotateTitle": "Rotar clave de {{ name }}",
+          "step1": "Paso 1 de 2 · protocolo",
+          "step2": "Paso 2 de 2 · conexión",
+          "whichProtocol": "¿Qué protocolo usa?",
+          "notListedTitle": "¿No está tu proveedor?",
+          "notListedBody": "Si habla el protocolo de OpenAI, elegí «OpenAI compatible». Si usa otro protocolo, hace falta programar su adapter en llm-service.",
+          "continue": "Continuar",
+          "whichPreset": "¿A cuál te conectás?",
+          "presetHint": "Completa el nombre y la URL. Los podés cambiar.",
+          "customPreset": "Otro",
+          "protocol": "Protocolo",
+          "protocolFixed": "{{ name }} · no se puede cambiar",
+          "name": "Nombre",
+          "nameHint": "Así aparece en las listas de modelos.",
+          "url": "URL",
+          "baseUrlHint": "Tiene que ser HTTPS.",
+          "baseUrlEditHint": "Si la cambiás, los modelos asignados tienen que existir en el destino nuevo.",
+          "keySection": "Clave",
+          "keyHint": "Solo escritura. Después de guardar solo se ve la máscara.",
+          "newKey": "Clave nueva",
+          "show": "Mostrar",
+          "hide": "Ocultar",
+          "required": "Completá este campo.",
+          "httpsOnly": "Tiene que ser una URL HTTPS.",
+          "testOk": "Conexión OK · {{ ms }} ms",
+          "vaultNoteTitle": "La clave se guarda en el vault",
+          "vaultNoteBody": "En la base queda solo la referencia y la máscara. Si el proveedor la rechaza, no se guarda nada.",
+          "keyNotHereTitle": "La clave no se edita acá",
+          "keyNotHereBody": "Para cambiarla usá «Rotar clave».",
+          "currentKey": "Clave actual",
+          "keeps": "Qué se mantiene",
+          "keepsFunctions": "Las funciones que lo usan: {{ functions }}",
+          "keepsCalibration": "La calibración del evaluador",
+          "keepsProvider": "El proveedor y su id",
+          "rotateNoteTitle": "Reemplaza la clave en el vault",
+          "rotateNoteBody": "Primero se prueba contra el proveedor: si la rechaza, la actual sigue activa. Las funciones usan la clave nueva en la siguiente llamada (como mucho 5 minutos, por la caché).",
+          "adding": "Probando y guardando…",
+          "saveEdit": "Guardar cambios",
+          "saving": "Guardando…",
+          "saveRotate": "Probar y rotar",
+          "rotating": "Probando y rotando…"
+        },
+        "remove": {
+          "title": "Quitar {{ name }}",
+          "body": "Ninguna función lo usa. Se borra la clave del vault y el proveedor deja de aparecer en las listas de modelos.",
+          "inUseTitle": "Todavía lo usa: {{ usages }}",
+          "inUseBody": "Elegí otro modelo para esas funciones en Modelos LLM y después volvé a quitarlo.",
+          "goToModels": "Ir a Modelos LLM",
+          "removing": "Quitando…"
+        },
+        "errors": {
+          "duplicatedName": "Ya hay un proveedor con ese nombre.",
+          "duplicatedUrl": "Ya hay un proveedor con esa URL.",
+          "rejectedTitle": "La clave no es válida (422)",
+          "rejectedBody": "{{ detail }} No se guardó nada en el vault ni en la base.",
+          "rejectedShort": "Rechazada por el proveedor",
+          "unreachableShort": "No responde",
+          "rotateRejectedTitle": "El proveedor rechazó la clave nueva",
+          "rotateRejectedBody": "La clave actual sigue activa. Revisá la clave e intentá de nuevo.",
+          "vaultDownTitle": "El vault no responde (503)",
+          "vaultDownBody": "No se guardó nada. Probá de nuevo en unos minutos.",
+          "vaultDownRotate": "La clave actual sigue activa. Probá de nuevo en unos minutos."
+        },
+        "toast": {
+          "added": "{{ name }} agregado",
+          "addedBody": "Modelos encontrados: {{ count }}. Asignalos en Modelos LLM.",
+          "edited": "Cambios guardados",
+          "editedBody": "{{ name }} actualizado.",
+          "rotated": "Clave de {{ name }} rotada",
+          "rotatedBody": "Las funciones siguen con los mismos modelos.",
+          "removed": "{{ name }} quitado",
+          "removedBody": "Se borró su clave del vault."
+        }
+      },
+      "functions": {
+        "title": "Modelos por función",
+        "lede": "Elegí qué modelo usa cada función de IA. Los modelos salen de los proveedores que cargaste.",
+        "courseTitle": "Modelos del curso",
+        "courseLede": "Cada función usa la configuración global salvo que la personalices para este curso.",
+        "globalScope": "Aplica a todos los cursos.",
+        "globalScopeBody": "Los cambios se usan desde la próxima respuesta, sin reiniciar nada.",
+        "courseScope": "Aplica solo a este curso.",
+        "courseScopeBody": "Podés elegir cualquier modelo habilitado de la plataforma o de las claves del curso.",
+        "loadError": "No se pudieron cargar los modelos",
+        "TUTOR": {
+          "name": "Tutor",
+          "description": "Responde a los alumnos en el chat del curso."
+        },
+        "MODERATOR": {
+          "name": "Moderador",
+          "description": "Revisa los mensajes antes de que lleguen al tutor."
+        },
+        "EVALUATOR": {
+          "name": "Evaluador",
+          "description": "Corrige los intentos contra la rúbrica. Un modelo nuevo tiene que pasar la calibración antes de activarse."
+        },
+        "EMBEDDING": {
+          "name": "Embeddings",
+          "description": "Vectoriza los documentos del curso para que el tutor los encuentre (RAG)."
+        },
+        "active": "Activo",
+        "unsaved": "Sin guardar",
+        "candidatePending": "Candidato pendiente",
+        "pendingCalibration": "Pendiente de calibración del curso",
+        "pendingCalibrationBody": "Mientras tanto se sigue usando el evaluador anterior.",
+        "overrides": "Cursos que la personalizan: {{ count }}",
+        "principal": "Principal",
+        "backup": "Respaldo {{ n }}",
+        "model": "Modelo",
+        "changeTo": "Cambiar a",
+        "pickModel": "Elegí un modelo…",
+        "limitReached": "(límite de 3 del proveedor)",
+        "limitBody": "Ese proveedor ya tiene 3 modelos registrados. Quitá uno que no se use o elegí otro proveedor.",
+        "test": "Probar",
+        "removeBackup": "Quitar respaldo {{ n }}",
+        "addBackup": "Agregar respaldo",
+        "maxBackups": "(máximo 2)",
+        "fallbackHint": "Si el principal falla o no responde a tiempo, se usa el siguiente.",
+        "courseFallbackHint": "Si la clave del curso falla, no se usa la de la plataforma salvo que la elijas como respaldo.",
+        "cannotSave": "No se puede guardar",
+        "sameProvider": "El principal y los respaldos tienen que ser de proveedores distintos.",
+        "reindexTitle": "Hay que reindexar",
+        "reindexBody": "Los vectores de un modelo no sirven para otro. Al guardar se reindexan los documentos del RAG; mientras tanto el tutor responde sin ellos.",
+        "inUse": "En uso:",
+        "none": "ninguno",
+        "candidate": "Candidato:",
+        "candidateBody": "Sigue evaluando el modelo en uso hasta que el candidato pase la calibración.",
+        "goToCalibration": "Ir a Calibración",
+        "dropCandidate": "Descartar candidato",
+        "usesGlobal": "Usa la configuración global ·",
+        "customized": "Personalizado ·",
+        "personalize": "Personalizar para este curso",
+        "reset": "Volver a la configuración global",
+        "originPlatform": "Plataforma",
+        "originCourse": "Este curso",
+        "platformTest": "Lo prueba la administración",
+        "notOffered": "El proveedor ya no ofrece este modelo",
+        "notApplied": "Los cambios no se aplican hasta que guardes.",
+        "discard": "Descartar",
+        "save": "Guardar",
+        "saveCandidate": "Guardar como candidato",
+        "saveReindex": "Guardar y reindexar",
+        "saving": "Guardando…",
+        "toast": {
+          "saved": "{{ name }} actualizado",
+          "savedBody": "Se usa desde la próxima respuesta.",
+          "embeddingSaved": "Modelo de embeddings cambiado",
+          "candidateSaved": "Candidato guardado",
+          "candidateBody": "Calibralo para que empiece a evaluar.",
+          "coursePendingBody": "Queda pendiente de la calibración del curso.",
+          "candidateDropped": "Candidato descartado",
+          "reset": "{{ name }} vuelve a la configuración global"
+        }
+      }
     }
   },
   "onboarding": {
@@ -4841,6 +5072,10 @@
       "groups": {
         "title": "Grupos",
         "description": "Creación de grupos y administración de sus estudiantes."
+      },
+      "aiSettings": {
+        "title": "IA del curso",
+        "description": "Claves y modelos de IA del curso"
       }
     },
     "archiveErrors": {
@@ -4939,7 +5174,8 @@
         "forbidden": "No tenés permisos para dar de baja este curso.",
         "conflict": "No se puede dar de baja el curso en su estado actual.",
         "generic": "No se pudo dar de baja el curso. Intentá nuevamente en unos minutos."
-      }
+      },
+      "aiKeysLink": "Claves y modelos de IA del curso"
     },
     "settingsForm": {
       "identification": "Identificación",
@@ -5861,6 +6097,12 @@
       "coinOther": "monedas",
       "chat": "Chat",
       "chatAria": "Chat del curso: {{ name }}"
+    },
+    "aiSettings": {
+      "title": "IA del curso",
+      "intro": "Claves de API propias del curso y qué modelo usa cada función de IA en este curso.",
+      "back": "Volver a la configuración",
+      "loading": "Cargando el curso…"
     }
   },
   "attemptLaunch": {
