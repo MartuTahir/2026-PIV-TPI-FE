@@ -560,39 +560,66 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect(rowOf(fixture, LINK.title).querySelector('a')?.getAttribute('href')).toBe(LINK.url);
     });
 
-    it('offers only the ✕ on a material that is not a node yet', () => {
+    it('offers every node action on a resource; move and remove wait for its node', () => {
       const { fixture } = mountWith([FILE]);
       const row = rowOf(fixture, FILE.title);
       const labels = Array.from(row.querySelectorAll('generic-button')).map(
         b => b.textContent?.trim() ?? '',
       );
 
+      expect(labels.some(l => l.includes('Editar'))).toBe(true);
+      expect(labels.some(l => l.includes('Reglas'))).toBe(true);
       expect(labels).toContain('✕');
-      expect(labels.some(l => l.includes('Editar'))).toBe(false);
-      expect(labels.some(l => l.includes('Reglas'))).toBe(false);
-      expect(row.querySelector('[aria-label="Subir nodo"]')).toBeNull();
-      expect(row.querySelector('[aria-label="Bajar nodo"]')).toBeNull();
-      expect(
-        row.querySelector<HTMLButtonElement>('[aria-label^="Quitar el material"]')?.disabled,
-      ).toBe(false);
+      expect(row.querySelector<HTMLButtonElement>('[aria-label="Subir nodo"]')?.disabled).toBe(
+        true,
+      );
+      expect(row.querySelector<HTMLButtonElement>('[aria-label="Bajar nodo"]')?.disabled).toBe(
+        true,
+      );
     });
 
-    it('does not turn a material into a node when edited or ruled, and removes it instead', () => {
-      const { fixture } = mountWith([FILE]);
+    it('edits a resource as a new reading node linked to it', () => {
+      const { fixture, section } = mountWith([FILE]);
       const component = fixture.componentInstance;
       const row = component.rows().find(r => r.kind === 'resource');
       if (!row) throw new Error('no resource row');
 
       component.edit(row);
+      expect(component.editing()).toMatchObject({
+        isNew: true,
+        sectionId: section.id,
+        title: FILE.title,
+        nodeType: 'theory',
+        contentId: FILE.id,
+      });
+      component.onSave({
+        title: FILE.title,
+        description: '',
+        nodeType: 'theory',
+        contentId: FILE.id,
+      });
+      fixture.detectChanges();
+
+      const linked = component.rows().find(r => r.kind === 'node' && r.resource?.id === FILE.id);
+      expect(linked).toBeDefined();
+      expect(component.rows().some(r => r.kind === 'resource')).toBe(false);
+    });
+
+    it('turns a link into its reading node before opening its rules', () => {
+      const { fixture, section } = mountWith([LINK]);
+      const component = fixture.componentInstance;
+      const row = component.rows().find(r => r.kind === 'resource');
+      if (!row) throw new Error('no resource row');
+
       component.rules(row);
       fixture.detectChanges();
-      expect(component.editing()).toBeNull();
-      expect(component.rulesNodeId()).toBeNull();
 
-      let removed = '';
-      component.removeResource.subscribe(id => (removed = id));
-      component.removeRow(row);
-      expect(removed).toBe(FILE.id);
+      const created = store()
+        .sectionById(section.id)
+        ?.activities.find(a => a.resourceUrl === LINK.url);
+      expect(created?.type).toBe('theory');
+      expect(created?.name).toBe(LINK.title);
+      expect(component.rulesNodeId()).toBe(created?.id);
     });
 
     it('asks the page to open a file through Courses', () => {

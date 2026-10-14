@@ -34,6 +34,7 @@ import type {
   Activity,
   IconKey,
   LivesPolicy,
+  NewActivity,
   NodeType,
   PrerequisiteMode,
 } from '../../data-access/roadmap/roadmap.models';
@@ -200,46 +201,46 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
               <span class="node-details">{{ detailsOf(row) }}</span>
             </span>
             <span class="node-actions">
-              @if (node && un) {
-                <button
-                  type="button"
-                  class="icon-btn"
-                  [attr.aria-label]="'courseBuilder.moveUp' | t"
-                  [disabled]="first"
-                  (click)="store.moveActivity(un.id, node.id, 'up')"
-                >
-                  ↑
-                </button>
-                <button
-                  type="button"
-                  class="icon-btn"
-                  [attr.aria-label]="'courseBuilder.moveDown' | t"
-                  [disabled]="last || nextIsPending(row)"
-                  (click)="store.moveActivity(un.id, node.id, 'down')"
-                >
-                  ↓
-                </button>
-                <generic-button
-                  variant="ghost"
-                  size="sm"
-                  [ariaLabel]="'roadmapNodes.editAria' | t: { name: titleOf(row) }"
-                  (click)="edit(row)"
-                >
-                  {{ 'courseBuilder.edit' | t }}
-                </generic-button>
-                <generic-button
-                  variant="cyan"
-                  size="sm"
-                  [ariaLabel]="'roadmapNodes.rulesAria' | t: { name: titleOf(row) }"
-                  (click)="rules(row)"
-                >
-                  {{ 'courseBuilder.rules' | t }}
-                </generic-button>
-              }
-              <!-- A material that is not a node yet only offers its ✕: no node actions to run. -->
+              <button
+                type="button"
+                class="icon-btn"
+                [attr.aria-label]="'courseBuilder.moveUp' | t"
+                [disabled]="!node || !un || first"
+                (click)="node && un && store.moveActivity(un.id, node.id, 'up')"
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                class="icon-btn"
+                [attr.aria-label]="'courseBuilder.moveDown' | t"
+                [disabled]="!node || !un || last || nextIsPending(row)"
+                (click)="node && un && store.moveActivity(un.id, node.id, 'down')"
+              >
+                ↓
+              </button>
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [disabled]="!un"
+                [ariaLabel]="'roadmapNodes.editAria' | t: { name: titleOf(row) }"
+                (click)="edit(row)"
+              >
+                {{ 'courseBuilder.edit' | t }}
+              </generic-button>
+              <generic-button
+                variant="cyan"
+                size="sm"
+                [disabled]="!un"
+                [ariaLabel]="'roadmapNodes.rulesAria' | t: { name: titleOf(row) }"
+                (click)="rules(row)"
+              >
+                {{ 'courseBuilder.rules' | t }}
+              </generic-button>
               <generic-button
                 variant="magenta"
                 size="sm"
+                [disabled]="node ? !un : false"
                 [ariaLabel]="
                   (node ? 'roadmapNodes.removeAria' : 'roadmapNodes.removeResourceAria')
                     | t: { name: titleOf(row) }
@@ -722,19 +723,44 @@ export class RoadmapSectionNodesComponent {
     this.removeResource.emit(row.resource.id);
   }
 
-  /** Edits the node of the row. A material without a node is not edited here (its ✕ removes it). */
   edit(row: NodeRow): void {
     const unit = this.unit();
-    if (!unit || row.kind !== 'node') return;
-    this.editNode(unit.id, row.node);
+    if (!unit) return;
+    if (row.kind === 'node') {
+      this.editNode(unit.id, row.node);
+      return;
+    }
+    this.retriesFromMotor.set(null);
+    const resource = row.resource;
+    this.editing.set({
+      isNew: true,
+      sectionId: unit.id,
+      heading: 'courseBuilder.newNodeHeading',
+      title: resource.title,
+      description: '',
+      biome: 'meadow',
+      nodeType: 'theory',
+      url: resource.url ?? '',
+      isMandatory: true,
+      contentId: resource.kind === 'FILE' ? resource.id : undefined,
+    });
   }
 
   /** Rules of the node of the row; a resource without node becomes its reading node first. */
-  /** Rules of the node of the row. A material without a node has no rules. */
   rules(row: NodeRow): void {
     const unit = this.unit();
-    if (!unit || row.kind !== 'node') return;
-    this.openRules(row.node.id);
+    if (!unit) return;
+    if (row.kind === 'node') {
+      this.openRules(row.node.id);
+      return;
+    }
+    const resource = row.resource;
+    this.store.addActivityAfterPrevious(unit.id, readingNodeOf(resource), () => {
+      const created = this.store
+        .sectionById(unit.id)
+        ?.activities.find(node => readsResource(node, resource));
+      if (created) this.openRules(created.id);
+    });
   }
 
   /**
@@ -953,4 +979,16 @@ function readsResource(node: Activity, resource: SectionResource): boolean {
   if (node.type !== 'theory') return false;
   if (resource.kind === 'FILE') return node.contentId === resource.id;
   return !!resource.url && node.resourceUrl === resource.url;
+}
+
+/** Mandatory reading node of a resource, named after it. */
+function readingNodeOf(resource: SectionResource): NewActivity {
+  return {
+    name: resource.title,
+    type: 'theory',
+    isMandatory: true,
+    allowedRetries: 1,
+    resourceUrl: resource.kind === 'FILE' ? undefined : (resource.url ?? undefined),
+    contentId: resource.kind === 'FILE' ? resource.id : undefined,
+  };
 }

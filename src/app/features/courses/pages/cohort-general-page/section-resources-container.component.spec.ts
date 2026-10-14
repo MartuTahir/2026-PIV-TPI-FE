@@ -157,11 +157,7 @@ describe('SectionResourcesContainerComponent', () => {
       },
     ]);
     expect(host.textContent).toContain('Guía.pdf');
-    // A material that is not a node yet only offers its ✕ (remove), not the node actions.
-    expect(
-      host.querySelector('app-roadmap-section-nodes [aria-label^="Quitar el material"]'),
-    ).not.toBeNull();
-    expect(host.querySelector('app-roadmap-section-nodes [aria-label^="Editar"]')).toBeNull();
+    expect(host.textContent).toContain('Editar');
   });
 
   it('keeps the plain resource list for whoever only reads the course', () => {
