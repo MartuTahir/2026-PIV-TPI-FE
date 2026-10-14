@@ -1264,6 +1264,58 @@ describe('OfferFormComponent', () => {
       expect(component.totalStock()).toBe('300');
     });
 
+    it('flags only the stock fact of the preview as invalid and keeps the other facts', () => {
+      seedCreate();
+      component.itemValidityDays.set('30');
+      component.onStockChange('5');
+      const validFacts = component.previewView()?.facts ?? [];
+      component.onStockChange('501');
+      component.activeStepId.set('pricing');
+      fixture.detectChanges();
+
+      const facts = component.previewView()?.facts ?? [];
+      const factText = (fact: (typeof facts)[number]): string =>
+        typeof fact === 'string' ? fact : fact.text;
+      expect(facts.length).toBe(validFacts.length);
+      expect(facts.map(factText).filter(text => text === 'Stock inválido').length).toBe(1);
+      expect(facts.map(factText).filter(text => text !== 'Stock inválido')).toEqual(
+        validFacts.map(factText).filter(text => text !== '5 de 5 disponibles'),
+      );
+      expect(host().textContent).toContain('Stock inválido');
+    });
+
+    it('keeps a backend totalStock error visible next to a refused keystroke or paste', () => {
+      seedCreate();
+      fixture.componentRef.setInput('serverErrors', {
+        totalStock: 'El stock debe estar entre 1 y 500',
+      });
+      pressKey(stockInput('123'), '4');
+
+      expect(stockFieldText()).toContain('El stock debe estar entre 1 y 500');
+      expect(stockFieldText()).toContain('hasta 3 cifras');
+
+      paste(stockInput('42'), '12a');
+
+      expect(stockFieldText()).toContain('El stock debe estar entre 1 y 500');
+      expect(stockFieldText()).toContain('Se rechazó el pegado');
+    });
+
+    it('flags a value that arrives without keydown or paste, as an IME or a drop would', () => {
+      for (const value of ['1234', '12a']) {
+        seedCreate();
+        const input = stockInput('');
+        input.value = value;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        fixture.detectChanges();
+
+        expect(component.totalStock()).toBe(value);
+        expect(component.totalStockRawError()).not.toBe('');
+        expect(stockFieldText()).toContain('entero positivo');
+        expect(previewStock()).toBe('Stock inválido');
+        expect(submit()).toEqual([]);
+      }
+    });
+
     describe('edit mode', () => {
       it('leaves an untouched legacy stock above 500 alone: no error, not sent', () => {
         seedEdit(legacyOffer);

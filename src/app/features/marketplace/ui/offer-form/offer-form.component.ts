@@ -87,9 +87,9 @@ const MINUTES_PER_DAY = 24 * 60;
 const MAX_PUBLICATION_DAYS = 3650;
 /** Mirrors tpi-market: a finite stock is a whole number from 1 to 500. */
 const MAX_TOTAL_STOCK = 500;
-/** Digits the stock field takes; 500 has three. */
+/** Digits the stock field takes: as many as MAX_TOTAL_STOCK has. */
 const MAX_STOCK_DIGITS = String(MAX_TOTAL_STOCK).length;
-/** The only text a finite stock may hold: plain digits, at most three. */
+/** The only text a finite stock may hold: plain digits, at most MAX_STOCK_DIGITS of them. */
 const STOCK_PATTERN = new RegExp(`^[0-9]{1,${MAX_STOCK_DIGITS}}$`);
 
 type StepId = 'template' | 'general' | 'pricing' | 'mechanics';
@@ -255,7 +255,7 @@ function cardOf(
                   (valueChange)="onStockChange($event)"
                   (keydown)="onStockKeydown($event)"
                   (paste)="onStockPaste($event)"
-                  [error]="stockNotice() || visibleError('totalStock', totalStockRawError())"
+                  [error]="stockError()"
                 />
                 @if (itemType() !== 'LIFE') {
                   <generic-input
@@ -964,7 +964,8 @@ export class OfferFormComponent {
       return view;
     }
     const stock = { text: this.i18n.t('marketplace.offerForm.previewStockInvalid'), urgent: true };
-    return { ...view, stock, facts: [stock, ...view.facts.slice(1)] };
+    // Swapped by identity: toCatalogOfferView reuses its `stock` object as the stock fact.
+    return { ...view, stock, facts: view.facts.map(fact => (fact === view.stock ? stock : fact)) };
   });
 
   readonly applicableChallengesDisplay = computed(() => {
@@ -1053,6 +1054,16 @@ export class OfferFormComponent {
     const loaded = offer.totalStock !== undefined ? String(offer.totalStock) : '';
     return this.totalStock().trim() === loaded;
   });
+
+  /**
+   * The stock field's message: its validation or backend error stays visible, and a refused
+   * keystroke or paste adds its reason after it instead of hiding it.
+   */
+  readonly stockError = computed(() =>
+    [this.visibleError('totalStock', this.totalStockRawError()), this.stockNotice()]
+      .filter(Boolean)
+      .join(' '),
+  );
 
   readonly totalStockRawError = computed(() => {
     this.i18n.lang();
@@ -1314,8 +1325,8 @@ export class OfferFormComponent {
   }
 
   /**
-   * Refuses a keystroke that would put a non-digit or a fourth digit into the stock, and
-   * says why. Editing keys (Backspace, arrows, Tab...) and shortcuts such as Ctrl+V pass.
+   * Refuses a keystroke that would put a non-digit, or more than MAX_STOCK_DIGITS digits, into
+   * the stock, and says why. Editing keys (Backspace, arrows, Tab...) and shortcuts such as Ctrl+V pass.
    */
   onStockKeydown(event: KeyboardEvent): void {
     if (event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey) {
@@ -1331,8 +1342,8 @@ export class OfferFormComponent {
   }
 
   /**
-   * Rejects a paste whole when the stock it would leave has a non-digit or more than three
-   * digits: the previous value stays and the reason is shown. Nothing is trimmed to fit.
+   * Rejects a paste whole when the stock it would leave has a non-digit or more than
+   * MAX_STOCK_DIGITS digits: the previous value stays and the reason is shown. Nothing is trimmed to fit.
    */
   onStockPaste(event: ClipboardEvent): void {
     const pasted = event.clipboardData?.getData('text') ?? '';
@@ -1353,7 +1364,10 @@ export class OfferFormComponent {
     return value.slice(0, start) + inserted + value.slice(end);
   }
 
-  private refuseStockInput(event: Event, reason: string): void {
+  private refuseStockInput(
+    event: Event,
+    reason: 'stockDigitsOnly' | 'stockMaxDigits' | 'stockPasteRejected',
+  ): void {
     event.preventDefault();
     this.stockNotice.set(
       this.i18n.t(`marketplace.offerForm.error.${reason}`, {
