@@ -1,3 +1,4 @@
+import { HttpContext } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -12,19 +13,22 @@ import {
 import { Router } from '@angular/router';
 
 import {
+  GenericBreadcrumb,
+  GenericBreadcrumbItem,
   GenericButton,
   GenericCallout,
+  GenericCheckbox,
   GenericInput,
   GenericModal,
   GenericSelect,
-  GenericSelectOption,
-  GenericSwitch,
   GenericTextarea,
+  GenericSelectOption,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 
 import { ChallengesService } from '../../data-access/challenges.service';
 import { ChallengeSettings, CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
@@ -36,22 +40,31 @@ import {
   isChallengeSettingsSection,
 } from '../../types/challenge-form-sections';
 import { challengeErrorMessage } from '../../data-access/challenge-error-message';
+import {
+  ChallengeFormField,
+  RefusedValues,
+  challengeRefusal,
+  refusalMessageKeys,
+  refusedValues,
+} from '../../data-access/challenge-refusal';
+import { CHALLENGE_DESCRIPTION_MAX, dueDateProblem } from '../../utils/challenge-authoring.util';
 
 /** Routed creation form with optional settings kept separate from the basic definition. */
 @Component({
   selector: 'app-challenge-create-page',
   standalone: true,
   imports: [
+    GenericBreadcrumb,
+    GenericTitle,
     ChallengeFormTabsComponent,
     ChallengeSettingsFormComponent,
     GenericInput,
-    GenericTextarea,
     GenericSelect,
-    GenericSwitch,
+    GenericTextarea,
     GenericButton,
-    GenericTitle,
     TPipe,
     GenericCallout,
+    GenericCheckbox,
     GenericModal,
     OverlayFocusDirective,
   ],
@@ -70,18 +83,31 @@ export class ChallengeCreatePageComponent {
   readonly activeTab = signal<string>(CHALLENGE_FORM_SECTIONS[0].id);
   readonly settingsTab = computed(() => isChallengeSettingsSection(this.activeTab()));
   readonly isAdvancedMode = signal(false);
+  readonly breadcrumbs = computed<GenericBreadcrumbItem[]>(() => {
+    this.i18n.lang();
+    return [
+      { id: 'catalog', label: this.i18n.t('challengeLibrary.catalog') },
+      { id: 'create', label: this.i18n.t('challengeForm.createTitle') },
+    ];
+  });
   readonly showResetModal = signal(false);
 
   /** Form field signals */
   readonly title = signal('');
+  readonly descriptionMax = CHALLENGE_DESCRIPTION_MAX;
   readonly description = signal('');
   readonly type = signal<ChallengeType>('PRACTICAL');
   readonly difficulty = signal<'BASIC' | 'MEDIUM' | 'ADVANCED'>('MEDIUM');
   readonly mandatory = signal(true);
   readonly retries = signal('2');
   readonly approvalThreshold = signal('70');
-  /** Engine due date (HU33), as the local value a datetime-local input handles. */
-  readonly deadline = signal('');
+  /** Required engine due date (HU33), split into the `date` and `time` inputs. */
+  readonly deadlineDate = signal('');
+  readonly deadlineTime = signal('');
+  /** Local `YYYY-MM-DDTHH:mm`; a date without time closes at the end of that day. */
+  readonly deadline = computed(() =>
+    this.deadlineDate() ? `${this.deadlineDate()}T${this.deadlineTime() || '23:59'}` : '',
+  );
 
   /** Configurable behavior of the new challenge (G09-HU37). */
   readonly settings = signal<ChallengeSettings>({ ...CHALLENGE_SETTINGS_DEFAULTS });
@@ -90,6 +116,8 @@ export class ChallengeCreatePageComponent {
   readonly submitting = signal(false);
   readonly hasSubmitted = signal(false);
   readonly errorMessage = signal('');
+  /** Values the engine refused on the last submit; each field shows it until it changes. */
+  readonly refused = signal<RefusedValues>({});
 
   /** Score scale of the form: the threshold has to stay inside it. */
   readonly maximumThreshold = computed(() => this.settings().maxScore);
@@ -125,16 +153,16 @@ export class ChallengeCreatePageComponent {
     if (val.length > 100) {
       return this.i18n.t('challengeForm.validation.titleTooLong');
     }
-    return '';
+    return this.refusal('title', this.title());
   });
 
-  /** Validation: Description (optional, max 100 chars) */
+  /** Validation: Description (optional, max 500 chars) */
   readonly descriptionError = computed(() => {
     this.i18n.lang();
-    if (this.description().trim().length > 100) {
+    if (this.description().trim().length > CHALLENGE_DESCRIPTION_MAX) {
       return this.i18n.t('challengeForm.validation.descriptionTooLong');
     }
-    return '';
+    return this.refusal('description', this.description());
   });
 
   /** Validation: Type */
@@ -147,7 +175,7 @@ export class ChallengeCreatePageComponent {
     if (val !== 'PRACTICAL' && val !== 'THEORETICAL') {
       return this.i18n.t('challengeForm.validation.typeRequired');
     }
-    return '';
+    return this.refusal('type', val);
   });
 
   /** Validation: Difficulty */
@@ -160,7 +188,7 @@ export class ChallengeCreatePageComponent {
     if (!['BASIC', 'MEDIUM', 'ADVANCED'].includes(val)) {
       return this.i18n.t('challengeForm.validation.difficultyRequired');
     }
-    return '';
+    return this.refusal('difficulty', val);
   });
 
   /** Validation: Retries (non-negative integer; the engine caps them with PAR-13) */
@@ -174,7 +202,23 @@ export class ChallengeCreatePageComponent {
     if (isNaN(num) || !Number.isInteger(num) || num < 0) {
       return this.i18n.t('challengeForm.validation.retriesInvalid');
     }
-    return '';
+    return this.refusal('retries', this.retries());
+  });
+
+  /**
+   * Validation: due date (G09-HU33). The engine refuses a creation without one or with one that
+   * already passed; a missing date is reported once the user tried to create.
+   */
+  readonly deadlineError = computed(() => {
+    this.i18n.lang();
+    const problem = dueDateProblem(this.deadline(), null);
+    if (!problem) {
+      return this.refusal('dueDate', this.deadline());
+    }
+    if (problem === 'deadlineRequired' && !this.hasSubmitted()) {
+      return '';
+    }
+    return this.i18n.t('challengeForm.validation.' + problem);
   });
 
   /** Validation: Approval Threshold (inside the score scale) */
@@ -189,8 +233,26 @@ export class ChallengeCreatePageComponent {
     if (isNaN(num) || !Number.isInteger(num) || num < 0 || num > maximum) {
       return this.i18n.t('challengeForm.validation.thresholdInvalid', { maximum });
     }
-    return '';
+    return this.refusal('approvalThreshold', this.approvalThreshold());
   });
+
+  /** The engine's refusal of a field, while it still holds the value that was sent. */
+  private refusal(field: ChallengeFormField, current: string): string {
+    return this.refused()[field] === current ? this.i18n.t('challengeForm.refused.' + field) : '';
+  }
+
+  /** Form values as the refusal compares them: what each field showed when it was sent. */
+  private sentValues(): Record<ChallengeFormField, string> {
+    return {
+      title: this.title(),
+      description: this.description(),
+      type: this.type(),
+      difficulty: this.difficulty(),
+      retries: this.retries(),
+      approvalThreshold: this.approvalThreshold(),
+      dueDate: this.deadline(),
+    };
+  }
 
   /** Keeps retries as a non-negative integer. */
   onRetriesInput(event: Event): void {
@@ -228,13 +290,13 @@ export class ChallengeCreatePageComponent {
     this.approvalThreshold.set(strVal);
   }
 
-  /** Checks overall form validity */
-  readonly isFormValid = computed(() => {
+  /** Whether the basic information panel holds values the engine accepts. */
+  readonly basicFieldsValid = computed(() => {
     const t = this.title().trim();
     if (!t || t.length > 100) {
       return false;
     }
-    if (this.description().trim().length > 100) {
+    if (this.description().trim().length > CHALLENGE_DESCRIPTION_MAX) {
       return false;
     }
     if (this.type() !== 'PRACTICAL' && this.type() !== 'THEORETICAL') {
@@ -257,11 +319,27 @@ export class ChallengeCreatePageComponent {
     ) {
       return false;
     }
-    if (this.isAdvancedMode() && this.settingsForm()?.hasErrors()) {
-      return false;
-    }
-    return true;
+    return !dueDateProblem(this.deadline(), null);
   });
+
+  /** The advanced settings count only while that mode is on. */
+  readonly settingsInvalid = computed(
+    () => this.isAdvancedMode() && !!this.settingsForm()?.hasErrors(),
+  );
+
+  /** Checks overall form validity */
+  readonly isFormValid = computed(() => this.basicFieldsValid() && !this.settingsInvalid());
+
+  /** Create is enabled only once every field holds a value the engine accepts. */
+  readonly canCreate = computed(() => !this.submitting() && this.isFormValid());
+
+  /** Explains a disabled Create while nothing is in flight. */
+  readonly showCreateBlocked = computed(() => !this.submitting() && !this.isFormValid());
+
+  /** Points the blocked notice at the advanced settings when only they hold the problem. */
+  readonly createBlockedKey = computed(() =>
+    this.basicFieldsValid() ? 'challengeForm.createBlockedSettings' : 'challengeForm.createBlocked',
+  );
 
   setTab(id: string): void {
     if (!this.submitting()) {
@@ -372,28 +450,10 @@ export class ChallengeCreatePageComponent {
     if (this.submitting()) return;
     this.hasSubmitted.set(true);
     this.errorMessage.set('');
+    this.refused.set({});
 
     if (!this.isFormValid()) {
-      afterNextRender(
-        () => {
-          const field = this.host.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]');
-          const section =
-            field?.closest('[data-settings-section]')?.getAttribute('data-settings-section') ??
-            field?.closest('[data-form-view]')?.getAttribute('data-form-view');
-          if (!section) return;
-          if (isChallengeSettingsSection(section)) {
-            this.isAdvancedMode.set(true);
-          }
-          this.activeTab.set(section);
-          afterNextRender(
-            () => {
-              field?.focus();
-            },
-            { injector: this.injector },
-          );
-        },
-        { injector: this.injector },
-      );
+      this.focusFirstInvalidField();
       return;
     }
 
@@ -405,12 +465,15 @@ export class ChallengeCreatePageComponent {
       mandatory: this.mandatory(),
       retries: Number(this.retries().trim()),
       approvalThreshold: Number(this.approvalThreshold().trim()),
-      dueDate: this.deadline() || null,
+      dueDate: this.deadline(),
       settings: this.isAdvancedMode() ? this.settings() : { ...CHALLENGE_SETTINGS_DEFAULTS },
     };
 
+    const sent = this.sentValues();
     this.submitting.set(true);
-    this.challengesService.createChallenge(payload).subscribe({
+    // The callout below the tabs shows every failure, so the global toast would only repeat it.
+    const options = { context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
+    this.challengesService.createChallenge(payload, options).subscribe({
       next: createdChallenge => {
         this.submitting.set(false);
         const authoringPath = createdChallenge.type === 'PRACTICAL' ? 'practical' : 'theoretical';
@@ -418,11 +481,43 @@ export class ChallengeCreatePageComponent {
       },
       error: (err: unknown) => {
         this.submitting.set(false);
+        const refusal = challengeRefusal(err);
+        const keys = refusalMessageKeys(refusal);
+        this.refused.set(refusedValues(refusal, sent));
         this.errorMessage.set(
-          challengeErrorMessage(err, this.i18n.t('challengeForm.errors.create')),
+          keys.length
+            ? keys.map(key => this.i18n.t(key)).join(' ')
+            : challengeErrorMessage(err, this.i18n.t('challengeForm.errors.create')),
         );
+        if (refusal?.fields.length) {
+          this.focusFirstInvalidField();
+        }
       },
     });
+  }
+
+  /** Opens the panel of the first marked field and moves focus to it. */
+  private focusFirstInvalidField(): void {
+    afterNextRender(
+      () => {
+        const field = this.host.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]');
+        const section =
+          field?.closest('[data-settings-section]')?.getAttribute('data-settings-section') ??
+          field?.closest('[data-form-view]')?.getAttribute('data-form-view');
+        if (!section) return;
+        if (isChallengeSettingsSection(section)) {
+          this.isAdvancedMode.set(true);
+        }
+        this.activeTab.set(section);
+        afterNextRender(
+          () => {
+            field?.focus();
+          },
+          { injector: this.injector },
+        );
+      },
+      { injector: this.injector },
+    );
   }
 
   /**
@@ -445,6 +540,7 @@ export class ChallengeCreatePageComponent {
     this.isAdvancedMode.set(false);
     this.showResetModal.set(false);
     this.errorMessage.set('');
+    this.refused.set({});
     this.title.set('');
     this.description.set('');
     this.type.set('PRACTICAL');
@@ -452,7 +548,8 @@ export class ChallengeCreatePageComponent {
     this.mandatory.set(true);
     this.retries.set('2');
     this.approvalThreshold.set('70');
-    this.deadline.set('');
+    this.deadlineDate.set('');
+    this.deadlineTime.set('');
     this.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS });
   }
 }

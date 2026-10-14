@@ -29,36 +29,31 @@ export const ROADMAP_ROUTES: Routes = [
             m => m.TeacherHomePageComponent,
           ),
       },
+      // Map of the course roadmap. Its nodes are edited in the course content of Courses.
       {
-        path: 'teacher/build/:id',
+        path: 'teacher/course/:id',
         loadComponent: () =>
-          import('./pages/course-builder-page/course-builder-page.component').then(
-            m => m.CourseBuilderPageComponent,
+          import('./pages/course-editor-page/course-editor-page.component').then(
+            m => m.CourseEditorPageComponent,
           ),
+        children: [
+          { path: '', pathMatch: 'full', redirectTo: 'map' },
+          { path: 'list', redirectTo: 'map' },
+          {
+            path: 'map',
+            loadComponent: () =>
+              import('./pages/course-map-page/course-map-page.component').then(
+                m => m.CourseMapPageComponent,
+              ),
+          },
+        ],
       },
-      {
-        path: 'teacher/map/:id',
-        loadComponent: () =>
-          import('./pages/course-map-page/course-map-page.component').then(
-            m => m.CourseMapPageComponent,
-          ),
-      },
-      {
-        path: 'teacher/section/:id',
-        loadComponent: () =>
-          import('./pages/course-builder-page/course-builder-page.component').then(
-            m => m.CourseBuilderPageComponent,
-          ),
-      },
-      // Student entry point: My Courses (courses with roadmap from RoadmapStore, created by the
-      // teacher). Choosing one leads to the /play/:id worlds hub.
-      {
-        path: 'student',
-        loadComponent: () =>
-          import('./pages/my-courses-page/my-courses-page.component').then(
-            m => m.MyCoursesPageComponent,
-          ),
-      },
+      // Former paths of the separate editors, kept so saved links still open the course map.
+      { path: 'teacher/build/:id', redirectTo: 'teacher/course/:id/map' },
+      { path: 'teacher/section/:id', redirectTo: 'teacher/course/:id/map' },
+      { path: 'teacher/map/:id', redirectTo: 'teacher/course/:id/map' },
+      // The student enters a course from My courses (/courses); this former home only redirects.
+      { path: 'student', pathMatch: 'full', redirectTo: '/courses' },
       // Customization of the avatar that walks the section board.
       {
         path: 'student/avatar',

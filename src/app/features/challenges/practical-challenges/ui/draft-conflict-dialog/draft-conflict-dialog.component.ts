@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, input, model, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  model,
+  output,
+} from '@angular/core';
 
 import { GenericButton, GenericModal } from '@2026-p4-fe/ui';
 
@@ -6,6 +14,7 @@ import { WorkspaceFileDto } from '../../data-access/practical-challenges.models'
 import { diffFiles } from '../../data-access/workspace-draft.store';
 import { WorkspaceDiffViewerComponent } from '../workspace-diff-viewer/workspace-diff-viewer.component';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 /**
  * Presentational dialog shown when a local draft differs from the saved
@@ -16,21 +25,23 @@ import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.di
 @Component({
   selector: 'app-draft-conflict-dialog',
   standalone: true,
-  imports: [OverlayFocusDirective, GenericButton, GenericModal, WorkspaceDiffViewerComponent],
+  imports: [
+    OverlayFocusDirective,
+    GenericButton,
+    GenericModal,
+    TPipe,
+    WorkspaceDiffViewerComponent,
+  ],
   template: `
     <generic-modal
       [open]="open()"
       (openChange)="open.set($event)"
-      title="Tenés cambios sin guardar"
-      subtitle="Encontramos un borrador local que difiere de la última versión guardada."
+      [title]="'practicalUi.draftConflict.title' | t"
+      [subtitle]="'practicalUi.draftConflict.subtitle' | t"
       size="xl"
       [dismissable]="false"
     >
-      <p class="draft-conflict__lead">
-        Si continuás con el borrador, vas a seguir editando desde tus cambios locales. Si lo
-        descartás, el editor vuelve a la última versión guardada. La versión guardada no se modifica
-        hasta que guardes.
-      </p>
+      <p class="draft-conflict__lead">{{ 'practicalUi.draftConflict.lead' | t }}</p>
 
       <ul class="draft-conflict__summary">
         @for (change of changes(); track change.path) {
@@ -49,10 +60,10 @@ import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.di
 
       <div footer class="draft-conflict__actions">
         <generic-button variant="ghost" size="sm" (click)="discard.emit()">
-          Descartar borrador
+          {{ 'practicalUi.draftConflict.discard' | t }}
         </generic-button>
         <generic-button variant="green" size="sm" (click)="keep.emit()">
-          Conservar borrador
+          {{ 'practicalUi.draftConflict.keep' | t }}
         </generic-button>
       </div>
     </generic-modal>
@@ -112,6 +123,8 @@ import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.di
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DraftConflictDialogComponent {
+  protected readonly i18n = inject(I18nPort);
+
   /**
    * Whether the dialog is open. It is always open while the conflict exists.
    */
@@ -153,13 +166,7 @@ export class DraftConflictDialogComponent {
    * @returns the localized label
    */
   kindLabel(kind: 'modified' | 'added' | 'removed'): string {
-    switch (kind) {
-      case 'added':
-        return 'Nuevo';
-      case 'removed':
-        return 'Quitado';
-      default:
-        return 'Modificado';
-    }
+    this.i18n.lang();
+    return this.i18n.t(`practicalUi.diffKind.${kind}`);
   }
 }

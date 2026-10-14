@@ -1,6 +1,8 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 
 import { GenericButton, GenericCheckbox, GenericIcon, GenericSpinner } from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import { CourseContent } from '../../data-access/course-content.models';
 
@@ -8,17 +10,49 @@ import { CourseContent } from '../../data-access/course-content.models';
 @Component({
   selector: 'app-section-resource-list',
   standalone: true,
-  imports: [GenericButton, GenericCheckbox, GenericIcon, GenericSpinner],
+  imports: [GenericButton, GenericCheckbox, GenericIcon, GenericSpinner, TPipe],
   template: `
     @if (isLoading()) {
       <div class="resource-loading">
-        <generic-spinner label="Cargando recursos..." />
+        <generic-spinner [label]="'courses.resourceList.loading' | t" />
       </div>
     } @else if (contents().length > 0 || showCompletion()) {
-      <section class="resources" aria-label="Recursos de la sección">
-        <div class="resources-header">
-          @if (contents().length > 0) {
-            <h4>Recursos</h4>
+      <section class="resources" [attr.aria-label]="'courses.resourceList.aria' | t">
+        <h4>{{ 'courses.resourceList.title' | t }}</h4>
+        <ul>
+          @for (content of contents(); track content.id) {
+            <li>
+              <span class="resource-icon" aria-hidden="true">
+                <generic-icon [name]="iconName(content)" [size]="20" />
+              </span>
+              <span class="resource-copy">
+                @if (content.type === 'FILE') {
+                  <generic-button
+                    class="resource-title-link"
+                    variant="link"
+                    size="sm"
+                    [disabled]="openingContentId() !== null"
+                    [ariaLabel]="'courses.resourceList.openFileAria' | t: { title: content.title }"
+                    (click)="openFileRequested.emit(content)"
+                  >
+                    {{ content.title }}
+                  </generic-button>
+                } @else if (content.externalUrl; as url) {
+                  <a
+                    class="resource-title-link"
+                    [href]="url"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {{ content.title }}
+                    <span class="sr-only">{{ 'courses.resourceList.newTab' | t }}</span>
+                  </a>
+                } @else {
+                  <span class="resource-title">{{ content.title }}</span>
+                }
+                <span class="resource-details">{{ resourceDetails(content) }}</span>
+              </span>
+            </li>
           }
           @if (showCompletion() && contents().length === 0) {
             <generic-checkbox
@@ -182,21 +216,35 @@ export class SectionResourceListComponent {
   readonly openFileRequested = output<CourseContent>();
   readonly completionRequested = output<void>();
 
-  protected iconName(content: CourseContent): 'pdf' | 'folder' | 'link' | 'video' {
-    if (content.type === 'LINK') return 'link';
-    if (content.type === 'VIDEO_EXTERNAL') return 'video';
-    return content.contentType === 'application/pdf' ? 'pdf' : 'folder';
+  private readonly i18n = inject(I18nPort);
+
+  protected iconName(content: CourseContent): ContentIconName {
+    return contentIconName(content);
   }
 
   protected resourceDetails(content: CourseContent): string {
-    if (content.type === 'LINK') return 'Enlace externo';
-    if (content.type === 'VIDEO_EXTERNAL') return 'Video externo';
-    return `Archivo · ${this.fileSize(content.size)}`;
+    return contentDetails(this.i18n, content);
   }
+}
 
-  private fileSize(size: number | null): string {
-    if (size === null) return 'Tamaño no disponible';
-    if (size < 1024 * 1024) return `${Math.max(1, Math.round(size / 1024))} KB`;
-    return `${(size / (1024 * 1024)).toFixed(1)} MB`;
-  }
+/** Icon of a section resource: what kind of file or link it is. */
+export type ContentIconName = 'pdf' | 'folder' | 'link' | 'video';
+
+export function contentIconName(content: CourseContent): ContentIconName {
+  if (content.type === 'LINK') return 'link';
+  if (content.type === 'VIDEO_EXTERNAL') return 'video';
+  return content.contentType === 'application/pdf' ? 'pdf' : 'folder';
+}
+
+/** Second line of a section resource: «Archivo · 240 KB», «Enlace externo»... */
+export function contentDetails(i18n: I18nPort, content: CourseContent): string {
+  if (content.type === 'LINK') return i18n.t('courses.resourceList.externalLink');
+  if (content.type === 'VIDEO_EXTERNAL') return i18n.t('courses.resourceList.externalVideo');
+  return i18n.t('courses.resourceList.file', { size: fileSize(i18n, content.size) });
+}
+
+function fileSize(i18n: I18nPort, size: number | null): string {
+  if (size === null) return i18n.t('courses.resourceList.sizeUnavailable');
+  if (size < 1024 * 1024) return `${Math.max(1, Math.round(size / 1024))} KB`;
+  return `${(size / (1024 * 1024)).toFixed(1)} MB`;
 }

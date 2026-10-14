@@ -1,33 +1,42 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
 import { GenericButton, GenericInput, GenericDrawer } from '@2026-p4-fe/ui';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 
 /** Presentational modal that validates and emits a new cohort group name. */
 @Component({
   selector: 'app-cohort-group-create-modal',
   standalone: true,
-  imports: [OverlayFocusDirective, GenericButton, GenericInput, GenericDrawer],
+  imports: [OverlayFocusDirective, GenericButton, GenericInput, GenericDrawer, TPipe],
   template: `
     <form (submit)="onSubmit($event)">
       <generic-drawer
         [open]="true"
-        title="Crear grupo"
-        subtitle="Definí un nombre para organizar estudiantes dentro de esta cohorte."
+        [title]="'courses.groups.create' | t"
+        [subtitle]="'courses.groupCreate.subtitle' | t"
         size="sm"
         [dismissable]="!submitting()"
         (closed)="cancelled.emit()"
       >
         <div class="form-content">
           <generic-input
-            label="Nombre del grupo"
-            placeholder="Ej.: Grupo práctico 1"
+            [label]="'courses.groupCreate.name' | t"
+            [placeholder]="'courses.groupCreate.namePlaceholder' | t"
             [value]="name()"
             [error]="validationError() || requestError()"
             [disabled]="submitting()"
             (valueChange)="name.set($event)"
           />
-          <p class="field-hint">Hasta 100 caracteres. El nombre debe ser único en la cohorte.</p>
+          <p class="field-hint">{{ 'courses.groupCreate.hint' | t }}</p>
         </div>
 
         <div footer class="modal-actions">
@@ -38,10 +47,10 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
             [disabled]="submitting()"
             (click)="cancelled.emit()"
           >
-            Cancelar
+            {{ 'courses.common.cancel' | t }}
           </generic-button>
           <generic-button type="submit" variant="primary" size="sm" [disabled]="isCreateDisabled()">
-            {{ submitting() ? 'Creando...' : 'Crear grupo' }}
+            {{ (submitting() ? 'courses.groupCreate.creating' : 'courses.groups.create') | t }}
           </generic-button>
         </div>
       </generic-drawer>
@@ -75,11 +84,14 @@ export class CohortGroupCreateModalComponent {
   readonly created = output<string>();
   readonly cancelled = output<void>();
 
+  private readonly i18n = inject(I18nPort);
+
   readonly name = signal('');
   readonly validationError = computed(() => {
+    this.i18n.lang();
     const value = this.name().trim();
-    if (!value && this.name().length > 0) return 'Ingresá un nombre para el grupo.';
-    if (value.length > 100) return 'El nombre no puede superar los 100 caracteres.';
+    if (!value && this.name().length > 0) return this.i18n.t('courses.groupCreate.nameRequired');
+    if (value.length > 100) return this.i18n.t('courses.groupCreate.nameLength');
     return '';
   });
   readonly isCreateDisabled = computed(

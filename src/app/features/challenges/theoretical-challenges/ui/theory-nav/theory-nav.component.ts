@@ -1,5 +1,8 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { GenericButton } from '@2026-p4-fe/ui';
+
+import { TPipe } from '../../../../../core/i18n';
 
 /**
  * The professor's entry points of the theoretical slice, shown on top of
@@ -7,21 +10,34 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
  */
 @Component({
   selector: 'app-theory-nav',
-  imports: [RouterLink, RouterLinkActive],
+  imports: [GenericButton, RouterLink, RouterLinkActive, TPipe],
   template: `
-    <nav class="theory-nav" aria-label="Desafíos teóricos">
+    <generic-button class="back" variant="link" size="sm" (click)="backToCatalog()">
+      <span aria-hidden="true">&larr;</span>
+      {{ 'theoryNav.back' | t }}
+    </generic-button>
+    <nav class="theory-nav" [attr.aria-label]="'theoryNav.aria' | t">
       <a routerLink="/challenges/theoretical/quizzes" routerLinkActive="active">
-        Mis cuestionarios
+        {{ 'theoryNav.quizzes' | t }}
       </a>
-      <a routerLink="/challenges/theoretical/bank" routerLinkActive="active">Banco de preguntas</a>
-      <a routerLink="/challenges/theoretical/generator" routerLinkActive="active">Generar con IA</a>
+      <a routerLink="/challenges/theoretical/bank" routerLinkActive="active">
+        {{ 'theoryNav.bank' | t }}
+      </a>
+      <a routerLink="/challenges/theoretical/generator" routerLinkActive="active">
+        {{ 'theoryNav.generate' | t }}
+      </a>
       <a routerLink="/challenges/theoretical/corrections" routerLinkActive="active">
-        Corrección pendiente
+        {{ 'theoryNav.corrections' | t }}
       </a>
     </nav>
   `,
   styles: [
     `
+      .back {
+        display: inline-block;
+        margin-bottom: 0.5rem;
+      }
+
       .theory-nav {
         display: flex;
         gap: 1.25rem;
@@ -44,4 +60,11 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class TheoryNavComponent {}
+export class TheoryNavComponent {
+  private readonly router = inject(Router);
+
+  /** Returns to the challenge catalog without reloading the page. */
+  backToCatalog(): void {
+    void this.router.navigate(['/challenges']);
+  }
+}

@@ -12,7 +12,9 @@ import {
   signal,
   untracked,
   viewChild,
+  viewChildren,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 
 import {
@@ -27,17 +29,32 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HTML_LANG } from '../../../../core/i18n/i18n.models';
 import {
   CITY_MAX_LENGTH,
+  PROFILE_NETWORKS,
   ProfileDetails,
+  ProfileNetwork,
+  SOCIAL_LINK_MAX_LENGTH,
+  SocialNetwork,
   UpdateProfileDetailsRequest,
+  WORKPLACE_MAX_LENGTH,
+  assignLinkSlots,
   buildProfileDetailsUpdate,
   containsHtml,
+  describeSocialLink,
   normalizeText,
+  socialLinkError,
 } from '../../data-access/profile-details.models';
 import { countryOptions, timeZoneOptions } from '../../data-access/profile-details.options';
+import { SocialNetworkIconComponent } from '../social-network-icon/social-network-icon.component';
 
 /** A cleared text field is stored blank, so empty counts as not set too. */
 function textOrNull(value: string | null): string | null {
   return value !== null && value.trim() !== '' ? value : null;
+}
+
+interface SocialRow {
+  network: SocialNetwork;
+  visible: string;
+  href: string | null;
 }
 
 /** One access timestamp: how long ago, plus the exact local date. */
@@ -98,6 +115,7 @@ const CLOCK_INTERVAL_MS = 60_000;
     GenericSwitch,
     GenericTitle,
     TPipe,
+    SocialNetworkIconComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './profile-details-card.component.html',
@@ -110,6 +128,8 @@ export class ProfileDetailsCardComponent {
 
   readonly details = input.required<ProfileDetails>();
   readonly editing = input(false);
+  /** Shows the "view access history" link. The page turns it off while the history is hidden. */
+  readonly historyEnabled = input(true);
   readonly saving = input(false);
   readonly errorMessage = input<string | null>(null);
 
@@ -120,6 +140,8 @@ export class ProfileDetailsCardComponent {
 
   private readonly countrySelect = viewChild<ElementRef<HTMLSelectElement>>('countrySelect');
   private readonly cityInput = viewChild<ElementRef<HTMLInputElement>>('cityInput');
+  private readonly workplaceInput = viewChild<ElementRef<HTMLInputElement>>('workplaceInput');
+  private readonly linkInputs = viewChildren<ElementRef<HTMLInputElement>>('linkInput');
 
   protected readonly countries = countryOptions();
   protected readonly timeZones = computed(() => timeZoneOptions(this.details().timeZone));
@@ -129,12 +151,28 @@ export class ProfileDetailsCardComponent {
     city: '',
     timeZone: '',
     emailVisibleToCourse: false,
+    workplace: '',
+    linkedin: '',
+    github: '',
+    instagram: '',
+    website: '',
+  });
+
+  private readonly formValue = toSignal(this.form.valueChanges, {
+    initialValue: this.form.getRawValue(),
   });
 
   private readonly locale = computed(() => HTML_LANG[this.i18n.lang()]);
 
   /** Ticks every minute so "now" and "2 minutes ago" stay right while the card sits open. */
   private readonly clock = signal(Date.now());
+
+  protected readonly linkSlots = PROFILE_NETWORKS.map(network => ({
+    id: `profile-${network}`,
+    control: network,
+    labelKey: `profile.details.networks.${network}`,
+    placeholderKey: `profile.details.placeholders.${network}`,
+  }));
 
   /** Read view rows; `value: null` renders as "not set". */
   protected readonly rows = computed(() => {
@@ -160,7 +198,14 @@ export class ProfileDetailsCardComponent {
         label: 'profile.details.timeZone',
         value: details.timeZone?.replace(/_/g, ' ') ?? null,
         extra: localTime(details.timeZone, this.locale(), this.clock()),
-        wide: true,
+        wide: false,
+      },
+      {
+        key: 'workplace',
+        label: 'profile.details.workplace',
+        value: textOrNull(details.workplace),
+        extra: null,
+        wide: false,
       },
       {
         key: 'emailVisibleToCourse',
@@ -169,7 +214,7 @@ export class ProfileDetailsCardComponent {
           details.emailVisibleToCourse ? 'profile.details.yes' : 'profile.details.no',
         ),
         extra: null,
-        wide: false,
+        wide: true,
       },
     ];
   });
@@ -182,6 +227,8 @@ export class ProfileDetailsCardComponent {
     return last || first ? { last, first } : null;
   });
 
+  protected readonly socialRows = computed(() => networkRows(this.details().socialLinks));
+
   constructor() {
     // Each time the edit opens, start from the stored values.
     effect(() => {
@@ -192,6 +239,8 @@ export class ProfileDetailsCardComponent {
         city: details.city ?? '',
         timeZone: details.timeZone ?? '',
         emailVisibleToCourse: details.emailVisibleToCourse,
+        workplace: details.workplace ?? '',
+        ...assignLinkSlots(details.socialLinks),
       });
     });
 
@@ -211,14 +260,52 @@ export class ProfileDetailsCardComponent {
     return this.textError(this.form.controls.city.value, CITY_MAX_LENGTH);
   }
 
+  protected workplaceError(): string {
+    return this.textError(this.form.controls.workplace.value, WORKPLACE_MAX_LENGTH);
+  }
+
+  /** The error of each link field, parsed once per change instead of once per binding. */
+  protected readonly linkErrors = computed(() => {
+    const value = this.formValue();
+    const errors = {} as Record<ProfileNetwork, string>;
+    for (const network of PROFILE_NETWORKS) {
+      const key = socialLinkError(value[network] ?? '', network);
+      errors[network] = key ? this.i18n.t(key, { max: SOCIAL_LINK_MAX_LENGTH }) : '';
+    }
+    return errors;
+  });
+
   protected submit(): void {
     if (this.saving()) return;
+    const linkProblem = this.linkSlots.find(slot => this.linkErrors()[slot.control]);
     if (this.cityError()) {
-      // Focus lands on the field, so the screen reader reads its linked error.
       this.cityInput()?.nativeElement.focus();
       return;
     }
-    const body = buildProfileDetailsUpdate(this.details(), this.form.getRawValue());
+    if (this.workplaceError()) {
+      this.workplaceInput()?.nativeElement.focus();
+      return;
+    }
+    if (linkProblem) {
+      this.linkInputs()
+        .find(input => input.nativeElement.id === linkProblem.id)
+        ?.nativeElement.focus();
+      return;
+    }
+    const raw = this.form.getRawValue();
+    const body = buildProfileDetailsUpdate(this.details(), {
+      country: raw.country,
+      city: raw.city,
+      timeZone: raw.timeZone,
+      emailVisibleToCourse: raw.emailVisibleToCourse,
+      workplace: raw.workplace,
+      socialLinks: {
+        github: raw.github,
+        linkedin: raw.linkedin,
+        instagram: raw.instagram,
+        website: raw.website,
+      },
+    });
     if (body === null) {
       this.cancelled.emit();
       return;
@@ -245,4 +332,15 @@ export class ProfileDetailsCardComponent {
       exact: date.toLocaleDateString(locale, { dateStyle: 'medium' }),
     };
   }
+}
+
+/** One row per network. A missing address has no href; the template shows "not set". */
+function networkRows(links: readonly string[] | null | undefined): SocialRow[] {
+  const slots = assignLinkSlots(links);
+  return PROFILE_NETWORKS.map(network => {
+    const stored = slots[network] ? describeSocialLink(slots[network]) : null;
+    return stored
+      ? { network, visible: stored.visible, href: stored.href }
+      : { network, visible: '', href: null };
+  });
 }

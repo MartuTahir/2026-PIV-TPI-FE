@@ -11,6 +11,8 @@ import { DomSanitizer } from '@angular/platform-browser';
 
 import { GenericButton } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
+
 import { AvatarModularConfig, sanitizeConfigModular } from '../../engine/avatar-config';
 import { AvatarModularService } from '../../engine/avatar-modular.service';
 import {
@@ -19,6 +21,7 @@ import {
   HAIR_COLORS,
   SHOES_COLORS,
   ARCHETYPE_OPTIONS,
+  avatarOptionLabel,
   BEARD_OPTIONS,
   HEAD_OPTIONS,
   HEAD_ITEM_OPTIONS,
@@ -67,40 +70,45 @@ const palette = (colors: readonly ColorSwatch[]): AvatarOption[] =>
 const GROUPS: readonly Group[] = [
   {
     id: 'head',
-    label: 'Cabeza',
+    label: 'avatarPanel.group.head',
     rows: [
-      { label: 'Cabeza', field: 'headStyle', options: HEAD_OPTIONS, apply: 'head' },
       {
-        label: 'Cabello',
+        label: 'avatarPanel.row.headStyle',
+        field: 'headStyle',
+        options: HEAD_OPTIONS,
+        apply: 'head',
+      },
+      {
+        label: 'avatarPanel.row.hairStyle',
         field: 'hairStyle',
         options: HAIR_OPTIONS,
         extras: [
           {
-            label: 'Color de pelo',
+            label: 'avatarPanel.extra.hairColor',
             field: 'hairColor',
             options: palette(HAIR_COLORS),
           },
         ],
       },
       {
-        label: 'Cosmético de cara',
+        label: 'avatarPanel.row.beardStyle',
         field: 'beardStyle',
         options: BEARD_OPTIONS,
         extras: [
           {
-            label: 'Color de cara',
+            label: 'avatarPanel.extra.beardColor',
             field: 'beardColor',
             options: palette(HAIR_COLORS),
           },
         ],
       },
       {
-        label: 'Accesorio de cabeza',
+        label: 'avatarPanel.row.headItem',
         field: 'headItem',
         options: HEAD_ITEM_OPTIONS,
         extras: [
           {
-            label: 'Color de estrellas',
+            label: 'avatarPanel.extra.starOrbitColor',
             field: 'starOrbitColor',
             options: STAR_COLORS,
             when: c => c.headItem === 'star_orbit',
@@ -111,23 +119,23 @@ const GROUPS: readonly Group[] = [
   },
   {
     id: 'body',
-    label: 'Cuerpo',
+    label: 'avatarPanel.group.body',
     rows: [
       {
-        label: 'Arquetipo',
+        label: 'avatarPanel.row.characterClass',
         field: 'characterClass',
         options: ARCHETYPE_OPTIONS,
         apply: 'archetype',
       },
-      { label: 'Parte superior', field: 'topStyle', options: TORSO_OPTIONS },
-      { label: 'Pantalón', field: 'pantsStyle', options: PANTS_OPTIONS },
+      { label: 'avatarPanel.row.topStyle', field: 'topStyle', options: TORSO_OPTIONS },
+      { label: 'avatarPanel.row.pantsStyle', field: 'pantsStyle', options: PANTS_OPTIONS },
       {
-        label: 'Zapatos',
+        label: 'avatarPanel.row.shoesStyle',
         field: 'shoesStyle',
         options: SHOES_OPTIONS,
         extras: [
           {
-            label: 'Color de calzado',
+            label: 'avatarPanel.extra.shoesColor',
             field: 'shoesColor',
             options: palette(SHOES_COLORS),
           },
@@ -137,43 +145,47 @@ const GROUPS: readonly Group[] = [
   },
   {
     id: 'gear',
-    label: 'Equipo',
+    label: 'avatarPanel.group.gear',
     rows: [
       {
-        label: 'Espalda',
+        label: 'avatarPanel.row.backItem',
         field: 'backItem',
         options: BACK_OPTIONS,
         extras: [
           {
-            label: 'Color de mochila',
+            label: 'avatarPanel.extra.backpackColor',
             field: 'backpackColor',
             options: palette(BACKPACK_COLORS),
             when: c => c.backItem === 'backpack',
           },
           {
-            label: 'Color de guitarra',
+            label: 'avatarPanel.extra.guitarColor',
             field: 'guitarColor',
             options: [
-              { value: 'A', label: 'Rosa' },
-              { value: 'B', label: 'Azul' },
+              { value: 'A', label: 'avatarPanel.guitar.A' },
+              { value: 'B', label: 'avatarPanel.guitar.B' },
             ],
             when: c => c.backItem === 'guitar',
           },
         ],
       },
-      { label: 'Mano derecha', field: 'rightHandItem', options: HAND_RIGHT_OPTIONS },
-      { label: 'Mano izquierda', field: 'leftHandItem', options: HAND_LEFT_OPTIONS },
       {
-        label: 'Mascota',
+        label: 'avatarPanel.row.rightHandItem',
+        field: 'rightHandItem',
+        options: HAND_RIGHT_OPTIONS,
+      },
+      { label: 'avatarPanel.row.leftHandItem', field: 'leftHandItem', options: HAND_LEFT_OPTIONS },
+      {
+        label: 'avatarPanel.row.pet',
         field: 'pet',
         options: PET_OPTIONS,
         extras: [
           {
-            label: 'Color de gallina',
+            label: 'avatarPanel.extra.chickenVariant',
             field: 'chickenVariant',
             options: [
-              { value: 'A', label: 'Blanca' },
-              { value: 'B', label: 'Marrón' },
+              { value: 'A', label: 'avatarPanel.chicken.A' },
+              { value: 'B', label: 'avatarPanel.chicken.B' },
             ],
             when: c => c.pet === 'chicken',
           },
@@ -196,22 +208,22 @@ const GROUPS: readonly Group[] = [
 @Component({
   selector: 'app-avatar-panel',
   standalone: true,
-  imports: [GenericButton],
+  imports: [GenericButton, TPipe],
   template: `
     <div class="panel-grid">
-      <aside class="stage" aria-label="Vista previa 3D">
+      <aside class="stage" [attr.aria-label]="'avatarPanel.previewAria' | t">
         <iframe
-          title="Vista previa de tu personaje"
+          [title]="'avatarPanel.previewTitle' | t"
           [src]="previewUrl()"
           class="stage-frame"
         ></iframe>
         <p class="stage-note">
-          Se guarda solo al cambiar. Tu personaje aparece así en las islas y desafíos.
+          {{ 'avatarPanel.saveNote' | t }}
         </p>
       </aside>
 
-      <section class="controls" aria-label="Personalización">
-        <div class="tabs" role="tablist" aria-label="Zona del personaje">
+      <section class="controls" [attr.aria-label]="'avatarPanel.controls' | t">
+        <div class="tabs" role="tablist" [attr.aria-label]="'avatarPanel.zone' | t">
           @for (group of groups; track group.id) {
             <button
               type="button"
@@ -223,7 +235,7 @@ const GROUPS: readonly Group[] = [
               [tabindex]="tab() === group.id ? 0 : -1"
               (click)="tab.set(group.id)"
             >
-              {{ group.label }}
+              {{ group.label | t }}
             </button>
           }
         </div>
@@ -239,12 +251,12 @@ const GROUPS: readonly Group[] = [
             <div class="group-rows">
               @for (row of group.rows; track row.field) {
                 <div class="row field">
-                  <span class="row-label" [id]="'avatar-' + row.field">{{ row.label }}</span>
+                  <span class="row-label" [id]="'avatar-' + row.field">{{ row.label | t }}</span>
                   <div class="stepper">
                     <button
                       type="button"
                       class="step"
-                      [attr.aria-label]="row.label + ': anterior'"
+                      [attr.aria-label]="'avatarPanel.previous' | t: { label: row.label | t }"
                       (click)="step(row, -1)"
                     >
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg>
@@ -257,14 +269,14 @@ const GROUPS: readonly Group[] = [
                     >
                       @for (o of row.options; track o.value) {
                         <option [value]="o.value" [selected]="o.value === current(row.field)">
-                          {{ o.label }}
+                          {{ optionLabel(o) }}
                         </option>
                       }
                     </select>
                     <button
                       type="button"
                       class="step"
-                      [attr.aria-label]="row.label + ': siguiente'"
+                      [attr.aria-label]="'avatarPanel.next' | t: { label: row.label | t }"
                       (click)="step(row, 1)"
                     >
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
@@ -274,19 +286,19 @@ const GROUPS: readonly Group[] = [
                   @for (extra of row.extras ?? []; track extra.field) {
                     @if (!extra.when || extra.when(config())) {
                       <label class="extra">
-                        <span class="sr-only">{{ extra.label }}</span>
+                        <span class="sr-only">{{ extra.label | t }}</span>
                         @if (isHex(current(extra.field))) {
                           <span class="dot" [style.background]="current(extra.field)"></span>
                         }
                         <select
                           class="field-input"
-                          [title]="extra.label"
+                          [title]="extra.label | t"
                           [value]="current(extra.field)"
                           (change)="setField(extra.field, val($event))"
                         >
                           @for (o of extraOptions(extra); track o.value) {
                             <option [value]="o.value" [selected]="o.value === current(extra.field)">
-                              {{ o.label }}
+                              {{ optionLabel(o) }}
                             </option>
                           }
                         </select>
@@ -301,10 +313,10 @@ const GROUPS: readonly Group[] = [
 
         <div class="actions">
           <generic-button variant="secondary" size="sm" type="button" (click)="randomize()">
-            Sorprendeme
+            {{ 'avatarPanel.randomize' | t }}
           </generic-button>
           <generic-button variant="ghost" size="sm" type="button" (click)="reset()">
-            Restablecer
+            {{ 'avatarPanel.reset' | t }}
           </generic-button>
         </div>
       </section>
@@ -498,6 +510,7 @@ const GROUPS: readonly Group[] = [
 export class AvatarPanelComponent implements OnDestroy {
   readonly closed = output<void>();
 
+  private readonly i18n = inject(I18nPort);
   private readonly avatarModular = inject(AvatarModularService);
   private readonly sanitizer = inject(DomSanitizer);
   private timer = 0;
@@ -514,6 +527,12 @@ export class AvatarPanelComponent implements OnDestroy {
       `/assets/roadmap/world-3d/avatar-preview.html?v=${this.previewKey()}`,
     ),
   );
+
+  /** Label of an option, read in the active language. */
+  protected optionLabel(option: AvatarOption): string {
+    this.i18n.lang();
+    return avatarOptionLabel(this.i18n, option);
+  }
 
   protected val(e: Event): string {
     return (e.target as HTMLSelectElement | HTMLInputElement | null)?.value ?? '';
@@ -532,7 +551,7 @@ export class AvatarPanelComponent implements OnDestroy {
     const current = this.current(extra.field);
     return extra.options.some(o => o.value === current)
       ? extra.options
-      : [...extra.options, { value: current, label: 'Personalizado' }];
+      : [...extra.options, { value: current, label: 'avatarPanel.custom' }];
   }
 
   /** Sets one config field (the controls are generic, so the value type is checked by the data). */

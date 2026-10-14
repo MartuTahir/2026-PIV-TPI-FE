@@ -1,3 +1,4 @@
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { firstValueFrom, of, Subject, switchMap, throwError } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -19,6 +20,7 @@ describe('RoadmapStore', () => {
     localStorage.clear();
     TestBed.configureTestingModule({
       providers: [
+        provideSpanishI18n(),
         RoadmapStore,
         SaveFeedbackService,
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
@@ -139,6 +141,113 @@ describe('RoadmapStore', () => {
     expect(store.roadmapMissing()).toBe(false);
   });
 
+  describe('addActivityAfterPrevious() (nodes unlock in the order of their unit)', () => {
+    const reading: NewActivity = {
+      name: 'Lectura nueva',
+      type: 'theory',
+      isMandatory: true,
+      allowedRetries: 1,
+    };
+
+    it('makes the new node require the one that was last in its unit', () => {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      const previous = section.activities.at(-1);
+      if (!previous) throw new Error('The seed unit has no nodes');
+
+      store.addActivityAfterPrevious(section.id, reading);
+
+      const created = store.sectionById(section.id)?.activities.at(-1);
+      expect(created?.name).toBe('Lectura nueva');
+      expect(
+        store
+          .connections()
+          .filter(c => c.nodeDestinationId === created?.id)
+          .map(c => c.nodeOriginId),
+      ).toEqual([previous.id]);
+    });
+
+    it('leaves the first node of a unit open from the start', () => {
+      store.open(OTHER_COURSE);
+      store.addSection({ name: 'Intro', xpThreshold: 0 });
+      const unit = store.sections()[0];
+
+      store.addActivityAfterPrevious(unit.id, reading);
+
+      const created = store.sectionById(unit.id)?.activities[0];
+      expect(store.connections().some(c => c.nodeDestinationId === created?.id)).toBe(false);
+    });
+
+    it('keeps the node and says so when its rule cannot be saved', () => {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      const before = section.activities.length;
+      vi.spyOn(port, 'updateRules').mockReturnValue(throwError(() => new Error('rules down')));
+      const error = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+      let closed = false;
+
+      store.addActivityAfterPrevious(section.id, reading, () => (closed = true));
+
+      expect(store.sectionById(section.id)?.activities.length).toBe(before + 1);
+      expect(error).toHaveBeenCalled();
+      expect(closed).toBe(true);
+    });
+  });
+
+  describe('updateSectionRules() (unit rules)', () => {
+    it('saves the units a unit requires and shows them after the reload', () => {
+      store.open(COURSE_SEED_ID);
+      const [first, second] = store.sections();
+      let closed = false;
+
+      store.updateSectionRules(second.id, 'AND', [first.id], () => (closed = true));
+
+      expect(store.sectionById(second.id)?.prerequisiteSectionIds).toEqual([first.id]);
+      expect(store.sectionById(second.id)?.prerequisiteMode).toBe('AND');
+      expect(closed).toBe(true);
+    });
+
+    it('rejects a rule that would close a cycle between units and keeps the editor open', () => {
+      store.open(COURSE_SEED_ID);
+      const [first, second] = store.sections();
+      store.updateSectionRules(second.id, 'AND', [first.id]);
+      let failed: unknown = null;
+
+      store.updateSectionRules(first.id, 'AND', [second.id], undefined, err => (failed = err));
+
+      expect(failed).not.toBeNull();
+      expect(store.sectionById(first.id)?.prerequisiteSectionIds ?? []).toEqual([]);
+    });
+  });
+
+  describe('unitOfCourseSection() (HU-36)', () => {
+    it('finds the unit named after a Courses section, ignoring case and spaces', () => {
+      store.open(COURSE_SEED_ID);
+      const unit = store.sections()[0];
+
+      expect(store.unitOfCourseSection(`  ${unit.name.toUpperCase()} `)?.id).toBe(unit.id);
+    });
+
+    it('guesses nothing when no unit or more than one shares the name', () => {
+      store.open(COURSE_SEED_ID);
+      const current = store.roadmap();
+      if (!current) throw new Error('The seed course has no roadmap');
+      vi.spyOn(port, 'syncSections').mockReturnValue(
+        of({
+          ...current,
+          sections: [
+            current.sections[0],
+            { ...current.sections[1], name: current.sections[0].name },
+          ],
+        }),
+      );
+      store.syncSections();
+
+      expect(store.unitOfCourseSection('Una sección que no existe')).toBeUndefined();
+      expect(store.unitOfCourseSection(current.sections[0].name)).toBeUndefined();
+    });
+  });
+
   describe('syncSections() (HU-37, T-37.2)', () => {
     function failWith(status: number): void {
       vi.spyOn(port, 'syncSections').mockReturnValue(
@@ -213,6 +322,30 @@ describe('RoadmapStore', () => {
       store.syncSections();
 
       expect(store.sectionSync()).toMatchObject({ status: 'error', retryable: false });
+    });
+
+    it('a quiet sync says nothing on success and takes a 404 as nothing to sync', () => {
+      store.open(COURSE_SEED_ID);
+      const ok = vi.spyOn(TestBed.inject(SaveFeedbackService), 'ok');
+
+      store.syncSections({ quiet: true });
+
+      expect(ok).not.toHaveBeenCalled();
+      expect(store.sectionSync()).toEqual({ status: 'idle' });
+
+      failWith(404);
+      store.syncSections({ quiet: true });
+
+      expect(store.sectionSync()).toEqual({ status: 'idle' });
+    });
+
+    it('a quiet sync still reports Courses down, with a retry', () => {
+      store.open(COURSE_SEED_ID);
+      failWith(503);
+
+      store.syncSections({ quiet: true });
+
+      expect(store.sectionSync()).toMatchObject({ status: 'error', retryable: true });
     });
 
     it('forgets a failed sync when another course is opened', () => {

@@ -2,8 +2,7 @@ import { ART, SceneArt } from '../scene-types';
 
 /** The scene of the CEMETERY world (see its CREDITS.md in `cemetery/`). */
 export const CEMETERY_SCENE: SceneArt = {
-  label: 'Cementerio',
-  description: 'Un cementerio bajo la luna roja; el fantasma y los muertos hacen las preguntas.',
+  key: 'CEMETERY',
   backdrop: '#0b0a1e',
   layers: [
     { image: `${ART}/cemetery/background/layer-1.png`, depth: 0.1 },

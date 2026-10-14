@@ -10,6 +10,8 @@ import {
 
 import { GenericButton } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../core/i18n';
+
 /** One option the student can pick at the end of a frame. */
 export interface NpcDialogueOption {
   id: string;
@@ -33,14 +35,20 @@ const TYPE_MS = 22;
  */
 @Component({
   selector: 'app-npc-dialogue',
-  imports: [GenericButton],
+  imports: [GenericButton, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="npc-dialogue" role="dialog" [attr.aria-label]="'Charla con ' + speaker()">
+    <section
+      class="npc-dialogue"
+      role="dialog"
+      [attr.aria-label]="'npcDialogue.talkWith' | t: { name: speaker() }"
+    >
       <header class="npc-dialogue-head">
         <span class="npc-dialogue-avatar" aria-hidden="true">{{ avatar() }}</span>
         <h2 class="npc-dialogue-name title-font">{{ speaker() }}</h2>
-        <button type="button" class="npc-dialogue-close" (click)="choose.emit('bye')">Esc ✕</button>
+        <button type="button" class="npc-dialogue-close" (click)="choose.emit('bye')">
+          {{ 'npcDialogue.close' | t }}
+        </button>
       </header>
       <button
         type="button"

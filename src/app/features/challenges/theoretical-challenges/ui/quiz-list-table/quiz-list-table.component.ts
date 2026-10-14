@@ -1,21 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import { GenericCard, GenericTable, GenericTableColumn, GenericTableRow } from '@2026-p4-fe/ui';
 
-import { ContentSummary, PresentationMode } from '../../data-access/content-catalog.models';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { ContentSummary } from '../../data-access/content-catalog.models';
 import { formatInScale, gradeScaleLabel, gradeScaleOf } from '../../data-access/grade-scale';
-
-/** User-facing label of each correction mode (CI-73). */
-const CORRECTION_LABELS: Record<ContentSummary['correction'], string> = {
-  IMMEDIATE: 'Inmediata',
-  DEFERRED: 'Diferida',
-};
-
-/** User-facing label of each presentation mode (HU74); a content without one is classic. */
-const MODE_LABELS: Record<PresentationMode, string> = {
-  CLASSIC: 'Clásico',
-  ARCADE: 'Arcade',
-};
 
 /** A row of the quiz table; keeps `contentId` for navigation, hidden from the columns. */
 interface QuizRow extends GenericTableRow {
@@ -31,14 +20,15 @@ interface QuizRow extends GenericTableRow {
 /**
  * Formats an ISO instant as a local `dd/mm/yyyy hh:mm` date.
  * @param iso the instant sent by the backend, always UTC
+ * @param locale the locale of the active language
  * @returns the formatted date, or the raw value when it cannot be parsed
  */
-export const formatQuizDate = (iso: string): string => {
+export const formatQuizDate = (iso: string, locale = 'es-AR'): string => {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) {
     return iso;
   }
-  return date.toLocaleString('es-AR', {
+  return date.toLocaleString(locale, {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -50,20 +40,23 @@ export const formatQuizDate = (iso: string): string => {
 /**
  * Maps composed contents to table rows, with the total in the scale the
  * professor chose: 10,00 on a scale of 10, although it is stored on 100 (HU71).
+ * @param i18n translation port, read in the active language
  * @param items the contents to show
  * @returns one row per content
  */
-export const toQuizRows = (items: readonly ContentSummary[]): QuizRow[] =>
+export const toQuizRows = (i18n: I18nPort, items: readonly ContentSummary[]): QuizRow[] =>
   items.map(item => {
     const scale = gradeScaleOf(item.gradeScale);
     return {
       contentId: item.contentId,
-      mode: MODE_LABELS[item.presentationMode ?? 'CLASSIC'] ?? item.presentationMode ?? '',
-      correction: CORRECTION_LABELS[item.correction] ?? item.correction,
+      mode: i18n.t(`quizList.mode.${item.presentationMode ?? 'CLASSIC'}`),
+      correction: i18n.has(`quizList.correction.${item.correction}`)
+        ? i18n.t(`quizList.correction.${item.correction}`)
+        : item.correction,
       totalPoints: formatInScale(item.totalPoints, scale),
       gradeScale: gradeScaleLabel(scale),
       itemCount: item.itemCount,
-      createdAt: formatQuizDate(item.createdAt),
+      createdAt: formatQuizDate(item.createdAt, i18n.locale()),
     };
   });
 
@@ -73,14 +66,14 @@ export const toQuizRows = (items: readonly ContentSummary[]): QuizRow[] =>
  */
 @Component({
   selector: 'app-quiz-list-table',
-  imports: [GenericCard, GenericTable],
+  imports: [GenericCard, GenericTable, TPipe],
   template: `
     <generic-card padding="none">
       <generic-table
-        [columns]="columns"
+        [columns]="columns()"
         [rows]="rows()"
         [searchable]="false"
-        emptyMessage="Todavía no armaste ningún cuestionario."
+        [emptyMessage]="'quizList.empty' | t"
         (rowClick)="onRowClick($event)"
       />
     </generic-card>
@@ -88,6 +81,8 @@ export const toQuizRows = (items: readonly ContentSummary[]): QuizRow[] =>
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class QuizListTableComponent {
+  private readonly i18n = inject(I18nPort);
+
   /** Contents to show. */
   readonly items = input.required<readonly ContentSummary[]>();
 
@@ -95,17 +90,36 @@ export class QuizListTableComponent {
   readonly openContent = output<string>();
 
   /** Columns of the quiz table. */
-  readonly columns: GenericTableColumn[] = [
-    { key: 'mode', header: 'Modo', sortable: true, width: '110px' },
-    { key: 'correction', header: 'Corrección', sortable: true, width: '140px' },
-    { key: 'totalPoints', header: 'Puntaje', sortable: true, align: 'right', width: '100px' },
-    { key: 'gradeScale', header: 'Escala', sortable: true, width: '100px' },
-    { key: 'itemCount', header: 'Preguntas', sortable: true, align: 'right', width: '110px' },
-    { key: 'createdAt', header: 'Creado', sortable: true, width: '180px' },
-  ];
+  readonly columns = computed((): GenericTableColumn[] => {
+    this.i18n.lang();
+    const header = (key: string): string => this.i18n.t(`quizList.${key}`);
+    return [
+      { key: 'mode', header: header('columnMode'), sortable: true, width: '110px' },
+      { key: 'correction', header: header('columnCorrection'), sortable: true, width: '140px' },
+      {
+        key: 'totalPoints',
+        header: header('columnPoints'),
+        sortable: true,
+        align: 'right',
+        width: '100px',
+      },
+      { key: 'gradeScale', header: header('columnScale'), sortable: true, width: '100px' },
+      {
+        key: 'itemCount',
+        header: header('columnQuestions'),
+        sortable: true,
+        align: 'right',
+        width: '110px',
+      },
+      { key: 'createdAt', header: header('columnCreated'), sortable: true, width: '180px' },
+    ];
+  });
 
   /** Contents flattened into table rows. */
-  readonly rows = computed(() => toQuizRows(this.items()));
+  readonly rows = computed(() => {
+    this.i18n.lang();
+    return toQuizRows(this.i18n, this.items());
+  });
 
   /**
    * Forwards the clicked row's content id.

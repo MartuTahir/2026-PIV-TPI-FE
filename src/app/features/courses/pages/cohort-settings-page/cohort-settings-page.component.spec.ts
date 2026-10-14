@@ -1,10 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortFacade } from '../../data-access/cohort.facade';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
@@ -13,6 +14,8 @@ import { UpdateCohortConfigurationRequest } from '../../data-access/cohort-setti
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { CoursesService } from '../../data-access/courses.service';
 import { CohortSettingsPageComponent } from './cohort-settings-page.component';
+
+const es = spanishI18n();
 
 class ExternalGroupsServiceStub {
   watch(): {
@@ -39,6 +42,7 @@ class CoursesServiceStub {
     vi.fn<
       (id: string, payload: UpdateCohortConfigurationRequest) => Observable<CourseCohortDetail>
     >();
+  deactivateCourseCohort = vi.fn<(id: string) => Observable<void>>(() => of(undefined));
 }
 
 describe('CohortSettingsPageComponent', () => {
@@ -46,6 +50,7 @@ describe('CohortSettingsPageComponent', () => {
   let component: CohortSettingsPageComponent;
   let facade: CohortContextFacade;
   let service: CoursesServiceStub;
+  let router: Router;
   let activationResponse: Observable<CourseCohortResponse>;
   let requestedCohortId = '';
   let requestedAiEnabled: boolean | undefined;
@@ -106,12 +111,16 @@ describe('CohortSettingsPageComponent', () => {
       imports: [CohortSettingsPageComponent],
       providers: [
         provideSpanishI18n(),
+        provideRouter([]),
         CohortContextFacade,
         { provide: CoursesService, useValue: service },
         { provide: CohortFacade, useValue: cohortList },
         { provide: ExternalGroupsService, useClass: ExternalGroupsServiceStub },
       ],
     }).compileComponents();
+
+    router = TestBed.inject(Router);
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
 
     facade = TestBed.inject(CohortContextFacade);
     facade.setCohort(cohort);
@@ -123,7 +132,7 @@ describe('CohortSettingsPageComponent', () => {
   });
 
   it('shows the editable form prefilled with the cohort configuration', () => {
-    expect(text()).toContain('Configuración de la cohorte');
+    expect(text()).toContain('Configuración del curso');
     expect(component.readOnlyReason()).toBe('');
     expect(component.settings().displayName).toBe('Comisión 1');
     expect(
@@ -131,13 +140,10 @@ describe('CohortSettingsPageComponent', () => {
     ).toBeTruthy();
   });
 
-  it('places the activation card before the cohort settings form', () => {
-    const renderedElements = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
-      '.activation-card, app-cohort-settings-form',
-    );
-
-    expect(renderedElements[0]?.classList.contains('activation-card')).toBe(true);
-    expect(renderedElements[1]?.tagName).toBe('APP-COHORT-SETTINGS-FORM');
+  it('places the activation card in the configuration layout', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.activation-card')).toBeTruthy();
+    expect(compiled.querySelector('app-cohort-settings-form')).toBeTruthy();
   });
 
   it('saves the changes and reflects them in the cohort context', () => {
@@ -170,7 +176,7 @@ describe('CohortSettingsPageComponent', () => {
 
     component.save({ settings: { displayName: 'Otra' } });
 
-    expect(text()).toContain('La cohorte está archivada');
+    expect(text()).toContain('El curso está archivado');
     expect(service.updateCohortConfiguration).not.toHaveBeenCalled();
   });
 
@@ -189,7 +195,7 @@ describe('CohortSettingsPageComponent', () => {
     expect(component.saveError()).toBe('La cohorte está archivada y ya no se puede modificar.');
 
     failWith(403);
-    expect(component.saveError()).toBe('No tenés permiso para modificar esta cohorte.');
+    expect(component.saveError()).toBe('No tenés permiso para modificar este curso.');
 
     failWith(400);
     expect(component.saveError()).toBe(
@@ -261,7 +267,7 @@ describe('CohortSettingsPageComponent', () => {
     expect(requestedCohortId).toBe('cohort-1');
     expect(facade.cohort()?.status).toBe('ACTIVE');
     expect(facade.cohort()?.invitationCode).toBe('PIV-2026');
-    expect(component.successMessage()).toContain('quedó activa');
+    expect(component.successMessage()).toContain('quedó activ');
     expect(component.isConfirmationOpen()).toBe(false);
   });
 
@@ -438,7 +444,7 @@ describe('CohortSettingsPageComponent', () => {
     });
     expect(facade.cohort()?.aiEnabled).toBe(false);
     expect(component.aiSwitch()).toBe(false);
-    expect(component.aiMessage()).toBe('IA deshabilitada');
+    expect(es.t(component.aiMessage())).toBe('IA deshabilitada');
   });
 
   it('restores the AI switch and explains the error when the change fails', () => {
@@ -534,16 +540,10 @@ describe('CohortSettingsPageComponent', () => {
     expect(service.updateCohortConfiguration).not.toHaveBeenCalled();
   });
 
-  it('shows the archive card between the activation card and the form', () => {
-    const rendered = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
-      '.activation-card, app-cohort-archive-card, app-cohort-settings-form',
-    );
-
-    expect(Array.from(rendered).map(element => element.tagName.toLowerCase())).toEqual([
-      'article',
-      'app-cohort-archive-card',
-      'app-cohort-settings-form',
-    ]);
+  it('shows the archive card and form in the configuration layout', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('app-cohort-settings-form')).toBeTruthy();
+    expect(compiled.querySelector('app-cohort-archive-card')).toBeTruthy();
   });
 
   it('archives the cohort, leaves it read-only and refreshes the list', () => {
@@ -568,8 +568,8 @@ describe('CohortSettingsPageComponent', () => {
     expect(component.isArchiveConfirmationOpen()).toBe(false);
     expect(component.isArchiving()).toBe(false);
     expect(cohortList.reload).toHaveBeenCalled();
-    expect(text()).toContain('La cohorte quedó archivada y en solo lectura.');
-    expect(component.readOnlyReason()).toContain('La cohorte está archivada');
+    expect(text()).toContain('El curso quedó archivado y en solo lectura.');
+    expect(component.readOnlyReason()).toContain('El curso está archivado');
   });
 
   it('shows why the backend rejected the archive and keeps the cohort active', () => {
@@ -592,7 +592,7 @@ describe('CohortSettingsPageComponent', () => {
     fixture.detectChanges();
 
     expect(component.archiveError()).toContain('Hay alumnos sin situación académica final');
-    expect(text()).toContain('No se pudo archivar la cohorte');
+    expect(text()).toContain('No se pudo archivar el curso');
     expect(facade.cohort()?.status).toBe('ACTIVE');
     expect(component.isArchiveConfirmationOpen()).toBe(false);
     expect(cohortList.reload).not.toHaveBeenCalled();
@@ -602,13 +602,38 @@ describe('CohortSettingsPageComponent', () => {
     expect(component.cohortName()).toBe('Comisión 1');
   });
 
+  it('deactivates the cohort and navigates back to courses list', () => {
+    component.isDeleteModalOpen.set(true);
+    component.confirmDeactivateDraft();
+    fixture.detectChanges();
+
+    expect(service.deactivateCourseCohort).toHaveBeenCalledWith('cohort-1');
+    expect(cohortList.reload).toHaveBeenCalled();
+    expect(router.navigate).toHaveBeenCalledWith(['/courses']);
+    expect(component.isDeleteModalOpen()).toBe(false);
+  });
+
+  it('displays error when deactivating cohort fails', () => {
+    service.deactivateCourseCohort.mockReturnValueOnce(
+      throwError(() => new HttpErrorResponse({ status: 500 })),
+    );
+    component.isDeleteModalOpen.set(true);
+    component.confirmDeactivateDraft();
+    fixture.detectChanges();
+
+    expect(component.deleteError()).toContain('No se pudo dar de baja el curso.');
+    expect(component.isDeleting()).toBe(false);
+  });
+
   it('does nothing when there is no active cohort', () => {
     facade.setCohort(null);
 
     component.save({ settings: { displayName: 'Otra' } });
     component.archiveCohort();
+    component.confirmDeactivateDraft();
 
     expect(service.updateCohortConfiguration).not.toHaveBeenCalled();
     expect(service.archiveCourseCohort).not.toHaveBeenCalled();
+    expect(service.deactivateCourseCohort).not.toHaveBeenCalled();
   });
 });

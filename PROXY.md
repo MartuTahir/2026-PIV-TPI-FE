@@ -76,6 +76,23 @@ $env:GATEWAY_URL="http://tpi-plataforma.tail767776.ts.net:8080"; npx ng serve --
 
 ---
 
+## 🪙 Backoffice (Tema 12): mock del consumo de IA
+
+Las pantallas de **Consumo de IA** (`/admin/ai-consumption/**`) leen el `llm-service` de Tema 07. Para verlas sin Gateway ni Tema 07, el `mock-server` sirve `/api/llm/admin/**` con **un único juego de datos**, así todo el equipo ve los mismos números y coherentes entre pantallas (el costo del mes es la suma de los dominios y de la evolución).
+
+```bash
+npm run mock:auth      # login + mock de consumo de IA en :8001
+npm run dev:ai-mock    # front con proxy.conf.ai-mock.cjs (/api/llm -> :8001)
+```
+
+Entrá con `admin@utn.edu.ar` / `admin123` (código 2FA `000000`) y abrí `/admin/ai-consumption`.
+
+- **Datos:** `src/app/features/admin/slices/17-ai-consumption/testing/ai-consumption.dataset.json` (hechos crudos en el formato del contrato: snake_case, montos con 4 decimales). Las respuestas se calculan desde ahí en `mock-server/ai-consumption-api.mjs`.
+- **Specs:** importan `testing/ai-consumption.responses.json`, las mismas respuestas que muestra el mock. Si editás el dataset, corré `npm run mock:ai-snapshot` (y `npm run mock:ai-snapshot -- --check` para verificar que esté al día).
+- **Estados:** `AI_MOCK_SCENARIO=empty|error503|forbidden npm run mock:auth` muestra vacío, servicio caído (503 con `retry_after`) o sin permiso. `AI_MOCK_DELAY_MS` cambia la demora (400 ms por defecto, para ver la carga).
+- **Escrituras:** cargar fondos y fijar el total de un curso cambian los datos en memoria hasta reiniciar el mock. Respeta el `Idempotency-Key` del contrato (misma clave y cuerpo = mismo resultado; otro cuerpo = `409`).
+- **Usuarios** usa el contrato 3.7.0 de Tema 07, todavía sin mergear: puede cambiar.
+
 ## 🧪 Probar contra una variante de un backend
 
 Una **variante** es tu propia versión de un micro, levantada al lado de la estable. Sin header ni cookie, todo va a la estable.
@@ -106,6 +123,6 @@ Un link, un formulario o un `GET` no activan la variante, a propósito: el heade
 
 Reiniciá el dev server. Ojo: `/api/users` está declarada dos veces en `proxy.conf.json` y vale la última.
 
-**Perfil Backoffice** (`proxy.conf.backoffice-gateway.cjs`, `GATEWAY_URL=...`): manda `/api/users`, `/api/administration`, `/api/reports` y `/api/backoffice` al Gateway. Agregá el header en `toGateway()` (cambio local) y reiniciá. De esas, hoy solo `/api/backoffice` es una ruta con variantes: `/api/users` está excluida y `/api/administration` y `/api/reports` no son rutas del Gateway.
+**Perfil Backoffice** (`proxy.conf.backoffice-gateway.cjs`, `GATEWAY_URL=...`): manda `/api/users`, `/api/administration`, `/api/reports`, `/api/backoffice` y `/api/llm` (consumo de IA, Tema 07) al Gateway. Agregá el header en `toGateway()` (cambio local) y reiniciá. De esas, hoy solo `/api/backoffice` es una ruta con variantes: `/api/users` está excluida y `/api/administration` y `/api/reports` no son rutas del Gateway.
 
 **Cómo saber que funcionó:** la respuesta trae `X-Tpi-Served-By: <instancia>`, la tuya cuando el nombre coincide.

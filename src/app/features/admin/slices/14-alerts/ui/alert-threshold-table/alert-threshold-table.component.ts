@@ -80,7 +80,6 @@ export class AlertThresholdTableComponent {
     this.thresholds().map((threshold, index) => ({
       index,
       name: this.getIndicatorLabel(threshold),
-      code: threshold.indicator,
       course: threshold.courseId ?? '',
       range: this.formatRange(threshold),
       enabled: threshold.enabled,

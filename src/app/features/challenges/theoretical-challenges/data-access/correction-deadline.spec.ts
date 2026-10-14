@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
 
+import { spanishI18n } from '../../../../core/i18n/i18n-testing';
 import {
   CORRECTION_EXPIRED_MESSAGE,
   earliestDueAt,
@@ -9,26 +10,27 @@ import {
 } from './correction-deadline';
 
 const NOW = new Date('2026-10-11T12:00:00Z');
+const i18n = spanishI18n();
 
 describe('correction deadline (HU82)', () => {
   describe('formatTimeLeft', () => {
     it('says how many hours are left when it is less than two days', () => {
-      expect(formatTimeLeft('2026-10-11T17:00:00Z', NOW)).toBe('en 5 h');
-      expect(formatTimeLeft('2026-10-13T11:00:00Z', NOW)).toBe('en 47 h');
+      expect(formatTimeLeft(i18n, '2026-10-11T17:00:00Z', NOW)).toBe('en 5 h');
+      expect(formatTimeLeft(i18n, '2026-10-13T11:00:00Z', NOW)).toBe('en 47 h');
     });
 
     it('says how many days are left from two days on', () => {
-      expect(formatTimeLeft('2026-10-13T12:00:00Z', NOW)).toBe('en 2 días');
-      expect(formatTimeLeft('2026-10-15T11:00:00Z', NOW)).toBe('en 3 días');
+      expect(formatTimeLeft(i18n, '2026-10-13T12:00:00Z', NOW)).toBe('en 2 días');
+      expect(formatTimeLeft(i18n, '2026-10-15T11:00:00Z', NOW)).toBe('en 3 días');
     });
 
     it('says less than an hour instead of rounding down to zero', () => {
-      expect(formatTimeLeft('2026-10-11T12:59:00Z', NOW)).toBe('en menos de 1 h');
+      expect(formatTimeLeft(i18n, '2026-10-11T12:59:00Z', NOW)).toBe('en menos de 1 h');
     });
 
     it('says it already expired when the deadline passed', () => {
-      expect(formatTimeLeft('2026-10-11T12:00:00Z', NOW)).toBe('ya venció');
-      expect(formatTimeLeft('2026-10-10T12:00:00Z', NOW)).toBe('ya venció');
+      expect(formatTimeLeft(i18n, '2026-10-11T12:00:00Z', NOW)).toBe('ya venció');
+      expect(formatTimeLeft(i18n, '2026-10-10T12:00:00Z', NOW)).toBe('ya venció');
     });
   });
 

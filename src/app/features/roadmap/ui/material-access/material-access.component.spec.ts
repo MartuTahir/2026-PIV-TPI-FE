@@ -1,7 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { NodeMaterial } from '../../data-access/roadmap/roadmap.models';
 import { MaterialAccessComponent } from './material-access.component';
 
@@ -29,6 +30,8 @@ function setup(
 }
 
 describe('MaterialAccessComponent', () => {
+  beforeEach(() => TestBed.configureTestingModule({ providers: [provideSpanishI18n()] }));
+
   it('shows title, type and a new-tab link for a published material', () => {
     const { root } = setup(PUBLISHED);
     const link = root.querySelector('a');

@@ -1,9 +1,11 @@
+import { I18nPort } from '../../../../core/i18n';
 import {
   MarketplaceOffer,
   isMarketplaceOfferAvailable,
 } from '../../data-access/marketplace.models';
-import { CatalogOfferView, TYPE_KINDS, TYPE_LABELS, TYPE_TONES, clamp } from './catalog-offer-view';
+import { CatalogOfferView, TYPE_KINDS, TYPE_TONES, clamp } from './catalog-offer-view';
 import { formatPublicationExpiry } from '../../data-access/offer-detail.models';
+import { describeItemType } from '../../data-access/offer-effect.text';
 
 /** An offer of the student's shop with what its card needs to decide how to be bought. */
 export interface ShopOffer {
@@ -31,19 +33,23 @@ function tierOf(offer: MarketplaceOffer): number {
   }
 }
 
-function stockOf(offer: MarketplaceOffer, soldOut: boolean): { text: string; urgent: boolean } {
+function stockOf(
+  i18n: I18nPort,
+  offer: MarketplaceOffer,
+  soldOut: boolean,
+): { text: string; urgent: boolean } {
   if (soldOut) {
-    return { text: 'Agotada', urgent: true };
+    return { text: i18n.t('marketplace.shop.soldOut'), urgent: true };
   }
   if (!offer.limitedStock) {
-    return { text: 'Stock ilimitado', urgent: false };
+    return { text: i18n.t('marketplace.shop.stockUnlimited'), urgent: false };
   }
   const available = offer.availableStock ?? 0;
   return {
     text:
       offer.totalStock == null
-        ? `${available} disponibles`
-        : `${available} de ${offer.totalStock} disponibles`,
+        ? i18n.t('marketplace.shop.stockAvailable', { available })
+        : i18n.t('marketplace.shop.stockAvailableOf', { available, total: offer.totalStock }),
     urgent: false,
   };
 }
@@ -52,15 +58,20 @@ function stockOf(offer: MarketplaceOffer, soldOut: boolean): { text: string; urg
  * Resolves a storefront offer for the shop card. The student's contract carries
  * no sales and no validity, so the card shows the stock alone. `balance` is the
  * student's coins in the course: `undefined` or `null` when unknown.
+ * @param i18n translation port, read in the active language
+ * @param offer the storefront offer
+ * @param balance the student's coins, when known
+ * @returns the offer with the view its card draws
  */
 export function toShopOffer(
+  i18n: I18nPort,
   offer: MarketplaceOffer,
   balance: number | null | undefined,
 ): ShopOffer {
   const soldOut = offer.limitedStock && (offer.availableStock ?? 0) <= 0;
   const unavailable = !soldOut && !isMarketplaceOfferAvailable(offer);
-  const stock = stockOf(offer, soldOut);
-  const expiry = formatPublicationExpiry(offer.publicationExpiresAt);
+  const stock = stockOf(i18n, offer, soldOut);
+  const expiry = formatPublicationExpiry(i18n, offer.publicationExpiresAt);
   return {
     offer,
     soldOut,
@@ -69,7 +80,7 @@ export function toShopOffer(
     view: {
       id: offer.id,
       name: offer.name,
-      typeLabel: TYPE_LABELS[offer.itemType],
+      typeLabel: describeItemType(i18n, offer.itemType),
       effect: offer.configuration?.effectSummary ?? '',
       price: offer.coinPrice,
       tone: TYPE_TONES[offer.itemType],

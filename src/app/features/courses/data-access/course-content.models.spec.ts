@@ -1,3 +1,4 @@
+import { spanishI18n } from '../../../core/i18n/i18n-testing';
 import {
   CONTENT_FILE_ACCEPT,
   CONTENT_URL_MAX_LENGTH,
@@ -12,6 +13,8 @@ import {
   validateContentFile,
   validateExternalUrl,
 } from './course-content.models';
+
+const es = spanishI18n();
 
 function fileOfSize(name: string, size: number): File {
   // A sparse File: only its size matters for the checks.
@@ -81,70 +84,122 @@ describe('course-content.models', () => {
 
   describe('validateContentFile', () => {
     it('accepts a valid file', () => {
-      expect(validateContentFile(fileOfSize('informe.pdf', 1000))).toBe('');
+      expect(
+        es.t(validateContentFile(fileOfSize('informe.pdf', 1000)), {
+          maxMb: MAX_CONTENT_FILE_BYTES / (1024 * 1024),
+        }),
+      ).toBe('');
     });
 
     it('accepts a file of exactly 20 MB', () => {
-      expect(validateContentFile(fileOfSize('justo.pdf', MAX_CONTENT_FILE_BYTES))).toBe('');
+      expect(
+        es.t(validateContentFile(fileOfSize('justo.pdf', MAX_CONTENT_FILE_BYTES)), {
+          maxMb: MAX_CONTENT_FILE_BYTES / (1024 * 1024),
+        }),
+      ).toBe('');
     });
 
     it('rejects a file one byte over 20 MB', () => {
-      expect(validateContentFile(fileOfSize('grande.pdf', MAX_CONTENT_FILE_BYTES + 1))).toContain(
-        '20 MB',
-      );
+      expect(
+        es.t(validateContentFile(fileOfSize('grande.pdf', MAX_CONTENT_FILE_BYTES + 1)), {
+          maxMb: MAX_CONTENT_FILE_BYTES / (1024 * 1024),
+        }),
+      ).toContain('20 MB');
     });
 
     it('rejects an empty file', () => {
-      expect(validateContentFile(fileOfSize('vacio.pdf', 0))).toContain('vacío');
+      expect(
+        es.t(validateContentFile(fileOfSize('vacio.pdf', 0)), {
+          maxMb: MAX_CONTENT_FILE_BYTES / (1024 * 1024),
+        }),
+      ).toContain('vacío');
     });
 
     it('rejects a type that is not allowed', () => {
-      expect(validateContentFile(fileOfSize('virus.exe', 10))).toContain('no permitido');
+      expect(
+        es.t(validateContentFile(fileOfSize('virus.exe', 10)), {
+          maxMb: MAX_CONTENT_FILE_BYTES / (1024 * 1024),
+        }),
+      ).toContain('no permitido');
     });
   });
 
   describe('validateExternalUrl', () => {
     it('accepts http and https addresses', () => {
-      expect(validateExternalUrl('https://example.com/guia')).toBe('');
-      expect(validateExternalUrl('http://example.com')).toBe('');
-      expect(validateExternalUrl('  https://youtu.be/abc123  ')).toBe('');
+      expect(
+        es.t(validateExternalUrl('https://example.com/guia'), {
+          maxLength: CONTENT_URL_MAX_LENGTH,
+        }),
+      ).toBe('');
+      expect(
+        es.t(validateExternalUrl('http://example.com'), { maxLength: CONTENT_URL_MAX_LENGTH }),
+      ).toBe('');
+      expect(
+        es.t(validateExternalUrl('  https://youtu.be/abc123  '), {
+          maxLength: CONTENT_URL_MAX_LENGTH,
+        }),
+      ).toBe('');
     });
 
     it('requires a value', () => {
-      expect(validateExternalUrl('')).toContain('obligatoria');
-      expect(validateExternalUrl('   ')).toContain('obligatoria');
+      expect(es.t(validateExternalUrl(''), { maxLength: CONTENT_URL_MAX_LENGTH })).toContain(
+        'obligatoria',
+      );
+      expect(es.t(validateExternalUrl('   '), { maxLength: CONTENT_URL_MAX_LENGTH })).toContain(
+        'obligatoria',
+      );
     });
 
     it('rejects any other scheme', () => {
-      expect(validateExternalUrl('javascript:alert(1)')).toContain('http');
-      expect(validateExternalUrl('ftp://example.com/a')).toContain('http');
-      expect(validateExternalUrl('data:text/html,hola')).toContain('http');
+      expect(
+        es.t(validateExternalUrl('javascript:alert(1)'), { maxLength: CONTENT_URL_MAX_LENGTH }),
+      ).toContain('http');
+      expect(
+        es.t(validateExternalUrl('ftp://example.com/a'), { maxLength: CONTENT_URL_MAX_LENGTH }),
+      ).toContain('http');
+      expect(
+        es.t(validateExternalUrl('data:text/html,hola'), { maxLength: CONTENT_URL_MAX_LENGTH }),
+      ).toContain('http');
     });
 
     it('rejects an address that is not valid', () => {
-      expect(validateExternalUrl('example.com/guia')).toContain('no es válida');
-      expect(validateExternalUrl('https://')).toContain('no es válida');
+      expect(
+        es.t(validateExternalUrl('example.com/guia'), { maxLength: CONTENT_URL_MAX_LENGTH }),
+      ).toContain('no es válida');
+      expect(
+        es.t(validateExternalUrl('https://'), { maxLength: CONTENT_URL_MAX_LENGTH }),
+      ).toContain('no es válida');
     });
 
     it('rejects spaces and embedded credentials', () => {
-      expect(validateExternalUrl('https://example.com/con espacio')).toContain('espacios');
-      expect(validateExternalUrl('https://usuario:clave@example.com/')).toContain('usuario');
+      expect(
+        es.t(validateExternalUrl('https://example.com/con espacio'), {
+          maxLength: CONTENT_URL_MAX_LENGTH,
+        }),
+      ).toContain('espacios');
+      expect(
+        es.t(validateExternalUrl('https://usuario:clave@example.com/'), {
+          maxLength: CONTENT_URL_MAX_LENGTH,
+        }),
+      ).toContain('usuario');
     });
 
     it('rejects an address over the maximum length', () => {
       const prefix = 'https://example.com/';
       const longest = prefix + 'a'.repeat(CONTENT_URL_MAX_LENGTH - prefix.length);
 
-      expect(validateExternalUrl(longest)).toBe('');
-      expect(validateExternalUrl(longest + 'a')).toContain(String(CONTENT_URL_MAX_LENGTH));
+      expect(es.t(validateExternalUrl(longest), { maxLength: CONTENT_URL_MAX_LENGTH })).toBe('');
+      expect(
+        es.t(validateExternalUrl(longest + 'a'), { maxLength: CONTENT_URL_MAX_LENGTH }),
+      ).toContain(String(CONTENT_URL_MAX_LENGTH));
     });
   });
 
   describe('presentation helpers', () => {
     it('labels each content type', () => {
-      expect(contentTypeLabel('FILE')).toBe('Archivo');
-      expect(contentTypeLabel('LINK')).toBe('Enlace');
-      expect(contentTypeLabel('VIDEO_EXTERNAL')).toBe('Video externo');
+      expect(es.t(contentTypeLabel('FILE'))).toBe('Archivo');
+      expect(es.t(contentTypeLabel('LINK'))).toBe('Enlace');
+      expect(es.t(contentTypeLabel('VIDEO_EXTERNAL'))).toBe('Video externo');
     });
 
     it('picks an icon by type, with a PDF icon for PDF files', () => {

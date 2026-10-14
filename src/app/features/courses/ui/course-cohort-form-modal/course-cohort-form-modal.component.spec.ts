@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseBaseResponse } from '../../data-access/course-base.models';
 import {
   CloneCourseCohortRequest,
@@ -48,6 +49,7 @@ describe('CourseCohortFormModalComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
+      providers: [provideSpanishI18n()],
       imports: [CourseCohortFormModalComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(CourseCohortFormModalComponent);
@@ -99,7 +101,7 @@ describe('CourseCohortFormModalComponent', () => {
     component.courseBaseId.set('');
     component.nextStep();
     expect(component.currentStep()).toBe(0);
-    expect(component.courseBaseIdError()).toBe('Tenés que seleccionar un curso base.');
+    expect(component.courseBaseIdError()).toBe('Tenés que seleccionar una materia.');
   });
 
   it('shows immediate error when startDate is set before today', () => {
@@ -160,11 +162,26 @@ describe('CourseCohortFormModalComponent', () => {
       professorIds: ['prof-1', 'prof-2'],
       settings: {
         modality: 'HYBRID',
+        displayName: 'Programación IV',
         startTime: '18:30',
         endTime: '22:30',
         classroom: 'Aula 304',
         maxStudents: 45,
         enrollmentDeadline: '2027-04-15',
+        professors: [
+          {
+            id: 'prof-1',
+            name: 'Prof. Casamayor',
+            email: 'casamayor@utn.edu.ar',
+            role: 'Profesor',
+          },
+          {
+            id: 'prof-2',
+            name: 'Prof. Martín González',
+            email: 'mgonzalez@utn.edu.ar',
+            role: 'Profesor',
+          },
+        ],
         visibility: 'PRIVATE',
       },
       aiEnabled: true,

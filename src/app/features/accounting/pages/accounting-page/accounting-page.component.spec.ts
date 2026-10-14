@@ -492,7 +492,7 @@ describe('AccountingPageComponent', () => {
       const { asked } = await open('/accounting');
 
       expect(asked.coins()?.courseId).toBe(first.courseId);
-      expect(asked.coins()?.size).toBe(200);
+      expect(asked.coins()?.size).toBe(100);
       expect(asked.lives()?.courseId).toBe(first.courseId);
       expect(daysAgo(asked.coins()?.from)).toBeGreaterThan(85);
       expect(daysAgo(asked.coins()?.from)).toBeLessThan(95);
@@ -508,6 +508,93 @@ describe('AccountingPageComponent', () => {
 
       expect(daysAgo(asked.coins()?.from)).toBeGreaterThan(27);
       expect(daysAgo(asked.coins()?.from)).toBeLessThan(32);
+    });
+
+    /** Picks a period through the native select of the movements list, as the student does. */
+    const pickPeriod = (host: HTMLElement, value: string): void => {
+      const select = host.querySelectorAll<HTMLSelectElement>('app-wallet-movements select')[1];
+      select.value = value;
+      select.dispatchEvent(new Event('change'));
+    };
+    /** Types a day into the "from" (0) or "to" (1) date input of the movements list. */
+    const typeDay = (host: HTMLElement, index: number, value: string): void => {
+      const input = host.querySelectorAll<HTMLInputElement>(
+        'app-wallet-movements input[type="date"]',
+      )[index];
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    };
+    const notice = (host: HTMLElement): string =>
+      host.querySelector('app-wallet-movements .notice')?.textContent ?? '';
+
+    it('asks both ledgers for the custom range once both days are picked', async () => {
+      const { asked, harness, host } = await open('/accounting');
+
+      pickPeriod(host, 'custom');
+      harness.detectChanges();
+      expect(asked.coins()).toBeUndefined();
+      expect(asked.lives()).toBeUndefined();
+      expect(notice(host)).toContain('Elegí las dos fechas');
+
+      typeDay(host, 0, '2026-09-01');
+      typeDay(host, 1, '2026-09-30');
+      harness.detectChanges();
+
+      expect(asked.coins()).toEqual({
+        courseId: first.courseId,
+        size: 100,
+        from: new Date(2026, 8, 1).toISOString(),
+        to: new Date(2026, 9, 1).toISOString(),
+      });
+      expect(asked.lives()).toEqual(asked.coins());
+      expect(notice(host)).toBe('');
+    });
+
+    it('asks for nothing while the custom range is inverted', async () => {
+      const { asked, harness, host } = await open('/accounting');
+
+      pickPeriod(host, 'custom');
+      harness.detectChanges();
+      typeDay(host, 0, '2026-10-02');
+      typeDay(host, 1, '2026-10-01');
+      harness.detectChanges();
+
+      expect(asked.coins()).toBeUndefined();
+      expect(notice(host)).toContain('anterior o igual');
+    });
+
+    it('asks for nothing while the year of a day is still being typed', async () => {
+      const { asked, harness, host } = await open('/accounting');
+
+      pickPeriod(host, 'custom');
+      harness.detectChanges();
+      typeDay(host, 0, '0002-01-01');
+      typeDay(host, 1, '2026-09-30');
+      harness.detectChanges();
+
+      expect(asked.coins()).toBeUndefined();
+      expect(notice(host)).toContain('Elegí las dos fechas');
+    });
+
+    it('asks for nothing when the range ends after today', async () => {
+      const { asked, harness, host } = await open('/accounting');
+      const tomorrow = new Date();
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      const day = (date: Date): string =>
+        [
+          date.getFullYear(),
+          String(date.getMonth() + 1).padStart(2, '0'),
+          String(date.getDate()).padStart(2, '0'),
+        ].join('-');
+
+      pickPeriod(host, 'custom');
+      harness.detectChanges();
+      typeDay(host, 0, '2026-09-01');
+      typeDay(host, 1, day(tomorrow));
+      harness.detectChanges();
+
+      expect(asked.coins()).toBeUndefined();
+      expect(notice(host)).toContain('posterior a hoy');
     });
 
     it('reloads both ledgers from the retry of a failed movements request', async () => {

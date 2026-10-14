@@ -434,3 +434,67 @@ describe('EntityEditorDialogComponent — cemetery biome of a section', () => {
     expect(saved().biome).toBe('cemetery');
   });
 });
+
+describe('EntityEditorDialogComponent — pirate biome of a section', () => {
+  let fixture: ComponentFixture<EntityEditorDialogComponent>;
+  let component: EntityEditorDialogComponent;
+
+  async function openSection(initialBiome?: 'pirate'): Promise<void> {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'section');
+    fixture.componentRef.setInput('initialTitle', 'Unidad 1');
+    if (initialBiome) fixture.componentRef.setInput('initialBiome', initialBiome);
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function biomeSelect(): HTMLSelectElement {
+    const select = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('select'),
+    ).find(s => Array.from(s.options).some(o => o.value === 'meadow'));
+    if (!select) throw new Error('The biome select is not rendered');
+    return select;
+  }
+
+  function saved(): EditorResult {
+    let result: EditorResult | undefined;
+    component.saveResult.subscribe(r => (result = r));
+    component.save();
+    if (!result) throw new Error('The dialog did not emit a result');
+    return result;
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n()],
+    });
+  });
+
+  it('offers the pirate biome next to the others', async () => {
+    await openSection();
+
+    const pirate = Array.from(biomeSelect().options).find(o => o.value === 'pirate');
+    expect(pirate).toBeDefined();
+    expect(pirate?.textContent).toContain('Isla pirata');
+  });
+
+  it('selects the pirate biome when the section already has it', async () => {
+    await openSection('pirate');
+
+    expect(component.biome()).toBe('pirate');
+  });
+
+  it('picks the pirate biome from the select and saves it', async () => {
+    await openSection();
+    const select = biomeSelect();
+
+    select.value = 'pirate';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(component.biome()).toBe('pirate');
+    expect(saved().biome).toBe('pirate');
+  });
+});

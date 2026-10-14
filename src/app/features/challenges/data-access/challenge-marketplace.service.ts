@@ -7,8 +7,10 @@ import {
   MARKETPLACE_MAX_PAGE_SIZE,
   MarketplaceFilters,
   MarketplacePage,
+  MarketplacePreview,
   MarketplaceSharing,
 } from '../types/challenge-marketplace';
+import { inlineErrors } from './challenge-error-message';
 
 /**
  * Data access for the professors' challenge marketplace (G09-HU46, Tema 03 - Motor).
@@ -34,17 +36,29 @@ export class ChallengeMarketplaceService {
     });
   }
 
+  /** Reactive preview of one active publication; an undefined id skips the request. */
+  getPreviewResource(
+    idFn: () => string | undefined,
+  ): HttpResourceRef<MarketplacePreview | undefined> {
+    return this.httpService.resource<MarketplacePreview>(() => {
+      const id = idFn();
+      return id ? { url: `${this.endpoint}/${encodeURIComponent(id)}/preview` } : undefined;
+    });
+  }
+
   /**
    * Shares an owned theoretical challenge in the marketplace. Publishing an already shared,
    * unchanged challenge returns the same publication.
    */
   publish(challengeId: string): Observable<MarketplaceSharing> {
-    return this.httpService.put<MarketplaceSharing>(this.sharingUrl(challengeId), null);
+    return this.httpService.put<MarketplaceSharing>(this.sharingUrl(challengeId), null, {
+      context: inlineErrors(),
+    });
   }
 
   /** Withdraws the publication; withdrawing a challenge that is not shared changes nothing. */
   withdraw(challengeId: string): Observable<void> {
-    return this.httpService.delete<void>(this.sharingUrl(challengeId));
+    return this.httpService.delete<void>(this.sharingUrl(challengeId), { context: inlineErrors() });
   }
 
   private sharingUrl(challengeId: string): string {

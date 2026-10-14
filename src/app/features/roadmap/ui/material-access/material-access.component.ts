@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import { GenericBadge, GenericCallout } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { NodeMaterial } from '../../data-access/roadmap/roadmap.models';
 import { isMaterialUrlExpired, openableUrlOf } from '../../domain/material-access';
 import { materialTypeLabel } from '../labels';
@@ -22,7 +23,7 @@ import { materialTypeLabel } from '../labels';
 @Component({
   selector: 'app-material-access',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GenericBadge, GenericCallout],
+  imports: [GenericBadge, GenericCallout, TPipe],
   styles: `
     .material {
       display: grid;
@@ -52,7 +53,7 @@ import { materialTypeLabel } from '../labels';
   `,
   template: `
     @if (material(); as m) {
-      <section class="material" aria-label="Material de la unidad">
+      <section class="material" [attr.aria-label]="'materialAccess.aria' | t">
         @switch (view()) {
           @case ('published') {
             <p class="material-title">{{ m.title }}</p>
@@ -67,28 +68,30 @@ import { materialTypeLabel } from '../labels';
               [attr.aria-label]="linkLabel()"
               (click)="onOpen($event)"
             >
-              Abrir material
+              {{ 'materialAccess.open' | t }}
             </a>
           }
           @case ('draft') {
-            <generic-callout tone="warning" [title]="m.title ?? 'Material'">
-              En borrador, aún no disponible
+            <generic-callout tone="warning" [title]="m.title ?? ('materialAccess.material' | t)">
+              {{ 'materialAccess.draftBody' | t }}
             </generic-callout>
           }
           @default {
-            <generic-callout tone="info" title="Material">
-              Material no disponible por ahora
+            <generic-callout tone="info" [title]="'materialAccess.material' | t">
+              {{ 'materialAccess.unavailable' | t }}
             </generic-callout>
           }
         }
         @if (failed()) {
-          <p class="material-error" role="alert">No pudimos abrir el material, intentá de nuevo</p>
+          <p class="material-error" role="alert">{{ 'materialAccess.failed' | t }}</p>
         }
       </section>
     }
   `,
 })
 export class MaterialAccessComponent {
+  private readonly i18n = inject(I18nPort);
+
   /** Material of the node; absent when it has none linked, and then nothing is shown. */
   readonly material = input<NodeMaterial | undefined>();
   /** Whether the last attempt to open it failed, so the message is shown. */
@@ -111,12 +114,17 @@ export class MaterialAccessComponent {
   });
 
   protected readonly linkLabel = computed(() => {
+    this.i18n.lang();
     const title = this.material()?.title;
-    return `${title ? `Abrir material: ${title}` : 'Abrir material'} (se abre en una pestaña nueva)`;
+    const open = title
+      ? this.i18n.t('materialAccess.openNamed', { title })
+      : this.i18n.t('materialAccess.open');
+    return `${open} ${this.i18n.t('materialAccess.newTab')}`;
   });
 
   protected typeLabel(type: string): string {
-    return materialTypeLabel(type);
+    this.i18n.lang();
+    return materialTypeLabel(this.i18n, type);
   }
 
   protected onOpen(event: MouseEvent): void {

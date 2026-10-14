@@ -10,6 +10,7 @@ import {
 
 import { GenericButton } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../../core/i18n';
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
 import { MonacoEditorComponent } from '../monaco/monaco-editor.component';
 
@@ -74,13 +75,13 @@ const basename = (path: string): string => {
 @Component({
   selector: 'app-template-file-editor',
   standalone: true,
-  imports: [MonacoEditorComponent, GenericButton],
+  imports: [MonacoEditorComponent, GenericButton, TPipe],
   template: `
     <section class="explorer">
-      <p class="explorer__active-path">{{ activePath() ?? 'Sin archivo seleccionado' }}</p>
+      <p class="explorer__active-path">{{ activePath() ?? ('templateEditor.noFile' | t) }}</p>
 
       <div class="explorer__columns">
-        <aside class="explorer__tree" aria-label="Archivos del template">
+        <aside class="explorer__tree" [attr.aria-label]="'templateEditor.filesAria' | t">
           @for (folder of folders(); track folder.dir) {
             <div class="explorer__folder">
               <p class="explorer__folder-name">{{ folder.dir }}/</p>
@@ -98,13 +99,13 @@ const basename = (path: string): string => {
                       @if (isModified(file.path)) {
                         <span
                           class="explorer__dot"
-                          title="Modificado"
-                          aria-label="Modificado"
+                          [title]="'templateEditor.modified' | t"
+                          [attr.aria-label]="'templateEditor.modified' | t"
                         ></span>
                       }
                     </button>
                     <generic-button variant="ghost" size="sm" (click)="remove(file.path)">
-                      Retirar
+                      {{ 'templateEditor.remove' | t }}
                     </generic-button>
                   </li>
                 }
@@ -123,10 +124,10 @@ const basename = (path: string): string => {
                 [language]="activeLanguage()"
               />
             } @placeholder {
-              <div class="explorer__editor-loading">Preparando el editor…</div>
+              <div class="explorer__editor-loading">{{ 'templateEditor.loading' | t }}</div>
             }
           } @else {
-            <p class="explorer__empty">Agregá un archivo para empezar a editarlo.</p>
+            <p class="explorer__empty">{{ 'templateEditor.empty' | t }}</p>
           }
         </div>
       </div>

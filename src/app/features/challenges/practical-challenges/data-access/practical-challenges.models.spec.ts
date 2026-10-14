@@ -1,12 +1,10 @@
+import { spanishI18n } from '../../../../core/i18n/i18n-testing';
 import {
-  CORRECTION_REASON_LABELS,
+  AttemptStatus,
   ChallengeType,
   CorrectionReason,
-  EVALUATION_STATUS_LABELS,
-  EVALUATION_VERDICT_LABELS,
   EvaluationStatus,
   EvaluationVerdict,
-  PRACTICAL_MODALITY_LABELS,
   SUPPORTED_PRACTICAL_MODALITIES,
   isSupportedModality,
 } from './practical-challenges.models';
@@ -26,7 +24,7 @@ describe('Practical challenge models', () => {
 
   it('has an end-user label for every modality', () => {
     for (const modality of Object.values(ChallengeType)) {
-      expect(PRACTICAL_MODALITY_LABELS[modality]).toBeTruthy();
+      expect(spanishI18n().has(`practicalLabels.modality.${modality}`)).toBe(true);
     }
   });
 
@@ -57,12 +55,16 @@ describe('Practical challenge models', () => {
     ]);
   });
 
-  it('has an end-user label for every evaluation status and verdict', () => {
+  it('has an end-user label for every attempt status, evaluation status and verdict', () => {
+    const i18n = spanishI18n();
+    for (const status of Object.values(AttemptStatus)) {
+      expect(i18n.has(`practicalUi.attemptStatus.${status}`)).toBe(true);
+    }
     for (const status of Object.values(EvaluationStatus)) {
-      expect(EVALUATION_STATUS_LABELS[status]).toBeTruthy();
+      expect(i18n.has(`practicalUi.evaluationStatus.${status}`)).toBe(true);
     }
     for (const verdict of Object.values(EvaluationVerdict)) {
-      expect(EVALUATION_VERDICT_LABELS[verdict]).toBeTruthy();
+      expect(i18n.has(`practicalUi.evaluationVerdict.${verdict}`)).toBe(true);
     }
   });
 
@@ -75,7 +77,7 @@ describe('Practical challenge models', () => {
       'RETRY_EXHAUSTED',
     ]);
     for (const reason of Object.values(CorrectionReason)) {
-      expect(CORRECTION_REASON_LABELS[reason]).toBeTruthy();
+      expect(spanishI18n().has(`practicalLabels.correctionReason.${reason}`)).toBe(true);
     }
   });
 });

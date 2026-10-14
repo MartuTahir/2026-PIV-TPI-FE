@@ -23,7 +23,7 @@ import {
 import {
   FieldErrors,
   parseBackendError,
-  THEORY_ITEM_TYPE_LABELS,
+  theoryItemTypeLabel,
   TheoryItem,
   TheoryItemType,
 } from '../../data-access/theory-bank.models';
@@ -33,6 +33,7 @@ import {
   TheoryItemFormComponent,
 } from '../../ui/theory-item-form/theory-item-form.component';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 /**
  * Question Editor Page component for creating, editing, and logically deleting
@@ -52,12 +53,14 @@ import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.di
     GenericCallout,
     GenericSpinner,
     TheoryItemFormComponent,
+    TPipe,
   ],
   templateUrl: './question-editor-page.component.html',
   styleUrl: './question-editor-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class QuestionEditorPageComponent implements OnInit {
+  private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
   private readonly bankService = inject(TheoryBankService);
 
@@ -91,10 +94,13 @@ export class QuestionEditorPageComponent implements OnInit {
   readonly successMessage = signal<string | null>(null);
 
   // Type dropdown options
-  readonly typeOptions: GenericSelectOption[] = EDITABLE_THEORY_ITEM_TYPES.map(type => ({
-    value: type,
-    label: THEORY_ITEM_TYPE_LABELS[type],
-  }));
+  readonly typeOptions = computed((): GenericSelectOption[] => {
+    this.i18n.lang();
+    return EDITABLE_THEORY_ITEM_TYPES.map(type => ({
+      value: type,
+      label: theoryItemTypeLabel(this.i18n, type),
+    }));
+  });
 
   ngOnInit(): void {
     const id = this.itemId();
@@ -116,10 +122,12 @@ export class QuestionEditorPageComponent implements OnInit {
       },
       error: err => {
         if (err instanceof HttpErrorResponse && (err.status === 403 || err.status === 404)) {
-          this.generalError.set('La pregunta no existe o no es tuya.');
+          this.generalError.set(this.i18n.t('theoryBankUi.editor.notFound'));
         } else {
-          const parsed = parseBackendError(err);
-          this.generalError.set(parsed.generalError ?? 'No se pudo cargar la pregunta');
+          const parsed = parseBackendError(this.i18n, err);
+          this.generalError.set(
+            parsed.generalError ?? this.i18n.t('theoryBankUi.editor.loadFailed'),
+          );
         }
         this.isLoading.set(false);
       },
@@ -149,7 +157,7 @@ export class QuestionEditorPageComponent implements OnInit {
           this.isSaving.set(false);
           this.activeItem.set(response);
           this.successMessage.set(
-            `Pregunta actualizada exitosamente. Nueva versión creada: v${response.versionNumber}.`,
+            this.i18n.t('theoryBankUi.editor.updated', { number: response.versionNumber }),
           );
         },
         error: err => this.showSaveError(err),
@@ -178,7 +186,7 @@ export class QuestionEditorPageComponent implements OnInit {
    */
   private showSaveError(err: unknown): void {
     this.isSaving.set(false);
-    const parsed = parseBackendError(err);
+    const parsed = parseBackendError(this.i18n, err);
     if (err instanceof HttpErrorResponse && err.status === 409) {
       const messages = [...Object.values(parsed.fieldErrors), parsed.generalError];
       this.generalError.set(messages.filter(Boolean).join('; '));
@@ -214,8 +222,10 @@ export class QuestionEditorPageComponent implements OnInit {
 
       error: err => {
         this.isDeleting.set(false);
-        const parsed = parseBackendError(err);
-        this.generalError.set(parsed.generalError ?? 'No se pudo dar de baja la pregunta');
+        const parsed = parseBackendError(this.i18n, err);
+        this.generalError.set(
+          parsed.generalError ?? this.i18n.t('theoryBankUi.editor.discardFailed'),
+        );
         this.isDeleteModalOpen.set(false);
       },
     });

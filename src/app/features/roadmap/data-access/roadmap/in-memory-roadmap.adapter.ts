@@ -425,6 +425,55 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     return of({ nodeId, mode, prerequisiteNodeIds: wanted });
   }
 
+  /**
+   * Mirrors the agreed `PATCH /sections/{sectionId}/rules`: every required unit must be another
+   * unit of the same roadmap (400) and the rule cannot close a cycle between units (409).
+   */
+  updateSectionRules(
+    courseCohortId: string,
+    sectionId: string,
+    mode: PrerequisiteMode,
+    prerequisiteSectionIds: string[],
+  ): Observable<void> {
+    const roadmap = this.roadmapOf(courseCohortId);
+    const section = roadmap && this.section(roadmap, sectionId);
+    if (!roadmap || !section) {
+      return throwError(() => new RoadmapApiError(`No existe la unidad ${sectionId}`, 404));
+    }
+    const wanted = [...new Set(prerequisiteSectionIds)];
+    const invalid = wanted.find(id => id === sectionId || !this.section(roadmap, id));
+    if (invalid) {
+      return throwError(
+        () =>
+          new RoadmapApiError(
+            `La unidad ${invalid} no puede ser requisito de la unidad ${sectionId}.`,
+            400,
+          ),
+      );
+    }
+    const requires = (from: string, target: string, seen = new Set<string>()): boolean => {
+      if (from === target) return true;
+      if (seen.has(from)) return false;
+      seen.add(from);
+      const unit = this.section(roadmap, from);
+      return (unit?.prerequisiteSectionIds ?? []).some(next => requires(next, target, seen));
+    };
+    const cyclic = wanted.find(id => requires(id, sectionId));
+    if (cyclic) {
+      return throwError(
+        () =>
+          new RoadmapApiError(
+            `La unidad ${cyclic} no puede ser requisito de la unidad ${sectionId}: cerraría un ciclo.`,
+            409,
+          ),
+      );
+    }
+    section.prerequisiteMode = mode;
+    section.prerequisiteSectionIds = wanted;
+    this.save(roadmap);
+    return of(void 0);
+  }
+
   private readonly subjectProgress = new BehaviorSubject<Progress>(this.loadProgress('stu-01'));
 
   getProgress(studentId: string, courseCohortId: string): Observable<Progress> {

@@ -9,9 +9,10 @@
   [style.--px]="pixels(1) + 'cqh'"
   [attr.tabindex]="interactive() ? 0 : null"
   [attr.role]="interactive() ? 'application' : null"
-  aria-roledescription="pasarela"
+  [attr.aria-roledescription]="'arcadeWalkway.roleDescription' | t"
   [attr.aria-label]="
-    'theoretical.arcade.walkway.scene' | t: { count: questions().length, scene: art().label }
+    'theoretical.arcade.walkway.scene'
+      | t: { count: questions().length, scene: 'arcadeAssets.scene.' + art().key | t }
   "
   (keydown)="onKeyDown($event)"
   (keyup)="onKeyUp($event)"
@@ -43,12 +44,14 @@
       @if (view.finale.water && pitArt()) {
         <!-- The water under a floating finale, and the pier from the last ground to its deck. -->
         <div
+          arcadeTerrain
           class="sea"
           [style.left.px]="view.dock"
           [style.width.px]="worldWidth() - view.dock"
           aria-hidden="true"
         ></div>
         <div
+          arcadeTerrain
           class="pier"
           [style.left.px]="view.dock"
           [style.width.px]="view.deckFrom - view.dock"
@@ -63,6 +66,7 @@
       @for (platform of platforms(); track $index) {
         <!-- From the bottom of the scene: it covers the ground, so there is a single grass on top. -->
         <div
+          arcadeTerrain
           class="platform"
           [style.left.px]="platform.left"
           [style.width.px]="platform.width"
@@ -98,6 +102,7 @@
       @for (ladder of terrain().ladders; track $index) {
         <!-- A step between two levels: the player climbs it with ↑ and ↓. -->
         <div
+          arcadeTerrain
           class="ladder"
           [style.left.px]="ladder.x"
           [style.width]="pixels(scene.ladderWidth) + 'cqh'"
@@ -112,38 +117,33 @@
 
     @for (question of questions(); track question.itemVersionId; let i = $index) {
       <div
+        arcadeActor
         class="actor npc"
         [class.locked]="isLocked(i)"
         [class.cheer]="outcomeOf(i) === 'correct'"
         [class.flip]="art().charactersFaceRight"
         [style.left.px]="screenLeft(npcX(i), levelOf(npcX(i)))"
         [style.bottom]="screenLift(npcX(i), levelOf(npcX(i)))"
-      >
-        <span
-          class="bubble"
-          [class.answered]="isAnswered(question.itemVersionId)"
-          [class.correct]="outcomeOf(i) === 'correct'"
-          [class.partial]="outcomeOf(i) === 'partial'"
-          [class.incorrect]="outcomeOf(i) === 'incorrect'"
-          [class.penalized]="outcomeOf(i) === 'penalized'"
-          [class.pop]="outcomeOf(i) !== null && !tourDone()"
-          [attr.role]="outcomeLabel(i) ? 'img' : null"
-          [attr.aria-label]="outcomeLabel(i)"
-          [attr.aria-hidden]="outcomeLabel(i) ? null : 'true'"
-        >
-          {{ bubbleMark(i) }}
-        </span>
-        <div class="sprite" [style]="spriteStyle(character(i).idle)"></div>
-      </div>
+        [mode]="'npc'"
+        [spriteStyle]="spriteStyle(character(i).idle)"
+        [answered]="isAnswered(question.itemVersionId)"
+        [outcome]="outcomeOf(i)"
+        [outcomeLabel]="outcomeLabel(i)"
+        [bubbleMark]="bubbleMark(i)"
+        [pop]="outcomeOf(i) !== null && !tourDone()"
+      ></div>
       @for (spot of stations()[i]?.spots ?? []; track $index; let k = $index) {
         @if (spot.kind === 'door') {
           <div
+            arcadeChoiceDoor
             class="door choice-door"
             [class.drawn]="art().door === null && !skinned()"
             [class.skinned]="skinned()"
             [class.chosen]="isChosen(spot, answers()[question.itemVersionId])"
             [class.near]="isNear(i, k)"
             [class.locked]="isLocked(i)"
+            [letter]="spot.letter"
+            [gapLabel]="firstOfGapLabel(i, k)"
             [style.left.px]="screenLeft(spotX(i, k), levelOf(spotX(i, k)))"
             [style.bottom]="screenLift(spotX(i, k), levelOf(spotX(i, k)))"
             [style.background-image]="
@@ -155,89 +155,92 @@
                   ? 'url(' + art().door + ')'
                   : null
             "
-          >
-            <span class="door-sign">{{ spot.letter }}</span>
-            @if (firstOfGapLabel(i, k); as label) {
-              <span class="gap-tag">{{ label }}</span>
-            }
-          </div>
+          ></div>
         } @else if (spot.kind === 'plank') {
           @if (plankOnFloor(i, spot)) {
             <div
+              arcadeCarryable
               class="plank"
               [class.skinned]="skinned()"
+              [skinned]="skinned()"
+              [kind]="'plank'"
+              [label]="spot.label"
+              [image]="prop('plank')"
               [style.background-image]="prop('plank')"
               [class.near]="isNear(i, k)"
               [style.left.px]="screenLeft(spotX(i, k), levelOf(spotX(i, k)))"
               [style.bottom]="screenLift(spotX(i, k), levelOf(spotX(i, k)))"
-            >
-              <span class="plank-word">{{ spot.label }}</span>
-            </div>
+            ></div>
           }
         } @else if (spot.kind === 'scroll') {
           @if (!collectedOf(i).includes(spot.item)) {
             <div
+              arcadeCarryable
               class="scroll"
               [class.skinned]="skinned()"
+              [skinned]="skinned()"
+              [kind]="'scroll'"
+              [label]="spot.item"
+              [image]="prop('bottle')"
               [style.background-image]="prop('bottle')"
               [class.near]="isNear(i, k)"
               [style.left.px]="screenLeft(spotX(i, k), levelOf(spotX(i, k)))"
               [style.bottom]="screenLift(spotX(i, k), levelOf(spotX(i, k)))"
-            >
-              <span class="scroll-word">{{ spot.item }}</span>
-            </div>
+            ></div>
           }
         } @else if (spot.kind === 'altar') {
           <div
+            arcadeCarryable
             class="altar"
             [class.skinned]="skinned()"
+            [skinned]="skinned()"
+            [kind]="'altar'"
+            [image]="prop('anchor')"
             [style.background-image]="prop('anchor')"
             [class.near]="isNear(i, k)"
             [class.locked]="isLocked(i)"
             [style.left.px]="screenLeft(spotX(i, k), levelOf(spotX(i, k)))"
             [style.bottom]="screenLift(spotX(i, k), levelOf(spotX(i, k)))"
-          >
-            <span class="hole-sign" aria-hidden="true">↺</span>
-          </div>
+          ></div>
         } @else if (spot.kind === 'item') {
           @if (itemOnFloor(i, spot.left)) {
             <div
+              arcadeCarryable
               class="crate"
               [class.skinned]="skinned()"
+              [skinned]="skinned()"
+              [kind]="'crate'"
+              [label]="spot.left"
+              [image]="prop('box')"
               [style.background-image]="prop('box')"
               [class.near]="isNear(i, k)"
               [style.left.px]="screenLeft(spotX(i, k), levelOf(spotX(i, k)))"
               [style.bottom]="screenLift(spotX(i, k), levelOf(spotX(i, k)))"
-            >
-              <span class="crate-word">{{ spot.left }}</span>
-            </div>
+            ></div>
           }
         } @else if (spot.kind === 'pedestal') {
           <div
+            arcadeCarryable
             class="pedestal"
             [class.skinned]="skinned()"
+            [skinned]="skinned()"
+            [kind]="'pedestal'"
+            [letter]="spot.letter"
+            [occupant]="occupant(i, spot.right)"
+            [image]="prop('box')"
             [style.background-image]="prop('barrel')"
             [class.near]="isNear(i, k)"
             [class.locked]="isLocked(i)"
             [style.left.px]="screenLeft(spotX(i, k), levelOf(spotX(i, k)))"
             [style.bottom]="screenLift(spotX(i, k), levelOf(spotX(i, k)))"
-          >
-            <span class="hole-sign">{{ spot.letter }}</span>
-            @if (occupant(i, spot.right); as left) {
-              <div
-                class="crate on-pedestal"
-                [class.skinned]="skinned()"
-                [style.background-image]="prop('box')"
-              >
-                <span class="crate-word">{{ left }}</span>
-              </div>
-            }
-          </div>
+          ></div>
         } @else if (
           spot.kind === 'typewriter' || spot.kind === 'calculator' || spot.kind === 'lectern'
         ) {
           <!-- A desk or a lectern after the character: E opens its machine in front of the scene. -->
           <div
+            arcadeDesk
+            [gapLabel]="gapLabel(spot)"
             [class.desk]="spot.kind !== 'lectern'"
             [class.lectern]="spot.kind === 'lectern'"
             [class.typewriter]="spot.kind === 'typewriter'"
@@ -255,16 +258,14 @@
                 ? lecternArt(isAnswered(question.itemVersionId))
                 : deskArt(spot.kind, isAnswered(question.itemVersionId))
             "
-          >
-            @if (gapLabel(spot); as label) {
-              <span class="gap-tag">{{ label }}</span>
-            }
-          </div>
+          ></div>
         } @else {
           <!-- One stretch of the bridge over the drop: deck, its hole, and the pit under it. -->
           <div
+            arcadeBridge
             class="bridge"
             [class.skinned]="skinned()"
+            [skinned]="skinned()"
             [class.has-pit]="pitArt() !== null"
             [class.first]="isBridgeEnd(i, k, -1)"
             [class.last]="isBridgeEnd(i, k, 1)"
@@ -281,28 +282,12 @@
             [style.--post]="art().sign.board"
             [style.--wood-dark]="art().sign.edge"
             [style.--rope]="art().sign.accent"
-          >
-            <div class="pit" aria-hidden="true">
-              @if (pitArt()) {
-                <div class="sea"></div>
-              }
-            </div>
-            <div class="rope" aria-hidden="true"></div>
-            <div class="deck" aria-hidden="true"></div>
-            @if (plankIn(i, spot.gap); as word) {
-              <div
-                class="hole filled"
-                [class.skinned]="skinned()"
-                [style.background-image]="prop('plank')"
-              >
-                <span class="plank-word">{{ word }}</span>
-              </div>
-            } @else {
-              <div class="hole"></div>
-            }
-            <div class="deck" aria-hidden="true"></div>
-            <span class="hole-sign">{{ spot.gap + 1 }}</span>
-          </div>
+            [first]="isBridgeEnd(i, k, -1)"
+            [last]="isBridgeEnd(i, k, 1)"
+            [plank]="prop('plank')"
+            [gapNumber]="spot.gap + 1"
+            [plankLabel]="plankIn(i, spot.gap)"
+          ></div>
         }
       }
     }
@@ -344,158 +329,70 @@
     }
 
     <div
+      arcadeSeals
       class="seals"
       [style.left.px]="sealsLeft()"
       [style.bottom]="sealsBottom()"
+      [seals]="sealViews()"
       aria-hidden="true"
-    >
-      @for (question of questions(); track question.itemVersionId) {
-        <span
-          class="seal"
-          [class.lit]="isAnswered(question.itemVersionId)"
-          [class.picture]="!!finaleView()?.finale?.seal"
-        >
-          @if (finaleView()?.finale?.seal; as seal) {
-            <!-- Half the flag's 30 px, so the five fit over the ship. -->
-            <img [src]="seal" alt="" [style.width]="pixels(15) + 'cqh'" />
-          }
-        </span>
-      }
-    </div>
+    ></div>
 
     <div
+      arcadeActor
       class="actor player"
       [style.left.px]="screenLeft(playerX(), playerLevel())"
       [style.bottom]="screenLift(playerX(), playerLevel())"
       [style.--sprite]="playerSize() + 'cqh'"
       [style.--ground]="playerGround()"
+      [mode]="'player'"
+      [facingLeft]="facingLeft()"
+      [spriteStyle]="
+        direction() !== 0
+          ? spriteStyle(player().walk, jogFrameSeconds())
+          : spriteStyle(player().idle)
+      "
     >
-      <div
-        class="sprite"
-        [class.facing-left]="facingLeft()"
-        [style]="
-          direction() !== 0
-            ? spriteStyle(player().walk, jogFrameSeconds())
-            : spriteStyle(player().idle)
-        "
-      ></div>
       @if (carried(); as load) {
         <!-- The plank or the object the player carries, over their head. -->
         @if (load.kind === 'plank') {
           <div
+            arcadeCarryable
             class="plank carried"
             [class.skinned]="skinned()"
+            [kind]="'plank'"
+            [label]="load.label"
+            [image]="prop('plank')"
             [style.background-image]="prop('plank')"
-          >
-            <span class="plank-word">{{ load.label }}</span>
-          </div>
+          ></div>
         } @else {
           <div
+            arcadeCarryable
             class="crate carried"
             [class.skinned]="skinned()"
+            [kind]="'crate'"
+            [label]="load.label"
+            [image]="prop('box')"
             [style.background-image]="prop('box')"
-          >
-            <span class="crate-word">{{ load.label }}</span>
-          </div>
+          ></div>
         }
       }
     </div>
 
     @if (interactive() && !busy() && promptLabel(); as label) {
       <div
+        arcadePrompt
         class="prompt"
         [style.left.px]="screenLeft(playerX(), playerLevel())"
         [style.bottom]="promptBottom()"
-      >
-        {{ label }}
-      </div>
+        [label]="label"
+      ></div>
     }
   </div>
 
-  @if (interactive() && !busy() && sign(); as station) {
+  @if (interactive() && !busy() && questionSignView(); as view) {
     <!-- The question stays in sight while the player uses its doors or its bridge. -->
-    <div class="question-sign" aria-live="polite">
-      <app-statement-view
-        class="sign-statement"
-        [prefix]="station.index + 1 + '. '"
-        [statement]="station.question.statement"
-      />
-      @if (station.mechanic === 'DOORS') {
-        <ul class="sign-choices">
-          @for (spot of station.spots; track $index; let k = $index) {
-            @if (spot.kind === 'door') {
-              <li
-                [class.near]="isNear(station.index, k)"
-                [class.chosen]="isChosen(spot, answers()[station.question.itemVersionId])"
-              >
-                <span class="sign-letter">{{ spot.letter }}</span>
-                {{ spot.label }}
-                @if (isChosen(spot, answers()[station.question.itemVersionId])) {
-                  <span class="sign-mark">(tu elección)</span>
-                }
-              </li>
-            }
-          }
-        </ul>
-      } @else if (station.mechanic === 'SCROLLS') {
-        <!-- What was not collected goes after, in the order it lies on the floor. -->
-        <ol class="sign-order">
-          @for (entry of scrollOrder(station.index); track entry.item; let n = $index) {
-            <li [class.pending]="!entry.collected">
-              <span class="sign-letter">{{ n + 1 }}</span>
-              {{ entry.item }}
-              @if (!entry.collected) {
-                <span class="sign-mark">(sin juntar)</span>
-              }
-            </li>
-          }
-        </ol>
-      } @else if (station.mechanic === 'DELIVERY') {
-        <!-- One line per pedestal: what it asks for, and the object on it. -->
-        <ul class="sign-choices">
-          @for (spot of station.spots; track $index; let k = $index) {
-            @if (spot.kind === 'pedestal') {
-              <li
-                [class.near]="isNear(station.index, k)"
-                [class.chosen]="occupant(station.index, spot.right) !== null"
-              >
-                <span class="sign-letter">{{ spot.letter }}</span>
-                {{ spot.right }}
-                <span class="sign-mark">← {{ occupant(station.index, spot.right) ?? '___' }}</span>
-              </li>
-            }
-          }
-        </ul>
-      } @else if (station.mechanic === 'BRIDGE') {
-        <p class="sign-text">
-          @for (segment of bridgeText(station.question); track $index; let g = $index) {
-            {{ segment.textBefore }}
-            @if (segment.gap) {
-              <span class="sign-gap" [class.near]="nearbyGap() === g">
-                {{ g + 1 }}: {{ plankIn(station.index, g) ?? '___' }}
-              </span>
-            }
-          }
-        </p>
-      } @else if (station.mechanic === 'CLOZE') {
-        <!-- The sentence with the answers given; a blank with none shows ___ until it is answered. -->
-        <p class="sign-text">
-          @for (segment of clozeSegments(station.question); track $index) {
-            <span>{{ segment.textBefore }}</span>
-            @if (segment.blankIndex !== undefined) {
-              <!-- A property, not text: a line break in the template would show as a space. -->
-              <span
-                class="sign-gap"
-                [class.near]="nearBlank(station.index, segment.blankIndex)"
-                [textContent]="blankText(station.index, segment.blankIndex, segment.blank) ?? '___'"
-              ></span>
-            }
-          }
-        </p>
-      }
-    </div>
+    <app-arcade-question-sign class="question-sign" aria-live="polite" [view]="view" />
   }
-
   @if (openQuestion(); as dialog) {
     <div
       #dialogBox
@@ -524,7 +421,9 @@
             answer.emit({ itemVersionId: dialog.question.itemVersionId, response: $event })
           "
         />
-        <button type="button" class="pixel-button" (click)="closeDialog()">Seguir caminando</button>
+        <button type="button" class="pixel-button" (click)="closeDialog()">
+          {{ 'arcadeWalkway.keepWalking' | t }}
+        </button>
       </div>
     </div>
   }
@@ -551,7 +450,7 @@
           [statement]="machine.question.statement"
         />
         @if (machine.gap !== null) {
-          <p class="machine-statement">Hueco {{ machine.gap + 1 }}</p>
+          <p class="machine-statement">{{ 'arcadeWalkway.gapN' | t: { n: machine.gap + 1 } }}</p>
         }
         @if (machine.mechanic === 'CALCULATOR') {
           <app-calculator-pad
@@ -585,11 +484,11 @@
             [attr.aria-pressed]="soundOn()"
             (click)="toggleSound()"
           >
-            Sonido: {{ soundOn() ? 'sí' : 'no' }}
+            {{ (soundOn() ? 'arcadeWalkway.soundOn' : 'arcadeWalkway.soundOff') | t }}
           </button>
           @if (machine.locked) {
             <button type="button" class="pixel-button" (click)="closeMachine()">
-              Seguir caminando
+              {{ 'arcadeWalkway.keepWalking' | t }}
             </button>
           } @else {
             <button type="button" class="pixel-button" (click)="deliverMachine()">
@@ -602,12 +501,7 @@
   }
 
   <!-- The region exists before its text, so a screen reader announces the answer left. -->
-  <div class="sent-mark" role="status">
-    @if (sentMark()) {
-      <app-sent-check size="2.5rem" />
-      <span>{{ 'theoretical.arcade.walkway.sent' | t }}</span>
-    }
-  </div>
+  <div arcadeSentMark class="sent-mark" role="status" [shown]="sentMark()"></div>
 
   @if (confirmingExit()) {
     <!-- The door asks before submitting, in the same box as the characters. -->
@@ -629,108 +523,61 @@
         aria-hidden="true"
       ></div>
       <div class="dialog-body">
-        <p id="exit-question" class="exit-question">¿Estás seguro de que querés entregar?</p>
+        <p id="exit-question" class="exit-question">{{ 'arcadeWalkway.exitQuestion' | t }}</p>
         @if (pendingCount() > 0) {
           <p class="exit-warning">
-            Te
             {{
-              pendingCount() === 1 ? 'falta 1 pregunta' : 'faltan ' + pendingCount() + ' preguntas'
+              (pendingCount() === 1
+                ? 'arcadeWalkway.exitMissingOne'
+                : 'arcadeWalkway.exitMissingMany'
+              ) | t: { count: pendingCount() }
             }}
-            por responder.
           </p>
         }
-        <p class="exit-note">Después no vas a poder cambiar las respuestas.</p>
+        <p class="exit-note">{{ 'arcadeWalkway.exitNote' | t }}</p>
         <div class="exit-actions">
-          <button type="button" class="pixel-button" (click)="confirmExit()">Sí</button>
-          <button type="button" class="pixel-button secondary" (click)="cancelExit()">No</button>
+          <button type="button" class="pixel-button" (click)="confirmExit()">
+            {{ 'arcadeWalkway.yes' | t }}
+          </button>
+          <button type="button" class="pixel-button secondary" (click)="cancelExit()">
+            {{ 'arcadeWalkway.no' | t }}
+          </button>
         </div>
       </div>
     </div>
   }
 
   @if (interactive()) {
-    <div class="hud">
-      <div class="hud-start">
-        <button
-          type="button"
-          class="pixel-button speed-toggle"
-          [disabled]="disabled() || !interactive()"
-          [attr.aria-label]="'theoretical.arcade.walkway.speed' | t: { speed: speedLabel() }"
-          title="Cambiar la velocidad del personaje"
-          (click)="cycleSpeed()"
-          (keydown)="keepEnterAndSpaceOffScene($event)"
-        >
-          {{ speedLabel() }}
-        </button>
-        <span class="hud-count">Respondidas {{ answeredCount() }}/{{ questions().length }}</span>
-      </div>
-      <p class="tour-status" aria-live="polite" [hidden]="!tourStatus()">{{ tourStatus() }}</p>
-      <!-- Once submitted there is nothing left to answer, so the jump would only open a question under the finish sign. -->
-      @if (!submitted()) {
-        <button type="button" class="pixel-button" [disabled]="busy()" (click)="goToNext()">
-          {{ nextLabel() }}
-        </button>
-      }
-    </div>
-
-    <!-- Only on a touch screen: elsewhere they are hidden and inert, so nothing focusable hides from a screen reader. -->
-    <div
-      class="touch-controls"
-      [hidden]="!touchControls()"
-      [attr.inert]="touchControls() ? null : ''"
-    >
-      <button
-        type="button"
-        tabindex="-1"
-        [attr.aria-label]="'theoretical.arcade.walkway.touchLeft' | t"
-        (pointerdown)="direction.set(-1); startWalking()"
-        (pointerup)="direction.set(0)"
-        (pointerleave)="direction.set(0)"
-      >
-        ◀
-      </button>
-      <button type="button" tabindex="-1" (click)="interact()">Hablar</button>
-      <button
-        type="button"
-        tabindex="-1"
-        [attr.aria-label]="'theoretical.arcade.walkway.touchRight' | t"
-        (pointerdown)="direction.set(1); startWalking()"
-        (pointerup)="direction.set(0)"
-        (pointerleave)="direction.set(0)"
-      >
-        ▶
-      </button>
-      @if (art().terrain) {
-        <!-- Up and down take the ladders in reach; only the scenes with heights have them. -->
-        <button
-          type="button"
-          tabindex="-1"
-          [attr.aria-label]="'theoretical.arcade.walkway.touchUp' | t"
-          (pointerdown)="climb.set(1); startWalking()"
-          (pointerup)="climb.set(0)"
-          (pointerleave)="climb.set(0)"
-        >
-          ▲
-        </button>
-        <button
-          type="button"
-          tabindex="-1"
-          [attr.aria-label]="'theoretical.arcade.walkway.touchDown' | t"
-          (pointerdown)="climb.set(-1); startWalking()"
-          (pointerup)="climb.set(0)"
-          (pointerleave)="climb.set(0)"
-        >
-          ▼
-        </button>
-      }
-    </div>
+    <app-arcade-hud
+      [disabled]="disabled()"
+      [busy]="busy()"
+      [submitted]="submitted()"
+      [hasTerrain]="!!art().terrain"
+      [touchControls]="touchControls()"
+      [speedLabel]="speedLabel()"
+      [speedAriaLabel]="'theoretical.arcade.walkway.speed' | t: { speed: speedLabel() }"
+      [answeredCount]="answeredCount()"
+      [questionCount]="questions().length"
+      [tourStatus]="tourStatus()"
+      [nextLabel]="nextLabel()"
+      (cycleSpeed)="cycleSpeed()"
+      (move)="setTouchDirection($event)"
+      (climb)="setTouchClimb($event)"
+      (releaseMove)="stopTouchDirection()"
+      (releaseClimb)="stopTouchClimb()"
+      (interact)="interact()"
+      (goToNext)="goToNext()"
+    />
   }
-
   @if (tourDone()) {
     <section
+      arcadeFinishSign
       class="finish-sign"
       aria-labelledby="finish-sign-title"
       [class.art]="art().sign.art !== undefined"
+      [score]="correctCount()"
+      [total]="questions().length"
+      [grade]="gradeLabel()"
       [style.--sign-board]="art().sign.board"
       [style.--sign-edge]="art().sign.edge"
       [style.--sign-ink]="art().sign.ink"
@@ -739,21 +586,7 @@
       [style.--sign-accent-ink]="art().sign.accentInk"
       [style.--sign-art-board]="signArt('board')"
       [style.--sign-art-ribbon]="signArt('ribbon')"
-    >
-      <h3 id="finish-sign-title" class="finish-title">¡Cuestionario completado!</h3>
-      <p class="finish-score">{{ correctCount() }} de {{ questions().length }} correctas</p>
-      @if (gradeLabel(); as grade) {
-        <p class="finish-grade">Nota {{ grade }}</p>
-      }
-      <!-- Enter and space must press the button, not reach the scene, which talks with them. -->
-      <button
-        type="button"
-        class="pixel-button finish-detail"
-        (keydown)="$event.stopPropagation()"
-        (click)="detail.emit()"
-      >
-        Ver detalle
-      </button>
-    </section>
+      (detail)="detail.emit()"
+    ></section>
   }
 </div>

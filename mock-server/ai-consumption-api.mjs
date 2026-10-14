@@ -1,0 +1,556 @@
+/**
+ * AI usage mock of the llm-service (Tema 07) for the Backoffice "Consumo de IA" screens (Tema 12).
+ * Local development ONLY.
+ *
+ * Every endpoint is DERIVED from one dataset of raw facts
+ * (src/app/features/admin/slices/17-ai-consumption/testing/ai-consumption.dataset.json), so all the
+ * screens show the same, consistent numbers: the month cost of the summary is the sum of the
+ * domains, the sum of the timeseries points and the usage of the providers.
+ *
+ * Wire format as the real service: snake_case bodies, amounts as exact decimal strings with four
+ * decimals, errors as application/problem+json with the `error` extension and
+ * `type: urn:tpi:llm:problem:<slug>`. The app's case converter does the camelCase.
+ *
+ * Scenarios (env, read at startup):
+ *   AI_MOCK_SCENARIO=ok        default, the dataset as it is
+ *   AI_MOCK_SCENARIO=empty     no usage at all (empty states)
+ *   AI_MOCK_SCENARIO=error503  every request answers 503 dependency_unavailable (retry_after 10)
+ *   AI_MOCK_SCENARIO=forbidden every request answers 403 forbidden
+ *   AI_MOCK_DELAY_MS=400       latency of every answer, to see the loading states (default 400)
+ */
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+export const DATASET_PATH = path.join(
+  __dirname,
+  '../src/app/features/admin/slices/17-ai-consumption/testing/ai-consumption.dataset.json',
+);
+
+export const AI_DOMAINS = [
+  'tutor',
+  'agent',
+  'personalized_challenge',
+  'evaluator',
+  'rag',
+  'moderation',
+  'generator',
+  'open_answer_grader',
+  'platform',
+  'unattributed',
+];
+
+const GRANULARITIES = ['day', 'week', 'month'];
+const ROLES = ['PROFESSOR', 'STUDENT'];
+const MAX_PAGE_SIZE = 100;
+const MAX_RANGE_MONTHS = 12;
+const MAX_REASON_LENGTH = 500;
+const AMOUNT_PATTERN = /^\d+(\.\d{1,4})?$/;
+const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UNITS = 10000n;
+
+// ---------- money: exact, in ten-thousandths ----------
+
+const toUnits = amount => {
+  const [whole, fraction = ''] = String(amount).split('.');
+  const sign = whole.startsWith('-') ? -1n : 1n;
+  return sign * (BigInt(whole.replace('-', '')) * UNITS + BigInt(fraction.padEnd(4, '0')));
+};
+
+const fromUnits = units => {
+  const sign = units < 0n ? '-' : '';
+  const value = units < 0n ? -units : units;
+  return `${sign}${value / UNITS}.${String(value % UNITS).padStart(4, '0')}`;
+};
+
+const sumUnits = (rows, pick) => rows.reduce((total, row) => total + toUnits(pick(row)), 0n);
+
+/** Percentage with two decimals, as a string. Rounded half up. */
+const percent = (part, whole) => {
+  if (whole === 0n) return '0.00';
+  const hundredths = (part * 10000n * 2n + whole) / (whole * 2n);
+  return `${hundredths / 100n}.${String(hundredths % 100n).padStart(2, '0')}`;
+};
+
+/** Units divided by a count, rounded half up. */
+const divideUnits = (units, count) =>
+  count === 0 ? 0n : (units * 2n + BigInt(count)) / (BigInt(count) * 2n);
+
+// ---------- dates (UTC, ISO strings) ----------
+
+const parseDate = text => {
+  const match = DATE_PATTERN.exec(text ?? '');
+  if (!match) return null;
+  const [, year, month, day] = match.map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  const valid =
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    year >= 2000 &&
+    year <= 2100;
+  return valid ? date : null;
+};
+
+const isoDate = date => date.toISOString().slice(0, 10);
+const addDays = (date, days) => new Date(date.getTime() + days * 86400000);
+const monthStart = date => new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1));
+const monthEnd = date => new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0));
+const isoWeekStart = date => addDays(date, -((date.getUTCDay() + 6) % 7));
+
+// ---------- errors ----------
+
+export class LlmProblem extends Error {
+  constructor(status, error, extensions = {}) {
+    super(error);
+    this.status = status;
+    this.error = error;
+    this.extensions = extensions;
+  }
+}
+
+const invalidParameter = parameter => new LlmProblem(422, 'invalid_parameter', { parameter });
+
+// ---------- the API ----------
+
+/**
+ * Creates the mock API over a copy of the dataset. Writes (funds, course totals) change that copy
+ * only, so they reset when the server restarts.
+ *
+ * @param {object} dataset raw facts.
+ * @param {{ scenario?: string }} options scenario of the run.
+ */
+export function createAiConsumptionApi(dataset, { scenario = 'ok' } = {}) {
+  const state = structuredClone(dataset);
+  if (scenario === 'empty') {
+    state.usage = [];
+    state.users = [];
+    for (const provider of state.providers) provider.consumed_before_month_usd = '0.0000';
+  }
+  const today = parseDate(state.today);
+  const idempotency = new Map();
+
+  const usageFor = (from, to, includeNonAi) =>
+    state.usage.filter(
+      row => row.date >= isoDate(from) && row.date <= isoDate(to) && (includeNonAi || !row.non_ai),
+    );
+
+  const readFilters = query => {
+    const includeNonAi = query.include_non_ai === 'true';
+    if (query.include_non_ai !== undefined && !['true', 'false'].includes(query.include_non_ai)) {
+      throw invalidParameter('include_non_ai');
+    }
+    const to = query.to === undefined ? today : parseDate(query.to);
+    if (!to) throw invalidParameter('to');
+    const from = query.from === undefined ? monthStart(to) : parseDate(query.from);
+    if (!from) throw invalidParameter('from');
+    if (from > to) throw invalidParameter('from');
+    return { from, to, includeNonAi };
+  };
+
+  const period = ({ from, to }) => ({ from: isoDate(from), to: isoDate(to) });
+
+  const aggregate = rows => ({
+    calls: rows.reduce((total, row) => total + row.calls, 0),
+    tokens_in: rows.reduce((total, row) => total + row.tokens_in, 0),
+    tokens_out: rows.reduce((total, row) => total + row.tokens_out, 0),
+    cost: sumUnits(rows, row => row.cost_usd),
+    errors: rows.reduce((total, row) => total + row.errors, 0),
+  });
+
+  const domainItem = (domain, rows) => {
+    const totals = aggregate(rows);
+    return {
+      domain,
+      calls: totals.calls,
+      tokens_in: totals.tokens_in,
+      tokens_out: totals.tokens_out,
+      cost_usd: fromUnits(totals.cost),
+      avg_cost_per_call_usd: fromUnits(divideUnits(totals.cost, totals.calls)),
+      errors: totals.errors,
+      error_rate_pct: percent(BigInt(totals.errors), BigInt(totals.calls)),
+    };
+  };
+
+  const providerItem = (provider, includeNonAi) => {
+    const monthRows = state.usage.filter(
+      row => row.provider_key === provider.provider_key && (includeNonAi || !row.non_ai),
+    );
+    const consumed =
+      toUnits(provider.consumed_before_month_usd) + sumUnits(monthRows, row => row.cost_usd);
+    return {
+      provider_key: provider.provider_key,
+      display_name: provider.display_name,
+      funded_usd: provider.funded_usd,
+      consumed_usd: fromUnits(consumed),
+      remaining_usd: fromUnits(toUnits(provider.funded_usd) - consumed),
+      live_status: 'DECLARED_ONLY',
+      live_credit: null,
+      last_funds_update: provider.last_funds_update,
+    };
+  };
+
+  const providersWithUsage = includeNonAi =>
+    state.providers
+      .map(provider => providerItem(provider, includeNonAi))
+      .filter(item => toUnits(item.consumed_usd) > 0n);
+
+  const coursePool = courseId => {
+    const course = state.courses.find(candidate => candidate.course_cohort_id === courseId);
+    const rows = state.users.filter(row => row.course_cohort_id === courseId);
+    const allocated = sumUnits(
+      rows.filter(row => row.role === 'STUDENT'),
+      row => row.allocated_usd,
+    );
+    const total = course ? toUnits(course.total_usd) : 0n;
+    return {
+      course_cohort_id: courseId,
+      total_usd: fromUnits(total),
+      allocated_usd: fromUnits(allocated),
+      available_usd: fromUnits(total - allocated),
+      consumed_usd: fromUnits(sumUnits(rows, row => row.consumed_usd)),
+      version: course?.version ?? 0,
+    };
+  };
+
+  /** Applies the idempotency rule of the contract: same key + same body = same answer. */
+  const once = (key, body, apply) => {
+    const fingerprint = JSON.stringify(body);
+    const previous = idempotency.get(key);
+    if (previous) {
+      if (previous.fingerprint !== fingerprint) throw new LlmProblem(409, 'idempotency_conflict');
+      return previous.answer;
+    }
+    const answer = apply();
+    idempotency.set(key, { fingerprint, answer });
+    return answer;
+  };
+
+  return {
+    /** GET /api/llm/admin/consumption/summary */
+    summary(query) {
+      const filters = readFilters(query);
+      const from = monthStart(filters.to);
+      const end = monthEnd(filters.to);
+      const upTo = filters.to < today ? filters.to : today;
+      const totals = aggregate(usageFor(from, upTo, filters.includeNonAi));
+      const isPartial = today >= from && today < end;
+      const elapsedDays = isPartial ? today.getUTCDate() : end.getUTCDate();
+      const ceiling = toUnits(state.ceiling_usd);
+      const providers = providersWithUsage(filters.includeNonAi);
+      return {
+        period: period(filters),
+        include_non_ai: filters.includeNonAi,
+        month: {
+          month: isoDate(from).slice(0, 7),
+          cost_usd: fromUnits(totals.cost),
+          calls: totals.calls,
+          tokens_in: totals.tokens_in,
+          tokens_out: totals.tokens_out,
+          ceiling_usd: state.ceiling_usd,
+          ceiling_used_pct: percent(totals.cost, ceiling),
+          projected_close_usd: fromUnits(
+            divideUnits(totals.cost * BigInt(end.getUTCDate()), elapsedDays),
+          ),
+          is_partial: isPartial,
+        },
+        balance: {
+          funded_usd: fromUnits(sumUnits(providers, item => item.funded_usd)),
+          consumed_usd: fromUnits(sumUnits(providers, item => item.consumed_usd)),
+          remaining_usd: fromUnits(sumUnits(providers, item => item.remaining_usd)),
+        },
+        estimated: true,
+      };
+    },
+
+    /** GET /api/llm/admin/consumption/providers */
+    providers(query) {
+      const { includeNonAi } = readFilters({ include_non_ai: query.include_non_ai });
+      return { estimated: true, items: providersWithUsage(includeNonAi) };
+    },
+
+    /** PUT /api/llm/admin/consumption/providers/{provider_key}/funds */
+    updateFunds(providerKey, body, idempotencyKey, adminId) {
+      if (!UUID_PATTERN.test(idempotencyKey ?? '')) throw invalidParameter('Idempotency-Key');
+      const amount = String(body?.amount_usd ?? '');
+      if (!AMOUNT_PATTERN.test(amount)) throw new LlmProblem(422, 'invalid_amount');
+      const reason = String(body?.reason ?? '').trim();
+      if (!reason || reason.length > MAX_REASON_LENGTH) throw invalidParameter('reason');
+      const provider = state.providers.find(candidate => candidate.provider_key === providerKey);
+      if (!provider) throw new LlmProblem(404, 'not_found');
+      return once(idempotencyKey, { providerKey, amount, reason }, () => {
+        provider.funded_usd = fromUnits(toUnits(amount));
+        provider.last_funds_update = { by: adminId, at: new Date().toISOString() };
+        return providerItem(provider, false);
+      });
+    },
+
+    /** GET /api/llm/admin/consumption/domains */
+    domains(query) {
+      const filters = readFilters(query);
+      const rows = usageFor(filters.from, filters.to, filters.includeNonAi);
+      const items = AI_DOMAINS.map(domain =>
+        domainItem(
+          domain,
+          rows.filter(row => row.domain === domain),
+        ),
+      )
+        .filter(item => item.calls > 0)
+        .sort((a, b) => (toUnits(b.cost_usd) > toUnits(a.cost_usd) ? 1 : -1));
+      return {
+        period: period(filters),
+        include_non_ai: filters.includeNonAi,
+        estimated: true,
+        items,
+      };
+    },
+
+    /** GET /api/llm/admin/consumption/domains/{domain} */
+    domainDetail(domain, query) {
+      if (!AI_DOMAINS.includes(domain)) throw new LlmProblem(404, 'not_found');
+      const filters = readFilters(query);
+      const rows = usageFor(filters.from, filters.to, filters.includeNonAi).filter(
+        row => row.domain === domain,
+      );
+      const models = new Map();
+      for (const row of rows) {
+        const key = `${row.provider_key}/${row.model}`;
+        models.set(key, [...(models.get(key) ?? []), row]);
+      }
+      return {
+        ...domainItem(domain, rows),
+        period: period(filters),
+        include_non_ai: filters.includeNonAi,
+        estimated: true,
+        latency_ms: rows.length
+          ? (state.latency_ms[domain] ?? { p50: 0, p95: 0 })
+          : { p50: 0, p95: 0 },
+        models: [...models.values()].map(modelRows => {
+          const totals = aggregate(modelRows);
+          return {
+            provider_key: modelRows[0].provider_key,
+            model: modelRows[0].model,
+            calls: totals.calls,
+            tokens_in: totals.tokens_in,
+            tokens_out: totals.tokens_out,
+            cost_usd: fromUnits(totals.cost),
+            errors: totals.errors,
+          };
+        }),
+      };
+    },
+
+    /** GET /api/llm/admin/consumption/timeseries */
+    timeseries(query) {
+      if (!GRANULARITIES.includes(query.granularity)) throw invalidParameter('granularity');
+      if (query.domain !== undefined && !AI_DOMAINS.includes(query.domain)) {
+        throw invalidParameter('domain');
+      }
+      const filters = readFilters(query);
+      const limit = new Date(
+        Date.UTC(
+          filters.from.getUTCFullYear(),
+          filters.from.getUTCMonth() + MAX_RANGE_MONTHS,
+          filters.from.getUTCDate(),
+        ),
+      );
+      if (filters.to >= limit) throw invalidParameter('to');
+      const rows = usageFor(filters.from, filters.to, filters.includeNonAi).filter(
+        row => query.domain === undefined || row.domain === query.domain,
+      );
+      const points = [];
+      let start =
+        query.granularity === 'day'
+          ? filters.from
+          : query.granularity === 'week'
+            ? isoWeekStart(filters.from)
+            : monthStart(filters.from);
+      while (start <= filters.to) {
+        const end =
+          query.granularity === 'day'
+            ? start
+            : query.granularity === 'week'
+              ? addDays(start, 6)
+              : monthEnd(start);
+        const inPeriod = rows.filter(row => row.date >= isoDate(start) && row.date <= isoDate(end));
+        const totals = aggregate(inPeriod);
+        points.push({
+          period_start: isoDate(start),
+          period_end: isoDate(end),
+          cost_usd: fromUnits(totals.cost),
+          calls: totals.calls,
+          tokens_in: totals.tokens_in,
+          tokens_out: totals.tokens_out,
+          is_partial: today >= start && today < end,
+        });
+        start = addDays(end, 1);
+      }
+      return {
+        granularity: query.granularity,
+        timezone: 'UTC',
+        domain: query.domain ?? null,
+        period: period(filters),
+        include_non_ai: filters.includeNonAi,
+        estimated: true,
+        points,
+      };
+    },
+
+    /** GET /api/llm/admin/consumption/users [3.7.0, not merged yet] */
+    users(query) {
+      if (!ROLES.includes(query.role)) throw invalidParameter('role');
+      const page = query.page === undefined ? 0 : Number(query.page);
+      const size = query.size === undefined ? 20 : Number(query.size);
+      if (!Number.isInteger(page) || page < 0) throw invalidParameter('page');
+      if (!Number.isInteger(size) || size < 1 || size > MAX_PAGE_SIZE)
+        throw invalidParameter('size');
+      const { includeNonAi } = readFilters({ include_non_ai: query.include_non_ai });
+      const rows = state.users
+        .filter(row => row.role === query.role)
+        .filter(row => !query.course_cohort_id || row.course_cohort_id === query.course_cohort_id)
+        .sort((a, b) => (toUnits(b.consumed_usd) > toUnits(a.consumed_usd) ? 1 : -1));
+      const items = rows
+        .slice(page * size, page * size + size)
+        .map(({ role: _role, ...row }) => row);
+      const courseIds = [...new Set(items.map(row => row.course_cohort_id))];
+      return {
+        role: query.role,
+        include_non_ai: includeNonAi,
+        estimated: true,
+        items,
+        course_pools: courseIds.map(courseId => {
+          const { consumed_usd: _consumed, version: _version, ...pool } = coursePool(courseId);
+          return pool;
+        }),
+        page: {
+          number: page,
+          size,
+          total_elements: rows.length,
+          total_pages: Math.ceil(rows.length / size),
+        },
+      };
+    },
+
+    /** PUT /api/llm/admin/courses/{course_cohort_id}/ai-budget [3.7.0, not merged yet] */
+    setCourseBudget(courseId, body) {
+      const total = String(body?.total_usd ?? '');
+      if (!AMOUNT_PATTERN.test(total)) throw new LlmProblem(422, 'invalid_amount');
+      const reason = String(body?.reason ?? '').trim();
+      if (!reason || reason.length > MAX_REASON_LENGTH) throw invalidParameter('reason');
+      const allocated = toUnits(coursePool(courseId).allocated_usd);
+      if (toUnits(total) < allocated) {
+        throw new LlmProblem(422, 'invalid_amount', { minimum_usd: fromUnits(allocated) });
+      }
+      let course = state.courses.find(candidate => candidate.course_cohort_id === courseId);
+      if (!course) {
+        course = { course_cohort_id: courseId, total_usd: '0.0000', version: 0 };
+        state.courses.push(course);
+      }
+      if (toUnits(course.total_usd) !== toUnits(total) || course.version === 0) {
+        course.total_usd = fromUnits(toUnits(total));
+        course.version += 1;
+      }
+      const { course_cohort_id: _id, ...budget } = coursePool(courseId);
+      return budget;
+    },
+  };
+}
+
+/** Reads the dataset from disk. */
+export function loadDataset() {
+  return JSON.parse(readFileSync(DATASET_PATH, 'utf-8'));
+}
+
+/**
+ * Registers the /api/llm routes on the mock server. They need a mock session (log in first) with
+ * the ADMIN role, like the gateway in front of the real service.
+ *
+ * The answers bypass the server's camelCase middleware on purpose (it only wraps `res.json`): the
+ * real llm-service speaks snake_case and the app's case converter must do the work.
+ *
+ * @param {import('express').Express} app the mock server.
+ * @param {{ requireSession: Function }} helpers session check of the mock server.
+ */
+export function registerAiConsumptionMock(app, { requireSession }) {
+  const scenario = process.env.AI_MOCK_SCENARIO ?? 'ok';
+  const delayMs = Number(process.env.AI_MOCK_DELAY_MS ?? 400);
+  const api = createAiConsumptionApi(loadDataset(), { scenario });
+
+  const send = (res, status, body, type = 'application/json') =>
+    setTimeout(() => res.status(status).type(type).send(JSON.stringify(body)), delayMs);
+
+  const sendProblem = (req, res, problem) => {
+    if (problem.status === 503) res.set('Retry-After', String(problem.extensions.retry_after));
+    send(
+      res,
+      problem.status,
+      {
+        type: `urn:tpi:llm:problem:${problem.error}`,
+        title: problem.error,
+        status: problem.status,
+        detail: `Mock llm-service: ${problem.error}`,
+        instance: req.originalUrl,
+        error: problem.error,
+        ...problem.extensions,
+      },
+      'application/problem+json',
+    );
+  };
+
+  const handle = action => (req, res) => {
+    const user = requireSession(req, res);
+    if (!user) return;
+    try {
+      if (scenario === 'error503') {
+        throw new LlmProblem(503, 'dependency_unavailable', { retry_after: 10 });
+      }
+      if (scenario === 'forbidden' || user.role !== 'ADMIN') throw new LlmProblem(403, 'forbidden');
+      send(res, 200, action(req, user));
+    } catch (error) {
+      if (error instanceof LlmProblem) sendProblem(req, res, error);
+      else throw error;
+    }
+  };
+
+  const base = '/api/llm/admin/consumption';
+  app.get(
+    `${base}/summary`,
+    handle(req => api.summary(req.query)),
+  );
+  app.get(
+    `${base}/providers`,
+    handle(req => api.providers(req.query)),
+  );
+  app.put(
+    `${base}/providers/:providerKey/funds`,
+    handle((req, user) =>
+      api.updateFunds(req.params.providerKey, req.body, req.get('Idempotency-Key'), user.id),
+    ),
+  );
+  app.get(
+    `${base}/domains`,
+    handle(req => api.domains(req.query)),
+  );
+  app.get(
+    `${base}/domains/:domain`,
+    handle(req => api.domainDetail(req.params.domain, req.query)),
+  );
+  app.get(
+    `${base}/timeseries`,
+    handle(req => api.timeseries(req.query)),
+  );
+  app.get(
+    `${base}/users`,
+    handle(req => api.users(req.query)),
+  );
+  app.put(
+    '/api/llm/admin/courses/:courseCohortId/ai-budget',
+    handle(req => api.setCourseBudget(req.params.courseCohortId, req.body)),
+  );
+
+  console.log(
+    `[ai-consumption mock] /api/llm/admin/** ready (scenario: ${scenario}, delay: ${delayMs} ms)`,
+  );
+}

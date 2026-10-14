@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import { CoursesService } from './courses.service';
 import { SectionRestrictionsService } from './section-restrictions.service';
@@ -18,6 +19,7 @@ describe('courses wire contract (snake_case)', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [
+        provideSpanishI18n(),
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
       ],

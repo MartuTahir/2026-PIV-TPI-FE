@@ -33,7 +33,7 @@
         </generic-button>
       }
     </div>
-    @if (perms.can('createUsers')) {
+    @if (perms.can('manageWhitelist')) {
       <generic-button
         class="toolbar-new"
         variant="primary"
@@ -222,7 +222,7 @@
             class="pager"
             noun="usuarios"
             summaryText=" "
-            [page]="pageIndex()"
+            [page]="visiblePageIndex()"
             [pageSize]="pageSize"
             [pageSizeOptions]="[]"
             [total]="filtered().length"

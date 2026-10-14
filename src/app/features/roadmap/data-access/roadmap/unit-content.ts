@@ -101,6 +101,11 @@ export interface UnitNodeEntry {
 /**
  * Merges every node of a unit, in the teacher's order, with the student's progress. A node with no
  * progress row reads as locked; a content node is also locked when its detail says so (HU-05).
+ *
+ * A content node is the exception: its visibility is the detail's (HU-05 CA2), so a momentarily
+ * missing row — the progress resource reloading, or the detail not yet loaded — must not hide it.
+ * Only an explicit lock (the detail or the progress row) locks it. Non-content nodes keep the old
+ * rule: a node with no progress row is locked.
  */
 export function unitNodeEntriesOf(
   section: Section,
@@ -112,8 +117,11 @@ export function unitNodeEntriesOf(
   return section.activities.map((activity): UnitNodeEntry => {
     const nodeProgress = progressById.get(activity.id);
     const detail = detailById.get(activity.id);
-    const locked = (nodeProgress?.status ?? 'locked') === 'locked' || detail?.status === 'locked';
     const base = { id: activity.id, type: activity.type, isMandatory: activity.isMandatory };
+    const locked =
+      activity.type === 'theory'
+        ? detail?.status === 'locked' || nodeProgress?.status === 'locked'
+        : (nodeProgress?.status ?? 'locked') === 'locked' || detail?.status === 'locked';
     if (locked) {
       return {
         ...base,

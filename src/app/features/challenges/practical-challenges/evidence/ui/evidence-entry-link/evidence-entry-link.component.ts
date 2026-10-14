@@ -1,9 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { Router } from '@angular/router';
 
 import { GenericButton } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../../../core/i18n/t.pipe';
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 
 /**
@@ -17,7 +17,7 @@ import { PermissionsService } from '../../../../../../core/services/permissions.
   imports: [GenericButton, TPipe],
   template: `
     @if (canReview()) {
-      <generic-button variant="ghost" size="sm" (click)="openEvidence()">
+      <generic-button variant="ghost" size="sm" [ariaLabel]="ariaLabel()" (click)="openEvidence()">
         {{ 'evidencePanel.entry.viewEvidence' | t }}
       </generic-button>
     }
@@ -28,8 +28,21 @@ export class EvidenceEntryLinkComponent {
   /** The attempt whose evidence is reviewed. */
   readonly intentoId = input.required<string>();
 
+  /** Optional student name that names the reviewed attempt in the accessible name. */
+  readonly label = input<string>();
+
   private readonly router = inject(Router);
   private readonly permissions = inject(PermissionsService);
+  private readonly i18n = inject(I18nPort);
+
+  /**
+   * Accessible name of the control; `undefined` when no label was given, so the
+   * button keeps its plain text as the name.
+   */
+  readonly ariaLabel = computed<string | undefined>(() => {
+    const label = this.label();
+    return label ? this.i18n.t('evidencePanel.entry.viewEvidenceFor', { label }) : undefined;
+  });
 
   /** Navigates to the evidence view for the current attempt. */
   openEvidence(): void {

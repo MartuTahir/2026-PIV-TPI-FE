@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -38,6 +37,8 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
+import { PermissionsService } from '../../../../core/services/permissions.service';
+import { challengeErrorStatus } from '../../data-access/challenge-error-message';
 import {
   TrackingContext,
   TrackingRow,
@@ -48,6 +49,7 @@ import {
 } from '../../data-access/submission-tracking.models';
 import { SubmissionTrackingService } from '../../data-access/submission-tracking.service';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { EvidenceEntryLinkComponent } from '../../practical-challenges/evidence/ui/evidence-entry-link/evidence-entry-link.component';
 
 /** Teacher tracking is scoped by the challenge route and the explicit cohort query parameter. */
 @Component({
@@ -68,6 +70,7 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
     GenericTableCell,
     GenericTextarea,
     GenericTitle,
+    EvidenceEntryLinkComponent,
   ],
   templateUrl: './submission-tracking-page.component.html',
   styleUrl: './submission-tracking-page.component.css',
@@ -78,6 +81,7 @@ export class SubmissionTrackingPageComponent {
   private readonly router = inject(Router);
   private readonly service = inject(SubmissionTrackingService);
   private readonly toast = inject(ToastService);
+  private readonly permissions = inject(PermissionsService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
@@ -126,19 +130,25 @@ export class SubmissionTrackingPageComponent {
     const role = this.snapshot()?.cohort.professorRole;
     return role === 'PROFESSOR' || role === 'GESTOR';
   });
+  readonly canReviewEvidence = computed(() => this.permissions.can('viewAttemptEvidence'));
+  /** The evidence route belongs to the practical slice, so a theoretical challenge has none. */
+  readonly showsEvidence = computed(
+    () => this.canReviewEvidence() && this.snapshot()?.challenge.type === 'PRACTICAL',
+  );
   readonly errorKey = computed(() => {
     const resourceError: unknown = this.resource.error();
     const error =
       resourceError instanceof Error && resourceError.cause ? resourceError.cause : resourceError;
-    return error instanceof HttpErrorResponse && error.status === 403
+    // Motor's 403 arrives as `ApiError` through the interceptor, a raw one as `HttpErrorResponse`.
+    return challengeErrorStatus(error) === 403
       ? 'submissionTracking.forbidden'
       : 'submissionTracking.loadError';
   });
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     const keys = ['student', 'state', 'started', 'score'];
-    // Read-only professors get no action column instead of a column of dead buttons.
-    return (this.canWrite() ? [...keys, 'action'] : keys).map(key => ({
+    // Capability-only reviewers need the action column for the evidence hand-off.
+    return (this.canWrite() || this.showsEvidence() ? [...keys, 'action'] : keys).map(key => ({
       key,
       header: this.i18n.t('submissionTracking.columns.' + key),
     }));
@@ -175,21 +185,17 @@ export class SubmissionTrackingPageComponent {
   }
 
   stateLabel(row: TrackingRow): string {
-    return this.i18n.t(
-      'submissionTracking.states.' + (row.unavailable ? 'unavailable' : trackingState(row.attempt)),
-    );
+    return this.i18n.t('submissionTracking.states.' + trackingState(row.attempt));
   }
 
   /** Outlined badges mark closures without an academic result, apart from a failed grade. */
   stateAppearance(row: TrackingRow): 'soft' | 'outline' {
-    return row.unavailable ||
-      ['cancelled', 'expired', 'abandoned', 'failed'].includes(trackingState(row.attempt))
+    return ['cancelled', 'expired', 'abandoned', 'failed'].includes(trackingState(row.attempt))
       ? 'outline'
       : 'soft';
   }
 
   stateTone(row: TrackingRow): 'primary' | 'gold' | 'success' | 'danger' | 'neutral' {
-    if (row.unavailable) return 'neutral';
     switch (trackingState(row.attempt)) {
       case 'solving':
       case 'provisioning':
@@ -298,7 +304,7 @@ export class SubmissionTrackingPageComponent {
           if (!this.sameContext(context)) return;
           this.mutationError.set(
             this.i18n.t(
-              error instanceof HttpErrorResponse && error.status === 409
+              challengeErrorStatus(error) === 409
                 ? 'submissionTracking.closedError'
                 : 'submissionTracking.annulError',
             ),

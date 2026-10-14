@@ -41,6 +41,8 @@ const DETAILS: ProfileDetails = {
   emailVisibleToCourse: false,
   firstAccessAt: '2026-09-01T12:00:00Z',
   lastAccessAt: '2026-10-01T15:30:00Z',
+  workplace: null,
+  socialLinks: [],
 };
 
 /** Stands in for the HttpResourceRef of the extended profile: a value that is there or not. */
@@ -211,18 +213,11 @@ describe('ProfilePageComponent (extended profile)', () => {
       expect(root.textContent).not.toContain('Datos del perfil');
     });
 
-    it('expands the access history panel when "View history" is pressed on the details card', () => {
+    it('hides the access history panel and its link while it is turned off', () => {
       const root = setUp();
 
-      buttonByText(root, 'Ver historial').click();
-      fixture.detectChanges();
-
-      expect(root.querySelector('[role="tabpanel"]')?.getAttribute('aria-label')).toBe(
-        'Seguridad y sesión',
-      );
-      const panel = fixture.debugElement.query(By.directive(AccessHistoryPanelComponent))
-        .componentInstance as AccessHistoryPanelComponent;
-      expect(panel.open()).toBe(true);
+      expect(root.textContent).not.toContain('Ver historial');
+      expect(fixture.debugElement.query(By.directive(AccessHistoryPanelComponent))).toBeNull();
     });
   });
 
@@ -328,9 +323,9 @@ describe('ProfilePageComponent (extended profile)', () => {
 
       submit(root);
 
-      // Country and time zone selects, city input and the generic-switch's native input.
+      // Country and time zone, city, workplace, four links, and the switch.
       const fields = Array.from(root.querySelectorAll('form select, form input'));
-      expect(fields.length).toBe(4);
+      expect(fields.length).toBe(9);
       for (const field of fields) {
         expect(field.matches(':disabled')).toBe(true);
       }

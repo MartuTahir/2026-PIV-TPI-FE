@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
   DEFAULT_SECTION_SETTINGS_RESPONSE,
@@ -109,6 +110,7 @@ describe('CohortSectionsPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [CohortSectionsPageComponent],
       providers: [
+        provideSpanishI18n(),
         provideRouter([]),
         { provide: SectionsService, useValue: service },
         { provide: CohortContextFacade, useValue: facade },

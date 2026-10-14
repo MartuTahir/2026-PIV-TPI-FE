@@ -206,14 +206,16 @@ export class AdminSupportPageComponent {
   }
 
   openSupport(): void {
-    const recipientId = this.selectedUserId();
+    const recipient = (this.directory.value() ?? []).find(
+      user => user.id === this.selectedUserId(),
+    );
     const reason = this.reason().trim();
-    if (!recipientId || !reason) {
+    if (!recipient || !reason) {
       return;
     }
     this.openError.set(null);
-    this.service.openSupportConversation(recipientId, reason).subscribe({
-      next: conversation => void this.router.navigate(['/chat', conversation.id]),
+    this.service.openSupportConversation(recipient, reason).subscribe({
+      next: conversation => void this.router.navigate(['/chat/direct', conversation.id]),
       error: () => this.openError.set(this.i18n.t('chat.adminSupport.openError')),
     });
   }

@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -18,24 +17,36 @@ import {
   GenericBreadcrumbItem,
   GenericButton,
   GenericCallout,
+  GenericCard,
   GenericEmptyState,
   GenericDrawer,
   GenericPagination,
   GenericSearchField,
+  GenericSkeleton,
   GenericSpinner,
   GenericTitle,
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
+  GenericViewToggle,
+  ViewMode,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { challengeErrorStatus } from '../../data-access/challenge-error-message';
 import { ChallengesService } from '../../data-access/challenges.service';
 import { Challenge, ChallengeResponse } from '../../types/challenge-response';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
-/** Read-only published library. Unsupported cloning deliberately has no handler. */
+/** `localStorage` key of the cards/list preference of this screen (list-views skill). */
+export const LIBRARY_VIEW_KEY = 'tpi.view.challenges.library';
+
+/**
+ * Read-only published library. Unsupported cloning deliberately has no handler.
+ * Default view is `cards` (visual browsing content); the cards/list choice is
+ * remembered per screen and never resets filters, sort, page or selection.
+ */
 @Component({
   selector: 'app-challenge-library-page',
   imports: [
@@ -45,14 +56,17 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
     GenericBreadcrumb,
     GenericButton,
     GenericCallout,
+    GenericCard,
     GenericEmptyState,
     GenericDrawer,
     GenericPagination,
     GenericSearchField,
+    GenericSkeleton,
     GenericSpinner,
     GenericTitle,
     GenericTable,
     GenericTableCell,
+    GenericViewToggle,
   ],
   templateUrl: './challenge-library-page.component.html',
   styleUrl: './challenge-library-page.component.css',
@@ -68,6 +82,8 @@ export class ChallengeLibraryPageComponent {
   readonly pageSize = 8;
   readonly page = signal(0);
   readonly query = signal('');
+  /** Cards by default; the teacher's last choice survives later visits. */
+  readonly viewMode = signal<ViewMode>(readLibraryViewMode());
   readonly selected = signal<Challenge | null>(null);
   readonly resource = this.service.getChallengesResource(() => ({
     status: 'PUBLISHED',
@@ -99,9 +115,9 @@ export class ChallengeLibraryPageComponent {
       { id: 'library', label: this.i18n.t('challengeLibrary.breadcrumb') },
     ];
   });
+  /** Motor's 403 arrives as `ApiError` through the interceptor, a raw one as `HttpErrorResponse`. */
   readonly errorKey = computed(() =>
-    this.resource.error() instanceof HttpErrorResponse &&
-    (this.resource.error() as HttpErrorResponse).status === 403
+    challengeErrorStatus(this.resource.error()) === 403
       ? 'challengeLibrary.forbidden'
       : 'challengeLibrary.loadError',
   );
@@ -131,6 +147,17 @@ export class ChallengeLibraryPageComponent {
       : this.i18n.t('challengeLibrary.unavailable');
   }
 
+  /** Switching the layout keeps the filters, the page and the loaded data. */
+  setViewMode(mode: ViewMode): void {
+    if (mode !== 'cards' && mode !== 'list') return;
+    this.viewMode.set(mode);
+    try {
+      localStorage.setItem(LIBRARY_VIEW_KEY, mode);
+    } catch {
+      // The layout still works when browser storage is unavailable.
+    }
+  }
+
   openPreview(item: Challenge): void {
     this.selected.set(item);
   }
@@ -156,5 +183,13 @@ export class ChallengeLibraryPageComponent {
 
   onBreadcrumbClick(item: GenericBreadcrumbItem): void {
     if (item.id === 'catalog') void this.router.navigate(['/challenges']);
+  }
+}
+
+function readLibraryViewMode(): ViewMode {
+  try {
+    return localStorage.getItem(LIBRARY_VIEW_KEY) === 'list' ? 'list' : 'cards';
+  } catch {
+    return 'cards';
   }
 }

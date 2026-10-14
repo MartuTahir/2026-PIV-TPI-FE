@@ -2,12 +2,13 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 import { GenericBadge } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../core/i18n';
 import type { Section } from '../../domain/world-gen/world-types';
 
 /** Glass card of an island of the archipelago (dark: it floats over the sea scene). */
 @Component({
   selector: 'app-island-hover-card',
-  imports: [GenericBadge],
+  imports: [GenericBadge, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
@@ -20,11 +21,13 @@ import type { Section } from '../../domain/world-gen/world-types';
       <div class="hover-head">
         <span class="emoji-tile">{{ emoji() }}</span>
         <div class="hover-body">
-          <h3 class="hover-title title-font">{{ section().title }}</h3>
+          <h3 class="hover-title">{{ section().title }}</h3>
           <div class="hover-tags">
             <generic-badge tone="gold" size="sm">{{ biomeLabel() }}</generic-badge>
             @if (complete()) {
-              <generic-badge tone="green" size="sm">✅ Completa</generic-badge>
+              <generic-badge tone="green" size="sm">
+                {{ 'islandCard.completeShort' | t }}
+              </generic-badge>
             }
           </div>
         </div>
@@ -36,13 +39,24 @@ import type { Section } from '../../domain/world-gen/world-types';
 
       <div class="hover-stats">
         <span class="hover-stat">
-          🏰 {{ section().modules.length }}
-          {{ section().modules.length === 1 ? 'torre' : 'torres' }}
+          🏰
+          {{
+            'islandCard.towers'
+              | t
+                : {
+                    n: section().modules.length,
+                    word:
+                      (section().modules.length === 1
+                        ? 'islandCard.towerOne'
+                        : 'islandCard.towerMany'
+                      ) | t,
+                  }
+          }}
         </span>
         <span class="hover-stars">⭐ {{ visited() }}/{{ total() }}</span>
       </div>
 
-      <div class="hover-cta">⛵ Clic para navegar y atracar</div>
+      <div class="hover-cta">{{ 'islandCard.hoverCta' | t }}</div>
     </div>
   `,
   styles: `
@@ -92,7 +106,8 @@ import type { Section } from '../../domain/world-gen/world-types';
     }
     .hover-title {
       overflow: hidden;
-      font-size: 0.75rem;
+      font-family: var(--font-display);
+      font-size: 0.9375rem;
       font-weight: 700;
       color: #fcd34d;
       white-space: nowrap;
@@ -110,8 +125,9 @@ import type { Section } from '../../domain/world-gen/world-types';
       -webkit-box-orient: vertical;
       margin-bottom: 0.5rem;
       overflow: hidden;
-      font-size: 10px;
-      line-height: 1.6;
+      font-family: var(--font-ui);
+      font-size: 0.75rem;
+      line-height: 1.5;
       color: #cbd5e1;
     }
     .hover-stats {
@@ -121,7 +137,8 @@ import type { Section } from '../../domain/world-gen/world-types';
       gap: 0.5rem;
       padding-top: 0.375rem;
       border-top: 1px solid rgb(255 255 255 / 0.1);
-      font-size: 9px;
+      font-family: var(--font-ui);
+      font-size: 0.6875rem;
       color: #cbd5e1;
     }
     .hover-stat {
@@ -130,9 +147,9 @@ import type { Section } from '../../domain/world-gen/world-types';
       gap: 0.25rem;
     }
     .hover-stars {
-      font:
-        700 9px ui-monospace,
-        monospace;
+      font-family: var(--font-ui);
+      font-size: 0.6875rem;
+      font-weight: 700;
       color: #fcd34d;
     }
     .hover-cta {
@@ -141,9 +158,8 @@ import type { Section } from '../../domain/world-gen/world-types';
       border: 1px solid rgb(14 165 233 / 0.2);
       border-radius: 0.25rem;
       background: rgb(8 47 73 / 0.4);
-      font:
-        8px ui-monospace,
-        monospace;
+      font-family: var(--font-ui);
+      font-size: 0.6875rem;
       text-align: center;
       color: rgb(125 211 252 / 0.9);
     }

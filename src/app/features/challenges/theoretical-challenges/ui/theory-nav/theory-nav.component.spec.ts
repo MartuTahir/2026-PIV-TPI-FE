@@ -1,6 +1,7 @@
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { describe, it, expect, beforeEach } from 'vitest';
+import { provideRouter, Router } from '@angular/router';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 import { TheoryNavComponent } from './theory-nav.component';
 
@@ -16,17 +17,17 @@ describe('TheoryNavComponent', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideRouter([])],
+      providers: [provideSpanishI18n(), provideRouter([])],
     });
   });
 
-  it('renders Mis cuestionarios, Banco de preguntas, Generar con IA (HU85) and Corrección pendiente (HU36), in that order', () => {
+  it('renders Mis desafíos teóricos, Banco de preguntas, Generar con IA (HU85) and Corrección pendiente (HU36), in that order', () => {
     const { fixture } = render();
     const root = fixture.nativeElement as HTMLElement;
-    const links = root.querySelectorAll('a');
+    const links = root.querySelectorAll('nav a');
 
     expect(links.length).toBe(4);
-    expect(links[0]?.textContent?.trim()).toBe('Mis cuestionarios');
+    expect(links[0]?.textContent?.trim()).toBe('Mis desafíos teóricos');
     expect(links[0]?.getAttribute('href')).toBe('/challenges/theoretical/quizzes');
 
     expect(links[1]?.textContent?.trim()).toBe('Banco de preguntas');
@@ -37,5 +38,19 @@ describe('TheoryNavComponent', () => {
 
     expect(links[3]?.textContent?.trim()).toBe('Corrección pendiente');
     expect(links[3]?.getAttribute('href')).toBe('/challenges/theoretical/corrections');
+  });
+
+  it('goes back to the challenge catalog without reloading the page', () => {
+    const { fixture } = render();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+    const back = (fixture.nativeElement as HTMLElement).querySelector('generic-button.back');
+
+    expect(back?.textContent).toContain('Catálogo de desafíos');
+    (back as HTMLElement).click();
+
+    expect(navigate).toHaveBeenCalledWith(['/challenges']);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('a[href="/challenges"]'),
+    ).toBeNull();
   });
 });

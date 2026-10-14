@@ -1,3 +1,4 @@
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { TemplateFileEditorComponent } from './template-file-editor.component';
@@ -12,7 +13,10 @@ describe('TemplateFileEditorComponent', () => {
   let fixture: ComponentFixture<TemplateFileEditorComponent>;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [TemplateFileEditorComponent] });
+    TestBed.configureTestingModule({
+      imports: [TemplateFileEditorComponent],
+      providers: [provideSpanishI18n()],
+    });
     fixture = TestBed.createComponent(TemplateFileEditorComponent);
   });
 

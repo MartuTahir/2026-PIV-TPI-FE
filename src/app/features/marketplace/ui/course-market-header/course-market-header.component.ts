@@ -1,10 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 
 import { GenericItemIcon } from '@2026-p4-fe/ui';
 
 import { EconomyBreadcrumbComponent } from '../../../../core/layout/economy-breadcrumb/economy-breadcrumb.component';
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 
 /** A section of the course market, under `/marketplace/course/:courseId`. */
 export interface CourseMarketSection {
@@ -13,14 +13,12 @@ export interface CourseMarketSection {
 }
 
 export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
-  { path: '', label: 'Vitrina' },
-  { path: 'auctions', label: 'Subastas' },
-  { path: 'goals', label: 'Metas colaborativas' },
-  { path: 'inventory', label: 'Mi inventario' },
+  { path: '', label: 'marketplace.misc.header.section.showcase' },
+  { path: 'auctions', label: 'marketplace.misc.header.section.auctions' },
+  { path: 'goals', label: 'marketplace.misc.header.section.goals' },
+  { path: 'inventory', label: 'marketplace.misc.header.section.inventory' },
   { path: 'orders', label: 'marketplace.purchases.title' },
 ];
-
-const COIN_FORMAT = new Intl.NumberFormat('es-AR');
 
 /**
  * Head of every page of the course market hub: the breadcrumb
@@ -35,18 +33,22 @@ const COIN_FORMAT = new Intl.NumberFormat('es-AR');
   template: `
     <div class="head-block">
       <app-economy-breadcrumb
-        [section]="{ label: 'Mercado', href: '/marketplace' }"
+        [section]="{ label: marketLabel(), href: '/marketplace' }"
         [course]="displayName()"
       />
 
       <header class="page-head">
         <div class="head-text">
           <h1 class="sr-only">{{ displayName() }}</h1>
-          <p class="subtitle">Lo que compres acá se usa solo en este curso.</p>
+          <p class="subtitle">{{ 'marketplace.misc.header.subtitle' | t }}</p>
         </div>
         @if (wallet(); as coins) {
           <div class="head-tools">
-            <a class="wallet" routerLink="/accounting" title="Ver movimientos en el Banco">
+            <a
+              class="wallet"
+              routerLink="/accounting"
+              [title]="'marketplace.misc.header.walletTitle' | t"
+            >
               <generic-item-icon kind="coin" [size]="20" />
               <span>
                 <b class="num">{{ coins.amount }}</b>
@@ -59,7 +61,7 @@ const COIN_FORMAT = new Intl.NumberFormat('es-AR');
       </header>
     </div>
 
-    <nav class="tpi-tabs" aria-label="Secciones del mercado del curso">
+    <nav class="tpi-tabs" [attr.aria-label]="'marketplace.misc.header.sectionsAria' | t">
       @for (section of visibleSections(); track section.path) {
         <a
           class="tpi-tab"
@@ -68,7 +70,7 @@ const COIN_FORMAT = new Intl.NumberFormat('es-AR');
           [routerLinkActiveOptions]="{ exact: true }"
           ariaCurrentWhenActive="page"
         >
-          {{ section.path === 'orders' ? (section.label | t) : section.label }}
+          {{ section.label | t }}
         </a>
       }
     </nav>
@@ -180,7 +182,14 @@ export class CourseMarketHeaderComponent {
   /** Coins of the student in this course; the wallet chip hides while it is unknown (`undefined`/`null`). */
   readonly balance = input<number | null | undefined>(undefined);
 
+  private readonly i18n = inject(I18nPort);
+
   readonly sections = COURSE_MARKET_SECTIONS;
+
+  protected readonly marketLabel = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t('marketplace.misc.header.market');
+  });
 
   readonly visibleSections = computed(() =>
     this.sections.filter(
@@ -190,14 +199,19 @@ export class CourseMarketHeaderComponent {
   );
 
   readonly displayName = computed(() => {
+    this.i18n.lang();
     const name = this.courseName();
-    return name !== null && name !== '' ? name : 'Curso';
+    return name !== null && name !== '' ? name : this.i18n.t('marketplace.misc.header.course');
   });
 
   protected readonly wallet = computed(() => {
+    this.i18n.lang();
     const coins = this.balance();
     return typeof coins === 'number'
-      ? { amount: COIN_FORMAT.format(coins), unit: coins === 1 ? 'moneda' : 'monedas' }
+      ? {
+          amount: new Intl.NumberFormat(this.i18n.locale()).format(coins),
+          unit: this.i18n.t(`marketplace.misc.header.${coins === 1 ? 'coinOne' : 'coinMany'}`),
+        }
       : null;
   });
 

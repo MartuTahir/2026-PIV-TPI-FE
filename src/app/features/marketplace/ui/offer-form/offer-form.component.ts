@@ -26,6 +26,7 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   BaseTemplate,
   BoostConfiguration,
@@ -52,37 +53,9 @@ import {
   TemplatePickerComponent,
 } from '../template-picker/template-picker.component';
 
-const APPLICABLE_CHALLENGES_OPTIONS: GenericSelectOption[] = [
-  { value: 'ALL', label: 'Todos los desafíos' },
-  { value: 'THEORETICAL_ONLY', label: 'Solo teóricos' },
-  { value: 'PRACTICAL_ONLY', label: 'Solo prácticos' },
-  { value: 'NO_EXAMS', label: 'Sin exámenes' },
-];
-
-const BOOST_MODE_OPTIONS: GenericSelectOption[] = [
-  { value: 'TTL', label: 'Por tiempo (duración)' },
-  { value: 'PER_EXAM', label: 'Por intento de examen' },
-];
-
-const CONSUMPTION_RULE_OPTIONS: GenericSelectOption[] = [
-  { value: 'ALWAYS_CONSUME', label: 'Se gasta en cada intento' },
-  { value: 'CONSUME_ON_PASS_ONLY', label: 'Solo se gasta si el alumno aprueba' },
-];
-
-/** What each type does, for a template that comes without a description. */
-const TYPE_BLURBS: Record<ItemType, string> = {
-  SHIELD: 'Absorbe fallos en desafíos',
-  BOOST_XP: 'Multiplica la XP por un tiempo',
-  BOOST_COINS: 'Multiplica las monedas ganadas',
-  LIFE: 'Devuelve vidas perdidas',
-};
-
-const MECHANICS_TITLES: Record<ItemType, string> = {
-  SHIELD: 'Mecánica del escudo',
-  BOOST_XP: 'Mecánica del potenciador',
-  BOOST_COINS: 'Mecánica del potenciador',
-  LIFE: 'Mecánica de la vida extra',
-};
+const APPLICABLE_CHALLENGES_VALUES = ['ALL', 'THEORETICAL_ONLY', 'PRACTICAL_ONLY', 'NO_EXAMS'];
+const BOOST_MODE_VALUES = ['TTL', 'PER_EXAM'];
+const CONSUMPTION_RULE_VALUES = ['ALWAYS_CONSUME', 'CONSUME_ON_PASS_ONLY'];
 
 /**
  * Renders a value coming from the backend into the string a form field holds.
@@ -115,14 +88,7 @@ const MAX_PUBLICATION_DAYS = 3650;
 
 type StepId = 'template' | 'general' | 'pricing' | 'mechanics';
 
-const STEPS: readonly { readonly id: StepId; readonly label: string }[] = [
-  { id: 'template', label: 'Tipo' },
-  { id: 'general', label: 'Información' },
-  { id: 'pricing', label: 'Precio y stock' },
-  { id: 'mechanics', label: 'Mecánica' },
-];
-
-const STEP_IDS: readonly StepId[] = STEPS.map(step => step.id);
+const STEP_IDS: readonly StepId[] = ['template', 'general', 'pricing', 'mechanics'];
 
 /** Fields of each step, in the order they appear: validation, focus and server errors follow it. */
 const STEP_FIELDS: Record<StepId, readonly string[]> = {
@@ -141,7 +107,6 @@ const STEP_FIELDS: Record<StepId, readonly string[]> = {
   ],
 };
 
-const NO_TYPE_MESSAGE = 'Elegí un tipo de ítem para seguir.';
 const FOCUS_INVALID = '.offer-pane [aria-invalid="true"], .offer-pane input[type="radio"]';
 const FOCUS_FIRST = '.offer-pane input:not(:disabled), .offer-pane textarea, .offer-pane select';
 
@@ -164,6 +129,7 @@ function defaultsOf(template: BaseTemplate): CatalogOfferConfiguration {
 
 /** Radio card of a template (or, editing, of the offer's type) as the type step draws it. */
 function cardOf(
+  i18n: I18nPort,
   id: string,
   name: string,
   description: string | undefined,
@@ -173,8 +139,8 @@ function cardOf(
   return {
     id,
     name,
-    blurb: description?.trim() ? description : TYPE_BLURBS[type],
-    typeLabel: describeItemType(type),
+    blurb: description?.trim() ? description : i18n.t(`marketplace.offerForm.blurb.${type}`),
+    typeLabel: describeItemType(i18n, type),
     tone: TYPE_TONES[type],
     kind: TYPE_KINDS[type],
     tier,
@@ -195,6 +161,7 @@ function cardOf(
   selector: 'app-offer-form',
   standalone: true,
   imports: [
+    TPipe,
     GenericInput,
     GenericTextarea,
     GenericSelect,
@@ -217,10 +184,8 @@ function cardOf(
         @switch (activeStepId()) {
           @case ('template') {
             <fieldset class="offer-pane">
-              <legend class="pane-title">Elegí qué vas a vender</legend>
-              <p class="pane-sub">
-                Cada tipo trae su mecánica. Después podés ajustar nombre, precio y efecto.
-              </p>
+              <legend class="pane-title">{{ 'marketplace.offerForm.pickTitle' | t }}</legend>
+              <p class="pane-sub">{{ 'marketplace.offerForm.pickSub' | t }}</p>
               <app-template-picker
                 [cards]="cards()"
                 [selectedId]="templateId()"
@@ -232,13 +197,13 @@ function cardOf(
 
           @case ('general') {
             <fieldset class="offer-pane">
-              <legend class="pane-title">Cómo la ven tus alumnos</legend>
-              <p class="pane-sub">El nombre y la descripción aparecen tal cual en la tienda.</p>
+              <legend class="pane-title">{{ 'marketplace.offerForm.generalTitle' | t }}</legend>
+              <p class="pane-sub">{{ 'marketplace.offerForm.generalSub' | t }}</p>
               <div class="tpi-form-grid">
                 <generic-input
                   class="tpi-full"
-                  label="Nombre de la oferta"
-                  placeholder="Por ejemplo: Escudo rúnico de laboratorio"
+                  [label]="'marketplace.offerForm.nameLabel' | t"
+                  [placeholder]="'marketplace.offerForm.namePlaceholder' | t"
                   [required]="true"
                   [value]="customName()"
                   (valueChange)="onFieldChange('customName', customName, $event)"
@@ -246,8 +211,8 @@ function cardOf(
                 />
                 <generic-textarea
                   class="tpi-full"
-                  label="Descripción"
-                  placeholder="Contá qué hace este ítem cuando un alumno lo compra"
+                  [label]="'marketplace.offerForm.descriptionLabel' | t"
+                  [placeholder]="'marketplace.offerForm.descriptionPlaceholder' | t"
                   [required]="!isEdit()"
                   [rows]="4"
                   [maxLength]="500"
@@ -262,11 +227,11 @@ function cardOf(
 
           @case ('pricing') {
             <fieldset class="offer-pane">
-              <legend class="pane-title">Precio y disponibilidad</legend>
-              <p class="pane-sub">Dejá vacío lo que no quieras limitar.</p>
+              <legend class="pane-title">{{ 'marketplace.offerForm.pricingTitle' | t }}</legend>
+              <p class="pane-sub">{{ 'marketplace.offerForm.pricingSub' | t }}</p>
               <div class="tpi-form-grid">
                 <generic-input
-                  label="Precio en monedas"
+                  [label]="'marketplace.offerForm.priceLabel' | t"
                   type="number"
                   [required]="true"
                   [value]="coinPrice()"
@@ -275,10 +240,10 @@ function cardOf(
                   [error]="visibleError('coinPrice', coinPriceRawError())"
                 />
                 <generic-input
-                  label="Unidades a la venta"
+                  [label]="'marketplace.offerForm.unitsLabel' | t"
                   type="number"
-                  placeholder="Sin límite"
-                  hint="Opcional"
+                  [placeholder]="'marketplace.offerForm.noLimit' | t"
+                  [hint]="'marketplace.offerForm.optional' | t"
                   [value]="totalStock()"
                   (valueChange)="onIntFieldChange('totalStock', totalStock, $event)"
                   (keydown)="preventIntegerKey($event)"
@@ -286,10 +251,15 @@ function cardOf(
                 />
                 @if (itemType() !== 'LIFE') {
                   <generic-input
-                    label="Vigencia después de la compra (días)"
+                    [label]="'marketplace.offerForm.validityLabel' | t"
                     type="number"
-                    placeholder="No vence"
-                    [hint]="isEdit() ? 'No se puede cambiar después de publicar.' : 'Opcional'"
+                    [placeholder]="'marketplace.offerForm.noExpiry' | t"
+                    [hint]="
+                      (isEdit()
+                        ? 'marketplace.offerForm.validityLocked'
+                        : 'marketplace.offerForm.optional'
+                      ) | t
+                    "
                     [disabled]="isEdit()"
                     [value]="itemValidityDays()"
                     (valueChange)="onIntFieldChange('itemValidityDays', itemValidityDays, $event)"
@@ -299,10 +269,10 @@ function cardOf(
                 }
                 @if (!isEdit()) {
                   <generic-input
-                    label="Publicación visible por (días)"
+                    [label]="'marketplace.offerForm.publicationDaysLabel' | t"
                     type="number"
-                    placeholder="Sin fecha de fin"
-                    hint="Opcional"
+                    [placeholder]="'marketplace.offerForm.noEndDate' | t"
+                    [hint]="'marketplace.offerForm.optional' | t"
                     [value]="publicationDays()"
                     (valueChange)="
                       onIntFieldChange('publicationTtlMinutes', publicationDays, $event)
@@ -314,13 +284,15 @@ function cardOf(
                 @if (!isExpired()) {
                   <div class="active-field">
                     <generic-switch
-                      label="Publicarla activa"
-                      hint="Si la apagás, queda guardada pero no aparece en la tienda."
+                      [label]="'marketplace.offerForm.activeLabel' | t"
+                      [hint]="'marketplace.offerForm.activeHint' | t"
                       [checked]="active()"
                       (checkedChange)="active.set($event)"
                     />
                     @if (publicationExpiry(); as expiry) {
-                      <p class="note">Publicada hasta el {{ expiry }}.</p>
+                      <p class="note">
+                        {{ 'marketplace.offerForm.publishedUntil' | t: { date: expiry } }}
+                      </p>
                     }
                     @if (serverErrors()['active']; as activeError) {
                       <p class="toggle-error" role="alert">{{ activeError }}</p>
@@ -331,19 +303,27 @@ function cardOf(
 
               @if (isEdit() && initialValue(); as offer) {
                 @if (offer.unitsSold > 0) {
-                  <generic-callout tone="info" title="Stock mínimo protegido">
+                  <generic-callout
+                    tone="info"
+                    [title]="'marketplace.offerForm.protectedStockTitle' | t"
+                  >
                     <strong>
-                      {{ offer.unitsSold }}
-                      {{ offer.unitsSold === 1 ? 'unidad ya vendida' : 'unidades ya vendidas' }}.
+                      {{
+                        (offer.unitsSold === 1
+                          ? 'marketplace.offerForm.soldOne'
+                          : 'marketplace.offerForm.soldMany'
+                        ) | t: { n: offer.unitsSold }
+                      }}.
                     </strong>
-                    El stock total no puede quedar por debajo de lo ya vendido.
+                    {{ 'marketplace.offerForm.protectedStockBody' | t }}
                   </generic-callout>
                 }
                 @if (isExpired()) {
-                  <generic-callout tone="warning" title="Publicación vencida">
-                    La publicación venció el {{ publicationExpiry() }} y ya no se muestra en la
-                    vitrina. Una oferta vencida no puede reactivarse: publicá una oferta nueva.
-                    Podés seguir editando el resto de los datos.
+                  <generic-callout
+                    tone="warning"
+                    [title]="'marketplace.offerForm.expiredTitle' | t"
+                  >
+                    {{ 'marketplace.offerForm.expiredBody' | t: { date: publicationExpiry() } }}
                   </generic-callout>
                 }
               }
@@ -353,48 +333,47 @@ function cardOf(
           @case ('mechanics') {
             <fieldset class="offer-pane">
               <legend class="pane-title">{{ mechanicsTitle() }}</legend>
-              <p class="pane-sub">Qué pasa en el juego cuando el alumno la usa.</p>
+              <p class="pane-sub">{{ 'marketplace.offerForm.mechanicsSub' | t }}</p>
 
               @if (isEdit()) {
-                <generic-callout tone="info" title="Mecánica fijada">
-                  La mecánica quedó establecida al publicar y no se puede cambiar, para proteger la
-                  coherencia de las compras.
+                <generic-callout tone="info" [title]="'marketplace.offerForm.lockedTitle' | t">
+                  {{ 'marketplace.offerForm.lockedBody' | t }}
                 </generic-callout>
                 <dl class="summary">
                   @switch (itemType()) {
                     @case ('SHIELD') {
                       <div>
-                        <dt>Fallos que absorbe</dt>
+                        <dt>{{ 'marketplace.offerForm.chargesTerm' | t }}</dt>
                         <dd>{{ charges() }}</dd>
                       </div>
                       <div>
-                        <dt>Dónde aplica</dt>
+                        <dt>{{ 'marketplace.offerForm.whereTerm' | t }}</dt>
                         <dd>{{ applicableChallengesDisplay() }}</dd>
                       </div>
                     }
                     @case ('BOOST_XP') {
                       <div>
-                        <dt>Multiplicador de XP</dt>
+                        <dt>{{ 'marketplace.offerForm.xpMultiplierTerm' | t }}</dt>
                         <dd>x{{ multiplier() }}</dd>
                       </div>
                       <div>
-                        <dt>Modo y duración</dt>
+                        <dt>{{ 'marketplace.offerForm.modeTerm' | t }}</dt>
                         <dd>{{ boostModeDisplay() }}</dd>
                       </div>
                     }
                     @case ('BOOST_COINS') {
                       <div>
-                        <dt>Multiplicador de monedas</dt>
+                        <dt>{{ 'marketplace.offerForm.coinsMultiplierTerm' | t }}</dt>
                         <dd>x{{ multiplier() }}</dd>
                       </div>
                       <div>
-                        <dt>Modo y duración</dt>
+                        <dt>{{ 'marketplace.offerForm.modeTerm' | t }}</dt>
                         <dd>{{ boostModeDisplay() }}</dd>
                       </div>
                     }
                     @case ('LIFE') {
                       <div>
-                        <dt>Vidas que recupera</dt>
+                        <dt>{{ 'marketplace.offerForm.livesTerm' | t }}</dt>
                         <dd>{{ livesGranted() }}</dd>
                       </div>
                     }
@@ -405,9 +384,9 @@ function cardOf(
                   @switch (itemType()) {
                     @case ('SHIELD') {
                       <generic-input
-                        label="Fallos que absorbe"
+                        [label]="'marketplace.offerForm.chargesTerm' | t"
                         type="number"
-                        hint="Cada fallo cubierto no descuenta vida."
+                        [hint]="'marketplace.offerForm.chargesHint' | t"
                         [required]="true"
                         [value]="charges()"
                         (valueChange)="onIntFieldChange('charges', charges, $event)"
@@ -415,8 +394,8 @@ function cardOf(
                         [error]="visibleError('charges', chargesRawError())"
                       />
                       <generic-select
-                        label="Dónde aplica"
-                        placeholder="Elegí dónde aplica"
+                        [label]="'marketplace.offerForm.whereTerm' | t"
+                        [placeholder]="'marketplace.offerForm.wherePlaceholder' | t"
                         [required]="true"
                         [options]="applicableChallengesOptions()"
                         [value]="applicableChallenges()"
@@ -430,9 +409,9 @@ function cardOf(
                     }
                     @case ('LIFE') {
                       <generic-input
-                        label="Vidas que recupera"
+                        [label]="'marketplace.offerForm.livesTerm' | t"
                         type="number"
-                        hint="Nunca supera el máximo de vidas del curso."
+                        [hint]="'marketplace.offerForm.livesHint' | t"
                         [required]="true"
                         [value]="livesGranted()"
                         (valueChange)="onIntFieldChange('livesGranted', livesGranted, $event)"
@@ -443,13 +422,16 @@ function cardOf(
                     @default {
                       <generic-input
                         [label]="
-                          itemType() === 'BOOST_XP'
-                            ? 'Multiplicador de XP'
-                            : 'Multiplicador de monedas'
+                          (itemType() === 'BOOST_XP'
+                            ? 'marketplace.offerForm.xpMultiplierTerm'
+                            : 'marketplace.offerForm.coinsMultiplierTerm'
+                          ) | t
                         "
                         type="number"
                         [hint]="
-                          itemType() === 'BOOST_XP' ? 'Por ejemplo 1.5 da 50% más de XP.' : ''
+                          itemType() === 'BOOST_XP'
+                            ? ('marketplace.offerForm.multiplierHint' | t)
+                            : ''
                         "
                         [required]="true"
                         [value]="multiplier()"
@@ -459,8 +441,8 @@ function cardOf(
                         [error]="visibleError('multiplier', multiplierRawError())"
                       />
                       <generic-select
-                        label="Modo del potenciador"
-                        placeholder="Elegí el modo"
+                        [label]="'marketplace.offerForm.boostModeLabel' | t"
+                        [placeholder]="'marketplace.offerForm.boostModePlaceholder' | t"
                         [required]="true"
                         [options]="boostModeOptions()"
                         [value]="boostMode()"
@@ -469,7 +451,7 @@ function cardOf(
                       />
                       @if (boostMode() === 'TTL') {
                         <generic-input
-                          label="Duración en minutos"
+                          [label]="'marketplace.offerForm.durationLabel' | t"
                           type="number"
                           [required]="true"
                           [value]="durationMinutes()"
@@ -482,7 +464,7 @@ function cardOf(
                       }
                       @if (boostMode() === 'PER_EXAM') {
                         <generic-input
-                          label="Intentos en los que aplica"
+                          [label]="'marketplace.offerForm.attemptsLabel' | t"
                           type="number"
                           [required]="true"
                           [value]="attempts()"
@@ -491,8 +473,8 @@ function cardOf(
                           [error]="visibleError('attempts', attemptsRawError())"
                         />
                         <generic-select
-                          label="Regla de consumo"
-                          placeholder="Elegí la regla de consumo"
+                          [label]="'marketplace.offerForm.ruleLabel' | t"
+                          [placeholder]="'marketplace.offerForm.rulePlaceholder' | t"
                           [required]="true"
                           [options]="consumptionRuleOptions()"
                           [value]="consumptionRule()"
@@ -712,6 +694,8 @@ function cardOf(
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OfferFormComponent {
+  private readonly i18n = inject(I18nPort);
+
   readonly mode = input<'create' | 'edit'>('create');
   readonly initialValue = input<CourseCatalogManageOffer | undefined>(undefined);
   /** Base templates to curate from; only used in create mode (US-945). */
@@ -737,7 +721,7 @@ export class OfferFormComponent {
     () => this.isEdit() && isPublicationExpired(this.initialValue()?.publicationExpiresAt),
   );
   readonly publicationExpiry = computed(() =>
-    formatPublicationExpiry(this.initialValue()?.publicationExpiresAt),
+    formatPublicationExpiry(this.i18n.locale(), this.initialValue()?.publicationExpiresAt),
   );
 
   readonly activeStepId = signal<StepId>('template');
@@ -745,13 +729,14 @@ export class OfferFormComponent {
   readonly isLastStep = computed(() => this.activeStepIndex() === STEP_IDS.length - 1);
 
   /** Done steps can be revisited; the ones still ahead are locked until "Siguiente" validates. */
-  readonly formSteps = computed<GenericStep[]>(() =>
-    STEPS.map((step, index) => ({
-      id: step.id,
-      label: step.label,
+  readonly formSteps = computed<GenericStep[]>(() => {
+    this.i18n.lang();
+    return STEP_IDS.map((id, index) => ({
+      id,
+      label: this.stepLabel(index),
       locked: index > this.activeStepIndex(),
-    })),
-  );
+    }));
+  });
 
   /** Step-level message of the footer: the type step has no field to flag. */
   readonly stepMessage = signal('');
@@ -765,31 +750,47 @@ export class OfferFormComponent {
   private readonly firstReachableIndex = computed(() => (this.isEdit() ? 1 : 0));
 
   readonly backLabel = computed(() => {
+    this.i18n.lang();
     const index = this.activeStepIndex();
     return index <= this.firstReachableIndex()
-      ? 'Cancelar'
-      : `Volver a ${STEPS[index - 1].label.toLowerCase()}`;
+      ? this.i18n.t('marketplace.offerForm.cancel')
+      : this.i18n.t('marketplace.offerForm.backTo', {
+          step: this.stepLabel(index - 1).toLowerCase(),
+        });
   });
 
   readonly nextLabel = computed(() => {
+    this.i18n.lang();
     if (!this.isLastStep()) {
-      return `Siguiente: ${STEPS[this.activeStepIndex() + 1].label.toLowerCase()}`;
+      return this.i18n.t('marketplace.offerForm.nextTo', {
+        step: this.stepLabel(this.activeStepIndex() + 1).toLowerCase(),
+      });
     }
     if (this.saving()) {
-      return this.isEdit() ? 'Guardando…' : 'Publicando…';
+      return this.i18n.t(
+        this.isEdit() ? 'marketplace.offerForm.saving' : 'marketplace.offerForm.publishing',
+      );
     }
-    return this.isEdit() ? 'Guardar cambios' : 'Publicar oferta';
+    return this.i18n.t(
+      this.isEdit() ? 'marketplace.offerForm.saveChanges' : 'marketplace.offerForm.publish',
+    );
   });
+
+  private stepLabel(index: number): string {
+    return this.i18n.t(`marketplace.offerForm.step.${STEP_IDS[index]}`);
+  }
 
   /** The radio cards of the type step: every template, or just the type of the offer being edited. */
   readonly cards = computed<TemplateCard[]>(() => {
+    this.i18n.lang();
     if (this.isEdit()) {
       const offer = this.initialValue();
       return offer
         ? [
             cardOf(
+              this.i18n,
               offer.templateId,
-              describeItemType(offer.itemType),
+              describeItemType(this.i18n, offer.itemType),
               undefined,
               offer.itemType,
               spriteTier(offer.configuration),
@@ -798,28 +799,38 @@ export class OfferFormComponent {
         : [];
     }
     return this.templates().map(t =>
-      cardOf(t.templateId, t.name, t.description, t.itemType, spriteTier(defaultsOf(t))),
+      cardOf(this.i18n, t.templateId, t.name, t.description, t.itemType, spriteTier(defaultsOf(t))),
     );
   });
 
-  readonly applicableChallengesOptions = computed<GenericSelectOption[]>(() => {
-    const allowed = this.paramFor('applicableChallenges')?.allowedValues;
-    return allowed
-      ? APPLICABLE_CHALLENGES_OPTIONS.filter(option => allowed.includes(option.value))
-      : APPLICABLE_CHALLENGES_OPTIONS;
-  });
-  readonly boostModeOptions = computed<GenericSelectOption[]>(() => {
-    const allowed = this.paramFor('boostMode')?.allowedValues;
-    return allowed
-      ? BOOST_MODE_OPTIONS.filter(option => allowed.includes(option.value))
-      : BOOST_MODE_OPTIONS;
-  });
-  readonly consumptionRuleOptions = computed<GenericSelectOption[]>(() => {
-    const allowed = this.paramFor('consumptionRule')?.allowedValues;
-    return allowed
-      ? CONSUMPTION_RULE_OPTIONS.filter(option => allowed.includes(option.value))
-      : CONSUMPTION_RULE_OPTIONS;
-  });
+  readonly applicableChallengesOptions = computed(() =>
+    this.optionsOf('applicable', APPLICABLE_CHALLENGES_VALUES, 'applicableChallenges'),
+  );
+  readonly boostModeOptions = computed(() =>
+    this.optionsOf('boostMode', BOOST_MODE_VALUES, 'boostMode'),
+  );
+  readonly consumptionRuleOptions = computed(() =>
+    this.optionsOf('consumption', CONSUMPTION_RULE_VALUES, 'consumptionRule'),
+  );
+
+  /**
+   * The options of a select, in the active language, limited to the values the template allows.
+   * @param group the dictionary group holding the labels (`marketplace.offerForm.<group>.<value>`)
+   * @param values every value the select knows
+   * @param param the template parameter that may restrict them
+   * @returns the options to show
+   */
+  private optionsOf(
+    group: string,
+    values: readonly string[],
+    param: string,
+  ): GenericSelectOption[] {
+    this.i18n.lang();
+    const allowed = this.paramFor(param)?.allowedValues;
+    return values
+      .filter(value => !allowed || allowed.includes(value))
+      .map(value => ({ value, label: this.i18n.t(`marketplace.offerForm.${group}.${value}`) }));
+  }
 
   readonly selectedTemplate = computed<BaseTemplate | undefined>(() =>
     this.templates().find(template => template.templateId === this.templateId()),
@@ -858,26 +869,35 @@ export class OfferFormComponent {
   });
 
   readonly previewEffectSummary = computed(() => {
+    this.i18n.lang();
     switch (this.itemType()) {
       case 'SHIELD': {
         const c = this.charges().trim() || '1';
-        return `Absorbe hasta ${c} fallo(s) de pruebas`;
+        return this.i18n.t('marketplace.offerForm.summaryShield', { n: c });
       }
       case 'BOOST_XP':
       case 'BOOST_COINS': {
         const m = withOneDecimal(this.multiplier().trim() || '1');
         let mode = '';
         if (this.boostMode() === 'TTL') {
-          mode = ` (${this.durationMinutes().trim() || '?'} min)`;
+          mode = this.i18n.t('marketplace.offerForm.summaryMinutes', {
+            n: this.durationMinutes().trim() || '?',
+          });
         } else if (this.boostMode() === 'PER_EXAM') {
-          mode = ` (${this.attempts().trim() || '?'} intentos)`;
+          mode = this.i18n.t('marketplace.offerForm.summaryAttempts', {
+            n: this.attempts().trim() || '?',
+          });
         }
-        const label = this.itemType() === 'BOOST_XP' ? 'XP' : 'monedas';
-        return `Multiplicador de ${label} x${m}${mode}`;
+        const target = this.i18n.t(
+          this.itemType() === 'BOOST_XP'
+            ? 'marketplace.offerForm.summaryXp'
+            : 'marketplace.offerForm.summaryCoins',
+        );
+        return this.i18n.t('marketplace.offerForm.summaryBoost', { target, factor: m, mode });
       }
       case 'LIFE': {
         const l = this.livesGranted().trim() || '1';
-        return `Restaura +${l} vida(s) del curso`;
+        return this.i18n.t('marketplace.offerForm.summaryLife', { n: l });
       }
       default:
         return '';
@@ -887,13 +907,17 @@ export class OfferFormComponent {
   /** Whether there is something to preview: a type is picked, or the offer already has one. */
   readonly typeChosen = computed(() => this.isEdit() || !!this.templateId());
 
-  readonly mechanicsTitle = computed(() => MECHANICS_TITLES[this.itemType()] ?? 'Mecánica');
+  readonly mechanicsTitle = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(`marketplace.offerForm.mechanicsTitle.${this.itemType()}`);
+  });
 
   /**
    * The form state as the student's card draws it, resolved by the same view the
    * catalog uses so the preview cannot drift from it. Undefined until a type is chosen.
    */
   readonly previewView = computed<CatalogOfferView | undefined>(() => {
+    this.i18n.lang();
     if (!this.typeChosen()) {
       return undefined;
     }
@@ -903,12 +927,13 @@ export class OfferFormComponent {
     const totalStock = rawStock ? Number(rawStock) : undefined;
     const validity = Number(this.itemValidityDays());
     return toCatalogOfferView(
+      this.i18n,
       {
         id: offer?.id ?? 0,
         courseId: offer?.courseId ?? '',
         templateId: this.templateId(),
         itemType: this.itemType(),
-        customName: this.customName().trim() || 'Oferta sin nombre',
+        customName: this.customName().trim() || this.i18n.t('marketplace.offerForm.unnamed'),
         coinPrice: this.parsedCoinPrice(),
         totalStock,
         unitsSold,
@@ -926,44 +951,64 @@ export class OfferFormComponent {
   });
 
   readonly applicableChallengesDisplay = computed(() => {
+    this.i18n.lang();
     const val = this.applicableChallenges();
-    const opt = APPLICABLE_CHALLENGES_OPTIONS.find(o => o.value === val);
-    return opt?.label ?? (val || 'Todos los desafíos');
+    return val && APPLICABLE_CHALLENGES_VALUES.includes(val)
+      ? this.i18n.t(`marketplace.offerForm.applicable.${val}`)
+      : val || this.i18n.t('marketplace.offerForm.allChallenges');
   });
 
   /** Read-only summary of the stored boost mode; shows only real values, never defaults. */
   readonly boostModeDisplay = computed(() => {
+    this.i18n.lang();
     if (this.boostMode() === 'TTL') {
       const mins = this.durationMinutes().trim();
-      return mins ? `Por tiempo (${mins} min)` : 'Por tiempo';
+      return mins
+        ? this.i18n.t('marketplace.offerForm.byTimeMinutes', { minutes: mins })
+        : this.i18n.t('marketplace.offerForm.byTime');
     }
     if (this.boostMode() === 'PER_EXAM') {
       const atts = this.attempts().trim();
-      const mode = atts ? `Por examen (${atts} intento${atts === '1' ? '' : 's'})` : 'Por examen';
-      const rule = CONSUMPTION_RULE_OPTIONS.find(o => o.value === this.consumptionRule())?.label;
+      const mode = atts
+        ? this.i18n.t(
+            atts === '1'
+              ? 'marketplace.offerForm.perExamAttemptsOne'
+              : 'marketplace.offerForm.perExamAttemptsMany',
+            { n: atts },
+          )
+        : this.i18n.t('marketplace.offerForm.perExam');
+      const rule = CONSUMPTION_RULE_VALUES.includes(this.consumptionRule())
+        ? this.i18n.t(`marketplace.offerForm.consumption.${this.consumptionRule()}`)
+        : undefined;
       return rule ? `${mode} · ${rule}` : mode;
     }
-    return 'No especificado';
+    return this.i18n.t('marketplace.offerForm.unspecified');
   });
 
   // --- Raw (client-side) validation, independent of touched/submitted state ---
 
-  readonly templateIdError = computed(() =>
-    !this.isEdit() && !this.templateId() ? 'Elegí una plantilla base para continuar.' : '',
-  );
+  readonly templateIdError = computed(() => {
+    this.i18n.lang();
+    return !this.isEdit() && !this.templateId()
+      ? this.i18n.t('marketplace.offerForm.error.template')
+      : '';
+  });
 
   readonly customNameRawError = computed(() => {
+    this.i18n.lang();
     const value = this.customName().trim();
-    if (!value) return 'El nombre es obligatorio.';
-    if (value.length > 150) return 'El nombre puede tener hasta 150 caracteres.';
+    if (!value) return this.i18n.t('marketplace.offerForm.error.nameRequired');
+    if (value.length > 150) return this.i18n.t('marketplace.offerForm.error.nameTooLong');
     return '';
   });
 
   readonly customDescriptionRawError = computed(() => {
+    this.i18n.lang();
     const value = this.customDescription().trim();
     // Required only on create: offers published before it became mandatory may have none.
-    if (!value && !this.isEdit()) return 'La descripción es obligatoria.';
-    if (value.length > 500) return 'La descripción puede tener hasta 500 caracteres.';
+    if (!value && !this.isEdit())
+      return this.i18n.t('marketplace.offerForm.error.descriptionRequired');
+    if (value.length > 500) return this.i18n.t('marketplace.offerForm.error.descriptionTooLong');
     return '';
   });
 
@@ -972,120 +1017,136 @@ export class OfferFormComponent {
   );
 
   readonly coinPriceRawError = computed(() => {
+    this.i18n.lang();
     const raw = this.coinPrice().trim();
-    if (!raw) return 'El precio es obligatorio.';
+    if (!raw) return this.i18n.t('marketplace.offerForm.error.priceRequired');
     const value = Number(raw);
     return Number.isInteger(value) && value > 0
       ? ''
-      : 'El precio tiene que ser un número entero positivo.';
+      : this.i18n.t('marketplace.offerForm.error.priceInvalid');
   });
 
   readonly totalStockRawError = computed(() => {
+    this.i18n.lang();
     const raw = this.totalStock().trim();
     if (!raw) return '';
     const value = Number(raw);
     if (!Number.isInteger(value) || value <= 0)
-      return 'El stock tiene que ser un número entero positivo.';
+      return this.i18n.t('marketplace.offerForm.error.stockInvalid');
     const unitsSold = this.initialValue()?.unitsSold;
     if (this.isEdit() && unitsSold !== undefined && value < unitsSold) {
-      return `El stock no puede ser menor que las ${unitsSold} unidades ya vendidas.`;
+      return this.i18n.t('marketplace.offerForm.error.stockBelowSold', { sold: unitsSold });
     }
     return '';
   });
 
   readonly itemValidityDaysRawError = computed(() => {
+    this.i18n.lang();
     if (this.itemType() === 'LIFE') return '';
     const raw = this.itemValidityDays().trim();
     if (!raw) return '';
     const value = Number(raw);
     return Number.isInteger(value) && value > 0
       ? ''
-      : 'La vigencia tiene que ser una cantidad entera y positiva de días.';
+      : this.i18n.t('marketplace.offerForm.error.validityInvalid');
   });
 
   readonly publicationDaysRawError = computed(() => {
+    this.i18n.lang();
     if (this.isEdit()) return '';
     const raw = this.publicationDays().trim();
     if (!raw) return '';
     const value = Number(raw);
     if (!Number.isInteger(value) || value <= 0)
-      return 'La duración tiene que ser una cantidad entera y positiva de días.';
+      return this.i18n.t('marketplace.offerForm.error.publicationInvalid');
     return value > MAX_PUBLICATION_DAYS
-      ? `La duración puede ser de hasta ${MAX_PUBLICATION_DAYS} días.`
+      ? this.i18n.t('marketplace.offerForm.error.publicationMax', { max: MAX_PUBLICATION_DAYS })
       : '';
   });
 
   readonly chargesRawError = computed(() => {
+    this.i18n.lang();
     if (this.isEdit() || this.itemType() !== 'SHIELD') return '';
     const raw = this.charges().trim();
-    if (!raw) return 'Las cargas son obligatorias.';
+    if (!raw) return this.i18n.t('marketplace.offerForm.error.chargesRequired');
     const value = Number(raw);
     const min = this.paramFor('charges')?.minValue ?? 1;
     return Number.isInteger(value) && value >= min
       ? ''
-      : `Las cargas tienen que ser un número entero de al menos ${min}.`;
+      : this.i18n.t('marketplace.offerForm.error.chargesInvalid', { min });
   });
 
   readonly applicableChallengesRawError = computed(() => {
+    this.i18n.lang();
     if (this.isEdit() || this.itemType() !== 'SHIELD') return '';
-    return this.applicableChallenges() ? '' : 'Elegí dónde aplica.';
+    return this.applicableChallenges()
+      ? ''
+      : this.i18n.t('marketplace.offerForm.error.whereRequired');
   });
 
   readonly multiplierRawError = computed(() => {
+    this.i18n.lang();
     if (this.isEdit() || !this.isBoost()) return '';
     const raw = this.multiplier().trim();
-    if (!raw) return 'El multiplicador es obligatorio.';
+    if (!raw) return this.i18n.t('marketplace.offerForm.error.multiplierRequired');
     const value = Number(raw);
     // The template minValue is inclusive (tpi-market: "lowest accepted value", x1.10).
     const min = this.paramFor('multiplier')?.minValue;
     if (min === undefined) {
       return Number.isFinite(value) && value > 0
         ? ''
-        : 'El multiplicador tiene que ser mayor que 0.';
+        : this.i18n.t('marketplace.offerForm.error.multiplierPositive');
     }
     return Number.isFinite(value) && value >= min
       ? ''
-      : `El multiplicador tiene que ser de al menos ${withOneDecimal(String(min))}.`;
+      : this.i18n.t('marketplace.offerForm.error.multiplierMin', {
+          min: withOneDecimal(String(min)),
+        });
   });
 
   readonly boostModeRawError = computed(() => {
+    this.i18n.lang();
     if (this.isEdit() || !this.isBoost()) return '';
-    return this.boostMode() ? '' : 'Elegí el modo del potenciador.';
+    return this.boostMode() ? '' : this.i18n.t('marketplace.offerForm.error.modeRequired');
   });
 
   readonly durationMinutesRawError = computed(() => {
+    this.i18n.lang();
     if (this.isEdit() || !this.isBoost() || this.boostMode() !== 'TTL') return '';
     const raw = this.durationMinutes().trim();
-    if (!raw) return 'La duración es obligatoria.';
+    if (!raw) return this.i18n.t('marketplace.offerForm.error.durationRequired');
     const value = Number(raw);
     return Number.isInteger(value) && value > 0
       ? ''
-      : 'La duración tiene que ser un número entero positivo.';
+      : this.i18n.t('marketplace.offerForm.error.durationInvalid');
   });
 
   readonly attemptsRawError = computed(() => {
+    this.i18n.lang();
     if (this.isEdit() || !this.isBoost() || this.boostMode() !== 'PER_EXAM') return '';
     const raw = this.attempts().trim();
-    if (!raw) return 'Los intentos son obligatorios.';
+    if (!raw) return this.i18n.t('marketplace.offerForm.error.attemptsRequired');
     const value = Number(raw);
     return Number.isInteger(value) && value > 0
       ? ''
-      : 'Los intentos tienen que ser un número entero positivo.';
+      : this.i18n.t('marketplace.offerForm.error.attemptsInvalid');
   });
 
   readonly consumptionRuleRawError = computed(() => {
+    this.i18n.lang();
     if (this.isEdit() || !this.isBoost() || this.boostMode() !== 'PER_EXAM') return '';
-    return this.consumptionRule() ? '' : 'Elegí la regla de consumo.';
+    return this.consumptionRule() ? '' : this.i18n.t('marketplace.offerForm.error.ruleRequired');
   });
 
   readonly livesGrantedRawError = computed(() => {
+    this.i18n.lang();
     if (this.isEdit() || this.itemType() !== 'LIFE') return '';
     const raw = this.livesGranted().trim();
-    if (!raw) return 'Las vidas son obligatorias.';
+    if (!raw) return this.i18n.t('marketplace.offerForm.error.livesRequired');
     const value = Number(raw);
     return Number.isInteger(value) && value > 0
       ? ''
-      : 'Las vidas tienen que ser un número entero positivo.';
+      : this.i18n.t('marketplace.offerForm.error.livesInvalid');
   });
 
   readonly isValid = computed(
@@ -1288,7 +1349,7 @@ export class OfferFormComponent {
     this.activate(step);
     this.invalidFields(step).forEach(field => this.touch(field));
     if (step === 'template') {
-      this.stepMessage.set(NO_TYPE_MESSAGE);
+      this.stepMessage.set(this.i18n.t('marketplace.offerForm.noType'));
     }
     this.focus(FOCUS_INVALID);
   }

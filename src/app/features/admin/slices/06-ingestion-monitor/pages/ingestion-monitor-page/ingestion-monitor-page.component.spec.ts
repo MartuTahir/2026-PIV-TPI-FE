@@ -145,7 +145,7 @@ describe('IngestionMonitorPageComponent', () => {
     expect(capturedSourceTeam?.()).toBe('T03');
     expect(element().querySelector('app-ingestion-events-table')).not.toBeNull();
     expect(element().querySelector('app-ingestion-summary-panel')).toBeNull();
-    expect(element().querySelector('.view-head h3')?.textContent).toContain('T03');
+    expect(element().querySelector('.view-head h3')?.textContent).toBe('Desafíos');
 
     // WHEN
     fixture.componentInstance.closeSource();
@@ -194,16 +194,243 @@ describe('IngestionMonitorPageComponent', () => {
     expect(element().querySelector('generic-spinner')).toBeNull();
   });
 
-  it('refreshClicked_reloadsFreshnessAndEvents', async () => {
+  it('bothViews_dataLoaded_haveNoManualRefreshButton', async () => {
+    // GIVEN / WHEN
+    await createFixture({ value: [stats] }, { value: [event] });
+    const overviewText = element().textContent;
+    openSource();
+
+    // THEN: the screens refresh by themselves, so neither offers to do it by hand
+    expect(overviewText).not.toContain('Actualizar');
+    expect(element().textContent).not.toContain('Actualizar');
+  });
+
+  it('sourceOpen_everyRefreshInterval_alsoReloadsItsEventsUntilClosed', async () => {
+    // GIVEN
+    vi.useFakeTimers();
+    try {
+      await createFixture({ value: [stats] }, { value: [event] });
+      openSource();
+
+      // WHEN
+      vi.advanceTimersByTime(FRESHNESS_REFRESH_MS * 2);
+      fixture.componentInstance.closeSource();
+      vi.advanceTimersByTime(FRESHNESS_REFRESH_MS);
+
+      // THEN
+      expect(events.reloadCalls).toBe(2);
+      expect(freshness.reloadCalls).toBe(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('eventsReloading_withPreviousValue_keepsTheTableInsteadOfSpinner', async () => {
     // GIVEN
     await createFixture({ value: [stats] }, { value: [event] });
+    openSource();
 
-    // WHEN
-    element().querySelector<HTMLElement>('.refresh')?.click();
+    // WHEN: the periodic reload is in flight
+    events.set({ value: [event], isLoading: true });
+    fixture.detectChanges();
 
     // THEN
-    expect(freshness.reloadCalls).toBe(1);
+    expect(element().querySelector('app-ingestion-events-table')).not.toBeNull();
+    expect(element().querySelector('generic-spinner')).toBeNull();
+  });
+
+  it('eventsReloadFails_afterGoodData_keepsTheTableWithANoticeAndRetry', async () => {
+    // GIVEN
+    await createFixture({ value: [stats] }, { value: [event] });
+    openSource();
+
+    // WHEN: the periodic reload answers 5xx
+    events.set({ error: new Error('503') });
+    fixture.detectChanges();
+
+    // THEN
+    expect(fixture.componentInstance.events()).toEqual([event]);
+    expect(element().querySelector('app-ingestion-events-table')).not.toBeNull();
+    expect(element().textContent).toContain('No se pudieron actualizar los eventos');
+    expect(element().textContent).not.toContain('No se pudieron cargar los eventos de ingesta.');
+
+    // WHEN
+    element().querySelector<HTMLElement>('generic-callout generic-button')?.click();
+    events.set({ value: [] });
+    fixture.detectChanges();
+
+    // THEN
     expect(events.reloadCalls).toBe(1);
+    expect(element().textContent).not.toContain('No se pudieron actualizar los eventos');
+    expect(fixture.componentInstance.events()).toEqual([]);
+  });
+
+  it('eventsLoaded_thenAnotherSourceOpened_showsSpinnerNotTheOldSourceTable', async () => {
+    // GIVEN: T03 events on screen
+    await createFixture({ value: [stats] }, { value: [event] });
+    openSource();
+
+    // WHEN: a real httpResource changes params, so it is loading with no value
+    events.set({ isLoading: true });
+    openSource('T02');
+
+    // THEN: T03 events are not shown as if they were T02's
+    expect(fixture.componentInstance.events()).toEqual([]);
+    expect(element().querySelector('app-ingestion-events-table')).toBeNull();
+    expect(element().querySelector('generic-spinner')).not.toBeNull();
+  });
+
+  it('sourceOpened_midPeriod_restartsTheReloadPaceInsteadOfReloadingAgain', async () => {
+    // GIVEN: the page has been open almost a full period
+    vi.useFakeTimers();
+    try {
+      await createFixture({ value: [stats] }, { value: [event] });
+      vi.advanceTimersByTime(FRESHNESS_REFRESH_MS - 1000);
+
+      // WHEN: a source is opened one second before the old tick
+      openSource();
+      vi.advanceTimersByTime(2000);
+
+      // THEN: no reload right after the events were requested
+      expect(events.reloadCalls).toBe(0);
+      expect(freshness.reloadCalls).toBe(0);
+
+      // WHEN: a full period passes since the source was opened
+      vi.advanceTimersByTime(FRESHNESS_REFRESH_MS - 2000);
+
+      // THEN
+      expect(events.reloadCalls).toBe(1);
+      expect(freshness.reloadCalls).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('tabBackAfterAMissedPeriod_readsEverythingAtOnce', async () => {
+    // GIVEN: a source open and a period skipped while the tab was hidden
+    vi.useFakeTimers();
+    const visibility = vi.spyOn(document, 'visibilityState', 'get');
+    try {
+      await createFixture({ value: [stats] }, { value: [event] });
+      openSource();
+      visibility.mockReturnValue('hidden');
+      vi.advanceTimersByTime(FRESHNESS_REFRESH_MS);
+
+      // WHEN: the tab comes back, as the browser tells it
+      visibility.mockReturnValue('visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+
+      // THEN: no waiting for the next minute
+      expect(freshness.reloadCalls).toBe(1);
+      expect(events.reloadCalls).toBe(1);
+    } finally {
+      visibility.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it('tabBackWithoutAMissedPeriod_readsNothingMore', async () => {
+    // GIVEN: the tab hidden for less than a period
+    const visibility = vi.spyOn(document, 'visibilityState', 'get');
+    try {
+      await createFixture({ value: [stats] }, { value: [event] });
+      visibility.mockReturnValue('hidden');
+      document.dispatchEvent(new Event('visibilitychange'));
+
+      // WHEN
+      visibility.mockReturnValue('visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+
+      // THEN: the data on screen is still the latest
+      expect(freshness.reloadCalls).toBe(0);
+    } finally {
+      visibility.mockRestore();
+    }
+  });
+
+  it('pageDestroyed_tabComesBack_readsNothing', async () => {
+    // GIVEN: a period skipped while hidden, then the page left
+    vi.useFakeTimers();
+    const visibility = vi.spyOn(document, 'visibilityState', 'get');
+    try {
+      await createFixture({ value: [stats] }, { value: [event] });
+      visibility.mockReturnValue('hidden');
+      vi.advanceTimersByTime(FRESHNESS_REFRESH_MS);
+      fixture.destroy();
+
+      // WHEN
+      visibility.mockReturnValue('visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+
+      // THEN: the listener went with the page
+      expect(freshness.reloadCalls).toBe(0);
+    } finally {
+      visibility.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it('bothViews_loaded_sayWhenTheyWereUpdatedAndThatTheyUpdateEveryMinute', async () => {
+    // GIVEN / WHEN
+    await createFixture({ value: [stats] }, { value: [event] });
+    const overview = element().querySelector('.view-updated')?.textContent?.trim() ?? '';
+    openSource();
+    const detail = element().querySelector('.view-updated')?.textContent?.trim() ?? '';
+
+    // THEN
+    expect(overview).toMatch(/^Actualizado \d{2}:\d{2} · se actualiza cada minuto$/);
+    expect(detail).toMatch(/^Actualizado \d{2}:\d{2} · se actualiza cada minuto$/);
+  });
+
+  it('reloadFails_keepsTheTimeOfTheLastGoodRead', async () => {
+    // GIVEN: the freshness read fine
+    await createFixture({ value: [stats] }, { value: [event] });
+    const before = fixture.componentInstance.updatedAt();
+    expect(before).not.toBeNull();
+
+    // WHEN: a later reload fails
+    freshness.set({ error: new Error('503') });
+    fixture.detectChanges();
+
+    // THEN: "Actualizado" stays where it was
+    expect(fixture.componentInstance.updatedAt()).toBe(before);
+  });
+
+  it('nothingLoadedYet_saysNoTime', async () => {
+    // GIVEN / WHEN: the first read is still on its way
+    await createFixture({ isLoading: true }, { isLoading: true });
+
+    // THEN
+    expect(element().querySelector('.view-updated')).toBeNull();
+  });
+
+  it('tabHidden_refreshIntervalElapses_skipsTheReloadUntilItIsVisibleAgain', async () => {
+    // GIVEN
+    vi.useFakeTimers();
+    const visibility = vi.spyOn(document, 'visibilityState', 'get');
+    try {
+      await createFixture({ value: [stats] }, { value: [event] });
+      openSource();
+
+      // WHEN: the tab goes to the background for a period
+      visibility.mockReturnValue('hidden');
+      vi.advanceTimersByTime(FRESHNESS_REFRESH_MS);
+
+      // THEN
+      expect(freshness.reloadCalls).toBe(0);
+      expect(events.reloadCalls).toBe(0);
+
+      // WHEN: it comes back
+      visibility.mockReturnValue('visible');
+      vi.advanceTimersByTime(FRESHNESS_REFRESH_MS);
+
+      // THEN
+      expect(freshness.reloadCalls).toBe(1);
+      expect(events.reloadCalls).toBe(1);
+    } finally {
+      visibility.mockRestore();
+      vi.useRealTimers();
+    }
   });
 
   it('pageOpen_everyRefreshInterval_reloadsFreshnessUntilDestroyed', async () => {

@@ -1,3 +1,4 @@
+import { isSystemActor } from '../../../data-access/system-actor';
 import { UserLookup } from '../../../data-access/user-lookup.service';
 import {
   HistoryAuthorInfo,
@@ -9,9 +10,9 @@ import {
 /** Shown while the account of the author is still being looked up. */
 const LOADING_AUTHOR_LABEL = 'Cargando autor…';
 
-/** True for a write made by the platform itself (no author, or any `SYSTEM*` actor). */
+/** True for a write made by the platform itself: no author, or a `SYSTEM` actor. */
 export function isSystemAuthor(changedBy: string | null | undefined): boolean {
-  return !changedBy || changedBy.startsWith('SYSTEM');
+  return !changedBy || isSystemActor(changedBy);
 }
 
 /**
@@ -47,7 +48,7 @@ export function toHistoryUserMap(users: ReadonlyMap<string, UserLookup>): Map<st
  * Resolves an author identifier into what the history displays: name, optional email and
  * the original identifier for the tooltip.
  *
- * Every `SYSTEM*` actor (`SYSTEM`, `SYSTEM_SEED`, `SYSTEM_ALIGN`, ...) is a write made by
+ * Every system actor (`SYSTEM`, `SYSTEM_SEED`, `SYSTEM_ALIGN`, ...) is a write made by
  * the platform itself, never a directory user, so all of them read as "Sistema" while the
  * tooltip keeps the exact value.
  */
@@ -59,7 +60,7 @@ export function formatHistoryAuthor(
   if (!changedBy) {
     return { displayName: 'Sistema', tooltip: 'SYSTEM' };
   }
-  if (changedBy.startsWith('SYSTEM')) {
+  if (isSystemActor(changedBy)) {
     return { displayName: 'Sistema', tooltip: changedBy };
   }
   const user = userMap?.get(changedBy);

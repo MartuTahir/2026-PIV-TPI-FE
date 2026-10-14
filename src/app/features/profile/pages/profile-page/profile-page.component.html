@@ -115,6 +115,7 @@
               [errorMessage]="detailsError()"
               (editRequested)="startEditingDetails()"
               (cancelled)="cancelEditingDetails()"
+              [historyEnabled]="accessHistoryVisible"
               (historyRequested)="requestHistory()"
               (saved)="saveDetails($event)"
             />
@@ -255,7 +256,9 @@
             </generic-card>
           </div>
 
-          <app-access-history-panel #historyPanel [(open)]="historyPanelOpen" />
+          @if (accessHistoryVisible) {
+            <app-access-history-panel #historyPanel [(open)]="historyPanelOpen" />
+          }
 
           <div class="security-row">
             <generic-card>

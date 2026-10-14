@@ -55,7 +55,7 @@ export function extractTutorsList(
   settings: Record<string, unknown> | null | undefined,
   currentUser: CurrentUserIdentity | null | undefined,
 ): CohortTutorInfo[] {
-  const rawProfs = settings?.['professors'];
+  const rawProfs = settings?.['professors'] ?? settings?.['teachers'] ?? settings?.['tutors'];
   if (!Array.isArray(rawProfs) || rawProfs.length === 0) {
     return [];
   }

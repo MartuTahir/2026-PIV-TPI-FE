@@ -14,6 +14,8 @@ import { finalize } from 'rxjs';
 
 import {
   GenericBadge,
+  GenericBreadcrumb,
+  GenericBreadcrumbItem,
   GenericButton,
   GenericCallout,
   GenericDisclosure,
@@ -23,6 +25,7 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
   CreateSectionRequest,
@@ -31,7 +34,7 @@ import {
 } from '../../data-access/section.models';
 import { SectionsService } from '../../data-access/sections.service';
 import { SectionResourcesContainerComponent } from '../cohort-general-page/section-resources-container.component';
-import { contentActionItems } from '../../ui/section-content-actions/section-content-actions';
+import { contentActionItems as buildContentActionItems } from '../../ui/section-content-actions/section-content-actions';
 import {
   SectionFormModalComponent,
   SectionFormValue,
@@ -50,6 +53,7 @@ import {
   standalone: true,
   imports: [
     GenericBadge,
+    GenericBreadcrumb,
     GenericButton,
     GenericCallout,
     GenericDisclosure,
@@ -58,24 +62,32 @@ import {
     GenericSpinner,
     SectionFormModalComponent,
     SectionResourcesContainerComponent,
+    TPipe,
   ],
   template: `
     <section class="detail-page">
-      <nav class="detail-top-nav" aria-label="Navegación de secciones">
+      <generic-breadcrumb
+        [items]="breadcrumbItems()"
+        [showHome]="true"
+        (homeClick)="goToCourses()"
+        (itemClick)="navigateBreadcrumb($event)"
+      />
+
+      <nav class="detail-top-nav" [attr.aria-label]="'courses.sectionDetail.navAria' | t">
         <generic-button variant="ghost" size="sm" (click)="goBack()">
-          ← Volver a General
+          {{ 'courses.sectionDetail.back' | t }}
         </generic-button>
 
         @if (section()) {
           <generic-button
             variant="primary"
             size="sm"
-            aria-label="Abrir esta sección en el Roadmap 3D"
+            [attr.aria-label]="'courses.sectionDetail.roadmapAria' | t"
             (click)="openInRoadmap()"
           >
             <span class="btn-content">
               <generic-icon name="star" [size]="14" />
-              <span>Ver en Roadmap 3D</span>
+              <span>{{ 'courses.sectionDetail.roadmap' | t }}</span>
             </span>
           </generic-button>
         }
@@ -83,15 +95,19 @@ import {
 
       <main class="detail-body" aria-live="polite">
         @if (isLoading()) {
-          <div class="state-container" aria-label="Cargando sección" aria-busy="true">
-            <generic-spinner label="Cargando detalle de la sección..." />
+          <div
+            class="state-container"
+            [attr.aria-label]="'courses.sectionDetail.loadingAria' | t"
+            aria-busy="true"
+          >
+            <generic-spinner [label]="'courses.sectionDetail.loading' | t" />
           </div>
         } @else if (error()) {
-          <generic-callout tone="red" title="Error al cargar la sección">
-            <p>No se pudo obtener el detalle de la sección. Verificá que el backend esté activo.</p>
+          <generic-callout tone="red" [title]="'courses.sectionDetail.errorTitle' | t">
+            <p>{{ 'courses.sectionDetail.errorBody' | t }}</p>
             <div class="retry-action">
               <generic-button variant="ghost" size="sm" (click)="reload()">
-                Reintentar
+                {{ 'courses.common.retry' | t }}
               </generic-button>
             </div>
           </generic-callout>
@@ -105,11 +121,11 @@ import {
                 [tone]="visibility().tone"
                 appearance="solid"
                 size="sm"
-                [attr.aria-label]="visibility().ariaLabel"
+                [attr.aria-label]="visibility().ariaLabel | t"
               >
                 <span class="badge-content">
                   <generic-icon [name]="visibility().icon" [size]="14" />
-                  <span>{{ visibility().label }}</span>
+                  <span>{{ visibility().label | t }}</span>
                 </span>
               </generic-badge>
             </header>
@@ -117,7 +133,9 @@ import {
             <div
               class="section-description"
               [innerHTML]="
-                current.description || current.settings.content.html || 'Sin descripción.'
+                current.description ||
+                current.settings.content.html ||
+                ('courses.sectionCard.noDescription' | t)
               "
             ></div>
             @if (canWrite() || current.accessState !== 'LOCKED') {
@@ -132,7 +150,7 @@ import {
             }
             @if (subsections().length > 0) {
               <section class="subsections" aria-labelledby="subsections-title">
-                <h2 id="subsections-title">Subsecciones</h2>
+                <h2 id="subsections-title">{{ 'courses.sectionCard.subsections' | t }}</h2>
                 <div class="subsection-list">
                   @for (subsection of subsections(); track subsection.id) {
                     <generic-disclosure
@@ -159,7 +177,7 @@ import {
                       }
                       @if (canWrite()) {
                         <generic-dropdown
-                          label="+ Añadir una actividad o recurso"
+                          [label]="'courses.sectionDetail.addResource' | t"
                           [items]="contentActionItems(false)"
                           (itemSelect)="handleContentAction(subsection, $event)"
                         />
@@ -172,7 +190,7 @@ import {
             @if (canWrite()) {
               <div class="content-actions">
                 <generic-dropdown
-                  label="+ Añadir contenido"
+                  [label]="'courses.contentActions.add' | t"
                   [items]="contentActionItems(true)"
                   (itemSelect)="handleContentAction(current, $event)"
                 />
@@ -180,8 +198,8 @@ import {
             }
           </article>
         } @else {
-          <generic-callout tone="gold" title="Sección no disponible">
-            <p>No se encontró la sección solicitada.</p>
+          <generic-callout tone="gold" [title]="'courses.sectionDetail.unavailableTitle' | t">
+            <p>{{ 'courses.sectionDetail.unavailableBody' | t }}</p>
           </generic-callout>
         }
       </main>
@@ -318,6 +336,7 @@ export class CohortSectionDetailPageComponent {
   private readonly service = inject(SectionsService);
   private readonly facade = inject(CohortContextFacade);
   private readonly router = inject(Router);
+  private readonly i18n = inject(I18nPort);
 
   /** Section identifier bound from the route parameter `:sectionId`. */
   readonly sectionId = input<string>();
@@ -381,7 +400,10 @@ export class CohortSectionDetailPageComponent {
     this.collapsedSubsections.set(collapsed);
   }
 
-  readonly contentActionItems = contentActionItems;
+  contentActionItems(canAddSubsection: boolean): GenericMenuItem[] {
+    this.i18n.lang();
+    return buildContentActionItems(canAddSubsection, key => this.i18n.t(key));
+  }
 
   handleContentAction(section: SectionResponse, item: GenericMenuItem): void {
     if (item.id === 'add-resource') {
@@ -423,7 +445,9 @@ export class CohortSectionDetailPageComponent {
           this.sectionsResource.reload();
         },
         error: () =>
-          this.subsectionCreateError.set('No se pudo crear la subsección. Intentá nuevamente.'),
+          this.subsectionCreateError.set(
+            this.i18n.t('courses.sectionDetail.createSubsectionError'),
+          ),
       });
   }
 
@@ -446,10 +470,33 @@ export class CohortSectionDetailPageComponent {
     this.resource.reload();
   }
 
+  readonly breadcrumbItems = computed<GenericBreadcrumbItem[]>(() => {
+    this.i18n.lang();
+    const sec = this.section();
+    return [
+      { id: 'general', label: this.i18n.t('courses.nav.general'), icon: 'folder' },
+      {
+        id: 'section',
+        label: sec?.title ?? this.i18n.t('courses.sectionDetail.breadcrumbSection'),
+        icon: 'scroll',
+      },
+    ];
+  });
+
+  navigateBreadcrumb(item: GenericBreadcrumbItem): void {
+    if (item.id === 'general') {
+      this.goBack();
+    }
+  }
+
+  goToCourses(): void {
+    void this.router.navigate(['/courses']);
+  }
+
   goBack(): void {
     const cohortId = this.facade.cohort()?.id ?? this.section()?.courseCohortId;
     if (cohortId) {
-      void this.router.navigate(['/courses', cohortId, 'sections']);
+      void this.router.navigate(['/courses', cohortId, 'general']);
     } else {
       void this.router.navigate(['/courses']);
     }
