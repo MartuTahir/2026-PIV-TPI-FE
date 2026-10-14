@@ -56,7 +56,7 @@ const TONE_OF: Record<FeedbackType, GenericCalloutTone> = {
       text-align: left;
       cursor: pointer;
       pointer-events: auto;
-      filter: drop-shadow(0 2px 8px rgb(0 0 0 / 0.25));
+      filter: drop-shadow(0 2px 8px color-mix(in srgb, var(--tpi-text) 25%, transparent));
     }
   `,
 })
