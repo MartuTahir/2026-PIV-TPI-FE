@@ -1,7 +1,11 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+import { catchError, map, of, switchMap } from 'rxjs';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
+import { CoursesService } from '../../../courses/data-access/courses.service';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
 import type {
@@ -162,7 +166,7 @@ function linesFor(s: string, untitled: string): string[] {
             [attr.viewBox]="viewBox()"
             class="map-svg"
             role="img"
-            [attr.aria-label]="'courseMap.mapOf' | t: { name: a.name }"
+            [attr.aria-label]="'courseMap.mapOf' | t: { name: courseName() || a.name }"
           >
             <g
               [attr.transform]="'translate(' + pan().x + ' ' + pan().y + ') scale(' + zoom() + ')'"
@@ -646,6 +650,24 @@ export class CourseMapPageComponent {
   /** Motor challenge pool (HU-47) read for the node dialog. */
   readonly challengePoolStore = inject(ChallengePoolStore);
   private readonly visits = inject(VisitService);
+  private readonly coursesService = inject(CoursesService);
+  /**
+   * Course name from Courses (the roadmap contract only carries the id): the map header and the
+   * course node show it instead of the UUID, and fall back to the id until it arrives.
+   */
+  readonly courseName = toSignal(
+    toObservable(this.store.courseCohortId).pipe(
+      switchMap(id =>
+        id
+          ? this.coursesService.getCohortById(id).pipe(
+              map(cohort => cohortDisplayName(cohort)),
+              catchError(() => of('')),
+            )
+          : of(''),
+      ),
+    ),
+    { initialValue: '' },
+  );
   readonly sections = this.store.sections;
   readonly zoom = signal(1);
   readonly pan = signal({ x: 40, y: 40 });
@@ -680,9 +702,9 @@ export class CourseMapPageComponent {
     const ns: N[] = [
       {
         id: roadmap.courseCohortId,
-        label: roadmap.name,
+        label: this.courseName() || roadmap.name,
         kind: 'course',
-        detail: roadmap.name,
+        detail: this.courseName() || roadmap.name,
         color: 'var(--accent-secondary)',
         x: 0,
         y: 0,

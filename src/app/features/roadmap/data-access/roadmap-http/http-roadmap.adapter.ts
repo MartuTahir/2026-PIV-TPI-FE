@@ -289,6 +289,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     courseCohortId: string,
     sectionId: string,
     dto: NewActivity,
+    sortOrder?: number,
   ): Observable<Activity> {
     return this.getRoadmap(courseCohortId).pipe(
       switchMap((roadmap: Roadmap) => {
@@ -300,7 +301,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
         }
         return this.http.post<ApiResponse<BackendNodeResponse>>(
           `${ROADMAP_API_PREFIX}/sections/${sectionId}/nodes`,
-          toBackendNodeBody(dto, section.activities.length + 1),
+          toBackendNodeBody(dto, sortOrder ?? section.activities.length + 1),
         );
       }),
       // POST /nodes returns the created node itself, not the whole roadmap.
@@ -425,6 +426,27 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       }),
       this.fail('moveActivity'),
     );
+  }
+
+  /**
+   * Moves a node to a position inside its unit in one request (PATCH /nodes/{id} with `sort_order`).
+   * The backend shifts the siblings; `sortOrder` is 1-based.
+   */
+  override reorderActivity(
+    _courseCohortId: string,
+    _sectionId: string,
+    activityId: string,
+    sortOrder: number,
+  ): Observable<void> {
+    return this.http
+      .patch<ApiResponse<BackendNodeResponse>>(
+        `${ROADMAP_API_PREFIX}/nodes/${activityId}`,
+        toBackendNodePatchBody({ sortOrder }),
+      )
+      .pipe(
+        map((): void => undefined),
+        this.fail('reorderActivity'),
+      );
   }
 
   /**

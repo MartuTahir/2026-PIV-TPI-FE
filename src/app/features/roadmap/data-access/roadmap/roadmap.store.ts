@@ -525,8 +525,10 @@ export class RoadmapStore {
     const previousId = targetIndex > 0 ? activities[targetIndex - 1]?.id : undefined;
     const nextId = targetIndex < total ? activities[targetIndex]?.id : undefined;
 
+    // The backend inserts at `sort_order` and shifts the following nodes, so one request is enough
+    // (no step-by-step moves) and the position is exactly the one the teacher picked.
     this.port
-      .addActivity(this.courseCohortId(), sectionId, dto)
+      .addActivity(this.courseCohortId(), sectionId, dto, targetIndex + 1)
       .pipe(
         switchMap(created => {
           const rules: Observable<unknown>[] = [];
@@ -538,37 +540,20 @@ export class RoadmapStore {
           if (nextId) {
             rules.push(this.port.updateRules(this.courseCohortId(), nextId, 'AND', [created.id]));
           }
-          const chained: Observable<boolean> = rules.length
+          return rules.length
             ? forkJoin(rules).pipe(
                 map(() => true),
                 catchError(() => of(false)),
               )
             : of(true);
-          return chained.pipe(map(chainedOk => ({ created, chained: chainedOk })));
         }),
       )
       .subscribe({
-        next: ({ created, chained }) => {
-          // The node was appended (last index); move it up to the chosen position, one step per call.
-          const steps = Math.max(0, total - targetIndex);
-          const place = (remaining: number): void => {
-            if (remaining <= 0) {
-              this.reload();
-              if (chained) this.feedback.ok(this.i18n.t('roadmapStore.nodeAdded'));
-              else this.feedback.error(this.i18n.t('roadmapStore.nodeAddedUnchained'));
-              onOk();
-              return;
-            }
-            this.port.moveActivity(this.courseCohortId(), sectionId, created.id, 'up').subscribe({
-              next: () => place(remaining - 1),
-              error: err => {
-                this.reload();
-                this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeMoveFailed')));
-                onError();
-              },
-            });
-          };
-          place(steps);
+        next: chained => {
+          this.reload();
+          if (chained) this.feedback.ok(this.i18n.t('roadmapStore.nodeAdded'));
+          else this.feedback.error(this.i18n.t('roadmapStore.nodeAddedUnchained'));
+          onOk();
         },
         error: err => {
           if (isContentLinkFailure(err)) {
@@ -638,22 +623,15 @@ export class RoadmapStore {
     const activities = this.sectionById(sectionId)?.activities ?? [];
     const from = activities.findIndex(activity => activity.id === activityId);
     if (from < 0 || toIndex < 0 || toIndex >= activities.length || from === toIndex) return;
-    const direction: 'up' | 'down' = toIndex < from ? 'up' : 'down';
-    let remaining = Math.abs(toIndex - from);
-    const step = (): void => {
-      if (remaining <= 0) {
+    // One request: the backend moves the node and shifts the siblings (sort_order is 1-based).
+    this.port.reorderActivity(this.courseCohortId(), sectionId, activityId, toIndex + 1).subscribe({
+      next: () => {
         this.reload();
         this.feedback.ok(this.i18n.t('roadmapStore.orderSaved'));
-        return;
-      }
-      remaining -= 1;
-      this.port.moveActivity(this.courseCohortId(), sectionId, activityId, direction).subscribe({
-        next: () => step(),
-        error: err =>
-          this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeMoveFailed'))),
-      });
-    };
-    step();
+      },
+      error: err =>
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeMoveFailed'))),
+    });
   }
 
   /**
