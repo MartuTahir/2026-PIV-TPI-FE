@@ -9,6 +9,7 @@ import { CONTENT_LINK_FAILED, NewActivity, Roadmap } from './roadmap.models';
 import { COURSE_SEED_ID } from '../mocks/seed';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { SyncChannelService } from './sync-channel.service';
 
 const OTHER_COURSE = '22222222-2222-2222-2222-222222222222';
 
@@ -602,6 +603,38 @@ describe('RoadmapStore', () => {
 
     expect(getProgress).toHaveBeenLastCalledWith('student-b', OTHER_COURSE);
     expect(store.progress()?.studentId).toBe('student-b');
+  });
+
+  it('refreshProgress() re-reads the student progress without reopening the course', () => {
+    // The in-memory getMyLevel reads progress itself; keep it out of the getProgress calls.
+    vi.spyOn(port, 'getMyLevel').mockReturnValue(throwError(() => new Error('not under test')));
+    const getProgress = vi.spyOn(port, 'getProgress').mockReturnValue(
+      of({
+        studentId: 'stu',
+        courseCohortId: OTHER_COURSE,
+        xpTotal: 0,
+        currentLives: 3,
+        nodes: [],
+      }),
+    );
+    store.open(OTHER_COURSE);
+    TestBed.tick();
+    const afterOpen = getProgress.mock.calls.length;
+
+    store.refreshProgress();
+    TestBed.tick();
+
+    expect(getProgress.mock.calls.length).toBe(afterOpen + 1);
+  });
+
+  it('a roadmap_updated broadcast reloads the graph and refreshes progress', () => {
+    const reload = vi.spyOn(store, 'reload');
+    const refresh = vi.spyOn(store, 'refreshProgress');
+
+    TestBed.inject(SyncChannelService).broadcast({ type: 'roadmap_updated' });
+
+    expect(reload).toHaveBeenCalled();
+    expect(refresh).toHaveBeenCalled();
   });
 
   describe('materials of Courses (T-04.3)', () => {

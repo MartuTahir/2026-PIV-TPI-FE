@@ -17,6 +17,7 @@ import { COURSE_SEED_ID, roadmapSeed } from '../../data-access/mocks/seed';
 import type { NodeDetail, NodeMaterial } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
+import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { InventoryDataPort } from '../../data-access/inventory/inventory-data.port';
 import { InventoryApiError } from '../../data-access/inventory/inventory-error';
 import type { InventoryView } from '../../data-access/inventory/inventory.models';
@@ -119,6 +120,51 @@ describe('PlayComponent', () => {
     expect(comp.missing()).toBe(false);
     expect(comp.title()).toContain('Fundamentos');
     expect(mockWorld3d.init).toHaveBeenCalled();
+  });
+
+  it('refreshes progress when the world opens, so returning from an attempt updates the island', async () => {
+    const mockWorld3d = {
+      init: vi.fn().mockResolvedValue(undefined),
+      applyTheme: vi.fn(),
+      setEffectsEnabled: vi.fn(),
+      refreshVisibility: vi.fn(),
+      destroy: vi.fn(),
+      dispose: vi.fn(),
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [HexWorldPageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
+        { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: { get: (): string | null => null },
+              paramMap: {
+                get: (key: string): string | null =>
+                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
+              },
+            },
+          },
+        },
+      ],
+    })
+      .overrideComponent(HexWorldPageComponent, {
+        set: {
+          providers: [{ provide: World3dService, useValue: mockWorld3d }],
+        },
+      })
+      .compileComponents();
+
+    const refresh = vi.spyOn(TestBed.inject(RoadmapStore), 'refreshProgress');
+    const fixture = TestBed.createComponent(HexWorldPageComponent);
+    fixture.detectChanges();
+    await settle();
+
+    expect(refresh).toHaveBeenCalled();
   });
 
   it('forces the biome from ?biome= (preview while the backend does not store it, D4)', async () => {

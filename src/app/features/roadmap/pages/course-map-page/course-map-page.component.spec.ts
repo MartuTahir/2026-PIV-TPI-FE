@@ -1,13 +1,15 @@
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { of } from 'rxjs';
 import { signal } from '@angular/core';
 
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { emptyChallengePoolCatalog } from '../../data-access/challenge-pool/challenge-pool.models';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
@@ -229,5 +231,36 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       button => button.textContent ?? '',
     );
     expect(labels.some(label => label.includes('Reglas'))).toBe(false);
+  });
+
+  it('marks as visited and passed the nodes the backend reports as completed', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const nodeId = component.sections()[0].activities[0].id;
+    vi.spyOn(TestBed.inject(RoadmapDataPort), 'getProgress').mockReturnValue(
+      of({
+        studentId: 'stu-demo',
+        courseCohortId: COURSE_SEED_ID,
+        xpTotal: 0,
+        currentLives: 3,
+        nodes: [{ nodeId, status: 'completed' as const }],
+      }),
+    );
+
+    component.store.refreshProgress();
+    TestBed.tick();
+
+    expect(component.visitedIds()).toContain(nodeId);
+    expect(component.passedIds()).toContain(nodeId);
+  });
+
+  it('refreshes progress when a roadmap_updated broadcast arrives', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const refresh = vi.spyOn(component.store, 'refreshProgress');
+
+    TestBed.inject(SyncChannelService).broadcast({ type: 'roadmap_updated' });
+
+    expect(refresh).toHaveBeenCalled();
   });
 });
