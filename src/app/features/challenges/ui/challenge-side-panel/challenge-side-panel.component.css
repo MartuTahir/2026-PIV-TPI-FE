@@ -145,6 +145,24 @@
   color: var(--tpi-text-secondary);
 }
 
+.tracking-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-top: 0.25rem;
+}
+
+.tracking-preview {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--tpi-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.tracking-open {
+  align-self: flex-start;
+}
+
 .panel-footer {
   display: flex;
   align-items: center;

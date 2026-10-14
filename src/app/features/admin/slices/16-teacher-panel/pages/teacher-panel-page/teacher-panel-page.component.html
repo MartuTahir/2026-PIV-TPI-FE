@@ -27,6 +27,22 @@
     />
   </generic-card>
 
+  @if (courseHeading(); as heading) {
+    <!-- The course by its name, not the UUID an ADMIN typed; the UUID only when no name could be
+         read, as code so it is not taken for a name. -->
+    <div class="course-heading">
+      <generic-title [level]="3">
+        @if (heading.hasName) {
+          {{ heading.name }}
+        } @else {
+          Curso
+          <code class="course-id">{{ heading.name }}</code>
+        }
+      </generic-title>
+      <p class="course-detail">{{ heading.detail }}</p>
+    </div>
+  }
+
   @if (!course()) {
     <generic-empty-state
       title="Elegí un curso"

@@ -4,7 +4,7 @@
   @if (mode() === 'list') {
     <generic-select
       label="Curso"
-      placeholder="Elegí uno de tus cursos"
+      placeholder="Elegí un curso"
       [options]="courses()"
       [value]="picked()"
       (valueChange)="pick($event)"

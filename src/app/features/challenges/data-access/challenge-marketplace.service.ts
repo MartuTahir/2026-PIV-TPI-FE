@@ -10,6 +10,7 @@ import {
   MarketplacePreview,
   MarketplaceSharing,
 } from '../types/challenge-marketplace';
+import { inlineErrors } from './challenge-error-message';
 
 /**
  * Data access for the professors' challenge marketplace (G09-HU46, Tema 03 - Motor).
@@ -50,12 +51,14 @@ export class ChallengeMarketplaceService {
    * unchanged challenge returns the same publication.
    */
   publish(challengeId: string): Observable<MarketplaceSharing> {
-    return this.httpService.put<MarketplaceSharing>(this.sharingUrl(challengeId), null);
+    return this.httpService.put<MarketplaceSharing>(this.sharingUrl(challengeId), null, {
+      context: inlineErrors(),
+    });
   }
 
   /** Withdraws the publication; withdrawing a challenge that is not shared changes nothing. */
   withdraw(challengeId: string): Observable<void> {
-    return this.httpService.delete<void>(this.sharingUrl(challengeId));
+    return this.httpService.delete<void>(this.sharingUrl(challengeId), { context: inlineErrors() });
   }
 
   private sharingUrl(challengeId: string): string {

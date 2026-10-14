@@ -22,6 +22,23 @@
   color: var(--tpi-text-secondary);
 }
 
+.course-heading {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.course-detail {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--tpi-text-secondary);
+}
+
+/* A UUID has no spaces: it breaks anywhere instead of widening the page on a phone. */
+.course-id {
+  overflow-wrap: anywhere;
+}
+
 .toolbar {
   display: flex;
   flex-wrap: wrap;

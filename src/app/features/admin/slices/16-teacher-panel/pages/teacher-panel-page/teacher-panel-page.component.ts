@@ -51,6 +51,7 @@ import {
   riskFilterItems,
   rowStudentIds,
   sameIds,
+  toCourseHeading,
   toCourseOptions,
   toRiskFilter,
   toStudentRows,
@@ -133,17 +134,53 @@ export class TeacherPanelPageComponent {
   /** The user's own courses, to pick the course from a list instead of typing its id. */
   readonly myCoursesResource = this.teacherPanel.myCoursesResource();
 
-  /**
-   * Options of the course picker. Empty while they load, when they could not be read and for a
-   * role T02 does not list cohorts to (an ADMIN today): the form then keeps the typed identifier,
-   * so none of that ever blocks the panel.
-   */
-  readonly courseOptions = computed(() =>
-    toCourseOptions(
-      this.myCoursesResource.hasValue() ? (this.myCoursesResource.value()?.content ?? []) : [],
-      this.locale,
-    ),
+  /** The user's cohorts (every cohort for an ADMIN); empty while they load and when they failed. */
+  private readonly myCourses = computed(() =>
+    this.myCoursesResource.hasValue() ? (this.myCoursesResource.value()?.content ?? []) : [],
   );
+
+  /**
+   * Options of the course picker. Empty while they load, when they could not be read and when the
+   * user has none: the form then keeps the typed identifier, so none of that ever blocks the panel.
+   */
+  readonly courseOptions = computed(() => toCourseOptions(this.myCourses(), this.locale));
+
+  /** The course on screen as the user's list has it, so its name needs no extra request. */
+  private readonly listedCourse = computed(() => {
+    const course = this.course();
+    return course ? this.myCourses().find(cohort => cohort.id === course) : undefined;
+  });
+
+  /**
+   * The course on screen read by its id, only when the list cannot name it: a course that is not
+   * the user's, or one beyond the first page of `/me`. It waits for the list, so a course the list
+   * names sends nothing more. An ADMIN never sends it: T02 answers it with a 403 to them until
+   * tpi-course#139, so they see the identifier.
+   */
+  readonly courseResource = this.teacherPanel.courseResource(() =>
+    this.listedCourse() || this.myCoursesResource.isLoading() ? undefined : this.course(),
+  );
+
+  /**
+   * The course on screen by its name, status and dates, instead of its identifier; the identifier
+   * when the name could not be read. Null without a course and while the name is on its way, so
+   * the identifier does not flash before the name.
+   */
+  readonly courseHeading = computed(() => {
+    const course = this.course();
+    if (!course) {
+      return null;
+    }
+    const listed = this.listedCourse();
+    if (listed) {
+      return toCourseHeading(course, listed, this.locale);
+    }
+    if (this.myCoursesResource.isLoading() || this.courseResource.isLoading()) {
+      return null;
+    }
+    const cohort = this.courseResource.hasValue() ? this.courseResource.value() : undefined;
+    return toCourseHeading(course, cohort, this.locale);
+  });
 
   /**
    * Last panel that loaded fine for the course on screen. Reading it again in the background keeps

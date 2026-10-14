@@ -33,10 +33,11 @@ const COURSE_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9
 export type CourseFormMode = 'list' | 'typed';
 
 /**
- * Course picker of the teacher panel (HU12). With the user's own courses it offers them in a list;
- * without them (an ADMIN who teaches none, or a list that could not be read) the course is typed by
- * its identifier, as before. Typing stays one click away from the list, because an ADMIN may look
- * at a course that is not theirs.
+ * Course picker of the teacher panel (HU12). With the cohorts T02 lists for the user (their own,
+ * or every one for an ADMIN) it offers them in a list; without them (the user has none, or the list
+ * could not be read) the course is typed by its identifier, as before. Typing stays one click away
+ * from the list, because it is one page of cohorts: one beyond it can only be asked for by its
+ * identifier.
  *
  * There is no button to confirm: a course picked from the list opens its panel when the picks
  * pause, and a typed identifier opens it when it is complete and the typing pauses, or at once with
@@ -61,7 +62,8 @@ export class TeacherPanelCourseFormComponent {
 
   /**
    * The list when there is one and the course on screen is in it (or there is none yet). A course
-   * that is not in the list, typed by an ADMIN, keeps the typed field so it stays visible.
+   * that is not in the list (beyond its first page, or typed by hand), keeps the typed field so it
+   * stays visible.
    */
   readonly mode = linkedSignal<CourseFormMode>(() => {
     const options = this.courses();

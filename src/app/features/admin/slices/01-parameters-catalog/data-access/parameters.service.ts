@@ -2,11 +2,30 @@ import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
 import { HttpGenericService } from '../../../../../core/http';
+import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
 
 import { GlobalParameter } from './global-parameter.model';
 
 /** Endpoint of the parameters registry owned by the Backoffice (HU01). */
 export const PARAMETERS_ENDPOINT = '/backoffice/parameters';
+
+/**
+ * A parameter as Backoffice `ParameterResponseDto` sends it, read without the case converter.
+ * Every field is camelCase except `value_type` and `updated_at`: a new snake_case field of the
+ * DTO must be added here and mapped in `toGlobalParameter`, or it is dropped.
+ */
+type WireParameter = Omit<GlobalParameter, 'valueType' | 'updatedAt'> & {
+  value_type?: string;
+  updated_at?: string;
+};
+
+function toGlobalParameter({ value_type, updated_at, ...param }: WireParameter): GlobalParameter {
+  return {
+    ...param,
+    ...(value_type === undefined ? {} : { valueType: value_type }),
+    ...(updated_at === undefined ? {} : { updatedAt: updated_at }),
+  };
+}
 
 /**
  * Data-access service for the global parameters catalog (Slice 01, HU01).
@@ -19,8 +38,18 @@ export const PARAMETERS_ENDPOINT = '/backoffice/parameters';
 export class ParametersService {
   private readonly httpService = inject(HttpGenericService);
 
-  /** Reactive query for every parameter stored in the Backoffice registry. */
+  /**
+   * Reactive query for every parameter stored in the Backoffice registry.
+   *
+   * Skips the case converter like the update does: the value is free JSON whose keys
+   * (e.g. PAR-12 `initial_lives`) must reach the edit form, and go back, exactly as stored.
+   * A body that is not an array (empty, `null`, an envelope) reads as no parameters, so the
+   * catalog still shows the static ones.
+   */
   parametersResource(): HttpResourceRef<GlobalParameter[] | undefined> {
-    return this.httpService.resource<GlobalParameter[]>(() => PARAMETERS_ENDPOINT);
+    return this.httpService.resource<GlobalParameter[]>(
+      () => ({ url: PARAMETERS_ENDPOINT, context: skipCaseConversion() }),
+      { parse: raw => (Array.isArray(raw) ? (raw as WireParameter[]).map(toGlobalParameter) : []) },
+    );
   }
 }

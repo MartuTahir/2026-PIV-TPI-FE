@@ -288,6 +288,15 @@ describe('TeacherPanelCourseFormComponent', () => {
       expect(host().querySelector('generic-input')).toBeNull();
     });
 
+    it('courses_given_askForACourseWithoutSayingItIsTheUsersOwn', () => {
+      // GIVEN the courses of beforeEach: an ADMIN is listed every cohort of T02, not only their own
+      // WHEN the select shows its placeholder
+      const placeholder = host().querySelector('generic-select option[value=""]');
+
+      // THEN it does not say the courses are the user's own
+      expect(placeholder?.textContent?.trim()).toBe('Elegí un curso');
+    });
+
     describe('a course picked in the list opens its panel once the picks pause', () => {
       beforeEach(() => {
         vi.useFakeTimers();
