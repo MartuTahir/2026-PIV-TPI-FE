@@ -165,7 +165,7 @@ describe('PlayComponent', () => {
     await settle();
 
     const comp = fixture.componentInstance;
-    expect(comp.biome()).toBe('space');
+    expect(comp.currentBiome()).toBe('space');
     expect(comp.biomeEmoji()).toBe('🚀');
     expect(mockWorld3d.init).toHaveBeenCalledWith(
       expect.anything(),
@@ -174,6 +174,56 @@ describe('PlayComponent', () => {
       expect.anything(),
       expect.anything(),
     );
+  });
+
+  it('rebuilds the world when the biome input changes (component input binding)', async () => {
+    const mockWorld3d = {
+      init: vi.fn().mockResolvedValue(undefined),
+      applyTheme: vi.fn(),
+      setEffectsEnabled: vi.fn(),
+      refreshVisibility: vi.fn(),
+      destroy: vi.fn(),
+      dispose: vi.fn(),
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [HexWorldPageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: { get: (): string | null => null },
+              paramMap: {
+                get: (key: string): string | null =>
+                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
+              },
+            },
+          },
+        },
+      ],
+    })
+      .overrideComponent(HexWorldPageComponent, {
+        set: { providers: [{ provide: World3dService, useValue: mockWorld3d }] },
+      })
+      .compileComponents();
+
+    const fixture = TestBed.createComponent(HexWorldPageComponent);
+    fixture.detectChanges();
+    await settle();
+    expect(mockWorld3d.init).toHaveBeenCalledTimes(1);
+
+    // A new biome (e.g. the teacher changed it, or `?biome=` preview) rebuilds the island once.
+    fixture.componentRef.setInput('biome', 'lava');
+    fixture.detectChanges();
+    await settle();
+
+    expect(mockWorld3d.destroy).toHaveBeenCalledTimes(1);
+    expect(mockWorld3d.init).toHaveBeenCalledTimes(2);
+    expect(fixture.componentInstance.currentBiome()).toBe('lava');
   });
 
   it('space: a keeper hands its annex, brings the student back after reading, then opens the challenge', async () => {

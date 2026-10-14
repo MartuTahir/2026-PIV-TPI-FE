@@ -5595,5 +5595,8 @@ export class World3dService {
     this.colliders = [];
     this.walk.clear();
     this.roadKeys.clear();
+    // The avatar clones share geometry/materials with the module caches, which the traverse above
+    // just disposed: drop them so the next build reloads instead of reusing disposed resources.
+    this.avatarModular.resetCaches();
   }
 }
