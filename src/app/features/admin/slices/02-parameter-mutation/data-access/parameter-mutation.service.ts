@@ -1,9 +1,8 @@
-import { HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
-import { SKIP_CASE_CONVERSION } from '../../../../../core/interceptors/case-converter.interceptor';
+import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
 import { generateIdempotencyKey } from './idempotency-key';
 import { ParameterToEdit, UpdateParameterPayload } from './parameter-mutation.models';
 
@@ -21,9 +20,11 @@ export class ParameterMutationService {
   /**
    * Modifies a parameter, going forward and creating a new version.
    *
-   * The request skips the case converter: the Backoffice is camelCase end to
-   * end, and the value is free JSON whose own keys (e.g. `levelCurve` inside
-   * PAR-09) must be stored exactly as the admin typed them.
+   * The request skips the case converter: the value is free JSON whose own keys
+   * (camelCase like `levelCurve` or snake_case like PAR-12 `initial_lives`) must be
+   * stored exactly as they came. The catalog and the history read them the same way.
+   * Only `key`, `value` and `version` are read from the answer, which are single
+   * words, so they need no mapping.
    *
    * @param key parameter identifier, e.g. "PAR-01"
    * @param payload new value and reason for the change
@@ -43,7 +44,7 @@ export class ParameterMutationService {
       payload,
       {
         headers: { 'Idempotency-Key': idempotencyKey },
-        context: new HttpContext().set(SKIP_CASE_CONVERSION, true),
+        context: skipCaseConversion(),
       },
     );
   }

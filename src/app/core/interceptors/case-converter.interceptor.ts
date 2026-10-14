@@ -1,4 +1,5 @@
 import {
+  HttpContext,
   HttpContextToken,
   HttpErrorResponse,
   HttpInterceptorFn,
@@ -22,14 +23,20 @@ const isConvertibleErrorPayload = (body: unknown): boolean =>
 
 /**
  * Per-request escape hatch for backends that are already camelCase end-to-end
- * (e.g. the chat service). Set it on a request's
- * `context` to skip this interceptor instead of hardcoding a URL prefix here:
+ * (e.g. the chat service), or whose payload carries free JSON that must keep its
+ * keys. Set it on a request's `context` to skip this interceptor instead of
+ * hardcoding a URL prefix here:
  *
  * ```ts
- * this.http.get(url, { context: new HttpContext().set(SKIP_CASE_CONVERSION, true) });
+ * this.http.get(url, { context: skipCaseConversion() });
  * ```
  */
 export const SKIP_CASE_CONVERSION = new HttpContextToken<boolean>(() => false);
+
+/** A fresh request context that skips this interceptor (see `SKIP_CASE_CONVERSION`). */
+export function skipCaseConversion(): HttpContext {
+  return new HttpContext().set(SKIP_CASE_CONVERSION, true);
+}
 
 /**
  * Interceptor that converts request bodies to snake_case, and response and error

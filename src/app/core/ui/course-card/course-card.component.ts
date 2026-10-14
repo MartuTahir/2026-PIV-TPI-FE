@@ -3,6 +3,8 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 
 import { GenericButton, GenericCard } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../i18n';
+
 /** What the student has in one course, from the accounting. */
 export interface CourseStats {
   /** `null` while Roadmap has not answered. */
@@ -28,7 +30,7 @@ export interface CourseCardData {
  */
 @Component({
   selector: 'app-course-card',
-  imports: [DecimalPipe, GenericButton, GenericCard],
+  imports: [DecimalPipe, GenericButton, GenericCard, TPipe],
   template: `
     <generic-card padding="none">
       <article class="card">
@@ -39,7 +41,7 @@ export interface CourseCardData {
         <div class="body">
           <dl class="stats" [class.unknown]="!course().stats">
             <div class="stat lives">
-              <dt class="sr-only">Vidas</dt>
+              <dt class="sr-only">{{ 'courses.courseCard.lives' | t }}</dt>
               <dd>
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path
@@ -47,21 +49,28 @@ export interface CourseCardData {
                   />
                 </svg>
                 @if (course().stats; as stats) {
-                  {{ stats.lives }} / {{ stats.maxLives }} Vidas
+                  {{
+                    'courses.courseCard.livesValue' | t: { lives: stats.lives, max: stats.maxLives }
+                  }}
                 } @else {
-                  — Vidas
+                  {{ 'courses.courseCard.livesUnknown' | t }}
                 }
               </dd>
             </div>
             <div class="stat coins">
-              <dt class="sr-only">Monedas</dt>
+              <dt class="sr-only">{{ 'courses.courseCard.coins' | t }}</dt>
               <dd>
                 @if (course().stats; as stats) {
                   <b class="num">{{ stats.coins | number: '1.0-0' }}</b>
-                  {{ stats.coins === 1 ? 'moneda' : 'monedas' }}
+                  {{
+                    (stats.coins === 1
+                      ? 'courses.courseCard.coinOne'
+                      : 'courses.courseCard.coinOther'
+                    ) | t
+                  }}
                 } @else {
                   <b class="num">—</b>
-                  monedas
+                  {{ 'courses.courseCard.coinOther' | t }}
                 }
               </dd>
             </div>
@@ -98,10 +107,10 @@ export interface CourseCardData {
                 variant="secondary"
                 size="md"
                 type="button"
-                [ariaLabel]="'Chat del curso: ' + course().name"
+                [ariaLabel]="'courses.courseCard.chatAria' | t: { name: course().name }"
                 (click)="chatOpened.emit(course().id)"
               >
-                Chat
+                {{ 'courses.courseCard.chat' | t }}
               </generic-button>
             }
           </div>
