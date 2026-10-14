@@ -148,6 +148,27 @@ migration, template/auction prices, backend contract changes.
   event regressions and the approved pending-card composition; no PR/slice publication
   is authorized in this dispatch. Keep code/tests together, then record SHAs in this ODD.
 
+### F1 coordinator acceptance (2026-10-14)
+
+- Orca Run `run_1a6a280345f0`, task `task_e132416b4046`, dispatch `ctx_9b776f47e116`, agent codex,
+  model requested/effective null (configured default; terminal showed GPT-6.1-Sol medium). The
+  first prompt stayed unsent in the Codex composer; the coordinator submitted it with Enter only.
+- `worker_done` validated (outcome succeeded); worker released; delivery `delivery_7cc729d876f7`
+  acknowledged. Commits: `7395a8e8` (code, 9 files +643/−46) and `eb56c2b2` (ODD).
+- Human decisions recorded: preview option 1 approved from the mockup
+  https://claude.ai/artifact/8aViSTuMWJL9rmuDkFqC2u (v2: valid price keeps the kit's raw rendering);
+  the additional skills the worker applied without prior consultation (repository design,
+  accessibility and Nielsen skills, work-unit-commits, Impeccable 4.5.2) were accepted by the human
+  afterwards («acepto las skills, seguí con F1»).
+- Gate note: the final `npm run verify` ran with process-local `VITEST_MAX_WORKERS=4` because of
+  machine load (~40 node processes); no repo config, lint rule or test changed (verified
+  `git diff` on package/angular/test/lint configs is empty).
+- Coordinator spot check: `VITEST_MAX_WORKERS=4 npm test -- --include=` offer-price, offer-form,
+  offer-preview and catalog-manage.service specs → 4 files, 141/141 passed.
+- Diff reviewed: text validated before conversion, whole rejected insertions, Ctrl/Cmd shortcuts
+  kept, legacy price omitted on the form PATCH and on the status toggle, preview price nullable.
+- Not done: live browser QA and live backend integration (F2).
+
 ### Pending manual browser QA (F2)
 
 - Real mobile numeric keyboard, IME, autofill, drag/drop, native paste and noncancelable
