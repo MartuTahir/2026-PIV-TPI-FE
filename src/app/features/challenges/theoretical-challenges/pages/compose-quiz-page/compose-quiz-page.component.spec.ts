@@ -18,9 +18,10 @@ import {
 import { TheoryBankService } from '../../data-access/theory-bank.service';
 import { unsavedCompositionGuard } from '../../data-access/unsaved-composition.guard';
 import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-form.component';
-import { ComposeQuizPageComponent } from './compose-quiz-page.component';
+import { BANK_SEARCH_DEBOUNCE_MS, ComposeQuizPageComponent } from './compose-quiz-page.component';
 
 const challengeId = '11111111-1111-4111-8111-111111111111';
+const otherChallengeId = '22222222-2222-4222-8222-222222222222';
 const bankEndpoint = '/api/theoretical-challenge/items';
 const firstQuestion: TheoryItemSummary = {
   itemId: 1,
@@ -40,10 +41,26 @@ const secondQuestion: TheoryItemSummary = {
   statement: 'TCP es orientado a conexión.',
   type: 'TRUE_FALSE',
 };
+const thirdQuestion: TheoryItemSummary = {
+  ...firstQuestion,
+  itemId: 4,
+  itemVersionId: 40,
+  statement: 'UDP garantiza el orden.',
+  type: 'TRUE_FALSE',
+};
 const firstDetail: TheoryItem = {
   ...firstQuestion,
   payload: { options: ['O(log n)', 'O(n)'], multipleAnswers: false },
   criterion: { correctIndex: 0 },
+};
+const savedDetail: TheoryItem = {
+  ...firstDetail,
+  itemId: 7,
+  itemVersionId: 70,
+  type: 'TRUE_FALSE',
+  statement: 'HTTP no guarda estado.',
+  payload: {},
+  criterion: { correctValue: true },
 };
 
 @Component({ template: '' })
@@ -67,8 +84,8 @@ describe('ComposeQuizPageComponent', () => {
       .mockReturnValue(of({ contentId: 'content-1', totalPoints: 100, correction: 'IMMEDIATE' }));
     reload = vi.fn();
     getItem = vi.fn().mockReturnValue(of(firstDetail));
-    createItem = vi.fn().mockReturnValue(of(firstDetail));
-    updateItem = vi.fn().mockReturnValue(of(firstDetail));
+    createItem = vi.fn().mockReturnValue(of(savedDetail));
+    updateItem = vi.fn().mockReturnValue(of({ ...firstDetail, itemVersionId: 11 }));
     await TestBed.configureTestingModule({
       imports: [ComposeQuizPageComponent],
       providers: [
@@ -90,6 +107,7 @@ describe('ComposeQuizPageComponent', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     try {
       http.verify();
     } finally {
@@ -98,709 +116,636 @@ describe('ComposeQuizPageComponent', () => {
     }
   });
 
-  function start(items: TheoryItemSummary[] = [firstQuestion, secondQuestion]): void {
+  function flushBank(items: TheoryItemSummary[], page = 0, total = items.length): void {
+    const request = http.expectOne(candidate => candidate.url === bankEndpoint);
+    expect(request.request.params.get('page')).toBe(String(page));
+    request.flush({
+      content: items,
+      page,
+      size: 10,
+      total_elements: total,
+      total_pages: Math.ceil(total / 10),
+    });
+    TestBed.tick();
+  }
+
+  async function start(
+    items: TheoryItemSummary[] = [firstQuestion, secondQuestion],
+  ): Promise<void> {
     fixture.componentRef.setInput('challengeId', challengeId);
     fixture.detectChanges();
     TestBed.tick();
-    const request = http.expectOne(request => request.url === bankEndpoint);
-    expect(request.request.params.get('page')).toBe('0');
-    request.flush({
-      content: items,
-      page: 0,
-      size: 10,
-      total_elements: items.length,
-      total_pages: 1,
-    });
+    flushBank(items);
+    await fixture.whenStable();
     fixture.detectChanges();
   }
 
-  it('shows one action pair in the empty state and no mock title or cohort field', () => {
-    start();
-    expect(element.textContent).toContain('Tu cuestionario está vacío');
-    expect(element.textContent?.match(/Nueva pregunta/g)?.length).toBe(1);
-    expect(element.textContent?.match(/Agregar del banco/g)?.length).toBe(1);
-    expect(element.textContent).not.toContain('Cohorte');
-    expect(element.querySelector('generic-input[label="Título del cuestionario"]')).toBeNull();
-  });
-
-  it('navigates Create question to the existing real editor route', () => {
-    start();
-    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
-    page.createQuestion();
-    expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/questions/new']);
-  });
-
-  it('opens the bank as a drawer and refetches with real search and type filters', () => {
-    start();
-    page.openBank();
+  function editorForm(): TheoryItemFormComponent {
     fixture.detectChanges();
-    expect(element.querySelector('generic-drawer')).not.toBeNull();
-
-    page.onSearchChange('binaria');
-    TestBed.tick();
-    const searchRequest = http.expectOne(request => request.url === bankEndpoint);
-    expect(searchRequest.request.params.get('q')).toBe('binaria');
-    searchRequest.flush({
-      content: [firstQuestion],
-      page: 0,
-      size: 10,
-      total_elements: 1,
-      total_pages: 1,
-    });
-
-    page.onTypeChange('MULTIPLE_CHOICE');
-    TestBed.tick();
-    const typeRequest = http.expectOne(request => request.url === bankEndpoint);
-    expect(typeRequest.request.params.get('type')).toBe('MULTIPLE_CHOICE');
-    expect(typeRequest.request.params.get('q')).toBe('binaria');
-    typeRequest.flush({
-      content: [firstQuestion],
-      page: 0,
-      size: 10,
-      total_elements: 1,
-      total_pages: 1,
-    });
-  });
-
-  it('does not refetch while typing in bank search until clicking Buscar or pressing Enter', async () => {
-    start();
-    page.openBank();
-    fixture.detectChanges();
-
-    page.onBankSearchInput('algoritmo');
-    TestBed.tick();
-    http.expectNone(request => request.url === bankEndpoint);
-    expect(page.bankSearch()).toBe('');
-
-    page.applyBankSearch();
-    TestBed.tick();
-    const searchRequest = http.expectOne(request => request.url === bankEndpoint);
-    expect(searchRequest.request.params.get('q')).toBe('algoritmo');
-    searchRequest.flush({
-      content: [firstQuestion],
-      page: 0,
-      size: 10,
-      total_elements: 1,
-      total_pages: 1,
-    });
-    await fixture.whenStable();
-    fixture.detectChanges();
-
-    expect(page.bankSearch()).toBe('algoritmo');
-    expect(page.pageItems().length).toBe(1);
-  });
-
-  it('moves focus into the bank modal and restores it to its trigger', () => {
-    start();
-    const trigger =
-      Array.from(element.querySelectorAll<HTMLButtonElement>('button')).find(button =>
-        button.textContent?.includes('Agregar del banco'),
-      ) ?? null;
-    expect(trigger).not.toBeNull();
-    trigger?.focus();
-
-    page.openBank();
-    fixture.detectChanges();
-    TestBed.tick();
-    expect(element.querySelectorAll('.cdk-focus-trap-anchor').length).toBe(2);
-
-    page.closeBank();
-    fixture.detectChanges();
-    TestBed.tick();
-    expect(page.bankModalOpen()).toBe(false);
-    expect(document.activeElement).toBe(trigger);
-  });
-
-  it('prevents duplicate bank questions visibly and keeps only real selected data', () => {
-    start();
-    page.addItem(firstQuestion);
-    page.addItem(firstQuestion);
-    fixture.detectChanges();
-    expect(
-      page
-        .selected()
-        .flatMap(selection => (selection.kind === 'bank' ? [selection.item.itemVersionId] : [])),
-    ).toEqual([10]);
-    expect(page.isSelected(10)).toBe(true);
-    expect(element.textContent).toContain(firstQuestion.statement);
-    expect(element.textContent).not.toContain('Crear pregunta');
-    expect(element.textContent?.match(/Agregar del banco/g)?.length).toBe(1);
-  });
-
-  it('loads a real question detail only when its preview opens', () => {
-    start();
-    page.addItem(firstQuestion);
-    page.onPreviewChange(firstQuestion, true);
-    fixture.detectChanges();
-    expect(getItem).toHaveBeenCalledWith(1);
-    expect(getItem).toHaveBeenCalledTimes(1);
-    expect(element.textContent).toContain('O(log n)');
-    page.onPreviewChange(firstQuestion, true);
-    expect(getItem).toHaveBeenCalledTimes(1);
-  });
-
-  it('distributes points exactly and composes through the existing contract', () => {
-    start();
-    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
-    page.addItem(firstQuestion);
-    page.addItem(secondQuestion);
-    page.splitPointsEvenly();
-    expect(page.selected().map(selection => selection.pointsInput)).toEqual(['50,00', '50,00']);
-    expect(page.canSave()).toBe(true);
-    page.save();
-    expect(compose).toHaveBeenCalledWith(
-      challengeId,
-      [
-        { itemVersionId: 10, order: 1, points: 50 },
-        { itemVersionId: 20, order: 2, points: 50 },
-      ],
-      100,
-      'CLASSIC',
-      'FREE',
-      'WALKWAY',
-    );
-    expect(reload).toHaveBeenCalled();
-    expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/quizzes']);
-  });
-
-  it('offers SHORT_ANSWER, NUMERIC, and MISSING_WORD among draftTypeOptions', () => {
-    start();
-    const values = page.draftTypeOptions.map(opt => opt.value);
-    expect(values).toContain('SHORT_ANSWER');
-    expect(values).toContain('NUMERIC');
-    expect(values).toContain('MISSING_WORD');
-  });
-
-  it('puts new questions at the top of the list, in the order they were added', () => {
-    start();
-    page.addItem(firstQuestion);
-    page.pendingDraftType.set('TRUE_FALSE');
-    page.quantityInput.set('2');
-    page.addDrafts();
-    page.pendingDraftType.set('NUMERIC');
-    page.addDrafts();
-    fixture.detectChanges();
-
-    expect(
-      page.selected().map(selection => (selection.kind === 'draft' ? selection.type : 'bank')),
-    ).toEqual(['NUMERIC', 'TRUE_FALSE', 'TRUE_FALSE', 'bank']);
-    expect(element.querySelector('#question-card-0 app-theory-item-form')).not.toBeNull();
-  });
-
-  it('previews a new question like a bank one once the professor marks it ready', () => {
-    start();
-    page.pendingDraftType.set('TRUE_FALSE');
-    page.addDrafts();
-    fixture.detectChanges();
-    const form = fixture.debugElement.query(By.directive(TheoryItemFormComponent))
+    return fixture.debugElement.query(By.directive(TheoryItemFormComponent))
       .componentInstance as TheoryItemFormComponent;
-    form.statement.set('El sol es una estrella');
-    page.setPoints(0, '100');
+  }
+
+  /** Writes a new true or false question through the editor drawer. */
+  function createTrueFalse(statement: string): void {
+    page.openNewQuestion();
+    page.chooseNewType('TRUE_FALSE');
+    editorForm().statement.set(statement);
+    page.confirmEditor();
     fixture.detectChanges();
-    const card = (): HTMLElement => element.querySelector<HTMLElement>('#question-card-0')!;
+  }
 
-    // While it is being written there is the editor, not a preview.
-    expect(card().querySelector('generic-disclosure')).toBeNull();
+  const points = (): string[] => page.selected().map(selection => selection.pointsInput);
 
-    page.toggleEditor(page.selected()[0]);
-    fixture.detectChanges();
+  describe('workspace', () => {
+    it('shows the bank and the empty quiz side by side, with no steps', async () => {
+      await start();
 
-    const preview = card().querySelector('generic-disclosure');
-    expect(preview?.getAttribute('title') ?? preview?.textContent).toContain('Vista previa');
-    const view = preview?.querySelector('app-theory-question-view');
-    expect(view?.textContent).toContain('El sol es una estrella');
-    expect(view?.textContent).toContain('Verdadero');
-    expect(view?.textContent).toContain('100,00 pts');
-  });
-
-  it('opens the preview of a chosen question from its arrow alone', () => {
-    start();
-    page.addItem(firstQuestion);
-    fixture.detectChanges();
-
-    const preview = element.querySelector('#question-card-0 generic-disclosure');
-    expect(preview?.classList.contains('arrow-only')).toBe(true);
-    expect(preview?.getAttribute('summary') ?? '').toBe('');
-    expect(preview?.textContent).not.toContain('Cómo verá esta pregunta el estudiante');
-  });
-
-  it('summarizes a chosen question with code by its text alone', () => {
-    start();
-    page.addItem({ ...firstQuestion, statement: '¿Qué imprime?\n\n```java\nprint(6);\n```' });
-    fixture.detectChanges();
-
-    expect(page.navigatorItems()[0].statement).toBe('¿Qué imprime?');
-    expect(element.querySelector('#question-card-0 h3')?.textContent?.trim()).toBe('¿Qué imprime?');
-  });
-
-  it('creates an inline question in the bank before composing the quiz', () => {
-    start();
-    page.pendingDraftType.set('TRUE_FALSE');
-    page.addDrafts();
-    fixture.detectChanges();
-    const form = fixture.debugElement.query(By.directive(TheoryItemFormComponent))
-      .componentInstance as TheoryItemFormComponent;
-    form.statement.set('HTTP is stateless');
-    page.setPoints(0, '100');
-    fixture.detectChanges();
-
-    page.save();
-
-    expect(createItem).toHaveBeenCalledWith({
-      statement: 'HTTP is stateless',
-      type: 'TRUE_FALSE',
-      payload: {},
-      criterion: { correctValue: true },
+      expect(element.querySelector('app-quiz-bank-panel')).not.toBeNull();
+      expect(element.querySelector('.quiz-panel')).not.toBeNull();
+      expect(element.querySelector('generic-stepper')).toBeNull();
+      expect(element.textContent).toContain('Tu banco');
+      expect(element.textContent).toContain(firstQuestion.statement);
+      expect(element.textContent).toContain('Tu cuestionario está vacío');
+      expect(element.textContent).not.toContain('Cohorte');
     });
-    expect(compose).toHaveBeenCalledWith(
-      challengeId,
-      [{ itemVersionId: 10, order: 1, points: 100 }],
-      100,
-      'CLASSIC',
-      'FREE',
-      'WALKWAY',
-    );
+
+    it('offers every bank question type in the type filter', async () => {
+      await start();
+
+      expect(page.typeOptions().map(option => option.value)).toEqual(['ALL', ...THEORY_ITEM_TYPES]);
+      expect(page.typeOptions().map(option => option.label)).toContain('Respuesta corta');
+    });
+
+    it('searches the bank once the professor stops typing, without a search button', async () => {
+      await start();
+      vi.useFakeTimers();
+
+      page.onBankSearchInput('bin');
+      page.onBankSearchInput('binaria');
+      TestBed.tick();
+      http.expectNone(request => request.url === bankEndpoint);
+
+      vi.advanceTimersByTime(BANK_SEARCH_DEBOUNCE_MS);
+      TestBed.tick();
+      const request = http.expectOne(candidate => candidate.url === bankEndpoint);
+      expect(request.request.params.get('q')).toBe('binaria');
+      request.flush({ content: [firstQuestion], page: 0, size: 10, total_elements: 1 });
+    });
+
+    it('filters by type from the first page and clears every filter at once', async () => {
+      await start();
+      page.goToBankPage(1);
+      TestBed.tick();
+      flushBank([], 1, 12);
+
+      page.onTypeChange('TRUE_FALSE');
+      TestBed.tick();
+      const filtered = http.expectOne(candidate => candidate.url === bankEndpoint);
+      expect(filtered.request.params.get('type')).toBe('TRUE_FALSE');
+      expect(filtered.request.params.get('page')).toBe('0');
+      filtered.flush({ content: [secondQuestion], page: 0, size: 10, total_elements: 1 });
+      expect(page.bankHasFilters()).toBe(true);
+
+      page.clearBankFilters();
+      TestBed.tick();
+      flushBank([firstQuestion, secondQuestion]);
+      expect(page.bankHasFilters()).toBe(false);
+    });
+
+    it('keeps the bank readable while its request is in error', async () => {
+      fixture.componentRef.setInput('challengeId', challengeId);
+      fixture.detectChanges();
+      TestBed.tick();
+      http
+        .expectOne(request => request.url === bankEndpoint)
+        .flush('unavailable', { status: 500, statusText: 'Server Error' });
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(page.pageItems()).toEqual([]);
+      expect(page.bankIsEmpty()).toBe(false);
+      expect(element.textContent).toContain('No pudimos cargar el banco de preguntas.');
+    });
   });
 
-  it('composes the validated snapshot if controls change while an inline save is pending', () => {
-    const pendingCreate = new Subject<TheoryItem>();
-    createItem.mockReturnValue(pendingCreate);
-    start();
-    page.pendingDraftType.set('TRUE_FALSE');
-    page.addDrafts();
-    fixture.detectChanges();
-    const form = fixture.debugElement.query(By.directive(TheoryItemFormComponent))
-      .componentInstance as TheoryItemFormComponent;
-    form.statement.set('HTTP is stateless');
-    page.setPoints(0, '100');
+  describe('adding questions', () => {
+    it('adds a bank question once and marks it as added', async () => {
+      await start();
 
-    page.save();
-    page.setPoints(0, '50');
-    page.onGradeScaleChange('10');
-    pendingCreate.next(firstDetail);
-    pendingCreate.complete();
+      page.addItem(firstQuestion);
+      page.addItem(firstQuestion);
 
-    expect(compose).toHaveBeenCalledWith(
-      challengeId,
-      [{ itemVersionId: 10, order: 1, points: 100 }],
-      100,
-      'CLASSIC',
-      'FREE',
-      'WALKWAY',
-    );
+      expect(page.selected().length).toBe(1);
+      expect(page.bankRows()[0].added).toBe(true);
+      expect(page.bankRows()[1].added).toBe(false);
+    });
+
+    it('adds the marked bank questions together, in the order they were marked', async () => {
+      await start();
+
+      page.onBankCheck(secondQuestion, true);
+      page.onBankCheck(firstQuestion, true);
+      page.addChecked();
+
+      expect(page.selected().map(selection => selection.key)).toEqual(['bank-20', 'bank-10']);
+      expect(page.bankChecked().size).toBe(0);
+    });
+
+    it('loads the detail of a bank question only when its preview opens', async () => {
+      await start();
+      expect(getItem).not.toHaveBeenCalled();
+
+      page.onPreviewChange(firstQuestion, true);
+
+      expect(getItem).toHaveBeenCalledWith(1);
+      expect(page.bankRows()[0].preview).toEqual(firstDetail);
+    });
+
+    it('shows a preview error without touching the quiz', async () => {
+      await start();
+      getItem.mockReturnValue(throwError(() => new Error('offline')));
+      page.addItem(firstQuestion);
+
+      page.onPreviewChange(firstQuestion, true);
+
+      expect(page.bankRows()[0].previewError).toBe(true);
+      expect(page.selected().length).toBe(1);
+    });
+
+    it('summarizes a chosen question with code by its text alone', async () => {
+      await start([{ ...firstQuestion, statement: '¿Qué imprime?\n```js\nconsole.log(1)\n```' }]);
+
+      page.addItem(page.pageItems()[0]);
+
+      expect(page.questionRows()[0].statement).toBe('¿Qué imprime?');
+    });
+
+    it('reorders questions by keyboard and drag', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      page.addItem(secondQuestion);
+      fixture.detectChanges();
+
+      page.moveWithKeyboard(new KeyboardEvent('keydown'), 0, 1);
+      expect(page.selected().map(selection => selection.key)).toEqual(['bank-20', 'bank-10']);
+
+      page.dropQuestion({ previousIndex: 1, currentIndex: 0 } as never);
+      expect(page.selected().map(selection => selection.key)).toEqual(['bank-10', 'bank-20']);
+    });
   });
 
-  it('reorders questions by keyboard and drag', () => {
-    start();
-    page.addItem(firstQuestion);
-    page.addItem(secondQuestion);
-    page.moveWithKeyboard(new KeyboardEvent('keydown', { key: 'ArrowDown' }), 0, 1);
-    expect(page.selected().map(selection => selection.key)).toEqual(['bank-20', 'bank-10']);
+  describe('points', () => {
+    it('splits the full score by itself as questions come and go', async () => {
+      await start([firstQuestion, secondQuestion, thirdQuestion]);
 
-    page.dropQuestion({ previousIndex: 1, currentIndex: 0 } as never);
-    expect(page.selected().map(selection => selection.key)).toEqual(['bank-10', 'bank-20']);
+      page.addItem(firstQuestion);
+      expect(points()).toEqual(['100,00']);
+
+      page.addItem(secondQuestion);
+      page.addItem(thirdQuestion);
+      expect(points()).toEqual(['33,34', '33,33', '33,33']);
+      expect(page.canSave()).toBe(true);
+
+      page.removeSelection('bank-20');
+      expect(points()).toEqual(['50,00', '50,00']);
+    });
+
+    it('keeps a typed score fixed and splits the rest among the others', async () => {
+      await start([firstQuestion, secondQuestion, thirdQuestion]);
+      page.addItem(firstQuestion);
+      page.addItem(secondQuestion);
+      page.addItem(thirdQuestion);
+
+      page.setSelectionPoints('bank-10', '40');
+
+      expect(points()).toEqual(['40', '30,00', '30,00']);
+      expect(page.questionRows()[0].locked).toBe(true);
+
+      page.toggleLock('bank-10');
+      expect(points()).toEqual(['33,34', '33,33', '33,33']);
+    });
+
+    it('gives every question the same score again when asked to split evenly', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      page.addItem(secondQuestion);
+      page.setSelectionPoints('bank-10', '70');
+
+      page.splitPointsEvenly();
+
+      expect(points()).toEqual(['50,00', '50,00']);
+      expect(page.questionRows().every(row => !row.locked)).toBe(true);
+    });
+
+    it('says what is missing and where, when fixed scores do not reach the total', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      page.addItem(secondQuestion);
+      page.setSelectionPoints('bank-10', '40');
+      page.setSelectionPoints('bank-20', '40');
+      fixture.detectChanges();
+
+      expect(page.canSave()).toBe(false);
+      expect(page.problem()?.position).toBe(1);
+      expect(page.problem()?.text).toContain('Faltan');
+      expect(element.textContent).toContain('Ir a la pregunta 1');
+    });
+
+    it('flags an invalid score on its own row', async () => {
+      await start();
+      page.addItem(firstQuestion);
+
+      page.setSelectionPoints('bank-10', 'abc');
+
+      expect(page.questionRows()[0].pointsError).toBe('No válido');
+      expect(page.problem()?.position).toBe(1);
+    });
+
+    it('changes the grade scale without changing the stored scoring contract', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      page.addItem(secondQuestion);
+
+      page.onGradeScaleChange('10');
+      expect(points()).toEqual(['5,00', '5,00']);
+      page.save();
+
+      expect(compose).toHaveBeenCalledWith(
+        challengeId,
+        [
+          { itemVersionId: 10, order: 1, points: 50 },
+          { itemVersionId: 20, order: 2, points: 50 },
+        ],
+        10,
+        'CLASSIC',
+        'FREE',
+        'WALKWAY',
+      );
+    });
   });
 
-  it('confirms before leaving a composition for create or edit', () => {
-    start();
-    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
-    page.addItem(firstQuestion);
+  describe('editor drawer', () => {
+    it('creates a new question in the drawer and keeps it in the quiz until saving', async () => {
+      await start();
 
-    page.createQuestion();
-    expect(page.pendingNavigation()).toEqual({ kind: 'create' });
-    expect(navigate).not.toHaveBeenCalled();
-    page.cancelNavigation();
+      createTrueFalse('HTTP no guarda estado.');
 
-    page.editQuestion(firstQuestion);
-    expect(page.pendingNavigation()).toEqual({ kind: 'edit', itemId: 1 });
-    page.confirmNavigation();
-    expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/questions', 1, 'edit']);
+      expect(page.editor()).toBeNull();
+      expect(page.selected().map(selection => selection.kind)).toEqual(['draft']);
+      expect(page.questionRows()[0].statement).toBe('HTTP no guarda estado.');
+      expect(page.questionRows()[0].pendingBankWrite).toBe(true);
+      expect(createItem).not.toHaveBeenCalled();
+    });
+
+    it('asks for the type of a new question before showing its fields', async () => {
+      await start();
+
+      page.openNewQuestion();
+      fixture.detectChanges();
+
+      expect(element.querySelector('generic-option-cards')).not.toBeNull();
+      expect(fixture.debugElement.query(By.directive(TheoryItemFormComponent))).toBeNull();
+    });
+
+    it('lists what is missing instead of adding an incomplete question', async () => {
+      await start();
+      page.openNewQuestion();
+      page.chooseNewType('TRUE_FALSE');
+      editorForm();
+
+      page.confirmEditor();
+
+      expect(page.selected()).toEqual([]);
+      expect(page.editorProblems().length).toBeGreaterThan(0);
+      expect(page.editor()).not.toBeNull();
+    });
+
+    it('seeds a new multiple choice question with the grading rule of the quiz', async () => {
+      await start();
+      page.onMcRuleChange('PARTIAL_WRONG_CANCELS');
+
+      page.openNewQuestion();
+      page.chooseNewType('MULTIPLE_CHOICE');
+      const form = editorForm();
+
+      expect(page.editorItem()?.criterion).toEqual({
+        scoring: { mode: 'PARTIAL_WRONG_CANCELS', floor: 0 },
+      });
+      expect((form.buildRequest().criterion as { scoring?: unknown }).scoring).toEqual({
+        mode: 'PARTIAL_WRONG_CANCELS',
+        floor: 0,
+      });
+      expect(element.textContent).toContain('si marca alguna incorrecta la pregunta vale 0');
+    });
+
+    it('starts a new multiple choice question blank under the one correct answer rule', async () => {
+      await start();
+
+      page.openNewQuestion();
+      page.chooseNewType('MULTIPLE_CHOICE');
+
+      expect(page.mcRule()).toBe('SINGLE');
+      expect(page.editorItem()).toBeNull();
+    });
+
+    it('edits a bank question in the drawer and saves it as a new version', async () => {
+      await start();
+      page.addItem(firstQuestion);
+
+      page.editQuestion('bank-10');
+      expect(getItem).toHaveBeenCalledWith(1);
+      editorForm().statement.set('¿Complejidad de la búsqueda binaria?');
+      page.confirmEditor();
+      expect(page.questionRows()[0].pendingBankWrite).toBe(true);
+
+      page.save();
+
+      expect(updateItem).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({ statement: '¿Complejidad de la búsqueda binaria?' }),
+      );
+      expect(compose).toHaveBeenCalledWith(
+        challengeId,
+        [{ itemVersionId: 11, order: 1, points: 100 }],
+        100,
+        'CLASSIC',
+        'FREE',
+        'WALKWAY',
+      );
+    });
+
+    it('creates no version when a bank question is opened but not changed', async () => {
+      await start();
+      page.addItem(firstQuestion);
+
+      page.editQuestion('bank-10');
+      editorForm();
+      page.confirmEditor();
+      expect(page.questionRows()[0].pendingBankWrite).toBe(false);
+      page.save();
+
+      expect(updateItem).not.toHaveBeenCalled();
+      expect(compose).toHaveBeenCalledWith(
+        challengeId,
+        [{ itemVersionId: 10, order: 1, points: 100 }],
+        100,
+        'CLASSIC',
+        'FREE',
+        'WALKWAY',
+      );
+    });
+
+    it('reopens a new question with what the professor wrote', async () => {
+      await start();
+      createTrueFalse('HTTP no guarda estado.');
+
+      page.editQuestion(page.selected()[0].key);
+
+      expect(editorForm().statement()).toBe('HTTP no guarda estado.');
+    });
   });
 
-  it('shows a safe generic message when saving fails with an unknown error', () => {
-    start();
-    page.addItem(firstQuestion);
-    page.setPoints(0, '100');
-    compose.mockReturnValue(throwError(() => null));
+  describe('student view', () => {
+    it('shows the quiz as the student gets it, with the points of each question', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      createTrueFalse('HTTP no guarda estado.');
 
-    page.save();
+      page.openStudentView();
+      fixture.detectChanges();
 
-    expect(page.submitError()).toBe('Ocurrió un error inesperado al procesar la solicitud');
+      expect(page.studentQuestions().map(question => question.points)).toEqual([50, 50]);
+      expect(page.studentQuestions().every(question => !question.loading)).toBe(true);
+      expect(element.textContent).toContain('Pregunta 2');
+    });
   });
 
-  it('explains a backend total mismatch', () => {
-    start();
-    page.addItem(firstQuestion);
-    page.setPoints(0, '100');
-    compose.mockReturnValue(
-      throwError(() => ({
-        error: { message: 'points: content.points.total_mismatch;sum: 90.00' },
-      })),
-    );
+  describe('saving', () => {
+    it('composes through the existing contract and goes to the quiz list', async () => {
+      await start();
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      page.addItem(firstQuestion);
+      page.addItem(secondQuestion);
 
-    page.save();
+      page.save();
 
-    expect(page.submitError()).toContain('faltan');
-  });
+      expect(compose).toHaveBeenCalledWith(
+        challengeId,
+        [
+          { itemVersionId: 10, order: 1, points: 50 },
+          { itemVersionId: 20, order: 2, points: 50 },
+        ],
+        100,
+        'CLASSIC',
+        'FREE',
+        'WALKWAY',
+      );
+      expect(reload).toHaveBeenCalled();
+      expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/quizzes']);
+      expect(page.canLeave('/challenges/theoretical/quizzes')).toBe(true);
+    });
 
-  it('translates the 422 of a wizard quiz composed in the arcade mode (HU74)', () => {
-    start();
-    page.addItem(firstQuestion);
-    page.setPoints(0, '100');
-    compose.mockReturnValue(
-      throwError(() => ({
-        error: { message: 'presentation_mode: content.wizard.arcade_not_allowed' },
-      })),
-    );
+    it('creates a new question in the bank before composing the quiz', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      createTrueFalse('HTTP no guarda estado.');
 
-    page.save();
+      page.save();
 
-    expect(page.submitError()).toContain('mago no se puede componer en modo arcade');
-  });
+      expect(createItem).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'TRUE_FALSE', statement: 'HTTP no guarda estado.' }),
+      );
+      expect(compose).toHaveBeenCalledWith(
+        challengeId,
+        [
+          { itemVersionId: 10, order: 1, points: 50 },
+          { itemVersionId: 70, order: 2, points: 50 },
+        ],
+        100,
+        'CLASSIC',
+        'FREE',
+        'WALKWAY',
+      );
+    });
 
-  it('shows a preview error without removing the selected question', () => {
-    start();
-    getItem.mockReturnValue(throwError(() => new Error('offline')));
-    page.addItem(firstQuestion);
-    page.onPreviewChange(firstQuestion, true);
-    fixture.detectChanges();
+    it('keeps a question the bank rejected, opens it, and never creates the saved ones twice', async () => {
+      createItem
+        .mockReturnValueOnce(of(savedDetail))
+        .mockReturnValueOnce(
+          throwError(() => ({ error: { message: 'statement: El enunciado ya existe' } })),
+        );
+      await start();
+      createTrueFalse('HTTP no guarda estado.');
+      createTrueFalse('TCP no tiene conexión.');
+      const rejectedKey = page.selected()[1].key;
 
-    expect(page.previewHasError(10)).toBe(true);
-    expect(element.textContent).toContain('No pudimos cargar la vista previa');
-    expect(page.selected().length).toBe(1);
-  });
+      page.save();
 
-  it('changes the grade scale without changing the stored scoring contract', () => {
-    start();
-    page.addItem(firstQuestion);
-    page.addItem(secondQuestion);
-    page.setPoints(0, '50');
-    page.setPoints(1, '50');
-    page.onGradeScaleChange('10');
-    expect(page.selected().map(selection => selection.pointsInput)).toEqual(['5,00', '5,00']);
-    page.save();
-    expect(compose).toHaveBeenCalledWith(
-      challengeId,
-      [
-        { itemVersionId: 10, order: 1, points: 50 },
-        { itemVersionId: 20, order: 2, points: 50 },
-      ],
-      10,
-      'CLASSIC',
-      'FREE',
-      'WALKWAY',
-    );
-  });
+      expect(createItem).toHaveBeenCalledTimes(2);
+      expect(compose).not.toHaveBeenCalled();
+      expect(page.submitting()).toBe(false);
+      expect(page.submitError()).toContain('No se pudo guardar la pregunta');
+      expect(page.draftErrors()).toEqual({
+        [rejectedKey]: { statement: 'El enunciado ya existe' },
+      });
+      expect(page.editor()?.key).toBe(rejectedKey);
+      expect(page.selected().map(selection => selection.kind)).toEqual(['bank', 'draft']);
 
-  it('blocks save for invalid route ids and incomplete scores', () => {
-    start();
-    page.addItem(firstQuestion);
-    expect(page.canSave()).toBe(false);
-    expect(page.disabledReason()).toContain('Falta el puntaje');
-    fixture.componentRef.setInput('challengeId', 'invalid');
-    fixture.detectChanges();
-    expect(page.disabledReason()).toContain('identificador del desafío');
-    page.save();
-    expect(compose).not.toHaveBeenCalled();
-  });
+      page.closeEditor();
+      createItem.mockReturnValueOnce(of({ ...savedDetail, itemId: 8, itemVersionId: 80 }));
+      page.save();
 
-  it('keeps the bank readable as empty values while its request is in error', async () => {
-    fixture.componentRef.setInput('challengeId', challengeId);
-    fixture.detectChanges();
-    TestBed.tick();
-    http
-      .expectOne(request => request.url === bankEndpoint)
-      .flush('unavailable', { status: 500, statusText: 'Server Error' });
-    await fixture.whenStable();
+      expect(createItem).toHaveBeenCalledTimes(3);
+      expect(
+        createItem.mock.calls.map(call => (call[0] as { statement: string }).statement),
+      ).toEqual(['HTTP no guarda estado.', 'TCP no tiene conexión.', 'TCP no tiene conexión.']);
+      expect(compose).toHaveBeenCalledWith(
+        challengeId,
+        [
+          { itemVersionId: 70, order: 1, points: 50 },
+          { itemVersionId: 80, order: 2, points: 50 },
+        ],
+        100,
+        'CLASSIC',
+        'FREE',
+        'WALKWAY',
+      );
+    });
 
-    expect(page.bank.status()).toBe('error');
-    expect(page.bank.error()).toBeTruthy();
-    expect(page.bank.hasValue()).toBe(false);
-    expect(page.pageItems()).toEqual([]);
-    expect(page.totalPages()).toBe(0);
-    expect(page.bankIsEmpty()).toBe(false);
+    it('shows a safe generic message when saving fails with an unknown error', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      compose.mockReturnValue(throwError(() => null));
 
-    page.openBank();
-    fixture.detectChanges();
-    expect(element.textContent).toContain('No pudimos cargar el banco de preguntas.');
-  });
+      page.save();
 
-  it('offers every bank question type in the type filter', () => {
-    start();
-    expect(page.typeOptions().map(option => option.value)).toEqual(['ALL', ...THEORY_ITEM_TYPES]);
-    expect(page.typeOptions().map(option => option.label)).toContain('Respuesta corta');
-  });
+      expect(page.submitError()).toBe('Ocurrió un error inesperado al procesar la solicitud');
+    });
 
-  it('cancels a save in flight when the page is reused for another challenge', () => {
-    const pendingCompose = new Subject<unknown>();
-    compose.mockReturnValue(pendingCompose);
-    start();
-    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
-    page.addItem(firstQuestion);
-    page.setPoints(0, '100');
-    page.save();
-    expect(pendingCompose.observed).toBe(true);
-
-    fixture.componentRef.setInput('challengeId', '22222222-2222-4222-8222-222222222222');
-    fixture.detectChanges();
-    TestBed.tick();
-
-    expect(pendingCompose.observed).toBe(false);
-    expect(page.submitting()).toBe(false);
-    pendingCompose.next({ contentId: 'content-1', totalPoints: 100, correction: 'IMMEDIATE' });
-    expect(reload).not.toHaveBeenCalled();
-    expect(navigate).not.toHaveBeenCalled();
-  });
-
-  it('cancels a save in flight when the page is left', () => {
-    const pendingCompose = new Subject<unknown>();
-    compose.mockReturnValue(pendingCompose);
-    start();
-    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
-    page.addItem(firstQuestion);
-    page.setPoints(0, '100');
-    page.save();
-
-    fixture.destroy();
-
-    expect(pendingCompose.observed).toBe(false);
-    pendingCompose.next({ contentId: 'content-1', totalPoints: 100, correction: 'IMMEDIATE' });
-    expect(navigate).not.toHaveBeenCalled();
-  });
-
-  it('holds back an outside navigation until the unsaved composition is confirmed', () => {
-    start();
-    const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
-    const leaveTo = (url: string): unknown =>
-      TestBed.runInInjectionContext(() =>
-        unsavedCompositionGuard(page, null as never, null as never, { url } as RouterStateSnapshot),
+    it('explains a backend total mismatch', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      compose.mockReturnValue(
+        throwError(() => ({
+          error: { message: 'points: content.points.total_mismatch;sum: 90.00' },
+        })),
       );
 
-    expect(leaveTo('/dashboard')).toBe(true);
+      page.save();
 
-    page.addItem(firstQuestion);
-    page.openBank();
-    expect(leaveTo('/dashboard')).toBe(false);
-    expect(page.pendingNavigation()).toEqual({ kind: 'route', url: '/dashboard' });
-    expect(page.bankModalOpen()).toBe(false);
+      expect(page.submitError()).toContain('faltan');
+    });
 
-    page.cancelNavigation();
-    expect(navigateByUrl).not.toHaveBeenCalled();
-    expect(leaveTo('/dashboard')).toBe(false);
-
-    page.confirmNavigation();
-    expect(navigateByUrl).toHaveBeenCalledWith('/dashboard');
-    expect(leaveTo('/dashboard')).toBe(true);
-  });
-
-  it('lets the navigation of a finished save through the leave guard', () => {
-    start();
-    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
-    page.addItem(firstQuestion);
-    page.setPoints(0, '100');
-
-    page.save();
-
-    expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/quizzes']);
-    expect(page.canLeave('/challenges/theoretical/quizzes')).toBe(true);
-  });
-
-  it('keeps a draft the bank rejected and never creates the saved ones twice on retry', () => {
-    const secondDetail: TheoryItem = { ...firstDetail, itemId: 2, itemVersionId: 20 };
-    createItem
-      .mockReturnValueOnce(of(firstDetail))
-      .mockReturnValueOnce(
-        throwError(() => ({ error: { message: 'statement: El enunciado ya existe' } })),
+    it('translates the 422 of a wizard quiz composed in the arcade mode (HU74)', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      compose.mockReturnValue(
+        throwError(() => ({
+          error: { message: 'presentation_mode: content.wizard.arcade_not_allowed' },
+        })),
       );
-    start();
-    page.pendingDraftType.set('TRUE_FALSE');
-    page.quantityInput.set('2');
-    page.addDrafts();
-    fixture.detectChanges();
-    const forms = fixture.debugElement
-      .queryAll(By.directive(TheoryItemFormComponent))
-      .map(debug => debug.componentInstance as TheoryItemFormComponent);
-    forms[0].statement.set('HTTP is stateless');
-    forms[1].statement.set('TCP is connectionless');
-    page.splitPointsEvenly();
-    fixture.detectChanges();
-    const rejectedKey = page.selected()[1].key;
 
-    page.save();
-    fixture.detectChanges();
+      page.save();
 
-    expect(createItem).toHaveBeenCalledTimes(2);
-    expect(compose).not.toHaveBeenCalled();
-    expect(page.submitting()).toBe(false);
-    expect(page.submitError()).toContain('No se pudo guardar la pregunta');
-    expect(page.draftErrors()).toEqual({ [rejectedKey]: { statement: 'El enunciado ya existe' } });
-    expect(page.isExpanded(rejectedKey)).toBe(true);
-    expect(page.selected().map(selection => selection.kind)).toEqual(['bank', 'draft']);
+      expect(page.submitError()).toContain('mago no se puede componer en modo arcade');
+    });
 
-    createItem.mockReturnValueOnce(of(secondDetail));
-    page.save();
+    it('blocks save for invalid route ids and empty quizzes', async () => {
+      await start();
+      expect(page.problem()?.text).toContain('Agregá al menos una pregunta');
 
-    expect(createItem).toHaveBeenCalledTimes(3);
-    expect(createItem.mock.calls.map(call => (call[0] as { statement: string }).statement)).toEqual(
-      ['HTTP is stateless', 'TCP is connectionless', 'TCP is connectionless'],
-    );
-    expect(compose).toHaveBeenCalledWith(
-      challengeId,
-      [
-        { itemVersionId: 10, order: 1, points: 50 },
-        { itemVersionId: 20, order: 2, points: 50 },
-      ],
-      100,
-      'CLASSIC',
-      'FREE',
-      'WALKWAY',
-    );
+      page.addItem(firstQuestion);
+      fixture.componentRef.setInput('challengeId', 'invalid');
+      fixture.detectChanges();
+      expect(page.problem()?.text).toContain('identificador del desafío');
+
+      page.save();
+      expect(compose).not.toHaveBeenCalled();
+    });
+
+    it('cancels a save in flight when the page is reused for another challenge', async () => {
+      const pendingCompose = new Subject<unknown>();
+      compose.mockReturnValue(pendingCompose);
+      await start();
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      page.addItem(firstQuestion);
+      page.save();
+      expect(pendingCompose.observed).toBe(true);
+
+      fixture.componentRef.setInput('challengeId', otherChallengeId);
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(pendingCompose.observed).toBe(false);
+      expect(page.submitting()).toBe(false);
+      expect(page.selected()).toEqual([]);
+      pendingCompose.next({ contentId: 'content-1', totalPoints: 100, correction: 'IMMEDIATE' });
+      expect(reload).not.toHaveBeenCalled();
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('cancels a save in flight when the page is left', async () => {
+      const pendingCompose = new Subject<unknown>();
+      compose.mockReturnValue(pendingCompose);
+      await start();
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      page.addItem(firstQuestion);
+      page.save();
+
+      fixture.destroy();
+
+      expect(pendingCompose.observed).toBe(false);
+      pendingCompose.next({ contentId: 'content-1', totalPoints: 100, correction: 'IMMEDIATE' });
+      expect(navigate).not.toHaveBeenCalled();
+    });
   });
 
-  it('clears in-progress composition when Angular reuses the page for another challenge', () => {
-    start();
-    page.addItem(firstQuestion);
-    page.setPoints(0, '100');
-    fixture.componentRef.setInput('challengeId', '22222222-2222-4222-8222-222222222222');
-    fixture.detectChanges();
-    TestBed.tick();
-    expect(page.selected()).toEqual([]);
-    expect(page.totalCents()).toBe(0);
-  });
+  describe('leaving', () => {
+    it('holds back an outside navigation until the unsaved composition is confirmed', async () => {
+      await start();
+      const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+      const leaveTo = (url: string): unknown =>
+        TestBed.runInInjectionContext(() =>
+          unsavedCompositionGuard(
+            page,
+            null as never,
+            null as never,
+            { url } as RouterStateSnapshot,
+          ),
+        );
 
-  it('computes navigatorItems accurately for bank questions and drafts', () => {
-    start();
-    page.addItem(firstQuestion);
-    page.setPoints(0, '50');
-    page.pendingDraftType.set('TRUE_FALSE');
-    page.addDrafts();
-    fixture.detectChanges();
+      expect(leaveTo('/dashboard')).toBe(true);
 
-    const items = page.navigatorItems();
-    expect(items.length).toBe(2);
+      page.addItem(firstQuestion);
+      page.openStudentView();
+      expect(leaveTo('/dashboard')).toBe(false);
+      expect(page.pendingNavigation()).toEqual({ kind: 'route', url: '/dashboard' });
+      expect(page.studentViewOpen()).toBe(false);
 
-    expect(items[0].kind).toBe('draft');
-    expect(items[0].isComplete).toBe(false);
-    expect(items[0].points).toBe('');
+      page.cancelNavigation();
+      expect(navigateByUrl).not.toHaveBeenCalled();
+      expect(leaveTo('/dashboard')).toBe(false);
 
-    expect(items[1].statement).toBe(firstQuestion.statement);
-    expect(items[1].kind).toBe('bank');
-    expect(items[1].isComplete).toBe(true);
-    expect(items[1].points).toBe('50');
-  });
+      page.confirmNavigation();
+      expect(navigateByUrl).toHaveBeenCalledWith('/dashboard');
+      expect(leaveTo('/dashboard')).toBe(true);
+    });
 
-  it('highlights the target question card and sets activeQuestionIndex on jump', () => {
-    start();
-    page.addItem(firstQuestion);
-    fixture.detectChanges();
+    it('goes back right away when nothing was composed, and asks otherwise', async () => {
+      await start();
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
 
-    const scrollSpy = vi.fn();
-    const card = element.querySelector('#question-card-0');
-    if (card) {
-      card.scrollIntoView = scrollSpy;
-    }
+      page.requestBack();
+      expect(navigate).toHaveBeenCalledWith(['/challenges']);
 
-    page.onJumpToQuestion(0);
-    fixture.detectChanges();
-
-    expect(page.activeQuestionIndex()).toBe(0);
-    expect(element.querySelector('#question-card-0')?.classList.contains('is-highlighted')).toBe(
-      true,
-    );
-    if (card) {
-      expect(scrollSpy).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' });
-    }
-  });
-
-  it('PR475: saves a bank edit after closing its editor', () => {
-    start();
-    page.addItem(firstQuestion);
-    page.setPoints(0, '100');
-    page.toggleEditor(page.selected()[0]);
-    fixture.detectChanges();
-    const form = page.formOf(page.selected()[0].key)!;
-    form.statement.set('Edited and collapsed question');
-    page.toggleEditor(page.selected()[0]);
-    fixture.detectChanges();
-    page.save();
-    expect(updateItem).toHaveBeenCalledWith(
-      1,
-      expect.objectContaining({ statement: 'Edited and collapsed question' }),
-    );
-  });
-
-  it('PR475: opening a bank question without editing creates no version', () => {
-    start();
-    page.addItem(firstQuestion);
-    page.setPoints(0, '100');
-    page.toggleEditor(page.selected()[0]);
-    fixture.detectChanges();
-    page.save();
-    expect(updateItem).not.toHaveBeenCalled();
-    expect(compose).toHaveBeenCalled();
-  });
-
-  it('PR475: retrying composition does not version an item already saved', () => {
-    start();
-    page.addItem(firstQuestion);
-    page.setPoints(0, '100');
-    page.toggleEditor(page.selected()[0]);
-    fixture.detectChanges();
-    page.formOf(page.selected()[0].key)!.statement.set('Edited question');
-    updateItem.mockReturnValue(
-      of({ ...firstDetail, statement: 'Edited question', itemVersionId: 99 }),
-    );
-    compose.mockReturnValueOnce(throwError(() => new Error('Offline')));
-    page.save();
-    fixture.detectChanges();
-    page.save();
-    expect(updateItem).toHaveBeenCalledTimes(1);
-    expect(compose).toHaveBeenLastCalledWith(
-      challengeId,
-      [{ itemVersionId: 99, order: 1, points: 100 }],
-      100,
-      'CLASSIC',
-      'FREE',
-      'WALKWAY',
-    );
-  });
-
-  it('toggles inline editor for bank questions without leaving the page and updates on save', () => {
-    start();
-    page.addItem(firstQuestion);
-    page.setPoints(0, '100');
-    fixture.detectChanges();
-
-    // Clicking edit toggles inline form and fetches detail
-    page.toggleEditor(page.selected()[0]);
-    fixture.detectChanges();
-
-    expect(getItem).toHaveBeenCalledWith(1);
-    expect(page.isExpanded(page.selected()[0].key)).toBe(true);
-
-    const form = fixture.debugElement.query(By.directive(TheoryItemFormComponent))
-      .componentInstance as TheoryItemFormComponent;
-    expect(form).toBeTruthy();
-    form.statement.set('Pregunta editada desde el cuestionario');
-    fixture.detectChanges();
-
-    page.save();
-
-    expect(updateItem).toHaveBeenCalledWith(
-      1,
-      expect.objectContaining({
-        statement: 'Pregunta editada desde el cuestionario',
-        type: 'MULTIPLE_CHOICE',
-      }),
-    );
-    expect(compose).toHaveBeenCalledWith(
-      challengeId,
-      [{ itemVersionId: 10, order: 1, points: 100 }],
-      100,
-      'CLASSIC',
-      'FREE',
-      'WALKWAY',
-    );
+      navigate.mockClear();
+      page.addItem(firstQuestion);
+      page.requestBack();
+      fixture.detectChanges();
+      expect(navigate).not.toHaveBeenCalled();
+      expect(element.textContent).toContain('Seguir editando');
+    });
   });
 
   describe('arcade mode and navigation (HU74)', () => {
@@ -812,11 +757,10 @@ describe('ComposeQuizPageComponent', () => {
       type: 'OPEN_ANSWER',
     };
 
-    it('composes in the arcade mode the professor picked (HU74 CA1)', () => {
-      start();
+    it('composes in the arcade mode the professor picked (HU74 CA1)', async () => {
+      await start();
       page.addItem(firstQuestion);
-      page.splitPointsEvenly();
-      page.presentationMode.set('ARCADE');
+      page.onPresentationChange('ARCADE');
 
       page.save();
 
@@ -830,10 +774,9 @@ describe('ComposeQuizPageComponent', () => {
       );
     });
 
-    it('composes forward only when the professor picks it, in the classic mode too', () => {
-      start();
+    it('composes forward only when the professor picks it, in the classic mode too', async () => {
+      await start();
       page.addItem(firstQuestion);
-      page.splitPointsEvenly();
 
       page.onNavigationChange('FORWARD_ONLY');
       page.save();
@@ -848,20 +791,20 @@ describe('ComposeQuizPageComponent', () => {
       );
     });
 
-    it('offers the level and the world notice only in the arcade mode', () => {
-      start();
+    it('offers the level and the world notice only in the arcade mode', async () => {
+      await start();
       expect(element.textContent).not.toContain('Forma del nivel');
       expect(element.textContent).not.toContain('El escenario lo pone el mundo del roadmap');
 
-      page.presentationMode.set('ARCADE');
+      page.onPresentationChange('ARCADE');
       fixture.detectChanges();
 
       expect(element.textContent).toContain('Forma del nivel');
       expect(element.textContent).toContain('El escenario lo pone el mundo del roadmap');
     });
 
-    it('lists the tower disabled, as coming soon, and keeps the walkway as the level', () => {
-      start();
+    it('lists the tower disabled, as coming soon, and keeps the walkway as the level', async () => {
+      await start();
 
       const tower = page.levelKindOptions().find(option => option.value === 'TOWER');
       expect(tower?.disabled).toBe(true);
@@ -869,225 +812,52 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.levelKind()).toBe('WALKWAY');
     });
 
-    it('warns in the arcade mode that an open answer is corrected by hand (HU13, HU74)', () => {
-      start();
+    it('warns in the arcade mode that an open answer is corrected by hand (HU13, HU74)', async () => {
+      await start();
       page.addItem(openAnswer);
       fixture.detectChanges();
       expect(element.textContent).not.toContain('Tiene respuestas abiertas');
 
-      page.presentationMode.set('ARCADE');
+      page.onPresentationChange('ARCADE');
       fixture.detectChanges();
 
       expect(element.textContent).toContain('Tiene respuestas abiertas');
-      expect(element.textContent).toContain('va a ver su nota recién cuando las corrijas');
     });
 
-    it('does not warn about open answers in the arcade mode when there are none', () => {
-      start();
-      page.addItem(firstQuestion);
-      page.presentationMode.set('ARCADE');
-      fixture.detectChanges();
-
-      expect(element.textContent).not.toContain('Tiene respuestas abiertas');
-    });
-
-    it('shows the mechanic of each chosen question only in the arcade mode', () => {
-      start();
+    it('shows the mechanic of each chosen question only in the arcade mode', async () => {
+      await start();
       page.addItem(firstQuestion);
       fixture.detectChanges();
-      expect(element.querySelector('.mechanic-badge')).toBeNull();
+      expect(page.questionRows()[0].mechanic).toBeNull();
 
-      page.presentationMode.set('ARCADE');
+      page.onPresentationChange('ARCADE');
       fixture.detectChanges();
 
-      const badge = element.querySelector<HTMLElement>('.mechanic-badge');
-      expect(badge?.textContent.trim()).toBe('Puertas');
-      expect(badge?.getAttribute('title')).toContain('Puertas');
       expect(getItem).toHaveBeenCalledWith(1);
+      expect(page.questionRows()[0].mechanic).not.toBeNull();
+      expect(element.textContent).toContain('Puertas');
     });
 
-    it('names a multiple choice with several correct answers as dialog', () => {
-      start();
+    it('names a multiple choice with several correct answers as dialog', async () => {
+      await start();
       getItem.mockReturnValue(
         of({ ...firstDetail, payload: { options: ['a', 'b'], multipleAnswers: true } }),
       );
-      page.presentationMode.set('ARCADE');
+      page.onPresentationChange('ARCADE');
       page.addItem(firstQuestion);
       fixture.detectChanges();
 
-      expect(page.arcadeMechanic(page.selected()[0])).toBe('DIALOG');
+      expect(page.questionRows()[0].mechanic).toBe('DIALOG');
     });
 
-    it('leaves the mechanic out while the payload of a bank question has not arrived', () => {
-      start();
+    it('leaves the mechanic out while the payload of a bank question has not arrived', async () => {
+      await start();
       getItem.mockReturnValue(EMPTY);
-      page.presentationMode.set('ARCADE');
-      page.addItem(firstQuestion);
-
-      expect(page.arcadeMechanic(page.selected()[0])).toBeNull();
-    });
-  });
-
-  describe('step by step composition', () => {
-    const panel = (id: string): HTMLElement =>
-      element.querySelector<HTMLElement>(`[data-step="${id}"]`)!;
-    const visiblePanels = (): string[] =>
-      Array.from(element.querySelectorAll<HTMLElement>('[data-step]'))
-        .filter(node => !node.hidden)
-        .map(node => node.dataset['step']!);
-    const footerButton = (label: string): HTMLButtonElement | undefined =>
-      Array.from(element.querySelectorAll<HTMLButtonElement>('.step-footer button')).find(
-        button => button.textContent?.trim() === label,
-      );
-
-    it('shows the four steps in order and starts on the game mode', () => {
-      start();
-
-      expect(page.steps().map(step => step.label)).toEqual([
-        'Modo de juego',
-        'Preguntas',
-        'Puntaje',
-        'Revisar y guardar',
-      ]);
-      expect(element.querySelector('generic-stepper')).not.toBeNull();
-      expect(visiblePanels()).toEqual(['mode']);
-    });
-
-    it('lets the stepper say what the steps are, without a description under the title', () => {
-      start();
-
-      expect(element.querySelector('.page-description')).toBeNull();
-      expect(element.textContent).not.toContain('Reuní las preguntas');
-    });
-
-    it('keeps the game mode apart from the questions', () => {
-      start();
-
-      expect(panel('mode').querySelector('app-quiz-mode-step')).not.toBeNull();
-      expect(panel('mode').querySelector('.question-list, .empty-frame')).toBeNull();
-      expect(panel('questions').querySelector('app-quiz-mode-step')).toBeNull();
-    });
-
-    it('does not let the professor past the questions step without questions', () => {
-      start();
-      page.nextStep();
-      fixture.detectChanges();
-
-      expect(visiblePanels()).toEqual(['questions']);
-      expect(footerButton('Siguiente')?.disabled).toBe(true);
-      expect(element.querySelector('.step-footer')?.textContent).toContain(
-        'Agregá al menos una pregunta',
-      );
-      expect(page.steps()[2].locked).toBe(true);
-      expect(page.steps()[3].locked).toBe(true);
-
-      page.nextStep();
-      page.goToStep(3);
-      fixture.detectChanges();
-      expect(visiblePanels()).toEqual(['questions']);
-    });
-
-    it('moves the points out of the question cards into the points step', () => {
-      start();
+      page.onPresentationChange('ARCADE');
       page.addItem(firstQuestion);
       fixture.detectChanges();
 
-      expect(panel('questions').querySelector('.points-field')).toBeNull();
-      expect(panel('points').querySelectorAll('app-quiz-points-step generic-input').length).toBe(1);
-    });
-
-    it('walks forward to the review and saves only from there', () => {
-      start();
-      page.addItem(firstQuestion);
-      page.nextStep();
-      page.nextStep();
-      fixture.detectChanges();
-      expect(visiblePanels()).toEqual(['points']);
-      expect(footerButton('Guardar cuestionario')).toBeUndefined();
-      expect(footerButton('Siguiente')?.disabled).toBe(true);
-
-      page.splitPointsEvenly();
-      page.nextStep();
-      fixture.detectChanges();
-
-      expect(visiblePanels()).toEqual(['review']);
-      expect(panel('review').textContent).toContain('Clásico');
-      expect(panel('review').textContent).toContain(firstQuestion.statement);
-      footerButton('Guardar cuestionario')!.click();
-      expect(compose).toHaveBeenCalledTimes(1);
-    });
-
-    it('goes back to any earlier step, and the review links to each one', () => {
-      start();
-      page.addItem(firstQuestion);
-      page.splitPointsEvenly();
-      page.goToStep(3);
-      fixture.detectChanges();
-      expect(visiblePanels()).toEqual(['review']);
-
-      page.previousStep();
-      fixture.detectChanges();
-      expect(visiblePanels()).toEqual(['points']);
-
-      page.goToStep(3);
-      fixture.detectChanges();
-      const editMode = panel('review').querySelector<HTMLButtonElement>(
-        '[data-edit-step="0"] button',
-      );
-      editMode!.click();
-      fixture.detectChanges();
-      expect(visiblePanels()).toEqual(['mode']);
-    });
-
-    it('keeps an unfinished new question while the professor visits other steps', () => {
-      start();
-      page.goToStep(1);
-      page.pendingDraftType.set('TRUE_FALSE');
-      page.addDrafts();
-      fixture.detectChanges();
-      const form = fixture.debugElement.query(By.directive(TheoryItemFormComponent))
-        .componentInstance as TheoryItemFormComponent;
-      form.statement.set('El sol es una estrella');
-
-      page.goToStep(0);
-      fixture.detectChanges();
-      page.goToStep(1);
-      fixture.detectChanges();
-
-      expect(page.draftStatement(page.selected()[0].key)).toBe('El sol es una estrella');
-    });
-
-    it('takes the professor back to the questions when the bank rejects a new one', () => {
-      start();
-      page.pendingDraftType.set('TRUE_FALSE');
-      page.addDrafts();
-      fixture.detectChanges();
-      const form = fixture.debugElement.query(By.directive(TheoryItemFormComponent))
-        .componentInstance as TheoryItemFormComponent;
-      form.statement.set('El sol es una estrella');
-      fixture.detectChanges();
-      page.setPoints(0, '100');
-      createItem.mockReturnValue(
-        throwError(() => ({ error: { message: 'statement: El enunciado ya existe' } })),
-      );
-      page.goToStep(3);
-
-      page.save();
-      fixture.detectChanges();
-
-      expect(visiblePanels()).toEqual(['questions']);
-    });
-
-    it('starts over on the game mode when the page is reused for another challenge', () => {
-      start();
-      page.addItem(firstQuestion);
-      page.goToStep(1);
-
-      fixture.componentRef.setInput('challengeId', '22222222-2222-4222-8222-222222222222');
-      fixture.detectChanges();
-      TestBed.tick();
-
-      expect(page.currentStep()).toBe(0);
+      expect(page.questionRows()[0].mechanic).toBeNull();
     });
   });
 });

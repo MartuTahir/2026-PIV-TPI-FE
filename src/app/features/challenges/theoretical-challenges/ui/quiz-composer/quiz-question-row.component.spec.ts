@@ -1,0 +1,143 @@
+import { Component, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { expect } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { QuizQuestionRow } from './quiz-composer.models';
+import { QuizQuestionRowComponent } from './quiz-question-row.component';
+
+const baseRow: QuizQuestionRow = {
+  key: 'bank-10',
+  position: 2,
+  statement: '¿Cuál es la complejidad de la búsqueda binaria?',
+  typeLabel: 'Opción múltiple',
+  pointsInput: '50,00',
+  pointsError: '',
+  locked: false,
+  pendingBankWrite: false,
+  mechanic: null,
+};
+
+@Component({
+  imports: [QuizQuestionRowComponent],
+  template: `
+    <ol>
+      <li
+        app-quiz-question-row
+        [row]="row()"
+        (pointsChange)="points.push($event)"
+        (lockToggle)="toggles = toggles + 1"
+        (edit)="edits = edits + 1"
+        (remove)="removals = removals + 1"
+      >
+        <button type="button" class="drag-handle">⠿</button>
+      </li>
+    </ol>
+  `,
+})
+class HostComponent {
+  readonly row = signal<QuizQuestionRow>(baseRow);
+  readonly points: string[] = [];
+  toggles = 0;
+  edits = 0;
+  removals = 0;
+}
+
+describe('QuizQuestionRowComponent', () => {
+  let fixture: ComponentFixture<HostComponent>;
+  let host: HostComponent;
+  let element: HTMLElement;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [HostComponent],
+      providers: [provideSpanishI18n()],
+    }).compileComponents();
+    fixture = TestBed.createComponent(HostComponent);
+    host = fixture.componentInstance;
+    element = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+  });
+
+  const buttonByText = (text: string): HTMLButtonElement | undefined =>
+    [...element.querySelectorAll<HTMLButtonElement>('button')].find(
+      button => button.textContent?.trim() === text,
+    );
+
+  it('shows the position, the statement, the type and the points', () => {
+    expect(element.querySelector('.question-number')?.textContent?.trim()).toBe('2');
+    expect(element.textContent).toContain(baseRow.statement);
+    expect(element.textContent).toContain('Opción múltiple');
+    expect(element.querySelector('input')?.value).toBe('50,00');
+  });
+
+  it('projects the drag handle the page gives it', () => {
+    expect(element.querySelector('li > .drag-handle')).not.toBeNull();
+  });
+
+  it('names a question without statement yet', () => {
+    host.row.set({ ...baseRow, statement: '' });
+    fixture.detectChanges();
+
+    expect(element.querySelector('.statement')?.textContent?.trim()).not.toBe('');
+  });
+
+  it('marks a question that will be written to the bank', () => {
+    expect(element.textContent).not.toContain('Se guarda en el banco');
+
+    host.row.set({ ...baseRow, pendingBankWrite: true });
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('Se guarda en el banco');
+  });
+
+  it('shows the arcade mechanic only when there is one', () => {
+    expect(element.textContent).not.toContain('Puertas');
+
+    host.row.set({ ...baseRow, mechanic: 'DOORS' });
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('Puertas');
+  });
+
+  it('emits what the professor types in the points', () => {
+    const input = element.querySelector('input')!;
+    input.value = '40';
+    input.dispatchEvent(new Event('input'));
+
+    expect(host.points).toEqual(['40']);
+  });
+
+  it('says whether the points are automatic or fixed, and toggles them', () => {
+    const automatic = buttonByText('Auto')?.closest('generic-button');
+    expect(automatic?.getAttribute('aria-pressed')).toBe('false');
+    expect(automatic?.getAttribute('aria-label')).toBe('Fijar el puntaje de la pregunta 2');
+
+    buttonByText('Auto')?.click();
+    expect(host.toggles).toBe(1);
+
+    host.row.set({ ...baseRow, locked: true });
+    fixture.detectChanges();
+    const fixed = buttonByText('Fijo')?.closest('generic-button');
+    expect(fixed?.getAttribute('aria-pressed')).toBe('true');
+    expect(fixed?.getAttribute('aria-label')).toBe('Devolver la pregunta 2 al reparto automático');
+  });
+
+  it('shows the error of invalid points', () => {
+    host.row.set({ ...baseRow, pointsInput: 'abc', pointsError: 'No válido' });
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('No válido');
+  });
+
+  it('asks the page to edit or remove the question, naming it for screen readers', () => {
+    const edit = element.querySelector<HTMLElement>('[aria-label="Editar la pregunta 2"]');
+    const remove = element.querySelector<HTMLElement>('[aria-label="Quitar la pregunta 2"]');
+
+    (edit?.querySelector('button') ?? edit)?.click();
+    (remove?.querySelector('button') ?? remove)?.click();
+
+    expect(host.edits).toBe(1);
+    expect(host.removals).toBe(1);
+  });
+});

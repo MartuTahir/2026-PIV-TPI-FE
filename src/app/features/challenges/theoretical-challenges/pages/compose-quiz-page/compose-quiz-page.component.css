@@ -1,161 +1,147 @@
 :host {
   display: block;
-  min-width: 0;
-  color: var(--tpi-text);
 }
 
+/* One screen: header, the two panels and the footer; each panel scrolls inside itself. */
 .quiz-page {
-  display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  display: flex;
+  flex-direction: column;
   gap: 0.75rem;
-  width: min(100%, 96rem);
-  height: calc(100vh - 7.5rem);
-  max-height: calc(100vh - 7.5rem);
-  margin-inline: auto;
-  padding: 0 0.5rem;
-  box-sizing: border-box;
-  overflow: hidden;
+  height: calc(100dvh - var(--tpi-navbar-height, 4rem) - 2rem);
+  min-height: 34rem;
 }
 
 .page-header {
   display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
 }
 
-.page-header-row {
+.page-title {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-}
-
-.back-button {
-  flex-shrink: 0;
 }
 
 .back-arrow {
-  display: inline-block;
-  font-size: 1.15rem;
-  line-height: 1;
-  font-weight: 700;
-}
-
-.page-header-row generic-title {
-  font-size: 1.25rem;
-  margin: 0;
-}
-
-:host ::ng-deep .page-header-row generic-title h1 {
-  font-size: 1.25rem;
-  margin: 0;
-}
-
-:host ::ng-deep .back-button .tpi-btn {
-  padding: 0.25rem 0.5rem;
-  min-height: auto;
-}
-
-:host ::ng-deep .inline-toggle .tpi-btn-primary {
-  border-color: color-mix(in srgb, var(--tpi-primary) 72%, black);
-  background: color-mix(in srgb, var(--tpi-primary) 72%, black);
-}
-
-.questions-header p {
-  display: none;
-  max-width: 70ch;
-  margin: 0;
-  color: var(--tpi-text-secondary);
-}
-
-.questions-header {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  align-items: center;
-  flex-shrink: 0;
-}
-
-.questions-header h2 {
-  margin: 0;
   font-size: 1.1rem;
+  line-height: 1;
 }
 
-.question-count {
-  color: var(--tpi-text-secondary);
-  font-variant-numeric: tabular-nums;
-}
-
-.question-actions,
-.empty-actions,
-.leave-actions {
+.settings {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  flex-shrink: 0;
+  align-items: flex-end;
 }
 
-app-quiz-inline-creator {
-  flex-shrink: 0;
+.settings > * {
+  width: 12rem;
 }
 
-/* Shared panel surface. */
-.empty-frame {
+.arcade-note {
+  margin: -0.25rem 0 0;
+  color: var(--tpi-text-secondary);
+  font-size: 0.875rem;
+}
+
+.workspace {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: minmax(19rem, 2fr) minmax(0, 3fr);
+  gap: 0.75rem;
+  min-height: 0;
+}
+
+.quiz-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
   border: 1px solid var(--tpi-border);
   border-radius: var(--tpi-radius-lg);
   background: var(--tpi-surface);
   overflow: hidden;
-  padding: 2.5rem 1rem;
-  border-style: dashed;
 }
 
-.empty-frame generic-icon {
-  color: var(--tpi-primary);
-}
-
-.questions-section {
+.quiz-head {
   display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  height: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.9rem 1rem 0.5rem;
+}
+
+.quiz-head-title h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.quiz-head-title p {
+  margin: 0.15rem 0 0;
+  color: var(--tpi-text-secondary);
+  font-size: 0.875rem;
+}
+
+.question-count {
+  color: var(--tpi-text-secondary);
+  font-weight: 600;
+}
+
+.quiz-head-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.score-bar {
+  display: grid;
+  grid-template-columns: auto minmax(6rem, 1fr) auto;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0 1rem 0.75rem;
+  border-bottom: 1px solid var(--tpi-border);
+}
+
+.score-total {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.quiz-list-frame {
+  flex: 1 1 auto;
   min-height: 0;
+  overflow-y: auto;
+  padding: 0.5rem;
 }
 
 .question-list {
   display: grid;
-
-  /* The list is as tall as the panel: without this, a short list stretches its cards to fill it. */
-  align-content: start;
-  gap: 0.75rem;
+  gap: 0.4rem;
   margin: 0;
-  padding: 0 0.25rem 0 0;
+  padding: 0;
   list-style: none;
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  scrollbar-gutter: stable;
-}
-
-.question-list.cdk-drop-list-dragging li[app-quiz-selection-card]:not(.cdk-drag-placeholder) {
-  transition: transform 180ms ease-out;
 }
 
 .drag-handle {
   display: grid;
-  gap: 0.2rem;
-  min-width: 2.75rem;
-  min-height: 2.75rem;
-  padding: 0.5rem;
-  cursor: grab;
+  place-items: center;
+  width: 1.75rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 0;
   border-radius: var(--tpi-radius-sm);
-  touch-action: none;
+  background: transparent;
+  color: var(--tpi-text-secondary);
+  cursor: grab;
+  font-size: 1.1rem;
 }
 
-.drag-handle span {
-  display: block;
-  width: 1rem;
-  height: 0.125rem;
-  border-radius: var(--tpi-radius-sm);
-  background: var(--tpi-text-secondary);
+.drag-handle:hover {
+  color: var(--tpi-text);
 }
 
 .drag-handle:focus-visible {
@@ -163,123 +149,126 @@ app-quiz-inline-creator {
   outline-offset: 2px;
 }
 
-.compose-workspace {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 18rem;
-  gap: 1rem;
-  align-items: stretch;
-  height: 100%;
-  min-height: 0;
-  overflow: hidden;
+.cdk-drag-preview {
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 25%);
 }
 
-.questions-main-card {
-  min-width: 0;
-  height: 100%;
-  min-height: 0;
+.cdk-drag-placeholder {
+  opacity: 0.35;
+}
+
+.cdk-drop-list-dragging .cdk-drag:not(.cdk-drag-placeholder) {
+  transition: transform 200ms ease;
+}
+
+.page-footer {
   display: flex;
-  flex-direction: column;
-  padding: 1.25rem;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.65rem 1rem;
   border: 1px solid var(--tpi-border);
   border-radius: var(--tpi-radius-lg);
   background: var(--tpi-surface);
-  box-sizing: border-box;
-  overflow: hidden;
 }
 
-.compose-sidebar {
+.status {
   display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  height: 100%;
-  min-height: 0;
-  overflow-y: auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  color: var(--tpi-warning);
+  font-weight: 600;
 }
 
-@media (width <= 68rem) {
-  .compose-workspace {
-    grid-template-columns: 1fr;
-  }
-
-  .compose-sidebar {
-    position: static;
-  }
+.status.is-ready {
+  color: var(--tpi-success);
 }
 
-@media (width <= 44rem) {
+.submit-error {
+  flex-basis: 100%;
+  order: 3;
+  margin: 0;
+  color: var(--tpi-danger);
+}
+
+.footer-actions,
+.editor-actions,
+.leave-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.editor-body {
+  display: grid;
+  gap: 1rem;
+}
+
+.editor-problems {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.student-view {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.student-question {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.85rem;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--tpi-radius-md);
+  background: var(--tpi-bg);
+}
+
+.student-number {
+  color: var(--tpi-primary);
+  font-weight: 700;
+}
+
+/* Narrow screens stack the panels and let the page scroll instead. */
+@media (width <= 60rem) {
   .quiz-page {
-    padding: 1rem;
+    height: auto;
+    min-height: 0;
   }
 
-  .questions-header {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .question-actions,
-  .empty-actions {
-    display: grid;
+  .workspace {
     grid-template-columns: 1fr;
+  }
+
+  .bank-panel,
+  .quiz-panel {
+    max-height: 36rem;
+  }
+
+  .settings > * {
+    width: auto;
+    flex: 1 1 10rem;
+  }
+}
+
+@media (width <= 30rem) {
+  .score-bar {
+    grid-template-columns: 1fr auto;
+  }
+
+  .score-progress {
+    grid-column: 1 / -1;
+    order: 3;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .question-list.cdk-drop-list-dragging li[app-quiz-selection-card]:not(.cdk-drag-placeholder) {
+  .cdk-drop-list-dragging .cdk-drag:not(.cdk-drag-placeholder) {
     transition: none;
-  }
-}
-
-.step-panel {
-  display: grid;
-  align-content: start;
-  gap: 1rem;
-  min-height: 0;
-  overflow-y: auto;
-}
-
-.step-panel[hidden] {
-  display: none;
-}
-
-.step-panel:focus {
-  outline: none;
-}
-
-/* The questions list and the navigator scroll on their own, as before the steps. */
-.questions-panel {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.questions-panel .compose-workspace {
-  flex: 1;
-}
-
-.step-footer {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--tpi-border);
-}
-
-.step-problem {
-  flex: 1;
-  margin: 0;
-  color: var(--tpi-text-secondary);
-  font-size: 0.875rem;
-  text-align: end;
-}
-
-@media (width <= 44rem) {
-  .step-footer {
-    flex-wrap: wrap;
-  }
-
-  .step-problem {
-    flex-basis: 100%;
-    order: -1;
-    text-align: start;
   }
 }

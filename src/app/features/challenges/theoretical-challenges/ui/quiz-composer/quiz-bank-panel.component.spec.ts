@@ -1,0 +1,183 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { expect, vi } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { TheoryItemSummary } from '../../data-access/theory-bank.models';
+import { QuizBankPanelComponent } from './quiz-bank-panel.component';
+import { QuizBankRow } from './quiz-composer.models';
+
+const summary: TheoryItemSummary = {
+  itemId: 1,
+  itemVersionId: 10,
+  versionNumber: 1,
+  statement: '¿Cuál es la complejidad de la búsqueda binaria?',
+  type: 'MULTIPLE_CHOICE',
+  authorId: 'teacher-1',
+  totalVersions: 1,
+  usedInContents: 0,
+  createdAt: '2026-10-01T10:00:00',
+};
+
+const row = (overrides: Partial<QuizBankRow> = {}): QuizBankRow => ({
+  summary,
+  typeLabel: 'Opción múltiple',
+  added: false,
+  checked: false,
+  previewOpen: false,
+  previewLoading: false,
+  previewError: false,
+  preview: null,
+  ...overrides,
+});
+
+describe('QuizBankPanelComponent', () => {
+  let fixture: ComponentFixture<QuizBankPanelComponent>;
+  let panel: QuizBankPanelComponent;
+  let element: HTMLElement;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [QuizBankPanelComponent],
+      providers: [provideSpanishI18n()],
+    }).compileComponents();
+    fixture = TestBed.createComponent(QuizBankPanelComponent);
+    panel = fixture.componentInstance;
+    element = fixture.nativeElement as HTMLElement;
+    fixture.componentRef.setInput('rows', [row()]);
+    fixture.componentRef.setInput('typeOptions', [{ value: 'ALL', label: 'Todos los tipos' }]);
+    fixture.componentRef.setInput('typeValue', 'ALL');
+    fixture.componentRef.setInput('pageSize', 10);
+    fixture.componentRef.setInput('total', 1);
+    fixture.componentRef.setInput('gradeScale', 100);
+    fixture.detectChanges();
+  });
+
+  const set = (name: string, value: unknown): void => {
+    fixture.componentRef.setInput(name, value);
+    fixture.detectChanges();
+  };
+
+  const buttonByText = (text: string): HTMLButtonElement | undefined =>
+    [...element.querySelectorAll<HTMLButtonElement>('button')].find(button =>
+      button.textContent?.trim().startsWith(text),
+    );
+
+  it('lists the questions of the bank with their type', () => {
+    expect(element.textContent).toContain('Tu banco');
+    expect(element.textContent).toContain(summary.statement);
+    expect(element.textContent).toContain('Opción múltiple');
+  });
+
+  it('adds one question straight to the quiz', () => {
+    const add = vi.fn();
+    panel.add.subscribe(add);
+
+    buttonByText('Agregar')?.click();
+
+    expect(add).toHaveBeenCalledWith(summary);
+  });
+
+  it('disables a question already in the quiz', () => {
+    set('rows', [row({ added: true })]);
+
+    expect(element.querySelector('.bank-row.is-added')).not.toBeNull();
+    expect(buttonByText('Agregada')?.disabled).toBe(true);
+  });
+
+  it('adds the marked questions together, and says how many', () => {
+    const addChecked = vi.fn();
+    panel.addChecked.subscribe(addChecked);
+    expect(buttonByText('Marcá preguntas para agregar varias')?.disabled).toBe(true);
+
+    set('checkedCount', 3);
+    const button = buttonByText('Agregar 3 marcadas');
+    expect(button?.disabled).toBe(false);
+    button?.click();
+
+    expect(addChecked).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports a question being marked', () => {
+    const checkChange = vi.fn();
+    panel.checkChange.subscribe(checkChange);
+
+    const checkbox = element.querySelector<HTMLInputElement>('input[type="checkbox"]');
+    checkbox?.click();
+
+    expect(checkChange).toHaveBeenCalledWith({ item: summary, checked: true });
+  });
+
+  it('shows skeletons while the first page loads', () => {
+    set('loading', true);
+
+    expect(element.querySelectorAll('generic-skeleton').length).toBe(4);
+    expect(element.textContent).not.toContain(summary.statement);
+  });
+
+  it('offers to retry when the bank cannot be loaded', () => {
+    const retry = vi.fn();
+    panel.retry.subscribe(retry);
+    set('failed', true);
+
+    buttonByText('Reintentar')?.click();
+
+    expect(element.textContent).toContain('No pudimos cargar el banco de preguntas.');
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  it('invites to create the first question when the bank is empty', () => {
+    const create = vi.fn();
+    panel.create.subscribe(create);
+    set('rows', []);
+    set('empty', true);
+
+    expect(element.textContent).toContain('Todavía no tenés preguntas guardadas');
+    const buttons = [...element.querySelectorAll<HTMLButtonElement>('button')].filter(
+      button => button.textContent?.trim() === 'Nueva pregunta',
+    );
+    buttons.at(-1)?.click();
+
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers to clear the filters when a search finds nothing', () => {
+    const clearFilters = vi.fn();
+    panel.clearFilters.subscribe(clearFilters);
+    set('rows', []);
+    expect(buttonByText('Limpiar filtros')).toBeUndefined();
+
+    set('hasFilters', true);
+    buttonByText('Limpiar filtros')?.click();
+
+    expect(clearFilters).toHaveBeenCalledTimes(1);
+  });
+
+  it('paginates only when the bank has more than one page', () => {
+    expect(element.querySelector('generic-pagination')).toBeNull();
+
+    set('total', 25);
+
+    expect(element.querySelector('generic-pagination')).not.toBeNull();
+  });
+
+  it('shows the preview of a question once it arrives', () => {
+    set('rows', [row({ previewOpen: true, previewLoading: true })]);
+    expect(element.querySelector('generic-spinner')).not.toBeNull();
+
+    set('rows', [
+      row({
+        previewOpen: true,
+        preview: { ...summary, payload: { options: ['O(log n)', 'O(n)'] }, criterion: null },
+      }),
+    ]);
+
+    expect(element.querySelector('app-theory-question-view')).not.toBeNull();
+    expect(element.textContent).toContain('O(log n)');
+  });
+
+  it('marks the list busy while a new page replaces the one on screen', () => {
+    set('refreshing', true);
+
+    expect(element.querySelector('.bank-results')?.getAttribute('aria-busy')).toBe('true');
+  });
+});

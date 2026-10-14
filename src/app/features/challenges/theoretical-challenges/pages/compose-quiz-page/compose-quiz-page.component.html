@@ -1,6 +1,6 @@
 <section class="quiz-page" [attr.aria-busy]="submitting()">
   <header class="page-header">
-    <div class="page-header-row">
+    <div class="page-title">
       <generic-button
         class="back-button"
         variant="ghost"
@@ -13,256 +13,286 @@
       </generic-button>
       <generic-title [level]="1">{{ 'myQuiz.title' | t }}</generic-title>
     </div>
+
+    <div class="settings" role="group" [attr.aria-label]="'myQuiz.composer.settingsLabel' | t">
+      <generic-select
+        [label]="'myQuiz.composer.presentation' | t"
+        [options]="presentationOptions()"
+        [value]="presentationMode()"
+        (valueChange)="onPresentationChange($event)"
+      />
+      <generic-select
+        [label]="'myQuiz.mode.navigation' | t"
+        [options]="navigationOptions()"
+        [value]="navigation()"
+        [title]="navigationHint()"
+        (valueChange)="onNavigationChange($event)"
+      />
+      @if (isArcade()) {
+        <generic-select
+          [label]="'myQuiz.mode.level' | t"
+          [options]="levelKindOptions()"
+          [value]="levelKind()"
+          (valueChange)="onLevelKindChange($event)"
+        />
+      }
+      <generic-select
+        [label]="'myQuiz.composer.mcRuleLabel' | t"
+        [options]="mcRuleOptions()"
+        [value]="mcRule()"
+        [title]="mcRuleHint()"
+        (valueChange)="onMcRuleChange($event)"
+      />
+    </div>
   </header>
 
-  <nav class="compose-stepper" [attr.aria-label]="'myQuiz.steps.label' | t">
-    <generic-stepper
-      [steps]="steps()"
-      [currentIndex]="currentStep()"
-      (stepClick)="goToStep($event.index)"
+  @if (isArcade()) {
+    <p class="arcade-note">{{ 'myQuiz.mode.sceneDescription' | t }}</p>
+  }
+
+  @if (isArcade() && hasOpenAnswers()) {
+    <generic-callout tone="gold" [title]="'myQuiz.mode.openAnswersTitle' | t">
+      <p>{{ 'myQuiz.mode.openAnswersDescription' | t }}</p>
+    </generic-callout>
+  }
+
+  <div class="workspace">
+    <app-quiz-bank-panel
+      class="bank-panel"
+      [rows]="bankRows()"
+      [searchInput]="bankSearchInput()"
+      [typeOptions]="typeOptions()"
+      [typeValue]="selectedTypeValue()"
+      [loading]="bank.isLoading() && !lastBankPage()"
+      [refreshing]="bank.isLoading() && !!lastBankPage()"
+      [failed]="!!bank.error() && !lastBankPage()"
+      [empty]="bankIsEmpty()"
+      [hasFilters]="bankHasFilters()"
+      [page]="bankPage()"
+      [pageSize]="bankPageSize"
+      [total]="bankTotal()"
+      [checkedCount]="bankChecked().size"
+      [gradeScale]="gradeScale()"
+      (searchChange)="onBankSearchInput($event)"
+      (typeChange)="onTypeChange($event)"
+      (add)="addItem($event)"
+      (checkChange)="onBankCheck($event.item, $event.checked)"
+      (addChecked)="addChecked()"
+      (previewChange)="onPreviewChange($event.item, $event.open)"
+      (pageChange)="goToBankPage($event)"
+      (retry)="bank.reload()"
+      (clearFilters)="clearBankFilters()"
+      (create)="openNewQuestion()"
     />
-  </nav>
 
-  <div class="step-panel" data-step="mode" tabindex="-1" [hidden]="currentStepId() !== 'mode'">
-    <app-quiz-mode-step
-      [(presentationMode)]="presentationMode"
-      [world]="worlds.world()"
-      [navigation]="navigation()"
-      [navigationOptions]="navigationOptions()"
-      [navigationHint]="navigationHint()"
-      [levelKind]="levelKind()"
-      [levelKindOptions]="levelKindOptions()"
-      (navigationChange)="onNavigationChange($event)"
-      (levelKindChange)="onLevelKindChange($event)"
-    />
-  </div>
+    <section class="quiz-panel" aria-labelledby="quiz-questions-title">
+      <header class="quiz-head">
+        <div class="quiz-head-title">
+          <h2 id="quiz-questions-title">
+            {{ 'myQuiz.questions.title' | t }}
+            <span class="question-count">({{ selected().length }})</span>
+          </h2>
+          <p>{{ 'myQuiz.composer.quizHint' | t }}</p>
+        </div>
+        <div class="quiz-head-actions">
+          <generic-button
+            variant="quiet"
+            size="sm"
+            [disabled]="selected().length === 0"
+            (click)="splitPointsEvenly()"
+          >
+            {{ 'myQuiz.composer.splitEvenly' | t }}
+          </generic-button>
+          <generic-button variant="primary" size="sm" (click)="openNewQuestion()">
+            {{ 'myQuiz.composer.newQuestion' | t }}
+          </generic-button>
+        </div>
+      </header>
 
-  <!-- Hidden, never destroyed: the forms of the new questions hold what the professor typed. -->
-  <div
-    class="step-panel questions-panel"
-    data-step="questions"
-    tabindex="-1"
-    [hidden]="currentStepId() !== 'questions'"
-  >
-    @if (isArcade() && hasOpenAnswers()) {
-      <generic-callout tone="gold" [title]="'myQuiz.mode.openAnswersTitle' | t">
-        <p>{{ 'myQuiz.mode.openAnswersDescription' | t }}</p>
-      </generic-callout>
-    }
-    <div class="compose-workspace">
-      <section
-        class="questions-main-card questions-section"
-        [attr.aria-labelledby]="'quiz-questions-title'"
-      >
-        <header class="questions-header">
-          <div>
-            <h2 id="quiz-questions-title">
-              {{ 'myQuiz.questions.title' | t }}
-              <span class="question-count">({{ selected().length }})</span>
-            </h2>
-            <p>{{ 'myQuiz.questions.description' | t }}</p>
-          </div>
-          <div class="question-actions">
-            <generic-button
-              class="inline-toggle"
-              variant="primary"
-              size="sm"
-              (click)="toggleInlineCreator()"
-            >
-              {{ 'myQuiz.actions.createInline' | t }}
-            </generic-button>
-            <generic-button variant="quiet" size="sm" (click)="openBank()">
-              {{ 'myQuiz.actions.addFromBank' | t }}
-            </generic-button>
-          </div>
-        </header>
+      <div class="score-bar">
+        <generic-segmented
+          size="sm"
+          [label]="'myQuiz.composer.scaleLabel' | t"
+          [options]="scaleOptions()"
+          [value]="gradeScaleValue()"
+          (valueChange)="onGradeScaleChange($event)"
+        />
+        <generic-progress
+          class="score-progress"
+          [value]="totalCents()"
+          [max]="fullScore()"
+          [tone]="progressTone()"
+          [label]="'myQuiz.composer.scoreLabel' | t: { total: fullScoreLabel() }"
+        />
+        <span class="score-total" aria-live="polite">
+          {{ 'myQuiz.composer.scoreValue' | t: { sum: totalLabel(), total: fullScoreLabel() } }}
+        </span>
+      </div>
 
-        @if (inlineCreatorOpen()) {
-          <section
-            app-quiz-inline-creator
-            [typeOptions]="draftTypeOptions"
-            [type]="pendingDraftType()"
-            [typeReset]="draftTypeReset()"
-            [quantity]="quantityInput()"
-            [quantityError]="quantityError()"
-            [canAdd]="pendingDraftType() !== '' && quantity() !== null"
-            (typeChange)="pendingDraftType.set($any($event))"
-            (quantityChange)="quantityInput.set($event)"
-            (add)="addDrafts()"
-          ></section>
-        }
-
+      <div class="quiz-list-frame">
         @if (selected().length === 0) {
-          <div class="empty-frame">
-            <generic-empty-state
-              [title]="'myQuiz.empty.title' | t"
-              [description]="'myQuiz.empty.description' | t"
-            >
-              <generic-icon icon name="quiz" [size]="56" />
-            </generic-empty-state>
-          </div>
+          <generic-empty-state
+            [title]="'myQuiz.empty.title' | t"
+            [description]="'myQuiz.composer.emptyDescription' | t"
+          >
+            <generic-icon icon name="quiz" [size]="56" />
+          </generic-empty-state>
         } @else {
           <ol
-            #questionList
             class="question-list"
             cdkDropList
             cdkDropListLockAxis="y"
             (cdkDropListDropped)="dropQuestion($event)"
           >
-            @for (selection of selected(); track selection.key; let index = $index) {
+            @for (row of questionRows(); track row.key; let index = $index) {
               <li
-                [id]="'question-card-' + index"
-                class="question-card"
-                [class.is-highlighted]="activeQuestionIndex() === index"
+                app-quiz-question-row
                 cdkDrag
-                app-quiz-selection-card
-                [selection]="selection"
-                [index]="index"
-                [statement]="selectionStatement(selection)"
-                [typeText]="
-                  typeLabel(selection.kind === 'draft' ? selection.type : selection.item.type)
-                "
-                [complete]="isItemComplete(selection)"
-                [expanded]="isExpanded(selection.key)"
-                [modality]="selection.kind === 'bank' ? modalityLabel(selection.item) : ''"
-                [mechanic]="arcadeMechanic(selection)"
-                [problems]="draftProblems(selection.key)"
-                [fieldErrors]="draftErrors()[selection.key] ?? {}"
-                [preview]="
-                  selection.kind === 'bank'
-                    ? (previewOf(selection.item.itemVersionId) ?? null)
-                    : null
-                "
-                [previewLoading]="
-                  selection.kind === 'bank' && previewIsLoading(selection.item.itemVersionId)
-                "
-                [previewError]="
-                  selection.kind === 'bank' && previewHasError(selection.item.itemVersionId)
-                "
-                [previewOpen]="
-                  selection.kind === 'bank' && isPreviewOpen(selection.item.itemVersionId)
-                "
-                [previewPoints]="previewPoints(selection)"
-                [gradeScale]="gradeScale()"
-                (toggleEditor)="toggleSelectionEditor($event)"
-                (remove)="removeSelection($event)"
-                (previewChange)="onPreviewChange($event.item, $event.open)"
+                [attr.data-question-position]="row.position"
+                [row]="row"
+                (pointsChange)="setSelectionPoints(row.key, $event)"
+                (lockToggle)="toggleLock(row.key)"
+                (edit)="editQuestion(row.key)"
+                (remove)="removeSelection(row.key)"
               >
-                <span
+                <button
                   #dragHandle
+                  type="button"
                   class="drag-handle"
                   cdkDragHandle
-                  role="button"
-                  tabindex="0"
-                  [attr.aria-label]="('myQuiz.actions.moveQuestion' | t) + ' ' + (index + 1)"
+                  [attr.aria-label]="'myQuiz.composer.moveQuestion' | t: { position: row.position }"
+                  [title]="'myQuiz.composer.moveHint' | t"
                   (keydown.arrowup)="moveWithKeyboard($event, index, -1)"
                   (keydown.arrowdown)="moveWithKeyboard($event, index, 1)"
                 >
-                  <span></span>
-                  <span></span>
-                  <span></span>
-                </span>
+                  <span aria-hidden="true">⠿</span>
+                </button>
               </li>
             }
           </ol>
         }
-      </section>
-
-      <aside class="compose-sidebar" [attr.aria-label]="'myQuiz.navigator.title' | t">
-        <app-quiz-navigator
-          [items]="navigatorItems()"
-          [activeIndex]="activeQuestionIndex()"
-          (selectQuestion)="onJumpToQuestion($event)"
-        />
-      </aside>
-    </div>
+      </div>
+    </section>
   </div>
 
-  <div class="step-panel" data-step="points" tabindex="-1" [hidden]="currentStepId() !== 'points'">
-    <app-quiz-points-step
-      [rows]="pointsRows()"
-      (pointsChange)="setSelectionPoints(selected()[$event.index]?.key ?? '', $event.value)"
-    />
-    <app-quiz-score-summary
-      [gradeScaleOptions]="gradeScaleOptions"
-      [gradeScaleValue]="gradeScaleValue()"
-      [totalLabel]="totalLabel()"
-      [fullScoreLabel]="fullScoreLabel()"
-      [total]="totalCents()"
-      [fullScore]="fullScore()"
-      [tone]="progressTone()"
-      [canDistribute]="selected().length > 0"
-      (scaleChange)="onGradeScaleChange($event)"
-      (distribute)="splitPointsEvenly()"
-    />
-  </div>
-
-  <div class="step-panel" data-step="review" tabindex="-1" [hidden]="currentStepId() !== 'review'">
-    <app-quiz-review-step
-      [modeLabel]="modeLabel()"
-      [navigationLabel]="navigationLabel()"
-      [levelLabel]="levelLabel()"
-      [scaleLabel]="scaleLabel()"
-      [totalLabel]="totalLabel()"
-      [fullScoreLabel]="fullScoreLabel()"
-      [questions]="reviewQuestions()"
-      [blockedReason]="disabledReason()"
-      [submitError]="submitError()"
-      (editStep)="goToStep($event)"
-    />
-  </div>
-
-  <footer class="step-footer">
-    @if (!isFirstStep()) {
-      <generic-button variant="quiet" (click)="previousStep()">
-        {{ 'myQuiz.steps.previous' | t }}
-      </generic-button>
-    }
-    <p class="step-problem" aria-live="polite">
-      @if (!isLastStep()) {
-        {{ stepProblem() }}
+  <footer class="page-footer">
+    <div class="status" [class.is-ready]="canSave()" role="status">
+      <span class="status-text">{{ statusText() }}</span>
+      @if (problem()?.position; as position) {
+        <generic-button variant="link" size="sm" (click)="jumpToQuestion(position)">
+          {{ 'myQuiz.composer.goToQuestion' | t: { position } }}
+        </generic-button>
       }
-    </p>
-    @if (isLastStep()) {
-      <generic-button variant="primary" [disabled]="!canSave() || submitting()" (click)="save()">
-        {{ (submitting() ? 'myQuiz.actions.saving' : 'myQuiz.actions.save') | t }}
-      </generic-button>
-    } @else {
-      <generic-button variant="primary" [disabled]="stepProblem() !== null" (click)="nextStep()">
-        {{ 'myQuiz.steps.next' | t }}
-      </generic-button>
+    </div>
+    @if (submitError(); as message) {
+      <p class="submit-error" role="alert">{{ message }}</p>
     }
+    <div class="footer-actions">
+      <generic-button
+        variant="quiet"
+        [disabled]="selected().length === 0"
+        (click)="openStudentView()"
+      >
+        {{ 'myQuiz.composer.studentView' | t }}
+      </generic-button>
+      <generic-button variant="primary" [disabled]="!canSave() || submitting()" (click)="save()">
+        {{ (submitting() ? 'myQuiz.composer.saving' : 'myQuiz.composer.save') | t }}
+      </generic-button>
+    </div>
   </footer>
 </section>
 
-@if (bankModalOpen()) {
-  <app-quiz-bank-drawer
-    [open]="true"
-    [searchInput]="bankSearchInput()"
-    [search]="bankSearch()"
-    [typeOptions]="typeOptions()"
-    [selectedType]="selectedTypeValue()"
-    [loading]="bank.isLoading() && !lastBankPage()"
-    [failed]="!!bank.error() && !lastBankPage()"
-    [empty]="bankIsEmpty()"
-    [noResults]="pageItems().length === 0"
-    [hasFilters]="!!bankSearch() || !!bankType()"
-    [items]="bankDrawerItems()"
-    [page]="bankPage()"
-    [totalPages]="totalPages()"
-    (openChange)="bankModalOpen.set($event)"
-    (searchInputChange)="onBankSearchInput($event)"
-    (searchSubmit)="applyBankSearch()"
-    (clearSearch)="clearBankSearch()"
-    (typeChange)="onTypeChange($event)"
-    (retry)="bank.reload()"
-    (clearFilters)="clearBankFilters()"
-    (addItem)="addItem($event)"
-    (previewChange)="onPreviewChange($event.item, $event.open)"
-    (pageChange)="goToBankPage($event)"
-    (drawerClose)="closeBank()"
-  ></app-quiz-bank-drawer>
-}
+<generic-drawer
+  side="right"
+  size="lg"
+  [open]="editor() !== null"
+  [title]="editorTitle()"
+  [subtitle]="editorSubtitle()"
+  [closeLabel]="'myQuiz.composer.closeEditor' | t"
+  (closed)="closeEditor()"
+>
+  @if (editor(); as state) {
+    <div class="editor-body">
+      @if (state.key === null) {
+        <generic-option-cards
+          name="new-question-type"
+          [label]="'myQuiz.composer.chooseType' | t"
+          [options]="questionTypeCards()"
+          [value]="state.type ?? undefined"
+          (valueChange)="chooseNewType($event)"
+        />
+        @if (state.type === 'MULTIPLE_CHOICE' && mcRule() !== 'SINGLE') {
+          <generic-callout tone="info" [title]="'myQuiz.composer.mcRuleApplied' | t">
+            <p>{{ mcRuleHint() }}</p>
+          </generic-callout>
+        }
+      }
+      @if (state.type && !editorReady()) {
+        <generic-spinner [label]="'myQuiz.preview.loading' | t" />
+      }
+      @for (session of editorSessions(); track session.session) {
+        <app-theory-item-form
+          [type]="$any(session.type)"
+          [item]="editorItem()"
+          [fieldErrors]="session.fieldErrors"
+          [key]="'editor-' + session.session"
+        />
+      }
+      @if (editorProblems().length) {
+        <generic-callout tone="danger" [title]="'myQuiz.composer.editorProblems' | t">
+          <ul class="editor-problems">
+            @for (problem of editorProblems(); track problem) {
+              <li>{{ problem }}</li>
+            }
+          </ul>
+        </generic-callout>
+      }
+    </div>
+  }
+  @if (editor(); as state) {
+    <div footer class="editor-actions">
+      <generic-button variant="quiet" (click)="closeEditor()">
+        {{ 'myQuiz.composer.cancelEdit' | t }}
+      </generic-button>
+      <generic-button variant="primary" [disabled]="!editorReady()" (click)="confirmEditor()">
+        {{ (state.key === null ? 'myQuiz.composer.addToQuiz' : 'myQuiz.composer.keepChanges') | t }}
+      </generic-button>
+    </div>
+  }
+</generic-drawer>
+
+<generic-drawer
+  side="right"
+  size="lg"
+  [open]="studentViewOpen()"
+  [title]="'myQuiz.composer.studentView' | t"
+  [subtitle]="'myQuiz.composer.studentViewSubtitle' | t"
+  [closeLabel]="'myQuiz.composer.closeStudentView' | t"
+  (closed)="studentViewOpen.set(false)"
+>
+  @if (studentViewOpen()) {
+    <ol class="student-view">
+      @for (question of studentQuestions(); track question.key) {
+        <li class="student-question">
+          <span class="student-number">
+            {{ 'myQuiz.composer.studentQuestion' | t: { position: question.position } }}
+          </span>
+          @if (question.loading) {
+            <generic-spinner [label]="'myQuiz.preview.loading' | t" />
+          } @else {
+            <app-theory-question-view
+              [statement]="question.statement"
+              [type]="question.type"
+              [payload]="question.payload"
+              [points]="question.points"
+              [gradeScale]="gradeScale()"
+            />
+          }
+        </li>
+      }
+    </ol>
+  }
+</generic-drawer>
 
 @if (pendingNavigation()) {
   <generic-modal
