@@ -155,6 +155,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   readonly loading = signal(true);
   readonly pct = signal(0);
   readonly error = signal('');
+  /** True once the current world finished loading; a route/biome change after that rebuilds it. */
+  private readonly worldReady = signal(false);
+  /** Route + biome the drawn world was built from; a change to it triggers a rebuild. */
+  private appliedWorldKey = '';
   readonly near = signal<AttachmentMarker | null>(null);
   readonly nearTower = signal<ModulePlaced | null>(null);
   readonly nearMarket = signal<ModulePlaced | null>(null);
@@ -376,6 +380,15 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   /** `?node=<id>` from the unit's content list (T-05.4): the character goes to that chest. */
   readonly node = input<string>();
+  /**
+   * Route params and the `?biome=` preview, as reactive inputs (component input binding): changing
+   * any of them rebuilds the world instead of keeping the island that was first drawn. Without
+   * this, switching the biome of a unit left the old world (and avatar) in place.
+   */
+  readonly id = input<string>();
+  readonly sectionId = input<string>();
+  /** `?biome=` preview of another world (component input binding), without editing the section. */
+  readonly biome = input<string>();
   /** Whether the panel with the unit's content list is shown. */
   readonly contentsOpen = signal(true);
 
@@ -501,23 +514,23 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.i18n.lang();
     return this.i18n.t(this.view() === 'third' ? 'hexWorld.hintThird' : 'hexWorld.hintOther');
   });
-  readonly biome = signal<Biome>('meadow');
+  readonly currentBiome = signal<Biome>('meadow');
   readonly biomeEmoji = computed(() =>
-    this.biome() === 'desert'
+    this.currentBiome() === 'desert'
       ? '🏜️'
-      : this.biome() === 'snow'
+      : this.currentBiome() === 'snow'
         ? '❄️'
-        : this.biome() === 'lava'
+        : this.currentBiome() === 'lava'
           ? '🌋'
-          : this.biome() === 'space'
+          : this.currentBiome() === 'space'
             ? '🚀'
-            : this.biome() === 'japan'
+            : this.currentBiome() === 'japan'
               ? '⛩️'
-              : this.biome() === 'zombie'
+              : this.currentBiome() === 'zombie'
                 ? '🧟'
-                : this.biome() === 'cyberpunk'
+                : this.currentBiome() === 'cyberpunk'
                   ? '🌃'
-                  : this.biome() === 'cemetery'
+                  : this.currentBiome() === 'cemetery'
                     ? '🪦'
                     : '🌿',
   );
@@ -586,6 +599,14 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       this.checkNewClearSegment();
     });
 
+    // A route param or `?biome=` preview change (component input binding) rebuilds the world, so
+    // the island follows the new section/biome and the avatar keeps updating after the rebuild.
+    effect(() => {
+      const key = this.worldKey();
+      if (!this.worldReady() || key === this.appliedWorldKey) return;
+      untracked(() => this.rebuildWorld());
+    });
+
     // Listen to real-time events (removal or edition of the section)
     this.syncSub = this.syncChannel.events$.subscribe(msg => {
       if (msg.type === 'unit_deleted') {
@@ -604,9 +625,31 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     void this.initWorld();
   }
 
+  /** Tears the current world down and builds it again from the route inputs (param/biome change). */
+  private rebuildWorld(): void {
+    this.world3d.destroy();
+    this.worldReady.set(false);
+    this.loading.set(true);
+    this.error.set('');
+    void this.initWorld();
+  }
+
+  /** Route id/section/biome the world is drawn from, with the snapshot as fallback. */
+  private worldKey(): string {
+    const id = this.id() ?? this.route.snapshot.paramMap.get('id') ?? '';
+    const sectionId = this.sectionId() ?? this.route.snapshot.paramMap.get('sectionId') ?? '';
+    const biome = this.biome() ?? this.route.snapshot.queryParamMap.get('biome') ?? '';
+    return `${id}|${sectionId}|${biome}`;
+  }
+
   private async initWorld(): Promise<void> {
-    let id = this.route.snapshot.paramMap.get('id') ?? '';
-    let sectionId = this.route.snapshot.paramMap.get('sectionId') ?? '';
+    this.worldReady.set(false);
+    const inputId = this.id() ?? this.route.snapshot.paramMap.get('id') ?? '';
+    const inputSectionId = this.sectionId() ?? this.route.snapshot.paramMap.get('sectionId') ?? '';
+    const inputBiome = this.biome() ?? this.route.snapshot.queryParamMap.get('biome') ?? '';
+    this.appliedWorldKey = this.worldKey();
+    let id = inputId;
+    let sectionId = inputSectionId;
     if (!sectionId && id) {
       sectionId = id;
       id = '';
@@ -619,14 +662,14 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     id = found.courseCohortId;
     // The section's biome comes from the backend (chosen in the editor). `?biome=space` only
     // previews another world without editing the section (demos, trying a new biome).
-    const forcedBiome = this.route.snapshot.queryParamMap.get('biome');
+    const forcedBiome = inputBiome || null;
     const u = isWorldBiome(forcedBiome) ? { ...found.section, biome: forcedBiome } : found.section;
     this.aid.set(id);
     this.store.open(id);
     this.activeUnitId.set(u.id);
     this.title.set(u.title);
     this.layout = genSectionWorld(u, id);
-    this.biome.set(this.layout.biome ?? 'meadow');
+    this.currentBiome.set(this.layout.biome ?? 'meadow');
     this.layoutIds.set({
       chests: new Set(this.layout.attachments.map(a => a.attachmentId)),
       towers: new Set(this.layout.modules.map(m => m.moduleId)),
@@ -677,6 +720,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       .then(() => {
         this.world3d.setEffectsEnabled(this.theme.effects());
         this.loading.set(false);
+        this.worldReady.set(true);
       })
       .catch(e => {
         this.error.set(e instanceof Error ? e.message : this.i18n.t('hexWorld.loadFailed'));
