@@ -1,0 +1,71 @@
+@let current = row();
+<ng-content select=".drag-handle" />
+<span class="question-number" aria-hidden="true">{{ current.position }}</span>
+<div class="question-content">
+  <p class="statement">
+    {{ current.statement || ('myQuiz.inline.untitled' | t) }}
+  </p>
+  <div class="question-meta">
+    <generic-badge tone="primary" appearance="outline" size="sm">
+      {{ current.typeLabel }}
+    </generic-badge>
+    @if (current.pendingBankWrite) {
+      <generic-badge tone="secondary" appearance="soft" size="sm">
+        {{ 'myQuiz.composer.pendingBankWrite' | t }}
+      </generic-badge>
+    }
+    @if (current.mechanic; as mechanic) {
+      <generic-badge
+        tone="secondary"
+        appearance="solid"
+        size="sm"
+        [attr.title]="'arcadeAssets.mechanic.' + mechanic + '.hint' | t"
+      >
+        {{ 'arcadeAssets.mechanic.' + mechanic + '.label' | t }}
+      </generic-badge>
+    }
+  </div>
+</div>
+<div class="points" [class.is-locked]="current.locked">
+  <generic-input
+    class="points-input"
+    type="text"
+    inputmode="decimal"
+    [label]="'myQuiz.points.fieldLabel' | t: { position: current.position }"
+    [value]="current.pointsInput"
+    [error]="current.pointsError"
+    (valueChange)="pointsChange.emit($event)"
+  />
+  <generic-button
+    variant="quiet"
+    size="sm"
+    [attr.aria-pressed]="current.locked"
+    [attr.aria-label]="
+      (current.locked ? 'myQuiz.composer.unlockPoints' : 'myQuiz.composer.lockPoints')
+        | t: { position: current.position }
+    "
+    [title]="(current.locked ? 'myQuiz.composer.fixed' : 'myQuiz.composer.automatic') | t"
+    (click)="lockToggle.emit()"
+  >
+    {{ (current.locked ? 'myQuiz.composer.fixed' : 'myQuiz.composer.automatic') | t }}
+  </generic-button>
+</div>
+<div class="row-actions">
+  <generic-button
+    variant="quiet"
+    size="sm"
+    [attr.aria-label]="'myQuiz.composer.editQuestion' | t: { position: current.position }"
+    (click)="edit.emit()"
+  >
+    {{ 'myQuiz.actions.edit' | t }}
+  </generic-button>
+  <generic-button
+    variant="quiet"
+    size="sm"
+    [destructive]="true"
+    [attr.aria-label]="'myQuiz.composer.removeQuestion' | t: { position: current.position }"
+    (click)="remove.emit()"
+  >
+    {{ 'myQuiz.actions.remove' | t }}
+  </generic-button>
+</div>

@@ -1615,6 +1615,92 @@
     "missingOne": "Falta 1 XP para el nivel {{ next }}"
   },
   "myQuiz": {
+    "composer": {
+      "settingsLabel": "Configuración del cuestionario",
+      "presentation": "Presentación",
+      "mcRuleLabel": "Opción múltiple",
+      "mcRule": {
+        "SINGLE": {
+          "label": "Una sola correcta",
+          "hint": "Cada pregunta nueva de opción múltiple tiene una única respuesta correcta: si la elige, suma el puntaje completo."
+        },
+        "PARTIAL_WRONG_CANCELS": {
+          "label": "Varias correctas: una incorrecta anula",
+          "hint": "Cada correcta marcada suma su parte, pero si marca alguna incorrecta la pregunta vale 0. Ej.: hay 3 correctas, marca 2 bien y 1 mal: 0 puntos. Nunca resta puntos de otras preguntas."
+        },
+        "ALL_OR_NOTHING": {
+          "label": "Varias correctas: todo o nada",
+          "hint": "Suma el puntaje solo si marca exactamente todas las correctas; si le falta una o marca una incorrecta, la pregunta vale 0. Nunca resta puntos de otras preguntas."
+        }
+      },
+      "mcRuleApplied": "Regla de opción múltiple del cuestionario",
+      "scaleLabel": "Escala de la nota",
+      "scaleOption": "0 a {{scale}}",
+      "scoreLabel": "Puntaje asignado sobre {{total}}",
+      "scoreValue": "{{sum}} / {{total}}",
+      "quizHint": "Arrastrá para ordenar. Los puntajes se reparten solos; si escribís uno, queda fijo.",
+      "splitEvenly": "Repartir parejo",
+      "newQuestion": "Nueva pregunta",
+      "emptyDescription": "Agregá preguntas de tu banco o creá una nueva.",
+      "moveQuestion": "Mover la pregunta {{position}}",
+      "moveHint": "Arrastrá, o usá las flechas arriba y abajo",
+      "goToQuestion": "Ir a la pregunta {{position}}",
+      "ready": "Listo para guardar: {{count}} preguntas suman {{total}}.",
+      "studentView": "Vista alumno",
+      "studentViewSubtitle": "Así ve el alumno el cuestionario, sin las respuestas correctas.",
+      "closeStudentView": "Cerrar la vista alumno",
+      "studentQuestion": "Pregunta {{position}}",
+      "save": "Guardar cuestionario",
+      "saving": "Guardando…",
+      "newTitle": "Nueva pregunta",
+      "editTitle": "Editar pregunta",
+      "newSubtitle": "Se agrega al cuestionario y llega a tu banco cuando guardes el cuestionario.",
+      "editBankSubtitle": "Los cambios se guardan en tu banco como una versión nueva cuando guardes el cuestionario.",
+      "closeEditor": "Cerrar el editor",
+      "chooseType": "Tipo de pregunta",
+      "typeHints": {
+        "MULTIPLE_CHOICE": "Elige entre varias opciones.",
+        "TRUE_FALSE": "Decide si una afirmación es verdadera.",
+        "MATCHING": "Une cada elemento con su par.",
+        "ORDERING": "Pone los elementos en orden.",
+        "SHORT_ANSWER": "Escribe una palabra o frase corta.",
+        "NUMERIC": "Responde con un número.",
+        "MISSING_WORD": "Completa los huecos de un texto.",
+        "OPEN_ANSWER": "Desarrolla; la corregís a mano.",
+        "CLOZE": "Varias respuestas dentro de un texto.",
+        "CALCULATED": "Fórmula con valores al azar.",
+        "CALCULATED_SIMPLE": "Fórmula lineal con valores al azar.",
+        "CALCULATED_MULTIPLE_CHOICE": "Opciones calculadas con una fórmula."
+      },
+      "editorProblems": "Antes de seguir, falta:",
+      "cancelEdit": "Cancelar",
+      "addToQuiz": "Agregar al cuestionario",
+      "keepChanges": "Guardar cambios",
+      "pendingBankWrite": "Se guarda en el banco",
+      "lockPoints": "Fijar el puntaje de la pregunta {{position}}",
+      "unlockPoints": "Devolver la pregunta {{position}} al reparto automático",
+      "fixed": "Fijo",
+      "automatic": "Auto",
+      "editQuestion": "Editar la pregunta {{position}}",
+      "removeQuestion": "Quitar la pregunta {{position}}",
+      "bankTitle": "Tu banco",
+      "bankEmptyDescription": "Todavía no tenés preguntas guardadas. Creá la primera desde acá.",
+      "clearFilters": "Limpiar filtros",
+      "selectQuestion": "Marcar para agregar",
+      "addOne": "Agregar al cuestionario",
+      "addCheckedNone": "Marcá preguntas para agregar varias",
+      "addChecked": "Agregar {{count}} marcadas",
+      "questionsNoun": "preguntas",
+      "pagination": {
+        "showing": "Mostrando",
+        "of": "de",
+        "pageSize": "Por página",
+        "nav": "Paginación del banco",
+        "previous": "Página anterior",
+        "next": "Página siguiente",
+        "page": "Página"
+      }
+    },
     "back": "Catálogo de desafíos",
     "title": "Mi cuestionario",
     "information": {
