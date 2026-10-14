@@ -38,46 +38,8 @@ import { InventoryHudComponent } from '../../ui/inventory-hud/inventory-hud.comp
     InventoryHudComponent,
     TPipe,
   ],
-  template: `
-    <div class="bar">
-      <h2 class="bar-title title-font">{{ 'inventoryRm.page' | t }}</h2>
-      <generic-button variant="ghost" size="sm" routerLink="/courses">
-        {{ 'inventoryRm.back' | t }}
-      </generic-button>
-    </div>
-
-    @if (loading()) {
-      <generic-spinner [label]="'inventoryRm.loading' | t" />
-    } @else if (errorCopy(); as copy) {
-      <generic-callout [tone]="copy.retryable ? 'danger' : 'gold'" [title]="copy.title | t">
-        <p>{{ copy.body | t }}</p>
-        @if (copy.retryable) {
-          <generic-button variant="ghost" size="sm" (click)="load()">
-            {{ 'inventoryRm.pageRetry' | t }}
-          </generic-button>
-        }
-      </generic-callout>
-    } @else if (view(); as v) {
-      <app-inventory-hud [view]="v" (refresh)="load()" />
-    }
-  `,
-  styles: `
-    :host {
-      display: block;
-      padding: 1.5rem;
-    }
-    .bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      margin-bottom: 1.5rem;
-    }
-    .bar-title {
-      font-size: 0.875rem;
-      letter-spacing: 0.05em;
-    }
-  `,
+  templateUrl: './my-inventory-page.component.html',
+  styleUrl: './my-inventory-page.component.css',
 })
 export class MyInventoryPageComponent {
   private readonly data = inject(InventoryDataPort);
