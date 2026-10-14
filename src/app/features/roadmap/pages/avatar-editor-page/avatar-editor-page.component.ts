@@ -12,49 +12,14 @@ import { GenericButton } from '@2026-p4-fe/ui';
  * values of the 3D world and the live preview uses the real WebGL character. Every change
  * saves instantly to the same `modular_character_config` key that the world reads.
  *
- * "Al mapa" and ESC navigate back to the student map.
+ * "Mis cursos" and ESC navigate back to My courses (`/courses`).
  */
 @Component({
   selector: 'app-avatar-editor-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [AvatarPanelComponent, RouterLink, GenericButton, TPipe],
-  styles: `
-    :host {
-      display: block;
-      padding: 1.5rem;
-    }
-    .avatar-bar {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      margin-bottom: 1.25rem;
-    }
-    .avatar-title {
-      margin: 0;
-    }
-    .back-icon {
-      width: 1rem;
-      height: 1rem;
-      fill: none;
-      stroke: currentcolor;
-      stroke-width: 2;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-    }
-  `,
-  template: `
-    <div class="avatar-bar">
-      <generic-button variant="ghost" size="sm" routerLink="/courses">
-        <svg class="back-icon" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="m15 6-6 6 6 6" />
-        </svg>
-        {{ 'avatarEditor.toCourses' | t }}
-      </generic-button>
-      <h2 class="avatar-title">{{ 'avatarEditor.title' | t }}</h2>
-    </div>
-
-    <app-avatar-panel (closed)="back()" />
-  `,
+  styleUrl: './avatar-editor-page.component.css',
+  templateUrl: './avatar-editor-page.component.html',
 })
 export class AvatarEditorPageComponent {
   private readonly router = inject(Router);

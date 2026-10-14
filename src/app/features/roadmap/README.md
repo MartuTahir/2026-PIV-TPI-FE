@@ -41,10 +41,9 @@ El alumno entra por el hub de islas (`/roadmap/play/:id`) y de ahí al mapa hexa
 ## Sesión y roles
 
 `data-access/session/roadmap-role.service.ts` deriva el rol de la sesión real (`AuthService.roles()` del core):
-`student` ve la vista de alumno; `teacher` y `admin` ven la de profesor. Un profesor o admin puede previsualizar la
-vista de alumno con los botones de `ui/role-switch`; esa elección vive solo en memoria (no se persiste) y no es una
-decisión de autorización: eso lo decide el back. Los tests proveen la sesión con `provideSessionRole()`
-(`roadmap-role.testing.ts`).
+`student` ve la vista de alumno; `teacher` y `admin` ven la de profesor. Ya no hay un selector de vista en pantalla
+(el botón Alumno/Profesor era del primer MVP): el rol es siempre el de la sesión, y el back decide la autorización.
+Los tests proveen la sesión con `provideSessionRole()` (`roadmap-role.testing.ts`).
 
 ## Ranking
 
