@@ -14,13 +14,13 @@ función, tanto para toda la plataforma como para un curso.
 
 ## 1. Qué cambia y por qué
 
-| Hoy | Después |
-|---|---|
-| `09-llm-providers` y `10-llm-models` llaman a `/api/backoffice/llm/**`. El Gateway manda eso a `backoffice-service`, que **no está desplegado** (responde 503). | Llaman a `llm-service` por el Gateway: `/api/llm/admin/**` y `/api/llm/model-assignments/**`. |
-| La credencial se puede crear y borrar, pero no editar ni rotar. | Editar (nombre y URL) y **rotar la clave** sin perder los modelos, las asignaciones ni la calibración. |
-| Una tabla de credenciales. | Una **tarjeta por proveedor**, con los modelos que usan esa clave adentro (3 como máximo). |
-| Modelos agrupados por modelo. | **Modelos por función:** Tutor (principal y 2 respaldos), Moderador, Evaluador y Embeddings. |
-| Todo es global. | Lo global lo maneja ADMIN en el Backoffice. Cada curso puede **cargar sus propias keys** y **reemplazar el modelo de cada función**. Lo hace el docente del curso, en la configuración del curso. |
+| Hoy                                                                                                                                                             | Después                                                                                                                                                                                           |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `09-llm-providers` y `10-llm-models` llaman a `/api/backoffice/llm/**`. El Gateway manda eso a `backoffice-service`, que **no está desplegado** (responde 503). | Llaman a `llm-service` por el Gateway: `/api/llm/admin/**` y `/api/llm/model-assignments/**`.                                                                                                     |
+| La credencial se puede crear y borrar, pero no editar ni rotar.                                                                                                 | Editar (nombre y URL) y **rotar la clave** sin perder los modelos, las asignaciones ni la calibración.                                                                                            |
+| Una tabla de credenciales.                                                                                                                                      | Una **tarjeta por proveedor**, con los modelos que usan esa clave adentro (3 como máximo).                                                                                                        |
+| Modelos agrupados por modelo.                                                                                                                                   | **Modelos por función:** Tutor (principal y 2 respaldos), Moderador, Evaluador y Embeddings.                                                                                                      |
+| Todo es global.                                                                                                                                                 | Lo global lo maneja ADMIN en el Backoffice. Cada curso puede **cargar sus propias keys** y **reemplazar el modelo de cada función**. Lo hace el docente del curso, en la configuración del curso. |
 
 La key se manda una sola vez y nunca vuelve al front: las respuestas traen solo la máscara
 (`gsk_…a91f`). El back la guarda en el Vault de la plataforma.
@@ -43,50 +43,50 @@ cualquier diferencia, manda el contrato.
 
 ### 2.1 Global (Backoffice, ADMIN) — ✅ implementado en el back
 
-| Acción en pantalla | Llamada | Respuesta |
-|---|---|---|
-| Cargar Proveedores LLM | `GET /llm/admin/provider-credentials` | `{items: ProviderCredentialCard[]}` con `mask`, `created_at`, `rotated_at`, `models[{id, model_id, kind}]` y `usage[{function, role, deployment_id, model_id}]` |
-| Línea "Vault conectado" | `GET /llm/admin/secret-store/status` | `{store: "VAULT", reachable: true}` |
-| Paso 1 del alta: protocolos y campos | `GET /llm/admin/providers` | `credential_fields[{key, label, secret, required, hint}]` de cada protocolo |
-| Probar conexión (antes de guardar) | `POST /llm/admin/provider-credentials/connection-test` `{provider_key, configuration, secrets}` | `{latency_ms, models[{model_id, display_name, kind}]}`. No guarda nada. |
-| Agregar proveedor | `POST /llm/admin/provider-credentials` `{provider_key, display_name, configuration, secrets}` | `ProviderCredentialCard` |
-| Menú → Probar conexión | `POST /llm/admin/provider-credentials/{id}/connection-test` | Igual que la prueba antes de guardar |
-| Menú → Editar | `PATCH /llm/admin/provider-credentials/{id}` `{display_name?, configuration?}` | `ProviderCredentialCard` |
-| Menú → Probar y rotar | `PUT /llm/admin/provider-credentials/{id}/secret` `{secrets}` | `ProviderCredentialCard` con `mask` y `rotated_at` nuevos. Si el proveedor la rechaza (422), sigue la clave actual. |
-| Menú → Quitar | `DELETE /llm/admin/provider-credentials/{id}` | 200, o 409 `credential_in_use` con `usages` |
-| Elegir un modelo no registrado | `POST /llm/admin/provider-credentials/{id}/models` `{model_id, kind?}` | `{id, model_id, kind}` (hasta 3 por proveedor; si ya existía, el mismo `id`) |
-| Quitar un modelo que no se usa | `DELETE /llm/admin/model-deployments/{id}` | 204, o 409 si una función lo usa |
-| Guardar Moderador, Evaluador o Embeddings | `PUT /llm/model-assignments/{function}` `{model_deployment_id}` + `Idempotency-Key` | `{model_deployment_id}` |
-| Guardar Tutor | `PUT /llm/model-assignments/tutor/candidates` `{principal_model_deployment_id, backups[{model_deployment_id, priority}]}` + `Idempotency-Key` | La cadena guardada |
-| Evaluador: candidato y calibración | `/llm/admin/evaluator-models/**`, que ya existen | — |
+| Acción en pantalla                        | Llamada                                                                                                                                       | Respuesta                                                                                                                                                       |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cargar Proveedores LLM                    | `GET /llm/admin/provider-credentials`                                                                                                         | `{items: ProviderCredentialCard[]}` con `mask`, `created_at`, `rotated_at`, `models[{id, model_id, kind}]` y `usage[{function, role, deployment_id, model_id}]` |
+| Línea "Vault conectado"                   | `GET /llm/admin/secret-store/status`                                                                                                          | `{store: "VAULT", reachable: true}`                                                                                                                             |
+| Paso 1 del alta: protocolos y campos      | `GET /llm/admin/providers`                                                                                                                    | `credential_fields[{key, label, secret, required, hint}]` de cada protocolo                                                                                     |
+| Probar conexión (antes de guardar)        | `POST /llm/admin/provider-credentials/connection-test` `{provider_key, configuration, secrets}`                                               | `{latency_ms, models[{model_id, display_name, kind}]}`. No guarda nada.                                                                                         |
+| Agregar proveedor                         | `POST /llm/admin/provider-credentials` `{provider_key, display_name, configuration, secrets}`                                                 | `ProviderCredentialCard`                                                                                                                                        |
+| Menú → Probar conexión                    | `POST /llm/admin/provider-credentials/{id}/connection-test`                                                                                   | Igual que la prueba antes de guardar                                                                                                                            |
+| Menú → Editar                             | `PATCH /llm/admin/provider-credentials/{id}` `{display_name?, configuration?}`                                                                | `ProviderCredentialCard`                                                                                                                                        |
+| Menú → Probar y rotar                     | `PUT /llm/admin/provider-credentials/{id}/secret` `{secrets}`                                                                                 | `ProviderCredentialCard` con `mask` y `rotated_at` nuevos. Si el proveedor la rechaza (422), sigue la clave actual.                                             |
+| Menú → Quitar                             | `DELETE /llm/admin/provider-credentials/{id}`                                                                                                 | 200, o 409 `credential_in_use` con `usages`                                                                                                                     |
+| Elegir un modelo no registrado            | `POST /llm/admin/provider-credentials/{id}/models` `{model_id, kind?}`                                                                        | `{id, model_id, kind}` (hasta 3 por proveedor; si ya existía, el mismo `id`)                                                                                    |
+| Quitar un modelo que no se usa            | `DELETE /llm/admin/model-deployments/{id}`                                                                                                    | 204, o 409 si una función lo usa                                                                                                                                |
+| Guardar Moderador, Evaluador o Embeddings | `PUT /llm/model-assignments/{function}` `{model_deployment_id}` + `Idempotency-Key`                                                           | `{model_deployment_id}`                                                                                                                                         |
+| Guardar Tutor                             | `PUT /llm/model-assignments/tutor/candidates` `{principal_model_deployment_id, backups[{model_deployment_id, priority}]}` + `Idempotency-Key` | La cadena guardada                                                                                                                                              |
+| Evaluador: candidato y calibración        | `/llm/admin/evaluator-models/**`, que ya existen                                                                                              | —                                                                                                                                                               |
 
 **Cuerpo del alta según el protocolo.** El formulario se arma con `credential_fields`; no asume
 OpenAI:
 
-| Protocolo | `configuration` | `secrets` |
-|---|---|---|
-| `openai-compatible` (presets Groq, OpenAI, OpenRouter, DeepSeek, Mistral y Otro) | `{"baseUrl": "https://…"}` | `{"apiKey": "…"}` |
-| `anthropic` | `{}` | `{"apiKey": "sk-ant-…"}` |
-| `gemini` | `{}` | `{"apiKey": "AIza…"}` |
-| `onnx-local` | — | — (viene instalado; "No necesita clave") |
+| Protocolo                                                                        | `configuration`            | `secrets`                                |
+| -------------------------------------------------------------------------------- | -------------------------- | ---------------------------------------- |
+| `openai-compatible` (presets Groq, OpenAI, OpenRouter, DeepSeek, Mistral y Otro) | `{"baseUrl": "https://…"}` | `{"apiKey": "…"}`                        |
+| `anthropic`                                                                      | `{}`                       | `{"apiKey": "sk-ant-…"}`                 |
+| `gemini`                                                                         | `{}`                       | `{"apiKey": "AIza…"}`                    |
+| `onnx-local`                                                                     | —                          | — (viene instalado; "No necesita clave") |
 
 ### 2.2 Curso (configuración del curso, docente del curso o ADMIN) — ✅ implementado en el back
 
 `{courseId}` es el `cohortId` de la ruta `/courses/:cohortId`. Mismas formas que las globales.
 
-| Acción en pantalla | Llamada | Respuesta |
-|---|---|---|
-| Claves del curso | `GET /llm/courses/{courseId}/provider-credentials` | `{items: ProviderCredentialCard[]}` (solo las del curso) |
-| Probar antes de guardar | `POST /llm/courses/{courseId}/provider-credentials/connection-test` | `{latency_ms, models}` |
-| Agregar clave del curso | `POST /llm/courses/{courseId}/provider-credentials` | `ProviderCredentialCard` |
-| Editar / Probar y rotar / Quitar | `PATCH …/{id}`, `PUT …/{id}/secret`, `DELETE …/{id}` | Igual que lo global. Quitar da 409 si una función del curso la usa. |
-| Probar una guardada / registrar modelo | `POST …/{id}/connection-test`, `POST …/{id}/models` | Igual que lo global |
-| Quitar un modelo de una clave del curso | `DELETE /llm/courses/{courseId}/model-deployments/{id}` | 204, o 409 |
-| Modelos que puede elegir el docente | `GET /llm/courses/{courseId}/model-deployments` | **Todos** los globales habilitados más los de las claves del curso. No se filtra en el front. |
-| Qué usa hoy cada función | `GET /llm/courses/{courseId}/model-assignments` | `{items: [{function, source: COURSE\|GLOBAL, principal_model_deployment_id, backups[{model_deployment_id, priority}], activation_state}]}` |
-| Personalizar una función | `PUT /llm/courses/{courseId}/model-assignments/{tutor\|moderator\|evaluator\|embedding}` `{principal_model_deployment_id, backups?}` | La función como queda. Los respaldos solo van en `tutor`. Las reglas que no se cumplen dan 400 con el motivo en `detail`. |
-| Volver a la configuración global | `DELETE /llm/courses/{courseId}/model-assignments/{function}` | La función con `source: GLOBAL` |
-| "N cursos lo personalizan" (Backoffice) | `GET /llm/admin/course-model-overrides` | `{items: [{function, course_cohort_id, activation_state}]}` |
+| Acción en pantalla                      | Llamada                                                                                                                              | Respuesta                                                                                                                                  |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Claves del curso                        | `GET /llm/courses/{courseId}/provider-credentials`                                                                                   | `{items: ProviderCredentialCard[]}` (solo las del curso)                                                                                   |
+| Probar antes de guardar                 | `POST /llm/courses/{courseId}/provider-credentials/connection-test`                                                                  | `{latency_ms, models}`                                                                                                                     |
+| Agregar clave del curso                 | `POST /llm/courses/{courseId}/provider-credentials`                                                                                  | `ProviderCredentialCard`                                                                                                                   |
+| Editar / Probar y rotar / Quitar        | `PATCH …/{id}`, `PUT …/{id}/secret`, `DELETE …/{id}`                                                                                 | Igual que lo global. Quitar da 409 si una función del curso la usa.                                                                        |
+| Probar una guardada / registrar modelo  | `POST …/{id}/connection-test`, `POST …/{id}/models`                                                                                  | Igual que lo global                                                                                                                        |
+| Quitar un modelo de una clave del curso | `DELETE /llm/courses/{courseId}/model-deployments/{id}`                                                                              | 204, o 409                                                                                                                                 |
+| Modelos que puede elegir el docente     | `GET /llm/courses/{courseId}/model-deployments`                                                                                      | **Todos** los globales habilitados más los de las claves del curso. No se filtra en el front.                                              |
+| Qué usa hoy cada función                | `GET /llm/courses/{courseId}/model-assignments`                                                                                      | `{items: [{function, source: COURSE\|GLOBAL, principal_model_deployment_id, backups[{model_deployment_id, priority}], activation_state}]}` |
+| Personalizar una función                | `PUT /llm/courses/{courseId}/model-assignments/{tutor\|moderator\|evaluator\|embedding}` `{principal_model_deployment_id, backups?}` | La función como queda. Los respaldos solo van en `tutor`. Las reglas que no se cumplen dan 400 con el motivo en `detail`.                  |
+| Volver a la configuración global        | `DELETE /llm/courses/{courseId}/model-assignments/{function}`                                                                        | La función con `source: GLOBAL`                                                                                                            |
+| "N cursos lo personalizan" (Backoffice) | `GET /llm/admin/course-model-overrides`                                                                                              | `{items: [{function, course_cohort_id, activation_state}]}`                                                                                |
 
 **Evaluador del curso:** al personalizarlo queda `activation_state: PENDING_CALIBRATION`. Mientras
 tanto rige el anterior, y hay que mostrar "Pendiente de calibración del curso". El paso a `ACTIVE`
@@ -151,18 +151,18 @@ Es una sección nueva dentro de `cohort-settings-page`. Si crece mucho, pasa a u
 
 ## 4. Errores que la UI tiene que contemplar
 
-| HTTP | Quién | Cuándo | Qué muestra el front |
-|---|---|---|---|
-| 401 | Gateway | JWT ausente o vencido | El interceptor de sesión |
-| 403 | llm-service | No es ADMIN, o no es docente del curso | La página de acceso denegado que ya existe |
-| 404 | llm-service | El proveedor o el modelo ya no existe | Refrescar la lista y avisar con un toast |
-| 409 `credential_duplicated` | llm-service | Nombre o URL repetidos en el mismo alcance | Error en el campo de `field` (`display_name` o `baseUrl`) |
-| 409 `credential_in_use` | llm-service | Quitar un proveedor o un modelo en uso | Modal con `usages` y "Ir a Modelos LLM" |
-| 409 `model_limit` | llm-service | El proveedor ya tiene 3 modelos | Opción deshabilitada: "(límite de 3 del proveedor)" |
-| 422 | llm-service | El proveedor rechazó la key o la configuración (`provider_code`) | Error en el campo de la clave. No se guardó nada. |
-| 429 | Gateway | Límite de tasa | Reintentar después de `Retry-After` |
-| 503 `secret_store_unavailable` | llm-service | El Vault no responde | Aviso general y alta y rotación bloqueadas |
-| 503 / 504 | Gateway | llm-service caído o lento | Aviso genérico |
+| HTTP                           | Quién       | Cuándo                                                           | Qué muestra el front                                      |
+| ------------------------------ | ----------- | ---------------------------------------------------------------- | --------------------------------------------------------- |
+| 401                            | Gateway     | JWT ausente o vencido                                            | El interceptor de sesión                                  |
+| 403                            | llm-service | No es ADMIN, o no es docente del curso                           | La página de acceso denegado que ya existe                |
+| 404                            | llm-service | El proveedor o el modelo ya no existe                            | Refrescar la lista y avisar con un toast                  |
+| 409 `credential_duplicated`    | llm-service | Nombre o URL repetidos en el mismo alcance                       | Error en el campo de `field` (`display_name` o `baseUrl`) |
+| 409 `credential_in_use`        | llm-service | Quitar un proveedor o un modelo en uso                           | Modal con `usages` y "Ir a Modelos LLM"                   |
+| 409 `model_limit`              | llm-service | El proveedor ya tiene 3 modelos                                  | Opción deshabilitada: "(límite de 3 del proveedor)"       |
+| 422                            | llm-service | El proveedor rechazó la key o la configuración (`provider_code`) | Error en el campo de la clave. No se guardó nada.         |
+| 429                            | Gateway     | Límite de tasa                                                   | Reintentar después de `Retry-After`                       |
+| 503 `secret_store_unavailable` | llm-service | El Vault no responde                                             | Aviso general y alta y rotación bloqueadas                |
+| 503 / 504                      | Gateway     | llm-service caído o lento                                        | Aviso genérico                                            |
 
 Todos son RFC 7807. El `detail` está pensado para el usuario. `type` y `request_id` no se muestran,
 se loguean.
@@ -173,21 +173,22 @@ Cada paso es un PR desde `develop` (rama `feature/…` en inglés). Antes de toc
 leer [`docs/design/SKILL.md`](../design/SKILL.md): componentes `Generic*` de `@2026-p4-fe/ui`,
 WCAG 2.2 AA y teclado. Verificar con `npm run verify`.
 
-| # | Qué | Archivos principales | Depende de (back) |
-|---|---|---|---|
-| 1 | **Rutas nuevas.** Cambiar los endpoints a `/llm/admin/**` y `/llm/model-assignments/**`. Tipar `ProviderCredentialCard`, `ProviderConnectionTest`, `ProviderCredentialModel`, `ProviderCredentialUsage` y `ProviderProblem` según el OpenAPI de `tpi-llm`. | `09-llm-providers/data-access/llm-providers.service.ts`, `llm-provider.models.ts`, `10-llm-models/data-access/llm-models.service.ts`, `llm-model.models.ts` | F1 ✅ |
-| 2 | **Mock.** Rutas `/api/llm/admin/provider-credentials/**`, `/model-assignments/**` y `/courses/:id/**` con un único juego de datos coherente, igual que el consumo de IA. | `mock-server/` (nuevo `llm-keys-api.mjs`), `PROXY.md` | — |
-| 3 | **Tarjetas por proveedor**, alta en dos pasos con presets, y modelos dentro de la tarjeta. | `09-llm-providers/pages/…`, `ui/` nuevos: `llm-provider-card`, `llm-add-provider-drawer`, `data-access/llm-provider-presets.ts` | F1 ✅ |
-| 4 | **Editar, rotar y quitar**, línea de estado del vault y manejo de 409 y 503. | Ídem 3 y `llm-rotate-key-drawer` | F4 ✅ |
-| 5 | **Modelos por función (global)**, reemplazando la vista por modelo. | `10-llm-models/pages/llm-models-page`, `ui/llm-function-card` | F1 ✅ (F4 ✅ para la regla por credencial) |
-| 6 | **IA del curso: claves.** | `features/courses/pages/cohort-settings-page` (o la subruta `settings/ai`), reutilizando los componentes de 3 con un input `scope` | F5 ✅ |
-| 7 | **IA del curso: modelos por función**, con personalizar y volver a la global. | Ídem 6, reutilizando `llm-function-card` | F6 ✅ |
-| 8 | **Indicador "N cursos lo personalizan"** en Modelos LLM. | `10-llm-models` | F6 ✅ |
+| #   | Qué                                                                                                                                                                                                                                                        | Archivos principales                                                                                                                                        | Depende de (back)                          |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| 1   | **Rutas nuevas.** Cambiar los endpoints a `/llm/admin/**` y `/llm/model-assignments/**`. Tipar `ProviderCredentialCard`, `ProviderConnectionTest`, `ProviderCredentialModel`, `ProviderCredentialUsage` y `ProviderProblem` según el OpenAPI de `tpi-llm`. | `09-llm-providers/data-access/llm-providers.service.ts`, `llm-provider.models.ts`, `10-llm-models/data-access/llm-models.service.ts`, `llm-model.models.ts` | F1 ✅                                      |
+| 2   | **Mock.** Rutas `/api/llm/admin/provider-credentials/**`, `/model-assignments/**` y `/courses/:id/**` con un único juego de datos coherente, igual que el consumo de IA.                                                                                   | `mock-server/` (nuevo `llm-keys-api.mjs`), `PROXY.md`                                                                                                       | —                                          |
+| 3   | **Tarjetas por proveedor**, alta en dos pasos con presets, y modelos dentro de la tarjeta.                                                                                                                                                                 | `09-llm-providers/pages/…`, `ui/` nuevos: `llm-provider-card`, `llm-add-provider-drawer`, `data-access/llm-provider-presets.ts`                             | F1 ✅                                      |
+| 4   | **Editar, rotar y quitar**, línea de estado del vault y manejo de 409 y 503.                                                                                                                                                                               | Ídem 3 y `llm-rotate-key-drawer`                                                                                                                            | F4 ✅                                      |
+| 5   | **Modelos por función (global)**, reemplazando la vista por modelo.                                                                                                                                                                                        | `10-llm-models/pages/llm-models-page`, `ui/llm-function-card`                                                                                               | F1 ✅ (F4 ✅ para la regla por credencial) |
+| 6   | **IA del curso: claves.**                                                                                                                                                                                                                                  | `features/courses/pages/cohort-settings-page` (o la subruta `settings/ai`), reutilizando los componentes de 3 con un input `scope`                          | F5 ✅                                      |
+| 7   | **IA del curso: modelos por función**, con personalizar y volver a la global.                                                                                                                                                                              | Ídem 6, reutilizando `llm-function-card`                                                                                                                    | F6 ✅                                      |
+| 8   | **Indicador "N cursos lo personalizan"** en Modelos LLM.                                                                                                                                                                                                   | `10-llm-models`                                                                                                                                             | F6 ✅                                      |
 
 **Reutilización:** las tarjetas de proveedor y de función reciben `scope: 'global' | { courseId }`
 y un servicio que arma la URL según el alcance. No hay una copia de los componentes para el curso.
 
 **Tests (Vitest), en cada paso:**
+
 - el servicio arma la URL correcta para cada alcance;
 - la key no queda en ningún signal ni estado después de enviarla, y el formulario se limpia;
 - los errores 422, 409 y 503 se muestran donde dice §4;
