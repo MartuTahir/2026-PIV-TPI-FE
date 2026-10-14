@@ -318,6 +318,21 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(component.wizardSaving()).toBe(true);
   });
 
+  it('reorders a node by dragging it onto another one', () => {
+    const { fixture, section } = unitWhere(() => true);
+    const component = fixture.componentInstance;
+    const activities = store().sectionById(section.id)?.activities ?? [];
+    const dragging = activities[activities.length - 1];
+    const target = activities[0];
+
+    component.onNodeDragStart(dragging.id);
+    component.onNodeDrop(section.id, { kind: 'node', node: target });
+    fixture.detectChanges();
+
+    const after = store().sectionById(section.id)?.activities ?? [];
+    expect(after[0].id).toBe(dragging.id);
+  });
+
   it('saves the rules assistant and closes it', () => {
     const { fixture, node } = firstNodeWhere(() => true);
     const component = fixture.componentInstance;

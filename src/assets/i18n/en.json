@@ -7232,7 +7232,9 @@
     "untitled": "(untitled)",
     "newNode": "New node",
     "editNode": "Edit node",
-    "unitInCourses": "Units are managed in Subjects: from here only their nodes are edited."
+    "unitInCourses": "Units are managed in Subjects: from here only their nodes are edited.",
+    "legendUnits": "Unit → node (containment)",
+    "legendPrereq": "Prerequisite between nodes"
   },
   "entityEditor": {
     "defaultHeading": "Edit",
@@ -7326,7 +7328,8 @@
     "newChallengeHeading": "New challenge",
     "biome": "Unit biome",
     "unitRules": "🔒 Unit rules",
-    "unitRulesAria": "Rules of the unit {{ name }}"
+    "unitRulesAria": "Rules of the unit {{ name }}",
+    "dragHint": "Drag a node to change its order in the unit."
   },
   "islandCard": {
     "complete": "✅ Completed",
