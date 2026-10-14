@@ -32,6 +32,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 
 import { FieldHelpComponent } from '../../ui/field-help/field-help.component';
+import { AuthoringParametersService } from '../../data-access/authoring-parameters.service';
 import { ChallengesService } from '../../data-access/challenges.service';
 import {
   ChallengeDifficulty,
@@ -98,6 +99,7 @@ export class ChallengeDetailPageComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly service = inject(ChallengesService);
+  private readonly authoringParameters = inject(AuthoringParametersService);
   private readonly router = inject(Router);
   private readonly settingsForm = viewChild(ChallengeSettingsFormComponent);
 
@@ -309,6 +311,10 @@ export class ChallengeDetailPageComponent {
     const num = Number(val);
     if (!Number.isInteger(num) || num < 0) {
       return this.i18n.t('challengeForm.validation.retriesInvalid');
+    }
+    const ceiling = this.authoringParameters.maxRetries();
+    if (ceiling !== null && num > ceiling) {
+      return this.i18n.t('challengeForm.validation.retriesAboveMax', { max: ceiling });
     }
     return this.refusal('retries', this.retries());
   });
