@@ -13,6 +13,21 @@ import { WorkspaceFileDto } from '../../data-access/practical-challenges.models'
   template: `
     <!-- UI kit extension draft: docs/design/ui-kit-authoring-extensions.md -->
     <nav class="open-files" [attr.aria-label]="'practicalAuthoringV2.openFiles' | t">
+      @if (explorerCollapsed()) {
+        <button
+          genericIconButton
+          class="explorer-toggle"
+          size="sm"
+          type="button"
+          [attr.aria-label]="'practicalAuthoringV2.expandExplorer' | t"
+          [title]="'practicalAuthoringV2.expandExplorer' | t"
+          aria-controls="authoring-explorer"
+          aria-expanded="false"
+          (click)="explorerToggled.emit()"
+        >
+          <i class="codicon codicon-layout-sidebar-left" aria-hidden="true"></i>
+        </button>
+      }
       @for (file of files(); track file.path) {
         <div class="open-file" [class.open-file--active]="file.path === selectedPath()">
           <button
@@ -56,6 +71,7 @@ import { WorkspaceFileDto } from '../../data-access/practical-challenges.models'
         display: flex;
         min-height: 2.5rem;
         overflow-x: auto;
+        padding-inline: 0.25rem;
         border-bottom: 1px solid var(--tpi-border);
       }
       .open-file {
@@ -80,6 +96,11 @@ import { WorkspaceFileDto } from '../../data-access/practical-challenges.models'
       .modified {
         color: var(--tpi-warning);
       }
+      .explorer-toggle {
+        flex: none;
+        align-self: center;
+        margin-right: 0.25rem;
+      }
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -88,6 +109,8 @@ export class AuthoringOpenFilesComponent {
   readonly files = input.required<readonly WorkspaceFileDto[]>();
   readonly selectedPath = input<string | null>(null);
   readonly modifiedPaths = input<readonly string[]>([]);
+  readonly explorerCollapsed = input(false);
   readonly selected = output<string>();
   readonly closed = output<string>();
+  readonly explorerToggled = output<void>();
 }

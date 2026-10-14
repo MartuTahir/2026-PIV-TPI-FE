@@ -12,8 +12,10 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericIconButton,
   GenericInput,
@@ -46,12 +48,17 @@ import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 const MAIN_SOURCE_PATH = 'src/main/java/ar/edu/utn/Main.java';
 const PUBLIC_TESTS_PATH = 'src/test/java/ar/edu/utn/visible/';
 const PRIVATE_TESTS_PATH = 'tests/src/test/java/ar/edu/utn/hidden/';
+const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
+  'public-test': PUBLIC_TESTS_PATH.slice(0, -1),
+  'private-test': PRIVATE_TESTS_PATH.slice(0, -1),
+};
 
 /** Isolated v2 authoring screen. Repository paths remain the identity for every edit and save. */
 @Component({
   selector: 'app-template-authoring-v2-page',
   imports: [
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericSpinner,
     GenericIconButton,
@@ -62,6 +69,7 @@ const PRIVATE_TESTS_PATH = 'tests/src/test/java/ar/edu/utn/hidden/';
     AuthoringContextMenuComponent,
     AuthoringOpenFilesComponent,
     AuthoringWorktreeComponent,
+    RouterLink,
     TPipe,
     MonacoEditorComponent,
   ],
@@ -70,15 +78,22 @@ const PRIVATE_TESTS_PATH = 'tests/src/test/java/ar/edu/utn/hidden/';
       <section id="workspace" class="workspace" [attr.aria-busy]="filesResource.isLoading()">
         <header class="challenge-header">
           <div class="challenge-heading">
+            <a genericButton variant="ghost" size="sm" routerLink="/challenges">
+              <i class="codicon codicon-arrow-left" aria-hidden="true"></i>
+              {{ 'practicalAuthoringV2.backToChallenges' | t }}
+            </a>
             <h1>{{ challengeTitle() }}</h1>
           </div>
           <div class="challenge-actions">
             <span class="status" [class.status-dirty]="isDirty()">
               <span class="status-dot" aria-hidden="true"></span>
               {{
-                saveMessage() ||
-                  ((isDirty() ? 'practicalAuthoringV2.unsaved' : 'practicalAuthoringV2.unchanged')
-                    | t)
+                (isDirty()
+                  ? pendingChanges() === 1
+                    ? 'practicalAuthoringV2.pendingChange'
+                    : 'practicalAuthoringV2.pendingChanges'
+                  : 'practicalAuthoringV2.unchanged'
+                ) | t: { count: pendingChanges() }
               }}
             </span>
             <generic-button
@@ -120,6 +135,7 @@ const PRIVATE_TESTS_PATH = 'tests/src/test/java/ar/edu/utn/hidden/';
           <section
             class="editor-layout"
             #editorLayout
+            [style.grid-template-columns]="explorerCollapsed() ? 'minmax(0, 1fr)' : null"
             [style.--explorer-width.px]="explorerWidth()"
             [attr.aria-label]="'practicalAuthoringV2.workspace' | t"
           >
@@ -127,6 +143,7 @@ const PRIVATE_TESTS_PATH = 'tests/src/test/java/ar/edu/utn/hidden/';
               id="authoring-explorer"
               class="explorer"
               #explorer
+              [style.display]="explorerCollapsed() ? 'none' : null"
               tabindex="0"
               (contextmenu)="openContextMenu($event)"
               (keydown)="onExplorerKeydown($event)"
@@ -167,6 +184,18 @@ const PRIVATE_TESTS_PATH = 'tests/src/test/java/ar/edu/utn/hidden/';
                     (click)="beginCreation('template')"
                   >
                     <i class="codicon codicon-symbol-snippet" aria-hidden="true"></i>
+                  </button>
+                  <button
+                    genericIconButton
+                    size="sm"
+                    type="button"
+                    [attr.aria-label]="'practicalAuthoringV2.collapseExplorer' | t"
+                    [title]="'practicalAuthoringV2.collapseExplorer' | t"
+                    aria-controls="authoring-explorer"
+                    aria-expanded="true"
+                    (click)="toggleExplorer()"
+                  >
+                    <i class="codicon codicon-layout-sidebar-left-off" aria-hidden="true"></i>
                   </button>
                 </div>
               </div>
@@ -244,6 +273,7 @@ const PRIVATE_TESTS_PATH = 'tests/src/test/java/ar/edu/utn/hidden/';
               [attr.aria-valuemin]="224"
               [attr.aria-valuemax]="explorerMaximumWidth()"
               [attr.aria-valuenow]="explorerWidth()"
+              [style.display]="explorerCollapsed() ? 'none' : null"
               (pointerdown)="startExplorerResize($event, editorLayout)"
               (keydown)="resizeExplorerWithKeyboard($event)"
             ></div>
@@ -252,8 +282,10 @@ const PRIVATE_TESTS_PATH = 'tests/src/test/java/ar/edu/utn/hidden/';
                 [files]="openFiles()"
                 [selectedPath]="selectedPath()"
                 [modifiedPaths]="dirtyPaths()"
+                [explorerCollapsed]="explorerCollapsed()"
                 (selected)="selectFile($event)"
                 (closed)="closeFile($event)"
+                (explorerToggled)="toggleExplorer()"
               />
               <app-monaco-editor
                 class="code-editor"
@@ -325,6 +357,7 @@ export class TemplateAuthoringV2PageComponent {
   readonly selectedFolder = signal('');
   readonly creationDirectory = signal('');
   readonly explorerWidth = signal(288);
+  readonly explorerCollapsed = signal(false);
   readonly worktree = computed(() => buildAuthoringTree(this.draftFiles()));
   readonly treeTheme = signal<'vs-dark' | 'vs-light'>(
     document.documentElement.dataset['theme'] === 'dark' ? 'vs-dark' : 'vs-light',
@@ -438,6 +471,12 @@ export class TemplateAuthoringV2PageComponent {
       )
       .map(file => file.path),
   );
+  readonly pendingChanges = computed(() => {
+    const baselineByPath = new Map(this.baseline().map(file => [file.path, file.content]));
+    const draftByPath = new Map(this.draftFiles().map(file => [file.path, file.content]));
+    const paths = new Set([...baselineByPath.keys(), ...draftByPath.keys()]);
+    return [...paths].filter(path => baselineByPath.get(path) !== draftByPath.get(path)).length;
+  });
 
   private groupForPath(path: string): 'project' | 'public-tests' | 'private-tests' {
     if (path.startsWith(PRIVATE_TESTS_PATH)) return 'private-tests';
@@ -712,14 +751,43 @@ export class TemplateAuthoringV2PageComponent {
     const availableWidth = layout ? layout.clientWidth - 20 * rootFontSize : Infinity;
     return Math.min(35 * rootFontSize, Math.max(minimum, availableWidth));
   }
+  toggleExplorer(): void {
+    const collapsed = !this.explorerCollapsed();
+    this.explorerCollapsed.set(collapsed);
+    afterNextRender(
+      () =>
+        (collapsed
+          ? this.editorLayout()?.nativeElement.querySelector<HTMLButtonElement>(
+              'app-authoring-open-files button.explorer-toggle',
+            )
+          : this.explorer()?.nativeElement
+        )?.focus(),
+      { injector: this.injector },
+    );
+  }
   createEntry(event?: Event): void {
     event?.preventDefault();
     const mode = this.creationMode();
     if (!mode || this.saving()) return;
-    const name = this.newName().trim();
-    const path = this.creationDirectory() ? `${this.creationDirectory()}/${name}` : name;
-    if (name.includes('/') || !isValidAuthoringPath(name) || !isValidAuthoringPath(path)) {
-      this.creationError.set(this.i18n.t('practicalAuthoringV2.invalidPath'));
+    const name =
+      mode === 'folder' ? this.newName().trim().replace(/\/+$/, '') : this.newName().trim();
+    const directory =
+      mode === 'template'
+        ? (TEST_TEMPLATE_DIRECTORIES[this.templateKind()] ?? this.creationDirectory())
+        : this.creationDirectory();
+    const path = directory ? `${directory}/${name}` : name;
+    if (
+      (mode !== 'folder' && name.includes('/')) ||
+      !isValidAuthoringPath(name) ||
+      !isValidAuthoringPath(path)
+    ) {
+      this.creationError.set(
+        this.i18n.t(
+          mode === 'folder'
+            ? 'practicalAuthoringV2.invalidFolderPath'
+            : 'practicalAuthoringV2.invalidPath',
+        ),
+      );
       return;
     }
     const files = this.draftFiles();
