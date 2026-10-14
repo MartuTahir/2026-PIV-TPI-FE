@@ -92,6 +92,26 @@
               [value]="weight($index)"
               (valueChange)="weightChanged.emit({ index: $index, value: +$event })"
             />
+            @if (isCorrect($index)) {
+              <generic-button
+                class="weight-lock"
+                size="sm"
+                [variant]="isWeightLocked($index) ? 'gold' : 'ghost'"
+                [attr.aria-pressed]="isWeightLocked($index)"
+                [attr.aria-label]="
+                  (isWeightLocked($index) ? 'theoryForm.unlockWeight' : 'theoryForm.lockWeight')
+                    | t: { n: $index + 1 }
+                "
+                [title]="
+                  (isWeightLocked($index) ? 'theoryForm.weightFixed' : 'theoryForm.weightAuto') | t
+                "
+                (click)="weightLockToggled.emit($index)"
+              >
+                {{
+                  (isWeightLocked($index) ? 'theoryForm.weightFixed' : 'theoryForm.weightAuto') | t
+                }}
+              </generic-button>
+            }
           </div>
         }
         @if (options().length > 2) {

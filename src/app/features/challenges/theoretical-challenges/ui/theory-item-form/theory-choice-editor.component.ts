@@ -37,6 +37,8 @@ export class TheoryChoiceEditorComponent {
   readonly invalidWeightRange = input.required<boolean>();
   readonly weightsValid = input.required<boolean>();
   readonly weights = input.required<readonly number[]>();
+  /** The correct options whose weight is fixed; the rest share what is left of the 100 %. */
+  readonly weightLocks = input<readonly number[]>([]);
   readonly correctIndexes = input.required<readonly number[]>();
   readonly correctIndex = input.required<number>();
   readonly errors = input.required<Readonly<Record<string, string>>>();
@@ -47,6 +49,7 @@ export class TheoryChoiceEditorComponent {
   readonly correctToggled = output<number>();
   readonly optionChanged = output<{ index: number; value: string }>();
   readonly weightChanged = output<{ index: number; value: number }>();
+  readonly weightLockToggled = output<number>();
   readonly optionRemoved = output<number>();
   readonly optionAdded = output<void>();
 
@@ -69,6 +72,10 @@ export class TheoryChoiceEditorComponent {
       default:
         return this.correctIndexes().includes(index);
     }
+  }
+
+  isWeightLocked(index: number): boolean {
+    return this.weightLocks().includes(index);
   }
 
   weight(index: number): string {

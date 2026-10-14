@@ -6353,7 +6353,7 @@
       },
       "WEIGHTED": {
         "label": "Weights per option",
-        "help": "The student marks several and the weights of what is marked add up: the correct ones add up to 100 % and the wrong ones can subtract, without the question going below 0.",
+        "help": "The student marks several and the weights of what is marked add up: the correct ones add up to 100 % and the wrong ones can subtract, without the question going below 0. Typing the weight of a correct one fixes it and the others share the rest.",
         "penalty": "Allow it to subtract up to what the question is worth (e.g. worth 2 points → down to −2)"
       },
       "ALL_OR_NOTHING": {
@@ -6442,7 +6442,11 @@
       "WEIGHTED": "Weights per option (advanced)"
     },
     "partialLabel": "Give a partial score for each right answer",
-    "partialDescription": "When off, it only scores if exactly every correct answer is picked. Either way, a wrong answer cancels the question."
+    "partialDescription": "When off, it only scores if exactly every correct answer is picked. Either way, a wrong answer cancels the question.",
+    "weightAuto": "Auto",
+    "weightFixed": "Fixed",
+    "lockWeight": "Fix the weight of option {{ n }}",
+    "unlockWeight": "Return option {{ n }} to the automatic split"
   },
   "contentPage": {
     "back": "← Back to the catalog",

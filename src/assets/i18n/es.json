@@ -6353,7 +6353,7 @@
       },
       "WEIGHTED": {
         "label": "Pesos por opción",
-        "help": "El alumno marca varias y se suman los pesos de lo que marca: las correctas suman 100 % y las incorrectas pueden descontar, sin que la pregunta baje de 0.",
+        "help": "El alumno marca varias y se suman los pesos de lo que marca: las correctas suman 100 % y las incorrectas pueden descontar, sin que la pregunta baje de 0. Si escribís el peso de una correcta queda fijo y las demás se reparten el resto.",
         "penalty": "Permitir que reste hasta lo que vale la pregunta (ej.: vale 2 puntos → hasta −2)"
       },
       "ALL_OR_NOTHING": {
@@ -6442,7 +6442,11 @@
       "WEIGHTED": "Pesos por opción (avanzado)"
     },
     "partialLabel": "Dar puntaje parcial por cada acierto",
-    "partialDescription": "Si la apagás, solo suma si marca exactamente todas las correctas. En los dos casos, una incorrecta anula la pregunta."
+    "partialDescription": "Si la apagás, solo suma si marca exactamente todas las correctas. En los dos casos, una incorrecta anula la pregunta.",
+    "weightAuto": "Auto",
+    "weightFixed": "Fijo",
+    "lockWeight": "Fijar el peso de la opción {{ n }}",
+    "unlockWeight": "Devolver la opción {{ n }} al reparto automático"
   },
   "contentPage": {
     "back": "← Volver al catálogo",

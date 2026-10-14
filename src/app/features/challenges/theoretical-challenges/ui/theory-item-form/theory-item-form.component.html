@@ -124,6 +124,7 @@
         [invalidWeightRange]="mcHasInvalidWeightRange()"
         [weightsValid]="mcWeightsValid()"
         [weights]="mcWeights()"
+        [weightLocks]="mcWeightLocks()"
         [correctIndexes]="mcCorrectSet()"
         [correctIndex]="mcCorrectIndex()"
         [errors]="fieldErrors()"
@@ -134,6 +135,7 @@
         (correctToggled)="toggleMcCorrectOption($event)"
         (optionChanged)="updateMcOption($event.index, $event.value)"
         (weightChanged)="updateMcWeight($event.index, $event.value)"
+        (weightLockToggled)="toggleMcWeightLock($event)"
         (optionRemoved)="removeMcOption($event)"
         (optionAdded)="addMcOption()"
       />
