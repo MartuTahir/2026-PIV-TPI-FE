@@ -126,6 +126,8 @@ actualizando el vault»).
   5000ms") in unrelated features (auth, chat, profile, challenges, admin) during a 6232 s run under machine load;
   those 8 files rerun in isolation: 8 files / 73 tests passed. Per coordinator, no further full-suite rerun.
 - Not run: local `ng build` (forbidden), browser visual QA (coordinator), native RDD review.
+- Commit: `0e4458991b603693f06b46202ba868832796b77d` —
+  `feat(marketplace): show a notice when the offer name reaches 50 characters` (not pushed).
 
 ## Acceptance criteria
 
