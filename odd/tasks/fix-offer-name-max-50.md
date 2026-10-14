@@ -148,6 +148,19 @@ See the central plan, Field 1 N2, "Evidencia de aceptación prevista" (frontend 
 - 2026-10-14: worktree `C:/Users/frach/orca/workspaces/2026-PIV-TPI-FE/fix-offer-name-max-50` created from
   origin/develop af7ab25d. Orca Run `run_95fb3331d08e` (coordinator `term_986e143b`).
 
+## Manual QA and native review evidence (2026-10-14)
+
+- Native RDD review of S2 + S3 (`af7ab25d..0e445899`, 11 files, 589 lines): approved and acknowledged
+  (lineage `review-4a47f5b2a29d69f3`, authority burned). Two informational suggestions, R3-001 and R3-002, were not
+  applied and are not accepted as done.
+- Human manual QA of S1 + S2 (cap and preview): done, with one observation that led to S3.
+- Human manual QA of S3 (limit notice): **passed**. Run on `http://localhost:8000`, with the local front dev server
+  mounting this worktree at HEAD `5cbd3a33` (contains `0e445899`) and the served `es.json` carrying `nameLimitReached`.
+  The human was asked whether the notice shows at 50, disappears on delete and still allows saving, or whether
+  there was a problem, and answered «Pasó correctamente».
+- Not covered: integration with a deployed backend (the shared platform does not run S1), and the per-item marks
+  of the HTML QA checklist (stored only in the human's browser and not read).
+
 ## Related
 
 - Backend ODD: `C:/Users/frach/orca/workspaces/tpi-market/fix-offer-name-max-50/odd/tasks/fix-offer-name-max-50.md`
@@ -155,5 +168,4 @@ See the central plan, Field 1 N2, "Evidencia de aceptación prevista" (frontend 
 
 ## Next step
 
-Coordinator visual QA (24/25/50, 50 without spaces, legacy > 50; desktop/mobile; themes), then PR to `develop`
-(human decision).
+PR to `develop` (human decision). Manual QA passed and the native review is approved; see above.
