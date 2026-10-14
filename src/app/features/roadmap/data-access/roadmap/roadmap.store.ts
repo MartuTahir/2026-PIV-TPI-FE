@@ -577,6 +577,33 @@ export class RoadmapStore {
   }
 
   /**
+   * Moves a node to a position inside its unit, for the drag-and-drop of the node list. Reuses the
+   * same `moveActivity` the arrows use — one step per call — so the ordering stays consistent with
+   * the backend and no extra endpoint is needed; it reloads and confirms only once, at the end.
+   */
+  moveActivityTo(sectionId: string, activityId: string, toIndex: number): void {
+    const activities = this.sectionById(sectionId)?.activities ?? [];
+    const from = activities.findIndex(activity => activity.id === activityId);
+    if (from < 0 || toIndex < 0 || toIndex >= activities.length || from === toIndex) return;
+    const direction: 'up' | 'down' = toIndex < from ? 'up' : 'down';
+    let remaining = Math.abs(toIndex - from);
+    const step = (): void => {
+      if (remaining <= 0) {
+        this.reload();
+        this.feedback.ok(this.i18n.t('roadmapStore.orderSaved'));
+        return;
+      }
+      remaining -= 1;
+      this.port.moveActivity(this.courseCohortId(), sectionId, activityId, direction).subscribe({
+        next: () => step(),
+        error: err =>
+          this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeMoveFailed'))),
+      });
+    };
+    step();
+  }
+
+  /**
    * Relocates a node in the graphic editor. There is no need to wait for `reload()` for the
    * drag to feel solid: the canvas already keeps its own local position while dragging
    * and only discards it when the store confirms it was saved.

@@ -154,6 +154,9 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
       }
 
       <h4>{{ 'roadmapNodes.heading' | t }}</h4>
+      @if (un && rows().length > 1) {
+        <p class="drag-hint">{{ 'roadmapNodes.dragHint' | t }}</p>
+      }
 
       @if (!un) {
         <p class="nodes-hint">{{ 'roadmapNodes.notInRoadmap' | t }}</p>
@@ -163,7 +166,16 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
         @for (row of rows(); track rowKey(row); let first = $first; let last = $last) {
           @let node = row.kind === 'node' ? row.node : null;
           @let resource = row.resource;
-          <li [class.pending]="!node">
+          <li
+            [class.pending]="!node"
+            [class.dragging]="!!node && dragNodeId() === node.id"
+            [class.drop-target]="!!node && dragOverId() === node.id"
+            [attr.draggable]="node ? 'true' : null"
+            (dragstart)="node && onNodeDragStart(node.id)"
+            (dragover)="node && onNodeDragOver($event, node.id)"
+            (drop)="node && un && onNodeDrop(un.id, row)"
+            (dragend)="onNodeDragEnd()"
+          >
             <span class="node-icon" aria-hidden="true">
               <generic-icon [name]="iconOf(row)" [size]="20" />
             </span>
@@ -334,6 +346,11 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
       color: var(--tpi-text);
       font-size: 0.9rem;
     }
+    .drag-hint {
+      margin: -0.35rem 0 0.6rem;
+      color: var(--tpi-text-secondary);
+      font-size: 0.8125rem;
+    }
     .unit-head {
       display: flex;
       flex-wrap: wrap;
@@ -379,6 +396,17 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
     }
     li.pending {
       border-style: dashed;
+    }
+    li[draggable='true'] {
+      cursor: grab;
+    }
+    li.dragging {
+      opacity: 0.5;
+      cursor: grabbing;
+    }
+    li.drop-target {
+      border-color: var(--tpi-primary);
+      box-shadow: inset 0 0 0 1px var(--tpi-primary);
     }
     li.empty {
       display: block;
@@ -592,6 +620,38 @@ export class RoadmapSectionNodesComponent {
   nextIsPending(row: NodeRow): boolean {
     const rows = this.rows();
     return rows[rows.indexOf(row) + 1]?.kind === 'resource';
+  }
+
+  /** Node being dragged in the list (drag-and-drop reorder); null when not dragging. */
+  readonly dragNodeId = signal<string | null>(null);
+  /** Row the dragged node hovers, for the drop cue. */
+  readonly dragOverId = signal<string | null>(null);
+
+  onNodeDragStart(activityId: string): void {
+    this.dragNodeId.set(activityId);
+  }
+
+  /** Accepts the drop (rejected by default) and marks the row under the pointer. */
+  onNodeDragOver(event: DragEvent, activityId: string): void {
+    if (!this.dragNodeId() || this.dragNodeId() === activityId) return;
+    event.preventDefault();
+    this.dragOverId.set(activityId);
+  }
+
+  onNodeDragEnd(): void {
+    this.dragNodeId.set(null);
+    this.dragOverId.set(null);
+  }
+
+  /** Drops the dragged node onto another node of the same unit: it takes that node's position. */
+  onNodeDrop(sectionId: string, target: NodeRow): void {
+    const dragged = this.dragNodeId();
+    this.onNodeDragEnd();
+    if (!dragged || target.kind !== 'node' || dragged === target.node.id) return;
+    const activities = this.store.sectionById(sectionId)?.activities ?? [];
+    const to = activities.findIndex(activity => activity.id === target.node.id);
+    if (to < 0) return;
+    this.store.moveActivityTo(sectionId, dragged, to);
   }
 
   /** Second line of a row: what the resource is, then what the node asks of the student. */

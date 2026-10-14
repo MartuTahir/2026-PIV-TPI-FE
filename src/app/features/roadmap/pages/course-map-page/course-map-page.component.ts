@@ -52,6 +52,8 @@ interface E {
   y1: number;
   x2: number;
   y2: number;
+  /** `tree` is the course→unit→node containment; `prereq` is a node prerequisite (`connections`). */
+  kind: 'tree' | 'prereq';
 }
 
 /** Node dialog of the map: units are managed in Courses, so it never edits one (T-37.1). */
@@ -165,16 +167,26 @@ function linesFor(s: string, untitled: string): string[] {
             <g
               [attr.transform]="'translate(' + pan().x + ' ' + pan().y + ') scale(' + zoom() + ')'"
             >
-              @for (e of edges(); track e.x1 + '-' + e.y1 + '-' + e.x2) {
+              <defs>
+                <marker
+                  id="map-edge-arrow"
+                  markerWidth="9"
+                  markerHeight="9"
+                  refX="8"
+                  refY="4.5"
+                  orient="auto"
+                >
+                  <path class="edge-arrow" d="M0 0 L9 4.5 L0 9 Z" />
+                </marker>
+              </defs>
+              @for (e of edges(); track e.x1 + '-' + e.y1 + '-' + e.x2 + '-' + e.kind) {
                 <line
                   [attr.x1]="e.x1"
                   [attr.y1]="e.y1"
                   [attr.x2]="e.x2"
                   [attr.y2]="e.y2"
-                  stroke="#6b7280"
-                  stroke-width="2"
-                  stroke-dasharray="6 4"
-                  opacity="0.6"
+                  [class]="'edge edge-' + e.kind"
+                  [attr.marker-end]="e.kind === 'prereq' ? 'url(#map-edge-arrow)' : null"
                 />
               }
               @for (n of nodes(); track n.id) {
@@ -326,6 +338,16 @@ function linesFor(s: string, untitled: string): string[] {
             <p class="side-count">
               {{ 'courseMap.summary' | t: { nodes: nodes().length, edges: edges().length } }}
             </p>
+            <ul class="map-legend">
+              <li>
+                <span class="legend-line legend-tree" aria-hidden="true"></span>
+                {{ 'courseMap.legendUnits' | t }}
+              </li>
+              <li>
+                <span class="legend-line legend-prereq" aria-hidden="true"></span>
+                {{ 'courseMap.legendPrereq' | t }}
+              </li>
+            </ul>
 
             <div class="unit-list">
               @for (u of sections(); track u.id) {
@@ -424,6 +446,22 @@ function linesFor(s: string, untitled: string): string[] {
       width: 100%;
       height: 100%;
     }
+    .edge {
+      fill: none;
+    }
+    .edge-tree {
+      stroke: var(--tpi-text-secondary);
+      stroke-width: 2;
+      stroke-dasharray: 6 4;
+      opacity: 0.6;
+    }
+    .edge-prereq {
+      stroke: var(--tpi-primary);
+      stroke-width: 2.5;
+    }
+    .edge-arrow {
+      fill: var(--tpi-primary);
+    }
     .map-node-hit {
       cursor: pointer;
     }
@@ -515,6 +553,32 @@ function linesFor(s: string, untitled: string): string[] {
       margin-top: 0.75rem;
       font-size: 0.75rem;
       opacity: 0.6;
+    }
+    .map-legend {
+      display: grid;
+      gap: 0.35rem;
+      margin: 0.5rem 0 0.75rem;
+      padding: 0;
+      list-style: none;
+    }
+    .map-legend li {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      color: var(--tpi-text-secondary);
+      font-size: 0.8125rem;
+    }
+    .legend-line {
+      width: 2rem;
+      height: 0;
+      border-top: 2px solid var(--tpi-text-secondary);
+    }
+    .legend-tree {
+      border-top-style: dashed;
+      opacity: 0.6;
+    }
+    .legend-prereq {
+      border-top: 2.5px solid var(--tpi-primary);
     }
     .unit-list {
       display: grid;
@@ -667,16 +731,18 @@ export class CourseMapPageComponent {
     if (!roadmap) return [];
     const byId = new Map(this.nodes().map(n => [n.id, n]));
     const es: E[] = [];
-    const link = (f: string, t: string): void => {
+    const link = (f: string, t: string, kind: E['kind']): void => {
       const p = byId.get(f);
       const q = byId.get(t);
-      if (p && q) es.push({ x1: p.x, y1: p.y, x2: q.x, y2: q.y });
+      if (p && q) es.push({ x1: p.x, y1: p.y, x2: q.x, y2: q.y, kind });
     };
+    // Containment tree (course → unit → node): dashed. Prerequisites (`connections`): solid with
+    // an arrowhead, a cue that does not rely on color (accessibility §1.4).
     for (const u of roadmap.sections) {
-      link(roadmap.courseCohortId, u.id);
-      for (const a of u.activities) link(u.id, a.id);
+      link(roadmap.courseCohortId, u.id, 'tree');
+      for (const a of u.activities) link(u.id, a.id, 'tree');
     }
-    for (const c of roadmap.connections) link(c.nodeOriginId, c.nodeDestinationId);
+    for (const c of roadmap.connections) link(c.nodeOriginId, c.nodeDestinationId, 'prereq');
     return es;
   });
 
