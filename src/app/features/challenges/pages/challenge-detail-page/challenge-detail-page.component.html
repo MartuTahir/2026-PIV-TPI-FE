@@ -36,6 +36,11 @@
       (activeIdChange)="setTab($event)"
     />
     <form class="edit-challenge-form" (submit)="$event.preventDefault(); onSubmit()" novalidate>
+      @if (isArchived()) {
+        <generic-callout tone="info" [title]="'challengeForm.archived.title' | t" role="status">
+          <p>{{ 'challengeForm.archived.description' | t }}</p>
+        </generic-callout>
+      }
       @if (errorMessage()) {
         <generic-callout
           tone="danger"
@@ -73,14 +78,14 @@
           [maxlength]="100"
           [(value)]="title"
           [error]="titleError()"
-          [disabled]="isSubmitting()"
+          [disabled]="fieldsLocked()"
         />
         <generic-textarea
           [label]="'challengeForm.fields.description' | t"
           [placeholder]="'challengeForm.fields.descriptionPlaceholder' | t"
           [(value)]="description"
           [error]="descriptionError()"
-          [disabled]="isSubmitting()"
+          [disabled]="fieldsLocked()"
           [rows]="3"
           [maxLength]="descriptionMax"
           [showCount]="true"
@@ -91,7 +96,8 @@
             [required]="true"
             [options]="difficultyOptions()"
             [(value)]="difficulty"
-            [disabled]="isSubmitting()"
+            [error]="difficultyError()"
+            [disabled]="fieldsLocked()"
           />
           <generic-input
             type="text"
@@ -101,7 +107,7 @@
             [(value)]="retries"
             (input)="onRetriesInput($event)"
             [error]="retriesError()"
-            [disabled]="isSubmitting()"
+            [disabled]="fieldsLocked()"
           />
         </div>
         <div class="form-row">
@@ -113,7 +119,7 @@
             [(value)]="approvalThreshold"
             (input)="onApprovalThresholdInput($event)"
             [error]="approvalThresholdError()"
-            [disabled]="isSubmitting()"
+            [disabled]="fieldsLocked()"
           />
           <generic-input
             type="datetime-local"
@@ -121,8 +127,8 @@
             [hint]="'challengeForm.fields.deadlineHint' | t"
             [required]="true"
             [(value)]="deadline"
-            [error]="deadlineError()"
-            [disabled]="isSubmitting()"
+            [error]="isArchived() ? '' : deadlineError()"
+            [disabled]="fieldsLocked()"
           />
         </div>
         <generic-checkbox
@@ -130,7 +136,7 @@
           [description]="'challengeForm.fields.mandatoryHint' | t"
           [checked]="mandatory()"
           (checkedChange)="mandatory.set($event)"
-          [disabled]="isSubmitting()"
+          [disabled]="fieldsLocked()"
         />
       </section>
 
@@ -145,7 +151,7 @@
       >
         <app-challenge-settings-form
           [(settings)]="settings"
-          [disabled]="isSubmitting()"
+          [disabled]="fieldsLocked()"
           [activeSection]="activeTab()"
         />
       </section>
@@ -184,7 +190,7 @@
 
       <footer class="page-actions">
         @if (showSaveBlocked()) {
-          <p class="save-blocked" role="status">{{ 'challengeForm.saveBlocked' | t }}</p>
+          <p class="save-blocked" role="status">{{ saveBlockedKey() | t }}</p>
         }
         <generic-button
           type="button"
@@ -194,7 +200,7 @@
         >
           {{ 'challengeForm.cancel' | t }}
         </generic-button>
-        @if (!isPublishTab()) {
+        @if (!isPublishTab() && !isArchived()) {
           <generic-button type="submit" variant="primary" [disabled]="!canSave()">
             {{ (isSubmitting() ? 'challengeForm.saving' : 'challengeForm.save') | t }}
           </generic-button>

@@ -5,6 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
 import {
   AUDIT_PAGE_SIZE,
@@ -103,6 +104,7 @@ describe('AdminAuditPageComponent', () => {
       providers: [
         { provide: AdminAuditService, useValue: serviceStub },
         { provide: ExportService, useValue: exportService },
+        provideSpanishI18n(),
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(AdminAuditPageComponent);

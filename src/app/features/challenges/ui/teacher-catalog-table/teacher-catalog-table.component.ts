@@ -63,9 +63,13 @@ export class TeacherCatalogTableComponent {
   readonly currentUserId = input<string | null>(null);
   readonly isAdmin = input(false);
   readonly canViewHistory = input(false);
+  /** Whether the viewer can open the attempt tracking of a challenge (professors with own cohorts). */
+  readonly canViewTracking = input(false);
 
   readonly selectChallenge = output<Challenge>();
   readonly openHistory = output<Challenge>();
+  /** Opens the attempt tracking entry of the chosen challenge. */
+  readonly tracking = output<Challenge>();
   readonly edit = output<Challenge>();
   readonly publish = output<Challenge>();
   readonly remove = output<Challenge>();
@@ -113,6 +117,11 @@ export class TeacherCatalogTableComponent {
     return canManageChallenge(item, this.currentUserId(), this.isAdmin());
   }
 
+  /** A draft has no attempts yet, so tracking is offered once the challenge is published. */
+  canTrack(item: Challenge): boolean {
+    return this.canViewTracking() && item.status !== 'DRAFT';
+  }
+
   rowActionsFor(item: Challenge): readonly GenericMenuItem[] {
     // Look, prepare, publish, consult; the destructive action always goes last.
     const manage = this.canManage(item);
@@ -144,6 +153,9 @@ export class TeacherCatalogTableComponent {
     if (this.canViewHistory()) {
       actions.push({ id: 'history', label: this.i18n.t('teacherCatalog.history') });
     }
+    if (this.canTrack(item)) {
+      actions.push({ id: 'tracking', label: this.i18n.t('teacherCatalog.viewAttempts') });
+    }
     if (editable) {
       actions.push({ id: 'remove', label: this.i18n.t('teacherCatalog.remove'), danger: true });
     }
@@ -158,6 +170,9 @@ export class TeacherCatalogTableComponent {
         break;
       case 'history':
         this.openHistory.emit(item);
+        break;
+      case 'tracking':
+        this.tracking.emit(item);
         break;
       case 'publish':
         this.publish.emit(item);

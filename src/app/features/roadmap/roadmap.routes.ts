@@ -52,15 +52,8 @@ export const ROADMAP_ROUTES: Routes = [
       { path: 'teacher/build/:id', redirectTo: 'teacher/course/:id/map' },
       { path: 'teacher/section/:id', redirectTo: 'teacher/course/:id/map' },
       { path: 'teacher/map/:id', redirectTo: 'teacher/course/:id/map' },
-      // Student entry point: My Courses (courses with roadmap from RoadmapStore, created by the
-      // teacher). Choosing one leads to the /play/:id worlds hub.
-      {
-        path: 'student',
-        loadComponent: () =>
-          import('./pages/my-courses-page/my-courses-page.component').then(
-            m => m.MyCoursesPageComponent,
-          ),
-      },
+      // The student enters a course from My courses (/courses); this former home only redirects.
+      { path: 'student', pathMatch: 'full', redirectTo: '/courses' },
       // Customization of the avatar that walks the section board.
       {
         path: 'student/avatar',

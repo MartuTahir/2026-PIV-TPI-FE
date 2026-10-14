@@ -13,7 +13,6 @@ import {
   CreateChallengeRequest,
   StartAttemptRequest,
   StartAttemptResponse,
-  ScheduleChallengePublicationRequest,
   UpdateChallengeRequest,
   UpdateChallengeStatusRequest,
 } from '../types/challenge-response';
@@ -101,9 +100,14 @@ export class ChallengesService {
    * Creates a new challenge.
    *
    * @param payload Challenge creation payload.
+   * @param options Optional request options, e.g. silencing the global toast when the form shows
+   *   the failure itself.
    */
-  createChallenge(payload: CreateChallengeRequest): Observable<Challenge> {
-    return this.httpService.post<Challenge>(this.endpoint, payload);
+  createChallenge(
+    payload: CreateChallengeRequest,
+    options?: RequestOptions,
+  ): Observable<Challenge> {
+    return this.httpService.post<Challenge>(this.endpoint, payload, options);
   }
 
   /** Motor provisions the workspace before returning the opened attempt. */
@@ -122,9 +126,15 @@ export class ChallengesService {
    *
    * @param id The challenge UUID.
    * @param payload Challenge update payload.
+   * @param options Optional request options, e.g. silencing the global toast when the form shows
+   *   the failure itself.
    */
-  updateChallenge(id: string, payload: UpdateChallengeRequest): Observable<Challenge> {
-    return this.httpService.put<Challenge>(`${this.endpoint}/${id}`, payload);
+  updateChallenge(
+    id: string,
+    payload: UpdateChallengeRequest,
+    options?: RequestOptions,
+  ): Observable<Challenge> {
+    return this.httpService.put<Challenge>(`${this.endpoint}/${id}`, payload, options);
   }
 
   /**
@@ -137,12 +147,6 @@ export class ChallengesService {
   updateChallengeStatus(id: string, status: ChallengeStatus): Observable<Challenge> {
     const payload: UpdateChallengeStatusRequest = { status };
     return this.httpService.patch<Challenge>(`${this.endpoint}/${id}/estado`, payload);
-  }
-
-  /** Schedules or cancels the publication of a draft challenge. */
-  schedulePublication(id: string, scheduledPublicationAt: string | null): Observable<Challenge> {
-    const payload: ScheduleChallengePublicationRequest = { scheduledPublicationAt };
-    return this.httpService.put<Challenge>(`${this.endpoint}/${id}/publication-schedule`, payload);
   }
 
   /**

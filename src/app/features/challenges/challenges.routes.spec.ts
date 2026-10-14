@@ -23,6 +23,10 @@ describe('CHALLENGES_ROUTES titles', () => {
     expect(detail?.component).toBe(ChallengeDetailPageComponent);
   });
 
+  it('offers no placeholder solve screen: students solve from the practical and theoretical flows', () => {
+    expect(CHALLENGES_ROUTES.some(route => route.path === ':challengeId/submit')).toBe(false);
+  });
+
   it('titles the catalog root with the localized catalog name', () => {
     const route = CHALLENGES_ROUTES.find(
       candidate => candidate.path === '' && candidate.pathMatch === 'full',
