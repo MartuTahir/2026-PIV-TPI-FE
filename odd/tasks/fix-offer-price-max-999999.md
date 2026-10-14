@@ -1,0 +1,169 @@
+# fix-offer-price-max-999999 — frontend (2026-PIV-TPI-FE, marketplace)
+
+## Objective
+
+The offer form accepts only a whole coin price from 1 to 999999, rejects invalid insertions without
+turning them into another amount, keeps legacy prices above 999999 while untouched (omitting
+`coin_price` from the PATCH), and the preview never shows a substitute value.
+
+## Problem and why
+
+Observed on `4b0ac3b5` (name fix worktree; revalidate on this base): the price handler strips
+characters, converts to number, has no maximum and always resends the price on edit; the preview falls
+back to zero. Plan `C:/Users/frach/dev/javaWorkspace/tpi/mercado-coordination/plan-precio-monedas.md`
+revision P2, approved 2026-10-14 («confirmo el plan»).
+
+## Scope (authorized)
+
+Plan P2 "Comportamiento propuesto" items 1–5, marketplace feature only
+(`src/app/features/marketplace`). Out of scope: other features, UI kit changes/upgrades, form API
+migration, template/auction prices, backend contract changes.
+
+## Constraints
+
+- Branch `fix/tema-09-offer-price-max-999999` from origin/develop `8a770d50`; future PR to `develop`
+  (human decision; no push/PR/merge/deploy). Gate: `npm run verify`, no local `ng build`.
+- Skills (SkillHub live 2026-10-14): project-gitflow-guard v3, project-quality-gate v3,
+  frontend-ui-kit-compliance v3, angular-forms v1 (reference only, no migration),
+  user-facing-copy-through-i18n v1, angular-testing v1 (last two approved by the human 2026-10-14).
+- `@2026-p4-fe/ui` ^0.7.1 per package.json: verify installed exports (`Generic*` from root) before use.
+
+## Tasks
+
+- [x] **F1 — price input, messages, legacy price, preview** (route: delegated, 1 Codex worker via
+      Orca, configured default model, after B1 settles; concurrency 1). Spec:
+      `C:/Users/frach/dev/javaWorkspace/tpi/mercado-coordination/precio-999999-F1-spec.md`.
+- [ ] **F2 — visual QA** (human with the orchestrator, browser, mobile/desktop, themes).
+
+## Progress and evidence
+
+- 2026-10-14: worktree created by Orca from origin/develop 8a770d50 (revalidated by fetch); own
+  CodeGraph index; `npm install` not yet run (setup skipped).
+- F1 preflight (2026-10-14): confirmed official HTTPS origin, branch
+  `fix/tema-09-offer-price-max-999999`, HEAD `8a770d504363f24a433d4a02b073e498d7a42bca`,
+  and this worktree's CodeGraph index before exploring the form, PATCH and preview flow.
+  `npm ci` completed; installed UI Kit is 0.7.1 with `Generic*` exports from its root.
+  npm reported 15 dependency vulnerabilities (2 moderate, 11 high, 2 critical); dependencies
+  were not changed because updates are outside F1 ownership.
+- Loaded live SkillHub conventions: project-gitflow-guard v3, project-quality-gate v3,
+  frontend-ui-kit-compliance v3, angular-forms v1 (reference only),
+  user-facing-copy-through-i18n v1 and angular-testing v1; sync confirmed all six current.
+  Applied the repository design, accessibility and Nielsen skills, work-unit-commits,
+  and Impeccable 4.5.2 hardening/audit guidance. Impeccable context permits this narrow
+  refinement using incumbent UI despite missing PRODUCT.md; no form API migration.
+- Behavioral RED: production form and toggle builder at the base, with the new focused specs:
+  `npm test -- --include=src/app/features/marketplace/ui/offer-form/offer-price.spec.ts --include=src/app/features/marketplace/data-access/catalog-manage.service.spec.ts`:
+  **25 failed, 20 passed (45)**. Failures demonstrated missing text constraints, invalid
+  preview handling, legacy omission and actual HTTP PATCH `coin_price` omission.
+  Earlier attempts failed compilation due to test matcher/type mistakes, corrected before
+  obtaining this behavioral RED. After input/PATCH implementation, **35 passed, 10 failed**,
+  with those ten failures confined to pending-price preview expectations.
+- Additional RED for template defaults: **11 failed, 16 passed (27)** on the price component
+  spec, including immediate `aria-invalid` missing on the out-of-range create default;
+  partial selection replacement and progressive deletion of a long legacy price passed.
+- Human preview decision relayed by coordinator on 2026-10-14: keep `GenericOfferCard`
+  unchanged for valid and intact legacy prices, including its raw number rendering
+  (`999999` / `1500000`), consistent with the storefront. For invalid/empty input,
+  compose `GenericCard`, `GenericBadge`, `GenericItemIcon` and `GenericButton` in the
+  existing offer layout, with translated pending price and a dimmed/grayscale coin.
+  This explicit decision supersedes the earlier localized-number acceptance wording.
+- UI Kit follow-up for coordinator (no issue filed by F1): `GenericOfferCard` 0.7.1 requires
+  numeric `price`, interpolates it without localization, and only projects `[art]`, `[coin]`
+  and `[actions]`; it lacks a pending-price input/slot. Proposed future API: optional
+  translated `pendingPriceLabel` or `[price]` projection, preserving current default
+  rendering and disabled action, screen-reader price term, all themes and narrow reflow.
+  Current authorized workaround only composes existing primitives for pending prices;
+  the UI Kit and dependency version remain untouched.
+- Impeccable detector over the changed form and preview returned `[]` (no findings).
+  Static audit: labels/required state and error description come from GenericInput,
+  notices have a polite live region, pending state has text independent of color,
+  existing focus-on-invalid behavior remains, and styles use institutional tokens.
+  Nielsen source review: visibility, prevention, recovery and contextual help addressed;
+  consistency gap is the documented, human-approved pending-card composition. Visual,
+  contrast and assistive-technology scores remain pending F2 rather than inferred from jsdom.
+
+### F1 verification and commits
+
+- Focused GREEN (before final feedback-reset regression):
+  `npm test -- --include=src/app/features/marketplace/ui/offer-form/offer-price.spec.ts --include=src/app/features/marketplace/data-access/catalog-manage.service.spec.ts --include=src/app/features/marketplace/ui/offer-form/offer-form.component.spec.ts --include=src/app/features/marketplace/ui/offer-preview/offer-preview.component.spec.ts`:
+  **4 files passed, 140 tests passed**, exit 0.
+- First `npm run verify` stopped at two unsafe-access lint errors in the new HTTP spec;
+  replaced direct accesses to its untyped request body with an exact whole-body assertion.
+  The next run passed lint (0 errors, 46 existing warnings), Stylelint, Prettier and
+  OverlayFocusDirective coverage (403 components), then entered the full test suite.
+  Final review added a regression for obsolete rejection feedback after an external or
+  loaded price changes: the price spec reported **28 tests, 1 failure**. Fixed it with
+  a readonly `linkedSignal` whose source is the raw price, so seeded/external changes
+  clear stale rejection feedback just as accepted input does.
+- That full RED run ended with **3 failed / 680 passed files; 4 failed / 8740 passed /
+  1 expected fail / 3 todo tests (8748 total)**. Besides the intentional price regression,
+  three unrelated tests timed out at the existing 5000ms limit (two onboarding tour
+  cases and the practical-challenge modality-label case). No unrelated source or timeout
+  setting was changed. Final `npm run verify` is being rerun with process-local
+  `VITEST_MAX_WORKERS=4` (supported by the installed Vitest implementation), reducing
+  parallel resource contention while retaining every test and all existing limits.
+  Final full gate result: **PASS, exit 0**, with all 683 files passing and
+  **8744 passed / 1 expected fail / 3 todo tests (8748 total)**. The price regression
+  and the three prior timeout cases all passed. The expected failure and todos are
+  existing suite entries; F1 added no skips or disabled tests. Existing jsdom canvas
+  diagnostics were also printed without causing failures.
+
+  Reproduction in PowerShell (temporary environment, no repository configuration change):
+
+  ```powershell
+  $env:VITEST_MAX_WORKERS = '4'
+  npm run verify
+  Remove-Item Env:VITEST_MAX_WORKERS
+  ```
+
+  Final result tail:
+
+  ```text
+  Test Files  683 passed (683)
+       Tests  8744 passed | 1 expected fail | 3 todo (8748)
+    Duration  358.27s
+  ```
+
+  Static gates: lint 0 errors / 46 existing warnings, Stylelint passed, all matched files
+  use Prettier style, and OverlayFocusDirective coverage passed (403 components).
+  No local `ng build` was run; Angular's test compilation is part of `npm test`.
+
+- Implementation commit: `7395a8e876c85f3a6d3a5e3a11e1ef56edadb2f2`
+  (`fix(marketplace): cap offer price at 999999 and keep legacy prices`), based on
+  `8a770d504363f24a433d4a02b073e498d7a42bca`. Its native pre-commit `npm run lint:all`
+  passed without bypasses (0 errors, the same 46 warnings, formatting and overlay coverage OK).
+  Review boundary: this single behavior unit contains 9 marketplace/i18n files,
+  643 insertions and 46 deletions, including its regression tests and the approved
+  pending-preview composition; no unrelated work is included.
+- This ODD is closed by the following `docs(odd): record offer price validation evidence`
+  commit; its SHA is reported with the implementation SHA to the coordinator after it is
+  created. No push, PR, merge, deployment or browser-acceptance claim is authorized or made.
+- Runtime boundary: component DOM tests and HttpTestingController exercise form events,
+  output requests and the actual case-conversion interceptor; no live backend integration
+  or browser rendering was performed by this worker.
+- Rollback boundary: the marketplace price helper, form handlers/validation, preview
+  composition/types, legacy toggle omission, associated specs and new es/en keys can be
+  reverted together without touching other features or UI Kit code.
+- Diff exceeds the usual 400-line review guideline because it includes deterministic
+  event regressions and the approved pending-card composition; no PR/slice publication
+  is authorized in this dispatch. Keep code/tests together, then record SHAs in this ODD.
+
+### Pending manual browser QA (F2)
+
+- Real mobile numeric keyboard, IME, autofill, drag/drop, native paste and noncancelable
+  input fallback; signs, decimals, exponents, separators and whitespace rejected whole.
+- Caret/selection replacement, cut/delete, undo/redo, Ctrl/Cmd shortcuts, leading-zero
+  positions, and restoring the exact legacy price after clearing/replacing it.
+- Maximum notice only at 999999, clearing after lowering; simultaneous backend/validation
+  errors and rejection feedback; required/zero values block save and focus the field.
+- Both languages; keyboard-only traversal and NVDA announcements of help/errors/notices.
+- Valid maximum and long legacy prices, plus pending-card layout/coin treatment, at mobile
+  and desktop widths, 320px/200% zoom, sober/arcade appearances, light/dark themes,
+  contrast and vision-deficiency emulation; axe/Lighthouse as applicable.
+- Live create/edit/status-toggle against B1: intact legacy `coin_price` omitted in Network,
+  replacement price sent exactly, restore original omits again, validation-error field
+  coinPrice displayed, and no data lost on rejection.
+
+## Related
+
+Backend ODD: `C:/Users/frach/orca/workspaces/tpi-market/fix-offer-price-max-999999/odd/tasks/fix-offer-price-max-999999.md`
