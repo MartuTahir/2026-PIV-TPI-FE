@@ -298,6 +298,19 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     expect(count).toBe(0);
   });
 
+  it('renders the position selector on the review step', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    component.sectionId.set('u1');
+    component.goToStep('type');
+    component.goToStep('detail');
+    component.name.set('Lectura');
+    component.goToStep('review');
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Ubicación en la unidad');
+  });
+
   it('emits the chosen position with the node', async () => {
     const fixture = await create();
     const component = fixture.componentInstance;

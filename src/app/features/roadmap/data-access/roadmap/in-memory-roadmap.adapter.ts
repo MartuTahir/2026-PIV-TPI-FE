@@ -202,17 +202,26 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     return of(void 0);
   }
 
-  addActivity(courseCohortId: string, sectionId: string, dto: NewActivity): Observable<Activity> {
+  addActivity(
+    courseCohortId: string,
+    sectionId: string,
+    dto: NewActivity,
+    sortOrder?: number,
+  ): Observable<Activity> {
     const roadmap = this.roadmapOf(courseCohortId);
     const section = roadmap && this.section(roadmap, sectionId);
     if (!roadmap || !section)
       return throwError(() => new RoadmapApiError(`No existe la unidad ${sectionId}`, 404));
+    const index =
+      sortOrder === undefined
+        ? section.activities.length
+        : Math.max(0, Math.min(section.activities.length, sortOrder - 1));
     const activity: Activity = {
       id: `${sectionId}-a${Date.now().toString(36)}`,
       ...this.normalize(dto),
-      ...positionDefault(section.activities.length),
+      ...positionDefault(index),
     };
-    section.activities.push(activity);
+    section.activities.splice(index, 0, activity);
     this.save(roadmap);
     return of(structuredClone(activity));
   }
@@ -301,6 +310,24 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
       };
     }
     return of(bySection);
+  }
+
+  reorderActivity(
+    courseCohortId: string,
+    sectionId: string,
+    activityId: string,
+    sortOrder: number,
+  ): Observable<void> {
+    const roadmap = this.roadmapOf(courseCohortId);
+    const section = roadmap && this.section(roadmap, sectionId);
+    if (!roadmap || !section) return of(void 0);
+    const from = section.activities.findIndex(a => a.id === activityId);
+    if (from < 0) return of(void 0);
+    const to = Math.max(0, Math.min(section.activities.length - 1, sortOrder - 1));
+    const [activity] = section.activities.splice(from, 1);
+    section.activities.splice(to, 0, activity);
+    this.save(roadmap);
+    return of(void 0);
   }
 
   moveNode(

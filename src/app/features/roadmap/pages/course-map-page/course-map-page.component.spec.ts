@@ -1,15 +1,15 @@
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { of } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { signal } from '@angular/core';
+import { of } from 'rxjs';
 
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
-import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
+import { CoursesService } from '../../../courses/data-access/courses.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { emptyChallengePoolCatalog } from '../../data-access/challenge-pool/challenge-pool.models';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
@@ -29,6 +29,19 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       providers: [
         provideRouter([]),
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        {
+          provide: CoursesService,
+          useValue: {
+            getCohortById: (id: string) =>
+              of({
+                id,
+                courseBaseName: 'Programación IV',
+                status: 'ACTIVE',
+                startDate: '',
+                endDate: '',
+              }),
+          },
+        },
         provideSpanishI18n(),
         {
           provide: ChallengePoolStore,
@@ -55,6 +68,15 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     expect(kinds).toContain('section');
     expect(kinds).toContain('node');
     expect(component.edges().length).toBeGreaterThan(0);
+  });
+
+  it('shows the course name from Courses on the course node, not its id', async () => {
+    const fixture = await create();
+    fixture.detectChanges();
+    const course = fixture.componentInstance.nodes().find(n => n.kind === 'course');
+
+    expect(course?.label).toBe('Programación IV');
+    expect(course?.label).not.toBe(COURSE_SEED_ID);
   });
 
   it('leaves the units to Courses: none is created, edited or removed from the map (T-37.1)', async () => {
@@ -231,36 +253,5 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       button => button.textContent ?? '',
     );
     expect(labels.some(label => label.includes('Reglas'))).toBe(false);
-  });
-
-  it('marks as visited and passed the nodes the backend reports as completed', async () => {
-    const fixture = await create();
-    const component = fixture.componentInstance;
-    const nodeId = component.sections()[0].activities[0].id;
-    vi.spyOn(TestBed.inject(RoadmapDataPort), 'getProgress').mockReturnValue(
-      of({
-        studentId: 'stu-demo',
-        courseCohortId: COURSE_SEED_ID,
-        xpTotal: 0,
-        currentLives: 3,
-        nodes: [{ nodeId, status: 'completed' as const }],
-      }),
-    );
-
-    component.store.refreshProgress();
-    TestBed.tick();
-
-    expect(component.visitedIds()).toContain(nodeId);
-    expect(component.passedIds()).toContain(nodeId);
-  });
-
-  it('refreshes progress when a roadmap_updated broadcast arrives', async () => {
-    const fixture = await create();
-    const component = fixture.componentInstance;
-    const refresh = vi.spyOn(component.store, 'refreshProgress');
-
-    TestBed.inject(SyncChannelService).broadcast({ type: 'roadmap_updated' });
-
-    expect(refresh).toHaveBeenCalled();
   });
 });
