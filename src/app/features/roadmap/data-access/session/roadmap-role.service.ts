@@ -8,9 +8,9 @@ export type Role = 'TEACHER' | 'STUDENT';
 /**
  * Role the roadmap pages are rendered for.
  *
- * The real role comes from the session (`AuthService`). Teachers, gestores and admins can preview the
- * student view from the top bar; that choice only lives in memory and is never persisted, so it
- * is not an authorization decision: the back end still decides what each session can do.
+ * The real role comes from the session (`AuthService`). No screen switches it anymore (the
+ * student/teacher toggle of the first MVP is gone); `enterAs` stays as an in-memory override for
+ * tests. It is never persisted nor an authorization decision: the back end decides that.
  */
 @Injectable({ providedIn: 'root' })
 export class RoadmapRoleService {

@@ -1,11 +1,8 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { catchError, map, of, switchMap } from 'rxjs';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
-import { CoursesService } from '../../../courses/data-access/courses.service';
+import { injectCourseName } from '../../data-access/course-name';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
 import type {
@@ -36,7 +33,7 @@ import {
   RulesWizardComponent,
 } from '../../ui/rules-wizard/rules-wizard.component';
 
-import { GenericBadge, GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
 interface N {
   id: string;
@@ -84,14 +81,14 @@ interface Dlg {
 const DX = 220;
 const DY = 150;
 
-const SECTION_COLOR = 'var(--accent-primary)';
+const SECTION_COLOR = '#6366f1';
 
 const NODE_COLOR: Record<NodeType, string> = {
-  theory: 'var(--accent-gold)',
-  'theoretical-challenge': 'var(--accent-success)',
-  'practical-challenge': 'var(--accent-primary)',
-  boss: 'var(--accent-danger)',
-  milestone: 'var(--accent-secondary)',
+  theory: '#f59e0b',
+  'theoretical-challenge': '#22c55e',
+  'practical-challenge': '#0ea5e9',
+  boss: '#ef4444',
+  milestone: '#8b5cf6',
 };
 
 const NODE_EMOJI: Record<NodeType, string> = {
@@ -142,567 +139,21 @@ function linesFor(s: string, untitled: string): string[] {
     GenericBadge,
     GenericButton,
     GenericEmptyState,
+    GenericSpinner,
     TPipe,
   ],
-  template: `
-    @if (store.roadmap(); as a) {
-      <div class="map-toolbar">
-        <ul class="map-legend">
-          <li class="legend-item">
-            <span class="legend-line legend-tree" aria-hidden="true"></span>
-            {{ 'courseMap.legendUnits' | t }}
-          </li>
-          <li class="legend-item">
-            <span class="legend-line legend-prereq" aria-hidden="true"></span>
-            {{ 'courseMap.legendPrereq' | t }}
-          </li>
-          <li class="legend-item">
-            <span class="legend-node" aria-hidden="true"></span>
-            {{ 'courseMap.legendNode' | t }}
-          </li>
-        </ul>
-        <span class="spacer"></span>
-        <generic-button variant="cyan" size="sm" (click)="openAssistant()">
-          {{ 'courseBuilder.wizard' | t }}
-        </generic-button>
-        <generic-button variant="ghost" size="sm" (click)="toggleAll()">
-          {{ (allCollapsed() ? 'courseMap.expandAll' : 'courseMap.collapseAll') | t }}
-        </generic-button>
-      </div>
-
-      <div class="map-body">
-        <!-- Interactive SVG canvas -->
-        <div
-          #wrap
-          class="map-canvas"
-          tabindex="-1"
-          (pointerdown)="startPan($event)"
-          (pointermove)="doPan($event)"
-          (pointerup)="endPan()"
-          (pointerleave)="endPan()"
-          (wheel)="onWheel($event)"
-          (keydown.escape)="select('')"
-        >
-          <svg
-            id="map"
-            [attr.viewBox]="viewBox()"
-            class="map-svg"
-            role="img"
-            [attr.aria-label]="'courseMap.mapOf' | t: { name: courseName() || a.name }"
-          >
-            <g
-              [attr.transform]="'translate(' + pan().x + ' ' + pan().y + ') scale(' + zoom() + ')'"
-            >
-              <defs>
-                <marker
-                  id="map-edge-arrow"
-                  markerWidth="9"
-                  markerHeight="9"
-                  refX="8"
-                  refY="4.5"
-                  orient="auto"
-                >
-                  <path d="M0 0 L9 4.5 L0 9 Z" style="fill: var(--accent-primary)" />
-                </marker>
-              </defs>
-              @for (e of edges(); track e.x1 + '-' + e.y1 + '-' + e.x2 + '-' + e.kind) {
-                <line
-                  [attr.x1]="e.x1"
-                  [attr.y1]="e.y1"
-                  [attr.x2]="e.x2"
-                  [attr.y2]="e.y2"
-                  [attr.marker-end]="e.kind === 'prereq' ? 'url(#map-edge-arrow)' : null"
-                  [style.stroke]="
-                    e.kind === 'prereq' ? 'var(--accent-primary)' : 'var(--tpi-text-secondary)'
-                  "
-                  [style.stroke-width]="e.kind === 'prereq' ? '2.5' : '2'"
-                  [style.stroke-dasharray]="e.kind === 'prereq' ? null : '6 4'"
-                  [style.opacity]="e.kind === 'prereq' ? '1' : '0.6'"
-                />
-              }
-              @for (n of nodes(); track n.id) {
-                <g
-                  [attr.transform]="'translate(' + n.x + ' ' + n.y + ')'"
-                  (click)="select(n.id)"
-                  (dblclick)="onDbl(n)"
-                  (keydown.enter)="select(n.id)"
-                  tabindex="0"
-                  role="button"
-                  [attr.aria-label]="n.label"
-                  class="map-node-hit"
-                >
-                  <title>{{ n.label }} · {{ kindLabel[n.kind] | t }}</title>
-                  <circle class="map-node-ring" [attr.r]="n.r" [attr.fill]="n.color" />
-                  @if (n.visited) {
-                    <circle class="map-node-visited" [attr.r]="n.r + 4" />
-                  }
-                  <text y="5" text-anchor="middle" font-size="16">{{ emojiFor(n) }}</text>
-                  @if (n.passed) {
-                    <text [attr.x]="n.r - 6" [attr.y]="-n.r + 2" font-size="13">✅</text>
-                  }
-                  @if (n.kind === 'section' && isCollapsed(n.id)) {
-                    <text class="map-node-count" y="-5" text-anchor="middle" font-size="11">
-                      ＋{{ hiddenCount(n.id) }}
-                    </text>
-                  }
-                  @for (ln of lines(n.label); track $index) {
-                    <text
-                      [attr.y]="n.r + 16 + $index * 14"
-                      text-anchor="middle"
-                      font-size="11"
-                      class="map-node-label"
-                    >
-                      {{ ln }}
-                    </text>
-                  }
-                  @if (selected()?.id === n.id) {
-                    <circle class="map-node-selected" [attr.r]="n.r + 6" />
-                  }
-                </g>
-              }
-            </g>
-          </svg>
-
-          <!-- Zoom and Export controls -->
-          <div class="map-zoom">
-            <button
-              (click)="zoom.set(zoom() * 1.2)"
-              class="icon-btn"
-              [attr.aria-label]="'courseMap.zoomIn' | t"
-            >
-              +
-            </button>
-            <button
-              (click)="zoom.set(zoom() / 1.2)"
-              class="icon-btn"
-              [attr.aria-label]="'courseMap.zoomOut' | t"
-            >
-              −
-            </button>
-            <generic-button variant="ghost" size="sm" (click)="reset()">
-              {{ 'courseMap.reset' | t }}
-            </generic-button>
-            <generic-button variant="ghost" size="sm" (click)="exportSvg()">SVG</generic-button>
-            <generic-button variant="ghost" size="sm" (click)="exportPng()">PNG</generic-button>
-          </div>
-        </div>
-
-        <!-- Side Detail and Editing Panel -->
-        <aside class="map-side" aria-live="polite">
-          @if (selected(); as s) {
-            <div class="side-head">
-              <generic-badge tone="neutral" appearance="outline" size="sm">
-                {{ kindLabel[s.kind] | t }}
-              </generic-badge>
-              <generic-button variant="ghost" size="sm" (click)="select('')">✕</generic-button>
-            </div>
-
-            <h2 class="side-title title-font">{{ emojiFor(s) }} {{ s.label }}</h2>
-            @if (s.kind === 'node' && s.available === false) {
-              <generic-badge tone="gold" appearance="outline" size="sm">
-                {{ 'courseMap.unavailable' | t }}
-              </generic-badge>
-            }
-            <p class="side-text">{{ s.detail }}</p>
-
-            @if (s.kind === 'section') {
-              <div class="side-box">
-                <p>{{ 'courseMap.nodesCount' | t: { n: countsFor(s.id).nodes } }}</p>
-                <p>{{ 'courseMap.visitedCount' | t: { n: countsFor(s.id).done } }}</p>
-              </div>
-            }
-
-            @if (s.kind === 'node' && s.url) {
-              <a [href]="s.url" target="_blank" rel="noopener" class="side-link">↗ {{ s.url }}</a>
-            }
-
-            <div class="side-actions">
-              @if (s.kind === 'node') {
-                <generic-button variant="cyan" size="sm" (click)="openEdit()">
-                  {{ 'courseMap.edit' | t }}
-                </generic-button>
-                <generic-button variant="magenta" size="sm" (click)="removeSelected()">
-                  {{ 'courseMap.delete' | t }}
-                </generic-button>
-                <generic-button variant="ghost" size="sm" (click)="moveSelected(-1)">
-                  {{ 'courseMap.moveUp' | t }}
-                </generic-button>
-                <generic-button variant="ghost" size="sm" (click)="moveSelected(1)">
-                  {{ 'courseMap.moveDown' | t }}
-                </generic-button>
-                <generic-button variant="cyan" size="sm" class="wide" (click)="openRules(s.id)">
-                  {{ 'courseBuilder.rules' | t }}
-                </generic-button>
-              }
-
-              @if (s.kind === 'section') {
-                <p class="side-text wide">{{ 'courseMap.unitInCourses' | t }}</p>
-                <generic-button variant="gold" size="sm" class="wide" (click)="openNewNode(s.id)">
-                  {{ 'courseMap.newNodeHere' | t }}
-                </generic-button>
-                <generic-button
-                  variant="ghost"
-                  size="sm"
-                  class="wide"
-                  (click)="toggleCollapse(s.id)"
-                >
-                  {{
-                    (isCollapsed(s.id) ? 'courseMap.expandBranch' : 'courseMap.collapseBranch') | t
-                  }}
-                </generic-button>
-              }
-            </div>
-          } @else {
-            <h2 class="side-heading title-font">{{ 'courseMap.mapView' | t }}</h2>
-            <p class="side-text">{{ 'courseMap.mapHint' | t }}</p>
-            <p class="side-count">
-              {{ 'courseMap.summary' | t: { nodes: nodes().length, edges: edges().length } }}
-            </p>
-
-            <div class="unit-list">
-              @for (u of sections(); track u.id) {
-                <button (click)="select(u.id)" class="unit-item">
-                  <span class="unit-dot" [style.background]="sectionColor()"></span>
-                  <span class="unit-name">{{ u.name }}</span>
-                  <span class="unit-count">{{ countsFor(u.id).nodes }}🎯</span>
-                </button>
-              }
-            </div>
-          }
-        </aside>
-      </div>
-
-      <!-- Unlock rules of the selected node: the same editor as the course content. -->
-      @if (rulesNodeId(); as nodeId) {
-        <app-rules-wizard
-          kind="node"
-          [subject]="nodeNameOf(nodeId)"
-          [candidates]="nodeCandidates(nodeId)"
-          [selected]="savedPrerequisitesOf(nodeId)"
-          [mode]="savedModeOf(nodeId)"
-          (cancelled)="rulesNodeId.set(null)"
-          (completed)="onRulesSave(nodeId, $event)"
-        />
-      }
-
-      <!-- Editing modal -->
-      @if (dlg(); as d) {
-        <app-entity-editor-dialog
-          kind="node"
-          [heading]="d.heading | t"
-          [initialTitle]="d.title"
-          [initialDescription]="d.description"
-          [initialBiome]="d.biome"
-          [initialNodeType]="d.nodeType"
-          [initialUrl]="d.url"
-          [initialChallengeId]="d.challengeId ?? ''"
-          [initialIsMandatory]="d.isMandatory ?? true"
-          [initialIconKey]="d.iconKey"
-          [initialContentId]="d.contentId"
-          [materials]="store.materialChoicesOf(d.sectionId)"
-          [challengePool]="challengePoolStore.catalog()"
-          (retryMaterials)="store.loadMaterials()"
-          (retryChallengePool)="challengePoolStore.reload()"
-          (cancelled)="dlg.set(null)"
-          (saveResult)="onSave($event)"
-        />
-      }
-      @if (assistantOpen()) {
-        <app-node-creation-wizard
-          [sections]="store.sections()"
-          [challengePool]="challengePoolStore.catalog()"
-          [saving]="assistantSaving()"
-          (cancelled)="closeAssistant()"
-          (retryChallengePool)="challengePoolStore.reload()"
-          (completed)="onAssistantSave($event)"
-        />
-      }
-    } @else {
-      <generic-empty-state [title]="'courseMap.notFound' | t">
-        <generic-button
-          action
-          variant="cyan"
-          size="sm"
-          [routerLink]="['/courses', store.courseCohortId(), 'general']"
-        >
-          {{ 'courseMap.toList' | t }}
-        </generic-button>
-      </generic-empty-state>
-    }
-  `,
-  styles: `
-    :host {
-      display: block;
-    }
-    .map-toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.5rem 0.75rem;
-      padding: 0.5rem 1rem;
-      border-bottom: 1px solid var(--border-subtle);
-      background: var(--bg-surface-alt);
-      font-size: 0.75rem;
-    }
-    .spacer {
-      flex: 1;
-    }
-    .map-body {
-      display: flex;
-      flex-direction: column;
-      height: calc(100vh - var(--roadmap-navbar-h) - 49px);
-      overflow: hidden;
-    }
-    .map-canvas {
-      position: relative;
-      flex: 1;
-      min-height: 0;
-      overflow: hidden;
-      background: var(--bg-surface-alt);
-      touch-action: none;
-      user-select: none;
-    }
-    .map-svg {
-      width: 100%;
-      height: 100%;
-      color: var(--text-primary);
-    }
-    .map-node-ring {
-      stroke: var(--text-primary);
-      stroke-width: 2.5;
-    }
-    .map-node-visited {
-      fill: none;
-      stroke: var(--accent-success);
-      stroke-width: 2;
-      stroke-dasharray: 4 3;
-    }
-    .map-node-count {
-      fill: var(--text-primary);
-    }
-    .map-node-selected {
-      fill: none;
-      stroke: var(--border-highlight, var(--accent-primary));
-      stroke-width: 3;
-    }
-    .edge {
-      fill: none;
-    }
-    .edge-tree {
-      stroke: var(--tpi-text-secondary);
-      stroke-width: 2;
-      stroke-dasharray: 6 4;
-      opacity: 0.6;
-    }
-    .edge-prereq {
-      stroke: var(--tpi-primary);
-      stroke-width: 2.5;
-    }
-    .edge-arrow {
-      fill: var(--tpi-primary);
-    }
-    .map-node-hit {
-      cursor: pointer;
-    }
-    .map-node-label {
-      fill: var(--text-primary);
-      font-weight: 700;
-    }
-    .map-zoom {
-      position: absolute;
-      bottom: 1rem;
-      left: 1rem;
-      display: flex;
-      gap: 0.375rem;
-      padding: 0.375rem;
-      border: 1px solid var(--border-subtle);
-      background: var(--bg-surface);
-      border-radius: 0.5rem;
-      box-shadow: var(--shadow-card);
-    }
-    .icon-btn {
-      padding: 0.125rem 0.5rem;
-      border: 0;
-      border-radius: 0.25rem;
-      background: transparent;
-      color: inherit;
-      font: inherit;
-      cursor: pointer;
-    }
-    .icon-btn:hover {
-      background: var(--bg-surface-alt);
-    }
-    .map-side {
-      width: 100%;
-      padding: 1rem;
-      overflow-y: auto;
-      border-top: 1px solid var(--border-subtle);
-      background: var(--bg-surface);
-    }
-    .side-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-    .side-title {
-      margin-top: 0.5rem;
-      font-size: 1rem;
-      font-weight: 700;
-      color: var(--accent-primary);
-      overflow-wrap: anywhere;
-    }
-    .side-text {
-      margin-top: 0.25rem;
-      font-size: 0.75rem;
-      opacity: 0.7;
-    }
-    .side-box {
-      margin-top: 0.75rem;
-      padding: 0.5rem;
-      border-radius: 0.25rem;
-      background: var(--bg-surface-alt);
-      font-size: 0.75rem;
-    }
-    .side-link {
-      display: block;
-      margin-top: 0.5rem;
-      overflow: hidden;
-      font-size: 0.75rem;
-      color: var(--accent-primary);
-      text-decoration: underline;
-      white-space: nowrap;
-      text-overflow: ellipsis;
-    }
-    .side-actions {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 0.5rem;
-      margin-top: 1rem;
-      font-size: 0.75rem;
-    }
-    .wide {
-      grid-column: span 2;
-    }
-    .side-heading {
-      font-size: 0.875rem;
-      font-weight: 700;
-      color: var(--accent-primary);
-    }
-    .side-count {
-      margin-top: 0.75rem;
-      font-size: 0.75rem;
-      opacity: 0.6;
-    }
-    .map-legend {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.25rem 1rem;
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-    .map-legend li {
-      display: flex;
-      align-items: center;
-      gap: 0.4rem;
-      color: var(--tpi-text-secondary);
-      font-size: 0.8125rem;
-    }
-    .legend-line {
-      width: 1.75rem;
-      height: 0;
-      border-top: 2px solid var(--tpi-text-secondary);
-    }
-    .legend-tree {
-      border-top-style: dashed;
-      opacity: 0.6;
-    }
-    .legend-prereq {
-      border-top: 2.5px solid var(--tpi-primary);
-    }
-    .legend-node {
-      width: 0.75rem;
-      height: 0.75rem;
-      border-radius: 50%;
-      background: var(--accent-secondary);
-    }
-    .unit-list {
-      display: grid;
-      gap: 0.375rem;
-      margin-top: 1rem;
-    }
-    .unit-item {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      padding: 0.5rem;
-      border: 1px solid var(--border-subtle);
-      border-radius: 0.25rem;
-      background: transparent;
-      font-size: 0.75rem;
-      text-align: left;
-      color: inherit;
-      cursor: pointer;
-      transition: background 0.15s;
-    }
-    .unit-item:hover {
-      background: var(--bg-surface-alt);
-    }
-    .unit-dot {
-      flex-shrink: 0;
-      width: 0.625rem;
-      height: 0.625rem;
-      border-radius: 50%;
-    }
-    .unit-name {
-      flex: 1;
-      overflow: hidden;
-      font-weight: 500;
-      white-space: nowrap;
-      text-overflow: ellipsis;
-    }
-    .unit-count {
-      font-size: 0.75rem;
-      opacity: 0.6;
-    }
-    @media (min-width: 768px) {
-      .map-body {
-        flex-direction: row;
-      }
-      .map-side {
-        width: 20rem;
-        border-top: 0;
-        border-left: 1px solid var(--border-subtle);
-      }
-    }
-  `,
+  templateUrl: './course-map-page.component.html',
+  styleUrl: './course-map-page.component.css',
 })
 export class CourseMapPageComponent {
   protected readonly kindLabel = ENTITY_KIND_LABEL;
   private readonly i18n = inject(I18nPort);
   readonly store = inject(RoadmapStore);
+  /** Name of the course for the root node, from Courses (the roadmap only carries the id). */
+  private readonly courseName = injectCourseName(() => this.store.roadmap()?.courseCohortId);
   /** Motor challenge pool (HU-47) read for the node dialog. */
   readonly challengePoolStore = inject(ChallengePoolStore);
   private readonly visits = inject(VisitService);
-  private readonly coursesService = inject(CoursesService);
-  /**
-   * Course name from Courses (the roadmap contract only carries the id): the map header and the
-   * course node show it instead of the UUID, and fall back to the id until it arrives.
-   */
-  readonly courseName = toSignal(
-    toObservable(this.store.courseCohortId).pipe(
-      switchMap(id =>
-        id
-          ? this.coursesService.getCohortById(id).pipe(
-              map(cohort => cohortDisplayName(cohort)),
-              catchError(() => of('')),
-            )
-          : of(''),
-      ),
-    ),
-    { initialValue: '' },
-  );
   readonly sections = this.store.sections;
   readonly zoom = signal(1);
   readonly pan = signal({ x: 40, y: 40 });
@@ -734,13 +185,16 @@ export class CourseMapPageComponent {
     const passed = new Set(this.passedIds());
     void this.collapsed();
     const hide = new Set(this.collapsed());
+    // Blank while Courses answers (the title above shows a placeholder); a fallback only if it fails.
+    const name = this.courseName();
+    const courseName = name === undefined ? '' : name || this.i18n.t('courseEditor.newCourse');
     const ns: N[] = [
       {
         id: roadmap.courseCohortId,
-        label: this.courseName() || roadmap.name,
+        label: courseName,
         kind: 'course',
-        detail: this.courseName() || roadmap.name,
-        color: 'var(--accent-secondary)',
+        detail: courseName,
+        color: '#8b5cf6',
         x: 0,
         y: 0,
         r: 34,
@@ -801,8 +255,6 @@ export class CourseMapPageComponent {
       const q = byId.get(t);
       if (p && q) es.push({ x1: p.x, y1: p.y, x2: q.x, y2: q.y, kind });
     };
-    // Containment tree (course → unit → node): dashed. Prerequisites (`connections`): solid with
-    // an arrowhead, a cue that does not rely on color (accessibility §1.4).
     for (const u of roadmap.sections) {
       link(roadmap.courseCohortId, u.id, 'tree');
       for (const a of u.activities) link(u.id, a.id, 'tree');

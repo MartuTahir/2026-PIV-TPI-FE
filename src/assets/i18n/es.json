@@ -2040,6 +2040,7 @@
       "saveChanges": "Guardar cambios",
       "publish": "Publicar oferta",
       "unnamed": "Oferta sin nombre",
+      "previewStockInvalid": "Stock inválido",
       "allChallenges": "Todos los desafíos",
       "byTime": "Por tiempo",
       "byTimeMinutes": "Por tiempo ({{ minutes }} min)",
@@ -2062,6 +2063,10 @@
         "priceInvalid": "El precio tiene que ser un número entero positivo.",
         "stockInvalid": "El stock tiene que ser un número entero positivo.",
         "stockBelowSold": "El stock no puede ser menor que las {{ sold }} unidades ya vendidas.",
+        "stockMax": "El stock puede ser de hasta {{ max }} unidades.",
+        "stockDigitsOnly": "El stock admite solo dígitos, hasta {{ digits }} cifras (máximo {{ max }}).",
+        "stockMaxDigits": "El stock admite hasta {{ digits }} cifras (máximo {{ max }}).",
+        "stockPasteRejected": "Se rechazó el pegado: el stock admite solo dígitos, hasta {{ digits }} cifras (máximo {{ max }}).",
         "validityInvalid": "La vigencia tiene que ser una cantidad entera y positiva de días.",
         "publicationInvalid": "La duración tiene que ser una cantidad entera y positiva de días.",
         "publicationMax": "La duración puede ser de hasta {{ max }} días.",
@@ -3881,6 +3886,51 @@
       "completedExercises": "Desempate por ejercicios",
       "shared": "Puesto compartido",
       "legend": "Con el mismo XP, el puesto se define por más insignias, menos vidas perdidas y más ejercicios superados, en ese orden."
+    },
+    "picker": {
+      "loading": "Cargando tus cursos...",
+      "errorTitle": "No pudimos traer tus cursos",
+      "errorBody": "Probá de nuevo en unos minutos.",
+      "retry": "Reintentar",
+      "emptyTitle": "Todavía no estás en ningún curso",
+      "emptyBody": "El ranking se arma por curso: cuando te sumes a uno, vas a ver tu posición acá.",
+      "choose": "Elegí un curso para ver su ranking."
+    },
+    "page": {
+      "title": "Ranking",
+      "lead": "Posición por XP dentro de la cohorte. La zona de riesgo depende de los obligatorios pendientes, no solo del XP.",
+      "loading": "Cargando el ranking...",
+      "errorTitle": "No pudimos traer el ranking",
+      "errorBody": "Probá de nuevo en unos minutos.",
+      "retry": "Reintentar",
+      "meTitle": {
+        "promo": "Estás entre los candidatos a promoción",
+        "regular": "Tu posición en la cohorte",
+        "risk": "Estás en zona de riesgo"
+      },
+      "meSummary": "Percentil P{{ percentile }} · {{ xp }} XP · Nivel {{ level }}",
+      "goToMe": "Ir a mi posición",
+      "col": {
+        "staffStudent": "Alumno",
+        "student": "Estudiante",
+        "percentile": "Percentil",
+        "level": "Nivel",
+        "xp": "XP",
+        "state": "Estado"
+      },
+      "zone": {
+        "promo": "Candidatos a promoción",
+        "regular": "Regulares",
+        "risk": "Zona de riesgo · obligatorios pendientes"
+      },
+      "state": {
+        "promo": "Candidato",
+        "regular": "Regular",
+        "risk": "Riesgo"
+      },
+      "you": "Vos",
+      "noun": "posiciones",
+      "foot": "Percentil: P92 significa que tu XP supera al 92% de la cohorte. Candidatos a promoción: P90, sin vidas perdidas y con el 100% de los obligatorios aprobados."
     }
   },
   "invitation": {
@@ -7233,6 +7283,9 @@
     "mapHint": "Selecciona cualquier nodo para ver sus propiedades y gestionarlo en tiempo real.",
     "summary": "{{ nodes }} nodos · {{ edges }} ramas",
     "notFound": "Asignatura no encontrada",
+    "loading": "Cargando el mapa…",
+    "loadError": "No pudimos cargar el mapa",
+    "retry": "Reintentar",
     "toList": "Volver al listado",
     "untitled": "(sin título)",
     "newNode": "Nuevo nodo",
@@ -7508,9 +7561,6 @@
     "pageRetry": "Reintentar"
   },
   "roadmapShell": {
-    "switchView": "Cambiar de vista",
-    "student": "Alumno",
-    "teacher": "Profesor",
     "streak": "{{ n }} días de racha",
     "lives": "{{ filled }} de {{ max }} vidas",
     "desktopTitle": "Esta sección requiere una computadora",

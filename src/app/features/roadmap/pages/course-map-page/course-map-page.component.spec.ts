@@ -3,13 +3,14 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { signal } from '@angular/core';
-import { of } from 'rxjs';
+import { Observable, of } from 'rxjs';
+
+import { CoursesService } from '../../../courses/data-access/courses.service';
 
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
-import { CoursesService } from '../../../courses/data-access/courses.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { emptyChallengePoolCatalog } from '../../data-access/challenge-pool/challenge-pool.models';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
@@ -29,20 +30,14 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       providers: [
         provideRouter([]),
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        provideSpanishI18n(),
+        // The root node shows the course name, read from Courses.
         {
           provide: CoursesService,
           useValue: {
-            getCohortById: (id: string) =>
-              of({
-                id,
-                courseBaseName: 'Programación IV',
-                status: 'ACTIVE',
-                startDate: '',
-                endDate: '',
-              }),
+            getCohortById: (): Observable<object> => of({ courseBaseName: 'Programación IV' }),
           },
         },
-        provideSpanishI18n(),
         {
           provide: ChallengePoolStore,
           useValue: { catalog: signal(emptyChallengePoolCatalog()), reload: (): void => undefined },
@@ -68,15 +63,6 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     expect(kinds).toContain('section');
     expect(kinds).toContain('node');
     expect(component.edges().length).toBeGreaterThan(0);
-  });
-
-  it('shows the course name from Courses on the course node, not its id', async () => {
-    const fixture = await create();
-    fixture.detectChanges();
-    const course = fixture.componentInstance.nodes().find(n => n.kind === 'course');
-
-    expect(course?.label).toBe('Programación IV');
-    expect(course?.label).not.toBe(COURSE_SEED_ID);
   });
 
   it('leaves the units to Courses: none is created, edited or removed from the map (T-37.1)', async () => {

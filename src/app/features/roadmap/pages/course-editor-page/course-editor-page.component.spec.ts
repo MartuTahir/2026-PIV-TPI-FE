@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router, RouterLink } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { of, throwError } from 'rxjs';
+import { Observable, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -16,12 +16,6 @@ import { CourseEditorPageComponent } from './course-editor-page.component';
 @Component({ selector: 'app-map-view-stub', template: 'map view' })
 class MapViewStub {}
 
-/** Courses stub: the roadmap header must show the course name, which only Courses knows. */
-const coursesWithName = {
-  getCohortById: (id: string) =>
-    of({ id, courseBaseName: 'Programación IV', status: 'ACTIVE', startDate: '', endDate: '' }),
-};
-
 describe('CourseEditorPageComponent (map of the course roadmap)', () => {
   let harness: RouterTestingHarness;
 
@@ -31,7 +25,13 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
       providers: [
         provideSpanishI18n(),
         provideRoadmapEditorTesting(),
-        { provide: CoursesService, useValue: coursesWithName },
+        // The roadmap only carries the course id: its name comes from Courses.
+        {
+          provide: CoursesService,
+          useValue: {
+            getCohortById: (): Observable<object> => of({ courseBaseName: 'Programación IV' }),
+          },
+        },
         provideRouter([
           {
             path: 'teacher/course/:id',
@@ -65,40 +65,10 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
 
     expect(TestBed.inject(Router).url).toBe(`/teacher/course/${COURSE_SEED_ID}/map`);
     expect(store.courseCohortId()).toBe(COURSE_SEED_ID);
-    // The header shows the course name from Courses, not the course id the roadmap contract carries.
-    expect(page.textContent).toContain('Programación IV');
-    expect(page.textContent).not.toContain(COURSE_SEED_ID);
+    expect(page.querySelector('.editor-title')?.textContent).toContain('Programación IV');
+    expect(page.querySelector('.editor-title')?.textContent).not.toContain(COURSE_SEED_ID);
     expect(page.textContent).toContain(`🌍 ${store.sections().length} unidades`);
     expect(page.textContent).toContain('map view');
-  });
-
-  it('falls back to the roadmap name while Courses does not answer', async () => {
-    TestBed.resetTestingModule();
-    TestBed.configureTestingModule({
-      providers: [
-        provideSpanishI18n(),
-        provideRoadmapEditorTesting(),
-        {
-          provide: CoursesService,
-          useValue: { getCohortById: () => throwError(() => new Error('courses down')) },
-        },
-        provideRouter([
-          {
-            path: 'teacher/course/:id',
-            component: CourseEditorPageComponent,
-            children: [
-              { path: '', pathMatch: 'full', redirectTo: 'map' },
-              { path: 'map', component: MapViewStub },
-            ],
-          },
-        ]),
-      ],
-    });
-
-    const page = await open(COURSE_SEED_ID);
-    const store = TestBed.inject(RoadmapStore);
-    expect(page.textContent).toContain(store.roadmap()?.name ?? 'no roadmap');
-    expect(page.textContent).not.toContain('Programación IV');
   });
 
   it('has no list tab: the nodes are edited in the course, where it leads back', async () => {

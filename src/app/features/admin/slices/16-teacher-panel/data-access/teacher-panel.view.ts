@@ -486,3 +486,12 @@ export function describePanelFailure(error: unknown): PanelFailure {
       };
   }
 }
+
+/**
+ * True when the backend answered 403: the user has no access to the course, or no longer has it.
+ * A panel that was on screen does not outlive that answer, because data the user may not see is
+ * not kept.
+ */
+export function isAccessDenied(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && error.status === HTTP_FORBIDDEN;
+}
