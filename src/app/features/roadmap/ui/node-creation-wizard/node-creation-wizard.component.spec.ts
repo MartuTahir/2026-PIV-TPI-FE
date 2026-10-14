@@ -279,4 +279,22 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     expect(result?.node.resourceUrl).toBeUndefined();
     expect(result?.node.isMandatory).toBe(true);
   });
+
+  it('does not emit again while a save is in flight (double click on create)', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    let count = 0;
+    component.completed.subscribe(() => (count += 1));
+
+    component.sectionId.set('u1');
+    component.goToStep('type');
+    component.goToStep('detail');
+    component.name.set('Lectura');
+
+    // The parent reports the first save is running; a second click must not emit again.
+    fixture.componentRef.setInput('saving', true);
+    component.create();
+
+    expect(count).toBe(0);
+  });
 });

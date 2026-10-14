@@ -346,7 +346,11 @@ const NAME_MAX = 80;
               {{ 'nodeWizard.backDetail' | t }}
             </generic-button>
             <span class="spacer"></span>
-            <generic-button variant="green" (click)="create()" [disabled]="!canCreate()">
+            <generic-button
+              variant="green"
+              (click)="create()"
+              [disabled]="!canCreate() || saving()"
+            >
               {{ 'nodeWizard.create' | t }}
             </generic-button>
           </div>
@@ -414,6 +418,12 @@ export class NodeCreationWizardComponent implements OnInit {
 
   /** Node ready to save, with its unit. */
   readonly completed = output<NodeWizardResult>();
+
+  /**
+   * The parent is saving the node: locks the action so a second click cannot create it twice
+   * (the parent keeps this true until it closes the assistant or the save fails).
+   */
+  readonly saving = input(false);
 
   /** The teacher closed without saving. */
   readonly cancelled = output<void>();
@@ -592,7 +602,7 @@ export class NodeCreationWizardComponent implements OnInit {
 
   /** Emits the node with the same editor mapping (D10: one retry). */
   create(): void {
-    if (!this.canCreate()) return;
+    if (!this.canCreate() || this.saving()) return;
     const type = this.nodeType();
     const theory = type === 'theory';
     const name = this.name().trim();
