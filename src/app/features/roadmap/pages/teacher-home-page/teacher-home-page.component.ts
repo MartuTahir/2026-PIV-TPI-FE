@@ -19,7 +19,6 @@ import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import type { CourseOverview } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
-import { RoleSwitchComponent } from '../../ui/role-switch/role-switch.component';
 
 /** Statuses the teacher list reads, in the order they are shown. */
 const COHORT_STATUS_ORDER: readonly CohortStatus[] = ['ACTIVE', 'DRAFT', 'ARCHIVED'];
@@ -40,7 +39,6 @@ interface TeacherCourse extends CourseOverview {
   standalone: true,
   imports: [
     RouterLink,
-    RoleSwitchComponent,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -50,143 +48,8 @@ interface TeacherCourse extends CourseOverview {
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <div class="rm-page">
-      <!-- Top bar with role and shortcuts -->
-      <div class="rm-bar">
-        <h2 class="rm-bar-title title-font">{{ 'teacherHome.bar' | t }}</h2>
-        <div class="rm-bar-actions">
-          <app-role-switch />
-        </div>
-      </div>
-
-      <!-- Main title -->
-      <h1 class="rm-heading title-font">{{ 'teacherHome.heading' | t }}</h1>
-      <p class="rm-lead">{{ 'teacherHome.lead' | t }}</p>
-
-      @switch (loadState()) {
-        @case ('loading') {
-          <div
-            class="state-container"
-            [attr.aria-label]="'teacherHome.loading' | t"
-            aria-busy="true"
-          >
-            <generic-spinner [label]="'teacherHome.loading' | t" />
-          </div>
-        }
-        @case ('error') {
-          <generic-callout tone="danger" [title]="'teacherHome.errorTitle' | t">
-            <p>{{ 'teacherHome.errorBody' | t }}</p>
-            <generic-button action variant="ghost" size="sm" (click)="load()">
-              {{ 'teacherHome.retry' | t }}
-            </generic-button>
-          </generic-callout>
-        }
-        @default {
-          <!-- Subject list -->
-          <div class="rm-list">
-            @for (a of courses(); track a.courseCohortId) {
-              <generic-card>
-                <div class="subject-row">
-                  <div class="subject-info">
-                    @if (isArchived(a)) {
-                      <span class="subject-name subject-name--plain">{{ a.name }}</span>
-                    } @else {
-                      <a
-                        [routerLink]="['/roadmap/teacher/course', a.courseCohortId]"
-                        class="subject-name"
-                      >
-                        {{ a.name }}
-                      </a>
-                    }
-                    <p class="subject-desc">
-                      {{
-                        (a.sections === 1 ? 'teacherHome.unitOne' : 'teacherHome.unitMany')
-                          | t: { n: a.sections }
-                      }}
-                      ·
-                      {{
-                        (a.nodes === 1 ? 'teacherHome.nodeOne' : 'teacherHome.nodeMany')
-                          | t: { n: a.nodes }
-                      }}
-                    </p>
-                  </div>
-
-                  <div class="rm-bar-actions">
-                    <generic-badge [tone]="statusTone(a.status)" appearance="solid" size="sm">
-                      {{ statusLabel(a.status) | t }}
-                    </generic-badge>
-
-                    @if (!isArchived(a)) {
-                      <generic-button
-                        size="sm"
-                        [routerLink]="['/roadmap/teacher/course', a.courseCohortId]"
-                      >
-                        {{ 'teacherHome.edit' | t }}
-                      </generic-button>
-                      <generic-button
-                        size="sm"
-                        variant="gold"
-                        [routerLink]="['/roadmap/badges', a.courseCohortId]"
-                      >
-                        {{ 'teacherHome.badges' | t }}
-                      </generic-button>
-                    }
-                  </div>
-                </div>
-              </generic-card>
-            } @empty {
-              <generic-empty-state
-                [title]="'teacherHome.emptyTitle' | t"
-                [description]="'teacherHome.emptyBody' | t"
-              />
-            }
-          </div>
-        }
-      }
-    </div>
-  `,
-  styles: `
-    :host {
-      display: block;
-    }
-    .state-container {
-      display: flex;
-      justify-content: center;
-      padding: 2rem;
-    }
-    .subject-row {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.75rem;
-    }
-    .subject-info {
-      flex: 1;
-      min-width: 0;
-    }
-    .subject-name {
-      display: block;
-      overflow: hidden;
-      font-size: 1.125rem;
-      font-weight: 700;
-      color: var(--accent-primary);
-      white-space: nowrap;
-      text-overflow: ellipsis;
-    }
-    .subject-name:hover {
-      text-decoration: underline;
-    }
-    .subject-name--plain {
-      color: var(--tpi-text);
-    }
-    .subject-desc {
-      margin-top: 0.125rem;
-      font-size: 0.75rem;
-      opacity: 0.7;
-    }
-  `,
+  templateUrl: './teacher-home-page.component.html',
+  styleUrl: './teacher-home-page.component.css',
 })
 export class TeacherHomePageComponent {
   private readonly coursesService = inject(CoursesService);

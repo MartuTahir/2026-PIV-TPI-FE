@@ -42,11 +42,11 @@
       />
     </div>
 
-    <div class="field">
-      <label class="field-label" for="report-from">Desde</label>
+    <div class="tpi-field">
+      <label for="report-from">Desde</label>
       <input
         id="report-from"
-        class="field-input"
+        class="tpi-control"
         type="date"
         [value]="from()"
         [attr.max]="to() || today()"
@@ -56,15 +56,15 @@
         (focus)="refreshToday()"
       />
       @if (fromError()) {
-        <small id="report-from-error" class="field-error" role="alert">{{ fromError() }}</small>
+        <span id="report-from-error" class="tpi-err" role="alert">{{ fromError() }}</span>
       }
     </div>
 
-    <div class="field">
-      <label class="field-label" for="report-to">Hasta</label>
+    <div class="tpi-field">
+      <label for="report-to">Hasta</label>
       <input
         id="report-to"
-        class="field-input"
+        class="tpi-control"
         type="date"
         [value]="to()"
         [attr.min]="from()"
@@ -75,9 +75,9 @@
         (focus)="refreshToday()"
       />
       @if (toError() || periodTooLong()) {
-        <small id="report-to-error" class="field-error" role="alert">
+        <span id="report-to-error" class="tpi-err" role="alert">
           {{ toError() || 'El período supera el máximo permitido.' }}
-        </small>
+        </span>
       }
     </div>
   </div>

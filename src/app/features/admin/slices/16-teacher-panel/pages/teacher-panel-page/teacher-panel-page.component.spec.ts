@@ -18,12 +18,20 @@ import {
   MyCohortSummary,
 } from '../../../../../courses/data-access/course-cohort.models';
 import { AdminUser } from '../../../../data-access/admin-users.model';
-import { StudentActivitySummary } from '../../../../data-access/reports.models';
+import { SourceFreshness, StudentActivitySummary } from '../../../../data-access/reports.models';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
+import { SourceIngestionStats } from '../../../06-ingestion-monitor/data-access/ingestion-event.model';
 import { TeacherPanel } from '../../data-access/teacher-panel.models';
-import { TeacherPanelPageComponent } from './teacher-panel-page.component';
+import { COURSE_APPLY_DELAY_MS } from '../../ui/course-form/course-form.component';
+import {
+  FRESHNESS_REFRESH_MS,
+  PANEL_REFRESH_MS,
+  TeacherPanelPageComponent,
+} from './teacher-panel-page.component';
 
 const PANEL_URL = '/api/backoffice/reports/courses/CURS-1/teacher';
+/** Light read of the freshness of every source: what the badge follows every few seconds. */
+const FRESHNESS_URL = '/api/backoffice/reports/health/freshness';
 const USERS_URL = '/api/users';
 /** users-service lookup of one account; the panel never reads the whole directory. */
 const PROFILE_URL = '/api/users/profile/';
@@ -107,10 +115,18 @@ describe('TeacherPanelPageComponent', () => {
   let navigate: ReturnType<typeof vi.fn>;
   /** Every account lookup the page sent, in order. */
   let lookups: TestRequest[];
+  /** Every read of the freshness of the sources the page sent, in order. */
+  let freshnessReads: TestRequest[];
+  /** What those reads are answered with: the stats of the sources, or an error status. */
+  let freshness: SourceIngestionStats[] | number;
 
   beforeEach(async () => {
+    // Only the timer of the refresh is faked: requests and rendering keep their real clock.
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     navigate = vi.fn();
     lookups = [];
+    freshnessReads = [];
+    freshness = [];
     await TestBed.configureTestingModule({
       imports: [TeacherPanelPageComponent],
       providers: [
@@ -130,7 +146,10 @@ describe('TeacherPanelPageComponent', () => {
     answerMyCourses();
     answerCohort();
     answerLookups();
+    answerFreshness();
     http.verify();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
   });
 
   function element(): HTMLElement {
@@ -184,7 +203,7 @@ describe('TeacherPanelPageComponent', () => {
       fixture.detectChanges();
       answerMyCourses();
       await readCohortIfAsked();
-      await fixture.whenStable();
+      await whenStableAnsweringFreshness();
       fixture.detectChanges();
     } while (answerLookups(users) > 0);
   }
@@ -221,6 +240,40 @@ describe('TeacherPanelPageComponent', () => {
       open = http.match(request => request.url.startsWith(PROFILE_URL));
     }
     return answered;
+  }
+
+  /**
+   * Answers the reads of the freshness that are open, with what `freshness` holds (the stats of the
+   * sources, or an error status). Returns how many it answered. The panel without a freshness never
+   * asks for it, so tests that do not care never see it.
+   */
+  function answerFreshness(): number {
+    const open = http.match(FRESHNESS_URL);
+    for (const request of open) {
+      freshnessReads.push(request);
+      if (typeof freshness === 'number') {
+        request.flush({ message: 'denied' }, { status: freshness, statusText: 'x' });
+      } else {
+        request.flush(freshness);
+      }
+    }
+    return open.length;
+  }
+
+  /**
+   * Waits for the page to be stable while it answers the reads of the freshness. The page sends
+   * that read while it settles, and a read nobody answers would keep it from ever being stable.
+   */
+  async function whenStableAnsweringFreshness(): Promise<void> {
+    let stable = false;
+    const waiting = fixture.whenStable().then(() => {
+      stable = true;
+    });
+    while (!stable) {
+      answerFreshness();
+      await new Promise(resolve => setTimeout(resolve));
+    }
+    await waiting;
   }
 
   /** Urls of the lookups sent so far, sorted so the order of the queue does not matter. */
@@ -274,6 +327,23 @@ describe('TeacherPanelPageComponent', () => {
   }
 
   const dialog = (): HTMLElement | null => element().querySelector('[role="dialog"]');
+
+  /** Retry of the warning about the names of the students (the yellow callout). */
+  const retryNamesButton = (): HTMLElement | null =>
+    element().querySelector<HTMLElement>('generic-callout.names-warning generic-button');
+
+  /** The minute that makes the page read the panel again by itself: there is no button for it. */
+  function letTheRefreshTimePass(): void {
+    vi.advanceTimersByTime(PANEL_REFRESH_MS);
+    fixture.detectChanges();
+  }
+
+  /** Hides or shows the browser tab and tells the page, as the browser does. */
+  function setTabVisibility(state: 'hidden' | 'visible'): void {
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
+    document.dispatchEvent(new Event('visibilitychange'));
+    fixture.detectChanges();
+  }
 
   it('should ask for a course and request nothing when the route has none', async () => {
     await settle();
@@ -339,9 +409,8 @@ describe('TeacherPanelPageComponent', () => {
     expect(lookups.length).toBe(3);
     lookups = [];
 
-    // WHEN: the user refreshes
-    element().querySelector<HTMLElement>('.header-actions generic-button')?.click();
-    fixture.detectChanges();
+    // WHEN: the minute passes and the panel is read again
+    letTheRefreshTimePass();
     http.expectOne(PANEL_URL).flush(panel());
     await settle([]);
 
@@ -424,20 +493,19 @@ describe('TeacherPanelPageComponent', () => {
     expect(row).toContain('—');
   });
 
-  it('should try again only the lookups that failed when the user asks to refresh', async () => {
+  it('should try again only the lookups that failed when the user asks for the names again', async () => {
     // GIVEN: users-service was down, so no student could be read
     openCourse();
     await answer(panel(), 500);
     lookups = [];
 
-    // WHEN
-    const refresh = element().querySelector<HTMLElement>('.header-actions generic-button');
-    refresh?.click();
+    // WHEN: the user retries from the warning about the names
+    retryNamesButton()?.click();
     fixture.detectChanges();
-    http.expectOne(PANEL_URL).flush(panel());
     await settle();
 
-    // THEN: they are asked for again, once each, and now have a name
+    // THEN: they are asked for again, once each, and now have a name, and the panel was not read again
+    http.expectNone(PANEL_URL);
     expect(lookedUpUrls()).toEqual(profileUrls('green-01', 'red-0001', 'yellow01'));
     expect(listedNames()).toEqual(['Rosa Rojo', 'Yago Amarillo', 'Gabriela Verde']);
     expect(element().textContent).not.toContain('No se pudo leer el directorio de usuarios');
@@ -865,7 +933,7 @@ describe('TeacherPanelPageComponent', () => {
       expect(lookups.length).toBe(20);
     });
 
-    it('should try the failed page again on refresh and name its students once it answers', async () => {
+    it('should try the failed page again when asked for the names and name its students once it answers', async () => {
       // GIVEN: the user is on the second page, which failed
       openCourse();
       http.expectOne(PANEL_URL).flush(manyStudents());
@@ -874,10 +942,9 @@ describe('TeacherPanelPageComponent', () => {
       await settleFailingOtherPages(500);
       lookups = [];
 
-      // WHEN: the user refreshes and users-service is back
-      element().querySelector<HTMLElement>('.header-actions generic-button')?.click();
+      // WHEN: the user retries the names and users-service is back
+      retryNamesButton()?.click();
       fixture.detectChanges();
-      http.expectOne(PANEL_URL).flush(manyStudents());
       await settle(ids.map(id => account(id, 'Gabriela', id)));
 
       // THEN: only the ten that failed are asked for again
@@ -986,8 +1053,7 @@ describe('TeacherPanelPageComponent', () => {
     openCourse();
     await answer(panel());
 
-    element().querySelector<HTMLElement>('.header-actions generic-button')?.click();
-    fixture.detectChanges();
+    letTheRefreshTimePass();
 
     expect(element().querySelector('generic-table')).not.toBeNull();
     expect(element().querySelector('app-teacher-panel-risk-summary')).not.toBeNull();
@@ -996,22 +1062,126 @@ describe('TeacherPanelPageComponent', () => {
     await settle();
   });
 
-  it('should say it is refreshing and not allow a second refresh meanwhile', async () => {
+  it('should read the panel again without announcing it, and not twice while one read is open', async () => {
+    // GIVEN: a panel on screen
+    openCourse();
+    await answer(panel());
+    const announced = liveStatus();
+
+    // WHEN: the minute passes twice before the first read answers
+    letTheRefreshTimePass();
+    letTheRefreshTimePass();
+
+    // THEN: one read is open and the live region says nothing new for a refresh nobody asked
+    const open = http.match(PANEL_URL);
+    expect(open.length).toBe(1);
+    expect(liveStatus()).toBe(announced);
+    open[0].flush(panel());
+    await settle();
+    expect(liveStatus()).toBe('Panel cargado. Mostrando 3 de 3 alumnos.');
+  });
+
+  it('should have no refresh button: the panel is read again by itself', async () => {
+    // GIVEN / WHEN: a panel on screen
     openCourse();
     await answer(panel());
 
-    const refresh = element().querySelector<HTMLElement>('.header-actions generic-button');
-    refresh?.click();
-    fixture.detectChanges();
+    // THEN: the header keeps its freshness and has no button
+    expect(element().querySelector('.header-actions')).not.toBeNull();
+    expect(element().querySelector('.header-actions generic-button')).toBeNull();
+    expect(element().textContent).not.toContain('Actualizar');
+  });
 
-    expect(refresh?.textContent).toContain('Actualizando...');
-    expect(refresh?.querySelector('button')?.disabled).toBe(true);
-    expect(element().querySelector('p.visually-hidden[aria-live="polite"]')?.textContent).toContain(
-      'Actualizando el panel.',
-    );
+  it('should read the panel again every minute, and not before', async () => {
+    // GIVEN: a panel on screen
+    openCourse();
+    await answer(panel());
+
+    // WHEN: a moment short of the minute passes
+    vi.advanceTimersByTime(PANEL_REFRESH_MS - 1);
+
+    // THEN: nothing is read yet, and the minute reads it once, and again the next minute
+    http.expectNone(PANEL_URL);
+    vi.advanceTimersByTime(1);
+    fixture.detectChanges();
     http.expectOne(PANEL_URL).flush(panel());
     await settle();
-    expect(refresh?.textContent).toContain('Actualizar');
+    letTheRefreshTimePass();
+    http.expectOne(PANEL_URL).flush(panel());
+    await settle();
+  });
+
+  it('should read nothing by itself while no course is on screen', async () => {
+    // GIVEN: the page without a course
+    await settle();
+
+    // WHEN: many minutes pass
+    vi.advanceTimersByTime(PANEL_REFRESH_MS * 5);
+
+    // THEN
+    http.expectNone(() => true);
+  });
+
+  it('should skip the minute while the tab is hidden and read the panel once it is visible again', async () => {
+    // GIVEN: a panel on screen and the tab in the background
+    openCourse();
+    await answer(panel());
+    setTabVisibility('hidden');
+
+    // WHEN: the minute passes
+    letTheRefreshTimePass();
+
+    // THEN: nothing is read for a tab nobody sees
+    http.expectNone(PANEL_URL);
+
+    // AND WHEN: the user comes back to the tab
+    setTabVisibility('visible');
+
+    // THEN: the panel is read at once, so what they see is not an old one
+    http.expectOne(PANEL_URL).flush(panel());
+    await settle();
+  });
+
+  it('should not read the panel again just because the tab became visible', async () => {
+    // GIVEN: a panel on screen
+    openCourse();
+    await answer(panel());
+
+    // WHEN: the tab is hidden and shown again before any minute is missed
+    setTabVisibility('hidden');
+    setTabVisibility('visible');
+
+    // THEN
+    http.expectNone(PANEL_URL);
+  });
+
+  it('should wait a whole minute again after another course is requested', async () => {
+    // GIVEN: almost a minute into the panel of CURS-1
+    openCourse();
+    await answer(panel());
+    vi.advanceTimersByTime(PANEL_REFRESH_MS - 1000);
+
+    // WHEN: another course is requested and answers
+    openCourse('CURS-2');
+    http.expectOne(PANEL_2_URL).flush(panel({ courseId: 'CURS-2' }));
+    await settle();
+    vi.advanceTimersByTime(2000);
+
+    // THEN: the minute of the first course does not read the second one early
+    http.expectNone(PANEL_2_URL);
+  });
+
+  it('should stop reading by itself once the page is gone', async () => {
+    // GIVEN: a panel on screen
+    openCourse();
+    await answer(panel());
+
+    // WHEN: the page is destroyed and minutes pass
+    fixture.destroy();
+    vi.advanceTimersByTime(PANEL_REFRESH_MS * 3);
+
+    // THEN
+    http.expectNone(PANEL_URL);
   });
 
   it('should keep the open detail while the panel is read again', async () => {
@@ -1019,8 +1189,7 @@ describe('TeacherPanelPageComponent', () => {
     await answer(panel());
     openDetailOf(0);
 
-    element().querySelector<HTMLElement>('.header-actions generic-button')?.click();
-    fixture.detectChanges();
+    letTheRefreshTimePass();
 
     expect(dialog()?.getAttribute('aria-label')).toBe('Rosa Rojo');
     http.expectOne(PANEL_URL).flush(panel());
@@ -1122,14 +1291,12 @@ describe('TeacherPanelPageComponent', () => {
     http.expectNone(() => true);
   });
 
-  it('should read the panel again, and only the panel, when the user asks to refresh', async () => {
+  it('should read the panel again, and only the panel, every minute', async () => {
     openCourse();
     await answer(panel());
     lookups = [];
 
-    const refresh = element().querySelector<HTMLElement>('.header-actions generic-button');
-    refresh?.click();
-    fixture.detectChanges();
+    letTheRefreshTimePass();
 
     http
       .expectOne(PANEL_URL)
@@ -1204,7 +1371,9 @@ describe('TeacherPanelPageComponent', () => {
         'Programación III · Finalizado · 03/08/2026 – 27/11/2026',
       ]);
       expect(element().querySelector('app-teacher-panel-course-form generic-input')).toBeNull();
-      expect(element().textContent).toContain('Elegí uno de tus cursos o indicá su identificador');
+      expect(element().textContent).toContain(
+        'Elegí un curso de la lista o indicá su identificador',
+      );
     });
 
     it('should keep the typed identifier when the user has no courses', async () => {
@@ -1236,7 +1405,7 @@ describe('TeacherPanelPageComponent', () => {
       expect(element().textContent).toContain('Panel cargado. Mostrando 3 de 3 alumnos.');
     });
 
-    it('should navigate to the panel of the course picked in the list', async () => {
+    it('should navigate to the panel of the course picked in the list once the picks pause', async () => {
       // GIVEN
       fixture.detectChanges();
       answerMyCourses([cohort({ id: 'CURS-5' })]);
@@ -1246,15 +1415,17 @@ describe('TeacherPanelPageComponent', () => {
         throw new Error('The kit select was not rendered');
       }
 
-      // WHEN
+      // WHEN: choosing it is enough, there is no button to confirm, and the pause passes
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
       select.value = 'CURS-5';
       select.dispatchEvent(new Event('change'));
       fixture.detectChanges();
-      element()
-        .querySelector<HTMLButtonElement>('app-teacher-panel-course-form button[type="submit"]')
-        ?.click();
+      const beforeThePause = navigate.mock.calls.length;
+      vi.advanceTimersByTime(COURSE_APPLY_DELAY_MS);
 
       // THEN
+      expect(beforeThePause).toBe(0);
+      expect(navigate).toHaveBeenCalledTimes(1);
       expect(navigate).toHaveBeenCalledWith(['/admin/reports/teacher', 'CURS-5']);
     });
   });
@@ -1281,11 +1452,6 @@ describe('TeacherPanelPageComponent', () => {
   const retryButton = (): HTMLElement | null =>
     element().querySelector<HTMLElement>('generic-callout generic-button');
 
-  function clickRefresh(): void {
-    element().querySelector<HTMLElement>('.header-actions generic-button')?.click();
-    fixture.detectChanges();
-  }
-
   /** The real field of the course form. */
   function courseField(): HTMLInputElement {
     const input = element().querySelector<HTMLInputElement>('app-teacher-panel-course-form input');
@@ -1295,14 +1461,15 @@ describe('TeacherPanelPageComponent', () => {
     return input;
   }
 
+  /** Types the course and sends it with Enter, which is a native submit of the form. */
   function submitCourse(value: string): void {
     const input = courseField();
     input.value = value;
     input.dispatchEvent(new Event('input'));
     fixture.detectChanges();
     element()
-      .querySelector<HTMLButtonElement>('app-teacher-panel-course-form generic-button button')
-      ?.click();
+      .querySelector('app-teacher-panel-course-form form')
+      ?.dispatchEvent(new Event('submit', { cancelable: true }));
     fixture.detectChanges();
   }
 
@@ -1391,21 +1558,105 @@ describe('TeacherPanelPageComponent', () => {
     expect(liveStatus()).toBe('');
   });
 
-  it('should show the failure and a retry when reading the panel again fails', async () => {
-    // GIVEN: a panel on screen
+  it('should keep the panel and say it could not be updated when reading it again fails', async () => {
+    // GIVEN: a panel on screen with a detail open
     openCourse();
     await answer(panel());
+    openDetailOf(0);
 
-    // WHEN: the refresh is answered with an error
-    clickRefresh();
+    // WHEN: the minute passes and the read is answered with an error
+    letTheRefreshTimePass();
     http.expectOne(PANEL_URL).flush({ message: 'down' }, { status: 500, statusText: 'x' });
     await settle();
 
-    // THEN
-    expect(element().querySelector('[role="alert"]')?.textContent).toContain(
-      'No se pudo cargar el panel',
-    );
+    // THEN: the last data and the detail stay, and a note offers a retry without an alert
+    expect(element().querySelector('generic-table')).not.toBeNull();
+    expect(dialog()?.getAttribute('aria-label')).toBe('Rosa Rojo');
+    const note = element().querySelector('generic-callout.refresh-note');
+    expect(note?.textContent).toContain('No se pudo actualizar el panel');
+    expect(note?.textContent).toContain('Se muestran los últimos datos');
+    expect(element().querySelector('[role="alert"]')).toBeNull();
     expect(retryButton()).not.toBeNull();
+  });
+
+  it('should tell a screen reader once, in the polite region, that the data could not be updated', async () => {
+    // GIVEN: a panel on screen, and what the polite region says about it
+    openCourse();
+    await answer(panel());
+    const before = liveStatus();
+
+    // WHEN: the minute passes and the read fails
+    letTheRefreshTimePass();
+    http.expectOne(PANEL_URL).flush({ message: 'down' }, { status: 500, statusText: 'x' });
+    await settle();
+
+    // THEN: the region that was already on the page says it, and the note does not say it again
+    // as a live region of its own, which a screen reader may not announce when it appears
+    expect(before).not.toContain('No se pudo actualizar el panel');
+    expect(liveStatus()).toContain('No se pudo actualizar el panel');
+    expect(
+      element().querySelector(
+        'generic-callout.refresh-note [role="status"], generic-callout.refresh-note [role="alert"]',
+      ),
+    ).toBeNull();
+  });
+
+  it('should take the panel off the screen when reading it again says access was taken away', async () => {
+    // GIVEN: a panel on screen with a detail open
+    openCourse();
+    await answer(panel());
+    openDetailOf(0);
+
+    // WHEN: the minute passes and the read is answered with a 403: the access was revoked
+    letTheRefreshTimePass();
+    http.expectOne(PANEL_URL).flush({ message: 'denied' }, { status: 403, statusText: 'x' });
+    await settle();
+
+    // THEN: no data of a course the user cannot see any more, as in a first read that fails
+    expect(element().querySelector('generic-table')).toBeNull();
+    expect(dialog()).toBeNull();
+    expect(element().querySelector('[role="alert"]')?.textContent).toContain(
+      'Sin acceso a este curso',
+    );
+    expect(element().querySelector('generic-callout.refresh-note')).toBeNull();
+  });
+
+  it('should not read the panel again by itself while the last read failed', async () => {
+    // GIVEN: a read that failed after the panel was on screen
+    openCourse();
+    await answer(panel());
+    letTheRefreshTimePass();
+    http.expectOne(PANEL_URL).flush({ message: 'down' }, { status: 500, statusText: 'x' });
+    await settle();
+
+    // WHEN: more minutes pass
+    letTheRefreshTimePass();
+    letTheRefreshTimePass();
+
+    // THEN: the backend that is down is not asked again and again, the user retries
+    http.expectNone(PANEL_URL);
+  });
+
+  it('should read the panel again, and take the note away, when the user retries after a failed read', async () => {
+    // GIVEN: a read that failed after the panel was on screen
+    openCourse();
+    await answer(panel());
+    letTheRefreshTimePass();
+    http.expectOne(PANEL_URL).flush({ message: 'down' }, { status: 500, statusText: 'x' });
+    await settle();
+
+    // WHEN: the user retries and it answers
+    retryButton()?.click();
+    fixture.detectChanges();
+    http.expectOne(PANEL_URL).flush(panel());
+    await settle();
+
+    // THEN: the note is gone, the polite region speaks of the panel again, and it is read again
+    expect(element().querySelector('generic-callout.refresh-note')).toBeNull();
+    expect(liveStatus()).not.toContain('No se pudo actualizar el panel');
+    letTheRefreshTimePass();
+    http.expectOne(PANEL_URL).flush(panel());
+    await settle();
   });
 
   it('should take the previous course off the screen as soon as another one is requested', async () => {
@@ -1578,7 +1829,7 @@ describe('TeacherPanelPageComponent', () => {
     openDetailOf(0);
 
     // WHEN: the refreshed panel comes without them
-    clickRefresh();
+    letTheRefreshTimePass();
     http
       .expectOne(PANEL_URL)
       .flush(
@@ -1588,6 +1839,574 @@ describe('TeacherPanelPageComponent', () => {
 
     // THEN
     expect(dialog()).toBeNull();
+  });
+
+  describe('freshness of the sources behind the panel', () => {
+    // The light read of the sources is ADMIN only on the backend, so only an ADMIN asks for it.
+    beforeEach(() => {
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
+    });
+
+    const source = (
+      team: string,
+      status: 'FRESH' | 'STALE' | 'NO_EVENTS',
+      minutes: number | null,
+    ): SourceFreshness => ({
+      sourceTeam: team,
+      status,
+      lastEventAt: minutes === null ? null : '2026-10-04T10:00:00Z',
+      minutesSinceLastEvent: minutes,
+    });
+
+    /** A panel that carries the freshness of the given sources, as the backend sends it. */
+    const withFreshness = (...sources: SourceFreshness[]): TeacherPanel =>
+      panel({
+        freshness: {
+          asOf: '2026-10-04T10:00:00Z',
+          stale: sources.some(item => item.status !== 'FRESH'),
+          thresholdMinutes: 15,
+          sources,
+        },
+      });
+
+    const stats = (team: string, minutes: number, stale = false): SourceIngestionStats => ({
+      sourceTeam: team,
+      lastEventAt: '2026-10-04T10:00:00Z',
+      eventsProcessed: 10,
+      duplicatesDiscarded: 0,
+      deadLettered: 0,
+      stale,
+      minutesSinceLastEvent: minutes,
+      thresholdMinutes: 15,
+    });
+
+    const badge = (): string =>
+      element().querySelector('app-freshness-header-badge')?.textContent?.trim() ?? '';
+    const badgeDetail = (): string =>
+      element().querySelector('app-freshness-header-badge .visually-hidden')?.textContent?.trim() ??
+      '';
+
+    /** Lets the time pass and answers what the page asks for meanwhile. */
+    async function pass(ms: number): Promise<void> {
+      vi.advanceTimersByTime(ms);
+      fixture.detectChanges();
+      await settle();
+    }
+
+    it('should not ask for the freshness of the sources when the role cannot read it, and keep the one of the panel', async () => {
+      // GIVEN: a PROFESSOR, to whom the backend answers that read with a 403
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
+      freshness = [stats('T03', 1)];
+      openCourse();
+
+      // WHEN: the panel carries a freshness, and a minute of ticks goes by
+      await answer(withFreshness(source('T03', 'STALE', 20)));
+      vi.advanceTimersByTime(FRESHNESS_REFRESH_MS * 12);
+
+      // THEN: the read that is bound to fail is never sent, and the badge keeps what the panel said
+      http.expectNone(FRESHNESS_URL);
+      expect(freshnessReads.length).toBe(0);
+      expect(badge()).toContain('hace 20 min');
+    });
+
+    it('should read the freshness of the sources on its own once the panel carries one', async () => {
+      // GIVEN: the panel says T03 is late, and the light read says it caught up
+      freshness = [stats('T03', 1)];
+      openCourse();
+
+      // WHEN
+      await answer(withFreshness(source('T03', 'STALE', 20)));
+
+      // THEN: one light read, at once, and the badge follows it
+      expect(freshnessReads.length).toBe(1);
+      expect(badge()).toContain('Datos sincronizados');
+    });
+
+    it('should not read the freshness on its own when the panel carries none', async () => {
+      // GIVEN: a panel without freshness
+      openCourse();
+      await answer(panel({ freshness: null }));
+
+      // WHEN: a long time passes
+      vi.advanceTimersByTime(FRESHNESS_REFRESH_MS * 5);
+
+      // THEN: there are no sources to follow, so nothing is asked for
+      http.expectNone(FRESHNESS_URL);
+      expect(freshnessReads.length).toBe(0);
+    });
+
+    it('should read the freshness again every five seconds, and not before', async () => {
+      // GIVEN: a panel with freshness, read once
+      freshness = [stats('T03', 1)];
+      openCourse();
+      await answer(withFreshness(source('T03', 'FRESH', 1)));
+      expect(freshnessReads.length).toBe(1);
+
+      // WHEN: a moment short of five seconds passes
+      vi.advanceTimersByTime(FRESHNESS_REFRESH_MS - 1);
+
+      // THEN: nothing yet, and then one read per five seconds
+      http.expectNone(FRESHNESS_URL);
+      await pass(1);
+      expect(freshnessReads.length).toBe(2);
+      await pass(FRESHNESS_REFRESH_MS);
+      expect(freshnessReads.length).toBe(3);
+    });
+
+    it('should not read the whole panel every five seconds, only the freshness', async () => {
+      // GIVEN: a panel with freshness
+      freshness = [stats('T03', 1)];
+      openCourse();
+      await answer(withFreshness(source('T03', 'FRESH', 1)));
+
+      // WHEN: eleven times five seconds pass, a moment short of the minute of the panel
+      for (let tick = 0; tick < 11; tick++) {
+        await pass(FRESHNESS_REFRESH_MS);
+      }
+
+      // THEN: the freshness was read every time and the panel not once
+      expect(freshnessReads.length).toBe(12);
+      http.expectNone(PANEL_URL);
+    });
+
+    it('should show in the badge the minutes the last read of the sources says', async () => {
+      // GIVEN: the sources are 21 minutes late
+      freshness = [stats('T03', 21, true)];
+      openCourse();
+      await answer(withFreshness(source('T03', 'STALE', 20)));
+      expect(badge()).toContain('hace 21 min');
+
+      // WHEN: an event arrives and the next read says T03 is up to date
+      freshness = [stats('T03', 0)];
+      await pass(FRESHNESS_REFRESH_MS);
+
+      // THEN: the badge follows it without waiting for the minute of the panel
+      expect(badge()).toContain('Datos sincronizados');
+    });
+
+    it('should judge only the sources the panel reads from, and keep the ones that never published', async () => {
+      // GIVEN: the light read lists every source of the platform, T02 is very late
+      freshness = [stats('T03', 1), stats('T02', 90, true)];
+      openCourse();
+
+      // WHEN: the panel reads T03, and T05 never published
+      await answer(withFreshness(source('T03', 'FRESH', 1), source('T05', 'NO_EVENTS', null)));
+
+      // THEN: T05 (Prácticos) keeps the data late, and T02 (Cursos) does not count
+      expect(badge()).toContain('sin eventos recibidos');
+      expect(badgeDetail()).toContain('Prácticos (sin eventos)');
+      expect(badgeDetail()).not.toContain('Cursos');
+    });
+
+    it('should skip the reads of a hidden tab and read the freshness once it is visible again', async () => {
+      // GIVEN: a panel with freshness and the tab in the background
+      freshness = [stats('T03', 1)];
+      openCourse();
+      await answer(withFreshness(source('T03', 'FRESH', 1)));
+      setTabVisibility('hidden');
+
+      // WHEN: time passes
+      vi.advanceTimersByTime(FRESHNESS_REFRESH_MS * 3);
+
+      // THEN: nothing is read for a tab nobody sees
+      http.expectNone(FRESHNESS_URL);
+
+      // AND WHEN: the user comes back
+      setTabVisibility('visible');
+      await settle();
+
+      // THEN: the badge is brought up to date at once
+      expect(freshnessReads.length).toBe(2);
+    });
+
+    it('should not read the freshness just because the tab became visible', async () => {
+      // GIVEN: a panel with freshness
+      freshness = [stats('T03', 1)];
+      openCourse();
+      await answer(withFreshness(source('T03', 'FRESH', 1)));
+
+      // WHEN: the tab is hidden and shown again before any read is missed
+      setTabVisibility('hidden');
+      setTabVisibility('visible');
+
+      // THEN
+      http.expectNone(FRESHNESS_URL);
+    });
+
+    it('should keep the freshness of the panel, quietly, when the read of the sources fails', async () => {
+      // GIVEN: the light read is denied (it is ADMIN only on the backend)
+      freshness = 403;
+      openCourse();
+
+      // WHEN
+      await answer(withFreshness(source('T03', 'STALE', 20)));
+
+      // THEN: the badge keeps what the panel brought, with no alert for it
+      expect(freshnessReads.length).toBe(1);
+      expect(badge()).toContain('hace 20 min');
+      expect(element().querySelector('[role="alert"]')).toBeNull();
+      expect(liveStatus()).toBe('Panel cargado. Mostrando 3 de 3 alumnos.');
+    });
+
+    it('should try again only once a minute after a failed read of the freshness', async () => {
+      // GIVEN: a failed read
+      freshness = 403;
+      openCourse();
+      await answer(withFreshness(source('T03', 'STALE', 20)));
+
+      // WHEN: eleven times five seconds pass
+      vi.advanceTimersByTime(FRESHNESS_REFRESH_MS * 11);
+
+      // THEN: the backend that denies it is not asked every five seconds
+      http.expectNone(FRESHNESS_URL);
+
+      // AND WHEN: the minute comes, with the read of the panel, and the sources answer now
+      freshness = [stats('T03', 2)];
+      vi.advanceTimersByTime(FRESHNESS_REFRESH_MS);
+      fixture.detectChanges();
+      http.expectOne(PANEL_URL).flush(withFreshness(source('T03', 'STALE', 21)));
+      await settle();
+
+      // THEN: one retry, and the badge is live again
+      expect(freshnessReads.length).toBe(2);
+      expect(badge()).toContain('Datos sincronizados');
+    });
+
+    it('should not stack a read of the freshness on one that is still open', async () => {
+      // GIVEN: the panel arrived and its freshness read has not been answered
+      openCourse();
+      http.expectOne(PANEL_URL).flush(withFreshness(source('T03', 'FRESH', 1)));
+      let open: TestRequest[] = [];
+      for (let attempt = 0; attempt < 20 && open.length === 0; attempt++) {
+        fixture.detectChanges();
+        await new Promise(resolve => setTimeout(resolve));
+        open = http.match(FRESHNESS_URL);
+      }
+      expect(open.length).toBe(1);
+
+      // WHEN: five seconds pass twice with that read still open (it is not answered, so the
+      // resource keeps loading)
+      vi.advanceTimersByTime(FRESHNESS_REFRESH_MS * 2);
+      fixture.detectChanges();
+
+      // THEN: no second read was sent
+      http.expectNone(FRESHNESS_URL);
+    });
+
+    it('should stop reading the freshness once the page is gone', async () => {
+      // GIVEN: a panel with freshness
+      freshness = [stats('T03', 1)];
+      openCourse();
+      await answer(withFreshness(source('T03', 'FRESH', 1)));
+
+      // WHEN: the page is destroyed and time passes
+      fixture.destroy();
+      vi.advanceTimersByTime(FRESHNESS_REFRESH_MS * 10);
+
+      // THEN
+      http.expectNone(FRESHNESS_URL);
+    });
+
+    it('should not announce a freshness read to a screen reader', async () => {
+      // GIVEN: a panel with freshness
+      freshness = [stats('T03', 1)];
+      openCourse();
+      await answer(withFreshness(source('T03', 'FRESH', 1)));
+      const announced = liveStatus();
+
+      // WHEN: a read changes the badge
+      freshness = [stats('T03', 9, true)];
+      await pass(FRESHNESS_REFRESH_MS);
+
+      // THEN: the badge is up to date and the live region says nothing new
+      expect(badge()).toContain('hace 9 min');
+      expect(liveStatus()).toBe(announced);
+    });
+  });
+
+  describe('search by name', () => {
+    /** 25 students on a table of ten per page: `green-00` to `green-24`, in that order. */
+    const ids = Array.from({ length: 25 }, (_, index) => `green-${String(index).padStart(2, '0')}`);
+    /** Everyone is a Gabriela, except the one of the last page, the only Zacarías. */
+    const accounts = ids.map(id =>
+      account(id, id === 'green-24' ? 'Zacarías' : 'Gabriela', `Apellido ${id}`),
+    );
+    const manyStudents = (): TeacherPanel =>
+      panel({
+        students: ids.map(studentId => student({ studentId, riskLevel: 'GREEN' })),
+        riskDistribution: { GREEN: 25 },
+      });
+
+    const searchField = (): HTMLInputElement => {
+      const input = element().querySelector<HTMLInputElement>('generic-input input[type="search"]');
+      if (!input) {
+        throw new Error('The search field was not rendered');
+      }
+      return input;
+    };
+
+    /** Types into the real input of the kit, as the user does. */
+    function search(text: string): void {
+      searchField().value = text;
+      searchField().dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+
+    const searchNote = (): string =>
+      element().querySelector('.search-note')?.textContent?.trim() ?? '';
+
+    it('should offer a search by name above the table', async () => {
+      // GIVEN / WHEN: a panel with students
+      openCourse();
+      await answer(panel());
+
+      // THEN
+      expect(element().querySelector('generic-input.search label')?.textContent?.trim()).toBe(
+        'Buscar alumno',
+      );
+      expect(searchField().placeholder).toBe('Nombre o apellido');
+      expect(searchField().getAttribute('autocomplete')).toBe('off');
+      expect(searchNote()).toBe('');
+    });
+
+    it('should not offer the search when the course has no students', async () => {
+      // GIVEN / WHEN
+      openCourse();
+      await answer(panel({ students: [], riskDistribution: {} }));
+
+      // THEN
+      expect(element().querySelector('generic-input input[type="search"]')).toBeNull();
+    });
+
+    it('should keep only the students whose name has what was typed, in any order', async () => {
+      // GIVEN: three students with their names
+      openCourse();
+      await answer(panel());
+
+      // WHEN / THEN
+      search('rojo');
+      expect(listedNames()).toEqual(['Rosa Rojo']);
+      search('ROSA ROJO');
+      expect(listedNames()).toEqual(['Rosa Rojo']);
+      search('rojo rosa');
+      expect(listedNames()).toEqual(['Rosa Rojo']);
+      search('gabriela');
+      expect(listedNames()).toEqual(['Gabriela Verde']);
+      search('');
+      expect(listedNames()).toEqual(['Rosa Rojo', 'Yago Amarillo', 'Gabriela Verde']);
+    });
+
+    it('should say nothing matches when the search finds nobody', async () => {
+      // GIVEN: the names are known
+      openCourse();
+      await answer(panel());
+
+      // WHEN
+      search('zzz');
+
+      // THEN
+      expect(listedNames()).toEqual([]);
+      expect(element().textContent).toContain('Ningún alumno coincide con la búsqueda');
+      expect(element().textContent).toContain('Probá con otro nombre o ajustá los filtros.');
+    });
+
+    it('should ask for the names of every student, and only once each, when something is typed', async () => {
+      // GIVEN: 25 students, of whom only the ten of the first page were asked for
+      openCourse();
+      await answer(manyStudents(), accounts);
+      expect(lookedUpUrls()).toEqual(profileUrls(...ids.slice(0, 10)));
+      lookups = [];
+
+      // WHEN: the user types
+      search('ga');
+      await settle(accounts);
+
+      // THEN: the other fifteen are asked for, and the first ten are not asked for again
+      expect(lookedUpUrls()).toEqual(profileUrls(...ids.slice(10)));
+      search('gab');
+      await settle(accounts);
+      expect(lookups.length).toBe(15);
+    });
+
+    it('should neither search nor ask for any name while only one letter is typed', async () => {
+      // GIVEN: 25 students of whom only the ten of the first page were asked for
+      openCourse();
+      await answer(manyStudents(), accounts);
+      lookups = [];
+
+      // WHEN: the user types the first letter
+      search('g');
+      await settle(accounts);
+
+      // THEN: nobody is asked for, nothing is filtered, and the page says what it waits for,
+      // without the polite region speaking at every key
+      expect(lookups).toEqual([]);
+      expect(listedNames().length).toBe(10);
+      expect(searchNote()).toBe('Escribí al menos 2 letras para buscar.');
+      expect(liveStatus()).not.toContain('Escribí al menos 2 letras');
+
+      // AND WHEN: the second letter comes
+      search('ga');
+      await settle(accounts);
+
+      // THEN: the search starts, and the note of the first letter is gone
+      expect(lookedUpUrls()).toEqual(profileUrls(...ids.slice(10)));
+      expect(searchNote()).toBe('');
+    });
+
+    it('should count a search of spaces and one letter as no search at all', async () => {
+      // GIVEN: a panel with its names
+      openCourse();
+      await answer(panel());
+
+      // WHEN: the user types one letter surrounded by spaces, one that Rosa does not have
+      search('  g  ');
+
+      // THEN: everyone is listed, as without a search
+      expect(listedNames()).toEqual(['Rosa Rojo', 'Yago Amarillo', 'Gabriela Verde']);
+    });
+
+    it('should find a student of a page that was never on screen', async () => {
+      // GIVEN: 25 students on three pages, the Zacarías on the last one
+      openCourse();
+      await answer(manyStudents(), accounts);
+
+      // WHEN
+      search('zacar');
+      await settle(accounts);
+
+      // THEN
+      expect(listedNames()).toEqual(['Zacarías Apellido green-24']);
+    });
+
+    it('should say the names are loading, and that nobody matches yet, while they arrive', async () => {
+      // GIVEN: 25 students of whom only the first page has names
+      openCourse();
+      await answer(manyStudents(), accounts);
+
+      // WHEN: the user searches the one whose name has not arrived
+      search('zacar');
+
+      // THEN: it says why nothing is listed yet, in the page and for a screen reader
+      expect(searchNote()).toBe('Cargando los nombres de los alumnos.');
+      expect(liveStatus()).toBe('Cargando los nombres de los alumnos.');
+      expect(element().textContent).toContain('Ningún alumno coincide con la búsqueda');
+      expect(element().textContent).toContain('Todavía se están cargando los nombres');
+
+      // AND WHEN: they arrive
+      await settle(accounts);
+
+      // THEN: the note is gone and the student is listed
+      expect(searchNote()).toBe('');
+      expect(listedNames()).toEqual(['Zacarías Apellido green-24']);
+    });
+
+    it('should say how many students the search cannot reach, when their names were not found', async () => {
+      // GIVEN: users-service knows twenty of the 25 students
+      openCourse();
+      await answer(manyStudents(), accounts.slice(0, 20));
+
+      // WHEN
+      search('gabriela');
+      await settle(accounts.slice(0, 20));
+
+      // THEN
+      expect(searchNote()).toBe(
+        'La búsqueda no incluye a 5 alumnos cuyos nombres no se pudieron leer.',
+      );
+      expect(liveStatus()).toContain(
+        'La búsqueda no incluye a 5 alumnos cuyos nombres no se pudieron leer.',
+      );
+    });
+
+    it('should say it in the singular when the search cannot reach a single student', async () => {
+      // GIVEN: users-service does not know one of the 25 students
+      const allButOne = accounts.filter(user => user.id !== 'green-24');
+      openCourse();
+      await answer(manyStudents(), allButOne);
+
+      // WHEN
+      search('gabriela');
+      await settle(allButOne);
+
+      // THEN
+      expect(searchNote()).toBe('La búsqueda no incluye a 1 alumno cuyo nombre no se pudo leer.');
+    });
+
+    it('should combine the search with the filters, and count in the menus what the search leaves', async () => {
+      // GIVEN: Yago (medium risk) and Gabriela (low) have "ri" in their name, Rosa (high) does not
+      openCourse();
+      await answer(panel());
+
+      // WHEN
+      search('ri');
+
+      // THEN: the menu counts the students the search leaves, like the table shows
+      expect(listedNames()).toEqual(['Yago Amarillo', 'Gabriela Verde']);
+      expect(filterMenus()[0]).toBe('Riesgo: Todos (2)');
+
+      // AND WHEN: a filter is chosen on top of the search
+      pickFilter('Riesgo medio');
+
+      // THEN
+      expect(listedNames()).toEqual(['Yago Amarillo']);
+    });
+
+    it('should go back to the first page of the table when the search changes the rows', async () => {
+      // GIVEN: the user is on the third page of 25 students
+      openCourse();
+      await answer(manyStudents(), accounts);
+      nextPage();
+      nextPage();
+      await settle(accounts);
+      expect(pageStatus()).toBe('3 / 3');
+
+      // WHEN: the search leaves 24 students, on three pages
+      search('gabriela');
+      await settle(accounts);
+
+      // THEN: without the reset the table would show page 3 of what is now another list
+      expect(pageStatus()).toBe('1 / 3');
+    });
+
+    it('should clear the search when another course is requested', async () => {
+      // GIVEN: a search on the panel of CURS-1
+      openCourse();
+      await answer(panel());
+      search('rojo');
+      expect(listedNames()).toEqual(['Rosa Rojo']);
+
+      // WHEN: another course is requested and answers
+      openCourse('CURS-2');
+      http.expectOne(PANEL_2_URL).flush(panel({ courseId: 'CURS-2' }));
+      await settle();
+
+      // THEN: the new panel starts from everyone
+      expect(searchField().value).toBe('');
+      expect(listedNames()).toEqual(['Rosa Rojo', 'Yago Amarillo', 'Gabriela Verde']);
+    });
+
+    it('should keep asking for the names of the new students when the panel is read again during a search', async () => {
+      // GIVEN: a search open on a panel of three
+      openCourse();
+      await answer(panel());
+      search('no');
+      lookups = [];
+
+      // WHEN: the minute passes and a new student appears
+      letTheRefreshTimePass();
+      http.expectOne(PANEL_URL).flush(
+        panel({
+          students: [...panel().students, student({ studentId: 'new-0001', riskLevel: 'GREEN' })],
+        }),
+      );
+      await settle([...USERS, account('new-0001', 'Nora', 'Nueva')]);
+
+      // THEN: only the new one is asked for, and the search finds it
+      expect(lookedUpUrls()).toEqual(profileUrls('new-0001'));
+      search('nora');
+      expect(listedNames()).toEqual(['Nora Nueva']);
+    });
   });
 
   it('should open no detail for a table action other than Detail', async () => {
