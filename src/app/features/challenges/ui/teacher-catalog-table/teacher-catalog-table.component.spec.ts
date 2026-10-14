@@ -220,6 +220,39 @@ describe('TeacherCatalogTableComponent', () => {
     expect(actions.some(a => a.id === 'history')).toBe(false);
   });
 
+  describe('attempt tracking action', () => {
+    const published: Challenge = { ...draft, id: 'published-1', status: 'PUBLISHED' };
+
+    it('offers tracking on a published challenge when the viewer can track', async () => {
+      fixture.componentRef.setInput('canViewTracking', true);
+      await fixture.whenStable();
+
+      const actions = component.rowActionsFor(published);
+      expect(actions.some(a => a.id === 'tracking')).toBe(true);
+
+      let tracked: Challenge | null = null;
+      component.tracking.subscribe(item => {
+        tracked = item;
+      });
+      component.onActionSelect(published, 'tracking');
+      expect(tracked as Challenge | null).toEqual(published);
+    });
+
+    it('omits tracking on a draft, where no attempt can exist yet', async () => {
+      fixture.componentRef.setInput('canViewTracking', true);
+      await fixture.whenStable();
+
+      expect(component.rowActionsFor(draft).some(a => a.id === 'tracking')).toBe(false);
+    });
+
+    it('omits tracking when the viewer has no own cohorts', async () => {
+      fixture.componentRef.setInput('canViewTracking', false);
+      await fixture.whenStable();
+
+      expect(component.rowActionsFor(published).some(a => a.id === 'tracking')).toBe(false);
+    });
+  });
+
   describe('marketplace sharing', () => {
     const theoretical: Challenge = { ...draft, id: 'theory-1', type: 'THEORETICAL' };
 

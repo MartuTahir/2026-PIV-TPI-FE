@@ -90,6 +90,19 @@ export function sumUsd(amounts: readonly DecimalUsd[]): DecimalUsd | null {
 }
 
 /**
+ * Whether two amounts are the same money, whatever zeros they are written with: `"500"`,
+ * `"500.00"` and `"500.0000"` are one amount. Used to tell a funds update that changes nothing.
+ *
+ * @param a amount as typed or as the service sends it.
+ * @param b the other amount.
+ * @returns true when both can be read and are equal; false when either cannot be read.
+ */
+export function sameUsdAmount(a: DecimalUsd, b: DecimalUsd): boolean {
+  const left = toUnits(a);
+  return left !== null && left === toUnits(b);
+}
+
+/**
  * Average of an amount over a count (the cost per call), rounded half up to `USD_SCALE` decimals
  * on integers. As in `formatUsd`, half up applies to the magnitude: a negative amount rounds away
  * from zero like its positive, instead of being truncated toward zero.
