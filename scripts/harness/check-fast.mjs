@@ -8,6 +8,8 @@
  *   node scripts/harness/check-fast.mjs a.ts b.css # explicit files (editor hooks)
  *
  * It is the first line of defence; CI runs the full `npm run verify` as the last one.
+ * ESLint errors block; warnings do not, the same as `lint:all`, so existing warnings in a file
+ * never block whoever touches it.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -43,7 +45,7 @@ const styleFiles = files.filter(file => /\.(css|scss)$/.test(file));
 const formatFiles = files.filter(file => /\.(ts|html|css|scss|json|md)$/.test(file));
 
 const steps = [
-  scriptFiles.length > 0 && ['eslint', ['eslint', '--max-warnings=0', ...scriptFiles]],
+  scriptFiles.length > 0 && ['eslint', ['eslint', ...scriptFiles]],
   styleFiles.length > 0 && ['stylelint', ['stylelint', ...styleFiles]],
   formatFiles.length > 0 && ['prettier', ['prettier', '--check', ...formatFiles]],
   scriptFiles.length > 0 && [

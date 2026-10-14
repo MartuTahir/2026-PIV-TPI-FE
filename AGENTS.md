@@ -15,7 +15,8 @@ Any AI agent (Claude, Gemini, Cursor, Copilot, Antigravity) or human developer m
    - NEVER run `ng build` locally after changes — rely on static verification (`npm run verify` which runs `npm run lint:all` and `npm run test`).
 3. **Commit Integrity**:
    - Conventional Commits ONLY (`feat(...)`, `fix(...)`, `refactor(...)`, `docs(...)`, `test(...)`, `chore(...)`).
-   - NEVER add `Co-Authored-By` or AI attribution lines to Git commits.
+   - NEVER add `Co-Authored-By` or AI attribution lines to Git commits. `Co-Authored-By` is rejected for any co-author, human or AI; credit people in the PR description instead.
+   - `npm run verify` and CI check **every** non-merge commit of the branch, not only the new ones. A branch that already has a `Co-Authored-By` or `Generated with Claude` line fails until its history is cleaned: reword those commits (`git rebase -i origin/develop`, mark them `reword`, delete the line) and push with `--force-with-lease`, after the human agrees.
 4. **Design Skill for Any UI Work (MANDATORY)**:
    - Before creating or modifying any template, component stylesheet, or presentational component, read and follow [`docs/design/SKILL.md`](./docs/design/SKILL.md).
    - It requires the [Impeccable](https://github.com/pbakaus/impeccable) skill (`npx impeccable install`), enforces the accessibility rules (WCAG 2.2 AA: keyboard navigation, screen readers, ARIA, color blindness, contrast, reduced motion), and mandates consuming every generic component from `@2026-p4-fe/ui` — opening an issue in the UI kit repository when a component is missing.
