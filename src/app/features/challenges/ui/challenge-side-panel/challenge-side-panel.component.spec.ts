@@ -7,7 +7,7 @@ import {
   ChallengeVersion,
   UpdateChallengeRequest,
 } from '../../types/challenge-response';
-import { TeachingOptions } from '../../practical-challenges/data-access/teaching-options.models';
+import { TeachingOptions } from '../../data-access/teaching-options.models';
 import { ChallengeSidePanelComponent } from './challenge-side-panel.component';
 import { provideFakeAuthoringParameters } from '../../data-access/authoring-parameters.testing';
 

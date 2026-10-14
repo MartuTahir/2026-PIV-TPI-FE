@@ -21,8 +21,8 @@ import {
   ChallengeVersion,
   UpdateChallengeRequest,
 } from '../../types/challenge-response';
-import { TeachingOptions } from '../../practical-challenges/data-access/teaching-options.models';
-import { TeachingOptionsService } from '../../practical-challenges/data-access/teaching-options.service';
+import { TeachingOptions } from '../../data-access/teaching-options.models';
+import { TeachingOptionsService } from '../../data-access/teaching-options.service';
 import { ChallengeListPageComponent } from './challenge-list-page.component';
 import { CATALOG_VIEW_KEY } from './challenge-list-page.component';
 

@@ -1,4 +1,4 @@
-import { CourseCohortDetail } from '../../../courses/data-access/cohort-detail.models';
+import { CourseCohortDetail } from '../../courses/data-access/cohort-detail.models';
 import { toTeachingOptions, validTeachingDestination } from './teaching-options.models';
 
 const cohort = (overrides: Partial<CourseCohortDetail> = {}): CourseCohortDetail => ({

@@ -36,10 +36,7 @@ import {
   UpdateChallengeRequest,
 } from '../../types/challenge-response';
 import { ChallengeSettings, resolveChallengeSettings } from '../../types/challenge-settings';
-import {
-  TeachingDestination,
-  TeachingOptions,
-} from '../../practical-challenges/data-access/teaching-options.models';
+import { TeachingDestination, TeachingOptions } from '../../data-access/teaching-options.models';
 import { ChallengeSettingsFormComponent } from '../challenge-settings-form/challenge-settings-form.component';
 import {
   CHALLENGE_DESCRIPTION_MAX,
