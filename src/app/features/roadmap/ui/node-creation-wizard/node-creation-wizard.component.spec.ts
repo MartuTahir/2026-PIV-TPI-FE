@@ -44,6 +44,7 @@ const POOL: ChallengePoolCatalog = {
 describe('NodeCreationWizardComponent (node assistant in steps)', () => {
   async function create(
     sections: Section[] = UNITS,
+    initialSectionId = '',
   ): Promise<ComponentFixture<NodeCreationWizardComponent>> {
     await TestBed.configureTestingModule({
       imports: [NodeCreationWizardComponent],
@@ -52,6 +53,7 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     const fixture = TestBed.createComponent(NodeCreationWizardComponent);
     fixture.componentRef.setInput('sections', sections);
     fixture.componentRef.setInput('challengePool', POOL);
+    if (initialSectionId) fixture.componentRef.setInput('initialSectionId', initialSectionId);
     fixture.detectChanges();
     return fixture;
   }
@@ -296,6 +298,13 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     component.create();
 
     expect(count).toBe(0);
+  });
+
+  it('skips the unit step when it is opened from inside a unit', async () => {
+    const fixture = await create(UNITS, 'u2');
+
+    expect(fixture.componentInstance.activeStepId()).toBe('type');
+    expect(fixture.componentInstance.sectionId()).toBe('u2');
   });
 
   it('renders the position selector on the review step', async () => {
