@@ -1657,17 +1657,12 @@
       "chooseType": "Tipo de pregunta",
       "typeHints": {
         "MULTIPLE_CHOICE": "Elige entre varias opciones.",
-        "TRUE_FALSE": "Decide si una afirmación es verdadera.",
         "MATCHING": "Une cada elemento con su par.",
         "ORDERING": "Pone los elementos en orden.",
         "SHORT_ANSWER": "Escribe una palabra o frase corta.",
-        "NUMERIC": "Responde con un número.",
         "MISSING_WORD": "Completa los huecos de un texto.",
         "OPEN_ANSWER": "Desarrolla; la corregís a mano.",
-        "CLOZE": "Varias respuestas dentro de un texto.",
-        "CALCULATED": "Fórmula con valores al azar.",
-        "CALCULATED_SIMPLE": "Fórmula lineal con valores al azar.",
-        "CALCULATED_MULTIPLE_CHOICE": "Opciones calculadas con una fórmula."
+        "CLOZE": "Varias respuestas dentro de un texto."
       },
       "editorProblems": "Antes de seguir, falta:",
       "cancelEdit": "Cancelar",

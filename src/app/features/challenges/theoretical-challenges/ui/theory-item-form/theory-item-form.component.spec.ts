@@ -457,23 +457,18 @@ describe('TheoryItemFormComponent', () => {
         button.textContent?.includes(text),
       );
 
-    it('offers to add code under the statement, without a code field until asked', () => {
-      const { fixture, component } = render('NUMERIC');
+    it('does not offer code for a new question: code belongs to the practical challenges', () => {
+      const { fixture, component } = render('SHORT_ANSWER');
       const el = fixture.nativeElement as HTMLElement;
 
       expect(el.querySelector('.statement-code')).toBeNull();
-      buttons(el, 'Agregar código')[0].click();
-      fixture.detectChanges();
-
-      expect(component.hasCode()).toBe(true);
-      expect(el.querySelector('.statement-code textarea')).not.toBeNull();
-      expect(el.querySelector('.statement-code generic-select')).not.toBeNull();
+      expect(buttons(el, 'Agregar código')).toEqual([]);
+      expect(component.hasCode()).toBe(false);
     });
 
     it('sends the code inside the statement, as a fence the backend stores as text', () => {
-      const { component } = render('NUMERIC');
+      const { component } = render('NUMERIC', codeItem);
       component.statement.set('¿Qué imprime?');
-      component.addCode();
       component.codeLanguage.set('python');
       component.codeSource.set('print(2 * 3)');
 

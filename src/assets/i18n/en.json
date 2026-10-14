@@ -1657,17 +1657,12 @@
       "chooseType": "Question type",
       "typeHints": {
         "MULTIPLE_CHOICE": "Picks among several options.",
-        "TRUE_FALSE": "Decides whether a statement is true.",
         "MATCHING": "Pairs each element with its match.",
         "ORDERING": "Puts the elements in order.",
         "SHORT_ANSWER": "Writes a word or short phrase.",
-        "NUMERIC": "Answers with a number.",
         "MISSING_WORD": "Fills the gaps of a text.",
         "OPEN_ANSWER": "Writes freely; you grade it by hand.",
-        "CLOZE": "Several answers inside a text.",
-        "CALCULATED": "Formula with random values.",
-        "CALCULATED_SIMPLE": "Linear formula with random values.",
-        "CALCULATED_MULTIPLE_CHOICE": "Options computed from a formula."
+        "CLOZE": "Several answers inside a text."
       },
       "editorProblems": "Before going on, this is missing:",
       "cancelEdit": "Cancel",

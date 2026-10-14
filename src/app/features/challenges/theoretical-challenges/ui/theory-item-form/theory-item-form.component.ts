@@ -672,11 +672,6 @@ export class TheoryItemFormComponent {
 
   readonly codeLanguageOptions: GenericSelectOption[] = [...STATEMENT_CODE_LANGUAGES];
 
-  /** Opens the code field under the statement. */
-  addCode(): void {
-    this.hasCode.set(true);
-  }
-
   /** Takes the code out of the statement. */
   removeCode(): void {
     this.hasCode.set(false);

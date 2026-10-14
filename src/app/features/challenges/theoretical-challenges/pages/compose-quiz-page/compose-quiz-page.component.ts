@@ -86,7 +86,6 @@ import {
   BANK_PAGE_SIZE,
   BankPage,
   FieldErrors,
-  THEORY_ITEM_TYPES,
   TheoryItem,
   TheoryItemBase,
   TheoryItemRequest,
@@ -94,7 +93,6 @@ import {
   TheoryItemType,
   WIZARD_ARCADE_KEY,
   hasBackendProblem,
-  isTheoryItemType,
   parseBackendError,
 } from '../../data-access/theory-bank.models';
 import { TheoryBankService, bankPageRequest } from '../../data-access/theory-bank.service';
@@ -103,16 +101,14 @@ import { QuizBankPanelComponent } from '../../ui/quiz-composer/quiz-bank-panel.c
 import {
   DraftSelection,
   MC_QUIZ_RULES,
+  QUIZ_QUESTION_TYPES,
   McQuizRule,
   QuizBankRow,
   QuizQuestionRow,
   QuizSelection,
 } from '../../ui/quiz-composer/quiz-composer.models';
 import { QuizQuestionRowComponent } from '../../ui/quiz-composer/quiz-question-row.component';
-import {
-  EDITABLE_THEORY_ITEM_TYPES,
-  TheoryItemFormComponent,
-} from '../../ui/theory-item-form/theory-item-form.component';
+import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-form.component';
 import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theory-question-view.component';
 
 export type { QuizSelection } from '../../ui/quiz-composer/quiz-composer.models';
@@ -341,7 +337,7 @@ export class ComposeQuizPageComponent {
   /** The kinds of question a new one can be, as cards in the editor. */
   readonly questionTypeCards = computed<GenericOptionCard[]>(() => {
     this.i18n.lang();
-    return EDITABLE_THEORY_ITEM_TYPES.map(type => ({
+    return QUIZ_QUESTION_TYPES.map(type => ({
       value: type,
       title: this.typeLabel(type),
       description: this.i18n.t(`myQuiz.composer.typeHints.${type}`),
@@ -393,7 +389,7 @@ export class ComposeQuizPageComponent {
     this.i18n.lang();
     return [
       { value: ALL_TYPES, label: this.i18n.t('myQuiz.bank.allTypes') },
-      ...THEORY_ITEM_TYPES.map(type => ({ value: type, label: this.typeLabel(type) })),
+      ...QUIZ_QUESTION_TYPES.map(type => ({ value: type, label: this.typeLabel(type) })),
     ];
   });
   readonly selectedTypeValue = computed(() => this.bankType() ?? ALL_TYPES);
@@ -618,7 +614,7 @@ export class ComposeQuizPageComponent {
   }
 
   onTypeChange(value: string): void {
-    this.bankType.set(isTheoryItemType(value) ? value : undefined);
+    this.bankType.set(QUIZ_QUESTION_TYPES.find(type => type === value));
     this.bankPage.set(0);
   }
 
@@ -779,8 +775,9 @@ export class ComposeQuizPageComponent {
 
   chooseNewType(value: string | undefined): void {
     const state = this.editor();
-    if (state?.key !== null || !value || !isTheoryItemType(value)) return;
-    this.editor.set({ ...state, type: value, session: ++this.editorSession });
+    const type = QUIZ_QUESTION_TYPES.find(candidate => candidate === value);
+    if (state?.key !== null || !type) return;
+    this.editor.set({ ...state, type, session: ++this.editorSession });
   }
 
   /** Opens the editor on a question of the quiz, without leaving the page. */

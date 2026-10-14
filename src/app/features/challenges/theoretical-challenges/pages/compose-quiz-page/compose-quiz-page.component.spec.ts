@@ -10,11 +10,7 @@ import { expect, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
-import {
-  THEORY_ITEM_TYPES,
-  TheoryItem,
-  TheoryItemSummary,
-} from '../../data-access/theory-bank.models';
+import { TheoryItem, TheoryItemSummary } from '../../data-access/theory-bank.models';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
 import { unsavedCompositionGuard } from '../../data-access/unsaved-composition.guard';
 import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-form.component';
@@ -146,11 +142,13 @@ describe('ComposeQuizPageComponent', () => {
       .componentInstance as TheoryItemFormComponent;
   }
 
-  /** Writes a new true or false question through the editor drawer. */
-  function createTrueFalse(statement: string): void {
+  /** Writes a new open answer question through the editor drawer. */
+  function createOpenAnswer(statement: string): void {
     page.openNewQuestion();
-    page.chooseNewType('TRUE_FALSE');
-    editorForm().statement.set(statement);
+    page.chooseNewType('OPEN_ANSWER');
+    const form = editorForm();
+    form.statement.set(statement);
+    form.openInstructions.set('Justificá tu respuesta.');
     page.confirmEditor();
     fixture.detectChanges();
   }
@@ -170,11 +168,43 @@ describe('ComposeQuizPageComponent', () => {
       expect(element.textContent).not.toContain('Cohorte');
     });
 
-    it('offers every bank question type in the type filter', async () => {
+    it('filters the bank only by the question types the quizzes work with', async () => {
       await start();
 
-      expect(page.typeOptions().map(option => option.value)).toEqual(['ALL', ...THEORY_ITEM_TYPES]);
-      expect(page.typeOptions().map(option => option.label)).toContain('Respuesta corta');
+      expect(page.typeOptions().map(option => option.value)).toEqual([
+        'ALL',
+        'MULTIPLE_CHOICE',
+        'SHORT_ANSWER',
+        'OPEN_ANSWER',
+        'MATCHING',
+        'ORDERING',
+        'MISSING_WORD',
+        'CLOZE',
+      ]);
+      expect(page.typeOptions().map(option => option.label)).not.toContain('Numérica');
+      expect(page.typeOptions().map(option => option.label)).not.toContain('Verdadero o falso');
+
+      page.onTypeChange('NUMERIC');
+      expect(page.bankType()).toBeUndefined();
+    });
+
+    it('creates only the question types the quizzes work with', async () => {
+      await start();
+
+      expect(page.questionTypeCards().map(card => card.title)).toEqual([
+        'Opción múltiple',
+        'Respuesta corta',
+        'Respuesta abierta',
+        'Emparejamiento',
+        'Ordenamiento',
+        'Palabra faltante',
+        'Respuestas anidadas (Cloze)',
+      ]);
+
+      page.openNewQuestion();
+      page.chooseNewType('NUMERIC');
+      page.chooseNewType('TRUE_FALSE');
+      expect(page.editor()?.type).toBeNull();
     });
 
     it('searches the bank once the professor stops typing, without a search button', async () => {
@@ -199,10 +229,10 @@ describe('ComposeQuizPageComponent', () => {
       TestBed.tick();
       flushBank([], 1, 12);
 
-      page.onTypeChange('TRUE_FALSE');
+      page.onTypeChange('SHORT_ANSWER');
       TestBed.tick();
       const filtered = http.expectOne(candidate => candidate.url === bankEndpoint);
-      expect(filtered.request.params.get('type')).toBe('TRUE_FALSE');
+      expect(filtered.request.params.get('type')).toBe('SHORT_ANSWER');
       expect(filtered.request.params.get('page')).toBe('0');
       filtered.flush({ content: [secondQuestion], page: 0, size: 10, total_elements: 1 });
       expect(page.bankHasFilters()).toBe(true);
@@ -389,7 +419,7 @@ describe('ComposeQuizPageComponent', () => {
     it('creates a new question in the drawer and keeps it in the quiz until saving', async () => {
       await start();
 
-      createTrueFalse('HTTP no guarda estado.');
+      createOpenAnswer('HTTP no guarda estado.');
 
       expect(page.editor()).toBeNull();
       expect(page.selected().map(selection => selection.kind)).toEqual(['draft']);
@@ -411,7 +441,7 @@ describe('ComposeQuizPageComponent', () => {
     it('lists what is missing instead of adding an incomplete question', async () => {
       await start();
       page.openNewQuestion();
-      page.chooseNewType('TRUE_FALSE');
+      page.chooseNewType('OPEN_ANSWER');
       editorForm();
 
       page.confirmEditor();
@@ -575,7 +605,7 @@ describe('ComposeQuizPageComponent', () => {
 
     it('reopens a new question with what the professor wrote', async () => {
       await start();
-      createTrueFalse('HTTP no guarda estado.');
+      createOpenAnswer('HTTP no guarda estado.');
 
       page.editQuestion(page.selected()[0].key);
 
@@ -587,7 +617,7 @@ describe('ComposeQuizPageComponent', () => {
     it('shows the quiz as the student gets it, with the points of each question', async () => {
       await start();
       page.addItem(firstQuestion);
-      createTrueFalse('HTTP no guarda estado.');
+      createOpenAnswer('HTTP no guarda estado.');
 
       page.openStudentView();
       fixture.detectChanges();
@@ -626,12 +656,12 @@ describe('ComposeQuizPageComponent', () => {
     it('creates a new question in the bank before composing the quiz', async () => {
       await start();
       page.addItem(firstQuestion);
-      createTrueFalse('HTTP no guarda estado.');
+      createOpenAnswer('HTTP no guarda estado.');
 
       page.save();
 
       expect(createItem).toHaveBeenCalledWith(
-        expect.objectContaining({ type: 'TRUE_FALSE', statement: 'HTTP no guarda estado.' }),
+        expect.objectContaining({ type: 'OPEN_ANSWER', statement: 'HTTP no guarda estado.' }),
       );
       expect(compose).toHaveBeenCalledWith(
         challengeId,
@@ -653,8 +683,8 @@ describe('ComposeQuizPageComponent', () => {
           throwError(() => ({ error: { message: 'statement: El enunciado ya existe' } })),
         );
       await start();
-      createTrueFalse('HTTP no guarda estado.');
-      createTrueFalse('TCP no tiene conexión.');
+      createOpenAnswer('HTTP no guarda estado.');
+      createOpenAnswer('TCP no tiene conexión.');
       const rejectedKey = page.selected()[1].key;
 
       page.save();

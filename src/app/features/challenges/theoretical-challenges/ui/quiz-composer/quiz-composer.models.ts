@@ -24,6 +24,20 @@ export interface DraftSelection extends QuizPointsEntry {
   request: TheoryItemRequest;
 }
 
+/**
+ * The kinds of question the theoretical quizzes work with: the ones the composer creates and
+ * filters the bank by. Numeric, calculated and true or false questions are left out.
+ */
+export const QUIZ_QUESTION_TYPES: readonly TheoryItemType[] = [
+  'MULTIPLE_CHOICE',
+  'SHORT_ANSWER',
+  'OPEN_ANSWER',
+  'MATCHING',
+  'ORDERING',
+  'MISSING_WORD',
+  'CLOZE',
+];
+
 /** A question of the quiz being composed. */
 export type QuizSelection = BankSelection | DraftSelection;
 
