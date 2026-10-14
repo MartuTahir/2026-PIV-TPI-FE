@@ -195,6 +195,70 @@ describe('RoadmapStore', () => {
     });
   });
 
+  describe('addActivityAt() (choose the position of a new node)', () => {
+    const reading: NewActivity = {
+      name: 'Lectura nueva',
+      type: 'theory',
+      isMandatory: true,
+      allowedRetries: 1,
+    };
+
+    it('inserts at the start and makes the old first node require it', () => {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      const oldFirst = section.activities[0];
+
+      store.addActivityAt(section.id, reading, '__start');
+
+      const after = store.sectionById(section.id)?.activities ?? [];
+      const created = after[0];
+      expect(created.name).toBe('Lectura nueva');
+      expect(
+        store
+          .connections()
+          .filter(c => c.nodeDestinationId === oldFirst.id)
+          .map(c => c.nodeOriginId),
+      ).toEqual([created.id]);
+      // A node with nothing before it opens from the start.
+      expect(store.connections().some(c => c.nodeDestinationId === created.id)).toBe(false);
+    });
+
+    it('inserts after a chosen node in the middle and chains both sides', () => {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      const target = section.activities[0];
+
+      store.addActivityAt(section.id, reading, target.id);
+
+      const after = store.sectionById(section.id)?.activities ?? [];
+      expect(after[1].name).toBe('Lectura nueva');
+      expect(
+        store
+          .connections()
+          .filter(c => c.nodeDestinationId === after[1].id)
+          .map(c => c.nodeOriginId),
+      ).toEqual([target.id]);
+    });
+
+    it('appends at the end with the previous node as prerequisite', () => {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      const last = section.activities.at(-1);
+      if (!last) throw new Error('The seed unit has no nodes');
+
+      store.addActivityAt(section.id, reading, '__end');
+
+      const created = store.sectionById(section.id)?.activities.at(-1);
+      expect(created?.name).toBe('Lectura nueva');
+      expect(
+        store
+          .connections()
+          .filter(c => c.nodeDestinationId === created?.id)
+          .map(c => c.nodeOriginId),
+      ).toEqual([last.id]);
+    });
+  });
+
   describe('updateSectionRules() (unit rules)', () => {
     it('saves the units a unit requires and shows them after the reload', () => {
       store.open(COURSE_SEED_ID);

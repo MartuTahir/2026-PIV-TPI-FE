@@ -7205,7 +7205,11 @@
     "missingTitle": "Falta algo",
     "missingBody": "Volvé al detalle: el nombre (3 a 80) y el desafío son obligatorios.",
     "backDetail": "← Detalle",
-    "create": "✓ Crear nodo"
+    "create": "✓ Crear nodo",
+    "position": "Ubicación en la unidad",
+    "positionStart": "Al inicio",
+    "positionAfter": "Después de «{{ name }}»",
+    "positionEnd": "Al final"
   },
   "courseMap": {
     "expandAll": "Expandir todo",

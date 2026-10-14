@@ -497,9 +497,7 @@ export class RoadmapStore {
 
   /**
    * Adds a node at the end of its unit, requiring the node that was last until now: nodes unlock
-   * in the order of the unit unless the teacher sets other rules. The first node of a unit
-   * requires nothing. If the rule cannot be saved the node stays (it is shown and the form
-   * closes) and the teacher is told, so saving again does not duplicate it.
+   * in the order of the unit unless the teacher sets other rules.
    */
   addActivityAfterPrevious(
     sectionId: string,
@@ -507,25 +505,80 @@ export class RoadmapStore {
     onOk: () => void = noop,
     onError: () => void = noop,
   ): void {
-    const previous = this.sectionById(sectionId)?.activities.at(-1);
+    this.addActivityAt(sectionId, dto, '__end', onOk, onError);
+  }
+
+  /**
+   * Adds a node to a position of its unit and keeps the linear order: `position` is `__start`,
+   * `__end` or the id of the node it goes after. The new node requires the node before it and the
+   * node that now follows requires the new one, so the unit still unlocks in order unless the
+   * teacher sets other rules. The node is appended first and then moved to its index. If a rule
+   * cannot be saved the node stays (it is shown and the form closes) and the teacher is told, so
+   * saving again does not duplicate it.
+   */
+  addActivityAt(
+    sectionId: string,
+    dto: NewActivity,
+    position: string,
+    onOk: () => void = noop,
+    onError: () => void = noop,
+  ): void {
+    const activities = this.sectionById(sectionId)?.activities ?? [];
+    const total = activities.length;
+    let targetIndex: number;
+    if (position === '__start') targetIndex = 0;
+    else if (position === '__end') targetIndex = total;
+    else {
+      const after = activities.findIndex(activity => activity.id === position);
+      targetIndex = after < 0 ? total : after + 1;
+    }
+    const previousId = targetIndex > 0 ? activities[targetIndex - 1]?.id : undefined;
+    const nextId = targetIndex < total ? activities[targetIndex]?.id : undefined;
+
     this.port
       .addActivity(this.courseCohortId(), sectionId, dto)
       .pipe(
-        switchMap(created =>
-          previous
-            ? this.port.updateRules(this.courseCohortId(), created.id, 'AND', [previous.id]).pipe(
+        switchMap(created => {
+          const rules: Observable<unknown>[] = [];
+          if (previousId) {
+            rules.push(
+              this.port.updateRules(this.courseCohortId(), created.id, 'AND', [previousId]),
+            );
+          }
+          if (nextId) {
+            rules.push(this.port.updateRules(this.courseCohortId(), nextId, 'AND', [created.id]));
+          }
+          const chained: Observable<boolean> = rules.length
+            ? forkJoin(rules).pipe(
                 map(() => true),
                 catchError(() => of(false)),
               )
-            : of(true),
-        ),
+            : of(true);
+          return chained.pipe(map(chainedOk => ({ created, chained: chainedOk })));
+        }),
       )
       .subscribe({
-        next: chained => {
-          this.reload();
-          if (chained) this.feedback.ok(this.i18n.t('roadmapStore.nodeAdded'));
-          else this.feedback.error(this.i18n.t('roadmapStore.nodeAddedUnchained'));
-          onOk();
+        next: ({ created, chained }) => {
+          // The node was appended (last index); move it up to the chosen position, one step per call.
+          const steps = Math.max(0, total - targetIndex);
+          const place = (remaining: number): void => {
+            if (remaining <= 0) {
+              this.reload();
+              if (chained) this.feedback.ok(this.i18n.t('roadmapStore.nodeAdded'));
+              else this.feedback.error(this.i18n.t('roadmapStore.nodeAddedUnchained'));
+              onOk();
+              return;
+            }
+            this.port.moveActivity(this.courseCohortId(), sectionId, created.id, 'up').subscribe({
+              next: () => place(remaining - 1),
+              error: err => {
+                this.reload();
+                this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeMoveFailed')));
+                onError();
+              },
+            });
+          };
+          place(steps);
         },
         error: err => {
           if (isContentLinkFailure(err)) {
