@@ -76,14 +76,14 @@ interface Dlg {
 const DX = 220;
 const DY = 150;
 
-const SECTION_COLOR = '#6366f1';
+const SECTION_COLOR = 'var(--accent-primary)';
 
 const NODE_COLOR: Record<NodeType, string> = {
-  theory: '#f59e0b',
-  'theoretical-challenge': '#22c55e',
-  'practical-challenge': '#0ea5e9',
-  boss: '#ef4444',
-  milestone: '#8b5cf6',
+  theory: 'var(--accent-gold)',
+  'theoretical-challenge': 'var(--accent-success)',
+  'practical-challenge': 'var(--accent-primary)',
+  boss: 'var(--accent-danger)',
+  milestone: 'var(--accent-secondary)',
 };
 
 const NODE_EMOJI: Record<NodeType, string> = {
@@ -201,27 +201,16 @@ function linesFor(s: string, untitled: string): string[] {
                   class="map-node-hit"
                 >
                   <title>{{ n.label }} · {{ kindLabel[n.kind] | t }}</title>
-                  <circle
-                    [attr.r]="n.r"
-                    [attr.fill]="n.color"
-                    stroke="#ffffff"
-                    stroke-width="2.5"
-                  />
+                  <circle class="map-node-ring" [attr.r]="n.r" [attr.fill]="n.color" />
                   @if (n.visited) {
-                    <circle
-                      [attr.r]="n.r + 4"
-                      fill="none"
-                      stroke="#22c55e"
-                      stroke-width="2"
-                      stroke-dasharray="4 3"
-                    />
+                    <circle class="map-node-visited" [attr.r]="n.r + 4" />
                   }
                   <text y="5" text-anchor="middle" font-size="16">{{ emojiFor(n) }}</text>
                   @if (n.passed) {
                     <text [attr.x]="n.r - 6" [attr.y]="-n.r + 2" font-size="13">✅</text>
                   }
                   @if (n.kind === 'section' && isCollapsed(n.id)) {
-                    <text y="-5" text-anchor="middle" font-size="11" fill="#fff">
+                    <text class="map-node-count" y="-5" text-anchor="middle" font-size="11">
                       ＋{{ hiddenCount(n.id) }}
                     </text>
                   }
@@ -236,7 +225,7 @@ function linesFor(s: string, untitled: string): string[] {
                     </text>
                   }
                   @if (selected()?.id === n.id) {
-                    <circle [attr.r]="n.r + 6" fill="none" stroke="#38bdf8" stroke-width="3" />
+                    <circle class="map-node-selected" [attr.r]="n.r + 6" />
                   }
                 </g>
               }
@@ -445,6 +434,25 @@ function linesFor(s: string, untitled: string): string[] {
     .map-svg {
       width: 100%;
       height: 100%;
+      color: var(--text-primary);
+    }
+    .map-node-ring {
+      stroke: var(--text-primary);
+      stroke-width: 2.5;
+    }
+    .map-node-visited {
+      fill: none;
+      stroke: var(--accent-success);
+      stroke-width: 2;
+      stroke-dasharray: 4 3;
+    }
+    .map-node-count {
+      fill: var(--text-primary);
+    }
+    .map-node-selected {
+      fill: none;
+      stroke: var(--border-highlight, var(--accent-primary));
+      stroke-width: 3;
     }
     .edge {
       fill: none;
@@ -479,7 +487,7 @@ function linesFor(s: string, untitled: string): string[] {
       border: 1px solid var(--border-subtle);
       background: var(--bg-surface);
       border-radius: 0.5rem;
-      box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.2);
+      box-shadow: var(--shadow-card);
     }
     .icon-btn {
       padding: 0.125rem 0.5rem;
@@ -675,7 +683,7 @@ export class CourseMapPageComponent {
         label: roadmap.name,
         kind: 'course',
         detail: roadmap.name,
-        color: '#8b5cf6',
+        color: 'var(--accent-secondary)',
         x: 0,
         y: 0,
         r: 34,
