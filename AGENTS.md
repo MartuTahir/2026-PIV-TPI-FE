@@ -31,16 +31,18 @@ Any AI agent (Claude, Gemini, Cursor, Copilot, Antigravity) or human developer m
 
 Rules that are only prose get ignored, so every rule below is checked by a command. Checks run **local first** (seconds), then at commit, push, and finally CI. CI never finds something new; it only confirms what local already guaranteed.
 
-| Stage                         | What runs                                                         | Blocks when                                                           |
-| ----------------------------- | ----------------------------------------------------------------- | --------------------------------------------------------------------- |
-| Claude Code, after each edit  | `.claude/hooks/post-edit.mjs` → `check:fast` on the edited file   | The file fails ESLint, Stylelint, Prettier, tokens or UI kit          |
-| Claude Code, before finishing | `.claude/hooks/stop.mjs` → `check:fast` on all changed files      | Any changed file fails                                                |
-| Claude Code, before a command | `.claude/hooks/guard.mjs`                                         | A bypass or protected-file edit (asks the human to confirm)           |
-| `git commit`                  | `.husky/pre-commit` → `npm run check:staged`; `.husky/commit-msg` | Staged files fail, or the message is not Conventional Commits         |
-| `git push`                    | `.husky/pre-push` → branch name + `npm run verify`                | Branch name invalid, lint, tokens, UI kit, or tests fail              |
-| Pull request                  | `.github/workflows/pr.yml` job `verify` (required check)          | Anything above fails, a commit message is invalid, or the build fails |
+| Stage                         | What runs                                                                                      | Blocks when                                                   |
+| ----------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Claude Code, after each edit  | `.claude/hooks/post-edit.mjs` → `check:fast` on the edited file                                | The file fails ESLint, Stylelint, Prettier, tokens or UI kit  |
+| Claude Code, before finishing | `.claude/hooks/stop.mjs` → `check:fast` on all changed files                                   | Any changed file fails                                        |
+| Claude Code, before a command | `.claude/hooks/guard.mjs`                                                                      | A bypass or protected-file edit (asks the human to confirm)   |
+| `git commit`                  | `.husky/pre-commit` → `npm run check:staged`; `.husky/commit-msg`                              | Staged files fail, or the message is not Conventional Commits |
+| `git push`                    | `.husky/pre-push` → branch name + `npm run verify`                                             | Branch name invalid, lint, tokens, UI kit, or tests fail      |
+| After the push                | `.husky/pre-push` posts the `local-verify` commit status (`scripts/harness/report-status.mjs`) | No status → the PR cannot be merged (required status)         |
 
-Run on demand: `npm run check:fast` (changed files only), `npm run verify` (everything).
+Run on demand: `npm run check:fast` (changed files only), `npm run verify` (everything, including commit messages), `npm run verify:push` (verify and publish `local-verify` for the current commit, e.g. after a rebase).
+
+The status is only posted when tracked files are clean, so it always describes the pushed code. A push made with `--no-verify` posts nothing and stays unmergeable. Check `.harness/status.log` if the status does not show up on the PR.
 
 ### Rule → check map
 

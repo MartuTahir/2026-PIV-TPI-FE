@@ -34,7 +34,7 @@
 
 ## Checklist
 
-- [ ] `npm run verify` passes locally (lint, stylelint, prettier, design tokens, UI kit, tests)
+- [ ] `npm run verify` passes locally and the `local-verify` status is green on the last commit (published by `git push`, or run `npm run verify:push`)
 - [ ] Only `@2026-p4-fe/ui` components and `--tpi-*` / `--fs-*` / `--font-*` tokens used (no hex/rgb, no literal font sizes, no native `<button>`/`<table>`/`<input>`)
 - [ ] Anything missing from the UI kit has an issue (`npm run ui-kit:issue`) and is tagged `ui-kit#N` in the code: #___
 - [ ] Accessibility reviewed (WCAG 2.2 AA, see `docs/skills/accessibility/SKILL.md`)
