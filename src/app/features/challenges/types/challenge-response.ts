@@ -76,6 +76,12 @@ export interface ChallengeQueryFilters {
   type?: string;
   difficulty?: string;
   includeArchived?: boolean;
+  /** Text matched, ignoring case, against the current title and description. */
+  search?: string;
+  /** Only mandatory challenges. */
+  mandatoryOnly?: boolean;
+  /** `true` lists challenges with confirmed content, `false` those without. */
+  hasContent?: boolean;
 }
 
 /**
@@ -170,4 +176,23 @@ export interface UpdateChallengeRequest {
   dueDate?: string | null;
   settings?: ChallengeSettings;
   baseVersion: number;
+}
+
+/**
+ * Backoffice parameters the engine applies to what a professor configures
+ * (GET /api/engine-challenge/challenges/authoring-parameters).
+ */
+export interface AuthoringParameters {
+  /** PAR-13: highest retries a challenge may allow. */
+  maxRetries: number;
+  /** PAR-01: base experience by difficulty (easy, medium, hard). */
+  xpByDifficulty: Record<string, number>;
+  /** PAR-02: experience of a personalized challenge by complexity (low, medium, high). */
+  xpByComplexity: Record<string, number>;
+  /** PAR-04: quality and resolution-time variation, in percent. */
+  qualityVariationPercent: number;
+  /** PAR-05: bonus or penalty for the use of AI, in percent. */
+  aiAdjustmentPercent: number;
+  /** Revision of every parameter, keyed by its PAR code. */
+  versions: Record<string, number>;
 }

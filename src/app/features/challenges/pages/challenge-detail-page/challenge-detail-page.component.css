@@ -90,3 +90,15 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* The "?" sits on the label row, at the end of the field. */
+.field-with-help {
+  position: relative;
+  min-width: 0;
+}
+
+.field-help-slot {
+  position: absolute;
+  top: -0.125rem;
+  right: 0;
+}

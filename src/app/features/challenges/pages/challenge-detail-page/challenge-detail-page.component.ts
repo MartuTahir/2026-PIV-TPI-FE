@@ -31,6 +31,7 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 
+import { FieldHelpComponent } from '../../ui/field-help/field-help.component';
 import { ChallengesService } from '../../data-access/challenges.service';
 import {
   ChallengeDifficulty,
@@ -62,6 +63,7 @@ import {
   dueDateProblem,
   dueDateToSend,
   toDateTimeLocal,
+  settingsContext,
 } from '../../utils/challenge-authoring.util';
 
 /**
@@ -72,6 +74,7 @@ import {
   selector: 'app-challenge-detail-page',
   standalone: true,
   imports: [
+    FieldHelpComponent,
     ChallengeFormTabsComponent,
     ChallengeSettingsFormComponent,
     GenericBadge,
@@ -122,6 +125,10 @@ export class ChallengeDetailPageComponent {
   private readonly loadedDueDate = signal<string | null>(null);
   /** Configurable behavior of the loaded version (G09-HU37). */
   readonly settings = signal<ChallengeSettings>({ ...CHALLENGE_SETTINGS_DEFAULTS });
+  /** What the advanced settings need to know of the basic fields right now. */
+  readonly settingsContext = computed(() =>
+    settingsContext(this.retries(), this.approvalThreshold(), this.mandatory()),
+  );
 
   /** Form status and UX signals */
   readonly isSubmitting = signal<boolean>(false);

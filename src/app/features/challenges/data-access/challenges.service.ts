@@ -176,6 +176,16 @@ export class ChallengesService {
     if (filters.includeArchived !== undefined) {
       params = params.set('includeArchived', filters.includeArchived);
     }
+    const search = filters.search?.trim();
+    if (search) {
+      params = params.set('search', search);
+    }
+    if (filters.mandatoryOnly) {
+      params = params.set('mandatoryOnly', true);
+    }
+    if (filters.hasContent !== undefined) {
+      params = params.set('hasContent', filters.hasContent);
+    }
 
     return params;
   }

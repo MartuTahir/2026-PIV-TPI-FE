@@ -1,3 +1,4 @@
+import { SettingsContext } from '../types/challenge-settings';
 import { Challenge } from '../types/challenge-response';
 
 /** Longest description the backend accepts, shared by the create, detail and quick edit forms. */
@@ -85,4 +86,23 @@ export function dueDateToSend(input: string, loaded: string | null | undefined):
     return null;
   }
   return loaded && input === toDateTimeLocal(loaded) ? loaded : input;
+}
+
+/** Whole number held by a text field, or null while it holds anything else. */
+export function wholeNumberOrNull(raw: string): number | null {
+  const text = raw.trim();
+  return /^\d+$/.test(text) ? Number(text) : null;
+}
+
+/** What the advanced settings need to know of the basic fields, as they hold it right now. */
+export function settingsContext(
+  retries: string,
+  approvalThreshold: string,
+  mandatory: boolean,
+): SettingsContext {
+  return {
+    retries: wholeNumberOrNull(retries),
+    approvalThreshold: wholeNumberOrNull(approvalThreshold),
+    mandatory,
+  };
 }

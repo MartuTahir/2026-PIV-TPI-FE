@@ -91,36 +91,51 @@
           [showCount]="true"
         />
         <div class="form-row">
-          <generic-select
-            [label]="'challengeForm.fields.difficulty' | t"
-            [required]="true"
-            [options]="difficultyOptions()"
-            [(value)]="difficulty"
-            [error]="difficultyError()"
-            [disabled]="fieldsLocked()"
-          />
-          <generic-input
-            type="text"
-            inputmode="numeric"
-            [label]="'challengeForm.fields.retries' | t"
-            [required]="true"
-            [(value)]="retries"
-            (input)="onRetriesInput($event)"
-            [error]="retriesError()"
-            [disabled]="fieldsLocked()"
-          />
+          <div class="field-with-help">
+            <generic-select
+              [label]="'challengeForm.fields.difficulty' | t"
+              [required]="true"
+              [options]="difficultyOptions()"
+              [(value)]="difficulty"
+              [error]="difficultyError()"
+              [disabled]="fieldsLocked()"
+            />
+            <app-field-help class="field-help-slot" field="difficulty" />
+          </div>
+          <div class="field-with-help">
+            <generic-input
+              type="text"
+              inputmode="numeric"
+              [label]="'challengeForm.fields.retries' | t"
+              [hint]="
+                settingsContext().retries === 0
+                  ? ('challengeForm.fields.retriesSingleHint' | t)
+                  : ('challengeForm.fields.retriesHint' | t)
+              "
+              [required]="true"
+              [(value)]="retries"
+              (input)="onRetriesInput($event)"
+              [error]="retriesError()"
+              [disabled]="fieldsLocked()"
+            />
+            <app-field-help class="field-help-slot" field="retries" />
+          </div>
         </div>
         <div class="form-row">
-          <generic-input
-            type="text"
-            inputmode="numeric"
-            [label]="'challengeForm.fields.threshold' | t: { maximum: maximumThreshold() }"
-            [required]="true"
-            [(value)]="approvalThreshold"
-            (input)="onApprovalThresholdInput($event)"
-            [error]="approvalThresholdError()"
-            [disabled]="fieldsLocked()"
-          />
+          <div class="field-with-help">
+            <generic-input
+              type="text"
+              inputmode="numeric"
+              [label]="'challengeForm.fields.threshold' | t: { maximum: maximumThreshold() }"
+              [hint]="'challengeForm.fields.thresholdHint' | t"
+              [required]="true"
+              [(value)]="approvalThreshold"
+              (input)="onApprovalThresholdInput($event)"
+              [error]="approvalThresholdError()"
+              [disabled]="fieldsLocked()"
+            />
+            <app-field-help class="field-help-slot" field="approvalThreshold" />
+          </div>
           <generic-input
             type="datetime-local"
             [label]="'challengeForm.fields.deadline' | t"
@@ -131,13 +146,16 @@
             [disabled]="fieldsLocked()"
           />
         </div>
-        <generic-checkbox
-          [label]="'challengeForm.fields.mandatory' | t"
-          [description]="'challengeForm.fields.mandatoryHint' | t"
-          [checked]="mandatory()"
-          (checkedChange)="mandatory.set($event)"
-          [disabled]="fieldsLocked()"
-        />
+        <div class="field-with-help">
+          <generic-checkbox
+            [label]="'challengeForm.fields.mandatory' | t"
+            [description]="'challengeForm.fields.mandatoryHint' | t"
+            [checked]="mandatory()"
+            (checkedChange)="mandatory.set($event)"
+            [disabled]="fieldsLocked()"
+          />
+          <app-field-help class="field-help-slot" field="mandatory" />
+        </div>
       </section>
 
       <section
@@ -151,6 +169,7 @@
       >
         <app-challenge-settings-form
           [(settings)]="settings"
+          [context]="settingsContext()"
           [disabled]="fieldsLocked()"
           [activeSection]="activeTab()"
         />

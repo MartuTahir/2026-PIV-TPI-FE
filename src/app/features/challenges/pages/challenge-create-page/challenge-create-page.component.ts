@@ -30,15 +30,18 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 
+import { AuthoringParametersService } from '../../data-access/authoring-parameters.service';
 import { ChallengesService } from '../../data-access/challenges.service';
-import { ChallengeSettings, CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
-import { ChallengeType, CreateChallengeRequest } from '../../types/challenge-response';
-import { ChallengeFormTabsComponent } from '../../ui/challenge-form-tabs/challenge-form-tabs.component';
-import { ChallengeSettingsFormComponent } from '../../ui/challenge-settings-form/challenge-settings-form.component';
+import { FieldHelpComponent } from '../../ui/field-help/field-help.component';
 import {
-  CHALLENGE_FORM_SECTIONS,
-  isChallengeSettingsSection,
-} from '../../types/challenge-form-sections';
+  ChallengeSettings,
+  CHALLENGE_SETTINGS_DEFAULTS,
+  allowsSingleAttempt,
+  changedSettings,
+  withoutRetryOptions,
+} from '../../types/challenge-settings';
+import { ChallengeType, CreateChallengeRequest } from '../../types/challenge-response';
+import { ChallengeSettingsFormComponent } from '../../ui/challenge-settings-form/challenge-settings-form.component';
 import { challengeErrorMessage } from '../../data-access/challenge-error-message';
 import {
   ChallengeFormField,
@@ -47,7 +50,11 @@ import {
   refusalMessageKeys,
   refusedValues,
 } from '../../data-access/challenge-refusal';
-import { CHALLENGE_DESCRIPTION_MAX, dueDateProblem } from '../../utils/challenge-authoring.util';
+import {
+  CHALLENGE_DESCRIPTION_MAX,
+  dueDateProblem,
+  settingsContext,
+} from '../../utils/challenge-authoring.util';
 
 /** Routed creation form with optional settings kept separate from the basic definition. */
 @Component({
@@ -56,7 +63,6 @@ import { CHALLENGE_DESCRIPTION_MAX, dueDateProblem } from '../../utils/challenge
   imports: [
     GenericBreadcrumb,
     GenericTitle,
-    ChallengeFormTabsComponent,
     ChallengeSettingsFormComponent,
     GenericInput,
     GenericSelect,
@@ -67,6 +73,7 @@ import { CHALLENGE_DESCRIPTION_MAX, dueDateProblem } from '../../utils/challenge
     GenericCheckbox,
     GenericModal,
     OverlayFocusDirective,
+    FieldHelpComponent,
   ],
   templateUrl: './challenge-create-page.component.html',
   styleUrl: './challenge-create-page.component.css',
@@ -78,11 +85,18 @@ export class ChallengeCreatePageComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly challengesService = inject(ChallengesService);
+  private readonly authoringParameters = inject(AuthoringParametersService);
   private readonly settingsForm = viewChild(ChallengeSettingsFormComponent);
 
-  readonly activeTab = signal<string>(CHALLENGE_FORM_SECTIONS[0].id);
-  readonly settingsTab = computed(() => isChallengeSettingsSection(this.activeTab()));
   readonly isAdvancedMode = signal(false);
+  /** What the advanced settings need to know of the basic fields right now. */
+  readonly settingsContext = computed(() =>
+    settingsContext(this.retries(), this.approvalThreshold(), this.mandatory()),
+  );
+  /** How many advanced values differ from the standard ones, for the note above the groups. */
+  readonly customizedCount = computed(() => changedSettings(this.settings()).length);
+  /** Whether every advanced settings group is open, for the expand/collapse control. */
+  readonly allSectionsOpen = computed(() => this.settingsForm()?.allOpen() ?? false);
   readonly breadcrumbs = computed<GenericBreadcrumbItem[]>(() => {
     this.i18n.lang();
     return [
@@ -202,6 +216,10 @@ export class ChallengeCreatePageComponent {
     if (isNaN(num) || !Number.isInteger(num) || num < 0) {
       return this.i18n.t('challengeForm.validation.retriesInvalid');
     }
+    const ceiling = this.authoringParameters.maxRetries();
+    if (ceiling !== null && num > ceiling) {
+      return this.i18n.t('challengeForm.validation.retriesAboveMax', { max: ceiling });
+    }
     return this.refusal('retries', this.retries());
   });
 
@@ -309,6 +327,10 @@ export class ChallengeCreatePageComponent {
     if (this.retries().trim() === '' || isNaN(r) || !Number.isInteger(r) || r < 0) {
       return false;
     }
+    const ceiling = this.authoringParameters.maxRetries();
+    if (ceiling !== null && r > ceiling) {
+      return false;
+    }
     const a = Number(this.approvalThreshold().trim());
     if (
       this.approvalThreshold().trim() === '' ||
@@ -341,15 +363,6 @@ export class ChallengeCreatePageComponent {
     this.basicFieldsValid() ? 'challengeForm.createBlockedSettings' : 'challengeForm.createBlocked',
   );
 
-  setTab(id: string): void {
-    if (!this.submitting()) {
-      if (isChallengeSettingsSection(id)) {
-        this.isAdvancedMode.set(true);
-      }
-      this.activeTab.set(id);
-    }
-  }
-
   /**
    * Toggles advanced configuration mode.
    * If custom changes exist and user turns it off, asks for confirmation.
@@ -366,42 +379,42 @@ export class ChallengeCreatePageComponent {
         this.showResetModal.set(true);
       } else {
         this.isAdvancedMode.set(false);
-        this.activeTab.set(CHALLENGE_FORM_SECTIONS[0].id);
       }
     }
   }
 
-  /**
-   * Smoothly scrolls to the top of the form/page so the user can immediately
-   * see the tabs and newly revealed advanced configuration sections.
-   */
-  private scrollToSections(): void {
-    if (typeof window === 'undefined') {
+  /** Opens every advanced group, or closes them all when they already are open. */
+  toggleAllSections(): void {
+    const form = this.settingsForm();
+    if (!form) {
       return;
     }
-
-    const scroll = (): void => {
-      const prefersReducedMotion =
-        window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
-      const behavior: ScrollBehavior = prefersReducedMotion ? 'auto' : 'smooth';
-
-      if (typeof window.scrollTo === 'function') {
-        window.scrollTo({ top: 0, behavior });
-      }
-
-      if (typeof this.host.nativeElement?.scrollIntoView === 'function') {
-        this.host.nativeElement.scrollIntoView({
-          behavior,
-          block: 'start',
-        });
-      }
-    };
-
-    if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(scroll);
+    if (form.allOpen()) {
+      form.collapseAll();
     } else {
-      scroll();
+      form.expandAll();
     }
+  }
+
+  /**
+   * Brings the newly revealed advanced settings into view, without animation when the user
+   * asked to reduce motion.
+   */
+  private scrollToSections(): void {
+    afterNextRender(
+      () => {
+        const target = this.host.nativeElement.querySelector<HTMLElement>(
+          '#challenge-advanced-settings',
+        );
+        if (typeof target?.scrollIntoView !== 'function') {
+          return;
+        }
+        const reducedMotion =
+          window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
+        target.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+      },
+      { injector: this.injector },
+    );
   }
 
   /**
@@ -410,7 +423,6 @@ export class ChallengeCreatePageComponent {
   confirmResetToStandard(): void {
     this.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS });
     this.isAdvancedMode.set(false);
-    this.activeTab.set(CHALLENGE_FORM_SECTIONS[0].id);
     this.showResetModal.set(false);
   }
 
@@ -425,22 +437,16 @@ export class ChallengeCreatePageComponent {
    * Checks whether settings have differed from engine defaults.
    */
   hasCustomSettings(): boolean {
-    const current = this.settings();
-    const defaults = CHALLENGE_SETTINGS_DEFAULTS;
-    return (Object.keys(defaults) as (keyof ChallengeSettings)[]).some(key => {
-      const curVal = current[key];
-      const defVal = defaults[key];
-      if (Array.isArray(curVal) && Array.isArray(defVal)) {
-        return !this.areEffectsEqual(curVal, defVal);
-      }
-      return curVal !== defVal;
-    });
+    return this.customizedCount() > 0;
   }
 
-  private areEffectsEqual(a: readonly string[], b: readonly string[]): boolean {
-    if (a.length !== b.length) return false;
-    const setA = new Set(a);
-    return b.every(item => setA.has(item));
+  /** Standard settings unless advanced mode is on; with one attempt, no retry-only options. */
+  private settingsToSend(): ChallengeSettings {
+    if (!this.isAdvancedMode()) {
+      return { ...CHALLENGE_SETTINGS_DEFAULTS };
+    }
+    const settings = this.settings();
+    return allowsSingleAttempt(this.settingsContext()) ? withoutRetryOptions(settings) : settings;
   }
 
   /**
@@ -466,7 +472,7 @@ export class ChallengeCreatePageComponent {
       retries: Number(this.retries().trim()),
       approvalThreshold: Number(this.approvalThreshold().trim()),
       dueDate: this.deadline(),
-      settings: this.isAdvancedMode() ? this.settings() : { ...CHALLENGE_SETTINGS_DEFAULTS },
+      settings: this.settingsToSend(),
     };
 
     const sent = this.sentValues();
@@ -496,22 +502,26 @@ export class ChallengeCreatePageComponent {
     });
   }
 
-  /** Opens the panel of the first marked field and moves focus to it. */
+  /**
+   * Moves focus to the first marked field. The basic fields come first; when only the advanced
+   * settings are wrong, their groups are opened first so none hides its invalid field.
+   */
   private focusFirstInvalidField(): void {
     afterNextRender(
       () => {
-        const field = this.host.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]');
-        const section =
-          field?.closest('[data-settings-section]')?.getAttribute('data-settings-section') ??
-          field?.closest('[data-form-view]')?.getAttribute('data-form-view');
-        if (!section) return;
-        if (isChallengeSettingsSection(section)) {
-          this.isAdvancedMode.set(true);
+        const host = this.host.nativeElement;
+        const basic = host.querySelector<HTMLElement>(
+          '[data-form-view="basic"] [aria-invalid="true"]',
+        );
+        if (basic) {
+          basic.focus();
+          return;
         }
-        this.activeTab.set(section);
+        const group = this.isAdvancedMode() ? this.settingsForm()?.revealErrors() : null;
         afterNextRender(
           () => {
-            field?.focus();
+            const scope = group ? '[data-settings-section="' + group + '"] ' : '';
+            host.querySelector<HTMLElement>(scope + '[aria-invalid="true"]')?.focus();
           },
           { injector: this.injector },
         );
@@ -536,7 +546,6 @@ export class ChallengeCreatePageComponent {
    */
   private resetForm(): void {
     this.hasSubmitted.set(false);
-    this.activeTab.set('basic');
     this.isAdvancedMode.set(false);
     this.showResetModal.set(false);
     this.errorMessage.set('');

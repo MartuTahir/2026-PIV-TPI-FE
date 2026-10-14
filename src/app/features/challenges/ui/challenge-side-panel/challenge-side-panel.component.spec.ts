@@ -9,6 +9,7 @@ import {
 } from '../../types/challenge-response';
 import { TeachingOptions } from '../../practical-challenges/data-access/teaching-options.models';
 import { ChallengeSidePanelComponent } from './challenge-side-panel.component';
+import { provideFakeAuthoringParameters } from '../../data-access/authoring-parameters.testing';
 
 const mockChallenge: Challenge = {
   id: 'challenge-1',
@@ -64,7 +65,7 @@ describe('ChallengeSidePanelComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [ChallengeSidePanelComponent],
-      providers: [provideSpanishI18n(), provideRouter([])],
+      providers: [provideFakeAuthoringParameters(), provideSpanishI18n(), provideRouter([])],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ChallengeSidePanelComponent);

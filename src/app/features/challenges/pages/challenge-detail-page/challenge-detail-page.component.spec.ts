@@ -19,6 +19,7 @@ import {
 } from '../../types/challenge-response';
 import { CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
 import { ChallengeDetailPageComponent } from './challenge-detail-page.component';
+import { provideFakeAuthoringParameters } from '../../data-access/authoring-parameters.testing';
 
 /** Deadline of the loaded version; the engine requires one on every edit. */
 const LOADED_DUE_DATE = '2099-12-31T23:59:00';
@@ -156,6 +157,7 @@ describe('ChallengeDetailPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [ChallengeDetailPageComponent],
       providers: [
+        provideFakeAuthoringParameters(),
         { provide: ChallengesService, useValue: serviceStub },
         { provide: Router, useValue: routerStub },
         provideSpanishI18n(),

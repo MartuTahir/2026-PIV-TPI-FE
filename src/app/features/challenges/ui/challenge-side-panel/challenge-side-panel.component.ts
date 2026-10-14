@@ -49,6 +49,7 @@ import {
   dueDateToSend,
   formatChallengeDate,
   toDateTimeLocal,
+  settingsContext,
 } from '../../utils/challenge-authoring.util';
 
 /**
@@ -127,6 +128,10 @@ export class ChallengeSidePanelComponent {
   readonly approvalThreshold = signal('');
   readonly deadline = signal('');
   readonly mandatory = signal(true);
+  /** What the advanced settings need to know of the basic fields right now. */
+  readonly settingsContext = computed(() =>
+    settingsContext(this.retries(), this.approvalThreshold(), this.mandatory()),
+  );
   readonly settings = signal<ChallengeSettings>(resolveChallengeSettings(undefined));
   private readonly settingsForm = viewChild(ChallengeSettingsFormComponent);
   /** Due date the form was filled from, as the engine sent it; keeping it is always allowed. */
