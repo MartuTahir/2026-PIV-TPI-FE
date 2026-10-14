@@ -37,14 +37,18 @@ export const ARCADE_PREVIEW_IMAGE = 'assets/theoretical-challenges/arcade/arcade
       >
         <p class="help-title">👾 {{ 'myQuiz.composer.arcadeHelp.title' | t }}</p>
         <p class="help-text">{{ 'myQuiz.composer.arcadeHelp.description' | t }}</p>
-        <img
-          class="help-image"
-          [src]="image"
-          [alt]="'myQuiz.composer.arcadeHelp.imageAlt' | t"
-          width="608"
-          height="297"
-          loading="lazy"
-        />
+        <!-- Hovering zooms the capture in, around the pointer, like a magnifying glass. -->
+        <div class="help-image-frame" (mousemove)="followPointer($event)">
+          <img
+            class="help-image"
+            [src]="image"
+            [alt]="'myQuiz.composer.arcadeHelp.imageAlt' | t"
+            [style.transform-origin]="zoomOrigin()"
+            width="608"
+            height="297"
+            loading="lazy"
+          />
+        </div>
       </div>
     }
   `,
@@ -81,13 +85,30 @@ export const ARCADE_PREVIEW_IMAGE = 'assets/theoretical-challenges/arcade/arcade
       line-height: 1.4;
     }
 
+    .help-image-frame {
+      overflow: hidden;
+      border: 1px solid var(--tpi-border);
+      border-radius: var(--tpi-radius-sm);
+      cursor: zoom-in;
+    }
+
     .help-image {
       display: block;
       width: 100%;
       height: auto;
-      border: 1px solid var(--tpi-border);
-      border-radius: var(--tpi-radius-sm);
       image-rendering: pixelated;
+      transition: transform 150ms ease;
+    }
+
+    /* The capture is twice the size it shows at, so the zoom stays sharp. */
+    .help-image-frame:hover .help-image {
+      transform: scale(2);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .help-image {
+        transition: none;
+      }
     }
   `,
   host: {
@@ -101,6 +122,19 @@ export class ArcadeHelpComponent {
 
   readonly open = signal(false);
   readonly image = ARCADE_PREVIEW_IMAGE;
+  /** Where the zoom of the capture is centred: the pointer, in percent of the image. */
+  readonly zoomOrigin = signal('50% 50%');
+
+  /** Moves the zoom with the pointer, so every part of the capture can be looked at closely. */
+  followPointer(event: MouseEvent): void {
+    const frame = event.currentTarget as HTMLElement;
+    const box = frame.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) return;
+    const clamp = (value: number): number => Math.min(100, Math.max(0, value));
+    const x = clamp(((event.clientX - box.left) / box.width) * 100);
+    const y = clamp(((event.clientY - box.top) / box.height) * 100);
+    this.zoomOrigin.set(`${Math.round(x)}% ${Math.round(y)}%`);
+  }
 
   toggle(): void {
     this.open.update(open => !open);

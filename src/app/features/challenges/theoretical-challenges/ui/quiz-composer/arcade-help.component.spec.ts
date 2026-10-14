@@ -47,6 +47,23 @@ describe('ArcadeHelpComponent', () => {
     expect(image?.getAttribute('alt')).toContain('Captura del modo arcade');
   });
 
+  it('zooms the capture in around the pointer', () => {
+    trigger().click();
+    fixture.detectChanges();
+    const frame = element.querySelector<HTMLElement>('.help-image-frame')!;
+    const image = frame.querySelector('img')!;
+    frame.getBoundingClientRect = (): DOMRect => new DOMRect(100, 50, 200, 100);
+
+    expect(image.style.transformOrigin).toBe('50% 50%');
+    frame.dispatchEvent(new MouseEvent('mousemove', { clientX: 150, clientY: 125 }));
+    fixture.detectChanges();
+    expect(image.style.transformOrigin).toBe('25% 75%');
+
+    frame.dispatchEvent(new MouseEvent('mousemove', { clientX: 400, clientY: 0 }));
+    fixture.detectChanges();
+    expect(image.style.transformOrigin).toBe('100% 0%');
+  });
+
   it('closes with the same button', () => {
     trigger().click();
     fixture.detectChanges();
