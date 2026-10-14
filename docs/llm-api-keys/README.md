@@ -7,9 +7,10 @@ función, tanto para toda la plataforma como para un curso.
   - Decisión: `docs/00-gobierno-y-evolucion/adr/ADR-027-api-keys-en-vault-y-configuracion-por-curso.md`.
   - Diseño (endpoints, errores, reglas): `docs/02-arquitectura-y-plataforma/14-api-keys-vault-y-modelos-por-curso.md`.
   - Plan del back por fases (F1…F8): `docs/06-operacion-calidad-y-pruebas/04-estado-de-implementacion/ep-02/plan-api-keys-vault-y-por-curso.md`.
-- **Estado (2026-10-14):** en el back están implementadas F1 a F4, en la rama
-  `feature/ep02-api-keys-vault-por-curso` de `tpi-llm`. Lo global (Proveedores LLM y Modelos LLM) se
-  puede construir ya contra esa rama o contra el `mock-server`. Lo del curso (F5/F6) todavía no.
+- **Estado (2026-10-14):** en el back están implementadas F1 a F6, en la rama
+  `feature/ep02-api-keys-vault-por-curso` de `tpi-llm`: lo global (Proveedores LLM y Modelos LLM) y
+  lo del curso (claves y modelos por función). Falta solo activar el evaluador del curso cuando
+  aprueba su calibración.
 
 ## 1. Qué cambia y por qué
 
@@ -69,19 +70,27 @@ OpenAI:
 | `gemini` | `{}` | `{"apiKey": "AIza…"}` |
 | `onnx-local` | — | — (viene instalado; "No necesita clave") |
 
-### 2.2 Curso (configuración del curso, docente del curso o ADMIN)
+### 2.2 Curso (configuración del curso, docente del curso o ADMIN) — ✅ implementado en el back
 
-`{courseId}` es el `cohortId` de la ruta `/courses/:cohortId`.
+`{courseId}` es el `cohortId` de la ruta `/courses/:cohortId`. Mismas formas que las globales.
 
-| Acción en pantalla | Llamada | En el back |
+| Acción en pantalla | Llamada | Respuesta |
 |---|---|---|
-| Keys propias del curso | `GET/POST /llm/courses/{courseId}/provider-credentials` | F5 |
-| Editar, rotar o quitar | `PATCH …/{id}`, `PUT …/{id}/secret`, `DELETE …/{id}` | F5 |
-| Descubrir, probar y agregar modelos | `POST …/{id}/discover-models` · `/test-model` · `/deployments` | F5 |
-| Modelos disponibles para el curso | `GET /llm/courses/{courseId}/model-deployments`: los globales habilitados y los del curso, con `scope` | existe; suma los del curso (F5) |
-| Qué usa hoy cada función | `GET /llm/courses/{courseId}/model-assignments`: cada función con `source: GLOBAL \| COURSE` | F6 |
-| Personalizar una función | `PUT /llm/courses/{courseId}/model-assignments/{function}` | F6 |
-| Volver a la configuración global | `DELETE /llm/courses/{courseId}/model-assignments/{function}` | F6 |
+| Claves del curso | `GET /llm/courses/{courseId}/provider-credentials` | `{items: ProviderCredentialCard[]}` (solo las del curso) |
+| Probar antes de guardar | `POST /llm/courses/{courseId}/provider-credentials/connection-test` | `{latency_ms, models}` |
+| Agregar clave del curso | `POST /llm/courses/{courseId}/provider-credentials` | `ProviderCredentialCard` |
+| Editar / Probar y rotar / Quitar | `PATCH …/{id}`, `PUT …/{id}/secret`, `DELETE …/{id}` | Igual que lo global. Quitar da 409 si una función del curso la usa. |
+| Probar una guardada / registrar modelo | `POST …/{id}/connection-test`, `POST …/{id}/models` | Igual que lo global |
+| Quitar un modelo de una clave del curso | `DELETE /llm/courses/{courseId}/model-deployments/{id}` | 204, o 409 |
+| Modelos que puede elegir el docente | `GET /llm/courses/{courseId}/model-deployments` | **Todos** los globales habilitados más los de las claves del curso. No se filtra en el front. |
+| Qué usa hoy cada función | `GET /llm/courses/{courseId}/model-assignments` | `{items: [{function, source: COURSE\|GLOBAL, principal_model_deployment_id, backups[{model_deployment_id, priority}], activation_state}]}` |
+| Personalizar una función | `PUT /llm/courses/{courseId}/model-assignments/{tutor\|moderator\|evaluator\|embedding}` `{principal_model_deployment_id, backups?}` | La función como queda. Los respaldos solo van en `tutor`. Las reglas que no se cumplen dan 400 con el motivo en `detail`. |
+| Volver a la configuración global | `DELETE /llm/courses/{courseId}/model-assignments/{function}` | La función con `source: GLOBAL` |
+| "N cursos lo personalizan" (Backoffice) | `GET /llm/admin/course-model-overrides` | `{items: [{function, course_cohort_id, activation_state}]}` |
+
+**Evaluador del curso:** al personalizarlo queda `activation_state: PENDING_CALIBRATION`. Mientras
+tanto rige el anterior, y hay que mostrar "Pendiente de calibración del curso". El paso a `ACTIVE`
+cuando se aprueba la calibración del curso todavía no está en el back.
 
 ## 3. Pantallas
 
@@ -171,9 +180,9 @@ WCAG 2.2 AA y teclado. Verificar con `npm run verify`.
 | 3 | **Tarjetas por proveedor**, alta en dos pasos con presets, y modelos dentro de la tarjeta. | `09-llm-providers/pages/…`, `ui/` nuevos: `llm-provider-card`, `llm-add-provider-drawer`, `data-access/llm-provider-presets.ts` | F1 ✅ |
 | 4 | **Editar, rotar y quitar**, línea de estado del vault y manejo de 409 y 503. | Ídem 3 y `llm-rotate-key-drawer` | F4 ✅ |
 | 5 | **Modelos por función (global)**, reemplazando la vista por modelo. | `10-llm-models/pages/llm-models-page`, `ui/llm-function-card` | F1 ✅ (F4 ✅ para la regla por credencial) |
-| 6 | **IA del curso: claves.** | `features/courses/pages/cohort-settings-page` (o la subruta `settings/ai`), reutilizando los componentes de 3 con un input `scope` | F5 |
-| 7 | **IA del curso: modelos por función**, con personalizar y volver a la global. | Ídem 6, reutilizando `llm-function-card` | F6 |
-| 8 | **Indicador "N cursos lo personalizan"** en Modelos LLM. | `10-llm-models` | F6 |
+| 6 | **IA del curso: claves.** | `features/courses/pages/cohort-settings-page` (o la subruta `settings/ai`), reutilizando los componentes de 3 con un input `scope` | F5 ✅ |
+| 7 | **IA del curso: modelos por función**, con personalizar y volver a la global. | Ídem 6, reutilizando `llm-function-card` | F6 ✅ |
+| 8 | **Indicador "N cursos lo personalizan"** en Modelos LLM. | `10-llm-models` | F6 ✅ |
 
 **Reutilización:** las tarjetas de proveedor y de función reciben `scope: 'global' | { courseId }`
 y un servicio que arma la URL según el alcance. No hay una copia de los componentes para el curso.
