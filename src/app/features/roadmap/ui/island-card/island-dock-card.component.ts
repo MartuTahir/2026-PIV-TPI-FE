@@ -73,9 +73,9 @@ import type { Section } from '../../domain/world-gen/world-types';
       margin: 0.5rem 0 0;
       padding: 0.375rem 0.625rem;
       border-radius: 0.5rem;
-      border: 1px solid rgb(250 204 21 / 0.45);
-      background: rgb(250 204 21 / 0.12);
-      color: #fde68a;
+      border: 1px solid color-mix(in srgb, var(--accent-gold) 45%, transparent);
+      background: color-mix(in srgb, var(--accent-gold) 12%, transparent);
+      color: var(--accent-gold);
       font-size: 0.8125rem;
       font-weight: 600;
     }
@@ -86,9 +86,9 @@ import type { Section } from '../../domain/world-gen/world-types';
       flex-shrink: 0;
       padding: 0.375rem;
       border-radius: 0.75rem;
-      background: rgb(255 255 255 / 0.1);
-      border: 1px solid rgb(255 255 255 / 0.15);
-      box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.3);
+      background: color-mix(in srgb, var(--tpi-text) 10%, transparent);
+      border: 1px solid color-mix(in srgb, var(--tpi-text) 15%, transparent);
+      box-shadow: inset 0 2px 4px color-mix(in srgb, var(--tpi-text) 15%, transparent);
       font-size: 1.5rem;
     }
     .island-card {
@@ -101,10 +101,10 @@ import type { Section } from '../../domain/world-gen/world-types';
       padding: 0.875rem;
       border: 2px solid var(--accent-primary-fill);
       border-radius: 1rem;
-      background: rgb(0 0 0 / 0.8);
+      background: color-mix(in srgb, var(--tpi-bg) 80%, transparent);
       backdrop-filter: blur(12px);
-      box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.5);
-      color: #fff;
+      box-shadow: var(--shadow-card);
+      color: var(--tpi-text);
       transform: translateX(-50%);
     }
     .island-row {
@@ -144,7 +144,7 @@ import type { Section } from '../../domain/world-gen/world-types';
       margin-top: 0.125rem;
       overflow: hidden;
       font-size: 0.75rem;
-      color: #d1d5db;
+      color: var(--tpi-text-secondary);
     }
     .island-badges {
       display: flex;
