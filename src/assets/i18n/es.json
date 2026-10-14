@@ -7238,7 +7238,8 @@
     "editNode": "Editar nodo",
     "unitInCourses": "Las unidades se gestionan en Materias: desde acá solo se editan sus nodos.",
     "legendUnits": "Unidad → nodo (contención)",
-    "legendPrereq": "Prerequisito entre nodos"
+    "legendPrereq": "Prerequisito entre nodos",
+    "legendNode": "Nodo"
   },
   "entityEditor": {
     "defaultHeading": "Editar",

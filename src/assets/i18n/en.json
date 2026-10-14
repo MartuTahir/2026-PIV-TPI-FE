@@ -7238,7 +7238,8 @@
     "editNode": "Edit node",
     "unitInCourses": "Units are managed in Subjects: from here only their nodes are edited.",
     "legendUnits": "Unit → node (containment)",
-    "legendPrereq": "Prerequisite between nodes"
+    "legendPrereq": "Prerequisite between nodes",
+    "legendNode": "Node"
   },
   "entityEditor": {
     "defaultHeading": "Edit",

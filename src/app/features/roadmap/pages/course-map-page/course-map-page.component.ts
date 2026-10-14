@@ -142,6 +142,20 @@ function linesFor(s: string, untitled: string): string[] {
   template: `
     @if (store.roadmap(); as a) {
       <div class="map-toolbar">
+        <ul class="map-legend">
+          <li class="legend-item">
+            <span class="legend-line legend-tree" aria-hidden="true"></span>
+            {{ 'courseMap.legendUnits' | t }}
+          </li>
+          <li class="legend-item">
+            <span class="legend-line legend-prereq" aria-hidden="true"></span>
+            {{ 'courseMap.legendPrereq' | t }}
+          </li>
+          <li class="legend-item">
+            <span class="legend-node" aria-hidden="true"></span>
+            {{ 'courseMap.legendNode' | t }}
+          </li>
+        </ul>
         <span class="spacer"></span>
         <generic-button variant="ghost" size="sm" (click)="toggleAll()">
           {{ (allCollapsed() ? 'courseMap.expandAll' : 'courseMap.collapseAll') | t }}
@@ -180,7 +194,7 @@ function linesFor(s: string, untitled: string): string[] {
                   refY="4.5"
                   orient="auto"
                 >
-                  <path class="edge-arrow" d="M0 0 L9 4.5 L0 9 Z" />
+                  <path d="M0 0 L9 4.5 L0 9 Z" style="fill: var(--accent-primary)" />
                 </marker>
               </defs>
               @for (e of edges(); track e.x1 + '-' + e.y1 + '-' + e.x2 + '-' + e.kind) {
@@ -189,8 +203,13 @@ function linesFor(s: string, untitled: string): string[] {
                   [attr.y1]="e.y1"
                   [attr.x2]="e.x2"
                   [attr.y2]="e.y2"
-                  [class]="'edge edge-' + e.kind"
                   [attr.marker-end]="e.kind === 'prereq' ? 'url(#map-edge-arrow)' : null"
+                  [style.stroke]="
+                    e.kind === 'prereq' ? 'var(--accent-primary)' : 'var(--tpi-text-secondary)'
+                  "
+                  [style.stroke-width]="e.kind === 'prereq' ? '2.5' : '2'"
+                  [style.stroke-dasharray]="e.kind === 'prereq' ? null : '6 4'"
+                  [style.opacity]="e.kind === 'prereq' ? '1' : '0.6'"
                 />
               }
               @for (n of nodes(); track n.id) {
@@ -331,16 +350,6 @@ function linesFor(s: string, untitled: string): string[] {
             <p class="side-count">
               {{ 'courseMap.summary' | t: { nodes: nodes().length, edges: edges().length } }}
             </p>
-            <ul class="map-legend">
-              <li>
-                <span class="legend-line legend-tree" aria-hidden="true"></span>
-                {{ 'courseMap.legendUnits' | t }}
-              </li>
-              <li>
-                <span class="legend-line legend-prereq" aria-hidden="true"></span>
-                {{ 'courseMap.legendPrereq' | t }}
-              </li>
-            </ul>
 
             <div class="unit-list">
               @for (u of sections(); track u.id) {
@@ -567,21 +576,23 @@ function linesFor(s: string, untitled: string): string[] {
       opacity: 0.6;
     }
     .map-legend {
-      display: grid;
-      gap: 0.35rem;
-      margin: 0.5rem 0 0.75rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.25rem 1rem;
+      margin: 0;
       padding: 0;
       list-style: none;
     }
     .map-legend li {
       display: flex;
       align-items: center;
-      gap: 0.5rem;
+      gap: 0.4rem;
       color: var(--tpi-text-secondary);
       font-size: 0.8125rem;
     }
     .legend-line {
-      width: 2rem;
+      width: 1.75rem;
       height: 0;
       border-top: 2px solid var(--tpi-text-secondary);
     }
@@ -591,6 +602,12 @@ function linesFor(s: string, untitled: string): string[] {
     }
     .legend-prereq {
       border-top: 2.5px solid var(--tpi-primary);
+    }
+    .legend-node {
+      width: 0.75rem;
+      height: 0.75rem;
+      border-radius: 50%;
+      background: var(--accent-secondary);
     }
     .unit-list {
       display: grid;
