@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
-import { GenericButton, GenericIcon, GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCheckbox, GenericIcon, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { CourseContent } from '../../data-access/course-content.models';
 
@@ -8,51 +8,77 @@ import { CourseContent } from '../../data-access/course-content.models';
 @Component({
   selector: 'app-section-resource-list',
   standalone: true,
-  imports: [GenericButton, GenericIcon, GenericSpinner],
+  imports: [GenericButton, GenericCheckbox, GenericIcon, GenericSpinner],
   template: `
     @if (isLoading()) {
       <div class="resource-loading">
         <generic-spinner label="Cargando recursos..." />
       </div>
-    } @else if (contents().length > 0) {
+    } @else if (contents().length > 0 || showCompletion()) {
       <section class="resources" aria-label="Recursos de la sección">
-        <h4>Recursos</h4>
-        <ul>
-          @for (content of contents(); track content.id) {
-            <li>
-              <span class="resource-icon" aria-hidden="true">
-                <generic-icon [name]="iconName(content)" [size]="20" />
-              </span>
-              <span class="resource-copy">
-                @if (content.type === 'FILE') {
-                  <generic-button
-                    class="resource-title-link"
-                    variant="link"
-                    size="sm"
-                    [disabled]="openingContentId() !== null"
-                    [ariaLabel]="'Abrir archivo ' + content.title + ' en una pestaña nueva'"
-                    (click)="openFileRequested.emit(content)"
-                  >
-                    {{ content.title }}
-                  </generic-button>
-                } @else if (content.externalUrl; as url) {
-                  <a
-                    class="resource-title-link"
-                    [href]="url"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {{ content.title }}
-                    <span class="sr-only">en una pestaña nueva</span>
-                  </a>
-                } @else {
-                  <span class="resource-title">{{ content.title }}</span>
-                }
-                <span class="resource-details">{{ resourceDetails(content) }}</span>
-              </span>
-            </li>
+        <div class="resources-header">
+          @if (contents().length > 0) {
+            <h4>Recursos</h4>
           }
-        </ul>
+          @if (showCompletion() && contents().length === 0) {
+            <generic-checkbox
+              class="completion-control"
+              [label]="completionLabel()"
+              [description]="completionDescription()"
+              [checked]="completionChecked()"
+              [disabled]="completionDisabled()"
+              (checkedChange)="completionRequested.emit()"
+            />
+          }
+        </div>
+        @if (contents().length > 0) {
+          <ul>
+            @for (content of contents(); track content.id; let isFirst = $first) {
+              <li>
+                <span class="resource-icon" aria-hidden="true">
+                  <generic-icon [name]="iconName(content)" [size]="20" />
+                </span>
+                <span class="resource-copy">
+                  @if (content.type === 'FILE') {
+                    <generic-button
+                      class="resource-title-link"
+                      variant="link"
+                      size="sm"
+                      [disabled]="openingContentId() !== null"
+                      [ariaLabel]="'Abrir archivo ' + content.title + ' en una pestaña nueva'"
+                      (click)="openFileRequested.emit(content)"
+                    >
+                      {{ content.title }}
+                    </generic-button>
+                  } @else if (content.externalUrl; as url) {
+                    <a
+                      class="resource-title-link"
+                      [href]="url"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {{ content.title }}
+                      <span class="sr-only">en una pestaña nueva</span>
+                    </a>
+                  } @else {
+                    <span class="resource-title">{{ content.title }}</span>
+                  }
+                  <span class="resource-details">{{ resourceDetails(content) }}</span>
+                </span>
+                @if (isFirst && showCompletion()) {
+                  <generic-checkbox
+                    class="completion-control"
+                    [label]="completionLabel()"
+                    [description]="completionDescription()"
+                    [checked]="completionChecked()"
+                    [disabled]="completionDisabled()"
+                    (checkedChange)="completionRequested.emit()"
+                  />
+                }
+              </li>
+            }
+          </ul>
+        }
       </section>
     }
   `,
@@ -65,10 +91,20 @@ import { CourseContent } from '../../data-access/course-content.models';
     .resources {
       margin-top: 1rem;
     }
+    .resources-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 0.6rem;
+    }
     h4 {
-      margin: 0 0 0.6rem;
+      margin: 0;
       color: var(--tpi-text);
       font-size: 0.9rem;
+    }
+    .completion-control {
+      justify-self: end;
     }
     ul {
       display: grid;
@@ -79,7 +115,7 @@ import { CourseContent } from '../../data-access/course-content.models';
     }
     li {
       display: grid;
-      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-columns: auto minmax(0, 1fr) auto;
       align-items: center;
       gap: 0.75rem;
       padding: 0.65rem 0.75rem;
@@ -138,7 +174,13 @@ export class SectionResourceListComponent {
   readonly contents = input.required<readonly CourseContent[]>();
   readonly isLoading = input(false);
   readonly openingContentId = input<string | null>(null);
+  readonly showCompletion = input(false);
+  readonly completionLabel = input('');
+  readonly completionDescription = input('');
+  readonly completionChecked = input(false);
+  readonly completionDisabled = input(false);
   readonly openFileRequested = output<CourseContent>();
+  readonly completionRequested = output<void>();
 
   protected iconName(content: CourseContent): 'pdf' | 'folder' | 'link' | 'video' {
     if (content.type === 'LINK') return 'link';

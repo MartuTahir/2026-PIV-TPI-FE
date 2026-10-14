@@ -351,22 +351,10 @@ describe('CohortGeneralPageComponent', () => {
     });
     fixture.detectChanges();
 
-    fixture.componentInstance.restrictionConfigurations.set({
-      dependent: {
-        operator: 'ALL',
-        onUnmet: 'LOCKED',
-        conditions: [
-          {
-            type: 'SECTION_COMPLETED',
-            requiredSectionId: sectionsService.section.id,
-          },
-        ],
-      },
-    });
-
     fixture.componentInstance.toggleSectionCompletion({
       ...sectionsService.section,
       accessState: 'AVAILABLE',
+      isCompletionPrerequisite: true,
       isCompleted: false,
     });
 

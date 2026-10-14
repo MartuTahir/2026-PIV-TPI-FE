@@ -38,6 +38,7 @@ import {
 import {
   CreateSectionRequest,
   SECTIONS_PAGE_SIZE,
+  SectionBlockedBy,
   SectionResponse,
   UpdateSectionRequest,
 } from '../../data-access/section.models';
@@ -201,7 +202,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
         }
         <p class="sr-only" role="status" aria-live="polite">{{ sectionStatus() }}</p>
 
-        @if (sectionsResource.isLoading()) {
+        @if (sectionsResource.isLoading() && allSections().length === 0) {
           <div class="loading-state">
             <generic-spinner label="Cargando secciones del curso..." />
           </div>
@@ -253,7 +254,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
                 [canWrite]="canWrite()"
                 [studentView]="isStudent()"
                 [completingSectionId]="completingSectionId()"
-                [completionRefreshVersion]="completionRefreshVersion()"
+                [blockedBy]="blockedByById()"
                 [completionEligibleSectionIds]="completionEligibleSectionIds()"
                 [restrictions]="restrictionSummariesById()"
                 [mutatingId]="mutatingSectionId()"
@@ -445,14 +446,6 @@ export class CohortGeneralPageComponent {
   });
 
   /**
-   * Students read only the completion condition to render the manual completion control and a
-   * useful locked-state explanation. `accessState` remains the backend's access decision.
-   */
-  readonly canLoadCompletionDependencies = computed(
-    () => this.canViewRestrictions() || this.isStudent(),
-  );
-
-  /**
    * Reactive roster of professors already assigned to the cohort, fetched
    * declaratively through httpResource (query) keyed by the active cohort id.
    * Only requested for gestors, the only role the backend allows to list it.
@@ -484,10 +477,23 @@ export class CohortGeneralPageComponent {
     () => 0,
     () => this.sectionPageSize,
   );
+  /** Keeps the visible tree mounted while a silent list refresh is in flight. */
+  private readonly lastLoadedSections = signal<SectionResponse[]>([]);
   readonly allSections = computed<SectionResponse[]>(() => {
     if (this.sectionsResource.error()) return [];
-    return this.sectionsResource.value()?.content ?? [];
+    return this.sectionsResource.value()?.content ?? this.lastLoadedSections();
   });
+  readonly blockedByById = computed<Record<string, readonly SectionBlockedBy[]>>(() =>
+    Object.fromEntries(this.allSections().map(section => [section.id, section.blockedBy ?? []])),
+  );
+  readonly completionEligibleSectionIds = computed<ReadonlySet<string>>(
+    () =>
+      new Set(
+        this.allSections()
+          .filter(section => section.isCompletionPrerequisite === true)
+          .map(section => section.id),
+      ),
+  );
   readonly sections = computed<SectionResponse[]>(() =>
     this.allSections()
       .filter(section => !section.parentSectionId)
@@ -524,7 +530,6 @@ export class CohortGeneralPageComponent {
   readonly mutatingSectionId = signal<string | null>(null);
   /** A student completion mutation currently in flight. */
   readonly completingSectionId = signal<string | null>(null);
-  readonly completionRefreshVersion = signal(0);
   readonly deleteSectionTarget = signal<SectionResponse | null>(null);
   readonly isDeletingSection = signal(false);
   readonly sectionDeleteError = signal('');
@@ -536,8 +541,14 @@ export class CohortGeneralPageComponent {
   constructor() {
     effect(() => {
       this.cohortId();
+      this.lastLoadedSections.set([]);
       this.isReorderMode.set(false);
       this.orderedSections.set([]);
+    });
+
+    effect(() => {
+      const page = this.sectionsResource.value();
+      if (page) this.lastLoadedSections.set(page.content);
     });
 
     effect(() => {
@@ -561,10 +572,10 @@ export class CohortGeneralPageComponent {
       // The API returns both levels in the flat section collection, so load
       // the configuration for every loaded section instead of roots only.
       const sections = this.allSections();
-      const canLoadCompletionDependencies = this.canLoadCompletionDependencies();
+      const canViewRestrictions = this.canViewRestrictions();
       this.restrictionConfigurations.set({});
 
-      if (!canLoadCompletionDependencies || sections.length === 0) return;
+      if (!canViewRestrictions || sections.length === 0) return;
 
       const subscription = forkJoin(
         sections.map(section =>
@@ -596,31 +607,7 @@ export class CohortGeneralPageComponent {
       );
     }
 
-    if (this.isStudent()) {
-      return Object.fromEntries(
-        this.allSections().map(section => [
-          section.id,
-          this.completionRestrictionSummaries(section),
-        ]),
-      );
-    }
-
     return {};
-  });
-
-  /** Sections that a completion condition names as a direct prerequisite. */
-  readonly completionEligibleSectionIds = computed<ReadonlySet<string>>(() => {
-    if (!this.isStudent()) return new Set<string>();
-
-    return new Set(
-      Object.values(this.restrictionConfigurations()).flatMap(configuration =>
-        configuration.conditions.flatMap(condition =>
-          condition.type === 'SECTION_COMPLETED' && condition.requiredSectionId
-            ? [condition.requiredSectionId]
-            : [],
-        ),
-      ),
-    );
   });
 
   /** Human-readable summaries shown in the section card without entering configuration. */
@@ -629,15 +616,6 @@ export class CohortGeneralPageComponent {
     if (!configuration) return [];
 
     return configuration.conditions.flatMap(condition => this.restrictionSummary(condition));
-  }
-
-  private completionRestrictionSummaries(section: SectionResponse): string[] {
-    const configuration = this.restrictionConfigurations()[section.id];
-    if (!configuration) return [];
-
-    return configuration.conditions.flatMap(condition =>
-      condition.type === 'SECTION_COMPLETED' ? this.restrictionSummary(condition) : [],
-    );
   }
 
   private restrictionSummary(condition: RestrictionCondition): string[] {
@@ -706,7 +684,7 @@ export class CohortGeneralPageComponent {
     if (
       !this.isStudent() ||
       section.accessState === 'LOCKED' ||
-      !this.completionEligibleSectionIds().has(section.id) ||
+      section.isCompletionPrerequisite !== true ||
       this.completingSectionId() !== null
     ) {
       return;
@@ -744,7 +722,6 @@ export class CohortGeneralPageComponent {
   }
 
   private refreshSectionsAfterCompletion(): void {
-    this.completionRefreshVersion.update(value => value + 1);
     this.sectionsService.invalidateListingCache();
     this.sectionsResource.reload();
   }

@@ -7,6 +7,7 @@ import {
   effect,
   inject,
   input,
+  output,
   signal,
 } from '@angular/core';
 
@@ -36,7 +37,13 @@ import { SectionResourceListComponent } from '../../ui/section-resource-list/sec
       [contents]="contents()"
       [isLoading]="contentsResource.isLoading()"
       [openingContentId]="openingContentId()"
+      [showCompletion]="showCompletion()"
+      [completionLabel]="completionLabel()"
+      [completionDescription]="completionDescription()"
+      [completionChecked]="completionChecked()"
+      [completionDisabled]="completionDisabled()"
       (openFileRequested)="openFile($event)"
+      (completionRequested)="completionRequested.emit()"
     />
   `,
   styles: `
@@ -56,6 +63,12 @@ export class SectionResourcesContainerComponent {
 
   readonly courseCohortId = input.required<string>();
   readonly courseSectionId = input.required<string>();
+  readonly showCompletion = input(false);
+  readonly completionLabel = input('');
+  readonly completionDescription = input('');
+  readonly completionChecked = input(false);
+  readonly completionDisabled = input(false);
+  readonly completionRequested = output<void>();
   readonly contentsResource = this.contentService.listSectionContents(
     () => this.courseCohortId(),
     () => this.courseSectionId(),

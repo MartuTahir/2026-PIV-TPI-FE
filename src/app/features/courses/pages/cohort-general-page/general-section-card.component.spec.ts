@@ -85,7 +85,13 @@ describe('GeneralSectionCardComponent', () => {
 
   it('lets a student mark an available prerequisite as completed', () => {
     fixture.componentRef.setInput('studentView', true);
+    const prerequisiteSection = {
+      ...SECTION,
+      isCompletionPrerequisite: true,
+    } satisfies SectionResponse;
+    fixture.componentRef.setInput('section', prerequisiteSection);
     fixture.componentRef.setInput('completionEligibleSectionIds', new Set([SECTION.id]));
+    fixture.componentInstance.sectionExpanded.set(true);
     fixture.detectChanges();
 
     const completion = fixture.debugElement.query(By.css('generic-checkbox'));
@@ -96,7 +102,7 @@ describe('GeneralSectionCardComponent', () => {
     fixture.componentInstance.completionRequested.subscribe(section => requested.push(section));
     host().querySelector<HTMLInputElement>('generic-checkbox input')?.click();
 
-    expect(requested).toEqual([SECTION]);
+    expect(requested).toEqual([prerequisiteSection]);
   });
 
   it('does not show a completion control for an available section without dependents', () => {
@@ -112,22 +118,24 @@ describe('GeneralSectionCardComponent', () => {
     fixture.detectChanges();
 
     expect(host().querySelector('generic-checkbox')).toBeNull();
-    expect(text('.locked-message')).toContain('Contenido bloqueado');
+    expect(text('.locked-message')).toContain('Este contenido todavía no está disponible');
   });
 
   it('shows a locked subsection without loading its completion control', () => {
     fixture.componentRef.setInput('studentView', true);
     fixture.componentRef.setInput('subsections', [
-      { ...SUBSECTION, accessState: 'LOCKED', isCompleted: false },
+      {
+        ...SUBSECTION,
+        accessState: 'LOCKED',
+        isCompleted: false,
+        blockedBy: [{ sectionId: SECTION.id, title: 'Unidad 1' }],
+      },
     ]);
-    fixture.componentRef.setInput('restrictions', {
-      [SUBSECTION.id]: ['Bloqueada hasta que el alumno complete Unidad 1.'],
-    });
     fixture.componentInstance.sectionExpanded.set(true);
     fixture.detectChanges();
 
     expect(text('.subsection-card')).toContain('Bloqueada');
-    expect(text('.subsection-card')).toContain('complete Unidad 1');
+    expect(text('.subsection-card')).toContain('Completá primero: Unidad 1.');
     expect(host().querySelector('.subsection-card generic-checkbox')).toBeNull();
   });
 

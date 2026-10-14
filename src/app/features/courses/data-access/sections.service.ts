@@ -30,6 +30,8 @@ function normalizeSectionPage(raw: unknown): SectionPageResponse {
       description: section.description ?? '',
       accessState: section.accessState ?? 'AVAILABLE',
       isCompleted: section.isCompleted ?? false,
+      isCompletionPrerequisite: section.isCompletionPrerequisite ?? false,
+      blockedBy: Array.isArray(section.blockedBy) ? section.blockedBy : [],
       settings: section.settings ?? DEFAULT_SECTION_SETTINGS_RESPONSE,
     })),
     page: page.page ?? 0,

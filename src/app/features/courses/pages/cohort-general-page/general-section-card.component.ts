@@ -1,14 +1,12 @@
-import { ChangeDetectionStrategy, Component, effect, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
+
+import { GenericBadge, GenericDropdown, GenericIcon, GenericMenuItem } from '@2026-p4-fe/ui';
 
 import {
-  GenericBadge,
-  GenericCheckbox,
-  GenericDropdown,
-  GenericIcon,
-  GenericMenuItem,
-} from '@2026-p4-fe/ui';
-
-import { SectionDisplayStyle, SectionResponse } from '../../data-access/section.models';
+  SectionBlockedBy,
+  SectionDisplayStyle,
+  SectionResponse,
+} from '../../data-access/section.models';
 import { contentActionItems } from '../../ui/section-content-actions/section-content-actions';
 import { SectionResourcesContainerComponent } from './section-resources-container.component';
 
@@ -27,13 +25,7 @@ export interface SectionCardAction {
 @Component({
   selector: 'app-general-section-card',
   standalone: true,
-  imports: [
-    GenericBadge,
-    GenericCheckbox,
-    GenericDropdown,
-    GenericIcon,
-    SectionResourcesContainerComponent,
-  ],
+  imports: [GenericBadge, GenericDropdown, GenericIcon, SectionResourcesContainerComponent],
   template: `
     <article
       class="section-card"
@@ -88,19 +80,15 @@ export interface SectionCardAction {
                     @if (isLocked(subsection)) {
                       <p class="locked-message">{{ lockedMessage(subsection) }}</p>
                     } @else {
-                      @if (canToggleCompletion(subsection)) {
-                        <generic-checkbox
-                          class="completion-control"
-                          [label]="completionLabel(subsection)"
-                          [description]="completionDescription(subsection)"
-                          [checked]="subsection.isCompleted ?? false"
-                          [disabled]="isCompletionPending(subsection)"
-                          (checkedChange)="completionRequested.emit(subsection)"
-                        />
-                      }
                       <app-section-resources-container
                         [courseCohortId]="subsection.courseCohortId"
                         [courseSectionId]="subsection.id"
+                        [showCompletion]="canToggleCompletion(subsection)"
+                        [completionLabel]="completionLabel(subsection)"
+                        [completionDescription]="completionDescription(subsection)"
+                        [completionChecked]="subsection.isCompleted ?? false"
+                        [completionDisabled]="isCompletionPending(subsection)"
+                        (completionRequested)="completionRequested.emit(subsection)"
                       />
                     }
                   </article>
@@ -172,20 +160,16 @@ export interface SectionCardAction {
                   </p>
                 }
               }
-              @if (canToggleCompletion(section())) {
-                <generic-checkbox
-                  class="completion-control"
-                  [label]="completionLabel(section())"
-                  [description]="completionDescription(section())"
-                  [checked]="section().isCompleted ?? false"
-                  [disabled]="isCompletionPending(section())"
-                  (checkedChange)="completionRequested.emit(section())"
-                />
-              }
               @if (!studentView() || sectionExpanded()) {
                 <app-section-resources-container
                   [courseCohortId]="section().courseCohortId"
                   [courseSectionId]="section().id"
+                  [showCompletion]="canToggleCompletion(section())"
+                  [completionLabel]="completionLabel(section())"
+                  [completionDescription]="completionDescription(section())"
+                  [completionChecked]="section().isCompleted ?? false"
+                  [completionDisabled]="isCompletionPending(section())"
+                  (completionRequested)="completionRequested.emit(section())"
                 />
               }
               <div class="section-meta">
@@ -280,16 +264,6 @@ export interface SectionCardAction {
                               <p class="locked-message">{{ lockedMessage(subsection) }}</p>
                             }
                           </div>
-                          @if (canToggleCompletion(subsection)) {
-                            <generic-checkbox
-                              class="completion-control"
-                              [label]="completionLabel(subsection)"
-                              [description]="completionDescription(subsection)"
-                              [checked]="subsection.isCompleted ?? false"
-                              [disabled]="isCompletionPending(subsection)"
-                              (checkedChange)="completionRequested.emit(subsection)"
-                            />
-                          }
                           @if (canWrite()) {
                             <generic-dropdown
                               label="•••"
@@ -307,6 +281,12 @@ export interface SectionCardAction {
                           <app-section-resources-container
                             [courseCohortId]="subsection.courseCohortId"
                             [courseSectionId]="subsection.id"
+                            [showCompletion]="canToggleCompletion(subsection)"
+                            [completionLabel]="completionLabel(subsection)"
+                            [completionDescription]="completionDescription(subsection)"
+                            [completionChecked]="subsection.isCompleted ?? false"
+                            [completionDisabled]="isCompletionPending(subsection)"
+                            (completionRequested)="completionRequested.emit(subsection)"
                           />
                         }
                         @if (canWrite()) {
@@ -485,10 +465,6 @@ export interface SectionCardAction {
       justify-content: center;
       margin-top: 1rem;
     }
-    .completion-control {
-      display: block;
-      margin-top: 1rem;
-    }
     .subsections {
       display: grid;
       gap: 0.75rem;
@@ -588,10 +564,10 @@ export class GeneralSectionCardComponent {
   readonly studentView = input(false);
   /** The section or subsection whose completion request is in flight. */
   readonly completingSectionId = input<string | null>(null);
-  /** Changes after a completion mutation to close stale expanded student content. */
-  readonly completionRefreshVersion = input(0);
-  /** Nodes that the backend restriction configuration identifies as completion prerequisites. */
+  /** Nodes identified by the backend as completion prerequisites. */
   readonly completionEligibleSectionIds = input<ReadonlySet<string>>(new Set<string>());
+  /** Safe prerequisite references keyed by locked section id. */
+  readonly blockedBy = input<Record<string, readonly SectionBlockedBy[]>>({});
   /** Access summaries by section id; empty for roles that cannot see restrictions. */
   readonly restrictions = input<Record<string, readonly string[]>>({});
   /** Section being modified right now: its menu entries are disabled. */
@@ -602,13 +578,6 @@ export class GeneralSectionCardComponent {
   /** Student requested toggling the backend-persisted completion of this node. */
   readonly completionRequested = output<SectionResponse>();
   readonly sectionExpanded = signal(false);
-
-  constructor() {
-    effect(() => {
-      this.completionRefreshVersion();
-      this.sectionExpanded.set(false);
-    });
-  }
 
   isLocked(section: SectionResponse): boolean {
     return section.accessState === 'LOCKED';
@@ -622,6 +591,7 @@ export class GeneralSectionCardComponent {
     return (
       this.studentView() &&
       !this.isLocked(section) &&
+      section.isCompletionPrerequisite === true &&
       this.completionEligibleSectionIds().has(section.id)
     );
   }
@@ -643,10 +613,12 @@ export class GeneralSectionCardComponent {
   }
 
   lockedMessage(section: SectionResponse): string {
-    return (
-      this.restrictionsOf(section)[0] ??
-      'Contenido bloqueado: cumplí los requisitos para desbloquearlo.'
-    );
+    const prerequisites = this.blockedBy()[section.id] ?? section.blockedBy ?? [];
+    if (prerequisites.length > 0) {
+      return `Completá primero: ${prerequisites.map(prerequisite => prerequisite.title).join(', ')}.`;
+    }
+
+    return this.restrictionsOf(section)[0] ?? 'Este contenido todavía no está disponible.';
   }
 
   displayStyleLabel(style: SectionDisplayStyle): string {
