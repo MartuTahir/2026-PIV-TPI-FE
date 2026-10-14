@@ -154,8 +154,8 @@ function supportsWebgl(): boolean {
       flex-direction: column;
       height: calc(100vh - var(--roadmap-navbar-h));
       overflow: hidden;
-      background: #071326;
-      color: #fff;
+      background: var(--tpi-bg);
+      color: var(--tpi-text);
       user-select: none;
     }
 
@@ -168,9 +168,9 @@ function supportsWebgl(): boolean {
       justify-content: space-between;
       gap: 0.75rem;
       padding: 0.625rem 1rem;
-      background: rgb(10 25 47 / 0.9);
+      background: color-mix(in srgb, var(--tpi-surface) 90%, transparent);
       backdrop-filter: blur(12px);
-      border-bottom: 1px solid rgb(255 255 255 / 0.1);
+      border-bottom: 1px solid color-mix(in srgb, var(--tpi-text) 10%, transparent);
     }
 
     .worlds-heading {
@@ -185,13 +185,13 @@ function supportsWebgl(): boolean {
       font-family: var(--font-ui);
       font-size: 0.875rem;
       line-height: 1;
-      color: #d1d5db;
+      color: var(--tpi-text-secondary);
       text-decoration: none;
     }
 
     .worlds-back:hover {
-      color: #fff;
-      background: rgb(255 255 255 / 0.1);
+      color: var(--tpi-text);
+      background: color-mix(in srgb, var(--tpi-text) 10%, transparent);
     }
 
     .worlds-title {
@@ -246,11 +246,11 @@ function supportsWebgl(): boolean {
       z-index: 10;
       padding: 0.25rem 0.625rem;
       border-radius: 0.5rem;
-      background: rgb(0 0 0 / 0.6);
+      background: color-mix(in srgb, var(--tpi-bg) 60%, transparent);
       backdrop-filter: blur(4px);
       font-family: var(--font-ui);
       font-size: 0.75rem;
-      color: rgb(255 255 255 / 0.8);
+      color: color-mix(in srgb, var(--tpi-text) 80%, transparent);
       pointer-events: none;
     }
 
@@ -263,10 +263,10 @@ function supportsWebgl(): boolean {
       align-items: center;
       gap: 0.5rem;
       padding: 0.5rem 1rem;
-      border: 1px solid rgb(255 255 255 / 0.2);
+      border: 1px solid color-mix(in srgb, var(--tpi-text) 20%, transparent);
       border-radius: 0.75rem;
       background: var(--accent-primary-fill);
-      box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.5);
+      box-shadow: var(--shadow-card);
       backdrop-filter: blur(4px);
       font-size: 0.75rem;
       font-weight: 700;
