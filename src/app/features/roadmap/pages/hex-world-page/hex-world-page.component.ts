@@ -25,6 +25,7 @@ import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { DEMO_STUDENT_ID } from '../../data-access/mocks/seed';
 import {
   defaultIconKeyOf,
+  prerequisiteModeOf,
   type Activity,
   type IconKey,
   type NodeDetail,
@@ -34,6 +35,7 @@ import {
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { ThemeService } from '../../data-access/theme/theme.service';
 import { isMaterialUrlExpired, openableUrlOf } from '../../domain/material-access';
+import { worldUnlockOf } from '../../domain/world-unlock';
 import { worldSectionOf } from '../../domain/world-gen/from-nodes';
 import { sectionLockState, unitLockMessage, unitLockOf } from '../../domain/unlock-rules';
 import {
@@ -679,8 +681,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
           onHitFogBarrier: () => this.showToast(this.i18n.t('hexWorld.toast.hitFog')),
           onNearNpc: near => this.nearNpc.set(near),
           isOpenGroup: key => this.isOpenGroup(key),
-          unlockedCount: () => this.unlockedCount(),
-          towerIds: () => this.towerIds(),
+          frontierTowerId: () => this.frontierTowerId(),
         },
         this.theme.environment(),
       )
@@ -832,22 +833,45 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     return this.towerIds().every(id => this.moduleComplete(id));
   }
 
+  /**
+   * Stretches the fog reveals, from the teacher's prerequisite graph (HU-13) and the student's real
+   * progress, instead of the old "previous tower complete" array rule. `frontier` is the first
+   * stretch still under the fog, which is where the world anchors the wall.
+   */
+  private readonly worldUnlock = computed(() => {
+    const attachments = this.layout?.attachments ?? [];
+    const towerIds = this.towerIds();
+    return worldUnlockOf({
+      towerIds,
+      connections: this.store.connections(),
+      completed: new Set([...this.visitedIds(), ...this.passedIds()]),
+      stretchOf: (nodeId: string): string | undefined => {
+        const chest = attachments.find(a => a.attachmentId === nodeId);
+        if (chest) return chest.moduleId;
+        return towerIds.includes(nodeId) ? nodeId : undefined;
+      },
+      isStretchComplete: id => this.moduleComplete(id),
+      modeOf: id => {
+        const activity = this.activityOf(id);
+        return activity ? prerequisiteModeOf(activity) : 'AND';
+      },
+    });
+  });
+
+  /** Number of stretches the fog already revealed (its wall hides the rest). */
   unlockedCount(): number {
-    const ids = this.towerIds();
-    let n = 0;
-    for (let i = 0; i < ids.length; i++) {
-      if (i === 0 || this.moduleComplete(ids[i - 1])) n++;
-      else break;
-    }
-    return n;
+    return this.worldUnlock().open.size;
+  }
+
+  /** First stretch still under the fog, for the engine to anchor the wall; null = none hidden. */
+  frontierTowerId(): string | null {
+    return this.worldUnlock().frontier;
   }
 
   isOpenGroup(key: string): boolean {
     if (key === '__start') return true;
-    const ids = this.towerIds();
-    if (key === '__end') return ids.every(id => this.moduleComplete(id));
-    const i = ids.indexOf(key);
-    return i === 0 || (i > 0 && this.moduleComplete(ids[i - 1]));
+    if (key === '__end') return this.allComplete();
+    return this.worldUnlock().open.has(key);
   }
 
   /**
@@ -863,9 +887,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private goToNode(nodeId: string): void {
     const trip = this.world3d.goToNode(nodeId);
     if (trip === 'fogged') {
-      // The stretch opens when the last open challenge is complete (passed and its annexes read)
-      const ids = this.towerIds();
-      const blocking = ids[Math.max(0, this.unlockedCount() - 1)];
+      // The wall sits in front of the first stretch whose prerequisites are still pending.
+      const blocking = this.worldUnlock().frontier;
       const title = this.layout?.modules.find(m => m.moduleId === blocking)?.title;
       this.showToast(
         title

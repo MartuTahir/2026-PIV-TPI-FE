@@ -74,7 +74,7 @@ export function previousInUnit(section: Section, nodeId: string): Activity | und
 }
 
 /** Current prerequisites of a node: the origins of the edges that point to it. */
-export function prerequisitesOf(connections: Connection[], nodeId: string): string[] {
+export function prerequisitesOf(connections: readonly Connection[], nodeId: string): string[] {
   return connections.filter(c => c.nodeDestinationId === nodeId).map(c => c.nodeOriginId);
 }
 
