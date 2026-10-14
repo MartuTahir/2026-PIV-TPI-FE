@@ -41,8 +41,9 @@
   width: 12rem;
 }
 
-.settings > .mc-rule {
-  width: 17rem;
+.settings > .partial-toggle {
+  width: auto;
+  align-self: center;
 }
 
 .rule-hint {

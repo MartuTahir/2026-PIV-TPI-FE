@@ -394,13 +394,19 @@ const splitHundred = (weights: number[], positions: number[]): number[] => {
   return next;
 };
 
-/** The multiple-choice modes, in the order the select lists them. */
-const MC_MODES: readonly MultipleChoiceScoringMode[] = [
-  'SINGLE',
-  'WEIGHTED',
-  'ALL_OR_NOTHING',
-  'PARTIAL_WRONG_CANCELS',
-];
+/**
+ * What the professor picks in the select: one correct answer, several, or weights per option.
+ * "Several" covers two modes, told apart by the partial score checkbox; a wrong option leaves
+ * the question at 0 in both.
+ */
+export type McKind = 'SINGLE' | 'MULTIPLE' | 'WEIGHTED';
+
+/** The kinds of multiple choice question, in the order the select lists them. */
+const MC_KINDS: readonly McKind[] = ['SINGLE', 'MULTIPLE', 'WEIGHTED'];
+
+/** The kind a scoring mode belongs to. */
+export const mcKindOf = (mode: MultipleChoiceScoringMode): McKind =>
+  mode === 'SINGLE' || mode === 'WEIGHTED' ? mode : 'MULTIPLE';
 
 /** Values the form starts from: blank for a new question, the item's own for an edit. */
 interface FormSeed {
@@ -690,14 +696,26 @@ export class TheoryItemFormComponent {
   /** The weight of each option in "Pesos por opción", in percent. */
   readonly mcWeights = linkedSignal(() => this.seed().mcWeights);
 
-  /** Options of the scoring mode select. */
+  /** Options of the select: one correct, several correct, or weights per option. */
   readonly mcModeOptions = computed((): GenericSelectOption[] => {
     this.i18n.lang();
-    return MC_MODES.map(mode => ({
-      value: mode,
-      label: this.i18n.t(`theoryForm.mode.${mode}.label`),
+    return MC_KINDS.map(kind => ({
+      value: kind,
+      label: this.i18n.t(`theoryForm.kind.${kind}`),
     }));
   });
+
+  /** The kind the select shows for the chosen mode. */
+  readonly mcKind = computed(() => mcKindOf(this.mcMode()));
+
+  /** Whether a question with several correct answers gives a share per right option. */
+  readonly mcPartial = computed(() => this.mcMode() === 'PARTIAL_WRONG_CANCELS');
+
+  /**
+   * Whether the "subtract points" checkbox is shown. New questions never go below 0; only a
+   * question saved with a penalty shows it, so the professor can take it off.
+   */
+  readonly mcShowPenalty = computed(() => this.seed().penalty);
 
   /** Explanation of the chosen mode. */
   readonly mcModeHelp = computed(() => {
@@ -1128,6 +1146,25 @@ export class TheoryItemFormComponent {
         ),
       );
     }
+  }
+
+  /**
+   * Picks one correct answer, several, or weights. Several starts with the partial score, and
+   * keeps the variant already chosen when it was several before.
+   * @param kind the kind picked in the select
+   */
+  setMcKind(kind: McKind): void {
+    if (kind === this.mcKind()) return;
+    this.setMcMode(kind === 'MULTIPLE' ? 'PARTIAL_WRONG_CANCELS' : kind);
+  }
+
+  /**
+   * With several correct answers, gives a share per right option (on) or the score only for
+   * exactly the right ones (off). A wrong option leaves the question at 0 either way.
+   * @param partial whether the partial score is on
+   */
+  setMcPartial(partial: boolean): void {
+    this.setMcMode(partial ? 'PARTIAL_WRONG_CANCELS' : 'ALL_OR_NOTHING');
   }
 
   /** Whether an option counts as correct in the chosen mode. */

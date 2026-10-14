@@ -439,6 +439,83 @@ describe('ComposeQuizPageComponent', () => {
       expect(element.textContent).toContain('una incorrecta deja la pregunta en 0');
     });
 
+    it('picks the quiz rule as one or several correct, with a partial score checkbox', async () => {
+      await start();
+      expect(element.querySelector('.settings .partial-toggle')).toBeNull();
+
+      page.onMcKindChange('MULTIPLE');
+      fixture.detectChanges();
+      expect(page.mcRule()).toBe('PARTIAL_WRONG_CANCELS');
+      expect(page.mcRulePartial()).toBe(true);
+      expect(element.querySelector('.settings .partial-toggle')).not.toBeNull();
+      expect(element.textContent).toContain('marca 2 bien → 2/3');
+
+      page.onMcPartialChange(false);
+      fixture.detectChanges();
+      expect(page.mcRule()).toBe('ALL_OR_NOTHING');
+      expect(element.textContent).toContain('Solo suma si marca exactamente todas las correctas');
+
+      page.onMcKindChange('MULTIPLE');
+      expect(page.mcRule()).toBe('ALL_OR_NOTHING');
+      page.onMcKindChange('SINGLE');
+      expect(page.mcRule()).toBe('SINGLE');
+      expect(page.mcRuleOptions().map(option => option.label)).toEqual([
+        'Una correcta',
+        'Varias correctas',
+      ]);
+    });
+
+    it('grades a question as one, several or weighted, never below 0 for a new one', async () => {
+      await start();
+      page.openNewQuestion();
+      page.chooseNewType('MULTIPLE_CHOICE');
+      const form = editorForm();
+
+      expect(form.mcModeOptions().map(option => option.value)).toEqual([
+        'SINGLE',
+        'MULTIPLE',
+        'WEIGHTED',
+      ]);
+      expect(form.mcShowPenalty()).toBe(false);
+      expect(element.textContent).not.toContain('resta lo que vale la pregunta');
+
+      form.setMcKind('MULTIPLE');
+      fixture.detectChanges();
+      expect(form.mcMode()).toBe('PARTIAL_WRONG_CANCELS');
+      expect(element.textContent).toContain('Dar puntaje parcial por cada acierto');
+
+      form.setMcPartial(false);
+      expect(form.mcMode()).toBe('ALL_OR_NOTHING');
+      expect(form.mcKind()).toBe('MULTIPLE');
+      form.setMcKind('MULTIPLE');
+      expect(form.mcMode()).toBe('ALL_OR_NOTHING');
+
+      form.setMcKind('WEIGHTED');
+      expect(form.mcMode()).toBe('WEIGHTED');
+      expect(
+        (form.buildRequest().criterion as { scoring?: { floor: number } }).scoring?.floor,
+      ).toBe(0);
+    });
+
+    it('lets a bank question saved with a penalty take it off', async () => {
+      getItem.mockReturnValue(
+        of({
+          ...firstDetail,
+          criterion: { correctIndex: 0, scoring: { mode: 'SINGLE', floor: -100 } },
+        }),
+      );
+      await start();
+      page.addItem(firstQuestion);
+
+      page.editQuestion('bank-10');
+      const form = editorForm();
+
+      expect(form.mcShowPenalty()).toBe(true);
+      expect(element.textContent).toContain('resta lo que vale la pregunta');
+      form.penalty.set(false);
+      expect(form.buildRequest().criterion).toEqual({ correctIndex: 0 });
+    });
+
     it('starts a new multiple choice question blank under the one correct answer rule', async () => {
       await start();
 

@@ -5,19 +5,30 @@
       <generic-select
         [label]="'theoryForm.howGraded' | t"
         [options]="modeOptions()"
-        [value]="mode()"
-        (valueChange)="modeChanged.emit($any($event))"
+        [value]="kind()"
+        (valueChange)="onKindChange($event)"
         [error]="error('criterion.scoring.mode')"
       />
     </div>
     <p class="section-desc">{{ modeHelp() }}</p>
   </div>
-  <generic-checkbox
-    [label]="penaltyLabel()"
-    [description]="'theoryForm.unansweredZero' | t"
-    [checked]="penalty()"
-    (checkedChange)="penaltyChanged.emit($event)"
-  />
+  @if (kind() === 'MULTIPLE') {
+    <generic-checkbox
+      class="partial-toggle"
+      [label]="'theoryForm.partialLabel' | t"
+      [description]="'theoryForm.partialDescription' | t"
+      [checked]="partial()"
+      (checkedChange)="partialChanged.emit($event)"
+    />
+  }
+  @if (showPenalty()) {
+    <generic-checkbox
+      [label]="penaltyLabel()"
+      [description]="'theoryForm.unansweredZero' | t"
+      [checked]="penalty()"
+      (checkedChange)="penaltyChanged.emit($event)"
+    />
+  }
   @if (usesWeights()) {
     <div class="weights-summary">
       @if (weightsValid()) {

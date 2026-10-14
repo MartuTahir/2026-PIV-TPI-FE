@@ -78,18 +78,24 @@ still sent on the 0–100 scale through `toStoredCents`.
 ## Multiple choice rule of the quiz
 
 The professor picks, once for the quiz, how new multiple choice questions are
-graded. The values are the existing `criterion.scoring.mode` of the bank:
+graded, with the same controls as the editor of each question: a select with
+**Una correcta** or **Varias correctas** and, for several, the checkbox **Dar
+puntaje parcial por cada acierto**. A wrong option always leaves the question at 0. The values are the existing `criterion.scoring.mode` of the bank:
 
-| Rule                              | Mode                    | Example with 3 correct answers                   |
-| --------------------------------- | ----------------------- | ------------------------------------------------ |
-| Una sola correcta                 | `SINGLE`                | Only one option is correct.                      |
-| Varias correctas: puntaje parcial | `PARTIAL_WRONG_CANCELS` | 2 right: two thirds. 2 right and 1 wrong: 0.     |
-| Varias correctas: todas o nada    | `ALL_OR_NOTHING`        | Only the 3 right and none wrong earn the points. |
+| Select           | Partial score | Mode                    | Example with 3 correct answers         |
+| ---------------- | ------------- | ----------------------- | -------------------------------------- |
+| Una correcta     | —             | `SINGLE`                | Only one option is correct.            |
+| Varias correctas | on            | `PARTIAL_WRONG_CANCELS` | 2 right: 2/3. Any wrong one: 0.        |
+| Varias correctas | off           | `ALL_OR_NOTHING`        | 2 right: 0. All 3: full. Any wrong: 0. |
+
+The editor of a question also offers **Pesos por opción (avanzado)** (`WEIGHTED`).
 
 New questions are seeded with `criterion: { scoring: { mode, floor: 0 } }`: a
 question never goes below 0, so it never takes points from the rest of the quiz.
-The professor can still change the mode of a single question in its editor.
-Questions already in the bank keep their own mode.
+The checkbox that made a question subtract points (floor −100 %) is no longer
+offered for new multiple choice questions; it only appears on a question saved
+with it, so the professor can take it off. Questions already in the bank keep
+their own mode.
 
 ## Leaving and saving
 

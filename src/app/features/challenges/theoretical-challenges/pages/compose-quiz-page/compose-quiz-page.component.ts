@@ -39,6 +39,7 @@ import {
 import {
   GenericButton,
   GenericCallout,
+  GenericCheckbox,
   GenericDrawer,
   GenericEmptyState,
   GenericIcon,
@@ -188,6 +189,7 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
     CdkDropList,
     GenericButton,
     GenericCallout,
+    GenericCheckbox,
     GenericDrawer,
     GenericEmptyState,
     GenericIcon,
@@ -307,13 +309,20 @@ export class ComposeQuizPageComponent {
     ];
   });
 
+  /** One correct or several correct, as in the editor of each question. */
   readonly mcRuleOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    return MC_QUIZ_RULES.map(rule => ({
-      value: rule,
-      label: this.i18n.t(`myQuiz.composer.mcRule.${rule}.label`),
+    return (['SINGLE', 'MULTIPLE'] as const).map(kind => ({
+      value: kind,
+      label: this.i18n.t(`theoryForm.kind.${kind}`),
     }));
   });
+
+  /** What the select of the rule shows. */
+  readonly mcRuleKind = computed(() => (this.mcRule() === 'SINGLE' ? 'SINGLE' : 'MULTIPLE'));
+
+  /** With several correct answers, whether each right option earns its share. */
+  readonly mcRulePartial = computed(() => this.mcRule() === 'PARTIAL_WRONG_CANCELS');
 
   /** What the rule picked does, with an example, under its selector. */
   readonly mcRuleHint = computed(() => {
@@ -748,6 +757,17 @@ export class ComposeQuizPageComponent {
   onMcRuleChange(value: string): void {
     const rule = MC_QUIZ_RULES.find(candidate => candidate === value);
     if (rule) this.mcRule.set(rule);
+  }
+
+  /** One correct or several correct; several starts with the partial score. */
+  onMcKindChange(value: string): void {
+    if (value === this.mcRuleKind()) return;
+    this.onMcRuleChange(value === 'MULTIPLE' ? 'PARTIAL_WRONG_CANCELS' : 'SINGLE');
+  }
+
+  /** With several correct answers: a share per right option, or only all of them. */
+  onMcPartialChange(partial: boolean): void {
+    this.mcRule.set(partial ? 'PARTIAL_WRONG_CANCELS' : 'ALL_OR_NOTHING');
   }
 
   // ── Editor drawer ───────────────────────────────────────────────────

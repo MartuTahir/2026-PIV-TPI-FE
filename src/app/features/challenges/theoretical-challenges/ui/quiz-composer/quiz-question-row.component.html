@@ -31,7 +31,7 @@
     class="points-input"
     type="text"
     inputmode="decimal"
-    [label]="'myQuiz.points.fieldLabel' | t: { position: current.position }"
+    [label]="'myQuiz.composer.pointsLabel' | t"
     [value]="current.pointsInput"
     [error]="current.pointsError"
     (valueChange)="pointsChange.emit($event)"

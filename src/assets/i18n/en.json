@@ -1621,15 +1621,12 @@
       "mcRuleLabel": "Multiple choice",
       "mcRule": {
         "SINGLE": {
-          "label": "One correct answer",
           "hint": "There is a single correct answer: picking it earns the full score; otherwise, 0."
         },
         "PARTIAL_WRONG_CANCELS": {
-          "label": "Several correct: partial score",
           "hint": "Each correct answer picked earns its share, but one wrong answer leaves the question at 0. E.g. with 3 correct: 2 right → 2/3 of the score; 2 right and 1 wrong → 0."
         },
         "ALL_OR_NOTHING": {
-          "label": "Several correct: all or nothing",
           "hint": "Earns the score only when exactly every correct answer is picked and no wrong one. E.g. with 3 correct: 2 right → 0; all 3 → full score."
         }
       },
@@ -1701,7 +1698,8 @@
         "page": "Page"
       },
       "showPreview": "View",
-      "hidePreview": "Hide"
+      "hidePreview": "Hide",
+      "pointsLabel": "Score"
     },
     "back": "Challenge catalog",
     "title": "My quiz",
@@ -6368,22 +6366,22 @@
     "mode": {
       "SINGLE": {
         "label": "One correct",
-        "help": "The student picks a single option. If it is the correct one, it earns the question's value.",
+        "help": "The student picks one option: the correct one earns what the question is worth; otherwise, 0.",
         "penalty": "If they pick a wrong one, it subtracts the question's value"
       },
       "WEIGHTED": {
         "label": "Weights per option",
-        "help": "The student ticks several. The weights of what they tick are added: the correct ones add up to 100 % and the wrong ones can subtract as much as you want.",
+        "help": "The student marks several and the weights of what is marked add up: the correct ones add up to 100 % and the wrong ones can subtract, without the question going below 0.",
         "penalty": "Allow the question to subtract up to its value (floor −100 %)"
       },
       "ALL_OR_NOTHING": {
         "label": "All or nothing",
-        "help": "Earns its value only if they tick exactly the correct ones. If any is missing, 0.",
+        "help": "It only scores when exactly every correct answer is picked. E.g. with 3 correct: 2 right → 0; all 3 → full score; a wrong one → 0.",
         "penalty": "If they tick a wrong one, it subtracts the question's value"
       },
       "PARTIAL_WRONG_CANCELS": {
         "label": "Partial, a wrong one cancels",
-        "help": "Each correct one ticked earns its share. If they tick a wrong one, the question is cancelled.",
+        "help": "Each correct answer picked earns its share. E.g. with 3 correct: 2 right → 2/3 of the score; a wrong one → 0.",
         "penalty": "If they tick a wrong one, it subtracts the question's value"
       }
     },
@@ -6455,7 +6453,14 @@
     "rank": "#{{ n }}",
     "toggleCorrect": "Toggle as correct option",
     "correctMarked": "Correct",
-    "markCorrectShort": "Mark correct"
+    "markCorrectShort": "Mark correct",
+    "kind": {
+      "SINGLE": "One correct",
+      "MULTIPLE": "Several correct",
+      "WEIGHTED": "Weights per option (advanced)"
+    },
+    "partialLabel": "Give a partial score for each right answer",
+    "partialDescription": "When off, it only scores if exactly every correct answer is picked. Either way, a wrong answer leaves the question at 0."
   },
   "contentPage": {
     "back": "← Back to the catalog",

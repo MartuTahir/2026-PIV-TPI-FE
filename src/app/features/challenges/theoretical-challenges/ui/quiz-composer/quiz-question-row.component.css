@@ -40,10 +40,12 @@
   align-items: center;
 }
 
+/* The points, their toggle and the actions share the line of the input box, under its label. */
 .points {
   display: flex;
-  gap: 0.35rem;
+  gap: 0.4rem;
   align-items: flex-end;
+  align-self: end;
 }
 
 .points-input {
@@ -52,7 +54,9 @@
 
 .row-actions {
   display: flex;
-  gap: 0.25rem;
+  gap: 0.35rem;
+  align-items: flex-end;
+  align-self: end;
 }
 
 @media (width <= 56rem) {

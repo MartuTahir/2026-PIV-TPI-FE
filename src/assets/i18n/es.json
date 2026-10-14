@@ -1621,15 +1621,12 @@
       "mcRuleLabel": "Opción múltiple",
       "mcRule": {
         "SINGLE": {
-          "label": "Una sola correcta",
           "hint": "Hay una única respuesta correcta: si la elige suma el puntaje completo; si no, 0."
         },
         "PARTIAL_WRONG_CANCELS": {
-          "label": "Varias correctas: puntaje parcial",
           "hint": "Cada correcta marcada suma su parte, pero una incorrecta deja la pregunta en 0. Ej. con 3 correctas: marca 2 bien → 2/3 del puntaje; marca 2 bien y 1 mal → 0."
         },
         "ALL_OR_NOTHING": {
-          "label": "Varias correctas: todas o nada",
           "hint": "Solo suma si marca exactamente todas las correctas y ninguna incorrecta. Ej. con 3 correctas: marca 2 bien → 0; marca las 3 → puntaje completo."
         }
       },
@@ -1701,7 +1698,8 @@
         "page": "Página"
       },
       "showPreview": "Ver",
-      "hidePreview": "Ocultar"
+      "hidePreview": "Ocultar",
+      "pointsLabel": "Puntaje"
     },
     "back": "Catálogo de desafíos",
     "title": "Mi cuestionario",
@@ -6368,22 +6366,22 @@
     "mode": {
       "SINGLE": {
         "label": "Una correcta",
-        "help": "El alumno elige una sola opción. Si es la correcta, suma lo que vale la pregunta.",
+        "help": "El alumno elige una sola opción: si es la correcta suma lo que vale la pregunta; si no, 0.",
         "penalty": "Si elige una incorrecta, resta lo que vale la pregunta"
       },
       "WEIGHTED": {
         "label": "Pesos por opción",
-        "help": "El alumno marca varias. Se suman los pesos de lo que marca: las correctas suman 100 % y las incorrectas pueden restar lo que quieras.",
+        "help": "El alumno marca varias y se suman los pesos de lo que marca: las correctas suman 100 % y las incorrectas pueden descontar, sin que la pregunta baje de 0.",
         "penalty": "Permitir que la pregunta reste hasta lo que vale (piso −100 %)"
       },
       "ALL_OR_NOTHING": {
         "label": "Todo o nada",
-        "help": "Suma lo que vale solo si marca exactamente las correctas. Si le falta alguna, 0.",
+        "help": "Solo suma si marca exactamente todas las correctas. Ej. con 3 correctas: marca 2 bien → 0; marca las 3 → todo; marca una incorrecta → 0.",
         "penalty": "Si marca una incorrecta, resta lo que vale la pregunta"
       },
       "PARTIAL_WRONG_CANCELS": {
         "label": "Parcial, una incorrecta anula",
-        "help": "Cada correcta marcada suma su parte. Si marca una incorrecta, se anula la pregunta.",
+        "help": "Cada correcta marcada suma su parte. Ej. con 3 correctas: marca 2 bien → 2/3 del puntaje; marca una incorrecta → 0.",
         "penalty": "Si marca una incorrecta, resta lo que vale la pregunta"
       }
     },
@@ -6455,7 +6453,14 @@
     "rank": "{{ n }}º",
     "toggleCorrect": "Alternar como opción correcta",
     "correctMarked": "Correcta",
-    "markCorrectShort": "Marcar correcta"
+    "markCorrectShort": "Marcar correcta",
+    "kind": {
+      "SINGLE": "Una correcta",
+      "MULTIPLE": "Varias correctas",
+      "WEIGHTED": "Pesos por opción (avanzado)"
+    },
+    "partialLabel": "Dar puntaje parcial por cada acierto",
+    "partialDescription": "Si la apagás, solo suma si marca exactamente todas las correctas. En los dos casos, una incorrecta deja la pregunta en 0."
   },
   "contentPage": {
     "back": "← Volver al catálogo",

@@ -8,6 +8,7 @@ import {
   GenericSelectOption,
 } from '@2026-p4-fe/ui';
 import { MultipleChoiceScoringMode } from '../../data-access/theory-bank.models';
+import type { McKind } from './theory-item-form.component';
 
 import { TPipe } from '../../../../../core/i18n';
 /** Multiple-choice editor view; scoring state and validation stay in the form. */
@@ -21,8 +22,14 @@ import { TPipe } from '../../../../../core/i18n';
 export class TheoryChoiceEditorComponent {
   readonly options = input.required<readonly string[]>();
   readonly mode = input.required<MultipleChoiceScoringMode>();
+  /** One correct, several correct, or weights: what the select shows. */
+  readonly kind = input.required<string>();
   readonly modeOptions = input.required<GenericSelectOption[]>();
   readonly modeHelp = input.required<string>();
+  /** With several correct answers, whether each right option earns its share. */
+  readonly partial = input.required<boolean>();
+  /** Only a question saved with a penalty shows the checkbox that takes it off. */
+  readonly showPenalty = input.required<boolean>();
   readonly penaltyLabel = input.required<string>();
   readonly penalty = input.required<boolean>();
   readonly usesWeights = input.required<boolean>();
@@ -35,7 +42,8 @@ export class TheoryChoiceEditorComponent {
   readonly correctIndexes = input.required<readonly number[]>();
   readonly correctIndex = input.required<number>();
   readonly errors = input.required<Readonly<Record<string, string>>>();
-  readonly modeChanged = output<MultipleChoiceScoringMode>();
+  readonly kindChanged = output<McKind>();
+  readonly partialChanged = output<boolean>();
   readonly penaltyChanged = output<boolean>();
   readonly splitWeights = output<void>();
   readonly correctToggled = output<number>();
@@ -43,6 +51,12 @@ export class TheoryChoiceEditorComponent {
   readonly weightChanged = output<{ index: number; value: number }>();
   readonly optionRemoved = output<number>();
   readonly optionAdded = output<void>();
+
+  onKindChange(value: string): void {
+    if (value === 'SINGLE' || value === 'MULTIPLE' || value === 'WEIGHTED') {
+      this.kindChanged.emit(value);
+    }
+  }
 
   error(field: string): string {
     return this.errors()[field] ?? '';

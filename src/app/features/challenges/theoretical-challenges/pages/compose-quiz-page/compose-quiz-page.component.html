@@ -41,9 +41,17 @@
         aria-describedby="mc-rule-hint"
         [label]="'myQuiz.composer.mcRuleLabel' | t"
         [options]="mcRuleOptions()"
-        [value]="mcRule()"
-        (valueChange)="onMcRuleChange($event)"
+        [value]="mcRuleKind()"
+        (valueChange)="onMcKindChange($event)"
       />
+      @if (mcRuleKind() === 'MULTIPLE') {
+        <generic-checkbox
+          class="partial-toggle"
+          [label]="'theoryForm.partialLabel' | t"
+          [checked]="mcRulePartial()"
+          (checkedChange)="onMcPartialChange($event)"
+        />
+      }
     </div>
     <p id="mc-rule-hint" class="rule-hint">
       <strong>{{ 'myQuiz.composer.mcRuleLabel' | t }}:</strong>
