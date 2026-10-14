@@ -3,7 +3,7 @@
     <generic-breadcrumb
       [items]="breadcrumbs()"
       [navLabel]="'challengeLibrary.navigation' | t"
-      (itemClick)="$event.id === 'catalog' && onCancel()"
+      (itemClick)="$event.id === 'catalog' && requestCancel()"
     />
     <div class="title-block">
       <generic-title [level]="1">{{ 'challengeForm.createTitle' | t }}</generic-title>
@@ -190,7 +190,7 @@
     @if (showCreateBlocked()) {
       <p class="create-blocked" role="status">{{ createBlockedKey() | t }}</p>
     }
-    <generic-button variant="ghost" [disabled]="submitting()" (click)="onCancel()">
+    <generic-button variant="ghost" [disabled]="submitting()" (click)="requestCancel()">
       {{ 'challengeForm.cancel' | t }}
     </generic-button>
     <generic-button variant="primary" [disabled]="submitting()" (click)="onSubmit()">
@@ -212,6 +212,27 @@
         </generic-button>
         <generic-button variant="danger" (click)="confirmResetToStandard()">
           {{ 'challengeForm.advancedSettings.resetModalConfirm' | t }}
+        </generic-button>
+      </div>
+    </generic-modal>
+  }
+
+  @if (pendingNavigation()) {
+    <generic-modal
+      size="sm"
+      [open]="true"
+      [title]="'challengeForm.unsavedLeave.title' | t"
+      [subtitle]="'challengeForm.unsavedLeave.description' | t"
+      [closeLabel]="'challengeForm.unsavedLeave.stay' | t"
+      (closed)="cancelLeave()"
+    >
+      <generic-callout tone="warning" [title]="'challengeForm.unsavedLeave.warning' | t" />
+      <div footer class="modal-actions">
+        <generic-button variant="quiet" (click)="cancelLeave()">
+          {{ 'challengeForm.unsavedLeave.stay' | t }}
+        </generic-button>
+        <generic-button variant="danger" (click)="confirmLeave()">
+          {{ 'challengeForm.unsavedLeave.confirm' | t }}
         </generic-button>
       </div>
     </generic-modal>

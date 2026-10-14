@@ -32,6 +32,7 @@ import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor
 
 import { AuthoringParametersService } from '../../data-access/authoring-parameters.service';
 import { ChallengesService } from '../../data-access/challenges.service';
+import { LeaveConfirmable } from '../../data-access/unsaved-changes.guard';
 import { FieldHelpComponent } from '../../ui/field-help/field-help.component';
 import {
   ChallengeSettings,
@@ -79,7 +80,7 @@ import {
   styleUrl: './challenge-create-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ChallengeCreatePageComponent {
+export class ChallengeCreatePageComponent implements LeaveConfirmable {
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -105,6 +106,10 @@ export class ChallengeCreatePageComponent {
     ];
   });
   readonly showResetModal = signal(false);
+  /** Navigation held while the leave confirmation is open; confirming resumes it. */
+  readonly pendingNavigation = signal<{ url: string } | { cancel: true } | null>(null);
+  /** Lets one navigation through the leave guard, whatever its outcome. */
+  private leaveConfirmed = false;
 
   /** Form field signals */
   readonly title = signal('');
@@ -364,6 +369,25 @@ export class ChallengeCreatePageComponent {
   );
 
   /**
+   * Whether the form holds anything worth keeping: any basic field off its
+   * initial value, or any advanced setting off the standard one. Untouched
+   * defaults stay clean so a pristine form never asks before leaving.
+   */
+  readonly hasUnsavedChanges = computed(
+    () =>
+      this.title().trim() !== '' ||
+      this.description().trim() !== '' ||
+      this.type() !== 'PRACTICAL' ||
+      this.difficulty() !== 'MEDIUM' ||
+      !this.mandatory() ||
+      this.retries().trim() !== '2' ||
+      this.approvalThreshold().trim() !== '70' ||
+      this.deadlineDate() !== '' ||
+      this.deadlineTime() !== '' ||
+      this.customizedCount() > 0,
+  );
+
+  /**
    * Toggles advanced configuration mode.
    * If custom changes exist and user turns it off, asks for confirmation.
    */
@@ -483,7 +507,13 @@ export class ChallengeCreatePageComponent {
       next: createdChallenge => {
         this.submitting.set(false);
         const authoringPath = createdChallenge.type === 'PRACTICAL' ? 'practical' : 'theoretical';
-        void this.router.navigate(['/challenges', authoringPath, 'authoring', createdChallenge.id]);
+        // The draft just became a challenge: let this one navigation through the guard.
+        this.leaveConfirmed = true;
+        void this.router
+          .navigate(['/challenges', authoringPath, 'authoring', createdChallenge.id])
+          .finally(() => {
+            this.leaveConfirmed = false;
+          });
       },
       error: (err: unknown) => {
         this.submitting.set(false);
@@ -539,6 +569,76 @@ export class ChallengeCreatePageComponent {
     }
     this.resetForm();
     void this.router.navigate(['/challenges']);
+  }
+
+  /**
+   * Leaves for the catalog, asking first when the form holds a draft.
+   * Wired to the Cancel action and the catalog breadcrumb.
+   */
+  requestCancel(): void {
+    if (this.submitting()) {
+      return;
+    }
+    if (!this.hasUnsavedChanges()) {
+      this.onCancel();
+      return;
+    }
+    // Never stack the two confirmations: closing keeps every value and mode.
+    this.cancelResetModal();
+    this.pendingNavigation.set({ cancel: true });
+  }
+
+  /**
+   * Asked by the route guard before any navigation leaves the page. A draft
+   * holds the navigation back and opens the same confirmation the page's own
+   * Cancel action uses; confirming resumes it.
+   * @param targetUrl the URL the router was heading to
+   */
+  canLeave(targetUrl: string): boolean {
+    if (this.leaveConfirmed || !this.hasUnsavedChanges()) {
+      return true;
+    }
+    if (!this.pendingNavigation()) {
+      // Never stack the two confirmations: closing keeps every value and mode.
+      this.cancelResetModal();
+      this.pendingNavigation.set({ url: targetUrl });
+    }
+    return false;
+  }
+
+  /**
+   * Leaves through the held navigation, dropping the draft only once the
+   * departure succeeds: a failed or vetoed navigation keeps the draft.
+   */
+  confirmLeave(): void {
+    const pending = this.pendingNavigation();
+    this.pendingNavigation.set(null);
+    if (!pending) {
+      return;
+    }
+    const isCancel = 'cancel' in pending;
+    // The flag clears once the resumed navigation settles, so a second guard
+    // run inside the same navigation still sees it, without leaking it open.
+    this.leaveConfirmed = true;
+    const navigation = isCancel
+      ? this.router.navigate(['/challenges'])
+      : this.router.navigateByUrl(pending.url);
+    void navigation
+      .then(departed => {
+        if (departed && isCancel) {
+          this.resetForm();
+        }
+      })
+      .finally(() => {
+        this.leaveConfirmed = false;
+      });
+  }
+
+  /**
+   * Stays on the page; the draft is untouched and focus returns to the trigger.
+   */
+  cancelLeave(): void {
+    this.pendingNavigation.set(null);
   }
 
   /**

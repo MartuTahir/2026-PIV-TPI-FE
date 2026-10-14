@@ -721,13 +721,30 @@ describe('ChallengeCreatePageComponent', () => {
     });
   });
 
-  it('cancels without submitting and returns to the catalog', () => {
+  it('asks before leaving with a draft and only navigates once it is confirmed', async () => {
     component.title.set('Borrador');
+    fixture.detectChanges();
     (fixture.nativeElement as HTMLElement)
       .querySelector<HTMLButtonElement>('.page-header button')
       ?.click();
+    fixture.detectChanges();
 
     expect(serviceStub.callCount).toBe(0);
+    expect(navigate).not.toHaveBeenCalled();
+    expect(component.pendingNavigation()).toEqual({ cancel: true });
+    expect(component.title()).toBe('Borrador');
+
+    component.cancelLeave();
+    expect(component.pendingNavigation()).toBeNull();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(component.title()).toBe('Borrador');
+
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('.page-header button')
+      ?.click();
+    component.confirmLeave();
+    await fixture.whenStable();
+
     expect(navigate).toHaveBeenCalledWith(['/challenges']);
     expect(component.title()).toBe('');
   });

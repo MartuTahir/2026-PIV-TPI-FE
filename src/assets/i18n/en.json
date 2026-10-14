@@ -159,6 +159,13 @@
     "createBlocked": "To create the challenge, fill in the title and the deadline and fix the highlighted fields.",
     "saveBlockedSettings": "To save, fix the highlighted fields in the settings tabs.",
     "createBlockedSettings": "To create the challenge, fix the highlighted fields in the advanced settings.",
+    "unsavedLeave": {
+      "title": "Leave without creating the challenge?",
+      "description": "The draft you entered will be lost.",
+      "warning": "This creation has not been saved yet.",
+      "stay": "Keep creating",
+      "confirm": "Leave without creating"
+    },
     "publishSuccess": "Challenge published successfully.",
     "delete": {
       "title": "Delete challenge",
