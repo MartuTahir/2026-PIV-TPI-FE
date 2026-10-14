@@ -157,7 +157,7 @@
     "saveSuccess": "Los cambios se guardaron exitosamente.",
     "saveBlocked": "Para guardar, completá la fecha límite y corregí los campos marcados.",
     "createBlocked": "Para crear el desafío, completá el título y la fecha límite y corregí los campos marcados.",
-    "saveBlockedSettings": "Para guardar, corregí los campos marcados en las pestañas de configuración.",
+    "saveBlockedSettings": "Para guardar, corregí los campos marcados en la configuración avanzada.",
     "createBlockedSettings": "Para crear el desafío, corregí los campos marcados en la configuración avanzada.",
     "unsavedLeave": {
       "title": "¿Salir sin guardar los cambios?",

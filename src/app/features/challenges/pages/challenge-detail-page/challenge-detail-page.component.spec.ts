@@ -188,6 +188,66 @@ describe('ChallengeDetailPageComponent', () => {
     expect(component.isFormInitialized()).toBe(true);
   });
 
+  it('starts with standard settings collapsed and keeps the basic fields visible', async () => {
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(component.isAdvancedMode()).toBe(false);
+    expect(root.querySelector('#challenge-advanced-settings')).toBeNull();
+    expect(root.querySelector('#challenge-basic-title')).not.toBeNull();
+    expect(root.querySelector('.advanced-toggle-block generic-checkbox')).not.toBeNull();
+  });
+
+  it('reveals advanced settings with UI kit disclosures without changing the values', async () => {
+    const loaded = component.settings();
+    component.toggleAdvancedMode(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('#challenge-advanced-settings generic-disclosure')).not.toBeNull();
+    expect(component.settings()).toEqual(loaded);
+    expect(component.hasUnsavedChanges()).toBe(false);
+  });
+
+  it('confirms before resetting customized advanced settings', async () => {
+    component.toggleAdvancedMode(true);
+    component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, timeLimitMinutes: 30 });
+    component.toggleAdvancedMode(false);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.showResetModal()).toBe(true);
+    expect(component.isAdvancedMode()).toBe(true);
+    expect(component.settings().timeLimitMinutes).toBe(30);
+
+    component.cancelResetModal();
+    expect(component.isAdvancedMode()).toBe(true);
+    component.toggleAdvancedMode(false);
+    component.confirmResetToStandard();
+    expect(component.isAdvancedMode()).toBe(false);
+    expect(component.settings()).toEqual(CHALLENGE_SETTINGS_DEFAULTS);
+  });
+
+  it('opens advanced settings when the loaded version customized them', async () => {
+    serviceStub.mockVersions.set([
+      {
+        ...serviceStub.mockVersions()![0],
+        settings: { ...CHALLENGE_SETTINGS_DEFAULTS, timeLimitMinutes: 30 },
+      },
+    ]);
+    fixture.destroy();
+    fixture = TestBed.createComponent(ChallengeDetailPageComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('challengeId', 'test-challenge-id');
+    await fixture.whenStable();
+
+    expect(component.isAdvancedMode()).toBe(true);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('#challenge-advanced-settings'),
+    ).not.toBeNull();
+  });
+
   it('seeds the engine due date of the loaded version', () => {
     serviceStub.mockVersions.set([
       { ...serviceStub.mockVersions()![0], dueDate: '2026-10-20T18:30:00' },
@@ -315,6 +375,7 @@ describe('ChallengeDetailPageComponent', () => {
   });
 
   it('blocks the save when the engine would reject a setting', async () => {
+    component.toggleAdvancedMode(true);
     component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, timeLimitMinutes: 99999 });
     await fixture.whenStable();
 
@@ -324,7 +385,7 @@ describe('ChallengeDetailPageComponent', () => {
     // The basic fields are fine, so the notice must not ask for the due date.
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('.save-blocked')?.textContent?.trim(),
-    ).toBe('Para guardar, corregí los campos marcados en las pestañas de configuración.');
+    ).toBe('Para guardar, corregí los campos marcados en la configuración avanzada.');
   });
 
   it('uses the score scale of the loaded version for the threshold', () => {
@@ -507,8 +568,30 @@ describe('ChallengeDetailPageComponent', () => {
   });
 
   describe('publication', () => {
+    it('keeps publication disabled until unsaved edits are saved', () => {
+      component.title.set('Updated draft title');
+
+      expect(component.canPublish()).toBe(false);
+      component.onPublishChallenge();
+      expect(serviceStub.updateStatusCalls).toBe(0);
+    });
+
+    it('focuses the inline publication heading for the publish deep link', async () => {
+      fixture.destroy();
+      fixture = TestBed.createComponent(ChallengeDetailPageComponent);
+      component = fixture.componentInstance;
+      fixture.componentRef.setInput('challengeId', 'test-challenge-id');
+      fixture.componentRef.setInput('tab', 'publish');
+      await fixture.whenStable();
+
+      const heading = (fixture.nativeElement as HTMLElement).querySelector(
+        '#challenge-publish-title',
+      );
+      expect(heading).not.toBeNull();
+      expect(document.activeElement).toBe(heading);
+    });
+
     it('shows only a publish action, without cohort, deadline or message inputs', async () => {
-      component.setTab('publish');
       await fixture.whenStable();
 
       const panel = (fixture.nativeElement as HTMLElement).querySelector(
@@ -518,45 +601,39 @@ describe('ChallengeDetailPageComponent', () => {
       expect(panel?.querySelectorAll('input, select, textarea').length).toBe(0);
     });
 
-    it('hides the save action on the publish tab and explains the publish prerequisite', async () => {
-      component.setTab('publish');
+    it('keeps Save visible beside the inline publication section', async () => {
       fixture.detectChanges();
       await fixture.whenStable();
       fixture.detectChanges();
 
       const root = fixture.nativeElement as HTMLElement;
-      expect(component.isPublishTab()).toBe(true);
+      expect(root.querySelector('app-challenge-form-tabs')).toBeNull();
       expect(root.querySelector('section[data-form-view="publish"]')?.textContent).toContain(
         'Guardá los cambios antes de publicar',
       );
       const footerText = root.querySelector('.page-actions')?.textContent ?? '';
-      expect(footerText).not.toContain('Guardar cambios');
+      expect(footerText).toContain('Guardar cambios');
       expect(footerText).toContain('Cancelar');
     });
 
-    it('keeps the save action on editable tabs', async () => {
-      component.setTab('publish');
-      fixture.detectChanges();
-      await fixture.whenStable();
-      component.setTab('basic');
+    it('shows basic fields and publication together', async () => {
       fixture.detectChanges();
       await fixture.whenStable();
 
       const root = fixture.nativeElement as HTMLElement;
-      expect(component.isPublishTab()).toBe(false);
+      expect(root.querySelector('section[data-form-view="basic"]')).not.toBeNull();
+      expect(root.querySelector('section[data-form-view="publish"]')).not.toBeNull();
       expect(root.querySelector('.page-actions')?.textContent).toContain('Guardar cambios');
     });
 
-    it('does not create a version when the form submits from the publish tab', () => {
-      component.setTab('publish');
-      component.onSubmit();
+    it('does not create a version when publication is requested', () => {
+      component.onPublishChallenge();
 
       expect(serviceStub.updateCalls).toBe(0);
     });
 
     it('moves focus to the publish error so the failure is announced', async () => {
       serviceStub.shouldFailUpdateStatus = true;
-      component.setTab('publish');
       fixture.detectChanges();
       component.onPublishChallenge();
       await fixture.whenStable();
@@ -574,7 +651,7 @@ describe('ChallengeDetailPageComponent', () => {
 
         const root = fixture.nativeElement as HTMLElement;
         expect(root.querySelector('section[data-form-view="publish"]')).toBeNull();
-        expect(root.querySelector('#challenge-form-tab-publish')).toBeNull();
+        expect(root.querySelector('#challenge-publish-title')).toBeNull();
         component.onPublishChallenge();
         expect(serviceStub.updateStatusCalls).toBe(0);
       });
@@ -602,7 +679,6 @@ describe('ChallengeDetailPageComponent', () => {
     });
 
     it('publishes through Motor and hides the action immediately after success', async () => {
-      component.setTab('publish');
       await fixture.whenStable();
       const root = fixture.nativeElement as HTMLElement;
       root.querySelector<HTMLButtonElement>('section[data-form-view="publish"] button')?.click();
@@ -614,12 +690,12 @@ describe('ChallengeDetailPageComponent', () => {
       expect(serviceStub.reloadCalls).toBe(2);
       expect(component.resolvedChallenge()?.status).toBe('PUBLISHED');
       expect(root.querySelector('section[data-form-view="publish"]')).toBeNull();
-      expect(root.querySelector('#challenge-form-tab-publish')).toBeNull();
+      expect(root.querySelector('#challenge-publish-title')).toBeNull();
       expect(root.querySelector('[role="status"]')?.textContent).toContain(
         'Desafío publicado correctamente.',
       );
-      expect(component.activeTab()).toBe('basic');
-      expect(document.activeElement).toBe(root.querySelector('#challenge-form-tab-basic'));
+      expect(root.querySelector('#challenge-basic-title')).not.toBeNull();
+      expect(document.activeElement?.getAttribute('role')).toBe('status');
 
       component.onPublishChallenge();
       expect(serviceStub.updateStatusCalls).toBe(1);
@@ -628,7 +704,6 @@ describe('ChallengeDetailPageComponent', () => {
     it('blocks duplicate publication and saving while the PATCH is pending', async () => {
       const response = new Subject<Challenge>();
       serviceStub.updateStatusResponse = response;
-      component.setTab('publish');
       component.onPublishChallenge();
       await fixture.whenStable();
 
@@ -658,7 +733,6 @@ describe('ChallengeDetailPageComponent', () => {
 
     it('keeps the draft and shows the PATCH failure inline, allowing a retry', async () => {
       serviceStub.shouldFailUpdateStatus = true;
-      component.setTab('publish');
       component.onPublishChallenge();
       await fixture.whenStable();
 
@@ -688,7 +762,6 @@ describe('ChallengeDetailPageComponent', () => {
       fixture.componentRef.setInput('tab', 'publish');
       await fixture.whenStable();
 
-      expect(component.activeTab()).toBe('basic');
       expect(component.showPublishSection()).toBe(false);
     });
   });

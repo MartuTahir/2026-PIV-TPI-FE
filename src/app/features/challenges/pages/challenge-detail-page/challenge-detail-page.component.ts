@@ -45,15 +45,12 @@ import {
 import {
   ChallengeSettings,
   CHALLENGE_SETTINGS_DEFAULTS,
+  allowsSingleAttempt,
+  changedSettings,
   resolveChallengeSettings,
+  withoutRetryOptions,
 } from '../../types/challenge-settings';
-import { ChallengeFormTabsComponent } from '../../ui/challenge-form-tabs/challenge-form-tabs.component';
 import { ChallengeSettingsFormComponent } from '../../ui/challenge-settings-form/challenge-settings-form.component';
-import {
-  CHALLENGE_FORM_SECTIONS,
-  isChallengeFormPanel,
-  isChallengeSettingsSection,
-} from '../../types/challenge-form-sections';
 import { challengeErrorMessage } from '../../data-access/challenge-error-message';
 import {
   ChallengeFormField,
@@ -79,7 +76,6 @@ import {
   standalone: true,
   imports: [
     FieldHelpComponent,
-    ChallengeFormTabsComponent,
     ChallengeSettingsFormComponent,
     GenericBadge,
     GenericButton,
@@ -110,7 +106,7 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
 
   /** Route input parameter binding */
   readonly challengeId = input<string>();
-  /** `?tab=` opens the form directly on the requested panel, e.g. when publishing from the catalog. */
+  /** Keeps the existing `?tab=publish` catalog link focused on the publication section. */
   readonly tab = input<string>();
 
   /** Background resources */
@@ -132,6 +128,10 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
   private readonly loadedDueDate = signal<string | null>(null);
   /** Configurable behavior of the loaded version (G09-HU37). */
   readonly settings = signal<ChallengeSettings>({ ...CHALLENGE_SETTINGS_DEFAULTS });
+  readonly isAdvancedMode = signal(false);
+  readonly showResetModal = signal(false);
+  readonly customizedCount = computed(() => changedSettings(this.settings()).length);
+  readonly allSectionsOpen = computed(() => this.settingsForm()?.allOpen() ?? false);
   /** What the advanced settings need to know of the basic fields right now. */
   readonly settingsContext = computed(() =>
     settingsContext(this.retries(), this.approvalThreshold(), this.mandatory()),
@@ -163,14 +163,6 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
     deadline: string;
     settings: string;
   } | null>(null);
-
-  /** Active panel of the form shell; the settings time and scoring groups are their own panels. */
-  readonly activeTab = signal<string>(CHALLENGE_FORM_SECTIONS[0].id);
-  readonly settingsTab = computed(() => isChallengeSettingsSection(this.activeTab()));
-
-  setTab(id: string): void {
-    if (!this.isSubmitting() && !this.publishing()) this.activeTab.set(id);
-  }
 
   /** Difficulty dropdown options */
   readonly difficultyOptions = computed<GenericSelectOption[]>(() => {
@@ -231,16 +223,12 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
   /** Fields stay read-only while a save is in flight and for an archived challenge. */
   readonly fieldsLocked = computed(() => this.isSubmitting() || this.isArchived());
 
-  /** Whether the publish panel is the visible tab; the save action stays hidden there. */
-  readonly isPublishTab = computed(
-    () => this.activeTab() === 'publish' && this.showPublishSection(),
-  );
-
   readonly canPublish = computed(
     () =>
       this.showPublishSection() &&
       !!this.challengeId() &&
       !this.catalogResource.isLoading() &&
+      !this.hasUnsavedChanges() &&
       !this.publishing() &&
       !this.isSubmitting(),
   );
@@ -268,6 +256,13 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
         this.publishing.set(false);
         this.versionsResource.reload();
         this.catalogResource.reload();
+        afterNextRender(
+          () =>
+            this.host.nativeElement
+              .querySelector<HTMLElement>('generic-callout[role="status"][tabindex="-1"]')
+              ?.focus(),
+          { injector: this.injector },
+        );
       },
       error: (err: unknown) => {
         this.publishing.set(false);
@@ -405,7 +400,7 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
       !this.publishing() &&
       !this.isArchived() &&
       this.basicFieldsValid() &&
-      !this.settingsForm()?.hasErrors(),
+      !(this.isAdvancedMode() && this.settingsForm()?.hasErrors()),
   );
 
   /** Explains a disabled Save while nothing is in flight. */
@@ -488,30 +483,68 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
         this.deadline.set(toDateTimeLocal(challenge.deadline));
         this.loadedDueDate.set(challenge.deadline);
         this.settings.set(challenge.settings);
+        this.isAdvancedMode.set(changedSettings(challenge.settings).length > 0);
         this.baseVersion.set(challenge.currentVersion || 1);
         this.loadedChallengeId.set(id ?? null);
         this.isFormInitialized.set(true);
         this.snapshotDraft();
-        const requestedTab = this.tab();
-        if (
-          requestedTab &&
-          isChallengeFormPanel(requestedTab) &&
-          (requestedTab !== 'publish' || this.showPublishSection())
-        ) {
-          this.activeTab.set(requestedTab);
+        if (this.tab() === 'publish' && this.showPublishSection()) {
+          afterNextRender(
+            () =>
+              this.host.nativeElement
+                .querySelector<HTMLElement>('#challenge-publish-title')
+                ?.focus(),
+            { injector: this.injector },
+          );
         }
       }
-      if (challenge && this.activeTab() === 'publish' && !this.showPublishSection()) {
-        this.activeTab.set(CHALLENGE_FORM_SECTIONS[0].id);
-        afterNextRender(
-          () =>
-            this.host.nativeElement
-              .querySelector<HTMLElement>('#challenge-form-tab-basic')
-              ?.focus(),
-          { injector: this.injector },
-        );
-      }
     });
+  }
+
+  /** Reveals or resets advanced settings, confirming before discarding custom values. */
+  toggleAdvancedMode(checked: boolean): void {
+    if (this.fieldsLocked() || this.publishing()) return;
+    if (checked) {
+      this.isAdvancedMode.set(true);
+      afterNextRender(
+        () => {
+          const target = this.host.nativeElement.querySelector<HTMLElement>(
+            '#challenge-advanced-settings',
+          );
+          if (typeof target?.scrollIntoView !== 'function') return;
+          const reducedMotion =
+            window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
+          target.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+        },
+        { injector: this.injector },
+      );
+    } else if (this.customizedCount() > 0) {
+      this.showResetModal.set(true);
+    } else {
+      this.isAdvancedMode.set(false);
+    }
+  }
+
+  toggleAllSections(): void {
+    const form = this.settingsForm();
+    if (form?.allOpen()) form.collapseAll();
+    else form?.expandAll();
+  }
+
+  confirmResetToStandard(): void {
+    this.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS });
+    this.isAdvancedMode.set(false);
+    this.showResetModal.set(false);
+  }
+
+  cancelResetModal(): void {
+    this.showResetModal.set(false);
+  }
+
+  private settingsToSend(): ChallengeSettings {
+    if (!this.isAdvancedMode()) return { ...CHALLENGE_SETTINGS_DEFAULTS };
+    const current = this.settings();
+    return allowsSingleAttempt(this.settingsContext()) ? withoutRetryOptions(current) : current;
   }
 
   /**
@@ -523,7 +556,7 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
 
   /**
    * Leaves for the catalog, asking first when the draft differs from the
-   * loaded version. Wired to the back actions; tab switches stay in-page.
+   * loaded version. Wired to the back actions; section changes stay in-page.
    */
   requestGoBack(): void {
     if (this.isSubmitting() || this.publishing()) {
@@ -593,12 +626,6 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
     ) {
       return;
     }
-    // The publish panel has its own primary action; never create a version from there,
-    // e.g. when the form submits with Enter while that tab is visible.
-    if (this.isPublishTab()) {
-      return;
-    }
-
     if (!this.canSave()) {
       this.focusFirstInvalidField();
       return;
@@ -618,7 +645,7 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
       retries: Number(this.retries().trim()),
       approvalThreshold: Number(this.approvalThreshold().trim()),
       dueDate: dueDateToSend(this.deadline(), this.loadedDueDate()),
-      settings: this.settings(),
+      settings: this.settingsToSend(),
       baseVersion: this.baseVersion(),
     };
 
@@ -644,7 +671,9 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
         this.approvalThreshold.set(String(updated.approvalThreshold));
         this.deadline.set(toDateTimeLocal(updated.dueDate));
         this.loadedDueDate.set(updated.dueDate ?? null);
-        this.settings.set(resolveChallengeSettings(updated.settings));
+        const updatedSettings = resolveChallengeSettings(updated.settings);
+        this.settings.set(updatedSettings);
+        this.isAdvancedMode.set(changedSettings(updatedSettings).length > 0);
         this.snapshotDraft();
         this.versionsResource.reload();
         this.catalogResource.reload();
@@ -675,16 +704,14 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
     });
   }
 
-  /** Opens the panel of the first marked field and moves focus to it. */
+  /** Opens any advanced group holding an error and moves focus to the first marked field. */
   private focusFirstInvalidField(): void {
+    if (this.isAdvancedMode()) {
+      this.settingsForm()?.revealErrors();
+    }
     afterNextRender(
       () => {
-        const field = this.host.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]');
-        const section =
-          field?.closest('[data-settings-section]')?.getAttribute('data-settings-section') ??
-          field?.closest('[data-form-view]')?.getAttribute('data-form-view');
-        if (section) this.activeTab.set(section);
-        afterNextRender(() => field?.focus(), { injector: this.injector });
+        this.host.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
       },
       { injector: this.injector },
     );
