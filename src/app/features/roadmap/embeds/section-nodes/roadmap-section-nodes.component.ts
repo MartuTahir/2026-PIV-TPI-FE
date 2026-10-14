@@ -255,15 +255,6 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
           <li class="empty">{{ 'courseBuilder.noNodes' | t }}</li>
         }
       </ul>
-
-      @if (un) {
-        <!-- Readings come from the resources of the section; challenges from «Añadir contenido». -->
-        <div class="add-actions">
-          <generic-button variant="cyan" size="sm" (click)="openWizard(un.id)">
-            {{ 'courseBuilder.wizard' | t }}
-          </generic-button>
-        </div>
-      }
     </section>
 
     <!--

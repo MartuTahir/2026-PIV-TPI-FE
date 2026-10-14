@@ -300,13 +300,6 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     expect(count).toBe(0);
   });
 
-  it('skips the unit step when it is opened from inside a unit', async () => {
-    const fixture = await create(UNITS, 'u2');
-
-    expect(fixture.componentInstance.activeStepId()).toBe('type');
-    expect(fixture.componentInstance.sectionId()).toBe('u2');
-  });
-
   it('renders the position selector on the review step', async () => {
     const fixture = await create();
     const component = fixture.componentInstance;
