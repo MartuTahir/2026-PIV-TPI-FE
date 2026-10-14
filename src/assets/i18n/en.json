@@ -7205,7 +7205,11 @@
     "missingTitle": "Something is missing",
     "missingBody": "Go back to the detail: the name (3 to 80) and the challenge are required.",
     "backDetail": "← Detail",
-    "create": "✓ Create node"
+    "create": "✓ Create node",
+    "position": "Position in the unit",
+    "positionStart": "At the start",
+    "positionAfter": "After “{{ name }}”",
+    "positionEnd": "At the end"
   },
   "courseMap": {
     "expandAll": "Expand all",

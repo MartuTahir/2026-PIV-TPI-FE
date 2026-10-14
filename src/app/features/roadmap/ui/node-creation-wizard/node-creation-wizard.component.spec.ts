@@ -297,4 +297,50 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
 
     expect(count).toBe(0);
   });
+
+  it('emits the chosen position with the node', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    let result: NodeWizardResult | undefined;
+    component.completed.subscribe(r => {
+      result = r;
+    });
+
+    component.sectionId.set('u1');
+    component.goToStep('type');
+    component.goToStep('detail');
+    component.name.set('Lectura');
+    component.position.set('__start');
+    component.create();
+
+    expect(result?.position).toBe('__start');
+  });
+
+  it('offers the unit nodes as positions, between the start and the end', async () => {
+    const fixture = await create([
+      { id: 'u1', name: 'Unidad 1', xpThreshold: 0, order: 1, activities: [] },
+      {
+        id: 'u2',
+        name: 'Unidad 2',
+        xpThreshold: 0,
+        order: 2,
+        activities: [
+          {
+            id: 'u2-a1',
+            name: 'Lectura',
+            type: 'theory',
+            isMandatory: true,
+            allowedRetries: 0,
+            positionX: 0,
+            positionY: 0,
+          },
+        ],
+      },
+    ]);
+    const component = fixture.componentInstance;
+    component.sectionId.set('u2');
+
+    const values = component.positionOptions().map(option => option.value);
+    expect(values).toEqual(['__start', 'u2-a1', '__end']);
+  });
 });

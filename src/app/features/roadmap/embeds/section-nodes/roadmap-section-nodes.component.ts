@@ -853,13 +853,14 @@ export class RoadmapSectionNodesComponent {
     this.wizardSaving.set(false);
   }
 
-  /** Saves the assistant node once; only closes once the store confirms (a second click is ignored). */
+  /** Saves the assistant node once, at the chosen position; a second click is ignored. */
   onWizardSave(result: NodeWizardResult): void {
     if (this.wizardSaving()) return;
     this.wizardSaving.set(true);
-    this.store.addActivityAfterPrevious(
+    this.store.addActivityAt(
       result.sectionId,
       result.node,
+      result.position,
       () => this.closeWizard(),
       () => this.wizardSaving.set(false),
     );

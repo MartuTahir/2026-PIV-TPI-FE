@@ -46,6 +46,11 @@ export type NodeWizardStepId = 'section' | 'type' | 'detail' | 'review';
 export interface NodeWizardResult {
   sectionId: string;
   node: NewActivity;
+  /**
+   * Where in the unit the node goes: `__start` (first), `__end` (last) or the id of the node it is
+   * inserted after. The parent chains the prerequisites accordingly.
+   */
+  position: string;
 }
 
 interface WizardStep {
@@ -336,6 +341,11 @@ const NAME_MAX = 80;
               }
             </dl>
           </generic-card>
+          <generic-select
+            [label]="'nodeWizard.position' | t"
+            [options]="positionOptions()"
+            [(value)]="position"
+          />
           @if (!canCreate()) {
             <generic-callout tone="red" [title]="'nodeWizard.missingTitle' | t">
               {{ 'nodeWizard.missingBody' | t }}
@@ -437,6 +447,8 @@ export class NodeCreationWizardComponent implements OnInit {
 
   readonly sectionId = signal('');
   readonly nodeType = signal<NodeType>('theory');
+  /** Insertion position inside the unit: `__start`, `__end` or the id of the node to follow. */
+  readonly position = signal<string>('__end');
   readonly name = signal('');
   readonly description = signal('');
   readonly url = signal('');
@@ -461,6 +473,20 @@ export class NodeCreationWizardComponent implements OnInit {
   readonly sectionName = computed(
     () => this.sections().find(s => s.id === this.sectionId())?.name ?? '—',
   );
+
+  /** Positions the assistant offers: start, after each existing node, or the end of the unit. */
+  readonly positionOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    const unit = this.sections().find(s => s.id === this.sectionId());
+    return [
+      { value: '__start', label: this.i18n.t('nodeWizard.positionStart') },
+      ...(unit?.activities ?? []).map(node => ({
+        value: node.id,
+        label: this.i18n.t('nodeWizard.positionAfter', { name: node.name }),
+      })),
+      { value: '__end', label: this.i18n.t('nodeWizard.positionEnd') },
+    ];
+  });
 
   readonly sectionError = computed(() => {
     this.i18n.lang();
@@ -617,6 +643,6 @@ export class NodeCreationWizardComponent implements OnInit {
       resourceUrl: theory ? this.url().trim() || undefined : undefined,
       challengeId: theory ? undefined : this.challengeId().trim() || undefined,
     };
-    this.completed.emit({ sectionId: this.sectionId(), node });
+    this.completed.emit({ sectionId: this.sectionId(), node, position: this.position() });
   }
 }

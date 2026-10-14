@@ -80,11 +80,11 @@ const TYPE_MS = 22;
       transform: translateX(-50%);
       width: min(40rem, calc(100% - 2rem));
       padding: 0.9rem 1rem;
-      border: 2px solid #67e8f9;
+      border: 2px solid var(--accent-primary);
       border-radius: 0.75rem;
-      background: rgb(11 16 38 / 92%);
-      color: #e5e7eb;
-      box-shadow: 0 0 24px rgb(103 232 249 / 25%);
+      background: color-mix(in srgb, var(--color-base-100) 9200%, transparent);
+      color: var(--text-primary);
+      box-shadow: 0 0 24px color-mix(in srgb, var(--accent-primary) 2500%, transparent);
       z-index: 30;
     }
 
@@ -103,13 +103,13 @@ const TYPE_MS = 22;
       flex: 1;
       margin: 0;
       font-size: 1rem;
-      color: #67e8f9;
+      color: var(--accent-primary);
     }
 
     .npc-dialogue-close {
       border: none;
       background: none;
-      color: #9ca3af;
+      color: var(--text-secondary);
       cursor: pointer;
       font-size: 0.8rem;
     }
@@ -136,8 +136,8 @@ const TYPE_MS = 22;
       margin: 0.5rem 0 0;
       padding: 0.5rem 0.75rem;
       border-radius: 0.5rem;
-      background: #020617;
-      color: #a5f3fc;
+      background: var(--color-base-100);
+      color: var(--accent-primary);
       font-size: 0.85rem;
       white-space: pre;
       overflow-x: auto;
