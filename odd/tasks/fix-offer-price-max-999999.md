@@ -167,6 +167,7 @@ migration, template/auction prices, backend contract changes.
   offer-preview and catalog-manage.service specs → 4 files, 141/141 passed.
 - Diff reviewed: text validated before conversion, whole rejected insertions, Ctrl/Cmd shortcuts
   kept, legacy price omitted on the form PATCH and on the status toggle, preview price nullable.
+- RDD: assess high (`hot_path` catalog-manage-update.ts, 10 files, 879 lines) → human granted consent → 4-lens review (risk, resilience, readability, reliability) on lineage `review-406e675218ff6b11`, target `sha256:dd049d45…`: 0 findings each, approved; exact acknowledgement → `gentle-ai.review-acknowledged/v1`, authority burned. Review is informational; delivery stays a human decision.
 - Not done: live browser QA and live backend integration (F2).
 
 ### Pending manual browser QA (F2)
