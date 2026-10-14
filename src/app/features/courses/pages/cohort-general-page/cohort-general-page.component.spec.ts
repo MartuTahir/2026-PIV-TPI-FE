@@ -1,5 +1,6 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 
@@ -432,15 +433,17 @@ describe('CohortGeneralPageComponent', () => {
     menuTrigger?.click();
     fixture.detectChanges();
 
-    const menuItems = menuSlot?.querySelectorAll('[role="menuitem"]');
+    // The kit renders the open menu in a CDK overlay, outside the card.
+    const menu = TestBed.inject(OverlayContainer).getContainerElement();
+    const menuItems = menu.querySelectorAll('[role="menuitem"]');
     expect(disclosure?.open).toBe(false);
-    expect(menuItems?.length).toBe(4);
-    expect(menuSlot?.textContent).toContain('Configuración');
-    expect(menuSlot?.textContent).toContain('Ver');
-    expect(menuSlot?.textContent).not.toContain('Subir recursos');
-    expect(menuSlot?.textContent).not.toContain('Añadir subsección');
-    expect(menuSlot?.textContent).toContain('Ocultar');
-    expect(menuSlot?.textContent).toContain('Dar de baja');
+    expect(menuItems.length).toBe(4);
+    expect(menu.textContent).toContain('Configuración');
+    expect(menu.textContent).toContain('Ver');
+    expect(menu.textContent).not.toContain('Subir recursos');
+    expect(menu.textContent).not.toContain('Añadir subsección');
+    expect(menu.textContent).toContain('Ocultar');
+    expect(menu.textContent).toContain('Dar de baja');
   });
 
   it('navigates to the routed settings screen for a section', () => {
