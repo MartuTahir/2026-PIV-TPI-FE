@@ -6993,6 +6993,7 @@
     "contentLoading": "Loading content",
     "contentErrorTitle": "The content could not be loaded",
     "contentNotYours": "This content does not belong to your course.",
+    "previewNotice": "Teacher preview: you can see the details, but not solve them.",
     "reread": "Read again 🔁",
     "read": "Read 📖",
     "alreadyRead": "✅ Already read",

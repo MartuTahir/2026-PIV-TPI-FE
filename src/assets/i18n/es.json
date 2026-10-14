@@ -6993,6 +6993,7 @@
     "contentLoading": "Cargando contenido",
     "contentErrorTitle": "No se pudo cargar el contenido",
     "contentNotYours": "Este contenido no pertenece a tu curso.",
+    "previewNotice": "Vista previa del docente: podés ver los detalles, pero no resolverlos.",
     "reread": "Releer 🔁",
     "read": "Leer 📖",
     "alreadyRead": "✅ Ya leído",

@@ -300,10 +300,20 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   protected readonly nodeDetail = rxResource({
     params: () => {
+      // Students only: the detail endpoint is gated by progress and 403s for a teacher preview.
       const nodeId = this.detailNodeId();
-      return nodeId ? { courseCohortId: this.aid(), nodeId } : undefined;
+      return this.isStudentSession() && nodeId ? { courseCohortId: this.aid(), nodeId } : undefined;
     },
     stream: ({ params }) => this.port.getNodeDetail(params.courseCohortId, params.nodeId),
+  });
+
+  /**
+   * Read-only activity behind the annex the teacher is standing at, for the preview: a teacher
+   * cannot read the student-gated node detail, so the preview shows what the roadmap knows.
+   */
+  protected readonly annexActivity = computed(() => {
+    const annex = this.shownAnnex();
+    return annex ? this.activityOf(annex.attachmentId) : undefined;
   });
 
   protected readonly currentNodeDetail = computed((): NodeDetail | undefined =>
@@ -927,6 +937,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   openChallenge(t: ModulePlaced, practice = false): void {
     this.audio.playClick();
+    // A teacher preview shows the challenge details but never starts an attempt.
+    if (!this.isStudentSession()) {
+      this.showToast(this.i18n.t('hexWorld.previewNotice'));
+      return;
+    }
     if (!practice && !this.canChallenge(t.moduleId)) {
       const holder = this.layout?.annexesByNpc ? this.holderOf(t.moduleId) : undefined;
       if (holder) {

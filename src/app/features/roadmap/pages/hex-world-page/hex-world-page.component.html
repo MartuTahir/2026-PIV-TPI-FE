@@ -261,8 +261,14 @@
         @if (isContentNode(annex.attachmentId)) {
           <!-- HU-05: a content chest shows the node detail from the backend, which applies
              the unlock rule. A locked one only says it exists: no title and no reading. -->
-          <!-- A reload keeps the value: the detail stays (and so does the focus) while the material URL is renewed. -->
-          @if (nodeDetail.isLoading() && !nodeDetail.hasValue()) {
+          <!-- A teacher preview reads nothing: it shows the roadmap data read-only. -->
+          @if (!isStudentSession()) {
+            @if (annexActivity(); as a) {
+              <h2 class="hud-title title-font">{{ a.name }}</h2>
+              <p class="hud-text">{{ a.description }}</p>
+            }
+            <p class="hud-hint">{{ 'hexWorld.previewNotice' | t }}</p>
+          } @else if (nodeDetail.isLoading() && !nodeDetail.hasValue()) {
             <generic-spinner size="sm" [label]="'hexWorld.contentLoading' | t" />
           } @else if (nodeDetail.error()) {
             <generic-callout tone="red" [title]="'hexWorld.contentErrorTitle' | t">
@@ -288,7 +294,9 @@
           }
         } @else {
           <h2 class="hud-title title-font">{{ annex.title }}</h2>
-          @if (isVisited(annex.attachmentId)) {
+          @if (!isStudentSession()) {
+            <p class="hud-hint">{{ 'hexWorld.previewNotice' | t }}</p>
+          } @else if (isVisited(annex.attachmentId)) {
             <p class="hud-ok">{{ 'hexWorld.alreadyRead' | t }}</p>
             <generic-button variant="gold" size="sm" class="hud-btn" (click)="startReading(annex)">
               {{ 'hexWorld.reread' | t }}
@@ -322,10 +330,14 @@
               variant="cyan"
               size="sm"
               class="hud-btn"
+              [disabled]="!isStudentSession()"
               (click)="openChallenge(nearTower()!)"
             >
               {{ 'hexWorld.challengeBtn' | t }}
             </generic-button>
+            @if (!isStudentSession()) {
+              <p class="hud-hint">{{ 'hexWorld.previewNotice' | t }}</p>
+            }
           } @else {
             <generic-button class="hud-btn" size="sm" [disabled]="true">
               {{ 'hexWorld.challengeLockedBtn' | t }}
