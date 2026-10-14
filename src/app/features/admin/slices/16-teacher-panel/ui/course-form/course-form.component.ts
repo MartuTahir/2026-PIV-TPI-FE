@@ -16,7 +16,11 @@ export const COURSE_REQUIRED_MESSAGE = 'Indicá el curso del panel.';
 /** Under the typed field: there is no button, so it says how the panel opens. */
 export const COURSE_TYPED_HINT = 'El panel se abre al completar el identificador, o con Enter.';
 
-/** Pause after the last key before a complete identifier opens its panel. */
+/**
+ * Pause after the last key, or the last change of the list, before a course opens its panel. The
+ * closed select of the browser fires a change for every arrow key, and a panel opened for each step
+ * of the way would be a change of context the user did not ask for (WCAG 3.2.2).
+ */
 export const COURSE_APPLY_DELAY_MS = 500;
 
 /**
@@ -34,8 +38,9 @@ export type CourseFormMode = 'list' | 'typed';
  * its identifier, as before. Typing stays one click away from the list, because an ADMIN may look
  * at a course that is not theirs.
  *
- * There is no button to confirm: a course picked from the list opens its panel at once, and a typed
- * identifier opens it when it is complete and the typing pauses, or at once with Enter.
+ * There is no button to confirm: a course picked from the list opens its panel when the picks
+ * pause, and a typed identifier opens it when it is complete and the typing pauses, or at once with
+ * Enter.
  */
 @Component({
   selector: 'app-teacher-panel-course-form',
@@ -89,6 +94,28 @@ export class TeacherPanelCourseFormComponent {
   });
 
   /**
+   * Course picked in the list that has not opened its panel yet. It starts again when the route
+   * moves to another course, so a pick that was overtaken is not opened.
+   */
+  private readonly pending = linkedSignal<string | undefined, string>({
+    source: () => this.courseId(),
+    computation: () => '',
+  });
+
+  /**
+   * Opens the course picked in the list once the picks have stopped. Picking another one restarts
+   * the wait, and closing the form, moving to the typed field or to another course cancels it.
+   */
+  private readonly openPickedCourse = effect(onCleanup => {
+    const course = this.pending();
+    if (course === '') {
+      return;
+    }
+    const timer = setTimeout(() => this.send(course), COURSE_APPLY_DELAY_MS);
+    onCleanup(() => clearTimeout(timer));
+  });
+
+  /**
    * Opens the panel by itself once a complete identifier has stopped changing. Typing again, or
    * closing the form, cancels the wait; the course already on screen or already sent is not asked
    * for again.
@@ -106,15 +133,14 @@ export class TeacherPanelCourseFormComponent {
   /** Moves between the list and the typed identifier; only offered when there is a list. */
   switchMode(): void {
     this.mode.set(this.mode() === 'list' ? 'typed' : 'list');
+    this.pending.set('');
     this.error.set('');
   }
 
-  /** A course chosen in the list opens its panel at once. */
+  /** A course chosen in the list opens its panel once the picks pause. */
   pick(course: string): void {
     this.picked.set(course);
-    if (course.trim() !== '') {
-      this.send(course.trim());
-    }
+    this.pending.set(course.trim());
   }
 
   /** Typing takes back the message of an empty field. */
@@ -135,6 +161,7 @@ export class TeacherPanelCourseFormComponent {
   }
 
   private send(course: string): void {
+    this.pending.set('');
     this.sent.set(course);
     this.error.set('');
     this.courseSelected.emit(course);

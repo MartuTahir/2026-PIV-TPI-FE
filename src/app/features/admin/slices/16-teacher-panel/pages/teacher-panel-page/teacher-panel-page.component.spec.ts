@@ -22,6 +22,7 @@ import { SourceFreshness, StudentActivitySummary } from '../../../../data-access
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { SourceIngestionStats } from '../../../06-ingestion-monitor/data-access/ingestion-event.model';
 import { TeacherPanel } from '../../data-access/teacher-panel.models';
+import { COURSE_APPLY_DELAY_MS } from '../../ui/course-form/course-form.component';
 import {
   FRESHNESS_REFRESH_MS,
   PANEL_REFRESH_MS,
@@ -1362,7 +1363,7 @@ describe('TeacherPanelPageComponent', () => {
       expect(element().textContent).toContain('Panel cargado. Mostrando 3 de 3 alumnos.');
     });
 
-    it('should navigate to the panel of the course picked in the list, at once', async () => {
+    it('should navigate to the panel of the course picked in the list once the picks pause', async () => {
       // GIVEN
       fixture.detectChanges();
       answerMyCourses([cohort({ id: 'CURS-5' })]);
@@ -1372,12 +1373,16 @@ describe('TeacherPanelPageComponent', () => {
         throw new Error('The kit select was not rendered');
       }
 
-      // WHEN: choosing it is enough, there is no button to confirm
+      // WHEN: choosing it is enough, there is no button to confirm, and the pause passes
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
       select.value = 'CURS-5';
       select.dispatchEvent(new Event('change'));
       fixture.detectChanges();
+      const beforeThePause = navigate.mock.calls.length;
+      vi.advanceTimersByTime(COURSE_APPLY_DELAY_MS);
 
       // THEN
+      expect(beforeThePause).toBe(0);
       expect(navigate).toHaveBeenCalledTimes(1);
       expect(navigate).toHaveBeenCalledWith(['/admin/reports/teacher', 'CURS-5']);
     });
@@ -1525,11 +1530,33 @@ describe('TeacherPanelPageComponent', () => {
     // THEN: the last data and the detail stay, and a note offers a retry without an alert
     expect(element().querySelector('generic-table')).not.toBeNull();
     expect(dialog()?.getAttribute('aria-label')).toBe('Rosa Rojo');
-    const note = element().querySelector('generic-callout [role="status"]');
+    const note = element().querySelector('generic-callout.refresh-note');
     expect(note?.textContent).toContain('No se pudo actualizar el panel');
     expect(note?.textContent).toContain('Se muestran los últimos datos');
     expect(element().querySelector('[role="alert"]')).toBeNull();
     expect(retryButton()).not.toBeNull();
+  });
+
+  it('should tell a screen reader once, in the polite region, that the data could not be updated', async () => {
+    // GIVEN: a panel on screen, and what the polite region says about it
+    openCourse();
+    await answer(panel());
+    const before = liveStatus();
+
+    // WHEN: the minute passes and the read fails
+    letTheRefreshTimePass();
+    http.expectOne(PANEL_URL).flush({ message: 'down' }, { status: 500, statusText: 'x' });
+    await settle();
+
+    // THEN: the region that was already on the page says it, and the note does not say it again
+    // as a live region of its own, which a screen reader may not announce when it appears
+    expect(before).not.toContain('No se pudo actualizar el panel');
+    expect(liveStatus()).toContain('No se pudo actualizar el panel');
+    expect(
+      element().querySelector(
+        'generic-callout.refresh-note [role="status"], generic-callout.refresh-note [role="alert"]',
+      ),
+    ).toBeNull();
   });
 
   it('should not read the panel again by itself while the last read failed', async () => {
@@ -1562,8 +1589,9 @@ describe('TeacherPanelPageComponent', () => {
     http.expectOne(PANEL_URL).flush(panel());
     await settle();
 
-    // THEN: the note is gone and the panel is read by itself again
-    expect(element().querySelector('generic-callout [role="status"]')).toBeNull();
+    // THEN: the note is gone, the polite region speaks of the panel again, and it is read again
+    expect(element().querySelector('generic-callout.refresh-note')).toBeNull();
+    expect(liveStatus()).not.toContain('No se pudo actualizar el panel');
     letTheRefreshTimePass();
     http.expectOne(PANEL_URL).flush(panel());
     await settle();
@@ -2107,14 +2135,52 @@ describe('TeacherPanelPageComponent', () => {
       lookups = [];
 
       // WHEN: the user types
-      search('a');
+      search('ga');
       await settle(accounts);
 
       // THEN: the other fifteen are asked for, and the first ten are not asked for again
       expect(lookedUpUrls()).toEqual(profileUrls(...ids.slice(10)));
-      search('ab');
+      search('gab');
       await settle(accounts);
       expect(lookups.length).toBe(15);
+    });
+
+    it('should neither search nor ask for any name while only one letter is typed', async () => {
+      // GIVEN: 25 students of whom only the ten of the first page were asked for
+      openCourse();
+      await answer(manyStudents(), accounts);
+      lookups = [];
+
+      // WHEN: the user types the first letter
+      search('g');
+      await settle(accounts);
+
+      // THEN: nobody is asked for, nothing is filtered, and the page says what it waits for,
+      // without the polite region speaking at every key
+      expect(lookups).toEqual([]);
+      expect(listedNames().length).toBe(10);
+      expect(searchNote()).toBe('Escribí al menos 2 letras para buscar.');
+      expect(liveStatus()).not.toContain('Escribí al menos 2 letras');
+
+      // AND WHEN: the second letter comes
+      search('ga');
+      await settle(accounts);
+
+      // THEN: the search starts, and the note of the first letter is gone
+      expect(lookedUpUrls()).toEqual(profileUrls(...ids.slice(10)));
+      expect(searchNote()).toBe('');
+    });
+
+    it('should count a search of spaces and one letter as no search at all', async () => {
+      // GIVEN: a panel with its names
+      openCourse();
+      await answer(panel());
+
+      // WHEN: the user types one letter surrounded by spaces, one that Rosa does not have
+      search('  g  ');
+
+      // THEN: everyone is listed, as without a search
+      expect(listedNames()).toEqual(['Rosa Rojo', 'Yago Amarillo', 'Gabriela Verde']);
     });
 
     it('should find a student of a page that was never on screen', async () => {
@@ -2185,22 +2251,22 @@ describe('TeacherPanelPageComponent', () => {
     });
 
     it('should combine the search with the filters, and count in the menus what the search leaves', async () => {
-      // GIVEN: Rosa (high risk) and Yago (medium) have an "o" in their name, Gabriela does not
+      // GIVEN: Yago (medium risk) and Gabriela (low) have "ri" in their name, Rosa (high) does not
       openCourse();
       await answer(panel());
 
       // WHEN
-      search('o');
+      search('ri');
 
       // THEN: the menu counts the students the search leaves, like the table shows
-      expect(listedNames()).toEqual(['Rosa Rojo', 'Yago Amarillo']);
+      expect(listedNames()).toEqual(['Yago Amarillo', 'Gabriela Verde']);
       expect(filterMenus()[0]).toBe('Riesgo: Todos (2)');
 
       // AND WHEN: a filter is chosen on top of the search
-      pickFilter('Riesgo alto');
+      pickFilter('Riesgo medio');
 
       // THEN
-      expect(listedNames()).toEqual(['Rosa Rojo']);
+      expect(listedNames()).toEqual(['Yago Amarillo']);
     });
 
     it('should go back to the first page of the table when the search changes the rows', async () => {
@@ -2241,7 +2307,7 @@ describe('TeacherPanelPageComponent', () => {
       // GIVEN: a search open on a panel of three
       openCourse();
       await answer(panel());
-      search('a');
+      search('no');
       lookups = [];
 
       // WHEN: the minute passes and a new student appears

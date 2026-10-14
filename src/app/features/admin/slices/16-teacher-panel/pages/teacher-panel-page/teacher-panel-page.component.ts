@@ -73,15 +73,21 @@ export const FRESHNESS_REFRESH_MS = 5_000;
 const FRESHNESS_RETRY_TICKS = PANEL_REFRESH_MS / FRESHNESS_REFRESH_MS;
 
 /**
+ * Letters a search needs before it looks for anyone. One letter is in nearly every name, so it
+ * would ask users-service for every student of the course and still tell the teacher nothing.
+ */
+export const SEARCH_MIN_LENGTH = 2;
+
+/**
  * Smart page of the teacher panel (HU12). The course comes from the `courseId` route parameter
  * (`withComponentInputBinding`), so asking for another course reloads the panel without leaving
  * the page. It lists the students of the course most urgent first, filtered by risk level, with
  * their name and email looked up in users-service for the students on screen, and shows how fresh
  * the data behind them is. The teacher can search them by name: that asks for the name of every
- * student of the course, not only the ten on screen. A professor outside the course gets a 403 and no data. There is no
- * refresh button: the panel is read again by itself every minute, in silence, and a read that fails
- * keeps the last data on screen with a note. The freshness badge follows the sources every five
- * seconds with a light read of its own.
+ * student of the course, not only the ten on screen. A professor outside the course gets a 403 and
+ * no data. There is no refresh button: the panel is read again by itself every minute, in silence,
+ * and a read that fails keeps the last data on screen with a note. The freshness badge follows the
+ * sources every five seconds with a light read of its own.
  */
 @Component({
   selector: 'app-teacher-panel-page',
@@ -196,14 +202,17 @@ export class TeacherPanelPageComponent {
     computation: () => '',
   });
 
-  /** True while there is something to search for. */
-  readonly searching = computed(() => this.search().trim() !== '');
+  /** True once there are enough letters to search for. */
+  readonly searching = computed(() => this.search().trim().length >= SEARCH_MIN_LENGTH);
+
+  /** True while one letter is typed: not enough to search yet, and the page says so. */
+  readonly searchTooShort = computed(() => this.search().trim().length === 1);
 
   private readonly students = computed(() => this.panel()?.students ?? []);
 
   /** The students whose name matches the search, all of them without one. */
   private readonly searched = computed(() =>
-    filterByName(this.students(), this.identities(), this.search()),
+    filterByName(this.students(), this.identities(), this.searching() ? this.search() : ''),
   );
 
   /**
@@ -425,13 +434,18 @@ export class TeacherPanelPageComponent {
    * Short status for screen readers (aria-live): the panel appears below the form and the rows
    * change with the filter without moving the focus, so the change is announced instead. A
    * failure is not repeated here: its message already has role="alert". A read in the background
-   * keeps the same text, so the minute never makes the region speak. While a search waits for the
-   * names it says so, and when it cannot reach some students it says that too.
+   * keeps the same text, so the minute never makes the region speak, unless it fails: the note of a
+   * stale panel is said here, once, and not by the callout (a region that appears together with its
+   * text may not be announced). While a search waits for the names it says so, and when it cannot
+   * reach some students it says that too.
    */
   readonly status = computed(() => {
     const panel = this.panel();
     if (!panel) {
       return this.panelResource.isLoading() ? 'Cargando el panel del curso.' : '';
+    }
+    if (this.refreshFailure()) {
+      return 'No se pudo actualizar el panel. Se muestran los últimos datos.';
     }
     if (this.searchPending()) {
       return this.searchNote();

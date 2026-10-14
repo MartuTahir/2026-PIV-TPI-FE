@@ -288,14 +288,97 @@ describe('TeacherPanelCourseFormComponent', () => {
       expect(host().querySelector('generic-input')).toBeNull();
     });
 
-    it('select_courseChosen_opensItAtOnceWithNoButtonToConfirm', () => {
-      // GIVEN the list of courses
-      // WHEN the user chooses one in the real select
-      choose('CURS-1');
+    describe('a course picked in the list opens its panel once the picks pause', () => {
+      beforeEach(() => {
+        vi.useFakeTimers();
+      });
 
-      // THEN the course is asked for right away
-      expect(selected).toEqual(['CURS-1']);
-      expect(host().querySelector('button[type="submit"]')).toBeNull();
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      it('select_courseChosen_opensItOnceThePicksPauseWithNoButtonToConfirm', () => {
+        // GIVEN the list of courses
+        // WHEN the user chooses one in the real select, and the pause is shorter, and then complete
+        choose('CURS-1');
+        vi.advanceTimersByTime(COURSE_APPLY_DELAY_MS - 1);
+        const beforeThePause = [...selected];
+        vi.advanceTimersByTime(1);
+
+        // THEN it waits for the pause and then asks for the course once, with no button to confirm
+        expect(beforeThePause).toEqual([]);
+        expect(selected).toEqual(['CURS-1']);
+        expect(host().querySelector('button[type="submit"]')).toBeNull();
+      });
+
+      it('select_severalChangesInARow_asksOnlyForTheLastOneOnce', () => {
+        // GIVEN the keyboard walks the closed select, one change per arrow, each before the pause
+        choose('CURS-1');
+        vi.advanceTimersByTime(COURSE_APPLY_DELAY_MS - 200);
+        choose('CURS-2');
+        vi.advanceTimersByTime(COURSE_APPLY_DELAY_MS - 200);
+        choose('CURS-1');
+
+        // WHEN the time of the first ones would have passed, and then the pause of the last
+        vi.advanceTimersByTime(COURSE_APPLY_DELAY_MS - 200);
+        const afterTheFirstOnes = [...selected];
+        vi.advanceTimersByTime(200);
+
+        // THEN the courses it went through are not asked for: only where it stopped, once
+        expect(afterTheFirstOnes).toEqual([]);
+        expect(selected).toEqual(['CURS-1']);
+      });
+
+      it('select_anotherCourseAfterOneOpened_opensEachOne', () => {
+        // GIVEN a course that was opened after its pause
+        choose('CURS-1');
+        vi.advanceTimersByTime(COURSE_APPLY_DELAY_MS);
+
+        // WHEN the user picks another one
+        choose('CURS-2');
+        vi.advanceTimersByTime(COURSE_APPLY_DELAY_MS);
+
+        // THEN the wait starts again for each pick
+        expect(selected).toEqual(['CURS-1', 'CURS-2']);
+      });
+
+      it('select_courseChosenThenTheFormClosed_asksForNothing', () => {
+        // GIVEN a course picked and the form closed before the pause ends
+        choose('CURS-1');
+        fixture.destroy();
+
+        // WHEN the pause passes
+        vi.advanceTimersByTime(COURSE_APPLY_DELAY_MS * 10);
+
+        // THEN a form that is gone does not open a panel
+        expect(selected).toEqual([]);
+      });
+
+      it('select_courseChosenThenTheTypedFieldIsOffered_asksForNothing', () => {
+        // GIVEN a course picked, and the user moves to the typed field before the pause ends
+        choose('CURS-1');
+        fixture.componentInstance.switchMode();
+        fixture.detectChanges();
+
+        // WHEN the pause passes
+        vi.advanceTimersByTime(COURSE_APPLY_DELAY_MS * 10);
+
+        // THEN the pick that was left behind is not opened
+        expect(selected).toEqual([]);
+      });
+
+      it('select_courseChosenThenTheRouteMovesAway_asksForNothing', () => {
+        // GIVEN a course picked, and the route moves to another one before the pause ends
+        choose('CURS-1');
+        fixture.componentRef.setInput('courseId', 'OTHER-9');
+        fixture.detectChanges();
+
+        // WHEN the pause passes
+        vi.advanceTimersByTime(COURSE_APPLY_DELAY_MS * 10);
+
+        // THEN the pick that was overtaken is not opened
+        expect(selected).toEqual([]);
+      });
     });
 
     it('select_courseChosen_isTheOneThePanelShows', () => {
@@ -401,6 +484,13 @@ describe('TeacherPanelCourseFormComponent', () => {
     expect(host().querySelector('button[type="submit"]')).toBeNull();
     expect(host().textContent).not.toContain('Ver panel');
     expect(host().textContent).not.toContain(COURSE_REQUIRED_MESSAGE);
+  });
+
+  it('form_typedField_isTheOnlyTextField_soEnterSubmitsTheFormByItself', () => {
+    // GIVEN the typed field, with no button to confirm
+    // WHEN the browser decides what Enter does: a form with a single text field submits itself
+    // THEN a second text field would take that away without any other test failing
+    expect(host().querySelectorAll('form input').length).toBe(1);
   });
 
   it('form_blankFieldEnter_showsTheMessageAndEmitsNothing', () => {

@@ -52,7 +52,13 @@
     </generic-callout>
   } @else if (panel(); as data) {
     @if (refreshFailure(); as problem) {
-      <generic-callout class="refresh-note" tone="warning" title="No se pudo actualizar el panel">
+      <!-- Not a live region: the polite one at the end of the page says it, so it is said once. -->
+      <generic-callout
+        class="refresh-note"
+        tone="warning"
+        title="No se pudo actualizar el panel"
+        [live]="false"
+      >
         <p>Se muestran los últimos datos.</p>
         @if (problem.retryable) {
           <generic-button variant="ghost" size="sm" (click)="refresh()">Reintentar</generic-button>
@@ -116,6 +122,9 @@
 
       @if (searchNote(); as note) {
         <p class="search-note">{{ note }}</p>
+      } @else if (searchTooShort()) {
+        <!-- Only on the page: the polite region does not speak at every key. -->
+        <p class="search-note">Escribí al menos 2 letras para buscar.</p>
       }
 
       @if (rows().length === 0) {
