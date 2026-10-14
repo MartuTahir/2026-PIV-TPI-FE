@@ -41,6 +41,18 @@
   width: 12rem;
 }
 
+/* The presentation selector with its "?" beside the box, both on the same line. */
+.settings > .presentation-field {
+  display: flex;
+  gap: 0.35rem;
+  align-items: flex-end;
+  width: auto;
+}
+
+.presentation-field generic-select {
+  width: 12rem;
+}
+
 .arcade-note {
   margin: -0.25rem 0 0;
   color: var(--tpi-text-secondary);

@@ -1681,7 +1681,13 @@
       },
       "showPreview": "Ver",
       "hidePreview": "Ocultar",
-      "pointsLabel": "Puntaje"
+      "pointsLabel": "Puntaje",
+      "arcadeHelp": {
+        "trigger": "¿Qué es el modo arcade?",
+        "title": "Modo arcade",
+        "description": "El alumno recorre un escenario de juego y cada pregunta aparece como un personaje u objeto del camino. Las preguntas y la nota son las mismas que en el modo clásico, y el alumno puede pasarse al clásico cuando quiera.",
+        "imageAlt": "Captura del modo arcade: un escenario pixelado con el personaje del alumno, un sapo con una pregunta y cofres en el camino."
+      }
     },
     "back": "Catálogo de desafíos",
     "title": "Mi cuestionario",

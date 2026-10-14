@@ -15,12 +15,15 @@
     </div>
 
     <div class="settings" role="group" [attr.aria-label]="'myQuiz.composer.settingsLabel' | t">
-      <generic-select
-        [label]="'myQuiz.composer.presentation' | t"
-        [options]="presentationOptions()"
-        [value]="presentationMode()"
-        (valueChange)="onPresentationChange($event)"
-      />
+      <div class="presentation-field">
+        <generic-select
+          [label]="'myQuiz.composer.presentation' | t"
+          [options]="presentationOptions()"
+          [value]="presentationMode()"
+          (valueChange)="onPresentationChange($event)"
+        />
+        <app-arcade-help />
+      </div>
       <generic-select
         [label]="'myQuiz.mode.navigation' | t"
         [options]="navigationOptions()"
