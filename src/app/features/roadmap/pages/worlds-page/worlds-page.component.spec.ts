@@ -182,11 +182,15 @@ describe('WorldsComponent (island map)', () => {
     const comp = fixture.componentInstance as unknown as WorldsInternals;
     const callbacks = mock3d.init.mock.calls[0][2] as EngineCallbacks;
 
+    // The first unit is the one the seed leaves open; later ones come locked by the backend.
+    const open = comp.store.sections()[0];
+    // Move the boat to a locked island first, so landing back on the open one is a real change.
     callbacks.onSelect(comp.store.sections()[1].id);
+    callbacks.onSelect(open.id);
     fixture.detectChanges();
 
-    expect(mock3d.sailToward).toHaveBeenCalledWith(comp.store.sections()[1].id);
-    expect(text(fixture)).toContain(comp.store.sections()[1].name);
+    expect(mock3d.sailToward).toHaveBeenCalledWith(open.id);
+    expect(text(fixture)).toContain(open.name);
     expect(text(fixture)).toContain('ENTRAR A LA ISLA');
   });
 

@@ -268,6 +268,20 @@ export function sectionLockState(
   if (pendingUnitPrerequisites(section, roadmap.sections, progress)) {
     return { locked: true, reason: 'unit_prerequisite_pending' };
   }
+  // The backend resolves the gate of every node — prerequisites, mandatory content read and lives —
+  // so when it reports this unit's nodes, trust its status: a unit with any node the student can
+  // enter is open, and one whose nodes are all locked (a node without a row reads as locked) is
+  // closed, with the backend's own `blockReason` as the reason. The derivation below is the
+  // fallback for when there is no such progress data.
+  const rowById = new Map(progress.nodes.map(node => [node.nodeId, node]));
+  const rows = section.activities.map(activity => rowById.get(activity.id));
+  if (rows.some(row => row !== undefined)) {
+    if (rows.some(row => (row?.status ?? 'locked') !== 'locked')) {
+      return { locked: false, reason: 'unknown' };
+    }
+    const reason = rows.find(row => row?.status === 'locked' && row.blockReason)?.blockReason;
+    return { locked: true, reason: reason ?? 'prerequisite_pending' };
+  }
   const completed = completedNodeIds(progress);
   const own = new Set(section.activities.map(activity => activity.id));
   const reasons: NodeBlockReason[] = [];
