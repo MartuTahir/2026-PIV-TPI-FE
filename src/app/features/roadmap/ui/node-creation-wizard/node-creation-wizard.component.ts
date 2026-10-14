@@ -599,7 +599,12 @@ export class NodeCreationWizardComponent implements OnInit {
   readonly canCreate = computed(() => this.canLeaveSection() && this.canLeaveDetail());
 
   ngOnInit(): void {
-    if (this.initialSectionId()) this.sectionId.set(this.initialSectionId());
+    // Opened from inside a unit, the unit is already known: skip that first step instead of asking
+    // it again. The step stays for a wizard opened without a unit.
+    if (this.initialSectionId()) {
+      this.sectionId.set(this.initialSectionId());
+      this.activeStep.set('type');
+    }
   }
 
   /** Click on a stepper step: only backwards or to unlocked steps. */
