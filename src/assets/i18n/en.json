@@ -1687,7 +1687,9 @@
         "title": "Arcade mode",
         "description": "The student walks through a game scene and each question shows up as a character or an object along the way. The questions and the grade are the same as in the classic mode, and the student can switch to the classic mode at any time.",
         "imageAlt": "Capture of the arcade mode: a pixel art scene with the student character, a frog asking a question and chests along the way."
-      }
+      },
+      "typeChosen": "Type:",
+      "changeType": "Change type"
     },
     "back": "Challenge catalog",
     "title": "My quiz",

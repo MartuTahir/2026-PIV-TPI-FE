@@ -245,6 +245,8 @@ export class ComposeQuizPageComponent {
   /** What still blocks the question in the editor, shown once the professor tried to confirm it. */
   readonly editorProblems = signal<string[]>([]);
   readonly studentViewOpen = signal(false);
+  /** Whether the type cards of a new question show, instead of the one line with its type. */
+  readonly typePickerOpen = signal(true);
 
   /** How the student sees the quiz (HU74): classic unless the professor picks the arcade mode. */
   readonly presentationMode = signal<PresentationMode>('CLASSIC');
@@ -716,14 +718,38 @@ export class ComposeQuizPageComponent {
 
   /** Opens the editor for a new question; the professor picks its type first. */
   openNewQuestion(): void {
+    this.typePickerOpen.set(true);
     this.openEditor({ key: null, type: null, fieldErrors: {} });
   }
 
+  /**
+   * Picks the type of a new question and folds the cards into one line, so the form gets the
+   * room. Picking the same type again keeps what the professor already wrote.
+   */
   chooseNewType(value: string | undefined): void {
     const state = this.editor();
     const type = QUIZ_QUESTION_TYPES.find(candidate => candidate === value);
     if (state?.key !== null || !type) return;
-    this.editor.set({ ...state, type, session: ++this.editorSession });
+    this.typePickerOpen.set(false);
+    if (type !== state.type) {
+      this.editor.set({ ...state, type, session: ++this.editorSession });
+    }
+    afterNextRender(
+      () => this.host.nativeElement.querySelector<HTMLElement>('.type-summary button')?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  /** Shows the type cards again; choosing another type starts the question over. */
+  changeNewType(): void {
+    this.typePickerOpen.set(true);
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector<HTMLElement>('.type-picker input:checked, .type-picker input')
+          ?.focus(),
+      { injector: this.injector },
+    );
   }
 
   /** Opens the editor on a question of the quiz, without leaving the page. */

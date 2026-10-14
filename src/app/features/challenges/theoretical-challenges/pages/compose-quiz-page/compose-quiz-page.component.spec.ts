@@ -438,6 +438,54 @@ describe('ComposeQuizPageComponent', () => {
       expect(fixture.debugElement.query(By.directive(TheoryItemFormComponent))).toBeNull();
     });
 
+    it('folds the type cards into one line once the type is chosen', async () => {
+      await start();
+      page.openNewQuestion();
+
+      page.chooseNewType('SHORT_ANSWER');
+      fixture.detectChanges();
+
+      expect(element.querySelector('generic-option-cards')).toBeNull();
+      const summary = element.querySelector('.type-summary');
+      expect(summary?.textContent).toContain('Tipo:');
+      expect(summary?.textContent).toContain('Respuesta corta');
+      expect(summary?.textContent).toContain('Cambiar tipo');
+      expect(fixture.debugElement.query(By.directive(TheoryItemFormComponent))).not.toBeNull();
+    });
+
+    it('shows the cards again to change the type, keeping the text when the type stays', async () => {
+      await start();
+      page.openNewQuestion();
+      page.chooseNewType('SHORT_ANSWER');
+      editorForm().statement.set('¿Qué palabra clave declara una constante?');
+
+      page.changeNewType();
+      fixture.detectChanges();
+      expect(element.querySelector('generic-option-cards')).not.toBeNull();
+      expect(element.querySelector('.type-summary')).toBeNull();
+
+      page.chooseNewType('SHORT_ANSWER');
+      expect(editorForm().statement()).toBe('¿Qué palabra clave declara una constante?');
+
+      page.changeNewType();
+      page.chooseNewType('OPEN_ANSWER');
+      expect(page.editor()?.type).toBe('OPEN_ANSWER');
+      expect(editorForm().statement()).toBe('');
+    });
+
+    it('opens the cards again for every new question', async () => {
+      await start();
+      page.openNewQuestion();
+      page.chooseNewType('SHORT_ANSWER');
+      page.closeEditor();
+
+      page.openNewQuestion();
+      fixture.detectChanges();
+
+      expect(page.typePickerOpen()).toBe(true);
+      expect(element.querySelector('generic-option-cards')).not.toBeNull();
+    });
+
     it('lists what is missing instead of adding an incomplete question', async () => {
       await start();
       page.openNewQuestion();

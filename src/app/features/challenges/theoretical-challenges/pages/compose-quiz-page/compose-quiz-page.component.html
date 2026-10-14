@@ -202,13 +202,26 @@
   @if (editor(); as state) {
     <div class="editor-body">
       @if (state.key === null) {
-        <generic-option-cards
-          name="new-question-type"
-          [label]="'myQuiz.composer.chooseType' | t"
-          [options]="questionTypeCards()"
-          [value]="state.type ?? undefined"
-          (valueChange)="chooseNewType($event)"
-        />
+        @if (!state.type || typePickerOpen()) {
+          <generic-option-cards
+            class="type-picker"
+            name="new-question-type"
+            [label]="'myQuiz.composer.chooseType' | t"
+            [options]="questionTypeCards()"
+            [value]="state.type ?? undefined"
+            (valueChange)="chooseNewType($event)"
+          />
+        } @else {
+          <div class="type-summary">
+            <span>
+              {{ 'myQuiz.composer.typeChosen' | t }}
+              <strong>{{ typeLabel(state.type) }}</strong>
+            </span>
+            <generic-button variant="link" size="sm" (click)="changeNewType()">
+              {{ 'myQuiz.composer.changeType' | t }}
+            </generic-button>
+          </div>
+        }
       }
       @if (state.type && !editorReady()) {
         <generic-spinner [label]="'myQuiz.preview.loading' | t" />
