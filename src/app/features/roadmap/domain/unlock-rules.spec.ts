@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type {
   Activity,
   Connection,
+  PrerequisiteMode,
   Progress,
   Roadmap,
   Section,
@@ -14,6 +15,7 @@ import {
   nodesThatWouldCloseCycle,
   prerequisitesOf,
   previousInUnit,
+  sectionLockState,
   unitLockMessage,
   unitLockOf,
   unitRuleCandidates,
@@ -243,15 +245,18 @@ describe('unitLockOf (the student cannot enter a unit yet)', () => {
     });
   });
 
-  it('does not lock without progress (a teacher) or when the nodes are locked for another reason', () => {
+  it('does not lock without progress (a teacher, or not loaded yet)', () => {
     expect(unitLockOf([u1, u2], undefined, 'u2')).toBeNull();
-    expect(
-      unitLockOf(
-        [u1, u2],
-        progress([{ nodeId: 'c', status: 'locked', blockReason: 'prerequisite_pending' }]),
-        'u2',
-      ),
-    ).toBeNull();
+  });
+
+  it('derives the lock from the unit rules, even when the backend reason is another one', () => {
+    const lock = unitLockOf(
+      [u1, u2],
+      progress([{ nodeId: 'c', status: 'locked', blockReason: 'prerequisite_pending' }]),
+      'u2',
+    );
+
+    expect(lock).toEqual({ mode: 'AND', pendingNames: ['u1'] });
   });
 
   it('reads several pending units as all or any, following the mode', () => {
@@ -262,5 +267,139 @@ describe('unitLockOf (the student cannot enter a unit yet)', () => {
     expect(unitLockMessage({ mode: 'OR', pendingNames: ['u1', 'u3'] }).key).toBe(
       'worldsPage.unitLocked.any',
     );
+  });
+});
+
+describe('sectionLockState (front-derived unit lock)', () => {
+  const act = (id: string, type: Activity['type'], extra: Partial<Activity> = {}): Activity => ({
+    id,
+    name: id,
+    type,
+    isMandatory: true,
+    allowedRetries: 0,
+    positionX: 0,
+    positionY: 0,
+    ...extra,
+  });
+  const unit = (id: string, activities: Activity[], extra: Partial<Section> = {}): Section => ({
+    id,
+    name: id,
+    xpThreshold: 0,
+    order: 1,
+    activities,
+    ...extra,
+  });
+  const roadmap = (sections: Section[], extra: Partial<Roadmap> = {}): Roadmap => ({
+    courseCohortId: 'c',
+    name: 'c',
+    sections,
+    connections: [],
+    ...extra,
+  });
+  const progress = (nodes: Progress['nodes'], lives = 3): Progress => ({
+    studentId: 's',
+    courseCohortId: 'c',
+    xpTotal: 0,
+    currentLives: lives,
+    nodes,
+  });
+  const done = (nodeId: string): Progress['nodes'][number] => ({ nodeId, status: 'completed' });
+
+  it('locks an archived course first', () => {
+    const s = unit('u1', [act('c-1', 'theory')]);
+    expect(sectionLockState(s, roadmap([s], { archived: true }), progress([]))).toEqual({
+      locked: true,
+      reason: 'course_archived',
+    });
+  });
+
+  it('does not lock an empty unit', () => {
+    const s = unit('u1', []);
+    expect(sectionLockState(s, roadmap([s]), progress([]))).toEqual({
+      locked: false,
+      reason: 'unknown',
+    });
+  });
+
+  it('locks a unit whose own rules are not met', () => {
+    const u1 = unit('u1', [act('a', 'theory')]);
+    const u2 = unit('u2', [act('c', 'theory')], { prerequisiteSectionIds: ['u1'] });
+
+    expect(sectionLockState(u2, roadmap([u1, u2]), progress([]))).toEqual({
+      locked: true,
+      reason: 'unit_prerequisite_pending',
+    });
+  });
+
+  it('does not lock a unit whose own rules are met', () => {
+    const u1 = unit('u1', [act('a', 'theory')]);
+    const u2 = unit('u2', [act('c', 'theory')], { prerequisiteSectionIds: ['u1'] });
+    const nodes = [done('a'), { nodeId: 'c', status: 'enabled' as const }];
+
+    expect(sectionLockState(u2, roadmap([u1, u2]), progress(nodes)).locked).toBe(false);
+  });
+
+  it('reads several required units as all or any, following the mode', () => {
+    const u1 = unit('u1', [act('a', 'theory')]);
+    const u2 = unit('u2', [act('b', 'theory')]);
+    const u3 = (mode: PrerequisiteMode): Section =>
+      unit('u3', [act('c', 'theory')], {
+        prerequisiteMode: mode,
+        prerequisiteSectionIds: ['u1', 'u2'],
+      });
+    const nodes = [done('a'), { nodeId: 'c', status: 'enabled' as const }];
+
+    expect(sectionLockState(u3('AND'), roadmap([u1, u2, u3('AND')]), progress(nodes)).locked).toBe(
+      true,
+    );
+    expect(sectionLockState(u3('OR'), roadmap([u1, u2, u3('OR')]), progress(nodes)).locked).toBe(
+      false,
+    );
+  });
+
+  it('is not locked while one node can still be entered first', () => {
+    const s = unit('u1', [act('c-1', 'theory'), act('q-1', 'practical-challenge')]);
+    // q-1 waits for a node of another unit, but c-1 can be entered first.
+    const r = roadmap([s], { connections: [edge('other', 'q-1')] });
+
+    expect(sectionLockState(s, r, progress([])).locked).toBe(false);
+  });
+
+  it('is locked when every node is cut off from another unit', () => {
+    const other = unit('u0', [act('x', 'theory')]);
+    const s = unit('u1', [act('c-1', 'theory'), act('q-1', 'practical-challenge')]);
+    const r = roadmap([other, s], {
+      connections: [edge('x', 'c-1'), edge('x', 'q-1')],
+    });
+
+    expect(sectionLockState(s, r, progress([]))).toEqual({
+      locked: true,
+      reason: 'prerequisite_pending',
+    });
+  });
+
+  it('does not lock on the node status alone: an entry node opens the unit', () => {
+    const s = unit('u1', [act('c-1', 'theory')]);
+    const nodes: Progress['nodes'] = [
+      { nodeId: 'c-1', status: 'locked', blockReason: 'prerequisite_pending' },
+    ];
+
+    expect(sectionLockState(s, roadmap([s]), progress(nodes)).locked).toBe(false);
+  });
+
+  it('derives the reason from the gate order for a node with no progress row', () => {
+    const off = unit('u1', [act('c-1', 'theory', { available: false })]);
+    const noLives = unit('u2', [act('q-1', 'practical-challenge')]);
+    const pending = unit('u3', [act('x', 'practical-challenge')]);
+    const r = roadmap([off, noLives, pending], { connections: [edge('other', 'x')] });
+
+    expect(sectionLockState(off, r, progress([])).reason).toBe('node_unavailable');
+    expect(sectionLockState(noLives, r, progress([], 0)).reason).toBe('no_lives');
+    expect(sectionLockState(pending, r, progress([])).reason).toBe('prerequisite_pending');
+  });
+
+  it('does not lock a unit whose first node has no pending prerequisite', () => {
+    const s = unit('u1', [act('c-1', 'theory')]);
+    expect(sectionLockState(s, roadmap([s]), progress([])).locked).toBe(false);
   });
 });

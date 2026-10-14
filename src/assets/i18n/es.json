@@ -7060,7 +7060,8 @@
     "unitLocked": {
       "one": "Para entrar completá la unidad: {{ name }}",
       "all": "Para entrar completá las unidades: {{ names }}",
-      "any": "Para entrar completá alguna de estas unidades: {{ names }}"
+      "any": "Para entrar completá alguna de estas unidades: {{ names }}",
+      "generic": "Esta unidad todavía está bloqueada: completá la unidad anterior para entrar."
     }
   },
   "roadmapStore": {

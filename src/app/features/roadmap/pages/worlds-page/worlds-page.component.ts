@@ -22,7 +22,7 @@ import { SyncChannelService } from '../../data-access/roadmap/sync-channel.servi
 import type { Biome, Section } from '../../domain/world-gen/world-types';
 import { VisitService } from '../../data-access/roadmap/visit.service';
 import { worldSectionOf } from '../../domain/world-gen/from-nodes';
-import { unitLockMessage, unitLockOf } from '../../domain/unlock-rules';
+import { sectionLockState, unitLockMessage, unitLockOf } from '../../domain/unlock-rules';
 import { IslandDockCardComponent } from '../../ui/island-card/island-dock-card.component';
 import { IslandHoverCardComponent } from '../../ui/island-card/island-hover-card.component';
 import { Archipelago3dService, type ArchipelagoSection } from '../../engine/archipelago-3d.service';
@@ -520,13 +520,24 @@ export class WorldsPageComponent implements OnDestroy {
     }
   }
 
-  /** What the student has to complete before entering the unit, or null when it is open. */
+  /**
+   * What the student has to complete before entering the unit, or null when it is open. The lock is
+   * derived on the front (graph + progress + the unit's rules), so an island with no accessible node
+   * cannot be sailed to either, not only from a direct link.
+   */
   protected lockMessage(sectionId: string): string | null {
     this.i18n.lang();
-    const lock = unitLockOf(this.store.sections(), this.store.progress(), sectionId);
-    if (!lock) return null;
-    const message = unitLockMessage(lock);
-    return this.i18n.t(message.key, message.params);
+    const section = this.store.sectionById(sectionId);
+    const roadmap = this.store.roadmap();
+    const progress = this.store.progress();
+    if (!section || !roadmap || !progress) return null;
+    if (!sectionLockState(section, roadmap, progress).locked) return null;
+    const lock = unitLockOf(this.store.sections(), progress, sectionId);
+    if (lock) {
+      const message = unitLockMessage(lock);
+      return this.i18n.t(message.key, message.params);
+    }
+    return this.i18n.t('worldsPage.unitLocked.generic');
   }
 
   private section(id: string): Section | undefined {

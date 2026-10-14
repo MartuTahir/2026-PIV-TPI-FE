@@ -947,6 +947,21 @@ describe('PlayComponent', () => {
       }
     });
 
+    it('blocks a unit whose own rules are not met, reaching it by URL too', async () => {
+      // The backend never reports `unit_prerequisite_pending`: the lock is derived on the front.
+      const rule = roadmapSeed();
+      rule.sections[1].prerequisiteSectionIds = [rule.sections[0].id];
+      localStorage.setItem('roadmap-mock-v3', JSON.stringify(rule));
+
+      const fixture = await openSection('u2');
+      const page = html(fixture);
+
+      expect(page.querySelector('generic-empty-state')).toBeTruthy();
+      expect(page.textContent).toContain('Esta unidad todavía está bloqueada');
+      expect(page.textContent).toContain('Fundamentos');
+      expect(panelOf(fixture)).toBeNull();
+    });
+
     it('takes the character to the node in the link (a content goes to its chest)', async () => {
       const fixture = await openSection('u1');
 

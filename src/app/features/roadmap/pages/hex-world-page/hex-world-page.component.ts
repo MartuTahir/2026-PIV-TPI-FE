@@ -35,7 +35,7 @@ import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { ThemeService } from '../../data-access/theme/theme.service';
 import { isMaterialUrlExpired, openableUrlOf } from '../../domain/material-access';
 import { worldSectionOf } from '../../domain/world-gen/from-nodes';
-import { unitLockMessage, unitLockOf } from '../../domain/unlock-rules';
+import { sectionLockState, unitLockMessage, unitLockOf } from '../../domain/unlock-rules';
 import {
   ATTACHMENT_EMOJI,
   genSectionWorld,
@@ -437,17 +437,27 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const section = this.store.sectionById(this.activeUnitId());
     return section ? unitNodeEntriesOf(section, this.store.progress(), this.unitNodes()) : [];
   });
-  protected readonly unitLocked = computed(() => isUnitLocked(this.unitNodes()));
+  /** Every node of the unit only reveals it exists: the world is shown, but locked (HU-05 CA2). */
+  protected readonly unitLocked = computed(() => isUnitLocked(this.unitEntries()));
   /**
-   * Set when the unit waits for others (its rules): the biome is not shown, only which units to
-   * complete. Reaching it by URL ends here too, not only from the archipelago.
+   * Set when the unit waits for others (its rules or an entry prerequisite from another unit): the
+   * biome is not shown, only which units to complete. Reaching it by URL ends here too, not only
+   * from the archipelago. Derived on the front, so the lock works even when the backend reports no
+   * `unit_prerequisite_pending`.
    */
   protected readonly unitRulesLock = computed(() => {
     this.i18n.lang();
-    const lock = unitLockOf(this.store.sections(), this.store.progress(), this.activeUnitId());
-    if (!lock) return null;
-    const message = unitLockMessage(lock);
-    return this.i18n.t(message.key, message.params);
+    const section = this.store.sectionById(this.activeUnitId());
+    const roadmap = this.store.roadmap();
+    const progress = this.store.progress();
+    if (!section || !roadmap || !progress) return null;
+    if (!sectionLockState(section, roadmap, progress).locked) return null;
+    const lock = unitLockOf(this.store.sections(), progress, section.id);
+    if (lock) {
+      const message = unitLockMessage(lock);
+      return this.i18n.t(message.key, message.params);
+    }
+    return this.i18n.t('worldsPage.unitLocked.generic');
   });
   protected readonly readingSummary = computed(() => readingSummaryOf(this.unitNodes()));
 

@@ -121,21 +121,25 @@ export function firstUnitWarnings(
     : [];
 }
 
+/** Nodes the student already completed, the only way a prerequisite is satisfied. */
+function completedNodeIds(progress: Progress): Set<string> {
+  return new Set(
+    progress.nodes.filter(node => node.status === 'completed').map(node => node.nodeId),
+  );
+}
+
 /**
- * Why a locked node cannot be entered, for the in-memory adapter (HU-14). Mirrors the order of the
- * backend's gate: archived course, node switched off by the teacher, no lives (challenges only),
- * a prerequisite still pending, the section's mandatory content not read yet. A locked node that
- * none of those explains (the seed locks later units by order) falls back to a pending prerequisite.
+ * The first gate that keeps the student from entering a node, or null when it can be entered.
+ * Mirrors the order of the backend's gate: archived course, node switched off by the teacher, no
+ * lives (challenges only), a prerequisite still pending, the section's mandatory content not read.
  */
-export function blockReasonOf(
+function nodeGateReason(
   roadmap: Roadmap,
   section: Section,
   activity: Activity,
   progress: Progress,
-): NodeBlockReason {
-  const completed = new Set(
-    progress.nodes.filter(node => node.status === 'completed').map(node => node.nodeId),
-  );
+  completed: ReadonlySet<string>,
+): NodeBlockReason | null {
   const isChallenge =
     activity.type === 'theoretical-challenge' || activity.type === 'practical-challenge';
   if (roadmap.archived) return 'course_archived';
@@ -148,7 +152,23 @@ export function blockReasonOf(
   const unreadContent = section.activities.some(
     other => other.type === 'theory' && other.isMandatory && !completed.has(other.id),
   );
-  return evaluated && unreadContent ? 'content_not_read' : 'prerequisite_pending';
+  return evaluated && unreadContent ? 'content_not_read' : null;
+}
+
+/**
+ * Why a locked node cannot be entered, for the in-memory adapter (HU-14). A locked node that none
+ * of the gates explains (the seed locks later units by order) falls back to a pending prerequisite.
+ */
+export function blockReasonOf(
+  roadmap: Roadmap,
+  section: Section,
+  activity: Activity,
+  progress: Progress,
+): NodeBlockReason {
+  return (
+    nodeGateReason(roadmap, section, activity, progress, completedNodeIds(progress)) ??
+    'prerequisite_pending'
+  );
 }
 
 /** Units the student still has to complete before entering a unit, and whether all or any. */
@@ -157,11 +177,47 @@ export interface UnitLock {
   readonly pendingNames: string[];
 }
 
+/** A unit is complete once every mandatory node is passed. */
+function unitComplete(unit: Section, completed: ReadonlySet<string>): boolean {
+  return unit.activities
+    .filter(activity => activity.isMandatory)
+    .every(activity => completed.has(activity.id));
+}
+
 /**
- * Why the student cannot enter a unit yet, or null when they can. The backend decides it: the
- * unit is locked by its rules when its nodes come locked with `unit_prerequisite_pending`.
- * Without progress (a teacher, or not loaded yet) nothing is locked. The names are the required
- * units not complete yet (every mandatory node completed); all of them if none is found.
+ * The units a unit still waits for, derived from its own rules (`prerequisiteSectionIds`) and the
+ * progress, or null when the rule is met or the unit has none. `mode` 'AND' needs every required
+ * unit complete, 'OR' just one.
+ */
+function pendingUnitPrerequisites(
+  section: Section,
+  sections: readonly Section[],
+  progress: Progress,
+): UnitLock | null {
+  const requiredIds = section.prerequisiteSectionIds ?? [];
+  if (requiredIds.length === 0) return null;
+  const completed = completedNodeIds(progress);
+  const required = sections.filter(candidate => requiredIds.includes(candidate.id));
+  const mode = section.prerequisiteMode ?? 'AND';
+  const met =
+    required.length === requiredIds.length &&
+    (mode === 'OR'
+      ? required.some(unit => unitComplete(unit, completed))
+      : required.every(unit => unitComplete(unit, completed)));
+  if (met) return null;
+  const pending = required.filter(unit => !unitComplete(unit, completed));
+  return {
+    mode,
+    pendingNames: (pending.length > 0 ? pending : required).map(unit => unit.name),
+  };
+}
+
+/**
+ * Why the student cannot enter a unit yet, or null when they can. The backend also locks the unit
+ * by its rules (`unit_prerequisite_pending`), but the front derives it from the unit's own rules
+ * and the progress so the lock works even when the backend does not report it. Without progress
+ * (a teacher, or not loaded yet) nothing is locked. The names are the required units not complete
+ * yet (every mandatory node completed); all of them if none is found.
  */
 export function unitLockOf(
   sections: Section[],
@@ -170,23 +226,66 @@ export function unitLockOf(
 ): UnitLock | null {
   const section = sections.find(candidate => candidate.id === sectionId);
   if (!section || !progress) return null;
+  const derived = pendingUnitPrerequisites(section, sections, progress);
+  if (derived) return derived;
   const byNode = new Map(progress.nodes.map(node => [node.nodeId, node]));
   const lockedByRules = section.activities.some(
     activity => byNode.get(activity.id)?.blockReason === 'unit_prerequisite_pending',
   );
   if (!lockedByRules) return null;
+  const completed = completedNodeIds(progress);
   const required = sections.filter(candidate =>
     (section.prerequisiteSectionIds ?? []).includes(candidate.id),
   );
-  const isComplete = (unit: Section): boolean =>
-    unit.activities
-      .filter(activity => activity.isMandatory)
-      .every(activity => byNode.get(activity.id)?.status === 'completed');
-  const pending = required.filter(unit => !isComplete(unit));
+  const pending = required.filter(unit => !unitComplete(unit, completed));
   return {
     mode: section.prerequisiteMode ?? 'AND',
     pendingNames: (pending.length > 0 ? pending : required).map(unit => unit.name),
   };
+}
+
+/** Whether the student can enter a unit and, when they cannot, the reason that explains it. */
+export interface SectionLockState {
+  readonly locked: boolean;
+  readonly reason: NodeBlockReason;
+}
+
+/**
+ * Whether a unit is locked for the student, derived on the front from the node prerequisite graph,
+ * the unit's own rules and the progress (the backend reports no unit-level lock, only a node one).
+ * A unit is locked when it has no way in, i.e. its entry prerequisites are not met: its own rules
+ * are pending (`prerequisiteSectionIds`), or no node can be entered first because every one is cut
+ * off by a prerequisite from another unit or by the same gates the node detail applies. A unit with
+ * a node the student can enter first, or an empty one, is not locked. The reason explains the lock.
+ */
+export function sectionLockState(
+  section: Section,
+  roadmap: Roadmap,
+  progress: Progress,
+): SectionLockState {
+  if (roadmap.archived) return { locked: true, reason: 'course_archived' };
+  if (section.activities.length === 0) return { locked: false, reason: 'unknown' };
+  if (pendingUnitPrerequisites(section, roadmap.sections, progress)) {
+    return { locked: true, reason: 'unit_prerequisite_pending' };
+  }
+  const completed = completedNodeIds(progress);
+  const own = new Set(section.activities.map(activity => activity.id));
+  const reasons: NodeBlockReason[] = [];
+  for (const activity of section.activities) {
+    // A prerequisite inside the same unit is not an entry barrier: it is satisfied as the student
+    // advances through the unit. Only one from another unit keeps the whole unit closed.
+    const fromOtherUnit = prerequisitesOf(roadmap.connections, activity.id).filter(
+      id => !own.has(id),
+    );
+    if (fromOtherUnit.some(id => !completed.has(id))) {
+      reasons.push('prerequisite_pending');
+      continue;
+    }
+    const gate = nodeGateReason(roadmap, section, activity, progress, completed);
+    if (gate === null) return { locked: false, reason: 'unknown' };
+    reasons.push(gate);
+  }
+  return { locked: true, reason: reasons[0] ?? 'prerequisite_pending' };
 }
 
 /** The lock of a unit in words: which units to complete before entering, all or any of them. */
