@@ -5,6 +5,7 @@
     <generic-select
       label="Curso"
       placeholder="Elegí un curso"
+      [hint]="pickedHint"
       [options]="courses()"
       [value]="picked()"
       (valueChange)="pick($event)"
@@ -27,7 +28,7 @@
       size="sm"
       (click)="switchMode()"
     >
-      {{ mode() === 'list' ? 'Escribir el identificador' : 'Elegir de mis cursos' }}
+      {{ mode() === 'list' ? 'Escribir el identificador' : 'Elegir de la lista' }}
     </generic-button>
   }
 </form>

@@ -288,6 +288,27 @@ describe('TeacherPanelCourseFormComponent', () => {
       expect(host().querySelector('generic-input')).toBeNull();
     });
 
+    it('courses_given_theSelectSaysThatChoosingOpensThePanel', () => {
+      // GIVEN the courses of beforeEach, in the kit select
+      // WHEN the user reads what is under it
+      const hint = host().querySelector('generic-select .tpi-hint');
+
+      // THEN it says, before choosing, that the panel opens by itself (WCAG 3.2.2)
+      expect(hint?.textContent?.trim()).toBe('El panel se abre al elegir el curso.');
+    });
+
+    it('switchMode_fromTheTypedField_offersTheListWithoutCallingItTheUsersOwn', () => {
+      // GIVEN the user moved to the typed field of a form that has a list
+      fixture.componentInstance.switchMode();
+      fixture.detectChanges();
+
+      // WHEN the button to go back is read
+      const label = host().querySelector('.mode-switch')?.textContent?.trim();
+
+      // THEN it does not say "mis cursos": the list of an ADMIN holds every cohort
+      expect(label).toBe('Elegir de la lista');
+    });
+
     it('courses_given_askForACourseWithoutSayingItIsTheUsersOwn', () => {
       // GIVEN the courses of beforeEach: an ADMIN is listed every cohort of T02, not only their own
       // WHEN the select shows its placeholder
@@ -349,6 +370,21 @@ describe('TeacherPanelCourseFormComponent', () => {
 
         // THEN the wait starts again for each pick
         expect(selected).toEqual(['CURS-1', 'CURS-2']);
+      });
+
+      it('select_backToTheCourseAlreadyOnScreen_asksForNothing', () => {
+        // GIVEN the panel of CURS-1 is on screen
+        fixture.componentRef.setInput('courseId', 'CURS-1');
+        fixture.detectChanges();
+
+        // WHEN the arrows go to another course and come back before the pause ends
+        choose('CURS-2');
+        vi.advanceTimersByTime(COURSE_APPLY_DELAY_MS - 200);
+        choose('CURS-1');
+        vi.advanceTimersByTime(COURSE_APPLY_DELAY_MS * 2);
+
+        // THEN the course that is already open is not asked for again
+        expect(selected).toEqual([]);
       });
 
       it('select_courseChosenThenTheFormClosed_asksForNothing', () => {

@@ -16,6 +16,9 @@ export const COURSE_REQUIRED_MESSAGE = 'Indicá el curso del panel.';
 /** Under the typed field: there is no button, so it says how the panel opens. */
 export const COURSE_TYPED_HINT = 'El panel se abre al completar el identificador, o con Enter.';
 
+/** Under the list: a course chosen opens its panel by itself, so it says so (WCAG 3.2.2). */
+export const COURSE_PICKED_HINT = 'El panel se abre al elegir el curso.';
+
 /**
  * Pause after the last key, or the last change of the list, before a course opens its panel. The
  * closed select of the browser fires a change for every arrow key, and a panel opened for each step
@@ -86,6 +89,8 @@ export class TeacherPanelCourseFormComponent {
 
   protected readonly typedHint = COURSE_TYPED_HINT;
 
+  protected readonly pickedHint = COURSE_PICKED_HINT;
+
   /**
    * Last course sent. A pause that ends after Enter already sent the same identifier does not send
    * it twice. It starts again when the route moves to another course.
@@ -106,11 +111,12 @@ export class TeacherPanelCourseFormComponent {
 
   /**
    * Opens the course picked in the list once the picks have stopped. Picking another one restarts
-   * the wait, and closing the form, moving to the typed field or to another course cancels it.
+   * the wait, and closing the form, moving to the typed field or to another course cancels it. The
+   * course already on screen is not asked for again, as with the typed identifier.
    */
   private readonly openPickedCourse = effect(onCleanup => {
     const course = this.pending();
-    if (course === '') {
+    if (course === '' || course === this.courseId()) {
       return;
     }
     const timer = setTimeout(() => this.send(course), COURSE_APPLY_DELAY_MS);

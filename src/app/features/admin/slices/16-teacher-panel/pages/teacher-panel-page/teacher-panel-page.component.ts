@@ -26,6 +26,8 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
+
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { FreshnessHeaderBadgeComponent } from '../../../06-ingestion-monitor/ui/freshness-header-badge/freshness-header-badge.component';
 import {
@@ -48,6 +50,7 @@ import {
   STUDENT_TABLE_ACTIONS,
   STUDENT_TABLE_COLUMNS,
   describePanelFailure,
+  isAccessDenied,
   riskFilterItems,
   rowStudentIds,
   sameIds,
@@ -119,6 +122,7 @@ export class TeacherPanelPageComponent {
   private readonly userLookup = inject(UserLookupService);
   private readonly locale = inject(LOCALE_ID);
   private readonly document = inject(DOCUMENT);
+  private readonly permissions = inject(PermissionsService);
 
   /** Course from the `reports/teacher/:courseId` route; absent on `reports/teacher`. */
   readonly courseId = input<string | undefined>(undefined);
@@ -185,20 +189,25 @@ export class TeacherPanelPageComponent {
   /**
    * Last panel that loaded fine for the course on screen. Reading it again in the background keeps
    * it, and so does a read that fails: the table and the open detail stay with the latest data
-   * instead of vanishing. Another course starts from nothing. value() throws while a resource is in
-   * error, so it is only read once hasValue() says so.
+   * instead of vanishing. A read that answers 403 does not keep it: access that was taken away
+   * leaves no data on screen, as in a first read. Another course starts from nothing. value()
+   * throws while a resource is in error, so it is only read once hasValue() says so.
    */
   private readonly lastPanel = linkedSignal<
-    { course: string | undefined; panel: TeacherPanel | undefined },
+    { course: string | undefined; panel: TeacherPanel | undefined; denied: boolean },
     TeacherPanel | undefined
   >({
     source: () => ({
       course: this.course(),
       panel: this.panelResource.hasValue() ? this.panelResource.value() : undefined,
+      denied: isAccessDenied(this.panelResource.error()),
     }),
     computation: (current, previous) => {
       if (current.panel) {
         return current.panel;
+      }
+      if (current.denied) {
+        return undefined;
       }
       return previous && previous.source.course === current.course ? previous.value : undefined;
     },
@@ -449,12 +458,20 @@ export class TeacherPanelPageComponent {
   readonly hasFreshness = computed(() => this.panelFreshness().length > 0);
 
   /**
-   * Freshness of every source, read on its own while the panel on screen carries one. It is
-   * optional: it is ADMIN only on the backend, so when it cannot be read the badge keeps the
-   * freshness the panel came with, and no toast is raised.
+   * The freshness of the sources is followed only by a role the backend serves it to (ADMIN): for
+   * any other it would be a read bound to answer 403, on opening and then every minute.
+   */
+  private readonly followsFreshness = computed(
+    () => this.hasFreshness() && this.permissions.can('followSourcesFreshness'),
+  );
+
+  /**
+   * Freshness of every source, read on its own while the panel on screen carries one and the role
+   * may read it. It is optional: when it cannot be read the badge keeps the freshness the panel
+   * came with, and no toast is raised.
    */
   private readonly sourcesFreshnessResource = this.teacherPanel.freshnessResource(() =>
-    this.hasFreshness(),
+    this.followsFreshness(),
   );
 
   /**
@@ -538,7 +555,7 @@ export class TeacherPanelPageComponent {
    */
   private readFreshnessAgain(retryAllowed: boolean): void {
     const resource = this.sourcesFreshnessResource;
-    if (!this.hasFreshness() || resource.isLoading() || (resource.error() && !retryAllowed)) {
+    if (!this.followsFreshness() || resource.isLoading() || (resource.error() && !retryAllowed)) {
       return;
     }
     resource.reload();

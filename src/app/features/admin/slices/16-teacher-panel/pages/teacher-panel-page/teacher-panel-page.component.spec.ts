@@ -1371,7 +1371,9 @@ describe('TeacherPanelPageComponent', () => {
         'Programación III · Finalizado · 03/08/2026 – 27/11/2026',
       ]);
       expect(element().querySelector('app-teacher-panel-course-form generic-input')).toBeNull();
-      expect(element().textContent).toContain('Elegí uno de tus cursos o indicá su identificador');
+      expect(element().textContent).toContain(
+        'Elegí un curso de la lista o indicá su identificador',
+      );
     });
 
     it('should keep the typed identifier when the user has no courses', async () => {
@@ -1599,6 +1601,26 @@ describe('TeacherPanelPageComponent', () => {
     ).toBeNull();
   });
 
+  it('should take the panel off the screen when reading it again says access was taken away', async () => {
+    // GIVEN: a panel on screen with a detail open
+    openCourse();
+    await answer(panel());
+    openDetailOf(0);
+
+    // WHEN: the minute passes and the read is answered with a 403: the access was revoked
+    letTheRefreshTimePass();
+    http.expectOne(PANEL_URL).flush({ message: 'denied' }, { status: 403, statusText: 'x' });
+    await settle();
+
+    // THEN: no data of a course the user cannot see any more, as in a first read that fails
+    expect(element().querySelector('generic-table')).toBeNull();
+    expect(dialog()).toBeNull();
+    expect(element().querySelector('[role="alert"]')?.textContent).toContain(
+      'Sin acceso a este curso',
+    );
+    expect(element().querySelector('generic-callout.refresh-note')).toBeNull();
+  });
+
   it('should not read the panel again by itself while the last read failed', async () => {
     // GIVEN: a read that failed after the panel was on screen
     openCourse();
@@ -1820,6 +1842,11 @@ describe('TeacherPanelPageComponent', () => {
   });
 
   describe('freshness of the sources behind the panel', () => {
+    // The light read of the sources is ADMIN only on the backend, so only an ADMIN asks for it.
+    beforeEach(() => {
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
+    });
+
     const source = (
       team: string,
       status: 'FRESH' | 'STALE' | 'NO_EVENTS',
@@ -1865,6 +1892,22 @@ describe('TeacherPanelPageComponent', () => {
       fixture.detectChanges();
       await settle();
     }
+
+    it('should not ask for the freshness of the sources when the role cannot read it, and keep the one of the panel', async () => {
+      // GIVEN: a PROFESSOR, to whom the backend answers that read with a 403
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
+      freshness = [stats('T03', 1)];
+      openCourse();
+
+      // WHEN: the panel carries a freshness, and a minute of ticks goes by
+      await answer(withFreshness(source('T03', 'STALE', 20)));
+      vi.advanceTimersByTime(FRESHNESS_REFRESH_MS * 12);
+
+      // THEN: the read that is bound to fail is never sent, and the badge keeps what the panel said
+      http.expectNone(FRESHNESS_URL);
+      expect(freshnessReads.length).toBe(0);
+      expect(badge()).toContain('hace 20 min');
+    });
 
     it('should read the freshness of the sources on its own once the panel carries one', async () => {
       // GIVEN: the panel says T03 is late, and the light read says it caught up
