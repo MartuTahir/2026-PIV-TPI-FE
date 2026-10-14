@@ -678,6 +678,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const u = isWorldBiome(forcedBiome) ? { ...found.section, biome: forcedBiome } : found.section;
     this.aid.set(id);
     this.store.open(id);
+    // Coming back from a challenge attempt in this same tab reuses the store, which keeps its
+    // progress unless asked again; refresh it so the completed node's fog and towers update.
+    this.store.refreshProgress();
     this.activeUnitId.set(u.id);
     this.title.set(u.title);
     this.layout = genSectionWorld(u, id);

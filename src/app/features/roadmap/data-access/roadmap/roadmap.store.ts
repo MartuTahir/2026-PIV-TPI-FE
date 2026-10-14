@@ -226,6 +226,7 @@ export class RoadmapStore {
     this.syncChannel?.events$.subscribe(msg => {
       if (msg.type === 'roadmap_updated') {
         this.reload();
+        this.refreshProgress();
       }
     });
   }
@@ -261,6 +262,15 @@ export class RoadmapStore {
       error: err =>
         this.feedback.error(this.message(err, this.i18n.t('roadmapStore.readingFailed'))),
     });
+  }
+
+  /**
+   * Re-reads the student's progress (XP, level and completed nodes) without reopening the course.
+   * A challenge approved in another screen broadcasts `roadmap_updated`; the checks and the map
+   * then show the newly completed node without a manual reload.
+   */
+  refreshProgress(): void {
+    this._progressTick.update(n => n + 1);
   }
 
   /**

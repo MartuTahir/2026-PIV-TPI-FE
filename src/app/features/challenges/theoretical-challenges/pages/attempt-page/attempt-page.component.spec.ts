@@ -14,6 +14,7 @@ import { ARCADE_SCENES } from '../../ui/arcade-walkway/arcade-scenes';
 import { AttemptResult } from '../../data-access/student-attempt.models';
 import { StudentAttemptService } from '../../data-access/student-attempt.service';
 import { PET_KINDS } from '../../data-access/student-pet';
+import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
 import {
   ARCADE_SENT_MS,
   AUTOSAVE_DELAY_MS,
@@ -374,6 +375,18 @@ describe('AttemptPageComponent', () => {
     page.answer(7, { value: false });
     vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
     expect(service.saveDraft).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells the roadmap to refresh progress after a successful submission', () => {
+    service.submit.mockReturnValue(
+      of({ ...open, status: 'GRADED', submitted: true, correction: 'IMMEDIATE', grade: 100 }),
+    );
+    const page = render();
+    const broadcast = vi.spyOn(TestBed.inject(SyncChannelService), 'broadcast');
+
+    page.submit();
+
+    expect(broadcast).toHaveBeenCalledWith({ type: 'roadmap_updated' });
   });
 
   describe('once the deadline passed (DEADLINE_PASSED)', () => {

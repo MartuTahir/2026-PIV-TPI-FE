@@ -1,8 +1,10 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
 import type {
   Activity,
@@ -574,24 +576,38 @@ export class CourseMapPageComponent {
   /** Motor challenge pool (HU-47) read for the node dialog. */
   readonly challengePoolStore = inject(ChallengePoolStore);
   private readonly visits = inject(VisitService);
+  private readonly syncChannel = inject(SyncChannelService);
   readonly sections = this.store.sections;
   readonly zoom = signal(1);
   readonly pan = signal({ x: 40, y: 40 });
   readonly selId = signal('');
   readonly collapsed = signal<string[]>([]);
-  /** Nodes visited and passed in the open course, as the role switch left them in this browser. */
+  /**
+   * Nodes visited and passed in the open course: what this browser marked (VisitService) plus the
+   * nodes the backend reports as completed, so a node approved elsewhere shows up without a reload.
+   */
   readonly visitedIds = computed(() => {
     const id = this.store.courseCohortId();
-    return id ? this.visits.list(id) : [];
+    return id ? [...new Set([...this.visits.list(id), ...this.store.completedNodeIds()])] : [];
   });
   readonly passedIds = computed(() => {
     const id = this.store.courseCohortId();
-    return id ? this.visits.passed(id) : [];
+    return id ? [...new Set([...this.visits.passed(id), ...this.store.completedNodeIds()])] : [];
   });
   readonly dlg = signal<Dlg | null>(null);
   lines = (s: string): string[] => linesFor(s, this.i18n.t('courseMap.untitled'));
   private dragging = false;
   private last = { x: 0, y: 0 };
+
+  constructor() {
+    // A challenge approved in an attempt broadcasts `roadmap_updated`: refresh progress so the
+    // completed node re-renders its ring and check without reopening the course.
+    this.syncChannel.events$.pipe(takeUntilDestroyed()).subscribe(msg => {
+      if (msg.type === 'roadmap_updated') {
+        this.store.refreshProgress();
+      }
+    });
+  }
 
   sectionColor(): string {
     return SECTION_COLOR;
