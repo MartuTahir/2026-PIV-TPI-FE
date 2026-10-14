@@ -389,7 +389,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     page.createEntry();
     expect(page.selectedPath()).toBe('main/java/Helper.java');
     expect(page.worktree()).toEqual([
-      { name: 'main', content: [{ name: 'java', content: [{ name: 'Helper.java' }] }] },
+      { name: 'main/java', content: [{ name: 'Helper.java' }] },
       { name: 'Root.java' },
     ]);
   });

@@ -15,6 +15,7 @@ import { TPipe } from '../../../../../core/i18n';
 
 export interface WorktreeContext {
   readonly directory: string;
+  readonly target?: { readonly path: string; readonly isFolder: boolean };
   readonly x: number;
   readonly y: number;
   readonly origin: HTMLElement;
@@ -58,6 +59,28 @@ export interface WorktreeContext {
         outline: 2px solid var(--tpi-warning);
         outline-offset: -2px;
       }
+      :host ::ng-deep .worktree-path-segment {
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+      :host ::ng-deep .worktree-path-segment:hover,
+      :host ::ng-deep .worktree-path-segment[aria-current='true'] {
+        color: var(--tpi-warning);
+        text-decoration: underline;
+        text-underline-offset: 0.2em;
+      }
+      :host ::ng-deep .worktree-path-segment:focus-visible {
+        outline: 2px solid var(--tpi-warning);
+        outline-offset: 2px;
+      }
+      :host ::ng-deep .worktree-path-separator {
+        padding-inline: 0.15em;
+        color: var(--tpi-text-secondary);
+      }
       @media (prefers-reduced-motion: reduce) {
         :host ::ng-deep .monaco-tree-arrow {
           transition: none;
@@ -85,19 +108,37 @@ export class AuthoringWorktreeComponent {
       if (!row) return;
       event.preventDefault();
       event.stopPropagation();
-      const path = this.pathOf(row);
-      const isFolder = !!row.querySelector('.monaco-tree-arrow');
+      const segment =
+        event.target instanceof HTMLElement
+          ? event.target.closest<HTMLButtonElement>('[data-tree-segment-path]')
+          : null;
+      const path = segment?.dataset['treeSegmentPath'] ?? this.pathOf(row);
+      const isFolder = !!segment || !!row.querySelector('.monaco-tree-arrow');
       this.contextRequested.emit({
         directory: isFolder ? path : path.slice(0, Math.max(0, path.lastIndexOf('/'))),
+        target: { path, isFolder },
         x: event.clientX,
         y: event.clientY,
-        origin: row,
+        origin: segment ?? row,
       });
     };
+    const selectionListener = (event: MouseEvent): void => {
+      const segment =
+        event.target instanceof HTMLElement
+          ? event.target.closest<HTMLButtonElement>('[data-tree-segment-path]')
+          : null;
+      if (!segment) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const path = segment.dataset['treeSegmentPath'];
+      if (path) this.selected.emit(path);
+    };
     element.addEventListener('contextmenu', contextListener, { capture: true });
-    inject(DestroyRef).onDestroy(() =>
-      element.removeEventListener('contextmenu', contextListener, { capture: true }),
-    );
+    element.addEventListener('click', selectionListener, { capture: true });
+    inject(DestroyRef).onDestroy(() => {
+      element.removeEventListener('contextmenu', contextListener, { capture: true });
+      element.removeEventListener('click', selectionListener, { capture: true });
+    });
     afterEveryRender(() => this.decorateRows());
   }
 
@@ -112,10 +153,13 @@ export class AuthoringWorktreeComponent {
     let element: HTMLElement | null = row.parentElement;
     while (element && element !== this.host.nativeElement) {
       if (element.tagName.toLowerCase() === 'monaco-tree-file') {
-        const name = element.querySelector(
+        const name = element.querySelector<HTMLElement>(
           ':scope > .monaco-tree-row .monaco-tree-name',
-        )?.textContent;
-        if (name) parts.unshift(name);
+        );
+        if (name) {
+          const treePath = name.dataset['treePath'] ?? name.textContent ?? '';
+          parts.unshift(...treePath.split('/').filter(Boolean));
+        }
       }
       element = element.parentElement;
     }
@@ -130,14 +174,59 @@ export class AuthoringWorktreeComponent {
       row.setAttribute('role', 'treeitem');
       row.setAttribute('aria-label', path);
       row.setAttribute('aria-level', String(path.split('/').length));
-      row.setAttribute('aria-selected', String(path === this.selectedPath()));
+      const selectedPath = this.selectedPath();
+      row.setAttribute(
+        'aria-selected',
+        String(
+          path === selectedPath ||
+            (!!selectedPath &&
+              (path.startsWith(`${selectedPath}/`) || selectedPath.startsWith(`${path}/`))),
+        ),
+      );
       row.tabIndex = row === (focused ?? active ?? rows[0]) ? 0 : -1;
       const arrow = row.querySelector('.monaco-tree-arrow');
       if (arrow) row.setAttribute('aria-expanded', String(arrow.classList.contains('open')));
       row.querySelector('img')?.setAttribute('alt', '');
+      this.decoratePathSegments(row, path, selectedPath);
     }
   }
+  private decoratePathSegments(row: HTMLElement, path: string, selectedPath: string | null): void {
+    const name = row.querySelector<HTMLElement>('.monaco-tree-name');
+    if (!name) return;
+    const treePath = name.dataset['treePath'] ?? name.textContent?.trim() ?? '';
+    if (!treePath.includes('/')) return;
+    name.dataset['treePath'] = treePath;
+    if (name.dataset['segmentsDecorated'] === 'true') return;
+    name.dataset['segmentsDecorated'] = 'true';
+    const segments = treePath.split('/');
+    const fragment = document.createDocumentFragment();
+    let segmentPath = '';
+    segments.forEach((segment, index) => {
+      segmentPath = segmentPath ? `${segmentPath}/${segment}` : segment;
+      if (index > 0) {
+        const separator = document.createElement('span');
+        separator.className = 'worktree-path-separator';
+        separator.setAttribute('aria-hidden', 'true');
+        separator.textContent = '/';
+        fragment.append(separator);
+      }
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'worktree-path-segment';
+      button.dataset['treeSegmentPath'] = segmentPath;
+      button.setAttribute('aria-label', `/${segmentPath}`);
+      button.setAttribute(
+        'aria-current',
+        String(selectedPath === segmentPath || !!selectedPath?.startsWith(`${segmentPath}/`)),
+      );
+      button.textContent = segment;
+      fragment.append(button);
+    });
+    name.replaceChildren(fragment);
+  }
   onKeydown(event: KeyboardEvent): void {
+    if (event.target instanceof HTMLElement && event.target.closest('[data-tree-segment-path]'))
+      return;
     const row =
       event.target instanceof HTMLElement
         ? event.target.closest<HTMLElement>('.monaco-tree-row')

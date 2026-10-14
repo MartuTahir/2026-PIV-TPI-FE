@@ -12,21 +12,20 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
-
 import {
   GenericButton,
   GenericCallout,
   GenericIconButton,
   GenericInput,
   GenericMenuItem,
+  GenericModal,
   GenericSelect,
   GenericSelectOption,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import {
   AUTHORING_TEMPLATE_PATHS,
   AuthoringTemplate,
@@ -52,13 +51,14 @@ const PRIVATE_TESTS_PATH = 'tests/src/test/java/ar/edu/utn/hidden/';
 @Component({
   selector: 'app-template-authoring-v2-page',
   imports: [
-    RouterLink,
     GenericButton,
     GenericCallout,
     GenericSpinner,
     GenericIconButton,
     GenericInput,
+    GenericModal,
     GenericSelect,
+    OverlayFocusDirective,
     AuthoringContextMenuComponent,
     AuthoringOpenFilesComponent,
     AuthoringWorktreeComponent,
@@ -70,13 +70,7 @@ const PRIVATE_TESTS_PATH = 'tests/src/test/java/ar/edu/utn/hidden/';
       <section id="workspace" class="workspace" [attr.aria-busy]="filesResource.isLoading()">
         <header class="challenge-header">
           <div class="challenge-heading">
-            <nav class="breadcrumbs" [attr.aria-label]="'practicalAuthoringV2.breadcrumbs' | t">
-              <a routerLink="/challenges">{{ 'practicalAuthoringV2.challenges' | t }}</a>
-              <span aria-hidden="true">/</span>
-              <span>{{ 'practicalAuthoringV2.authoring' | t }}</span>
-            </nav>
             <h1>{{ challengeTitle() }}</h1>
-            <p class="challenge-id">{{ challengeId() }}</p>
           </div>
           <div class="challenge-actions">
             <span class="status" [class.status-dirty]="isDirty()">
@@ -105,13 +99,6 @@ const PRIVATE_TESTS_PATH = 'tests/src/test/java/ar/edu/utn/hidden/';
             </generic-button>
           </div>
         </header>
-        <div class="integration-warning" role="note">
-          <i class="codicon codicon-warning" aria-hidden="true"></i>
-          <p>
-            <strong>{{ 'practicalAuthoringV2.integrationTitle' | t }}</strong>
-            {{ 'practicalAuthoringV2.integrationDescription' | t }}
-          </p>
-        </div>
         @if (filesResource.isLoading()) {
           <section class="state state-loading" aria-live="polite">
             <generic-spinner [label]="'practicalAuthoringV2.loading' | t" />
@@ -130,8 +117,14 @@ const PRIVATE_TESTS_PATH = 'tests/src/test/java/ar/edu/utn/hidden/';
             <p>{{ 'practicalAuthoringV2.loading' | t }}</p>
           </section>
         } @else if (filesResource.hasValue()) {
-          <section class="editor-layout" [attr.aria-label]="'practicalAuthoringV2.workspace' | t">
+          <section
+            class="editor-layout"
+            #editorLayout
+            [style.--explorer-width.px]="explorerWidth()"
+            [attr.aria-label]="'practicalAuthoringV2.workspace' | t"
+          >
             <aside
+              id="authoring-explorer"
               class="explorer"
               #explorer
               tabindex="0"
@@ -177,30 +170,19 @@ const PRIVATE_TESTS_PATH = 'tests/src/test/java/ar/edu/utn/hidden/';
                   </button>
                 </div>
               </div>
-              <div class="group-heading">
-                <i class="codicon codicon-folder" aria-hidden="true"></i>
-                {{ 'practicalAuthoringV2.project' | t }}
-                <span class="file-count">
-                  {{ 'practicalAuthoringV2.fileCount' | t: { count: treeFiles().length } }}
-                </span>
-              </div>
               @if (draftFiles().length === 0) {
                 <p class="group-note" role="status">{{ 'practicalAuthoringV2.noFiles' | t }}</p>
               }
               <div class="tree-wrap">
-                @if (creationMode(); as mode) {
+                @if (creationMode() || renameTarget()) {
+                  @let mode = creationMode();
+                  @let target = renameTarget();
                   <form
                     class="creation-form"
                     #creationForm
-                    (submit)="createEntry($event)"
-                    (keydown.escape)="cancelCreation()"
+                    (submit)="submitEntry($event)"
+                    (keydown.escape)="cancelEntryForm()"
                   >
-                    <p class="group-note">
-                      {{
-                        'practicalAuthoringV2.createIn'
-                          | t: { directory: creationDirectory() ? '/' + creationDirectory() : '/' }
-                      }}
-                    </p>
                     @if (mode === 'template') {
                       <generic-select
                         [label]="'practicalAuthoringV2.templateLabel' | t"
@@ -211,27 +193,33 @@ const PRIVATE_TESTS_PATH = 'tests/src/test/java/ar/edu/utn/hidden/';
                     }
                     <generic-input
                       [label]="
-                        (mode === 'folder'
-                          ? 'practicalAuthoringV2.folderName'
-                          : 'practicalAuthoringV2.fileName'
+                        (target
+                          ? target.isFolder
+                            ? 'practicalAuthoringV2.renameFolderName'
+                            : 'practicalAuthoringV2.renameFileName'
+                          : mode === 'folder'
+                            ? 'practicalAuthoringV2.folderName'
+                            : 'practicalAuthoringV2.fileName'
                         ) | t
                       "
                       [required]="true"
                       [value]="newName()"
                       [error]="creationError()"
-                      [hint]="
-                        (mode === 'folder'
-                          ? 'practicalAuthoringV2.folderHint'
-                          : 'practicalAuthoringV2.pathHint'
-                        ) | t
-                      "
                       (valueChange)="newName.set($event); creationError.set('')"
                     />
                     <div class="creation-actions">
-                      <generic-button type="submit" variant="secondary" size="sm">
-                        {{ 'practicalAuthoringV2.create' | t }}
+                      <generic-button type="submit" variant="secondary" size="sm" [block]="true">
+                        {{
+                          (target ? 'practicalAuthoringV2.rename' : 'practicalAuthoringV2.create')
+                            | t
+                        }}
                       </generic-button>
-                      <generic-button variant="ghost" size="sm" (click)="cancelCreation()">
+                      <generic-button
+                        variant="ghost"
+                        size="sm"
+                        [block]="true"
+                        (click)="cancelEntryForm()"
+                      >
                         {{ 'practicalAuthoringV2.cancel' | t }}
                       </generic-button>
                     </div>
@@ -246,6 +234,19 @@ const PRIVATE_TESTS_PATH = 'tests/src/test/java/ar/edu/utn/hidden/';
                 />
               </div>
             </aside>
+            <div
+              class="explorer-resizer"
+              role="separator"
+              tabindex="0"
+              aria-orientation="vertical"
+              aria-controls="authoring-explorer"
+              [attr.aria-label]="'practicalAuthoringV2.resizeExplorer' | t"
+              [attr.aria-valuemin]="224"
+              [attr.aria-valuemax]="explorerMaximumWidth()"
+              [attr.aria-valuenow]="explorerWidth()"
+              (pointerdown)="startExplorerResize($event, editorLayout)"
+              (keydown)="resizeExplorerWithKeyboard($event)"
+            ></div>
             <section class="editor" [attr.aria-label]="'practicalAuthoringV2.codeEditor' | t">
               <app-authoring-open-files
                 [files]="openFiles()"
@@ -254,12 +255,6 @@ const PRIVATE_TESTS_PATH = 'tests/src/test/java/ar/edu/utn/hidden/';
                 (selected)="selectFile($event)"
                 (closed)="closeFile($event)"
               />
-              @if (selectedFile(); as file) {
-                <div class="pathbar">
-                  <i class="codicon codicon-folder" aria-hidden="true"></i>
-                  <span>{{ file.path }}</span>
-                </div>
-              }
               <app-monaco-editor
                 class="code-editor"
                 [value]="selectedFile()?.content ?? ''"
@@ -280,6 +275,35 @@ const PRIVATE_TESTS_PATH = 'tests/src/test/java/ar/edu/utn/hidden/';
             (dismissed)="dismissContextMenu()"
           />
         }
+        @if (deleteTarget(); as target) {
+          <generic-modal
+            tone="danger"
+            size="sm"
+            [open]="true"
+            [title]="'practicalAuthoringV2.deleteTitle' | t"
+            [subtitle]="target.path"
+            [closeLabel]="'practicalAuthoringV2.cancelDelete' | t"
+            (closed)="cancelDeletion()"
+          >
+            <p>
+              {{
+                (target.isFolder
+                  ? 'practicalAuthoringV2.deleteFolderConfirmation'
+                  : 'practicalAuthoringV2.deleteFileConfirmation'
+                ) | t: { path: target.path }
+              }}
+            </p>
+            <p>{{ 'practicalAuthoringV2.deleteWarning' | t }}</p>
+            <div footer class="creation-actions">
+              <generic-button cdkFocusInitial variant="ghost" size="sm" (click)="cancelDeletion()">
+                {{ 'practicalAuthoringV2.cancel' | t }}
+              </generic-button>
+              <generic-button variant="danger" size="sm" (click)="confirmDeletion()">
+                {{ 'practicalAuthoringV2.delete' | t }}
+              </generic-button>
+            </div>
+          </generic-modal>
+        }
         <p class="sr-status" aria-live="polite">{{ saveMessage() }}</p>
       </section>
     </div>
@@ -293,37 +317,58 @@ export class TemplateAuthoringV2PageComponent {
   private readonly injector = inject(Injector);
   private readonly creationForm = viewChild<ElementRef<HTMLElement>>('creationForm');
   private readonly explorer = viewChild<ElementRef<HTMLElement>>('explorer');
+  private readonly editorLayout = viewChild<ElementRef<HTMLElement>>('editorLayout');
   readonly service = inject(ChallengeAuthoringService);
   readonly filesResource = this.service.templateFiles;
   readonly selectedPath = signal<string | null>(null);
   readonly openPaths = signal<string[]>([]);
   readonly selectedFolder = signal('');
   readonly creationDirectory = signal('');
+  readonly explorerWidth = signal(288);
   readonly worktree = computed(() => buildAuthoringTree(this.draftFiles()));
   readonly treeTheme = signal<'vs-dark' | 'vs-light'>(
     document.documentElement.dataset['theme'] === 'dark' ? 'vs-dark' : 'vs-light',
   );
   readonly creationMode = signal<'file' | 'folder' | 'template' | null>(null);
+  readonly renameTarget = signal<WorktreeContext['target'] | null>(null);
+  readonly deleteTarget = signal<WorktreeContext['target'] | null>(null);
   readonly newName = signal('');
   readonly templateKind = signal<AuthoringTemplate>('java');
   readonly creationError = signal('');
   readonly contextPoint = signal<{ x: number; y: number } | null>(null);
   private contextOrigin: HTMLElement | null = null;
+  readonly contextTarget = signal<WorktreeContext['target']>(undefined);
   readonly creationMenuItems = computed<GenericMenuItem[]>(() => {
     this.i18n.lang();
-    return [
+    const items: GenericMenuItem[] = [
       { id: 'file', label: this.i18n.t('practicalAuthoringV2.newFile'), disabled: this.saving() },
       {
         id: 'folder',
         label: this.i18n.t('practicalAuthoringV2.newFolder'),
         disabled: this.saving(),
       },
+      ...(this.contextTarget()
+        ? [
+            {
+              id: 'rename',
+              label: this.i18n.t('practicalAuthoringV2.rename'),
+              disabled: this.saving(),
+            },
+            {
+              id: 'delete',
+              label: this.i18n.t('practicalAuthoringV2.delete'),
+              danger: true,
+              disabled: this.saving(),
+            },
+          ]
+        : []),
       {
         id: 'template',
         label: this.i18n.t('practicalAuthoringV2.fromTemplate'),
         disabled: this.saving(),
       },
     ];
+    return items;
   });
   readonly templateOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
@@ -420,6 +465,8 @@ export class TemplateAuthoringV2PageComponent {
         this.openPaths.set([]);
         this.selectedFolder.set('');
         this.creationMode.set(null);
+        this.renameTarget.set(null);
+        this.contextTarget.set(undefined);
         this.contextPoint.set(null);
         this.baseline.set([]);
         this.draftFiles.set([]);
@@ -470,7 +517,9 @@ export class TemplateAuthoringV2PageComponent {
     this.service
       .syncTemplate(
         savedFiles.map(file => ({ path: file.path, content: file.content })),
-        [],
+        this.baseline()
+          .filter(file => !savedFiles.some(draft => draft.path === file.path))
+          .map(file => file.path),
       )
       .subscribe({
         next: () => {
@@ -507,6 +556,7 @@ export class TemplateAuthoringV2PageComponent {
     if (this.saving()) return;
     this.contextPoint.set(null);
     this.creationMode.set(mode);
+    this.renameTarget.set(null);
     this.creationError.set('');
     this.creationDirectory.set(directory);
     this.newName.set(
@@ -528,6 +578,139 @@ export class TemplateAuthoringV2PageComponent {
     this.creationMode.set(null);
     this.creationError.set('');
     this.explorer()?.nativeElement.focus();
+  }
+  beginRename(target: NonNullable<WorktreeContext['target']>): void {
+    if (this.saving()) return;
+    this.contextPoint.set(null);
+    this.creationMode.set(null);
+    this.renameTarget.set(target);
+    this.creationError.set('');
+    this.newName.set(this.fileName(target.path));
+    afterNextRender(
+      () => this.creationForm()?.nativeElement.querySelector<HTMLInputElement>('input')?.focus(),
+      { injector: this.injector },
+    );
+  }
+  cancelEntryForm(): void {
+    if (this.renameTarget()) {
+      this.renameTarget.set(null);
+      this.creationError.set('');
+      this.explorer()?.nativeElement.focus();
+      return;
+    }
+    this.cancelCreation();
+  }
+  submitEntry(event: Event): void {
+    if (this.renameTarget()) this.renameEntry(event);
+    else this.createEntry(event);
+  }
+  renameEntry(event?: Event): void {
+    event?.preventDefault();
+    const target = this.renameTarget();
+    if (!target || this.saving()) return;
+    const name = this.newName().trim();
+    const parent = target.path.includes('/')
+      ? target.path.slice(0, target.path.lastIndexOf('/'))
+      : '';
+    const path = parent ? `${parent}/${name}` : name;
+    if (name.includes('/') || !isValidAuthoringPath(name) || !isValidAuthoringPath(path)) {
+      this.creationError.set(this.i18n.t('practicalAuthoringV2.invalidPath'));
+      return;
+    }
+    const replaces = (candidate: string): boolean =>
+      candidate === target.path || (target.isFolder && candidate.startsWith(`${target.path}/`));
+    if (
+      path !== target.path &&
+      this.draftFiles().some(
+        file =>
+          !replaces(file.path) &&
+          (file.path.toLowerCase() === path.toLowerCase() ||
+            file.path.toLowerCase().startsWith(`${path.toLowerCase()}/`) ||
+            path.toLowerCase().startsWith(`${file.path.toLowerCase()}/`)),
+      )
+    ) {
+      this.creationError.set(this.i18n.t('practicalAuthoringV2.pathExists'));
+      return;
+    }
+    const renamed = this.draftFiles().map(file => ({
+      ...file,
+      path: replaces(file.path) ? `${path}${file.path.slice(target.path.length)}` : file.path,
+    }));
+    this.draftFiles.set(renamed);
+    this.openPaths.update(paths =>
+      paths.map(openPath =>
+        replaces(openPath) ? `${path}${openPath.slice(target.path.length)}` : openPath,
+      ),
+    );
+    const selected = this.selectedPath();
+    if (selected && replaces(selected))
+      this.selectedPath.set(`${path}${selected.slice(target.path.length)}`);
+    if (this.selectedFolder() && replaces(this.selectedFolder()))
+      this.selectedFolder.set(`${path}${this.selectedFolder().slice(target.path.length)}`);
+    this.renameTarget.set(null);
+    this.creationError.set('');
+    this.saveMessage.set(this.i18n.t('practicalAuthoringV2.renamed', { path }));
+  }
+  beginDeletion(target: NonNullable<WorktreeContext['target']>): void {
+    if (this.saving()) return;
+    this.deleteTarget.set(target);
+  }
+  cancelDeletion(): void {
+    this.deleteTarget.set(null);
+  }
+  confirmDeletion(): void {
+    const target = this.deleteTarget();
+    if (!target || this.saving()) return;
+    const removes = (path: string): boolean =>
+      path === target.path || (target.isFolder && path.startsWith(`${target.path}/`));
+    const remainingFiles = this.draftFiles().filter(file => !removes(file.path));
+    this.draftFiles.set(remainingFiles);
+    this.openPaths.update(paths => paths.filter(path => !removes(path)));
+    if (this.selectedPath() && removes(this.selectedPath()!))
+      this.selectedPath.set(this.openPaths()[0] ?? null);
+    if (this.selectedFolder() && removes(this.selectedFolder())) this.selectedFolder.set('');
+    this.deleteTarget.set(null);
+    this.contextTarget.set(undefined);
+    this.saveMessage.set(this.i18n.t('practicalAuthoringV2.deleted', { path: target.path }));
+    afterNextRender(() => this.explorer()?.nativeElement.focus(), { injector: this.injector });
+  }
+  startExplorerResize(event: PointerEvent, layout: HTMLElement): void {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    const resizer = event.currentTarget as HTMLElement;
+    const startX = event.clientX;
+    const startWidth = this.explorerWidth();
+    const move = (pointerEvent: PointerEvent): void =>
+      this.setExplorerWidth(startWidth + pointerEvent.clientX - startX, layout);
+    const finish = (): void => {
+      resizer.removeEventListener('pointermove', move);
+      resizer.removeEventListener('pointerup', finish);
+      resizer.removeEventListener('pointercancel', finish);
+    };
+    resizer.setPointerCapture(event.pointerId);
+    resizer.addEventListener('pointermove', move);
+    resizer.addEventListener('pointerup', finish);
+    resizer.addEventListener('pointercancel', finish);
+  }
+  resizeExplorerWithKeyboard(event: KeyboardEvent): void {
+    const step = 16;
+    const layout = this.editorLayout()?.nativeElement;
+    if (event.key === 'ArrowLeft') this.setExplorerWidth(this.explorerWidth() - step, layout);
+    else if (event.key === 'ArrowRight') this.setExplorerWidth(this.explorerWidth() + step, layout);
+    else if (event.key === 'Home') this.setExplorerWidth(224, layout);
+    else if (event.key === 'End') this.setExplorerWidth(this.explorerMaximumWidth(layout), layout);
+    else return;
+    event.preventDefault();
+  }
+  private setExplorerWidth(candidate: number, layout?: HTMLElement): void {
+    const maximum = this.explorerMaximumWidth(layout);
+    this.explorerWidth.set(Math.min(Math.max(candidate, 224), maximum));
+  }
+  explorerMaximumWidth(layout = this.editorLayout()?.nativeElement): number {
+    const rootFontSize = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const minimum = 14 * rootFontSize;
+    const availableWidth = layout ? layout.clientWidth - 20 * rootFontSize : Infinity;
+    return Math.min(35 * rootFontSize, Math.max(minimum, availableWidth));
   }
   createEntry(event?: Event): void {
     event?.preventDefault();
@@ -577,6 +760,7 @@ export class TemplateAuthoringV2PageComponent {
   }
   openTreeContextMenu(context: WorktreeContext): void {
     this.contextOrigin = context.origin;
+    this.contextTarget.set(context.target);
     this.selectedFolder.set(context.directory);
     this.contextPoint.set({
       x: Math.max(8, Math.min(context.x, window.innerWidth - 272)),
@@ -607,6 +791,16 @@ export class TemplateAuthoringV2PageComponent {
     );
   }
   onCreationMenuPick(id: string): void {
+    if (id === 'rename' && this.contextTarget() && !this.saving()) {
+      this.beginRename(this.contextTarget()!);
+      this.dismissContextMenu();
+      return;
+    }
+    if (id === 'delete' && this.contextTarget() && !this.saving()) {
+      this.beginDeletion(this.contextTarget()!);
+      this.dismissContextMenu();
+      return;
+    }
     if (id === 'file' || id === 'folder' || id === 'template')
       this.beginCreation(id, this.selectedFolder());
   }

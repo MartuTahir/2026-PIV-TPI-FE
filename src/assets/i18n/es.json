@@ -8170,16 +8170,11 @@
     "sealed": "Respuesta sellada"
   },
   "practicalAuthoringV2": {
-    "breadcrumbs": "Migas de pan",
-    "challenges": "Desafíos",
-    "authoring": "Autoría",
     "unsaved": "Cambios sin guardar",
     "unchanged": "Sin cambios",
     "cancel": "Cancelar",
     "saving": "Guardando…",
     "save": "Guardar cambios",
-    "integrationTitle": "Plantilla del desafío.",
-    "integrationDescription": "Creá archivos, carpetas o archivos a partir de templates. Guardá los cambios para actualizar la plantilla.",
     "loading": "Cargando archivos de la plantilla…",
     "loadError": "No se pudieron cargar los archivos",
     "loadErrorDescription": "Ocurrió un problema temporal. Revisá tu conexión y volvé a intentar.",
@@ -8187,8 +8182,6 @@
     "workspace": "Editor de archivos",
     "explorer": "Explorador de archivos",
     "explorerTitle": "Explorador",
-    "fileCount": "{{ count }} archivos",
-    "project": "PROYECTO",
     "noFiles": "La plantilla todavía no tiene archivos",
     "projectFiles": "Archivos de la plantilla",
     "tests": "TESTS",
@@ -8226,6 +8219,20 @@
     },
     "fileName": "Nombre del archivo",
     "folderName": "Nombre de la carpeta",
-    "createIn": "Crear en {{ directory }}"
+    "createIn": "Crear en {{ directory }}",
+    "contextActions": "Acciones del explorador",
+    "resizeExplorer": "Redimensionar explorador de archivos",
+    "rename": "Renombrar",
+    "renameFileName": "Nuevo nombre del archivo",
+    "renameFolderName": "Nuevo nombre de la carpeta",
+    "renameHint": "Ingresá únicamente el nuevo nombre.",
+    "renamed": "Elemento renombrado: {{ path }}. Pendiente de guardar.",
+    "delete": "Eliminar",
+    "deleteTitle": "¿Eliminar elemento?",
+    "deleteFileConfirmation": "¿Seguro que querés eliminar el archivo «{{ path }}»?",
+    "deleteFolderConfirmation": "¿Seguro que querés eliminar la carpeta «{{ path }}» y todo su contenido?",
+    "deleteWarning": "Esta acción no se puede deshacer.",
+    "cancelDelete": "Cancelar eliminación",
+    "deleted": "Elemento eliminado: {{ path }}. Pendiente de guardar."
   }
 }

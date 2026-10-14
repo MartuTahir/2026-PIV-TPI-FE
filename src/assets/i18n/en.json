@@ -8170,16 +8170,11 @@
     "sealed": "Answer sealed"
   },
   "practicalAuthoringV2": {
-    "breadcrumbs": "Breadcrumbs",
-    "challenges": "Challenges",
-    "authoring": "Authoring",
     "unsaved": "Unsaved changes",
     "unchanged": "No changes",
     "cancel": "Cancel",
     "saving": "Saving…",
     "save": "Save changes",
-    "integrationTitle": "Challenge template.",
-    "integrationDescription": "Create files, folders or files from templates. Save your changes to update the challenge template.",
     "loading": "Loading template files…",
     "loadError": "Could not load files",
     "loadErrorDescription": "A temporary problem occurred. Check your connection and try again.",
@@ -8187,8 +8182,6 @@
     "workspace": "File editor",
     "explorer": "File explorer",
     "explorerTitle": "Explorer",
-    "fileCount": "{{ count }} files",
-    "project": "PROJECT",
     "noFiles": "The template has no files yet",
     "projectFiles": "Template files",
     "tests": "TESTS",
@@ -8226,6 +8219,20 @@
     },
     "fileName": "File name",
     "folderName": "Folder name",
-    "createIn": "Create in {{ directory }}"
+    "createIn": "Create in {{ directory }}",
+    "contextActions": "Explorer actions",
+    "resizeExplorer": "Resize file explorer",
+    "rename": "Rename",
+    "renameFileName": "New file name",
+    "renameFolderName": "New folder name",
+    "renameHint": "Enter only the new name.",
+    "renamed": "Item renamed: {{ path }}. Pending save.",
+    "delete": "Delete",
+    "deleteTitle": "Delete item?",
+    "deleteFileConfirmation": "Are you sure you want to delete the file “{{ path }}”?",
+    "deleteFolderConfirmation": "Are you sure you want to delete the folder “{{ path }}” and all its contents?",
+    "deleteWarning": "This action cannot be undone.",
+    "cancelDelete": "Cancel deletion",
+    "deleted": "Item deleted: {{ path }}. Pending save."
   }
 }

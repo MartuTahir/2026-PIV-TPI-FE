@@ -2,36 +2,61 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
-  Injector,
   afterNextRender,
   inject,
   input,
   output,
-  viewChild,
 } from '@angular/core';
 
-import { GenericDropdown, GenericMenuItem } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericMenuItem } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
 
-/** Position the institutional dropdown without overriding its internal styles. */
+/** Compose institutional actions at the worktree's context position. */
 @Component({
   selector: 'app-authoring-context-menu',
-  imports: [GenericDropdown, TPipe],
+  imports: [GenericButtonStyle, TPipe],
   host: {
     '(keydown)': 'onKeydown($event)',
     '(document:pointerdown)': 'onOutsidePointer($event)',
   },
   template: `
     <!-- UI kit extension draft: docs/design/ui-kit-authoring-extensions.md -->
-    <generic-dropdown
-      #menu
-      [label]="'practicalAuthoringV2.create' | t"
-      [items]="items()"
-      (itemSelect)="picked.emit($event.id)"
-    />
+    <div role="menu" [attr.aria-label]="'practicalAuthoringV2.contextActions' | t">
+      @for (item of items(); track item.id) {
+        <button
+          genericButton
+          variant="quiet"
+          size="sm"
+          type="button"
+          role="menuitem"
+          [destructive]="item.danger ?? false"
+          [disabled]="item.disabled ?? false"
+          (click)="picked.emit(item.id)"
+        >
+          {{ item.label }}
+        </button>
+      }
+    </div>
   `,
-  styles: [':host { display: block; }'],
+  styles: [
+    `
+      :host {
+        display: block;
+      }
+      [role='menu'] {
+        display: grid;
+        min-width: 15rem;
+        padding: 0.375rem;
+        background: var(--tpi-surface);
+        border: 1px solid var(--tpi-border);
+        border-radius: 0.5rem;
+      }
+      button {
+        justify-content: flex-start;
+      }
+    `,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AuthoringContextMenuComponent {
@@ -39,15 +64,12 @@ export class AuthoringContextMenuComponent {
   readonly picked = output<string>();
   readonly dismissed = output<void>();
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly menu = viewChild.required<GenericDropdown>('menu');
 
   constructor() {
     afterNextRender(() => {
-      this.menu().open.set(true);
-      afterNextRender(() => this.menuButtons()[0]?.focus(), { injector: this.injector });
+      this.menuButtons()[0]?.focus();
     });
   }
-  private readonly injector = inject(Injector);
 
   onOutsidePointer(event: PointerEvent): void {
     if (event.target instanceof Node && !this.host.nativeElement.contains(event.target)) {
