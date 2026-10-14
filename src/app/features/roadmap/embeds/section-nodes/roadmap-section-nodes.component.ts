@@ -34,7 +34,6 @@ import type {
   Activity,
   IconKey,
   LivesPolicy,
-  NewActivity,
   NodeType,
   PrerequisiteMode,
 } from '../../data-access/roadmap/roadmap.models';
@@ -222,7 +221,7 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
               <generic-button
                 variant="ghost"
                 size="sm"
-                [disabled]="!un"
+                [disabled]="!un || !node"
                 [ariaLabel]="'roadmapNodes.editAria' | t: { name: titleOf(row) }"
                 (click)="edit(row)"
               >
@@ -231,7 +230,7 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
               <generic-button
                 variant="cyan"
                 size="sm"
-                [disabled]="!un"
+                [disabled]="!un || !node"
                 [ariaLabel]="'roadmapNodes.rulesAria' | t: { name: titleOf(row) }"
                 (click)="rules(row)"
               >
@@ -240,12 +239,12 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
               <generic-button
                 variant="magenta"
                 size="sm"
-                [disabled]="!node || !un"
+                [disabled]="node ? !un : false"
                 [ariaLabel]="
-                  (node ? 'roadmapNodes.removeAria' : 'roadmapNodes.removePendingAria')
+                  (node ? 'roadmapNodes.removeAria' : 'roadmapNodes.removeResourceAria')
                     | t: { name: titleOf(row) }
                 "
-                (click)="node && un && store.removeActivity(un.id, node.id)"
+                (click)="removeRow(row)"
               >
                 ✕
               </generic-button>
@@ -498,6 +497,9 @@ export class RoadmapSectionNodesComponent {
   /** A file was clicked: the page opens it through Courses. Carries the resource id. */
   readonly openResource = output<string>();
 
+  /** A material of the section that is not a node yet is removed from Courses (not the roadmap). */
+  readonly removeResource = output<string>();
+
   /** Roadmap unit of the section; undefined until the sync brings it, or if the name is ambiguous. */
   readonly unit = computed(() => this.store.unitOfCourseSection(this.sectionTitle()));
 
@@ -710,44 +712,29 @@ export class RoadmapSectionNodesComponent {
   }
 
   /** Edits the node of the row; a resource without node opens the dialog of its new reading node. */
-  edit(row: NodeRow): void {
-    const unit = this.unit();
-    if (!unit) return;
+  /** Removes a node (from the roadmap) or a material (from Courses, when it is not a node yet). */
+  removeRow(row: NodeRow): void {
     if (row.kind === 'node') {
-      this.editNode(unit.id, row.node);
+      const unit = this.unit();
+      if (unit) this.store.removeActivity(unit.id, row.node.id);
       return;
     }
-    this.retriesFromMotor.set(null);
-    const resource = row.resource;
-    this.editing.set({
-      isNew: true,
-      sectionId: unit.id,
-      heading: 'courseBuilder.newNodeHeading',
-      title: resource.title,
-      description: '',
-      biome: 'meadow',
-      nodeType: 'theory',
-      url: resource.url ?? '',
-      isMandatory: true,
-      contentId: resource.kind === 'FILE' ? resource.id : undefined,
-    });
+    this.removeResource.emit(row.resource.id);
+  }
+
+  /** Edits the node of the row. A material without a node is not edited here (its ✕ removes it). */
+  edit(row: NodeRow): void {
+    const unit = this.unit();
+    if (!unit || row.kind !== 'node') return;
+    this.editNode(unit.id, row.node);
   }
 
   /** Rules of the node of the row; a resource without node becomes its reading node first. */
+  /** Rules of the node of the row. A material without a node has no rules. */
   rules(row: NodeRow): void {
     const unit = this.unit();
-    if (!unit) return;
-    if (row.kind === 'node') {
-      this.openRules(row.node.id);
-      return;
-    }
-    const resource = row.resource;
-    this.store.addActivityAfterPrevious(unit.id, readingNodeOf(resource), () => {
-      const created = this.store
-        .sectionById(unit.id)
-        ?.activities.find(node => readsResource(node, resource));
-      if (created) this.openRules(created.id);
-    });
+    if (!unit || row.kind !== 'node') return;
+    this.openRules(row.node.id);
   }
 
   /**
@@ -966,16 +953,4 @@ function readsResource(node: Activity, resource: SectionResource): boolean {
   if (node.type !== 'theory') return false;
   if (resource.kind === 'FILE') return node.contentId === resource.id;
   return !!resource.url && node.resourceUrl === resource.url;
-}
-
-/** Mandatory reading node of a resource, named after it. */
-function readingNodeOf(resource: SectionResource): NewActivity {
-  return {
-    name: resource.title,
-    type: 'theory',
-    isMandatory: true,
-    allowedRetries: 1,
-    resourceUrl: resource.kind === 'FILE' ? undefined : (resource.url ?? undefined),
-    contentId: resource.kind === 'FILE' ? resource.id : undefined,
-  };
 }

@@ -5168,7 +5168,8 @@
       "openErrorTitle": "Couldn't open the file",
       "popupBlocked": "The browser blocked the new tab. Allow pop-ups and try again.",
       "opening": "Opening file...",
-      "accessError": "We couldn't generate access to the file. Try again in a few seconds."
+      "accessError": "We couldn't generate access to the file. Try again in a few seconds.",
+      "removeError": "The material could not be removed. Try again."
     },
     "sectionDetail": {
       "navAria": "Section navigation",
@@ -7383,6 +7384,7 @@
     "rulesAria": "Rules of the node {{ name }}",
     "removeAria": "Remove the node {{ name }}",
     "removePendingAria": "{{ name }} is not a node yet: there is nothing to remove",
+    "removeResourceAria": "Remove the material {{ name }}",
     "noNodeYet": "Reading not set up",
     "newChallengeHeading": "New challenge",
     "biome": "Unit biome",

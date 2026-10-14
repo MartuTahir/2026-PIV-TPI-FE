@@ -5168,7 +5168,8 @@
       "openErrorTitle": "No se pudo abrir el archivo",
       "popupBlocked": "El navegador bloqueó la nueva pestaña. Habilitá las ventanas emergentes e intentá nuevamente.",
       "opening": "Abriendo archivo...",
-      "accessError": "No pudimos generar el acceso al archivo. Volvé a intentarlo en unos segundos."
+      "accessError": "No pudimos generar el acceso al archivo. Volvé a intentarlo en unos segundos.",
+      "removeError": "No se pudo quitar el material. Intentá nuevamente."
     },
     "sectionDetail": {
       "navAria": "Navegación de secciones",
@@ -7383,6 +7384,7 @@
     "rulesAria": "Reglas del nodo {{ name }}",
     "removeAria": "Quitar el nodo {{ name }}",
     "removePendingAria": "{{ name }} todavía no es un nodo: no hay nada que quitar",
+    "removeResourceAria": "Quitar el material {{ name }}",
     "noNodeYet": "Lectura sin configurar",
     "newChallengeHeading": "Nuevo desafío",
     "biome": "Bioma de la unidad",
