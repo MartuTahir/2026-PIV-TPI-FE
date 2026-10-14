@@ -128,6 +128,21 @@
       "thresholdRequired": "Enter the passing score.",
       "thresholdInvalid": "The passing score must be a whole number between 0 and {{ maximum }}."
     },
+    "refused": {
+      "fields": "The server did not accept the marked fields. Fix them and try again.",
+      "settings": "The server did not accept a value of the advanced settings. Check its tabs and try again.",
+      "title": "The server did not accept this title. It must have between 1 and 100 characters.",
+      "description": "The server did not accept this description. It can have up to 500 characters.",
+      "type": "The server did not accept this type. Pick one from the list.",
+      "difficulty": "The server did not accept this difficulty. Pick one from the list.",
+      "retries": "The server did not accept this number of retries. Try another value.",
+      "approvalThreshold": "The server did not accept this score. It must be inside the score scale.",
+      "dueDate": "The server considered this due date past. Pick a later date and time."
+    },
+    "archived": {
+      "title": "Archived challenge",
+      "description": "You can review its definition, but an archived challenge can no longer be edited."
+    },
     "errors": {
       "invalidId": "Invalid challenge identifier.",
       "create": "An error occurred while creating the challenge.",
@@ -138,6 +153,8 @@
     "saveSuccess": "Changes saved successfully.",
     "saveBlocked": "To save, set the deadline and fix the highlighted fields.",
     "createBlocked": "To create the challenge, fill in the title and the deadline and fix the highlighted fields.",
+    "saveBlockedSettings": "To save, fix the highlighted fields in the settings tabs.",
+    "createBlockedSettings": "To create the challenge, fix the highlighted fields in the advanced settings.",
     "publishSuccess": "Challenge published successfully.",
     "delete": {
       "title": "Delete challenge",
@@ -633,7 +650,6 @@
     "errorTitle": "The operation could not be completed",
     "loadError": "We could not load the tracking data. Try again.",
     "partialTitle": "Incomplete tracking",
-    "partialAttempts": "We could not load the attempts of {{ count }} student(s). They are listed as \"Could not load\" and are not counted in any other state.",
     "partialRoster": "We could not load the cohort roster: names are unavailable.",
     "forbidden": "You do not have permission to access some tracking data. Check your cohort assignment.",
     "retry": "Try again",
@@ -690,8 +706,7 @@
       "expired": "Expired",
       "abandoned": "Abandoned",
       "failed": "Closed without result",
-      "unknown": "Unrecognized status",
-      "unavailable": "Could not load"
+      "unknown": "Unrecognized status"
     }
   },
   "challengeLibrary": {
@@ -922,7 +937,7 @@
       },
       "resultsVisibility": {
         "ON_CORRECTION": "On correction",
-        "AFTER_CLOSE": "After closing"
+        "AFTER_CLOSE": "After the due date"
       },
       "lifeAtStakePolicy": {
         "NEVER": "Never",
@@ -7897,10 +7912,6 @@
     "remove": "Remove",
     "loading": "Preparing the editor…",
     "empty": "Add a file to start editing it."
-  },
-  "solvePage": {
-    "title": "Solve challenge",
-    "placeholder": "Write your code here…"
   },
   "pads": {
     "hintTyping": "Just type · Enter submits · Escape goes back",

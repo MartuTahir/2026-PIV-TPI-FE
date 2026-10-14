@@ -123,6 +123,13 @@
   }
 }
 
+/* A native date input and a time input side by side do not fit a phone-width column. */
+@media (width <= 26rem) {
+  .deadline-inputs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .advanced-toggle-block {
   display: grid;
   gap: 0.5rem;

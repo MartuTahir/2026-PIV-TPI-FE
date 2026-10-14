@@ -128,6 +128,21 @@
       "thresholdRequired": "El puntaje de aprobación es obligatorio.",
       "thresholdInvalid": "El puntaje de aprobación debe ser un número entero entre 0 y {{ maximum }}."
     },
+    "refused": {
+      "fields": "El servidor no aceptó los campos marcados. Corregilos y volvé a intentar.",
+      "settings": "El servidor no aceptó un valor de la configuración avanzada. Revisá sus pestañas y volvé a intentar.",
+      "title": "El servidor no aceptó este título. Tiene que tener entre 1 y 100 caracteres.",
+      "description": "El servidor no aceptó esta descripción. Puede tener hasta 500 caracteres.",
+      "type": "El servidor no aceptó este tipo. Elegí uno de la lista.",
+      "difficulty": "El servidor no aceptó esta dificultad. Elegí una de la lista.",
+      "retries": "El servidor no aceptó esta cantidad de reintentos. Probá con otro valor.",
+      "approvalThreshold": "El servidor no aceptó este puntaje. Tiene que estar dentro de la escala de puntaje.",
+      "dueDate": "El servidor tomó esta fecha límite como vencida. Elegí una fecha y hora más adelante."
+    },
+    "archived": {
+      "title": "Desafío archivado",
+      "description": "Podés consultar su definición, pero un desafío archivado ya no se puede editar."
+    },
     "errors": {
       "invalidId": "Identificador de desafío no válido.",
       "create": "Ocurrió un error al intentar crear el desafío en el servidor.",
@@ -138,6 +153,8 @@
     "saveSuccess": "Los cambios se guardaron exitosamente.",
     "saveBlocked": "Para guardar, completá la fecha límite y corregí los campos marcados.",
     "createBlocked": "Para crear el desafío, completá el título y la fecha límite y corregí los campos marcados.",
+    "saveBlockedSettings": "Para guardar, corregí los campos marcados en las pestañas de configuración.",
+    "createBlockedSettings": "Para crear el desafío, corregí los campos marcados en la configuración avanzada.",
     "publishSuccess": "Desafío publicado correctamente.",
     "delete": {
       "title": "Eliminar desafío",
@@ -633,7 +650,6 @@
     "errorTitle": "No se pudo completar la operación",
     "loadError": "No pudimos cargar los datos del seguimiento. Volvé a intentar.",
     "partialTitle": "Seguimiento incompleto",
-    "partialAttempts": "No pudimos cargar los intentos de {{ count }} alumno(s). Figuran como «No se pudo cargar» y no se cuentan en ningún otro estado.",
     "partialRoster": "No pudimos cargar la nómina de la cohorte: los nombres no están disponibles.",
     "forbidden": "No tenés permiso para consultar uno de los datos de este seguimiento. Verificá tu asignación a la cohorte.",
     "retry": "Reintentar",
@@ -690,8 +706,7 @@
       "expired": "Vencido",
       "abandoned": "Abandonado",
       "failed": "Cerrado sin resultado",
-      "unknown": "Estado no reconocido",
-      "unavailable": "No se pudo cargar"
+      "unknown": "Estado no reconocido"
     }
   },
   "challengeLibrary": {
@@ -922,7 +937,7 @@
       },
       "resultsVisibility": {
         "ON_CORRECTION": "Al corregir",
-        "AFTER_CLOSE": "Al cerrar"
+        "AFTER_CLOSE": "Después de la fecha límite"
       },
       "lifeAtStakePolicy": {
         "NEVER": "Nunca",
@@ -7897,10 +7912,6 @@
     "remove": "Retirar",
     "loading": "Preparando el editor…",
     "empty": "Agregá un archivo para empezar a editarlo."
-  },
-  "solvePage": {
-    "title": "Resolver desafío",
-    "placeholder": "Escribí tu código acá…"
   },
   "pads": {
     "hintTyping": "Escribí directo · Enter entrega · Escape vuelve",
