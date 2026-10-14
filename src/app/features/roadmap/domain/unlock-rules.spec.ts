@@ -378,10 +378,22 @@ describe('sectionLockState (front-derived unit lock)', () => {
     });
   });
 
-  it('does not lock on the node status alone: an entry node opens the unit', () => {
+  it('trusts the backend node status: a unit whose nodes come locked is locked', () => {
     const s = unit('u1', [act('c-1', 'theory')]);
     const nodes: Progress['nodes'] = [
       { nodeId: 'c-1', status: 'locked', blockReason: 'prerequisite_pending' },
+    ];
+
+    const state = sectionLockState(s, roadmap([s]), progress(nodes));
+    expect(state.locked).toBe(true);
+    expect(state.reason).toBe('prerequisite_pending');
+  });
+
+  it('opens the unit when the backend enables any of its nodes', () => {
+    const s = unit('u1', [act('n-1', 'theory'), act('n-2', 'practical-challenge')]);
+    const nodes: Progress['nodes'] = [
+      { nodeId: 'n-1', status: 'enabled' },
+      { nodeId: 'n-2', status: 'locked', blockReason: 'prerequisite_pending' },
     ];
 
     expect(sectionLockState(s, roadmap([s]), progress(nodes)).locked).toBe(false);

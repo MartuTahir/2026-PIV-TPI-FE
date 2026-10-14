@@ -708,12 +708,17 @@ describe('PlayComponent', () => {
       expect(html.textContent).toContain('Leer');
     });
 
-    it('only says the chest exists when its unit is locked: no title, no reading', async () => {
+    it('never shows a chest of a locked unit: the island is blocked instead', async () => {
       const fixture = await openSection('u2');
 
-      const html = await walkUpTo(fixture, chestOf('u2-a1', 'u2'));
+      fixture.componentInstance.near.set(chestOf('u2-a1', 'u2'));
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
 
-      expect(html.textContent).toContain('Este contenido existe, pero está bloqueado.');
+      const html = fixture.nativeElement as HTMLElement;
+      expect(html.querySelector('generic-empty-state')).toBeTruthy();
+      expect(html.textContent).toContain('Esta unidad todavía está bloqueada');
       expect(html.textContent).not.toContain('Introducción de la unidad');
       expect(html.textContent).not.toContain('Leer');
     });
@@ -1011,15 +1016,14 @@ describe('PlayComponent', () => {
       );
     });
 
-    it('warns that a locked unit is locked and never lists the titles (CA2)', async () => {
+    it('blocks a locked unit and never lists its content panel (CA2)', async () => {
       const fixture = await openSection('u2');
 
-      const panel = panelOf(fixture);
-
-      expect(panel?.textContent).toContain('Esta unidad está bloqueada');
-      expect(panel?.textContent).toContain('Contenido 1 · bloqueado');
-      expect(panel?.textContent).not.toContain('Introducción de la unidad');
-      expect(panel?.querySelector('a')).toBeNull();
+      const html = fixture.nativeElement as HTMLElement;
+      expect(html.querySelector('generic-empty-state')).toBeTruthy();
+      expect(html.textContent).toContain('Esta unidad todavía está bloqueada');
+      expect(panelOf(fixture)).toBeNull();
+      expect(html.textContent).not.toContain('Introducción de la unidad');
     });
 
     it('lists every node of the unit, not only the content ones (HU-14)', async () => {
@@ -1030,13 +1034,15 @@ describe('PlayComponent', () => {
       expect(items.length).toBe(seedUnitSize);
     });
 
-    it('says why every locked node of a locked unit is locked (HU-14)', async () => {
-      const fixture = await openSection('u2');
+    it('says why each locked node of the unit is locked (HU-14)', async () => {
+      const fixture = await openSection('u1');
 
       const panel = panelOf(fixture);
-      const locked = [...(panel?.querySelectorAll('li') ?? [])];
+      const locked = [...(panel?.querySelectorAll('li') ?? [])].filter(item =>
+        item.textContent?.includes('Bloqueado'),
+      );
 
-      expect(locked.length).toBe(seedUnitSize);
+      expect(locked.length).toBeGreaterThan(0);
       for (const item of locked) {
         expect(item.textContent).toContain('Bloqueado');
         expect(item.textContent).toContain('Motivo: ');
