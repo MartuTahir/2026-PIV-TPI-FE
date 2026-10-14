@@ -39,7 +39,6 @@ import {
 import {
   GenericButton,
   GenericCallout,
-  GenericCheckbox,
   GenericDrawer,
   GenericEmptyState,
   GenericIcon,
@@ -100,9 +99,7 @@ import { MechanicKey, mechanicOf } from '../../ui/arcade-walkway/mechanic-labels
 import { QuizBankPanelComponent } from '../../ui/quiz-composer/quiz-bank-panel.component';
 import {
   DraftSelection,
-  MC_QUIZ_RULES,
   QUIZ_QUESTION_TYPES,
-  McQuizRule,
   QuizBankRow,
   QuizQuestionRow,
   QuizSelection,
@@ -185,7 +182,6 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
     CdkDropList,
     GenericButton,
     GenericCallout,
-    GenericCheckbox,
     GenericDrawer,
     GenericEmptyState,
     GenericIcon,
@@ -254,8 +250,6 @@ export class ComposeQuizPageComponent {
   readonly navigation = signal<NavigationMode>('FREE');
   /** The shape of the arcade level (HU74); only shown in the arcade mode. */
   readonly levelKind = signal<LevelKind>('WALKWAY');
-  /** How the new multiple choice questions of this quiz are graded. */
-  readonly mcRule = signal<McQuizRule>('SINGLE');
   /** Whether the content is an arcade one, which adds the level and the mechanics (HU74). */
   readonly isArcade = computed(() => this.presentationMode() === 'ARCADE');
   /**
@@ -303,27 +297,6 @@ export class ComposeQuizPageComponent {
       { value: 'WALKWAY', label: this.i18n.t('myQuiz.mode.walkway') },
       { value: 'TOWER', label: this.i18n.t('myQuiz.mode.towerSoon'), disabled: true },
     ];
-  });
-
-  /** One correct or several correct, as in the editor of each question. */
-  readonly mcRuleOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    return (['SINGLE', 'MULTIPLE'] as const).map(kind => ({
-      value: kind,
-      label: this.i18n.t(`theoryForm.kind.${kind}`),
-    }));
-  });
-
-  /** What the select of the rule shows. */
-  readonly mcRuleKind = computed(() => (this.mcRule() === 'SINGLE' ? 'SINGLE' : 'MULTIPLE'));
-
-  /** With several correct answers, whether each right option earns its share. */
-  readonly mcRulePartial = computed(() => this.mcRule() === 'PARTIAL_WRONG_CANCELS');
-
-  /** What the rule picked does, with an example, under its selector. */
-  readonly mcRuleHint = computed(() => {
-    this.i18n.lang();
-    return this.i18n.t(`myQuiz.composer.mcRule.${this.mcRule()}.hint`);
   });
 
   readonly scaleOptions = computed<GenericSegmentedOption[]>(() => {
@@ -504,13 +477,12 @@ export class ComposeQuizPageComponent {
   });
 
   /**
-   * What the form in the editor starts from: the professor's edit, the bank question, or, for a
-   * new multiple choice question, the grading rule of the quiz. Null while a bank question loads.
+   * What the form in the editor starts from: the professor's edit or the bank question; a new
+   * question starts blank. Null while a bank question loads.
    */
   readonly editorItem = computed<TheoryItem | null>(() => {
     const state = this.editor();
-    if (!state?.type) return null;
-    if (state.key === null) return this.seedFor(state.type);
+    if (!state?.type || state.key === null) return null;
     const selection = this.selected().find(candidate => candidate.key === state.key);
     if (!selection) return null;
     if (selection.request) {
@@ -747,23 +719,6 @@ export class ComposeQuizPageComponent {
   /** Chooses the shape of the arcade level (HU74). */
   onLevelKindChange(value: string): void {
     this.levelKind.set(value === 'TOWER' ? 'TOWER' : 'WALKWAY');
-  }
-
-  /** Picks how the new multiple choice questions of the quiz are graded. */
-  onMcRuleChange(value: string): void {
-    const rule = MC_QUIZ_RULES.find(candidate => candidate === value);
-    if (rule) this.mcRule.set(rule);
-  }
-
-  /** One correct or several correct; several starts with the partial score. */
-  onMcKindChange(value: string): void {
-    if (value === this.mcRuleKind()) return;
-    this.onMcRuleChange(value === 'MULTIPLE' ? 'PARTIAL_WRONG_CANCELS' : 'SINGLE');
-  }
-
-  /** With several correct answers: a share per right option, or only all of them. */
-  onMcPartialChange(partial: boolean): void {
-    this.mcRule.set(partial ? 'PARTIAL_WRONG_CANCELS' : 'ALL_OR_NOTHING');
   }
 
   // ── Editor drawer ───────────────────────────────────────────────────
@@ -1006,17 +961,6 @@ export class ComposeQuizPageComponent {
   private openEditor(state: Omit<EditorState, 'session'>): void {
     this.editorProblems.set([]);
     this.editor.set({ ...state, session: ++this.editorSession });
-  }
-
-  /** The starting values of a new question: multiple choice takes the grading rule of the quiz. */
-  private seedFor(type: TheoryItemType): TheoryItem | null {
-    if (type !== 'MULTIPLE_CHOICE' || this.mcRule() === 'SINGLE') return null;
-    return itemFromRequest({
-      statement: '',
-      type,
-      payload: {},
-      criterion: { scoring: { mode: this.mcRule(), floor: 0 } },
-    });
   }
 
   private typeOf(selection: QuizSelection): TheoryItemType {

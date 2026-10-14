@@ -41,19 +41,6 @@ export const QUIZ_QUESTION_TYPES: readonly TheoryItemType[] = [
 /** A question of the quiz being composed. */
 export type QuizSelection = BankSelection | DraftSelection;
 
-/**
- * How the new multiple choice questions of the quiz are graded, as the professor picks it
- * once for the whole quiz. The values are the backend `criterion.scoring.mode`; the floor
- * stays at 0, so a question never takes points away from the rest of the quiz.
- */
-export type McQuizRule = 'SINGLE' | 'ALL_OR_NOTHING' | 'PARTIAL_WRONG_CANCELS';
-
-export const MC_QUIZ_RULES: readonly McQuizRule[] = [
-  'SINGLE',
-  'PARTIAL_WRONG_CANCELS',
-  'ALL_OR_NOTHING',
-];
-
 /** One question of the bank panel, ready to render. */
 export interface QuizBankRow {
   summary: TheoryItemSummary;

@@ -1618,19 +1618,6 @@
     "composer": {
       "settingsLabel": "Configuración del cuestionario",
       "presentation": "Presentación",
-      "mcRuleLabel": "Opción múltiple",
-      "mcRule": {
-        "SINGLE": {
-          "hint": "Hay una única respuesta correcta: si la elige suma el puntaje completo; si no, 0."
-        },
-        "PARTIAL_WRONG_CANCELS": {
-          "hint": "Cada correcta marcada suma su parte, pero una incorrecta deja la pregunta en 0. Ej. con 3 correctas: marca 2 bien → 2/3 del puntaje; marca 2 bien y 1 mal → 0."
-        },
-        "ALL_OR_NOTHING": {
-          "hint": "Solo suma si marca exactamente todas las correctas y ninguna incorrecta. Ej. con 3 correctas: marca 2 bien → 0; marca las 3 → puntaje completo."
-        }
-      },
-      "mcRuleApplied": "Regla de opción múltiple del cuestionario",
       "scaleLabel": "Escala de la nota",
       "scaleOption": "0 a {{ scale }}",
       "scoreLabel": "Puntaje asignado sobre {{ total }}",

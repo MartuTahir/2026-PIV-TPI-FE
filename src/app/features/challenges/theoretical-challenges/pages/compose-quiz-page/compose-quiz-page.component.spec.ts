@@ -451,48 +451,17 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.editor()).not.toBeNull();
     });
 
-    it('seeds a new multiple choice question with the grading rule of the quiz', async () => {
+    it('leaves the grading to each multiple choice question, with no quiz-wide rule', async () => {
       await start();
-      page.onMcRuleChange('PARTIAL_WRONG_CANCELS');
+
+      expect(element.querySelectorAll('.settings generic-select').length).toBe(2);
+      expect(element.querySelector('.settings')?.textContent).not.toContain('Opción múltiple');
 
       page.openNewQuestion();
       page.chooseNewType('MULTIPLE_CHOICE');
-      const form = editorForm();
-
-      expect(page.editorItem()?.criterion).toEqual({
-        scoring: { mode: 'PARTIAL_WRONG_CANCELS', floor: 0 },
-      });
-      expect((form.buildRequest().criterion as { scoring?: unknown }).scoring).toEqual({
-        mode: 'PARTIAL_WRONG_CANCELS',
-        floor: 0,
-      });
-      expect(element.textContent).toContain('una incorrecta deja la pregunta en 0');
-    });
-
-    it('picks the quiz rule as one or several correct, with a partial score checkbox', async () => {
-      await start();
-      expect(element.querySelector('.settings .partial-toggle')).toBeNull();
-
-      page.onMcKindChange('MULTIPLE');
       fixture.detectChanges();
-      expect(page.mcRule()).toBe('PARTIAL_WRONG_CANCELS');
-      expect(page.mcRulePartial()).toBe(true);
-      expect(element.querySelector('.settings .partial-toggle')).not.toBeNull();
-      expect(element.textContent).toContain('marca 2 bien → 2/3');
 
-      page.onMcPartialChange(false);
-      fixture.detectChanges();
-      expect(page.mcRule()).toBe('ALL_OR_NOTHING');
-      expect(element.textContent).toContain('Solo suma si marca exactamente todas las correctas');
-
-      page.onMcKindChange('MULTIPLE');
-      expect(page.mcRule()).toBe('ALL_OR_NOTHING');
-      page.onMcKindChange('SINGLE');
-      expect(page.mcRule()).toBe('SINGLE');
-      expect(page.mcRuleOptions().map(option => option.label)).toEqual([
-        'Una correcta',
-        'Varias correctas',
-      ]);
+      expect(element.querySelector('.editor-body')?.textContent).toContain('Cómo se corrige');
     });
 
     it('grades a question as one, several or weighted, at 0 unless the penalty is on', async () => {
@@ -567,14 +536,14 @@ describe('ComposeQuizPageComponent', () => {
       expect(form.buildRequest().criterion).toEqual({ correctIndex: 0 });
     });
 
-    it('starts a new multiple choice question blank under the one correct answer rule', async () => {
+    it('starts a new multiple choice question blank, with one correct answer', async () => {
       await start();
 
       page.openNewQuestion();
       page.chooseNewType('MULTIPLE_CHOICE');
 
-      expect(page.mcRule()).toBe('SINGLE');
       expect(page.editorItem()).toBeNull();
+      expect(editorForm().mcMode()).toBe('SINGLE');
     });
 
     it('edits a bank question in the drawer and saves it as a new version', async () => {

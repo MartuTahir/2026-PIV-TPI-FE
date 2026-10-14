@@ -1618,19 +1618,6 @@
     "composer": {
       "settingsLabel": "Quiz settings",
       "presentation": "Presentation",
-      "mcRuleLabel": "Multiple choice",
-      "mcRule": {
-        "SINGLE": {
-          "hint": "There is a single correct answer: picking it earns the full score; otherwise, 0."
-        },
-        "PARTIAL_WRONG_CANCELS": {
-          "hint": "Each correct answer picked earns its share, but one wrong answer leaves the question at 0. E.g. with 3 correct: 2 right → 2/3 of the score; 2 right and 1 wrong → 0."
-        },
-        "ALL_OR_NOTHING": {
-          "hint": "Earns the score only when exactly every correct answer is picked and no wrong one. E.g. with 3 correct: 2 right → 0; all 3 → full score."
-        }
-      },
-      "mcRuleApplied": "The quiz's multiple choice rule",
       "scaleLabel": "Grade scale",
       "scaleOption": "0 to {{ scale }}",
       "scoreLabel": "Score assigned out of {{ total }}",
