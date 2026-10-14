@@ -1,4 +1,5 @@
 import { signal } from '@angular/core';
+import { vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 
@@ -167,5 +168,72 @@ describe('CohortLayoutPageComponent', () => {
     component.goBack();
 
     expect(lastNavigated).toEqual(['/courses']);
+  });
+
+  describe('custom invitation code modal', () => {
+    function compiled(): HTMLElement {
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    function openWithWriteAccess(): void {
+      facade.setCohort(mockCohort);
+      facade.setMembership({
+        courseCohortId: mockCohort.id,
+        role: 'PROFESSOR',
+        canRead: true,
+        canWrite: true,
+      });
+      fixture.detectChanges();
+      compiled()
+        .querySelector<HTMLButtonElement>(
+          '[aria-label="Personalizar código de invitación"] button',
+        )!
+        .click();
+      fixture.detectChanges();
+    }
+
+    it('opens the modal prefilled with the current code from the header', () => {
+      openWithWriteAccess();
+
+      expect(compiled().querySelector('app-invitation-code-modal')).toBeTruthy();
+      expect(
+        compiled().querySelector<HTMLInputElement>('app-invitation-code-modal input')?.value,
+      ).toBe('BD-2026');
+    });
+
+    it('closes the modal once the code is saved', () => {
+      const save = vi
+        .spyOn(facade, 'setInvitationCode')
+        .mockImplementation((_code: string, onSaved?: () => void) => onSaved?.());
+      openWithWriteAccess();
+
+      fixture.componentInstance.saveInvitationCode('NUEVO-01');
+      fixture.detectChanges();
+
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(save.mock.calls[0][0]).toBe('NUEVO-01');
+      expect(compiled().querySelector('app-invitation-code-modal')).toBeNull();
+    });
+
+    it('keeps the modal open and shows the error when saving fails', () => {
+      vi.spyOn(facade, 'setInvitationCode').mockImplementation(() =>
+        facade.saveCodeError.set('The invitation code is already in use by another Course Cohort'),
+      );
+      openWithWriteAccess();
+
+      fixture.componentInstance.saveInvitationCode('OCUPADO');
+      fixture.detectChanges();
+
+      expect(compiled().querySelector('app-invitation-code-modal')).toBeTruthy();
+      expect(compiled().textContent).toContain('already in use');
+    });
+
+    it('clears a stale error when the modal is opened again', () => {
+      facade.saveCodeError.set('error viejo');
+
+      openWithWriteAccess();
+
+      expect(facade.saveCodeError()).toBe('');
+    });
   });
 });

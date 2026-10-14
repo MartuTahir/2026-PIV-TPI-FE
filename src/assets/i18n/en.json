@@ -4764,6 +4764,7 @@
       "readOnlyBody": "You have read-only access to this course: you can view its information, but not change it.",
       "loadError": "Couldn't load the course information.",
       "regenerateError": "Couldn't regenerate the invitation code.",
+      "setCodeError": "Couldn't save the invitation code.",
       "professorsLoadError": "Couldn't get the list of professors. Check that the users service is running.",
       "assignErrors": {
         "conflict": "The user is already assigned as a professor of this course.",
@@ -4797,7 +4798,20 @@
       "copyAria": "Copy invitation code {{ code }}",
       "regenerateAria": "Regenerate invitation code",
       "regenerating": "Regenerating...",
-      "regenerate": "Regenerate"
+      "regenerate": "Regenerate",
+      "customize": "Customize",
+      "customizeAria": "Customize invitation code",
+      "codeModalTitle": "Customize invitation code",
+      "codeModalSubtitle": "Choose the code your students will use. The previous code stops working.",
+      "codeLabel": "Invitation code",
+      "codePlaceholder": "E.g.: PIV-2026",
+      "codeHint": "1 to {{ max }} characters: letters, digits, - and _. Stored in upper case.",
+      "codeRequired": "Enter a code.",
+      "codeTooLong": "Use at most {{ max }} characters.",
+      "codeNoSpaces": "The code cannot contain spaces.",
+      "codeInvalidChars": "Character not allowed: {{ char }}. Use only letters, digits, - and _.",
+      "codeSaveErrorTitle": "Couldn't save the code",
+      "save": "Save"
     },
     "nav": {
       "aria": "Course navigation",

@@ -25,6 +25,7 @@ import {
 } from '../../data-access/professor-assignment.models';
 import { CohortProfessorHeaderComponent } from '../../ui/cohort-professor-header/cohort-professor-header.component';
 import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohort-professor-nav.component';
+import { InvitationCodeModalComponent } from '../../ui/invitation-code-modal/invitation-code-modal.component';
 import { ProfessorAssignmentModalComponent } from '../../ui/professor-assignment-modal/professor-assignment-modal.component';
 
 /** i18n key of the message for a failed professor assignment. */
@@ -52,6 +53,7 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
     RouterOutlet,
     CohortProfessorHeaderComponent,
     CohortProfessorNavComponent,
+    InvitationCodeModalComponent,
     ProfessorAssignmentModalComponent,
     GenericButton,
     GenericCallout,
@@ -96,6 +98,7 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
           [regenerateError]="regenerateCodeError()"
           (back)="goBack()"
           (regenerate)="regenerateInvitationCode()"
+          (editCode)="openCodeModal()"
           (openRoadmap)="openRoadmap(currentCohort.id)"
           (assignProfessors)="openAssignModal()"
           (manageVitrina)="openMarketplace(currentCohort.id)"
@@ -130,6 +133,16 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
             [requestError]="assignmentError()"
             (cancelled)="closeAssignModal()"
             (submitted)="assignProfessor($event)"
+          />
+        }
+
+        @if (isCodeModalOpen()) {
+          <app-invitation-code-modal
+            [currentCode]="currentCohort.invitationCode ?? ''"
+            [submitting]="isSavingCode()"
+            [requestError]="saveCodeError()"
+            (cancelled)="closeCodeModal()"
+            (submitted)="saveInvitationCode($event)"
           />
         }
       }
@@ -200,6 +213,9 @@ export class CohortLayoutPageComponent {
   readonly isArchived = this.facade.isArchived;
   readonly isRegeneratingCode = this.facade.isRegeneratingCode;
   readonly regenerateCodeError = this.facade.regenerateCodeError;
+  readonly isSavingCode = this.facade.isSavingCode;
+  readonly saveCodeError = this.facade.saveCodeError;
+  readonly isCodeModalOpen = signal(false);
 
   readonly isGestor = computed(() => {
     const membershipRole = this.facade.membership()?.role;
@@ -257,6 +273,22 @@ export class CohortLayoutPageComponent {
 
   regenerateInvitationCode(): void {
     this.facade.regenerateInvitationCode();
+  }
+
+  openCodeModal(): void {
+    this.facade.clearSaveCodeError();
+    this.isCodeModalOpen.set(true);
+  }
+
+  closeCodeModal(): void {
+    if (this.isSavingCode()) {
+      return;
+    }
+    this.isCodeModalOpen.set(false);
+  }
+
+  saveInvitationCode(code: string): void {
+    this.facade.setInvitationCode(code, () => this.isCodeModalOpen.set(false));
   }
 
   goBack(): void {

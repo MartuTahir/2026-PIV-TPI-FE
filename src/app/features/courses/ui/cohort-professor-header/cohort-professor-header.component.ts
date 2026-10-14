@@ -328,6 +328,15 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
                   <generic-button
                     variant="ghost"
                     size="sm"
+                    [attr.aria-label]="'courses.header.customizeAria' | t"
+                    [disabled]="regenerating()"
+                    (click)="editCode.emit()"
+                  >
+                    {{ 'courses.header.customize' | t }}
+                  </generic-button>
+                  <generic-button
+                    variant="ghost"
+                    size="sm"
                     [attr.aria-label]="'courses.header.regenerateAria' | t"
                     [disabled]="regenerating()"
                     (click)="regenerate.emit()"
@@ -684,6 +693,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
 
     .invitation-action-row {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 0.75rem;
       min-height: 2.25rem;
@@ -741,6 +751,8 @@ export class CohortProfessorHeaderComponent {
 
   readonly back = output<void>();
   readonly regenerate = output<void>();
+  /** Asks the host to open the custom invitation code modal. */
+  readonly editCode = output<void>();
   readonly openRoadmap = output<void>();
   readonly assignProfessors = output<void>();
   readonly manageVitrina = output<void>();

@@ -80,6 +80,15 @@ class HttpGenericServiceStub {
     this.patchOptions = options;
     return of({ id: 'cohort-1', settings: { displayName: 'Comisión 1' } } as T);
   }
+
+  putEndpoint = '';
+  putBody: unknown;
+
+  put<T>(endpoint: string, body: unknown): Observable<T> {
+    this.putEndpoint = endpoint;
+    this.putBody = body;
+    return of({ id: 'cohort-1', invitationCode: 'MI-CODIGO' } as T);
+  }
 }
 
 describe('CoursesService', () => {
@@ -171,6 +180,18 @@ describe('CoursesService', () => {
     service.regenerateInvitationCode('cohort-uuid-123').subscribe();
 
     expect(httpService.postEndpoint).toBe('/course/course-cohorts/cohort-uuid-123/invitation-code');
+  });
+
+  it('puts the custom invitation code to the invitation code endpoint', () => {
+    let invitationCode: string | null | undefined;
+    service
+      .setInvitationCode('cohort-uuid-123', 'MI-CODIGO')
+      .subscribe(cohort => (invitationCode = cohort.invitationCode));
+
+    expect(httpService.putEndpoint).toBe('/course/course-cohorts/cohort-uuid-123/invitation-code');
+    // camelCase here: caseConverterInterceptor sends it as { invitation_code }.
+    expect(httpService.putBody).toEqual({ invitationCode: 'MI-CODIGO' });
+    expect(invitationCode).toBe('MI-CODIGO');
   });
 
   it('sends patch request to activateCourseCohort endpoint', () => {
