@@ -8,16 +8,19 @@ import { vi } from 'vitest';
 
 import { GenericSelect, GenericTabs } from '@2026-p4-fe/ui';
 
+import { Observable, Subject, of, throwError } from 'rxjs';
+
 import { ACCOUNTING_ROUTES } from '../../accounting.routes';
 import { AccountingApiService } from '../../data-access/accounting-http/accounting-api.service';
 import type { AccountingHistoryQuery } from '../../data-access/accounting-http/accounting-api.service';
 import type {
   BackendCoinsMovement,
+  BackendEquipSelection,
   BackendHistoryPage,
   BackendLivesMovement,
 } from '../../data-access/accounting-http/backend-accounting.dto';
 import { COURSES_FIXTURE } from '../../data-access/accounting.fixtures';
-import type { CourseAccounting } from '../../data-access/accounting.models';
+import type { AccountingItem, CourseAccounting } from '../../data-access/accounting.models';
 import {
   CourseAccountingRef,
   CourseAccountingService,
@@ -25,6 +28,7 @@ import {
   PendingPurchasesRef,
 } from '../../data-access/course-accounting.service';
 import type { BackendCourseEnrollment } from '../../data-access/course-http/course-enrollments-api.service';
+import { EconomyInventoryComponent } from '../../ui/economy-inventory/economy-inventory.component';
 import { AccountingPageComponent } from './accounting-page.component';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
@@ -83,6 +87,8 @@ interface Options {
   /** State of the coins ledger request. */
   coinsState?: State;
   courses?: CourseAccounting[];
+  /** Answer of the equipment selection; an empty success when not set. */
+  equip?: () => Observable<BackendEquipSelection>;
 }
 
 /** Queries the page asked the movements ledgers for, read lazily like the resources do. */
@@ -104,7 +110,14 @@ interface Opened {
   summary: EquipSummaryRef;
   /** Course the purchases in progress are asked for; `undefined` while they are not asked. */
   purchasesCourse: () => string | undefined;
+  /** Spy of the equipment selections the page sent. */
+  replaceMyEquipment: ReplaceMyEquipment;
 }
+
+type ReplaceMyEquipment = (
+  courseId: string,
+  ids: readonly string[],
+) => Observable<BackendEquipSelection>;
 
 async function open(url: string, options: Options = {}): Promise<Opened> {
   const asked = {} as Asked;
@@ -148,6 +161,9 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
   };
   const coins = stubResource(options.coins ?? movementsPage([], 0), options.coinsState);
   const lives = stubResource(options.lives ?? movementsPage([], 0));
+  const replaceMyEquipment = vi.fn<ReplaceMyEquipment>(() =>
+    options.equip ? options.equip() : of({ equipped: [], unequipped: [], rejected: [] }),
+  );
   TestBed.configureTestingModule({
     providers: [
       provideSpanishI18n(),
@@ -177,6 +193,7 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
             asked.lives = query;
             return lives;
           },
+          replaceMyEquipment,
         },
       },
     ],
@@ -195,6 +212,7 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
     summaryCourse: () => summaryAsked[0]?.(),
     summary,
     purchasesCourse: () => purchasesAsked[0]?.(),
+    replaceMyEquipment,
   };
 }
 
@@ -355,12 +373,12 @@ describe('AccountingPageComponent', () => {
       expect(host.querySelector('app-wallet-movements')).toBeNull();
     });
 
-    it('does not promise a tap-to-equip the inventory does not have', async () => {
+    it('explains how to equip, without promising a tap-to-equip', async () => {
       const { host } = await open('/accounting/inventory');
 
       expect(host.querySelector('generic-subtitle')?.textContent).not.toContain('Tocá');
       expect(host.querySelector('app-economy-inventory .hint')?.textContent).toContain(
-        'todavía no está disponible',
+        'Arrastrá un ítem a la maleta o usá Equipar.',
       );
     });
 
@@ -606,6 +624,115 @@ describe('AccountingPageComponent', () => {
 
       expect(coins.reload).toHaveBeenCalledTimes(1);
       expect(lives.reload).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('equipment', () => {
+    const [base] = COURSES_FIXTURE;
+    const item = (id: string, name: string, instanceIds: string[]): AccountingItem => ({
+      id,
+      name,
+      icon: 'star',
+      scope: 'ALL',
+      quantity: instanceIds.length,
+      instanceIds,
+    });
+    const shield = item('shield', 'Escudo', ['s-1', 's-2']);
+    const book = item('book', 'Libro', ['b-1']);
+    const course: CourseAccounting = {
+      ...base,
+      equippedItems: [book],
+      unlockedItems: [shield],
+      reservedItems: [],
+    };
+    const url = '/accounting/inventory?course=' + course.courseId;
+    const inventory = (harness: RouterTestingHarness): EconomyInventoryComponent =>
+      harness.fixture.debugElement.query(By.directive(EconomyInventoryComponent))
+        .componentInstance as EconomyInventoryComponent;
+    const callout = (host: HTMLElement): string =>
+      host.querySelector('app-economy-inventory .status generic-callout')?.textContent?.trim() ??
+      '';
+
+    it('equips one unit by sending the complete selection, then reloads the course', async () => {
+      const opened = await open(url, { courses: [course] });
+
+      inventory(opened.harness).equip.emit(shield);
+      opened.harness.detectChanges();
+
+      expect(opened.replaceMyEquipment).toHaveBeenCalledWith(course.courseId, ['b-1', 's-1']);
+      expect(opened.accounting.reload).toHaveBeenCalled();
+      expect(opened.summary.reload).toHaveBeenCalled();
+      expect(callout(opened.host)).toBe('Equipaste Escudo.');
+    });
+
+    it('unequips one unit by sending the selection without it', async () => {
+      const opened = await open(url, { courses: [course] });
+
+      inventory(opened.harness).unequip.emit(book);
+      opened.harness.detectChanges();
+
+      expect(opened.replaceMyEquipment).toHaveBeenCalledWith(course.courseId, []);
+      expect(callout(opened.host)).toBe('Quitaste Libro de la maleta.');
+    });
+
+    it('explains a rejected unit instead of claiming it was equipped', async () => {
+      const opened = await open(url, {
+        courses: [course],
+        equip: () =>
+          of({
+            equipped: ['b-1'],
+            unequipped: [],
+            rejected: [{ itemInstanceId: 's-1', reason: 'ITEM_NOT_AVAILABLE' }],
+          }),
+      });
+
+      inventory(opened.harness).equip.emit(shield);
+      opened.harness.detectChanges();
+
+      expect(callout(opened.host)).toBe('No se pudo equipar Escudo: ya no está disponible.');
+    });
+
+    it('explains an inactive account and does not reload', async () => {
+      const opened = await open(url, {
+        courses: [course],
+        equip: () => throwError(() => apiError(409, 'ACCOUNT_INACTIVE', 'req-1')),
+      });
+
+      inventory(opened.harness).equip.emit(shield);
+      opened.harness.detectChanges();
+
+      expect(callout(opened.host)).toContain('Tu cuenta de este curso está inactiva');
+      expect(opened.accounting.reload).not.toHaveBeenCalled();
+    });
+
+    it('gives the request id when the save fails for another reason', async () => {
+      const opened = await open(url, {
+        courses: [course],
+        equip: () => throwError(() => apiError(500, 'INTERNAL_ERROR', 'req-9')),
+      });
+
+      inventory(opened.harness).equip.emit(shield);
+      opened.harness.detectChanges();
+
+      expect(callout(opened.host)).toContain('Código de consulta: req-9.');
+    });
+
+    it('sends one selection at a time and disables the inventory meanwhile', async () => {
+      const pending = new Subject<BackendEquipSelection>();
+      const opened = await open(url, { courses: [course], equip: () => pending });
+
+      inventory(opened.harness).equip.emit(shield);
+      opened.harness.detectChanges();
+      inventory(opened.harness).equip.emit(shield);
+
+      expect(opened.replaceMyEquipment).toHaveBeenCalledTimes(1);
+      expect(inventory(opened.harness).saving()).toBe(true);
+
+      pending.next({ equipped: ['b-1', 's-1'], unequipped: [], rejected: [] });
+      pending.complete();
+      opened.harness.detectChanges();
+
+      expect(inventory(opened.harness).saving()).toBe(false);
     });
   });
 });
