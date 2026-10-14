@@ -14,7 +14,7 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { TPipe } from '../../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { MECHANICS_ART, MachineSkin } from '../machine-skin';
 
 /** The longest answer the parchment takes, in characters: an open answer is a paragraph or two. */
@@ -71,6 +71,7 @@ export class ParchmentPadComponent {
 
   private readonly field = viewChild.required<ElementRef<HTMLTextAreaElement>>('field');
   private readonly injector = inject(Injector);
+  private readonly i18n = inject(I18nPort);
 
   constructor() {
     // A new saved value (the pad reopens on an answer) replaces what is on the parchment.
@@ -122,10 +123,10 @@ export class ParchmentPadComponent {
     if (this.locked()) return;
     const text = this.text();
     if (text.trim() === '') {
-      this.saved.set('Escribí algo antes de sellar');
+      this.saved.set(this.i18n.t('pads.sealBlank'));
       return;
     }
-    this.saved.set('Respuesta sellada');
+    this.saved.set(this.i18n.t('pads.sealed'));
     this.confirm.emit(text);
   }
 }

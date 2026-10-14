@@ -7,7 +7,9 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
-import { finalize } from 'rxjs';
+import { Router } from '@angular/router';
+
+import { catchError, finalize, forkJoin, of, switchMap } from 'rxjs';
 
 import {
   GenericBadge,
@@ -19,8 +21,10 @@ import {
   GenericSwitch,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
-  archiveErrorMessage,
+  archiveErrorKey,
   endsAfter,
   toLocalIsoDate,
 } from '../../data-access/cohort-archive.models';
@@ -31,23 +35,29 @@ import {
   cohortDisplayName,
   readCohortSettings,
 } from '../../data-access/cohort-settings.models';
+import { CourseBaseResponse } from '../../data-access/course-base.models';
+import { CloneCourseCohortRequest, CourseCohortItem } from '../../data-access/course-cohort.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { CohortArchiveCardComponent } from '../../ui/cohort-archive-card/cohort-archive-card.component';
 import { ExternalGroupsPanelComponent } from '../../../notifications/ui/external-groups-panel/external-groups-panel.component';
 import { CohortSettingsFormComponent } from '../../ui/cohort-settings-form/cohort-settings-form.component';
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import {
+  CourseCohortFormModalComponent,
+  ProfessorOption,
+} from '../../ui/course-cohort-form-modal/course-cohort-form-modal.component';
 
-import { TPipe } from '../../../../core/i18n';
-const ACTIVATION_ERROR_MESSAGES: Readonly<Record<string, string>> = {
-  'Only a DRAFT Course Cohort can be activated':
-    'Solo se puede activar una cohorte que se encuentre en estado Borrador.',
+const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
+
+/** Backend activation messages mapped to i18n keys. */
+const ACTIVATION_ERROR_KEYS: Readonly<Record<string, string>> = {
+  'Only a DRAFT Course Cohort can be activated': 'courses.settings.activationErrors.notDraft',
   'Course Cohort requires at least one active roster entry':
-    'El padrón debe tener al menos un estudiante activo antes de activar la cohorte.',
-  'Course Cohort calibration must be APPROVED':
-    'La calibración de la cohorte debe estar aprobada antes de activarla.',
+    'courses.settings.activationErrors.noRoster',
+  'Course Cohort calibration must be APPROVED': 'courses.settings.activationErrors.calibration',
 };
 
-function activationErrorMessage(error: HttpErrorResponse): string {
+/** i18n key of the message for a failed activation. */
+function activationErrorKey(error: HttpErrorResponse): string {
   const body: unknown = error.error;
   let backendMessage = '';
   if (typeof body === 'object' && body !== null) {
@@ -58,40 +68,60 @@ function activationErrorMessage(error: HttpErrorResponse): string {
     }
   }
 
-  if (backendMessage in ACTIVATION_ERROR_MESSAGES) {
-    return ACTIVATION_ERROR_MESSAGES[backendMessage];
+  if (backendMessage in ACTIVATION_ERROR_KEYS) {
+    return ACTIVATION_ERROR_KEYS[backendMessage];
   }
   if (error.status === 403) {
-    return 'No tenés permisos para activar esta cohorte. La operación está reservada al Gestor y a los profesores con permiso de edición.';
+    return 'courses.settings.activationErrors.forbidden';
   }
   if (error.status === 409) {
-    return 'La cohorte todavía no cumple todos los requisitos para activarse.';
+    return 'courses.settings.activationErrors.conflict';
   }
-  return 'No se pudo activar la cohorte. Intentá nuevamente en unos minutos.';
+  return 'courses.settings.activationErrors.generic';
 }
 
-/** Maps a failed configuration update to a message the user can act on. */
-function configurationErrorMessage(error: HttpErrorResponse): string {
+/** Maps a failed configuration update to the i18n key of a message the user can act on. */
+function configurationErrorKey(error: HttpErrorResponse): string {
   const body: unknown = error.error;
   const detail =
     typeof body === 'object' && body !== null && 'message' in body ? String(body.message) : '';
   switch (error.status) {
     case 400:
       return detail.includes('enrollmentDeadline')
-        ? 'Revisá el período de inscripción: tiene que cerrar después de abrir y antes del fin de la cursada.'
-        : 'Revisá los datos ingresados: alguno tiene un formato inválido.';
+        ? 'courses.settings.configErrors.enrollmentPeriod'
+        : 'courses.settings.configErrors.invalidFormat';
     case 403:
-      return 'No tenés permiso para modificar esta cohorte.';
+      return 'courses.settings.configErrors.forbidden';
     case 409:
       if (detail.includes('calibration')) {
-        return 'La calibración de la IA debe estar aprobada para habilitarla en una cohorte activa.';
+        return 'courses.settings.configErrors.calibration';
       }
       return detail.includes('maxStudents')
-        ? 'El cupo no puede ser menor que la cantidad de alumnos que ya están inscriptos o esperando aprobación.'
-        : 'La cohorte está archivada y ya no se puede modificar.';
+        ? 'courses.settings.configErrors.maxStudents'
+        : 'courses.settings.configErrors.archived';
     default:
-      return 'No se pudo guardar la configuración. Revisá que el backend esté activo.';
+      return 'courses.settings.configErrors.generic';
   }
+}
+
+/** Backend message for a failed removal, or a translated fallback. */
+function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): string {
+  const body: unknown = error.error;
+  if (
+    typeof body === 'object' &&
+    body !== null &&
+    'message' in body &&
+    typeof body.message === 'string'
+  ) {
+    return body.message;
+  }
+  if (error.status === 403) {
+    return i18n.t('courses.settings.deleteErrors.forbidden');
+  }
+  if (error.status === 409) {
+    return i18n.t('courses.settings.deleteErrors.conflict');
+  }
+  return i18n.t('courses.settings.deleteErrors.generic');
 }
 
 /** Settings container for lifecycle operations on the current Course Cohort. */
@@ -99,8 +129,8 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
   selector: 'app-cohort-settings-page',
   standalone: true,
   imports: [
-    TPipe,
     CohortArchiveCardComponent,
+    CourseCohortFormModalComponent,
     ExternalGroupsPanelComponent,
     OverlayFocusDirective,
     CohortSettingsFormComponent,
@@ -111,192 +141,252 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
     GenericModal,
     GenericSpinner,
     GenericSwitch,
+    TPipe,
   ],
   template: `
     <section class="settings-page" aria-labelledby="settings-title">
       <header class="page-header">
         <div>
-          <h2 id="settings-title">{{ 'courses.settingsPage.configuracionDeLaCohorte' | t }}</h2>
-          <p class="intro">
-            {{ 'courses.settingsPage.personalizaComoSeIdentificaEsta' | t }}
-          </p>
+          <h2 id="settings-title">{{ 'courses.settings.title' | t }}</h2>
+          <p class="intro">{{ 'courses.settings.intro' | t }}</p>
         </div>
         <generic-badge [tone]="statusTone()" appearance="solid" size="sm">
-          {{ statusLabel() }}
+          {{ statusLabel() | t }}
         </generic-badge>
       </header>
 
       @if (readOnlyReason()) {
-        <generic-callout tone="neutral" [title]="'courses.settingsPage.soloLectura' | t">
+        <generic-callout tone="neutral" [title]="'courses.settings.readOnlyTitle' | t">
           <p>{{ readOnlyReason() }}</p>
         </generic-callout>
       }
 
       @if (saveSuccess()) {
-        <generic-callout tone="green" [title]="'courses.settingsPage.configuracionGuardada' | t">
-          <p>{{ 'courses.settingsPage.losCambiosSeGuardaronCorrectamente' | t }}</p>
+        <generic-callout tone="green" [title]="'courses.settings.savedTitle' | t">
+          <p>{{ 'courses.settings.savedBody' | t }}</p>
         </generic-callout>
       }
 
       @if (saveError()) {
-        <generic-callout tone="red" [title]="'courses.settingsPage.noSePudoGuardar' | t">
+        <generic-callout tone="red" [title]="'courses.settings.saveErrorTitle' | t">
           <p>{{ saveError() }}</p>
         </generic-callout>
       }
 
+      @if (cloneSuccess()) {
+        <generic-callout tone="green" [title]="'courses.settings.clonedTitle' | t">
+          <p>{{ cloneSuccess() }}</p>
+        </generic-callout>
+      }
+
+      @if (cloneError()) {
+        <generic-callout tone="red" [title]="'courses.settings.cloneErrorTitle' | t">
+          <p>{{ cloneError() }}</p>
+        </generic-callout>
+      }
+
       @if (successMessage()) {
-        <generic-callout tone="green" [title]="'courses.settingsPage.cohorteActivada' | t">
+        <generic-callout tone="green" [title]="'courses.settings.activatedTitle' | t">
           <p>{{ successMessage() }}</p>
         </generic-callout>
       }
 
       @if (errorMessage()) {
-        <generic-callout tone="red" [title]="'courses.settingsPage.noSePudoActivarLa' | t">
+        <generic-callout tone="red" [title]="'courses.settings.activateErrorTitle' | t">
           <p>{{ errorMessage() }}</p>
           <p class="error-help">
             {{
-              aiEnabled()
-                ? 'Revisá el padrón y la calibración antes de volver a intentar.'
-                : 'Revisá el padrón antes de volver a intentar.'
+              (aiEnabled() ? 'courses.settings.activateHelpAi' : 'courses.settings.activateHelp')
+                | t
             }}
           </p>
         </generic-callout>
       }
 
-      <article class="activation-card">
-        <div class="card-copy">
-          <div class="card-title">
-            <generic-icon name="check" [size]="20" />
-            <h3>{{ 'courses.settingsPage.activacion' | t }}</h3>
-          </div>
-          <p class="activation-copy">
-            {{ 'courses.settingsPage.alActivarLaCohorteSe' | t }}
-            {{ aiEnabled() ? 'con el uso de IA habilitado' : 'sin uso de IA' }}.
-          </p>
-
-          <ul
-            class="requirements"
-            [attr.aria-label]="'courses.settingsPage.requisitosParaActivarLaCohorte' | t"
-          >
-            <li>{{ 'courses.settingsPage.laCohorteDebeEstarEn' | t }}</li>
-            <li>{{ 'courses.settingsPage.elPadronDebeTenerAl' | t }}</li>
-            @if (aiEnabled()) {
-              <li>{{ 'courses.settingsPage.laCalibracionDeLaIa' | t }}</li>
-            }
-          </ul>
-        </div>
-
-        <div class="card-action">
-          <generic-button
-            variant="green"
-            [disabled]="activationDisabled()"
-            [attr.aria-label]="'courses.settingsPage.activarCohorte' | t"
-            (click)="openConfirmation()"
-          >
-            {{ 'courses.settingsPage.activarCohorte' | t }}
-          </generic-button>
-
-          @if (!canActivate()) {
-            <span class="action-hint">
-              {{ 'courses.settingsPage.soloElGestorOUn' | t }}
-            </span>
-          } @else if (!isDraft()) {
-            <span class="action-hint">{{ 'courses.settingsPage.laCohorteYaNoEsta' | t }}</span>
-          }
-        </div>
-      </article>
-
       @if (aiMessage()) {
-        <generic-callout tone="green" [title]="aiMessage()">
-          <p>{{ 'courses.settingsPage.elCambioSeGuardoCorrectamente' | t }}</p>
+        <generic-callout tone="green" [title]="aiMessage() | t">
+          <p>{{ 'courses.settings.aiSavedBody' | t }}</p>
         </generic-callout>
       }
 
       @if (aiError()) {
-        <generic-callout tone="red" [title]="'courses.settingsPage.noSePudoCambiarEl' | t">
+        <generic-callout tone="red" [title]="'courses.settings.aiErrorTitle' | t">
           <p>{{ aiError() }}</p>
         </generic-callout>
       }
 
-      <article class="ai-card">
-        <div class="card-copy">
-          <div class="card-title">
-            <generic-icon
-              name="star"
-              [size]="20"
-              [label]="'courses.settingsPage.inteligenciaArtificial' | t"
-            />
-            <h3>{{ 'courses.settingsPage.inteligenciaArtificial' | t }}</h3>
-          </div>
-          <p>{{ 'courses.settingsPage.habilitaODeshabilitaElUso' | t }}</p>
-        </div>
-
-        <div class="card-action">
-          <generic-switch
-            [label]="'courses.settingsPage.usarIa' | t"
-            [(checked)]="aiSwitch"
-            [disabled]="readOnlyReason() !== '' || isSavingAi() || aiBlockedReason() !== ''"
-            (checkedChange)="toggleAi($event)"
-          />
-
-          @if (aiBlockedReason()) {
-            <span class="action-hint ai-blocked-hint">{{ aiBlockedReason() }}</span>
-          }
-        </div>
-      </article>
-
       @if (archiveSuccess()) {
-        <generic-callout tone="green" [title]="'courses.settingsPage.cohorteArchivada' | t">
-          <p>{{ 'courses.settingsPage.laCohorteQuedoArchivadaY' | t }}</p>
+        <generic-callout tone="green" [title]="'courses.settings.archivedTitle' | t">
+          <p>{{ 'courses.settings.archivedBody' | t }}</p>
         </generic-callout>
       }
 
       @if (archiveError()) {
-        <generic-callout tone="red" [title]="'courses.settingsPage.noSePudoArchivarLa' | t">
+        <generic-callout tone="red" [title]="'courses.settings.archiveErrorTitle' | t">
           <p>{{ archiveError() }}</p>
         </generic-callout>
       }
 
-      @if (cohort(); as current) {
-        <app-cohort-archive-card
-          [status]="current.status"
-          [cohortName]="cohortName()"
-          [endDate]="current.endDate"
-          [endsInFuture]="endsInFuture()"
-          [canWrite]="facade.canWrite()"
-          [archiving]="isArchiving()"
-          [(confirmationOpen)]="isArchiveConfirmationOpen"
-          (archive)="archiveCohort()"
-        />
+      @if (deleteError()) {
+        <generic-callout tone="red" [title]="'courses.settings.deleteErrorTitle' | t">
+          <p>{{ deleteError() }}</p>
+        </generic-callout>
+      }
 
-        <app-cohort-settings-form
-          [settings]="settings()"
-          [initialStartDate]="current.startDate"
-          [initialEndDate]="current.endDate"
-          [courseBaseName]="current.courseBaseName"
-          [readOnly]="readOnlyReason() !== ''"
-          [submitting]="isSaving()"
-          (saved)="save($event)"
-        />
-        <app-external-groups-panel
-          [courseId]="current.courseBaseId"
-          [canConfigure]="readOnlyReason() === ''"
-        />
+      @if (cohort(); as current) {
+        <div class="settings-content-grid">
+          <!-- Columna principal (izquierda): Formulario de ajustes + Grupos Externos -->
+          <div class="settings-form-column">
+            <app-cohort-settings-form
+              [settings]="settings()"
+              [initialStartDate]="current.startDate"
+              [initialEndDate]="current.endDate"
+              [courseBaseName]="current.courseBaseName"
+              [readOnly]="readOnlyReason() !== ''"
+              [submitting]="isSaving()"
+              (saved)="save($event)"
+            />
+            <app-external-groups-panel
+              [courseId]="current.id"
+              [canConfigure]="readOnlyReason() === ''"
+            />
+          </div>
+
+          <!-- Columna lateral (derecha): Acciones, IA, Activación, Archivo -->
+          <div class="settings-side-column">
+            <!-- Acciones rápidas (Clonar curso y Dar de baja borrador) -->
+            <article class="side-card actions-card">
+              <div class="card-title">
+                <generic-icon name="sliders" [size]="20" />
+                <h3>{{ 'courses.settings.actionsTitle' | t }}</h3>
+              </div>
+              <p class="card-desc">{{ 'courses.settings.actionsDesc' | t }}</p>
+
+              <div class="actions-group">
+                <generic-button
+                  variant="secondary"
+                  size="sm"
+                  [disabled]="isCloning()"
+                  (click)="openCloneModal()"
+                >
+                  {{ 'courses.settings.clone' | t }}
+                </generic-button>
+
+                @if (cohort()?.status !== 'ARCHIVED' && facade.canWrite()) {
+                  <generic-button
+                    variant="danger"
+                    size="sm"
+                    [disabled]="isDeleting()"
+                    (click)="openDeleteModal()"
+                  >
+                    {{ 'courses.settings.delete' | t }}
+                  </generic-button>
+                }
+              </div>
+            </article>
+
+            <!-- Tarjeta Activación -->
+            <article class="side-card activation-card">
+              <div class="card-title">
+                <generic-icon name="check" [size]="20" />
+                <h3>{{ 'courses.settings.activationTitle' | t }}</h3>
+              </div>
+              <p class="card-desc activation-copy">
+                {{
+                  'courses.settings.activationCopy'
+                    | t
+                      : {
+                          ai:
+                            (aiEnabled()
+                              ? 'courses.settings.activationWithAi'
+                              : 'courses.settings.activationWithoutAi'
+                            ) | t,
+                        }
+                }}
+              </p>
+
+              <ul class="requirements" [attr.aria-label]="'courses.settings.requirementsAria' | t">
+                <li>{{ 'courses.settings.requirements.draft' | t }}</li>
+                <li>{{ 'courses.settings.requirements.roster' | t }}</li>
+                @if (aiEnabled()) {
+                  <li>{{ 'courses.settings.requirements.calibration' | t }}</li>
+                }
+              </ul>
+
+              <div class="card-footer-action">
+                <generic-button
+                  variant="green"
+                  size="sm"
+                  [disabled]="activationDisabled()"
+                  [attr.aria-label]="'courses.settings.activate' | t"
+                  (click)="openConfirmation()"
+                >
+                  {{ 'courses.settings.activate' | t }}
+                </generic-button>
+
+                @if (!canActivate()) {
+                  <span class="action-hint">{{ 'courses.settings.activateNoPermission' | t }}</span>
+                } @else if (!isDraft()) {
+                  <span class="action-hint">{{ 'courses.settings.notDraft' | t }}</span>
+                }
+              </div>
+            </article>
+
+            <!-- Tarjeta Inteligencia Artificial -->
+            <article class="side-card ai-card">
+              <div class="card-title">
+                <generic-icon name="star" [size]="20" [label]="'courses.settings.aiTitle' | t" />
+                <h3>{{ 'courses.settings.aiTitle' | t }}</h3>
+              </div>
+              <p class="card-desc">{{ 'courses.settings.aiDesc' | t }}</p>
+
+              <div class="card-footer-action">
+                <generic-switch
+                  [label]="'courses.settings.aiSwitch' | t"
+                  [(checked)]="aiSwitch"
+                  [disabled]="
+                    readOnlyReason() !== '' ||
+                    isSavingAi() ||
+                    (aiBlockedReason() !== '' && !aiSwitch())
+                  "
+                  (checkedChange)="toggleAi($event)"
+                />
+
+                @if (aiBlockedReason()) {
+                  <span class="action-hint ai-blocked-hint">{{ aiBlockedReason() }}</span>
+                }
+              </div>
+            </article>
+
+            <!-- Tarjeta Archivo -->
+            <app-cohort-archive-card
+              [status]="current.status"
+              [cohortName]="cohortName()"
+              [endDate]="current.endDate"
+              [endsInFuture]="endsInFuture()"
+              [canWrite]="facade.canWrite()"
+              [archiving]="isArchiving()"
+              [(confirmationOpen)]="isArchiveConfirmationOpen"
+              (archive)="archiveCohort()"
+            />
+          </div>
+        </div>
       }
 
       <generic-modal
         [(open)]="isConfirmationOpen"
-        [title]="'courses.settingsPage.activarCohorte' | t"
-        [subtitle]="'courses.settingsPage.estaAccionHabilitaraLaCohorte' | t"
+        [title]="'courses.settings.activateModalTitle' | t"
+        [subtitle]="'courses.settings.activateModalSubtitle' | t"
         size="md"
         [dismissable]="!isActivating()"
-        [closeLabel]="'courses.settingsPage.cerrarConfirmacion' | t"
+        [closeLabel]="'courses.archive.closeConfirmation' | t"
       >
         <p class="modal-message">
           {{
-            aiEnabled()
-              ? '¿Confirmás que el padrón y la calibración están listos para activar'
-              : '¿Confirmás que el padrón está listo para activar'
+            (aiEnabled()
+              ? 'courses.settings.activateQuestionAi'
+              : 'courses.settings.activateQuestion'
+            ) | t
           }}
           <strong>{{ cohort()?.courseBaseName }}</strong>
           ?
@@ -304,20 +394,63 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
 
         <div footer class="modal-actions">
           <generic-button variant="ghost" [disabled]="isActivating()" (click)="closeConfirmation()">
-            {{ 'courses.settingsPage.cancelar' | t }}
+            {{ 'courses.common.cancel' | t }}
           </generic-button>
           <generic-button variant="green" [disabled]="isActivating()" (click)="activateCohort()">
             @if (isActivating()) {
               <span class="loading-label">
-                <generic-spinner size="sm" [label]="'courses.settingsPage.activandoCohorte' | t" />
-                {{ 'courses.settingsPage.activando' | t }}
+                <generic-spinner size="sm" [label]="'courses.settings.activatingAria' | t" />
+                {{ 'courses.settings.activating' | t }}
               </span>
             } @else {
-              {{ 'courses.settingsPage.confirmarActivacion' | t }}
+              {{ 'courses.settings.confirmActivation' | t }}
             }
           </generic-button>
         </div>
       </generic-modal>
+
+      <!-- Modal de Confirmación para Dar de Baja Curso -->
+      <generic-modal
+        [(open)]="isDeleteModalOpen"
+        [title]="'courses.settings.deleteModalTitle' | t"
+        [subtitle]="'courses.settings.deleteModalSubtitle' | t"
+        size="sm"
+        [dismissable]="!isDeleting()"
+      >
+        <p class="modal-message">
+          {{ 'courses.settings.deleteQuestion' | t }}
+          <strong>{{ cohortName() }}</strong>
+          ?
+        </p>
+        <div footer class="modal-actions">
+          <generic-button variant="ghost" [disabled]="isDeleting()" (click)="closeDeleteModal()">
+            {{ 'courses.common.cancel' | t }}
+          </generic-button>
+          <generic-button
+            variant="danger"
+            [disabled]="isDeleting()"
+            (click)="confirmDeactivateDraft()"
+          >
+            {{
+              (isDeleting() ? 'courses.settings.deleting' : 'courses.settings.deleteModalTitle') | t
+            }}
+          </generic-button>
+        </div>
+      </generic-modal>
+
+      <!-- Modal de Clonación -->
+      @if (isCloneModalOpen()) {
+        <app-course-cohort-form-modal
+          [courseBases]="availableCourseBases()"
+          [professors]="availableProfessors()"
+          [existingCohorts]="cohortAsItem() ? [cohortAsItem()!] : []"
+          [cloneOriginCohort]="cohortAsItem()"
+          [submitting]="isCloning()"
+          [requestError]="cloneError()"
+          (cloneSubmitted)="onCloneSubmitted($event)"
+          (cancelled)="closeCloneModal()"
+        />
+      }
     </section>
   `,
   styles: `
@@ -328,6 +461,8 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
     .settings-page {
       display: grid;
       gap: 1.25rem;
+      width: 100%;
+      max-width: 100%;
     }
 
     h2,
@@ -339,110 +474,133 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
     h2 {
       margin-bottom: 0.25rem;
       font-size: 1.25rem;
-      color: var(--text-primary);
+      color: var(--tpi-text);
     }
 
     .intro {
-      color: var(--text-muted);
-    }
-
-    .page-header,
-    .activation-card,
-    .ai-card,
-    .card-title,
-    .card-action,
-    .modal-actions,
-    .loading-label {
-      display: flex;
-      align-items: center;
+      color: var(--tpi-text-secondary);
+      font-size: 0.9rem;
     }
 
     .page-header {
+      display: flex;
       justify-content: space-between;
+      align-items: center;
       gap: 1rem;
     }
 
-    .activation-card,
-    .ai-card {
-      justify-content: space-between;
-      gap: 2rem;
-      padding: 1.5rem;
-      border: 1px solid var(--border-subtle, #333);
-      border-radius: 10px;
-      background: var(--bg-surface, #1e2024);
+    .settings-content-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 350px;
+      gap: 1.5rem;
+      align-items: start;
     }
 
-    .card-copy {
-      max-width: 45rem;
+    @media (max-width: 960px) {
+      .settings-content-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .settings-form-column {
+      background: var(--tpi-surface);
+      border: 1px solid var(--tpi-border);
+      border-radius: 12px;
+      padding: 1.25rem 1.5rem;
+    }
+
+    .settings-side-column {
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .side-card {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      padding: 1.25rem;
+      border: 1px solid var(--tpi-border);
+      border-radius: 12px;
+      background: var(--tpi-surface);
     }
 
     .card-title {
+      display: flex;
+      align-items: center;
       gap: 0.6rem;
-      margin-bottom: 0.6rem;
     }
 
     .card-title h3 {
-      font-size: 1.1rem;
+      font-size: 1.05rem;
+      color: var(--tpi-text);
+      margin: 0;
+    }
+
+    .card-desc {
+      font-size: 0.85rem;
+      color: var(--tpi-text-secondary);
+      margin: 0;
+    }
+
+    .actions-group {
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      margin-top: 0.25rem;
+    }
+
+    .card-footer-action {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      margin-top: 0.25rem;
     }
 
     .requirements {
       display: grid;
-      gap: 0.4rem;
-      margin: 1rem 0 0;
+      gap: 0.35rem;
+      margin: 0.5rem 0 0;
       padding-left: 1.25rem;
-      color: var(--text-primary, #fff);
-    }
-
-    .card-action {
-      flex-direction: column;
-      align-items: flex-end;
-      gap: 0.5rem;
-      flex-shrink: 0;
-    }
-
-    .action-hint,
-    .error-help {
-      color: var(--text-muted, #9ca3af);
+      font-size: 0.85rem;
+      color: var(--tpi-text);
     }
 
     .action-hint {
-      max-width: 16rem;
       font-size: 0.8rem;
-      text-align: right;
+      color: var(--tpi-text-secondary);
+    }
+
+    .ai-blocked-hint {
+      color: var(--tpi-danger);
     }
 
     .modal-message {
       line-height: 1.5;
+      margin: 0;
     }
 
     .modal-actions {
+      display: flex;
       justify-content: flex-end;
       gap: 0.75rem;
     }
 
     .loading-label {
+      display: flex;
+      align-items: center;
       gap: 0.5rem;
     }
 
     .error-help {
       margin-top: 0.4rem;
       font-size: 0.85rem;
+      color: var(--tpi-text-secondary);
     }
 
-    @media (max-width: 46rem) {
-      .activation-card,
-      .ai-card {
-        align-items: stretch;
-        flex-direction: column;
-      }
-
-      .card-action {
-        align-items: stretch;
-      }
-
-      .action-hint {
-        max-width: none;
-        text-align: left;
+    @media (max-width: 64rem) {
+      .settings-content-grid {
+        grid-template-columns: 1fr;
       }
     }
   `,
@@ -452,6 +610,8 @@ export class CohortSettingsPageComponent {
   protected readonly facade = inject(CohortContextFacade);
   private readonly service = inject(CoursesService);
   private readonly cohortList = inject(CohortFacade);
+  private readonly router = inject(Router);
+  private readonly i18n = inject(I18nPort);
 
   readonly cohort = this.facade.cohort;
   readonly settings = computed(() => readCohortSettings(this.cohort()?.settings));
@@ -466,14 +626,15 @@ export class CohortSettingsPageComponent {
   readonly successMessage = signal('');
 
   readonly aiEnabled = computed(() => this.cohort()?.aiEnabled ?? true);
-  /** Why AI cannot be turned on, or an empty string when it can. Turning it off is never blocked. */
+  /** Why AI cannot be turned on, or an empty string when it can. */
   readonly aiBlockedReason = computed(() => {
+    this.i18n.lang();
     const current = this.cohort();
-    const blocked =
-      current?.status === 'ACTIVE' && !this.aiEnabled() && current.calibrationStatus !== 'APPROVED';
-    return blocked
-      ? 'Para habilitar la IA en una cohorte activa, la calibración de la IA debe estar aprobada.'
-      : '';
+    if (!current || this.aiEnabled()) return '';
+    if (current.calibrationStatus && current.calibrationStatus !== 'APPROVED') {
+      return this.i18n.t('courses.settings.aiBlocked');
+    }
+    return '';
   });
   /** Value shown by the AI switch; follows the cohort and is reset when a change fails. */
   readonly aiSwitch = linkedSignal(() => this.aiEnabled());
@@ -485,20 +646,55 @@ export class CohortSettingsPageComponent {
   readonly isArchiving = signal(false);
   readonly archiveError = signal('');
   readonly archiveSuccess = signal(false);
+
+  // Clone modal state
+  readonly isCloneModalOpen = signal(false);
+  readonly isCloning = signal(false);
+  readonly cloneError = signal('');
+  readonly cloneSuccess = signal('');
+  readonly availableCourseBases = signal<CourseBaseResponse[]>([]);
+  readonly availableProfessors = signal<ProfessorOption[]>([]);
+
+  // Deactivate Draft state
+  readonly isDeleteModalOpen = signal(false);
+  readonly isDeleting = signal(false);
+  readonly deleteError = signal('');
+
   readonly cohortName = computed(() => {
     const current = this.cohort();
     return current ? cohortDisplayName(current) : '';
   });
+
+  readonly cohortAsItem = computed<CourseCohortItem | null>(() => {
+    const c = this.cohort();
+    if (!c) return null;
+    return {
+      id: c.id,
+      courseBaseName: c.courseBaseName,
+      status: c.status,
+      startDate: c.startDate,
+      endDate: c.endDate,
+      professorRole: c.professorRole ?? 'PROFESSOR',
+      invitationCode: c.invitationCode,
+      settings: c.settings,
+      shortDescription: c.shortDescription,
+      longDescription: c.longDescription,
+      calibrationStatus: c.calibrationStatus,
+      aiEnabled: c.aiEnabled,
+    };
+  });
+
   readonly endsInFuture = computed(() =>
     endsAfter(this.cohort()?.endDate, toLocalIsoDate(new Date())),
   );
 
   readonly isDraft = computed(() => this.cohort()?.status === 'DRAFT');
+  /** i18n key of the status badge label. */
   readonly statusLabel = computed(() => {
     const status = this.cohort()?.status;
-    if (status === 'ACTIVE') return 'Activa';
-    if (status === 'ARCHIVED') return 'Archivada';
-    return 'Borrador';
+    if (status === 'ACTIVE') return 'courses.settings.status.ACTIVE';
+    if (status === 'ARCHIVED') return 'courses.settings.status.ARCHIVED';
+    return 'courses.settings.status.DRAFT';
   });
   readonly statusTone = computed<'gold' | 'green' | 'neutral'>(() => {
     const status = this.cohort()?.status;
@@ -514,11 +710,12 @@ export class CohortSettingsPageComponent {
 
   /** Why the form cannot be edited, or an empty string when it can. */
   readonly readOnlyReason = computed(() => {
+    this.i18n.lang();
     if (this.cohort()?.status === 'ARCHIVED') {
-      return 'La cohorte está archivada: su configuración ya no se puede modificar.';
+      return this.i18n.t('courses.settings.readOnlyArchived');
     }
     if (!this.facade.canWrite()) {
-      return 'Tenés acceso de solo lectura en esta cohorte: podés ver su configuración, pero no modificarla.';
+      return this.i18n.t('courses.settings.readOnlyAccess');
     }
     return '';
   });
@@ -550,9 +747,7 @@ export class CohortSettingsPageComponent {
       .subscribe({
         next: activatedCohort => {
           this.isConfirmationOpen.set(false);
-          this.successMessage.set(
-            'La cohorte quedó activa y su código de invitación fue generado correctamente.',
-          );
+          this.successMessage.set(this.i18n.t('courses.settings.activatedBody'));
           this.facade.setCohort({
             ...currentCohort,
             ...activatedCohort,
@@ -563,7 +758,7 @@ export class CohortSettingsPageComponent {
         },
         error: (error: HttpErrorResponse) => {
           this.isConfirmationOpen.set(false);
-          this.errorMessage.set(activationErrorMessage(error));
+          this.errorMessage.set(this.i18n.t(activationErrorKey(error)));
         },
       });
   }
@@ -586,11 +781,13 @@ export class CohortSettingsPageComponent {
       .subscribe({
         next: updated => {
           this.facade.applyConfiguration(updated);
-          this.aiMessage.set(updated.aiEnabled ? 'IA habilitada' : 'IA deshabilitada');
+          this.aiMessage.set(
+            updated.aiEnabled ? 'courses.settings.aiEnabled' : 'courses.settings.aiDisabled',
+          );
         },
         error: (error: HttpErrorResponse) => {
           this.aiSwitch.set(this.aiEnabled());
-          this.aiError.set(configurationErrorMessage(error));
+          this.aiError.set(this.i18n.t(configurationErrorKey(error)));
         },
       });
   }
@@ -620,7 +817,85 @@ export class CohortSettingsPageComponent {
         },
         error: (error: HttpErrorResponse) => {
           this.isArchiveConfirmationOpen.set(false);
-          this.archiveError.set(archiveErrorMessage(error));
+          this.archiveError.set(this.i18n.t(archiveErrorKey(error)));
+        },
+      });
+  }
+
+  openCloneModal(): void {
+    const current = this.cohort();
+    if (!current) return;
+    this.cloneError.set('');
+
+    const bases$ = this.service.getInstitutionByName(DEFAULT_INSTITUTION_NAME).pipe(
+      switchMap((institution: { id: string }) =>
+        this.service.getCourseBasesByInstitution(institution.id),
+      ),
+      catchError(() => of([] as CourseBaseResponse[])),
+    );
+
+    const profs$ = this.service.getProfessors().pipe(catchError(() => of([] as ProfessorOption[])));
+
+    forkJoin({ bases: bases$, profs: profs$ }).subscribe(({ bases, profs }) => {
+      this.availableCourseBases.set(bases);
+      this.availableProfessors.set(profs);
+      this.isCloneModalOpen.set(true);
+    });
+  }
+
+  closeCloneModal(): void {
+    if (!this.isCloning()) {
+      this.isCloneModalOpen.set(false);
+    }
+  }
+
+  onCloneSubmitted(event: { originCohortId: string; payload: CloneCourseCohortRequest }): void {
+    this.isCloning.set(true);
+    this.cloneError.set('');
+    this.service
+      .cloneCourseCohort(event.originCohortId, event.payload)
+      .pipe(finalize(() => this.isCloning.set(false)))
+      .subscribe({
+        next: cloned => {
+          this.isCloneModalOpen.set(false);
+          this.cloneSuccess.set(this.i18n.t('courses.settings.clonedBody'));
+          this.cohortList.reload();
+          void this.router.navigate(['/courses', cloned.id, 'general']);
+        },
+        error: (error: HttpErrorResponse) => {
+          this.cloneError.set(this.i18n.t(configurationErrorKey(error)));
+        },
+      });
+  }
+
+  openDeleteModal(): void {
+    if (this.cohort()?.status === 'ARCHIVED' || !this.facade.canWrite()) return;
+    this.deleteError.set('');
+    this.isDeleteModalOpen.set(true);
+  }
+
+  closeDeleteModal(): void {
+    if (!this.isDeleting()) {
+      this.isDeleteModalOpen.set(false);
+    }
+  }
+
+  confirmDeactivateDraft(): void {
+    const current = this.cohort();
+    if (!current || current.status === 'ARCHIVED' || !this.facade.canWrite()) return;
+    this.isDeleting.set(true);
+    this.deleteError.set('');
+    this.service
+      .deactivateCourseCohort(current.id)
+      .pipe(finalize(() => this.isDeleting.set(false)))
+      .subscribe({
+        next: () => {
+          this.isDeleteModalOpen.set(false);
+          this.cohortList.reload();
+          void this.router.navigate(['/courses']);
+        },
+        error: (error: HttpErrorResponse) => {
+          this.deleteError.set(deleteCohortErrorMessage(error, this.i18n));
         },
       });
   }
@@ -643,7 +918,7 @@ export class CohortSettingsPageComponent {
           this.saveSuccess.set(true);
         },
         error: (error: HttpErrorResponse) => {
-          this.saveError.set(configurationErrorMessage(error));
+          this.saveError.set(this.i18n.t(configurationErrorKey(error)));
         },
       });
   }

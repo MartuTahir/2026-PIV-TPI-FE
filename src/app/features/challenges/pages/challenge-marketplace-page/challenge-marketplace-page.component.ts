@@ -20,6 +20,7 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericDrawer,
   GenericEmptyState,
   GenericPagination,
   GenericSearchField,
@@ -37,6 +38,9 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { ApiError } from '../../../../core/models/problem-details.model';
+import { challengeErrorStatus } from '../../data-access/challenge-error-message';
 import { ChallengeMarketplaceCopyService } from '../../data-access/challenge-marketplace-copy.service';
 import { ChallengeMarketplaceService } from '../../data-access/challenge-marketplace.service';
 import {
@@ -51,6 +55,7 @@ import {
   CopyOperation,
 } from '../../types/challenge-marketplace-copy';
 import { ChallengeMarketplaceCardComponent } from '../../ui/challenge-marketplace-card/challenge-marketplace-card.component';
+import { ChallengeMarketplacePreviewComponent } from '../../ui/challenge-marketplace-preview/challenge-marketplace-preview.component';
 
 /** `localStorage` key of the cards/list preference of this screen (list-views skill). */
 export const MARKETPLACE_VIEW_KEY = 'tpi.view.challenges.marketplace';
@@ -61,6 +66,20 @@ export const MARKETPLACE_PAGE_SIZE = 12;
 /** Search debounce, so typing a title does not send one request per keystroke. */
 export const MARKETPLACE_SEARCH_DEBOUNCE_MS = 350;
 
+/**
+ * Preview failure map, keyed by the status of either error shape: problem responses
+ * arrive as `ApiError` (the global `authInterceptor` replaces the `HttpErrorResponse`),
+ * raw ones as `HttpErrorResponse`. Session 401s are also redirected to /login by the
+ * interceptor; the 401 entry keeps them definitive (no retry) instead of generic.
+ */
+const PREVIEW_ERRORS: Record<number, string> = {
+  401: 'forbidden',
+  403: 'forbidden',
+  404: 'gone',
+  409: 'noContent',
+  503: 'unavailable',
+};
+
 /** Pause between polls of a pending copy operation (G09-HU46, slice F3). */
 export const MARKETPLACE_COPY_POLL_MS = 1500;
 
@@ -70,18 +89,22 @@ export const MARKETPLACE_COPY_POLL_MS = 1500;
  * Lists the theoretical challenges colleagues shared, newest first, with server-side
  * title and difficulty filters and explicit server pagination. The default layout is
  * `cards` (browsing content); the cards/list choice is remembered per screen.
- * Publishing and preview are separate slices; slice F3 adds the copy flow: one
- * logical attempt per button click, polling the operation until it finishes.
+ * Publishing and withdrawing are separate slices; preview is loaded on demand and
+ * slice F3 adds the copy flow: one logical attempt per button click, polling the
+ * operation until it finishes.
  */
 @Component({
   selector: 'app-challenge-marketplace-page',
   imports: [
+    OverlayFocusDirective,
     TPipe,
     ChallengeMarketplaceCardComponent,
+    ChallengeMarketplacePreviewComponent,
     GenericBreadcrumb,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericDrawer,
     GenericEmptyState,
     GenericPagination,
     GenericSearchField,
@@ -131,6 +154,20 @@ export class ChallengeMarketplacePageComponent {
     difficulty: this.difficulty(),
   }));
 
+  /** Active preview identity; undefined keeps the preview endpoint idle. */
+  readonly previewId = signal<string | undefined>(undefined);
+  /** Loaded only while the professor has selected a publication to preview. */
+  readonly preview = this.service.getPreviewResource(() => this.previewId());
+  readonly previewData = computed(() =>
+    this.preview.hasValue() ? this.preview.value() : undefined,
+  );
+  readonly previewTitle = computed(
+    () =>
+      this.previewData()?.title ??
+      this.items().find(item => item.id === this.previewId())?.title ??
+      '',
+  );
+
   /** Last page that loaded, so a refresh never blanks the list or the pager. */
   readonly snapshot = signal<MarketplacePage | undefined>(undefined);
   readonly items = computed(() => this.snapshot()?.content ?? []);
@@ -161,12 +198,19 @@ export class ChallengeMarketplacePageComponent {
       { id: 'marketplace', label: this.i18n.t('challengeMarketplace.breadcrumb') },
     ];
   });
-  readonly errorKey = computed(() => {
-    const error = this.resource.error();
-    return error instanceof HttpErrorResponse && error.status === 403
+  readonly errorKey = computed(() =>
+    challengeErrorStatus(this.resource.error()) === 403
       ? 'challengeMarketplace.forbidden'
-      : 'challengeMarketplace.loadError';
+      : 'challengeMarketplace.loadError',
+  );
+  readonly previewErrorKey = computed(() => {
+    const status = challengeErrorStatus(this.preview.error());
+    return 'challengeMarketplace.preview.errors.' + (PREVIEW_ERRORS[status] ?? 'generic');
   });
+  /** Only transient failures offer retry; gone and missing-content states are definitive. */
+  readonly previewCanRetry = computed(
+    () => ![401, 403, 404, 409].includes(challengeErrorStatus(this.preview.error())),
+  );
 
   constructor() {
     this.destroyRef.onDestroy(() => clearTimeout(this.copyTimer));
@@ -378,8 +422,9 @@ export class ChallengeMarketplacePageComponent {
   private failCopy(challengeId: string, error: unknown): void {
     clearTimeout(this.copyTimer);
     let errorCode = 'COPY_FAILED';
-    if (error instanceof HttpErrorResponse) {
-      errorCode = readProblemCode(error.error) ?? `http_${error.status}`;
+    const status = challengeErrorStatus(error);
+    if (status !== 0) {
+      errorCode = readProblemCode(problemBody(error)) ?? `http_${status}`;
     }
     this.copyState.set({ challengeId, phase: 'failed', errorCode });
   }
@@ -418,6 +463,16 @@ export class ChallengeMarketplacePageComponent {
       void this.router.navigate(['/challenges']);
     }
   }
+
+  /** Opens the read-only preview for the selected marketplace item. */
+  openPreview(challenge: MarketplaceChallenge): void {
+    this.previewId.set(challenge.id);
+  }
+
+  /** Closes the preview and cancels its reactive resource request. */
+  closePreview(): void {
+    this.previewId.set(undefined);
+  }
 }
 
 function readViewMode(): ViewMode {
@@ -433,8 +488,19 @@ function readViewMode(): ViewMode {
  * Definitive 4xx rejections are the only ones that end the logical attempt.
  */
 function isTransientCopyError(error: unknown): boolean {
-  // Status 0 is a dropped connection or timeout: the outcome is still unknown.
-  return !(error instanceof HttpErrorResponse) || error.status === 0 || error.status >= 500;
+  // Status 0 is a dropped connection, a timeout or no HTTP answer: the outcome is still unknown.
+  // A problem response arrives as `ApiError`, so its status must be read through it: treating it
+  // as unknown would replay a definitive 4xx refusal forever.
+  const status = challengeErrorStatus(error);
+  return status === 0 || status >= 500;
+}
+
+/** Problem body of a failed request, whether the interceptor wrapped it in `ApiError` or not. */
+function problemBody(error: unknown): unknown {
+  if (error instanceof ApiError) {
+    return error.problem;
+  }
+  return error instanceof HttpErrorResponse ? error.error : undefined;
 }
 
 /** Reads the stable `code` member of a problem+json body without trusting its shape. */

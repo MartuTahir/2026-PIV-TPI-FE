@@ -5,7 +5,9 @@ import { Router } from '@angular/router';
 
 import { Observable, Subject, of, throwError } from 'rxjs';
 
+import { RequestOptions } from '../../../../core/http';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { ChallengesService } from '../../data-access/challenges.service';
 import {
@@ -17,6 +19,9 @@ import {
 } from '../../types/challenge-response';
 import { CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
 import { ChallengeDetailPageComponent } from './challenge-detail-page.component';
+
+/** Deadline of the loaded version; the engine requires one on every edit. */
+const LOADED_DUE_DATE = '2099-12-31T23:59:00';
 
 const mockUpdatedChallenge: Challenge = {
   id: 'test-challenge-id',
@@ -45,6 +50,7 @@ class ChallengesServiceStub {
       mandatory: true,
       retries: 2,
       approvalThreshold: 70,
+      dueDate: LOADED_DUE_DATE,
       changedFields: [],
       createdBy: 'author-1',
       createdAt: '2026-09-27T00:00:00Z',
@@ -55,6 +61,7 @@ class ChallengesServiceStub {
   updateCalls = 0;
   lastUpdateId: string | undefined;
   lastUpdatePayload: UpdateChallengeRequest | undefined;
+  lastUpdateOptions: RequestOptions | undefined;
   shouldFailUpdate = false;
   updateError: unknown = { status: 400, error: { detail: 'Error al actualizar desafío.' } };
 
@@ -87,10 +94,15 @@ class ChallengesServiceStub {
     } as unknown as HttpResourceRef<ChallengeVersion[] | undefined>;
   }
 
-  updateChallenge(id: string, payload: UpdateChallengeRequest): Observable<Challenge> {
+  updateChallenge(
+    id: string,
+    payload: UpdateChallengeRequest,
+    options?: RequestOptions,
+  ): Observable<Challenge> {
     this.updateCalls += 1;
     this.lastUpdateId = id;
     this.lastUpdatePayload = payload;
+    this.lastUpdateOptions = options;
 
     if (this.shouldFailUpdate) {
       return throwError(() => this.updateError);
@@ -188,10 +200,79 @@ describe('ChallengeDetailPageComponent', () => {
   });
 
   it('sends the due date back when editing', () => {
-    component.deadline.set('2026-11-01T09:00');
+    component.deadline.set('2099-11-01T09:00');
     component.onSubmit();
 
-    expect(serviceStub.lastUpdatePayload?.dueDate).toBe('2026-11-01T09:00');
+    expect(serviceStub.lastUpdatePayload?.dueDate).toBe('2099-11-01T09:00');
+  });
+
+  describe('required due date', () => {
+    function loadVersionDue(dueDate: string | null): void {
+      serviceStub.mockVersions.set([{ ...serviceStub.mockVersions()![0], dueDate }]);
+      fixture.destroy();
+      fixture = TestBed.createComponent(ChallengeDetailPageComponent);
+      component = fixture.componentInstance;
+      fixture.componentRef.setInput('challengeId', 'test-challenge-id');
+      fixture.detectChanges();
+    }
+
+    function saveButton(): HTMLButtonElement | null {
+      return (fixture.nativeElement as HTMLElement).querySelector(
+        '.page-actions button[type="submit"]',
+      );
+    }
+
+    it('keeps Save disabled and says why while the loaded version has no due date', () => {
+      loadVersionDue(null);
+
+      expect(component.deadlineError()).toBe('Indicá la fecha límite de entrega del desafío.');
+      expect(component.canSave()).toBe(false);
+      expect(saveButton()?.disabled).toBe(true);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('.save-blocked')?.textContent,
+      ).toContain('completá la fecha límite');
+      component.onSubmit();
+      expect(serviceStub.updateCalls).toBe(0);
+    });
+
+    it('enables Save once the due date is filled in', () => {
+      loadVersionDue(null);
+
+      component.deadline.set('2099-05-10T18:00');
+      fixture.detectChanges();
+
+      expect(component.deadlineError()).toBe('');
+      expect(saveButton()?.disabled).toBe(false);
+      expect((fixture.nativeElement as HTMLElement).querySelector('.save-blocked')).toBeNull();
+      component.onSubmit();
+      expect(serviceStub.lastUpdatePayload?.dueDate).toBe('2099-05-10T18:00');
+    });
+
+    it('disables Save again when another field becomes invalid', () => {
+      component.title.set('');
+      fixture.detectChanges();
+
+      expect(component.titleError()).toBe('El título es requerido y no puede estar vacío.');
+      expect(saveButton()?.disabled).toBe(true);
+    });
+
+    it('refuses a new due date that already passed', () => {
+      component.deadline.set('2020-01-01T10:00');
+
+      expect(component.deadlineError()).toBe('Elegí una fecha límite posterior al momento actual.');
+      component.onSubmit();
+      expect(serviceStub.updateCalls).toBe(0);
+    });
+
+    it('keeps a loaded due date that already passed and sends it unchanged', () => {
+      loadVersionDue('2020-01-01T10:00:30');
+
+      expect(component.deadline()).toBe('2020-01-01T10:00');
+      expect(component.deadlineError()).toBe('');
+      component.title.set('Título corregido');
+      component.onSubmit();
+      expect(serviceStub.lastUpdatePayload?.dueDate).toBe('2020-01-01T10:00:30');
+    });
   });
 
   it('navigates back to /challenges when clicking goBack()', () => {
@@ -238,6 +319,10 @@ describe('ChallengeDetailPageComponent', () => {
     component.onSubmit();
 
     expect(serviceStub.updateCalls).toBe(0);
+    // The basic fields are fine, so the notice must not ask for the due date.
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.save-blocked')?.textContent?.trim(),
+    ).toBe('Para guardar, corregí los campos marcados en las pestañas de configuración.');
   });
 
   it('uses the score scale of the loaded version for the threshold', () => {
@@ -280,7 +365,7 @@ describe('ChallengeDetailPageComponent', () => {
       mandatory: true,
       retries: 3,
       approvalThreshold: 80,
-      dueDate: null,
+      dueDate: LOADED_DUE_DATE,
       settings: { ...CHALLENGE_SETTINGS_DEFAULTS },
       baseVersion: 1,
     });
@@ -310,6 +395,84 @@ describe('ChallengeDetailPageComponent', () => {
     expect(serviceStub.updateCalls).toBe(1);
     expect(component.isSubmitting()).toBe(false);
     expect(component.errorMessage()).toContain('Recargá la página y volvé a intentar');
+    // The callout shows the failure, so the global toast must not repeat it.
+    expect(serviceStub.lastUpdateOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('marks the field the engine refused and keeps Save off until it changes', async () => {
+    serviceStub.shouldFailUpdate = true;
+    const problem = {
+      type: 'https://tpi.utn.frc/errors/validation-failed',
+      title: 'Validation failed',
+      status: 400,
+      detail: 'The request is invalid.',
+      instance: '/api/engine-challenge/challenges/test-challenge-id',
+      requestId: 'request-1',
+      violations: [{ field: 'title', message: 'title must not be blank', code: 'NotBlank' }],
+    };
+    serviceStub.updateError = new ApiError(problem, 'validation-failed');
+
+    component.onSubmit();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.errorMessage()).toBe(
+      'El servidor no aceptó los campos marcados. Corregilos y volvé a intentar.',
+    );
+    expect(component.titleError()).toBe(
+      'El servidor no aceptó este título. Tiene que tener entre 1 y 100 caracteres.',
+    );
+    expect(component.canSave()).toBe(false);
+    const titleInput = (fixture.nativeElement as HTMLElement).querySelector('input');
+    expect(document.activeElement).toBe(titleInput);
+
+    component.title.set('Desafío de Algoritmos II');
+    expect(component.titleError()).toBe('');
+    expect(component.canSave()).toBe(true);
+  });
+
+  describe('archived challenge', () => {
+    beforeEach(async () => {
+      serviceStub.catalogValue.update(value => (value ? { ...value, status: 'ARCHIVED' } : value));
+      await fixture.whenStable();
+    });
+
+    it('shows the definition read-only and without a save action', () => {
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelector('generic-callout[tone="info"]')?.textContent).toContain(
+        'Podés consultar su definición, pero un desafío archivado ya no se puede editar.',
+      );
+      const fields = [
+        ...root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
+          'section[data-form-view="basic"] :is(input, textarea, select)',
+        ),
+      ];
+      expect(fields.length).toBeGreaterThan(0);
+      expect(fields.filter(field => !field.disabled)).toEqual([]);
+      expect(root.querySelector('[type="submit"]')).toBeNull();
+      expect(root.querySelector('.save-blocked')).toBeNull();
+    });
+
+    it('never sends an edit the engine would refuse as a conflict', () => {
+      component.title.set('Otro título');
+      component.onSubmit();
+
+      expect(component.canSave()).toBe(false);
+      expect(serviceStub.updateCalls).toBe(0);
+    });
+
+    it('does not ask for a due date on a legacy version without one', async () => {
+      serviceStub.mockVersions.update(versions =>
+        versions?.map(version => ({ ...version, dueDate: null })),
+      );
+      fixture.componentRef.setInput('challengeId', 'legacy-challenge-id');
+      await fixture.whenStable();
+
+      const root = fixture.nativeElement as HTMLElement;
+      expect(
+        root.querySelector('input[type="datetime-local"]')?.getAttribute('aria-invalid'),
+      ).toBeNull();
+    });
   });
 
   it('does not change header challenge title while editing title input, only after saving', () => {
@@ -351,6 +514,55 @@ describe('ChallengeDetailPageComponent', () => {
       );
       expect(panel?.querySelector('button')?.textContent).toContain('Publicar desafío');
       expect(panel?.querySelectorAll('input, select, textarea').length).toBe(0);
+    });
+
+    it('hides the save action on the publish tab and explains the publish prerequisite', async () => {
+      component.setTab('publish');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const root = fixture.nativeElement as HTMLElement;
+      expect(component.isPublishTab()).toBe(true);
+      expect(root.querySelector('section[data-form-view="publish"]')?.textContent).toContain(
+        'Guardá los cambios antes de publicar',
+      );
+      const footerText = root.querySelector('.page-actions')?.textContent ?? '';
+      expect(footerText).not.toContain('Guardar cambios');
+      expect(footerText).toContain('Cancelar');
+    });
+
+    it('keeps the save action on editable tabs', async () => {
+      component.setTab('publish');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      component.setTab('basic');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const root = fixture.nativeElement as HTMLElement;
+      expect(component.isPublishTab()).toBe(false);
+      expect(root.querySelector('.page-actions')?.textContent).toContain('Guardar cambios');
+    });
+
+    it('does not create a version when the form submits from the publish tab', () => {
+      component.setTab('publish');
+      component.onSubmit();
+
+      expect(serviceStub.updateCalls).toBe(0);
+    });
+
+    it('moves focus to the publish error so the failure is announced', async () => {
+      serviceStub.shouldFailUpdateStatus = true;
+      component.setTab('publish');
+      fixture.detectChanges();
+      component.onPublishChallenge();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(document.activeElement?.getAttribute('role')).toBe('alert');
+      expect(component.canPublish()).toBe(true);
     });
 
     for (const status of ['PUBLISHED', 'ARCHIVED'] as const) {

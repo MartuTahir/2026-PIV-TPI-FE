@@ -2,12 +2,14 @@ import { HttpResourceRef } from '@angular/common/http';
 import { signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import { provideSpanishI18n, spanishI18n } from '../../../core/i18n/i18n-testing';
 import { AuthService } from '../../../core/auth/auth.service';
 import { User } from '../../auth/data-access/auth.models';
 import { CohortFacade } from './cohort.facade';
 import { CohortStatus, CourseCohortItem, CourseCohortPageResponse } from './course-cohort.models';
 import { CoursesService } from './courses.service';
-import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
+
+const es = spanishI18n();
 
 class MockCoursesService {
   readonly mockData: WritableSignal<CourseCohortPageResponse | undefined> = signal({
@@ -65,10 +67,10 @@ describe('CohortFacade', () => {
 
     TestBed.configureTestingModule({
       providers: [
+        provideSpanishI18n(),
         CohortFacade,
         { provide: CoursesService, useValue: serviceMock },
         { provide: AuthService, useValue: authMock },
-        provideSpanishI18n(),
       ],
     });
 
@@ -94,15 +96,15 @@ describe('CohortFacade', () => {
 
       expect(facade.selectedTab()).toBe('DRAFT');
       expect(facade.page()).toBe(0);
-      expect(facade.emptyStateDescription()).toBe('No tenés cohortes en estado borrador.');
+      expect(es.t(facade.emptyStateDescription())).toBe('No tenés cohortes en estado borrador.');
     });
 
     it('returns appropriate descriptions for ARCHIVED and ALL', () => {
       facade.setTab('ARCHIVED');
-      expect(facade.emptyStateDescription()).toBe('No tenés cohortes archivadas.');
+      expect(es.t(facade.emptyStateDescription())).toBe('No tenés cohortes archivadas.');
 
       facade.setTab('ALL');
-      expect(facade.emptyStateDescription()).toBe(
+      expect(es.t(facade.emptyStateDescription())).toBe(
         'No tenés ninguna cohorte asociada a tu cuenta docente.',
       );
     });

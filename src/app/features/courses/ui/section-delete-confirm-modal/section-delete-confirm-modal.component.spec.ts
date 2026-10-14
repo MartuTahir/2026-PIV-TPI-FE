@@ -5,8 +5,8 @@ import {
   DEFAULT_SECTION_SETTINGS_RESPONSE,
   SectionResponse,
 } from '../../data-access/section.models';
-import { SectionDeleteConfirmModalComponent } from './section-delete-confirm-modal.component';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { SectionDeleteConfirmModalComponent } from './section-delete-confirm-modal.component';
 
 const SECTION: SectionResponse = {
   id: 's1',

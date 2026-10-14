@@ -1,3 +1,4 @@
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { describe, expect, it } from 'vitest';
@@ -9,7 +10,11 @@ import { RoleSwitchComponent } from './role-switch.component';
 describe('RoleSwitchComponent', () => {
   function setup(role: 'student' | 'teacher'): ComponentFixture<RoleSwitchComponent> {
     TestBed.configureTestingModule({
-      providers: [provideRouter([{ path: '**', children: [] }]), provideSessionRole(role)],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([{ path: '**', children: [] }]),
+        provideSessionRole(role),
+      ],
     });
     const fixture = TestBed.createComponent(RoleSwitchComponent);
     fixture.detectChanges();

@@ -1,8 +1,14 @@
-import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
+import {
+  HttpContext,
+  HttpErrorResponse,
+  provideHttpClient,
+  withInterceptors,
+} from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
 import { HttpGenericService } from '../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import {
   Challenge,
@@ -47,6 +53,7 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
       mandatory: true,
       retries: 2,
       approvalThreshold: 70,
+      dueDate: '2099-12-31T23:59',
     };
 
     service.createChallenge(payload).subscribe(res => (result = res));
@@ -61,6 +68,7 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
       mandatory: true,
       retries: 2,
       approval_threshold: 70,
+      due_date: '2099-12-31T23:59',
     });
 
     req.flush({
@@ -174,6 +182,29 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
     expect(result?.authorId).toBe('author-001');
   });
 
+  it('forwards the request options of create and update, e.g. to skip the global toast', () => {
+    const options = { context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
+    const definition = {
+      title: 'Desafío',
+      description: '',
+      difficulty: 'MEDIUM' as const,
+      mandatory: true,
+      retries: 2,
+      approvalThreshold: 70,
+      dueDate: '2099-12-31T23:59',
+    };
+
+    service.createChallenge({ ...definition, type: 'PRACTICAL' }, options).subscribe();
+    service.updateChallenge('chal-001', { ...definition, baseVersion: 1 }, options).subscribe();
+
+    const created = httpTesting.expectOne('/api/engine-challenge/challenges');
+    const updated = httpTesting.expectOne('/api/engine-challenge/challenges/chal-001');
+    expect(created.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(updated.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    created.flush({});
+    updated.flush({});
+  });
+
   it('updates challenge status to ARCHIVED via PATCH /engine-challenge/challenges/{id}/estado', () => {
     let result: Challenge | undefined;
 
@@ -201,48 +232,6 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
 
     expect(result?.status).toBe('ARCHIVED');
     expect(result?.authorId).toBe('author-001');
-  });
-
-  it('schedules challenge publication using the engine publication contract', () => {
-    let result: Challenge | undefined;
-    service
-      .schedulePublication('chal-001', '2026-10-15T12:00:00Z')
-      .subscribe(res => (result = res));
-
-    const req = httpTesting.expectOne(
-      '/api/engine-challenge/challenges/chal-001/publication-schedule',
-    );
-    expect(req.request.method).toBe('PUT');
-    expect(req.request.body).toEqual({ scheduled_publication_at: '2026-10-15T12:00:00Z' });
-
-    req.flush({
-      id: 'chal-001',
-      author_id: 'author-001',
-      type: 'PRACTICAL',
-      status: 'DRAFT',
-      incomplete: false,
-      current_version: 1,
-      title: 'Scheduled Challenge',
-      description: 'Desc',
-      difficulty: 'MEDIUM',
-      mandatory: true,
-      retries: 2,
-      approval_threshold: 70,
-      scheduled_publication_at: '2026-10-15T12:00:00Z',
-      created_at: '2026-09-27T12:00:00Z',
-    });
-
-    expect(result?.scheduledPublicationAt).toBe('2026-10-15T12:00:00Z');
-  });
-
-  it('sends null to cancel a scheduled publication', () => {
-    service.schedulePublication('chal-001', null).subscribe();
-
-    const req = httpTesting.expectOne(
-      '/api/engine-challenge/challenges/chal-001/publication-schedule',
-    );
-    expect(req.request.body).toEqual({ scheduled_publication_at: null });
-    req.flush({});
   });
 
   it('retrieves challenge versions in camelCase from snake_case wire response', () => {
@@ -344,6 +333,7 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
         mandatory: true,
         retries: 1,
         approvalThreshold: 50,
+        dueDate: '2099-12-31T23:59',
       })
       .subscribe({
         error: (err: HttpErrorResponse) => (failure = err),

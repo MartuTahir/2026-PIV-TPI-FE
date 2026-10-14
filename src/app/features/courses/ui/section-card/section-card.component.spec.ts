@@ -4,8 +4,10 @@ import {
   DEFAULT_SECTION_SETTINGS_RESPONSE,
   SectionResponse,
 } from '../../data-access/section.models';
+import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { SectionCardComponent } from './section-card.component';
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+
+const es = spanishI18n();
 
 function makeSection(overrides: Partial<SectionResponse> = {}): SectionResponse {
   return {
@@ -58,16 +60,16 @@ describe('SectionCardComponent', () => {
 
   it('shows the visibility badge label for a visible section', () => {
     setSection({ isVisible: true });
-    expect(component.visibility().label).toBe('Visible');
+    expect(es.t(component.visibility().label)).toBe('Visible');
     expect(compiled.querySelector('.badge-text')?.textContent).toContain('Visible');
   });
 
   it('describes the show/hide action based on current visibility', () => {
     setSection({ isVisible: true });
-    expect(component.visibilityAction().label).toBe('Ocultar');
+    expect(es.t(component.visibilityAction().label)).toBe('Ocultar');
 
     setSection({ isVisible: false });
-    expect(component.visibilityAction().label).toBe('Mostrar');
+    expect(es.t(component.visibilityAction().label)).toBe('Mostrar');
   });
 
   it('hides all write actions for read-only users', () => {

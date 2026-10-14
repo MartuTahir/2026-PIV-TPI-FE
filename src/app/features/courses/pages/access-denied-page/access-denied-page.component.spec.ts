@@ -2,8 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 
-import { AccessDeniedPageComponent } from './access-denied-page.component';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { AccessDeniedPageComponent } from './access-denied-page.component';
 
 describe('AccessDeniedPageComponent', () => {
   let fixture: ComponentFixture<AccessDeniedPageComponent>;

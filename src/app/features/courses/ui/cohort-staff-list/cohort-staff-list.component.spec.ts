@@ -4,8 +4,8 @@ import {
   CourseCohortProfessorItem,
   ProfessorCandidate,
 } from '../../data-access/professor-assignment.models';
-import { CohortStaffListComponent } from './cohort-staff-list.component';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { CohortStaffListComponent } from './cohort-staff-list.component';
 
 describe('CohortStaffListComponent', () => {
   let fixture: ComponentFixture<CohortStaffListComponent>;

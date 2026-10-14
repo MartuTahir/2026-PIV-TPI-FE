@@ -35,46 +35,46 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
   template: `
     <generic-drawer
       [open]="true"
-      [title]="'courses.baseModal.title' | t"
-      [subtitle]="'courses.baseModal.subtitle' | t"
+      [title]="'courses.baseForm.title' | t"
+      [subtitle]="'courses.baseForm.subtitle' | t"
       size="lg"
       [dismissable]="!submitting()"
       (closed)="cancelled.emit()"
     >
       <form class="form" (submit)="submit($event)" novalidate>
         @if (requestError()) {
-          <generic-callout tone="danger" [title]="'courses.baseModal.requestErrorTitle' | t">
+          <generic-callout tone="danger" [title]="'courses.baseForm.errorTitle' | t">
             <p>{{ requestError() }}</p>
           </generic-callout>
         }
 
         <generic-input
-          [label]="'courses.baseModal.shortNameLabel' | t"
-          [placeholder]="'courses.baseModal.shortNamePlaceholder' | t"
+          [label]="'courses.baseForm.shortName' | t"
+          [placeholder]="'courses.baseForm.shortNamePlaceholder' | t"
           [error]="shortNameError()"
           [disabled]="submitting()"
           [(value)]="shortName"
         />
 
         <generic-input
-          [label]="'courses.baseModal.nameLabel' | t"
-          [placeholder]="'courses.baseModal.namePlaceholder' | t"
+          [label]="'courses.baseForm.name' | t"
+          [placeholder]="'courses.baseForm.namePlaceholder' | t"
           [error]="nameError()"
           [disabled]="submitting()"
           [(value)]="name"
         />
 
         <generic-input
-          [label]="'courses.baseModal.shortDescLabel' | t"
-          [placeholder]="'courses.baseModal.shortDescPlaceholder' | t"
+          [label]="'courses.baseForm.shortDescription' | t"
+          [placeholder]="'courses.baseForm.shortDescriptionPlaceholder' | t"
           [error]="shortDescriptionError()"
           [disabled]="submitting()"
           [(value)]="shortDescription"
         />
 
         <generic-textarea
-          [label]="'courses.baseModal.longDescLabel' | t"
-          [placeholder]="'courses.baseModal.longDescPlaceholder' | t"
+          [label]="'courses.baseForm.longDescription' | t"
+          [placeholder]="'courses.baseForm.longDescriptionPlaceholder' | t"
           [rows]="5"
           [showCount]="true"
           [maxLength]="4000"
@@ -90,10 +90,10 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
             [disabled]="submitting()"
             (click)="cancelled.emit()"
           >
-            {{ 'courses.baseModal.cancel' | t }}
+            {{ 'courses.common.cancel' | t }}
           </generic-button>
           <generic-button type="submit" variant="primary" [disabled]="submitting()">
-            {{ (submitting() ? 'courses.baseModal.creating' : 'courses.baseModal.create') | t }}
+            {{ (submitting() ? 'courses.baseForm.creating' : 'courses.baseForm.submit') | t }}
           </generic-button>
         </div>
       </form>
@@ -141,27 +141,31 @@ export class CourseBaseFormModalComponent {
 
   readonly shortNameError = computed(() => {
     if (!this.hasSubmitted()) return '';
+    this.i18n.lang();
     const sName = this.shortName().trim();
-    return sName.length <= 50 ? '' : this.i18n.t('courses.baseModal.errShortName');
+    return sName.length <= 50 ? '' : this.i18n.t('courses.baseForm.errors.shortNameLength');
   });
 
   readonly nameError = computed(() => {
     if (!this.hasSubmitted()) return '';
+    this.i18n.lang();
     const name = this.name().trim();
-    if (!name) return this.i18n.t('courses.baseModal.errNameRequired');
-    return name.length <= 200 ? '' : this.i18n.t('courses.baseModal.errNameLength');
+    if (!name) return this.i18n.t('courses.baseForm.errors.nameRequired');
+    return name.length <= 200 ? '' : this.i18n.t('courses.baseForm.errors.nameLength');
   });
 
   readonly shortDescriptionError = computed(() => {
     if (!this.hasSubmitted()) return '';
+    this.i18n.lang();
     return this.shortDescription().length <= 255
       ? ''
-      : this.i18n.t('courses.baseModal.errShortDesc');
+      : this.i18n.t('courses.baseForm.errors.shortDescriptionLength');
   });
 
   readonly longDescriptionError = computed(() => {
     if (!this.hasSubmitted() || this.longDescription().length <= 4000) return '';
-    return this.i18n.t('courses.baseModal.errLongDesc');
+    this.i18n.lang();
+    return this.i18n.t('courses.baseForm.errors.longDescriptionLength');
   });
 
   submit(event: SubmitEvent): void {

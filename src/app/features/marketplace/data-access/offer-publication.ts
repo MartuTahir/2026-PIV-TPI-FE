@@ -1,3 +1,5 @@
+import { I18nPort } from '../../../core/i18n';
+
 /**
  * Publication state of a managed offer as the professor sees it.
  *
@@ -13,10 +15,10 @@ export interface OfferPublicationStatusView {
   readonly tone: 'green' | 'red' | 'gold';
 }
 
-const STATUS_VIEWS: Readonly<Record<OfferPublicationState, OfferPublicationStatusView>> = {
-  ACTIVE: { state: 'ACTIVE', label: 'Activa', tone: 'green' },
-  INACTIVE: { state: 'INACTIVE', label: 'Inactiva', tone: 'red' },
-  EXPIRED: { state: 'EXPIRED', label: 'Vencida', tone: 'gold' },
+const STATUS_TONES: Readonly<Record<OfferPublicationState, OfferPublicationStatusView['tone']>> = {
+  ACTIVE: 'green',
+  INACTIVE: 'red',
+  EXPIRED: 'gold',
 };
 
 const LOCAL_DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?/;
@@ -84,24 +86,45 @@ export function publicationState(
   return offer.active ? 'ACTIVE' : 'INACTIVE';
 }
 
+/**
+ * The label and tone of the publication state of an offer.
+ * @param i18n translation port, read in the active language
+ * @param offer the offer's publication data
+ * @param now the instant to compare the deadline with
+ * @returns the state, its label and its tone
+ */
 export function publicationStatusView(
+  i18n: I18nPort,
   offer: PublicationSnapshot,
   now: Date = new Date(),
 ): OfferPublicationStatusView {
-  return STATUS_VIEWS[offer.publicationState ?? publicationState(offer, now)];
+  const state = offer.publicationState ?? publicationState(offer, now);
+  return {
+    state,
+    label: i18n.t(`marketplace.shop.publicationStatus.${state}`),
+    tone: STATUS_TONES[state],
+  };
 }
 
-const DATE_TIME_FORMAT = new Intl.DateTimeFormat('es-AR', {
-  day: '2-digit',
-  month: '2-digit',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  hour12: false,
-});
-
-/** "dd/mm/aaaa, hh:mm" for a publication deadline, or "" when there is none. */
-export function formatPublicationExpiry(publicationExpiresAt: string | null | undefined): string {
+/**
+ * The day and hour of a publication deadline, in the format of the active language.
+ * @param locale the locale of the active language
+ * @param publicationExpiresAt the deadline as the backend sends it
+ * @returns the formatted deadline, or "" when there is none
+ */
+export function formatPublicationExpiry(
+  locale: string,
+  publicationExpiresAt: string | null | undefined,
+): string {
   const expiresAt = parseMarketDateTime(publicationExpiresAt);
-  return expiresAt ? DATE_TIME_FORMAT.format(expiresAt) : '';
+  return expiresAt
+    ? new Intl.DateTimeFormat(locale, {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      }).format(expiresAt)
+    : '';
 }

@@ -46,9 +46,8 @@
 .hex-pill {
   padding: 0.125rem 0.5rem;
   border-radius: 9999px;
-  font:
-    0.75rem ui-monospace,
-    monospace;
+  font-family: var(--font-ui);
+  font-size: 0.75rem;
   color: #fff;
 }
 
@@ -75,7 +74,7 @@
   padding: 0.25rem 0.5rem;
   border-radius: 0.25rem;
   background: rgb(0 0 0 / 50%);
-  font-size: 8px;
+  font-size: 0.75rem;
   color: rgb(255 255 255 / 80%);
 }
 
@@ -190,9 +189,9 @@
 
 .hud-question {
   margin-top: 0.5rem;
-  font:
-    700 1.5rem ui-monospace,
-    monospace;
+  font-family: var(--font-ui);
+  font-size: 1.5rem;
+  font-weight: 700;
   color: var(--accent-gold-fill);
 }
 
@@ -250,9 +249,15 @@
   background: rgb(0 0 0 / 80%);
 }
 
+/* Same spinner and color as the rest of the app, not the orange accent of the dark scene. */
+.hex-spinner {
+  color: var(--rm-app-accent);
+}
+
 .hex-loading {
-  font-size: 0.75rem;
-  letter-spacing: 0.05em;
+  margin-top: 0.75rem;
+  font-family: var(--font-ui);
+  font-size: 0.875rem;
 }
 
 .hud-btn {
@@ -270,7 +275,7 @@
 }
 
 .hud-answer ::ng-deep .btn {
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-ui);
   font-size: 1rem;
 }
 
@@ -305,6 +310,6 @@
   padding: 0.1rem 0.4rem;
   border: 1px solid #67e8f9;
   border-radius: 0.25rem;
-  font-family: monospace;
+  font-family: var(--font-ui);
   color: #67e8f9;
 }

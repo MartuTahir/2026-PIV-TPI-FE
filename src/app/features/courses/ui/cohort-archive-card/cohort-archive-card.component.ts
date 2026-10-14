@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  inject,
   input,
   model,
   output,
@@ -18,9 +19,9 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CohortStatus } from '../../data-access/course-cohort.models';
 
-import { TPipe } from '../../../../core/i18n';
 /**
  * Archive action of a Course Cohort (US-06): lists the requirements and asks for
  * confirmation. While the course has not ended yet, the confirmation also asks
@@ -30,7 +31,6 @@ import { TPipe } from '../../../../core/i18n';
   selector: 'app-cohort-archive-card',
   standalone: true,
   imports: [
-    TPipe,
     GenericButton,
     GenericCallout,
     GenericCheckbox,
@@ -38,97 +38,87 @@ import { TPipe } from '../../../../core/i18n';
     GenericModal,
     GenericSpinner,
     OverlayFocusDirective,
+    TPipe,
   ],
   template: `
-    <article class="archive-card">
-      <div class="card-copy">
-        <div class="card-title">
-          <generic-icon name="lock" [size]="20" [label]="'courses.archiveCard.archivado' | t" />
-          <h3>{{ 'courses.archiveCard.archivado' | t }}</h3>
-        </div>
-        <p>
-          {{ 'courses.archiveCard.archivarCierraFormalmenteLaCursada' | t }}
-        </p>
-
-        <ul
-          class="requirements"
-          [attr.aria-label]="'courses.archiveCard.requisitosParaArchivarLaCohorte' | t"
-        >
-          <li>{{ 'courses.archiveCard.laCohorteDebeEstarActiva' | t }}</li>
-          <li>{{ 'courses.archiveCard.noPuedeHaberSolicitudesDe' | t }}</li>
-          <li>{{ 'courses.archiveCard.todosLosAlumnosDebenTener' | t }}</li>
-          <li>{{ 'courses.archiveCard.todosDebenHaberEntregadoLos' | t }}</li>
-          <li>{{ 'courses.archiveCard.noPuedeHaberDesafiosAbiertos' | t }}</li>
-        </ul>
+    <article class="side-card archive-card">
+      <div class="card-title">
+        <generic-icon name="lock" [size]="20" [label]="'courses.archive.title' | t" />
+        <h3>{{ 'courses.archive.title' | t }}</h3>
       </div>
 
-      <div class="card-action">
+      <p class="card-desc">{{ 'courses.archive.description' | t }}</p>
+
+      <ul class="requirements" [attr.aria-label]="'courses.archive.requirementsAria' | t">
+        <li>{{ 'courses.archive.requirements.active' | t }}</li>
+        <li>{{ 'courses.archive.requirements.noPending' | t }}</li>
+        <li>{{ 'courses.archive.requirements.finalStatus' | t }}</li>
+        <li>{{ 'courses.archive.requirements.quizzes' | t }}</li>
+      </ul>
+
+      <div class="card-footer-action">
         <generic-button
           variant="danger"
+          size="sm"
           [disabled]="archiveDisabled()"
-          [attr.aria-label]="'courses.archiveCard.archivarCohorte' | t"
+          [attr.aria-label]="'courses.archive.title' | t"
           (click)="openConfirmation()"
         >
-          {{ 'courses.archiveCard.archivarCohorte' | t }}
+          {{ 'courses.archive.title' | t }}
         </generic-button>
 
         @if (status() === 'ARCHIVED') {
-          <span class="action-hint">{{ 'courses.archiveCard.laCohorteYaEstaArchivada' | t }}</span>
+          <span class="action-hint">{{ 'courses.archive.alreadyArchived' | t }}</span>
         } @else if (!canWrite()) {
-          <span class="action-hint">
-            {{ 'courses.archiveCard.soloUnGestorOUn' | t }}
-          </span>
+          <span class="action-hint">{{ 'courses.archive.noPermission' | t }}</span>
         } @else if (status() !== 'ACTIVE') {
-          <span class="action-hint">{{ 'courses.archiveCard.soloSePuedeArchivarUna' | t }}</span>
+          <span class="action-hint">{{ 'courses.archive.onlyActive' | t }}</span>
         }
       </div>
     </article>
 
     <generic-modal
       [(open)]="confirmationOpen"
-      [title]="'courses.archiveCard.archivarCohorte' | t"
+      [title]="'courses.archive.title' | t"
       [subtitle]="trimmedName()"
       tone="danger"
       size="md"
       [dismissable]="!archiving()"
-      [closeLabel]="'courses.archiveCard.cerrarConfirmacion' | t"
+      [closeLabel]="'courses.archive.closeConfirmation' | t"
     >
       @if (endsInFuture()) {
-        <generic-callout tone="gold" [title]="'courses.archiveCard.laCursadaTodaviaNoTermino' | t">
+        <generic-callout tone="gold" [title]="'courses.archive.earlyTitle' | t">
           <p>{{ earlyArchiveWarning() }}</p>
         </generic-callout>
         <generic-checkbox
           class="early-ack"
-          [label]="'courses.archiveCard.entiendoQueLaCursadaTodavia' | t"
+          [label]="'courses.archive.earlyAck' | t"
           [(checked)]="earlyArchiveAcknowledged"
           [disabled]="archiving()"
         />
       }
 
       <p class="modal-message">
-        {{
-          'courses.archiveCard.confirmationquestionLaCohorteQuedaraEn'
-            | t: { confirmationQuestion: confirmationQuestion() }
-        }}
+        {{ confirmationQuestion() }} {{ 'courses.archive.readOnlyAfter' | t }}
       </p>
 
       <div footer class="modal-actions">
         <generic-button variant="ghost" [disabled]="archiving()" (click)="closeConfirmation()">
-          {{ 'courses.archiveCard.cancelar' | t }}
+          {{ 'courses.common.cancel' | t }}
         </generic-button>
         <generic-button
           variant="danger"
           [disabled]="confirmDisabled()"
-          [attr.aria-label]="'courses.archiveCard.confirmarArchivado' | t"
+          [attr.aria-label]="'courses.archive.confirmAria' | t"
           (click)="archive.emit()"
         >
           @if (archiving()) {
             <span class="loading-label">
-              <generic-spinner size="sm" [label]="'courses.archiveCard.archivandoCohorte' | t" />
-              {{ 'courses.archiveCard.archivando' | t }}
+              <generic-spinner size="sm" [label]="'courses.archive.archivingAria' | t" />
+              {{ 'courses.archive.archiving' | t }}
             </span>
           } @else {
-            {{ 'courses.archiveCard.confirmarArchivado' | t }}
+            {{ 'courses.archive.confirm' | t }}
           }
         </generic-button>
       </div>
@@ -144,57 +134,54 @@ import { TPipe } from '../../../../core/i18n';
       margin: 0;
     }
 
-    .archive-card,
-    .card-title,
-    .card-action,
-    .modal-actions,
-    .loading-label {
+    .side-card {
       display: flex;
-      align-items: center;
-    }
-
-    .archive-card {
-      justify-content: space-between;
-      gap: 2rem;
-      padding: 1.5rem;
-      border: 1px solid var(--border-subtle, #333);
-      border-radius: 10px;
-      background: var(--bg-surface, #1e2024);
-    }
-
-    .card-copy {
-      max-width: 45rem;
+      flex-direction: column;
+      gap: 0.75rem;
+      padding: 1.25rem;
+      border: 1px solid var(--tpi-border);
+      border-radius: 12px;
+      background: var(--tpi-surface);
     }
 
     .card-title {
+      display: flex;
+      align-items: center;
       gap: 0.6rem;
-      margin-bottom: 0.6rem;
     }
 
     .card-title h3 {
-      font-size: 1.1rem;
+      font-size: 1.05rem;
+      color: var(--tpi-text);
+      margin: 0;
+    }
+
+    .card-desc {
+      font-size: 0.85rem;
+      color: var(--tpi-text-secondary);
+      line-height: 1.4;
+      margin: 0;
     }
 
     .requirements {
       display: grid;
-      gap: 0.4rem;
-      margin: 1rem 0 0;
+      gap: 0.35rem;
+      margin: 0.25rem 0 0;
       padding-left: 1.25rem;
-      color: var(--text-primary, #fff);
+      font-size: 0.825rem;
+      color: var(--tpi-text);
     }
 
-    .card-action {
+    .card-footer-action {
+      display: flex;
       flex-direction: column;
-      align-items: flex-end;
       gap: 0.5rem;
-      flex-shrink: 0;
+      margin-top: 0.25rem;
     }
 
     .action-hint {
-      max-width: 16rem;
       font-size: 0.8rem;
-      text-align: right;
-      color: var(--text-muted, #9ca3af);
+      color: var(--tpi-text-secondary);
     }
 
     .early-ack {
@@ -207,33 +194,22 @@ import { TPipe } from '../../../../core/i18n';
     }
 
     .modal-actions {
+      display: flex;
       justify-content: flex-end;
       gap: 0.75rem;
     }
 
     .loading-label {
+      display: flex;
+      align-items: center;
       gap: 0.5rem;
-    }
-
-    @media (max-width: 46rem) {
-      .archive-card {
-        align-items: stretch;
-        flex-direction: column;
-      }
-
-      .card-action {
-        align-items: stretch;
-      }
-
-      .action-hint {
-        max-width: none;
-        text-align: left;
-      }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CohortArchiveCardComponent {
+  private readonly i18n = inject(I18nPort);
+
   /** Current lifecycle status of the cohort. */
   readonly status = input.required<CohortStatus>();
   /** Name shown in the confirmation; the backend may send it as null. */
@@ -262,15 +238,16 @@ export class CohortArchiveCardComponent {
   );
   readonly trimmedName = computed(() => (this.cohortName() ?? '').trim());
   readonly confirmationQuestion = computed(() => {
+    this.i18n.lang();
     const name = this.trimmedName();
     return name
-      ? `¿Confirmás que querés archivar «${name}»?`
-      : '¿Confirmás que querés archivar esta cohorte?';
+      ? this.i18n.t('courses.archive.questionNamed', { name })
+      : this.i18n.t('courses.archive.question');
   });
-  readonly earlyArchiveWarning = computed(
-    () =>
-      `La fecha de fin es el ${this.endDateLabel()}. Si archivás ahora, la cohorte se cierra antes de tiempo.`,
-  );
+  readonly earlyArchiveWarning = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t('courses.archive.earlyWarning', { date: this.endDateLabel() });
+  });
   readonly endDateLabel = computed(() => {
     const [year, month, day] = this.endDate().split('-');
     return year && month && day ? `${day}/${month}/${year}` : this.endDate();

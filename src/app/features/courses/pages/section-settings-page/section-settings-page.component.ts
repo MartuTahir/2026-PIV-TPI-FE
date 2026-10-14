@@ -21,10 +21,14 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import { CourseContentService } from '../../data-access/course-content.service';
-import { validateExternalUrl } from '../../data-access/course-content.models';
+import {
+  CONTENT_URL_MAX_LENGTH,
+  validateExternalUrl,
+} from '../../data-access/course-content.models';
 import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import {
   CourseSectionItem,
@@ -41,34 +45,32 @@ import {
 } from '../../ui/section-settings-editor/section-settings-editor.component';
 import { ExternalContentFormValue } from '../../ui/section-resources-editor/section-resources-editor.component';
 
-import { TPipe } from '../../../../core/i18n';
-function settingsErrorMessage(error: HttpErrorResponse): string {
+function settingsErrorMessage(error: HttpErrorResponse, i18n: I18nPort): string {
   const body: unknown = error.error;
   if (typeof body === 'object' && body !== null && 'message' in body) {
     const message = body.message;
     if (typeof message === 'string' && message.trim()) return message;
   }
-  if (error.status === 403) return 'No tenés permisos para modificar esta sección.';
-  if (error.status === 404) return 'La sección ya no existe o no está activa.';
-  if (error.status === 409) {
-    return 'La sección fue modificada por otra persona. Recargá los datos e intentá nuevamente.';
-  }
-  if (error.status === 428) return 'Falta la versión de la sección. Recargá e intentá nuevamente.';
-  return 'No se pudo guardar la configuración de la sección.';
+  if (error.status === 403) return i18n.t('courses.sectionErrors.forbidden');
+  if (error.status === 404) return i18n.t('courses.sectionErrors.notFound');
+  if (error.status === 409) return i18n.t('courses.sectionSettings.errors.conflict');
+  if (error.status === 428) return i18n.t('courses.sectionErrors.missingVersion');
+  return i18n.t('courses.sectionSettings.errors.generic');
 }
 
-function contentErrorMessage(error: unknown): string {
+function contentErrorMessage(error: unknown, i18n: I18nPort): string {
   if (error instanceof HttpErrorResponse) {
     const body: unknown = error.error;
     if (typeof body === 'object' && body !== null && 'message' in body) {
       const message = body.message;
       if (typeof message === 'string' && message.trim()) return message;
     }
-    if (error.status === 403) return 'No tenés permisos para administrar recursos en esta sección.';
-    if (error.status === 400)
-      return 'El recurso no es válido. Revisá sus datos e intentá nuevamente.';
+    if (error.status === 403) return i18n.t('courses.sectionSettings.errors.contentForbidden');
+    if (error.status === 400) return i18n.t('courses.sectionSettings.errors.contentInvalid');
   }
-  return error instanceof Error ? error.message : 'No se pudo publicar el recurso.';
+  return error instanceof Error
+    ? error.message
+    : i18n.t('courses.sectionSettings.errors.contentGeneric');
 }
 
 /** Routed container for the complete section settings experience. */
@@ -76,7 +78,6 @@ function contentErrorMessage(error: unknown): string {
   selector: 'app-section-settings-page',
   standalone: true,
   imports: [
-    TPipe,
     GenericBreadcrumb,
     GenericButton,
     GenericCallout,
@@ -84,6 +85,7 @@ function contentErrorMessage(error: unknown): string {
     GenericSpinner,
     SectionRestrictionEditorComponent,
     SectionSettingsEditorComponent,
+    TPipe,
   ],
   template: `
     <section class="settings-page">
@@ -97,20 +99,20 @@ function contentErrorMessage(error: unknown): string {
       <header class="page-header">
         <div>
           <span class="eyebrow">{{ courseName() }}</span>
-          <h1>{{ 'courses.sectionSettings.configuracionDeLaSeccion' | t }}</h1>
+          <h1>{{ 'courses.sectionSettings.title' | t }}</h1>
           @if (section(); as current) {
             <p>{{ current.title }}</p>
           }
         </div>
         <div class="header-actions">
           <generic-button variant="ghost" size="sm" (click)="goBack()">
-            {{ 'courses.sectionSettings.volverAGeneral' | t }}
+            {{ 'courses.sectionSettings.back' | t }}
           </generic-button>
         </div>
       </header>
 
       @if (successMessage()) {
-        <generic-callout tone="green" [title]="'courses.sectionSettings.configuracionGuardada' | t">
+        <generic-callout tone="green" [title]="'courses.sectionSettings.savedTitle' | t">
           <p>{{ successMessage() }}</p>
         </generic-callout>
       }
@@ -118,19 +120,17 @@ function contentErrorMessage(error: unknown): string {
       <main aria-live="polite">
         @if (resource.isLoading()) {
           <div class="state-container" aria-busy="true">
-            <generic-spinner
-              [label]="'courses.sectionSettings.cargandoConfiguracionDeLaSeccion' | t"
-            />
+            <generic-spinner [label]="'courses.sectionSettings.loading' | t" />
           </div>
         } @else if (resource.error()) {
-          <generic-callout tone="red" [title]="'courses.sectionSettings.noSePudoCargarLa' | t">
-            <p>{{ 'courses.sectionSettings.verificaQueElBackendEste' | t }}</p>
+          <generic-callout tone="red" [title]="'courses.sectionSettings.loadErrorTitle' | t">
+            <p>{{ 'courses.sectionSettings.loadErrorBody' | t }}</p>
             <div class="callout-actions">
               <generic-button variant="ghost" size="sm" (click)="resource.reload()">
-                {{ 'courses.sectionSettings.reintentar' | t }}
+                {{ 'courses.common.retry' | t }}
               </generic-button>
               <generic-button variant="ghost" size="sm" (click)="goBack()">
-                {{ 'courses.sectionSettings.volver' | t }}
+                {{ 'courses.sectionSettings.backShort' | t }}
               </generic-button>
             </div>
           </generic-callout>
@@ -153,11 +153,8 @@ function contentErrorMessage(error: unknown): string {
               (activeTabChanged)="setResourcesTabActive($event)"
             />
           } @else {
-            <generic-callout
-              tone="neutral"
-              [title]="'courses.sectionSettings.configuracionDeSoloLectura' | t"
-            >
-              <p>{{ 'courses.sectionSettings.noTenesPermisosParaModificar' | t }}</p>
+            <generic-callout tone="neutral" [title]="'courses.sectionSettings.readOnlyTitle' | t">
+              <p>{{ 'courses.sectionSettings.readOnlyBody' | t }}</p>
             </generic-callout>
           }
         }
@@ -166,12 +163,12 @@ function contentErrorMessage(error: unknown): string {
       @if (section()) {
         <footer class="restrictions-footer">
           <div>
-            <h2>{{ 'courses.sectionSettings.restriccionesDeAcceso' | t }}</h2>
-            <p>{{ 'courses.sectionSettings.definiLasCondicionesQueDebe' | t }}</p>
+            <h2>{{ 'courses.sectionSettings.restrictionsTitle' | t }}</h2>
+            <p>{{ 'courses.sectionSettings.restrictionsBody' | t }}</p>
           </div>
           <generic-button variant="primary" size="sm" (click)="openRestrictions()">
             <generic-icon name="lock" [size]="14" />
-            {{ 'courses.sectionSettings.anadirRestriccion' | t }}
+            {{ 'courses.sectionSettings.addRestriction' | t }}
           </generic-button>
         </footer>
       }
@@ -181,14 +178,17 @@ function contentErrorMessage(error: unknown): string {
           <div class="restriction-loading" aria-live="polite">
             <generic-spinner
               size="sm"
-              [label]="'courses.sectionSettings.cargandoRestricciones' | t"
+              [label]="'courses.sectionSettings.loadingRestrictions' | t"
             />
           </div>
         } @else if (restrictionResource.error()) {
-          <generic-callout tone="red" [title]="'courses.sectionSettings.noSePudieronCargarLas' | t">
+          <generic-callout
+            tone="red"
+            [title]="'courses.sectionSettings.restrictionsLoadErrorTitle' | t"
+          >
             <p>{{ restrictionLoadError() }}</p>
             <generic-button variant="ghost" size="sm" (click)="closeRestrictions()">
-              {{ 'courses.sectionSettings.cerrar' | t }}
+              {{ 'courses.common.close' | t }}
             </generic-button>
           </generic-callout>
         } @else if (section(); as current) {
@@ -308,6 +308,7 @@ export class SectionSettingsPageComponent {
   private readonly cohortGroupsService = inject(CohortGroupsService);
   private readonly facade = inject(CohortContextFacade);
   private readonly router = inject(Router);
+  private readonly i18n = inject(I18nPort);
 
   readonly sectionId = input<string>();
   readonly tab = input<string>();
@@ -327,14 +328,28 @@ export class SectionSettingsPageComponent {
   });
   readonly canWrite = this.facade.canWrite;
   readonly courseName = computed(() => {
+    this.i18n.lang();
     const cohort = this.facade.cohort();
-    return cohort ? cohortDisplayName(cohort) : 'Curso';
+    return cohort
+      ? cohortDisplayName(cohort)
+      : this.i18n.t('courses.sectionSettings.courseFallback');
   });
-  readonly breadcrumbItems = computed<GenericBreadcrumbItem[]>(() => [
-    { id: 'general', label: 'General', icon: 'folder' },
-    { id: 'section', label: this.section()?.title ?? 'Sección', icon: 'scroll' },
-    { id: 'settings', label: 'Configuración', icon: 'lock' },
-  ]);
+  readonly breadcrumbItems = computed<GenericBreadcrumbItem[]>(() => {
+    this.i18n.lang();
+    return [
+      { id: 'general', label: this.i18n.t('courses.nav.general'), icon: 'folder' },
+      {
+        id: 'section',
+        label: this.section()?.title ?? this.i18n.t('courses.sectionDetail.breadcrumbSection'),
+        icon: 'scroll',
+      },
+      {
+        id: 'settings',
+        label: this.i18n.t('courses.sectionSettings.breadcrumbSettings'),
+        icon: 'lock',
+      },
+    ];
+  });
   readonly isSaving = signal(false);
   readonly saveError = signal('');
   readonly isPublishingContent = signal(false);
@@ -347,7 +362,7 @@ export class SectionSettingsPageComponent {
     if (loadError instanceof HttpErrorResponse && loadError.status === 404) {
       return '';
     }
-    return 'No se pudieron cargar los recursos publicados. Podés intentar publicar uno igualmente.';
+    return this.i18n.t('courses.sectionSettings.contentLoadError');
   });
   readonly successMessage = signal('');
   readonly isRestrictionsOpen = signal(false);
@@ -371,10 +386,9 @@ export class SectionSettingsPageComponent {
   );
   readonly availableCohortGroups = computed(() => this.groupListResource.value() ?? []);
   readonly groupListError = computed(() => {
+    this.i18n.lang();
     const error = this.groupListResource.error();
-    return error
-      ? 'No se pudieron cargar las comisiones disponibles. Reintentá abriendo nuevamente el editor.'
-      : '';
+    return error ? this.i18n.t('courses.sectionSettings.groupsLoadError') : '';
   });
   readonly availablePrerequisiteSections = computed<readonly CourseSectionItem[]>(() => {
     const currentSectionId = this.sectionId();
@@ -390,17 +404,17 @@ export class SectionSettingsPageComponent {
     );
   });
   readonly sectionListError = computed(() => {
+    this.i18n.lang();
     const error = this.sectionListResource.error();
-    return error
-      ? 'No se pudieron cargar las secciones disponibles. Reintentá abriendo nuevamente el editor.'
-      : '';
+    return error ? this.i18n.t('courses.sectionSettings.sectionsLoadError') : '';
   });
 
   readonly restrictionLoadError = computed(() => {
+    this.i18n.lang();
     const error = this.restrictionResource.error();
     return error instanceof HttpErrorResponse
-      ? settingsErrorMessage(error)
-      : 'No se pudo conectar con el servicio de restricciones.';
+      ? settingsErrorMessage(error, this.i18n)
+      : this.i18n.t('courses.sectionSettings.restrictionsServiceError');
   });
 
   save(value: SectionEditorValue): void {
@@ -437,7 +451,8 @@ export class SectionSettingsPageComponent {
         next: () => {
           this.goBack();
         },
-        error: (error: HttpErrorResponse) => this.saveError.set(settingsErrorMessage(error)),
+        error: (error: HttpErrorResponse) =>
+          this.saveError.set(settingsErrorMessage(error, this.i18n)),
       });
   }
 
@@ -452,9 +467,10 @@ export class SectionSettingsPageComponent {
       .subscribe({
         next: () => {
           this.contentResource.reload();
-          this.successMessage.set('El archivo se publicó correctamente.');
+          this.successMessage.set(this.i18n.t('courses.sectionSettings.filePublished'));
         },
-        error: (error: unknown) => this.contentRequestError.set(contentErrorMessage(error)),
+        error: (error: unknown) =>
+          this.contentRequestError.set(contentErrorMessage(error, this.i18n)),
       });
   }
 
@@ -464,11 +480,11 @@ export class SectionSettingsPageComponent {
     const title = value.title.trim();
     const urlError = validateExternalUrl(value.externalUrl);
     if (!title) {
-      this.contentRequestError.set('El título es obligatorio.');
+      this.contentRequestError.set(this.i18n.t('courses.sectionSettings.titleRequired'));
       return;
     }
     if (urlError) {
-      this.contentRequestError.set(urlError);
+      this.contentRequestError.set(this.i18n.t(urlError, { maxLength: CONTENT_URL_MAX_LENGTH }));
       return;
     }
     this.isPublishingContent.set(true);
@@ -483,9 +499,10 @@ export class SectionSettingsPageComponent {
       .subscribe({
         next: () => {
           this.contentResource.reload();
-          this.successMessage.set('El recurso se publicó correctamente.');
+          this.successMessage.set(this.i18n.t('courses.sectionSettings.resourcePublished'));
         },
-        error: (error: unknown) => this.contentRequestError.set(contentErrorMessage(error)),
+        error: (error: unknown) =>
+          this.contentRequestError.set(contentErrorMessage(error, this.i18n)),
       });
   }
 
@@ -499,9 +516,10 @@ export class SectionSettingsPageComponent {
       .subscribe({
         next: () => {
           this.contentResource.reload();
-          this.successMessage.set('El recurso se eliminó correctamente.');
+          this.successMessage.set(this.i18n.t('courses.sectionSettings.resourceDeleted'));
         },
-        error: (error: unknown) => this.contentRequestError.set(contentErrorMessage(error)),
+        error: (error: unknown) =>
+          this.contentRequestError.set(contentErrorMessage(error, this.i18n)),
       });
   }
 
@@ -510,7 +528,17 @@ export class SectionSettingsPageComponent {
   }
 
   navigateBreadcrumb(item: GenericBreadcrumbItem): void {
-    if (item.id === 'general') this.goBack();
+    const cohortId = this.facade.cohort()?.id ?? this.section()?.courseCohortId;
+    if (item.id === 'general') {
+      this.goBack();
+    } else if (item.id === 'section') {
+      const sectionId = this.sectionId();
+      if (cohortId && sectionId) {
+        void this.router.navigate(['/courses', cohortId, 'sections', sectionId]);
+      } else {
+        this.goBack();
+      }
+    }
   }
 
   openRestrictions(): void {
@@ -536,10 +564,10 @@ export class SectionSettingsPageComponent {
         next: persistedConfiguration => {
           this.persistedRestrictions.set(persistedConfiguration);
           this.isRestrictionsOpen.set(false);
-          this.successMessage.set('Las restricciones de acceso se guardaron correctamente.');
+          this.successMessage.set(this.i18n.t('courses.sectionSettings.restrictionsSaved'));
         },
         error: (error: HttpErrorResponse) =>
-          this.restrictionSaveError.set(settingsErrorMessage(error)),
+          this.restrictionSaveError.set(settingsErrorMessage(error, this.i18n)),
       });
   }
 

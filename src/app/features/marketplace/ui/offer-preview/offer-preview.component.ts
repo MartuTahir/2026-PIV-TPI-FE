@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 
 import { GenericButton, GenericItemIcon, GenericOfferCard, GenericOfferFact } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../core/i18n';
 import { CatalogOfferView } from '../catalog-offer/catalog-offer-view';
 
 /**
@@ -14,11 +15,11 @@ import { CatalogOfferView } from '../catalog-offer/catalog-offer-view';
 @Component({
   selector: 'app-offer-preview',
   standalone: true,
-  imports: [NgTemplateOutlet, GenericButton, GenericItemIcon, GenericOfferCard],
+  imports: [NgTemplateOutlet, GenericButton, GenericItemIcon, GenericOfferCard, TPipe],
   template: `
     <aside class="offer-preview" aria-labelledby="offer-preview-title">
-      <h2 id="offer-preview-title">Así la ve el alumno</h2>
-      <p class="sub">Se actualiza mientras completás el formulario.</p>
+      <h2 id="offer-preview-title">{{ 'marketplace.shop.previewTitle' | t }}</h2>
+      <p class="sub">{{ 'marketplace.shop.previewSub' | t }}</p>
 
       @if (offer(); as view) {
         <ng-template #art>
@@ -36,13 +37,15 @@ import { CatalogOfferView } from '../catalog-offer/catalog-offer-view';
           [facts]="facts()"
           [tone]="view.tone"
           [paused]="paused()"
-          priceTerm="Precio"
-          factTerm="Dato"
+          [priceTerm]="'marketplace.shop.priceTerm' | t"
+          [factTerm]="'marketplace.shop.factTerm' | t"
         >
           <ng-container art><ng-container [ngTemplateOutlet]="art" /></ng-container>
           <ng-container coin><ng-container [ngTemplateOutlet]="coin" /></ng-container>
           <ng-container actions>
-            <generic-button variant="primary" size="sm" [disabled]="true">Comprar</generic-button>
+            <generic-button variant="primary" size="sm" [disabled]="true">
+              {{ 'marketplace.shop.buy' | t }}
+            </generic-button>
           </ng-container>
         </generic-offer-card>
 
@@ -56,7 +59,7 @@ import { CatalogOfferView } from '../catalog-offer/catalog-offer-view';
             <path d="M3 6h18" />
             <path d="M16 10a4 4 0 0 1-8 0" />
           </svg>
-          <p>Elegí un tipo de ítem para ver la tarjeta.</p>
+          <p>{{ 'marketplace.shop.previewEmpty' | t }}</p>
         </div>
       }
     </aside>

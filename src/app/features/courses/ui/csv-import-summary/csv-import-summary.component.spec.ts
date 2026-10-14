@@ -2,9 +2,9 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CsvImportResult } from '../../data-access/csv-import.models';
 import { CsvImportSummaryComponent } from './csv-import-summary.component';
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 const cleanResult: CsvImportResult = {
   processedCount: 10,

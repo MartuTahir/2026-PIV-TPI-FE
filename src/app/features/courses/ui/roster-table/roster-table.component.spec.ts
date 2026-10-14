@@ -1,8 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { RosterStudent } from '../../data-access/roster.models';
 import { RosterTableComponent } from './roster-table.component';
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 describe('RosterTableComponent', () => {
   let fixture: ComponentFixture<RosterTableComponent>;

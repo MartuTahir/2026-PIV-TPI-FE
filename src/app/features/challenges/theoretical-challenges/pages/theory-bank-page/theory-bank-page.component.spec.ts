@@ -1,3 +1,4 @@
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -107,16 +108,20 @@ describe('TheoryBankPageComponent', () => {
     resetFilters.mockClear();
     reload.mockClear();
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: TheoryBankService, useValue: serviceStub }],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([]),
+        { provide: TheoryBankService, useValue: serviceStub },
+      ],
     });
   });
 
   it('offers "every type" first and one option per question type', () => {
     const page = render();
 
-    expect(page.typeOptions[0]).toEqual({ value: ALL_TYPES, label: 'Todos los tipos' });
+    expect(page.typeOptions()[0]).toEqual({ value: ALL_TYPES, label: 'Todos los tipos' });
     // "Todos los tipos" plus the 13 question types (10 of them, and the 3 calculated ones, HU38).
-    expect(page.typeOptions.length).toBe(14);
+    expect(page.typeOptions().length).toBe(14);
     expect(page.selectedTypeValue()).toBe(ALL_TYPES);
   });
 
@@ -252,12 +257,12 @@ describe('TheoryBankPageComponent', () => {
     it('offers only orders the backend understands', () => {
       const page = render();
 
-      for (const option of page.sortOptions) {
+      for (const option of page.sortOptions()) {
         if (option.value !== DEFAULT_SORT) {
           expect(parseSortOption(option.value)).toBeDefined();
         }
       }
-      expect(page.sortOptions.map(option => option.value)).toEqual([
+      expect(page.sortOptions().map(option => option.value)).toEqual([
         'item_id,desc',
         'item_id,asc',
         'updated_at,desc',

@@ -1,3 +1,4 @@
+import { spanishI18n } from '../../../core/i18n/i18n-testing';
 import {
   DEFAULT_SECTION_SETTINGS_RESPONSE,
   SECTIONS_PAGE_SIZE,
@@ -5,6 +6,8 @@ import {
   toSectionPaginatedResponse,
   visibilityConfig,
 } from './section.models';
+
+const es = spanishI18n();
 
 describe('section.models', () => {
   describe('toSectionPaginatedResponse', () => {
@@ -61,18 +64,18 @@ describe('section.models', () => {
   describe('visibilityConfig', () => {
     it('describes a visible section (green, check, text label)', () => {
       const config = visibilityConfig(true);
-      expect(config.label).toBe('Visible');
+      expect(es.t(config.label)).toBe('Visible');
       expect(config.tone).toBe('green');
       expect(config.icon).toBe('check');
-      expect(config.ariaLabel).toContain('visible');
+      expect(es.t(config.ariaLabel)).toContain('visible');
     });
 
     it('describes a hidden section (neutral, lock, text label)', () => {
       const config = visibilityConfig(false);
-      expect(config.label).toBe('Oculta');
+      expect(es.t(config.label)).toBe('Oculta');
       expect(config.tone).toBe('neutral');
       expect(config.icon).toBe('lock');
-      expect(config.ariaLabel).toContain('oculta');
+      expect(es.t(config.ariaLabel)).toContain('oculta');
     });
   });
 });

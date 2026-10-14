@@ -2,10 +2,76 @@ import type {
   Activity,
   Connection,
   NodeBlockReason,
+  PrerequisiteMode,
   Progress,
   Roadmap,
   Section,
 } from '../data-access/roadmap/roadmap.models';
+
+/**
+ * Nodes above `nodeId` in its own unit. Only they can be its prerequisites: node rules live inside
+ * a unit (the order between units is a rule of the units, not of their nodes), never point forward
+ * and can never close a cycle. Empty for the first node of a unit and for an unknown node.
+ */
+export function nodesBefore(sections: Section[], nodeId: string): Activity[] {
+  for (const section of sections) {
+    const index = section.activities.findIndex(activity => activity.id === nodeId);
+    if (index >= 0) return section.activities.slice(0, index);
+  }
+  return [];
+}
+
+/** Something a rule can require: a node or a unit, with what to show under its name. */
+export interface RuleCandidate {
+  readonly id: string;
+  readonly name: string;
+  readonly detail?: string;
+  /** Requiring it would close a cycle. */
+  readonly blocked: boolean;
+}
+
+/**
+ * What the rule of a node can require: the nodes above it in its unit, plus any prerequisite saved
+ * before (so it can be removed). A node that would close a cycle comes blocked unless saved.
+ */
+export function nodeRuleCandidates(
+  sections: Section[],
+  connections: Connection[],
+  nodeId: string,
+): RuleCandidate[] {
+  const before = new Set(nodesBefore(sections, nodeId).map(node => node.id));
+  const saved = new Set(prerequisitesOf(connections, nodeId));
+  const blocked = nodesThatWouldCloseCycle(connections, nodeId);
+  return sections.flatMap(section =>
+    section.activities
+      .filter(node => before.has(node.id) || saved.has(node.id))
+      .map(node => ({
+        id: node.id,
+        name: node.name,
+        detail: section.name,
+        blocked: blocked.has(node.id) && !saved.has(node.id),
+      })),
+  );
+}
+
+/**
+ * What the rule of a unit can require: the units before it in the course, plus any unit saved
+ * before (so it can be removed). Requiring a later unit never makes sense, so it is not offered.
+ */
+export function unitRuleCandidates(sections: Section[], sectionId: string): RuleCandidate[] {
+  const index = sections.findIndex(section => section.id === sectionId);
+  if (index < 0) return [];
+  const saved = new Set(sections[index].prerequisiteSectionIds ?? []);
+  return sections
+    .filter((section, i) => (i < index || saved.has(section.id)) && section.id !== sectionId)
+    .map(section => ({ id: section.id, name: section.name, blocked: false }));
+}
+
+/** Node right above `nodeId` in its unit: the one it requires by default. Undefined for the first. */
+export function previousInUnit(section: Section, nodeId: string): Activity | undefined {
+  const index = section.activities.findIndex(activity => activity.id === nodeId);
+  return index > 0 ? section.activities[index - 1] : undefined;
+}
 
 /** Current prerequisites of a node: the origins of the edges that point to it. */
 export function prerequisitesOf(connections: Connection[], nodeId: string): string[] {
@@ -83,4 +149,52 @@ export function blockReasonOf(
     other => other.type === 'theory' && other.isMandatory && !completed.has(other.id),
   );
   return evaluated && unreadContent ? 'content_not_read' : 'prerequisite_pending';
+}
+
+/** Units the student still has to complete before entering a unit, and whether all or any. */
+export interface UnitLock {
+  readonly mode: PrerequisiteMode;
+  readonly pendingNames: string[];
+}
+
+/**
+ * Why the student cannot enter a unit yet, or null when they can. The backend decides it: the
+ * unit is locked by its rules when its nodes come locked with `unit_prerequisite_pending`.
+ * Without progress (a teacher, or not loaded yet) nothing is locked. The names are the required
+ * units not complete yet (every mandatory node completed); all of them if none is found.
+ */
+export function unitLockOf(
+  sections: Section[],
+  progress: Progress | undefined,
+  sectionId: string,
+): UnitLock | null {
+  const section = sections.find(candidate => candidate.id === sectionId);
+  if (!section || !progress) return null;
+  const byNode = new Map(progress.nodes.map(node => [node.nodeId, node]));
+  const lockedByRules = section.activities.some(
+    activity => byNode.get(activity.id)?.blockReason === 'unit_prerequisite_pending',
+  );
+  if (!lockedByRules) return null;
+  const required = sections.filter(candidate =>
+    (section.prerequisiteSectionIds ?? []).includes(candidate.id),
+  );
+  const isComplete = (unit: Section): boolean =>
+    unit.activities
+      .filter(activity => activity.isMandatory)
+      .every(activity => byNode.get(activity.id)?.status === 'completed');
+  const pending = required.filter(unit => !isComplete(unit));
+  return {
+    mode: section.prerequisiteMode ?? 'AND',
+    pendingNames: (pending.length > 0 ? pending : required).map(unit => unit.name),
+  };
+}
+
+/** The lock of a unit in words: which units to complete before entering, all or any of them. */
+export function unitLockMessage(lock: UnitLock): { key: string; params: Record<string, string> } {
+  const names = lock.pendingNames;
+  if (names.length === 1) return { key: 'worldsPage.unitLocked.one', params: { name: names[0] } };
+  return {
+    key: lock.mode === 'OR' ? 'worldsPage.unitLocked.any' : 'worldsPage.unitLocked.all',
+    params: { names: names.join(', ') },
+  };
 }

@@ -3,6 +3,7 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  effect,
   inject,
   viewChild,
 } from '@angular/core';
@@ -16,6 +17,8 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { UserLookupService } from '../../../admin/data-access/user-lookup.service';
+import { chatNotificationAuthorId, chatNotificationTitle } from '../../data-access/chat-bell-title';
 import type { UserNotification } from '../../data-access/models/notification.model';
 import { NotificationsService } from '../../data-access/services/notifications.service';
 
@@ -29,6 +32,7 @@ const PANEL_PAGE_SIZE = 20;
   selector: 'app-notification-bell',
   standalone: true,
   imports: [GenericIcon, GenericBadge, GenericButton, GenericEmptyState, GenericSpinner],
+  providers: [UserLookupService],
   host: {
     '(document:keydown)': 'onEscape($event)',
   },
@@ -97,7 +101,7 @@ const PANEL_PAGE_SIZE = 20;
                     [class.bell__item--unread]="!item.isRead"
                     (click)="openItem(item)"
                   >
-                    <strong>{{ item.title }}</strong>
+                    <strong>{{ itemTitle(item) }}</strong>
                     <span>{{ item.body }}</span>
                     <time [attr.datetime]="item.createdAt">{{ formatDate(item.createdAt) }}</time>
                     <span>{{ item.isRead ? 'Leída' : 'No leída' }}</span>
@@ -212,10 +216,18 @@ const PANEL_PAGE_SIZE = 20;
 })
 export class NotificationBellComponent {
   readonly service = inject(NotificationsService);
+  private readonly names = inject(UserLookupService);
   private readonly router = inject(Router);
   private readonly bellButton = viewChild.required<ElementRef<HTMLButtonElement>>('bellButton');
 
   constructor() {
+    effect(() => {
+      const ids = this.service
+        .notifications()
+        .map(item => chatNotificationAuthorId(item.title))
+        .filter((id): id is string => id !== null);
+      this.names.request(ids);
+    });
     this.service.fetchUnreadCount();
     this.service.connectStream();
     inject(DestroyRef).onDestroy(() => {
@@ -255,6 +267,16 @@ export class NotificationBellComponent {
 
   loadMore(): void {
     this.service.fetchNotifications(this.service.currentPage() + 1, PANEL_PAGE_SIZE);
+  }
+
+  itemTitle(item: UserNotification): string {
+    const authorId = chatNotificationAuthorId(item.title);
+    if (!authorId) {
+      return item.title;
+    }
+    const person = this.names.users().get(authorId);
+    const name = person ? `${person.firstNames} ${person.lastNames}`.trim() : null;
+    return chatNotificationTitle(item.title, name);
   }
 
   openItem(item: UserNotification): void {

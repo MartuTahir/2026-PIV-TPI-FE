@@ -2,7 +2,6 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
-import { I18nPort } from '../../../core/i18n';
 import {
   CloneCourseCohortRequest,
   CohortProfessorRole,
@@ -22,7 +21,6 @@ import { CoursesService } from './courses.service';
 export class CohortFacade {
   private readonly coursesService = inject(CoursesService);
   private readonly authService = inject(AuthService);
-  private readonly i18n = inject(I18nPort);
 
   /** Active lifecycle status filter tab. */
   readonly selectedTab = signal<CohortStatus | 'ALL'>('ACTIVE');
@@ -42,11 +40,26 @@ export class CohortFacade {
     () => this.pageSize(),
   );
 
+  /** Overrides for invitation codes updated in the active session (e.g. regenerated). */
+  private readonly codeOverrides = signal<Record<string, string>>({});
+
   /** List of cohort items for the current page and filter. */
   readonly cohorts = computed<CourseCohortItem[]>(() => {
     const data: CourseCohortPageResponse | undefined = this.cohortsResource.value();
-    return data?.content ?? [];
+    const list = data?.content ?? [];
+    const overrides = this.codeOverrides();
+    if (Object.keys(overrides).length === 0) {
+      return list;
+    }
+    return list.map(item =>
+      overrides[item.id] ? { ...item, invitationCode: overrides[item.id] } : item,
+    );
   });
+
+  /** Updates an invitation code locally so navigation back to Home is instantly in sync. */
+  updateInvitationCode(cohortId: string, newCode: string): void {
+    this.codeOverrides.update(prev => ({ ...prev, [cohortId]: newCode }));
+  }
 
   /** Total number of elements across all pages for the current filter. */
   readonly totalElements = computed<number>(() => {
@@ -73,18 +86,17 @@ export class CohortFacade {
     return !this.isLoading() && !this.error() && this.cohorts().length === 0;
   });
 
-  /** Context-aware empty state message matching the active tab. */
+  /** i18n key of the context-aware empty state message matching the active tab. */
   readonly emptyStateDescription = computed<string>(() => {
-    this.i18n.lang();
     switch (this.selectedTab()) {
       case 'ACTIVE':
-        return this.i18n.t('courses.list.emptyActive');
+        return 'courses.list.empty.ACTIVE';
       case 'DRAFT':
-        return this.i18n.t('courses.list.emptyDraft');
+        return 'courses.list.empty.DRAFT';
       case 'ARCHIVED':
-        return this.i18n.t('courses.list.emptyArchived');
+        return 'courses.list.empty.ARCHIVED';
       default:
-        return this.i18n.t('courses.list.emptyAll');
+        return 'courses.list.empty.ALL';
     }
   });
 

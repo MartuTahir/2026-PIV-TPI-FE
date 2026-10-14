@@ -1,0 +1,117 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.attempts {
+  display: grid;
+  gap: 1.5rem;
+  color: var(--tpi-text);
+}
+
+.toolbar {
+  display: grid;
+  grid-template-columns: minmax(12rem, 2fr) repeat(2, minmax(10rem, 1fr)) auto;
+  align-items: end;
+  gap: 1rem;
+}
+
+.search {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.results {
+  min-width: 0;
+}
+
+.result-count {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
+.skeletons {
+  display: grid;
+  gap: 1rem;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.attempt-card {
+  display: grid;
+  gap: 1rem;
+  overflow-wrap: anywhere;
+}
+
+dl {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+}
+
+dl div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+/* A long value wraps inside its column instead of widening the card. */
+dt,
+dd {
+  overflow-wrap: anywhere;
+}
+
+dt,
+.secondary {
+  color: var(--tpi-text-secondary);
+}
+
+dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.secondary {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.875rem;
+}
+
+.pagination {
+  display: flex;
+  justify-content: center;
+}
+
+generic-title:focus-visible,
+.table-scroll:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+@media (width <= 64rem) {
+  .toolbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (width <= 36rem) {
+  .toolbar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  dl div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+  }
+}

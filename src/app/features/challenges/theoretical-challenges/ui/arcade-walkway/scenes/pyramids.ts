@@ -2,9 +2,7 @@ import { ART, SceneArt } from '../scene-types';
 
 /** The scene of the PYRAMIDS world (see its CREDITS.md in `pyramids/`). */
 export const PYRAMIDS_SCENE: SceneArt = {
-  label: 'Pirámides',
-  description:
-    'Un desierto al atardecer con pirámides; la momia, el gato y un egipcio hacen las preguntas.',
+  key: 'PYRAMIDS',
   backdrop: '#ffe0c6',
   layers: [
     { image: `${ART}/pyramids/background/layer-1.png`, depth: 0.02 },

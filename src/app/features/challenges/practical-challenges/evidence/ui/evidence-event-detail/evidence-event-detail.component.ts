@@ -4,16 +4,15 @@ import {
   GenericButton,
   GenericCallout,
   GenericCodeBlock,
-  GenericDrawer,
   GenericEmptyState,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { EvidenceDetailState, toEventDetail } from '../../evidence-event-detail.state';
 import { ConfidenceLabel, ErasureAuditPayload, TimelineItem } from '../../evidence-panel.models';
+import { formatEvidenceTimestamp } from '../../evidence-timestamps';
 
 /** Translation key suffixes for confidence labels (same keys as the timeline). */
 const CONFIDENCE_LABEL_KEYS: Readonly<Record<ConfidenceLabel, string>> = {
@@ -104,37 +103,41 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
 };
 
 /**
- * The detail drawer of one timeline fact (#6579).
+ * The inline detail of one timeline fact (#6579).
  *
  * It presents the lazy payload read of the container: the per-type structured
  * view when the payload is available, the erasure notice (with the permitted
  * audit) for a CON-008 marker, and the denied / not-found / disabled / error
- * states. The drawer is the accessible container (`generic-drawer` plus
- * `OverlayFocusDirective`); every value is read defensively and an unknown code
- * renders verbatim.
+ * states. Every value is read defensively and an unknown code renders verbatim.
  */
 @Component({
   selector: 'app-evidence-event-detail',
   imports: [
-    OverlayFocusDirective,
     GenericButton,
     GenericCallout,
     GenericCodeBlock,
-    GenericDrawer,
     GenericEmptyState,
     GenericSpinner,
     TPipe,
   ],
   template: `
-    <generic-drawer
-      [open]="true"
-      side="right"
-      size="lg"
-      [title]="drawerTitle()"
-      [subtitle]="drawerSubtitle()"
-      [closeLabel]="'evidencePanel.detail.drawer.close' | t"
-      (closed)="closed.emit()"
-    >
+    <section class="detail" role="region" [attr.aria-label]="drawerTitle()">
+      <header class="detail__head">
+        <div class="detail__heading">
+          <span class="detail__type">{{ item().type }}</span>
+          <span class="detail__time">{{ timestamp(item().serverTs) }}</span>
+        </div>
+        <generic-button
+          variant="ghost"
+          size="sm"
+          [ariaLabel]="'evidencePanel.detail.drawer.close' | t"
+          (click)="closed.emit()"
+        >
+          {{ 'evidencePanel.detail.close' | t }}
+        </generic-button>
+      </header>
+      <h2 class="detail__title">{{ item().summary }}</h2>
+      <p class="detail__confidence">{{ drawerSubtitle() }}</p>
       @switch (state()) {
         @case ('loading') {
           <generic-spinner size="sm" [label]="'evidencePanel.detail.states.loading' | t" />
@@ -197,7 +200,7 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
                   @if (d.startedAt) {
                     <div class="detail__field">
                       <dt>{{ fieldLabel('startedAt') }}</dt>
-                      <dd>{{ d.startedAt }}</dd>
+                      <dd>{{ timestamp(d.startedAt) }}</dd>
                     </div>
                   }
                 </dl>
@@ -572,28 +575,91 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
           </generic-callout>
         }
       }
-    </generic-drawer>
+    </section>
   `,
   styles: `
+    .detail {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      min-width: 0;
+      padding: 1.125rem;
+      border: 1px solid var(--tpi-border);
+      border-radius: var(--radius-card);
+      background: var(--tpi-surface);
+    }
+    .detail__head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem 1rem;
+    }
+    .detail__heading {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0.5rem;
+    }
+    .detail__type {
+      font-family: var(--tpi-font-mono, monospace);
+      font-size: 0.75rem;
+      color: var(--tpi-text-secondary);
+      letter-spacing: 0.02em;
+      overflow-wrap: anywhere;
+    }
+    .detail__time {
+      font-family: var(--tpi-font-mono, monospace);
+      font-size: 0.75rem;
+      color: var(--tpi-text-secondary);
+    }
+    .detail__title {
+      margin: 0;
+      font-size: 1.125rem;
+      font-weight: 600;
+      line-height: 1.35;
+    }
+    .detail__confidence {
+      margin: 0;
+      color: var(--tpi-text-secondary);
+      font-size: 0.8125rem;
+    }
     .detail__fields {
       display: grid;
       gap: 0.625rem;
       margin: 0 0 1rem;
+      border-top: 1px solid var(--tpi-border);
     }
     .detail__field {
       display: grid;
-      gap: 0.125rem;
+      grid-template-columns: minmax(0, 7.5rem) minmax(0, 1fr);
+      gap: 0.25rem 0.625rem;
+      align-items: baseline;
+      padding: 0.5625rem 0;
+      border-bottom: 1px solid var(--tpi-border, #dde3ea);
     }
     .detail__field dt {
-      color: var(--tpi-text-secondary, #4b5563);
-      font-size: 0.8125rem;
+      color: var(--tpi-text-secondary, #6b7a8e);
+      font-family: var(--tpi-font-mono, 'IBM Plex Mono', monospace);
+      font-size: 0.75rem;
+      overflow-wrap: anywhere;
     }
     .detail__field dd {
       margin: 0;
       overflow-wrap: anywhere;
+      font-family: var(--tpi-font-mono, 'IBM Plex Mono', monospace);
+      font-size: 0.8125rem;
+      font-weight: 500;
+      line-height: 1.5;
+    }
+    .detail__field dd.text {
+      font-family: var(--tpi-font-body, system-ui, sans-serif);
+      font-size: 0.9375rem;
+      font-weight: 500;
+      line-height: 1.4;
     }
     .detail__mono {
-      font-family: var(--tpi-font-mono, monospace);
+      font-family: var(--tpi-font-mono, 'IBM Plex Mono', monospace);
     }
     .detail__counts {
       display: flex;
@@ -602,7 +668,7 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
     }
     .detail__label {
       margin: 0.75rem 0 0.25rem;
-      color: var(--tpi-text-secondary, #4b5563);
+      color: var(--tpi-text-secondary, #475669);
       font-size: 0.8125rem;
     }
     .detail__files {
@@ -612,14 +678,15 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
     .detail__note {
       margin: 0.5rem 0 0;
       padding: 0.5rem 0.75rem;
-      border: 1px solid var(--tpi-border, #e5e7eb);
-      border-radius: var(--tpi-radius-md, 0.375rem);
+      border: 1px solid var(--tpi-border, #dde3ea);
+      border-radius: 0.5rem;
       background: var(--tpi-surface, #ffffff);
       font-size: 0.8125rem;
     }
     .detail__erased h3,
     .detail__audit h4 {
       margin: 0 0 0.5rem;
+      font-size: 1.125rem;
     }
     .detail__erased p {
       margin: 0;
@@ -627,7 +694,7 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
     .detail__audit {
       margin-top: 1rem;
       padding-top: 1rem;
-      border-top: 1px solid var(--tpi-border, #e5e7eb);
+      border-top: 1px solid var(--tpi-border, #dde3ea);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -647,7 +714,7 @@ export class EvidenceEventDetailComponent {
   /** The permitted erasure audit, or null when absent or unreadable. */
   readonly audit = input<ErasureAuditPayload | null>(null);
 
-  /** Emitted when the drawer is closed by any of its controls. */
+  /** Emitted when the detail is closed by any of its controls. */
   readonly closed = output<void>();
 
   /** Emitted when the professor retries a failed or disabled read. */
@@ -657,19 +724,28 @@ export class EvidenceEventDetailComponent {
   readonly detail = computed(() => toEventDetail(this.item().type, this.payload()));
 
   /**
-   * The drawer heading: the fact type and its timestamp, so the accessible name
-   * (`GenericDrawer` sets `aria-label` from the title) identifies the concrete
-   * fact, per the frozen presentation contract.
+   * The detail heading: the fact type and its timestamp, so the section's
+   * `aria-label` identifies the concrete fact, per the frozen presentation
+   * contract.
    */
   readonly drawerTitle = computed(() => {
     this.i18n.lang();
     return this.i18n.t('evidencePanel.detail.drawer.title', {
       type: this.item().type,
-      timestamp: this.item().serverTs,
+      timestamp: this.timestamp(this.item().serverTs),
     });
   });
 
-  /** The drawer subtitle: how well the fact is proven. */
+  /**
+   * One backend instant, formatted for display with the active language locale.
+   * @param value ISO-8601 instant, or null/blank when the wire carried none
+   * @returns the formatted instant, or `?`
+   */
+  timestamp(value: string | null | undefined): string {
+    return formatEvidenceTimestamp(value, this.i18n.locale());
+  }
+
+  /** The detail subtitle: how well the fact is proven. */
   readonly drawerSubtitle = computed(() => {
     this.i18n.lang();
     return this.i18n.t('evidencePanel.detail.drawer.subtitle', {

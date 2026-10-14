@@ -5,8 +5,8 @@ import {
   DEFAULT_SECTION_SETTINGS_RESPONSE,
   SectionResponse,
 } from '../../data-access/section.models';
-import { SectionReorderEvent, SectionReorderListComponent } from './section-reorder-list.component';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { SectionReorderEvent, SectionReorderListComponent } from './section-reorder-list.component';
 
 function makeSection(id: string, orderIndex: number): SectionResponse {
   return {

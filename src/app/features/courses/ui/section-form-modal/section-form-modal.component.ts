@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  inject,
   input,
   linkedSignal,
   output,
@@ -19,8 +20,8 @@ import {
 
 import { SectionResponse } from '../../data-access/section.models';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 
-import { TPipe } from '../../../../core/i18n';
 /** Editing mode for the section form modal. */
 export type SectionFormMode = 'create' | 'edit';
 export type SectionEntityKind = 'section' | 'subsection';
@@ -48,7 +49,6 @@ const DESCRIPTION_MAX_LENGTH = 1000;
   selector: 'app-section-form-modal',
   standalone: true,
   imports: [
-    TPipe,
     OverlayFocusDirective,
     GenericButton,
     GenericCallout,
@@ -56,6 +56,7 @@ const DESCRIPTION_MAX_LENGTH = 1000;
     GenericDrawer,
     GenericSwitch,
     GenericTextarea,
+    TPipe,
   ],
   template: `
     <generic-drawer
@@ -74,16 +75,16 @@ const DESCRIPTION_MAX_LENGTH = 1000;
         }
 
         <generic-input
-          [label]="'courses.sectionForm.titulo' | t"
-          [placeholder]="'courses.sectionForm.unidad1' | t"
+          [label]="'courses.sectionForm.title' | t"
+          [placeholder]="'courses.sectionForm.titlePlaceholder' | t"
           [error]="titleError()"
           [disabled]="submitting()"
           [(value)]="title"
         />
 
         <generic-textarea
-          [label]="'courses.sectionForm.descripcion' | t"
-          [placeholder]="'courses.sectionForm.descripcionOpcionalDeLaSeccion' | t"
+          [label]="'courses.sectionForm.description' | t"
+          [placeholder]="'courses.sectionForm.descriptionPlaceholder' | t"
           [rows]="5"
           [showCount]="true"
           [maxLength]="descriptionMaxLength"
@@ -93,7 +94,7 @@ const DESCRIPTION_MAX_LENGTH = 1000;
         />
 
         <generic-switch
-          [label]="'courses.sectionForm.visibleParaEstudiantes' | t"
+          [label]="'courses.sectionForm.visible' | t"
           [disabled]="submitting()"
           [(checked)]="isVisible"
         />
@@ -105,7 +106,7 @@ const DESCRIPTION_MAX_LENGTH = 1000;
             [disabled]="submitting()"
             (click)="cancelled.emit()"
           >
-            {{ 'courses.sectionForm.cancelar' | t }}
+            {{ 'courses.common.cancel' | t }}
           </generic-button>
           <generic-button type="submit" variant="cyan" [disabled]="submitting()">
             {{ submitLabel() }}
@@ -150,6 +151,8 @@ export class SectionFormModalComponent {
   readonly submitted = output<SectionFormValue>();
   readonly cancelled = output<void>();
 
+  private readonly i18n = inject(I18nPort);
+
   // linkedSignal seeds from the section input (edit mode) and stays writable;
   // it only recomputes when section() changes, so user edits are never overwritten.
   readonly title = linkedSignal(() => this.section()?.title ?? '');
@@ -159,54 +162,70 @@ export class SectionFormModalComponent {
 
   protected readonly descriptionMaxLength = DESCRIPTION_MAX_LENGTH;
 
-  readonly modalTitle = computed(() =>
-    this.mode() === 'edit'
-      ? this.entityKind() === 'subsection'
-        ? 'Editar subsección'
-        : 'Editar sección'
-      : this.entityKind() === 'subsection'
-        ? 'Nueva subsección'
-        : 'Nueva sección',
-  );
-
-  readonly modalSubtitle = computed(() =>
-    this.mode() === 'edit'
-      ? 'Modificá el título, la descripción o la visibilidad.'
-      : this.entityKind() === 'subsection'
-        ? 'Se crea dentro de la sección seleccionada y se agrega al final.'
-        : 'Se crea oculta y se agrega al final de la cohorte.',
-  );
-
-  readonly errorTitle = computed(() =>
-    this.mode() === 'edit'
-      ? `No se pudo guardar ${this.entityLabel()}`
-      : `No se pudo crear ${this.entityLabel()}`,
-  );
-
-  readonly submitLabel = computed(() => {
-    if (this.submitting()) {
-      return this.mode() === 'edit' ? 'Guardando...' : 'Creando...';
+  readonly modalTitle = computed(() => {
+    this.i18n.lang();
+    const subsection = this.entityKind() === 'subsection';
+    if (this.mode() === 'edit') {
+      return this.i18n.t(
+        subsection
+          ? 'courses.sectionForm.titles.editSubsection'
+          : 'courses.sectionForm.titles.editSection',
+      );
     }
-    if (this.mode() === 'edit') return 'Guardar cambios';
-    return this.entityKind() === 'subsection' ? 'Crear subsección' : 'Crear sección';
+    return this.i18n.t(
+      subsection
+        ? 'courses.sectionForm.titles.newSubsection'
+        : 'courses.sectionForm.titles.newSection',
+    );
   });
 
-  private readonly entityLabel = computed(() =>
-    this.entityKind() === 'subsection' ? 'la subsección' : 'la sección',
-  );
+  readonly modalSubtitle = computed(() => {
+    this.i18n.lang();
+    if (this.mode() === 'edit') return this.i18n.t('courses.sectionForm.subtitles.edit');
+    return this.i18n.t(
+      this.entityKind() === 'subsection'
+        ? 'courses.sectionForm.subtitles.subsection'
+        : 'courses.sectionForm.subtitles.section',
+    );
+  });
+
+  readonly errorTitle = computed(() => {
+    this.i18n.lang();
+    const action = this.mode() === 'edit' ? 'errorEdit' : 'errorCreate';
+    return this.i18n.t(`courses.sectionForm.${action}.${this.entityKind()}`);
+  });
+
+  readonly submitLabel = computed(() => {
+    this.i18n.lang();
+    if (this.submitting()) {
+      return this.i18n.t(
+        this.mode() === 'edit' ? 'courses.common.saving' : 'courses.sectionForm.creating',
+      );
+    }
+    if (this.mode() === 'edit') return this.i18n.t('courses.sectionForm.saveChanges');
+    return this.i18n.t(
+      this.entityKind() === 'subsection'
+        ? 'courses.sectionForm.createSubsection'
+        : 'courses.sectionForm.createSection',
+    );
+  });
 
   readonly titleError = computed(() => {
     if (!this.hasSubmitted()) return '';
+    this.i18n.lang();
     const title = this.title().trim();
-    if (!title) return 'El título es obligatorio.';
+    if (!title) return this.i18n.t('courses.sectionForm.errors.titleRequired');
     return title.length <= TITLE_MAX_LENGTH
       ? ''
-      : `El título puede tener hasta ${TITLE_MAX_LENGTH} caracteres.`;
+      : this.i18n.t('courses.sectionForm.errors.titleLength', { max: TITLE_MAX_LENGTH });
   });
 
   readonly descriptionError = computed(() => {
     if (!this.hasSubmitted() || this.description().length <= DESCRIPTION_MAX_LENGTH) return '';
-    return `La descripción puede tener hasta ${DESCRIPTION_MAX_LENGTH} caracteres.`;
+    this.i18n.lang();
+    return this.i18n.t('courses.sectionForm.errors.descriptionLength', {
+      max: DESCRIPTION_MAX_LENGTH,
+    });
   });
 
   submit(event: SubmitEvent): void {

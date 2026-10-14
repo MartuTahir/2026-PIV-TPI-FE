@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { SectionResourcesEditorComponent } from './section-resources-editor.component';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { SectionResourcesEditorComponent } from './section-resources-editor.component';
 
 describe('SectionResourcesEditorComponent', () => {
   let fixture: ComponentFixture<SectionResourcesEditorComponent>;

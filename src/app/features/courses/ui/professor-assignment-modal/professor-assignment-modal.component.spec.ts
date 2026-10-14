@@ -5,8 +5,8 @@ import {
   InviteProfessorRequest,
   ProfessorCandidate,
 } from '../../data-access/professor-assignment.models';
-import { ProfessorAssignmentModalComponent } from './professor-assignment-modal.component';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ProfessorAssignmentModalComponent } from './professor-assignment-modal.component';
 
 const CANDIDATES: ProfessorCandidate[] = [
   {

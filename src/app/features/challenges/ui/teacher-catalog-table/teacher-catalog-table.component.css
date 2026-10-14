@@ -13,10 +13,6 @@ time {
   font-size: var(--fs-small);
 }
 
-.status-label {
-  text-transform: uppercase;
-}
-
 .fact-difficulty {
   display: flex;
   align-items: center;
@@ -70,7 +66,10 @@ time {
 
 .title-toggle {
   justify-content: flex-start;
+  block-size: auto;
+  min-block-size: 0;
   padding: 0;
+  line-height: inherit;
   text-align: left;
   white-space: normal;
   overflow-wrap: anywhere;
@@ -82,6 +81,79 @@ time {
 
 .title-toggle.is-selected span {
   color: var(--tpi-primary);
+  text-decoration: underline;
+  text-underline-offset: 0.2rem;
+  text-decoration-thickness: 2px;
+}
+
+.title-toggle:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+/* Cards view: same challenges and actions as the table, in a responsive grid. */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cards > li {
+  min-width: 0;
+}
+
+/* Selected card mirrors the row selection with outline plus underline, never color alone. */
+.is-selected-card {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+.card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.card-title {
+  margin: 0;
+  min-width: 0;
+  font-size: 1rem;
+  line-height: 1.35;
+}
+
+.card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.card-facts {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.75rem 0 0;
+}
+
+.card-facts > div {
+  display: grid;
+  gap: 0.125rem;
+}
+
+.card-facts dt {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--tpi-text-secondary);
+}
+
+.card-facts dd {
+  margin: 0;
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
 }
 
 .cell-stack {
@@ -98,4 +170,13 @@ time {
   display: flex;
   align-items: center;
   justify-content: flex-end;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

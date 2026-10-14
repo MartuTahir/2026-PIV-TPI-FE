@@ -11,6 +11,7 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -20,13 +21,6 @@ import {
   EnrollmentDecisionMode,
   EnrollmentDecisionModalComponent,
 } from '../../ui/enrollment-decision-modal/enrollment-decision-modal.component';
-
-import { TPipe } from '../../../../core/i18n';
-const DECISION_SUCCESS_MESSAGES: Record<EnrollmentDecisionMode, string> = {
-  approve: 'La matrícula fue aprobada por excepción.',
-  reject: 'La matrícula fue rechazada.',
-  withdraw: 'La matrícula fue dada de baja.',
-};
 
 function backendErrorMessage(error: unknown, fallback: string): string {
   if (error instanceof ApiError) {
@@ -45,7 +39,6 @@ function backendErrorMessage(error: unknown, fallback: string): string {
   selector: 'app-pending-requests-page',
   standalone: true,
   imports: [
-    TPipe,
     DatePipe,
     EnrollmentDecisionModalComponent,
     GenericBadge,
@@ -54,23 +47,19 @@ function backendErrorMessage(error: unknown, fallback: string): string {
     GenericCard,
     GenericEmptyState,
     GenericSpinner,
+    TPipe,
   ],
   template: `
-    <section
-      class="requests-container"
-      [attr.aria-label]="'courses.pending.matriculasDeLaCohorte' | t"
-    >
+    <section class="requests-container" [attr.aria-label]="'courses.enrollments.aria' | t">
       <header class="page-header">
-        <h2>{{ 'courses.pending.matriculasDeLaCohorte' | t }}</h2>
-        <p class="subtitle">
-          {{ 'courses.pending.lasPendientesSonAlumnosQue' | t }}
-        </p>
+        <h2>{{ 'courses.enrollments.title' | t }}</h2>
+        <p class="subtitle">{{ 'courses.enrollments.subtitle' | t }}</p>
       </header>
 
       <div
         class="status-filter"
         role="group"
-        [attr.aria-label]="'courses.pending.filtrarPorEstado' | t"
+        [attr.aria-label]="'courses.enrollments.filterAria' | t"
       >
         @for (option of statusOptions; track option.value) {
           <generic-button
@@ -78,13 +67,13 @@ function backendErrorMessage(error: unknown, fallback: string): string {
             size="sm"
             (click)="changeStatus(option.value)"
           >
-            {{ option.label }}
+            {{ option.label | t }}
           </generic-button>
         }
       </div>
 
       @if (decisionSuccessMessage()) {
-        <generic-callout tone="success" [title]="'courses.pending.decisionRegistrada' | t">
+        <generic-callout tone="success" [title]="'courses.enrollments.decisionTitle' | t">
           <p>{{ decisionSuccessMessage() }}</p>
         </generic-callout>
       }
@@ -93,21 +82,21 @@ function backendErrorMessage(error: unknown, fallback: string): string {
         <div
           class="state-container"
           aria-busy="true"
-          [attr.aria-label]="'courses.pending.cargandoSolicitudes' | t"
+          [attr.aria-label]="'courses.enrollments.loadingAria' | t"
         >
-          <generic-spinner [label]="'courses.pending.cargandoMatriculas' | t" />
+          <generic-spinner [label]="'courses.enrollments.loading' | t" />
         </div>
       } @else if (loadError()) {
-        <generic-callout tone="danger" [title]="'courses.pending.noSePudieronCargarLas' | t">
-          <p>{{ 'courses.pending.revisaQueElBackendEste' | t }}</p>
+        <generic-callout tone="danger" [title]="'courses.enrollments.loadErrorTitle' | t">
+          <p>{{ 'courses.enrollments.loadErrorBody' | t }}</p>
           <div class="retry-action">
             <generic-button variant="ghost" size="sm" (click)="reload()">
-              {{ 'courses.pending.reintentar' | t }}
+              {{ 'courses.common.retry' | t }}
             </generic-button>
           </div>
         </generic-callout>
       } @else if (requests().length === 0) {
-        <generic-empty-state [title]="emptyTitle()" [description]="emptyDescription()" />
+        <generic-empty-state [title]="emptyTitle() | t" [description]="emptyDescription() | t" />
       } @else {
         <div class="requests-list">
           @for (request of requests(); track request.id) {
@@ -118,8 +107,9 @@ function backendErrorMessage(error: unknown, fallback: string): string {
                     <span class="student-id">
                       {{
                         request.studentNumber
-                          ? 'Legajo ' + request.studentNumber
-                          : 'Sin legajo declarado'
+                          ? ('courses.enrollments.studentNumber'
+                            | t: { value: request.studentNumber })
+                          : ('courses.enrollments.noStudentNumber' | t)
                       }}
                     </span>
                     <generic-badge
@@ -127,12 +117,19 @@ function backendErrorMessage(error: unknown, fallback: string): string {
                       appearance="outline"
                       size="sm"
                     >
-                      {{ statusLabel(request.status) }}
+                      {{ statusLabel(request.status) | t }}
                     </generic-badge>
                   </div>
                   <span class="request-meta">
-                    Solicitado el {{ request.createdAt | date: 'short' }} · ID de alumno:
-                    {{ request.studentId }}
+                    {{
+                      'courses.enrollments.requestedAt'
+                        | t
+                          : {
+                              date:
+                                (request.createdAt | date: 'short' : undefined : locale()) ?? '',
+                              id: request.studentId,
+                            }
+                    }}
                   </span>
                 </div>
 
@@ -143,14 +140,14 @@ function backendErrorMessage(error: unknown, fallback: string): string {
                       size="sm"
                       (click)="openDecision(request, 'reject')"
                     >
-                      {{ 'courses.pending.rechazar' | t }}
+                      {{ 'courses.enrollments.reject' | t }}
                     </generic-button>
                     <generic-button
                       variant="success"
                       size="sm"
                       (click)="openDecision(request, 'approve')"
                     >
-                      {{ 'courses.pending.aprobar' | t }}
+                      {{ 'courses.enrollments.approve' | t }}
                     </generic-button>
                   </div>
                 }
@@ -161,7 +158,7 @@ function backendErrorMessage(error: unknown, fallback: string): string {
                       size="sm"
                       (click)="openDecision(request, 'withdraw')"
                     >
-                      {{ 'courses.pending.darDeBaja' | t }}
+                      {{ 'courses.enrollments.withdraw' | t }}
                     </generic-button>
                   </div>
                 }
@@ -269,15 +266,18 @@ function backendErrorMessage(error: unknown, fallback: string): string {
 export class PendingRequestsPageComponent {
   private readonly facade = inject(CohortContextFacade);
   private readonly service = inject(CoursesService);
+  private readonly i18n = inject(I18nPort);
+
+  /** Locale of the active language, for date formatting. */
+  readonly locale = this.i18n.locale;
 
   private readonly cohortId = computed(() => this.facade.cohort()?.id);
   readonly canWrite = this.facade.canWrite;
 
-  readonly statusOptions: readonly { value: EnrollmentStatus; label: string }[] = [
-    { value: 'PENDING', label: 'Pendientes' },
-    { value: 'VALIDATED', label: 'Validadas' },
-    { value: 'REJECTED', label: 'Rechazadas' },
-  ];
+  /** Status filter options; labels are i18n keys. */
+  readonly statusOptions: readonly { value: EnrollmentStatus; label: string }[] = (
+    ['PENDING', 'VALIDATED', 'REJECTED'] as const
+  ).map(value => ({ value, label: `courses.enrollments.filters.${value}` }));
 
   readonly statusFilter = signal<EnrollmentStatus>('PENDING');
 
@@ -286,15 +286,15 @@ export class PendingRequestsPageComponent {
     this.statusFilter,
   );
 
-  readonly emptyTitle = computed(() => `No hay matrículas ${this.currentLabel().toLowerCase()}`);
+  /** i18n key of the empty state title. */
+  readonly emptyTitle = computed(() => `courses.enrollments.emptyTitle.${this.statusFilter()}`);
 
+  /** i18n key of the empty state description. */
   readonly emptyDescription = computed(() =>
     this.statusFilter() === 'PENDING'
-      ? 'Todas las matrículas de esta cohorte fueron resueltas o llegaron validadas por padrón.'
-      : 'Probá con otro estado para ver el resto de las matrículas de la cohorte.',
+      ? 'courses.enrollments.emptyPending'
+      : 'courses.enrollments.emptyOther',
   );
-
-  private readonly currentLabel = computed(() => this.statusLabel(this.statusFilter()));
 
   /** Switches the listed status; the resource reloads on its own. */
   changeStatus(status: EnrollmentStatus): void {
@@ -303,15 +303,14 @@ export class PendingRequestsPageComponent {
     this.decisionSuccessMessage.set('');
   }
 
-  /** Human label for an enrollment status. */
+  /** i18n key of the label for an enrollment status. */
   statusLabel(status: EnrollmentStatus): string {
     switch (status) {
       case 'VALIDATED':
-        return 'Validada';
       case 'REJECTED':
-        return 'Rechazada';
+        return `courses.enrollments.statuses.${status}`;
       default:
-        return 'Pendiente';
+        return 'courses.enrollments.statuses.PENDING';
     }
   }
 
@@ -365,14 +364,14 @@ export class PendingRequestsPageComponent {
 
     decision$.pipe(finalize(() => this.isSubmittingDecision.set(false))).subscribe({
       next: () => {
-        this.decisionSuccessMessage.set(DECISION_SUCCESS_MESSAGES[mode]);
+        this.decisionSuccessMessage.set(this.i18n.t(`courses.enrollments.success.${mode}`));
         this.activeRequest.set(null);
         this.decisionMode.set(null);
         this.reload();
       },
       error: (error: unknown) => {
         this.decisionRequestError.set(
-          backendErrorMessage(error, 'No se pudo registrar la decisión. Intenta de nuevo.'),
+          backendErrorMessage(error, this.i18n.t('courses.enrollments.decisionError')),
         );
       },
     });

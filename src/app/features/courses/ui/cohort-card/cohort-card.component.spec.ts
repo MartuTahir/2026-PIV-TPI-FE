@@ -1,9 +1,13 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
+import { AppearanceService } from '@2026-p4-fe/ui';
+
+import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseCohortItem } from '../../data-access/course-cohort.models';
 import { CohortCardComponent } from './cohort-card.component';
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+
+const es = spanishI18n();
 
 describe('CohortCardComponent', () => {
   let component: CohortCardComponent;
@@ -41,8 +45,8 @@ describe('CohortCardComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [CohortCardComponent],
       providers: [provideSpanishI18n()],
+      imports: [CohortCardComponent],
     }).compileComponents();
 
     fixture = TestBed.createComponent(CohortCardComponent);
@@ -77,8 +81,8 @@ describe('CohortCardComponent', () => {
       fixture.detectChanges();
 
       const badge = fixture.debugElement.query(By.css('generic-badge'));
-      expect(badge.attributes['aria-label']).toBe('Estado de la cohorte: Activa');
-      expect(component.statusKey()).toBe('ACTIVE');
+      expect(badge.attributes['aria-label']).toBe('Estado del curso: Activa');
+      expect(es.t(component.statusInfo().label)).toBe('Activa');
       expect(component.statusInfo().icon).toBe('check');
       expect(component.statusInfo().tone).toBe('green');
     });
@@ -88,8 +92,8 @@ describe('CohortCardComponent', () => {
       fixture.detectChanges();
 
       const badge = fixture.debugElement.query(By.css('generic-badge'));
-      expect(badge.attributes['aria-label']).toBe('Estado de la cohorte: Borrador');
-      expect(component.statusKey()).toBe('DRAFT');
+      expect(badge.attributes['aria-label']).toBe('Estado del curso: Borrador');
+      expect(es.t(component.statusInfo().label)).toBe('Borrador');
       expect(component.statusInfo().icon).toBe('clock');
       expect(component.statusInfo().tone).toBe('gold');
     });
@@ -99,8 +103,8 @@ describe('CohortCardComponent', () => {
       fixture.detectChanges();
 
       const badge = fixture.debugElement.query(By.css('generic-badge'));
-      expect(badge.attributes['aria-label']).toBe('Estado de la cohorte: Archivada');
-      expect(component.statusKey()).toBe('ARCHIVED');
+      expect(badge.attributes['aria-label']).toBe('Estado del curso: Archivada');
+      expect(es.t(component.statusInfo().label)).toBe('Archivada');
       expect(component.statusInfo().icon).toBe('folder');
       expect(component.statusInfo().tone).toBe('neutral');
     });
@@ -116,7 +120,7 @@ describe('CohortCardComponent', () => {
   });
 
   describe('Role-based Actions & Permissions (CA3)', () => {
-    it('shows profesor titular and enables "Gestionar" button for active cohort with WRITE role', () => {
+    it('shows profesor titular and only "Ver curso" action for active cohort with WRITE role', () => {
       fixture.componentRef.setInput('cohort', mockCohortActive);
       fixture.detectChanges();
 
@@ -124,12 +128,11 @@ describe('CohortCardComponent', () => {
 
       const buttons = Array.from(compiled.querySelectorAll('.actions generic-button'));
       const buttonLabels = buttons.map(b => b.textContent?.trim());
-      expect(buttonLabels).toContain('Ver curso');
-      expect(buttonLabels).toContain('Gestionar');
+      expect(buttonLabels).toEqual(['Ver curso']);
       expect(compiled.querySelector('.read-only-indicator')).toBeFalsy();
     });
 
-    it('shows "Gestionar" button for draft cohort when user can mutate', () => {
+    it('shows only "Ver curso" button for draft cohort', () => {
       const mockDraftWritable: CourseCohortItem = {
         ...mockCohortDraft,
         professorRole: 'PROFESSOR',
@@ -139,11 +142,10 @@ describe('CohortCardComponent', () => {
 
       const buttons = Array.from(compiled.querySelectorAll('.actions generic-button'));
       const buttonLabels = buttons.map(b => b.textContent?.trim());
-      expect(buttonLabels).toContain('Ver curso');
-      expect(buttonLabels).toContain('Gestionar');
+      expect(buttonLabels).toEqual(['Ver curso']);
     });
 
-    it('shows gestor titular and enables "Gestionar" button for GESTOR role', () => {
+    it('shows gestor titular and only "Ver curso" action for GESTOR role', () => {
       const mockCohortGestor: CourseCohortItem = {
         ...mockCohortActive,
         id: 'c-gestor-1',
@@ -155,16 +157,14 @@ describe('CohortCardComponent', () => {
       expect(compiled.querySelector('.prof-text')?.textContent).toContain(
         'Gestor Académico / Titular',
       );
-      expect(component.canMutate()).toBe(true);
 
       const buttons = Array.from(compiled.querySelectorAll('.actions generic-button'));
       const buttonLabels = buttons.map(b => b.textContent?.trim());
-      expect(buttonLabels).toContain('Ver curso');
-      expect(buttonLabels).toContain('Gestionar');
+      expect(buttonLabels).toEqual(['Ver curso']);
       expect(compiled.querySelector('.read-only-indicator')).toBeFalsy();
     });
 
-    it('shows solo lectura indicator and disables mutation buttons for PROFESSOR_READ_ONLY role', () => {
+    it('shows solo lectura indicator for PROFESSOR_READ_ONLY role', () => {
       fixture.componentRef.setInput('cohort', mockCohortDraft);
       fixture.detectChanges();
 
@@ -172,13 +172,22 @@ describe('CohortCardComponent', () => {
 
       const buttons = Array.from(compiled.querySelectorAll('.actions generic-button'));
       const buttonLabels = buttons.map(b => b.textContent?.trim());
-      expect(buttonLabels).toContain('Ver curso');
-      expect(buttonLabels).not.toContain('Gestionar');
-      expect(buttonLabels).not.toContain('Editar');
+      expect(buttonLabels).toEqual(['Ver curso']);
 
       const readOnlyIndicator = compiled.querySelector('.read-only-indicator');
       expect(readOnlyIndicator).toBeTruthy();
       expect(readOnlyIndicator?.textContent).toContain('Solo lectura');
+    });
+
+    it('displays shortDescription when available', () => {
+      fixture.componentRef.setInput('cohort', {
+        ...mockCohortActive,
+        shortDescription: 'Cursada cuatrimestral intensiva de frontend',
+      });
+      fixture.detectChanges();
+
+      const shortDesc = compiled.querySelector('.cohort-short-desc');
+      expect(shortDesc?.textContent).toContain('Cursada cuatrimestral intensiva de frontend');
     });
 
     it('emits viewCohort output when clicking "Ver curso" button', () => {
@@ -190,42 +199,6 @@ describe('CohortCardComponent', () => {
 
       component.onViewCohort();
       expect(emittedCohort).toEqual(mockCohortActive);
-    });
-
-    it('emits manageCohort output when clicking "Gestionar" button for WRITE role', () => {
-      fixture.componentRef.setInput('cohort', mockCohortActive);
-      fixture.detectChanges();
-
-      let emittedCohort: CourseCohortItem | undefined;
-      component.manageCohort.subscribe(c => (emittedCohort = c));
-
-      component.onManageCohort();
-      expect(emittedCohort).toEqual(mockCohortActive);
-    });
-
-    it('emits deleteCohort output when clicking "Dar de baja" button for DRAFT', () => {
-      const mockDraftWritable: CourseCohortItem = {
-        ...mockCohortDraft,
-        professorRole: 'PROFESSOR',
-      };
-      fixture.componentRef.setInput('cohort', mockDraftWritable);
-      fixture.detectChanges();
-
-      let emittedCohort: CourseCohortItem | undefined;
-      component.deleteCohort.subscribe(c => (emittedCohort = c));
-
-      component.onDeleteCohort();
-      expect(emittedCohort).toEqual(mockDraftWritable);
-    });
-    it('does not emit manageCohort when role is PROFESSOR_READ_ONLY', () => {
-      fixture.componentRef.setInput('cohort', mockCohortDraft);
-      fixture.detectChanges();
-
-      let emittedCohort: CourseCohortItem | undefined;
-      component.manageCohort.subscribe(c => (emittedCohort = c));
-
-      component.onManageCohort();
-      expect(emittedCohort).toBeUndefined();
     });
 
     it('emits viewCohort when pressing Enter on the card article', () => {
@@ -358,6 +331,71 @@ describe('CohortCardComponent', () => {
       expect(compiled.querySelector('.color-mark')).toBeNull();
       expect(compiled.querySelector('.course-base-name')).toBeNull();
       expect(compiled.querySelector('.cohort-card')?.classList).not.toContain('has-color');
+    });
+  });
+
+  for (const appearance of ['arcade', 'sober'] as const) {
+    describe(`Layout in the ${appearance} appearance`, () => {
+      const team = ['Ana', 'Beto', 'Carla', 'Dani'].map(name => ({ name }));
+
+      beforeEach(() => TestBed.inject(AppearanceService).set(appearance));
+      afterEach(() => TestBed.inject(AppearanceService).set('arcade'));
+
+      it('lays the card out the same way, with the configured color only as its accent', () => {
+        fixture.componentRef.setInput('cohort', {
+          ...mockCohortActive,
+          settings: { color: '#3A86FF', tags: ['idiomas'], professors: team },
+        });
+        fixture.detectChanges();
+
+        const card = compiled.querySelector<HTMLElement>('.cohort-card');
+        expect(card?.classList).toContain('tile-card');
+        expect(card?.classList).toContain('tpi-card');
+        expect(card?.style.getPropertyValue('--cohort-color')).toBe('#3A86FF');
+        expect(compiled.querySelector('.tile-head .badge-text')).toBeTruthy();
+        expect(compiled.querySelector('.tile-foot .actions generic-button')).toBeTruthy();
+        expect(compiled.querySelector('.tag-chip')?.textContent).toContain('idiomas');
+      });
+
+      it('condenses the teaching team into three avatars and a "+N" summary', () => {
+        fixture.componentRef.setInput('cohort', {
+          ...mockCohortActive,
+          settings: { professors: team },
+        });
+        fixture.detectChanges();
+
+        expect(compiled.querySelectorAll('.avatar-stack .tutor-avatar').length).toBe(3);
+        expect(compiled.querySelector('.team-summary')?.textContent).toBe('Ana, Beto +2');
+        expect(compiled.querySelector('.tile-team')?.getAttribute('title')).toBe(
+          'Ana, Beto, Carla, Dani',
+        );
+      });
+
+      it('gives the row layout the same frame, only laid out differently', () => {
+        fixture.componentRef.setInput('cohort', mockCohortActive);
+        fixture.componentRef.setInput('view', 'list');
+        fixture.detectChanges();
+
+        const row = compiled.querySelector('.cohort-card.cohort-card-row');
+        expect(row?.classList).toContain('tile-card');
+        expect(row?.classList).toContain('tpi-card');
+        expect(compiled.querySelector('.row-action .arrow-icon')).toBeTruthy();
+      });
+    });
+  }
+
+  describe('View Mode', () => {
+    it('renders compact row layout when view is "list"', () => {
+      fixture.componentRef.setInput('cohort', mockCohortActive);
+      fixture.componentRef.setInput('view', 'list');
+      fixture.detectChanges();
+
+      const rowCard = compiled.querySelector('.cohort-card.cohort-card-row');
+      expect(rowCard).toBeTruthy();
+      expect(compiled.querySelector('.row-main')).toBeTruthy();
+      expect(compiled.querySelector('.row-action generic-button')?.textContent).toContain(
+        'Ver curso',
+      );
     });
   });
 });

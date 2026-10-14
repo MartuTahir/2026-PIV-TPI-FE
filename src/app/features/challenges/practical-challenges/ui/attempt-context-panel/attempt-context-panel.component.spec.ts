@@ -1,3 +1,4 @@
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ChallengeType, ProgrammingLanguage } from '../../data-access/practical-challenges.models';
@@ -16,7 +17,10 @@ describe('AttemptContextPanelComponent', () => {
   };
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [AttemptContextPanelComponent] });
+    TestBed.configureTestingModule({
+      imports: [AttemptContextPanelComponent],
+      providers: [provideSpanishI18n()],
+    });
     fixture = TestBed.createComponent(AttemptContextPanelComponent);
   });
 

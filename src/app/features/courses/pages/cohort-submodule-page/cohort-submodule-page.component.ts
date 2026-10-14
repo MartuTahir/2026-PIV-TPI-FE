@@ -3,9 +3,9 @@ import { Router } from '@angular/router';
 
 import { GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 
-import { TPipe } from '../../../../core/i18n';
 /**
  * Child page for cohort submodules (Roster, Pending Requests, Attendance, Grades, Settings)
  * rendered within the persistent professor cohort layout.
@@ -13,19 +13,19 @@ import { TPipe } from '../../../../core/i18n';
 @Component({
   selector: 'app-cohort-submodule-page',
   standalone: true,
-  imports: [TPipe, GenericEmptyState, GenericButton],
+  imports: [GenericEmptyState, GenericButton, TPipe],
   template: `
-    <section class="submodule-container" [attr.aria-label]="title()">
-      <generic-empty-state [title]="title()" [description]="resolvedDescription()" />
+    <section class="submodule-container" [attr.aria-label]="title() | t">
+      <generic-empty-state [title]="title() | t" [description]="resolvedDescription()" />
 
       <div class="actions-row">
         <generic-button
           variant="ghost"
           size="sm"
-          [attr.aria-label]="'courses.submodule.volverALaVistaGeneral' | t"
+          [attr.aria-label]="'courses.submodule.backAria' | t"
           (click)="goBackToGeneral()"
         >
-          {{ 'courses.submodule.volverAGeneral' | t }}
+          {{ 'courses.submodule.back' | t }}
         </generic-button>
       </div>
     </section>
@@ -53,18 +53,21 @@ import { TPipe } from '../../../../core/i18n';
 export class CohortSubmodulePageComponent {
   private readonly router = inject(Router);
   private readonly facade = inject(CohortContextFacade);
+  private readonly i18n = inject(I18nPort);
 
-  /** Submodule title bound from route data or parent input. */
-  readonly title = input<string>('Módulo de la Cohorte');
+  /** i18n key of the submodule title, bound from route data or parent input. */
+  readonly title = input<string>('courses.submodule.defaultTitle');
 
-  /** Submodule description bound from route data or parent input. */
+  /** i18n key of the submodule description, bound from route data or parent input. */
   readonly description = input<string>('');
 
   readonly resolvedDescription = computed<string>(() => {
+    this.i18n.lang();
     const customDesc = this.description();
-    if (customDesc) return customDesc;
-    const courseName = this.facade.cohort()?.courseBaseName ?? 'la cohorte';
-    return `Vista del módulo para ${courseName}. Mantiene el contexto y la cabecera activa de la cursada.`;
+    if (customDesc) return this.i18n.t(customDesc);
+    const courseName =
+      this.facade.cohort()?.courseBaseName ?? this.i18n.t('courses.submodule.fallbackCourse');
+    return this.i18n.t('courses.submodule.description', { name: courseName });
   });
 
   goBackToGeneral(): void {

@@ -1,3 +1,4 @@
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -9,7 +10,10 @@ describe('DesktopOnlyNoticeComponent', () => {
   const nativeText = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [DesktopOnlyNoticeComponent] });
+    TestBed.configureTestingModule({
+      imports: [DesktopOnlyNoticeComponent],
+      providers: [provideSpanishI18n()],
+    });
     fixture = TestBed.createComponent(DesktopOnlyNoticeComponent);
     fixture.detectChanges();
   });

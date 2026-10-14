@@ -1,10 +1,13 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 
-import { Observable, of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
+import { RequestOptions } from '../../../../core/http';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { ChallengesService } from '../../data-access/challenges.service';
 import { CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
 import { Challenge, CreateChallengeRequest } from '../../types/challenge-response';
@@ -26,16 +29,39 @@ const mockCreatedChallenge: Challenge = {
   createdAt: '2026-09-27T00:00:00Z',
 };
 
+/** A deadline date far enough ahead to stay valid. */
+const FUTURE_DATE = '2099-12-31';
+
 class ChallengesServiceStub {
   lastPayload: CreateChallengeRequest | undefined;
+  lastOptions: RequestOptions | undefined;
   callCount = 0;
   result: Challenge = mockCreatedChallenge;
+  failure: unknown = null;
 
-  createChallenge(payload: CreateChallengeRequest): Observable<Challenge> {
+  createChallenge(
+    payload: CreateChallengeRequest,
+    options?: RequestOptions,
+  ): Observable<Challenge> {
     this.callCount += 1;
     this.lastPayload = payload;
-    return of(this.result);
+    this.lastOptions = options;
+    return this.failure ? throwError(() => this.failure) : of(this.result);
   }
+}
+
+/** A `validation-failed` problem naming these wire fields, as the interceptor hands it over. */
+function refusal(...fields: string[]): ApiError {
+  const problem = {
+    type: 'https://tpi.utn.frc/errors/validation-failed',
+    title: 'Validation failed',
+    status: 400,
+    detail: 'The request is invalid.',
+    instance: '/api/engine-challenge/challenges',
+    requestId: 'request-1',
+    violations: fields.map(field => ({ field, message: field + ' is invalid', code: null })),
+  };
+  return new ApiError(problem, 'validation-failed');
 }
 
 describe('ChallengeCreatePageComponent', () => {
@@ -65,13 +91,36 @@ describe('ChallengeCreatePageComponent', () => {
     component = fixture.componentInstance;
   });
 
-  it('initializes on basic information with defaults and standard mode (no tabs)', () => {
+  /** Fills the two fields that start empty: the title and the deadline date. */
+  function fillRequired(title = 'Algoritmos'): void {
+    component.title.set(title);
+    component.deadlineDate.set(FUTURE_DATE);
+  }
+
+  function createButton(): HTMLButtonElement | undefined {
+    return [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        '.page-actions button',
+      ),
+    ].at(-1);
+  }
+
+  function blockedNote(): string | undefined {
+    return (fixture.nativeElement as HTMLElement)
+      .querySelector('.create-blocked')
+      ?.textContent?.trim();
+  }
+
+  it('initializes on basic information with defaults and standard mode (settings tabs locked)', () => {
     expect(component.activeTab()).toBe('basic');
     expect(component.isAdvancedMode()).toBe(false);
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('generic-modal, generic-drawer'),
     ).toBeNull();
-    expect((fixture.nativeElement as HTMLElement).querySelectorAll('[role="tab"]').length).toBe(0);
+    const tabs = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+      '[role="tab"]',
+    );
+    expect([...tabs].filter(tab => !tab.disabled).length).toBe(1);
     expect(component.type()).toBe('PRACTICAL');
     expect(component.difficulty()).toBe('MEDIUM');
     expect(component.mandatory()).toBe(true);
@@ -79,8 +128,20 @@ describe('ChallengeCreatePageComponent', () => {
     expect(component.approvalThreshold()).toBe('70');
   });
 
+  it('exposes a single visible level-one heading below the breadcrumb', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const headings = root.querySelectorAll('h1, [role="heading"][aria-level="1"]');
+    expect(headings.length).toBe(1);
+    expect(headings[0].textContent).toContain('Crear desafío');
+    expect(headings[0].classList.contains('visually-hidden')).toBe(false);
+    expect(root.querySelector('nav')).not.toBeNull();
+    expect(
+      root.querySelector('[role="tablist"]') ?? root.querySelector('[role="tab"]'),
+    ).not.toBeNull();
+  });
+
   it('keeps destination selection out of Motor creation and navigates with metadata only', () => {
-    component.title.set('Programming');
+    fillRequired('Programming');
     fixture.detectChanges();
     component.onSubmit();
     expect(
@@ -106,7 +167,8 @@ describe('ChallengeCreatePageComponent', () => {
     expect(root.querySelector('generic-disclosure')).toBeNull();
     component.title.set('Algoritmos');
     component.description.set('A description');
-    component.deadline.set('2030-01-01T12:00');
+    component.deadlineDate.set('2030-01-01');
+    component.deadlineTime.set('12:00');
     component.setTab('rewards');
     fixture.detectChanges();
     await fixture.whenStable();
@@ -137,7 +199,7 @@ describe('ChallengeCreatePageComponent', () => {
 
   it('switches to basic tab and focuses an invalid description', async () => {
     component.title.set('Algoritmos');
-    component.description.set('B'.repeat(101));
+    component.description.set('B'.repeat(501));
     component.setTab('rewards');
     component.onSubmit();
     await fixture.whenStable();
@@ -151,7 +213,7 @@ describe('ChallengeCreatePageComponent', () => {
 
   it('opens theoretical authoring for a theoretical challenge', () => {
     serviceStub.result = { ...mockCreatedChallenge, type: 'THEORETICAL' };
-    component.title.set('Algoritmos');
+    fillRequired();
     component.type.set('THEORETICAL');
     component.onSubmit();
     expect(navigate).toHaveBeenCalledWith([
@@ -185,13 +247,13 @@ describe('ChallengeCreatePageComponent', () => {
     expect(serviceStub.callCount).toBe(0);
   });
 
-  it('validates description max length of 100 characters', () => {
+  it('validates description max length of 500 characters', () => {
     component.title.set('Algoritmos');
-    component.description.set('B'.repeat(101));
+    component.description.set('B'.repeat(501));
     component.onSubmit();
 
     expect(component.descriptionError()).toBe(
-      'La descripción no puede superar los 100 caracteres.',
+      'La descripción no puede superar los 500 caracteres.',
     );
     expect(serviceStub.callCount).toBe(0);
   });
@@ -208,7 +270,7 @@ describe('ChallengeCreatePageComponent', () => {
   });
 
   it('accepts retries above three, which PAR-13 now allows', () => {
-    component.title.set('Algoritmos');
+    fillRequired();
     component.retries.set('5');
     component.onSubmit();
 
@@ -218,7 +280,7 @@ describe('ChallengeCreatePageComponent', () => {
   });
 
   it('takes the threshold cap from the configured score scale', () => {
-    component.title.set('Algoritmos');
+    fillRequired();
     component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, maxScore: 200 });
     component.approvalThreshold.set('150');
     component.onSubmit();
@@ -240,7 +302,7 @@ describe('ChallengeCreatePageComponent', () => {
   });
 
   it('blocks the submit when the engine would reject a setting', async () => {
-    component.title.set('Algoritmos');
+    fillRequired();
     component.toggleAdvancedMode(true);
     component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, timeLimitMinutes: 99999 });
     fixture.detectChanges();
@@ -250,6 +312,10 @@ describe('ChallengeCreatePageComponent', () => {
     await fixture.whenStable();
     expect(component.activeTab()).toBe('window');
     expect(serviceStub.callCount).toBe(0);
+    // Title and deadline are set, so the notice points at the advanced settings instead.
+    expect(blockedNote()).toBe(
+      'Para crear el desafío, corregí los campos marcados en la configuración avanzada.',
+    );
   });
 
   it('submits valid payload and opens the authoring page', () => {
@@ -260,6 +326,7 @@ describe('ChallengeCreatePageComponent', () => {
     component.mandatory.set(true);
     component.retries.set('2');
     component.approvalThreshold.set('70');
+    component.deadlineDate.set(FUTURE_DATE);
 
     component.onSubmit();
 
@@ -272,7 +339,8 @@ describe('ChallengeCreatePageComponent', () => {
       mandatory: true,
       retries: 2,
       approvalThreshold: 70,
-      dueDate: null,
+      // Without a chosen time the deadline closes at the end of that day.
+      dueDate: '2099-12-31T23:59',
       settings: { ...CHALLENGE_SETTINGS_DEFAULTS },
     });
     expect(navigate).toHaveBeenCalledWith([
@@ -281,6 +349,95 @@ describe('ChallengeCreatePageComponent', () => {
       'authoring',
       mockCreatedChallenge.id,
     ]);
+  });
+
+  describe('required deadline', () => {
+    it('keeps Create disabled and says why until the title and a deadline are set', () => {
+      expect(createButton()?.disabled).toBe(true);
+      expect(blockedNote()).toBe(
+        'Para crear el desafío, completá el título y la fecha límite y corregí los campos marcados.',
+      );
+      // Before a submit attempt the note explains the disabled button; the fields show no error.
+      expect(component.deadlineError()).toBe('');
+
+      component.title.set('Algoritmos');
+      fixture.detectChanges();
+      expect(createButton()?.disabled).toBe(true);
+
+      component.deadlineDate.set(FUTURE_DATE);
+      fixture.detectChanges();
+      expect(component.canCreate()).toBe(true);
+      expect(createButton()?.disabled).toBe(false);
+      expect(blockedNote()).toBeUndefined();
+    });
+
+    it('reports a missing deadline on submit and focuses it without calling the engine', async () => {
+      component.title.set('Algoritmos');
+      component.onSubmit();
+      await fixture.whenStable();
+
+      expect(component.deadlineError()).toBe('Indicá la fecha límite de entrega del desafío.');
+      const dateInput = (fixture.nativeElement as HTMLElement).querySelector('input[type="date"]');
+      expect(document.activeElement).toBe(dateInput);
+      expect(serviceStub.callCount).toBe(0);
+    });
+
+    it('refuses a deadline that already passed as soon as it is entered', () => {
+      fillRequired();
+      component.deadlineDate.set('2020-01-01');
+      component.deadlineTime.set('10:00');
+      fixture.detectChanges();
+
+      expect(component.deadlineError()).toBe('Elegí una fecha límite posterior al momento actual.');
+      expect(createButton()?.disabled).toBe(true);
+      component.onSubmit();
+      expect(serviceStub.callCount).toBe(0);
+    });
+  });
+
+  describe('engine refusals', () => {
+    it('marks the refused due date, says it once without the global toast and focuses it', async () => {
+      fillRequired();
+      serviceStub.failure = refusal('due_date');
+      component.onSubmit();
+      await fixture.whenStable();
+
+      expect(serviceStub.lastOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+      expect(component.errorMessage()).toBe(
+        'El servidor no aceptó los campos marcados. Corregilos y volvé a intentar.',
+      );
+      expect(component.deadlineError()).toBe(
+        'El servidor tomó esta fecha límite como vencida. Elegí una fecha y hora más adelante.',
+      );
+      const dateInput = (fixture.nativeElement as HTMLElement).querySelector('input[type="date"]');
+      expect(document.activeElement).toBe(dateInput);
+      expect(component.titleError()).toBe('');
+
+      // A different date is a new value: the refusal no longer applies to it.
+      component.deadlineDate.set('2099-12-30');
+      expect(component.deadlineError()).toBe('');
+    });
+
+    it('points at the advanced settings when the engine refused one of them', () => {
+      fillRequired();
+      serviceStub.failure = refusal('settings.max_score');
+      component.onSubmit();
+
+      expect(component.errorMessage()).toBe(
+        'El servidor no aceptó un valor de la configuración avanzada. Revisá sus pestañas y volvé a intentar.',
+      );
+      expect(component.titleError()).toBe('');
+      expect(component.deadlineError()).toBe('');
+    });
+
+    it('keeps the general message when the engine names no field it can mark', () => {
+      fillRequired();
+      // A rule over the whole body is reported under the name of the request object.
+      serviceStub.failure = refusal('challengeCreateRequest');
+      component.onSubmit();
+
+      expect(component.errorMessage()).toBe('Revisá los datos ingresados.');
+    });
   });
 
   it('cancels without submitting and returns to the catalog', () => {

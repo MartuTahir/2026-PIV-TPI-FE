@@ -231,6 +231,10 @@ export interface Section {
   // Visual setting (2D map and 3D world). Optional: sections created before this
   // field fall back to the theme by a name/order heuristic (see section-map.ts).
   biome?: Biome;
+  // Unit rules: the units the student has to complete (every mandatory node passed)
+  // before entering this one. Absent or empty means open; absent mode is 'AND'.
+  prerequisiteMode?: PrerequisiteMode;
+  prerequisiteSectionIds?: string[];
 }
 
 export interface Roadmap {
@@ -266,6 +270,7 @@ export type NodeBlockReason =
   | 'course_archived'
   | 'content_not_read'
   | 'prerequisite_pending'
+  | 'unit_prerequisite_pending'
   | 'no_lives'
   | 'node_unavailable'
   | 'unknown';

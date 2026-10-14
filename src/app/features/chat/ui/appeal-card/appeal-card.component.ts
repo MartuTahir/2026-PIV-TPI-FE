@@ -22,6 +22,7 @@ import type { AppealQueueItem } from '../../data-access/appeals.models';
             {{ studentInitials() }}
           </span>
           <div>
+            <span class="appeal-card__section-label">Quién</span>
             <h3 class="appeal-card__student-name">{{ appeal().studentName }}</h3>
             <span class="appeal-card__legajo">Legajo: {{ appeal().studentLegajo }}</span>
           </div>
@@ -51,7 +52,7 @@ import type { AppealQueueItem } from '../../data-access/appeals.models';
               class="appeal-card__status-indicator appeal-card__status-indicator--danger"
               aria-hidden="true"
             ></span>
-            Mensaje Bloqueado por Moderación
+            Mensaje
           </span>
           <blockquote class="appeal-card__blocked-message">
             "{{ appeal().blockedContent }}"
@@ -142,12 +143,12 @@ import type { AppealQueueItem } from '../../data-access/appeals.models';
 
       <!-- Action Footer: Aceptar / Rechazar -->
       <footer class="appeal-card__actions">
-        <generic-button variant="danger" size="md" type="button" (click)="onReject()">
-          Rechazar (Mantener bloqueo)
+        <generic-button variant="success" size="md" type="button" (click)="onAccept()">
+          Dejar pasar
         </generic-button>
 
-        <generic-button variant="success" size="md" type="button" (click)="onAccept()">
-          Aceptar (Habilitar)
+        <generic-button variant="danger" size="md" type="button" (click)="onReject()">
+          Bloquear
         </generic-button>
       </footer>
     </article>
@@ -160,10 +161,11 @@ import type { AppealQueueItem } from '../../data-access/appeals.models';
 
     .appeal-card {
       padding: 1.25rem;
-      border: 1px solid var(--tpi-border, #374151);
+      border: 1px solid var(--border-subtle, var(--tpi-border));
       border-radius: var(--radius-card, 0.5rem);
-      background: var(--tpi-surface, #1f2937);
-      color: var(--tpi-text, #f9fafb);
+      background: var(--bg-surface, var(--tpi-surface));
+      color: var(--text-primary, var(--tpi-text));
+      text-align: center;
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
       transition:
         border-color 0.2s ease,
@@ -179,7 +181,7 @@ import type { AppealQueueItem } from '../../data-access/appeals.models';
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      justify-content: space-between;
+      justify-content: center;
       gap: 1rem;
       padding-bottom: 1rem;
       border-bottom: 1px solid var(--tpi-border, #374151);
@@ -352,7 +354,7 @@ import type { AppealQueueItem } from '../../data-access/appeals.models';
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      justify-content: flex-end;
+      justify-content: center;
       gap: 0.75rem;
       margin-top: 1.25rem;
       padding-top: 1rem;

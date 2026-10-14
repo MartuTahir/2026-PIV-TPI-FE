@@ -18,6 +18,7 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { BLOB_SAVER } from '../../data-access/blob-saver';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -27,7 +28,6 @@ import { RosterUploadOutcome } from '../../data-access/roster-upload.models';
 import { RosterTableComponent } from '../../ui/roster-table/roster-table.component';
 import { RosterUploadModalComponent } from '../../ui/roster-upload-modal/roster-upload-modal.component';
 
-import { TPipe } from '../../../../core/i18n';
 /**
  * Container page to consult the official roster of a cohort.
  * Orchestrates the real-time search, pagination and async UI states
@@ -38,7 +38,6 @@ import { TPipe } from '../../../../core/i18n';
   selector: 'app-cohort-roster-page',
   standalone: true,
   imports: [
-    TPipe,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
@@ -47,34 +46,31 @@ import { TPipe } from '../../../../core/i18n';
     GenericSpinner,
     RosterTableComponent,
     RosterUploadModalComponent,
+    TPipe,
   ],
   template: `
     <section class="roster-page">
       <header class="page-header">
         <div class="page-titles">
-          <h1>{{ 'courses.roster.padronDeLaCohorte' | t }}</h1>
-          <p class="page-subtitle">
-            {{ 'courses.roster.consultaLosAlumnosRegistradosEn' | t }}
-          </p>
+          <h1>{{ 'courses.roster.title' | t }}</h1>
+          <p class="page-subtitle">{{ 'courses.roster.subtitle' | t }}</p>
         </div>
       </header>
 
       <div class="search-bar">
         <generic-input
-          [label]="'courses.roster.buscarAlumno' | t"
-          [placeholder]="'courses.roster.buscarPorEmailInstitucional' | t"
+          [label]="'courses.roster.searchLabel' | t"
+          [placeholder]="'courses.roster.searchPlaceholder' | t"
           [value]="searchTerm()"
           (valueChange)="onSearchChange($event)"
         />
-        <p class="search-hint">
-          {{ 'courses.roster.laBusquedaSeAplicaEn' | t }}
-        </p>
+        <p class="search-hint">{{ 'courses.roster.searchHint' | t }}</p>
       </div>
 
       <main class="roster-section" aria-live="polite">
         @if (uploadNotice(); as notice) {
           <div class="upload-notice">
-            <generic-callout tone="success" [title]="'courses.roster.padronActualizado' | t">
+            <generic-callout tone="success" [title]="'courses.roster.updatedTitle' | t">
               <p>{{ notice }}</p>
             </generic-callout>
           </div>
@@ -83,31 +79,34 @@ import { TPipe } from '../../../../core/i18n';
         @if (isLoading()) {
           <div
             class="state-container"
-            [attr.aria-label]="'courses.roster.cargandoPadron' | t"
+            [attr.aria-label]="'courses.roster.loadingAria' | t"
             aria-busy="true"
           >
-            <generic-spinner [label]="'courses.roster.cargandoElPadronDeLa' | t" />
+            <generic-spinner [label]="'courses.roster.loading' | t" />
           </div>
         } @else if (error()) {
-          <generic-callout tone="red" [title]="'courses.roster.errorAlCargarElPadron' | t">
+          <generic-callout tone="red" [title]="'courses.roster.errorTitle' | t">
             <p>
               {{ errorMessage() }}
             </p>
             <div class="retry-action">
               <generic-button variant="ghost" size="sm" (click)="reloadRoster()">
-                {{ 'courses.roster.reintentar' | t }}
+                {{ 'courses.common.retry' | t }}
               </generic-button>
             </div>
           </generic-callout>
         } @else if (isEmpty()) {
           <generic-empty-state
-            [title]="hasActiveSearch() ? 'Sin resultados para la búsqueda' : 'Padrón sin alumnos'"
+            [title]="
+              (hasActiveSearch() ? 'courses.roster.noResultsTitle' : 'courses.roster.emptyTitle')
+                | t
+            "
             [description]="emptyStateDescription()"
           />
           @if (!hasActiveSearch() && canWrite()) {
             <div class="empty-action">
               <generic-button variant="primary" size="sm" (click)="openUploadModal()">
-                {{ 'courses.roster.importarPadron' | t }}
+                {{ 'courses.roster.import' | t }}
               </generic-button>
               <generic-button
                 variant="ghost"
@@ -115,17 +114,17 @@ import { TPipe } from '../../../../core/i18n';
                 [disabled]="isExporting()"
                 (click)="exportRoster()"
               >
-                {{ isExporting() ? 'Exportando...' : 'Exportar CSV' }}
+                {{
+                  (isExporting() ? 'courses.participants.exporting' : 'courses.participants.export')
+                    | t
+                }}
               </generic-button>
             </div>
           }
         } @else {
           <div class="roster-toolbar">
             <p class="table-summary">
-              {{
-                'courses.roster.totalelementsAlumnosEnElPadron'
-                  | t: { totalElements: totalElements() }
-              }}
+              {{ 'courses.roster.summary' | t: { count: totalElements() } }}
             </p>
             <div class="toolbar-actions">
               @if (canWrite()) {
@@ -135,7 +134,7 @@ import { TPipe } from '../../../../core/i18n';
                   size="sm"
                   (click)="openUploadModal()"
                 >
-                  {{ 'courses.roster.importarPadron' | t }}
+                  {{ 'courses.roster.import' | t }}
                 </generic-button>
                 <generic-button
                   type="button"
@@ -144,14 +143,19 @@ import { TPipe } from '../../../../core/i18n';
                   [disabled]="isExporting()"
                   (click)="exportRoster()"
                 >
-                  {{ isExporting() ? 'Exportando...' : 'Exportar CSV' }}
+                  {{
+                    (isExporting()
+                      ? 'courses.participants.exporting'
+                      : 'courses.participants.export'
+                    ) | t
+                  }}
                 </generic-button>
               }
             </div>
           </div>
 
           @if (exportError()) {
-            <generic-callout tone="red" [title]="'courses.roster.noSePudoExportarEl' | t">
+            <generic-callout tone="red" [title]="'courses.roster.exportErrorTitle' | t">
               <p>{{ exportError() }}</p>
             </generic-callout>
           }
@@ -166,7 +170,7 @@ import { TPipe } from '../../../../core/i18n';
               [pageSize]="pageSize()"
               [pageSizeOptions]="[]"
               [total]="totalElements()"
-              [noun]="'courses.roster.alumnos' | t"
+              [noun]="'courses.roster.paginationNoun' | t"
             />
           }
         }
@@ -292,6 +296,7 @@ export class CohortRosterPageComponent {
   private readonly coursesService = inject(CoursesService);
   private readonly persistBlob = inject(BLOB_SAVER);
   private readonly cohortFacade = inject(CohortContextFacade);
+  private readonly i18n = inject(I18nPort);
 
   /**
    * Cohort identifier taken from the route parameter. The cohort layout nests
@@ -342,18 +347,24 @@ export class CohortRosterPageComponent {
   readonly hasActiveSearch = this.facade.hasActiveSearch;
 
   readonly errorMessage = computed<string>(() => {
+    this.i18n.lang();
     const err = this.error();
     if (err instanceof ApiError) {
-      return err.problem.detail || err.problem.title || 'Error al cargar el padrón.';
+      return (
+        err.problem.detail || err.problem.title || this.i18n.t('courses.roster.loadErrorFallback')
+      );
     }
-    return 'No se pudieron obtener los alumnos del padrón. Verificá que el backend esté activo.';
+    return this.i18n.t('courses.roster.loadError');
   });
 
-  readonly emptyStateDescription = computed(() =>
-    this.facade.hasActiveSearch()
-      ? 'Probá ajustar la búsqueda o verificá que haya alumnos cargados para ese criterio.'
-      : 'Todavía no se registraron alumnos en el padrón de esta cohorte.',
-  );
+  readonly emptyStateDescription = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.facade.hasActiveSearch()
+        ? 'courses.roster.noResultsDescription'
+        : 'courses.roster.emptyDescription',
+    );
+  });
 
   onSearchChange(term: string): void {
     this.facade.setSearch(term);
@@ -386,12 +397,10 @@ export class CohortRosterPageComponent {
         error: (err: unknown) => {
           if (err instanceof ApiError) {
             this.exportError.set(
-              err.problem.detail ||
-                err.problem.title ||
-                'No se pudo generar el CSV del padrón. Intentalo nuevamente.',
+              err.problem.detail || err.problem.title || this.i18n.t('courses.roster.exportError'),
             );
           } else {
-            this.exportError.set('No se pudo generar el CSV del padrón. Intentalo nuevamente.');
+            this.exportError.set(this.i18n.t('courses.roster.exportError'));
           }
         },
       });
@@ -417,8 +426,8 @@ export class CohortRosterPageComponent {
       this.rosterReloadCount.update(count => count + 1);
       this.uploadNotice.set(
         outcome.channel === 'CSV'
-          ? `Se agregaron ${addedCount} alumnos al padrón. La lista ya está actualizada.`
-          : `Se agregó ${outcome.email} al padrón. La lista ya está actualizada.`,
+          ? this.i18n.t('courses.roster.addedCsv', { count: addedCount })
+          : this.i18n.t('courses.roster.addedManual', { email: outcome.email }),
       );
       this.facade.reload();
       return;
@@ -428,8 +437,8 @@ export class CohortRosterPageComponent {
     // still accurate.
     this.uploadNotice.set(
       outcome.channel === 'CSV'
-        ? 'El archivo se procesó pero no agregó alumnos nuevos, así que la lista no cambió.'
-        : `${outcome.email} ya estaba en el padrón, así que no se agregó de nuevo y la lista no cambió.`,
+        ? this.i18n.t('courses.roster.noneAddedCsv')
+        : this.i18n.t('courses.roster.noneAddedManual', { email: outcome.email }),
     );
   }
 

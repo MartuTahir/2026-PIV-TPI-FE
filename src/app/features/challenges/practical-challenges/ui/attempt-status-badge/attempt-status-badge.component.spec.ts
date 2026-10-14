@@ -1,4 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { By } from '@angular/platform-browser';
 
 import { GenericBadge } from '@2026-p4-fe/ui';
@@ -14,7 +16,10 @@ describe('AttemptStatusBadgeComponent', () => {
     fixture.debugElement.query(By.directive(GenericBadge)).componentInstance as GenericBadge;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [AttemptStatusBadgeComponent] });
+    TestBed.configureTestingModule({
+      imports: [AttemptStatusBadgeComponent],
+      providers: [provideSpanishI18n()],
+    });
     fixture = TestBed.createComponent(AttemptStatusBadgeComponent);
   });
 

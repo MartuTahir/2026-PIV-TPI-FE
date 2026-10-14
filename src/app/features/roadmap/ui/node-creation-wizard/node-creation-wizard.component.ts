@@ -55,36 +55,37 @@ interface WizardStep {
 }
 
 const STEPS: WizardStep[] = [
-  { id: 'section', label: '1. Unidad' },
-  { id: 'type', label: '2. Tipo' },
-  { id: 'detail', label: '3. Detalle' },
-  { id: 'review', label: '4. Revisión' },
+  { id: 'section', label: 'nodeWizard.step.section' },
+  { id: 'type', label: 'nodeWizard.step.type' },
+  { id: 'detail', label: 'nodeWizard.step.detail' },
+  { id: 'review', label: 'nodeWizard.step.review' },
 ];
 
 const SELECTABLE_TYPES: NodeType[] = ['theory', 'theoretical-challenge', 'practical-challenge'];
 
+/** Dictionary keys of the labels of the assistant. */
 const TYPE_LABEL: Record<NodeType, string> = {
-  theory: '📄 Lectura',
-  'theoretical-challenge': '✏️ Desafío teórico',
-  'practical-challenge': '🧪 Desafío práctico',
-  boss: '👹 Jefe',
-  milestone: '🏁 Hito',
+  theory: 'nodeWizard.type.theory',
+  'theoretical-challenge': 'nodeWizard.type.theoretical-challenge',
+  'practical-challenge': 'nodeWizard.type.practical-challenge',
+  boss: 'nodeWizard.type.boss',
+  milestone: 'nodeWizard.type.milestone',
 };
 
 const TYPE_DESCRIPTION: Record<NodeType, string> = {
-  theory: 'Material de lectura con enlace externo, sin evaluación ni XP.',
-  'theoretical-challenge': 'Preguntas teóricas; requiere un desafío del catálogo del Motor.',
-  'practical-challenge': 'Ejercicio práctico; requiere un desafío del catálogo del Motor.',
-  boss: 'Desafío de cierre (no seleccionable en el asistente).',
-  milestone: 'Marca de avance (no seleccionable en el asistente).',
+  theory: 'nodeWizard.typeDesc.theory',
+  'theoretical-challenge': 'nodeWizard.typeDesc.theoretical-challenge',
+  'practical-challenge': 'nodeWizard.typeDesc.practical-challenge',
+  boss: 'nodeWizard.typeDesc.boss',
+  milestone: 'nodeWizard.typeDesc.milestone',
 };
 
 const DIFFICULTIES: Difficulty[] = ['BASIC', 'MEDIUM', 'ADVANCED'];
 
 const DIFFICULTY_LABEL: Record<Difficulty, string> = {
-  BASIC: 'Básico',
-  MEDIUM: 'Intermedio',
-  ADVANCED: 'Avanzado',
+  BASIC: 'nodeWizard.difficulty.BASIC',
+  MEDIUM: 'nodeWizard.difficulty.MEDIUM',
+  ADVANCED: 'nodeWizard.difficulty.ADVANCED',
 };
 
 const NAME_MIN = 3;
@@ -119,8 +120,8 @@ const NAME_MAX = 80;
     <generic-drawer
       [open]="true"
       size="lg"
-      title="🧩 Asistente de nodo"
-      subtitle="Unidad, tipo, detalle y revisión antes de guardar"
+      [title]="'nodeWizard.title' | t"
+      [subtitle]="'nodeWizard.subtitle' | t"
       (closed)="cancelled.emit()"
     >
       <generic-stepper
@@ -132,15 +133,15 @@ const NAME_MAX = 80;
       <!-- Paso 1: unidad destino -->
       @if (activeStepId() === 'section') {
         <div class="pane">
-          <h3>¿En qué unidad vive el nodo?</h3>
+          <h3>{{ 'nodeWizard.sectionQuestion' | t }}</h3>
           @if (sections().length === 0) {
-            <generic-callout tone="gold" title="Sin unidades">
-              Creá primero una unidad en el constructor; el asistente la va a listar acá.
+            <generic-callout tone="gold" [title]="'nodeWizard.noSectionsTitle' | t">
+              {{ 'nodeWizard.noSectionsBody' | t }}
             </generic-callout>
           } @else {
             <generic-select
-              label="Unidad"
-              placeholder="Elegí la unidad…"
+              [label]="'nodeWizard.section' | t"
+              [placeholder]="'nodeWizard.sectionPlaceholder' | t"
               [options]="sectionOptions()"
               [(value)]="sectionId"
               [error]="sectionError()"
@@ -153,7 +154,7 @@ const NAME_MAX = 80;
               (click)="goToStep('type')"
               [disabled]="!canLeaveSection()"
             >
-              Siguiente: tipo →
+              {{ 'nodeWizard.nextType' | t }}
             </generic-button>
           </div>
         </div>
@@ -162,21 +163,23 @@ const NAME_MAX = 80;
       <!-- Paso 2: tipo de nodo -->
       @if (activeStepId() === 'type') {
         <div class="pane">
-          <h3>¿Qué tipo de nodo es?</h3>
+          <h3>{{ 'nodeWizard.typeQuestion' | t }}</h3>
           <generic-radio-group
             name="node-type"
-            label="Tipo"
+            [label]="'nodeWizard.typeLabel' | t"
             [options]="typeOptions()"
             [(value)]="nodeTypeValue"
           />
-          <generic-callout tone="neutral" [title]="TYPE_LABEL[nodeType()]">
-            {{ TYPE_DESCRIPTION[nodeType()] }}
+          <generic-callout tone="neutral" [title]="TYPE_LABEL[nodeType()] | t">
+            {{ TYPE_DESCRIPTION[nodeType()] | t }}
           </generic-callout>
           <div class="actions">
-            <generic-button variant="ghost" (click)="goToStep('section')">← Unidad</generic-button>
+            <generic-button variant="ghost" (click)="goToStep('section')">
+              {{ 'nodeWizard.backSection' | t }}
+            </generic-button>
             <span class="spacer"></span>
             <generic-button variant="cyan" (click)="goToStep('detail')">
-              Siguiente: detalle →
+              {{ 'nodeWizard.nextDetail' | t }}
             </generic-button>
           </div>
         </div>
@@ -185,28 +188,28 @@ const NAME_MAX = 80;
       <!-- Paso 3: detalle según el tipo -->
       @if (activeStepId() === 'detail') {
         <div class="pane">
-          <h3>Contanos del nodo</h3>
+          <h3>{{ 'nodeWizard.detailIntro' | t }}</h3>
           <generic-input
-            label="Nombre"
-            placeholder="Nombre visible (3 a 80 caracteres)…"
+            [label]="'nodeWizard.name' | t"
+            [placeholder]="'nodeWizard.namePlaceholder' | t"
             [(value)]="name"
             [error]="nameError()"
           />
           <generic-textarea
-            label="Descripción"
-            placeholder="Descripción u objetivos…"
+            [label]="'nodeWizard.description' | t"
+            [placeholder]="'nodeWizard.descriptionPlaceholder' | t"
             [rows]="2"
             [(value)]="description"
           />
           @if (isTheory()) {
             <generic-input
-              label="Enlace del material"
-              placeholder="https://… (YouTube, Drive, PDF)…"
+              [label]="'nodeWizard.url' | t"
+              [placeholder]="'nodeWizard.urlPlaceholder' | t"
               [(value)]="url"
             />
             <generic-checkbox
-              label="Lectura obligatoria"
-              description="El alumno tiene que leerlo antes de avanzar."
+              [label]="'nodeWizard.mandatoryLabel' | t"
+              [description]="'nodeWizard.mandatoryHint' | t"
               [(checked)]="isMandatory"
             />
           } @else {
@@ -257,23 +260,25 @@ const NAME_MAX = 80;
               }
             }
             <generic-select
-              label="Dificultad"
+              [label]="'nodeWizard.difficultyLabel' | t"
               [options]="difficultyOptions()"
               [(value)]="difficultyValue"
             />
-            <generic-callout tone="cyan" title="Recompensa">
-              Este desafío otorga {{ xpPreview() }} XP al superarlo.
+            <generic-callout tone="cyan" [title]="'nodeWizard.rewardTitle' | t">
+              {{ 'nodeWizard.rewardBody' | t: { xp: xpPreview() } }}
             </generic-callout>
           }
           <div class="actions">
-            <generic-button variant="ghost" (click)="goToStep('type')">← Tipo</generic-button>
+            <generic-button variant="ghost" (click)="goToStep('type')">
+              {{ 'nodeWizard.backType' | t }}
+            </generic-button>
             <span class="spacer"></span>
             <generic-button
               variant="cyan"
               (click)="goToStep('review')"
               [disabled]="!canLeaveDetail()"
             >
-              Siguiente: revisión →
+              {{ 'nodeWizard.nextReview' | t }}
             </generic-button>
           </div>
         </div>
@@ -282,60 +287,67 @@ const NAME_MAX = 80;
       <!-- Paso 4: revisión y guardado -->
       @if (activeStepId() === 'review') {
         <div class="pane">
-          <h3>Revisá antes de guardar</h3>
+          <h3>{{ 'nodeWizard.reviewTitle' | t }}</h3>
           <generic-card tone="default" padding="md">
             <dl class="review">
               <div>
-                <dt>Unidad</dt>
+                <dt>{{ 'nodeWizard.reviewSection' | t }}</dt>
                 <dd>{{ sectionName() }}</dd>
               </div>
               <div>
-                <dt>Tipo</dt>
-                <dd>{{ TYPE_LABEL[nodeType()] }}</dd>
+                <dt>{{ 'nodeWizard.reviewType' | t }}</dt>
+                <dd>{{ TYPE_LABEL[nodeType()] | t }}</dd>
               </div>
               <div>
-                <dt>Nombre</dt>
+                <dt>{{ 'nodeWizard.reviewName' | t }}</dt>
                 <dd>{{ name().trim() }}</dd>
               </div>
               @if (description().trim()) {
                 <div>
-                  <dt>Descripción</dt>
+                  <dt>{{ 'nodeWizard.reviewDescription' | t }}</dt>
                   <dd>{{ description().trim() }}</dd>
                 </div>
               }
               @if (isTheory()) {
                 @if (url().trim()) {
                   <div>
-                    <dt>Enlace</dt>
+                    <dt>{{ 'nodeWizard.reviewUrl' | t }}</dt>
                     <dd>{{ url().trim() }}</dd>
                   </div>
                 }
                 <div>
-                  <dt>Obligatoria</dt>
-                  <dd>{{ isMandatory() ? 'Sí' : 'No' }}</dd>
+                  <dt>{{ 'nodeWizard.reviewMandatory' | t }}</dt>
+                  <dd>{{ (isMandatory() ? 'nodeWizard.yes' : 'nodeWizard.no') | t }}</dd>
                 </div>
               } @else {
                 <div>
-                  <dt>Desafío</dt>
+                  <dt>{{ 'nodeWizard.reviewChallenge' | t }}</dt>
                   <dd>{{ challengeTitle() }}</dd>
                 </div>
                 <div>
-                  <dt>Dificultad</dt>
-                  <dd>{{ DIFFICULTY_LABEL[difficulty()] }} ({{ xpPreview() }} XP)</dd>
+                  <dt>{{ 'nodeWizard.reviewDifficulty' | t }}</dt>
+                  <dd>
+                    {{
+                      'nodeWizard.reviewDifficultyValue'
+                        | t: { label: DIFFICULTY_LABEL[difficulty()] | t, xp: xpPreview() }
+                    }}
+                  </dd>
                 </div>
               }
             </dl>
           </generic-card>
           @if (!canCreate()) {
-            <generic-callout tone="red" title="Falta algo">
-              Volvé al detalle: el nombre (3 a 80) y el desafío son obligatorios.
+            <generic-callout tone="red" [title]="'nodeWizard.missingTitle' | t">
+              {{ 'nodeWizard.missingBody' | t }}
             </generic-callout>
           }
           <div class="actions">
-            <generic-button variant="ghost" (click)="goToStep('detail')">← Detalle</generic-button>
+            <generic-button variant="ghost" (click)="goToStep('detail')">
+              {{ 'nodeWizard.backDetail' | t }}
+            </generic-button>
             <span class="spacer"></span>
             <generic-button variant="green" (click)="create()" [disabled]="!canCreate()">
-              ✓ Crear nodo
+              {{ 'nodeWizard.create' | t }}
             </generic-button>
           </div>
         </div>
@@ -423,12 +435,14 @@ export class NodeCreationWizardComponent implements OnInit {
   readonly isMandatory = signal(true);
 
   /** Locked steps: no skipping to detail without a valid unit. */
-  readonly steps = computed<WizardStep[]>(() =>
-    STEPS.map(step => ({
+  readonly steps = computed<WizardStep[]>(() => {
+    this.i18n.lang();
+    return STEPS.map(step => ({
       ...step,
+      label: this.i18n.t(step.label),
       locked: step.id !== 'section' && step.id !== 'type' && !this.canLeaveSection(),
-    })),
-  );
+    }));
+  });
 
   readonly sectionOptions = computed(() =>
     this.sections().map(s => ({ value: s.id, label: s.name })),
@@ -438,17 +452,21 @@ export class NodeCreationWizardComponent implements OnInit {
     () => this.sections().find(s => s.id === this.sectionId())?.name ?? '—',
   );
 
-  readonly sectionError = computed(() =>
-    this.sections().length > 0 && !this.sectionId() ? 'Elegí la unidad destino.' : '',
-  );
+  readonly sectionError = computed(() => {
+    this.i18n.lang();
+    return this.sections().length > 0 && !this.sectionId()
+      ? this.i18n.t('nodeWizard.sectionRequired')
+      : '';
+  });
 
-  readonly typeOptions = computed(() =>
-    SELECTABLE_TYPES.map(t => ({
+  readonly typeOptions = computed(() => {
+    this.i18n.lang();
+    return SELECTABLE_TYPES.map(t => ({
       value: t,
-      label: TYPE_LABEL[t],
-      description: TYPE_DESCRIPTION[t],
-    })),
-  );
+      label: this.i18n.t(TYPE_LABEL[t]),
+      description: this.i18n.t(TYPE_DESCRIPTION[t]),
+    }));
+  });
 
   /** String bridge of the radio with the type union. */
   get nodeTypeValue(): string {
@@ -472,8 +490,9 @@ export class NodeCreationWizardComponent implements OnInit {
   readonly nameError = computed(() => {
     const length = this.name().trim().length;
     if (length === 0) return '';
+    this.i18n.lang();
     if (length < NAME_MIN || length > NAME_MAX)
-      return `Entre ${NAME_MIN} y ${NAME_MAX} caracteres.`;
+      return this.i18n.t('nodeWizard.nameRange', { min: NAME_MIN, max: NAME_MAX });
     return '';
   });
 
@@ -510,12 +529,16 @@ export class NodeCreationWizardComponent implements OnInit {
       this.challengeId(),
   );
 
-  readonly difficultyOptions = computed(() =>
-    DIFFICULTIES.map(d => ({
+  readonly difficultyOptions = computed(() => {
+    this.i18n.lang();
+    return DIFFICULTIES.map(d => ({
       value: d,
-      label: `${DIFFICULTY_LABEL[d]} · ${XP_BY_DIFFICULTY[d]} XP`,
-    })),
-  );
+      label: this.i18n.t('nodeWizard.difficultyOption', {
+        label: this.i18n.t(DIFFICULTY_LABEL[d]),
+        xp: XP_BY_DIFFICULTY[d],
+      }),
+    }));
+  });
 
   get difficultyValue(): string {
     return this.difficulty();

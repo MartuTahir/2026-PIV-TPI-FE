@@ -1,3 +1,5 @@
+import { I18nPort } from '../../../../core/i18n';
+
 /**
  * Options of the My character panel: the values `avatar-preview.html` and the modular
  * character config understand.
@@ -5,38 +7,52 @@
 
 export interface AvatarOption {
   value: string;
+  /** Dictionary key of the label; the class based ones also carry their parts. */
   label: string;
+  /** Letter of a numbered piece (`Arquetipo A`). */
+  letter?: string;
+  /** Dictionary key of the character class a piece is named after. */
+  cls?: string;
 }
 
 const CHARACTER_CLASSES: AvatarOption[] = [
-  { value: 'Knight', label: 'Caballero' },
-  { value: 'Barbarian', label: 'Bárbaro' },
-  { value: 'Mage', label: 'Mago' },
-  { value: 'Ranger', label: 'Arquero' },
-  { value: 'Rogue', label: 'Pícaro' },
-  { value: 'Skeleton_Warrior', label: 'Esqueleto Guerrero' },
-  { value: 'Skeleton_Mage', label: 'Esqueleto Mago' },
-  { value: 'Skeleton_Rogue', label: 'Esqueleto Pícaro' },
-  { value: 'Skeleton_Minion', label: 'Esqueleto Minion' },
-  { value: 'Mannequin', label: 'Maniquí' },
+  { value: 'Knight', label: 'avatarPanel.class.Knight' },
+  { value: 'Barbarian', label: 'avatarPanel.class.Barbarian' },
+  { value: 'Mage', label: 'avatarPanel.class.Mage' },
+  { value: 'Ranger', label: 'avatarPanel.class.Ranger' },
+  { value: 'Rogue', label: 'avatarPanel.class.Rogue' },
+  { value: 'Skeleton_Warrior', label: 'avatarPanel.class.Skeleton_Warrior' },
+  { value: 'Skeleton_Mage', label: 'avatarPanel.class.Skeleton_Mage' },
+  { value: 'Skeleton_Rogue', label: 'avatarPanel.class.Skeleton_Rogue' },
+  { value: 'Skeleton_Minion', label: 'avatarPanel.class.Skeleton_Minion' },
+  { value: 'Mannequin', label: 'avatarPanel.class.Mannequin' },
 ];
 
 export const ARCHETYPE_OPTIONS: AvatarOption[] = CHARACTER_CLASSES.map((c, i) => ({
   ...c,
-  label: `Arquetipo ${'ABCDEFGHIJ'[i]} (${c.label})`,
+  label: 'avatarPanel.archetype',
+  letter: 'ABCDEFGHIJK'[i],
+  cls: c.label,
 }));
 
 export const HEAD_OPTIONS: AvatarOption[] = CHARACTER_CLASSES.map((c, i) => ({
   ...c,
-  label: `Cabeza ${'ABCDEFGHIJ'[i]} (${c.label})`,
+  label: 'avatarPanel.head',
+  letter: 'ABCDEFGHIJK'[i],
+  cls: c.label,
 }));
 
-const WITH_HOOD: AvatarOption = { value: 'Rogue_Hooded', label: 'Torso Encapuchado' };
+const WITH_HOOD: AvatarOption = {
+  value: 'Rogue_Hooded',
+  label: 'avatarPanel.opt.WITH_HOOD.Rogue_Hooded',
+};
 
 export const TORSO_OPTIONS: AvatarOption[] = [
   ...CHARACTER_CLASSES.map((c, i) => ({
     ...c,
-    label: `Parte Superior ${'ABCDEFGHIJK'[i]} (${c.label})`,
+    label: 'avatarPanel.torso',
+    letter: 'ABCDEFGHIJK'[i],
+    cls: c.label,
   })),
   WITH_HOOD,
 ];
@@ -44,110 +60,147 @@ export const TORSO_OPTIONS: AvatarOption[] = [
 export const PANTS_OPTIONS: AvatarOption[] = [
   ...CHARACTER_CLASSES.map((c, i) => ({
     ...c,
-    label: `Pantalón ${'ABCDEFGHIJK'[i]} (${c.label})`,
+    label: 'avatarPanel.pants',
+    letter: 'ABCDEFGHIJK'[i],
+    cls: c.label,
   })),
-  { value: 'Rogue_Hooded', label: 'Pantalón Encapuchado' },
+  { value: 'Rogue_Hooded', label: 'avatarPanel.opt.PANTS_OPTIONS.Rogue_Hooded' },
 ];
 
 export const HAIR_OPTIONS: AvatarOption[] = [
-  { value: 'default', label: '👤 Original / Por Defecto' },
-  { value: 'mage', label: '🧙 Mago (Largo)' },
-  { value: 'ranger', label: '🏹 Arquero (Ondulado)' },
-  { value: 'knight', label: '🛡️ Caballero (Corto)' },
-  { value: 'rogue', label: '🗡️ Pícaro (Despeinado)' },
-  { value: 'none', label: '🚫 Ninguno (Rapado)' },
+  { value: 'default', label: 'avatarPanel.opt.HAIR_OPTIONS.default' },
+  { value: 'mage', label: 'avatarPanel.opt.HAIR_OPTIONS.mage' },
+  { value: 'ranger', label: 'avatarPanel.opt.HAIR_OPTIONS.ranger' },
+  { value: 'knight', label: 'avatarPanel.opt.HAIR_OPTIONS.knight' },
+  { value: 'rogue', label: 'avatarPanel.opt.HAIR_OPTIONS.rogue' },
+  { value: 'none', label: 'avatarPanel.opt.HAIR_OPTIONS.none' },
 ];
 
 export const BEARD_OPTIONS: AvatarOption[] = [
-  { value: 'none', label: '🚫 Ninguno' },
-  { value: 'long', label: '🧔 Barba larga' },
-  { value: 'short', label: '🧔 Barba corta' },
-  { value: 'mask', label: '🥷 Tapaboca' },
+  { value: 'none', label: 'avatarPanel.opt.BEARD_OPTIONS.none' },
+  { value: 'long', label: 'avatarPanel.opt.BEARD_OPTIONS.long' },
+  { value: 'short', label: 'avatarPanel.opt.BEARD_OPTIONS.short' },
+  { value: 'mask', label: 'avatarPanel.opt.BEARD_OPTIONS.mask' },
 ];
 
 export const SHOES_OPTIONS: AvatarOption[] = [
-  ...CHARACTER_CLASSES.map((c, i) => ({ ...c, label: `Zapatos ${'ABCDEFGHIJK'[i]} (${c.label})` })),
-  { value: 'sneakers', label: 'Zapatillas Urbanas' },
+  ...CHARACTER_CLASSES.map((c, i) => ({
+    ...c,
+    label: 'avatarPanel.shoes',
+    letter: 'ABCDEFGHIJK'[i],
+    cls: c.label,
+  })),
+  { value: 'sneakers', label: 'avatarPanel.opt.SHOES_OPTIONS.sneakers' },
 ];
 
 export const BACK_OPTIONS: AvatarOption[] = [
-  { value: 'none', label: '🚫 Ninguno' },
-  { value: 'cape', label: '🧣 Capa' },
-  { value: 'backpack', label: '🎒 Mochila' },
-  { value: 'keyboard_back', label: '⌨️ Teclado Gamer' },
-  { value: 'giant_usb', label: '💾 USB Gigante' },
-  { value: 'guitar', label: '🎸 Guitarra' },
-  { value: 'shield_badge.gltf', label: '🛡️ Escudo Emblema' },
-  { value: 'shield_badge_color.gltf', label: '🛡️ Escudo Emblema Color' },
-  { value: 'shield_round.gltf', label: '🛡️ Escudo Redondo' },
-  { value: 'shield_round_barbarian.gltf', label: '🛡️ Escudo Bárbaro' },
-  { value: 'shield_round_color.gltf', label: '🛡️ Escudo Redondo Color' },
-  { value: 'shield_spikes.gltf', label: '🛡️ Escudo con Púas' },
-  { value: 'shield_spikes_color.gltf', label: '🛡️ Escudo Púas Color' },
-  { value: 'shield_square.gltf', label: '🛡️ Escudo Cuadrado' },
-  { value: 'shield_square_color.gltf', label: '🛡️ Escudo Cuadrado Color' },
-  { value: 'Skeleton_Shield_Large_A.gltf', label: '🛡️ Escudo Grande A' },
-  { value: 'Skeleton_Shield_Large_B.gltf', label: '🛡️ Escudo Grande B' },
-  { value: 'Skeleton_Shield_Small_A.gltf', label: '🛡️ Escudo Pequeño A' },
-  { value: 'Skeleton_Shield_Small_B.gltf', label: '🛡️ Escudo Pequeño B' },
+  { value: 'none', label: 'avatarPanel.opt.BACK_OPTIONS.none' },
+  { value: 'cape', label: 'avatarPanel.opt.BACK_OPTIONS.cape' },
+  { value: 'backpack', label: 'avatarPanel.opt.BACK_OPTIONS.backpack' },
+  { value: 'keyboard_back', label: 'avatarPanel.opt.BACK_OPTIONS.keyboard_back' },
+  { value: 'giant_usb', label: 'avatarPanel.opt.BACK_OPTIONS.giant_usb' },
+  { value: 'guitar', label: 'avatarPanel.opt.BACK_OPTIONS.guitar' },
+  { value: 'shield_badge.gltf', label: 'avatarPanel.opt.BACK_OPTIONS.shield_badge_gltf' },
+  {
+    value: 'shield_badge_color.gltf',
+    label: 'avatarPanel.opt.BACK_OPTIONS.shield_badge_color_gltf',
+  },
+  { value: 'shield_round.gltf', label: 'avatarPanel.opt.BACK_OPTIONS.shield_round_gltf' },
+  {
+    value: 'shield_round_barbarian.gltf',
+    label: 'avatarPanel.opt.BACK_OPTIONS.shield_round_barbarian_gltf',
+  },
+  {
+    value: 'shield_round_color.gltf',
+    label: 'avatarPanel.opt.BACK_OPTIONS.shield_round_color_gltf',
+  },
+  { value: 'shield_spikes.gltf', label: 'avatarPanel.opt.BACK_OPTIONS.shield_spikes_gltf' },
+  {
+    value: 'shield_spikes_color.gltf',
+    label: 'avatarPanel.opt.BACK_OPTIONS.shield_spikes_color_gltf',
+  },
+  { value: 'shield_square.gltf', label: 'avatarPanel.opt.BACK_OPTIONS.shield_square_gltf' },
+  {
+    value: 'shield_square_color.gltf',
+    label: 'avatarPanel.opt.BACK_OPTIONS.shield_square_color_gltf',
+  },
+  {
+    value: 'Skeleton_Shield_Large_A.gltf',
+    label: 'avatarPanel.opt.BACK_OPTIONS.Skeleton_Shield_Large_A_gltf',
+  },
+  {
+    value: 'Skeleton_Shield_Large_B.gltf',
+    label: 'avatarPanel.opt.BACK_OPTIONS.Skeleton_Shield_Large_B_gltf',
+  },
+  {
+    value: 'Skeleton_Shield_Small_A.gltf',
+    label: 'avatarPanel.opt.BACK_OPTIONS.Skeleton_Shield_Small_A_gltf',
+  },
+  {
+    value: 'Skeleton_Shield_Small_B.gltf',
+    label: 'avatarPanel.opt.BACK_OPTIONS.Skeleton_Shield_Small_B_gltf',
+  },
 ];
 
 export const HEAD_ITEM_OPTIONS: AvatarOption[] = [
-  { value: 'none', label: '🚫 Ninguno' },
-  { value: 'headphones', label: '🎧 Auriculares Gamer' },
-  { value: 'propeller_hat', label: '🚁 Gorro Cóptero' },
-  { value: 'saiyan_scouter', label: '👁️ Visor Saiyajin' },
-  { value: 'gamer_glasses', label: '👓 Anteojos Gamer' },
-  { value: 'bear_hat', label: '🐻 Gorro de Oso' },
-  { value: 'helmet', label: '🪖 Casco' },
-  { value: 'skel_helmet', label: '🪖 Casco Esqueleto' },
-  { value: 'skel_mage_hat', label: '🧙 Sombrero Esqueleto' },
-  { value: 'skel_hood', label: '🥷 Capucha Esqueleto' },
-  { value: 'star_orbit', label: '⭐ Estrellitas' },
-  { value: 'flower_antennae', label: '🌸 Flores Antena' },
+  { value: 'none', label: 'avatarPanel.opt.HEAD_ITEM_OPTIONS.none' },
+  { value: 'headphones', label: 'avatarPanel.opt.HEAD_ITEM_OPTIONS.headphones' },
+  { value: 'propeller_hat', label: 'avatarPanel.opt.HEAD_ITEM_OPTIONS.propeller_hat' },
+  { value: 'saiyan_scouter', label: 'avatarPanel.opt.HEAD_ITEM_OPTIONS.saiyan_scouter' },
+  { value: 'gamer_glasses', label: 'avatarPanel.opt.HEAD_ITEM_OPTIONS.gamer_glasses' },
+  { value: 'bear_hat', label: 'avatarPanel.opt.HEAD_ITEM_OPTIONS.bear_hat' },
+  { value: 'helmet', label: 'avatarPanel.opt.HEAD_ITEM_OPTIONS.helmet' },
+  { value: 'skel_helmet', label: 'avatarPanel.opt.HEAD_ITEM_OPTIONS.skel_helmet' },
+  { value: 'skel_mage_hat', label: 'avatarPanel.opt.HEAD_ITEM_OPTIONS.skel_mage_hat' },
+  { value: 'skel_hood', label: 'avatarPanel.opt.HEAD_ITEM_OPTIONS.skel_hood' },
+  { value: 'star_orbit', label: 'avatarPanel.opt.HEAD_ITEM_OPTIONS.star_orbit' },
+  { value: 'flower_antennae', label: 'avatarPanel.opt.HEAD_ITEM_OPTIONS.flower_antennae' },
 ];
 
 export const PET_OPTIONS: AvatarOption[] = [
-  { value: 'none', label: '🚫 Ninguna' },
-  { value: 'drone', label: '🛸 Dron' },
-  { value: 'owl', label: '🦉 Búho' },
-  { value: 'bat', label: '🦇 Murciélago' },
-  { value: 'ghost', label: '👻 Fantasma' },
-  { value: 'chicken', label: '🐔 Gallina' },
-  { value: 'dog', label: '🐶 Perrito' },
-  { value: 'dragonfly', label: '🪰 Libélula' },
-  { value: 'frog', label: '🐸 Rana' },
-  { value: 'salamander', label: '🦎 Salamandra' },
+  { value: 'none', label: 'avatarPanel.opt.PET_OPTIONS.none' },
+  { value: 'drone', label: 'avatarPanel.opt.PET_OPTIONS.drone' },
+  { value: 'owl', label: 'avatarPanel.opt.PET_OPTIONS.owl' },
+  { value: 'bat', label: 'avatarPanel.opt.PET_OPTIONS.bat' },
+  { value: 'ghost', label: 'avatarPanel.opt.PET_OPTIONS.ghost' },
+  { value: 'chicken', label: 'avatarPanel.opt.PET_OPTIONS.chicken' },
+  { value: 'dog', label: 'avatarPanel.opt.PET_OPTIONS.dog' },
+  { value: 'dragonfly', label: 'avatarPanel.opt.PET_OPTIONS.dragonfly' },
+  { value: 'frog', label: 'avatarPanel.opt.PET_OPTIONS.frog' },
+  { value: 'salamander', label: 'avatarPanel.opt.PET_OPTIONS.salamander' },
 ];
 
 const HAND_BASE: AvatarOption[] = [
-  { value: 'none', label: '🚫 Ninguna' },
-  { value: 'mouse_gamer', label: '🖱️ Mouse Gamer' },
-  { value: 'rubber_duck', label: '🦆 Patito de Hule' },
-  { value: 'mate_argentino', label: '🧉 Mate' },
-  { value: 'energy_can', label: '⚡ Red Bull' },
-  { value: 'pokeball', label: '🔴 Pokéball' },
-  { value: 'keyboard_gamer', label: '⌨️ Teclado Gamer' },
+  { value: 'none', label: 'avatarPanel.opt.HAND_BASE.none' },
+  { value: 'mouse_gamer', label: 'avatarPanel.opt.HAND_BASE.mouse_gamer' },
+  { value: 'rubber_duck', label: 'avatarPanel.opt.HAND_BASE.rubber_duck' },
+  { value: 'mate_argentino', label: 'avatarPanel.opt.HAND_BASE.mate_argentino' },
+  { value: 'energy_can', label: 'avatarPanel.opt.HAND_BASE.energy_can' },
+  { value: 'pokeball', label: 'avatarPanel.opt.HAND_BASE.pokeball' },
+  { value: 'keyboard_gamer', label: 'avatarPanel.opt.HAND_BASE.keyboard_gamer' },
 ];
 
 const HAND_WEAPONS: AvatarOption[] = [
-  { value: 'sword_1handed.gltf', label: '🗡️ Espada 1M' },
-  { value: 'sword_2handed.gltf', label: '⚔️ Espada 2M' },
-  { value: 'axe_1handed.gltf', label: '🪓 Hacha 1M' },
-  { value: 'axe_2handed.gltf', label: '🪓 Hacha 2M' },
-  { value: 'dagger.gltf', label: '🗡️ Daga' },
-  { value: 'staff.gltf', label: '🪄 Báculo' },
-  { value: 'wand.gltf', label: '✨ Varita' },
-  { value: 'bow_withString.gltf', label: '🏹 Arco' },
-  { value: 'crossbow_1handed.gltf', label: '🎯 Ballesta' },
-  { value: 'Skeleton_Blade.gltf', label: '🗡️ Espada Esquelética' },
-  { value: 'Skeleton_Axe.gltf', label: '🪓 Hacha Esquelética' },
-  { value: 'Skeleton_Staff.gltf', label: '🪄 Báculo Esquelético' },
-  { value: 'Skeleton_Crossbow.gltf', label: '🎯 Ballesta Esquelética' },
-  { value: 'mug_full.gltf', label: '🍺 Jarra Llena' },
-  { value: 'mug_empty.gltf', label: '🍺 Jarra Vacía' },
-  { value: 'smokebomb.gltf', label: '💨 Bomba Humo' },
-  { value: 'puzzlecube_complete.gltf', label: '🧩 Cubo Rubik' },
+  { value: 'sword_1handed.gltf', label: 'avatarPanel.opt.HAND_WEAPONS.sword_1handed_gltf' },
+  { value: 'sword_2handed.gltf', label: 'avatarPanel.opt.HAND_WEAPONS.sword_2handed_gltf' },
+  { value: 'axe_1handed.gltf', label: 'avatarPanel.opt.HAND_WEAPONS.axe_1handed_gltf' },
+  { value: 'axe_2handed.gltf', label: 'avatarPanel.opt.HAND_WEAPONS.axe_2handed_gltf' },
+  { value: 'dagger.gltf', label: 'avatarPanel.opt.HAND_WEAPONS.dagger_gltf' },
+  { value: 'staff.gltf', label: 'avatarPanel.opt.HAND_WEAPONS.staff_gltf' },
+  { value: 'wand.gltf', label: 'avatarPanel.opt.HAND_WEAPONS.wand_gltf' },
+  { value: 'bow_withString.gltf', label: 'avatarPanel.opt.HAND_WEAPONS.bow_withString_gltf' },
+  { value: 'crossbow_1handed.gltf', label: 'avatarPanel.opt.HAND_WEAPONS.crossbow_1handed_gltf' },
+  { value: 'Skeleton_Blade.gltf', label: 'avatarPanel.opt.HAND_WEAPONS.Skeleton_Blade_gltf' },
+  { value: 'Skeleton_Axe.gltf', label: 'avatarPanel.opt.HAND_WEAPONS.Skeleton_Axe_gltf' },
+  { value: 'Skeleton_Staff.gltf', label: 'avatarPanel.opt.HAND_WEAPONS.Skeleton_Staff_gltf' },
+  { value: 'Skeleton_Crossbow.gltf', label: 'avatarPanel.opt.HAND_WEAPONS.Skeleton_Crossbow_gltf' },
+  { value: 'mug_full.gltf', label: 'avatarPanel.opt.HAND_WEAPONS.mug_full_gltf' },
+  { value: 'mug_empty.gltf', label: 'avatarPanel.opt.HAND_WEAPONS.mug_empty_gltf' },
+  { value: 'smokebomb.gltf', label: 'avatarPanel.opt.HAND_WEAPONS.smokebomb_gltf' },
+  {
+    value: 'puzzlecube_complete.gltf',
+    label: 'avatarPanel.opt.HAND_WEAPONS.puzzlecube_complete_gltf',
+  },
 ];
 
 export const HAND_RIGHT_OPTIONS: AvatarOption[] = [...HAND_BASE, ...HAND_WEAPONS];
@@ -155,39 +208,54 @@ export const HAND_LEFT_OPTIONS: AvatarOption[] = [...HAND_BASE, ...HAND_WEAPONS]
 
 export interface ColorSwatch {
   hex: string;
+  /** Dictionary key of the colour name. */
   name: string;
 }
 
 export const HAIR_COLORS: ColorSwatch[] = [
-  { hex: '#ffffff', name: 'Original' },
-  { hex: '#1E1726', name: 'Negro' },
-  { hex: '#6B4226', name: 'Castaño' },
-  { hex: '#E6C27A', name: 'Rubio' },
-  { hex: '#C2502A', name: 'Pelirrojo' },
-  { hex: '#CFCAD6', name: 'Canoso' },
+  { hex: '#ffffff', name: 'avatarPanel.color.original' },
+  { hex: '#1E1726', name: 'avatarPanel.color.black' },
+  { hex: '#6B4226', name: 'avatarPanel.color.brown' },
+  { hex: '#E6C27A', name: 'avatarPanel.color.blond' },
+  { hex: '#C2502A', name: 'avatarPanel.color.redhead' },
+  { hex: '#CFCAD6', name: 'avatarPanel.color.gray' },
 ];
 
 export const SHOES_COLORS: ColorSwatch[] = [
-  { hex: '#ffffff', name: 'Blanco' },
-  { hex: '#18181b', name: 'Negro' },
-  { hex: '#dc2626', name: 'Rojo' },
-  { hex: '#2563eb', name: 'Azul' },
-  { hex: '#16a34a', name: 'Verde' },
-  { hex: '#eab308', name: 'Amarillo' },
+  { hex: '#ffffff', name: 'avatarPanel.color.white' },
+  { hex: '#18181b', name: 'avatarPanel.color.black' },
+  { hex: '#dc2626', name: 'avatarPanel.color.red' },
+  { hex: '#2563eb', name: 'avatarPanel.color.blue' },
+  { hex: '#16a34a', name: 'avatarPanel.color.green' },
+  { hex: '#eab308', name: 'avatarPanel.color.yellow' },
 ];
 
 export const BACKPACK_COLORS: ColorSwatch[] = [
-  { hex: '#2563eb', name: 'Azul' },
-  { hex: '#dc2626', name: 'Rojo' },
-  { hex: '#1f2937', name: 'Negro' },
-  { hex: '#16a34a', name: 'Verde' },
-  { hex: '#7c3aed', name: 'Púrpura' },
-  { hex: '#ea580c', name: 'Naranja' },
+  { hex: '#2563eb', name: 'avatarPanel.color.blue' },
+  { hex: '#dc2626', name: 'avatarPanel.color.red' },
+  { hex: '#1f2937', name: 'avatarPanel.color.black' },
+  { hex: '#16a34a', name: 'avatarPanel.color.green' },
+  { hex: '#7c3aed', name: 'avatarPanel.color.purple' },
+  { hex: '#ea580c', name: 'avatarPanel.color.orange' },
 ];
 
 export const STAR_COLORS: AvatarOption[] = [
-  { value: 'yellow', label: 'Amarilla' },
-  { value: 'blue', label: 'Azul' },
-  { value: 'green', label: 'Verde' },
-  { value: 'red', label: 'Roja' },
+  { value: 'yellow', label: 'avatarPanel.star.yellow' },
+  { value: 'blue', label: 'avatarPanel.star.blue' },
+  { value: 'green', label: 'avatarPanel.star.green' },
+  { value: 'red', label: 'avatarPanel.star.red' },
 ];
+
+/**
+ * Label of an option in the active language.
+ * @param i18n translation port, read in the active language
+ * @param option the option
+ * @returns its text
+ */
+export const avatarOptionLabel = (i18n: I18nPort, option: AvatarOption): string =>
+  i18n.has(option.label)
+    ? i18n.t(option.label, {
+        letter: option.letter ?? '',
+        class: option.cls ? i18n.t(option.cls) : '',
+      })
+    : option.label;

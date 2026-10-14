@@ -1,0 +1,248 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+
+import {
+  GenericBadge,
+  GenericButton,
+  GenericButtonStyle,
+  GenericCard,
+  GenericEmptyState,
+  GenericPagination,
+  GenericSearchField,
+  GenericSelect,
+  GenericSkeleton,
+  GenericTable,
+  GenericTableCell,
+  GenericTableColumn,
+  GenericTableRow,
+  GenericTitle,
+  GenericViewToggle,
+  ViewMode,
+} from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../core/i18n';
+
+import {
+  ATTEMPT_STATUSES,
+  AttemptStatus,
+  MyAttemptsQuery,
+  myAttemptAction,
+  myAttemptState,
+} from '../../data-access/my-attempts.models';
+import { MyAttemptsService } from '../../data-access/my-attempts.service';
+import { CoursesService } from '../../../courses/data-access/courses.service';
+import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
+
+const VIEW_KEY = 'tpi.view.challenges.myAttempts';
+
+function savedView(): ViewMode {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'cards' ? 'cards' : 'list';
+  } catch {
+    return 'list';
+  }
+}
+
+/** Own history across challenges. Defaults to list for comparing dates, statuses and grades. */
+@Component({
+  selector: 'app-my-attempts-page',
+  imports: [
+    RouterLink,
+    TPipe,
+    GenericBadge,
+    GenericButton,
+    GenericButtonStyle,
+    GenericCard,
+    GenericEmptyState,
+    GenericPagination,
+    GenericSearchField,
+    GenericSelect,
+    GenericSkeleton,
+    GenericTable,
+    GenericTableCell,
+    GenericTitle,
+    GenericViewToggle,
+  ],
+  templateUrl: './my-attempts-page.component.html',
+  styleUrl: './my-attempts-page.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class MyAttemptsPageComponent {
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly service = inject(MyAttemptsService);
+  readonly i18n = inject(I18nPort);
+  private readonly params = toSignal(this.route.queryParamMap, {
+    initialValue: this.route.snapshot.queryParamMap,
+  });
+  private readonly heading = viewChild.required<unknown, ElementRef<HTMLElement>>('heading', {
+    read: ElementRef,
+  });
+  readonly mode = signal<ViewMode>(savedView());
+  readonly query = computed<MyAttemptsQuery>(() => {
+    const params = this.params();
+    const status = params.get('status') ?? '';
+    const type = params.get('type');
+    const page = Number(params.get('page') ?? 0);
+    const size = Number(params.get('size') ?? 12);
+    return {
+      page: Number.isSafeInteger(page) && page >= 0 ? page : 0,
+      size: [12, 24, 48].includes(size) ? size : 12,
+      search: (params.get('search') ?? '').slice(0, 120),
+      status: ATTEMPT_STATUSES.includes(status as AttemptStatus) ? (status as AttemptStatus) : '',
+      type: type === 'THEORETICAL' || type === 'PRACTICAL' ? type : '',
+    };
+  });
+  readonly resource = this.service.resource(this.query);
+  readonly cohorts = inject(CoursesService).getMyCohortsResource(undefined, undefined, () => 100);
+  readonly filtered = computed(
+    () => !!(this.query().search || this.query().status || this.query().type),
+  );
+  readonly snapshot = computed(() =>
+    this.resource.hasValue() ? this.resource.value() : undefined,
+  );
+  readonly total = computed(() => this.snapshot()?.pagination.totalItems ?? 0);
+  readonly outOfRange = computed(() => this.total() > 0 && this.snapshot()?.data.length === 0);
+  readonly statusOptions = computed(() => {
+    this.i18n.lang();
+    return [
+      { value: '', label: this.i18n.t('myAttempts.allStatuses') },
+      ...ATTEMPT_STATUSES.map(value => ({
+        value,
+        label: this.i18n.t(`myAttempts.statuses.${value}`),
+      })),
+    ];
+  });
+  readonly typeOptions = computed(() => {
+    this.i18n.lang();
+    return ['', 'THEORETICAL', 'PRACTICAL'].map(value => ({
+      value,
+      label: this.i18n.t(value ? `myAttempts.types.${value}` : 'myAttempts.allTypes'),
+    }));
+  });
+  readonly columns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    return ['title', 'course', 'type', 'number', 'date', 'status', 'score', 'action'].map(key => ({
+      key,
+      header: this.i18n.t(`myAttempts.columns.${key}`),
+    }));
+  });
+  readonly rows = computed<GenericTableRow[]>(() => {
+    const locale = this.i18n.locale();
+    const courses = new Map(
+      (this.cohorts.hasValue() ? this.cohorts.value().content : []).map(cohort => [
+        cohort.id,
+        cohortDisplayName(cohort),
+      ]),
+    );
+    return (this.snapshot()?.data ?? []).map(attempt => {
+      const detail = attempt.detail;
+      const action = myAttemptAction(attempt);
+      const date = detail.startedAt ? new Date(detail.startedAt) : null;
+      return {
+        id: detail.attemptId,
+        title: attempt.title ?? this.i18n.t('myAttempts.unknownTitle'),
+        course: courses.get(attempt.courseId) ?? attempt.courseId,
+        type: this.i18n.t(`myAttempts.types.${attempt.type ?? 'unknown'}`),
+        number: detail.attemptNumber ?? this.i18n.t('myAttempts.notAvailable'),
+        date:
+          date && !Number.isNaN(date.getTime())
+            ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(
+                date,
+              )
+            : this.i18n.t('myAttempts.notAvailable'),
+        status: this.i18n.t(`submissionTracking.states.${myAttemptState(attempt)}`),
+        score:
+          detail.effectiveScore === null
+            ? this.i18n.t('myAttempts.pendingScore')
+            : new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(
+                detail.effectiveScore,
+              ),
+        originalScore:
+          detail.score === null
+            ? this.i18n.t('myAttempts.pendingScore')
+            : new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(detail.score),
+        late: detail.late,
+        actionUrl: action?.url ?? null,
+        action: action ? this.i18n.t(action.key) : null,
+        actionLabel: action
+          ? this.i18n.t('myAttempts.actionNamed', {
+              action: this.i18n.t(action.key),
+              title: attempt.title ?? this.i18n.t('myAttempts.unknownTitle'),
+              number: detail.attemptNumber ?? this.i18n.t('myAttempts.notAvailable'),
+            })
+          : null,
+      };
+    });
+  });
+  readonly announcement = computed(() => {
+    if (this.resource.isLoading()) return this.i18n.t('myAttempts.loading');
+    if (this.resource.error()) return this.i18n.t('myAttempts.errorTitle');
+    if (this.outOfRange()) {
+      return this.i18n.t('myAttempts.outOfRangeAnnouncement', { total: this.total() });
+    }
+    const from = this.total() ? this.query().page * this.query().size + 1 : 0;
+    const to = Math.min((this.query().page + 1) * this.query().size, this.total());
+    return this.i18n.t('myAttempts.range', { from, to, total: this.total() });
+  });
+
+  constructor() {
+    afterNextRender(() => this.heading().nativeElement.focus());
+  }
+
+  setFilter(key: 'search' | 'status' | 'type', value: string): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParamsHandling: 'merge',
+      queryParams: { [key]: value || null, page: null },
+      replaceUrl: true,
+    });
+  }
+
+  clearFilters(): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParamsHandling: 'merge',
+      queryParams: { search: null, status: null, type: null, page: null },
+      replaceUrl: true,
+    });
+  }
+
+  setPage(page: number): void {
+    void this.router
+      .navigate([], {
+        relativeTo: this.route,
+        queryParamsHandling: 'merge',
+        queryParams: { page: page || null },
+      })
+      .then(() => this.heading().nativeElement.focus());
+  }
+
+  setPageSize(size: number): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParamsHandling: 'merge',
+      queryParams: { size, page: null },
+      replaceUrl: true,
+    });
+  }
+
+  setMode(mode: ViewMode): void {
+    this.mode.set(mode);
+    try {
+      localStorage.setItem(VIEW_KEY, mode);
+    } catch {
+      // View persistence is optional when browser storage is unavailable.
+    }
+  }
+}

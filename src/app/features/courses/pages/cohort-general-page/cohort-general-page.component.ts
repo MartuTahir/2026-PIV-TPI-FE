@@ -7,7 +7,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import { catchError, finalize, forkJoin, map, of } from 'rxjs';
 
@@ -20,21 +20,14 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
-import { AuthService } from '../../../../core/auth/auth.service';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
-import { cohortDisplayName, readCohortSettings } from '../../data-access/cohort-settings.models';
-import { CoursesService } from '../../data-access/courses.service';
 import {
   RestrictionCondition,
   SectionRestrictionConfiguration,
 } from '../../data-access/course-section.models';
-import {
-  InviteProfessorRequest,
-  ProfessorCandidate,
-  toCourseCohortProfessorsPaginatedResponse,
-} from '../../data-access/professor-assignment.models';
 import {
   CreateSectionRequest,
   SECTIONS_PAGE_SIZE,
@@ -44,8 +37,6 @@ import {
 import { SectionRestrictionsService } from '../../data-access/section-restrictions.service';
 import { SectionsService } from '../../data-access/sections.service';
 import { ExternalGroupsPanelComponent } from '../../../notifications/ui/external-groups-panel/external-groups-panel.component';
-import { CohortStaffListComponent } from '../../ui/cohort-staff-list/cohort-staff-list.component';
-import { ProfessorAssignmentModalComponent } from '../../ui/professor-assignment-modal/professor-assignment-modal.component';
 import { SectionDeleteConfirmModalComponent } from '../../ui/section-delete-confirm-modal/section-delete-confirm-modal.component';
 import {
   SectionFormModalComponent,
@@ -55,35 +46,20 @@ import {
   SectionReorderEvent,
   SectionReorderListComponent,
 } from '../../ui/section-reorder-list/section-reorder-list.component';
+import { RoadmapCourseStatusComponent } from '../../../roadmap/embeds';
 import { GeneralSectionCardComponent } from './general-section-card.component';
 
-import { TPipe } from '../../../../core/i18n';
-function requestErrorMessage(error: HttpErrorResponse, fallback: string): string {
+function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I18nPort): string {
   const body: unknown = error.error;
   if (typeof body === 'object' && body !== null) {
     if ('message' in body && typeof body.message === 'string') return body.message;
     if ('detail' in body && typeof body.detail === 'string') return body.detail;
   }
-  if (error.status === 403) return 'No tenés permisos para modificar esta sección.';
-  if (error.status === 404) return 'La sección ya no existe o no está activa.';
-  if (error.status === 409) {
-    return 'La sección fue modificada por otra persona. Cerrá el editor, recargá e intentá nuevamente.';
-  }
-  if (error.status === 428) return 'Falta la versión de la sección. Recargá e intentá nuevamente.';
-  return fallback;
-}
-
-function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
-  const body: unknown = error.error;
-  const code =
-    typeof body === 'object' && body !== null && 'code' in body && typeof body.code === 'string'
-      ? body.code
-      : '';
-  if (code === 'CONFLICT') return 'El usuario ya está asignado como profesor de esta cohorte.';
-  if (code === 'NOT_FOUND') return 'La cohorte no existe o no está activa.';
-  if (code === 'FORBIDDEN' || code === 'ACCESS_DENIED')
-    return 'No tenés permisos de gestor para realizar esta asignación.';
-  return requestErrorMessage(error, 'Revisá que el backend esté activo.');
+  if (error.status === 403) return i18n.t('courses.sectionErrors.forbidden');
+  if (error.status === 404) return i18n.t('courses.sectionErrors.notFound');
+  if (error.status === 409) return i18n.t('courses.sectionErrors.conflict');
+  if (error.status === 428) return i18n.t('courses.sectionErrors.missingVersion');
+  return i18n.t(fallback);
 }
 
 /** Professor & Student overview with rich course details, gamification HUD, tutors, and section contents. */
@@ -91,76 +67,36 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
   selector: 'app-cohort-general-page',
   standalone: true,
   imports: [
-    TPipe,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
     GenericIcon,
     GenericSpinner,
-    CohortStaffListComponent,
-    ProfessorAssignmentModalComponent,
     ExternalGroupsPanelComponent,
     SectionDeleteConfirmModalComponent,
     SectionFormModalComponent,
     GeneralSectionCardComponent,
     SectionReorderListComponent,
+    RoadmapCourseStatusComponent,
+    RouterLink,
+    TPipe,
   ],
   template: `
-    <section
-      class="general-page-container"
-      [attr.aria-label]="'courses.general.seccionGeneralDelCurso' | t"
-    >
-      @if (canWrite() || isGestor()) {
-        <div class="staff-actions-bar" [attr.aria-label]="'courses.general.accionesDeGestion' | t">
-          @if (isGestor() && cohortId() && !isArchived()) {
-            <generic-button
-              variant="primary"
-              size="sm"
-              [disabled]="isSubmitting()"
-              (click)="openAssignModal()"
-            >
-              {{ 'courses.general.asignarProfesores' | t }}
-            </generic-button>
-          }
-          @if (canWrite() && cohortId() && !isArchived()) {
-            <generic-button variant="gold" size="sm" (click)="openMarketplace()">
-              {{ 'courses.general.gestionarVitrina' | t }}
-            </generic-button>
-          }
+    <section class="general-page-container" [attr.aria-label]="'courses.general.aria' | t">
+      @if (canWrite() && cohortId() && !isArchived()) {
+        <div class="staff-actions-bar" aria-label="Acciones de gestión">
+          <generic-button variant="gold" size="sm" (click)="openMarketplace()">
+            {{ 'courses.general.manageMarketplace' | t }}
+          </generic-button>
         </div>
       }
 
-      <app-external-groups-panel [courseId]="courseBaseId() ?? ''" [canConfigure]="canWrite()" />
+      <app-external-groups-panel [courseId]="cohortId() ?? ''" [canConfigure]="canWrite()" />
 
-      @if (assignmentError()) {
-        <generic-callout tone="red" [title]="'courses.general.noSePudoAsignarEl' | t">
-          <p>{{ assignmentError() }}</p>
-        </generic-callout>
-      }
-      @if (assignedName()) {
-        <generic-callout tone="green" [title]="'courses.general.profesorAsignado' | t">
-          <p>
-            {{
-              'courses.general.assignednameSeAsignoCorrectamenteA'
-                | t: { assignedName: assignedName() }
-            }}
-          </p>
-        </generic-callout>
-      }
       @if (sectionSuccess()) {
-        <generic-callout tone="green" [title]="'courses.general.cambiosGuardados' | t">
+        <generic-callout tone="green" [title]="'courses.general.savedTitle' | t">
           <p>{{ sectionSuccess() }}</p>
         </generic-callout>
-      }
-
-      @if (isGestor()) {
-        <app-cohort-staff-list
-          [members]="roster().data"
-          [candidates]="candidates()"
-          [loading]="rosterResource.isLoading()"
-          [error]="rosterError()"
-          [currentUserId]="currentUserId()"
-        />
       }
 
       <section class="sections-workspace" aria-labelledby="sections-title">
@@ -170,8 +106,8 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
               <generic-icon name="folder" [size]="20" />
             </span>
             <div>
-              <h3 id="sections-title">{{ 'courses.general.contenidoDelCurso' | t }}</h3>
-              <p>{{ 'courses.general.seccionesOrdenadasComoLasVera' | t }}</p>
+              <h3 id="sections-title">{{ 'courses.general.contentTitle' | t }}</h3>
+              <p>{{ 'courses.general.contentSubtitle' | t }}</p>
             </div>
           </div>
           @if (canWrite()) {
@@ -183,7 +119,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
                   [disabled]="isReordering()"
                   (click)="exitReorder()"
                 >
-                  {{ 'courses.general.salirDeOrdenar' | t }}
+                  {{ 'courses.general.exitReorder' | t }}
                 </generic-button>
               } @else {
                 <generic-button
@@ -192,19 +128,31 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
                   [disabled]="sections().length === 0 || hasSubsections()"
                   (click)="enterReorder()"
                 >
-                  {{ 'courses.general.ordenar' | t }}
+                  {{ 'courses.general.reorder' | t }}
+                </generic-button>
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [routerLink]="['/roadmap/teacher/course', cohortId()]"
+                >
+                  {{ 'courses.general.roadmapMap' | t }}
                 </generic-button>
                 <generic-button variant="primary" size="sm" (click)="openCreateSection()">
-                  {{ 'courses.general.nuevaSeccion' | t }}
+                  {{ 'courses.general.newSection' | t }}
                 </generic-button>
               }
             </div>
           }
         </header>
 
+        <!-- Roadmap of the cohort: each section edits its nodes; this syncs the units once. -->
+        @if (canWrite() && cohortId(); as id) {
+          <app-roadmap-course-status [courseCohortId]="id" />
+        }
+
         @if (sectionActionError()) {
           <div class="workspace-message">
-            <generic-callout tone="red" [title]="'courses.general.noSePudoCompletarLa' | t">
+            <generic-callout tone="red" [title]="'courses.general.actionErrorTitle' | t">
               <p>{{ sectionActionError() }}</p>
             </generic-callout>
           </div>
@@ -213,28 +161,28 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
 
         @if (sectionsResource.isLoading()) {
           <div class="loading-state">
-            <generic-spinner [label]="'courses.general.cargandoSeccionesDelCurso' | t" />
+            <generic-spinner [label]="'courses.general.loading' | t" />
           </div>
         } @else if (sectionsResource.error()) {
           <div class="workspace-message">
-            <generic-callout tone="red" [title]="'courses.general.noSePudieronCargarLas' | t">
-              <p>{{ 'courses.general.verificaQueElBackendEste' | t }}</p>
+            <generic-callout tone="red" [title]="'courses.general.loadErrorTitle' | t">
+              <p>{{ 'courses.general.loadErrorBody' | t }}</p>
               <generic-button variant="ghost" size="sm" (click)="sectionsResource.reload()">
-                {{ 'courses.general.reintentar' | t }}
+                {{ 'courses.common.retry' | t }}
               </generic-button>
             </generic-callout>
           </div>
         } @else if (isReorderMode()) {
           <div class="reorder-panel">
-            <p>{{ 'courses.general.reordenaConLosBotonesO' | t }}</p>
+            <p>{{ 'courses.general.reorderHint' | t }}</p>
             @if (reorderError()) {
-              <generic-callout tone="red" [title]="'courses.general.noSePudoReordenar' | t">
+              <generic-callout tone="red" [title]="'courses.general.reorderErrorTitle' | t">
                 <p>{{ reorderError() }}</p>
               </generic-callout>
             }
             @if (isLoadingOrder()) {
               <div class="loading-state">
-                <generic-spinner [label]="'courses.general.cargandoElOrden' | t" />
+                <generic-spinner [label]="'courses.general.loadingOrder' | t" />
               </div>
             } @else {
               <app-section-reorder-list
@@ -246,12 +194,12 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
           </div>
         } @else if (sections().length === 0) {
           <generic-empty-state
-            [title]="'courses.general.todaviaNoHaySecciones' | t"
-            [description]="'courses.general.creaLaPrimeraSeccionPara' | t"
+            [title]="'courses.general.emptyTitle' | t"
+            [description]="'courses.general.emptyDescription' | t"
           >
             @if (canWrite()) {
               <generic-button action variant="primary" size="sm" (click)="openCreateSection()">
-                {{ 'courses.general.nuevaSeccion' | t }}
+                {{ 'courses.general.newSection' | t }}
               </generic-button>
             }
           </generic-empty-state>
@@ -290,16 +238,6 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
         [error]="sectionDeleteError()"
         (confirmed)="confirmSectionDelete()"
         (cancelled)="cancelSectionDelete()"
-      />
-    }
-    @if (isAssignModalOpen()) {
-      <app-professor-assignment-modal
-        [candidates]="candidates()"
-        [assignedIds]="assignedIds()"
-        [submitting]="isSubmitting()"
-        [requestError]="assignmentError()"
-        (submitted)="assignProfessor($event)"
-        (cancelled)="closeAssignModal()"
       />
     }
   `,
@@ -415,35 +353,17 @@ export class CohortGeneralPageComponent {
   private readonly router = inject(Router);
   private readonly logger = inject(LoggerService);
   private readonly facade = inject(CohortContextFacade);
-  private readonly authService = inject(AuthService);
-  private readonly coursesService = inject(CoursesService);
   private readonly cohortGroupsService = inject(CohortGroupsService);
   private readonly restrictionsService = inject(SectionRestrictionsService);
   private readonly sectionsService = inject(SectionsService);
-  readonly currentUserId = computed(() => this.authService.currentUser()?.id ?? null);
+  private readonly i18n = inject(I18nPort);
   readonly cohort = this.facade.cohort;
   readonly canWrite = this.facade.canWrite;
   readonly isStudent = this.facade.isStudent;
   readonly isArchived = this.facade.isArchived;
-  readonly roleLabel = this.facade.roleLabel;
-  readonly cohortSettings = computed(() => readCohortSettings(this.cohort()?.settings));
-  readonly courseBaseName = computed(() => {
-    const cohort = this.cohort();
-    return cohort ? cohortDisplayName(cohort) : 'Curso';
-  });
-
-  /** Whether the authenticated professor is a gestor and can assign professors. */
-  readonly isGestor = computed(() => {
-    const membershipRole = this.facade.membership()?.role;
-    if (membershipRole === 'GESTOR') {
-      return true;
-    }
-    return this.cohort()?.professorRole === 'GESTOR';
-  });
 
   /** Identifier of the active cohort, derived from the shared cohort context. */
   readonly cohortId = computed(() => this.cohort()?.id);
-  readonly courseBaseId = computed(() => this.cohort()?.courseBaseId);
 
   /** Restriction summaries are visible only to the teaching staff, never students. */
   readonly canViewRestrictions = computed(() => {
@@ -451,32 +371,6 @@ export class CohortGeneralPageComponent {
     return role === 'GESTOR' || role === 'PROFESSOR' || role === 'PROFESSOR_READ_ONLY';
   });
 
-  /**
-   * Reactive roster of professors already assigned to the cohort, fetched
-   * declaratively through httpResource (query) keyed by the active cohort id.
-   * Only requested for gestors, the only role the backend allows to list it.
-   */
-  readonly rosterResource = this.coursesService.listCourseCohortProfessors(() =>
-    this.isGestor() ? this.cohortId() : undefined,
-  );
-
-  readonly rosterError = computed(() =>
-    this.rosterResource.error()
-      ? 'Revisá que el backend esté activo y volvé a intentar en unos minutos.'
-      : '',
-  );
-
-  /** Roster adapted to the repository standard PaginatedResponse contract. */
-  readonly roster = computed(() =>
-    toCourseCohortProfessorsPaginatedResponse(this.rosterResource.value()),
-  );
-  readonly assignedIds = computed(() => this.roster().data.map(professor => professor.professorId));
-  /** Candidate users to assign as professors, fetched from User microservice. */
-  readonly candidates = signal<ProfessorCandidate[]>([]);
-  readonly isAssignModalOpen = signal(false);
-  readonly isSubmitting = signal(false);
-  readonly assignmentError = signal('');
-  readonly assignedName = signal('');
   private readonly sectionPageSize = SECTIONS_PAGE_SIZE;
   readonly sectionsResource = this.sectionsService.listCohortSections(
     () => this.cohortId(),
@@ -529,6 +423,7 @@ export class CohortGeneralPageComponent {
   readonly orderedSections = signal<SectionResponse[]>([]);
   readonly isReordering = signal(false);
   readonly reorderError = signal('');
+
   constructor() {
     effect(() => {
       this.cohortId();
@@ -585,13 +480,14 @@ export class CohortGeneralPageComponent {
   }
 
   /** Restriction summaries of every loaded section, keyed by id; empty for roles that cannot see them. */
-  readonly restrictionSummariesById = computed<Record<string, readonly string[]>>(() =>
-    this.canViewRestrictions()
+  readonly restrictionSummariesById = computed<Record<string, readonly string[]>>(() => {
+    this.i18n.lang();
+    return this.canViewRestrictions()
       ? Object.fromEntries(
           this.allSections().map(section => [section.id, this.restrictionSummaries(section)]),
         )
-      : {},
-  );
+      : {};
+  });
 
   /** Human-readable summaries shown in the section card without entering configuration. */
   restrictionSummaries(section: SectionResponse): string[] {
@@ -603,24 +499,26 @@ export class CohortGeneralPageComponent {
 
   private restrictionSummary(condition: RestrictionCondition): string[] {
     if (condition.type === 'GROUP' && condition.cohortGroupId) {
-      const groupName = this.groupNames().get(condition.cohortGroupId) ?? 'grupo eliminado';
-      return [`Bloqueada para quienes no pertenezcan al grupo ${groupName}.`];
+      const groupName =
+        this.groupNames().get(condition.cohortGroupId) ??
+        this.i18n.t('courses.general.restrictions.deletedGroup');
+      return [this.i18n.t('courses.general.restrictions.group', { name: groupName })];
     }
 
     if (condition.type === 'SECTION_COMPLETED' && condition.requiredSectionId) {
       const sectionName =
         this.allSections().find(section => section.id === condition.requiredSectionId)?.title ??
-        'la sección indicada';
-      return [`Bloqueada hasta que el alumno complete ${sectionName}.`];
+        this.i18n.t('courses.general.restrictions.fallbackSection');
+      return [this.i18n.t('courses.general.restrictions.section', { name: sectionName })];
     }
 
     if (condition.type === 'DATE') {
       const from = condition.from ? this.formatRestrictionDate(condition.from) : '';
       const until = condition.until ? this.formatRestrictionDate(condition.until) : '';
       if (from && until)
-        return [`Bloqueada hasta el ${from} y no disponible después del ${until}.`];
-      if (from) return [`Bloqueada hasta el ${from}.`];
-      if (until) return [`No disponible después del ${until}.`];
+        return [this.i18n.t('courses.general.restrictions.dateRange', { from, until })];
+      if (from) return [this.i18n.t('courses.general.restrictions.dateFrom', { from })];
+      if (until) return [this.i18n.t('courses.general.restrictions.dateUntil', { until })];
     }
 
     return [];
@@ -701,15 +599,23 @@ export class CohortGeneralPageComponent {
       .subscribe({
         next: section => {
           this.isCreateSectionOpen.set(false);
-          const entity = section.parentSectionId ? 'subsección' : 'sección';
+          const entity = this.i18n.t(
+            section.parentSectionId
+              ? 'courses.general.entity.subsection'
+              : 'courses.general.entity.section',
+          );
           this.subsectionParent.set(null);
-          this.sectionSuccess.set(`La ${entity} “${section.title}” se creó correctamente.`);
-          this.sectionStatus.set(`Se creó la ${entity} ${section.title}.`);
+          this.sectionSuccess.set(
+            this.i18n.t('courses.general.created', { entity, title: section.title }),
+          );
+          this.sectionStatus.set(
+            this.i18n.t('courses.general.createdStatus', { entity, title: section.title }),
+          );
           this.sectionsResource.reload();
         },
         error: (error: HttpErrorResponse) =>
           this.sectionCreateError.set(
-            requestErrorMessage(error, 'No se pudo crear la sección. Intentá nuevamente.'),
+            requestErrorMessage(error, 'courses.general.createError', this.i18n),
           ),
       });
   }
@@ -768,13 +674,16 @@ export class CohortGeneralPageComponent {
       .subscribe({
         next: () => {
           this.sectionStatus.set(
-            `Sección ${section.title} ${isVisible ? 'visible' : 'oculta'} para estudiantes.`,
+            this.i18n.t(
+              isVisible ? 'courses.general.visibleStatus' : 'courses.general.hiddenStatus',
+              { title: section.title },
+            ),
           );
           this.sectionsResource.reload();
         },
         error: (error: HttpErrorResponse) =>
           this.sectionActionError.set(
-            requestErrorMessage(error, 'No se pudo cambiar la visibilidad de la sección.'),
+            requestErrorMessage(error, 'courses.general.visibilityError', this.i18n),
           ),
       });
   }
@@ -800,13 +709,15 @@ export class CohortGeneralPageComponent {
       .subscribe({
         next: () => {
           this.deleteSectionTarget.set(null);
-          this.sectionSuccess.set(`La sección “${section.title}” fue dada de baja.`);
-          this.sectionStatus.set(`Se dio de baja la sección ${section.title}.`);
+          this.sectionSuccess.set(this.i18n.t('courses.general.deleted', { title: section.title }));
+          this.sectionStatus.set(
+            this.i18n.t('courses.general.deletedStatus', { title: section.title }),
+          );
           this.sectionsResource.reload();
         },
         error: (error: HttpErrorResponse) =>
           this.sectionDeleteError.set(
-            requestErrorMessage(error, 'No se pudo dar de baja la sección.'),
+            requestErrorMessage(error, 'courses.general.deleteError', this.i18n),
           ),
       });
   }
@@ -824,7 +735,7 @@ export class CohortGeneralPageComponent {
         next: sections => this.orderedSections.set(sections),
         error: (error: HttpErrorResponse) =>
           this.reorderError.set(
-            requestErrorMessage(error, 'No se pudieron cargar las secciones para ordenar.'),
+            requestErrorMessage(error, 'courses.general.loadOrderError', this.i18n),
           ),
       });
   }
@@ -857,7 +768,7 @@ export class CohortGeneralPageComponent {
         error: (error: HttpErrorResponse) => {
           this.orderedSections.set(previous);
           this.reorderError.set(
-            requestErrorMessage(error, 'No se pudo guardar el orden. Se restauró el anterior.'),
+            requestErrorMessage(error, 'courses.general.saveOrderError', this.i18n),
           );
         },
       });
@@ -868,51 +779,5 @@ export class CohortGeneralPageComponent {
     if (currentCohortId && !this.isArchived()) {
       void this.router.navigate(['/marketplace/manage', currentCohortId]);
     }
-  }
-
-  openAssignModal(): void {
-    if (!this.isGestor() || this.isArchived() || !this.cohortId()) return;
-    this.assignmentError.set('');
-    this.assignedName.set('');
-    this.coursesService.getProfessors().subscribe({
-      next: profs => {
-        this.candidates.set(
-          profs.map(p => ({
-            id: p.id,
-            fullName: p.name,
-            role: p.role === 'student' ? 'student' : 'teacher',
-          })),
-        );
-      },
-      error: () => {
-        this.candidates.set([]);
-        this.assignmentError.set(
-          'No se pudo obtener la lista de profesores. Verificá que el servicio de usuarios esté activo.',
-        );
-      },
-    });
-    this.isAssignModalOpen.set(true);
-  }
-  closeAssignModal(): void {
-    if (!this.isSubmitting()) this.isAssignModalOpen.set(false);
-  }
-  assignProfessor(payload: InviteProfessorRequest): void {
-    const cohortId = this.cohortId();
-    if (!this.isGestor() || this.isArchived() || !cohortId) return;
-    this.isSubmitting.set(true);
-    this.assignmentError.set('');
-    this.coursesService
-      .inviteProfessor(cohortId, payload)
-      .pipe(finalize(() => this.isSubmitting.set(false)))
-      .subscribe({
-        next: () => {
-          const candidate = this.candidates().find(user => user.id === payload.professorId);
-          this.assignedName.set(candidate?.fullName ?? 'El usuario');
-          this.isAssignModalOpen.set(false);
-          this.rosterResource.reload();
-        },
-        error: (error: HttpErrorResponse) =>
-          this.assignmentError.set(professorAssignmentErrorMessage(error)),
-      });
   }
 }

@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Observable, of } from 'rxjs';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { HttpGenericService } from '../../../../core/http';
 import { BLOB_SAVER } from '../../data-access/blob-saver';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -17,7 +18,6 @@ import {
 } from '../../data-access/roster-upload.models';
 import { RosterUploadService } from '../../data-access/roster-upload.service';
 import { CohortRosterPageComponent } from './cohort-roster-page.component';
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 /**
  * Page-level tests for the roster upload flow.
@@ -143,7 +143,7 @@ describe('Roster upload (Frontend-Backend integration)', () => {
         { provide: RosterFacade, useValue: facade },
         { provide: CohortContextFacade, useValue: new CohortContextFacadeStub() },
         { provide: CoursesService, useValue: new CoursesServiceStub() },
-        { provide: BLOB_SAVER, useValue: { save: () => undefined } },
+        { provide: BLOB_SAVER, useValue: { save: (): void => undefined } },
       ],
     }).compileComponents();
 

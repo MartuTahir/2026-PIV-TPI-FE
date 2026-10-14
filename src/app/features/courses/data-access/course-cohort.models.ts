@@ -47,6 +47,12 @@ export interface CourseCohortItem {
   professorRole: CohortProfessorRole;
   invitationCode?: string;
   settings?: Record<string, unknown>;
+  aiEnabled?: boolean;
+  calibrationStatus?: CalibrationStatus;
+  shortDescription?: string;
+  longDescription?: string;
+  courseBaseShortDescription?: string;
+  courseBaseLongDescription?: string;
 }
 
 /**

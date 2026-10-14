@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, map, of, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
+import { I18nPort } from '../../../core/i18n';
 import { ApiError } from '../../../core/models/problem-details.model';
 
 import {
@@ -27,7 +28,7 @@ import {
  * is a rejected address worth correcting, and 5xx is a backend hiccup that is
  * worth retrying. A single generic message would hide all three.
  */
-function toRosterUploadErrorMessage(error: unknown, fallback: string): string {
+function toRosterUploadErrorMessage(error: unknown, fallback: string, i18n: I18nPort): string {
   if (error instanceof ApiError) {
     return error.problem.detail || error.problem.title || fallback;
   }
@@ -40,13 +41,13 @@ function toRosterUploadErrorMessage(error: unknown, fallback: string): string {
       }
     }
     if (error.status === 403) {
-      return 'No tenés permisos para modificar el padrón de esta cohorte.';
+      return i18n.t('courses.rosterErrors.forbidden');
     }
     if (error.status === 400) {
-      return 'El backend rechazó el envío. Revisá los datos e intentá nuevamente.';
+      return i18n.t('courses.rosterErrors.rejected');
     }
     if (error.status >= 500) {
-      return 'El servicio de padrón no está disponible. Intentá en unos minutos.';
+      return i18n.t('courses.rosterErrors.unavailable');
     }
     return `${error.status} ${error.statusText}`.trim() || fallback;
   }
@@ -122,6 +123,7 @@ function duplicateResult(): ManualEnrollmentResult {
 @Injectable({ providedIn: 'root' })
 export class RosterUploadService {
   private readonly httpService = inject(HttpGenericService);
+  private readonly i18n = inject(I18nPort);
 
   /**
    * Enrolls a single student by institutional email.
@@ -148,7 +150,14 @@ export class RosterUploadService {
             return of(duplicateResult());
           }
           return throwError(
-            () => new Error(toRosterUploadErrorMessage(error, 'No se pudo agregar el alumno.')),
+            () =>
+              new Error(
+                toRosterUploadErrorMessage(
+                  error,
+                  this.i18n.t('courses.rosterErrors.addStudent'),
+                  this.i18n,
+                ),
+              ),
           );
         }),
       );
@@ -174,7 +183,14 @@ export class RosterUploadService {
       map(raw => normalizeCsvImportResult(raw)),
       catchError(error =>
         throwError(
-          () => new Error(toRosterUploadErrorMessage(error, 'No se pudo procesar el archivo CSV.')),
+          () =>
+            new Error(
+              toRosterUploadErrorMessage(
+                error,
+                this.i18n.t('courses.rosterErrors.processCsv'),
+                this.i18n,
+              ),
+            ),
         ),
       ),
     );

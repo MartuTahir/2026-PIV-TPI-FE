@@ -2,8 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { vi } from 'vitest';
 
-import { CohortGroupMembersManagerComponent } from './cohort-group-members-manager.component';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { CohortGroupMembersManagerComponent } from './cohort-group-members-manager.component';
 
 describe('CohortGroupMembersManagerComponent', () => {
   let fixture: ComponentFixture<CohortGroupMembersManagerComponent>;

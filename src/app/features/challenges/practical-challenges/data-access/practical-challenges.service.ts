@@ -1,3 +1,4 @@
+import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 
 import { Observable, catchError, map, throwError } from 'rxjs';
@@ -195,6 +196,38 @@ export class PracticalChallengesService {
   select(context: AttemptOpenContext): void {
     this.attemptId.set(context.intentoId);
     this.challengeId.set(context.desafioId);
+  }
+
+  /**
+   * Attempt context of the attempt the caller chooses, independent of the one selected with
+   * {@link select}. Pages that only know the attempt id (the launch page) use it to read the
+   * challenge title and statement without touching the workspace selection. Call it from an
+   * injection context, like any `httpResource`.
+   * @param attemptId attempt to read, or undefined to keep the resource idle
+   * @returns the attempt detail resource
+   */
+  attemptContextResource(
+    attemptId: () => string | undefined,
+  ): HttpResourceRef<AttemptDetail | undefined> {
+    return this.httpService.resource<AttemptDetail>(() => {
+      const id = attemptId();
+      return id ? attemptEndpoint(id) : undefined;
+    });
+  }
+
+  /**
+   * Challenge detail of the challenge the caller chooses, independent of the one selected with
+   * {@link select}. Call it from an injection context.
+   * @param challengeId challenge to read, or undefined to keep the resource idle
+   * @returns the challenge detail resource
+   */
+  challengeContextResource(
+    challengeId: () => string | undefined,
+  ): HttpResourceRef<PracticalChallengeDetail | undefined> {
+    return this.httpService.resource<PracticalChallengeDetail>(() => {
+      const id = challengeId();
+      return id ? challengeEndpoint(id) : undefined;
+    });
   }
 
   /**

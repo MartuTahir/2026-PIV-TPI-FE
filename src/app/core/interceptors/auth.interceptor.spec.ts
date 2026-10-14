@@ -110,6 +110,64 @@ describe('authInterceptor', () => {
     });
   });
 
+  describe('403 onboarding-pending', () => {
+    it.each([
+      '/vinculacion/callback',
+      '/vinculacion/callback?code=test-code&state=test-state',
+      '/onboarding/github/callback',
+      '/onboarding/github/callback?code=test-code&state=test-state',
+    ])('does not navigate from the OAuth callback %s and propagates the error', callbackUrl => {
+      routerSpy.url = callbackUrl;
+      let errorResponse: unknown;
+
+      httpClient.get('/api/notifications/unread-count').subscribe({
+        next: () => fail('should have failed'),
+        error: err => {
+          errorResponse = err;
+        },
+      });
+
+      httpTestingController.expectOne('/api/notifications/unread-count').flush(
+        {
+          type: 'https://api.example.com/errors/onboarding-pending',
+          status: 403,
+          title: 'Onboarding Pending',
+        },
+        { status: 403, statusText: 'Forbidden' },
+      );
+
+      expect(routerSpy.navigateByUrl).not.toHaveBeenCalled();
+      expect(routerSpy.navigate).not.toHaveBeenCalled();
+      expect(errorResponse).toBeInstanceOf(ApiError);
+      expect((errorResponse as ApiError).slug).toBe('onboarding-pending');
+    });
+
+    it('navigates from /dashboard to /onboarding and propagates the error', () => {
+      routerSpy.url = '/dashboard';
+      let errorResponse: unknown;
+
+      httpClient.get('/api/notifications/unread-count').subscribe({
+        next: () => fail('should have failed'),
+        error: err => {
+          errorResponse = err;
+        },
+      });
+
+      httpTestingController.expectOne('/api/notifications/unread-count').flush(
+        {
+          type: 'https://api.example.com/errors/onboarding-pending',
+          status: 403,
+          title: 'Onboarding Pending',
+        },
+        { status: 403, statusText: 'Forbidden' },
+      );
+
+      expect(routerSpy.navigateByUrl).toHaveBeenCalledExactlyOnceWith('/onboarding');
+      expect(errorResponse).toBeInstanceOf(ApiError);
+      expect((errorResponse as ApiError).slug).toBe('onboarding-pending');
+    });
+  });
+
   describe('toast messages', () => {
     it('shows the backend detail for a type outside the agreed list', () => {
       httpClient.get('/api/data').subscribe({ error: () => undefined });

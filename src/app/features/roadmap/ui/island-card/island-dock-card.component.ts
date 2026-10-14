@@ -2,12 +2,13 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 
 import { GenericBadge, GenericButton, GenericSpinner } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../core/i18n';
 import type { Section } from '../../domain/world-gen/world-types';
 
 /** Glass card of an island of the archipelago (dark: it floats over the sea scene). */
 @Component({
   selector: 'app-island-dock-card',
-  imports: [GenericBadge, GenericButton, GenericSpinner],
+  imports: [GenericBadge, GenericButton, GenericSpinner, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <aside class="island-card" aria-live="polite">
@@ -16,34 +17,50 @@ import type { Section } from '../../domain/world-gen/world-types';
 
         <div class="island-info">
           <div class="island-head">
-            <h2 class="island-title title-font">{{ section().title }}</h2>
+            <h2 class="island-title">{{ section().title }}</h2>
             <generic-badge tone="neutral" size="sm">{{ biomeLabel() }}</generic-badge>
             @if (complete()) {
-              <generic-badge tone="green" size="sm">✅ Completada</generic-badge>
+              <generic-badge tone="green" size="sm">{{ 'islandCard.complete' | t }}</generic-badge>
             }
           </div>
-          <p class="island-desc">{{ section().description || 'Sin descripción' }}</p>
+          <p class="island-desc">{{ section().description || ('islandCard.noDescription' | t) }}</p>
           <div class="island-badges">
             <generic-badge tone="cyan" size="sm">
-              {{ section().modules.length }}
-              {{ section().modules.length === 1 ? 'torre' : 'torres' }}
+              {{
+                'islandCard.towers'
+                  | t
+                    : {
+                        n: section().modules.length,
+                        word:
+                          (section().modules.length === 1
+                            ? 'islandCard.towerOne'
+                            : 'islandCard.towerMany'
+                          ) | t,
+                      }
+              }}
             </generic-badge>
             <generic-badge tone="cyan" size="sm">
-              ⭐ {{ visited() }}/{{ total() }} estrellas
+              {{ 'islandCard.stars' | t: { visited: visited(), total: total() } }}
             </generic-badge>
           </div>
+          @if (lockedMessage(); as message) {
+            <!-- The unit waits for others: the student is told which before trying to enter. -->
+            <p class="island-lock" role="status">🔒 {{ message }}</p>
+          }
         </div>
 
         <generic-button
           class="island-enter"
           variant="cyan"
-          [disabled]="docking()"
-          title="Entrar a los desafíos de esta isla [Enter]"
+          [disabled]="docking() || !!lockedMessage()"
+          [title]="(lockedMessage() ? 'islandCard.lockedTitle' : 'islandCard.enterTitle') | t"
           (click)="enter.emit()"
         >
           @if (docking()) {
             <generic-spinner size="sm" />
-            <span>⛵ ATRACANDO EN EL PUERTO...</span>
+            <span>{{ 'islandCard.docking' | t }}</span>
+          } @else if (lockedMessage()) {
+            <span>{{ 'islandCard.locked' | t }}</span>
           } @else {
             <span>{{ label() }}</span>
           }
@@ -52,6 +69,16 @@ import type { Section } from '../../domain/world-gen/world-types';
     </aside>
   `,
   styles: `
+    .island-lock {
+      margin: 0.5rem 0 0;
+      padding: 0.375rem 0.625rem;
+      border-radius: 0.5rem;
+      border: 1px solid rgb(250 204 21 / 0.45);
+      background: rgb(250 204 21 / 0.12);
+      color: #fde68a;
+      font-size: 0.8125rem;
+      font-weight: 600;
+    }
     .emoji-tile {
       display: flex;
       align-items: center;
@@ -103,6 +130,7 @@ import type { Section } from '../../domain/world-gen/world-types';
     }
     .island-title {
       overflow: hidden;
+      font-family: var(--font-display);
       font-size: 1rem;
       font-weight: 700;
       color: var(--accent-gold-fill);
@@ -158,5 +186,7 @@ export class IslandDockCardComponent {
   readonly total = input(0);
   readonly docking = input(false);
   readonly label = input('');
+  /** Set when the unit cannot be entered yet: says which units to complete and blocks entering. */
+  readonly lockedMessage = input<string | null>(null);
   readonly enter = output<void>();
 }

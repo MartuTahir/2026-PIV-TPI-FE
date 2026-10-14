@@ -4,8 +4,8 @@ import {
   DEFAULT_SECTION_SETTINGS_RESPONSE,
   SectionResponse,
 } from '../../data-access/section.models';
-import { SectionFormModalComponent, SectionFormValue } from './section-form-modal.component';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { SectionFormModalComponent, SectionFormValue } from './section-form-modal.component';
 
 describe('SectionFormModalComponent', () => {
   let fixture: ComponentFixture<SectionFormModalComponent>;

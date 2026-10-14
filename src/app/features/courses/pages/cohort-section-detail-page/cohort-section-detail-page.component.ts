@@ -5,6 +5,8 @@ import { finalize } from 'rxjs';
 
 import {
   GenericBadge,
+  GenericBreadcrumb,
+  GenericBreadcrumbItem,
   GenericButton,
   GenericCallout,
   GenericDisclosure,
@@ -14,6 +16,7 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
   CreateSectionRequest,
@@ -22,13 +25,12 @@ import {
 } from '../../data-access/section.models';
 import { SectionsService } from '../../data-access/sections.service';
 import { SectionResourcesContainerComponent } from '../cohort-general-page/section-resources-container.component';
-import { contentActionItems } from '../../ui/section-content-actions/section-content-actions';
+import { contentActionItems as buildContentActionItems } from '../../ui/section-content-actions/section-content-actions';
 import {
   SectionFormModalComponent,
   SectionFormValue,
 } from '../../ui/section-form-modal/section-form-modal.component';
 
-import { TPipe } from '../../../../core/i18n';
 /**
  * Container page showing the detail and materials of a single cohort section.
  *
@@ -41,8 +43,8 @@ import { TPipe } from '../../../../core/i18n';
   selector: 'app-cohort-section-detail-page',
   standalone: true,
   imports: [
-    TPipe,
     GenericBadge,
+    GenericBreadcrumb,
     GenericButton,
     GenericCallout,
     GenericDisclosure,
@@ -51,27 +53,32 @@ import { TPipe } from '../../../../core/i18n';
     GenericSpinner,
     SectionFormModalComponent,
     SectionResourcesContainerComponent,
+    TPipe,
   ],
   template: `
     <section class="detail-page">
-      <nav
-        class="detail-top-nav"
-        [attr.aria-label]="'courses.sectionDetail.navegacionDeSecciones' | t"
-      >
+      <generic-breadcrumb
+        [items]="breadcrumbItems()"
+        [showHome]="true"
+        (homeClick)="goToCourses()"
+        (itemClick)="navigateBreadcrumb($event)"
+      />
+
+      <nav class="detail-top-nav" [attr.aria-label]="'courses.sectionDetail.navAria' | t">
         <generic-button variant="ghost" size="sm" (click)="goBack()">
-          {{ 'courses.sectionDetail.volverAGeneral' | t }}
+          {{ 'courses.sectionDetail.back' | t }}
         </generic-button>
 
         @if (section()) {
           <generic-button
             variant="primary"
             size="sm"
-            [attr.aria-label]="'courses.sectionDetail.abrirEstaSeccionEnEl' | t"
+            [attr.aria-label]="'courses.sectionDetail.roadmapAria' | t"
             (click)="openInRoadmap()"
           >
             <span class="btn-content">
               <generic-icon name="star" [size]="14" />
-              <span>{{ 'courses.sectionDetail.verEnRoadmap3d' | t }}</span>
+              <span>{{ 'courses.sectionDetail.roadmap' | t }}</span>
             </span>
           </generic-button>
         }
@@ -81,17 +88,17 @@ import { TPipe } from '../../../../core/i18n';
         @if (isLoading()) {
           <div
             class="state-container"
-            [attr.aria-label]="'courses.sectionDetail.cargandoSeccion' | t"
+            [attr.aria-label]="'courses.sectionDetail.loadingAria' | t"
             aria-busy="true"
           >
-            <generic-spinner [label]="'courses.sectionDetail.cargandoDetalleDeLaSeccion' | t" />
+            <generic-spinner [label]="'courses.sectionDetail.loading' | t" />
           </div>
         } @else if (error()) {
-          <generic-callout tone="red" [title]="'courses.sectionDetail.errorAlCargarLaSeccion' | t">
-            <p>{{ 'courses.sectionDetail.noSePudoObtenerEl' | t }}</p>
+          <generic-callout tone="red" [title]="'courses.sectionDetail.errorTitle' | t">
+            <p>{{ 'courses.sectionDetail.errorBody' | t }}</p>
             <div class="retry-action">
               <generic-button variant="ghost" size="sm" (click)="reload()">
-                {{ 'courses.sectionDetail.reintentar' | t }}
+                {{ 'courses.common.retry' | t }}
               </generic-button>
             </div>
           </generic-callout>
@@ -105,11 +112,11 @@ import { TPipe } from '../../../../core/i18n';
                 [tone]="visibility().tone"
                 appearance="solid"
                 size="sm"
-                [attr.aria-label]="visibility().ariaLabel"
+                [attr.aria-label]="visibility().ariaLabel | t"
               >
                 <span class="badge-content">
                   <generic-icon [name]="visibility().icon" [size]="14" />
-                  <span>{{ visibility().label }}</span>
+                  <span>{{ visibility().label | t }}</span>
                 </span>
               </generic-badge>
             </header>
@@ -117,7 +124,9 @@ import { TPipe } from '../../../../core/i18n';
             <div
               class="section-description"
               [innerHTML]="
-                current.description || current.settings.content.html || 'Sin descripción.'
+                current.description ||
+                current.settings.content.html ||
+                ('courses.sectionCard.noDescription' | t)
               "
             ></div>
             <app-section-resources-container
@@ -126,7 +135,7 @@ import { TPipe } from '../../../../core/i18n';
             />
             @if (subsections().length > 0) {
               <section class="subsections" aria-labelledby="subsections-title">
-                <h2 id="subsections-title">{{ 'courses.sectionDetail.subsecciones' | t }}</h2>
+                <h2 id="subsections-title">{{ 'courses.sectionCard.subsections' | t }}</h2>
                 <div class="subsection-list">
                   @for (subsection of subsections(); track subsection.id) {
                     <generic-disclosure
@@ -147,7 +156,7 @@ import { TPipe } from '../../../../core/i18n';
                       />
                       @if (canWrite()) {
                         <generic-dropdown
-                          [label]="'courses.sectionDetail.anadirUnaActividadORecurso' | t"
+                          [label]="'courses.sectionDetail.addResource' | t"
                           [items]="contentActionItems(false)"
                           (itemSelect)="handleContentAction(subsection, $event)"
                         />
@@ -160,7 +169,7 @@ import { TPipe } from '../../../../core/i18n';
             @if (canWrite()) {
               <div class="content-actions">
                 <generic-dropdown
-                  [label]="'courses.sectionDetail.anadirContenido' | t"
+                  [label]="'courses.contentActions.add' | t"
                   [items]="contentActionItems(true)"
                   (itemSelect)="handleContentAction(current, $event)"
                 />
@@ -168,8 +177,8 @@ import { TPipe } from '../../../../core/i18n';
             }
           </article>
         } @else {
-          <generic-callout tone="gold" [title]="'courses.sectionDetail.seccionNoDisponible' | t">
-            <p>{{ 'courses.sectionDetail.noSeEncontroLaSeccion' | t }}</p>
+          <generic-callout tone="gold" [title]="'courses.sectionDetail.unavailableTitle' | t">
+            <p>{{ 'courses.sectionDetail.unavailableBody' | t }}</p>
           </generic-callout>
         }
       </main>
@@ -301,6 +310,7 @@ export class CohortSectionDetailPageComponent {
   private readonly service = inject(SectionsService);
   private readonly facade = inject(CohortContextFacade);
   private readonly router = inject(Router);
+  private readonly i18n = inject(I18nPort);
 
   /** Section identifier bound from the route parameter `:sectionId`. */
   readonly sectionId = input<string>();
@@ -343,7 +353,10 @@ export class CohortSectionDetailPageComponent {
     this.collapsedSubsections.set(collapsed);
   }
 
-  readonly contentActionItems = contentActionItems;
+  contentActionItems(canAddSubsection: boolean): GenericMenuItem[] {
+    this.i18n.lang();
+    return buildContentActionItems(canAddSubsection, key => this.i18n.t(key));
+  }
 
   handleContentAction(section: SectionResponse, item: GenericMenuItem): void {
     if (item.id === 'add-resource') {
@@ -385,7 +398,9 @@ export class CohortSectionDetailPageComponent {
           this.sectionsResource.reload();
         },
         error: () =>
-          this.subsectionCreateError.set('No se pudo crear la subsección. Intentá nuevamente.'),
+          this.subsectionCreateError.set(
+            this.i18n.t('courses.sectionDetail.createSubsectionError'),
+          ),
       });
   }
 
@@ -408,10 +423,33 @@ export class CohortSectionDetailPageComponent {
     this.resource.reload();
   }
 
+  readonly breadcrumbItems = computed<GenericBreadcrumbItem[]>(() => {
+    this.i18n.lang();
+    const sec = this.section();
+    return [
+      { id: 'general', label: this.i18n.t('courses.nav.general'), icon: 'folder' },
+      {
+        id: 'section',
+        label: sec?.title ?? this.i18n.t('courses.sectionDetail.breadcrumbSection'),
+        icon: 'scroll',
+      },
+    ];
+  });
+
+  navigateBreadcrumb(item: GenericBreadcrumbItem): void {
+    if (item.id === 'general') {
+      this.goBack();
+    }
+  }
+
+  goToCourses(): void {
+    void this.router.navigate(['/courses']);
+  }
+
   goBack(): void {
     const cohortId = this.facade.cohort()?.id ?? this.section()?.courseCohortId;
     if (cohortId) {
-      void this.router.navigate(['/courses', cohortId, 'sections']);
+      void this.router.navigate(['/courses', cohortId, 'general']);
     } else {
       void this.router.navigate(['/courses']);
     }

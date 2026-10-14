@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { Observable, of } from 'rxjs';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
   DEFAULT_SECTION_SETTINGS_RESPONSE,
@@ -11,7 +12,7 @@ import {
 } from '../../data-access/section.models';
 import { SectionsService } from '../../data-access/sections.service';
 import { CohortSectionDetailPageComponent } from './cohort-section-detail-page.component';
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { provideRoadmapEditorTesting } from '../../../roadmap/embeds/roadmap-editor.testing';
 
 const SECTION: SectionResponse = {
   id: 'sec-1',
@@ -75,6 +76,7 @@ describe('CohortSectionDetailPageComponent', () => {
         provideRouter([]),
         { provide: SectionsService, useValue: service },
         { provide: CohortContextFacade, useValue: new FacadeStub() },
+        provideRoadmapEditorTesting(),
       ],
     }).compileComponents();
 
@@ -115,7 +117,7 @@ describe('CohortSectionDetailPageComponent', () => {
     };
 
     component.goBack();
-    expect(navigated).toEqual(['/courses', 'cohort-1', 'sections']);
+    expect(navigated).toEqual(['/courses', 'cohort-1', 'general']);
   });
 
   it('navigates to roadmap when openInRoadmap is called', () => {

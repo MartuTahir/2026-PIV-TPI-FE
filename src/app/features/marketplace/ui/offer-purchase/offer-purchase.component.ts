@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import { GenericButton, GenericCallout } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { describePrice } from '../../data-access/offer-effect.text';
 import { PurchaseButtonComponent } from '../purchase-button/purchase-button.component';
 
@@ -14,16 +15,18 @@ import { PurchaseButtonComponent } from '../purchase-button/purchase-button.comp
 @Component({
   selector: 'app-offer-purchase',
   standalone: true,
-  imports: [GenericButton, GenericCallout, PurchaseButtonComponent],
+  imports: [GenericButton, GenericCallout, PurchaseButtonComponent, TPipe],
   template: `
     @if (errorMessage(); as message) {
-      <generic-callout tone="danger" title="No pudimos completar la compra">
+      <generic-callout tone="danger" [title]="'marketplace.shop.purchaseFailedTitle' | t">
         <p>{{ message }}</p>
       </generic-callout>
     }
 
     <div class="actions">
-      <generic-button variant="quiet" size="md" (click)="cancelled.emit()">Cancelar</generic-button>
+      <generic-button variant="quiet" size="md" (click)="cancelled.emit()">
+        {{ 'marketplace.shop.cancel' | t }}
+      </generic-button>
       <app-purchase-button
         [label]="label()"
         [processing]="processing()"
@@ -57,6 +60,8 @@ import { PurchaseButtonComponent } from '../purchase-button/purchase-button.comp
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OfferPurchaseComponent {
+  private readonly i18n = inject(I18nPort);
+
   /** True while the order request is in flight or the order is PROCESSING. */
   readonly processing = input(false);
 
@@ -76,7 +81,10 @@ export class OfferPurchaseComponent {
   readonly cancelled = output<void>();
 
   protected readonly label = computed(() => {
+    this.i18n.lang();
     const price = this.price();
-    return price === null ? 'Confirmar compra' : `Comprar por ${describePrice(price)}`;
+    return price === null
+      ? this.i18n.t('marketplace.shop.confirmPurchase')
+      : this.i18n.t('marketplace.shop.buyFor', { price: describePrice(this.i18n, price) });
   });
 }

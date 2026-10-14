@@ -35,6 +35,7 @@ describe('ProfilePageComponent logout confirmation', () => {
   let fixture: ComponentFixture<ProfilePageComponent>;
   let host: HTMLElement;
   let logoutCalls: number;
+  let shellAvatars: (string | null)[];
   let notificationPreferences: {
     get: ReturnType<typeof vi.fn>;
     update: ReturnType<typeof vi.fn>;
@@ -42,6 +43,7 @@ describe('ProfilePageComponent logout confirmation', () => {
 
   beforeEach(() => {
     logoutCalls = 0;
+    shellAvatars = [];
     notificationPreferences = {
       get: vi.fn(() => of({ preferences: [] })),
       update: vi.fn(() =>
@@ -58,6 +60,9 @@ describe('ProfilePageComponent logout confirmation', () => {
           provide: ProfileService,
           useValue: {
             me: (): Observable<MeResponse> => of(me),
+            uploadAvatar: (): Observable<MeResponse> =>
+              of({ ...me, avatarUrl: 'https://files.example/ana.png' }),
+            deleteAvatar: (): Observable<void> => of(undefined),
             myEnrollments: (): Observable<never[]> => of([]),
             notificationPreferences: () =>
               (notificationPreferences.get as () => Observable<{ preferences: [] }>)(),
@@ -90,6 +95,9 @@ describe('ProfilePageComponent logout confirmation', () => {
               logoutCalls += 1;
               return of(undefined);
             },
+            setAvatarUrl: (url: string | null): void => {
+              shellAvatars.push(url);
+            },
           },
         },
       ],
@@ -119,6 +127,18 @@ describe('ProfilePageComponent logout confirmation', () => {
     findButton(text)?.click();
     fixture.detectChanges();
   }
+
+  it('tells the shell about the photo it uploads and removes', () => {
+    const page = fixture.componentInstance as unknown as {
+      changePhoto(file: File): void;
+      removePhoto(): void;
+    };
+
+    page.changePhoto(new File(['x'], 'ana.png', { type: 'image/png' }));
+    page.removePhoto();
+
+    expect(shellAvatars).toEqual(['https://files.example/ana.png', null]);
+  });
 
   it('asks for confirmation and keeps the session when cancelled', () => {
     openSecurityTab();

@@ -4,7 +4,7 @@ import { finalize } from 'rxjs';
 
 import { GenericButton, GenericCallout } from '@2026-p4-fe/ui';
 
-import { I18nPort } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { BLOB_SAVER } from '../../data-access/blob-saver';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -25,7 +25,13 @@ import { CsvImportSummaryComponent } from '../../ui/csv-import-summary/csv-impor
 @Component({
   selector: 'app-csv-import-page',
   standalone: true,
-  imports: [CsvImportPanelComponent, CsvImportSummaryComponent, GenericButton, GenericCallout],
+  imports: [
+    CsvImportPanelComponent,
+    CsvImportSummaryComponent,
+    GenericButton,
+    GenericCallout,
+    TPipe,
+  ],
   template: `
     <section class="import-page">
       <span class="pixel tl" aria-hidden="true"></span>
@@ -35,23 +41,23 @@ import { CsvImportSummaryComponent } from '../../ui/csv-import-summary/csv-impor
 
       <header class="page-header">
         <div class="page-titles">
-          <h1>Importar padrón CSV</h1>
-          <p>Desde acá podés descargar la plantilla y enviar el padrón completado al sistema.</p>
+          <h1>{{ 'courses.csvPage.title' | t }}</h1>
+          <p>{{ 'courses.csvPage.subtitle' | t }}</p>
         </div>
         <generic-button
           type="button"
           variant="ghost"
           size="sm"
-          aria-label="Cerrar ventana de importación de padrones"
+          [attr.aria-label]="'courses.csvPage.closeAria' | t"
           (click)="closeWindow()"
         >
-          Cerrar
+          {{ 'courses.common.close' | t }}
         </generic-button>
       </header>
 
       @if (isReadOnly()) {
-        <generic-callout tone="neutral" title="Acceso de solo lectura">
-          <p>Tenés permisos de solo lectura en esta cohorte. No podés importar nuevos padrones.</p>
+        <generic-callout tone="neutral" [title]="'courses.csvPage.readOnlyTitle' | t">
+          <p>{{ 'courses.csvPage.readOnlyBody' | t }}</p>
         </generic-callout>
       }
 
@@ -214,11 +220,11 @@ export class CsvImportPageComponent {
   submitRoster(file: File): void {
     const id = this.effectiveCohortId;
     if (!id) {
-      this.errorMessage.set('No se encontró el identificador de la cohorte.');
+      this.errorMessage.set(this.i18n.t('courses.csvPage.missingCohort'));
       return;
     }
     if (this.isReadOnly()) {
-      this.errorMessage.set('No tenés permisos de edición para importar alumnos en esta cohorte.');
+      this.errorMessage.set(this.i18n.t('courses.csvPage.noImportPermission'));
       return;
     }
 
@@ -262,11 +268,11 @@ export class CsvImportPageComponent {
   addSingleEmail(email: string): void {
     const id = this.effectiveCohortId;
     if (!id) {
-      this.errorMessage.set('No se encontró el identificador de la cohorte.');
+      this.errorMessage.set(this.i18n.t('courses.csvPage.missingCohort'));
       return;
     }
     if (this.isReadOnly()) {
-      this.errorMessage.set('No tenés permisos de edición para agregar alumnos en esta cohorte.');
+      this.errorMessage.set(this.i18n.t('courses.csvPage.noAddPermission'));
       return;
     }
 

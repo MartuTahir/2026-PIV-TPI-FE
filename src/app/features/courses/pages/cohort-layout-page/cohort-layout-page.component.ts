@@ -1,15 +1,46 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
+import { finalize } from 'rxjs';
 
 import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { CoursesService } from '../../data-access/courses.service';
+import {
+  InviteProfessorRequest,
+  ProfessorCandidate,
+  toCourseCohortProfessorsPaginatedResponse,
+} from '../../data-access/professor-assignment.models';
 import { CohortProfessorHeaderComponent } from '../../ui/cohort-professor-header/cohort-professor-header.component';
 import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohort-professor-nav.component';
+import { ProfessorAssignmentModalComponent } from '../../ui/professor-assignment-modal/professor-assignment-modal.component';
 
-import { TPipe } from '../../../../core/i18n';
+/** i18n key of the message for a failed professor assignment. */
+function professorAssignmentErrorKey(error: HttpErrorResponse): string {
+  const body: unknown = error.error;
+  const code =
+    typeof body === 'object' && body !== null && 'code' in body && typeof body.code === 'string'
+      ? body.code
+      : '';
+  if (code === 'CONFLICT') return 'courses.layout.assignErrors.conflict';
+  if (code === 'NOT_FOUND') return 'courses.layout.assignErrors.notFound';
+  if (code === 'FORBIDDEN' || code === 'ACCESS_DENIED')
+    return 'courses.layout.assignErrors.forbidden';
+  return 'courses.layout.assignErrors.generic';
+}
+
 /**
  * Container layout page acting as the shell wrapper for a course cohort (professor view).
  * Integrates persistent header metadata, internal navigation, and the router outlet.
@@ -18,13 +49,14 @@ import { TPipe } from '../../../../core/i18n';
   selector: 'app-cohort-layout-page',
   standalone: true,
   imports: [
-    TPipe,
     RouterOutlet,
     CohortProfessorHeaderComponent,
     CohortProfessorNavComponent,
+    ProfessorAssignmentModalComponent,
     GenericButton,
     GenericCallout,
     GenericSpinner,
+    TPipe,
   ],
   template: `
     <section class="cohort-layout-wrapper">
@@ -32,20 +64,20 @@ import { TPipe } from '../../../../core/i18n';
         <div
           class="state-container"
           aria-busy="true"
-          [attr.aria-label]="'courses.layout.cargandoCohorte' | t"
+          [attr.aria-label]="'courses.layout.loadingAria' | t"
         >
-          <generic-spinner [label]="'courses.layout.cargandoDatosDeLaCohorte' | t" />
+          <generic-spinner [label]="'courses.layout.loading' | t" />
         </div>
       } @else if (error()) {
         <div class="state-container">
-          <generic-callout tone="red" [title]="'courses.layout.errorAlCargarLaCohorte' | t">
+          <generic-callout tone="red" [title]="'courses.layout.errorTitle' | t">
             <p>{{ error() }}</p>
             <div class="error-actions">
               <generic-button variant="ghost" size="sm" (click)="reload()">
-                {{ 'courses.layout.reintentar' | t }}
+                {{ 'courses.common.retry' | t }}
               </generic-button>
               <generic-button variant="ghost" size="sm" (click)="goBack()">
-                {{ 'courses.layout.volverAMisCursos' | t }}
+                {{ 'courses.layout.backToCourses' | t }}
               </generic-button>
             </div>
           </generic-callout>
@@ -57,12 +89,16 @@ import { TPipe } from '../../../../core/i18n';
           [studentStats]="studentStats()"
           [canWrite]="canWrite()"
           [isStudent]="isStudent()"
+          [isGestor]="isGestor()"
+          [isArchived]="isArchived()"
           [roleLabel]="roleLabel()"
           [regenerating]="isRegeneratingCode()"
           [regenerateError]="regenerateCodeError()"
           (back)="goBack()"
           (regenerate)="regenerateInvitationCode()"
           (openRoadmap)="openRoadmap(currentCohort.id)"
+          (assignProfessors)="openAssignModal()"
+          (manageVitrina)="openMarketplace(currentCohort.id)"
         />
 
         <app-cohort-professor-nav
@@ -74,21 +110,28 @@ import { TPipe } from '../../../../core/i18n';
         <main class="cohort-main-body" id="cohort-main-content" tabindex="-1">
           <div class="cohort-inner-content">
             @if (isArchived()) {
-              <generic-callout tone="neutral" [title]="'courses.layout.cohorteArchivada' | t">
-                <p>
-                  {{ 'courses.layout.estaCohorteEstaArchivadaPodes' | t }}
-                </p>
+              <generic-callout tone="neutral" [title]="'courses.layout.archivedTitle' | t">
+                <p>{{ 'courses.layout.archivedBody' | t }}</p>
               </generic-callout>
             } @else if (isReadOnly() && !isStudent()) {
-              <generic-callout tone="neutral" [title]="'courses.layout.accesoDeSoloLectura' | t">
-                <p>
-                  {{ 'courses.layout.tenesAccesoDeSoloLectura' | t }}
-                </p>
+              <generic-callout tone="neutral" [title]="'courses.layout.readOnlyTitle' | t">
+                <p>{{ 'courses.layout.readOnlyBody' | t }}</p>
               </generic-callout>
             }
             <router-outlet />
           </div>
         </main>
+
+        @if (isAssignModalOpen()) {
+          <app-professor-assignment-modal
+            [candidates]="candidates()"
+            [assignedIds]="assignedIds()"
+            [submitting]="isSubmittingAssignment()"
+            [requestError]="assignmentError()"
+            (cancelled)="closeAssignModal()"
+            (submitted)="assignProfessor($event)"
+          />
+        }
       }
     </section>
   `,
@@ -124,12 +167,13 @@ import { TPipe } from '../../../../core/i18n';
 
     .cohort-main-body {
       flex-grow: 1;
-      padding: 1.5rem;
+      padding: 1.5rem 2rem;
     }
 
     .cohort-inner-content {
-      max-width: 80rem;
-      margin: 0 auto;
+      width: 100%;
+      max-width: 100%;
+      margin: 0;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -138,7 +182,9 @@ export class CohortLayoutPageComponent {
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
   private readonly accounting = inject(AccountingService);
+  private readonly coursesService = inject(CoursesService);
   readonly facade = inject(CohortContextFacade);
+  private readonly i18n = inject(I18nPort);
 
   /** Cohort ID input bound from route parameter `:cohortId` or `:courseId`. */
   readonly cohortId = input<string>();
@@ -155,6 +201,29 @@ export class CohortLayoutPageComponent {
   readonly isRegeneratingCode = this.facade.isRegeneratingCode;
   readonly regenerateCodeError = this.facade.regenerateCodeError;
 
+  readonly isGestor = computed(() => {
+    const membershipRole = this.facade.membership()?.role;
+    if (membershipRole === 'GESTOR') {
+      return true;
+    }
+    return this.cohort()?.professorRole === 'GESTOR';
+  });
+
+  readonly rosterResource = this.coursesService.listCourseCohortProfessors(() =>
+    this.isGestor() ? this.cohort()?.id : undefined,
+  );
+
+  readonly assignedIds = computed(() =>
+    toCourseCohortProfessorsPaginatedResponse(this.rosterResource.value()).data.map(
+      professor => professor.professorId,
+    ),
+  );
+
+  readonly candidates = signal<ProfessorCandidate[]>([]);
+  readonly isAssignModalOpen = signal(false);
+  readonly isSubmittingAssignment = signal(false);
+  readonly assignmentError = signal('');
+
   readonly currentUser = computed(() => this.auth.currentUser());
 
   readonly studentStats = computed(() => {
@@ -162,11 +231,14 @@ export class CohortLayoutPageComponent {
     const id = this.cohort()?.id;
     if (!id) return null;
     const balance = this.accounting.userAccounting.value()?.courses.find(c => c.courseId === id);
-    if (!balance) return null;
+    if (!balance) {
+      return null;
+    }
     return {
       lives: balance.lives,
       maxLives: balance.maxLives,
       coins: balance.coins,
+      xp: null,
     };
   });
 
@@ -191,7 +263,62 @@ export class CohortLayoutPageComponent {
     void this.router.navigate(['/courses']);
   }
 
+  /**
+   * Opens the roadmap of the cohort as it is played (its worlds). The roadmap has no menu entry of
+   * its own: it is reached from its course, and its nodes are edited in the course content.
+   */
   openRoadmap(cohortId: string): void {
     void this.router.navigate(['/roadmap/play', cohortId]);
+  }
+
+  openMarketplace(cohortId: string): void {
+    if (cohortId && !this.isArchived()) {
+      void this.router.navigate(['/marketplace/manage', cohortId]);
+    }
+  }
+
+  openAssignModal(): void {
+    if (!this.isGestor() || this.isArchived() || !this.cohort()?.id) return;
+    this.assignmentError.set('');
+    this.coursesService.getProfessors().subscribe({
+      next: profs => {
+        this.candidates.set(
+          profs.map(p => ({
+            id: p.id,
+            fullName: p.name,
+            role: p.role === 'student' ? 'student' : 'teacher',
+          })),
+        );
+      },
+      error: () => {
+        this.candidates.set([]);
+        this.assignmentError.set(this.i18n.t('courses.layout.professorsLoadError'));
+      },
+    });
+    this.isAssignModalOpen.set(true);
+  }
+
+  closeAssignModal(): void {
+    if (!this.isSubmittingAssignment()) {
+      this.isAssignModalOpen.set(false);
+    }
+  }
+
+  assignProfessor(payload: InviteProfessorRequest): void {
+    const cohortId = this.cohort()?.id;
+    if (!this.isGestor() || this.isArchived() || !cohortId) return;
+    this.isSubmittingAssignment.set(true);
+    this.assignmentError.set('');
+    this.coursesService
+      .inviteProfessor(cohortId, payload)
+      .pipe(finalize(() => this.isSubmittingAssignment.set(false)))
+      .subscribe({
+        next: () => {
+          this.isAssignModalOpen.set(false);
+          this.rosterResource.reload();
+        },
+        error: (error: HttpErrorResponse) =>
+          this.assignmentError.set(this.i18n.t(professorAssignmentErrorKey(error))),
+      });
   }
 }

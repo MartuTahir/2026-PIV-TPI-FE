@@ -1,4 +1,5 @@
 import { signal } from '@angular/core';
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
@@ -119,6 +120,7 @@ describe('AttemptWorkspacePageComponent', () => {
     TestBed.configureTestingModule({
       imports: [AttemptWorkspacePageComponent],
       providers: [
+        provideSpanishI18n(),
         provideRouter([]),
         { provide: PracticalChallengesService, useValue: serviceStub },
         { provide: ViewportService, useValue: { isDesktop } },

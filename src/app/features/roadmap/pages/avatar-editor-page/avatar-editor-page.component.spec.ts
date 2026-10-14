@@ -1,3 +1,4 @@
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Component } from '@angular/core';
 import { Router, UrlTree, provideRouter } from '@angular/router';
@@ -23,7 +24,10 @@ describe('AvatarEditorPage (3D)', () => {
     localStorage.clear();
     await TestBed.configureTestingModule({
       imports: [AvatarEditorPageComponent],
-      providers: [provideRouter([{ path: 'roadmap/student', component: RoutedStubComponent }])],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([{ path: 'courses', component: RoutedStubComponent }]),
+      ],
     }).compileComponents();
     fixture = TestBed.createComponent(AvatarEditorPageComponent);
     fixture.detectChanges();
@@ -52,14 +56,16 @@ describe('AvatarEditorPage (3D)', () => {
     expect(saved.characterClass).toBe('Barbarian');
   });
 
-  it('navigates back to the student map via Al mapa', () => {
+  it('navigates back to my courses', () => {
     const router = TestBed.inject(Router);
     const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
-    const button = [...el.querySelectorAll('button')].find(b => b.textContent?.includes('Al mapa'));
-    expect(button, 'botón Al mapa').toBeTruthy();
+    const button = [...el.querySelectorAll('button')].find(b =>
+      b.textContent?.includes('Mis cursos'),
+    );
+    expect(button, 'botón Mis cursos').toBeTruthy();
     button!.click();
     expect(navigate).toHaveBeenCalledOnce();
     const url = router.serializeUrl(navigate.mock.calls[0][0] as UrlTree);
-    expect(url).toBe('/roadmap/student');
+    expect(url).toBe('/courses');
   });
 });

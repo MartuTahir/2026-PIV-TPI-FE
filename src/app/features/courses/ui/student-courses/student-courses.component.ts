@@ -21,20 +21,14 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   StudentCourse,
   StudentCourseSort,
   StudentCourseTab,
   filterStudentCourses,
 } from '../../data-access/student-courses.models';
-import { I18nPort, TPipe } from '../../../../core/i18n';
 import { StudentCourseCardComponent } from '../student-course-card/student-course-card.component';
-
-const TAB_SUBTITLE_KEYS: Record<StudentCourseTab, string> = {
-  active: 'courses.student.subtitleActive',
-  history: 'courses.student.subtitleHistory',
-  all: 'courses.student.subtitleAll',
-};
 
 /**
  * Student "Mis Cursos" screen section.
@@ -64,15 +58,15 @@ const TAB_SUBTITLE_KEYS: Record<StudentCourseTab, string> = {
     <generic-breadcrumb
       [items]="trail()"
       [showHome]="true"
-      [homeLabel]="'courses.student.home' | t"
-      [navLabel]="'courses.student.breadcrumbNav' | t"
+      [homeLabel]="'courses.common.home' | t"
+      [navLabel]="'courses.common.breadcrumb' | t"
       (homeClick)="goHome()"
     />
 
     <div class="page-head">
       <div>
-        <generic-title [level]="1">{{ 'courses.student.title' | t }}</generic-title>
-        <generic-text [muted]="true">{{ subtitle() }}</generic-text>
+        <generic-title [level]="1">{{ 'courses.list.title' | t }}</generic-title>
+        <generic-text [muted]="true">{{ 'courses.student.subtitles.' + tab() | t }}</generic-text>
       </div>
     </div>
 
@@ -86,10 +80,10 @@ const TAB_SUBTITLE_KEYS: Record<StudentCourseTab, string> = {
           class="toolbar-search"
           [label]="'courses.student.searchLabel' | t"
           [placeholder]="'courses.student.searchPlaceholder' | t"
-          [clearLabel]="'courses.student.clearSearch' | t"
+          [clearLabel]="'courses.list.searchClear' | t"
           [(value)]="search"
         />
-        <div class="toolbar-sort" role="group" [attr.aria-label]="'courses.student.sortAria' | t">
+        <div class="toolbar-sort" role="group" [attr.aria-label]="'courses.list.sortAria' | t">
           <generic-select
             [options]="sortOptions()"
             [value]="sort()"
@@ -98,11 +92,11 @@ const TAB_SUBTITLE_KEYS: Record<StudentCourseTab, string> = {
         </div>
       </div>
       <generic-view-toggle
-        [groupLabel]="'courses.student.viewGroup' | t"
-        [cardsLabel]="'courses.student.viewCards' | t"
-        [cardsTitle]="'courses.student.viewCardsTitle' | t"
-        [listLabel]="'courses.student.viewList' | t"
-        [listTitle]="'courses.student.viewListTitle' | t"
+        [groupLabel]="'courses.list.view.group' | t"
+        [cardsLabel]="'courses.list.view.cards' | t"
+        [cardsTitle]="'courses.list.view.cardsTitle' | t"
+        [listLabel]="'courses.list.view.list' | t"
+        [listTitle]="'courses.list.view.listTitle' | t"
         [(mode)]="view"
       />
     </div>
@@ -187,23 +181,11 @@ const TAB_SUBTITLE_KEYS: Record<StudentCourseTab, string> = {
       flex: 0 1 15rem;
     }
 
+    /* The cards are square: auto-fill keeps empty tracks, so few courses never stretch them. */
     .courses-grid {
-      --courses-cols: 3;
       display: grid;
-      grid-template-columns: repeat(var(--courses-cols), minmax(0, 1fr));
-      gap: 1.25rem;
-    }
-
-    @media (width <= 900px) {
-      .courses-grid {
-        --courses-cols: 2;
-      }
-    }
-
-    @media (width <= 560px) {
-      .courses-grid {
-        --courses-cols: 1;
-      }
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+      gap: 1.5rem;
     }
 
     .courses-rows {
@@ -229,29 +211,23 @@ export class StudentCoursesComponent {
 
   readonly trail = computed(() => {
     this.i18n.lang();
-    return [{ id: 'courses', label: this.i18n.t('courses.student.title') }];
+    return [{ id: 'courses', label: this.i18n.t('courses.list.title') }];
   });
 
   readonly sortOptions = computed(() => {
     this.i18n.lang();
     return [
-      { value: 'recent', label: this.i18n.t('courses.student.sortRecent') },
-      { value: 'name', label: this.i18n.t('courses.student.sortName') },
+      { value: 'recent', label: this.i18n.t('courses.list.sortRecent') },
+      { value: 'name', label: this.i18n.t('courses.list.sortName') },
     ];
   });
 
   readonly tabs = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
-    return [
-      { id: 'active', label: this.i18n.t('courses.student.tabActive') },
-      { id: 'history', label: this.i18n.t('courses.student.tabHistory') },
-      { id: 'all', label: this.i18n.t('courses.student.tabAll') },
-    ];
-  });
-
-  readonly subtitle = computed<string>(() => {
-    this.i18n.lang();
-    return this.i18n.t(TAB_SUBTITLE_KEYS[this.tab()]);
+    return (['active', 'history', 'all'] as const).map(id => ({
+      id,
+      label: this.i18n.t(`courses.student.tabs.${id}`),
+    }));
   });
 
   readonly visible = computed(() =>

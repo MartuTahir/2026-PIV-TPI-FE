@@ -7,6 +7,8 @@ import { Subject, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError, ErrorTypeSlug } from '../../../../core/models/problem-details.model';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { TrackingSnapshot } from '../../data-access/submission-tracking.models';
 import { SubmissionTrackingService } from '../../data-access/submission-tracking.service';
@@ -16,6 +18,21 @@ import {
   press,
   settle,
 } from '../../../../core/a11y/testing/overlay-focus-test-helpers';
+
+/** A Motor refusal as the auth interceptor hands it over: an `ApiError`, not an `HttpErrorResponse`. */
+function problem(status: number, slug: ErrorTypeSlug): ApiError {
+  return new ApiError(
+    {
+      type: 'https://tpi.utn.frc/errors/' + slug,
+      title: slug,
+      status,
+      detail: 'Refused.',
+      instance: '/api/engine-challenge',
+      requestId: 'request-1',
+    },
+    slug,
+  );
+}
 
 const data: TrackingSnapshot = {
   context: { challengeId: 'challenge-1', cohortId: 'cohort-1' },
@@ -73,11 +90,11 @@ const data: TrackingSnapshot = {
       completedAt: null,
     },
   ],
-  failedStudentIds: [],
   rosterUnavailable: false,
 };
 
 describe('SubmissionTrackingPageComponent', () => {
+  let hasEvidenceCapability = false;
   const response = signal<TrackingSnapshot | undefined>(data);
   const loading = signal(false);
   const error = signal<unknown>(undefined);
@@ -92,6 +109,7 @@ describe('SubmissionTrackingPageComponent', () => {
     reload,
   };
   beforeEach(() => {
+    hasEvidenceCapability = false;
     response.set(data);
     loading.set(false);
     error.set(undefined);
@@ -118,6 +136,13 @@ describe('SubmissionTrackingPageComponent', () => {
           useValue: { resource: (): typeof resource => resource, annul },
         },
         { provide: ToastService, useValue: { success } },
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (capability: string): boolean =>
+              capability === 'viewAttemptEvidence' && hasEvidenceCapability,
+          },
+        },
       ],
     });
   });
@@ -197,12 +222,92 @@ describe('SubmissionTrackingPageComponent', () => {
     expect(success).not.toHaveBeenCalled();
     expect(page.submitting()).toBe(false);
   });
+  it('reports the concurrent closure Motor sends as a problem response', () => {
+    const page = render().componentInstance;
+    const pending = new Subject<unknown>();
+    annul.mockReturnValue(pending);
+    page.openAnnulment(page.rows()[0]);
+    page.reason.set('Keep this reason');
+    page.submitAnnulment(new Event('submit'));
+    pending.error(problem(409, 'attempt-already-closed'));
+    expect(page.mutationError()).toContain('ya está cerrado');
+    expect(page.reason()).toBe('Keep this reason');
+  });
   it('does not offer cancellation to a read-only cohort professor', () => {
     response.set({ ...data, cohort: { ...data.cohort, professorRole: 'PROFESSOR_READ_ONLY' } });
     const page = render().componentInstance;
     page.openAnnulment(page.rows()[0]);
     expect(page.selected()).toBeNull();
     expect(page.canAnnul(page.rows()[0])).toBe(false);
+  });
+  it('shows the evidence hand-off to a read-only professor with the capability, without annulment', () => {
+    hasEvidenceCapability = true;
+    response.set({ ...data, cohort: { ...data.cohort, professorRole: 'PROFESSOR_READ_ONLY' } });
+    const fixture = render();
+    const page = fixture.componentInstance;
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(page.columns().map(column => column.key)).toContain('action');
+    expect(element.querySelector('app-evidence-entry-link generic-button')).not.toBeNull();
+    expect(page.annullable(page.rows()[0])).toBe(false);
+    expect(
+      Array.from(element.querySelectorAll('generic-table generic-button')).some(button =>
+        button.textContent?.includes('Anular'),
+      ),
+    ).toBe(false);
+  });
+  it('does not render the evidence hand-off without the capability', () => {
+    const element = render().nativeElement as HTMLElement;
+
+    expect(element.querySelector('app-evidence-entry-link generic-button')).toBeNull();
+  });
+  it('does not render the evidence hand-off for theoretical challenges', () => {
+    hasEvidenceCapability = true;
+    response.set({
+      ...data,
+      challenge: { ...data.challenge, type: 'THEORETICAL' },
+    });
+    const element = render().nativeElement as HTMLElement;
+
+    expect(element.querySelector('app-evidence-entry-link')).toBeNull();
+  });
+  it('offers no action column for a theoretical challenge a read-only professor may review', () => {
+    hasEvidenceCapability = true;
+    response.set({
+      ...data,
+      challenge: { ...data.challenge, type: 'THEORETICAL' },
+      cohort: { ...data.cohort, professorRole: 'PROFESSOR_READ_ONLY' },
+    });
+    const fixture = render();
+    const page = fixture.componentInstance;
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(page.showsEvidence()).toBe(false);
+    expect(page.columns().map(column => column.key)).not.toContain('action');
+    expect(element.querySelector('app-evidence-entry-link')).toBeNull();
+  });
+  it('names the student in the per-row evidence control for a practical challenge', () => {
+    hasEvidenceCapability = true;
+    const fixture = render();
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      'app-evidence-entry-link button',
+    );
+
+    expect(button).not.toBeNull();
+    expect(button?.getAttribute('aria-label')).toBe('Ver evidencia de Test Student');
+  });
+  it('navigates from a practical attempt row to its evidence panel', () => {
+    hasEvidenceCapability = true;
+    const fixture = render();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const link = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-evidence-entry-link generic-button',
+    );
+
+    expect(link).not.toBeNull();
+    link?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+    expect(navigate).toHaveBeenCalledWith(['/challenges/practical/attempts', 'a1', 'evidence']);
   });
   it('does not enable annulment when Courses omits the professor role', () => {
     response.set({ ...data, cohort: { ...data.cohort, professorRole: undefined } });
@@ -257,14 +362,14 @@ describe('SubmissionTrackingPageComponent', () => {
     expect(page.stateAppearance(cancelled)).toBe('outline');
     expect(page.stateAppearance(notPassed)).toBe('soft');
   });
-  it('shows the rows that loaded with a warning when one history or the roster failed', () => {
-    response.set({ ...data, attempts: [], failedStudentIds: ['s1'], rosterUnavailable: true });
+  it('keeps the attempts with a warning when only the roster failed', () => {
+    response.set({ ...data, rosterUnavailable: true });
     const fixture = render();
     const element = fixture.nativeElement as HTMLElement;
     expect(element.textContent).toContain('Seguimiento incompleto');
-    expect(element.textContent).toContain('No se pudo cargar');
+    expect(element.textContent).toContain('No pudimos cargar la nómina de la cohorte');
     expect(element.querySelector('generic-table')).not.toBeNull();
-    expect(fixture.componentInstance.summary()).toMatchObject({ notStarted: 0, unavailable: 1 });
+    expect(fixture.componentInstance.rows().length).toBeGreaterThan(0);
   });
   it('routes each breadcrumb to its own page and never from the current one', () => {
     const page = render().componentInstance;
@@ -297,6 +402,12 @@ describe('SubmissionTrackingPageComponent', () => {
     const element = fixture.nativeElement as HTMLElement;
     expect(element.textContent).toContain('No tenés permiso');
     expect(element.querySelector('generic-table')).toBeNull();
+  });
+  it('explains the forbidden cohort Motor sends as a problem response', () => {
+    error.set(problem(403, 'course-not-assigned'));
+    response.set(undefined);
+    const element = render().nativeElement as HTMLElement;
+    expect(element.textContent).toContain('No tenés permiso');
   });
 
   // Keyboard-only pass over the real annulment modal, per the accessibility

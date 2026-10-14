@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { Observable, Subject, of, throwError } from 'rxjs';
 
+import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CsvImportResult } from '../../data-access/csv-import.models';
 import {
@@ -11,6 +12,8 @@ import {
 } from '../../data-access/roster-upload.models';
 import { RosterUploadService } from '../../data-access/roster-upload.service';
 import { RosterUploadModalComponent } from './roster-upload-modal.component';
+
+const es = spanishI18n();
 
 function manualResult(overrides: Partial<ManualEnrollmentResult> = {}): ManualEnrollmentResult {
   return {
@@ -50,8 +53,8 @@ class UploadServiceStub {
 }
 
 class FacadeStub {
-  cohort = () => ({ id: 'cohort-1' });
-  isReadOnly = () => false;
+  cohort = (): { id: string } => ({ id: 'cohort-1' });
+  isReadOnly = (): boolean => false;
 }
 
 function submitEvent(): Event {
@@ -84,6 +87,7 @@ describe('RosterUploadModalComponent', () => {
     TestBed.configureTestingModule({
       imports: [RosterUploadModalComponent],
       providers: [
+        provideSpanishI18n(),
         { provide: RosterUploadService, useValue: upload },
         { provide: CohortContextFacade, useValue: new FacadeStub() },
       ],
@@ -97,7 +101,7 @@ describe('RosterUploadModalComponent', () => {
 
   it('starts on the CSV channel and offers both tabs with CSV first', () => {
     expect(component.channel()).toBe('CSV');
-    expect(component.tabs.map(tab => tab.id)).toEqual(['CSV', 'MANUAL']);
+    expect(component.tabs().map(tab => tab.id)).toEqual(['CSV', 'MANUAL']);
   });
 
   it('switches channels and ignores an unknown one', () => {
@@ -153,7 +157,7 @@ describe('RosterUploadModalComponent', () => {
 
     expect(component.wasManualDuplicate()).toBe(true);
     expect(component.manualCalloutTone()).toBe('gold');
-    expect(component.manualCalloutTitle()).toBe('El alumno ya estaba en el padrón');
+    expect(es.t(component.manualCalloutTitle())).toBe('El alumno ya estaba en el padrón');
     expect(component.manualSuccess()).toContain('ya estaba en el padrón');
     // The counters travel with the outcome so the page can skip the refetch.
     const outcome = emitted[0];

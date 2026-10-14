@@ -1,8 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { CohortProfessorHeaderComponent } from './cohort-professor-header.component';
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 describe('CohortProfessorHeaderComponent', () => {
   let component: CohortProfessorHeaderComponent;
@@ -21,7 +22,7 @@ describe('CohortProfessorHeaderComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), provideRouter([])],
       imports: [CohortProfessorHeaderComponent],
     }).compileComponents();
 
@@ -69,7 +70,7 @@ describe('CohortProfessorHeaderComponent', () => {
     expect(backEmitted).toBe(true);
   });
 
-  it('shows the configured display name, the course base name and the color mark', () => {
+  it('shows the configured display name and the color mark', () => {
     fixture.componentRef.setInput('cohort', {
       ...mockCohort,
       settings: { displayName: 'Comisión 1 - Mañana', color: '#3A86FF' },
@@ -78,9 +79,6 @@ describe('CohortProfessorHeaderComponent', () => {
 
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('.course-title')?.textContent).toContain('Comisión 1 - Mañana');
-    expect(compiled.querySelector('.course-base-name')?.textContent).toContain(
-      mockCohort.courseBaseName,
-    );
     expect(compiled.querySelector<HTMLElement>('.color-mark')?.style.background).toBeTruthy();
   });
 
@@ -91,5 +89,36 @@ describe('CohortProfessorHeaderComponent', () => {
     );
     expect(compiled.querySelector('.course-base-name')).toBeNull();
     expect(compiled.querySelector('.color-mark')).toBeNull();
+  });
+
+  it('renders the backpack (mochila) link inside the course for students', () => {
+    fixture.componentRef.setInput('isStudent', true);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const mochilaLink = compiled.querySelector<HTMLAnchorElement>('.hud-inventory-link');
+    expect(mochilaLink).not.toBeNull();
+    expect(mochilaLink?.textContent).toContain('Mochila');
+    expect(mochilaLink?.getAttribute('href')).toContain('/accounting/inventory');
+  });
+
+  it('renders student stats when accounting balance is present', () => {
+    fixture.componentRef.setInput('isStudent', true);
+    fixture.componentRef.setInput('studentStats', {
+      lives: 4,
+      maxLives: 5,
+      coins: 300,
+      xp: 50,
+      level: 2,
+      currentXp: 50,
+      levelXp: 100,
+    });
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('4/5');
+    expect(compiled.textContent).toContain('300');
+    expect(compiled.textContent).toContain('Nivel 2');
+    expect(compiled.textContent).toContain('50/100 XP');
   });
 });

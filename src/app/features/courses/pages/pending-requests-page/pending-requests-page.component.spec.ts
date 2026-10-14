@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -11,7 +12,6 @@ import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { EnrollmentPageResponse, EnrollmentResponse } from '../../data-access/enrollment.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { PendingRequestsPageComponent } from './pending-requests-page.component';
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 function problemDetail(detail: string): ProblemDetails {
   return {

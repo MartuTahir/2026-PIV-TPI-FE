@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { GenericBadge } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { UnitNodeEntry } from '../../data-access/roadmap/unit-content';
 import { NODE_BLOCK_REASON_LABEL, NODE_TYPE_LABEL } from '../labels';
 
@@ -32,7 +33,7 @@ interface NodeRow {
 @Component({
   selector: 'app-unit-node-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, GenericBadge],
+  imports: [RouterLink, GenericBadge, TPipe],
   styles: `
     .node-list {
       display: flex;
@@ -94,7 +95,9 @@ interface NodeRow {
             <div class="node-row node-row-locked">
               <span class="node-main">
                 <span class="node-title">{{ row.title }}</span>
-                <span class="node-reason">Motivo: {{ row.reason }}</span>
+                <span class="node-reason">
+                  {{ 'unitNodeList.reason' | t: { reason: row.reason } }}
+                </span>
               </span>
               <generic-badge [tone]="row.statusTone" size="sm">{{ row.statusLabel }}</generic-badge>
             </div>
@@ -120,6 +123,8 @@ interface NodeRow {
   `,
 })
 export class UnitNodeListComponent {
+  private readonly i18n = inject(I18nPort);
+
   readonly nodes = input.required<readonly UnitNodeEntry[]>();
   readonly courseCohortId = input.required<string>();
   readonly sectionId = input.required<string>();
@@ -136,7 +141,10 @@ export class UnitNodeListComponent {
   /** Accessible name of the list: the unit's own name when it is known. */
   protected readonly listLabel = computed(() => {
     const name = this.unitName()?.trim();
-    return name ? `Nodos de ${name}` : 'Nodos de la unidad';
+    this.i18n.lang();
+    return name
+      ? this.i18n.t('unitNodeList.listNamed', { name })
+      : this.i18n.t('unitNodeList.list');
   });
 
   /** The unit's world; each row adds `?node=<id>` so the character goes to that node. */
@@ -147,6 +155,7 @@ export class UnitNodeListComponent {
   ]);
 
   protected readonly rows = computed((): NodeRow[] => {
+    this.i18n.lang();
     const lockedPerType = new Map<string, number>();
     return this.nodes().map((node): NodeRow => {
       if (node.status === 'locked') {
@@ -155,10 +164,13 @@ export class UnitNodeListComponent {
         return {
           id: node.id,
           locked: true,
-          title: `${NODE_TYPE_LABEL[node.type]} ${position} · bloqueado`,
+          title: this.i18n.t('unitNodeList.lockedTitle', {
+            type: this.i18n.t(NODE_TYPE_LABEL[node.type]),
+            position,
+          }),
           meta: '',
-          reason: NODE_BLOCK_REASON_LABEL[node.blockReason ?? 'unknown'],
-          statusLabel: 'Bloqueado',
+          reason: this.i18n.t(NODE_BLOCK_REASON_LABEL[node.blockReason ?? 'unknown']),
+          statusLabel: this.i18n.t('unitNodeList.locked'),
           statusTone: 'gold',
           selected: false,
         };
@@ -168,7 +180,12 @@ export class UnitNodeListComponent {
         id: node.id,
         locked: false,
         title: node.title ?? '',
-        meta: `${NODE_TYPE_LABEL[node.type]} · ${node.isMandatory ? 'Obligatorio' : 'Opcional'}`,
+        meta: this.i18n.t('unitNodeList.meta', {
+          type: this.i18n.t(NODE_TYPE_LABEL[node.type]),
+          requirement: this.i18n.t(
+            node.isMandatory ? 'unitNodeList.mandatory' : 'unitNodeList.optional',
+          ),
+        }),
         reason: '',
         statusLabel: status.label,
         statusTone: status.tone,
@@ -181,10 +198,14 @@ export class UnitNodeListComponent {
   private statusOf(node: UnitNodeEntry): { label: string; tone: StatusTone } {
     if (node.type === 'theory') {
       const read = node.readByMe === true || node.status === 'completed';
-      return read ? { label: 'Leído', tone: 'green' } : { label: 'Pendiente', tone: 'neutral' };
+      return read
+        ? { label: this.i18n.t('unitNodeList.read'), tone: 'green' }
+        : { label: this.i18n.t('unitNodeList.pending'), tone: 'neutral' };
     }
-    if (node.status === 'completed') return { label: 'Completado', tone: 'green' };
-    if (node.status === 'failed') return { label: 'Fallido', tone: 'gold' };
-    return { label: 'Disponible', tone: 'neutral' };
+    if (node.status === 'completed')
+      return { label: this.i18n.t('unitNodeList.completed'), tone: 'green' };
+    if (node.status === 'failed')
+      return { label: this.i18n.t('unitNodeList.failed'), tone: 'gold' };
+    return { label: this.i18n.t('unitNodeList.available'), tone: 'neutral' };
   }
 }

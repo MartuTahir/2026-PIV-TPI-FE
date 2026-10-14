@@ -11,6 +11,7 @@ import { Router } from '@angular/router';
 import { GenericButton, GenericIcon } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+
 /**
  * Shown instead of a Course Cohort page when the authenticated user does not
  * belong to that cohort. Never renders any information about the cohort
@@ -20,22 +21,20 @@ import { TPipe } from '../../../../core/i18n';
 @Component({
   selector: 'app-access-denied-page',
   standalone: true,
-  imports: [TPipe, GenericButton, GenericIcon],
+  imports: [GenericButton, GenericIcon, TPipe],
   template: `
     <section class="access-denied">
       <span class="icon" aria-hidden="true">
         <generic-icon name="lock" [size]="48" />
       </span>
 
-      <h1 tabindex="-1" #heading>{{ 'courses.accessDenied.accesoDenegado' | t }}</h1>
+      <h1 tabindex="-1" #heading>{{ 'courses.accessDenied.title' | t }}</h1>
 
-      <p>
-        {{ 'courses.accessDenied.noTenesPermisosParaAcceder' | t }}
-      </p>
+      <p>{{ 'courses.accessDenied.body' | t }}</p>
 
       <div class="actions">
         <generic-button variant="cyan" size="md" (click)="goToCourses()">
-          {{ 'courses.accessDenied.volverAMisCursos' | t }}
+          {{ 'courses.accessDenied.back' | t }}
         </generic-button>
       </div>
     </section>

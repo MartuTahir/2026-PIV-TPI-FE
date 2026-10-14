@@ -1,3 +1,5 @@
+import { CalibrationStatus } from './course-cohort.models';
+
 /** Payload accepted by the Course Base creation endpoint. */
 export interface CreateCourseBaseRequest {
   institutionId: string;
@@ -15,6 +17,7 @@ export interface CourseBaseResponse {
   name: string;
   shortDescription?: string;
   longDescription?: string;
+  calibrationStatus?: CalibrationStatus;
   createdAt: string;
 }
 

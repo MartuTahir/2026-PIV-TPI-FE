@@ -5,15 +5,19 @@ import { permissionGuard } from '../../core/guards/permission.guard';
 import { I18nPort } from '../../core/i18n';
 import { ChallengeListPageComponent } from './pages/challenge-list-page/challenge-list-page.component';
 import { ChallengeDetailPageComponent } from './pages/challenge-detail-page/challenge-detail-page.component';
-import { ChallengeSolvePageComponent } from './pages/challenge-solve-page/challenge-solve-page.component';
 
 /**
  * Routes for the challenges feature.
  */
 export const CHALLENGES_ROUTES: Routes = [
+  // The student attempt history moved to `/attempts` (see attempts.routes.ts).
+  // Kept so links opened before the move do not fall into `:challengeId`.
+  { path: 'attempts', pathMatch: 'full', redirectTo: '/attempts' },
   {
     path: '',
+    pathMatch: 'full',
     canMatch: [permissionGuard('authorChallenges')],
+    title: () => inject(I18nPort).t('teacherCatalog.title'),
     component: ChallengeListPageComponent,
   },
   {
@@ -69,11 +73,7 @@ export const CHALLENGES_ROUTES: Routes = [
   {
     path: ':challengeId',
     canMatch: [permissionGuard('authorChallenges')],
+    title: () => inject(I18nPort).t('challengeForm.editTitle'),
     component: ChallengeDetailPageComponent,
-  },
-  {
-    path: ':challengeId/submit',
-    canMatch: [permissionGuard('authorChallenges')],
-    component: ChallengeSolvePageComponent,
   },
 ];

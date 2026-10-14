@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import { GenericCard, GenericTable, GenericTableColumn, GenericTableRow } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { statementText } from '../../data-access/statement-code';
-import { THEORY_ITEM_TYPE_LABELS, TheoryItemSummary } from '../../data-access/theory-bank.models';
+import { TheoryItemSummary, theoryItemTypeLabel } from '../../data-access/theory-bank.models';
 
 /**
  * Rows the table lays out on a single screen: the largest page the backend
@@ -14,14 +15,15 @@ const ROWS_PER_SCREEN = 50;
 /**
  * Formats an ISO instant as a local `dd/mm/yyyy hh:mm` date.
  * @param iso the instant sent by the backend, always UTC
+ * @param locale the locale of the active language
  * @returns the formatted date, or the raw value when it cannot be parsed
  */
-export const formatBankDate = (iso: string): string => {
+export const formatBankDate = (iso: string, locale = 'es-AR'): string => {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) {
     return iso;
   }
-  return date.toLocaleString('es-AR', {
+  return date.toLocaleString(locale, {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -32,29 +34,39 @@ export const formatBankDate = (iso: string): string => {
 
 /**
  * Describes in how many quizzes a question was copied (HU50).
+ * @param i18n translation port, read in the active language
  * @param count the quizzes that hold a copy of the question
  * @returns the text of the usage column
  */
-export const formatUsage = (count: number): string => {
+export const formatUsage = (i18n: I18nPort, count: number): string => {
   if (count <= 0) {
-    return 'Sin usar';
+    return i18n.t('theoryBankUi.table.unused');
   }
-  return `Usada en ${count} ${count === 1 ? 'cuestionario' : 'cuestionarios'}`;
+  return i18n.t(count === 1 ? 'theoryBankUi.table.usedOne' : 'theoryBankUi.table.usedMany', {
+    n: count,
+  });
 };
 
 /**
  * Maps bank questions to table rows.
+ * @param i18n translation port, read in the active language
  * @param items the questions to show
  * @returns one row per question
  */
-export const toBankRows = (items: readonly TheoryItemSummary[]): GenericTableRow[] =>
+export const toBankRows = (
+  i18n: I18nPort,
+  items: readonly TheoryItemSummary[],
+): GenericTableRow[] =>
   items.map(item => ({
     itemId: item.itemId,
     statement: statementText(item.statement),
-    type: THEORY_ITEM_TYPE_LABELS[item.type] ?? item.type,
-    version: `v${item.versionNumber} de ${item.totalVersions}`,
-    usage: formatUsage(item.usedInContents),
-    createdAt: formatBankDate(item.createdAt),
+    type: theoryItemTypeLabel(i18n, item.type),
+    version: i18n.t('theoryBankUi.table.version', {
+      number: item.versionNumber,
+      total: item.totalVersions,
+    }),
+    usage: formatUsage(i18n, item.usedInContents),
+    createdAt: formatBankDate(item.createdAt, i18n.locale()),
   }));
 
 /**
@@ -65,15 +77,15 @@ export const toBankRows = (items: readonly TheoryItemSummary[]): GenericTableRow
  */
 @Component({
   selector: 'app-theory-bank-table',
-  imports: [GenericCard, GenericTable],
+  imports: [GenericCard, GenericTable, TPipe],
   template: `
     <generic-card padding="none">
       <generic-table
-        [columns]="columns"
+        [columns]="columns()"
         [rows]="rows()"
         [searchable]="false"
         [pageSize]="rowsPerScreen"
-        emptyMessage="No hay preguntas en esta página."
+        [emptyMessage]="'theoryBankUi.table.empty' | t"
         (rowClick)="onRowClick($event)"
       />
     </generic-card>
@@ -81,6 +93,8 @@ export const toBankRows = (items: readonly TheoryItemSummary[]): GenericTableRow
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TheoryBankTableComponent {
+  private readonly i18n = inject(I18nPort);
+
   /** Questions of the current page, in the order the backend sent them. */
   readonly items = input.required<readonly TheoryItemSummary[]>();
 
@@ -91,17 +105,24 @@ export class TheoryBankTableComponent {
   readonly rowsPerScreen = ROWS_PER_SCREEN;
 
   /** Columns of the bank table, without client-side sorting. */
-  readonly columns: GenericTableColumn[] = [
-    { key: 'itemId', header: '#', align: 'right', width: '72px' },
-    { key: 'statement', header: 'Enunciado' },
-    { key: 'type', header: 'Tipo', width: '200px' },
-    { key: 'version', header: 'Versión', align: 'center', width: '110px' },
-    { key: 'usage', header: 'Uso', width: '200px' },
-    { key: 'createdAt', header: 'Última edición', width: '180px' },
-  ];
+  readonly columns = computed((): GenericTableColumn[] => {
+    this.i18n.lang();
+    const header = (key: string): string => this.i18n.t(`theoryBankUi.table.${key}`);
+    return [
+      { key: 'itemId', header: '#', align: 'right', width: '72px' },
+      { key: 'statement', header: header('statement') },
+      { key: 'type', header: header('type'), width: '200px' },
+      { key: 'version', header: header('versionHeader'), align: 'center', width: '110px' },
+      { key: 'usage', header: header('usage'), width: '200px' },
+      { key: 'createdAt', header: header('lastEdit'), width: '180px' },
+    ];
+  });
 
   /** Questions flattened into table rows. */
-  readonly rows = computed(() => toBankRows(this.items()));
+  readonly rows = computed(() => {
+    this.i18n.lang();
+    return toBankRows(this.i18n, this.items());
+  });
 
   /** Handles row click and forwards the clicked question row. */
   onRowClick(row: GenericTableRow): void {

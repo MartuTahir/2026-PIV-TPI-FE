@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
   DEFAULT_SECTION_SETTINGS_RESPONSE,
@@ -13,7 +14,6 @@ import {
 } from '../../data-access/section.models';
 import { SectionsService } from '../../data-access/sections.service';
 import { CohortSectionsPageComponent } from './cohort-sections-page.component';
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 function makeSection(id: string, overrides: Partial<SectionResponse> = {}): SectionResponse {
   return {

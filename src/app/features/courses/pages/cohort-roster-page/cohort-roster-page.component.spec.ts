@@ -5,6 +5,7 @@ import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import { BLOB_SAVER } from '../../data-access/blob-saver';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -12,7 +13,6 @@ import { CoursesService } from '../../data-access/courses.service';
 import { RosterFacade } from '../../data-access/roster.facade';
 import { RosterStudent } from '../../data-access/roster.models';
 import { CohortRosterPageComponent } from './cohort-roster-page.component';
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 function problemDetail(detail: string, status = 400): ProblemDetails {
   return {

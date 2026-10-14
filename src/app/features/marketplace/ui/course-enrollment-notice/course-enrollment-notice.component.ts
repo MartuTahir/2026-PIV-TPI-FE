@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import { GenericButton, GenericCallout, GenericCalloutTone } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
-  ENROLLMENT_NOTICE_MESSAGES,
+  ENROLLMENT_NOTICE_KEYS,
   EnrollmentStatus,
 } from '../../data-access/enrollment-notice.models';
 
@@ -19,7 +20,7 @@ import {
 @Component({
   selector: 'app-course-enrollment-notice',
   standalone: true,
-  imports: [GenericCallout, GenericButton],
+  imports: [GenericCallout, GenericButton, TPipe],
   template: `
     <div
       class="notice-wrapper"
@@ -36,7 +37,7 @@ import {
         @if (isRetryable()) {
           <div class="notice-actions">
             <generic-button variant="ghost" size="sm" (click)="onRetryClick()">
-              {{ retryLabel() }}
+              {{ retryLabel() ?? ('marketplace.errors.enrollment.RETRY' | t) }}
             </generic-button>
           </div>
         }
@@ -78,6 +79,8 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CourseEnrollmentNoticeComponent {
+  private readonly i18n = inject(I18nPort);
+
   /** The enrollment status to communicate. */
   readonly status = input.required<EnrollmentStatus>();
 
@@ -94,7 +97,7 @@ export class CourseEnrollmentNoticeComponent {
   readonly courseName = input<string>();
 
   /** Label for the retry button. */
-  readonly retryLabel = input<string>('Reintentar verificación');
+  readonly retryLabel = input<string>();
 
   /** Explicit flag to force-enable retry even if status is not-enrolled. */
   readonly retryable = input<boolean | undefined>(undefined);
@@ -113,27 +116,30 @@ export class CourseEnrollmentNoticeComponent {
     if (customTitle) {
       return customTitle;
     }
-    if (this.status() === 'not-enrolled') {
-      return ENROLLMENT_NOTICE_MESSAGES.NOT_ENROLLED_TITLE;
-    }
-    return ENROLLMENT_NOTICE_MESSAGES.UNAVAILABLE_TITLE;
+    this.i18n.lang();
+    return this.i18n.t(
+      this.status() === 'not-enrolled'
+        ? ENROLLMENT_NOTICE_KEYS.NOT_ENROLLED_TITLE
+        : ENROLLMENT_NOTICE_KEYS.UNAVAILABLE_TITLE,
+    );
   });
 
-  /** Resolves the user-facing explanation in plain Spanish. */
+  /** Resolves the user-facing explanation in the active language. */
   protected readonly resolvedMessage = computed<string>(() => {
     const customMessage = this.message();
     if (customMessage) {
       return customMessage;
     }
 
+    this.i18n.lang();
     const course = this.courseName();
     if (this.status() === 'not-enrolled') {
       return course
-        ? `No estás cursando la materia "${course}". El mercado de este curso está reservado únicamente para sus alumnos matriculados.`
-        : ENROLLMENT_NOTICE_MESSAGES.NOT_ENROLLED_DESCRIPTION;
+        ? this.i18n.t('marketplace.errors.enrollment.NOT_ENROLLED_COURSE', { course })
+        : this.i18n.t(ENROLLMENT_NOTICE_KEYS.NOT_ENROLLED_DESCRIPTION);
     }
 
-    return ENROLLMENT_NOTICE_MESSAGES.UNAVAILABLE_DESCRIPTION;
+    return this.i18n.t(ENROLLMENT_NOTICE_KEYS.UNAVAILABLE_DESCRIPTION);
   });
 
   /** Determines whether the retry action should be shown. */

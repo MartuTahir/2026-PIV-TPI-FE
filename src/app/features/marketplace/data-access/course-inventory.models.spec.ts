@@ -1,4 +1,5 @@
-﻿import { BackendInventoryItem } from '../../accounting/data-access/accounting-http/backend-accounting.dto';
+import { spanishI18n } from '../../../core/i18n/i18n-testing';
+import { BackendInventoryItem } from '../../accounting/data-access/accounting-http/backend-accounting.dto';
 import { formatDay, toCourseInventoryView } from './course-inventory.models';
 
 function item(overrides: Partial<BackendInventoryItem>): BackendInventoryItem {
@@ -12,9 +13,11 @@ function item(overrides: Partial<BackendInventoryItem>): BackendInventoryItem {
   };
 }
 
+const i18n = spanishI18n();
+
 describe('toCourseInventoryView', () => {
   it('labels the type and status and formats the purchase day', () => {
-    expect(toCourseInventoryView([item({})])).toEqual([
+    expect(toCourseInventoryView(i18n, [item({})])).toEqual([
       {
         id: 'i-1',
         name: 'Escudo rúnico',
@@ -26,7 +29,7 @@ describe('toCourseInventoryView', () => {
   });
 
   it('lists usable items first and the newest first within a status', () => {
-    const rows = toCourseInventoryView([
+    const rows = toCourseInventoryView(i18n, [
       item({ itemInstanceId: 'consumed', status: 'CONSUMED' }),
       item({ itemInstanceId: 'old', createdDatetime: '2026-09-01T10:00:00Z' }),
       item({ itemInstanceId: 'equipped', status: 'EQUIPPED' }),
@@ -37,7 +40,7 @@ describe('toCourseInventoryView', () => {
   });
 
   it('shows the raw code of an item type it does not know', () => {
-    expect(toCourseInventoryView([item({ itemType: 'MYSTERY_BOX' })])[0]?.typeLabel).toBe(
+    expect(toCourseInventoryView(i18n, [item({ itemType: 'MYSTERY_BOX' })])[0]?.typeLabel).toBe(
       'MYSTERY_BOX',
     );
   });
@@ -48,13 +51,13 @@ describe('toCourseInventoryView', () => {
       item({ itemInstanceId: 'a' }),
     ];
 
-    toCourseInventoryView(items);
+    toCourseInventoryView(i18n, items);
 
     expect(items.map(i => i.itemInstanceId)).toEqual(['b', 'a']);
   });
 
   it('falls back to the raw status code with neutral tone for unknown statuses', () => {
-    const rows = toCourseInventoryView([
+    const rows = toCourseInventoryView(i18n, [
       item({ status: 'EXPIRED' as unknown as BackendInventoryItem['status'] }),
     ]);
 
@@ -62,7 +65,7 @@ describe('toCourseInventoryView', () => {
   });
 
   it('handles empty or missing createdDatetime gracefully without crashing sort or format', () => {
-    const rows = toCourseInventoryView([
+    const rows = toCourseInventoryView(i18n, [
       item({ itemInstanceId: 'no-date', createdDatetime: '' }),
       item({ itemInstanceId: 'with-date', createdDatetime: '2026-09-30T12:00:00Z' }),
     ]);

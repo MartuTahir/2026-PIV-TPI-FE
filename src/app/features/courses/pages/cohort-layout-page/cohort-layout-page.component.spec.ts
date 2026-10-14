@@ -2,12 +2,12 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { CohortLayoutPageComponent } from './cohort-layout-page.component';
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 describe('CohortLayoutPageComponent', () => {
   let fixture: ComponentFixture<CohortLayoutPageComponent>;
@@ -135,6 +135,25 @@ describe('CohortLayoutPageComponent', () => {
 
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).not.toContain('Acceso de solo lectura');
+  });
+
+  it('opens the worlds of the cohort roadmap from the roadmap button, for every role', () => {
+    let lastNavigated: unknown[] = [];
+    router.navigate = (commands: readonly unknown[]): Promise<boolean> => {
+      lastNavigated = [...commands];
+      return Promise.resolve(true);
+    };
+    facade.setCohort(mockCohort);
+    facade.setMembership({
+      courseCohortId: mockCohort.id,
+      role: 'PROFESSOR',
+      canRead: true,
+      canWrite: true,
+    });
+
+    fixture.componentInstance.openRoadmap(mockCohort.id);
+
+    expect(lastNavigated).toEqual(['/roadmap/play', 'cohort-300']);
   });
 
   it('navigates back to /courses when goBack is called', () => {

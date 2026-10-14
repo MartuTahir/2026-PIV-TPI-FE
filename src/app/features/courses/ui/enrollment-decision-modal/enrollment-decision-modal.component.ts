@@ -1,9 +1,17 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
 import { GenericButton, GenericCallout, GenericModal, GenericTextarea } from '@2026-p4-fe/ui';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 
-import { TPipe } from '../../../../core/i18n';
 /**
  * Decision taken from the modal: approve or reject a pending enrollment, or
  * withdraw (dar de baja) a validated one.
@@ -19,35 +27,32 @@ export type EnrollmentDecisionMode = 'approve' | 'reject' | 'withdraw';
   selector: 'app-enrollment-decision-modal',
   standalone: true,
   imports: [
-    TPipe,
     OverlayFocusDirective,
     GenericButton,
     GenericCallout,
     GenericModal,
     GenericTextarea,
+    TPipe,
   ],
   template: `
     <generic-modal
       [open]="true"
-      [title]="title()"
-      [subtitle]="subtitle()"
+      [title]="'courses.decisionModal.titles.' + mode() | t"
+      [subtitle]="'courses.decisionModal.subtitles.' + mode() | t"
       size="md"
       [dismissable]="!submitting()"
       (closed)="cancelled.emit()"
     >
       <form class="form" (submit)="submit($event)" novalidate>
         @if (requestError()) {
-          <generic-callout
-            tone="danger"
-            [title]="'courses.enrollmentDecision.noSePudoRegistrarLa' | t"
-          >
+          <generic-callout tone="danger" [title]="'courses.decisionModal.errorTitle' | t">
             <p>{{ requestError() }}</p>
           </generic-callout>
         }
 
         <generic-textarea
-          [label]="'courses.enrollmentDecision.motivo' | t"
-          [placeholder]="'courses.enrollmentDecision.justificacionDeLaDecisionObligatorio' | t"
+          [label]="'courses.decisionModal.reason' | t"
+          [placeholder]="'courses.decisionModal.reasonPlaceholder' | t"
           [rows]="4"
           [showCount]="true"
           [maxLength]="500"
@@ -63,14 +68,17 @@ export type EnrollmentDecisionMode = 'approve' | 'reject' | 'withdraw';
             [disabled]="submitting()"
             (click)="cancelled.emit()"
           >
-            {{ 'courses.enrollmentDecision.cancelar' | t }}
+            {{ 'courses.common.cancel' | t }}
           </generic-button>
           <generic-button
             type="submit"
             [variant]="mode() === 'approve' ? 'success' : 'danger'"
             [disabled]="submitting()"
           >
-            {{ submitting() ? 'Guardando...' : confirmLabel() }}
+            {{
+              (submitting() ? 'courses.common.saving' : 'courses.decisionModal.confirm.' + mode())
+                | t
+            }}
           </generic-button>
         </div>
       </form>
@@ -109,45 +117,15 @@ export class EnrollmentDecisionModalComponent {
   readonly confirmed = output<string>();
   readonly cancelled = output<void>();
 
+  private readonly i18n = inject(I18nPort);
+
   readonly reason = signal('');
   readonly hasSubmitted = signal(false);
 
-  readonly title = computed(() => {
-    switch (this.mode()) {
-      case 'approve':
-        return 'Aprobar matrícula por excepción';
-      case 'withdraw':
-        return 'Dar de baja la matrícula';
-      default:
-        return 'Rechazar matrícula';
-    }
-  });
-
-  readonly subtitle = computed(() => {
-    switch (this.mode()) {
-      case 'approve':
-        return 'El alumno quedará validado y habilitado para la cursada.';
-      case 'withdraw':
-        return 'El alumno dejará de participar en la cohorte. La baja queda registrada con tu usuario, la fecha y el motivo.';
-      default:
-        return 'El alumno quedará con la matrícula rechazada.';
-    }
-  });
-
-  readonly confirmLabel = computed(() => {
-    switch (this.mode()) {
-      case 'approve':
-        return 'Aprobar';
-      case 'withdraw':
-        return 'Dar de baja';
-      default:
-        return 'Rechazar';
-    }
-  });
-
   readonly reasonError = computed(() => {
     if (!this.hasSubmitted()) return '';
-    return this.reason().trim() ? '' : 'El motivo es obligatorio.';
+    this.i18n.lang();
+    return this.reason().trim() ? '' : this.i18n.t('courses.decisionModal.reasonRequired');
   });
 
   submit(event: SubmitEvent): void {

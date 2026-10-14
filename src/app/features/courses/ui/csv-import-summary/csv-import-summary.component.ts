@@ -1,12 +1,20 @@
-import { ChangeDetectionStrategy, Component, computed, input, model, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  model,
+  output,
+} from '@angular/core';
 
 import { GenericButton, GenericCallout, GenericModal, GenericStat, Tone } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import { CsvImportResult } from '../../data-access/csv-import.models';
 
-import { TPipe } from '../../../../core/i18n';
 interface SummaryMetric {
   label: string;
   value: number;
@@ -31,12 +39,12 @@ interface SummaryMetric {
 @Component({
   selector: 'app-csv-import-summary',
   standalone: true,
-  imports: [TPipe, OverlayFocusDirective, GenericButton, GenericCallout, GenericModal, GenericStat],
+  imports: [OverlayFocusDirective, GenericButton, GenericCallout, GenericModal, GenericStat, TPipe],
   template: `
     <generic-modal
       [(open)]="open"
-      [title]="'courses.csvSummary.resultadoDeLaImportacion' | t"
-      [subtitle]="'courses.csvSummary.resumenDelPadronProcesadoPor' | t"
+      [title]="'courses.csvSummary.title' | t"
+      [subtitle]="'courses.csvSummary.subtitle' | t"
       size="lg"
       (closed)="closed.emit()"
     >
@@ -48,10 +56,14 @@ interface SummaryMetric {
         }
 
         <section class="metrics" aria-labelledby="summary-metrics-title">
-          <h3 id="summary-metrics-title">{{ 'courses.csvSummary.metricas' | t }}</h3>
+          <h3 id="summary-metrics-title">{{ 'courses.csvSummary.metrics' | t }}</h3>
           <div class="metrics-grid">
             @for (metric of metrics(); track metric.label) {
-              <generic-stat [label]="metric.label" [value]="metric.value" [tone]="metric.tone" />
+              <generic-stat
+                [label]="metric.label | t"
+                [value]="metric.value"
+                [tone]="metric.tone"
+              />
             }
           </div>
         </section>
@@ -59,14 +71,12 @@ interface SummaryMetric {
         @if (skippedRows().length > 0) {
           <section class="rejected" aria-labelledby="summary-rejected-title">
             <h3 id="summary-rejected-title">
-              {{ 'courses.csvSummary.filasOmitidasLength' | t: { length: skippedRows().length } }}
+              {{ 'courses.csvSummary.skipped' | t: { count: skippedRows().length } }}
             </h3>
             <ol class="rejected-list">
               @for (error of skippedRows(); track $index) {
                 <li>
-                  <strong>
-                    {{ 'courses.csvSummary.filaRownumber' | t: { rowNumber: error.rowNumber } }}
-                  </strong>
+                  <strong>{{ 'courses.csvSummary.row' | t: { row: error.rowNumber } }}</strong>
                   : {{ error.message }}
                 </li>
               }
@@ -77,7 +87,7 @@ interface SummaryMetric {
 
       <div footer class="summary-actions">
         <generic-button type="button" variant="secondary" (click)="dismiss()">
-          {{ 'courses.csvSummary.cerrar' | t }}
+          {{ 'courses.common.close' | t }}
         </generic-button>
       </div>
     </generic-modal>
@@ -153,10 +163,10 @@ export class CsvImportSummaryComponent {
   readonly metrics = computed<SummaryMetric[]>(() => {
     const { processedCount, addedCount, duplicateCount, rejectedCount } = this.result();
     return [
-      { label: 'Procesados', value: processedCount, tone: 'neutral' },
-      { label: 'Agregados', value: addedCount, tone: 'success' },
-      { label: 'Duplicados', value: duplicateCount, tone: 'gold' },
-      { label: 'Rechazados', value: rejectedCount, tone: 'danger' },
+      { label: 'courses.csvSummary.processed', value: processedCount, tone: 'neutral' },
+      { label: 'courses.csvSummary.added', value: addedCount, tone: 'success' },
+      { label: 'courses.csvSummary.duplicates', value: duplicateCount, tone: 'gold' },
+      { label: 'courses.csvSummary.rejected', value: rejectedCount, tone: 'danger' },
     ];
   });
 
@@ -174,18 +184,32 @@ export class CsvImportSummaryComponent {
 
   readonly calloutTone = computed(() => (this.hasRejected() ? 'danger' : 'gold'));
 
-  readonly calloutTitle = computed(() =>
-    this.hasRejected() ? 'Hubo filas rechazadas' : 'Se detectaron filas duplicadas',
-  );
+  private readonly i18n = inject(I18nPort);
+
+  readonly calloutTitle = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.hasRejected()
+        ? 'courses.csvSummary.rejectedTitle'
+        : 'courses.csvSummary.duplicatesTitle',
+    );
+  });
 
   readonly calloutBody = computed(() => {
+    this.i18n.lang();
     const details: string[] = [];
     if (this.result().rejectedCount > 0) {
-      details.push(`${this.result().rejectedCount} rechazada(s)`);
+      details.push(
+        this.i18n.t('courses.csvSummary.rejectedCount', { count: this.result().rejectedCount }),
+      );
     }
     if (this.result().duplicateCount > 0) {
-      details.push(`${this.result().duplicateCount} duplicada(s)`);
+      details.push(
+        this.i18n.t('courses.csvSummary.duplicatesCount', { count: this.result().duplicateCount }),
+      );
     }
-    return `El padrón se procesó con ${details.join(' y ')}. Revisá el detalle a continuación.`;
+    return this.i18n.t('courses.csvSummary.body', {
+      details: details.join(this.i18n.t('courses.csvSummary.and')),
+    });
   });
 }

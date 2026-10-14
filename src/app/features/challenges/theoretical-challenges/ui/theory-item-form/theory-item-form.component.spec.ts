@@ -1,10 +1,16 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
 import { TheoryItem, TheoryItemType } from '../../data-access/theory-bank.models';
 import { TheoryItemFormComponent } from './theory-item-form.component';
 
 describe('TheoryItemFormComponent', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+  });
+
   const render = (
     type: TheoryItemType,
     item: TheoryItem | null = null,

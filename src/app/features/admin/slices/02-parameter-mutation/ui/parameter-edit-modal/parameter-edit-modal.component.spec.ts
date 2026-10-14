@@ -363,7 +363,7 @@ describe('ParameterEditModalComponent', () => {
 
     describe('warning about a difficulty with less XP than the easiest one', () => {
       const low = 'Revisar el valor';
-      const accept = 'Sí, aplicar el cambio';
+      const accept = 'Confirmar y guardar';
 
       function addUltraWith(xp: string): void {
         openParameter(difficulties);
@@ -374,19 +374,39 @@ describe('ParameterEditModalComponent', () => {
       }
 
       function dialogText(): string {
-        return host.querySelector('generic-modal')?.textContent ?? '';
+        return host.querySelector('[role="alertdialog"]')?.textContent ?? '';
       }
 
-      it('asks before saving and names both difficulties with their XP', () => {
+      it('asks before saving and names every base difficulty it is below, with its XP', () => {
         addUltraWith('50');
 
         submitForm();
 
         expect(confirmed).toEqual([]);
-        expect(dialogText()).toContain('Ultra');
-        expect(dialogText()).toContain('50');
-        expect(dialogText()).toContain('Fácil');
-        expect(dialogText()).toContain('100');
+        expect(dialogText()).toContain('“Ultra” otorga 50 XP, menos que');
+        expect(dialogText()).toContain('“Fácil” (100 XP)');
+        expect(dialogText()).toContain('“Medio” (250 XP)');
+        expect(dialogText()).toContain('“Difícil” (500 XP)');
+      });
+
+      it('names only the base difficulties it is below when it sits between them', () => {
+        addUltraWith('150');
+
+        submitForm();
+
+        expect(dialogText()).toContain('“Medio” (250 XP)');
+        expect(dialogText()).toContain('“Difícil” (500 XP)');
+        expect(dialogText()).not.toContain('“Fácil”');
+      });
+
+      it('asks even when it is only below the hardest base difficulty', () => {
+        addUltraWith('300');
+
+        submitForm();
+
+        expect(dialogText()).toContain('menos que “Difícil” (500 XP)');
+        expect(dialogText()).not.toContain('“Medio”');
+        expect(confirmed).toEqual([]);
       });
 
       it('saves the value once the admin accepts', () => {
@@ -399,7 +419,7 @@ describe('ParameterEditModalComponent', () => {
         expect(confirmed).toEqual([
           { value: { easy: 100, medium: 250, hard: 500, ultra: 50 }, reason: validReason },
         ]);
-        expect(host.querySelector('generic-modal')).toBeNull();
+        expect(host.querySelector('[role="alertdialog"]')).toBeNull();
       });
 
       it('goes back to the form, with everything typed, when the admin refuses', () => {
@@ -410,17 +430,17 @@ describe('ParameterEditModalComponent', () => {
         fixture.detectChanges();
 
         expect(confirmed).toEqual([]);
-        expect(host.querySelector('generic-modal')).toBeNull();
+        expect(host.querySelector('[role="alertdialog"]')).toBeNull();
         expect(newOptionValue().value).toBe('50');
         expect(reasonField().value).toBe(validReason);
       });
 
-      it('does not ask when the new difficulty grants more than the easiest one does', () => {
-        addUltraWith('150');
+      it('does not ask when the new difficulty grants more than every base difficulty', () => {
+        addUltraWith('600');
 
         submitForm();
 
-        expect(host.querySelector('generic-modal')).toBeNull();
+        expect(host.querySelector('[role="alertdialog"]')).toBeNull();
         expect(confirmed.length).toBe(1);
       });
 
@@ -432,7 +452,7 @@ describe('ParameterEditModalComponent', () => {
 
         submitForm();
 
-        expect(host.querySelector('generic-modal')).not.toBeNull();
+        expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();
         expect(confirmed).toEqual([]);
       });
 
@@ -442,7 +462,7 @@ describe('ParameterEditModalComponent', () => {
 
         submitForm();
 
-        expect(host.querySelector('generic-modal')).toBeNull();
+        expect(host.querySelector('[role="alertdialog"]')).toBeNull();
         expect(renderedErrors()).toContain('El motivo debe tener al menos 10 caracteres.');
       });
 
@@ -459,6 +479,256 @@ describe('ParameterEditModalComponent', () => {
       });
     });
 
+    describe('while a question is open inside the panel', () => {
+      const difficultiesWithUltra: ParameterToEdit = {
+        key: 'PAR-01',
+        value: { easy: 100, medium: 250, hard: 500 },
+        version: 1,
+      };
+
+      function askAboutUltra(): void {
+        openParameter(difficultiesWithUltra);
+        host.querySelector<HTMLButtonElement>('.add-option')?.click();
+        fixture.detectChanges();
+        typeInto(
+          host.querySelector<HTMLInputElement>('input[aria-label="Nombre de la opción nueva"]')!,
+          'Ultra',
+        );
+        typeInto(
+          host.querySelectorAll<HTMLInputElement>('.extra-row input[type="number"]')[0],
+          '50',
+        );
+        typeInto(reasonField(), validReason);
+        submitForm();
+      }
+
+      function formBody(): HTMLElement {
+        return host.querySelector<HTMLElement>('.form-body')!;
+      }
+
+      function pressEscape(): void {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        fixture.detectChanges();
+      }
+
+      it('shows the question inside the panel, not as a full-screen modal', () => {
+        askAboutUltra();
+
+        expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();
+        expect(host.querySelector('generic-modal')).toBeNull();
+      });
+
+      it('makes the fields inert so nothing can be typed or clicked meanwhile', () => {
+        askAboutUltra();
+
+        expect(formBody().hasAttribute('inert')).toBe(true);
+      });
+
+      it('disables Guardar cambio and Cancelar while the question is open', () => {
+        askAboutUltra();
+
+        expect(buttonWithText('Guardar cambio').disabled).toBe(true);
+        expect(buttonWithText('Cancelar').disabled).toBe(true);
+      });
+
+      it('ignores a second submit while the question is open', () => {
+        askAboutUltra();
+
+        submitForm();
+
+        expect(confirmed).toEqual([]);
+        expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();
+      });
+
+      it('unlocks the form when the admin goes back, keeping what was typed', () => {
+        askAboutUltra();
+
+        buttonWithText('Revisar el valor').click();
+        fixture.detectChanges();
+
+        expect(formBody().hasAttribute('inert')).toBe(false);
+        expect(host.querySelector('[role="alertdialog"]')).toBeNull();
+        expect(reasonField().value).toBe(validReason);
+        expect(reasonField().disabled).toBe(false);
+      });
+
+      it('answers Esc as "go back" without closing the panel', () => {
+        askAboutUltra();
+
+        pressEscape();
+
+        expect(host.querySelector('[role="alertdialog"]')).toBeNull();
+        expect(cancelledCount).toBe(0);
+      });
+
+      it('sends the focus to the XP that raised the question when the admin goes back', () => {
+        askAboutUltra();
+
+        buttonWithText('Revisar el valor').click();
+        fixture.detectChanges();
+        TestBed.flushEffects();
+
+        const ultraXp = host.querySelectorAll<HTMLInputElement>(
+          '.extra-row input[type="number"]',
+        )[0];
+        expect(document.activeElement).toBe(ultraXp);
+      });
+
+      it('ignores an Escape that something else already used', () => {
+        askAboutUltra();
+        buttonWithText('Revisar el valor').click();
+        fixture.detectChanges();
+
+        const used = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+        used.preventDefault();
+        document.dispatchEvent(used);
+        fixture.detectChanges();
+
+        expect(host.querySelector('[role="alertdialog"]')).toBeNull();
+        expect(cancelledCount).toBe(0);
+      });
+    });
+
+    describe('when the page wants to replace the parameter in the panel', () => {
+      const withTest: ParameterToEdit = {
+        key: 'PAR-01',
+        value: { easy: 100, medium: 250, hard: 500, test: 11111 },
+        version: 1,
+      };
+      let ran: number;
+
+      function removeTest(): void {
+        host.querySelector<HTMLButtonElement>('button[aria-label="Quitar Test"]')?.click();
+        fixture.detectChanges();
+      }
+
+      function leave(): void {
+        fixture.componentInstance.requestLeave(() => ran++);
+        fixture.detectChanges();
+      }
+
+      beforeEach(() => {
+        ran = 0;
+        openParameter(withTest);
+      });
+
+      it('lets it go at once when nothing was changed', () => {
+        leave();
+
+        expect(ran).toBe(1);
+        expect(host.querySelector('[role="alertdialog"]')).toBeNull();
+      });
+
+      it('asks first when something was changed, and runs only after discarding', () => {
+        removeTest();
+
+        leave();
+        expect(ran).toBe(0);
+        expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();
+
+        buttonWithText('Salir sin guardar').click();
+        fixture.detectChanges();
+
+        expect(ran).toBe(1);
+        expect(cancelledCount).toBe(0);
+      });
+
+      it('does not run it when the admin keeps editing', () => {
+        removeTest();
+        leave();
+
+        buttonWithText('Seguir editando').click();
+        fixture.detectChanges();
+
+        expect(ran).toBe(0);
+        expect(host.querySelector('#field-test')).toBeNull();
+      });
+
+      it('does nothing while the change is being saved', () => {
+        removeTest();
+        fixture.componentRef.setInput('submitting', true);
+        fixture.detectChanges();
+
+        leave();
+
+        expect(ran).toBe(0);
+        expect(host.querySelector('[role="alertdialog"]')).toBeNull();
+      });
+
+      it('turns the click into the discard question while the low-XP question is open', () => {
+        fixture.componentInstance.dialog.set({
+          kind: 'low-xp',
+          items: [{ key: 'ultra', xp: 50, lowerThan: [{ key: 'easy', xp: 100 }] }],
+        });
+        fixture.detectChanges();
+        expect(host.textContent).toContain('XP menor que otras dificultades');
+
+        leave();
+
+        expect(ran).toBe(0);
+        expect(host.textContent).toContain('Hay cambios sin guardar');
+        expect(host.textContent).not.toContain('XP menor que otras dificultades');
+
+        buttonWithText('Salir sin guardar').click();
+        fixture.detectChanges();
+
+        expect(ran).toBe(1);
+        expect(cancelledCount).toBe(0);
+      });
+
+      it('goes back to the form, without the low-XP question, when the admin keeps editing', () => {
+        fixture.componentInstance.dialog.set({
+          kind: 'low-xp',
+          items: [{ key: 'ultra', xp: 50, lowerThan: [{ key: 'easy', xp: 100 }] }],
+        });
+        fixture.detectChanges();
+        leave();
+
+        buttonWithText('Seguir editando').click();
+        fixture.detectChanges();
+
+        expect(ran).toBe(0);
+        expect(host.querySelector('[role="alertdialog"]')).toBeNull();
+        expect(host.querySelector('.form-body')?.hasAttribute('inert')).toBe(false);
+      });
+
+      it('keeps the latest click when the admin clicks again while the question is open', () => {
+        removeTest();
+        let second = 0;
+        leave();
+
+        fixture.componentInstance.requestLeave(() => second++);
+        buttonWithText('Salir sin guardar').click();
+        fixture.detectChanges();
+
+        expect(ran).toBe(0);
+        expect(second).toBe(1);
+      });
+
+      it('sends the focus to the reason when the admin keeps editing', () => {
+        removeTest();
+        leave();
+
+        buttonWithText('Seguir editando').click();
+        fixture.detectChanges();
+        TestBed.flushEffects();
+
+        expect(document.activeElement).toBe(reasonField());
+      });
+
+      it('describes the question with its own message for a screen reader', () => {
+        removeTest();
+        leave();
+
+        const question = host.querySelector('[role="alertdialog"]');
+        const describedBy = question?.getAttribute('aria-describedby') ?? '';
+
+        expect(document.getElementById(describedBy)?.textContent).toContain(
+          'se perderán los cambios',
+        );
+      });
+    });
+
     describe('closing the panel with changes that were not saved', () => {
       const withTest: ParameterToEdit = {
         key: 'PAR-01',
@@ -466,7 +736,7 @@ describe('ParameterEditModalComponent', () => {
         version: 1,
       };
       const keepEditing = 'Seguir editando';
-      const discard = 'Descartar cambios';
+      const discard = 'Salir sin guardar';
 
       function removeTest(): void {
         host.querySelector<HTMLButtonElement>('button[aria-label="Quitar Test"]')?.click();
@@ -486,7 +756,7 @@ describe('ParameterEditModalComponent', () => {
       }
 
       function dialogText(): string {
-        return host.querySelector('generic-modal')?.textContent ?? '';
+        return host.querySelector('[role="alertdialog"]')?.textContent ?? '';
       }
 
       it('reminds the admin of the reason while a removal is pending, before closing', () => {
@@ -496,7 +766,7 @@ describe('ParameterEditModalComponent', () => {
         removeTest();
 
         expect(host.textContent).toContain('Cambio sin guardar');
-        expect(host.textContent).toContain('Escribí el motivo');
+        expect(host.textContent).toContain('Indicá el motivo');
       });
 
       it('stops reminding once the reason is long enough', () => {
@@ -525,12 +795,12 @@ describe('ParameterEditModalComponent', () => {
         removeTest();
 
         closeWithX();
-        expect(host.querySelector('generic-modal')).not.toBeNull();
+        expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();
         buttonWithText(keepEditing).click();
         fixture.detectChanges();
 
         pressEscape();
-        expect(host.querySelector('generic-modal')).not.toBeNull();
+        expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();
         expect(cancelledCount).toBe(0);
       });
 
@@ -543,7 +813,7 @@ describe('ParameterEditModalComponent', () => {
         buttonWithText(keepEditing).click();
         fixture.detectChanges();
 
-        expect(host.querySelector('generic-modal')).toBeNull();
+        expect(host.querySelector('[role="alertdialog"]')).toBeNull();
         expect(cancelledCount).toBe(0);
         expect(host.querySelector('#field-test')).toBeNull();
       });
@@ -568,7 +838,7 @@ describe('ParameterEditModalComponent', () => {
 
         pressEscape();
 
-        expect(host.querySelector('generic-modal')).toBeNull();
+        expect(host.querySelector('[role="alertdialog"]')).toBeNull();
         expect(cancelledCount).toBe(0);
       });
 
@@ -579,7 +849,7 @@ describe('ParameterEditModalComponent', () => {
         buttonWithText('Cancelar').click();
         fixture.detectChanges();
 
-        expect(host.querySelector('generic-modal')).not.toBeNull();
+        expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();
         expect(cancelledCount).toBe(0);
       });
 
@@ -592,7 +862,7 @@ describe('ParameterEditModalComponent', () => {
         fixture.detectChanges();
 
         expect(dialogText()).toContain('Guardar cambio');
-        expect(dialogText()).not.toContain('escribí el motivo');
+        expect(dialogText()).not.toContain('indicá el motivo');
       });
 
       it('closes right away when nothing was changed', () => {
@@ -601,7 +871,7 @@ describe('ParameterEditModalComponent', () => {
         buttonWithText('Cancelar').click();
         pressEscape();
 
-        expect(host.querySelector('generic-modal')).toBeNull();
+        expect(host.querySelector('[role="alertdialog"]')).toBeNull();
         expect(cancelledCount).toBe(2);
       });
 
@@ -613,7 +883,7 @@ describe('ParameterEditModalComponent', () => {
 
         pressEscape();
 
-        expect(host.querySelector('generic-modal')).toBeNull();
+        expect(host.querySelector('[role="alertdialog"]')).toBeNull();
         expect(cancelledCount).toBe(0);
       });
     });
@@ -630,7 +900,40 @@ describe('ParameterEditModalComponent', () => {
       );
       expect(deleteButtons.length).toBe(10);
       deleteButtons.forEach(btn => expect(btn.disabled).toBe(true));
-      expect(host.textContent).toContain('La curva debe tener al menos 10 niveles.');
+      expect(host.textContent).toContain('La curva debe tener exactamente 10 niveles.');
+    });
+
+    it('disables adding a level once the level curve has 10 levels', () => {
+      const tenLevels: Record<string, number> = {};
+      for (let i = 1; i <= 10; i++) {
+        tenLevels[`level_${i}`] = i * 1000;
+      }
+      openParameter({ key: 'PAR-09', value: tenLevels, version: 1 });
+
+      expect(buttonWithText('Agregar opción').disabled).toBe(true);
+    });
+
+    it('keeps adding levels until the curve reaches 10', () => {
+      const nineLevels: Record<string, number> = {};
+      for (let i = 1; i <= 9; i++) {
+        nineLevels[`level_${i}`] = i * 1000;
+      }
+      openParameter({ key: 'PAR-09', value: nineLevels, version: 1 });
+
+      expect(buttonWithText('Agregar opción').disabled).toBe(false);
+      addOption();
+      expect(buttonWithText('Agregar opción').disabled).toBe(true);
+    });
+
+    it('does not enable save while a stored curve has more than 10 levels', () => {
+      const elevenLevels: Record<string, number> = {};
+      for (let i = 1; i <= 11; i++) {
+        elevenLevels[`level_${i}`] = i * 1000;
+      }
+      openParameter({ key: 'PAR-09', value: elevenLevels, version: 1 });
+
+      typeInto(reasonField(), validReason);
+      expect(buttonWithText('Guardar cambio').disabled).toBe(true);
     });
 
     it('enables deletion when the level curve has 11 or more levels', () => {

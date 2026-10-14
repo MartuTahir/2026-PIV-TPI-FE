@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { GenericItemIcon } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
 import { ShopReach } from '../../data-access/shop-reach';
@@ -17,7 +18,7 @@ import { ShopReach } from '../../data-access/shop-reach';
 @Component({
   selector: 'app-shop-course-card',
   standalone: true,
-  imports: [RouterLink, GenericItemIcon],
+  imports: [RouterLink, GenericItemIcon, TPipe],
   template: `
     <article
       class="vit-card tpi-card tpi-studs"
@@ -39,25 +40,32 @@ import { ShopReach } from '../../data-access/shop-reach';
             </svg>
             @if (r.kind === 'affordable') {
               <span>
-                Te alcanza para
+                {{ 'marketplace.misc.vitrina.shop.affordable' | t }}
                 <b>{{ r.affordable }}</b>
-                de {{ r.total }}
+                {{ 'marketplace.misc.vitrina.shop.affordableOf' | t: { total: r.total } }}
               </span>
             } @else if (r.kind === 'cheapest') {
               <span>
-                La más barata cuesta
+                {{ 'marketplace.misc.vitrina.shop.cheapest' | t }}
                 <b>{{ r.price }}</b>
               </span>
             } @else if (r.kind === 'offers') {
               <span>
                 <b>{{ r.total }}</b>
-                {{ r.total === 1 ? 'recompensa publicada' : 'recompensas publicadas' }}
+                {{
+                  (r.total === 1
+                    ? 'marketplace.misc.vitrina.shop.publishedOne'
+                    : 'marketplace.misc.vitrina.shop.publishedMany'
+                  ) | t
+                }}
               </span>
             } @else if (r.kind === 'empty') {
-              <span class="muted">Sin recompensas publicadas</span>
+              <span class="muted">{{ 'marketplace.misc.vitrina.shop.empty' | t }}</span>
             } @else {
               <span aria-hidden="true">—</span>
-              <span class="visually-hidden">Recompensas no disponibles</span>
+              <span class="visually-hidden">
+                {{ 'marketplace.misc.vitrina.shop.unavailable' | t }}
+              </span>
             }
           </div>
         }
@@ -74,7 +82,9 @@ import { ShopReach } from '../../data-access/shop-reach';
             </span>
           } @else {
             <span aria-hidden="true">—</span>
-            <span class="visually-hidden">Saldo no disponible</span>
+            <span class="visually-hidden">
+              {{ 'marketplace.misc.vitrina.shop.balanceUnavailable' | t }}
+            </span>
           }
         </p>
       }
@@ -90,8 +100,15 @@ import { ShopReach } from '../../data-access/shop-reach';
           [class.tpi-btn-ghost]="!hasOffers()"
           [routerLink]="['/marketplace/course', cohort().id]"
         >
-          {{ hasOffers() ? 'Entrar al mercado' : 'Ver mercado' }}
-          <span class="visually-hidden">de {{ displayName() }}</span>
+          {{
+            (hasOffers()
+              ? 'marketplace.misc.vitrina.shop.enter'
+              : 'marketplace.misc.vitrina.shop.see'
+            ) | t
+          }}
+          <span class="visually-hidden">
+            {{ 'marketplace.misc.vitrina.shop.ofCourse' | t: { name: displayName() } }}
+          </span>
           <svg class="vit-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M5 12h14" />
             <path d="m12 5 7 7-7 7" />
@@ -228,6 +245,8 @@ import { ShopReach } from '../../data-access/shop-reach';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ShopCourseCardComponent {
+  private readonly i18n = inject(I18nPort);
+
   readonly cohort = input.required<CourseCohortItem>();
 
   /** What the balance reaches in this course's market; the line is hidden while pending. */
@@ -245,9 +264,15 @@ export class ShopCourseCardComponent {
   readonly hasOffers = computed(() => this.reach().kind !== 'empty');
 
   readonly balanceLabel = computed(() => {
+    this.i18n.lang();
     const coins = this.balance();
     return typeof coins === 'number'
-      ? { amount: coins.toLocaleString('es-AR'), unit: coins === 1 ? 'moneda' : 'monedas' }
+      ? {
+          amount: coins.toLocaleString(this.i18n.locale()),
+          unit: this.i18n.t(
+            `marketplace.misc.vitrina.shop.${coins === 1 ? 'coinOne' : 'coinMany'}`,
+          ),
+        }
       : null;
   });
 }

@@ -1,3 +1,4 @@
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
@@ -77,6 +78,7 @@ describe('CatalogManageListPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [CatalogManageListPageComponent],
       providers: [
+        provideSpanishI18n(),
         provideRouter([]),
         { provide: CoursesService, useValue: { getMyCohortsResource } },
         { provide: CatalogSummaryService, useValue: { summaryResource } },
@@ -130,9 +132,7 @@ describe('CatalogManageListPageComponent', () => {
       fixture.detectChanges();
 
       expect(scopeButton('Activas')?.getAttribute('aria-pressed')).toBe('true');
-      expect(element().querySelector('generic-segmented')?.getAttribute('label')).toBe(
-        'Qué cohortes mostrar',
-      );
+      expect(element().querySelector('generic-segmented')?.textContent).toContain('Activas');
     });
 
     it('switches in place, asking for the other status and going back to page 0', () => {

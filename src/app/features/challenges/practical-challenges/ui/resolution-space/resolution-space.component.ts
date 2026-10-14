@@ -4,6 +4,7 @@ import {
   HostListener,
   computed,
   effect,
+  inject,
   input,
   output,
   signal,
@@ -14,6 +15,7 @@ import { GenericButton, GenericModal } from '@2026-p4-fe/ui';
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
 import { MonacoEditorComponent } from '../monaco/monaco-editor.component';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 /**
  * Resolution space of a valid practical attempt: the integrated IDE area where
@@ -28,12 +30,12 @@ import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.di
 @Component({
   selector: 'app-resolution-space',
   standalone: true,
-  imports: [OverlayFocusDirective, MonacoEditorComponent, GenericButton, GenericModal],
+  imports: [OverlayFocusDirective, MonacoEditorComponent, GenericButton, GenericModal, TPipe],
   template: `
     <section class="resolution-space">
       <header class="resolution-space__header">
         <div class="resolution-space__heading">
-          <h2 class="resolution-space__title">Espacio de resolución</h2>
+          <h2 class="resolution-space__title">{{ 'practicalUi.resolution.title' | t }}</h2>
           <p class="resolution-space__hint">{{ statusLabel() }}</p>
         </div>
 
@@ -45,7 +47,7 @@ import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.di
               [disabled]="!hasUnsavedChanges() || saving() || submitting() || resetting()"
               (click)="discardRequested.emit()"
             >
-              Descartar cambios
+              {{ 'practicalUi.resolution.discard' | t }}
             </generic-button>
             <generic-button
               variant="ghost"
@@ -53,7 +55,7 @@ import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.di
               [disabled]="saving() || submitting() || resetting()"
               (click)="resetRequested.emit()"
             >
-              Restablecer originales
+              {{ 'practicalUi.resolution.reset' | t }}
             </generic-button>
             <generic-button
               variant="green"
@@ -61,7 +63,7 @@ import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.di
               [disabled]="saving() || submitting() || resetting() || files().length === 0"
               (click)="requestSave()"
             >
-              {{ saving() ? 'Guardando…' : 'Guardar' }}
+              {{ (saving() ? 'practicalUi.resolution.saving' : 'practicalUi.resolution.save') | t }}
             </generic-button>
             <generic-button
               variant="gold"
@@ -69,7 +71,12 @@ import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.di
               [disabled]="!canSubmit()"
               (click)="confirmOpen.set(true)"
             >
-              {{ submitting() ? 'Entregando…' : 'Entregar' }}
+              {{
+                (submitting()
+                  ? 'practicalUi.resolution.submitting'
+                  : 'practicalUi.resolution.submit'
+                ) | t
+              }}
             </generic-button>
           </div>
         }
@@ -89,8 +96,8 @@ import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.di
               @if (isDirty(file.path)) {
                 <span
                   class="resolution-space__dot"
-                  aria-label="Con cambios sin guardar"
-                  title="Con cambios sin guardar"
+                  [attr.aria-label]="'practicalUi.resolution.unsavedDot' | t"
+                  [title]="'practicalUi.resolution.unsavedDot' | t"
                 ></span>
               }
             </button>
@@ -106,28 +113,27 @@ import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.di
             [readOnly]="readOnly()"
           />
         } @placeholder {
-          <div class="resolution-space__editor-loading">Preparando el editor…</div>
+          <div class="resolution-space__editor-loading">
+            {{ 'practicalUi.resolution.loadingEditor' | t }}
+          </div>
         }
       } @else {
-        <p class="resolution-space__empty">
-          El proyecto aún no tiene archivos. Cuando el workspace se inicialice, vas a poder resolver
-          el desafío acá.
-        </p>
+        <p class="resolution-space__empty">{{ 'practicalUi.resolution.empty' | t }}</p>
       }
 
       <generic-modal
         [open]="confirmOpen()"
         (openChange)="confirmOpen.set($event)"
-        title="¿Entregar el intento?"
-        subtitle="Esta acción es irreversible: no vas a poder volver a guardar después de entregar."
+        [title]="'practicalUi.resolution.confirmTitle' | t"
+        [subtitle]="'practicalUi.resolution.confirmSubtitle' | t"
       >
-        <p>Se va a entregar el contenido actual de todos los archivos del workspace.</p>
+        <p>{{ 'practicalUi.resolution.confirmBody' | t }}</p>
         <div footer class="resolution-space__modal-actions">
           <generic-button variant="ghost" size="sm" (click)="confirmOpen.set(false)">
-            Cancelar
+            {{ 'practicalUi.resolution.cancel' | t }}
           </generic-button>
           <generic-button variant="gold" size="sm" (click)="confirmSubmit()">
-            Confirmar entrega
+            {{ 'practicalUi.resolution.confirm' | t }}
           </generic-button>
         </div>
       </generic-modal>
@@ -252,6 +258,8 @@ import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.di
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ResolutionSpaceComponent {
+  protected readonly i18n = inject(I18nPort);
+
   /**
    * Files of the working copy the container owns, projected to the editor root.
    */
@@ -345,12 +353,15 @@ export class ResolutionSpaceComponent {
    * Human-readable status of the resolution space.
    */
   readonly statusLabel = computed(() => {
+    this.i18n.lang();
     if (this.readOnly()) {
-      return 'Intento entregado: el espacio está en solo lectura.';
+      return this.i18n.t('practicalUi.resolution.statusReadOnly');
     }
-    return this.hasUnsavedChanges()
-      ? 'Tenés cambios sin guardar. Usá Guardar o Ctrl+S antes de entregar.'
-      : 'Todo guardado.';
+    return this.i18n.t(
+      this.hasUnsavedChanges()
+        ? 'practicalUi.resolution.statusUnsaved'
+        : 'practicalUi.resolution.statusSaved',
+    );
   });
 
   /**

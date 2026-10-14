@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { Observable, of, throwError } from 'rxjs';
 
+import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { AuthService } from '../../../core/auth/auth.service';
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
 import { CohortMembership } from './cohort-membership.model';
@@ -36,6 +37,7 @@ describe('CohortMembershipService', () => {
     authService = new AuthServiceStub();
     TestBed.configureTestingModule({
       providers: [
+        provideSpanishI18n(),
         { provide: HttpGenericService, useValue: httpService },
         { provide: AuthService, useValue: authService },
       ],
