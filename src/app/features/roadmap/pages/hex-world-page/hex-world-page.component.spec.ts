@@ -621,6 +621,7 @@ describe('PlayComponent', () => {
     async function openSection(
       sectionId: string,
       adapter: Type<RoadmapDataPort> = InMemoryRoadmapAdapter,
+      role = 'student',
     ): Promise<ComponentFixture<HexWorldPageComponent>> {
       await TestBed.configureTestingModule({
         imports: [HexWorldPageComponent],
@@ -628,6 +629,13 @@ describe('PlayComponent', () => {
           provideRouter([]),
           { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
           { provide: RoadmapDataPort, useClass: adapter },
+          {
+            provide: AuthService,
+            useValue: {
+              currentUser: signal({ id: 'student-1', role }),
+              roles: computed(() => role),
+            },
+          },
           {
             provide: ActivatedRoute,
             useValue: {
@@ -706,6 +714,15 @@ describe('PlayComponent', () => {
       expect(html.textContent).toContain('Contenido');
       expect(html.textContent).toContain('Pendiente');
       expect(html.textContent).toContain('Leer');
+    });
+
+    it('shows a read-only preview for a teacher, without reading or solving', async () => {
+      const fixture = await openSection('u1', InMemoryRoadmapAdapter, 'teacher');
+
+      const html = await walkUpTo(fixture, chestOf('u1-a1', 'u1'));
+
+      expect(html.textContent).toContain('Vista previa del docente');
+      expect(html.textContent).not.toContain('Leer');
     });
 
     it('never shows a chest of a locked unit: the island is blocked instead', async () => {
