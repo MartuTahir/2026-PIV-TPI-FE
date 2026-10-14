@@ -28,14 +28,6 @@
         [title]="navigationHint()"
         (valueChange)="onNavigationChange($event)"
       />
-      @if (isArcade()) {
-        <generic-select
-          [label]="'myQuiz.mode.level' | t"
-          [options]="levelKindOptions()"
-          [value]="levelKind()"
-          (valueChange)="onLevelKindChange($event)"
-        />
-      }
     </div>
   </header>
 

@@ -888,24 +888,25 @@ describe('ComposeQuizPageComponent', () => {
       );
     });
 
-    it('offers the level and the world notice only in the arcade mode', async () => {
+    it('shows the world notice only in the arcade mode, without a level selector', async () => {
       await start();
-      expect(element.textContent).not.toContain('Forma del nivel');
       expect(element.textContent).not.toContain('El escenario lo pone el mundo del roadmap');
 
       page.onPresentationChange('ARCADE');
       fixture.detectChanges();
 
-      expect(element.textContent).toContain('Forma del nivel');
       expect(element.textContent).toContain('El escenario lo pone el mundo del roadmap');
+      expect(element.textContent).not.toContain('Forma del nivel');
+      expect(element.querySelectorAll('.settings generic-select').length).toBe(2);
     });
 
-    it('lists the tower disabled, as coming soon, and keeps the walkway as the level', async () => {
+    it('marks the arcade option with the pixel alien and always sends the walkway', async () => {
       await start();
 
-      const tower = page.levelKindOptions().find(option => option.value === 'TOWER');
-      expect(tower?.disabled).toBe(true);
-      expect(tower?.label).toContain('Próximamente');
+      expect(page.presentationOptions().map(option => option.label)).toEqual([
+        'Clásico',
+        '👾 Arcade',
+      ]);
       expect(page.levelKind()).toBe('WALKWAY');
     });
 

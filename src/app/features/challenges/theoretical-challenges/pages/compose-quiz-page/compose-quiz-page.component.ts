@@ -248,8 +248,11 @@ export class ComposeQuizPageComponent {
   readonly presentationMode = signal<PresentationMode>('CLASSIC');
   /** Whether the student can go back to answered questions, in every mode (HU74). */
   readonly navigation = signal<NavigationMode>('FREE');
-  /** The shape of the arcade level (HU74); only shown in the arcade mode. */
-  readonly levelKind = signal<LevelKind>('WALKWAY');
+  /**
+   * The shape of the arcade level the composition sends (HU74). The selector is hidden for now
+   * and the walkway, the only level the game builds, always goes.
+   */
+  readonly levelKind = signal<LevelKind>('WALKWAY').asReadonly();
   /** Whether the content is an arcade one, which adds the level and the mechanics (HU74). */
   readonly isArcade = computed(() => this.presentationMode() === 'ARCADE');
   /**
@@ -267,7 +270,8 @@ export class ComposeQuizPageComponent {
     this.i18n.lang();
     return (['CLASSIC', 'ARCADE'] as const).map(mode => ({
       value: mode,
-      label: this.i18n.t(`myQuiz.review.modes.${mode}`),
+      // The arcade mode wears the pixel alien of the game, so it reads apart at a glance.
+      label: `${mode === 'ARCADE' ? '👾 ' : ''}${this.i18n.t(`myQuiz.review.modes.${mode}`)}`,
     }));
   });
 
@@ -288,15 +292,6 @@ export class ComposeQuizPageComponent {
         ? 'myQuiz.mode.navigationFreeHint'
         : 'myQuiz.mode.navigationForwardHint',
     );
-  });
-
-  /** Options of the level selector. The tower is listed but disabled: the game does not build it yet (HU74). */
-  readonly levelKindOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    return [
-      { value: 'WALKWAY', label: this.i18n.t('myQuiz.mode.walkway') },
-      { value: 'TOWER', label: this.i18n.t('myQuiz.mode.towerSoon'), disabled: true },
-    ];
   });
 
   readonly scaleOptions = computed<GenericSegmentedOption[]>(() => {
@@ -715,12 +710,6 @@ export class ComposeQuizPageComponent {
   onNavigationChange(value: string): void {
     this.navigation.set(value === 'FORWARD_ONLY' ? 'FORWARD_ONLY' : 'FREE');
   }
-
-  /** Chooses the shape of the arcade level (HU74). */
-  onLevelKindChange(value: string): void {
-    this.levelKind.set(value === 'TOWER' ? 'TOWER' : 'WALKWAY');
-  }
-
   // ── Editor drawer ───────────────────────────────────────────────────
 
   /** Opens the editor for a new question; the professor picks its type first. */
