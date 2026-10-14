@@ -53,6 +53,11 @@ const RULES = {
    * role once tpi-course#139 lets it in).
    */
   readCohortById: ['GESTOR', 'PROFESSOR', 'STUDENT'],
+  /**
+   * The light read of the freshness of every source (T12 `GET /reports/health/freshness`). The
+   * backend serves it to ADMIN only (`hasRole('ADMIN')`): any other role would collect a 403.
+   */
+  followSourcesFreshness: ['ADMIN'],
 } satisfies Record<string, Role[]>;
 
 export type Capability = keyof typeof RULES;

@@ -4,18 +4,23 @@ import {
   StudentActivitySummary,
 } from '../../../data-access/reports.models';
 import { UserLookup } from '../../../data-access/user-lookup.service';
+import { SourceIngestionStats } from '../../06-ingestion-monitor/data-access/ingestion-event.model';
 
 import {
   NO_DATA_LABEL,
   RISK_FACTOR_LABELS,
   RISK_TREND_LABELS,
   RiskTrend,
+  SOURCES_FRESHNESS_ENDPOINT,
+  StudentIdentity,
   approvalRateLabel,
   countAtLevel,
   countTrends,
+  filterByName,
   filterByTrend,
   describeRiskFactors,
   filterStudents,
+  mergeLiveFreshness,
   riskTrendOf,
   toIdentityMap,
   sortStudentsByUrgency,
@@ -257,6 +262,201 @@ describe('filterStudents', () => {
 
     // THEN
     expect(result).toEqual([]);
+  });
+});
+
+describe('filterByName', () => {
+  const identity = (name: string): StudentIdentity => ({ name, email: null, legajo: null });
+  const students = [
+    student({ studentId: 'a' }),
+    student({ studentId: 'b' }),
+    student({ studentId: 'c' }),
+    student({ studentId: 'd' }),
+  ];
+  /** The student `d` has no name: users-service has not answered for it, or could not. */
+  const identities = new Map<string, StudentIdentity>([
+    ['a', identity('Ana María Pérez')],
+    ['b', identity('Rosa Rojo')],
+    ['c', identity('Gabriela Pérez')],
+  ]);
+  const ids = (list: readonly StudentActivitySummary[]): string[] => list.map(s => s.studentId);
+
+  it('filterByName_noSearch_returnsEveryoneEvenWithoutAName', () => {
+    // GIVEN / WHEN: nothing typed, and only spaces typed
+    const nothing = filterByName(students, identities, '');
+    const spaces = filterByName(students, identities, '   ');
+
+    // THEN
+    expect(ids(nothing)).toEqual(['a', 'b', 'c', 'd']);
+    expect(ids(spaces)).toEqual(['a', 'b', 'c', 'd']);
+  });
+
+  it('filterByName_noSearch_returnsACopy', () => {
+    // GIVEN / WHEN
+    const result = filterByName(students, identities, '');
+
+    // THEN: sorting the result must not reorder the source
+    expect(result).not.toBe(students);
+  });
+
+  it('filterByName_aWordOfTheName_returnsWhoseNameHasIt', () => {
+    // GIVEN / WHEN: the last name of two students
+    const result = filterByName(students, identities, 'Pérez');
+
+    // THEN
+    expect(ids(result)).toEqual(['a', 'c']);
+  });
+
+  it('filterByName_partOfAWord_matches', () => {
+    // GIVEN / WHEN
+    const result = filterByName(students, identities, 'ros');
+
+    // THEN
+    expect(ids(result)).toEqual(['b']);
+  });
+
+  it('filterByName_caseAndAccents_doNotMatter', () => {
+    // GIVEN / WHEN: capitals, and no accent where the name has one
+    const capitals = filterByName(students, identities, 'ROSA');
+    const noAccent = filterByName(students, identities, 'maria perez');
+    const withAccent = filterByName(students, identities, 'gabriela pérez');
+
+    // THEN
+    expect(ids(capitals)).toEqual(['b']);
+    expect(ids(noAccent)).toEqual(['a']);
+    expect(ids(withAccent)).toEqual(['c']);
+  });
+
+  it('filterByName_severalWords_needAllOfThemInAnyOrder', () => {
+    // GIVEN / WHEN: the words of a name in the other order, and words of two different names
+    const reversed = filterByName(students, identities, 'rojo rosa');
+    const mixed = filterByName(students, identities, 'rosa pérez');
+
+    // THEN
+    expect(ids(reversed)).toEqual(['b']);
+    expect(ids(mixed)).toEqual([]);
+  });
+
+  it('filterByName_extraSpaces_areIgnored', () => {
+    // GIVEN / WHEN
+    const result = filterByName(students, identities, '  rosa    rojo  ');
+
+    // THEN
+    expect(ids(result)).toEqual(['b']);
+  });
+
+  it('filterByName_studentWithoutAName_isLeftOutOfAnySearch', () => {
+    // GIVEN / WHEN: a search that is part of every name that exists
+    const result = filterByName(students, identities, 'a');
+
+    // THEN: the student without a name cannot match, so it is not listed
+    expect(ids(result)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('filterByName_theNameArrives_theStudentMatchesFromThenOn', () => {
+    // GIVEN: the same search before and after the name of `d` is known
+    const before = filterByName(students, identities, 'zacarías');
+    const withD = new Map(identities).set('d', identity('Zacarías Último'));
+    const after = filterByName(students, withD, 'zacarías');
+
+    // THEN
+    expect(ids(before)).toEqual([]);
+    expect(ids(after)).toEqual(['d']);
+  });
+
+  it('filterByName_matches_keepTheOrderOfTheStudents', () => {
+    // GIVEN: the students in another order
+    const reordered = [students[2], students[0]];
+
+    // WHEN
+    const result = filterByName(reordered, identities, 'pérez');
+
+    // THEN
+    expect(ids(result)).toEqual(['c', 'a']);
+  });
+
+  it('filterByName_nobodyMatches_returnsEmpty', () => {
+    // GIVEN / WHEN
+    const result = filterByName(students, identities, 'zzz');
+
+    // THEN
+    expect(result).toEqual([]);
+  });
+});
+
+describe('mergeLiveFreshness', () => {
+  const stats = (team: string, minutes: number | null, stale = false): SourceIngestionStats => ({
+    sourceTeam: team,
+    lastEventAt: minutes === null ? null : '2026-10-04T10:00:00Z',
+    eventsProcessed: 10,
+    duplicatesDiscarded: 0,
+    deadLettered: 0,
+    stale,
+    minutesSinceLastEvent: minutes,
+    thresholdMinutes: 15,
+  });
+
+  /** What the panel came with: T03 is late, and T05 never published. */
+  const own = [stats('T03', 20, true), stats('T05', null, true)];
+
+  it('mergeLiveFreshness_theSourceIsRead_takesItsLiveStats', () => {
+    // GIVEN the live read says T03 caught up
+    const live = [stats('T03', 1)];
+
+    // WHEN
+    const result = mergeLiveFreshness(own, live);
+
+    // THEN
+    expect(result[0]).toEqual(stats('T03', 1));
+  });
+
+  it('mergeLiveFreshness_aSourceThePanelDoesNotRead_isLeftOut', () => {
+    // GIVEN the live read lists every source of the platform
+    const live = [stats('T03', 1), stats('T02', 90, true), stats('T09', 4)];
+
+    // WHEN
+    const result = mergeLiveFreshness(own, live);
+
+    // THEN only what the panel reads from is judged
+    expect(result.map(source => source.sourceTeam)).toEqual(['T03', 'T05']);
+  });
+
+  it('mergeLiveFreshness_aSourceWithoutALiveEntry_keepsTheOneOfThePanel', () => {
+    // GIVEN T05 never published, so the live read has no row for it
+    const live = [stats('T03', 1)];
+
+    // WHEN
+    const result = mergeLiveFreshness(own, live);
+
+    // THEN it stays, and keeps counting as late
+    expect(result[1]).toEqual(stats('T05', null, true));
+  });
+
+  it('mergeLiveFreshness_anyLiveRead_keepsTheOrderOfThePanel', () => {
+    // GIVEN the live read in another order
+    const live = [stats('T05', 3), stats('T03', 1)];
+
+    // WHEN
+    const result = mergeLiveFreshness(own, live);
+
+    // THEN
+    expect(result.map(source => source.sourceTeam)).toEqual(['T03', 'T05']);
+  });
+
+  it('mergeLiveFreshness_noLiveRead_returnsTheOnesOfThePanelAsACopy', () => {
+    // GIVEN / WHEN
+    const result = mergeLiveFreshness(own, []);
+
+    // THEN
+    expect(result).toEqual(own);
+    expect(result).not.toBe(own);
+  });
+});
+
+describe('SOURCES_FRESHNESS_ENDPOINT', () => {
+  it('SOURCES_FRESHNESS_ENDPOINT_isTheLightReadOfTheIngestionStats', () => {
+    // GIVEN / WHEN / THEN: the same read the Monitor de datos uses, without the panel
+    expect(SOURCES_FRESHNESS_ENDPOINT).toBe('/backoffice/reports/health/freshness');
   });
 });
 
