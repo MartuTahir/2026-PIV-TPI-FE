@@ -41,7 +41,7 @@ export interface CourseCardData {
         <div class="body">
           <dl class="stats" [class.unknown]="!course().stats">
             <div class="stat lives">
-              <dt class="sr-only">{{ 'courseCard.lives' | t }}</dt>
+              <dt class="sr-only">{{ 'courses.courseCard.lives' | t }}</dt>
               <dd>
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path
@@ -49,21 +49,28 @@ export interface CourseCardData {
                   />
                 </svg>
                 @if (course().stats; as stats) {
-                  {{ 'courseCard.livesValue' | t: { lives: stats.lives, max: stats.maxLives } }}
+                  {{
+                    'courses.courseCard.livesValue' | t: { lives: stats.lives, max: stats.maxLives }
+                  }}
                 } @else {
-                  {{ 'courseCard.livesUnknown' | t }}
+                  {{ 'courses.courseCard.livesUnknown' | t }}
                 }
               </dd>
             </div>
             <div class="stat coins">
-              <dt class="sr-only">{{ 'courseCard.coins' | t }}</dt>
+              <dt class="sr-only">{{ 'courses.courseCard.coins' | t }}</dt>
               <dd>
                 @if (course().stats; as stats) {
                   <b class="num">{{ stats.coins | number: '1.0-0' }}</b>
-                  {{ (stats.coins === 1 ? 'courseCard.coinOne' : 'courseCard.coinOther') | t }}
+                  {{
+                    (stats.coins === 1
+                      ? 'courses.courseCard.coinOne'
+                      : 'courses.courseCard.coinOther'
+                    ) | t
+                  }}
                 } @else {
                   <b class="num">—</b>
-                  {{ 'courseCard.coinOther' | t }}
+                  {{ 'courses.courseCard.coinOther' | t }}
                 }
               </dd>
             </div>
@@ -100,10 +107,10 @@ export interface CourseCardData {
                 variant="secondary"
                 size="md"
                 type="button"
-                [ariaLabel]="'courseCard.chatAria' | t: { name: course().name }"
+                [ariaLabel]="'courses.courseCard.chatAria' | t: { name: course().name }"
                 (click)="chatOpened.emit(course().id)"
               >
-                {{ 'courseCard.chat' | t }}
+                {{ 'courses.courseCard.chat' | t }}
               </generic-button>
             }
           </div>
