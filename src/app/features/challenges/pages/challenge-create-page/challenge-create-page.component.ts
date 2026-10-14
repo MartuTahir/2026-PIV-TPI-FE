@@ -6,6 +6,7 @@ import {
   Injector,
   afterNextRender,
   computed,
+  effect,
   inject,
   signal,
   viewChild,
@@ -386,6 +387,23 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       this.deadlineTime() !== '' ||
       this.customizedCount() > 0,
   );
+
+  constructor() {
+    // Warns before the tab is closed or reloaded with an unsaved draft.
+    // In-app navigation is covered by the leave guard; the browser shows its
+    // own confirmation text for this event.
+    effect(onCleanup => {
+      if (!this.hasUnsavedChanges() || typeof window === 'undefined') {
+        return;
+      }
+      const handler = (event: BeforeUnloadEvent): void => {
+        event.preventDefault();
+        event.returnValue = '';
+      };
+      window.addEventListener('beforeunload', handler);
+      onCleanup(() => window.removeEventListener('beforeunload', handler));
+    });
+  }
 
   /**
    * Toggles advanced configuration mode.
