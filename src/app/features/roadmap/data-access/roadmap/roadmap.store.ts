@@ -491,7 +491,12 @@ export class RoadmapStore {
    * requires nothing. If the rule cannot be saved the node stays (it is shown and the form
    * closes) and the teacher is told, so saving again does not duplicate it.
    */
-  addActivityAfterPrevious(sectionId: string, dto: NewActivity, onOk: () => void = noop): void {
+  addActivityAfterPrevious(
+    sectionId: string,
+    dto: NewActivity,
+    onOk: () => void = noop,
+    onError: () => void = noop,
+  ): void {
     const previous = this.sectionById(sectionId)?.activities.at(-1);
     this.port
       .addActivity(this.courseCohortId(), sectionId, dto)
@@ -520,6 +525,7 @@ export class RoadmapStore {
             return;
           }
           this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeAddFailed')));
+          onError();
         },
       });
   }

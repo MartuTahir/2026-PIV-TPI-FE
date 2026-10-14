@@ -300,6 +300,24 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(component.wizardSectionId()).toBeNull();
   });
 
+  it('saves the assistant node only once when the action fires twice', () => {
+    const { fixture, section } = unitWhere(() => true);
+    const component = fixture.componentInstance;
+    const add = vi.spyOn(store(), 'addActivityAfterPrevious').mockImplementation(() => undefined);
+    const node = {
+      name: 'Nodo único',
+      type: 'theory',
+      isMandatory: true,
+      allowedRetries: 1,
+    } as const;
+
+    component.onWizardSave({ sectionId: section.id, node });
+    component.onWizardSave({ sectionId: section.id, node });
+
+    expect(add).toHaveBeenCalledTimes(1);
+    expect(component.wizardSaving()).toBe(true);
+  });
+
   it('saves the rules assistant and closes it', () => {
     const { fixture, node } = firstNodeWhere(() => true);
     const component = fixture.componentInstance;

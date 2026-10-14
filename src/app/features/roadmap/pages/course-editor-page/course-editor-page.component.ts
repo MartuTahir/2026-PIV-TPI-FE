@@ -1,11 +1,13 @@
 import { Component, computed, inject } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink, RouterOutlet } from '@angular/router';
-import { map } from 'rxjs';
+import { catchError, map, of, switchMap } from 'rxjs';
 
 import { GenericBadge, GenericButton } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
+import { CoursesService } from '../../../courses/data-access/courses.service';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { RoadmapCourseStatusComponent } from '../../embeds/course-status/roadmap-course-status.component';
 import { RoleSwitchComponent } from '../../ui/role-switch/role-switch.component';
@@ -41,7 +43,7 @@ import { RoleSwitchComponent } from '../../ui/role-switch/role-switch.component'
 
       <header class="editor-head">
         <h1 class="editor-title title-font">
-          🗺️ {{ store.roadmap()?.name || ('courseEditor.newCourse' | t) }}
+          🗺️ {{ courseName() || store.roadmap()?.name || ('courseEditor.newCourse' | t) }}
         </h1>
         <div class="editor-counts">
           <generic-badge tone="cyan">
@@ -101,11 +103,31 @@ import { RoleSwitchComponent } from '../../ui/role-switch/role-switch.component'
 export class CourseEditorPageComponent {
   readonly store = inject(RoadmapStore);
   private readonly route = inject(ActivatedRoute);
+  private readonly coursesService = inject(CoursesService);
 
   /** Course of the route; reading it as a signal keeps the page right if only `:id` changes. */
   readonly courseCohortId = toSignal(
     this.route.paramMap.pipe(map(params => params.get('id') ?? '')),
     { initialValue: this.route.snapshot.paramMap.get('id') ?? '' },
+  );
+
+  /**
+   * Course name from Courses (Topic 02), which is where the display name lives: the roadmap
+   * contract carries none, so `store.roadmap()?.name` is only the course id. Empty until it
+   * arrives (or when Courses does not answer), so the header falls back to the id.
+   */
+  readonly courseName = toSignal(
+    toObservable(this.courseCohortId).pipe(
+      switchMap(id =>
+        id
+          ? this.coursesService.getCohortById(id).pipe(
+              map(cohort => cohortDisplayName(cohort)),
+              catchError(() => of('')),
+            )
+          : of(''),
+      ),
+    ),
+    { initialValue: '' },
   );
 
   readonly counts = computed(() => {

@@ -290,6 +290,7 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
           [sections]="store.sections()"
           [initialSectionId]="sectionId"
           [challengePool]="challengePoolStore.catalog()"
+          [saving]="wizardSaving()"
           (cancelled)="closeWizard()"
           (retryChallengePool)="challengePoolStore.reload()"
           (completed)="onWizardSave($event)"
@@ -528,6 +529,8 @@ export class RoadmapSectionNodesComponent {
 
   readonly editing = signal<Editing | null>(null);
   readonly wizardSectionId = signal<string | null>(null);
+  /** A node is being created from the assistant: a second click must not create it again. */
+  readonly wizardSaving = signal(false);
   readonly rulesNodeId = signal<string | null>(null);
   /** Retries reported by the Motor for the node being edited (P-23): read-only, never saved. */
   readonly retriesFromMotor = signal<number | null>(null);
@@ -787,11 +790,19 @@ export class RoadmapSectionNodesComponent {
   /** Closes the assistant without saving. */
   closeWizard(): void {
     this.wizardSectionId.set(null);
+    this.wizardSaving.set(false);
   }
 
-  /** Saves the assistant node; only closes once the store confirms. */
+  /** Saves the assistant node once; only closes once the store confirms (a second click is ignored). */
   onWizardSave(result: NodeWizardResult): void {
-    this.store.addActivityAfterPrevious(result.sectionId, result.node, () => this.closeWizard());
+    if (this.wizardSaving()) return;
+    this.wizardSaving.set(true);
+    this.store.addActivityAfterPrevious(
+      result.sectionId,
+      result.node,
+      () => this.closeWizard(),
+      () => this.wizardSaving.set(false),
+    );
   }
 
   /** Opens the rules assistant with the node preselected. */
