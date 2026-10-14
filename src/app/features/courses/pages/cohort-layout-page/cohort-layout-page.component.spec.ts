@@ -118,7 +118,7 @@ describe('CohortLayoutPageComponent', () => {
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('Cohorte archivada');
+    expect(compiled.textContent).toContain('Curso archivado');
     expect(compiled.textContent).toContain('ya no se puede');
     expect(compiled.textContent).not.toContain('Acceso de solo lectura');
   });

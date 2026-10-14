@@ -386,9 +386,7 @@ describe('CohortParticipantsPageComponent', () => {
 
   it('renders page header and subtitle', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.page-title')?.textContent).toContain(
-      'Participantes de la Cohorte',
-    );
+    expect(compiled.querySelector('.page-title')?.textContent).toContain('Participantes del curso');
   });
 
   it('resolves effective cohort ID from route/facade', () => {
@@ -593,7 +591,7 @@ describe('CohortParticipantsPageComponent', () => {
     expect(emptyState).not.toBeNull();
     const element = emptyState.nativeElement as HTMLElement;
     expect(element.textContent).toContain('No hay participantes');
-    expect(element.textContent).toContain('No hay participantes registrados en esta cohorte.');
+    expect(element.textContent).toContain('No hay participantes registrados en este curso.');
   });
 
   it('updates active page and paginates participants reactively on onPageChange (CA-2 / CA-3)', () => {
@@ -765,7 +763,7 @@ describe('CohortParticipantsPageComponent', () => {
     expect(emptyState).not.toBeNull();
     const emptyEl = emptyState.nativeElement as HTMLElement;
     expect(emptyEl.textContent).toContain('No hay participantes');
-    expect(emptyEl.textContent).toContain('No hay participantes registrados en esta cohorte.');
+    expect(emptyEl.textContent).toContain('No hay participantes registrados en este curso.');
   });
 
   it('reevaluates effectiveCohortId when cohortId input or facade resolves asynchronously', () => {
