@@ -999,10 +999,9 @@ describe('OfferFormComponent', () => {
         click('Siguiente');
         click('Guardar cambios');
 
-        // The stock was not touched, so it is left out and the backend keeps it.
+        // The name and the stock were not touched, so they are left out and the backend keeps them.
         expect(payloads).toEqual([
           {
-            customName: 'Escudo Rúnico',
             customDescription: 'Protege',
             coinPrice: 350,
             active: true,
@@ -1369,6 +1368,146 @@ describe('OfferFormComponent', () => {
 
         expect(component.totalStockRawError()).toContain('2 unidades ya vendidas');
         expect(previewStock()).toBe('Stock inválido');
+        expect(submit()).toEqual([]);
+      });
+    });
+  });
+
+  describe('offer name limited to 1..50 (fix offer name max 50)', () => {
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const LEGACY_NAME = 'L'.repeat(60);
+    const TOO_LONG = 'El nombre puede tener hasta 50 caracteres.';
+
+    const legacyOffer: CourseCatalogManageOffer = {
+      id: 12,
+      courseId: 'COURSE_PROG4_2026',
+      templateId: 'tpl-shield-base',
+      itemType: 'SHIELD',
+      customName: LEGACY_NAME,
+      customDescription: 'Protege',
+      coinPrice: 350,
+      totalStock: 10,
+      unitsSold: 0,
+      availableStock: 10,
+      active: true,
+      configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
+    };
+
+    function seedCreate(name: string): void {
+      fixture.componentRef.setInput('templates', ALL_TEMPLATES);
+      component.onTemplateChange('tpl-shield-base');
+      component.customName.set(name);
+      component.customDescription.set('Protege');
+      fixture.detectChanges();
+    }
+
+    function seedEdit(offer: CourseCatalogManageOffer): void {
+      fixture.componentRef.setInput('mode', 'edit');
+      fixture.componentRef.setInput('initialValue', offer);
+      fixture.detectChanges();
+    }
+
+    function submit(): Record<string, unknown>[] {
+      const payloads: Record<string, unknown>[] = [];
+      component.formSubmit.subscribe(p => payloads.push({ ...p }));
+      component.activeStepId.set('mechanics');
+      component.onNext(new Event('submit'));
+      return payloads;
+    }
+
+    /** The native control of the name field on the general step. */
+    function nameInput(): HTMLInputElement {
+      component.activeStepId.set('general');
+      fixture.detectChanges();
+      const field = Array.from(host().querySelectorAll('generic-input')).find(el =>
+        el.textContent?.includes('Nombre de la oferta'),
+      );
+      const input = field?.querySelector('input');
+      if (!input) throw new Error('No name input');
+      return input;
+    }
+
+    it('accepts 1, 24, 25 and 50 characters and sends them on create', () => {
+      for (const length of [1, 24, 25, 50]) {
+        const name = 'N'.repeat(length);
+        seedCreate(name);
+
+        expect(component.customNameRawError()).toBe('');
+        const payloads = submit();
+        expect(payloads.length).toBe(1);
+        expect(payloads[0]['customName']).toBe(name);
+      }
+    });
+
+    it('rejects 51 characters with the 50 maximum and blocks the submit', () => {
+      seedCreate('N'.repeat(51));
+
+      expect(component.customNameRawError()).toBe(TOO_LONG);
+      expect(submit()).toEqual([]);
+    });
+
+    it('validates the length on the entered text, before the trim on submit', () => {
+      seedCreate(`${'N'.repeat(50)} `);
+
+      expect(component.customNameRawError()).toBe(TOO_LONG);
+    });
+
+    it('still rejects a blank name', () => {
+      seedCreate('   ');
+
+      expect(component.customNameRawError()).toBe('El nombre es obligatorio.');
+      expect(submit()).toEqual([]);
+    });
+
+    it('caps typing and paste at 50 through the native maxlength', () => {
+      seedCreate('Escudo');
+
+      const input = nameInput();
+      expect(input.getAttribute('maxlength')).toBe('50');
+      expect(input.maxLength).toBe(50);
+    });
+
+    describe('edit mode', () => {
+      it('saves a legacy offer with a 60-character name without sending customName', () => {
+        seedEdit(legacyOffer);
+
+        expect(component.customNameRawError()).toBe('');
+        const payloads = submit();
+        expect(payloads.length).toBe(1);
+        expect('customName' in payloads[0]).toBe(false);
+        expect(payloads[0]['coinPrice']).toBe(350);
+      });
+
+      it('omits customName when an ordinary name is left unchanged', () => {
+        seedEdit({ ...legacyOffer, customName: 'Escudo Rúnico' });
+
+        expect('customName' in component.buildUpdateRequest()).toBe(false);
+      });
+
+      it('rejects renaming the legacy offer to 51 characters', () => {
+        seedEdit(legacyOffer);
+        component.customName.set('R'.repeat(51));
+
+        expect(component.customNameRawError()).toBe(TOO_LONG);
+        expect(submit()).toEqual([]);
+      });
+
+      it('sends the new name when the legacy offer is renamed to 50 characters', () => {
+        seedEdit(legacyOffer);
+        const renamed = 'R'.repeat(50);
+        component.customName.set(renamed);
+
+        expect(component.customNameRawError()).toBe('');
+        const payloads = submit();
+        expect(payloads.length).toBe(1);
+        expect(payloads[0]['customName']).toBe(renamed);
+      });
+
+      it('rejects clearing the name of the legacy offer', () => {
+        seedEdit(legacyOffer);
+        component.customName.set('  ');
+
+        expect(component.customNameRawError()).toBe('El nombre es obligatorio.');
         expect(submit()).toEqual([]);
       });
     });

@@ -2056,7 +2056,7 @@
       "error": {
         "template": "Elegí una plantilla base para continuar.",
         "nameRequired": "El nombre es obligatorio.",
-        "nameTooLong": "El nombre puede tener hasta 150 caracteres.",
+        "nameTooLong": "El nombre puede tener hasta {{ max }} caracteres.",
         "descriptionRequired": "La descripción es obligatoria.",
         "descriptionTooLong": "La descripción puede tener hasta 500 caracteres.",
         "priceRequired": "El precio es obligatorio.",

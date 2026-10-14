@@ -132,6 +132,7 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
     .item-text h3 {
       margin: 0.4rem 0 0.25rem;
       color: var(--text-primary);
+      overflow-wrap: anywhere;
     }
 
     .item-text p {
