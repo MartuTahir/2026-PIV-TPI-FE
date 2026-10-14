@@ -2,11 +2,13 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 import { GenericSubtitle, GenericTitle } from '@2026-p4-fe/ui';
 
-/** Centered card shell shared by the auth pages that aren't a single short form (login, reset). */
+import { AuthPrefs } from '../auth-prefs/auth-prefs';
+
+/** Frame of every pre-login screen except the login steps: the login's stage and card (440px) without the mascot, with the theme and appearance switches. */
 @Component({
   selector: 'app-auth-shell',
   standalone: true,
-  imports: [GenericTitle, GenericSubtitle],
+  imports: [GenericTitle, GenericSubtitle, AuthPrefs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './auth-shell.html',
   styleUrl: './auth-shell.css',
@@ -14,5 +16,5 @@ import { GenericSubtitle, GenericTitle } from '@2026-p4-fe/ui';
 export class AuthShell {
   readonly title = input.required<string>();
   readonly subtitle = input<string>();
-  readonly maxWidth = input(448);
+  readonly maxWidth = input(440);
 }
