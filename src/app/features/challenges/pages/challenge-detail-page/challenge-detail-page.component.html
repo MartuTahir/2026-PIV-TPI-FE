@@ -16,7 +16,11 @@
         </div>
       }
     </div>
-    <generic-button variant="ghost" [disabled]="isSubmitting() || publishing()" (click)="requestGoBack()">
+    <generic-button
+      variant="ghost"
+      [disabled]="isSubmitting() || publishing()"
+      (click)="requestGoBack()"
+    >
       {{ 'challengeForm.backToList' | t }}
     </generic-button>
   </header>
