@@ -4,11 +4,12 @@ import {
   Injector,
   afterNextRender,
   computed,
+  effect,
   inject,
   signal,
 } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   catchError,
   combineLatest,
@@ -30,8 +31,10 @@ import {
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
+import { HttpGenericService } from '../../../../core/http';
 import { TPipe } from '../../../../core/i18n';
-import { COURSE_SEED_ID } from '../../../roadmap/data-access/mocks/seed';
+import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
+import type { CourseCohortPageResponse } from '../../../courses/data-access/course-cohort.models';
 import { AvatarSpriteComponent } from '../../../roadmap/ui/avatar-sprite/avatar-sprite.component';
 import { RankingDataPort } from '../../data-access/ranking-data.port';
 import type {
@@ -43,6 +46,8 @@ import { inRiskRegularity, isCandidatePromotion } from '../../domain/ranking.rul
 import { PERCENTILE_HELP } from '../../domain/ranking.rules';
 
 const PAGE_SIZE = 10;
+/** Courses of the user offered to pick from when `/ranking` arrives without a course. */
+const MY_COURSES_URL = '/course/course-cohorts/me?page=0&size=100';
 
 type Standing = 'promo' | 'regular' | 'risk';
 
@@ -90,6 +95,7 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
   imports: [
     GenericTooltip,
     AvatarSpriteComponent,
+    RouterLink,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -108,7 +114,42 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
         </p>
       </header>
 
-      @if (loading()) {
+      @if (!courseId()) {
+        <!-- The sidebar opens /ranking without a course: the user picks one of theirs first. -->
+        @if (myCourses.isLoading() || choices().length === 1) {
+          <div aria-busy="true">
+            <p class="visually-hidden" role="status">Cargando tus cursos...</p>
+            <generic-skeleton variant="card" />
+          </div>
+        } @else if (myCourses.error()) {
+          <generic-empty-state
+            title="No pudimos traer tus cursos"
+            description="Probá de nuevo en unos minutos."
+          >
+            <generic-button action variant="secondary" size="sm" (click)="myCourses.reload()">
+              Reintentar
+            </generic-button>
+          </generic-empty-state>
+        } @else if (choices().length === 0) {
+          <generic-empty-state
+            title="Todavía no estás en ningún curso"
+            description="El ranking se arma por curso: cuando te sumes a uno, vas a ver tu posición acá."
+          />
+        } @else {
+          <nav class="course-pick" aria-label="Elegí un curso para ver su ranking">
+            <p class="muted">Elegí un curso para ver su ranking.</p>
+            <ul>
+              @for (course of choices(); track course.id) {
+                <li>
+                  <a class="course-link" [routerLink]="['/ranking', course.id]">
+                    {{ course.name }}
+                  </a>
+                </li>
+              }
+            </ul>
+          </nav>
+        }
+      } @else if (loading()) {
         <div aria-busy="true">
           <p class="visually-hidden" role="status">Cargando el ranking...</p>
           <!-- Same table the ranking renders, so the page does not jump when the data arrives. -->
@@ -371,6 +412,27 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
       flex: 1;
       min-width: 6rem;
     }
+    .course-pick ul {
+      display: grid;
+      gap: 0.5rem;
+      margin: 0.75rem 0 0;
+      padding: 0;
+      list-style: none;
+    }
+    .course-link {
+      display: block;
+      padding: 0.75rem 1rem;
+      border: 1px solid var(--tpi-border);
+      border-radius: 0.5rem;
+      background: var(--tpi-surface);
+      color: var(--tpi-text);
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .course-link:hover,
+    .course-link:focus-visible {
+      border-color: var(--tpi-primary);
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -379,8 +441,37 @@ export class RankingPageComponent {
 
   private readonly data = inject(RankingDataPort);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   private readonly injector = inject(Injector);
+
+  /** Course of the URL (`/ranking/:courseId`); null when the sidebar opened `/ranking` alone. */
+  protected readonly courseId = toSignal(this.route.paramMap.pipe(map(p => p.get('courseId'))), {
+    initialValue: null,
+  });
+
+  /** Courses of the user, read only while no course is chosen. */
+  protected readonly myCourses = inject(HttpGenericService).resource<CourseCohortPageResponse>(
+    () => (this.courseId() ? undefined : MY_COURSES_URL),
+  );
+
+  /** Courses to pick from, by the name the course shows everywhere else. */
+  protected readonly choices = computed(() =>
+    (this.myCourses.value()?.content ?? []).map(course => ({
+      id: course.id,
+      name: cohortDisplayName(course),
+    })),
+  );
+
+  constructor() {
+    // With a single course there is nothing to choose: go straight to its ranking.
+    effect(() => {
+      const [only, ...rest] = this.choices();
+      if (!this.courseId() && only && rest.length === 0) {
+        void this.router.navigate(['/ranking', only.id], { replaceUrl: true });
+      }
+    });
+  }
 
   /** Bumped by `retry()` to refetch the ranking. */
   private readonly reloadCount = signal(0);
@@ -397,17 +488,20 @@ export class RankingPageComponent {
   protected readonly view = toSignal(
     combineLatest([
       this.route.paramMap.pipe(
-        map(p => p.get('courseId') ?? COURSE_SEED_ID),
+        map(p => p.get('courseId')),
         distinctUntilChanged(),
       ),
       toObservable(this.reloadCount),
     ]).pipe(
       tap(() => this.page.set(0)),
+      // Without a course there is no ranking to read: the course picker shows instead.
       switchMap(([id]) =>
-        this.data.getRanking(id).pipe(
-          catchError(() => of(null)),
-          startWith(undefined),
-        ),
+        id
+          ? this.data.getRanking(id).pipe(
+              catchError(() => of(null)),
+              startWith(undefined),
+            )
+          : of(undefined),
       ),
     ),
   );

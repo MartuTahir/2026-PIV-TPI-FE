@@ -50,7 +50,7 @@ describe('summarizeFreshness', () => {
     expect(status).toEqual({
       tone: 'gold',
       label: '⚠ Datos desactualizados: hace 16 min',
-      detail: 'Sin datos recientes de T02 (hace 16 min). Umbral: 15 min.',
+      detail: 'Sin datos recientes de Cursos (hace 16 min). Umbral: 15 min.',
     });
   });
 
@@ -73,7 +73,7 @@ describe('summarizeFreshness', () => {
     // THEN
     expect(status.label).toBe('⚠ Datos desactualizados: hace 45 min');
     expect(status.detail).toBe(
-      'Sin datos recientes de T03 (hace 20 min), T02 (hace 45 min), T05 (sin eventos). Umbral: 15 min.',
+      'Sin datos recientes de Desafíos (hace 20 min), Cursos (hace 45 min), Prácticos (sin eventos). Umbral: 15 min.',
     );
   });
 
@@ -119,13 +119,13 @@ describe('summarizeFreshness', () => {
     // THEN
     expect(status.label).toBe('⚠ Datos desactualizados: hace 20 min');
     expect(status.detail).toBe(
-      'Sin datos recientes de T02 (sin eventos), T05 (sin eventos), T03 (hace 20 min). Umbral: 15 min.',
+      'Sin datos recientes de Cursos (sin eventos), Prácticos (sin eventos), Desafíos (hace 20 min). Umbral: 15 min.',
     );
   });
 
   it('summarizeFreshness_moreThanThreeStaleSources_listsThreeAndCountsTheRest', () => {
-    // GIVEN
-    const stats = ['T01', 'T02', 'T03', 'T05', 'T07'].map((sourceTeam, index) =>
+    // GIVEN: T99 is not a team with a name yet, so its code is shown as it arrives
+    const stats = ['T99', 'T02', 'T03', 'T05', 'T07'].map((sourceTeam, index) =>
       buildStats({ sourceTeam, minutesSinceLastEvent: 20 + index, stale: true }),
     );
 
@@ -135,7 +135,7 @@ describe('summarizeFreshness', () => {
     // THEN
     expect(status.label).toBe('⚠ Datos desactualizados: hace 24 min');
     expect(status.detail).toBe(
-      'Sin datos recientes de T01 (hace 20 min), T02 (hace 21 min), T03 (hace 22 min) y 2 más. Umbral: 15 min.',
+      'Sin datos recientes de T99 (hace 20 min), Cursos (hace 21 min), Desafíos (hace 22 min) y 2 más. Umbral: 15 min.',
     );
   });
 
@@ -213,7 +213,7 @@ describe('FreshnessHeaderBadgeComponent', () => {
     expect(trigger?.textContent).toContain('⚠ Datos desactualizados: hace 30 min');
     const detailId = trigger?.getAttribute('aria-describedby') ?? '';
     expect(element().querySelector(`#${detailId}`)?.textContent).toBe(
-      'Sin datos recientes de T02 (hace 30 min). Umbral: 15 min.',
+      'Sin datos recientes de Cursos (hace 30 min). Umbral: 15 min.',
     );
   });
 

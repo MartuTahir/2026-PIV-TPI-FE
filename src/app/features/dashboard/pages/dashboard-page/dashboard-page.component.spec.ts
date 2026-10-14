@@ -9,6 +9,7 @@ import { TokenStoreService } from '../../../../core/services/token-store.service
 import { CourseCohortPageResponse } from '../../../courses/data-access/course-cohort.models';
 import { DashboardService } from '../../data-access/dashboard.service';
 import { DashboardPageComponent } from './dashboard-page.component';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 const PAGE: CourseCohortPageResponse = {
   content: [
@@ -43,6 +44,7 @@ describe('DashboardPageComponent', () => {
       imports: [DashboardPageComponent],
       providers: [
         provideRouter([]),
+        provideSpanishI18n(),
         {
           provide: TokenStoreService,
           useValue: {

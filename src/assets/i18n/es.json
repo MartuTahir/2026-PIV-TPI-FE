@@ -128,6 +128,21 @@
       "thresholdRequired": "El puntaje de aprobación es obligatorio.",
       "thresholdInvalid": "El puntaje de aprobación debe ser un número entero entre 0 y {{ maximum }}."
     },
+    "refused": {
+      "fields": "El servidor no aceptó los campos marcados. Corregilos y volvé a intentar.",
+      "settings": "El servidor no aceptó un valor de la configuración avanzada. Revisá sus pestañas y volvé a intentar.",
+      "title": "El servidor no aceptó este título. Tiene que tener entre 1 y 100 caracteres.",
+      "description": "El servidor no aceptó esta descripción. Puede tener hasta 500 caracteres.",
+      "type": "El servidor no aceptó este tipo. Elegí uno de la lista.",
+      "difficulty": "El servidor no aceptó esta dificultad. Elegí una de la lista.",
+      "retries": "El servidor no aceptó esta cantidad de reintentos. Probá con otro valor.",
+      "approvalThreshold": "El servidor no aceptó este puntaje. Tiene que estar dentro de la escala de puntaje.",
+      "dueDate": "El servidor tomó esta fecha límite como vencida. Elegí una fecha y hora más adelante."
+    },
+    "archived": {
+      "title": "Desafío archivado",
+      "description": "Podés consultar su definición, pero un desafío archivado ya no se puede editar."
+    },
     "errors": {
       "invalidId": "Identificador de desafío no válido.",
       "create": "Ocurrió un error al intentar crear el desafío en el servidor.",
@@ -138,6 +153,8 @@
     "saveSuccess": "Los cambios se guardaron exitosamente.",
     "saveBlocked": "Para guardar, completá la fecha límite y corregí los campos marcados.",
     "createBlocked": "Para crear el desafío, completá el título y la fecha límite y corregí los campos marcados.",
+    "saveBlockedSettings": "Para guardar, corregí los campos marcados en las pestañas de configuración.",
+    "createBlockedSettings": "Para crear el desafío, corregí los campos marcados en la configuración avanzada.",
     "publishSuccess": "Desafío publicado correctamente.",
     "delete": {
       "title": "Eliminar desafío",
@@ -563,6 +580,21 @@
     "editNamed": "Editar {{ title }}",
     "history": "Historial",
     "historyNamed": "Ver historial de {{ title }}",
+    "viewAttempts": "Ver intentos",
+    "tracking": {
+      "title": "Seguimiento de intentos",
+      "summary": "Elegí una cohorte para ver los intentos de tus alumnos.",
+      "cohort": "Cohorte",
+      "chooseCohort": "Elegí una cohorte",
+      "preview": "Se verán los intentos de: {{ cohort }}",
+      "open": "Ver intentos",
+      "loading": "Cargando tus cohortes…",
+      "failed": "No se pudieron cargar tus cohortes",
+      "failedHint": "Volvé a intentar antes de abrir el seguimiento.",
+      "retry": "Reintentar",
+      "empty": "No tenés cohortes disponibles",
+      "emptyHint": "Necesitás ser profesor o gestor de una cohorte para ver sus intentos."
+    },
     "remove": "Eliminar",
     "loadContent": "Cargar contenido",
     "create": "Crear desafío",
@@ -600,7 +632,9 @@
     "previous": "Página anterior",
     "next": "Página siguiente",
     "page": "Página",
-    "reset": "Limpiar filtros"
+    "reset": "Limpiar filtros",
+    "showing": "Mostrando",
+    "of": "de"
   },
   "submissionTracking": {
     "title": "Seguimiento de entregas",
@@ -616,7 +650,6 @@
     "errorTitle": "No se pudo completar la operación",
     "loadError": "No pudimos cargar los datos del seguimiento. Volvé a intentar.",
     "partialTitle": "Seguimiento incompleto",
-    "partialAttempts": "No pudimos cargar los intentos de {{ count }} alumno(s). Figuran como «No se pudo cargar» y no se cuentan en ningún otro estado.",
     "partialRoster": "No pudimos cargar la nómina de la cohorte: los nombres no están disponibles.",
     "forbidden": "No tenés permiso para consultar uno de los datos de este seguimiento. Verificá tu asignación a la cohorte.",
     "retry": "Reintentar",
@@ -673,8 +706,7 @@
       "expired": "Vencido",
       "abandoned": "Abandonado",
       "failed": "Cerrado sin resultado",
-      "unknown": "Estado no reconocido",
-      "unavailable": "No se pudo cargar"
+      "unknown": "Estado no reconocido"
     }
   },
   "challengeLibrary": {
@@ -826,11 +858,16 @@
       "cooldownMinutes": "Espera entre intentos (minutos)",
       "latePolicy": "Entregas tardías",
       "latePenaltyPercent": "Penalización por entrega tardía (%)",
-      "latePenaltyRequired": "Indicá la penalización para esta política."
+      "latePenaltyRequired": "Indicá la penalización para esta política.",
+      "opensAt": "Apertura de intentos",
+      "closesAt": "Cierre de intentos",
+      "orderError": "La apertura debe ser anterior al cierre."
     },
     "validation": {
       "range": "Ingresá un valor entre {{ min }} y {{ max }}.",
-      "xpMultiplier": "Ingresá un valor entre 0 y {{ maximum }}, con hasta {{ decimals }} decimales."
+      "xpMultiplier": "Ingresá un valor entre 0 y {{ maximum }}, con hasta {{ decimals }} decimales.",
+      "effectsInvalid": "El efecto \"{{ value }}\" no es válido.",
+      "effectsTooMany": "Se permiten hasta {{ maximum }} efectos."
     },
     "grading": {
       "title": "Calificación",
@@ -863,11 +900,14 @@
     },
     "lives": {
       "title": "Variantes",
-      "llmAllowed": "Admite variante LLM"
+      "llmAllowed": "Admite variante LLM",
+      "lifeAtStakePolicy": "Vida en juego en intentos normales",
+      "recoveryAllowed": "Sirve como desafío de recuperación"
     },
     "visibility": {
       "title": "Visibilidad",
-      "resultsVisibility": "Momento de ver nota y veredicto"
+      "resultsVisibility": "Momento de ver nota y veredicto",
+      "visibleBeforeOpen": "Visible antes de la apertura"
     },
     "options": {
       "latePolicy": {
@@ -897,7 +937,12 @@
       },
       "resultsVisibility": {
         "ON_CORRECTION": "Al corregir",
-        "AFTER_CLOSE": "Al cerrar"
+        "AFTER_CLOSE": "Después de la fecha límite"
+      },
+      "lifeAtStakePolicy": {
+        "NEVER": "Nunca",
+        "LAST_ATTEMPT": "Último intento",
+        "EVERY_ATTEMPT": "Todos los intentos"
       }
     }
   },
@@ -3317,6 +3362,140 @@
         "provider": "Proveedor",
         "model": "Modelo",
         "noModels": "No hay modelos registrados para este dominio en el período."
+      },
+      "users": {
+        "title": "Usuarios y total del curso",
+        "subtitle": "Cuánto consume cada usuario y cuánto tiene asignado cada curso en el período.",
+        "tabLabel": "Elegí qué rol ver",
+        "studentsTab": "Alumnos",
+        "professorsTab": "Profesores",
+        "courseFilter": {
+          "label": "Curso",
+          "placeholder": "Identificador del curso (UUID)",
+          "invalid": "Ingresá un identificador de curso válido (UUID).",
+          "clear": "Quitar curso",
+          "hint": "Dejalo vacío para ver todos los cursos."
+        },
+        "emptyTitle": "No hay consumo de usuarios",
+        "emptyDescription": "Ningún usuario registró consumo de IA con esta vista y estos filtros.",
+        "columns": {
+          "user": "Usuario",
+          "course": "Curso",
+          "allocated": "Asignado",
+          "consumed": "Consumido",
+          "remaining": "Restante",
+          "calls": "Llamadas",
+          "tokens": "Tokens"
+        },
+        "userNameless": "Usuario {{ id }}",
+        "noApplicable": "No aplica",
+        "pools": {
+          "title": "Bolsas de los cursos de esta página",
+          "total": "Total",
+          "allocated": "Asignado",
+          "available": "Disponible",
+          "course": "Curso {{ id }}",
+          "empty": "No hay bolsas de cursos en esta pagina.",
+          "setBudget": "Fijar total",
+          "setBudgetLabel": "Fijar el total del curso {{ id }}"
+        },
+        "pager": {
+          "noun": "usuarios",
+          "summary": "Usuarios {{ from }}–{{ to }} de {{ total }}",
+          "previous": "Página anterior",
+          "next": "Página siguiente",
+          "page": "Página {{ number }} de {{ totalPages }}",
+          "nav": "Paginación de usuarios",
+          "showing": "Mostrando",
+          "of": "de"
+        },
+        "setBudget": "Fijar total del curso",
+        "saving": "Guardando…",
+        "saved": "Total del curso actualizado.",
+        "saveFailed": "No se pudo fijar el total del curso.",
+        "auditErrorTitle": "No se pudo leer el consumo",
+        "auditErrorHint": "El servicio no pudo auditar la consulta, así que no devolvió los datos. Probá de nuevo.",
+        "budget": {
+          "title": "Fijar total del curso",
+          "subtitle": "El total que el curso puede gastar: asignado y disponible se recalculan solo.",
+          "courseLabel": "Curso",
+          "totalLabel": "Total del curso (U$S)",
+          "totalPlaceholder": "Ej.: 50.0000",
+          "totalHelp": "Es el total vigente, no un incremento. El mínimo lo define el servidor.",
+          "reasonLabel": "Motivo",
+          "reasonPlaceholder": "Contanos por qué cambiás el total",
+          "minimumUsd": "El mínimo aceptado es {{ minimum }}.",
+          "cancel": "Cancelar",
+          "sending": "Guardando…",
+          "save": "Guardar total",
+          "invalidAmount": "El monto debe ser un numero positivo con hasta 4 decimales.",
+          "reasonRequired": "Contanos el motivo del cambio."
+        },
+        "setBudgetEmpty": "Sin curso para editar"
+      },
+      "providers": {
+        "title": "Saldo por proveedor",
+        "subtitle": "Estado financiero, consumo acumulado y fondos aportados a cada proveedor de IA.",
+        "includeNonAi": "Incluir cursos sin IA",
+        "emptyTitle": "No hay proveedores con consumo",
+        "emptyDescription": "No se registraron consumos de IA ni saldos activos en el sistema.",
+        "viewMode": "Modo de visualización",
+        "viewCards": "Tarjetas",
+        "viewList": "Tabla",
+        "filtersAria": "Filtros de proveedores",
+        "columns": {
+          "provider": "Proveedor",
+          "funded": "Aportado",
+          "consumed": "Consumido",
+          "remaining": "Restante",
+          "consumedPct": "% Consumido",
+          "status": "Estado del saldo",
+          "lastUpdate": "Última carga",
+          "actions": "Acciones"
+        },
+        "status": {
+          "declaredOnly": "Saldo declarado",
+          "live": "Saldo en vivo"
+        },
+        "cards": {
+          "funded": "Aportado",
+          "consumed": "Consumido",
+          "remaining": "Restante",
+          "consumedPct": "% Consumido",
+          "status": "Estado",
+          "lastUpdate": "Última carga"
+        },
+        "actions": {
+          "setFunds": "Fijar saldo total",
+          "setFundsAria": "Fijar saldo total de {{ provider }}"
+        }
+      },
+      "drawer": {
+        "title": "Fijar saldo total — {{ provider }}",
+        "subtitle": "Modificar el total histórico acumulado aportado a este proveedor.",
+        "close": "Cerrar",
+        "currentSummaryTitle": "Resumen actual del proveedor",
+        "currentFunded": "Total aportado actual: {{ amount }}",
+        "currentConsumed": "Consumido hasta el momento: {{ amount }}",
+        "currentRemaining": "Saldo restante: {{ amount }}",
+        "amountLabel": "Nuevo saldo total acumulado (USD)",
+        "amountHint": "Ingresá el importe total acumulado histórico. Este valor no se suma al actual, sino que define el nuevo total.",
+        "amountPlaceholder": "0.00",
+        "reasonLabel": "Motivo del cambio",
+        "reasonHint": "Describí brevemente la justificación del ajuste (hasta 500 caracteres).",
+        "reasonPlaceholder": "Ej. Carga de créditos según factura o comprobante #1234...",
+        "cancel": "Cancelar",
+        "submit": "Guardar saldo total",
+        "submitting": "Guardando...",
+        "retry": "Reintentar",
+        "successToast": "Saldo total de {{ provider }} actualizado con éxito.",
+        "errors": {
+          "amountRequired": "El importe total es obligatorio.",
+          "amountInvalid": "El importe debe ser un número positivo con hasta 4 decimales.",
+          "amountUnchanged": "El importe debe ser diferente al saldo total actual.",
+          "reasonRequired": "El motivo es obligatorio.",
+          "reasonTooLong": "El motivo no puede superar los 500 caracteres."
+        }
       }
     },
     "backoffice": {
@@ -3373,7 +3552,11 @@
           "many": "{{ count }} cosas necesitan tu atención"
         },
         "updatedAt": "Actualizado {{ time }}",
-        "refresh": "Actualizar datos",
+        "stale": {
+          "title": "Sin actualizar",
+          "body": "No se pudieron volver a leer algunos datos. Se muestran los de las {{ time }} y se reintenta en un minuto.",
+          "bodyNoTime": "No se pudieron volver a leer algunos datos. Se muestran los últimos que llegaron y se reintenta en un minuto."
+        },
         "course": {
           "label": "Curso",
           "none": "Sin cursos",
@@ -3488,6 +3671,79 @@
           "lead": "Desde acá gestionás las cuentas de la plataforma.",
           "navLabel": "Accesos rápidos",
           "none": "Tu rol no tiene secciones del Backoffice disponibles."
+        }
+      },
+      "audit": {
+        "events": {
+          "parameterChanged": "Cambio de parámetro",
+          "parameterConfirmed": "Parámetro confirmado",
+          "adminAssigned": "Alta de administrador",
+          "adminRevoked": "Baja de administrador",
+          "accessApproved": "Acceso aprobado",
+          "accessRejected": "Acceso rechazado",
+          "emailEnabled": "Email habilitado",
+          "emailRemoved": "Email quitado",
+          "credentialCreated": "Credencial creada",
+          "credentialEnabled": "Credencial activada",
+          "credentialDisabled": "Credencial desactivada",
+          "modelsDiscovered": "Modelos descubiertos",
+          "dltReplayed": "Reproceso desde DLT"
+        },
+        "eventGroups": {
+          "parameters": "Parámetros",
+          "security": "Seguridad y accesos",
+          "credentials": "Credenciales",
+          "system": "Sistema y DLT"
+        },
+        "roles": {
+          "service": "Servicio"
+        },
+        "sources": {
+          "backoffice": "Backoffice",
+          "users": "Usuarios"
+        },
+        "actor": {
+          "system": "Sistema"
+        },
+        "table": {
+          "columns": {
+            "occurredAt": "Cuándo",
+            "event": "Evento",
+            "resource": "Recurso y detalle",
+            "trace": "Traza"
+          },
+          "emptyTitle": "Sin registros de auditoría",
+          "emptyDescription": "No hay acciones administrativas para los filtros elegidos.",
+          "copyTrace": "Copiar traza",
+          "copyTraceOf": "Copiar traza {{ id }}",
+          "copied": "Copiado"
+        },
+        "filters": {
+          "label": "Filtros de la auditoría",
+          "searchLabel": "Buscar en auditoría",
+          "searchPlaceholder": "Buscar por usuario, email o recurso…",
+          "eventType": "Tipo de evento",
+          "allEvents": "Todos los eventos",
+          "selectedOne": "1 seleccionado",
+          "selectedMany": "{{ count }} seleccionados",
+          "selectAll": "Seleccionar todos",
+          "clearSelection": "Limpiar",
+          "period": "Fecha",
+          "periods": {
+            "last7Days": "Últimos 7 días",
+            "today": "Hoy",
+            "last24Hours": "Últimas 24 horas",
+            "last30Days": "Últimos 30 días",
+            "any": "Cualquier fecha",
+            "custom": "Personalizado…"
+          },
+          "clear": "Limpiar filtros",
+          "apply": "Aplicar",
+          "customRange": "Rango personalizado:",
+          "from": "Desde:",
+          "to": "Hasta:",
+          "invertedRange": "La fecha \"desde\" debe ser anterior a la fecha \"hasta\".",
+          "futureDate": "No podés elegir una fecha futura."
         }
       }
     }
@@ -4059,6 +4315,46 @@
     "currentMissing": "Desafío actual (no está en el catálogo)",
     "required": "El desafío del Motor es obligatorio.",
     "blocked": "Elegí un desafío del Motor para continuar."
+  },
+  "dashboard": {
+    "greeting": "¡Bienvenido!",
+    "greetingNamed": "¡Bienvenido, {{ name }}!",
+    "subtitle": "Área personal",
+    "subtitleStudent": "Área personal · Resumen de cursada y actividades pendientes.",
+    "viewCourses": "Ver Mis Cursos",
+    "loadingCourses": "Cargando tus cursos...",
+    "loadErrorTitle": "No pudimos cargar tus cursos",
+    "loadErrorHint": "Probá de nuevo en unos segundos.",
+    "retry": "Reintentar",
+    "emptyTitle": "Tu inicio todavía no tiene resumen",
+    "emptyDescription": "Gestioná tus cursos desde Mis Cursos.",
+    "recentCourses": {
+      "title": "Mis cursos activos",
+      "prev": "Cursos anteriores",
+      "next": "Cursos siguientes",
+      "scrollLeft": "Desplazar a la izquierda",
+      "scrollRight": "Desplazar a la derecha",
+      "emptyTitle": "Sin cursos activos",
+      "emptyDescription": "Todavía no estás inscripto en ningún curso activo.",
+      "continue": "Continuar cursada"
+    },
+    "timeline": {
+      "title": "Línea de tiempo",
+      "filterLabel": "Filtrar actividades",
+      "sortLabel": "Ordenar actividades",
+      "searchLabel": "Buscar actividad",
+      "searchPlaceholder": "Buscar actividad o materia...",
+      "clearSearch": "Limpiar búsqueda",
+      "filterAll": "Todos los plazos",
+      "filterOverdue": "Atrasados (Críticos)",
+      "filterUpcoming": "Próximos vencimientos",
+      "sortDate": "Ordenar por fecha",
+      "sortCourse": "Ordenar por materia",
+      "emptyTitle": "Sin vencimientos",
+      "emptyDescription": "Tus entregas y fechas límite van a aparecer acá.",
+      "noMatchTitle": "Sin actividades",
+      "noMatchDescription": "No hay actividades que coincidan con el filtro actual."
+    }
   },
   "courses": {
     "common": {
@@ -4679,7 +4975,10 @@
         "timesOrder": "El horario de fin tiene que ser posterior al de inicio.",
         "maxStudentsRange": "Ingresá un número entero entre 1 y {{ max }}."
       },
-      "reviewFields": "Revisá los campos marcados antes de guardar."
+      "reviewFields": "Revisá los campos marcados antes de guardar.",
+      "discard": "Descartar cambios",
+      "saveChanges": "Guardar cambios",
+      "noChanges": "No hay cambios para guardar."
     },
     "links": {
       "title": "Links generales",
@@ -4781,7 +5080,9 @@
       "deleteError": "No se pudo dar de baja la sección.",
       "loadOrderError": "No se pudieron cargar las secciones para ordenar.",
       "saveOrderError": "No se pudo guardar el orden. Se restauró el anterior.",
-      "roadmapMap": "🗺️ Ver mapa del roadmap"
+      "roadmapMap": "🗺️ Ver mapa del roadmap",
+      "staffActions": "Acciones de gestión",
+      "manageMarketplace": "Gestionar vitrina"
     },
     "sectionCard": {
       "outOfIndex": "Fuera del índice",
@@ -5545,6 +5846,16 @@
       "duplicatesCount": "{{ count }} duplicada(s)",
       "and": " y ",
       "body": "El padrón se procesó con {{ details }}. Revisá el detalle a continuación."
+    },
+    "courseCard": {
+      "lives": "Vidas",
+      "livesValue": "{{ lives }} / {{ max }} Vidas",
+      "livesUnknown": "— Vidas",
+      "coins": "Monedas",
+      "coinOne": "moneda",
+      "coinOther": "monedas",
+      "chat": "Chat",
+      "chatAria": "Chat del curso: {{ name }}"
     }
   },
   "attemptLaunch": {
@@ -7196,25 +7507,6 @@
     "desktopTitle": "Esta sección requiere una computadora",
     "desktopNote": "El editor y el mapa no funcionan en pantallas chicas."
   },
-  "myCourses": {
-    "bar": "MIS CLASES",
-    "avatarTitle": "Personalizar tu avatar",
-    "avatar": "🧍 Mi avatar",
-    "heading": "🎓 Mis clases",
-    "lead": "Elegí una clase para ver sus mundos y entrar a sus unidades.",
-    "loading": "Cargando tus clases...",
-    "errorTitle": "No pudimos cargar tus clases",
-    "errorBody": "Hubo un problema al consultar tus cursos. Volvé a intentarlo en unos segundos.",
-    "retry": "Reintentar",
-    "nodeOne": "{{ n }} nodo",
-    "nodeMany": "{{ n }} nodos",
-    "unitOne": "{{ n }} unidad",
-    "unitMany": "{{ n }} unidades",
-    "ranking": "Ranking",
-    "shop": "Abrir vitrina",
-    "emptyTitle": "Aún no hay clases disponibles",
-    "emptyBody": "Pedile a tu profesor que cree la primera 👆"
-  },
   "teacherHome": {
     "bar": "VISTA DEL PROFESOR",
     "heading": "🎮 Roadmap — constructor de cursos",
@@ -7245,7 +7537,7 @@
     "unit_prerequisite_pending": "Te falta completar una unidad anterior"
   },
   "avatarEditor": {
-    "toMap": "Al mapa",
+    "toCourses": "Mis cursos",
     "title": "Tu personaje"
   },
   "theoryBank": {
@@ -7676,10 +7968,6 @@
     "remove": "Retirar",
     "loading": "Preparando el editor…",
     "empty": "Agregá un archivo para empezar a editarlo."
-  },
-  "solvePage": {
-    "title": "Resolver desafío",
-    "placeholder": "Escribí tu código acá…"
   },
   "pads": {
     "hintTyping": "Escribí directo · Enter entrega · Escape vuelve",

@@ -9,7 +9,8 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Observable, finalize } from 'rxjs';
 
 import {
@@ -48,6 +49,8 @@ import {
 } from '../../data-access/challenge-error-message';
 import { ChallengeFilters, DEFAULT_CHALLENGE_FILTERS } from '../../types/challenge-filters';
 import { canManageChallenge } from '../../utils/challenge-authoring.util';
+import { TeachingDestination } from '../../practical-challenges/data-access/teaching-options.models';
+import { TeachingOptionsService } from '../../practical-challenges/data-access/teaching-options.service';
 import {
   CATALOG_PANEL_ID,
   TeacherCatalogTableComponent,
@@ -57,6 +60,10 @@ import { ChallengeDeleteModalComponent } from '../../components/challenge-delete
 
 /** Rows per catalog page; the side panel height is sized for it. */
 const CATALOG_PAGE_SIZE = 5;
+
+/** Page size of the back-link lookup, and the pages it is willing to scan. */
+const CATALOG_RESTORE_PAGE_SIZE = 100;
+const CATALOG_RESTORE_MAX_PAGES = 10;
 
 /** `localStorage` key of the cards/list preference of this screen (list-views skill). */
 export const CATALOG_VIEW_KEY = 'tpi.view.challenges.catalog';
@@ -99,6 +106,8 @@ export class ChallengeListPageComponent {
   private readonly service = inject(ChallengesService);
   private readonly marketplace = inject(ChallengeMarketplaceService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly teaching = inject(TeachingOptionsService);
   private readonly i18n = inject(I18nPort);
   private readonly auth = inject(AuthService);
   private readonly tokenStore = inject(TokenStoreService);
@@ -110,6 +119,15 @@ export class ChallengeListPageComponent {
   readonly isAdmin = this.tokenStore.isAdmin;
   readonly canViewHistory = computed(
     () => this.permissionsService.can('authorChallenges') || this.isAdmin(),
+  );
+  /**
+   * Attempt tracking is scoped by cohort: opening it needs the author capability
+   * of the route plus the authenticated professor's own cohorts.
+   */
+  readonly canViewTracking = computed(
+    () =>
+      this.permissionsService.can('authorChallenges') &&
+      this.permissionsService.can('listOwnCohorts'),
   );
 
   readonly activeFilters = signal<ChallengeFilters>({
@@ -135,6 +153,22 @@ export class ChallengeListPageComponent {
   readonly panelSaving = signal(false);
   readonly panelSaveError = signal<string | null>(null);
   private readonly historyTargetId = signal<string | null>(null);
+
+  /** The tracking entry stays collapsed until the teacher asks for it. */
+  readonly trackingOpen = signal(false);
+  /** Cohort chosen for tracking; only its id travels to the tracking URL. */
+  readonly trackingSelection = signal<TeachingDestination | undefined>(undefined);
+  readonly trackingOptions = computed(() => this.teaching.options());
+  readonly trackingLoading = computed(() => this.teaching.loading());
+  readonly trackingFailed = computed(() => this.teaching.error() !== undefined);
+  /** Query params of the tracking back link, which point at one challenge and cohort. */
+  private readonly queryParams = toSignal(this.route.queryParamMap, {
+    initialValue: this.route.snapshot.queryParamMap,
+  });
+  /** Challenge already restored from the URL, so a later reload cannot reopen it. */
+  private restoredFromQuery: string | null = null;
+  /** Challenge of the tracking back link, waiting for its row to reach the loaded page. */
+  private readonly pendingRestoreId = signal<string | null>(null);
 
   readonly versionsResource = this.service.getChallengeVersionsResource(
     () => this.historyTargetId() ?? undefined,
@@ -200,6 +234,72 @@ export class ChallengeListPageComponent {
       observer.observe(area);
       sync();
       onCleanup(() => observer.disconnect());
+    });
+
+    // The professor's cohorts load on demand: the first tracking open, or the back
+    // link that carries a cohort. Nothing is fetched for a professor who never
+    // opens the tracking entry.
+    effect(() => {
+      const wanted = this.trackingOpen() || Boolean(this.queryParams().get('cohortId'));
+      if (wanted && this.canViewTracking()) {
+        this.teaching.load();
+      }
+    });
+
+    // Prefill the cohort choice once the authoritative options arrive; the tracking
+    // URL context wins and a single own cohort saves a click. Opening tracking still
+    // needs the teacher's confirmation, and a selection the fresh options no longer
+    // offer is dropped instead of travelling to the tracking URL.
+    effect(() => {
+      const options = this.trackingOptions();
+      if (!this.canViewTracking() || this.trackingLoading() || this.trackingFailed()) {
+        return;
+      }
+      const current = this.trackingSelection();
+      if (current && options.cohorts.some(cohort => cohort.value === current.cohortId)) {
+        return;
+      }
+      const fromUrl = options.cohorts.find(
+        cohort => cohort.value === this.queryParams().get('cohortId'),
+      );
+      const preferred = fromUrl ?? (options.cohorts.length === 1 ? options.cohorts[0] : undefined);
+      this.trackingSelection.set(
+        preferred ? { courseId: preferred.courseId, cohortId: preferred.value } : undefined,
+      );
+    });
+
+    // The tracking back link asks for one challenge: open it once its row belongs to
+    // the loaded page, moving to the page that holds it when it is not the current one.
+    effect(() => {
+      const requested = this.queryParams().get('challenge');
+      if (!requested || requested === this.restoredFromQuery) {
+        return;
+      }
+      if (this.itemsResource.isLoading() || this.itemsResource.error()) {
+        return;
+      }
+      this.restoredFromQuery = requested;
+      this.pendingRestoreId.set(requested);
+      this.seekPendingChallenge(requested);
+    });
+
+    // The requested row reached the loaded page: open it and stop waiting for it.
+    effect(() => {
+      const pending = this.pendingRestoreId();
+      if (!pending) {
+        return;
+      }
+      if (this.itemsResource.isLoading() || this.itemsResource.error()) {
+        return;
+      }
+      const challenge = this.filteredChallenges().find(item => item.id === pending);
+      if (!challenge) {
+        return;
+      }
+      this.pendingRestoreId.set(null);
+      if (this.selectedChallengeId() !== pending) {
+        this.openDrawerDetails(challenge);
+      }
     });
   }
 
@@ -329,6 +429,7 @@ export class ChallengeListPageComponent {
 
   private clearSelection(): void {
     this.panelEditing.set(false);
+    this.pendingRestoreId.set(null);
     if (this.selectedChallengeId()) {
       this.selectedChallengeId.set(null);
       this.historyTargetId.set(null);
@@ -370,6 +471,7 @@ export class ChallengeListPageComponent {
     this.selectedChallengeId.set(challenge.id);
     this.activeDrawerTab.set('details');
     this.historyTargetId.set(null);
+    this.trackingOpen.set(false);
     this.focusPanel();
   }
 
@@ -381,7 +483,101 @@ export class ChallengeListPageComponent {
     this.selectedChallengeId.set(challenge.id);
     this.activeDrawerTab.set('history');
     this.historyTargetId.set(challenge.id);
+    this.trackingOpen.set(false);
     this.focusPanel();
+  }
+
+  /** Opens the details of the challenge whose tracking entry was requested. */
+  openDrawerTracking(challenge: Challenge): void {
+    if (!this.canViewTracking() || challenge.status === 'DRAFT') {
+      return;
+    }
+    this.setPanelEditing(false);
+    this.selectedChallengeId.set(challenge.id);
+    this.activeDrawerTab.set('details');
+    this.historyTargetId.set(null);
+    this.trackingOpen.set(true);
+    this.focusPanel();
+  }
+
+  /** Opens the tracking page of the selected challenge with the chosen cohort. */
+  openTracking(): void {
+    const challenge = this.selectedChallenge();
+    const cohortId = this.trackingSelection()?.cohortId;
+    if (!challenge || challenge.status === 'DRAFT' || !cohortId) {
+      return;
+    }
+    // The selection must still belong to the authoritative options: a cohort removed
+    // after a retry never travels to the tracking URL.
+    if (!this.trackingOptions().cohorts.some(cohort => cohort.value === cohortId)) {
+      return;
+    }
+    void this.router.navigate(['/challenges', challenge.id, 'tracking'], {
+      queryParams: { cohortId },
+    });
+  }
+
+  /**
+   * Looks for the challenge of the tracking back link in the pages the server
+   * offers under the active filters. The row always has to be visible to open its
+   * panel, so the catalog moves to the page that holds it instead of showing a
+   * detached challenge; the lookup is bounded and best effort.
+   */
+  private seekPendingChallenge(challengeId: string): void {
+    if (this.filteredChallenges().some(item => item.id === challengeId)) {
+      // Already loaded: the reveal effect opens it.
+      return;
+    }
+    const filters = this.activeFilters();
+    const scan = (page: number): void => {
+      this.service
+        .getOwnChallenges({
+          page,
+          size: CATALOG_RESTORE_PAGE_SIZE,
+          status: filters.status,
+          type: filters.type,
+          difficulty: filters.difficulty,
+          includeArchived: true,
+        })
+        .subscribe({
+          next: response => {
+            // A newer restore, or a closed panel, cancelled this lookup.
+            if (this.pendingRestoreId() !== challengeId) {
+              return;
+            }
+            const index = response.content.findIndex(item => item.id === challengeId);
+            if (index >= 0) {
+              const targetPage = Math.floor(
+                (page * CATALOG_RESTORE_PAGE_SIZE + index) / filters.size,
+              );
+              if (targetPage !== this.activeFilters().page) {
+                this.activeFilters.update(current => ({ ...current, page: targetPage }));
+              } else if (!this.filteredChallenges().some(item => item.id === challengeId)) {
+                // The row is on this page but a local filter hides it: the filter wins.
+                this.pendingRestoreId.set(null);
+              }
+              return;
+            }
+            if (page + 1 < response.totalPages && page + 1 < CATALOG_RESTORE_MAX_PAGES) {
+              scan(page + 1);
+              return;
+            }
+            this.pendingRestoreId.set(null);
+          },
+          // Best effort: a failed lookup leaves the catalog exactly as it was.
+          error: () => {
+            if (this.pendingRestoreId() === challengeId) {
+              this.pendingRestoreId.set(null);
+            }
+          },
+        });
+    };
+    scan(0);
+  }
+
+  /** Retries the professor's own cohorts after a failed load. */
+  retryTracking(): void {
+    this.teaching.reload();
   }
 
   /** Closes the panel, optionally returning focus to the row trigger that opened it. */
@@ -390,6 +586,7 @@ export class ChallengeListPageComponent {
     this.setPanelEditing(false);
     this.selectedChallengeId.set(null);
     this.historyTargetId.set(null);
+    this.trackingOpen.set(false);
     if (returnFocus && triggerId) {
       afterPaint(() => {
         document

@@ -1,6 +1,8 @@
 import { ApplicationRef, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { BehaviorSubject, Observable, of, Subject, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -14,6 +16,12 @@ import type {
 } from '../../data-access/ranking.models';
 import { PERCENTILE_HELP } from '../../domain/ranking.rules';
 import { RankingPageComponent } from './ranking-page.component';
+
+/** The ranking of one course, as `/ranking/:courseId` opens it. */
+const IN_COURSE = {
+  provide: ActivatedRoute,
+  useValue: { paramMap: of(convertToParamMap({ courseId: 'c-1' })) },
+};
 
 function row(position: number, over: Partial<RankingRow> = {}): RankingRow {
   return {
@@ -43,6 +51,7 @@ function create(view: StaffRankingView | null): HTMLElement {
     providers: [
       provideRouter([]),
       provideSpanishI18n(),
+      IN_COURSE,
       {
         provide: RankingDataPort,
         useValue: { getRanking: (): Observable<StaffRankingView | null> => of(view) },
@@ -157,6 +166,7 @@ describe('RankingPageComponent', () => {
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
+        IN_COURSE,
         {
           provide: RankingDataPort,
           useValue: { getRanking: (): Observable<StudentRankingView> => of(view) },
@@ -200,6 +210,7 @@ describe('RankingPageComponent', () => {
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
+        IN_COURSE,
         { provide: RankingDataPort, useValue: { getRanking: () => ranking } },
       ],
     });
@@ -289,6 +300,7 @@ describe('RankingPageComponent', () => {
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
+        IN_COURSE,
         { provide: RankingDataPort, useValue: { getRanking } },
       ],
     });
@@ -325,6 +337,7 @@ describe('RankingPageComponent', () => {
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
+        IN_COURSE,
         {
           provide: RankingDataPort,
           useValue: { getRanking: (): Observable<StudentRankingView> => of(view) },
@@ -343,5 +356,60 @@ describe('RankingPageComponent', () => {
 
     expect(page.page()).toBe(1);
     expect(scroll).toHaveBeenCalled();
+  });
+});
+
+describe('RankingPageComponent without a course (sidebar entry)', () => {
+  const getRanking = vi.fn();
+  const course = (id: string, courseBaseName: string): object => ({ id, courseBaseName });
+
+  async function open(courses: object[]): Promise<{ el: HTMLElement; navigate: unknown }> {
+    getRanking.mockReset();
+    TestBed.configureTestingModule({
+      imports: [RankingPageComponent],
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({})) } },
+        { provide: RankingDataPort, useValue: { getRanking } },
+      ],
+    });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const fixture = TestBed.createComponent(RankingPageComponent);
+    fixture.detectChanges();
+    TestBed.tick();
+    TestBed.inject(HttpTestingController)
+      .expectOne(req => req.url.endsWith('/course/course-cohorts/me?page=0&size=100'))
+      .flush({ content: courses });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return { el: fixture.nativeElement as HTMLElement, navigate };
+  }
+
+  it('lists the courses of the user to pick one, without reading any ranking', async () => {
+    const { el } = await open([
+      course('c-1', 'Programación IV'),
+      course('c-2', 'Programación III'),
+    ]);
+
+    const links = [...el.querySelectorAll<HTMLAnchorElement>('.course-pick a')];
+    expect(links.map(a => a.textContent?.trim())).toEqual(['Programación IV', 'Programación III']);
+    expect(links[0].getAttribute('href')).toBe('/ranking/c-1');
+    expect(getRanking).not.toHaveBeenCalled();
+  });
+
+  it('opens the ranking of the only course straight away', async () => {
+    const { navigate } = await open([course('c-9', 'Programación IV')]);
+
+    expect(navigate).toHaveBeenCalledWith(['/ranking', 'c-9'], { replaceUrl: true });
+  });
+
+  it('explains that the ranking needs a course when the user has none', async () => {
+    const { el, navigate } = await open([]);
+
+    expect(el.textContent).toContain('Todavía no estás en ningún curso');
+    expect(navigate).not.toHaveBeenCalled();
   });
 });

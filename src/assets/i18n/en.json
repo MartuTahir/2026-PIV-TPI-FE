@@ -128,6 +128,21 @@
       "thresholdRequired": "Enter the passing score.",
       "thresholdInvalid": "The passing score must be a whole number between 0 and {{ maximum }}."
     },
+    "refused": {
+      "fields": "The server did not accept the marked fields. Fix them and try again.",
+      "settings": "The server did not accept a value of the advanced settings. Check its tabs and try again.",
+      "title": "The server did not accept this title. It must have between 1 and 100 characters.",
+      "description": "The server did not accept this description. It can have up to 500 characters.",
+      "type": "The server did not accept this type. Pick one from the list.",
+      "difficulty": "The server did not accept this difficulty. Pick one from the list.",
+      "retries": "The server did not accept this number of retries. Try another value.",
+      "approvalThreshold": "The server did not accept this score. It must be inside the score scale.",
+      "dueDate": "The server considered this due date past. Pick a later date and time."
+    },
+    "archived": {
+      "title": "Archived challenge",
+      "description": "You can review its definition, but an archived challenge can no longer be edited."
+    },
     "errors": {
       "invalidId": "Invalid challenge identifier.",
       "create": "An error occurred while creating the challenge.",
@@ -138,6 +153,8 @@
     "saveSuccess": "Changes saved successfully.",
     "saveBlocked": "To save, set the deadline and fix the highlighted fields.",
     "createBlocked": "To create the challenge, fill in the title and the deadline and fix the highlighted fields.",
+    "saveBlockedSettings": "To save, fix the highlighted fields in the settings tabs.",
+    "createBlockedSettings": "To create the challenge, fix the highlighted fields in the advanced settings.",
     "publishSuccess": "Challenge published successfully.",
     "delete": {
       "title": "Delete challenge",
@@ -563,6 +580,21 @@
     "editNamed": "Edit {{ title }}",
     "history": "History",
     "historyNamed": "View history of {{ title }}",
+    "viewAttempts": "View attempts",
+    "tracking": {
+      "title": "Attempt tracking",
+      "summary": "Choose a cohort to see your students' attempts.",
+      "cohort": "Cohort",
+      "chooseCohort": "Choose a cohort",
+      "preview": "Attempts will be shown for: {{ cohort }}",
+      "open": "View attempts",
+      "loading": "Loading your cohorts…",
+      "failed": "Your cohorts could not be loaded",
+      "failedHint": "Try again before opening tracking.",
+      "retry": "Retry",
+      "empty": "You have no cohorts available",
+      "emptyHint": "You must be a professor or manager of a cohort to see its attempts."
+    },
     "remove": "Delete",
     "loadContent": "Add content",
     "create": "Create challenge",
@@ -600,7 +632,9 @@
     "previous": "Previous page",
     "next": "Next page",
     "page": "Page",
-    "reset": "Clear filters"
+    "reset": "Clear filters",
+    "showing": "Showing",
+    "of": "of"
   },
   "submissionTracking": {
     "title": "Submission tracking",
@@ -616,7 +650,6 @@
     "errorTitle": "The operation could not be completed",
     "loadError": "We could not load the tracking data. Try again.",
     "partialTitle": "Incomplete tracking",
-    "partialAttempts": "We could not load the attempts of {{ count }} student(s). They are listed as \"Could not load\" and are not counted in any other state.",
     "partialRoster": "We could not load the cohort roster: names are unavailable.",
     "forbidden": "You do not have permission to access some tracking data. Check your cohort assignment.",
     "retry": "Try again",
@@ -673,8 +706,7 @@
       "expired": "Expired",
       "abandoned": "Abandoned",
       "failed": "Closed without result",
-      "unknown": "Unrecognized status",
-      "unavailable": "Could not load"
+      "unknown": "Unrecognized status"
     }
   },
   "challengeLibrary": {
@@ -826,11 +858,16 @@
       "cooldownMinutes": "Wait between attempts (minutes)",
       "latePolicy": "Late submissions",
       "latePenaltyPercent": "Late penalty (%)",
-      "latePenaltyRequired": "Set the penalty for this policy."
+      "latePenaltyRequired": "Set the penalty for this policy.",
+      "opensAt": "Attempts open at",
+      "closesAt": "Attempts close at",
+      "orderError": "Opening must be before closing."
     },
     "validation": {
       "range": "Enter a value between {{ min }} and {{ max }}.",
-      "xpMultiplier": "Enter a value between 0 and {{ maximum }}, with up to {{ decimals }} decimals."
+      "xpMultiplier": "Enter a value between 0 and {{ maximum }}, with up to {{ decimals }} decimals.",
+      "effectsInvalid": "The effect \"{{ value }}\" is not valid.",
+      "effectsTooMany": "Up to {{ maximum }} effects are allowed."
     },
     "grading": {
       "title": "Grading",
@@ -863,11 +900,14 @@
     },
     "lives": {
       "title": "Variants",
-      "llmAllowed": "Admits an LLM variant"
+      "llmAllowed": "Admits an LLM variant",
+      "lifeAtStakePolicy": "Life at stake on normal attempts",
+      "recoveryAllowed": "Can serve as a recovery challenge"
     },
     "visibility": {
       "title": "Visibility",
-      "resultsVisibility": "When score and verdict are shown"
+      "resultsVisibility": "When score and verdict are shown",
+      "visibleBeforeOpen": "Visible before opening"
     },
     "options": {
       "latePolicy": {
@@ -897,7 +937,12 @@
       },
       "resultsVisibility": {
         "ON_CORRECTION": "On correction",
-        "AFTER_CLOSE": "After closing"
+        "AFTER_CLOSE": "After the due date"
+      },
+      "lifeAtStakePolicy": {
+        "NEVER": "Never",
+        "LAST_ATTEMPT": "Last attempt",
+        "EVERY_ATTEMPT": "Every attempt"
       }
     }
   },
@@ -3317,6 +3362,140 @@
         "provider": "Provider",
         "model": "Model",
         "noModels": "No models recorded for this domain in this period."
+      },
+      "users": {
+        "title": "Users and course total",
+        "subtitle": "How much each user consumes and how much every course has assigned in the period.",
+        "tabLabel": "Choose which role to see",
+        "studentsTab": "Students",
+        "professorsTab": "Professors",
+        "courseFilter": {
+          "label": "Course",
+          "placeholder": "Course id (UUID)",
+          "invalid": "Enter a valid course id (UUID).",
+          "clear": "Clear course",
+          "hint": "Leave it empty to see every course."
+        },
+        "emptyTitle": "No user consumption",
+        "emptyDescription": "No user registered AI consumption with this view and these filters.",
+        "columns": {
+          "user": "User",
+          "course": "Course",
+          "allocated": "Allocated",
+          "consumed": "Consumed",
+          "remaining": "Remaining",
+          "calls": "Calls",
+          "tokens": "Tokens"
+        },
+        "userNameless": "User {{ id }}",
+        "noApplicable": "Not applicable",
+        "pools": {
+          "title": "Course pools of this page",
+          "total": "Total",
+          "allocated": "Allocated",
+          "available": "Available",
+          "course": "Course {{ id }}",
+          "empty": "There are no course pools on this page.",
+          "setBudget": "Set total",
+          "setBudgetLabel": "Set the total of course {{ id }}"
+        },
+        "pager": {
+          "noun": "users",
+          "summary": "Users {{ from }}–{{ to }} of {{ total }}",
+          "previous": "Previous page",
+          "next": "Next page",
+          "page": "Page {{ number }} of {{ totalPages }}",
+          "nav": "Users pagination",
+          "showing": "Showing",
+          "of": "of"
+        },
+        "setBudget": "Set course total",
+        "saving": "Saving…",
+        "saved": "Course total updated.",
+        "saveFailed": "Could not set the course total.",
+        "auditErrorTitle": "Could not read the consumption",
+        "auditErrorHint": "The service could not audit the query, so it returned no data. Try again.",
+        "budget": {
+          "title": "Set course total",
+          "subtitle": "The total the course may spend; allocated and available are recomputed only.",
+          "courseLabel": "Course",
+          "totalLabel": "Course total (US$)",
+          "totalPlaceholder": "e.g. 50.0000",
+          "totalHelp": "It is the current total, not an increment. The server defines the minimum.",
+          "reasonLabel": "Reason",
+          "reasonPlaceholder": "Tell us why you change the total",
+          "minimumUsd": "The minimum accepted is {{ minimum }}.",
+          "cancel": "Cancel",
+          "sending": "Saving…",
+          "save": "Save total",
+          "invalidAmount": "The amount must be a positive number with up to 4 decimals.",
+          "reasonRequired": "Tell us why you change the total."
+        },
+        "setBudgetEmpty": "No course to edit"
+      },
+      "providers": {
+        "title": "Balance by provider",
+        "subtitle": "Financial status, accumulated consumption, and funds contributed to each AI provider.",
+        "includeNonAi": "Include courses without AI",
+        "emptyTitle": "No providers with consumption",
+        "emptyDescription": "No AI consumption or active balances were recorded in the system.",
+        "viewMode": "View mode",
+        "viewCards": "Cards",
+        "viewList": "Table",
+        "filtersAria": "Provider filters",
+        "columns": {
+          "provider": "Provider",
+          "funded": "Funded",
+          "consumed": "Consumed",
+          "remaining": "Remaining",
+          "consumedPct": "% Consumed",
+          "status": "Balance status",
+          "lastUpdate": "Last update",
+          "actions": "Actions"
+        },
+        "status": {
+          "declaredOnly": "Declared balance",
+          "live": "Live balance"
+        },
+        "cards": {
+          "funded": "Funded",
+          "consumed": "Consumed",
+          "remaining": "Remaining",
+          "consumedPct": "% Consumed",
+          "status": "Status",
+          "lastUpdate": "Last update"
+        },
+        "actions": {
+          "setFunds": "Set total balance",
+          "setFundsAria": "Set total balance for {{ provider }}"
+        }
+      },
+      "drawer": {
+        "title": "Set total balance — {{ provider }}",
+        "subtitle": "Modify the cumulative historical total contributed to this provider.",
+        "close": "Close",
+        "currentSummaryTitle": "Current provider summary",
+        "currentFunded": "Current funded total: {{ amount }}",
+        "currentConsumed": "Consumed to date: {{ amount }}",
+        "currentRemaining": "Remaining balance: {{ amount }}",
+        "amountLabel": "New total accumulated balance (USD)",
+        "amountHint": "Enter the cumulative historical total. This value does not add to the current balance, but sets the new total.",
+        "amountPlaceholder": "0.00",
+        "reasonLabel": "Reason for change",
+        "reasonHint": "Briefly describe the rationale for this adjustment (up to 500 characters).",
+        "reasonPlaceholder": "e.g. Credit top-up per invoice #1234...",
+        "cancel": "Cancel",
+        "submit": "Save total balance",
+        "submitting": "Saving...",
+        "retry": "Retry",
+        "successToast": "Total balance for {{ provider }} updated successfully.",
+        "errors": {
+          "amountRequired": "Total amount is required.",
+          "amountInvalid": "Amount must be a positive number with up to 4 decimals.",
+          "amountUnchanged": "The amount must be different from the current total balance.",
+          "reasonRequired": "Reason is required.",
+          "reasonTooLong": "Reason cannot exceed 500 characters."
+        }
       }
     },
     "backoffice": {
@@ -3373,7 +3552,11 @@
           "many": "{{ count }} things need your attention"
         },
         "updatedAt": "Updated {{ time }}",
-        "refresh": "Refresh data",
+        "stale": {
+          "title": "Not refreshed",
+          "body": "Some data could not be read again. Showing the data from {{ time }}; it retries in a minute.",
+          "bodyNoTime": "Some data could not be read again. Showing the latest data received; it retries in a minute."
+        },
         "course": {
           "label": "Course",
           "none": "No courses",
@@ -3488,6 +3671,79 @@
           "lead": "From here you manage the accounts of the platform.",
           "navLabel": "Quick links",
           "none": "Your role has no Backoffice sections available."
+        }
+      },
+      "audit": {
+        "events": {
+          "parameterChanged": "Parameter change",
+          "parameterConfirmed": "Parameter confirmed",
+          "adminAssigned": "Administrator added",
+          "adminRevoked": "Administrator removed",
+          "accessApproved": "Access approved",
+          "accessRejected": "Access rejected",
+          "emailEnabled": "Email enabled",
+          "emailRemoved": "Email removed",
+          "credentialCreated": "Credential created",
+          "credentialEnabled": "Credential enabled",
+          "credentialDisabled": "Credential disabled",
+          "modelsDiscovered": "Models discovered",
+          "dltReplayed": "DLT replay"
+        },
+        "eventGroups": {
+          "parameters": "Parameters",
+          "security": "Security and access",
+          "credentials": "Credentials",
+          "system": "System and DLT"
+        },
+        "roles": {
+          "service": "Service"
+        },
+        "sources": {
+          "backoffice": "Backoffice",
+          "users": "Users"
+        },
+        "actor": {
+          "system": "System"
+        },
+        "table": {
+          "columns": {
+            "occurredAt": "When",
+            "event": "Event",
+            "resource": "Resource and detail",
+            "trace": "Trace"
+          },
+          "emptyTitle": "No audit records",
+          "emptyDescription": "There are no administrative actions for the chosen filters.",
+          "copyTrace": "Copy trace",
+          "copyTraceOf": "Copy trace {{ id }}",
+          "copied": "Copied"
+        },
+        "filters": {
+          "label": "Audit filters",
+          "searchLabel": "Search the audit",
+          "searchPlaceholder": "Search by user, email or resource…",
+          "eventType": "Event type",
+          "allEvents": "All events",
+          "selectedOne": "1 selected",
+          "selectedMany": "{{ count }} selected",
+          "selectAll": "Select all",
+          "clearSelection": "Clear",
+          "period": "Date",
+          "periods": {
+            "last7Days": "Last 7 days",
+            "today": "Today",
+            "last24Hours": "Last 24 hours",
+            "last30Days": "Last 30 days",
+            "any": "Any date",
+            "custom": "Custom…"
+          },
+          "clear": "Clear filters",
+          "apply": "Apply",
+          "customRange": "Custom range:",
+          "from": "From:",
+          "to": "To:",
+          "invertedRange": "The \"from\" date must be before the \"to\" date.",
+          "futureDate": "You cannot choose a future date."
         }
       }
     }
@@ -4059,6 +4315,46 @@
     "currentMissing": "Current challenge (not in the catalog)",
     "required": "The Engine challenge is required.",
     "blocked": "Pick an Engine challenge to continue."
+  },
+  "dashboard": {
+    "greeting": "Welcome!",
+    "greetingNamed": "Welcome, {{ name }}!",
+    "subtitle": "Personal area",
+    "subtitleStudent": "Personal area · Overview of your studies and pending activities.",
+    "viewCourses": "View My Courses",
+    "loadingCourses": "Loading your courses...",
+    "loadErrorTitle": "We couldn't load your courses",
+    "loadErrorHint": "Please try again in a few seconds.",
+    "retry": "Retry",
+    "emptyTitle": "Your home has no summary yet",
+    "emptyDescription": "Manage your courses from My Courses.",
+    "recentCourses": {
+      "title": "My active courses",
+      "prev": "Previous courses",
+      "next": "Next courses",
+      "scrollLeft": "Scroll left",
+      "scrollRight": "Scroll right",
+      "emptyTitle": "No active courses",
+      "emptyDescription": "You are not enrolled in any active course yet.",
+      "continue": "Continue course"
+    },
+    "timeline": {
+      "title": "Timeline",
+      "filterLabel": "Filter activities",
+      "sortLabel": "Sort activities",
+      "searchLabel": "Search activity",
+      "searchPlaceholder": "Search activity or subject...",
+      "clearSearch": "Clear search",
+      "filterAll": "All deadlines",
+      "filterOverdue": "Overdue (Critical)",
+      "filterUpcoming": "Upcoming deadlines",
+      "sortDate": "Sort by date",
+      "sortCourse": "Sort by subject",
+      "emptyTitle": "No deadlines",
+      "emptyDescription": "Your submissions and deadlines will show up here.",
+      "noMatchTitle": "No activities",
+      "noMatchDescription": "No activities match the current filter."
+    }
   },
   "courses": {
     "common": {
@@ -4679,7 +4975,10 @@
         "timesOrder": "The end time must be later than the start time.",
         "maxStudentsRange": "Enter a whole number between 1 and {{ max }}."
       },
-      "reviewFields": "Check the highlighted fields before saving."
+      "reviewFields": "Check the highlighted fields before saving.",
+      "discard": "Discard changes",
+      "saveChanges": "Save changes",
+      "noChanges": "There are no changes to save."
     },
     "links": {
       "title": "General links",
@@ -4781,7 +5080,9 @@
       "deleteError": "Couldn't remove the section.",
       "loadOrderError": "Couldn't load the sections to reorder.",
       "saveOrderError": "Couldn't save the order. The previous one was restored.",
-      "roadmapMap": "🗺️ View roadmap map"
+      "roadmapMap": "🗺️ View roadmap map",
+      "staffActions": "Management actions",
+      "manageMarketplace": "Manage storefront"
     },
     "sectionCard": {
       "outOfIndex": "Not in the index",
@@ -5545,6 +5846,16 @@
       "duplicatesCount": "{{ count }} duplicated",
       "and": " and ",
       "body": "The roster was processed with {{ details }}. Check the details below."
+    },
+    "courseCard": {
+      "lives": "Lives",
+      "livesValue": "{{ lives }} / {{ max }} Lives",
+      "livesUnknown": "— Lives",
+      "coins": "Coins",
+      "coinOne": "coin",
+      "coinOther": "coins",
+      "chat": "Chat",
+      "chatAria": "Course chat: {{ name }}"
     }
   },
   "attemptLaunch": {
@@ -7196,25 +7507,6 @@
     "desktopTitle": "This section requires a computer",
     "desktopNote": "The editor and the map do not work on small screens."
   },
-  "myCourses": {
-    "bar": "MY CLASSES",
-    "avatarTitle": "Customize your avatar",
-    "avatar": "🧍 My avatar",
-    "heading": "🎓 My classes",
-    "lead": "Pick a class to see its worlds and enter its units.",
-    "loading": "Loading your classes...",
-    "errorTitle": "We could not load your classes",
-    "errorBody": "There was a problem fetching your courses. Try again in a few seconds.",
-    "retry": "Retry",
-    "nodeOne": "{{ n }} node",
-    "nodeMany": "{{ n }} nodes",
-    "unitOne": "{{ n }} unit",
-    "unitMany": "{{ n }} units",
-    "ranking": "Ranking",
-    "shop": "Open shop window",
-    "emptyTitle": "There are no classes available yet",
-    "emptyBody": "Ask your teacher to create the first one 👆"
-  },
   "teacherHome": {
     "bar": "TEACHER VIEW",
     "heading": "🎮 Roadmap — course builder",
@@ -7245,7 +7537,7 @@
     "unit_prerequisite_pending": "You still have to complete an earlier unit"
   },
   "avatarEditor": {
-    "toMap": "To the map",
+    "toCourses": "My courses",
     "title": "Your character"
   },
   "theoryBank": {
@@ -7676,10 +7968,6 @@
     "remove": "Remove",
     "loading": "Preparing the editor…",
     "empty": "Add a file to start editing it."
-  },
-  "solvePage": {
-    "title": "Solve challenge",
-    "placeholder": "Write your code here…"
   },
   "pads": {
     "hintTyping": "Just type · Enter submits · Escape goes back",
