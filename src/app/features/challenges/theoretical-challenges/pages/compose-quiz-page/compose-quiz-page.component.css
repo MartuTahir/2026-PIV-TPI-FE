@@ -41,6 +41,18 @@
   width: 12rem;
 }
 
+.settings > .mc-rule {
+  width: 17rem;
+}
+
+.rule-hint {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: 0.85rem;
+  text-align: right;
+}
+
 .arcade-note {
   margin: -0.25rem 0 0;
   color: var(--tpi-text-secondary);

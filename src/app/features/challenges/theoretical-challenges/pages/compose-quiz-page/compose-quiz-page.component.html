@@ -37,13 +37,18 @@
         />
       }
       <generic-select
+        class="mc-rule"
+        aria-describedby="mc-rule-hint"
         [label]="'myQuiz.composer.mcRuleLabel' | t"
         [options]="mcRuleOptions()"
         [value]="mcRule()"
-        [title]="mcRuleHint()"
         (valueChange)="onMcRuleChange($event)"
       />
     </div>
+    <p id="mc-rule-hint" class="rule-hint">
+      <strong>{{ 'myQuiz.composer.mcRuleLabel' | t }}:</strong>
+      {{ mcRuleHint() }}
+    </p>
   </header>
 
   @if (isArcade()) {

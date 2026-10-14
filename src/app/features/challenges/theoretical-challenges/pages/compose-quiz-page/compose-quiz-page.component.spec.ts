@@ -436,7 +436,7 @@ describe('ComposeQuizPageComponent', () => {
         mode: 'PARTIAL_WRONG_CANCELS',
         floor: 0,
       });
-      expect(element.textContent).toContain('si marca alguna incorrecta la pregunta vale 0');
+      expect(element.textContent).toContain('una incorrecta deja la pregunta en 0');
     });
 
     it('starts a new multiple choice question blank under the one correct answer rule', async () => {

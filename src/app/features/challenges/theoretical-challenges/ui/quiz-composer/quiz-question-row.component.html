@@ -37,8 +37,9 @@
     (valueChange)="pointsChange.emit($event)"
   />
   <generic-button
-    variant="quiet"
+    class="lock-toggle"
     size="sm"
+    [variant]="current.locked ? 'gold' : 'ghost'"
     [attr.aria-pressed]="current.locked"
     [attr.aria-label]="
       (current.locked ? 'myQuiz.composer.unlockPoints' : 'myQuiz.composer.lockPoints')
@@ -52,7 +53,7 @@
 </div>
 <div class="row-actions">
   <generic-button
-    variant="quiet"
+    variant="ghost"
     size="sm"
     [attr.aria-label]="'myQuiz.composer.editQuestion' | t: { position: current.position }"
     (click)="edit.emit()"
@@ -60,7 +61,7 @@
     {{ 'myQuiz.actions.edit' | t }}
   </generic-button>
   <generic-button
-    variant="quiet"
+    variant="ghost"
     size="sm"
     [destructive]="true"
     [attr.aria-label]="'myQuiz.composer.removeQuestion' | t: { position: current.position }"

@@ -175,6 +175,25 @@ describe('QuizBankPanelComponent', () => {
     expect(element.textContent).toContain('O(log n)');
   });
 
+  it('opens and closes the preview from a small toggle, without a large box', () => {
+    const previewChange = vi.fn();
+    panel.previewChange.subscribe(previewChange);
+    expect(element.querySelector('generic-disclosure')).toBeNull();
+    expect(element.querySelector('.row-preview')).toBeNull();
+
+    const toggle = buttonByText('Ver');
+    expect(toggle?.closest('generic-button')?.getAttribute('aria-expanded')).toBe('false');
+    toggle?.click();
+    expect(previewChange).toHaveBeenCalledWith({ item: summary, open: true });
+
+    set('rows', [row({ previewOpen: true, previewLoading: true })]);
+    const hide = buttonByText('Ocultar');
+    expect(hide?.closest('generic-button')?.getAttribute('aria-expanded')).toBe('true');
+    expect(element.querySelector('.row-preview')?.id).toBe('bank-preview-10');
+    hide?.click();
+    expect(previewChange).toHaveBeenLastCalledWith({ item: summary, open: false });
+  });
+
   it('marks the list busy while a new page replaces the one on screen', () => {
     set('refreshing', true);
 

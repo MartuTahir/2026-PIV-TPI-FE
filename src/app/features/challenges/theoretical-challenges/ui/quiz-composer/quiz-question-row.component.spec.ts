@@ -123,6 +123,24 @@ describe('QuizQuestionRowComponent', () => {
     expect(fixed?.getAttribute('aria-label')).toBe('Devolver la pregunta 2 al reparto automático');
   });
 
+  it('outlines automatic points and fills fixed ones, so both states read apart', () => {
+    const toggle = (): Element | null | undefined => element.querySelector('.lock-toggle button');
+    expect(toggle()?.className).toContain('tpi-btn-ghost');
+
+    host.row.set({ ...baseRow, locked: true });
+    fixture.detectChanges();
+
+    expect(toggle()?.className).toContain('tpi-btn-gold');
+  });
+
+  it('outlines the edit and remove actions', () => {
+    const ghosts = [...element.querySelectorAll('.row-actions button')].filter(button =>
+      button.className.includes('tpi-btn-ghost'),
+    );
+
+    expect(ghosts.length).toBe(2);
+  });
+
   it('shows the error of invalid points', () => {
     host.row.set({ ...baseRow, pointsInput: 'abc', pointsError: 'No válido' });
     fixture.detectChanges();

@@ -80,11 +80,11 @@ still sent on the 0–100 scale through `toStoredCents`.
 The professor picks, once for the quiz, how new multiple choice questions are
 graded. The values are the existing `criterion.scoring.mode` of the bank:
 
-| Rule                                   | Mode                    | Example with 3 correct answers                   |
-| -------------------------------------- | ----------------------- | ------------------------------------------------ |
-| Una sola correcta                      | `SINGLE`                | Only one option is correct.                      |
-| Varias correctas: una incorrecta anula | `PARTIAL_WRONG_CANCELS` | 2 right: two thirds. 2 right and 1 wrong: 0.     |
-| Varias correctas: todo o nada          | `ALL_OR_NOTHING`        | Only the 3 right and none wrong earn the points. |
+| Rule                              | Mode                    | Example with 3 correct answers                   |
+| --------------------------------- | ----------------------- | ------------------------------------------------ |
+| Una sola correcta                 | `SINGLE`                | Only one option is correct.                      |
+| Varias correctas: puntaje parcial | `PARTIAL_WRONG_CANCELS` | 2 right: two thirds. 2 right and 1 wrong: 0.     |
+| Varias correctas: todas o nada    | `ALL_OR_NOTHING`        | Only the 3 right and none wrong earn the points. |
 
 New questions are seeded with `criterion: { scoring: { mode, floor: 0 } }`: a
 question never goes below 0, so it never takes points from the rest of the quiz.

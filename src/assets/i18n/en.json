@@ -1622,15 +1622,15 @@
       "mcRule": {
         "SINGLE": {
           "label": "One correct answer",
-          "hint": "Each new multiple choice question has a single correct answer: picking it earns the full score."
+          "hint": "There is a single correct answer: picking it earns the full score; otherwise, 0."
         },
         "PARTIAL_WRONG_CANCELS": {
-          "label": "Several correct: one wrong cancels",
-          "hint": "Each correct answer picked earns its share, but picking any wrong one makes the question worth 0. E.g.: 3 correct answers, 2 right and 1 wrong picked: 0 points. It never takes points from other questions."
+          "label": "Several correct: partial score",
+          "hint": "Each correct answer picked earns its share, but one wrong answer leaves the question at 0. E.g. with 3 correct: 2 right → 2/3 of the score; 2 right and 1 wrong → 0."
         },
         "ALL_OR_NOTHING": {
           "label": "Several correct: all or nothing",
-          "hint": "Earns the score only when exactly every correct answer is picked; missing one or picking a wrong one makes the question worth 0. It never takes points from other questions."
+          "hint": "Earns the score only when exactly every correct answer is picked and no wrong one. E.g. with 3 correct: 2 right → 0; all 3 → full score."
         }
       },
       "mcRuleApplied": "The quiz's multiple choice rule",
@@ -1699,7 +1699,9 @@
         "previous": "Previous page",
         "next": "Next page",
         "page": "Page"
-      }
+      },
+      "showPreview": "View",
+      "hidePreview": "Hide"
     },
     "back": "Challenge catalog",
     "title": "My quiz",

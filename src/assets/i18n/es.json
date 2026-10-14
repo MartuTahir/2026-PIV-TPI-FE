@@ -1622,15 +1622,15 @@
       "mcRule": {
         "SINGLE": {
           "label": "Una sola correcta",
-          "hint": "Cada pregunta nueva de opción múltiple tiene una única respuesta correcta: si la elige, suma el puntaje completo."
+          "hint": "Hay una única respuesta correcta: si la elige suma el puntaje completo; si no, 0."
         },
         "PARTIAL_WRONG_CANCELS": {
-          "label": "Varias correctas: una incorrecta anula",
-          "hint": "Cada correcta marcada suma su parte, pero si marca alguna incorrecta la pregunta vale 0. Ej.: hay 3 correctas, marca 2 bien y 1 mal: 0 puntos. Nunca resta puntos de otras preguntas."
+          "label": "Varias correctas: puntaje parcial",
+          "hint": "Cada correcta marcada suma su parte, pero una incorrecta deja la pregunta en 0. Ej. con 3 correctas: marca 2 bien → 2/3 del puntaje; marca 2 bien y 1 mal → 0."
         },
         "ALL_OR_NOTHING": {
-          "label": "Varias correctas: todo o nada",
-          "hint": "Suma el puntaje solo si marca exactamente todas las correctas; si le falta una o marca una incorrecta, la pregunta vale 0. Nunca resta puntos de otras preguntas."
+          "label": "Varias correctas: todas o nada",
+          "hint": "Solo suma si marca exactamente todas las correctas y ninguna incorrecta. Ej. con 3 correctas: marca 2 bien → 0; marca las 3 → puntaje completo."
         }
       },
       "mcRuleApplied": "Regla de opción múltiple del cuestionario",
@@ -1699,7 +1699,9 @@
         "previous": "Página anterior",
         "next": "Página siguiente",
         "page": "Página"
-      }
+      },
+      "showPreview": "Ver",
+      "hidePreview": "Ocultar"
     },
     "back": "Catálogo de desafíos",
     "title": "Mi cuestionario",

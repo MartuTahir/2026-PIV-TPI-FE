@@ -80,6 +80,19 @@
                   {{ 'myQuiz.bank.added' | t }}
                 </generic-badge>
               }
+              <generic-button
+                class="preview-toggle"
+                variant="link"
+                size="sm"
+                [attr.aria-expanded]="row.previewOpen"
+                [attr.aria-controls]="'bank-preview-' + row.summary.itemVersionId"
+                (click)="previewChange.emit({ item: row.summary, open: !row.previewOpen })"
+              >
+                {{
+                  (row.previewOpen ? 'myQuiz.composer.hidePreview' : 'myQuiz.composer.showPreview')
+                    | t
+                }}
+              </generic-button>
             </div>
           </div>
           <generic-button
@@ -91,26 +104,22 @@
           >
             {{ (row.added ? 'myQuiz.bank.added' : 'myQuiz.bank.add') | t }}
           </generic-button>
-          <generic-disclosure
-            class="row-preview"
-            [title]="'myQuiz.preview.title' | t"
-            [summary]="'myQuiz.preview.summary' | t"
-            [open]="row.previewOpen"
-            (openChange)="previewChange.emit({ item: row.summary, open: $event })"
-          >
-            @if (row.previewLoading) {
-              <generic-spinner [label]="'myQuiz.preview.loading' | t" />
-            } @else if (row.previewError) {
-              <generic-callout tone="danger" [title]="'myQuiz.preview.error' | t" />
-            } @else if (row.preview; as item) {
-              <app-theory-question-view
-                [statement]="item.statement"
-                [type]="item.type"
-                [payload]="item.payload"
-                [gradeScale]="gradeScale()"
-              />
-            }
-          </generic-disclosure>
+          @if (row.previewOpen) {
+            <div class="row-preview" [id]="'bank-preview-' + row.summary.itemVersionId">
+              @if (row.previewLoading) {
+                <generic-spinner [label]="'myQuiz.preview.loading' | t" />
+              } @else if (row.previewError) {
+                <generic-callout tone="danger" [title]="'myQuiz.preview.error' | t" />
+              } @else if (row.preview; as item) {
+                <app-theory-question-view
+                  [statement]="item.statement"
+                  [type]="item.type"
+                  [payload]="item.payload"
+                  [gradeScale]="gradeScale()"
+                />
+              }
+            </div>
+          }
         </li>
       }
     </ul>
