@@ -1511,5 +1511,169 @@ describe('OfferFormComponent', () => {
         expect(submit()).toEqual([]);
       });
     });
+
+    describe('limit-reached notice', () => {
+      const NOTICE = 'Llegaste al máximo de 50 caracteres. No podés escribir más.';
+
+      /** The `generic-input` host of the name field. */
+      function nameField(): HTMLElement {
+        nameInput();
+        const field = Array.from(host().querySelectorAll<HTMLElement>('generic-input')).find(el =>
+          el.textContent?.includes('Nombre de la oferta'),
+        );
+        if (!field) throw new Error('No name field');
+        return field;
+      }
+
+      /** The polite live region that announces the notice on the general step. */
+      function liveRegion(): HTMLElement {
+        nameInput();
+        const region = host().querySelector<HTMLElement>('.offer-pane [role="status"]');
+        if (!region) throw new Error('No live region');
+        return region;
+      }
+
+      const hint = (): HTMLElement | null => nameField().querySelector('.tpi-hint');
+
+      function typeName(value: string): HTMLInputElement {
+        const input = nameInput();
+        input.value = value;
+        input.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+        return input;
+      }
+
+      function pasteName(value: string): HTMLInputElement {
+        const input = nameInput();
+        input.dispatchEvent(new Event('paste', { bubbles: true, cancelable: true }));
+        input.value = value;
+        input.dispatchEvent(new InputEvent('input', { inputType: 'insertFromPaste' }));
+        fixture.detectChanges();
+        return input;
+      }
+
+      function expectNoticeShown(input: HTMLInputElement): void {
+        const shown = hint();
+        expect(shown?.textContent?.trim()).toBe(NOTICE);
+        expect(shown?.id).toBeTruthy();
+        expect(input.getAttribute('aria-describedby')).toBe(shown?.id ?? null);
+        expect(input.hasAttribute('aria-invalid')).toBe(false);
+        expect(nameField().querySelector('.tpi-err')).toBeNull();
+        expect(liveRegion().textContent?.trim()).toBe(NOTICE);
+      }
+
+      function expectNoticeHidden(): void {
+        expect(hint()).toBeNull();
+        expect(liveRegion().textContent?.trim()).toBe('');
+      }
+
+      it('is shown when 50 characters are typed', () => {
+        seedCreate('');
+
+        expectNoticeShown(typeName('N'.repeat(50)));
+      });
+
+      it('is shown when a pasted value fills the 50 characters', () => {
+        seedCreate('');
+
+        expectNoticeShown(pasteName('P'.repeat(50)));
+      });
+
+      it('is hidden again at 49 characters', () => {
+        seedCreate('');
+        typeName('N'.repeat(50));
+
+        const input = typeName('N'.repeat(49));
+
+        expectNoticeHidden();
+        expect(input.hasAttribute('aria-describedby')).toBe(false);
+      });
+
+      it('is not shown for the intact 60-character name of a legacy offer', () => {
+        seedEdit(legacyOffer);
+
+        expectNoticeHidden();
+        expect(nameField().querySelector('.tpi-err')).toBeNull();
+      });
+
+      it('is shown on load for the intact 50-character name of an offer being edited', () => {
+        seedEdit({ ...legacyOffer, customName: 'O'.repeat(50) });
+
+        expectNoticeShown(nameInput());
+      });
+
+      it('hides when that name loses a character and shows again back at the original 50', () => {
+        const original = 'O'.repeat(50);
+        seedEdit({ ...legacyOffer, customName: original });
+
+        typeName(original.slice(0, 49));
+        expectNoticeHidden();
+
+        expectNoticeShown(typeName(original));
+        expect(component.nameUnchanged()).toBe(true);
+      });
+
+      it('is shown for a legacy offer renamed to 50 characters', () => {
+        seedEdit(legacyOffer);
+
+        expectNoticeShown(typeName('R'.repeat(50)));
+      });
+
+      it('does not block the submit of a 50-character name and renders no error', () => {
+        seedCreate('');
+        typeName('N'.repeat(50));
+
+        const payloads = submit();
+        fixture.detectChanges();
+
+        expect(payloads.length).toBe(1);
+        expect(payloads[0]['customName']).toBe('N'.repeat(50));
+        expect(nameField().querySelector('.tpi-err')).toBeNull();
+        expect(nameInput().hasAttribute('aria-invalid')).toBe(false);
+      });
+
+      it('keeps the required error, without the notice', () => {
+        seedCreate('Escudo');
+
+        const input = typeName('');
+
+        expect(nameField().querySelector('.tpi-err')?.textContent?.trim()).toBe(
+          'El nombre es obligatorio.',
+        );
+        expect(input.getAttribute('aria-invalid')).toBe('true');
+        expectNoticeHidden();
+      });
+
+      it('keeps the too-long error on a renamed legacy value, without the notice', () => {
+        seedEdit(legacyOffer);
+
+        const input = typeName('R'.repeat(59));
+
+        expect(nameField().querySelector('.tpi-err')?.textContent?.trim()).toBe(TOO_LONG);
+        expect(input.getAttribute('aria-invalid')).toBe('true');
+        expectNoticeHidden();
+      });
+
+      it('keeps a backend customName error on the field', () => {
+        seedCreate('N'.repeat(50));
+        fixture.componentRef.setInput('serverErrors', { customName: 'Nombre duplicado' });
+        fixture.detectChanges();
+
+        expect(nameField().querySelector('.tpi-err')?.textContent?.trim()).toBe('Nombre duplicado');
+        expect(nameInput().getAttribute('aria-invalid')).toBe('true');
+      });
+
+      it('is announced through a polite live region that is present before the limit', () => {
+        seedCreate('');
+
+        const region = liveRegion();
+        expect(region.getAttribute('aria-live')).toBe('polite');
+        expect(region.textContent?.trim()).toBe('');
+
+        typeName('N'.repeat(50));
+        expect(liveRegion()).toBe(region);
+        expect(region.textContent?.trim()).toBe(NOTICE);
+      });
+    });
   });
 });

@@ -207,6 +207,8 @@ function cardOf(
             <fieldset class="offer-pane">
               <legend class="pane-title">{{ 'marketplace.offerForm.generalTitle' | t }}</legend>
               <p class="pane-sub">{{ 'marketplace.offerForm.generalSub' | t }}</p>
+              <!-- Always rendered so the notice is announced when it fills in. -->
+              <p class="sr-only" role="status" aria-live="polite">{{ nameLimitNotice() }}</p>
               <div class="tpi-form-grid">
                 <generic-input
                   class="tpi-full"
@@ -217,6 +219,7 @@ function cardOf(
                   [value]="customName()"
                   (valueChange)="onFieldChange('customName', customName, $event)"
                   [error]="visibleError('customName', customNameRawError())"
+                  [hint]="nameLimitNotice()"
                 />
                 <generic-textarea
                   class="tpi-full"
@@ -604,6 +607,18 @@ function cardOf(
         margin: 0.375rem 0 1.25rem;
         font-size: var(--fs-small);
         color: var(--text-muted);
+      }
+
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
       }
 
       .tpi-form-grid > * {
@@ -1033,6 +1048,17 @@ export class OfferFormComponent {
       return this.i18n.t('marketplace.offerForm.error.nameTooLong', { max: MAX_NAME_LENGTH });
     }
     return '';
+  });
+
+  /**
+   * Informational, not an error: a valid name of exactly the cap, where the native maxlength
+   * silently stops typing and paste, intact or edited. Above the cap there is none: it is either
+   * the too-long error or an intact legacy name, which stays exempt.
+   */
+  readonly nameLimitNotice = computed(() => {
+    this.i18n.lang();
+    if (this.customName().length !== MAX_NAME_LENGTH || this.customNameRawError()) return '';
+    return this.i18n.t('marketplace.offerForm.nameLimitReached', { max: MAX_NAME_LENGTH });
   });
 
   readonly customDescriptionRawError = computed(() => {

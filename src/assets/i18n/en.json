@@ -1991,6 +1991,7 @@
       "generalSub": "The name and the description appear in the shop exactly as you write them.",
       "nameLabel": "Offer name",
       "namePlaceholder": "For example: Lab runic shield",
+      "nameLimitReached": "You reached the {{ max }}-character maximum. You cannot type any more.",
       "descriptionLabel": "Description",
       "descriptionPlaceholder": "Say what this item does when a student buys it",
       "pricingTitle": "Price and availability",
