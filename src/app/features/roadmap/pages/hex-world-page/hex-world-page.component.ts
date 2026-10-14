@@ -831,7 +831,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private readonly worldUnlock = computed(() => {
     const attachments = this.layout?.attachments ?? [];
     const towerIds = this.towerIds();
-    return worldUnlockOf({
+    const derived = worldUnlockOf({
       towerIds,
       connections: this.store.connections(),
       completed: new Set([...this.visitedIds(), ...this.passedIds()]),
@@ -846,6 +846,14 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         return activity ? prerequisiteModeOf(activity) : 'AND';
       },
     });
+    // The backend resolves each node's gate (prerequisites, mandatory content read and lives), so
+    // when it reports this unit's nodes the fog follows its status: a stretch is open when its node
+    // is not locked (a node without a row reads as locked), and the wall sits at the first locked
+    // one. The front's own derivation is the fallback for a world with no such progress data.
+    const rowById = new Map((this.store.progress()?.nodes ?? []).map(node => [node.nodeId, node]));
+    if (!towerIds.some(id => rowById.has(id))) return derived;
+    const open = new Set(towerIds.filter(id => (rowById.get(id)?.status ?? 'locked') !== 'locked'));
+    return { open, frontier: towerIds.find(id => !open.has(id)) ?? null };
   });
 
   /** Number of stretches the fog already revealed (its wall hides the rest). */
