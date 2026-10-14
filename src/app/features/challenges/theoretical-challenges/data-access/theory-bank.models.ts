@@ -1,4 +1,5 @@
 import { I18nPort } from '../../../../core/i18n';
+import { ApiError } from '../../../../core/models/problem-details.model';
 
 /**
  * Question types of the theory bank, as the theoretical-challenge service
@@ -606,7 +607,16 @@ function parseProblems(i18n: I18nPort | null, error: unknown): ParsedBackendErro
   };
 
   let rawMessage = '';
-  if (typeof errObj.error === 'object' && errObj.error !== null && 'message' in errObj.error) {
+  if (error instanceof ApiError) {
+    // The interceptor wraps problem responses: the backend text is the problem detail.
+    const problem = error.problem as { detail?: unknown; message?: unknown };
+    const detail = problem.detail ?? problem.message;
+    rawMessage = typeof detail === 'string' ? detail : '';
+  } else if (
+    typeof errObj.error === 'object' &&
+    errObj.error !== null &&
+    'message' in errObj.error
+  ) {
     rawMessage = errObj.error.message ?? '';
   } else if (typeof errObj.error === 'string') {
     rawMessage = errObj.error;
