@@ -4316,6 +4316,46 @@
     "required": "El desafío del Motor es obligatorio.",
     "blocked": "Elegí un desafío del Motor para continuar."
   },
+  "dashboard": {
+    "greeting": "¡Bienvenido!",
+    "greetingNamed": "¡Bienvenido, {{ name }}!",
+    "subtitle": "Área personal",
+    "subtitleStudent": "Área personal · Resumen de cursada y actividades pendientes.",
+    "viewCourses": "Ver Mis Cursos",
+    "loadingCourses": "Cargando tus cursos...",
+    "loadErrorTitle": "No pudimos cargar tus cursos",
+    "loadErrorHint": "Probá de nuevo en unos segundos.",
+    "retry": "Reintentar",
+    "emptyTitle": "Tu inicio todavía no tiene resumen",
+    "emptyDescription": "Gestioná tus cursos desde Mis Cursos.",
+    "recentCourses": {
+      "title": "Mis cursos activos",
+      "prev": "Cursos anteriores",
+      "next": "Cursos siguientes",
+      "scrollLeft": "Desplazar a la izquierda",
+      "scrollRight": "Desplazar a la derecha",
+      "emptyTitle": "Sin cursos activos",
+      "emptyDescription": "Todavía no estás inscripto en ningún curso activo.",
+      "continue": "Continuar cursada"
+    },
+    "timeline": {
+      "title": "Línea de tiempo",
+      "filterLabel": "Filtrar actividades",
+      "sortLabel": "Ordenar actividades",
+      "searchLabel": "Buscar actividad",
+      "searchPlaceholder": "Buscar actividad o materia...",
+      "clearSearch": "Limpiar búsqueda",
+      "filterAll": "Todos los plazos",
+      "filterOverdue": "Atrasados (Críticos)",
+      "filterUpcoming": "Próximos vencimientos",
+      "sortDate": "Ordenar por fecha",
+      "sortCourse": "Ordenar por materia",
+      "emptyTitle": "Sin vencimientos",
+      "emptyDescription": "Tus entregas y fechas límite van a aparecer acá.",
+      "noMatchTitle": "Sin actividades",
+      "noMatchDescription": "No hay actividades que coincidan con el filtro actual."
+    }
+  },
   "courses": {
     "common": {
       "retry": "Reintentar",
@@ -4935,7 +4975,10 @@
         "timesOrder": "El horario de fin tiene que ser posterior al de inicio.",
         "maxStudentsRange": "Ingresá un número entero entre 1 y {{ max }}."
       },
-      "reviewFields": "Revisá los campos marcados antes de guardar."
+      "reviewFields": "Revisá los campos marcados antes de guardar.",
+      "discard": "Descartar cambios",
+      "saveChanges": "Guardar cambios",
+      "noChanges": "No hay cambios para guardar."
     },
     "links": {
       "title": "Links generales",
@@ -5037,7 +5080,9 @@
       "deleteError": "No se pudo dar de baja la sección.",
       "loadOrderError": "No se pudieron cargar las secciones para ordenar.",
       "saveOrderError": "No se pudo guardar el orden. Se restauró el anterior.",
-      "roadmapMap": "🗺️ Ver mapa del roadmap"
+      "roadmapMap": "🗺️ Ver mapa del roadmap",
+      "staffActions": "Acciones de gestión",
+      "manageMarketplace": "Gestionar vitrina"
     },
     "sectionCard": {
       "outOfIndex": "Fuera del índice",
@@ -5801,6 +5846,16 @@
       "duplicatesCount": "{{ count }} duplicada(s)",
       "and": " y ",
       "body": "El padrón se procesó con {{ details }}. Revisá el detalle a continuación."
+    },
+    "courseCard": {
+      "lives": "Vidas",
+      "livesValue": "{{ lives }} / {{ max }} Vidas",
+      "livesUnknown": "— Vidas",
+      "coins": "Monedas",
+      "coinOne": "moneda",
+      "coinOther": "monedas",
+      "chat": "Chat",
+      "chatAria": "Chat del curso: {{ name }}"
     }
   },
   "attemptLaunch": {

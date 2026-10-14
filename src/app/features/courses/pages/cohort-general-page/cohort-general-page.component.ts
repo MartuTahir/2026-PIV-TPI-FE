@@ -84,7 +84,7 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
   template: `
     <section class="general-page-container" [attr.aria-label]="'courses.general.aria' | t">
       @if (canWrite() && cohortId() && !isArchived()) {
-        <div class="staff-actions-bar" aria-label="Acciones de gestión">
+        <div class="staff-actions-bar" [attr.aria-label]="'courses.general.staffActions' | t">
           <generic-button variant="gold" size="sm" (click)="openMarketplace()">
             {{ 'courses.general.manageMarketplace' | t }}
           </generic-button>
