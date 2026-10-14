@@ -75,7 +75,10 @@ export function convertPointsScale<T extends QuizPointsEntry>(
 ): T[] {
   const converted = entries.map(entry =>
     entry.locked && POINTS_PATTERN.test(entry.pointsInput.trim())
-      ? { ...entry, pointsInput: formatCents(convertScaleCents(toCents(entry.pointsInput), from, to)) }
+      ? {
+          ...entry,
+          pointsInput: formatCents(convertScaleCents(toCents(entry.pointsInput), from, to)),
+        }
       : entry,
   );
   return rebalancePoints(converted, to * 100);
