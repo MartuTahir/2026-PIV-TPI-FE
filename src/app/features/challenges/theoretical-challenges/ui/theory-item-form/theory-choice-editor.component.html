@@ -21,14 +21,12 @@
       (checkedChange)="partialChanged.emit($event)"
     />
   }
-  @if (showPenalty()) {
-    <generic-checkbox
-      [label]="penaltyLabel()"
-      [description]="'theoryForm.unansweredZero' | t"
-      [checked]="penalty()"
-      (checkedChange)="penaltyChanged.emit($event)"
-    />
-  }
+  <generic-checkbox
+    [label]="penaltyLabel()"
+    [description]="'theoryForm.unansweredZero' | t"
+    [checked]="penalty()"
+    (checkedChange)="penaltyChanged.emit($event)"
+  />
   @if (usesWeights()) {
     <div class="weights-summary">
       @if (weightsValid()) {

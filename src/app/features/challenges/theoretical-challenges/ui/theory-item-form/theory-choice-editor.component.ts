@@ -28,8 +28,6 @@ export class TheoryChoiceEditorComponent {
   readonly modeHelp = input.required<string>();
   /** With several correct answers, whether each right option earns its share. */
   readonly partial = input.required<boolean>();
-  /** Only a question saved with a penalty shows the checkbox that takes it off. */
-  readonly showPenalty = input.required<boolean>();
   readonly penaltyLabel = input.required<string>();
   readonly penalty = input.required<boolean>();
   readonly usesWeights = input.required<boolean>();

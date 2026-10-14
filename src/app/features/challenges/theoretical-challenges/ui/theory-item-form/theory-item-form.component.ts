@@ -705,13 +705,6 @@ export class TheoryItemFormComponent {
 
   /** Whether a question with several correct answers gives a share per right option. */
   readonly mcPartial = computed(() => this.mcMode() === 'PARTIAL_WRONG_CANCELS');
-
-  /**
-   * Whether the "subtract points" checkbox is shown. New questions never go below 0; only a
-   * question saved with a penalty shows it, so the professor can take it off.
-   */
-  readonly mcShowPenalty = computed(() => this.seed().penalty);
-
   /** Explanation of the chosen mode. */
   readonly mcModeHelp = computed(() => {
     this.i18n.lang();

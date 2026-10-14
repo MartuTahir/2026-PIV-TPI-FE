@@ -6248,7 +6248,7 @@
     "false": "Falso",
     "trueShort": "V",
     "falseShort": "F",
-    "penaltyLabel": "Si responde mal, resta lo que vale la pregunta",
+    "penaltyLabel": "Si responde mal, resta lo que vale la pregunta (ej.: vale 2 puntos → −2)",
     "unansweredZero": "Sin responder siempre vale 0.",
     "statement": "Enunciado",
     "statementPlaceholder": "Escriba aquí la consigna detallada...",
@@ -6361,23 +6361,23 @@
     "mode": {
       "SINGLE": {
         "label": "Una correcta",
-        "help": "El alumno elige una sola opción: si es la correcta suma lo que vale la pregunta; si no, 0.",
-        "penalty": "Si elige una incorrecta, resta lo que vale la pregunta"
+        "help": "El alumno elige una sola opción: si es la correcta suma lo que vale la pregunta; si no, 0 (o resta lo que vale, si marcás la casilla).",
+        "penalty": "Si elige una incorrecta, resta lo que vale la pregunta (ej.: vale 2 puntos → −2)"
       },
       "WEIGHTED": {
         "label": "Pesos por opción",
         "help": "El alumno marca varias y se suman los pesos de lo que marca: las correctas suman 100 % y las incorrectas pueden descontar, sin que la pregunta baje de 0.",
-        "penalty": "Permitir que la pregunta reste hasta lo que vale (piso −100 %)"
+        "penalty": "Permitir que reste hasta lo que vale la pregunta (ej.: vale 2 puntos → hasta −2)"
       },
       "ALL_OR_NOTHING": {
         "label": "Todo o nada",
-        "help": "Solo suma si marca exactamente todas las correctas. Ej. con 3 correctas: marca 2 bien → 0; marca las 3 → todo; marca una incorrecta → 0.",
-        "penalty": "Si marca una incorrecta, resta lo que vale la pregunta"
+        "help": "Solo suma si marca exactamente todas las correctas. Ej. con 3 correctas: marca 2 bien → 0; marca las 3 → todo; marca una incorrecta → 0 (o resta lo que vale, si marcás la casilla).",
+        "penalty": "Si marca una incorrecta, resta lo que vale la pregunta (ej.: vale 2 puntos → −2)"
       },
       "PARTIAL_WRONG_CANCELS": {
         "label": "Parcial, una incorrecta anula",
-        "help": "Cada correcta marcada suma su parte. Ej. con 3 correctas: marca 2 bien → 2/3 del puntaje; marca una incorrecta → 0.",
-        "penalty": "Si marca una incorrecta, resta lo que vale la pregunta"
+        "help": "Cada correcta marcada suma su parte. Ej. con 3 correctas: marca 2 bien → 2/3 del puntaje; marca una incorrecta → 0 (o resta lo que vale, si marcás la casilla).",
+        "penalty": "Si marca una incorrecta, resta lo que vale la pregunta (ej.: vale 2 puntos → −2)"
       }
     },
     "clozeType": {
@@ -6455,7 +6455,7 @@
       "WEIGHTED": "Pesos por opción (avanzado)"
     },
     "partialLabel": "Dar puntaje parcial por cada acierto",
-    "partialDescription": "Si la apagás, solo suma si marca exactamente todas las correctas. En los dos casos, una incorrecta deja la pregunta en 0."
+    "partialDescription": "Si la apagás, solo suma si marca exactamente todas las correctas. En los dos casos, una incorrecta anula la pregunta."
   },
   "contentPage": {
     "back": "← Volver al catálogo",

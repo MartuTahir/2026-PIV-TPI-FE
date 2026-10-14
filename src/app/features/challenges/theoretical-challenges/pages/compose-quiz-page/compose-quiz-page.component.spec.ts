@@ -495,7 +495,7 @@ describe('ComposeQuizPageComponent', () => {
       ]);
     });
 
-    it('grades a question as one, several or weighted, never below 0 for a new one', async () => {
+    it('grades a question as one, several or weighted, at 0 unless the penalty is on', async () => {
       await start();
       page.openNewQuestion();
       page.chooseNewType('MULTIPLE_CHOICE');
@@ -506,8 +506,10 @@ describe('ComposeQuizPageComponent', () => {
         'MULTIPLE',
         'WEIGHTED',
       ]);
-      expect(form.mcShowPenalty()).toBe(false);
-      expect(element.textContent).not.toContain('resta lo que vale la pregunta');
+      expect(form.penalty()).toBe(false);
+      expect(element.textContent).toContain(
+        'Si elige una incorrecta, resta lo que vale la pregunta (ej.: vale 2 puntos → −2)',
+      );
 
       form.setMcKind('MULTIPLE');
       fixture.detectChanges();
@@ -527,6 +529,25 @@ describe('ComposeQuizPageComponent', () => {
       ).toBe(0);
     });
 
+    it('subtracts what the question is worth when the professor turns the penalty on', async () => {
+      await start();
+      page.openNewQuestion();
+      page.chooseNewType('MULTIPLE_CHOICE');
+      const form = editorForm();
+      form.setMcKind('MULTIPLE');
+      fixture.detectChanges();
+
+      expect(element.textContent).toContain(
+        'Si marca una incorrecta, resta lo que vale la pregunta (ej.: vale 2 puntos → −2)',
+      );
+      form.penalty.set(true);
+
+      expect((form.buildRequest().criterion as { scoring?: unknown }).scoring).toEqual({
+        mode: 'PARTIAL_WRONG_CANCELS',
+        floor: -100,
+      });
+    });
+
     it('lets a bank question saved with a penalty take it off', async () => {
       getItem.mockReturnValue(
         of({
@@ -540,7 +561,7 @@ describe('ComposeQuizPageComponent', () => {
       page.editQuestion('bank-10');
       const form = editorForm();
 
-      expect(form.mcShowPenalty()).toBe(true);
+      expect(form.penalty()).toBe(true);
       expect(element.textContent).toContain('resta lo que vale la pregunta');
       form.penalty.set(false);
       expect(form.buildRequest().criterion).toEqual({ correctIndex: 0 });

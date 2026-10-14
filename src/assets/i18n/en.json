@@ -6248,7 +6248,7 @@
     "false": "False",
     "trueShort": "T",
     "falseShort": "F",
-    "penaltyLabel": "If the answer is wrong, it subtracts the question's value",
+    "penaltyLabel": "A wrong answer subtracts what the question is worth (e.g. worth 2 points → −2)",
     "unansweredZero": "Unanswered is always worth 0.",
     "statement": "Statement",
     "statementPlaceholder": "Write the detailed prompt here...",
@@ -6361,23 +6361,23 @@
     "mode": {
       "SINGLE": {
         "label": "One correct",
-        "help": "The student picks one option: the correct one earns what the question is worth; otherwise, 0.",
-        "penalty": "If they pick a wrong one, it subtracts the question's value"
+        "help": "The student picks one option: the correct one earns what the question is worth; otherwise, 0 (or minus its worth, with the checkbox).",
+        "penalty": "Picking a wrong option subtracts what the question is worth (e.g. worth 2 points → −2)"
       },
       "WEIGHTED": {
         "label": "Weights per option",
         "help": "The student marks several and the weights of what is marked add up: the correct ones add up to 100 % and the wrong ones can subtract, without the question going below 0.",
-        "penalty": "Allow the question to subtract up to its value (floor −100 %)"
+        "penalty": "Allow it to subtract up to what the question is worth (e.g. worth 2 points → down to −2)"
       },
       "ALL_OR_NOTHING": {
         "label": "All or nothing",
-        "help": "It only scores when exactly every correct answer is picked. E.g. with 3 correct: 2 right → 0; all 3 → full score; a wrong one → 0.",
-        "penalty": "If they tick a wrong one, it subtracts the question's value"
+        "help": "It only scores when exactly every correct answer is picked. E.g. with 3 correct: 2 right → 0; all 3 → full score; a wrong one → 0 (or minus its worth, with the checkbox).",
+        "penalty": "Marking a wrong option subtracts what the question is worth (e.g. worth 2 points → −2)"
       },
       "PARTIAL_WRONG_CANCELS": {
         "label": "Partial, a wrong one cancels",
-        "help": "Each correct answer picked earns its share. E.g. with 3 correct: 2 right → 2/3 of the score; a wrong one → 0.",
-        "penalty": "If they tick a wrong one, it subtracts the question's value"
+        "help": "Each correct answer picked earns its share. E.g. with 3 correct: 2 right → 2/3 of the score; a wrong one → 0 (or minus its worth, with the checkbox).",
+        "penalty": "Marking a wrong option subtracts what the question is worth (e.g. worth 2 points → −2)"
       }
     },
     "clozeType": {
@@ -6455,7 +6455,7 @@
       "WEIGHTED": "Weights per option (advanced)"
     },
     "partialLabel": "Give a partial score for each right answer",
-    "partialDescription": "When off, it only scores if exactly every correct answer is picked. Either way, a wrong answer leaves the question at 0."
+    "partialDescription": "When off, it only scores if exactly every correct answer is picked. Either way, a wrong answer cancels the question."
   },
   "contentPage": {
     "back": "← Back to the catalog",
