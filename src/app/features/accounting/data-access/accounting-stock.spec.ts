@@ -63,11 +63,9 @@ describe('accounting stock', () => {
     const equippedBook: AccountingItem = { ...book, instanceIds: ['b-1'] };
 
     it('lists every instance id of the equipped items once', () => {
-      expect(instanceIdsOf([equippedShield, equippedBook, { ...book, instanceIds: ['b-1'] }])).toEqual([
-        's-1',
-        's-2',
-        'b-1',
-      ]);
+      expect(
+        instanceIdsOf([equippedShield, equippedBook, { ...book, instanceIds: ['b-1'] }]),
+      ).toEqual(['s-1', 's-2', 'b-1']);
       expect(instanceIdsOf([shield])).toEqual([]);
     });
 
