@@ -56,6 +56,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'viewIaGovernanceAlerts',
     'viewTeacherPanel',
     'pickTeacherPanelCourse',
+    'followSourcesFreshness',
   ],
 };
 
