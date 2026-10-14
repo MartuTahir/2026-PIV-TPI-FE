@@ -26,7 +26,7 @@ describe('AvatarEditorPage (3D)', () => {
       imports: [AvatarEditorPageComponent],
       providers: [
         provideSpanishI18n(),
-        provideRouter([{ path: 'roadmap/student', component: RoutedStubComponent }]),
+        provideRouter([{ path: 'courses', component: RoutedStubComponent }]),
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(AvatarEditorPageComponent);
@@ -56,14 +56,16 @@ describe('AvatarEditorPage (3D)', () => {
     expect(saved.characterClass).toBe('Barbarian');
   });
 
-  it('navigates back to the student map via Al mapa', () => {
+  it('navigates back to my courses', () => {
     const router = TestBed.inject(Router);
     const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
-    const button = [...el.querySelectorAll('button')].find(b => b.textContent?.includes('Al mapa'));
-    expect(button, 'botón Al mapa').toBeTruthy();
+    const button = [...el.querySelectorAll('button')].find(b =>
+      b.textContent?.includes('Mis cursos'),
+    );
+    expect(button, 'botón Mis cursos').toBeTruthy();
     button!.click();
     expect(navigate).toHaveBeenCalledOnce();
     const url = router.serializeUrl(navigate.mock.calls[0][0] as UrlTree);
-    expect(url).toBe('/roadmap/student');
+    expect(url).toBe('/courses');
   });
 });

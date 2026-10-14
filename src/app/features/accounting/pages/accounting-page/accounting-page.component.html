@@ -59,8 +59,11 @@
             [loading]="movementsLoading()"
             [error]="movementsError()"
             [truncatedAt]="truncatedAt()"
+            [rangeProblem]="rangeProblem()"
             [(resource)]="resourceFilter"
             [(period)]="period"
+            [(rangeFrom)]="rangeFrom"
+            [(rangeTo)]="rangeTo"
             (retry)="reloadMovements()"
           />
           <app-wallet-inventory-panel

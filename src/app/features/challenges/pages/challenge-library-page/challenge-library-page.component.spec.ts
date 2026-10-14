@@ -1,4 +1,9 @@
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import {
+  HttpErrorResponse,
+  HttpInterceptorFn,
+  provideHttpClient,
+  withInterceptors,
+} from '@angular/common/http';
 import {
   HttpTestingController,
   TestRequest,
@@ -8,12 +13,18 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 
+import { catchError, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GenericBreadcrumb, GenericTable } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
+import {
+  ApiError,
+  ProblemDetails,
+  problemTypeSlug,
+} from '../../../../core/models/problem-details.model';
 import { CHALLENGES_ROUTES } from '../../challenges.routes';
 import { Challenge } from '../../types/challenge-response';
 import {
@@ -43,6 +54,19 @@ const challenge: Challenge = {
   createdAt: '2026-10-01',
 };
 
+/** Stands in for the auth interceptor: a problem+json body reaches the page as an `ApiError`. */
+const problemInterceptor: HttpInterceptorFn = (req, next) =>
+  next(req).pipe(
+    catchError((error: unknown) => {
+      const body: unknown = error instanceof HttpErrorResponse ? error.error : undefined;
+      if (body && typeof body === 'object' && 'type' in body) {
+        const problem = body as ProblemDetails;
+        return throwError(() => new ApiError(problem, problemTypeSlug(problem)));
+      }
+      return throwError(() => error);
+    }),
+  );
+
 describe('ChallengeLibraryPageComponent', () => {
   let fixture: ComponentFixture<ChallengeLibraryPageComponent>;
   let component: ChallengeLibraryPageComponent;
@@ -57,7 +81,7 @@ describe('ChallengeLibraryPageComponent', () => {
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
-        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClient(withInterceptors([problemInterceptor, caseConverterInterceptor])),
         provideHttpClientTesting(),
       ],
     }).compileComponents();
@@ -204,6 +228,24 @@ describe('ChallengeLibraryPageComponent', () => {
     request().flush({}, { status: 403, statusText: 'Forbidden' });
     await fixture.whenStable();
     fixture.detectChanges();
+    expect(root.textContent).toContain('No tenés permiso');
+  });
+
+  it('explains a forbidden response that Motor sends as a problem', async () => {
+    request().flush(
+      {
+        type: 'https://tpi.utn.frc/errors/access-denied',
+        title: 'Forbidden',
+        status: 403,
+        detail: 'You do not have permission for this operation.',
+        instance: endpoint,
+        request_id: 'request-1',
+      },
+      { status: 403, statusText: 'Forbidden' },
+    );
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(component.resource.error()).toBeInstanceOf(ApiError);
     expect(root.textContent).toContain('No tenés permiso');
   });
 

@@ -1,10 +1,13 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 
-import { Observable, of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
+import { RequestOptions } from '../../../../core/http';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { ChallengesService } from '../../data-access/challenges.service';
 import { CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
 import { Challenge, CreateChallengeRequest } from '../../types/challenge-response';
@@ -31,14 +34,34 @@ const FUTURE_DATE = '2099-12-31';
 
 class ChallengesServiceStub {
   lastPayload: CreateChallengeRequest | undefined;
+  lastOptions: RequestOptions | undefined;
   callCount = 0;
   result: Challenge = mockCreatedChallenge;
+  failure: unknown = null;
 
-  createChallenge(payload: CreateChallengeRequest): Observable<Challenge> {
+  createChallenge(
+    payload: CreateChallengeRequest,
+    options?: RequestOptions,
+  ): Observable<Challenge> {
     this.callCount += 1;
     this.lastPayload = payload;
-    return of(this.result);
+    this.lastOptions = options;
+    return this.failure ? throwError(() => this.failure) : of(this.result);
   }
+}
+
+/** A `validation-failed` problem naming these wire fields, as the interceptor hands it over. */
+function refusal(...fields: string[]): ApiError {
+  const problem = {
+    type: 'https://tpi.utn.frc/errors/validation-failed',
+    title: 'Validation failed',
+    status: 400,
+    detail: 'The request is invalid.',
+    instance: '/api/engine-challenge/challenges',
+    requestId: 'request-1',
+    violations: fields.map(field => ({ field, message: field + ' is invalid', code: null })),
+  };
+  return new ApiError(problem, 'validation-failed');
 }
 
 describe('ChallengeCreatePageComponent', () => {
@@ -289,6 +312,10 @@ describe('ChallengeCreatePageComponent', () => {
     await fixture.whenStable();
     expect(component.activeTab()).toBe('window');
     expect(serviceStub.callCount).toBe(0);
+    // Title and deadline are set, so the notice points at the advanced settings instead.
+    expect(blockedNote()).toBe(
+      'Para crear el desafío, corregí los campos marcados en la configuración avanzada.',
+    );
   });
 
   it('submits valid payload and opens the authoring page', () => {
@@ -365,6 +392,51 @@ describe('ChallengeCreatePageComponent', () => {
       expect(createButton()?.disabled).toBe(true);
       component.onSubmit();
       expect(serviceStub.callCount).toBe(0);
+    });
+  });
+
+  describe('engine refusals', () => {
+    it('marks the refused due date, says it once without the global toast and focuses it', async () => {
+      fillRequired();
+      serviceStub.failure = refusal('due_date');
+      component.onSubmit();
+      await fixture.whenStable();
+
+      expect(serviceStub.lastOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+      expect(component.errorMessage()).toBe(
+        'El servidor no aceptó los campos marcados. Corregilos y volvé a intentar.',
+      );
+      expect(component.deadlineError()).toBe(
+        'El servidor tomó esta fecha límite como vencida. Elegí una fecha y hora más adelante.',
+      );
+      const dateInput = (fixture.nativeElement as HTMLElement).querySelector('input[type="date"]');
+      expect(document.activeElement).toBe(dateInput);
+      expect(component.titleError()).toBe('');
+
+      // A different date is a new value: the refusal no longer applies to it.
+      component.deadlineDate.set('2099-12-30');
+      expect(component.deadlineError()).toBe('');
+    });
+
+    it('points at the advanced settings when the engine refused one of them', () => {
+      fillRequired();
+      serviceStub.failure = refusal('settings.max_score');
+      component.onSubmit();
+
+      expect(component.errorMessage()).toBe(
+        'El servidor no aceptó un valor de la configuración avanzada. Revisá sus pestañas y volvé a intentar.',
+      );
+      expect(component.titleError()).toBe('');
+      expect(component.deadlineError()).toBe('');
+    });
+
+    it('keeps the general message when the engine names no field it can mark', () => {
+      fillRequired();
+      // A rule over the whole body is reported under the name of the request object.
+      serviceStub.failure = refusal('challengeCreateRequest');
+      component.onSubmit();
+
+      expect(component.errorMessage()).toBe('Revisá los datos ingresados.');
     });
   });
 

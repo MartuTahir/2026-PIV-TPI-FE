@@ -44,15 +44,12 @@ describe('IngestionMonitorService', () => {
     expect(httpService.capturedRequestFns[0]()).toBe('/backoffice/reports/health/freshness');
   });
 
-  it('eventsResource_emptySourceTeam_requestsEverySourceWithLimit', () => {
+  it('eventsResource_emptySourceTeam_requestsNothing', () => {
     // GIVEN / WHEN
     service.eventsResource(() => '');
 
     // THEN
-    expect(httpService.capturedRequestFns[0]()).toEqual({
-      url: '/backoffice/reports/ingestion/events',
-      params: { limit: 50 },
-    });
+    expect(httpService.capturedRequestFns[0]()).toBeUndefined();
   });
 
   it('eventsResource_sourceTeamChanges_requestReflectsCurrentValue', () => {
@@ -77,15 +74,15 @@ describe('buildEventsRequest', () => {
     const request = buildEventsRequest('T02');
 
     // THEN
-    expect(request.params).toEqual({ limit: 50, sourceTeam: 'T02' });
+    expect(request?.params).toEqual({ limit: 50, sourceTeam: 'T02' });
   });
 
-  it('buildEventsRequest_emptySourceTeam_omitsSourceTeamParam', () => {
+  it('buildEventsRequest_emptySourceTeam_returnsNoRequest', () => {
     // GIVEN / WHEN
     const request = buildEventsRequest('');
 
     // THEN
-    expect(request.params).toEqual({ limit: 50 });
+    expect(request).toBeUndefined();
   });
 });
 

@@ -1,5 +1,5 @@
 import { HttpResourceRef } from '@angular/common/http';
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, linkedSignal, signal } from '@angular/core';
 
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 
@@ -11,6 +11,9 @@ import { IngestionMonitorService } from '../../06-ingestion-monitor/data-access/
 /**
  * Platform health signals the Backoffice shows twice: as counters in its navigation and as the
  * blocks of the overview. It is provided by the shell, so both read one request instead of two.
+ *
+ * The overview reads them again every minute, so a failed reload is routine: the last data that
+ * loaded fine stays on screen (and in the counters) until a later read succeeds.
  *
  * The signals come from ADMIN-only endpoints; for any other role no request is created.
  */
@@ -29,15 +32,31 @@ export class BackofficeStatusService {
     ? inject(IngestionMonitorService).freshnessResource()
     : undefined;
 
-  /** Open alerts, empty while loading or when the request failed. */
-  readonly alerts = computed<Alert[]>(() =>
-    this.activeAlerts?.hasValue() ? (this.activeAlerts.value() ?? []) : [],
-  );
+  // Resource.value() throws while the resource is in error: read it only through hasValue().
+  private readonly lastAlerts = linkedSignal<Alert[] | undefined, Alert[] | undefined>({
+    source: () => (this.activeAlerts?.hasValue() ? this.activeAlerts.value() : undefined),
+    computation: (current, previous) => current ?? previous?.value,
+  });
 
-  /** Sources, empty while loading or when the request failed. */
-  readonly sources = computed<SourceIngestionStats[]>(() =>
-    this.freshness?.hasValue() ? (this.freshness.value() ?? []) : [],
-  );
+  private readonly lastSources = linkedSignal<
+    SourceIngestionStats[] | undefined,
+    SourceIngestionStats[] | undefined
+  >({
+    source: () => (this.freshness?.hasValue() ? this.freshness.value() : undefined),
+    computation: (current, previous) => current ?? previous?.value,
+  });
+
+  /** Whether the alerts loaded at least once (a later failed reload keeps them). */
+  readonly hasAlerts = computed(() => this.lastAlerts() !== undefined);
+
+  /** Whether the sources loaded at least once (a later failed reload keeps them). */
+  readonly hasSources = computed(() => this.lastSources() !== undefined);
+
+  /** Open alerts of the last read that worked; empty until the first one does. */
+  readonly alerts = computed<Alert[]>(() => this.lastAlerts() ?? []);
+
+  /** Sources of the last read that worked; empty until the first one does. */
+  readonly sources = computed<SourceIngestionStats[]>(() => this.lastSources() ?? []);
 
   /** Number of open alerts. */
   readonly activeAlertCount = computed(() => this.alerts().length);
@@ -55,7 +74,14 @@ export class BackofficeStatusService {
     () => Boolean(this.activeAlerts?.error()) || Boolean(this.freshness?.error()),
   );
 
-  /** Reloads every signal. */
+  /** Whether a reload failed while older data stays on screen. */
+  readonly refreshFailed = computed(
+    () =>
+      (this.hasAlerts() && Boolean(this.activeAlerts?.error())) ||
+      (this.hasSources() && Boolean(this.freshness?.error())),
+  );
+
+  /** Reloads every signal; a request still in flight ignores it, so reads never pile up. */
   reload(): void {
     this.activeAlerts?.reload();
     this.freshness?.reload();

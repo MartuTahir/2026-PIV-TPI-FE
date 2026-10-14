@@ -66,7 +66,6 @@ const snapshot = (overrides: Partial<TrackingSnapshot> = {}): TrackingSnapshot =
       status: 'ENROLLED',
     },
   ],
-  failedStudentIds: [],
   rosterUnavailable: false,
   ...overrides,
 });
@@ -212,13 +211,7 @@ describe('submission tracking projection', () => {
       notStarted: 0,
       pending: 1,
       other: 0,
-      unavailable: 0,
     });
-  });
-  it('never reports a student whose history failed as not started', () => {
-    const rows = trackingRows(snapshot({ attempts: [], failedStudentIds: ['student-1'] }));
-    expect(rows[0]).toMatchObject({ attempt: null, unavailable: true });
-    expect(trackingSummary(rows)).toMatchObject({ total: 1, notStarted: 0, unavailable: 1 });
   });
   it('queries every student that was ever validated in the cohort, once', () => {
     expect(

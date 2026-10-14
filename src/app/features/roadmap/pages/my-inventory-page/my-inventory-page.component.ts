@@ -41,7 +41,7 @@ import { InventoryHudComponent } from '../../ui/inventory-hud/inventory-hud.comp
   template: `
     <div class="bar">
       <h2 class="bar-title title-font">{{ 'inventoryRm.page' | t }}</h2>
-      <generic-button variant="ghost" size="sm" routerLink="/roadmap/student">
+      <generic-button variant="ghost" size="sm" routerLink="/courses">
         {{ 'inventoryRm.back' | t }}
       </generic-button>
     </div>

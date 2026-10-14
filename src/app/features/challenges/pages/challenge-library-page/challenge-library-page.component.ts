@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -35,6 +34,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { challengeErrorStatus } from '../../data-access/challenge-error-message';
 import { ChallengesService } from '../../data-access/challenges.service';
 import { Challenge, ChallengeResponse } from '../../types/challenge-response';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
@@ -115,9 +115,9 @@ export class ChallengeLibraryPageComponent {
       { id: 'library', label: this.i18n.t('challengeLibrary.breadcrumb') },
     ];
   });
+  /** Motor's 403 arrives as `ApiError` through the interceptor, a raw one as `HttpErrorResponse`. */
   readonly errorKey = computed(() =>
-    this.resource.error() instanceof HttpErrorResponse &&
-    (this.resource.error() as HttpErrorResponse).status === 403
+    challengeErrorStatus(this.resource.error()) === 403
       ? 'challengeLibrary.forbidden'
       : 'challengeLibrary.loadError',
   );

@@ -102,12 +102,38 @@ describe('IngestionSummaryPanelComponent', () => {
 
     // THEN
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('T03');
+    expect(text).toContain('Desafíos');
+    expect(text).not.toContain('T03');
     expect(text).toContain('Al día');
     expect(text).toContain('hace 15 min');
     expect(text).toContain('Todos al día');
     expect(text).toContain('Atrasado: más de 15 min sin recibir eventos.');
     expect(text).toContain('12');
+  });
+
+  it('render_knownAndUnknownSources_nameTheKnownOneAndKeepTheUnknownCode', () => {
+    // GIVEN
+    fixture.componentRef.setInput('stats', [
+      buildStats({ sourceTeam: 'T08' }),
+      buildStats({ sourceTeam: 'T99' }),
+    ]);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    const cards = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.source-card'),
+    );
+    expect(cards.map(card => card.querySelector('.source-name')?.textContent)).toEqual([
+      'Banco',
+      'T99',
+    ]);
+    expect(cards.map(card => card.getAttribute('aria-label'))).toEqual([
+      'Ver eventos de Banco',
+      'Ver eventos de T99',
+    ]);
+    expect((fixture.nativeElement as HTMLElement).innerHTML).not.toContain('Dead Letter');
   });
 
   it('render_neverPublished_showsDashAsLastEvent', () => {

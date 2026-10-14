@@ -130,7 +130,7 @@ describe('MyQuizzesPageComponent', () => {
 
     expect(text).toContain('Redes I');
     expect(text).toContain('Redes II');
-    expect(text).toContain('Intermedio');
+    expect(text).toContain('Medio');
     expect(text).toContain('Sin vencimiento');
     expect(text).toContain('Borrador');
   });

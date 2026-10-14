@@ -10,7 +10,11 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom, throwError } from 'rxjs';
 
-import { caseConverterInterceptor, SKIP_CASE_CONVERSION } from './case-converter.interceptor';
+import {
+  caseConverterInterceptor,
+  SKIP_CASE_CONVERSION,
+  skipCaseConversion,
+} from './case-converter.interceptor';
 
 describe('caseConverterInterceptor', () => {
   let http: HttpClient;
@@ -48,6 +52,16 @@ describe('caseConverterInterceptor', () => {
     const req = controller.expectOne('/api/users/public/registration/student');
     expect(req.request.body).toEqual({ firstNames: 'Ana' });
     req.flush({ firstNames: 'Ana' });
+  });
+
+  it('bypasses the conversion for a request whose context comes from skipCaseConversion()', () => {
+    let body: unknown;
+    http
+      .get('/api/backoffice/parameters', { context: skipCaseConversion() })
+      .subscribe(b => (body = b));
+
+    controller.expectOne('/api/backoffice/parameters').flush({ initial_lives: 3 });
+    expect(body).toEqual({ initial_lives: 3 });
   });
 
   it('leaves a camelCase response body untouched when the request bypasses conversion', () => {

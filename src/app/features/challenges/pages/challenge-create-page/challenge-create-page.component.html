@@ -159,7 +159,7 @@
   </form>
   <footer class="page-actions">
     @if (showCreateBlocked()) {
-      <p class="create-blocked" role="status">{{ 'challengeForm.createBlocked' | t }}</p>
+      <p class="create-blocked" role="status">{{ createBlockedKey() | t }}</p>
     }
     <generic-button variant="ghost" [disabled]="submitting()" (click)="onCancel()">
       {{ 'challengeForm.cancel' | t }}
