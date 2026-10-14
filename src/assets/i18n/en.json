@@ -4975,7 +4975,10 @@
         "timesOrder": "The end time must be later than the start time.",
         "maxStudentsRange": "Enter a whole number between 1 and {{ max }}."
       },
-      "reviewFields": "Check the highlighted fields before saving."
+      "reviewFields": "Check the highlighted fields before saving.",
+      "discard": "Discard changes",
+      "saveChanges": "Save changes",
+      "noChanges": "There are no changes to save."
     },
     "links": {
       "title": "General links",
@@ -5077,7 +5080,9 @@
       "deleteError": "Couldn't remove the section.",
       "loadOrderError": "Couldn't load the sections to reorder.",
       "saveOrderError": "Couldn't save the order. The previous one was restored.",
-      "roadmapMap": "🗺️ View roadmap map"
+      "roadmapMap": "🗺️ View roadmap map",
+      "staffActions": "Management actions",
+      "manageMarketplace": "Manage storefront"
     },
     "sectionCard": {
       "outOfIndex": "Not in the index",

@@ -4975,7 +4975,10 @@
         "timesOrder": "El horario de fin tiene que ser posterior al de inicio.",
         "maxStudentsRange": "Ingresá un número entero entre 1 y {{ max }}."
       },
-      "reviewFields": "Revisá los campos marcados antes de guardar."
+      "reviewFields": "Revisá los campos marcados antes de guardar.",
+      "discard": "Descartar cambios",
+      "saveChanges": "Guardar cambios",
+      "noChanges": "No hay cambios para guardar."
     },
     "links": {
       "title": "Links generales",
@@ -5077,7 +5080,9 @@
       "deleteError": "No se pudo dar de baja la sección.",
       "loadOrderError": "No se pudieron cargar las secciones para ordenar.",
       "saveOrderError": "No se pudo guardar el orden. Se restauró el anterior.",
-      "roadmapMap": "🗺️ Ver mapa del roadmap"
+      "roadmapMap": "🗺️ Ver mapa del roadmap",
+      "staffActions": "Acciones de gestión",
+      "manageMarketplace": "Gestionar vitrina"
     },
     "sectionCard": {
       "outOfIndex": "Fuera del índice",
