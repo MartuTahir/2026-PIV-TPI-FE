@@ -480,8 +480,8 @@ export interface WorldCallbacks {
   /** The student entered/left the talking range of a character (space only); null = none. */
   onNearNpc?: (npc: NpcSpot | null) => void;
   isOpenGroup: (group: string) => boolean;
-  unlockedCount: () => number;
-  towerIds: () => string[];
+  /** First tower still under the fog (its stretch anchors the wall); null = nothing hidden. */
+  frontierTowerId: () => string | null;
 }
 
 @Injectable()
@@ -3157,11 +3157,12 @@ export class World3dService {
     }
     this.booted = true;
 
-    const ids = this.callbacks.towerIds();
-    const n = this.callbacks.unlockedCount();
-    if (n < ids.length && this.fogWall.length) {
-      const towers = this.layout.modules.filter(m => !m.moduleId.startsWith('__'));
-      const lockedRoads = this.layout.roads.filter(r => r.group === ids[n]);
+    const frontierId = this.callbacks.frontierTowerId();
+    const frontierTower = frontierId
+      ? this.layout.modules.find(m => m.moduleId === frontierId)
+      : undefined;
+    if (frontierTower && this.fogWall.length) {
+      const lockedRoads = this.layout.roads.filter(r => r.group === frontierId);
       let minX = Infinity;
       let targetRoad = lockedRoads[0];
       for (const r of lockedRoads) {
@@ -3171,8 +3172,9 @@ export class World3dService {
           targetRoad = r;
         }
       }
-      const t = towers[n];
-      const [cutX, roadZ] = targetRoad ? this.ax(targetRoad.q, targetRoad.r) : this.ax(t.q, t.r);
+      const [cutX, roadZ] = targetRoad
+        ? this.ax(targetRoad.q, targetRoad.r)
+        : this.ax(frontierTower.q, frontierTower.r);
 
       // Invisible physical barrier at the entrance of the stretch
       this.frontier = { x: cutX - this.sx * 0.3, z: roadZ, dx: 1, dz: 0 };
