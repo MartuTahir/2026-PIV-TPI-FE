@@ -75,6 +75,7 @@ export const CHALLENGES_ROUTES: Routes = [
   {
     path: ':challengeId',
     canMatch: [permissionGuard('authorChallenges')],
+    canDeactivate: [unsavedChangesGuard],
     title: () => inject(I18nPort).t('challengeForm.editTitle'),
     component: ChallengeDetailPageComponent,
   },

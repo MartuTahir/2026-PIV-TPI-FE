@@ -21,6 +21,7 @@ import {
   GenericCallout,
   GenericEmptyState,
   GenericInput,
+  GenericModal,
   GenericSelect,
   GenericSelectOption,
   GenericSpinner,
@@ -29,11 +30,13 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 
 import { FieldHelpComponent } from '../../ui/field-help/field-help.component';
 import { AuthoringParametersService } from '../../data-access/authoring-parameters.service';
 import { ChallengesService } from '../../data-access/challenges.service';
+import { LeaveConfirmable } from '../../data-access/unsaved-changes.guard';
 import {
   ChallengeDifficulty,
   ChallengeStatus,
@@ -85,16 +88,18 @@ import {
     GenericCallout,
     GenericEmptyState,
     GenericInput,
+    GenericModal,
     GenericSelect,
     GenericSpinner,
     GenericCheckbox,
     GenericTextarea,
+    OverlayFocusDirective,
   ],
   templateUrl: './challenge-detail-page.component.html',
   styleUrls: ['./challenge-detail-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ChallengeDetailPageComponent {
+export class ChallengeDetailPageComponent implements LeaveConfirmable {
   private readonly i18n = inject(I18nPort);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
@@ -139,6 +144,25 @@ export class ChallengeDetailPageComponent {
   readonly refused = signal<RefusedValues>({});
   readonly successMessage = signal<string | null>(null);
   readonly isFormInitialized = signal<boolean>(false);
+  /** Navigation held while the leave confirmation is open; confirming resumes it. */
+  readonly pendingNavigation = signal<{ url: string } | { cancel: true } | null>(null);
+  /** Lets one navigation through the leave guard, whatever its outcome. */
+  private leaveConfirmed = false;
+  /**
+   * Values the draft had when it was last clean: what the engine sent on load,
+   * then what it answered on save. The leave guard compares against this, not
+   * against library defaults the loaded version may legitimately differ from.
+   */
+  private readonly loadedSnapshot = signal<{
+    title: string;
+    description: string;
+    difficulty: ChallengeDifficulty;
+    mandatory: boolean;
+    retries: string;
+    approvalThreshold: string;
+    deadline: string;
+    settings: string;
+  } | null>(null);
 
   /** Active panel of the form shell; the settings time and scoring groups are their own panels. */
   readonly activeTab = signal<string>(CHALLENGE_FORM_SECTIONS[0].id);
@@ -394,6 +418,45 @@ export class ChallengeDetailPageComponent {
     this.basicFieldsValid() ? 'challengeForm.saveBlockedSettings' : 'challengeForm.saveBlocked',
   );
 
+  /**
+   * Whether the draft differs from the loaded version: any basic field or
+   * advanced setting changed since load (or since the last save). Clean while
+   * the form is still loading and for archived challenges, which are read-only.
+   */
+  readonly hasUnsavedChanges = computed(() => {
+    if (!this.isFormInitialized() || this.isArchived()) {
+      return false;
+    }
+    const baseline = this.loadedSnapshot();
+    if (!baseline) {
+      return false;
+    }
+    return (
+      this.title() !== baseline.title ||
+      this.description() !== baseline.description ||
+      this.difficulty() !== baseline.difficulty ||
+      this.mandatory() !== baseline.mandatory ||
+      this.retries() !== baseline.retries ||
+      this.approvalThreshold() !== baseline.approvalThreshold ||
+      this.deadline() !== baseline.deadline ||
+      JSON.stringify(this.settings()) !== baseline.settings
+    );
+  });
+
+  /** Captures the current draft as the clean baseline for the leave guard. */
+  private snapshotDraft(): void {
+    this.loadedSnapshot.set({
+      title: this.title(),
+      description: this.description(),
+      difficulty: this.difficulty(),
+      mandatory: this.mandatory(),
+      retries: this.retries(),
+      approvalThreshold: this.approvalThreshold(),
+      deadline: this.deadline(),
+      settings: JSON.stringify(this.settings()),
+    });
+  }
+
   private readonly loadedChallengeId = signal<string | null>(null);
 
   constructor() {
@@ -414,6 +477,7 @@ export class ChallengeDetailPageComponent {
         this.baseVersion.set(challenge.currentVersion || 1);
         this.loadedChallengeId.set(id ?? null);
         this.isFormInitialized.set(true);
+        this.snapshotDraft();
         const requestedTab = this.tab();
         if (
           requestedTab &&
@@ -441,6 +505,66 @@ export class ChallengeDetailPageComponent {
    */
   goBack(): void {
     void this.router.navigate(['/challenges']);
+  }
+
+  /**
+   * Leaves for the catalog, asking first when the draft differs from the
+   * loaded version. Wired to the back actions; tab switches stay in-page.
+   */
+  requestGoBack(): void {
+    if (this.isSubmitting() || this.publishing()) {
+      return;
+    }
+    if (!this.hasUnsavedChanges()) {
+      this.goBack();
+      return;
+    }
+    this.pendingNavigation.set({ cancel: true });
+  }
+
+  /**
+   * Asked by the route guard before any navigation leaves the page. Unsaved
+   * edits hold the navigation back and open the same confirmation the back
+   * actions use; confirming resumes it.
+   * @param targetUrl the URL the router was heading to
+   */
+  canLeave(targetUrl: string): boolean {
+    if (this.leaveConfirmed || !this.hasUnsavedChanges()) {
+      return true;
+    }
+    if (!this.pendingNavigation()) {
+      this.pendingNavigation.set({ url: targetUrl });
+    }
+    return false;
+  }
+
+  /**
+   * Leaves through the held navigation. There is nothing to reset: the draft
+   * dies with the page on departure, and a failed navigation keeps it as is.
+   */
+  confirmLeave(): void {
+    const pending = this.pendingNavigation();
+    this.pendingNavigation.set(null);
+    if (!pending) {
+      return;
+    }
+    // The flag clears once the resumed navigation settles, so a second guard
+    // run inside the same navigation still sees it, without leaking it open.
+    this.leaveConfirmed = true;
+    const navigation =
+      'cancel' in pending
+        ? this.router.navigate(['/challenges'])
+        : this.router.navigateByUrl(pending.url);
+    void navigation.finally(() => {
+      this.leaveConfirmed = false;
+    });
+  }
+
+  /**
+   * Stays on the page; the draft is untouched and focus returns to the trigger.
+   */
+  cancelLeave(): void {
+    this.pendingNavigation.set(null);
   }
 
   /**
@@ -507,6 +631,7 @@ export class ChallengeDetailPageComponent {
         this.deadline.set(toDateTimeLocal(updated.dueDate));
         this.loadedDueDate.set(updated.dueDate ?? null);
         this.settings.set(resolveChallengeSettings(updated.settings));
+        this.snapshotDraft();
         this.versionsResource.reload();
         this.catalogResource.reload();
       },

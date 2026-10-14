@@ -16,7 +16,7 @@
         </div>
       }
     </div>
-    <generic-button variant="ghost" [disabled]="isSubmitting() || publishing()" (click)="goBack()">
+    <generic-button variant="ghost" [disabled]="isSubmitting() || publishing()" (click)="requestGoBack()">
       {{ 'challengeForm.backToList' | t }}
     </generic-button>
   </header>
@@ -215,7 +215,7 @@
           type="button"
           variant="ghost"
           [disabled]="isSubmitting() || publishing()"
-          (click)="goBack()"
+          (click)="requestGoBack()"
         >
           {{ 'challengeForm.cancel' | t }}
         </generic-button>
@@ -226,5 +226,26 @@
         }
       </footer>
     </form>
+
+    @if (pendingNavigation()) {
+      <generic-modal
+        size="sm"
+        [open]="true"
+        [title]="'challengeForm.unsavedLeave.title' | t"
+        [subtitle]="'challengeForm.unsavedLeave.description' | t"
+        [closeLabel]="'challengeForm.unsavedLeave.stay' | t"
+        (closed)="cancelLeave()"
+      >
+        <generic-callout tone="warning" [title]="'challengeForm.unsavedLeave.warning' | t" />
+        <div footer class="modal-actions">
+          <generic-button variant="quiet" (click)="cancelLeave()">
+            {{ 'challengeForm.unsavedLeave.stay' | t }}
+          </generic-button>
+          <generic-button variant="danger" (click)="confirmLeave()">
+            {{ 'challengeForm.unsavedLeave.confirm' | t }}
+          </generic-button>
+        </div>
+      </generic-modal>
+    }
   }
 </section>
