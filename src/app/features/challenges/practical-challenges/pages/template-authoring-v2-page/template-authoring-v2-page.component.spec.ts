@@ -90,17 +90,16 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(host.textContent).not.toContain('Main.java');
   });
 
-  it('adds an isolated guarded sibling route and preserves the legacy authoring route', () => {
-    const oldRoute = PRACTICAL_CHALLENGES_ROUTES.find(
+  it('owns the guarded canonical authoring route without retaining the v2 alias', () => {
+    const authoringRoute = PRACTICAL_CHALLENGES_ROUTES.find(
       route => route.path === 'authoring/:challengeId',
     );
-    const newRoute = PRACTICAL_CHALLENGES_ROUTES.find(
-      route => route.path === 'authoring-v2/:challengeId',
-    );
-    expect(oldRoute).toBeDefined();
-    expect(newRoute).toBeDefined();
-    expect(newRoute?.canMatch?.length).toBe(oldRoute?.canMatch?.length);
-    expect(newRoute?.canMatch?.[0]).toBeDefined();
+
+    expect(authoringRoute).toBeDefined();
+    expect(authoringRoute?.canMatch).toHaveLength(1);
+    expect(
+      PRACTICAL_CHALLENGES_ROUTES.some(route => route.path === 'authoring-v2/:challengeId'),
+    ).toBe(false);
   });
 
   it('keeps the workspace panes visible in the empty integration-invalid state', () => {

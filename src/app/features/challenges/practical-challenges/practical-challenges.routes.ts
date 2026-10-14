@@ -30,14 +30,6 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
     path: 'authoring/:challengeId',
     canMatch: [permissionGuard('authorChallenges')],
     loadComponent: () =>
-      import('./pages/challenge-content-page/challenge-content-page.component').then(
-        m => m.ChallengeContentPageComponent,
-      ),
-  },
-  {
-    path: 'authoring-v2/:challengeId',
-    canMatch: [permissionGuard('authorChallenges')],
-    loadComponent: () =>
       import('./pages/template-authoring-v2-page/template-authoring-v2-page.component').then(
         m => m.TemplateAuthoringV2PageComponent,
       ),
