@@ -102,12 +102,16 @@ Es una sección nueva dentro de `cohort-settings-page`. Si crece mucho, pasa a u
 
 - **"Claves del curso":** las mismas tarjetas de 3.1, limitadas al curso. Sin claves propias, el
   estado vacío dice: "Este curso usa las claves de la plataforma. Cargá una clave propia si querés
-  que el consumo se cobre a la cuenta del curso."
+  que el proveedor le cobre a la cuenta del curso."
+- **Presupuesto:** todo el consumo del curso cuenta contra su presupuesto de IA, también el que se
+  hace con la clave propia. Un texto junto a las claves lo aclara: "El consumo con estas claves
+  también descuenta del presupuesto de IA del curso."
 - **"Modelos del curso":** las cuatro funciones. Cada una muestra:
   - "Usa la configuración global · <modelo>", con el botón **Personalizar para este curso**; o
   - "Personalizado · <modelo>", con **Volver a la configuración global**.
-- Al personalizar, el selector ofrece los modelos globales habilitados y los del curso, cada uno
-  marcado con su origen ("Plataforma" o "Este curso").
+- Al personalizar, el selector ofrece **todos** los modelos globales habilitados y los que el
+  docente cargó con las claves del curso, cada uno marcado con su origen ("Plataforma" o "Este
+  curso"). La lista sale de `GET /llm/courses/{courseId}/model-deployments` y no se filtra en el front.
 - El Tutor admite respaldos. Si la clave del curso falla, **no** se usa la de la plataforma salvo
   que esté elegida como respaldo, y eso se explica junto al selector.
 - **Evaluador:** al personalizarlo queda "Pendiente de calibración del curso" hasta que pase la
