@@ -8,6 +8,7 @@ import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-p
 import type {
   Activity,
   IconKey,
+  NewSection,
   NodeType,
   PrerequisiteMode,
 } from '../../data-access/roadmap/roadmap.models';
@@ -425,6 +426,11 @@ export class CourseMapPageComponent {
       () => this.closeAssistant(),
       () => this.assistantSaving.set(false),
     );
+  }
+
+  /** Saves the unit (section) the assistant asked for; closes on success. */
+  onAssistantSectionSave(section: NewSection): void {
+    this.store.addSection(section, () => this.closeAssistant());
   }
 
   /** Opens the dialog of the selected node; units and the course have nothing to edit here. */

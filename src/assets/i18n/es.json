@@ -7192,11 +7192,31 @@
     "title": "🧩 Asistente de nodo",
     "subtitle": "Unidad, tipo, detalle y revisión antes de guardar",
     "step": {
-      "section": "1. Unidad",
-      "type": "2. Tipo",
-      "detail": "3. Detalle",
-      "review": "4. Revisión"
+      "kind": "1. Qué crear",
+      "section": "2. Unidad",
+      "type": "3. Tipo",
+      "detail": "4. Detalle",
+      "review": "5. Revisión",
+      "sectionForm": "2. Unidad"
     },
+    "kindQuestion": "¿Qué querés crear?",
+    "kindLabel": "Crear",
+    "kind": {
+      "node": "🧩 Un nodo",
+      "section": "🗂️ Una unidad"
+    },
+    "kindDesc": {
+      "node": "Un contenido o desafío dentro de una unidad.",
+      "section": "Una unidad nueva del roadmap, con su bioma."
+    },
+    "next": "Siguiente →",
+    "sectionFormTitle": "Datos de la unidad",
+    "sectionName": "Nombre de la unidad",
+    "sectionNamePlaceholder": "Nombre visible (3 a 80 caracteres)…",
+    "sectionBiome": "Bioma",
+    "sectionXp": "XP de la unidad",
+    "createSection": "✓ Crear unidad",
+    "back": "← Volver",
     "type": {
       "theory": "📄 Lectura",
       "theoretical-challenge": "✏️ Desafío teórico",

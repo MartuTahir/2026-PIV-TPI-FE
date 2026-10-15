@@ -49,6 +49,7 @@ import {
 import { RoadmapCourseStatusComponent } from '../../../roadmap/embeds';
 import { ChallengePoolStore } from '../../../roadmap/data-access/challenge-pool/challenge-pool.store';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
+import type { NewSection } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import {
   NodeCreationWizardComponent,
   type NodeWizardResult,
@@ -260,6 +261,7 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
         (retryChallengePool)="challengePoolStore.reload()"
         (retryMaterials)="roadmapStore.loadMaterials()"
         (completed)="onAssistantSave($event)"
+        (sectionCompleted)="onAssistantSectionSave($event)"
       />
     }
   `,
@@ -635,6 +637,11 @@ export class CohortGeneralPageComponent {
       () => this.closeAssistant(),
       () => this.assistantSaving.set(false),
     );
+  }
+
+  /** Saves the unit (section) the assistant asked for; closes on success. */
+  onAssistantSectionSave(section: NewSection): void {
+    this.roadmapStore.addSection(section, () => this.closeAssistant());
   }
 
   createSection(value: SectionFormValue): void {

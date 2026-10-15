@@ -35,6 +35,7 @@ import type {
   IconKey,
   LivesPolicy,
   NewActivity,
+  NewSection,
   NodeType,
   PrerequisiteMode,
 } from '../../data-access/roadmap/roadmap.models';
@@ -295,6 +296,7 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
           (retryChallengePool)="challengePoolStore.reload()"
           (retryMaterials)="store.loadMaterials()"
           (completed)="onWizardSave($event)"
+          (sectionCompleted)="onWizardSectionSave($event)"
         />
       }
 
@@ -915,6 +917,11 @@ export class RoadmapSectionNodesComponent {
       () => this.closeWizard(),
       () => this.wizardSaving.set(false),
     );
+  }
+
+  /** Saves the unit (section) the assistant asked for; closes on success. */
+  onWizardSectionSave(section: NewSection): void {
+    this.store.addSection(section, () => this.closeWizard());
   }
 
   /** Opens the rules assistant with the node preselected. */

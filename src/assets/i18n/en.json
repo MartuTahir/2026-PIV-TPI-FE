@@ -7192,11 +7192,31 @@
     "title": "🧩 Node assistant",
     "subtitle": "Unit, type, detail and review before saving",
     "step": {
-      "section": "1. Unit",
-      "type": "2. Type",
-      "detail": "3. Detail",
-      "review": "4. Review"
+      "kind": "1. What to create",
+      "section": "2. Unit",
+      "type": "3. Type",
+      "detail": "4. Detail",
+      "review": "5. Review",
+      "sectionForm": "2. Unit"
     },
+    "kindQuestion": "What do you want to create?",
+    "kindLabel": "Create",
+    "kind": {
+      "node": "🧩 A node",
+      "section": "🗂️ A unit"
+    },
+    "kindDesc": {
+      "node": "A content or challenge inside a unit.",
+      "section": "A new roadmap unit, with its biome."
+    },
+    "next": "Next →",
+    "sectionFormTitle": "Unit data",
+    "sectionName": "Unit name",
+    "sectionNamePlaceholder": "Visible name (3 to 80 characters)…",
+    "sectionBiome": "Biome",
+    "sectionXp": "Unit XP",
+    "createSection": "✓ Create unit",
+    "back": "← Back",
     "type": {
       "theory": "📄 Reading",
       "theoretical-challenge": "✏️ Theoretical challenge",

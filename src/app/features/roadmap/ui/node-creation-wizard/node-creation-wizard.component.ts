@@ -36,13 +36,19 @@ import type {
   Difficulty,
   MaterialChoices,
   NewActivity,
+  NewSection,
   NodeType,
   Section,
 } from '../../data-access/roadmap/roadmap.models';
 import { XP_BY_DIFFICULTY } from '../../data-access/roadmap/roadmap.models';
+import type { Biome } from '../../data-access/roadmap/biomes';
+import { BIOME_LABEL } from '../labels';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
-export type NodeWizardStepId = 'section' | 'type' | 'detail' | 'review';
+export type NodeWizardStepId = 'kind' | 'section' | 'type' | 'detail' | 'review' | 'sectionForm';
+
+/** What the assistant creates: a node inside a unit, or a whole unit (section). */
+export type WizardKind = 'node' | 'section';
 
 export interface NodeWizardResult {
   sectionId: string;
@@ -60,12 +66,20 @@ interface WizardStep {
   locked?: boolean;
 }
 
-const STEPS: WizardStep[] = [
-  { id: 'section', label: 'nodeWizard.step.section' },
-  { id: 'type', label: 'nodeWizard.step.type' },
-  { id: 'detail', label: 'nodeWizard.step.detail' },
-  { id: 'review', label: 'nodeWizard.step.review' },
-];
+/** Steps of each kind: a node goes through unit/type/detail/review, a unit has its own form. */
+const STEP_ORDER: Record<WizardKind, readonly NodeWizardStepId[]> = {
+  node: ['kind', 'section', 'type', 'detail', 'review'],
+  section: ['kind', 'sectionForm'],
+};
+
+const STEP_LABEL: Record<NodeWizardStepId, string> = {
+  kind: 'nodeWizard.step.kind',
+  section: 'nodeWizard.step.section',
+  type: 'nodeWizard.step.type',
+  detail: 'nodeWizard.step.detail',
+  review: 'nodeWizard.step.review',
+  sectionForm: 'nodeWizard.step.sectionForm',
+};
 
 const SELECTABLE_TYPES: NodeType[] = ['theory', 'theoretical-challenge', 'practical-challenge'];
 
@@ -136,7 +150,29 @@ const NAME_MAX = 80;
         (stepClick)="onStepClick($event.index)"
       />
 
-      <!-- Paso 1: unidad destino -->
+      <!-- Paso 1: qué crear (nodo o unidad) -->
+      @if (activeStepId() === 'kind') {
+        <div class="pane">
+          <h3>{{ 'nodeWizard.kindQuestion' | t }}</h3>
+          <generic-radio-group
+            name="wizard-kind"
+            [label]="'nodeWizard.kindLabel' | t"
+            [options]="kindOptions()"
+            [(value)]="kindValue"
+          />
+          <div class="actions">
+            <span class="spacer"></span>
+            <generic-button
+              variant="cyan"
+              (click)="goToStep(kind() === 'section' ? 'sectionForm' : 'section')"
+            >
+              {{ 'nodeWizard.next' | t }}
+            </generic-button>
+          </div>
+        </div>
+      }
+
+      <!-- Paso 2 (unidad): unidad destino -->
       @if (activeStepId() === 'section') {
         <div class="pane">
           <h3>{{ 'nodeWizard.sectionQuestion' | t }}</h3>
@@ -166,7 +202,43 @@ const NAME_MAX = 80;
         </div>
       }
 
-      <!-- Paso 2: tipo de nodo -->
+      <!-- Paso 2 (unidad): datos de la unidad -->
+      @if (activeStepId() === 'sectionForm') {
+        <div class="pane">
+          <h3>{{ 'nodeWizard.sectionFormTitle' | t }}</h3>
+          <generic-input
+            [label]="'nodeWizard.sectionName' | t"
+            [placeholder]="'nodeWizard.sectionNamePlaceholder' | t"
+            [(value)]="newSectionName"
+            [error]="sectionNameError()"
+          />
+          <generic-select
+            [label]="'nodeWizard.sectionBiome' | t"
+            [options]="biomeOptions()"
+            [(value)]="sectionBiomeValue"
+          />
+          <generic-input
+            [label]="'nodeWizard.sectionXp' | t"
+            type="number"
+            [(value)]="sectionXpValue"
+          />
+          <div class="actions">
+            <generic-button variant="ghost" (click)="goToStep('kind')">
+              {{ 'nodeWizard.back' | t }}
+            </generic-button>
+            <span class="spacer"></span>
+            <generic-button
+              variant="green"
+              (click)="createSection()"
+              [disabled]="!canCreateSection() || saving()"
+            >
+              {{ 'nodeWizard.createSection' | t }}
+            </generic-button>
+          </div>
+        </div>
+      }
+
+      <!-- Paso 3: tipo de nodo -->
       @if (activeStepId() === 'type') {
         <div class="pane">
           <h3>{{ 'nodeWizard.typeQuestion' | t }}</h3>
@@ -455,6 +527,9 @@ export class NodeCreationWizardComponent implements OnInit {
   /** Node ready to save, with its unit. */
   readonly completed = output<NodeWizardResult>();
 
+  /** Unit (section) ready to save, when the assistant creates a unit instead of a node. */
+  readonly sectionCompleted = output<NewSection>();
+
   /**
    * The parent is saving the node: locks the action so a second click cannot create it twice
    * (the parent keeps this true until it closes the assistant or the save fails).
@@ -470,9 +545,18 @@ export class NodeCreationWizardComponent implements OnInit {
   /** The teacher asks to read the unit materials again after Courses failed. */
   readonly retryMaterials = output<void>();
 
-  private readonly activeStep = signal<NodeWizardStepId>('section');
+  private readonly activeStep = signal<NodeWizardStepId>('kind');
   readonly activeStepId = this.activeStep.asReadonly();
-  protected readonly activeIndex = computed(() => STEPS.findIndex(s => s.id === this.activeStep()));
+  protected readonly activeIndex = computed(() =>
+    this.steps().findIndex(s => s.id === this.activeStep()),
+  );
+
+  /** What the assistant creates: a node of a unit, or a whole unit (section). */
+  readonly kind = signal<WizardKind>('node');
+  /** Unit form (when `kind` is 'section'): name, biome and the XP the unit unlocks. */
+  readonly newSectionName = signal('');
+  readonly sectionBiome = signal<Biome>('Forest');
+  readonly sectionXp = signal(0);
 
   readonly sectionId = signal('');
   readonly nodeType = signal<NodeType>('theory');
@@ -485,14 +569,78 @@ export class NodeCreationWizardComponent implements OnInit {
   readonly difficulty = signal<Difficulty>('MEDIUM');
   readonly isMandatory = signal(true);
 
-  /** Locked steps: no skipping to detail without a valid unit. */
+  /** Steps of the chosen kind; detail/review stay locked without a valid unit. */
   readonly steps = computed<WizardStep[]>(() => {
     this.i18n.lang();
-    return STEPS.map(step => ({
-      ...step,
-      label: this.i18n.t(step.label),
-      locked: step.id !== 'section' && step.id !== 'type' && !this.canLeaveSection(),
+    return STEP_ORDER[this.kind()].map(id => ({
+      id,
+      label: this.i18n.t(STEP_LABEL[id]),
+      locked: (id === 'detail' || id === 'review') && !this.canLeaveSection(),
     }));
+  });
+
+  /** Options of the first step: create a node or a unit. */
+  readonly kindOptions = computed(() => {
+    this.i18n.lang();
+    return [
+      {
+        value: 'node',
+        label: this.i18n.t('nodeWizard.kind.node'),
+        description: this.i18n.t('nodeWizard.kindDesc.node'),
+      },
+      {
+        value: 'section',
+        label: this.i18n.t('nodeWizard.kind.section'),
+        description: this.i18n.t('nodeWizard.kindDesc.section'),
+      },
+    ];
+  });
+
+  /** String bridge of the kind radio with the union. */
+  get kindValue(): string {
+    return this.kind();
+  }
+  set kindValue(value: string | undefined) {
+    if (value !== 'node' && value !== 'section') return;
+    if (value !== this.kind()) this.activeStep.set('kind');
+    this.kind.set(value);
+  }
+
+  /** Biomes the new unit can choose, with their icon. */
+  readonly biomeOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return (Object.keys(BIOME_LABEL) as Biome[]).map(biome => ({
+      value: biome,
+      label: `${BIOME_LABEL[biome].icon} ${this.i18n.t(BIOME_LABEL[biome].label)}`,
+    }));
+  });
+
+  get sectionBiomeValue(): string {
+    return this.sectionBiome();
+  }
+  set sectionBiomeValue(value: string) {
+    if (value in BIOME_LABEL) this.sectionBiome.set(value as Biome);
+  }
+
+  get sectionXpValue(): string {
+    return String(this.sectionXp());
+  }
+  set sectionXpValue(value: string) {
+    this.sectionXp.set(Math.max(0, Math.floor(Number(value) || 0)));
+  }
+
+  readonly sectionNameError = computed(() => {
+    const length = this.newSectionName().trim().length;
+    if (length === 0) return '';
+    this.i18n.lang();
+    return length < NAME_MIN || length > NAME_MAX
+      ? this.i18n.t('nodeWizard.nameRange', { min: NAME_MIN, max: NAME_MAX })
+      : '';
+  });
+
+  readonly canCreateSection = computed(() => {
+    const length = this.newSectionName().trim().length;
+    return length >= NAME_MIN && length <= NAME_MAX;
   });
 
   readonly sectionOptions = computed(() =>
@@ -671,26 +819,37 @@ export class NodeCreationWizardComponent implements OnInit {
 
   /** Click on a stepper step: only backwards or to unlocked steps. */
   onStepClick(index: number): void {
-    const step = STEPS[index];
+    const step = this.steps()[index];
     if (!step) return;
     if (index <= this.activeIndex()) {
       this.activeStep.set(step.id);
       return;
     }
-    if (step.id === 'type' || (step.id === 'detail' && this.canLeaveSection())) {
+    if (step.id === 'kind' || step.id === 'type' || step.id === 'sectionForm') {
       this.activeStep.set(step.id);
     }
+    if (step.id === 'detail' && this.canLeaveSection()) this.activeStep.set(step.id);
     if (step.id === 'review' && this.canCreate()) this.activeStep.set(step.id);
   }
 
   /** Advance following each step rules. */
   goToStep(step: NodeWizardStepId): void {
-    if (step === 'type' || step === 'section') {
+    if (step === 'kind' || step === 'type' || step === 'section' || step === 'sectionForm') {
       this.activeStep.set(step);
       return;
     }
     if (step === 'detail' && this.canLeaveSection()) this.activeStep.set(step);
     if (step === 'review' && this.canCreate()) this.activeStep.set(step);
+  }
+
+  /** Emits the unit (section) to create, when the assistant is in section mode. */
+  createSection(): void {
+    if (!this.canCreateSection() || this.saving()) return;
+    this.sectionCompleted.emit({
+      name: this.newSectionName().trim(),
+      xpThreshold: this.sectionXp(),
+      biome: this.sectionBiome(),
+    });
   }
 
   /** Emits the node with the same editor mapping (D10: one retry). */

@@ -270,6 +270,7 @@
       (retryChallengePool)="challengePoolStore.reload()"
       (retryMaterials)="store.loadMaterials()"
       (completed)="onAssistantSave($event)"
+      (sectionCompleted)="onAssistantSectionSave($event)"
     />
   }
 } @else if (store.roadmapStatus() === 'idle' || store.roadmapStatus() === 'loading') {

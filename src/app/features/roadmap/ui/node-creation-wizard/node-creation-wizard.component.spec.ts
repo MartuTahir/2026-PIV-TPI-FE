@@ -7,7 +7,7 @@ import {
 import es from '../../../../../assets/i18n/es.json';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { ChallengePoolCatalog } from '../../data-access/challenge-pool/challenge-pool.models';
-import type { Section } from '../../data-access/roadmap/roadmap.models';
+import type { NewSection, Section } from '../../data-access/roadmap/roadmap.models';
 
 const UNITS: Section[] = [
   { id: 'u1', name: 'Unidad 1', xpThreshold: 0, order: 1, activities: [] },
@@ -62,19 +62,41 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
 
-  it('starts on the section step with the four steps visible', async () => {
+  it('starts on the kind step and shows the node steps', async () => {
     const fixture = await create();
     const body = text(fixture);
 
-    expect(body).toContain('1. Unidad');
-    expect(body).toContain('2. Tipo');
-    expect(body).toContain('3. Detalle');
-    expect(body).toContain('4. Revisión');
-    expect(body).toContain('¿En qué unidad vive el nodo?');
+    expect(fixture.componentInstance.activeStepId()).toBe('kind');
+    expect(body).toContain('1. Qué crear');
+    expect(body).toContain('2. Unidad');
+    expect(body).toContain('3. Tipo');
+    expect(body).toContain('4. Detalle');
+    expect(body).toContain('5. Revisión');
+    expect(body).toContain('¿Qué querés crear?');
+  });
+
+  it('creates a unit when the kind is section', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    let emitted: NewSection | undefined;
+    component.sectionCompleted.subscribe(s => (emitted = s));
+
+    component.kindValue = 'section';
+    component.goToStep('sectionForm');
+    component.newSectionName.set('Unidad nueva');
+    fixture.detectChanges();
+
+    expect(text(fixture)).toContain('Datos de la unidad');
+    component.createSection();
+
+    expect(emitted?.name).toBe('Unidad nueva');
+    expect(emitted?.biome).toBe('Forest');
   });
 
   it('warns when there are no sections to choose from', async () => {
     const fixture = await create([]);
+    fixture.componentInstance.goToStep('section');
+    fixture.detectChanges();
 
     expect(text(fixture)).toContain('Sin unidades');
   });
@@ -84,7 +106,7 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     const component = fixture.componentInstance;
 
     component.goToStep('detail');
-    expect(component.activeStepId()).toBe('section');
+    expect(component.activeStepId()).toBe('kind');
   });
 
   it('shows the challenge fields and the XP preview for challenge types', async () => {
