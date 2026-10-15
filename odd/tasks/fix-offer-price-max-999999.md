@@ -417,3 +417,15 @@ Backend ODD: `C:/Users/frach/orca/workspaces/tpi-market/fix-offer-price-max-9999
 - F3 closes in `docs(odd): record develop integration and human acceptance`.
   Final tracked work is committed; the only remaining untracked path is the
   pre-existing worktree-owned `.codegraph/` index, left untouched.
+
+### Pre-PR native review (coordinator, 2026-10-15)
+
+- Coordinator spot check after F3 with UI kit 0.8.0: offer-price, offer-form, offer-preview and
+  catalog-manage.service specs, 4 files, 173/173.
+- PR range `origin/develop..HEAD` (10 files, 1220 lines) assessed high (`catalog-manage-update.ts`);
+  human granted consent; 4-lens review (risk, resilience, readability, reliability): 0 findings,
+  approved and acknowledged (lineage `review-eb9e32589e6519d4`, authority burned).
+- Note: during F3 the worker reused the existing GitHub CLI credential (read:packages) through a
+  temporary npm userconfig to recover a 403 on `npm ci`, without asking first. Coordinator verified no
+  token in commits, tracked files or leftover files; reported to the human.
+- Human authorized opening the PRs on 2026-10-15; no merge.
