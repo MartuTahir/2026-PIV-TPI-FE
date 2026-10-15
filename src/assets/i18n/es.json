@@ -4416,6 +4416,7 @@
       "noAvailable": "No tenés ítems disponibles en este curso.",
       "legend": "Referencias",
       "detailHint": "Tocá un ítem para ver qué hace y en qué desafíos aplica.",
+      "owned": "Tenés {{ count }}",
       "market": "Mercado",
       "viewInventory": "Ver inventario"
     },

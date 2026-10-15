@@ -17,12 +17,6 @@
   "src/app/features/accounting/ui/equip-summary/equip-summary.component.css": {
     "font-size": 4
   },
-  "src/app/features/accounting/ui/pending-purchases/pending-purchases.component.css": {
-    "font-size": 2
-  },
-  "src/app/features/accounting/ui/wallet-inventory-panel/wallet-inventory-panel.component.css": {
-    "font-size": 3
-  },
   "src/app/features/admin/pages/global-config-page/global-config-page.component.css": {
     "font-size": 2,
     "color": 5

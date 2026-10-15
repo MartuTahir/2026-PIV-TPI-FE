@@ -4416,6 +4416,7 @@
       "noAvailable": "You have no available items in this course.",
       "legend": "Legend",
       "detailHint": "Tap an item to see what it does and which challenges it applies to.",
+      "owned": "You own {{ count }}",
       "market": "Market",
       "viewInventory": "View inventory"
     },

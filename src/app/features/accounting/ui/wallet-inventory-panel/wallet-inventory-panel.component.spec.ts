@@ -102,4 +102,12 @@ describe('WalletInventoryPanelComponent', () => {
     // Angular Avanzado: 7 available, 3 equipped, 1 reserved.
     expect(host.querySelector('.count')?.textContent).toContain('11 ítems');
   });
+
+  it('explains an equipped item too, with its scope and the units owned', () => {
+    host.querySelector<HTMLButtonElement>('.equipped generic-item-tile button')?.click();
+    fixture.detectChanges();
+
+    expect(detail()).toContain(first.equippedItems[0].name);
+    expect(detail()).toContain('Tenés 1');
+  });
 });

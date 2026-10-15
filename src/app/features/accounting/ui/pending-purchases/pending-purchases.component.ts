@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
-import { GenericIcon, GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericItemIcon, GenericSpinner } from '@2026-p4-fe/ui';
 
 import type { AccountingLoadError } from '../../data-access/accounting-error';
 import type { PendingPurchase } from '../../data-access/accounting.models';
@@ -15,7 +15,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
  */
 @Component({
   selector: 'app-pending-purchases',
-  imports: [TPipe, GenericIcon, GenericSpinner, AccountingLoadErrorComponent],
+  imports: [TPipe, GenericItemIcon, GenericSpinner, AccountingLoadErrorComponent],
   template: `
     <section class="purchases" aria-labelledby="pending-purchases-title">
       <header class="head">
@@ -39,7 +39,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
             @for (purchase of list; track purchase.holdId) {
               <li class="row">
                 <span class="icon" aria-hidden="true">
-                  <generic-icon name="coin" [size]="18" />
+                  <generic-item-icon kind="coin" [size]="20" />
                 </span>
                 <div class="main">
                   <p class="name">{{ 'accounting.purchases.kinds.' + purchase.kind | t }}</p>
