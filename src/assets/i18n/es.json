@@ -1630,10 +1630,6 @@
       "moveHint": "Arrastrá, o usá las flechas arriba y abajo",
       "goToQuestion": "Ir a la pregunta {{ position }}",
       "ready": "Listo para guardar: {{ count }} preguntas suman {{ total }}.",
-      "studentView": "Vista alumno",
-      "studentViewSubtitle": "Así ve el alumno el cuestionario, sin las respuestas correctas.",
-      "closeStudentView": "Cerrar la vista alumno",
-      "studentQuestion": "Pregunta {{ position }}",
       "save": "Guardar cuestionario",
       "saving": "Guardando…",
       "newTitle": "Nueva pregunta",
@@ -1737,7 +1733,8 @@
         "penalty": "Si se equivoca",
         "penaltyYes": "Resta lo que vale la pregunta",
         "penaltyNo": "Vale 0"
-      }
+      },
+      "previousStep": "Volver al paso anterior"
     },
     "back": "Catálogo de desafíos",
     "title": "Mi cuestionario",

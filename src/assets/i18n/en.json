@@ -1630,10 +1630,6 @@
       "moveHint": "Drag, or use the up and down arrows",
       "goToQuestion": "Go to question {{ position }}",
       "ready": "Ready to save: {{ count }} questions add up to {{ total }}.",
-      "studentView": "Student view",
-      "studentViewSubtitle": "The quiz as the student sees it, without the correct answers.",
-      "closeStudentView": "Close the student view",
-      "studentQuestion": "Question {{ position }}",
       "save": "Save quiz",
       "saving": "Saving…",
       "newTitle": "New question",
@@ -1737,7 +1733,8 @@
         "penalty": "When wrong",
         "penaltyYes": "Subtracts what the question is worth",
         "penaltyNo": "Worth 0"
-      }
+      },
+      "previousStep": "Back to the previous step"
     },
     "back": "Challenge catalog",
     "title": "My quiz",

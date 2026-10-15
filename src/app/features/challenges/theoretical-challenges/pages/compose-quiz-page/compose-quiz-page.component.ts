@@ -39,7 +39,6 @@ import {
 import {
   GenericButton,
   GenericCallout,
-  GenericDrawer,
   GenericEmptyState,
   GenericIcon,
   GenericModal,
@@ -123,7 +122,7 @@ interface DraftSaveError {
  * Where the professor asked to go while the composition is unsaved. `route` is a navigation
  * started outside the page (sidebar, navbar, browser Back) that the route guard held back.
  */
-type PendingNavigation = { kind: 'back' } | { kind: 'route'; url: string } | null;
+type PendingNavigation = { kind: 'route'; url: string } | null;
 
 /** The question open in the editor drawer. */
 interface EditorState {
@@ -217,7 +216,6 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
     CdkDropList,
     GenericButton,
     GenericCallout,
-    GenericDrawer,
     GenericEmptyState,
     GenericIcon,
     GenericModal,
@@ -283,7 +281,6 @@ export class ComposeQuizPageComponent {
   readonly editor = signal<EditorState | null>(null);
   /** What still blocks the question in the editor, shown once the professor tried to confirm it. */
   readonly editorProblems = signal<string[]>([]);
-  readonly studentViewOpen = signal(false);
   /** How the quiz list shows: one line per question, or compact cards in a grid. */
   readonly listView = signal<'list' | 'cards'>('list');
 
@@ -637,28 +634,6 @@ export class ComposeQuizPageComponent {
     return state && this.editorReady() ? [state] : [];
   });
 
-  /** The quiz as the student receives it, for the student view. */
-  readonly studentQuestions = computed(() =>
-    this.selected().map((selection, index) => {
-      const payload =
-        selection.request?.payload ??
-        (selection.kind === 'bank'
-          ? this.previewOf(selection.item.itemVersionId)?.payload
-          : undefined);
-      return {
-        key: selection.key,
-        position: index + 1,
-        statement:
-          selection.request?.statement ??
-          (selection.kind === 'bank' ? selection.item.statement : ''),
-        type: this.typeOf(selection),
-        payload,
-        loading: payload === undefined,
-        points: this.previewPoints(selection),
-      };
-    }),
-  );
-
   constructor() {
     effect(() => {
       this.i18n.lang();
@@ -951,30 +926,13 @@ export class ComposeQuizPageComponent {
     this.editorProblems.set([]);
   }
 
-  // ── Student view ────────────────────────────────────────────────────
-
-  openStudentView(): void {
-    for (const selection of this.selected()) {
-      if (selection.kind === 'bank' && !selection.request) this.loadPreview(selection.item);
-    }
-    this.studentViewOpen.set(true);
-  }
-
   // ── Leaving ─────────────────────────────────────────────────────────
-
-  requestBack(): void {
-    this.requestNavigation({ kind: 'back' });
-  }
 
   confirmNavigation(): void {
     const pending = this.pendingNavigation();
     this.pendingNavigation.set(null);
     if (!pending) return;
-    this.leaveWith(
-      pending.kind === 'back'
-        ? this.router.navigate(['/challenges'])
-        : this.router.navigateByUrl(pending.url),
-    );
+    this.leaveWith(this.router.navigateByUrl(pending.url));
   }
 
   /**
@@ -986,7 +944,6 @@ export class ComposeQuizPageComponent {
   canLeave(targetUrl: string): boolean {
     if (this.leaveConfirmed || this.selected().length === 0) return true;
     this.closeEditor();
-    this.studentViewOpen.set(false);
     this.pendingNavigation.set({ kind: 'route', url: targetUrl });
     return false;
   }
@@ -1260,7 +1217,6 @@ export class ComposeQuizPageComponent {
     this.bankChecked.set(new Map());
     this.draftErrors.set({});
     this.pendingNavigation.set(null);
-    this.studentViewOpen.set(false);
     this.closeEditor();
   }
 
@@ -1287,11 +1243,6 @@ export class ComposeQuizPageComponent {
       cents < this.fullScore() ? 'myQuiz.save.backendMissing' : 'myQuiz.save.backendOver',
       { sum: formatCents(cents), total: this.fullScoreLabel(), amount },
     );
-  }
-
-  private requestNavigation(target: Exclude<PendingNavigation, null>): void {
-    this.pendingNavigation.set(target);
-    if (this.selected().length === 0) this.confirmNavigation();
   }
 
   /** After a bank write, the question is the saved bank version: same points, no pending edit. */

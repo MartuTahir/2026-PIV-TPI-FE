@@ -1,16 +1,19 @@
 <section class="quiz-page" [attr.aria-busy]="submitting()">
   <header class="page-header">
     <div class="page-title">
-      <generic-button
-        class="back-button"
-        variant="ghost"
-        size="sm"
-        [attr.aria-label]="'myQuiz.back' | t"
-        [title]="'myQuiz.back' | t"
-        (click)="requestBack()"
-      >
-        <span class="back-arrow" aria-hidden="true">←</span>
-      </generic-button>
+      <!-- Back goes to the previous step; the first step has none. -->
+      @if (stepIndex() > 0) {
+        <generic-button
+          class="back-button"
+          variant="ghost"
+          size="sm"
+          [ariaLabel]="'myQuiz.composer.previousStep' | t"
+          [title]="'myQuiz.composer.previousStep' | t"
+          (click)="goToStep(stepIndex() - 1)"
+        >
+          <span class="back-arrow" aria-hidden="true">←</span>
+        </generic-button>
+      }
       <generic-title [level]="1">{{ 'myQuiz.title' | t }}</generic-title>
     </div>
 
@@ -253,13 +256,6 @@
         <p class="submit-error" role="alert">{{ message }}</p>
       }
       <div class="footer-actions">
-        <generic-button
-          variant="quiet"
-          [disabled]="selected().length === 0"
-          (click)="openStudentView()"
-        >
-          {{ 'myQuiz.composer.studentView' | t }}
-        </generic-button>
         <generic-button variant="primary" [disabled]="!canSave()" (click)="goToStep(2)">
           {{ 'myQuiz.composer.review.go' | t }}
         </generic-button>
@@ -369,9 +365,6 @@
         <generic-button variant="quiet" (click)="goToStep(1)">
           {{ 'myQuiz.composer.review.back' | t }}
         </generic-button>
-        <generic-button variant="quiet" (click)="openStudentView()">
-          {{ 'myQuiz.composer.studentView' | t }}
-        </generic-button>
         <generic-button variant="primary" [disabled]="!canSave() || submitting()" (click)="save()">
           {{ (submitting() ? 'myQuiz.composer.saving' : 'myQuiz.composer.save') | t }}
         </generic-button>
@@ -447,39 +440,6 @@
     </div>
   }
 </generic-modal>
-
-<generic-drawer
-  side="right"
-  size="lg"
-  [open]="studentViewOpen()"
-  [title]="'myQuiz.composer.studentView' | t"
-  [subtitle]="'myQuiz.composer.studentViewSubtitle' | t"
-  [closeLabel]="'myQuiz.composer.closeStudentView' | t"
-  (closed)="studentViewOpen.set(false)"
->
-  @if (studentViewOpen()) {
-    <ol class="student-view">
-      @for (question of studentQuestions(); track question.key) {
-        <li class="student-question">
-          <span class="student-number">
-            {{ 'myQuiz.composer.studentQuestion' | t: { position: question.position } }}
-          </span>
-          @if (question.loading) {
-            <generic-spinner [label]="'myQuiz.preview.loading' | t" />
-          } @else {
-            <app-theory-question-view
-              [statement]="question.statement"
-              [type]="question.type"
-              [payload]="question.payload"
-              [points]="question.points"
-              [gradeScale]="gradeScale()"
-            />
-          }
-        </li>
-      }
-    </ol>
-  }
-</generic-drawer>
 
 @if (pendingNavigation()) {
   <generic-modal
