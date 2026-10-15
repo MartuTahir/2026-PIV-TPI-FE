@@ -1,6 +1,7 @@
 import { HttpErrorResponse, HttpResourceRef, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
@@ -185,6 +186,15 @@ describe('ParameterCatalogPageComponent', () => {
 
   function element(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
+  }
+
+  /** Entries of the open kit menu, which renders in a CDK overlay outside the component. */
+  function menuItems(): HTMLButtonElement[] {
+    return Array.from(
+      TestBed.inject(OverlayContainer)
+        .getContainerElement()
+        .querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
+    );
   }
 
   function rowKeys(): string[] {
@@ -840,9 +850,7 @@ describe('ParameterCatalogPageComponent', () => {
     function pickFormat(label: string): void {
       element().querySelector<HTMLButtonElement>('generic-dropdown button')?.click();
       fixture.detectChanges();
-      Array.from(
-        element().querySelectorAll<HTMLButtonElement>('generic-dropdown [role="menuitem"]'),
-      )
+      menuItems()
         .find(item => item.textContent?.trim() === label)
         ?.click();
       fixture.detectChanges();
