@@ -10,6 +10,7 @@ import {
   problemTypeSlug,
 } from '../../../core/models/problem-details.model';
 import { CourseCatalogManageOffer } from './catalog-manage.models';
+import { togglePayload } from './catalog-manage-update';
 import { CatalogManageService, mapApiError, mapOffer } from './catalog-manage.service';
 
 describe('mapOffer', () => {
@@ -340,6 +341,25 @@ describe('CatalogManageService · wire format through caseConverterInterceptor',
     expect(offer?.coinPrice).toBe(350);
     expect(offer?.unitsSold).toBe(0);
     expect(offer?.effectSummary).toBe('Absorbs 2 hits');
+  });
+
+  it('omits the intact legacy price from the actual PATCH body when toggling its status', () => {
+    const offer: CourseCatalogManageOffer = {
+      id: 7,
+      courseId: 'C1',
+      templateId: 'shield',
+      itemType: 'SHIELD',
+      customName: 'Legacy',
+      coinPrice: 1234567,
+      unitsSold: 0,
+      active: true,
+      configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
+    };
+    service.update('C1', 7, togglePayload(offer, false)).subscribe();
+    const request = http.expectOne(`${CATALOG_URL}/7`);
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.body).toEqual({ custom_name: 'Legacy', active: false });
+    request.flush({ ...offer, active: false });
   });
 
   it('sends the PATCH body in snake_case and maps the snake_case response back', () => {

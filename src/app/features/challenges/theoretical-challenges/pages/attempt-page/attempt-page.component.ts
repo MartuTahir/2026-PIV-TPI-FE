@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -40,6 +39,10 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import {
+  challengeErrorMessage,
+  challengeErrorStatus,
+} from '../../../data-access/challenge-error-message';
 import { unansweredCount } from '../../data-access/answer-completeness';
 import { reviewOutcomeOf } from '../../data-access/attempt-review';
 import { formatInScale, gradeScaleOf } from '../../data-access/grade-scale';
@@ -103,8 +106,8 @@ type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'error';
  * @param fallback what to show otherwise
  * @returns the message
  */
-const messageOf = (error: HttpErrorResponse, fallback: string): string =>
-  (error.error as { message?: string } | null)?.message ?? fallback;
+const messageOf = (error: unknown, fallback: string): string =>
+  challengeErrorMessage(error, fallback);
 
 /** The mode the student switched to inside the attempt: CLASSIC, or null for the content's own (HU74). */
 type ModeOverride = 'CLASSIC' | null;
@@ -807,7 +810,7 @@ export class AttemptPageComponent {
     // The autosave and the mode switch are not cancelled on destroy: aborting a draft that is
     // already on its way could drop the student's last answers.
     this.timer = setTimeout(
-      () => this.flush().subscribe({ error: (error: HttpErrorResponse) => this.failSave(error) }),
+      () => this.flush().subscribe({ error: (error: unknown) => this.failSave(error) }),
       AUTOSAVE_DELAY_MS,
     );
   }
@@ -819,13 +822,13 @@ export class AttemptPageComponent {
    * @param fallback what to show when the backend said nothing
    * @returns the message
    */
-  private errorText(error: HttpErrorResponse, fallback: string): string {
+  private errorText(error: unknown, fallback: string): string {
     return hasBackendProblem(error, 'answers', FORWARD_ONLY_KEY)
       ? this.i18n.t('theoretical.attempt.errors.forwardOnly')
       : messageOf(error, fallback);
   }
 
-  private failSave(error: HttpErrorResponse): void {
+  private failSave(error: unknown): void {
     this.saveState.set('error');
     this.saveError.set(this.errorText(error, this.i18n.t('theoretical.attempt.errors.save')));
   }
@@ -846,7 +849,7 @@ export class AttemptPageComponent {
           if (epoch === this.attemptEpoch) this.setMode(mode === 'CLASSIC' ? 'CLASSIC' : null);
         }),
       )
-      .subscribe({ error: (error: HttpErrorResponse) => this.failSave(error) });
+      .subscribe({ error: (error: unknown) => this.failSave(error) });
   }
 
   private setMode(override: ModeOverride): void {
@@ -989,7 +992,7 @@ export class AttemptPageComponent {
           }
           this.finishSending();
         },
-        error: (error: HttpErrorResponse) => {
+        error: (error: unknown) => {
           this.submitting.set(false);
           this.delivery.set('idle');
           if (this.saveState() === 'saving') {
@@ -1082,12 +1085,12 @@ export class AttemptPageComponent {
           this.showDetail.set(result.submitted && !this.arcade());
           this.loading.set(false);
         },
-        error: (error: HttpErrorResponse) => {
+        error: (error: unknown) => {
           this.loading.set(false);
           this.loadError.set(
-            error.status === 404
+            challengeErrorStatus(error) === 404
               ? this.i18n.t('theoretical.attempt.errors.notFound')
-              : error.status === 403
+              : challengeErrorStatus(error) === 403
                 ? this.i18n.t('theoretical.attempt.errors.forbidden')
                 : messageOf(error, this.i18n.t('theoretical.attempt.errors.generic')),
           );

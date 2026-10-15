@@ -152,6 +152,7 @@ export class SectionResourcesContainerComponent {
       challengeId: node.challengeId,
       nodeType: node.type as 'theoretical-challenge' | 'practical-challenge',
       sectionId: unit.id,
+      livesPolicy: node.livesPolicy,
     });
   }
   readonly contentsResource = this.contentService.listSectionContents(

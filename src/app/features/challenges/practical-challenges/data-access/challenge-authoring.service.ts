@@ -1,8 +1,10 @@
 import { Injectable, inject, signal } from '@angular/core';
+import { HttpContext } from '@angular/common/http';
 
 import { Observable, catchError, map, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 
 import {
   ChallengeContentStatus,
@@ -76,7 +78,12 @@ export class ChallengeAuthoringService {
    */
   readonly challenge = this.httpService.resource<PracticalChallengeResponse>(() => {
     const id = this.challengeId();
-    return id ? challengeEndpoint(id) : undefined;
+    return id
+      ? {
+          url: challengeEndpoint(id),
+          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        }
+      : undefined;
   });
 
   /**
@@ -85,7 +92,7 @@ export class ChallengeAuthoringService {
    */
   readonly templateFiles = this.httpService.resource<WorkspaceFileDto[]>(() => {
     const id = this.challengeId();
-    return id ? templateFilesEndpoint(id) : undefined;
+    return id && this.challenge.hasValue() ? templateFilesEndpoint(id) : undefined;
   });
 
   /**
@@ -94,7 +101,7 @@ export class ChallengeAuthoringService {
    */
   readonly contentStatus = this.httpService.resource<ChallengeContentStatus>(() => {
     const id = this.challengeId();
-    return id ? contentStatusEndpoint(id) : undefined;
+    return id && this.challenge.hasValue() ? contentStatusEndpoint(id) : undefined;
   });
 
   /**

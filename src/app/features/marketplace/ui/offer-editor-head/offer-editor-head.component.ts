@@ -25,6 +25,7 @@ import { I18nPort } from '../../../../core/i18n';
         </a>
       }
       <ng-template #backContent>
+        <!-- ui-kit#103: no arrow-left icon -->
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
           <path d="m12 19-7-7 7-7" />
           <path d="M19 12H5" />
@@ -37,68 +38,7 @@ import { I18nPort } from '../../../../core/i18n';
       </header>
     </div>
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-
-    .head-block {
-      /* The mock keeps the back link 10px above the heading. */
-      display: grid;
-      gap: 0.625rem;
-    }
-
-    .icon {
-      flex: none;
-      width: 1rem;
-      height: 1rem;
-      fill: none;
-      stroke: currentcolor;
-      stroke-width: 2;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-    }
-
-    .back {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.375rem;
-      justify-self: start;
-      font-size: var(--fs-ui);
-      font-weight: 600;
-      text-decoration: none;
-      color: var(--text-muted);
-    }
-
-    .back[aria-disabled='true'] {
-      opacity: 0.55;
-      cursor: default;
-    }
-
-    a.back:hover {
-      color: var(--text-primary);
-    }
-
-    h1 {
-      margin: 0;
-      color: var(--text-primary);
-      font-family: var(--font-retro);
-      font-size: var(--fs-h1-px);
-      line-height: 1.55;
-      letter-spacing: 0.02em;
-    }
-
-    :host-context([data-appearance='sober']) h1 {
-      font-size: var(--fs-h1);
-      line-height: 1.15;
-    }
-
-    .subtitle {
-      max-width: 64ch;
-      margin: 0.375rem 0 0;
-      color: var(--text-muted);
-    }
-  `,
+  styleUrl: './offer-editor-head.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OfferEditorHeadComponent {
