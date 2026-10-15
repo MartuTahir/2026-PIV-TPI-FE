@@ -77,10 +77,12 @@ describe('TemplateAuthoringV2PageComponent', () => {
     storage = new MemoryDraftStorage();
     Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
       configurable: true,
+      writable: true,
       value: vi.fn(),
     });
     Object.defineProperty(window, 'matchMedia', {
       configurable: true,
+      writable: true,
       value: vi.fn(() => ({
         matches: false,
         addEventListener: vi.fn(),

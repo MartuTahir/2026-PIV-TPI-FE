@@ -19,6 +19,7 @@ describe('TemplateFileEditorComponent', () => {
   beforeEach(() => {
     Object.defineProperty(window, 'matchMedia', {
       configurable: true,
+      writable: true,
       value: () => ({
         matches: false,
         addEventListener: () => undefined,
