@@ -186,6 +186,74 @@ migration, template/auction prices, backend contract changes.
   replacement price sent exactly, restore original omits again, validation-error field
   coinPrice displayed, and no data lost on rejection.
 
+### F1b field-error refinement (human QA, 2026-10-14)
+
+- Scope: follow-up on `fix/tema-09-offer-price-max-999999`, starting at
+  `43f4eadcb4a1a258fd29324e7e8207763b2c949b`. Only the marketplace offer form,
+  its price specs, both dictionaries and this ODD changed. No UI Kit changes,
+  extra workers, push, PR, merge, deployment or local `ng build`.
+- Read the F1 evidence first, used this worktree's CodeGraph index and checked the
+  live SkillHub conventions (project-gitflow-guard v3, project-quality-gate v3,
+  frontend-ui-kit-compliance v3, angular-testing v1 and user-facing-copy-through-i18n v1).
+  Applied repository design/accessibility/Nielsen guidance, Impeccable 4.5.2 and
+  work-unit-commits. The repository's root `Generic*` import rule takes precedence
+  over SkillHub's outdated secondary-entry-point examples.
+- UI Kit 0.7.1 verified on disk: `GenericInput.error` renders `.tpi-err`, replaces
+  `.tpi-hint`, sets `aria-invalid` and points `aria-describedby` at the error ID.
+  The name-fix worktree was inspected as a read-only reference; its form was not copied.
+- Rejection now feeds the price field's `[error]`, alongside any existing validation
+  or backend error. Spanish copy is exactly `999.999 Max. No están permitidos caracteres especiales`;
+  English is exactly `999,999 max. Special characters are not allowed`.
+  The separate visible note contains only the original maximum notice; a locally
+  visually hidden polite status region announces rejection because GenericInput's
+  error span has no live-region behavior of its own.
+- Maximum notice suppression during rejection and restoration afterward are preserved,
+  as are linkedSignal stale-feedback clearing, legacy-price handling and preview behavior.
+  No rejection flag was added to raw price validity or submit eligibility.
+- Test-first behavioral RED, before implementation:
+  `npm test -- --include=src/app/features/marketplace/ui/offer-form/offer-price.spec.ts`
+  with process-local `VITEST_MAX_WORKERS=4`: **13 failed / 17 passed (30)**, exit 1.
+  The new DOM assertion failed because no `.tpi-err` rendered; exact-copy assertions
+  failed against the old dictionaries. The first attempted run preceded the spec
+  edits because Python was unavailable and returned the original 28 passing tests;
+  it is not the RED evidence. Specs were then edited with native tools and rerun.
+- Focused GREEN, same worker limit:
+  `npm test -- --include=src/app/features/marketplace/ui/offer-form/offer-price.spec.ts --include=src/app/features/marketplace/ui/offer-form/offer-form.component.spec.ts --include=src/app/features/marketplace/ui/offer-preview/offer-preview.component.spec.ts --include=src/app/features/marketplace/data-access/catalog-manage.service.spec.ts`:
+  **4 files / 143 tests passed**, exit 0. New assertions cover exact rejection copy,
+  `.tpi-err`, hidden hint, error description, invalid state, removal from the visible
+  note, polite announcement and restoration after an accepted value. Existing cases
+  retain maximum notice, stale feedback, legacy and preview regressions.
+- Impeccable source audit/detector: no findings from the changed form. Error color is
+  the institutional `.tpi-err` style; no color or theme overrides were added. Accessible
+  label and error association are provided by GenericInput; rejection remains textual
+  and announced. No new imports, network calls, expensive rendering or interactive
+  controls. Nielsen source-level scores: status, consistency, prevention, error recovery
+  and contextual help = 0 (no issue in this scoped change); other heuristics unchanged.
+  Visual contrast, reflow at narrow/wide widths and themes, NVDA and real keyboard QA
+  remain F2; no browser screenshots or visual acceptance claim is made.
+- Runtime boundary: component DOM tests exercise actual input events and installed kit
+  rendering; service regressions exercise existing HTTP request behavior. Live backend
+  integration and physical device testing remain F2. Rollback this refinement by reverting
+  the form/spec and the two dictionary changes together; original price enforcement remains.
+- Full gate: `npm run verify` with process-local `VITEST_MAX_WORKERS=4` **passed,
+  exit 0**. ESLint: 0 errors / 46 existing warnings; Stylelint and Prettier passed;
+  OverlayFocusDirective coverage passed (403 components). Tests: **683 files passed,
+  8746 passed / 1 expected fail / 3 todo (8750 total)**; test duration 531.28s.
+  Existing jsdom canvas diagnostics did not cause failures. No repository test,
+  lint, build, hook or worker-limit configuration was changed.
+
+  ```powershell
+  $env:VITEST_MAX_WORKERS = '4'
+  npm run verify
+  Remove-Item Env:VITEST_MAX_WORKERS
+  ```
+
+- F1b implementation commit: `7d256ff3` (`fix(marketplace): show the price rejection as a field error`),
+  based on `43f4eadc`; 4 files, 63 insertions / 13 deletions. Native pre-commit
+  `npm run lint:all` passed (0 errors / 46 existing warnings, Stylelint, Prettier and
+  403-component overlay coverage OK), without bypasses. This ODD closes in a separate
+  `docs(odd)` commit whose SHA is sent with the full implementation SHA in `worker_done`.
+
 ## Related
 
 Backend ODD: `C:/Users/frach/orca/workspaces/tpi-market/fix-offer-price-max-999999/odd/tasks/fix-offer-price-max-999999.md`
