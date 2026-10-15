@@ -80,14 +80,16 @@ describe('TemplateAuthoringV2PageComponent', () => {
       writable: true,
       value: vi.fn(),
     });
-    Object.defineProperty(window, 'matchMedia', {
-      configurable: true,
-      value: vi.fn(() => ({
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({
         matches: false,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
         addEventListener: vi.fn(),
         removeEventListener: vi.fn(),
       })),
-    });
+    );
     TestBed.configureTestingModule({
       imports: [TemplateAuthoringV2PageComponent],
       providers: [
@@ -99,6 +101,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
       ],
     });
   });
+
+  afterEach(() => vi.unstubAllGlobals());
 
   it('loads the existing repository directly into the editor', () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
