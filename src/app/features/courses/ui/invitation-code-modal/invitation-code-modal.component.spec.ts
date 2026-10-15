@@ -130,12 +130,12 @@ describe('InvitationCodeModalComponent', () => {
     });
   }
 
-  it('flags a code longer than 50 characters', () => {
-    component.code.set('A'.repeat(51));
+  it('flags a code longer than 20 characters', () => {
+    component.code.set('A'.repeat(21));
     component.submit(new Event('submit'));
     fixture.detectChanges();
 
-    expect(errorText()).toBe('Usá como máximo 50 caracteres.');
+    expect(errorText()).toBe('Usá como máximo 20 caracteres.');
   });
 
   it('does not emit when the format is invalid', () => {
@@ -169,13 +169,13 @@ describe('InvitationCodeModalComponent', () => {
     expect(submit()).toBeUndefined();
   });
 
-  it('accepts the 1 and 50 character limits', () => {
+  it('accepts the 1 and 20 character limits', () => {
     type('x');
     expect(submit()).toBe('X');
 
-    type('y'.repeat(50));
+    type('y'.repeat(20));
     expect(errorText()).toBe('');
-    expect(submit()).toBe('Y'.repeat(50));
+    expect(submit()).toBe('Y'.repeat(20));
   });
 
   it('shows the backend error and hides it once the code is edited', () => {

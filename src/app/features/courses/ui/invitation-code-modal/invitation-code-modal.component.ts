@@ -15,7 +15,7 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
 /** Same limit as the backend column and contract (`SetInvitationCodeRequest`). */
-export const INVITATION_CODE_MAX_LENGTH = 50;
+export const INVITATION_CODE_MAX_LENGTH = 20;
 
 /** One character a custom code may contain: ASCII letter, digit, '-' or '_'. */
 const ALLOWED_CHAR = /^[A-Za-z0-9_-]$/;
