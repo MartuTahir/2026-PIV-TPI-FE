@@ -7,6 +7,7 @@ import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideFakeI18n, spanishSubset } from '../../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../../core/models/problem-details.model';
 import { DEV_GATE } from '../../data-access/dev-attempts';
 import { ChallengeWorldService } from '../../data-access/roadmap-world';
 import { ArcadeWalkwayComponent } from '../../ui/arcade-walkway/arcade-walkway.component';
@@ -338,6 +339,66 @@ describe('AttemptPageComponent', () => {
     vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
 
     expect(page.saveError()).toBe('El intento ya se entregó');
+  });
+
+  describe('problem responses wrapped by the HTTP interceptor', () => {
+    /** The interceptor replaces an HttpErrorResponse with an ApiError carrying the problem. */
+    const problem = (status: number, detail: string): ApiError =>
+      new ApiError(
+        {
+          type: 'https://tpi.utn.frc/errors/conflict',
+          title: 'Conflict',
+          status,
+          detail,
+          instance: '/api/theoretical-challenge/attempts/a1',
+          requestId: 'r1',
+        },
+        null,
+      );
+
+    it('translates the forward only draft by its key', () => {
+      service.saveDraft.mockReturnValue(
+        throwError(() => problem(409, 'answers: attempt.navigation.forward_only')),
+      );
+      const page = render();
+
+      page.answer(7, { value: true });
+      vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+
+      expect(page.saveError()).toBe('theoretical.attempt.errors.forwardOnly');
+    });
+
+    it('keeps the detail of any other save error', () => {
+      service.saveDraft.mockReturnValue(throwError(() => problem(409, 'El intento ya se entregó')));
+      const page = render();
+
+      page.answer(7, { value: true });
+      vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+
+      expect(page.saveState()).toBe('error');
+      expect(page.saveError()).toBe('El intento ya se entregó');
+    });
+
+    it('never shows the generic engine placeholder as the save error', () => {
+      service.saveDraft.mockReturnValue(throwError(() => problem(400, 'The request is invalid.')));
+      const page = render();
+
+      page.answer(7, { value: true });
+      vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+
+      expect(page.saveError()).not.toBe('The request is invalid.');
+      expect(page.saveError()).toBe('theoretical.attempt.errors.save');
+    });
+
+    it('explains a 404 and a 403 on load, not the raw problem', () => {
+      service.view.mockReturnValue(throwError(() => problem(404, 'Attempt not found')));
+      expect(render().loadError()).toBe('theoretical.attempt.errors.notFound');
+    });
+
+    it("explains a 403 as someone else's attempt", () => {
+      service.view.mockReturnValue(throwError(() => problem(403, 'Forbidden')));
+      expect(render().loadError()).toBe('theoretical.attempt.errors.forbidden');
+    });
   });
 
   it('flushes the pending answer before submitting, then shows the grade and its detail (HU62)', () => {

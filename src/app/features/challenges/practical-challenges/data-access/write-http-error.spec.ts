@@ -1,0 +1,255 @@
+import { describe, expect, it } from 'vitest';
+
+import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
+
+import { spanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
+
+import {
+  WriteHttpError,
+  WriteHttpErrorDetails,
+  WriteHttpResponseError,
+  describeWriteHttpError,
+  describeWriteHttpResponseError,
+  toWriteHttpError,
+  writeHttpFailure,
+} from './write-http-error';
+
+/**
+ * Unit tests of the shared mapping between a failed write request and the feature's HTTP errors:
+ * problem details (via `ApiError` or a raw `HttpErrorResponse`) and the user-facing messages.
+ */
+const problem = (overrides: Partial<ProblemDetails> = {}): ProblemDetails => ({
+  type: 'https://tpi.utn.frc/errors/rate-limited',
+  title: 'Too Many Requests',
+  status: 429,
+  detail: 'Too many pairing codes',
+  instance: '/assessment/attempts/1/pairing-codes',
+  requestId: 'req-1',
+  ...overrides,
+});
+
+const details = (overrides: Partial<WriteHttpErrorDetails> = {}): WriteHttpErrorDetails => ({
+  type: undefined,
+  title: undefined,
+  detail: undefined,
+  retryAfter: undefined,
+  ...overrides,
+});
+
+const errorFrom = (
+  status: number,
+  message: string,
+  problemDetails?: WriteHttpErrorDetails,
+): WriteHttpError => new WriteHttpError(status, message, problemDetails);
+
+describe('writeHttpFailure', () => {
+  it('reads the status and the problem details of an ApiError', () => {
+    const failure = writeHttpFailure(new ApiError(problem(), 'too-many-attempts'));
+
+    expect(failure).toEqual({
+      status: 429,
+      details: {
+        type: 'https://tpi.utn.frc/errors/rate-limited',
+        title: 'Too Many Requests',
+        detail: 'Too many pairing codes',
+        retryAfter: undefined,
+      },
+    });
+  });
+
+  it('turns retryAfterSeconds into the string the message expects', () => {
+    const failure = writeHttpFailure(new ApiError(problem({ retryAfterSeconds: 120 }), null));
+
+    expect(failure?.details.retryAfter).toBe('120');
+  });
+
+  it('reads type, title, detail and Retry-After from an HttpErrorResponse record body', () => {
+    const failure = writeHttpFailure(
+      new HttpErrorResponse({
+        status: 403,
+        error: {
+          type: 'https://tpi.utn.frc/errors/access-denied',
+          title: 'Forbidden',
+          detail: 'No access',
+        },
+        headers: new HttpHeaders({ 'Retry-After': '30' }),
+      }),
+    );
+
+    expect(failure).toEqual({
+      status: 403,
+      details: {
+        type: 'https://tpi.utn.frc/errors/access-denied',
+        title: 'Forbidden',
+        detail: 'No access',
+        retryAfter: '30',
+      },
+    });
+  });
+
+  it('upgrades a plain string body to a trimmed detail', () => {
+    const failure = writeHttpFailure(
+      new HttpErrorResponse({ status: 502, error: '  Bad Gateway  ' }),
+    );
+
+    expect(failure).toEqual({
+      status: 502,
+      details: { type: undefined, title: undefined, detail: 'Bad Gateway', retryAfter: undefined },
+    });
+  });
+
+  it('reports no detail for a blank string body', () => {
+    const failure = writeHttpFailure(new HttpErrorResponse({ status: 502, error: '   ' }));
+
+    expect(failure?.details.detail).toBeUndefined();
+  });
+
+  it('returns undefined for a non-HTTP rejection', () => {
+    expect(writeHttpFailure(new Error('boom'))).toBeUndefined();
+  });
+});
+
+describe('toWriteHttpError', () => {
+  it('returns an existing WriteHttpResponseError untouched', () => {
+    const responseError = new WriteHttpResponseError('empty-body', 'POST /x');
+
+    expect(toWriteHttpError(responseError, 'POST /x', errorFrom)).toBe(responseError);
+  });
+
+  it('turns a 2xx response with a broken body into invalid-json', () => {
+    const error = toWriteHttpError(
+      new HttpErrorResponse({ status: 200, error: null }),
+      'POST /x',
+      errorFrom,
+    );
+
+    expect(error).toBeInstanceOf(WriteHttpResponseError);
+    expect((error as WriteHttpResponseError).reason).toBe('invalid-json');
+  });
+
+  it('maps a non-HTTP rejection to status 0 with a generic message', () => {
+    const error = toWriteHttpError(new Error('boom'), 'POST /x', errorFrom) as WriteHttpError;
+
+    expect(error).toBeInstanceOf(WriteHttpError);
+    expect(error.status).toBe(0);
+    expect(error.message).toBe('POST /x failed');
+  });
+
+  it('prefers detail, then title, then the HTTP fallback for the message', () => {
+    const withDetail = toWriteHttpError(
+      new HttpErrorResponse({ status: 403, error: { detail: 'No access', title: 'Forbidden' } }),
+      'POST /x',
+      errorFrom,
+    );
+    expect(withDetail.message).toBe('No access');
+
+    const withTitleOnly = toWriteHttpError(
+      new HttpErrorResponse({ status: 403, error: { title: 'Forbidden' } }),
+      'POST /x',
+      errorFrom,
+    );
+    expect(withTitleOnly.message).toBe('Forbidden');
+
+    const withNeither = toWriteHttpError(
+      new HttpErrorResponse({ status: 500, error: null }),
+      'POST /x',
+      errorFrom,
+    );
+    expect(withNeither.message).toBe('POST /x failed (HTTP 500)');
+  });
+
+  it('passes the mapped details to the concrete error constructor', () => {
+    const error = toWriteHttpError(
+      new HttpErrorResponse({
+        status: 429,
+        error: { type: 'problem-type', title: 'Title', detail: 'Detail' },
+        headers: new HttpHeaders({ 'Retry-After': '60' }),
+      }),
+      'POST /x',
+      errorFrom,
+    ) as WriteHttpError;
+
+    expect(error.status).toBe(429);
+    expect(error.type).toBe('problem-type');
+    expect(error.title).toBe('Title');
+    expect(error.detail).toBe('Detail');
+    expect(error.retryAfter).toBe('60');
+  });
+});
+
+describe('describeWriteHttpError', () => {
+  const i18n = spanishI18n();
+
+  it('returns undefined for a non WriteHttpError', () => {
+    expect(describeWriteHttpError(i18n, new Error('boom'), 'Guardar')).toBeUndefined();
+  });
+
+  it('joins the title and the detail, and states the status', () => {
+    const message = describeWriteHttpError(
+      i18n,
+      new WriteHttpError(400, 'msg', details({ title: 'Titulo', detail: 'Detalle' })),
+      'Guardar',
+    );
+
+    expect(message).toContain('Guardar');
+    expect(message).toContain('Titulo');
+    expect(message).toContain('Detalle');
+    expect(message).toContain('(HTTP 400)');
+  });
+
+  it('falls back to the HTTP message when there is no title nor detail', () => {
+    const message = describeWriteHttpError(
+      i18n,
+      new WriteHttpError(500, 'msg', details()),
+      'Guardar',
+    );
+
+    expect(message).toContain('Error HTTP 500');
+  });
+
+  it('appends the problem type and the retry wait when present', () => {
+    const message = describeWriteHttpError(
+      i18n,
+      new WriteHttpError(
+        429,
+        'msg',
+        details({ type: 'https://tpi.utn.frc/errors/rate-limited', retryAfter: '60' }),
+      ),
+      'Pedir un codigo',
+    );
+
+    expect(message).toContain('https://tpi.utn.frc/errors/rate-limited');
+    expect(message).toContain('60');
+  });
+});
+
+describe('describeWriteHttpResponseError', () => {
+  const i18n = spanishI18n();
+
+  it('returns undefined for a non WriteHttpResponseError', () => {
+    expect(
+      describeWriteHttpResponseError(i18n, new WriteHttpError(500, 'x'), 'Guardar'),
+    ).toBeUndefined();
+  });
+
+  it('explains an empty body with the action', () => {
+    const message = describeWriteHttpResponseError(
+      i18n,
+      new WriteHttpResponseError('empty-body', 'POST /x'),
+      'crear el desafio',
+    );
+
+    expect(message).toContain('crear el desafio');
+  });
+
+  it('explains an invalid body with the action', () => {
+    const message = describeWriteHttpResponseError(
+      i18n,
+      new WriteHttpResponseError('invalid-json', 'POST /x'),
+      'crear el desafio',
+    );
+
+    expect(message).toContain('crear el desafio');
+  });
+});

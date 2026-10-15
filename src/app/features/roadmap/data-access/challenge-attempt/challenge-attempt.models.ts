@@ -1,9 +1,21 @@
+import { LivesPolicy } from '../roadmap/roadmap.models';
+
 /**
  * Attempt kind the Motor creates for a node (mirror of the backend's `GateDtos.AttemptType`,
  * HU-48 T6): derived from the node's lives policy — STANDARD -> NORMAL, RECOVERY -> LIVES,
  * LLM -> LLM.
  */
 export type AttemptKind = 'NORMAL' | 'LIVES' | 'LLM';
+
+/**
+ * Attempt kind of a node's lives policy (same rule as the backend's `GateDtos.AttemptType.from`):
+ * RECOVERY -> LIVES, LLM -> LLM, anything else (absent included) -> NORMAL.
+ */
+export function attemptKindOf(livesPolicy: LivesPolicy | undefined): AttemptKind {
+  if (livesPolicy === 'RECOVERY') return 'LIVES';
+  if (livesPolicy === 'LLM') return 'LLM';
+  return 'NORMAL';
+}
 
 /**
  * Why the gate blocks opening an attempt (mirror of the backend's `GateReason`, v3 vocabulary).
@@ -44,4 +56,9 @@ export interface OpenAttemptCommand {
   nodeType: AttemptNodeType;
   /** Unit the node belongs to, so the attempt can offer a way back to that unit (roadmap). */
   sectionId?: string;
+  /**
+   * Lives policy of the node. Required (even if undefined) so every entry point passes it: it is
+   * what types the attempt when the gate cannot be consulted with the student's session.
+   */
+  livesPolicy: LivesPolicy | undefined;
 }
