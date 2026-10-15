@@ -39,6 +39,8 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { ApiError } from '../../../../core/models/problem-details.model';
+import { challengeErrorStatus } from '../../data-access/challenge-error-message';
 import { ChallengeMarketplaceCopyService } from '../../data-access/challenge-marketplace-copy.service';
 import { ChallengeMarketplaceService } from '../../data-access/challenge-marketplace.service';
 import {
@@ -54,6 +56,7 @@ import {
 } from '../../types/challenge-marketplace-copy';
 import { ChallengeMarketplaceCardComponent } from '../../ui/challenge-marketplace-card/challenge-marketplace-card.component';
 import { ChallengeMarketplacePreviewComponent } from '../../ui/challenge-marketplace-preview/challenge-marketplace-preview.component';
+import { persistViewMode, readPersistedViewMode } from '../../utils/persisted-view-mode.util';
 
 /** `localStorage` key of the cards/list preference of this screen (list-views skill). */
 export const MARKETPLACE_VIEW_KEY = 'tpi.view.challenges.marketplace';
@@ -65,10 +68,10 @@ export const MARKETPLACE_PAGE_SIZE = 12;
 export const MARKETPLACE_SEARCH_DEBOUNCE_MS = 350;
 
 /**
- * Preview failure map. Session 401s are owned by the global `authInterceptor`
- * (redirect to /login, rethrown as `ApiError` rather than `HttpErrorResponse`),
- * so the 401 entry below only catches raw responses without ProblemDetails and
- * keeps them definitive (no retry) instead of falling through to the generic error.
+ * Preview failure map, keyed by the status of either error shape: problem responses
+ * arrive as `ApiError` (the global `authInterceptor` replaces the `HttpErrorResponse`),
+ * raw ones as `HttpErrorResponse`. Session 401s are also redirected to /login by the
+ * interceptor; the 401 entry keeps them definitive (no retry) instead of generic.
  */
 const PREVIEW_ERRORS: Record<number, string> = {
   401: 'forbidden',
@@ -143,7 +146,7 @@ export class ChallengeMarketplacePageComponent {
   readonly appliedTitle = signal('');
   readonly difficulty = signal<MarketplaceDifficultyFilter>('ALL');
   /** Cards by default; the professor's last choice survives later visits. */
-  readonly viewMode = signal<ViewMode>(readViewMode());
+  readonly viewMode = signal<ViewMode>(readPersistedViewMode(MARKETPLACE_VIEW_KEY, 'cards'));
 
   readonly resource = this.service.getMarketplaceResource(() => ({
     page: this.page(),
@@ -196,23 +199,19 @@ export class ChallengeMarketplacePageComponent {
       { id: 'marketplace', label: this.i18n.t('challengeMarketplace.breadcrumb') },
     ];
   });
-  readonly errorKey = computed(() => {
-    const error = this.resource.error();
-    return error instanceof HttpErrorResponse && error.status === 403
+  readonly errorKey = computed(() =>
+    challengeErrorStatus(this.resource.error()) === 403
       ? 'challengeMarketplace.forbidden'
-      : 'challengeMarketplace.loadError';
-  });
+      : 'challengeMarketplace.loadError',
+  );
   readonly previewErrorKey = computed(() => {
-    const error = this.preview.error();
-    const status = error instanceof HttpErrorResponse ? error.status : 0;
+    const status = challengeErrorStatus(this.preview.error());
     return 'challengeMarketplace.preview.errors.' + (PREVIEW_ERRORS[status] ?? 'generic');
   });
   /** Only transient failures offer retry; gone and missing-content states are definitive. */
-  readonly previewCanRetry = computed(() => {
-    const error = this.preview.error();
-    const status = error instanceof HttpErrorResponse ? error.status : 0;
-    return ![401, 403, 404, 409].includes(status);
-  });
+  readonly previewCanRetry = computed(
+    () => ![401, 403, 404, 409].includes(challengeErrorStatus(this.preview.error())),
+  );
 
   constructor() {
     this.destroyRef.onDestroy(() => clearTimeout(this.copyTimer));
@@ -300,11 +299,7 @@ export class ChallengeMarketplacePageComponent {
   /** Switching the layout keeps the filters, the page and the loaded data. */
   setViewMode(mode: ViewMode): void {
     this.viewMode.set(mode);
-    try {
-      localStorage.setItem(MARKETPLACE_VIEW_KEY, mode);
-    } catch {
-      // The layout still works when browser storage is unavailable.
-    }
+    persistViewMode(MARKETPLACE_VIEW_KEY, mode);
   }
 
   /** Copy phase of one challenge; every other card stays idle. */
@@ -424,8 +419,9 @@ export class ChallengeMarketplacePageComponent {
   private failCopy(challengeId: string, error: unknown): void {
     clearTimeout(this.copyTimer);
     let errorCode = 'COPY_FAILED';
-    if (error instanceof HttpErrorResponse) {
-      errorCode = readProblemCode(error.error) ?? `http_${error.status}`;
+    const status = challengeErrorStatus(error);
+    if (status !== 0) {
+      errorCode = readProblemCode(problemBody(error)) ?? `http_${status}`;
     }
     this.copyState.set({ challengeId, phase: 'failed', errorCode });
   }
@@ -476,21 +472,24 @@ export class ChallengeMarketplacePageComponent {
   }
 }
 
-function readViewMode(): ViewMode {
-  try {
-    return localStorage.getItem(MARKETPLACE_VIEW_KEY) === 'list' ? 'list' : 'cards';
-  } catch {
-    return 'cards';
-  }
-}
-
 /**
  * Whether a copy error left the outcome unknown (timeout, network drop or 5xx).
  * Definitive 4xx rejections are the only ones that end the logical attempt.
  */
 function isTransientCopyError(error: unknown): boolean {
-  // Status 0 is a dropped connection or timeout: the outcome is still unknown.
-  return !(error instanceof HttpErrorResponse) || error.status === 0 || error.status >= 500;
+  // Status 0 is a dropped connection, a timeout or no HTTP answer: the outcome is still unknown.
+  // A problem response arrives as `ApiError`, so its status must be read through it: treating it
+  // as unknown would replay a definitive 4xx refusal forever.
+  const status = challengeErrorStatus(error);
+  return status === 0 || status >= 500;
+}
+
+/** Problem body of a failed request, whether the interceptor wrapped it in `ApiError` or not. */
+function problemBody(error: unknown): unknown {
+  if (error instanceof ApiError) {
+    return error.problem;
+  }
+  return error instanceof HttpErrorResponse ? error.error : undefined;
 }
 
 /** Reads the stable `code` member of a problem+json body without trusting its shape. */

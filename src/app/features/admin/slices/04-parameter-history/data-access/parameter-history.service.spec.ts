@@ -9,7 +9,10 @@ import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
-import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
+import {
+  SKIP_CASE_CONVERSION,
+  caseConverterInterceptor,
+} from '../../../../../core/interceptors/case-converter.interceptor';
 
 import { buildHistoryUrl, ParameterHistoryService } from './parameter-history.service';
 
@@ -56,7 +59,15 @@ describe('ParameterHistoryService', () => {
 
     key.set('PAR-13');
 
-    expect(httpService.capturedRequestFns[0]()).toBe('/backoffice/parameters/PAR-13/history');
+    const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
+    expect(request.url).toBe('/backoffice/parameters/PAR-13/history');
+    expect(request.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+  });
+
+  it('should stay idle while there is no key', () => {
+    service.historyResource(() => '');
+
+    expect(httpService.capturedRequestFns[0]()).toBeUndefined();
   });
 });
 
@@ -77,7 +88,9 @@ describe('ParameterHistoryService wire contract', () => {
     httpTesting.verify();
   });
 
-  it('historyResource_snakeCaseResponse_readsCamelCaseFields', async () => {
+  // The entry fields are mapped to camelCase, but `value` and `previousValue` keep their keys
+  // as stored, the same as the catalog and the update (PAR-12 is snake_case since Backoffice V31).
+  it('historyResource_snakeCaseResponse_mapsTheFieldsAndKeepsTheValueKeys', async () => {
     // GIVEN
     const service = TestBed.inject(ParameterHistoryService);
     const resource = TestBed.runInInjectionContext(() => service.historyResource(() => 'PAR-12'));
@@ -87,8 +100,8 @@ describe('ParameterHistoryService wire contract', () => {
     httpTesting.expectOne('/api/backoffice/parameters/PAR-12/history').flush([
       {
         version: 2,
-        value: { initialLives: 3, maxLives: 3 },
-        previous_value: { initialLives: 2, maxLives: 3 },
+        value: { initial_lives: 3, max_lives: 3 },
+        previous_value: { initial_lives: 2, max_lives: 3 },
         reason: 'Balance adjustment',
         changed_by: 'usr-admin-1',
         changed_at: '2026-10-01T10:00:00Z',
@@ -100,12 +113,27 @@ describe('ParameterHistoryService wire contract', () => {
     expect(resource.value()).toEqual([
       {
         version: 2,
-        value: { initialLives: 3, maxLives: 3 },
-        previousValue: { initialLives: 2, maxLives: 3 },
+        value: { initial_lives: 3, max_lives: 3 },
+        previousValue: { initial_lives: 2, max_lives: 3 },
         reason: 'Balance adjustment',
         changedBy: 'usr-admin-1',
         changedAt: '2026-10-01T10:00:00Z',
       },
     ]);
+  });
+
+  it('historyResource_bodyIsNotAnArray_readsAsEmpty', async () => {
+    // GIVEN
+    const service = TestBed.inject(ParameterHistoryService);
+    const resource = TestBed.runInInjectionContext(() => service.historyResource(() => 'PAR-12'));
+    TestBed.tick();
+
+    // WHEN
+    httpTesting.expectOne('/api/backoffice/parameters/PAR-12/history').flush(null);
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    // THEN
+    expect(resource.error()).toBeUndefined();
+    expect(resource.value()).toEqual([]);
   });
 });

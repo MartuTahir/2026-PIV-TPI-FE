@@ -1,4 +1,4 @@
-<div class="side-panel" role="region" [attr.aria-label]="challenge().title">
+<div class="side-panel" role="region" [attr.aria-label]="challenge().title" tabindex="-1">
   <header class="panel-header">
     <div class="title-group">
       <div class="title-row">
@@ -7,6 +7,7 @@
           genericIconButton
           size="sm"
           type="button"
+          data-panel-close
           [attr.aria-label]="'teacherCatalog.closeDetails' | t"
           (click)="closed.emit()"
         >
@@ -102,7 +103,11 @@
           (checkedChange)="mandatory.set($event)"
           [disabled]="saving()"
         />
-        <app-challenge-settings-form [(settings)]="settings" [disabled]="saving()" />
+        <app-challenge-settings-form
+          [(settings)]="settings"
+          [context]="settingsContext()"
+          [disabled]="saving()"
+        />
         @if (showSaveBlocked()) {
           <p class="save-blocked" role="status">{{ 'challengeForm.saveBlocked' | t }}</p>
         }
@@ -158,6 +163,57 @@
             </div>
           }
         </dl>
+
+        @if (trackingAvailable()) {
+          <generic-disclosure
+            [title]="'teacherCatalog.tracking.title' | t"
+            [summary]="'teacherCatalog.tracking.summary' | t"
+            [(open)]="trackingOpen"
+          >
+            <div class="tracking-section">
+              @if (trackingLoading()) {
+                <generic-spinner size="md" [label]="'teacherCatalog.tracking.loading' | t" />
+              } @else if (trackingFailed()) {
+                <generic-empty-state
+                  [title]="'teacherCatalog.tracking.failed' | t"
+                  [description]="'teacherCatalog.tracking.failedHint' | t"
+                >
+                  <generic-button action variant="ghost" size="sm" (click)="retryTracking.emit()">
+                    {{ 'teacherCatalog.tracking.retry' | t }}
+                  </generic-button>
+                </generic-empty-state>
+              } @else if (!trackingOptions().cohorts.length) {
+                <generic-empty-state
+                  [title]="'teacherCatalog.tracking.empty' | t"
+                  [description]="'teacherCatalog.tracking.emptyHint' | t"
+                />
+              } @else {
+                <generic-select
+                  [label]="'teacherCatalog.tracking.cohort' | t"
+                  [placeholder]="'teacherCatalog.tracking.chooseCohort' | t"
+                  [options]="trackingOptions().cohorts"
+                  [value]="trackingSelection()?.cohortId ?? ''"
+                  [required]="true"
+                  (valueChange)="chooseCohort($event)"
+                />
+                <p class="tracking-preview" aria-live="polite">
+                  @if (trackingLabel(); as cohort) {
+                    {{ 'teacherCatalog.tracking.preview' | t: { cohort } }}
+                  }
+                </p>
+                <generic-button
+                  class="tracking-open"
+                  variant="primary"
+                  size="sm"
+                  [disabled]="!trackingConfirmable()"
+                  (click)="confirmTracking()"
+                >
+                  {{ 'teacherCatalog.tracking.open' | t }}
+                </generic-button>
+              }
+            </div>
+          </generic-disclosure>
+        }
       </div>
     } @else {
       <div class="history-section">
@@ -273,8 +329,13 @@
             {{ 'teacherCatalog.edit' | t }}
           </generic-button>
           @if (challenge().status === 'DRAFT') {
-            <generic-button variant="primary" size="sm" (click)="publish.emit(challenge())">
-              {{ 'teacherCatalog.publish' | t }}
+            <generic-button
+              variant="primary"
+              size="sm"
+              [disabled]="publishing()"
+              (click)="publish.emit(challenge())"
+            >
+              {{ (publishing() ? 'challengeForm.publishing' : 'teacherCatalog.publish') | t }}
             </generic-button>
           }
         }

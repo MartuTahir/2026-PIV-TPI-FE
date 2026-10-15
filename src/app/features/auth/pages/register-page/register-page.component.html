@@ -96,6 +96,7 @@
         <generic-input
           label="Contraseña"
           type="password"
+          [revealable]="true"
           autocomplete="new-password"
           [value]="studentForm.controls.password.value"
           (valueChange)="studentForm.controls.password.setValue($event)"
@@ -193,6 +194,7 @@
         <generic-input
           label="Contraseña"
           type="password"
+          [revealable]="true"
           autocomplete="new-password"
           [value]="professorForm.controls.password.value"
           (valueChange)="professorForm.controls.password.setValue($event)"
@@ -290,6 +292,7 @@
         <generic-input
           label="Contraseña"
           type="password"
+          [revealable]="true"
           autocomplete="new-password"
           [value]="gestorForm.controls.password.value"
           (valueChange)="gestorForm.controls.password.setValue($event)"

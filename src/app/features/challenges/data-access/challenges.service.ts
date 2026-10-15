@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService, RequestOptions } from '../../../core/http';
+import { inlineErrors } from './challenge-error-message';
 import {
   Challenge,
   ChallengeCatalog,
@@ -13,8 +14,9 @@ import {
   CreateChallengeRequest,
   StartAttemptRequest,
   StartAttemptResponse,
-  ScheduleChallengePublicationRequest,
   UpdateChallengeRequest,
+  ChallengeOpening,
+  ChallengeOpeningMode,
   UpdateChallengeStatusRequest,
 } from '../types/challenge-response';
 
@@ -70,6 +72,21 @@ export class ChallengesService {
   }
 
   /**
+   * Reads the opening date of a challenge, which the catalog lookup does not carry. The edit sends
+   * it back (a PUT replaces it), so the edit page waits for it.
+   *
+   * @param idFn Resolves the challenge UUID, or undefined while there is none.
+   */
+  getChallengeOpeningResource(
+    idFn: () => string | undefined,
+  ): HttpResourceRef<ChallengeOpening | undefined> {
+    return this.httpService.resource<ChallengeOpening>(() => {
+      const id = idFn();
+      return id ? { url: `${this.endpoint}/${id}/opening`, context: inlineErrors() } : undefined;
+    });
+  }
+
+  /**
    * Retrieves the versions history of a challenge.
    *
    * @param id The challenge UUID.
@@ -101,9 +118,14 @@ export class ChallengesService {
    * Creates a new challenge.
    *
    * @param payload Challenge creation payload.
+   * @param options Optional request options, e.g. silencing the global toast when the form shows
+   *   the failure itself.
    */
-  createChallenge(payload: CreateChallengeRequest): Observable<Challenge> {
-    return this.httpService.post<Challenge>(this.endpoint, payload);
+  createChallenge(
+    payload: CreateChallengeRequest,
+    options?: RequestOptions,
+  ): Observable<Challenge> {
+    return this.httpService.post<Challenge>(this.endpoint, payload, options);
   }
 
   /** Motor provisions the workspace before returning the opened attempt. */
@@ -122,9 +144,15 @@ export class ChallengesService {
    *
    * @param id The challenge UUID.
    * @param payload Challenge update payload.
+   * @param options Optional request options, e.g. silencing the global toast when the form shows
+   *   the failure itself.
    */
-  updateChallenge(id: string, payload: UpdateChallengeRequest): Observable<Challenge> {
-    return this.httpService.put<Challenge>(`${this.endpoint}/${id}`, payload);
+  updateChallenge(
+    id: string,
+    payload: UpdateChallengeRequest,
+    options?: RequestOptions,
+  ): Observable<Challenge> {
+    return this.httpService.put<Challenge>(`${this.endpoint}/${id}`, payload, options);
   }
 
   /**
@@ -133,16 +161,16 @@ export class ChallengesService {
    *
    * @param id The challenge UUID.
    * @param status The new status (e.g. 'ARCHIVED').
+   * @param opening When publishing a challenge with a future opening date: `NOW` opens it right
+   *   away (the engine default), `SCHEDULED` keeps it closed until that date.
    */
-  updateChallengeStatus(id: string, status: ChallengeStatus): Observable<Challenge> {
-    const payload: UpdateChallengeStatusRequest = { status };
+  updateChallengeStatus(
+    id: string,
+    status: ChallengeStatus,
+    opening?: ChallengeOpeningMode,
+  ): Observable<Challenge> {
+    const payload: UpdateChallengeStatusRequest = opening ? { status, opening } : { status };
     return this.httpService.patch<Challenge>(`${this.endpoint}/${id}/estado`, payload);
-  }
-
-  /** Schedules or cancels the publication of a draft challenge. */
-  schedulePublication(id: string, scheduledPublicationAt: string | null): Observable<Challenge> {
-    const payload: ScheduleChallengePublicationRequest = { scheduledPublicationAt };
-    return this.httpService.put<Challenge>(`${this.endpoint}/${id}/publication-schedule`, payload);
   }
 
   /**
@@ -171,6 +199,16 @@ export class ChallengesService {
     }
     if (filters.includeArchived !== undefined) {
       params = params.set('includeArchived', filters.includeArchived);
+    }
+    const search = filters.search?.trim();
+    if (search) {
+      params = params.set('search', search);
+    }
+    if (filters.mandatoryOnly) {
+      params = params.set('mandatoryOnly', true);
+    }
+    if (filters.hasContent !== undefined) {
+      params = params.set('hasContent', filters.hasContent);
     }
 
     return params;

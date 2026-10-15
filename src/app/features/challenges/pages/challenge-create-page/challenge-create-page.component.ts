@@ -1,3 +1,5 @@
+import { revealAdvancedSettings, toggleAllSections } from '../../utils/advanced-settings.util';
+import { HttpContext } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -5,6 +7,7 @@ import {
   Injector,
   afterNextRender,
   computed,
+  effect,
   inject,
   signal,
   viewChild,
@@ -22,22 +25,40 @@ import {
   GenericSelect,
   GenericTextarea,
   GenericSelectOption,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 
+import { AuthoringParametersService } from '../../data-access/authoring-parameters.service';
 import { ChallengesService } from '../../data-access/challenges.service';
-import { ChallengeSettings, CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
-import { ChallengeType, CreateChallengeRequest } from '../../types/challenge-response';
-import { ChallengeFormTabsComponent } from '../../ui/challenge-form-tabs/challenge-form-tabs.component';
-import { ChallengeSettingsFormComponent } from '../../ui/challenge-settings-form/challenge-settings-form.component';
+import { LeaveConfirmable } from '../../data-access/unsaved-changes.guard';
+import { FieldHelpComponent } from '../../ui/field-help/field-help.component';
 import {
-  CHALLENGE_FORM_SECTIONS,
-  isChallengeSettingsSection,
-} from '../../types/challenge-form-sections';
+  ChallengeSettings,
+  CHALLENGE_SETTINGS_DEFAULTS,
+  allowsSingleAttempt,
+  changedSettings,
+  withoutRetryOptions,
+} from '../../types/challenge-settings';
+import { ChallengeType, CreateChallengeRequest } from '../../types/challenge-response';
+import { ChallengeSettingsFormComponent } from '../../ui/challenge-settings-form/challenge-settings-form.component';
 import { challengeErrorMessage } from '../../data-access/challenge-error-message';
-import { CHALLENGE_DESCRIPTION_MAX } from '../../utils/challenge-authoring.util';
+import {
+  ChallengeFormField,
+  RefusedValues,
+  challengeRefusal,
+  refusalMessageKeys,
+  refusedValues,
+} from '../../data-access/challenge-refusal';
+import {
+  CHALLENGE_DESCRIPTION_MAX,
+  dueDateProblem,
+  opensAtProblem,
+  settingsContext,
+} from '../../utils/challenge-authoring.util';
 
 /** Routed creation form with optional settings kept separate from the basic definition. */
 @Component({
@@ -45,7 +66,7 @@ import { CHALLENGE_DESCRIPTION_MAX } from '../../utils/challenge-authoring.util'
   standalone: true,
   imports: [
     GenericBreadcrumb,
-    ChallengeFormTabsComponent,
+    GenericTitle,
     ChallengeSettingsFormComponent,
     GenericInput,
     GenericSelect,
@@ -56,22 +77,30 @@ import { CHALLENGE_DESCRIPTION_MAX } from '../../utils/challenge-authoring.util'
     GenericCheckbox,
     GenericModal,
     OverlayFocusDirective,
+    FieldHelpComponent,
   ],
   templateUrl: './challenge-create-page.component.html',
   styleUrl: './challenge-create-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ChallengeCreatePageComponent {
+export class ChallengeCreatePageComponent implements LeaveConfirmable {
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly challengesService = inject(ChallengesService);
+  private readonly authoringParameters = inject(AuthoringParametersService);
   private readonly settingsForm = viewChild(ChallengeSettingsFormComponent);
 
-  readonly activeTab = signal<string>(CHALLENGE_FORM_SECTIONS[0].id);
-  readonly settingsTab = computed(() => isChallengeSettingsSection(this.activeTab()));
   readonly isAdvancedMode = signal(false);
+  /** What the advanced settings need to know of the basic fields right now. */
+  readonly settingsContext = computed(() =>
+    settingsContext(this.retries(), this.approvalThreshold(), this.mandatory()),
+  );
+  /** How many advanced values differ from the standard ones, for the note above the groups. */
+  readonly customizedCount = computed(() => changedSettings(this.settings()).length);
+  /** Whether every advanced settings group is open, for the expand/collapse control. */
+  readonly allSectionsOpen = computed(() => this.settingsForm()?.allOpen() ?? false);
   readonly breadcrumbs = computed<GenericBreadcrumbItem[]>(() => {
     this.i18n.lang();
     return [
@@ -80,6 +109,10 @@ export class ChallengeCreatePageComponent {
     ];
   });
   readonly showResetModal = signal(false);
+  /** Navigation held while the leave confirmation is open; confirming resumes it. */
+  readonly pendingNavigation = signal<{ url: string } | { cancel: true } | null>(null);
+  /** Lets one navigation through the leave guard, whatever its outcome. */
+  private leaveConfirmed = false;
 
   /** Form field signals */
   readonly title = signal('');
@@ -90,13 +123,26 @@ export class ChallengeCreatePageComponent {
   readonly mandatory = signal(true);
   readonly retries = signal('2');
   readonly approvalThreshold = signal('70');
-  /** Engine due date (HU33), split into the `date` and `time` inputs. */
+  /** Required engine due date (HU33), split into the `date` and `time` inputs. */
   readonly deadlineDate = signal('');
   readonly deadlineTime = signal('');
   /** Local `YYYY-MM-DDTHH:mm`; a date without time closes at the end of that day. */
   readonly deadline = computed(() =>
     this.deadlineDate() ? `${this.deadlineDate()}T${this.deadlineTime() || '23:59'}` : '',
   );
+  /** Optional opening date, split into the `date` and `time` inputs like the deadline. */
+  readonly opensDate = signal('');
+  readonly opensTime = signal('');
+  /** Local `YYYY-MM-DDTHH:mm`; a date without time opens at the start of that day. */
+  readonly opensAt = computed(() =>
+    this.opensDate() ? `${this.opensDate()}T${this.opensTime() || '00:00'}` : '',
+  );
+  /** The opening has to come before the deadline; a past one just means "when published". */
+  readonly opensAtError = computed(() => {
+    this.i18n.lang();
+    const problem = opensAtProblem(this.opensAt(), this.deadline());
+    return problem ? this.i18n.t('challengeForm.validation.' + problem) : '';
+  });
 
   /** Configurable behavior of the new challenge (G09-HU37). */
   readonly settings = signal<ChallengeSettings>({ ...CHALLENGE_SETTINGS_DEFAULTS });
@@ -105,6 +151,8 @@ export class ChallengeCreatePageComponent {
   readonly submitting = signal(false);
   readonly hasSubmitted = signal(false);
   readonly errorMessage = signal('');
+  /** Values the engine refused on the last submit; each field shows it until it changes. */
+  readonly refused = signal<RefusedValues>({});
 
   /** Score scale of the form: the threshold has to stay inside it. */
   readonly maximumThreshold = computed(() => this.settings().maxScore);
@@ -140,7 +188,7 @@ export class ChallengeCreatePageComponent {
     if (val.length > 100) {
       return this.i18n.t('challengeForm.validation.titleTooLong');
     }
-    return '';
+    return this.refusal('title', this.title());
   });
 
   /** Validation: Description (optional, max 500 chars) */
@@ -149,7 +197,7 @@ export class ChallengeCreatePageComponent {
     if (this.description().trim().length > CHALLENGE_DESCRIPTION_MAX) {
       return this.i18n.t('challengeForm.validation.descriptionTooLong');
     }
-    return '';
+    return this.refusal('description', this.description());
   });
 
   /** Validation: Type */
@@ -162,7 +210,7 @@ export class ChallengeCreatePageComponent {
     if (val !== 'PRACTICAL' && val !== 'THEORETICAL') {
       return this.i18n.t('challengeForm.validation.typeRequired');
     }
-    return '';
+    return this.refusal('type', val);
   });
 
   /** Validation: Difficulty */
@@ -175,7 +223,7 @@ export class ChallengeCreatePageComponent {
     if (!['BASIC', 'MEDIUM', 'ADVANCED'].includes(val)) {
       return this.i18n.t('challengeForm.validation.difficultyRequired');
     }
-    return '';
+    return this.refusal('difficulty', val);
   });
 
   /** Validation: Retries (non-negative integer; the engine caps them with PAR-13) */
@@ -189,7 +237,27 @@ export class ChallengeCreatePageComponent {
     if (isNaN(num) || !Number.isInteger(num) || num < 0) {
       return this.i18n.t('challengeForm.validation.retriesInvalid');
     }
-    return '';
+    const ceiling = this.authoringParameters.maxRetries();
+    if (ceiling !== null && num > ceiling) {
+      return this.i18n.t('challengeForm.validation.retriesAboveMax', { max: ceiling });
+    }
+    return this.refusal('retries', this.retries());
+  });
+
+  /**
+   * Validation: due date (G09-HU33). The engine refuses a creation without one or with one that
+   * already passed; a missing date is reported once the user tried to create.
+   */
+  readonly deadlineError = computed(() => {
+    this.i18n.lang();
+    const problem = dueDateProblem(this.deadline(), null);
+    if (!problem) {
+      return this.refusal('dueDate', this.deadline());
+    }
+    if (problem === 'deadlineRequired' && !this.hasSubmitted()) {
+      return '';
+    }
+    return this.i18n.t('challengeForm.validation.' + problem);
   });
 
   /** Validation: Approval Threshold (inside the score scale) */
@@ -204,8 +272,26 @@ export class ChallengeCreatePageComponent {
     if (isNaN(num) || !Number.isInteger(num) || num < 0 || num > maximum) {
       return this.i18n.t('challengeForm.validation.thresholdInvalid', { maximum });
     }
-    return '';
+    return this.refusal('approvalThreshold', this.approvalThreshold());
   });
+
+  /** The engine's refusal of a field, while it still holds the value that was sent. */
+  private refusal(field: ChallengeFormField, current: string): string {
+    return this.refused()[field] === current ? this.i18n.t('challengeForm.refused.' + field) : '';
+  }
+
+  /** Form values as the refusal compares them: what each field showed when it was sent. */
+  private sentValues(): Record<ChallengeFormField, string> {
+    return {
+      title: this.title(),
+      description: this.description(),
+      type: this.type(),
+      difficulty: this.difficulty(),
+      retries: this.retries(),
+      approvalThreshold: this.approvalThreshold(),
+      dueDate: this.deadline(),
+    };
+  }
 
   /** Keeps retries as a non-negative integer. */
   onRetriesInput(event: Event): void {
@@ -243,8 +329,8 @@ export class ChallengeCreatePageComponent {
     this.approvalThreshold.set(strVal);
   }
 
-  /** Checks overall form validity */
-  readonly isFormValid = computed(() => {
+  /** Whether the basic information panel holds values the engine accepts. */
+  readonly basicFieldsValid = computed(() => {
     const t = this.title().trim();
     if (!t || t.length > 100) {
       return false;
@@ -262,6 +348,10 @@ export class ChallengeCreatePageComponent {
     if (this.retries().trim() === '' || isNaN(r) || !Number.isInteger(r) || r < 0) {
       return false;
     }
+    const ceiling = this.authoringParameters.maxRetries();
+    if (ceiling !== null && r > ceiling) {
+      return false;
+    }
     const a = Number(this.approvalThreshold().trim());
     if (
       this.approvalThreshold().trim() === '' ||
@@ -272,19 +362,63 @@ export class ChallengeCreatePageComponent {
     ) {
       return false;
     }
-    if (this.isAdvancedMode() && this.settingsForm()?.hasErrors()) {
-      return false;
-    }
-    return true;
+    return (
+      !dueDateProblem(this.deadline(), null) && !opensAtProblem(this.opensAt(), this.deadline())
+    );
   });
 
-  setTab(id: string): void {
-    if (!this.submitting()) {
-      if (isChallengeSettingsSection(id)) {
-        this.isAdvancedMode.set(true);
+  /** The advanced settings count only while that mode is on. */
+  readonly settingsInvalid = computed(
+    () => this.isAdvancedMode() && !!this.settingsForm()?.hasErrors(),
+  );
+
+  /** Checks overall form validity */
+  readonly isFormValid = computed(() => this.basicFieldsValid() && !this.settingsInvalid());
+
+  /** Hint shown while the form is invalid and nothing is submitting; Crear stays enabled so pressing it reveals the errors. */
+  readonly showCreateBlocked = computed(() => !this.submitting() && !this.isFormValid());
+
+  /** Points the blocked notice at the advanced settings when only they hold the problem. */
+  readonly createBlockedKey = computed(() =>
+    this.basicFieldsValid() ? 'challengeForm.createBlockedSettings' : 'challengeForm.createBlocked',
+  );
+
+  /**
+   * Whether the form holds anything worth keeping: any basic field off its
+   * initial value, or any advanced setting off the standard one. Untouched
+   * defaults stay clean so a pristine form never asks before leaving.
+   */
+  readonly hasUnsavedChanges = computed(
+    () =>
+      this.title().trim() !== '' ||
+      this.description().trim() !== '' ||
+      this.type() !== 'PRACTICAL' ||
+      this.difficulty() !== 'MEDIUM' ||
+      !this.mandatory() ||
+      this.retries().trim() !== '2' ||
+      this.approvalThreshold().trim() !== '70' ||
+      this.deadlineDate() !== '' ||
+      this.deadlineTime() !== '' ||
+      this.opensDate() !== '' ||
+      this.opensTime() !== '' ||
+      this.customizedCount() > 0,
+  );
+
+  constructor() {
+    // Warns before the tab is closed or reloaded with an unsaved draft.
+    // In-app navigation is covered by the leave guard; the browser shows its
+    // own confirmation text for this event.
+    effect(onCleanup => {
+      if (!this.hasUnsavedChanges() || typeof window === 'undefined') {
+        return;
       }
-      this.activeTab.set(id);
-    }
+      const handler = (event: BeforeUnloadEvent): void => {
+        event.preventDefault();
+        event.returnValue = '';
+      };
+      window.addEventListener('beforeunload', handler);
+      onCleanup(() => window.removeEventListener('beforeunload', handler));
+    });
   }
 
   /**
@@ -297,48 +431,19 @@ export class ChallengeCreatePageComponent {
     }
     if (checked) {
       this.isAdvancedMode.set(true);
-      this.scrollToSections();
+      revealAdvancedSettings(this.host.nativeElement, this.injector);
     } else {
       if (this.hasCustomSettings()) {
         this.showResetModal.set(true);
       } else {
         this.isAdvancedMode.set(false);
-        this.activeTab.set(CHALLENGE_FORM_SECTIONS[0].id);
       }
     }
   }
 
-  /**
-   * Smoothly scrolls to the top of the form/page so the user can immediately
-   * see the tabs and newly revealed advanced configuration sections.
-   */
-  private scrollToSections(): void {
-    if (typeof window === 'undefined') {
-      return;
-    }
-
-    const scroll = (): void => {
-      const prefersReducedMotion =
-        window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
-      const behavior: ScrollBehavior = prefersReducedMotion ? 'auto' : 'smooth';
-
-      if (typeof window.scrollTo === 'function') {
-        window.scrollTo({ top: 0, behavior });
-      }
-
-      if (typeof this.host.nativeElement?.scrollIntoView === 'function') {
-        this.host.nativeElement.scrollIntoView({
-          behavior,
-          block: 'start',
-        });
-      }
-    };
-
-    if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(scroll);
-    } else {
-      scroll();
-    }
+  /** Opens every advanced group, or closes them all when they already are open. */
+  toggleAllSections(): void {
+    toggleAllSections(this.settingsForm());
   }
 
   /**
@@ -347,7 +452,6 @@ export class ChallengeCreatePageComponent {
   confirmResetToStandard(): void {
     this.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS });
     this.isAdvancedMode.set(false);
-    this.activeTab.set(CHALLENGE_FORM_SECTIONS[0].id);
     this.showResetModal.set(false);
   }
 
@@ -362,22 +466,16 @@ export class ChallengeCreatePageComponent {
    * Checks whether settings have differed from engine defaults.
    */
   hasCustomSettings(): boolean {
-    const current = this.settings();
-    const defaults = CHALLENGE_SETTINGS_DEFAULTS;
-    return (Object.keys(defaults) as (keyof ChallengeSettings)[]).some(key => {
-      const curVal = current[key];
-      const defVal = defaults[key];
-      if (Array.isArray(curVal) && Array.isArray(defVal)) {
-        return !this.areEffectsEqual(curVal, defVal);
-      }
-      return curVal !== defVal;
-    });
+    return this.customizedCount() > 0;
   }
 
-  private areEffectsEqual(a: readonly string[], b: readonly string[]): boolean {
-    if (a.length !== b.length) return false;
-    const setA = new Set(a);
-    return b.every(item => setA.has(item));
+  /** Standard settings unless advanced mode is on; with one attempt, no retry-only options. */
+  private settingsToSend(): ChallengeSettings {
+    if (!this.isAdvancedMode()) {
+      return { ...CHALLENGE_SETTINGS_DEFAULTS };
+    }
+    const settings = this.settings();
+    return allowsSingleAttempt(this.settingsContext()) ? withoutRetryOptions(settings) : settings;
   }
 
   /**
@@ -387,28 +485,10 @@ export class ChallengeCreatePageComponent {
     if (this.submitting()) return;
     this.hasSubmitted.set(true);
     this.errorMessage.set('');
+    this.refused.set({});
 
     if (!this.isFormValid()) {
-      afterNextRender(
-        () => {
-          const field = this.host.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]');
-          const section =
-            field?.closest('[data-settings-section]')?.getAttribute('data-settings-section') ??
-            field?.closest('[data-form-view]')?.getAttribute('data-form-view');
-          if (!section) return;
-          if (isChallengeSettingsSection(section)) {
-            this.isAdvancedMode.set(true);
-          }
-          this.activeTab.set(section);
-          afterNextRender(
-            () => {
-              field?.focus();
-            },
-            { injector: this.injector },
-          );
-        },
-        { injector: this.injector },
-      );
+      this.focusFirstInvalidField();
       return;
     }
 
@@ -420,24 +500,71 @@ export class ChallengeCreatePageComponent {
       mandatory: this.mandatory(),
       retries: Number(this.retries().trim()),
       approvalThreshold: Number(this.approvalThreshold().trim()),
-      dueDate: this.deadline() || null,
-      settings: this.isAdvancedMode() ? this.settings() : { ...CHALLENGE_SETTINGS_DEFAULTS },
+      dueDate: this.deadline(),
+      opensAt: this.opensAt() || null,
+      settings: this.settingsToSend(),
     };
 
+    const sent = this.sentValues();
     this.submitting.set(true);
-    this.challengesService.createChallenge(payload).subscribe({
+    // The callout below the tabs shows every failure, so the global toast would only repeat it.
+    const options = { context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
+    this.challengesService.createChallenge(payload, options).subscribe({
       next: createdChallenge => {
         this.submitting.set(false);
         const authoringPath = createdChallenge.type === 'PRACTICAL' ? 'practical' : 'theoretical';
-        void this.router.navigate(['/challenges', authoringPath, 'authoring', createdChallenge.id]);
+        // The draft just became a challenge: let this one navigation through the guard.
+        this.leaveConfirmed = true;
+        const screen = createdChallenge.type === 'PRACTICAL' ? 'setup' : 'authoring';
+        void this.router
+          .navigate(['/challenges', authoringPath, screen, createdChallenge.id])
+          .finally(() => {
+            this.leaveConfirmed = false;
+          });
       },
       error: (err: unknown) => {
         this.submitting.set(false);
+        const refusal = challengeRefusal(err);
+        const keys = refusalMessageKeys(refusal);
+        this.refused.set(refusedValues(refusal, sent));
         this.errorMessage.set(
-          challengeErrorMessage(err, this.i18n.t('challengeForm.errors.create')),
+          keys.length
+            ? keys.map(key => this.i18n.t(key)).join(' ')
+            : challengeErrorMessage(err, this.i18n.t('challengeForm.errors.create')),
         );
+        if (refusal?.fields.length) {
+          this.focusFirstInvalidField();
+        }
       },
     });
+  }
+
+  /**
+   * Moves focus to the first marked field. The basic fields come first; when only the advanced
+   * settings are wrong, their groups are opened first so none hides its invalid field.
+   */
+  private focusFirstInvalidField(): void {
+    afterNextRender(
+      () => {
+        const host = this.host.nativeElement;
+        const basic = host.querySelector<HTMLElement>(
+          '[data-form-view="basic"] [aria-invalid="true"]',
+        );
+        if (basic) {
+          basic.focus();
+          return;
+        }
+        const group = this.isAdvancedMode() ? this.settingsForm()?.revealErrors() : null;
+        afterNextRender(
+          () => {
+            const scope = group ? '[data-settings-section="' + group + '"] ' : '';
+            host.querySelector<HTMLElement>(scope + '[aria-invalid="true"]')?.focus();
+          },
+          { injector: this.injector },
+        );
+      },
+      { injector: this.injector },
+    );
   }
 
   /**
@@ -452,14 +579,84 @@ export class ChallengeCreatePageComponent {
   }
 
   /**
+   * Leaves for the catalog, asking first when the form holds a draft.
+   * Wired to the Cancel action and the catalog breadcrumb.
+   */
+  requestCancel(): void {
+    if (this.submitting()) {
+      return;
+    }
+    if (!this.hasUnsavedChanges()) {
+      this.onCancel();
+      return;
+    }
+    // Never stack the two confirmations: closing keeps every value and mode.
+    this.cancelResetModal();
+    this.pendingNavigation.set({ cancel: true });
+  }
+
+  /**
+   * Asked by the route guard before any navigation leaves the page. A draft
+   * holds the navigation back and opens the same confirmation the page's own
+   * Cancel action uses; confirming resumes it.
+   * @param targetUrl the URL the router was heading to
+   */
+  canLeave(targetUrl: string): boolean {
+    if (this.leaveConfirmed || !this.hasUnsavedChanges()) {
+      return true;
+    }
+    if (!this.pendingNavigation()) {
+      // Never stack the two confirmations: closing keeps every value and mode.
+      this.cancelResetModal();
+      this.pendingNavigation.set({ url: targetUrl });
+    }
+    return false;
+  }
+
+  /**
+   * Leaves through the held navigation, dropping the draft only once the
+   * departure succeeds: a failed or vetoed navigation keeps the draft.
+   */
+  confirmLeave(): void {
+    const pending = this.pendingNavigation();
+    this.pendingNavigation.set(null);
+    if (!pending) {
+      return;
+    }
+    const isCancel = 'cancel' in pending;
+    // The flag clears once the resumed navigation settles, so a second guard
+    // run inside the same navigation still sees it, without leaking it open.
+    this.leaveConfirmed = true;
+    const navigation = isCancel
+      ? this.router.navigate(['/challenges'])
+      : this.router.navigateByUrl(pending.url);
+    void navigation
+      .then(departed => {
+        if (departed && isCancel) {
+          this.resetForm();
+        }
+      })
+      .finally(() => {
+        this.leaveConfirmed = false;
+      });
+  }
+
+  /**
+   * Stays on the page; the draft is untouched and focus returns to the trigger.
+   */
+  cancelLeave(): void {
+    this.pendingNavigation.set(null);
+  }
+
+  /**
    * Resets form values and errors to their initial states.
    */
   private resetForm(): void {
     this.hasSubmitted.set(false);
-    this.activeTab.set('basic');
     this.isAdvancedMode.set(false);
     this.showResetModal.set(false);
     this.errorMessage.set('');
+    this.refused.set({});
     this.title.set('');
     this.description.set('');
     this.type.set('PRACTICAL');
@@ -469,6 +666,8 @@ export class ChallengeCreatePageComponent {
     this.approvalThreshold.set('70');
     this.deadlineDate.set('');
     this.deadlineTime.set('');
+    this.opensDate.set('');
+    this.opensTime.set('');
     this.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS });
   }
 }

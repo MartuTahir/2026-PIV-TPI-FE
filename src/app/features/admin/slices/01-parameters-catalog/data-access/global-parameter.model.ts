@@ -60,7 +60,8 @@ export const EXTERNAL_PARAMETERS: GlobalParameter[] = [
     key: 'PAR-12',
     name: 'Vidas iniciales y máximo',
     description: 'Cantidad de vidas iniciales y tope máximo permitido',
-    value: { initialLives: 3, maxLives: 3 },
+    // Same keys Backoffice stores since V31: the update sends them back as is.
+    value: { initial_lives: 3, max_lives: 3 },
     version: 1,
     status: 'CONFIRMED',
     category: 'ECONOMY',

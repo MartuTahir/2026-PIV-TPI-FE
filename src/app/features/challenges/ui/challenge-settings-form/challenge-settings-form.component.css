@@ -34,6 +34,33 @@
   gap: 1rem;
 }
 
+.settings-effects {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.settings-effects legend {
+  padding: 0;
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.settings-hint {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.settings-error {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-danger);
+}
+
 @media (width <= 40rem) {
   .settings-row {
     grid-template-columns: minmax(0, 1fr);
@@ -66,4 +93,22 @@
 :host ::ng-deep .control-disabled button {
   cursor: not-allowed;
   pointer-events: none;
+}
+
+/* "Reset to standard" of a group, only shown while the group holds a customized value. */
+.settings-reset {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* The "?" sits on the label row, at the end of the field. */
+.field-with-help {
+  position: relative;
+  min-width: 0;
+}
+
+.field-help-slot {
+  position: absolute;
+  top: -0.125rem;
+  right: 0;
 }

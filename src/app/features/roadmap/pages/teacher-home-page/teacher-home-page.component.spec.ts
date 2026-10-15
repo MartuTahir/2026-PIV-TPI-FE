@@ -110,22 +110,22 @@ describe('TeacherHomePageComponent (courses in nodes)', () => {
     expect(text(fixture)).toContain('Archivada');
   });
 
-  it('links the editor, the map and the badges for the editable courses', async () => {
+  it('links the course map and the badges for the editable courses (nodes are edited in Courses)', async () => {
     const fixture = await create();
     const courseLinks = links(fixture);
 
-    expect(courseLinks).toContain(`/roadmap/teacher/build/${COURSE_SEED_ID}`);
-    expect(courseLinks).toContain(`/roadmap/teacher/map/${COURSE_SEED_ID}`);
+    expect(courseLinks).toContain(`/roadmap/teacher/course/${COURSE_SEED_ID}`);
     expect(courseLinks).toContain(`/roadmap/badges/${COURSE_SEED_ID}`);
-    expect(courseLinks).toContain(`/roadmap/teacher/build/${DRAFT_COHORT_ID}`);
+    expect(courseLinks).toContain(`/roadmap/teacher/course/${DRAFT_COHORT_ID}`);
+    expect(courseLinks.some(link => link?.includes('/teacher/map/'))).toBe(false);
+    expect(courseLinks.some(link => link?.includes('/teacher/build/'))).toBe(false);
   });
 
   it('lists the archived cohort read-only', async () => {
     const fixture = await create();
     const courseLinks = links(fixture);
 
-    expect(courseLinks).not.toContain(`/roadmap/teacher/build/${ARCHIVED_COHORT_ID}`);
-    expect(courseLinks).not.toContain(`/roadmap/teacher/map/${ARCHIVED_COHORT_ID}`);
+    expect(courseLinks).not.toContain(`/roadmap/teacher/course/${ARCHIVED_COHORT_ID}`);
     expect(text(fixture)).toContain('Física (archivada)');
   });
 

@@ -319,6 +319,15 @@ describe('HttpRoadmapAdapter', () => {
     expect(httpService.lastBody).toEqual({ mode: 'OR', prerequisiteNodeIds: ['n-1'] });
   });
 
+  it('saves unit rules through PATCH /sections/{id}/rules with mode and unit ids', () => {
+    let done = false;
+    adapter.updateSectionRules('c-1', 's-2', 'AND', ['s-1']).subscribe(() => (done = true));
+
+    expect(httpService.lastEndpoint).toBe('/roadmap/sections/s-2/rules');
+    expect(httpService.lastBody).toEqual({ mode: 'AND', prerequisiteSectionIds: ['s-1'] });
+    expect(done).toBe(true);
+  });
+
   it('updates availability through PATCH /nodes/{id}/availability (T-41.3)', () => {
     httpService.patchHandler = (endpoint: string, body: unknown): Observable<never> => {
       void endpoint;

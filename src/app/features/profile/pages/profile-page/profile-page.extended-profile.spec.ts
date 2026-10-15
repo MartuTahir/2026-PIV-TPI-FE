@@ -213,18 +213,11 @@ describe('ProfilePageComponent (extended profile)', () => {
       expect(root.textContent).not.toContain('Datos del perfil');
     });
 
-    it('expands the access history panel when "View history" is pressed on the details card', () => {
+    it('hides the access history panel and its link while it is turned off', () => {
       const root = setUp();
 
-      buttonByText(root, 'Ver historial').click();
-      fixture.detectChanges();
-
-      expect(root.querySelector('[role="tabpanel"]')?.getAttribute('aria-label')).toBe(
-        'Seguridad y sesión',
-      );
-      const panel = fixture.debugElement.query(By.directive(AccessHistoryPanelComponent))
-        .componentInstance as AccessHistoryPanelComponent;
-      expect(panel.open()).toBe(true);
+      expect(root.textContent).not.toContain('Ver historial');
+      expect(fixture.debugElement.query(By.directive(AccessHistoryPanelComponent))).toBeNull();
     });
   });
 

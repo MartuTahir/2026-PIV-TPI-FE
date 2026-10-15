@@ -999,13 +999,11 @@ describe('OfferFormComponent', () => {
         click('Siguiente');
         click('Guardar cambios');
 
+        // The name and the stock were not touched, so they are left out and the backend keeps them.
         expect(payloads).toEqual([
           {
-            customName: 'Escudo Rúnico',
             customDescription: 'Protege',
             coinPrice: 350,
-            totalStock: 10,
-            unlimitedStock: false,
             active: true,
           },
         ]);
@@ -1040,6 +1038,642 @@ describe('OfferFormComponent', () => {
       click('Publicar oferta');
 
       expect(events).toEqual([['active', false], 'submit']);
+    });
+  });
+
+  describe('stock limited to 1..500 (fix stock max 500)', () => {
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+    const legacyOffer: CourseCatalogManageOffer = {
+      id: 9,
+      courseId: 'COURSE_PROG4_2026',
+      templateId: 'tpl-shield-base',
+      itemType: 'SHIELD',
+      customName: 'Escudo Rúnico',
+      customDescription: 'Protege',
+      coinPrice: 350,
+      totalStock: 600,
+      unitsSold: 2,
+      availableStock: 598,
+      active: true,
+      configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
+    };
+
+    function seedCreate(): void {
+      fixture.componentRef.setInput('templates', ALL_TEMPLATES);
+      component.onTemplateChange('tpl-shield-base');
+      component.customName.set('Escudo Rúnico');
+      component.customDescription.set('Protege');
+      fixture.detectChanges();
+    }
+
+    function seedEdit(offer: CourseCatalogManageOffer): void {
+      fixture.componentRef.setInput('mode', 'edit');
+      fixture.componentRef.setInput('initialValue', offer);
+      fixture.detectChanges();
+    }
+
+    /** The real stock input on the pricing step, holding `value` with the caret at its end. */
+    function stockInput(value: string): HTMLInputElement {
+      component.totalStock.set(value);
+      component.activeStepId.set('pricing');
+      fixture.detectChanges();
+      const field = Array.from(host().querySelectorAll('generic-input')).find(el =>
+        el.textContent?.includes('Unidades a la venta'),
+      );
+      const input = field?.querySelector('input');
+      if (!input) throw new Error('No stock input');
+      input.value = value;
+      input.setSelectionRange(value.length, value.length);
+      return input;
+    }
+
+    function stockFieldText(): string {
+      const field = Array.from(host().querySelectorAll('generic-input')).find(el =>
+        el.textContent?.includes('Unidades a la venta'),
+      );
+      return (field?.textContent ?? '').replace(/\s+/g, ' ');
+    }
+
+    function pressKey(input: HTMLInputElement, key: string): KeyboardEvent {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      input.dispatchEvent(event);
+      fixture.detectChanges();
+      return event;
+    }
+
+    function paste(input: HTMLInputElement, clip: string): Event {
+      const event = new Event('paste', { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'clipboardData', { value: { getData: () => clip } });
+      input.dispatchEvent(event);
+      fixture.detectChanges();
+      return event;
+    }
+
+    /** Submits from the last step and returns whatever the form emitted. */
+    function submit(): unknown[] {
+      const payloads: unknown[] = [];
+      component.formSubmit.subscribe(p => payloads.push(p));
+      component.activeStepId.set('mechanics');
+      component.onNext(new Event('submit'));
+      return payloads;
+    }
+
+    const previewStock = (): string | undefined => component.previewView()?.stock.text;
+
+    it('accepts 1 and 500 and previews them exactly', () => {
+      for (const value of ['1', '500']) {
+        seedCreate();
+        component.onStockChange(value);
+
+        expect(component.totalStockRawError()).toBe('');
+        expect(previewStock()).toBe(`${value} de ${value} disponibles`);
+        const payloads = submit() as { totalStock?: number }[];
+        expect(payloads.length).toBe(1);
+        expect(payloads[0].totalStock).toBe(Number(value));
+      }
+    });
+
+    it('rejects 501 and 999 with the maximum and blocks the submit', () => {
+      for (const value of ['501', '999']) {
+        seedCreate();
+        component.onStockChange(value);
+
+        expect(component.totalStock()).toBe(value);
+        expect(component.totalStockRawError()).toBe('El stock puede ser de hasta 500 unidades.');
+        expect(previewStock()).toBe('Stock inválido');
+        expect(submit()).toEqual([]);
+      }
+    });
+
+    it('rejects 0, -1, 1.5, 1e2 and abc as typed, without correcting them', () => {
+      for (const value of ['0', '-1', '1.5', '1e2', 'abc']) {
+        seedCreate();
+        component.onStockChange(value);
+
+        expect(component.totalStock()).toBe(value);
+        expect(component.totalStockRawError()).toContain('entero positivo');
+        expect(previewStock()).toBe('Stock inválido');
+        expect(previewStock()).not.toMatch(/NaN|Infinity|ilimitado/);
+        expect(submit()).toEqual([]);
+      }
+    });
+
+    it('keeps the stock as text with a numeric keyboard, never read as empty', () => {
+      const input = stockInput('');
+
+      expect(input.type).toBe('text');
+      expect(input.getAttribute('inputmode')).toBe('numeric');
+    });
+
+    it('prevents typing a fourth digit and says why', () => {
+      seedCreate();
+      const input = stockInput('123');
+
+      expect(pressKey(input, '4').defaultPrevented).toBe(true);
+      expect(component.totalStock()).toBe('123');
+      expect(stockFieldText()).toContain('hasta 3 cifras');
+      expect(stockFieldText()).toContain('máximo 500');
+    });
+
+    it('prevents typing a non-digit and says why, without touching the value', () => {
+      seedCreate();
+      for (const key of ['e', 'E', '.', ',', '-', '+', 'a', ' ']) {
+        const input = stockInput('12');
+
+        expect(pressKey(input, key).defaultPrevented).toBe(true);
+        expect(component.totalStock()).toBe('12');
+        expect(stockFieldText()).toContain('solo dígitos');
+      }
+    });
+
+    it('lets digits within three, editing keys and shortcuts through', () => {
+      seedCreate();
+      const input = stockInput('12');
+
+      expect(pressKey(input, '5').defaultPrevented).toBe(false);
+      for (const key of ['Backspace', 'Delete', 'ArrowLeft', 'Tab', 'Enter']) {
+        expect(pressKey(stockInput('123'), key).defaultPrevented).toBe(false);
+      }
+      const replaceAll = stockInput('123');
+      replaceAll.setSelectionRange(0, 3);
+      expect(pressKey(replaceAll, '9').defaultPrevented).toBe(false);
+    });
+
+    it('rejects a paste of 12345, 1e5 or 12a whole, keeping the previous value', () => {
+      seedCreate();
+      for (const clip of ['12345', '1e5', '12a']) {
+        const input = stockInput('42');
+
+        expect(paste(input, clip).defaultPrevented).toBe(true);
+        expect(component.totalStock()).toBe('42');
+        expect(stockFieldText()).toContain('Se rechazó el pegado');
+      }
+    });
+
+    it('rejects a paste that would make the value longer than three digits', () => {
+      seedCreate();
+      const input = stockInput('42');
+
+      expect(paste(input, '10').defaultPrevented).toBe(true);
+      expect(component.totalStock()).toBe('42');
+    });
+
+    it('lets a paste of up to three digits through, also over a selection', () => {
+      seedCreate();
+      expect(paste(stockInput(''), '250').defaultPrevented).toBe(false);
+
+      const input = stockInput('123');
+      input.setSelectionRange(0, 3);
+      expect(paste(input, '45').defaultPrevented).toBe(false);
+    });
+
+    it('clears the rejection notice once an accepted value arrives', () => {
+      seedCreate();
+      pressKey(stockInput('123'), '4');
+      component.onStockChange('12');
+      fixture.detectChanges();
+
+      expect(stockFieldText()).not.toContain('hasta 3 cifras');
+    });
+
+    it('keeps unlimited stock when the field is left empty', () => {
+      seedCreate();
+      component.onStockChange('');
+
+      expect(component.totalStockRawError()).toBe('');
+      expect(previewStock()).toBe('Stock ilimitado');
+      const [payload] = submit() as { totalStock?: number }[];
+      expect(payload.totalStock).toBeUndefined();
+    });
+
+    it('keeps a backend totalStock error on the field without losing the other data', () => {
+      seedCreate();
+      component.onStockChange('300');
+      fixture.componentRef.setInput('serverErrors', {
+        totalStock: 'El stock debe estar entre 1 y 500',
+      });
+      fixture.detectChanges();
+
+      expect(component.activeStepId()).toBe('pricing');
+      expect(stockFieldText()).toContain('El stock debe estar entre 1 y 500');
+      expect(component.customName()).toBe('Escudo Rúnico');
+      expect(component.customDescription()).toBe('Protege');
+      expect(component.coinPrice()).toBe('350');
+      expect(component.totalStock()).toBe('300');
+    });
+
+    it('flags only the stock fact of the preview as invalid and keeps the other facts', () => {
+      seedCreate();
+      component.itemValidityDays.set('30');
+      component.onStockChange('5');
+      const validFacts = component.previewView()?.facts ?? [];
+      component.onStockChange('501');
+      component.activeStepId.set('pricing');
+      fixture.detectChanges();
+
+      const facts = component.previewView()?.facts ?? [];
+      const factText = (fact: (typeof facts)[number]): string =>
+        typeof fact === 'string' ? fact : fact.text;
+      expect(facts.length).toBe(validFacts.length);
+      expect(facts.map(factText).filter(text => text === 'Stock inválido').length).toBe(1);
+      expect(facts.map(factText).filter(text => text !== 'Stock inválido')).toEqual(
+        validFacts.map(factText).filter(text => text !== '5 de 5 disponibles'),
+      );
+      expect(host().textContent).toContain('Stock inválido');
+    });
+
+    it('keeps a backend totalStock error visible next to a refused keystroke or paste', () => {
+      seedCreate();
+      fixture.componentRef.setInput('serverErrors', {
+        totalStock: 'El stock debe estar entre 1 y 500',
+      });
+      pressKey(stockInput('123'), '4');
+
+      expect(stockFieldText()).toContain('El stock debe estar entre 1 y 500');
+      expect(stockFieldText()).toContain('hasta 3 cifras');
+
+      paste(stockInput('42'), '12a');
+
+      expect(stockFieldText()).toContain('El stock debe estar entre 1 y 500');
+      expect(stockFieldText()).toContain('Se rechazó el pegado');
+    });
+
+    it('flags a value that arrives without keydown or paste, as an IME or a drop would', () => {
+      for (const value of ['1234', '12a']) {
+        seedCreate();
+        const input = stockInput('');
+        input.value = value;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        fixture.detectChanges();
+
+        expect(component.totalStock()).toBe(value);
+        expect(component.totalStockRawError()).not.toBe('');
+        expect(stockFieldText()).toContain('entero positivo');
+        expect(previewStock()).toBe('Stock inválido');
+        expect(submit()).toEqual([]);
+      }
+    });
+
+    describe('edit mode', () => {
+      it('leaves an untouched legacy stock above 500 alone: no error, not sent', () => {
+        seedEdit(legacyOffer);
+
+        expect(component.totalStockRawError()).toBe('');
+        expect(previewStock()).toBe('598 de 600 disponibles');
+        const request = component.buildUpdateRequest();
+        expect('totalStock' in request).toBe(false);
+        expect('unlimitedStock' in request).toBe(false);
+        expect(submit().length).toBe(1);
+      });
+
+      it('omits the stock when an unlimited offer stays unlimited', () => {
+        seedEdit({ ...legacyOffer, totalStock: undefined, availableStock: undefined });
+
+        const request = component.buildUpdateRequest();
+        expect('totalStock' in request).toBe(false);
+        expect('unlimitedStock' in request).toBe(false);
+      });
+
+      it('applies the cap once the stock changes: 501 is blocked', () => {
+        seedEdit(legacyOffer);
+        component.onStockChange('501');
+
+        expect(component.totalStockRawError()).toBe('El stock puede ser de hasta 500 unidades.');
+        expect(previewStock()).toBe('Stock inválido');
+        expect(submit()).toEqual([]);
+      });
+
+      it('sends the new stock when it changes within the range', () => {
+        seedEdit(legacyOffer);
+        component.onStockChange('450');
+
+        const request = component.buildUpdateRequest();
+        expect(request.totalStock).toBe(450);
+        expect(request.unlimitedStock).toBe(false);
+      });
+
+      it('sends unlimitedStock: true when the stock is cleared', () => {
+        seedEdit(legacyOffer);
+        component.onStockChange('');
+
+        const request = component.buildUpdateRequest();
+        expect(request.unlimitedStock).toBe(true);
+        expect('totalStock' in request).toBe(false);
+      });
+
+      it('still rejects a changed stock below the units already sold', () => {
+        seedEdit(legacyOffer);
+        component.onStockChange('1');
+
+        expect(component.totalStockRawError()).toContain('2 unidades ya vendidas');
+        expect(previewStock()).toBe('Stock inválido');
+        expect(submit()).toEqual([]);
+      });
+    });
+  });
+
+  describe('offer name limited to 1..50 (fix offer name max 50)', () => {
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const LEGACY_NAME = 'L'.repeat(60);
+    const TOO_LONG = 'El nombre puede tener hasta 50 caracteres.';
+
+    const legacyOffer: CourseCatalogManageOffer = {
+      id: 12,
+      courseId: 'COURSE_PROG4_2026',
+      templateId: 'tpl-shield-base',
+      itemType: 'SHIELD',
+      customName: LEGACY_NAME,
+      customDescription: 'Protege',
+      coinPrice: 350,
+      totalStock: 10,
+      unitsSold: 0,
+      availableStock: 10,
+      active: true,
+      configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
+    };
+
+    function seedCreate(name: string): void {
+      fixture.componentRef.setInput('templates', ALL_TEMPLATES);
+      component.onTemplateChange('tpl-shield-base');
+      component.customName.set(name);
+      component.customDescription.set('Protege');
+      fixture.detectChanges();
+    }
+
+    function seedEdit(offer: CourseCatalogManageOffer): void {
+      fixture.componentRef.setInput('mode', 'edit');
+      fixture.componentRef.setInput('initialValue', offer);
+      fixture.detectChanges();
+    }
+
+    function submit(): Record<string, unknown>[] {
+      const payloads: Record<string, unknown>[] = [];
+      component.formSubmit.subscribe(p => payloads.push({ ...p }));
+      component.activeStepId.set('mechanics');
+      component.onNext(new Event('submit'));
+      return payloads;
+    }
+
+    /** The native control of the name field on the general step. */
+    function nameInput(): HTMLInputElement {
+      component.activeStepId.set('general');
+      fixture.detectChanges();
+      const field = Array.from(host().querySelectorAll('generic-input')).find(el =>
+        el.textContent?.includes('Nombre de la oferta'),
+      );
+      const input = field?.querySelector('input');
+      if (!input) throw new Error('No name input');
+      return input;
+    }
+
+    it('accepts 1, 24, 25 and 50 characters and sends them on create', () => {
+      for (const length of [1, 24, 25, 50]) {
+        const name = 'N'.repeat(length);
+        seedCreate(name);
+
+        expect(component.customNameRawError()).toBe('');
+        const payloads = submit();
+        expect(payloads.length).toBe(1);
+        expect(payloads[0]['customName']).toBe(name);
+      }
+    });
+
+    it('rejects 51 characters with the 50 maximum and blocks the submit', () => {
+      seedCreate('N'.repeat(51));
+
+      expect(component.customNameRawError()).toBe(TOO_LONG);
+      expect(submit()).toEqual([]);
+    });
+
+    it('validates the length on the entered text, before the trim on submit', () => {
+      seedCreate(`${'N'.repeat(50)} `);
+
+      expect(component.customNameRawError()).toBe(TOO_LONG);
+    });
+
+    it('still rejects a blank name', () => {
+      seedCreate('   ');
+
+      expect(component.customNameRawError()).toBe('El nombre es obligatorio.');
+      expect(submit()).toEqual([]);
+    });
+
+    it('caps typing and paste at 50 through the native maxlength', () => {
+      seedCreate('Escudo');
+
+      const input = nameInput();
+      expect(input.getAttribute('maxlength')).toBe('50');
+      expect(input.maxLength).toBe(50);
+    });
+
+    describe('edit mode', () => {
+      it('saves a legacy offer with a 60-character name without sending customName', () => {
+        seedEdit(legacyOffer);
+
+        expect(component.customNameRawError()).toBe('');
+        const payloads = submit();
+        expect(payloads.length).toBe(1);
+        expect('customName' in payloads[0]).toBe(false);
+        expect(payloads[0]['coinPrice']).toBe(350);
+      });
+
+      it('omits customName when an ordinary name is left unchanged', () => {
+        seedEdit({ ...legacyOffer, customName: 'Escudo Rúnico' });
+
+        expect('customName' in component.buildUpdateRequest()).toBe(false);
+      });
+
+      it('rejects renaming the legacy offer to 51 characters', () => {
+        seedEdit(legacyOffer);
+        component.customName.set('R'.repeat(51));
+
+        expect(component.customNameRawError()).toBe(TOO_LONG);
+        expect(submit()).toEqual([]);
+      });
+
+      it('sends the new name when the legacy offer is renamed to 50 characters', () => {
+        seedEdit(legacyOffer);
+        const renamed = 'R'.repeat(50);
+        component.customName.set(renamed);
+
+        expect(component.customNameRawError()).toBe('');
+        const payloads = submit();
+        expect(payloads.length).toBe(1);
+        expect(payloads[0]['customName']).toBe(renamed);
+      });
+
+      it('rejects clearing the name of the legacy offer', () => {
+        seedEdit(legacyOffer);
+        component.customName.set('  ');
+
+        expect(component.customNameRawError()).toBe('El nombre es obligatorio.');
+        expect(submit()).toEqual([]);
+      });
+    });
+
+    describe('limit-reached notice', () => {
+      const NOTICE = 'Llegaste al máximo de 50 caracteres. No podés escribir más.';
+
+      /** The `generic-input` host of the name field. */
+      function nameField(): HTMLElement {
+        nameInput();
+        const field = Array.from(host().querySelectorAll<HTMLElement>('generic-input')).find(el =>
+          el.textContent?.includes('Nombre de la oferta'),
+        );
+        if (!field) throw new Error('No name field');
+        return field;
+      }
+
+      /** The polite live region that announces the notice on the general step. */
+      function liveRegion(): HTMLElement {
+        nameInput();
+        const region = host().querySelector<HTMLElement>('.offer-pane [role="status"]');
+        if (!region) throw new Error('No live region');
+        return region;
+      }
+
+      const hint = (): HTMLElement | null => nameField().querySelector('.tpi-hint');
+
+      function typeName(value: string): HTMLInputElement {
+        const input = nameInput();
+        input.value = value;
+        input.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+        return input;
+      }
+
+      function pasteName(value: string): HTMLInputElement {
+        const input = nameInput();
+        input.dispatchEvent(new Event('paste', { bubbles: true, cancelable: true }));
+        input.value = value;
+        input.dispatchEvent(new InputEvent('input', { inputType: 'insertFromPaste' }));
+        fixture.detectChanges();
+        return input;
+      }
+
+      function expectNoticeShown(input: HTMLInputElement): void {
+        const shown = hint();
+        expect(shown?.textContent?.trim()).toBe(NOTICE);
+        expect(shown?.id).toBeTruthy();
+        expect(input.getAttribute('aria-describedby')).toBe(shown?.id ?? null);
+        expect(input.hasAttribute('aria-invalid')).toBe(false);
+        expect(nameField().querySelector('.tpi-err')).toBeNull();
+        expect(liveRegion().textContent?.trim()).toBe(NOTICE);
+      }
+
+      function expectNoticeHidden(): void {
+        expect(hint()).toBeNull();
+        expect(liveRegion().textContent?.trim()).toBe('');
+      }
+
+      it('is shown when 50 characters are typed', () => {
+        seedCreate('');
+
+        expectNoticeShown(typeName('N'.repeat(50)));
+      });
+
+      it('is shown when a pasted value fills the 50 characters', () => {
+        seedCreate('');
+
+        expectNoticeShown(pasteName('P'.repeat(50)));
+      });
+
+      it('is hidden again at 49 characters', () => {
+        seedCreate('');
+        typeName('N'.repeat(50));
+
+        const input = typeName('N'.repeat(49));
+
+        expectNoticeHidden();
+        expect(input.hasAttribute('aria-describedby')).toBe(false);
+      });
+
+      it('is not shown for the intact 60-character name of a legacy offer', () => {
+        seedEdit(legacyOffer);
+
+        expectNoticeHidden();
+        expect(nameField().querySelector('.tpi-err')).toBeNull();
+      });
+
+      it('is shown on load for the intact 50-character name of an offer being edited', () => {
+        seedEdit({ ...legacyOffer, customName: 'O'.repeat(50) });
+
+        expectNoticeShown(nameInput());
+      });
+
+      it('hides when that name loses a character and shows again back at the original 50', () => {
+        const original = 'O'.repeat(50);
+        seedEdit({ ...legacyOffer, customName: original });
+
+        typeName(original.slice(0, 49));
+        expectNoticeHidden();
+
+        expectNoticeShown(typeName(original));
+        expect(component.nameUnchanged()).toBe(true);
+      });
+
+      it('is shown for a legacy offer renamed to 50 characters', () => {
+        seedEdit(legacyOffer);
+
+        expectNoticeShown(typeName('R'.repeat(50)));
+      });
+
+      it('does not block the submit of a 50-character name and renders no error', () => {
+        seedCreate('');
+        typeName('N'.repeat(50));
+
+        const payloads = submit();
+        fixture.detectChanges();
+
+        expect(payloads.length).toBe(1);
+        expect(payloads[0]['customName']).toBe('N'.repeat(50));
+        expect(nameField().querySelector('.tpi-err')).toBeNull();
+        expect(nameInput().hasAttribute('aria-invalid')).toBe(false);
+      });
+
+      it('keeps the required error, without the notice', () => {
+        seedCreate('Escudo');
+
+        const input = typeName('');
+
+        expect(nameField().querySelector('.tpi-err')?.textContent?.trim()).toBe(
+          'El nombre es obligatorio.',
+        );
+        expect(input.getAttribute('aria-invalid')).toBe('true');
+        expectNoticeHidden();
+      });
+
+      it('keeps the too-long error on a renamed legacy value, without the notice', () => {
+        seedEdit(legacyOffer);
+
+        const input = typeName('R'.repeat(59));
+
+        expect(nameField().querySelector('.tpi-err')?.textContent?.trim()).toBe(TOO_LONG);
+        expect(input.getAttribute('aria-invalid')).toBe('true');
+        expectNoticeHidden();
+      });
+
+      it('keeps a backend customName error on the field', () => {
+        seedCreate('N'.repeat(50));
+        fixture.componentRef.setInput('serverErrors', { customName: 'Nombre duplicado' });
+        fixture.detectChanges();
+
+        expect(nameField().querySelector('.tpi-err')?.textContent?.trim()).toBe('Nombre duplicado');
+        expect(nameInput().getAttribute('aria-invalid')).toBe('true');
+      });
+
+      it('is announced through a polite live region that is present before the limit', () => {
+        seedCreate('');
+
+        const region = liveRegion();
+        expect(region.getAttribute('aria-live')).toBe('polite');
+        expect(region.textContent?.trim()).toBe('');
+
+        typeName('N'.repeat(50));
+        expect(liveRegion()).toBe(region);
+        expect(region.textContent?.trim()).toBe(NOTICE);
+      });
     });
   });
 });

@@ -14,13 +14,7 @@ generic-select {
   flex: 1 1 16rem;
 }
 
-generic-button {
-  /* Lines the button up with the field, not with its label. */
-  margin-top: 1.5rem;
-}
-
 .mode-switch {
-  /* Its own line under the field: a secondary way in, not a third action next to "Ver panel". */
+  /* Its own line under the field: a secondary way in to the course. */
   flex-basis: 100%;
-  margin-top: 0;
 }

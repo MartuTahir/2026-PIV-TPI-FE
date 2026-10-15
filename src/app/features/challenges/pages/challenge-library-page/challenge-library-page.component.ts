@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -7,6 +6,7 @@ import {
   computed,
   effect,
   inject,
+  linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
@@ -18,24 +18,38 @@ import {
   GenericBreadcrumbItem,
   GenericButton,
   GenericCallout,
+  GenericCard,
   GenericEmptyState,
   GenericDrawer,
   GenericPagination,
   GenericSearchField,
+  GenericSkeleton,
   GenericSpinner,
   GenericTitle,
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
+  GenericViewToggle,
+  ViewMode,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { challengeErrorStatus } from '../../data-access/challenge-error-message';
 import { ChallengesService } from '../../data-access/challenges.service';
 import { Challenge, ChallengeResponse } from '../../types/challenge-response';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { persistViewMode, readPersistedViewMode } from '../../utils/persisted-view-mode.util';
+import { debouncedText } from '../../utils/debounced-text.util';
 
-/** Read-only published library. Unsupported cloning deliberately has no handler. */
+/** `localStorage` key of the cards/list preference of this screen (list-views skill). */
+export const LIBRARY_VIEW_KEY = 'tpi.view.challenges.library';
+
+/**
+ * Read-only published library. Unsupported cloning deliberately has no handler.
+ * Default view is `cards` (visual browsing content); the cards/list choice is
+ * remembered per screen and never resets filters, sort, page or selection.
+ */
 @Component({
   selector: 'app-challenge-library-page',
   imports: [
@@ -45,14 +59,17 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
     GenericBreadcrumb,
     GenericButton,
     GenericCallout,
+    GenericCard,
     GenericEmptyState,
     GenericDrawer,
     GenericPagination,
     GenericSearchField,
+    GenericSkeleton,
     GenericSpinner,
     GenericTitle,
     GenericTable,
     GenericTableCell,
+    GenericViewToggle,
   ],
   templateUrl: './challenge-library-page.component.html',
   styleUrl: './challenge-library-page.component.css',
@@ -66,21 +83,24 @@ export class ChallengeLibraryPageComponent {
     read: ElementRef,
   });
   readonly pageSize = 8;
-  readonly page = signal(0);
+  /** Text typed in the search field. */
   readonly query = signal('');
+  /** Title search Motor applies, once typing pauses. */
+  readonly appliedQuery = debouncedText(() => this.query());
+  /** Zero-based page; a new search always starts again from the first one. */
+  readonly page = linkedSignal<string, number>({ source: this.appliedQuery, computation: () => 0 });
+  /** Cards by default; the teacher's last choice survives later visits. */
+  readonly viewMode = signal<ViewMode>(readPersistedViewMode(LIBRARY_VIEW_KEY, 'cards'));
   readonly selected = signal<Challenge | null>(null);
   readonly resource = this.service.getChallengesResource(() => ({
     status: 'PUBLISHED',
     page: this.page(),
     size: this.pageSize,
+    search: this.appliedQuery(),
   }));
   readonly snapshot = signal<ChallengeResponse | undefined>(undefined);
-  readonly rows = computed(() => {
-    const query = this.query().trim().toLocaleLowerCase();
-    return (this.snapshot()?.content ?? []).filter(item =>
-      item.title.toLocaleLowerCase().includes(query),
-    );
-  });
+  /** Challenges of the page Motor returned for the applied search. */
+  readonly rows = computed(() => this.snapshot()?.content ?? []);
   readonly tableRows = computed<GenericTableRow[]>(() =>
     this.rows().map(item => ({ id: item.id })),
   );
@@ -99,9 +119,9 @@ export class ChallengeLibraryPageComponent {
       { id: 'library', label: this.i18n.t('challengeLibrary.breadcrumb') },
     ];
   });
+  /** Motor's 403 arrives as `ApiError` through the interceptor, a raw one as `HttpErrorResponse`. */
   readonly errorKey = computed(() =>
-    this.resource.error() instanceof HttpErrorResponse &&
-    (this.resource.error() as HttpErrorResponse).status === 403
+    challengeErrorStatus(this.resource.error()) === 403
       ? 'challengeLibrary.forbidden'
       : 'challengeLibrary.loadError',
   );
@@ -131,6 +151,13 @@ export class ChallengeLibraryPageComponent {
       : this.i18n.t('challengeLibrary.unavailable');
   }
 
+  /** Switching the layout keeps the filters, the page and the loaded data. */
+  setViewMode(mode: ViewMode): void {
+    if (mode !== 'cards' && mode !== 'list') return;
+    this.viewMode.set(mode);
+    persistViewMode(LIBRARY_VIEW_KEY, mode);
+  }
+
   openPreview(item: Challenge): void {
     this.selected.set(item);
   }
@@ -150,7 +177,6 @@ export class ChallengeLibraryPageComponent {
     )
       return;
     this.selected.set(null);
-    this.query.set('');
     this.page.set(page);
   }
 

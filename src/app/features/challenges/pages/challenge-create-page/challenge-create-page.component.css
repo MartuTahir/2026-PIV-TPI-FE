@@ -12,7 +12,17 @@
 
 .page-header {
   display: grid;
+  gap: 0.5rem;
+}
+
+.title-block {
+  display: grid;
   gap: 0.25rem;
+}
+
+.page-subtitle {
+  margin: 0;
+  color: var(--tpi-text-secondary);
 }
 
 /* Fill the viewport below the topbar: the form centers in the free space and the actions stay bottom-right. */
@@ -32,10 +42,6 @@
   display: grid;
   gap: 0.75rem;
   min-width: 0;
-}
-
-.form-section[hidden] {
-  display: none;
 }
 
 .form-grid {
@@ -82,6 +88,11 @@
   background: var(--tpi-bg);
 }
 
+.create-blocked {
+  margin: 0 auto 0 0;
+  color: var(--tpi-text-secondary);
+}
+
 @media (width <= 40rem) {
   .form-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -105,6 +116,13 @@
   .page-actions > *,
   .modal-actions > * {
     width: 100%;
+  }
+}
+
+/* A native date input and a time input side by side do not fit a phone-width column. */
+@media (width <= 26rem) {
+  .deadline-inputs {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -134,11 +152,41 @@
   gap: 0.75rem;
 }
 
-.visually-hidden {
+/* Advanced settings: every group below the basics, one disclosure each. */
+.advanced-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  scroll-margin-top: 1rem;
+}
+
+.advanced-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.advanced-note {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: 0.875rem;
+}
+
+.advanced-note strong {
+  color: var(--tpi-text);
+  font-weight: 600;
+}
+
+/* The "?" sits on the label row, at the end of the field. */
+.field-with-help {
+  position: relative;
+  min-width: 0;
+}
+
+.field-help-slot {
   position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+  top: -0.125rem;
+  right: 0;
 }

@@ -50,6 +50,7 @@ const PROVIDERS: ProviderRow[] = [
     GenericTitle,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(window:pageshow)': 'onPageShow($event)' },
   templateUrl: './linked-providers.component.html',
   styleUrl: './linked-providers.component.css',
 })
@@ -101,6 +102,15 @@ export class LinkedProvidersComponent {
         this.toast.error(this.messageFor(provider, error));
       },
     });
+  }
+
+  /**
+   * Coming back from the provider page with the browser's back button restores this page
+   * from the back/forward cache with the busy flag still set, which leaves every button
+   * disabled. A restored page gets its buttons back.
+   */
+  protected onPageShow(event: PageTransitionEvent): void {
+    if (event.persisted) this.busyProvider.set(null);
   }
 
   protected askUnlink(provider: GitLinkProvider): void {

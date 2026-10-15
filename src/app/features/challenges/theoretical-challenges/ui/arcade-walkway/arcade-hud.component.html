@@ -1,0 +1,74 @@
+<div class="hud">
+  <div class="hud-start">
+    <button
+      type="button"
+      class="pixel-button speed-toggle"
+      [disabled]="disabled()"
+      [attr.aria-label]="speedAriaLabel()"
+      [title]="'arcadeWalkway.speedTitle' | t"
+      (click)="cycleSpeed.emit()"
+      (keydown.enter)="$event.stopPropagation()"
+      (keydown.space)="$event.stopPropagation()"
+    >
+      {{ speedLabel() }}
+    </button>
+    <span class="hud-count">
+      {{ 'arcadeWalkway.answered' | t: { answered: answeredCount(), total: questionCount() } }}
+    </span>
+  </div>
+  <p class="tour-status" aria-live="polite" [hidden]="!tourStatus()">{{ tourStatus() }}</p>
+  @if (!submitted()) {
+    <button type="button" class="pixel-button" [disabled]="busy()" (click)="goToNext.emit()">
+      {{ nextLabel() }}
+    </button>
+  }
+</div>
+
+<!-- Only on a touch screen: elsewhere they are hidden and inert, so nothing focusable hides from a screen reader. -->
+<div class="touch-controls" [hidden]="!touchControls()" [attr.inert]="touchControls() ? null : ''">
+  <button
+    type="button"
+    tabindex="-1"
+    [attr.aria-label]="'theoretical.arcade.walkway.touchLeft' | t"
+    (pointerdown)="move.emit(-1)"
+    (pointerup)="releaseMove.emit()"
+    (pointerleave)="releaseMove.emit()"
+  >
+    ◀
+  </button>
+  <button type="button" tabindex="-1" (click)="interact.emit()">
+    {{ 'arcadeWalkway.talk' | t }}
+  </button>
+  <button
+    type="button"
+    tabindex="-1"
+    [attr.aria-label]="'theoretical.arcade.walkway.touchRight' | t"
+    (pointerdown)="move.emit(1)"
+    (pointerup)="releaseMove.emit()"
+    (pointerleave)="releaseMove.emit()"
+  >
+    ▶
+  </button>
+  @if (hasTerrain()) {
+    <button
+      type="button"
+      tabindex="-1"
+      [attr.aria-label]="'theoretical.arcade.walkway.touchUp' | t"
+      (pointerdown)="climb.emit(1)"
+      (pointerup)="releaseClimb.emit()"
+      (pointerleave)="releaseClimb.emit()"
+    >
+      ▲
+    </button>
+    <button
+      type="button"
+      tabindex="-1"
+      [attr.aria-label]="'theoretical.arcade.walkway.touchDown' | t"
+      (pointerdown)="climb.emit(-1)"
+      (pointerup)="releaseClimb.emit()"
+      (pointerleave)="releaseClimb.emit()"
+    >
+      ▼
+    </button>
+  }
+</div>

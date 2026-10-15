@@ -18,6 +18,35 @@ describe('RoscoCreatorComponent helpers (HU75)', () => {
     TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
   });
 
+  it('updates the parent draft from the extracted wheel and keeps each letter while switching', () => {
+    const fixture = TestBed.createComponent(RoscoCreatorComponent);
+    fixture.componentRef.setInput('initialQuestions', []);
+    fixture.componentRef.setInput('open', true);
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance;
+    const element = fixture.nativeElement as HTMLElement;
+    const letterButton = (letter: string): HTMLButtonElement =>
+      element.querySelector<HTMLButtonElement>(`.wheel-node-btn[aria-label^="Letra ${letter}"]`)!;
+
+    letterButton('B').click();
+    fixture.detectChanges();
+    expect(component.selectedLetter()).toBe('B');
+    component.updateStatement('Draft for B');
+    component.updateAnswersText('Bucle');
+
+    letterButton('C').click();
+    fixture.detectChanges();
+    component.updateStatement('Draft for C');
+    component.updateAnswersText('Compilar');
+    letterButton('B').click();
+    fixture.detectChanges();
+
+    expect(component.currentDraft().statement).toBe('Draft for B');
+    expect(component.currentDraft().answersText).toBe('Bucle');
+    expect(component.drafts()['C'].statement).toBe('Draft for C');
+  });
+
   it('PR475: keeps typing and selection when the parent recreates initial questions', () => {
     const fixture = TestBed.createComponent(RoscoCreatorComponent);
     const questions: RoscoGeneratedQuestion[] = [

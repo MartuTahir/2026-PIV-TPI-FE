@@ -8,9 +8,11 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
   untracked,
+  viewChild,
   WritableSignal,
 } from '@angular/core';
 
@@ -39,6 +41,11 @@ import {
   TemplateParameter,
 } from '../../data-access/catalog-manage.models';
 import { describeItemType } from '../../data-access/offer-effect.text';
+import {
+  isLegacyOfferPrice,
+  isOfferPriceText,
+  MAX_OFFER_COIN_PRICE,
+} from '../../data-access/offer-price';
 import { formatPublicationExpiry, isPublicationExpired } from '../../data-access/offer-publication';
 import {
   CatalogOfferView,
@@ -82,9 +89,17 @@ function withOneDecimal(value: string): string {
   return match ? `${match[1]}.0` : value;
 }
 
+/** Mirrors tpi-market: an offer name holds 1 to 50 characters, counted as entered. */
+const MAX_NAME_LENGTH = 50;
 const MINUTES_PER_DAY = 24 * 60;
 /** Ten years; keeps `days * MINUTES_PER_DAY` far below tpi-market's Integer TTL limit. */
 const MAX_PUBLICATION_DAYS = 3650;
+/** Mirrors tpi-market: a finite stock is a whole number from 1 to 500. */
+const MAX_TOTAL_STOCK = 500;
+/** Digits the stock field takes: as many as MAX_TOTAL_STOCK has. */
+const MAX_STOCK_DIGITS = String(MAX_TOTAL_STOCK).length;
+/** The only text a finite stock may hold: plain digits, at most MAX_STOCK_DIGITS of them. */
+const STOCK_PATTERN = new RegExp(`^[0-9]{1,${MAX_STOCK_DIGITS}}$`);
 
 type StepId = 'template' | 'general' | 'pricing' | 'mechanics';
 
@@ -199,15 +214,19 @@ function cardOf(
             <fieldset class="offer-pane">
               <legend class="pane-title">{{ 'marketplace.offerForm.generalTitle' | t }}</legend>
               <p class="pane-sub">{{ 'marketplace.offerForm.generalSub' | t }}</p>
+              <!-- Always rendered so the notice is announced when it fills in. -->
+              <p class="sr-only" role="status" aria-live="polite">{{ nameLimitNotice() }}</p>
               <div class="tpi-form-grid">
                 <generic-input
                   class="tpi-full"
                   [label]="'marketplace.offerForm.nameLabel' | t"
                   [placeholder]="'marketplace.offerForm.namePlaceholder' | t"
                   [required]="true"
+                  [maxlength]="maxNameLength"
                   [value]="customName()"
                   (valueChange)="onFieldChange('customName', customName, $event)"
                   [error]="visibleError('customName', customNameRawError())"
+                  [hint]="nameLimitNotice()"
                 />
                 <generic-textarea
                   class="tpi-full"
@@ -230,24 +249,37 @@ function cardOf(
               <legend class="pane-title">{{ 'marketplace.offerForm.pricingTitle' | t }}</legend>
               <p class="pane-sub">{{ 'marketplace.offerForm.pricingSub' | t }}</p>
               <div class="tpi-form-grid">
-                <generic-input
-                  [label]="'marketplace.offerForm.priceLabel' | t"
-                  type="number"
-                  [required]="true"
-                  [value]="coinPrice()"
-                  (valueChange)="onIntFieldChange('coinPrice', coinPrice, $event)"
-                  (keydown)="preventIntegerKey($event)"
-                  [error]="visibleError('coinPrice', coinPriceRawError())"
-                />
+                <div class="price-field">
+                  <generic-input
+                    #coinPriceInput
+                    [label]="'marketplace.offerForm.priceLabel' | t"
+                    type="text"
+                    inputmode="numeric"
+                    [required]="true"
+                    [value]="coinPrice()"
+                    [hint]="coinPriceError() ? '' : ('marketplace.offerForm.priceHelp' | t)"
+                    (keydown)="onCoinPriceKeydown($event)"
+                    (paste)="onCoinPricePaste($event)"
+                    (beforeinput)="onCoinPriceBeforeInput($event)"
+                    (input)="onCoinPriceInput($event)"
+                    [error]="coinPriceError()"
+                  />
+                  <p class="sr-only" role="status" aria-live="polite">
+                    {{ coinPriceRejection() }}
+                  </p>
+                  <p class="note" role="status" aria-live="polite">{{ coinPriceFeedback() }}</p>
+                </div>
                 <generic-input
                   [label]="'marketplace.offerForm.unitsLabel' | t"
-                  type="number"
+                  type="text"
+                  inputmode="numeric"
                   [placeholder]="'marketplace.offerForm.noLimit' | t"
                   [hint]="'marketplace.offerForm.optional' | t"
                   [value]="totalStock()"
-                  (valueChange)="onIntFieldChange('totalStock', totalStock, $event)"
-                  (keydown)="preventIntegerKey($event)"
-                  [error]="visibleError('totalStock', totalStockRawError())"
+                  (valueChange)="onStockChange($event)"
+                  (keydown)="onStockKeydown($event)"
+                  (paste)="onStockPaste($event)"
+                  [error]="stockError()"
                 />
                 @if (itemType() !== 'LIFE') {
                   <generic-input
@@ -492,6 +524,7 @@ function cardOf(
 
         <div class="offer-actions">
           <generic-button type="button" variant="ghost" [disabled]="saving()" (click)="onBack()">
+            <!-- ui-kit#103: no arrow-left icon -->
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
               <path d="m12 19-7-7 7-7" />
               <path d="M19 12H5" />
@@ -509,6 +542,7 @@ function cardOf(
           >
             {{ nextLabel() }}
             @if (!isLastStep()) {
+              <!-- ui-kit#103: no arrow-right icon -->
               <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M5 12h14" />
                 <path d="m12 5 7 7-7 7" />
@@ -525,172 +559,7 @@ function cardOf(
       />
     </div>
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-        min-width: 0;
-      }
-
-      .offer-editor {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) 21.25rem;
-        gap: 1.5rem;
-        align-items: start;
-      }
-
-      @media (max-width: 61.25rem) {
-        .offer-editor {
-          grid-template-columns: 1fr;
-        }
-      }
-
-      .offer-form {
-        min-width: 0;
-        padding: 0;
-        overflow: hidden;
-      }
-
-      .icon {
-        flex: none;
-        width: 1rem;
-        height: 1rem;
-        fill: none;
-        stroke: currentcolor;
-        stroke-width: 2;
-        stroke-linecap: round;
-        stroke-linejoin: round;
-      }
-
-      .offer-pane {
-        min-width: 0;
-        margin: 0;
-        padding: 1.5rem 1.5rem 0.5rem;
-        border: 0;
-      }
-
-      /* Floated so the legend sits inside the pane instead of on the fieldset border. */
-      .pane-title {
-        float: left;
-        width: 100%;
-        padding: 0;
-        margin: 0 0 0.375rem;
-        color: var(--text-primary);
-        font-family: var(--font-retro);
-        font-size: var(--fs-h2-px);
-        font-weight: 400;
-        line-height: 1.5;
-      }
-
-      :host-context([data-appearance='sober']) .pane-title {
-        font-size: var(--fs-h2);
-        font-weight: 700;
-        line-height: 1.3;
-      }
-
-      .pane-sub {
-        clear: both;
-        margin: 0.375rem 0 1.25rem;
-        font-size: var(--fs-small);
-        color: var(--text-muted);
-      }
-
-      .tpi-form-grid > * {
-        min-width: 0;
-      }
-
-      .active-field {
-        display: flex;
-        flex-direction: column;
-        gap: 0.25rem;
-      }
-
-      .note {
-        margin: 0;
-        font-size: var(--fs-micro);
-        color: var(--text-muted);
-      }
-
-      .toggle-error {
-        margin: 0;
-        font-size: var(--fs-micro);
-        font-weight: 600;
-        color: var(--urgent);
-      }
-
-      .offer-pane generic-callout,
-      .summary {
-        margin-top: 1rem;
-      }
-
-      .summary {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-        gap: 0.75rem;
-        margin: 0;
-      }
-
-      .summary > div {
-        display: flex;
-        flex-direction: column;
-        gap: 0.25rem;
-        padding: 0.75rem 1rem;
-        background: var(--bg-surface-alt);
-        border: 1px solid var(--border-subtle);
-        border-radius: var(--radius-control);
-      }
-
-      .summary dt {
-        font-size: var(--fs-micro);
-        color: var(--text-muted);
-      }
-
-      .summary dd {
-        margin: 0;
-        font-size: var(--fs-ui);
-        font-weight: 600;
-        color: var(--text-primary);
-      }
-
-      .offer-actions {
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-        padding: 1rem 1.5rem;
-        margin-top: 1rem;
-        border-top: 1px solid var(--border-subtle);
-      }
-
-      .footer-err {
-        flex: 1;
-        text-align: right;
-        font-size: var(--fs-small);
-        font-weight: 600;
-        color: var(--urgent);
-      }
-
-      .next {
-        margin-left: auto;
-      }
-
-      @media (max-width: 37.5rem) {
-        .offer-pane,
-        .offer-actions {
-          padding-inline: 1rem;
-        }
-
-        .offer-actions {
-          flex-wrap: wrap;
-        }
-
-        .footer-err {
-          flex-basis: 100%;
-          order: -1;
-          text-align: left;
-        }
-      }
-    `,
-  ],
+  styleUrl: './offer-form.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OfferFormComponent {
@@ -839,9 +708,43 @@ export class OfferFormComponent {
   readonly templateId = signal('');
   readonly itemType = signal<ItemType>('SHIELD');
   readonly customName = signal('');
+  /** Native cap on the name field, so typing and paste stop at the backend maximum. */
+  protected readonly maxNameLength = MAX_NAME_LENGTH;
   readonly customDescription = signal('');
   readonly coinPrice = signal('');
+  private readonly coinPriceInput = viewChild<GenericInput>('coinPriceInput');
+  readonly coinPriceRejectionCause = linkedSignal({
+    source: this.coinPrice,
+    computation: (): 'priceSpecialCharacters' | 'priceOverLimit' | null => null,
+  });
+  readonly legacyCoinPriceIntact = computed(() => {
+    const original = this.initialValue()?.coinPrice;
+    return this.isEdit() && isLegacyOfferPrice(original) && this.coinPrice() === String(original);
+  });
+  readonly coinPriceRejection = computed(() => {
+    this.i18n.lang();
+    const cause = this.coinPriceRejectionCause();
+    return cause ? this.i18n.t(`marketplace.offerForm.error.${cause}`) : '';
+  });
+  readonly coinPriceError = computed(() =>
+    [
+      this.visibleError('coinPrice', this.coinPriceRawError()) ||
+        (this.coinPrice() ? this.coinPriceRawError() : ''),
+      this.coinPriceRejection(),
+    ]
+      .filter(Boolean)
+      .join(' '),
+  );
+  readonly coinPriceFeedback = computed(() => {
+    this.i18n.lang();
+    if (this.coinPriceRejectionCause()) return '';
+    return !this.coinPriceRawError() && Number(this.coinPrice()) === MAX_OFFER_COIN_PRICE
+      ? this.i18n.t('marketplace.offerForm.priceMaxReached')
+      : '';
+  });
   readonly totalStock = signal('');
+  /** Why the last keystroke or paste into the stock was refused; cleared on the next value. */
+  readonly stockNotice = signal('');
   readonly itemValidityDays = signal('');
   /** Publication length in days; sent as `publicationTtlMinutes` (create only). */
   readonly publicationDays = signal('');
@@ -864,8 +767,9 @@ export class OfferFormComponent {
   );
 
   readonly parsedCoinPrice = computed(() => {
-    const val = Number(this.coinPrice());
-    return Number.isFinite(val) && val > 0 ? val : 0;
+    return this.legacyCoinPriceIntact() || isOfferPriceText(this.coinPrice())
+      ? Number(this.coinPrice())
+      : null;
   });
 
   readonly previewEffectSummary = computed(() => {
@@ -916,7 +820,7 @@ export class OfferFormComponent {
    * The form state as the student's card draws it, resolved by the same view the
    * catalog uses so the preview cannot drift from it. Undefined until a type is chosen.
    */
-  readonly previewView = computed<CatalogOfferView | undefined>(() => {
+  readonly previewView = computed<CatalogOfferView<number | null> | undefined>(() => {
     this.i18n.lang();
     if (!this.typeChosen()) {
       return undefined;
@@ -924,9 +828,11 @@ export class OfferFormComponent {
     const offer = this.initialValue();
     const unitsSold = offer?.unitsSold ?? 0;
     const rawStock = this.totalStock().trim();
-    const totalStock = rawStock ? Number(rawStock) : undefined;
+    // Only a stock that passed validation is drawn; anything else is flagged, never guessed.
+    const stockInvalid = !!rawStock && !!this.totalStockRawError();
+    const totalStock = rawStock && !stockInvalid ? Number(rawStock) : undefined;
     const validity = Number(this.itemValidityDays());
-    return toCatalogOfferView(
+    const view = toCatalogOfferView(
       this.i18n,
       {
         id: offer?.id ?? 0,
@@ -948,6 +854,12 @@ export class OfferFormComponent {
       },
       'ACTIVE',
     );
+    if (!stockInvalid) {
+      return view;
+    }
+    const stock = { text: this.i18n.t('marketplace.offerForm.previewStockInvalid'), urgent: true };
+    // Swapped by identity: toCatalogOfferView reuses its `stock` object as the stock fact.
+    return { ...view, stock, facts: view.facts.map(fact => (fact === view.stock ? stock : fact)) };
   });
 
   readonly applicableChallengesDisplay = computed(() => {
@@ -994,12 +906,33 @@ export class OfferFormComponent {
       : '';
   });
 
+  /** Edit mode: the name still matches the loaded offer, so it is neither checked nor sent. */
+  readonly nameUnchanged = computed(() => {
+    const offer = this.initialValue();
+    return this.isEdit() && !!offer && this.customName() === offer.customName;
+  });
+
   readonly customNameRawError = computed(() => {
     this.i18n.lang();
-    const value = this.customName().trim();
-    if (!value) return this.i18n.t('marketplace.offerForm.error.nameRequired');
-    if (value.length > 150) return this.i18n.t('marketplace.offerForm.error.nameTooLong');
+    const value = this.customName();
+    if (!value.trim()) return this.i18n.t('marketplace.offerForm.error.nameRequired');
+    // A legacy name above the cap stays valid until it is renamed. The length is the
+    // entered text's: the trim only happens when the request is built.
+    if (!this.nameUnchanged() && value.length > MAX_NAME_LENGTH) {
+      return this.i18n.t('marketplace.offerForm.error.nameTooLong', { max: MAX_NAME_LENGTH });
+    }
     return '';
+  });
+
+  /**
+   * Informational, not an error: a valid name of exactly the cap, where the native maxlength
+   * silently stops typing and paste, intact or edited. Above the cap there is none: it is either
+   * the too-long error or an intact legacy name, which stays exempt.
+   */
+  readonly nameLimitNotice = computed(() => {
+    this.i18n.lang();
+    if (this.customName().length !== MAX_NAME_LENGTH || this.customNameRawError()) return '';
+    return this.i18n.t('marketplace.offerForm.nameLimitReached', { max: MAX_NAME_LENGTH });
   });
 
   readonly customDescriptionRawError = computed(() => {
@@ -1018,21 +951,45 @@ export class OfferFormComponent {
 
   readonly coinPriceRawError = computed(() => {
     this.i18n.lang();
-    const raw = this.coinPrice().trim();
+    const raw = this.coinPrice();
     if (!raw) return this.i18n.t('marketplace.offerForm.error.priceRequired');
-    const value = Number(raw);
-    return Number.isInteger(value) && value > 0
+    return this.legacyCoinPriceIntact() || isOfferPriceText(raw)
       ? ''
-      : this.i18n.t('marketplace.offerForm.error.priceInvalid');
+      : this.i18n.t('marketplace.offerForm.error.priceRange');
   });
+
+  /**
+   * Editing, whether the stock still reads as the loaded offer's. An untouched stock is
+   * not sent, so a legacy offer above the cap can keep it while other fields change.
+   */
+  readonly stockUnchanged = computed(() => {
+    const offer = this.initialValue();
+    if (!this.isEdit() || !offer) return false;
+    const loaded = offer.totalStock !== undefined ? String(offer.totalStock) : '';
+    return this.totalStock().trim() === loaded;
+  });
+
+  /**
+   * The stock field's message: its validation or backend error stays visible, and a refused
+   * keystroke or paste adds its reason after it instead of hiding it.
+   */
+  readonly stockError = computed(() =>
+    [this.visibleError('totalStock', this.totalStockRawError()), this.stockNotice()]
+      .filter(Boolean)
+      .join(' '),
+  );
 
   readonly totalStockRawError = computed(() => {
     this.i18n.lang();
     const raw = this.totalStock().trim();
-    if (!raw) return '';
+    if (!raw || this.stockUnchanged()) return '';
+    // Checked as text before `Number`: "1e2", "1.5" or "-1" must not pass as a valid number.
+    if (!STOCK_PATTERN.test(raw)) return this.i18n.t('marketplace.offerForm.error.stockInvalid');
     const value = Number(raw);
-    if (!Number.isInteger(value) || value <= 0)
-      return this.i18n.t('marketplace.offerForm.error.stockInvalid');
+    if (value < 1) return this.i18n.t('marketplace.offerForm.error.stockInvalid');
+    if (value > MAX_TOTAL_STOCK) {
+      return this.i18n.t('marketplace.offerForm.error.stockMax', { max: MAX_TOTAL_STOCK });
+    }
     const unitsSold = this.initialValue()?.unitsSold;
     if (this.isEdit() && unitsSold !== undefined && value < unitsSold) {
       return this.i18n.t('marketplace.offerForm.error.stockBelowSold', { sold: unitsSold });
@@ -1274,6 +1231,134 @@ export class OfferFormComponent {
     }
   }
 
+  /** Keep the previous text when a whole insertion is rejected; never coerce it into another price. */
+  onCoinPriceInput(event: Event): void {
+    if (!(event.target instanceof HTMLInputElement)) return;
+    const value = event.target.value;
+    const deleting = event instanceof InputEvent && event.inputType.startsWith('delete');
+    this.touch('coinPrice');
+    if (
+      this.canInsertCoinPrice(value) ||
+      (deleting && /^[0-9]*$/.test(value) && value.length < this.coinPrice().length)
+    ) {
+      this.coinPrice.set(value);
+      this.coinPriceRejectionCause.set(null);
+    } else {
+      this.setCoinPriceRejection(value);
+    }
+    // GenericInput owns a model too: restore both it and the native input after a rejected input
+    // event (autofill, IME, drop, or browsers without cancelable beforeinput).
+    this.coinPriceInput()?.value.set(this.coinPrice());
+    event.target.value = this.coinPrice();
+  }
+
+  onCoinPriceKeydown(event: KeyboardEvent): void {
+    if (event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey) return;
+    this.rejectCoinPriceInsertion(event, event.key);
+  }
+
+  onCoinPricePaste(event: ClipboardEvent): void {
+    this.rejectCoinPriceInsertion(event, event.clipboardData?.getData('text') ?? '');
+  }
+
+  onCoinPriceBeforeInput(event: Event): void {
+    if (
+      !(event instanceof InputEvent) ||
+      !event.inputType.startsWith('insert') ||
+      event.data === null
+    )
+      return;
+    this.rejectCoinPriceInsertion(event, event.data);
+  }
+
+  private setCoinPriceRejection(value: string): void {
+    this.coinPriceRejectionCause.set(
+      /[^0-9]/.test(value) ? 'priceSpecialCharacters' : 'priceOverLimit',
+    );
+  }
+
+  private canInsertCoinPrice(value: string): boolean {
+    return (
+      /^[0-9]{0,6}$/.test(value) ||
+      (this.isEdit() &&
+        isLegacyOfferPrice(this.initialValue()?.coinPrice) &&
+        value === String(this.initialValue()?.coinPrice))
+    );
+  }
+
+  private rejectCoinPriceInsertion(event: Event, inserted: string): void {
+    const target = event.target;
+    const value = target instanceof HTMLInputElement ? target.value : this.coinPrice();
+    const start =
+      target instanceof HTMLInputElement ? (target.selectionStart ?? value.length) : value.length;
+    const end = target instanceof HTMLInputElement ? (target.selectionEnd ?? start) : start;
+    const next = value.slice(0, start) + inserted + value.slice(end);
+    if (!this.canInsertCoinPrice(next)) {
+      event.preventDefault();
+      this.setCoinPriceRejection(next);
+    }
+  }
+
+  /** Stores the stock exactly as written: a bad value is flagged by validation, never rewritten. */
+  onStockChange(value: string): void {
+    this.touch('totalStock');
+    this.stockNotice.set('');
+    this.totalStock.set(value);
+  }
+
+  /**
+   * Refuses a keystroke that would put a non-digit, or more than MAX_STOCK_DIGITS digits, into
+   * the stock, and says why. Editing keys (Backspace, arrows, Tab...) and shortcuts such as Ctrl+V pass.
+   */
+  onStockKeydown(event: KeyboardEvent): void {
+    if (event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey) {
+      return;
+    }
+    if (!/^[0-9]$/.test(event.key)) {
+      this.refuseStockInput(event, 'stockDigitsOnly');
+      return;
+    }
+    if (this.stockAfterInsert(event.target, event.key).length > MAX_STOCK_DIGITS) {
+      this.refuseStockInput(event, 'stockMaxDigits');
+    }
+  }
+
+  /**
+   * Rejects a paste whole when the stock it would leave has a non-digit or more than
+   * MAX_STOCK_DIGITS digits: the previous value stays and the reason is shown. Nothing is trimmed to fit.
+   */
+  onStockPaste(event: ClipboardEvent): void {
+    const pasted = event.clipboardData?.getData('text') ?? '';
+    const next = this.stockAfterInsert(event.target, pasted);
+    if (!/^[0-9]*$/.test(next) || next.length > MAX_STOCK_DIGITS) {
+      this.refuseStockInput(event, 'stockPasteRejected');
+    }
+  }
+
+  /** The stock text once `inserted` replaces the input's current selection (or is appended). */
+  private stockAfterInsert(target: EventTarget | null, inserted: string): string {
+    if (!(target instanceof HTMLInputElement)) {
+      return this.totalStock() + inserted;
+    }
+    const value = target.value;
+    const start = target.selectionStart ?? value.length;
+    const end = target.selectionEnd ?? start;
+    return value.slice(0, start) + inserted + value.slice(end);
+  }
+
+  private refuseStockInput(
+    event: Event,
+    reason: 'stockDigitsOnly' | 'stockMaxDigits' | 'stockPasteRejected',
+  ): void {
+    event.preventDefault();
+    this.stockNotice.set(
+      this.i18n.t(`marketplace.offerForm.error.${reason}`, {
+        digits: MAX_STOCK_DIGITS,
+        max: MAX_TOTAL_STOCK,
+      }),
+    );
+  }
+
   onTemplateChange(templateId: string | undefined): void {
     this.touch('templateId');
     this.stepMessage.set('');
@@ -1504,11 +1589,17 @@ export class OfferFormComponent {
   buildUpdateRequest(): CatalogOfferUpdateRequest {
     const raw = this.totalStock().trim();
     return {
-      customName: this.customName().trim(),
+      // An untouched name is left out so the backend keeps it (legacy names above 50 too).
+      ...(this.nameUnchanged() ? {} : { customName: this.customName().trim() }),
       // "" clears the description on the backend; `undefined` would leave it unchanged.
       customDescription: this.customDescription().trim(),
-      coinPrice: Number(this.coinPrice()),
-      ...(raw ? { totalStock: Number(raw), unlimitedStock: false } : { unlimitedStock: true }),
+      ...(this.legacyCoinPriceIntact() ? {} : { coinPrice: Number(this.coinPrice()) }),
+      // An untouched stock is left out so the backend keeps it (legacy stocks above 500 too).
+      ...(this.stockUnchanged()
+        ? {}
+        : raw
+          ? { totalStock: Number(raw), unlimitedStock: false }
+          : { unlimitedStock: true }),
       // Checked against the current time, not `isExpired()`: that computed has no clock
       // dependency, so it would miss a deadline reached while the form stayed open.
       ...(isPublicationExpired(this.initialValue()?.publicationExpiresAt)

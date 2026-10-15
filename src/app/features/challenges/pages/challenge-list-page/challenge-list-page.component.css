@@ -38,18 +38,58 @@
 }
 
 .filter-search {
-  flex: 1 1 100%;
+  flex: 1 1 18rem;
   min-width: 0;
 }
 
+.status-tabs {
+  display: block;
+  width: 100%;
+}
+
+/* The kit left-aligns its tablist; the catalog centers the status tabs. */
+.status-tabs ::ng-deep .tpi-tabs {
+  justify-content: center;
+}
+
+.filters-trigger {
+  flex: 0 0 auto;
+}
+
+.filters-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem 1rem;
+  padding: 1rem;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+  background: var(--tpi-surface);
+}
+
+.filters-panel[hidden] {
+  display: none;
+}
+
 .filter-select {
-  flex: 0 1 11rem;
-  min-width: 9rem;
+  flex: 1 1 12rem;
+  min-width: 10rem;
 }
 
 .filter-check,
 .reset-filters {
   align-self: center;
+}
+
+.view-toggle {
+  margin-left: auto;
+  align-self: center;
+}
+
+.results-count {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--tpi-text-secondary);
 }
 
 .catalog-layout {
@@ -65,13 +105,21 @@
   align-self: flex-start;
   min-height: calc(5 * 5.3rem + 3.25rem);
   min-width: 0;
-  transition: all 0.25s ease-out;
 }
 
-/* Tints the row whose challenge is open in the side panel. */
-.table-area ::ng-deep tr:has(.is-selected) > td {
-  background: color-mix(in srgb, var(--tpi-primary) 10%, transparent);
+/* Programmatic focus target (page changes, publish removal). A pointer click on it stays
+   quiet; a keyboard user keeps a visible ring so they can see where focus moved. */
+.table-area:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
 }
+
+.table-area:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* The open row is signalled by the trigger itself (underline plus expanded state),
+   so no row tint overrides the UI kit table internals. */
 
 .side-panel-area {
   display: flex;
@@ -82,7 +130,17 @@
   align-self: flex-start;
   height: var(--table-height, auto);
   min-height: 20rem;
-  animation: panel-slide-in 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Motion only when the user did not ask to reduce it. */
+@media (prefers-reduced-motion: no-preference) {
+  .table-area {
+    transition: all 0.25s ease-out;
+  }
+
+  .side-panel-area {
+    animation: panel-slide-in 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  }
 }
 
 .side-panel-area > * {
@@ -136,6 +194,10 @@
 .loading {
   display: grid;
   gap: 1rem;
+}
+
+.loading-cards {
+  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
 }
 
 @media (width <= 1024px) {

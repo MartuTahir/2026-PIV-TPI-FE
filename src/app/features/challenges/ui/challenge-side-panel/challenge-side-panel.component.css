@@ -15,6 +15,16 @@
   border-radius: var(--radius-card);
 }
 
+/* Programmatic focus target when the panel opens: keep the outline subtle. */
+.side-panel:focus {
+  outline: none;
+}
+
+.side-panel:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: -2px;
+}
+
 .panel-header {
   display: flex;
   flex-direction: column;
@@ -133,6 +143,24 @@
   margin: 0;
   font-size: 0.875rem;
   color: var(--tpi-text-secondary);
+}
+
+.tracking-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-top: 0.25rem;
+}
+
+.tracking-preview {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--tpi-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.tracking-open {
+  align-self: flex-start;
 }
 
 .panel-footer {

@@ -6,6 +6,7 @@ import { HttpGenericService } from '../../../../../core/http/http-generic.servic
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { Capability, PermissionsService } from '../../../../../core/services/permissions.service';
 
+import { SOURCES_FRESHNESS_ENDPOINT } from './teacher-panel.models';
 import { MY_COURSES_PAGE_SIZE, TeacherPanelService } from './teacher-panel.service';
 
 class HttpGenericServiceStub {
@@ -22,11 +23,13 @@ class HttpGenericServiceStub {
 describe('TeacherPanelService', () => {
   let httpService: HttpGenericServiceStub;
   let service: TeacherPanelService;
-  const canListOwnCohorts = signal(true);
+  const canPickCourse = signal(true);
+  const canReadCohort = signal(true);
 
   beforeEach(() => {
     httpService = new HttpGenericServiceStub();
-    canListOwnCohorts.set(true);
+    canPickCourse.set(true);
+    canReadCohort.set(true);
     TestBed.configureTestingModule({
       providers: [
         { provide: HttpGenericService, useValue: httpService },
@@ -34,7 +37,8 @@ describe('TeacherPanelService', () => {
           provide: PermissionsService,
           useValue: {
             can: (capability: Capability): boolean =>
-              capability === 'listOwnCohorts' && canListOwnCohorts(),
+              (capability === 'pickTeacherPanelCourse' && canPickCourse()) ||
+              (capability === 'readCohortById' && canReadCohort()),
           },
         },
       ],
@@ -116,8 +120,8 @@ describe('TeacherPanelService', () => {
   });
 
   it('myCoursesResource_roleT02Serves_asksForTheFirstPageOfTheUsersCohortsInEveryStatus', () => {
-    // GIVEN: a PROFESSOR, GESTOR or STUDENT
-    canListOwnCohorts.set(true);
+    // GIVEN: a PROFESSOR, GESTOR, STUDENT or ADMIN
+    canPickCourse.set(true);
 
     // WHEN
     service.myCoursesResource();
@@ -129,7 +133,7 @@ describe('TeacherPanelService', () => {
 
   it('myCoursesResource_roleT02Serves_marksTheRequestAsOptionalSoAFailureRaisesNoToast', () => {
     // GIVEN: the picker is a convenience; without it the form keeps the typed identifier
-    canListOwnCohorts.set(true);
+    canPickCourse.set(true);
 
     // WHEN
     service.myCoursesResource();
@@ -139,12 +143,117 @@ describe('TeacherPanelService', () => {
     expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
-  it('myCoursesResource_admin_requestsNothing', () => {
-    // GIVEN: an ADMIN, whom T02 answers with a 403 that would end up as a toast
-    canListOwnCohorts.set(false);
+  it('courseResource_withACourse_readsThatCohortOfT02', () => {
+    // GIVEN
+    const courseId = signal<string | undefined>('  CURS-2W2 ');
+
+    // WHEN
+    service.courseResource(courseId);
+
+    // THEN: trimmed, one cohort by its id
+    const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
+    expect(request.url).toBe('/course/course-cohorts/CURS-2W2');
+  });
+
+  it('courseResource_withACourse_marksTheRequestAsOptionalSoAFailureRaisesNoToast', () => {
+    // GIVEN: without the name the page shows the identifier
+    const courseId = signal<string | undefined>('CURS-2W2');
+
+    // WHEN
+    service.courseResource(courseId);
+
+    // THEN
+    const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
+    expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('courseResource_courseWithReservedCharacters_encodesThePath', () => {
+    // GIVEN: an id typed by hand must not be able to change the path
+    const courseId = signal<string | undefined>('a/b?c');
+
+    // WHEN
+    service.courseResource(courseId);
+
+    // THEN
+    const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
+    expect(request.url).toBe('/course/course-cohorts/a%2Fb%3Fc');
+  });
+
+  it('courseResource_withoutCourse_requestsNothing', () => {
+    // GIVEN: no course, or the user's list already names it
+    const courseId = signal<string | undefined>(undefined);
+
+    // WHEN
+    service.courseResource(courseId);
+
+    // THEN
+    expect(httpService.capturedRequestFns[0]()).toBeUndefined();
+  });
+
+  it('courseResource_blankCourse_requestsNothing', () => {
+    // GIVEN
+    const courseId = signal<string | undefined>('   ');
+
+    // WHEN
+    service.courseResource(courseId);
+
+    // THEN
+    expect(httpService.capturedRequestFns[0]()).toBeUndefined();
+  });
+
+  it('myCoursesResource_roleT02DoesNotServe_requestsNothing', () => {
+    // GIVEN: a session without a role T02 serves `/me` to, whose 403 would end up as a toast
+    canPickCourse.set(false);
 
     // WHEN
     service.myCoursesResource();
+
+    // THEN: the resource stays idle
+    expect(httpService.capturedRequestFns[0]()).toBeUndefined();
+  });
+
+  it('courseResource_roleT02DoesNotServe_requestsNothing', () => {
+    // GIVEN: an ADMIN, whom T02 answers the read by id with a 403 until tpi-course#139
+    canReadCohort.set(false);
+    const courseId = signal<string | undefined>('CURS-2W2');
+
+    // WHEN
+    service.courseResource(courseId);
+
+    // THEN: the resource stays idle, so a request bound to fail is not sent
+    expect(httpService.capturedRequestFns[0]()).toBeUndefined();
+  });
+
+  it('freshnessResource_enabled_asksForTheFreshnessOfEverySource', () => {
+    // GIVEN the panel on screen carries a freshness
+    const enabled = signal(true);
+
+    // WHEN
+    service.freshnessResource(enabled);
+
+    // THEN: the light read, not the panel
+    const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
+    expect(request.url).toBe(SOURCES_FRESHNESS_ENDPOINT);
+  });
+
+  it('freshnessResource_enabled_marksTheRequestAsOptionalSoAFailureRaisesNoToast', () => {
+    // GIVEN: the badge keeps the freshness of the panel when this read cannot be made
+    const enabled = signal(true);
+
+    // WHEN
+    service.freshnessResource(enabled);
+
+    // THEN
+    const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
+    expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('freshnessResource_notEnabled_requestsNothing', () => {
+    // GIVEN: no panel on screen, or a panel without freshness
+    const enabled = signal(false);
+
+    // WHEN
+    service.freshnessResource(enabled);
 
     // THEN: the resource stays idle
     expect(httpService.capturedRequestFns[0]()).toBeUndefined();

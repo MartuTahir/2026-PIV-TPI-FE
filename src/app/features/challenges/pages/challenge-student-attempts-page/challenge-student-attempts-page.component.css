@@ -36,8 +36,8 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  font-size: 0.875rem;
-  color: var(--tpi-text-secondary, #94a3b8);
+  font-size: var(--fs-sm);
+  color: var(--tpi-text-secondary);
 }
 
 .meta-item {
@@ -58,16 +58,16 @@
 
 .no-courses-label {
   font-style: italic;
-  color: var(--tpi-text-secondary, #94a3b8);
+  color: var(--tpi-text-secondary);
 }
 
 .meta-item strong {
-  color: var(--tpi-text, #f8fafc);
+  color: var(--tpi-text);
   font-weight: 500;
 }
 
 .meta-separator {
-  color: var(--tpi-border, #334155);
+  color: var(--tpi-border);
 }
 
 .toolbar {
@@ -77,8 +77,8 @@
   align-items: center;
   justify-content: space-between;
   padding: 16px;
-  background-color: var(--tpi-surface, #1e293b);
-  border: 1px solid var(--tpi-border, #334155);
+  background-color: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
   border-radius: 8px;
 }
 
@@ -113,20 +113,20 @@
   gap: 16px;
   margin-top: 16px;
   padding: 16px;
-  background-color: var(--tpi-surface, #1e293b);
-  border: 1px solid var(--tpi-border, #334155);
+  background-color: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
   border-radius: 8px;
 }
 
 .table-container {
   overflow-x: auto;
-  border: 1px solid var(--tpi-border, #334155);
+  border: 1px solid var(--tpi-border);
   border-radius: 8px;
-  background-color: var(--tpi-surface, #1e293b);
+  background-color: var(--tpi-surface);
 }
 
 .table-container:focus-visible {
-  outline: 2px solid var(--tpi-primary, #38bdf8);
+  outline: 2px solid var(--tpi-primary);
   outline-offset: 2px;
 }
 
@@ -138,20 +138,20 @@
 
 .student-name {
   font-weight: 600;
-  color: var(--tpi-text, #f8fafc);
+  color: var(--tpi-text);
 }
 
 .student-sub {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  font-size: 0.75rem;
-  color: var(--tpi-text-secondary, #94a3b8);
+  font-size: var(--fs-xs);
+  color: var(--tpi-text-secondary);
 }
 
 .attempt-number {
   font-weight: 600;
-  color: var(--tpi-text, #f8fafc);
+  color: var(--tpi-text);
 }
 
 .status-cell {
@@ -163,28 +163,28 @@
 
 .score-value {
   font-weight: 600;
-  color: var(--tpi-text, #f8fafc);
+  color: var(--tpi-text);
 }
 
 .score-value.is-empty {
-  color: var(--tpi-text-secondary, #94a3b8);
+  color: var(--tpi-text-secondary);
   font-weight: normal;
 }
 
 .empty-dash {
-  color: var(--tpi-text-secondary, #94a3b8);
+  color: var(--tpi-text-secondary);
 }
 
 .duration-text {
-  font-size: 0.875rem;
-  color: var(--tpi-text, #f8fafc);
+  font-size: var(--fs-sm);
+  color: var(--tpi-text);
 }
 
 .dates-cell {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 0.8125rem;
+  font-size: var(--fs-xs);
 }
 
 .date-line {
@@ -194,6 +194,6 @@
 }
 
 .date-label {
-  color: var(--tpi-text-secondary, #94a3b8);
-  font-size: 0.75rem;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-xs);
 }

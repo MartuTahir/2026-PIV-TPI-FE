@@ -22,9 +22,9 @@ import { formatEvidenceTimestamp } from '../../evidence-timestamps';
       gap: 0.5rem;
       align-items: flex-start;
       padding: 0.5rem 0.75rem;
-      border-left: 3px solid var(--tpi-border, #e5e7eb);
+      border-left: 3px solid var(--tpi-border, #c3ccd8);
       background: var(--tpi-surface, #ffffff);
-      color: var(--tpi-text-secondary, #4b5563);
+      color: var(--tpi-text-secondary, #475669);
     }
     .gap--reconciled {
       border-left-style: dashed;

@@ -1,0 +1,61 @@
+<fieldset class="form-section">
+  <legend class="section-legend">{{ 'theoryForm.orderingTitle' | t }}</legend>
+  <p class="section-desc">{{ 'theoryForm.orderingHelp' | t }}</p>
+
+  @if (error('payload.items') || error('payload') || error('criterion.order')) {
+    <div class="field-error-banner">
+      {{ error('payload.items') || error('payload') || error('criterion.order') }}
+    </div>
+  }
+
+  <div class="ordering-list">
+    @for (item of items(); track $index) {
+      <div class="ordering-item-row">
+        <span class="order-rank">{{ 'theoryForm.rank' | t: { n: $index + 1 } }}</span>
+        <div class="ordering-input">
+          <generic-input
+            [placeholder]="'theoryForm.itemAtPosition' | t: { n: $index + 1 }"
+            [value]="item"
+            (valueChange)="itemChanged.emit({ index: $index, value: $event })"
+          />
+        </div>
+        <div class="reorder-buttons">
+          <button
+            type="button"
+            class="move-btn"
+            [disabled]="$index === 0"
+            (click)="moveUp.emit($index)"
+            [title]="'theoryForm.moveUp' | t"
+          >
+            ▲
+          </button>
+          <button
+            type="button"
+            class="move-btn"
+            [disabled]="$index === items().length - 1"
+            (click)="moveDown.emit($index)"
+            [title]="'theoryForm.moveDown' | t"
+          >
+            ▼
+          </button>
+        </div>
+        @if (items().length > 2) {
+          <generic-button
+            variant="ghost"
+            size="sm"
+            (click)="removeItem.emit($index)"
+            [title]="'theoryForm.removeItem' | t"
+          >
+            ✕
+          </generic-button>
+        }
+      </div>
+    }
+  </div>
+
+  <div class="section-actions">
+    <generic-button variant="cyan" size="sm" (click)="addItem.emit()">
+      {{ 'theoryForm.addItem' | t }}
+    </generic-button>
+  </div>
+</fieldset>

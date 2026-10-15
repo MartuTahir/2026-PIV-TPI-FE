@@ -4,11 +4,12 @@ import {
   Injector,
   afterNextRender,
   computed,
+  effect,
   inject,
   signal,
 } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   catchError,
   combineLatest,
@@ -30,8 +31,10 @@ import {
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
+import { HttpGenericService } from '../../../../core/http';
 import { TPipe } from '../../../../core/i18n';
-import { COURSE_SEED_ID } from '../../../roadmap/data-access/mocks/seed';
+import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
+import type { CourseCohortPageResponse } from '../../../courses/data-access/course-cohort.models';
 import { AvatarSpriteComponent } from '../../../roadmap/ui/avatar-sprite/avatar-sprite.component';
 import { RankingDataPort } from '../../data-access/ranking-data.port';
 import type {
@@ -43,6 +46,8 @@ import { inRiskRegularity, isCandidatePromotion } from '../../domain/ranking.rul
 import { PERCENTILE_HELP } from '../../domain/ranking.rules';
 
 const PAGE_SIZE = 10;
+/** Courses of the user offered to pick from when `/ranking` arrives without a course. */
+const MY_COURSES_URL = '/course/course-cohorts/me?page=0&size=100';
 
 type Standing = 'promo' | 'regular' | 'risk';
 
@@ -59,10 +64,18 @@ interface Line {
   tiebreakKey: string | null;
 }
 
+/** Dictionary key of the header drawn above each zone of the table. */
 const ZONE_LABEL: Record<Standing, string> = {
-  promo: 'Candidatos a promoción',
-  regular: 'Regulares',
-  risk: 'Zona de riesgo · obligatorios pendientes',
+  promo: 'ranking.page.zone.promo',
+  regular: 'ranking.page.zone.regular',
+  risk: 'ranking.page.zone.risk',
+};
+
+/** Dictionary key of the title of the own-position card, by the zone the student is in. */
+const ME_TITLE: Record<Standing, string> = {
+  promo: 'ranking.page.meTitle.promo',
+  regular: 'ranking.page.meTitle.regular',
+  risk: 'ranking.page.meTitle.risk',
 };
 
 const ZONE_ORDER: Standing[] = ['promo', 'regular', 'risk'];
@@ -90,6 +103,7 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
   imports: [
     GenericTooltip,
     AvatarSpriteComponent,
+    RouterLink,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -98,280 +112,8 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
     GenericSkeleton,
     TPipe,
   ],
-  template: `
-    <section class="ranking-page">
-      <header class="page-head">
-        <h1>Ranking</h1>
-        <p>
-          Posición por XP dentro de la cohorte. La zona de riesgo depende de los obligatorios
-          pendientes, no solo del XP.
-        </p>
-      </header>
-
-      @if (loading()) {
-        <div aria-busy="true">
-          <p class="visually-hidden" role="status">Cargando el ranking...</p>
-          <!-- Same table the ranking renders, so the page does not jump when the data arrives. -->
-          <div class="table-wrap" aria-hidden="true">
-            <table>
-              <thead>
-                <tr>
-                  <th class="sk-pos"><generic-skeleton /></th>
-                  <th><generic-skeleton /></th>
-                  <th class="sk-num"><generic-skeleton /></th>
-                  <th class="sk-num"><generic-skeleton /></th>
-                  <th class="sk-num"><generic-skeleton /></th>
-                  <th class="sk-state"><generic-skeleton /></th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (placeholder of skeletonRows; track placeholder) {
-                  <tr>
-                    <td><generic-skeleton /></td>
-                    <td class="sk-who">
-                      <generic-skeleton variant="avatar" />
-                      <generic-skeleton class="sk-name" />
-                    </td>
-                    <td><generic-skeleton /></td>
-                    <td><generic-skeleton /></td>
-                    <td><generic-skeleton /></td>
-                    <td><generic-skeleton /></td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        </div>
-      } @else if (view() === null) {
-        <generic-empty-state
-          title="No pudimos traer el ranking"
-          description="Probá de nuevo en unos minutos."
-        >
-          <generic-button action variant="secondary" size="sm" (click)="retry()">
-            Reintentar
-          </generic-button>
-        </generic-empty-state>
-      } @else {
-        @if (me(); as m) {
-          <generic-callout
-            [tone]="m.standing === 'risk' ? 'danger' : m.standing === 'promo' ? 'success' : 'info'"
-            [title]="meTitle()"
-          >
-            <div class="me-card">
-              <span class="me-pos">
-                {{ m.position }}
-                <small>/ {{ total() }}</small>
-              </span>
-              <span>
-                Percentil P{{ m.percentile }} · {{ m.xp }} XP · Nivel {{ m.level ?? '—' }}
-              </span>
-              <generic-button variant="ghost" size="sm" (click)="goToMe()">
-                Ir a mi posición
-              </generic-button>
-            </div>
-          </generic-callout>
-        }
-
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th class="center">#</th>
-                <th>{{ staff() ? 'Alumno' : 'Estudiante' }}</th>
-                <th class="num">
-                  <generic-tooltip #pctlTip [text]="percentileHelp" position="bottom">
-                    <span
-                      tabindex="0"
-                      [attr.aria-describedby]="pctlTip.visible() ? pctlTip.tooltipId : null"
-                    >
-                      Percentil
-                    </span>
-                  </generic-tooltip>
-                </th>
-                <th class="num">Nivel</th>
-                <th class="num">XP</th>
-                <th class="center">Estado</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (row of pageRows(); track $index) {
-                @if (row.zone) {
-                  <tr class="zone" [class]="row.line.standing">
-                    <td colspan="6">{{ row.zone }}</td>
-                  </tr>
-                }
-                <tr [class.me]="row.line.isMe">
-                  <td class="center num">{{ row.line.position }}</td>
-                  <td>
-                    <span class="who">
-                      <app-avatar-sprite label="" [config]="row.line.avatar" [height]="32" />
-                      <span class="who-text">
-                        <span>{{ row.line.label }}</span>
-                        @if (row.line.tiebreakKey; as key) {
-                          <span class="tiebreak">{{ key | t }}</span>
-                        }
-                      </span>
-                    </span>
-                  </td>
-                  <td class="num">P{{ row.line.percentile }}</td>
-                  <td class="num">{{ row.line.level ?? '—' }}</td>
-                  <td class="num">{{ row.line.xp }}</td>
-                  <td class="center">
-                    @if (row.line.standing === 'promo') {
-                      <generic-badge tone="success" size="sm">Candidato</generic-badge>
-                    } @else if (row.line.standing === 'risk') {
-                      <generic-badge tone="danger" size="sm">Riesgo</generic-badge>
-                    } @else {
-                      <span class="muted">Regular</span>
-                    }
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-
-        <generic-pagination
-          [(page)]="page"
-          [total]="lines().length"
-          [pageSize]="pageSize"
-          [pageSizeOptions]="[]"
-          noun="posiciones"
-        />
-
-        <p class="foot">
-          Percentil: P92 significa que tu XP supera al 92% de la cohorte. Candidatos a promoción:
-          P90, sin vidas perdidas y con el 100% de los obligatorios aprobados.
-        </p>
-        <p class="foot">{{ 'ranking.tiebreak.legend' | t }}</p>
-      }
-    </section>
-  `,
-  styles: `
-    :host {
-      display: block;
-      color: var(--tpi-text);
-    }
-    .ranking-page {
-      display: grid;
-      gap: 1.25rem;
-    }
-    .page-head p {
-      margin-top: 0.25rem;
-      color: var(--tpi-text-secondary);
-    }
-    .me-card {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 1rem;
-    }
-    .me-pos {
-      font-size: 1.75rem;
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
-    }
-    .me-pos small {
-      font-size: 0.875rem;
-      color: var(--tpi-text-secondary);
-    }
-    .table-wrap {
-      overflow-x: auto;
-      border: 1px solid var(--tpi-border);
-      border-radius: 0.5rem;
-      background: var(--tpi-surface);
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-    }
-    th,
-    td {
-      padding: 0.625rem 0.75rem;
-      text-align: left;
-      border-bottom: 1px solid var(--tpi-border);
-    }
-    th {
-      font-size: 0.75rem;
-      color: var(--tpi-text-secondary);
-    }
-    .center {
-      text-align: center;
-    }
-    .num {
-      text-align: right;
-      font-variant-numeric: tabular-nums;
-    }
-    th.center,
-    td.center {
-      text-align: center;
-    }
-    .who {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5rem;
-    }
-    .who-text {
-      display: grid;
-      gap: 0.125rem;
-    }
-    .tiebreak {
-      font-size: 0.75rem;
-      font-weight: 400;
-      color: var(--tpi-text-secondary);
-    }
-    .muted {
-      color: var(--tpi-text-secondary);
-    }
-    tr.me td {
-      background: color-mix(in srgb, var(--tpi-primary) 12%, var(--tpi-surface));
-      font-weight: 700;
-    }
-    tr.zone td {
-      font-size: 0.75rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      color: var(--tpi-text-secondary);
-      background: var(--tpi-bg);
-    }
-    tr.zone.promo td {
-      color: var(--tpi-success);
-    }
-    tr.zone.risk td {
-      color: var(--tpi-danger);
-    }
-    .foot {
-      font-size: 0.8125rem;
-      color: var(--tpi-text-secondary);
-    }
-    .visually-hidden {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
-    .sk-pos {
-      width: 3.5rem;
-    }
-    .sk-num {
-      width: 5.5rem;
-    }
-    .sk-state {
-      width: 7rem;
-    }
-    .sk-who {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-    }
-    .sk-name {
-      flex: 1;
-      min-width: 6rem;
-    }
-  `,
+  templateUrl: './ranking-page.component.html',
+  styleUrl: './ranking-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RankingPageComponent {
@@ -379,8 +121,37 @@ export class RankingPageComponent {
 
   private readonly data = inject(RankingDataPort);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   private readonly injector = inject(Injector);
+
+  /** Course of the URL (`/ranking/:courseId`); null when the sidebar opened `/ranking` alone. */
+  protected readonly courseId = toSignal(this.route.paramMap.pipe(map(p => p.get('courseId'))), {
+    initialValue: null,
+  });
+
+  /** Courses of the user, read only while no course is chosen. */
+  protected readonly myCourses = inject(HttpGenericService).resource<CourseCohortPageResponse>(
+    () => (this.courseId() ? undefined : MY_COURSES_URL),
+  );
+
+  /** Courses to pick from, by the name the course shows everywhere else. */
+  protected readonly choices = computed(() =>
+    (this.myCourses.value()?.content ?? []).map(course => ({
+      id: course.id,
+      name: cohortDisplayName(course),
+    })),
+  );
+
+  constructor() {
+    // With a single course there is nothing to choose: go straight to its ranking.
+    effect(() => {
+      const [only, ...rest] = this.choices();
+      if (!this.courseId() && only && rest.length === 0) {
+        void this.router.navigate(['/ranking', only.id], { replaceUrl: true });
+      }
+    });
+  }
 
   /** Bumped by `retry()` to refetch the ranking. */
   private readonly reloadCount = signal(0);
@@ -397,17 +168,20 @@ export class RankingPageComponent {
   protected readonly view = toSignal(
     combineLatest([
       this.route.paramMap.pipe(
-        map(p => p.get('courseId') ?? COURSE_SEED_ID),
+        map(p => p.get('courseId')),
         distinctUntilChanged(),
       ),
       toObservable(this.reloadCount),
     ]).pipe(
       tap(() => this.page.set(0)),
+      // Without a course there is no ranking to read: the course picker shows instead.
       switchMap(([id]) =>
-        this.data.getRanking(id).pipe(
-          catchError(() => of(null)),
-          startWith(undefined),
-        ),
+        id
+          ? this.data.getRanking(id).pipe(
+              catchError(() => of(null)),
+              startWith(undefined),
+            )
+          : of(undefined),
       ),
     ),
   );
@@ -422,7 +196,8 @@ export class RankingPageComponent {
       v.role === 'TEACHER'
         ? v.rows.map(r => this.toLine(r, `${r.name} ${r.lastName}`, false))
         : v.list.map(r =>
-            'name' in r ? this.toLine(r, 'Vos', true) : this.toLine(r, r.pseudonym, false),
+            // The own row shows the translated "you" in the template, never a name.
+            'name' in r ? this.toLine(r, '', true) : this.toLine(r, r.pseudonym, false),
           );
     // Group by zone so each header shows once; the sort is stable, so XP order holds inside a zone.
     return all.sort((a, b) => ZONE_ORDER.indexOf(a.standing) - ZONE_ORDER.indexOf(b.standing));
@@ -430,16 +205,8 @@ export class RankingPageComponent {
 
   protected readonly me = computed(() => this.lines().find(l => l.isMe) ?? null);
 
-  protected readonly meTitle = computed(() => {
-    const m = this.me();
-    return m
-      ? m.standing === 'risk'
-        ? 'Estás en zona de riesgo'
-        : m.standing === 'promo'
-          ? 'Estás entre los candidatos a promoción'
-          : 'Tu posición en la cohorte'
-      : '';
-  });
+  /** Dictionary key of the own-position card title; only read while `me()` is set. */
+  protected readonly meTitle = computed(() => ME_TITLE[this.me()?.standing ?? 'regular']);
 
   /** Rows of the current page; `zone` is set on the first row of each run to draw its header. */
   protected readonly pageRows = computed(() => {

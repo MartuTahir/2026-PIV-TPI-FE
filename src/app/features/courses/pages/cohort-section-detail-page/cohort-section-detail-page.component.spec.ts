@@ -12,6 +12,7 @@ import {
 } from '../../data-access/section.models';
 import { SectionsService } from '../../data-access/sections.service';
 import { CohortSectionDetailPageComponent } from './cohort-section-detail-page.component';
+import { provideRoadmapEditorTesting } from '../../../roadmap/embeds/roadmap-editor.testing';
 
 const SECTION: SectionResponse = {
   id: 'sec-1',
@@ -75,6 +76,7 @@ describe('CohortSectionDetailPageComponent', () => {
         provideRouter([]),
         { provide: SectionsService, useValue: service },
         { provide: CohortContextFacade, useValue: new FacadeStub() },
+        provideRoadmapEditorTesting(),
       ],
     }).compileComponents();
 

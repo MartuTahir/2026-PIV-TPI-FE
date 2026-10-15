@@ -13,12 +13,22 @@
   <div class="data" [attr.aria-busy]="resource.isLoading()">
     <div class="toolbar">
       <generic-search-field
+        class="search"
         [(value)]="query"
         [label]="'challengeLibrary.search' | t"
         [placeholder]="'challengeLibrary.search' | t"
         [clearLabel]="'challengeLibrary.clearSearch' | t"
       />
-      <p class="note">{{ 'challengeLibrary.searchScope' | t }}</p>
+      <generic-view-toggle
+        class="view-toggle"
+        [mode]="viewMode()"
+        (modeChange)="setViewMode($event)"
+        [groupLabel]="'challengeLibrary.view.label' | t"
+        [cardsLabel]="'challengeLibrary.view.cards' | t"
+        [cardsTitle]="'challengeLibrary.view.cards' | t"
+        [listLabel]="'challengeLibrary.view.list' | t"
+        [listTitle]="'challengeLibrary.view.list' | t"
+      />
       <p class="note">{{ 'challengeLibrary.metadataNote' | t }}</p>
       <div class="refresh-status" aria-hidden="true">
         @if (resource.isLoading() && snapshot()) {
@@ -34,7 +44,11 @@
       }
     </div>
     @if (resource.isLoading() && !snapshot()) {
-      <div class="feedback"><generic-spinner [label]="'challengeLibrary.loading' | t" /></div>
+      <div class="loading" [class.loading-cards]="viewMode() === 'cards'" aria-hidden="true">
+        @for (placeholder of [1, 2, 3, 4]; track placeholder) {
+          <generic-skeleton [variant]="viewMode() === 'cards' ? 'card' : 'text'" [lines]="3" />
+        }
+      </div>
     } @else if (resource.error()) {
       <div class="feedback">
         <generic-callout tone="danger" [title]="'challengeLibrary.errorTitle' | t">
@@ -46,52 +60,84 @@
       </div>
     } @else if (snapshot(); as response) {
       @if (rows().length) {
-        <div
-          class="table-scroll"
-          role="region"
-          tabindex="0"
-          [attr.aria-label]="'challengeLibrary.tableLabel' | t"
-        >
-          <generic-table
-            [columns]="columns()"
-            [rows]="tableRows()"
-            [searchable]="false"
-            [pageSize]="tableRows().length"
+        @if (viewMode() === 'cards') {
+          <ul class="cards" [attr.aria-label]="'challengeLibrary.tableLabel' | t">
+            @for (item of rows(); track item.id) {
+              <li>
+                <generic-card padding="md">
+                  <article class="card" [attr.aria-labelledby]="'library-card-' + item.id">
+                    <generic-title class="card-title" [id]="'library-card-' + item.id" [level]="2">
+                      {{ item.title }}
+                    </generic-title>
+                    <div class="challenge-meta">
+                      <generic-badge [tone]="item.type === 'THEORETICAL' ? 'secondary' : 'primary'">
+                        {{ typeLabel(item) }}
+                      </generic-badge>
+                      <span>{{ difficultyLabel(item) }}</span>
+                    </div>
+                    <div class="card-actions">
+                      <generic-button
+                        variant="ghost"
+                        size="sm"
+                        [ariaLabel]="'challengeLibrary.previewFor' | t: { title: item.title }"
+                        (click)="openPreview(item)"
+                      >
+                        {{ 'challengeLibrary.preview' | t }}
+                      </generic-button>
+                    </div>
+                  </article>
+                </generic-card>
+              </li>
+            }
+          </ul>
+        } @else {
+          <div
+            class="table-scroll"
+            role="region"
+            tabindex="0"
+            [attr.aria-label]="'challengeLibrary.tableLabel' | t"
           >
-            <ng-template genericTableCell="challenge" let-value>
-              @let item = rowFor(value);
-              <div class="challenge-title">{{ item.title }}</div>
-              <div class="challenge-meta">
-                <generic-badge [tone]="item.type === 'THEORETICAL' ? 'secondary' : 'primary'">
-                  {{ typeLabel(item) }}
-                </generic-badge>
-                <span>{{ difficultyLabel(item) }}</span>
-              </div>
-            </ng-template>
-            <ng-template genericTableCell="actions" let-value>
-              @let item = rowFor(value);
-              <div class="row-actions">
-                <generic-button
-                  variant="ghost"
-                  size="sm"
-                  [ariaLabel]="'challengeLibrary.previewFor' | t: { title: item.title }"
-                  (click)="openPreview(item)"
-                >
-                  {{ 'challengeLibrary.preview' | t }}
-                </generic-button>
-              </div>
-            </ng-template>
-          </generic-table>
-        </div>
+            <generic-table
+              [columns]="columns()"
+              [rows]="tableRows()"
+              [searchable]="false"
+              [pageSize]="tableRows().length"
+            >
+              <ng-template genericTableCell="challenge" let-value>
+                @let item = rowFor(value);
+                <div class="challenge-title">{{ item.title }}</div>
+                <div class="challenge-meta">
+                  <generic-badge [tone]="item.type === 'THEORETICAL' ? 'secondary' : 'primary'">
+                    {{ typeLabel(item) }}
+                  </generic-badge>
+                  <span>{{ difficultyLabel(item) }}</span>
+                </div>
+              </ng-template>
+              <ng-template genericTableCell="actions" let-value>
+                @let item = rowFor(value);
+                <div class="row-actions">
+                  <generic-button
+                    variant="ghost"
+                    size="sm"
+                    [ariaLabel]="'challengeLibrary.previewFor' | t: { title: item.title }"
+                    (click)="openPreview(item)"
+                  >
+                    {{ 'challengeLibrary.preview' | t }}
+                  </generic-button>
+                </div>
+              </ng-template>
+            </generic-table>
+          </div>
+        }
       } @else {
         <generic-empty-state
-          [title]="(query().trim() ? 'challengeLibrary.noMatches' : 'challengeLibrary.empty') | t"
+          [title]="(appliedQuery() ? 'challengeLibrary.noMatches' : 'challengeLibrary.empty') | t"
           [description]="
-            (query().trim() ? 'challengeLibrary.noMatchesDetail' : 'challengeLibrary.emptyDetail')
+            (appliedQuery() ? 'challengeLibrary.noMatchesDetail' : 'challengeLibrary.emptyDetail')
               | t
           "
         />
-        @if (query().trim()) {
+        @if (appliedQuery()) {
           <div class="feedback">
             <generic-button variant="ghost" (click)="query.set('')">
               {{ 'challengeLibrary.clearSearch' | t }}

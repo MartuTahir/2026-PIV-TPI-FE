@@ -96,3 +96,25 @@ export const MARKETPLACE_DIFFICULTIES: readonly ChallengeDifficulty[] = [
   'MEDIUM',
   'ADVANCED',
 ];
+
+/**
+ * Causes the engine names in the `reason` of a refused publication (409), the values of
+ * `MarketplacePublicationException.Reason` in 2026-P4-BE/tpi-engine-challenge#240. Each one has
+ * its text under `teacherCatalog.sharing.refusals`, which `sharing-refusals.spec.ts` checks in
+ * both dictionaries; a cause the engine adds later keeps the general text until it is listed here.
+ */
+export const SHARING_REFUSALS = [
+  'practical',
+  'archived',
+  'incomplete',
+  'no_content',
+  'unconfirmed',
+] as const;
+
+/** One cause of a refused publication. */
+export type SharingRefusal = (typeof SHARING_REFUSALS)[number];
+
+/** Whether the engine's `reason` is a cause the catalog can explain. */
+export function isSharingRefusal(reason: string | null | undefined): reason is SharingRefusal {
+  return (SHARING_REFUSALS as readonly string[]).includes(reason ?? '');
+}

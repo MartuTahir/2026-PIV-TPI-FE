@@ -26,7 +26,13 @@ function permissionsFor(role: Role): PermissionsService {
  * team confirms the grant.
  */
 const EXPECTED: Record<Role, Capability[]> = {
-  STUDENT: ['viewOwnInventory', 'viewOwnAttempts', 'listOwnCohorts'],
+  STUDENT: [
+    'viewOwnInventory',
+    'viewOwnAttempts',
+    'listOwnCohorts',
+    'pickTeacherPanelCourse',
+    'readCohortById',
+  ],
   PROFESSOR: [
     'requestWhitelist',
     'authorChallenges',
@@ -36,8 +42,17 @@ const EXPECTED: Record<Role, Capability[]> = {
     'listOwnCohorts',
     'viewAttemptEvidence',
     'viewCourseAttempts',
+    'pickTeacherPanelCourse',
+    'readCohortById',
   ],
-  GESTOR: ['manageUsers', 'manageWhitelist', 'editCourseCatalog', 'listOwnCohorts'],
+  GESTOR: [
+    'manageUsers',
+    'manageWhitelist',
+    'editCourseCatalog',
+    'listOwnCohorts',
+    'pickTeacherPanelCourse',
+    'readCohortById',
+  ],
   ADMIN: [
     'manageUsers',
     'createUsers',
@@ -47,6 +62,8 @@ const EXPECTED: Record<Role, Capability[]> = {
     'viewIaGovernanceAlerts',
     'viewTeacherPanel',
     'viewCourseAttempts',
+    'pickTeacherPanelCourse',
+    'followSourcesFreshness',
   ],
 };
 

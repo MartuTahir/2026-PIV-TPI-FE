@@ -5,7 +5,7 @@ import { permissionGuard } from '../../core/guards/permission.guard';
 import { I18nPort } from '../../core/i18n';
 import { ChallengeListPageComponent } from './pages/challenge-list-page/challenge-list-page.component';
 import { ChallengeDetailPageComponent } from './pages/challenge-detail-page/challenge-detail-page.component';
-import { ChallengeSolvePageComponent } from './pages/challenge-solve-page/challenge-solve-page.component';
+import { unsavedChangesGuard } from './data-access/unsaved-changes.guard';
 
 /**
  * Routes for the challenges feature.
@@ -18,11 +18,13 @@ export const CHALLENGES_ROUTES: Routes = [
     path: '',
     pathMatch: 'full',
     canMatch: [permissionGuard('authorChallenges')],
+    title: () => inject(I18nPort).t('teacherCatalog.title'),
     component: ChallengeListPageComponent,
   },
   {
     path: 'new',
     canMatch: [permissionGuard('authorChallenges')],
+    canDeactivate: [unsavedChangesGuard],
     title: () => inject(I18nPort).t('challengeForm.createTitle'),
     loadComponent: () =>
       import('./pages/challenge-create-page/challenge-create-page.component').then(
@@ -100,11 +102,8 @@ export const CHALLENGES_ROUTES: Routes = [
   {
     path: ':challengeId',
     canMatch: [permissionGuard('authorChallenges')],
+    canDeactivate: [unsavedChangesGuard],
+    title: () => inject(I18nPort).t('challengeForm.editTitle'),
     component: ChallengeDetailPageComponent,
-  },
-  {
-    path: ':challengeId/submit',
-    canMatch: [permissionGuard('authorChallenges')],
-    component: ChallengeSolvePageComponent,
   },
 ];

@@ -3,6 +3,7 @@ import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { CopyOperation } from '../types/challenge-marketplace-copy';
+import { inlineErrors } from './challenge-error-message';
 
 /**
  * Data access for copying a shared challenge (G09-HU46, slice F3, Tema 03 - Motor).
@@ -31,7 +32,7 @@ export class ChallengeMarketplaceCopyService {
     return this.httpService.post<CopyOperation>(
       `/engine-challenge/challenges/marketplace/${challengeId}/copy`,
       { sharingId },
-      { headers: { 'Idempotency-Key': idempotencyKey } },
+      { headers: { 'Idempotency-Key': idempotencyKey }, context: inlineErrors() },
     );
   }
 
@@ -44,6 +45,7 @@ export class ChallengeMarketplaceCopyService {
   getOperation(operationId: string): Observable<CopyOperation> {
     return this.httpService.get<CopyOperation>(
       `/engine-challenge/challenges/copy-operations/${operationId}`,
+      { context: inlineErrors() },
     );
   }
 }

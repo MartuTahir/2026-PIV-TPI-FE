@@ -37,18 +37,12 @@ import {
 } from 'rxjs';
 
 import {
-  GenericBadge,
   GenericButton,
   GenericCallout,
-  GenericDisclosure,
   GenericEmptyState,
   GenericIcon,
-  GenericDrawer,
   GenericModal,
-  GenericSearchField,
-  GenericSelect,
   GenericSelectOption,
-  GenericSpinner,
   GenericStep,
   GenericStepper,
   GenericTitle,
@@ -103,8 +97,8 @@ import { ChallengeWorldService } from '../../data-access/roadmap-world';
 import { statementText } from '../../data-access/statement-code';
 import { TheoryBankService, bankPageRequest } from '../../data-access/theory-bank.service';
 import { MechanicKey, mechanicOf } from '../../ui/arcade-walkway/mechanic-labels';
-import { BankPagerComponent } from '../../ui/bank-pager/bank-pager.component';
-import { QuizBankItemComponent } from '../../ui/quiz-bank-item/quiz-bank-item.component';
+import { QuizBankDrawerComponent } from '../../ui/quiz-selection-card/quiz-bank-drawer.component';
+import { QuizBankDrawerItem } from '../../ui/quiz-selection-card/quiz-bank-drawer.models';
 import { QuizInlineCreatorComponent } from '../../ui/quiz-inline-creator/quiz-inline-creator.component';
 import { QuizModeStepComponent } from '../../ui/quiz-mode-step/quiz-mode-step.component';
 import {
@@ -118,8 +112,6 @@ import {
 import { QuizNavigatorComponent } from '../../ui/quiz-navigator/quiz-navigator.component';
 import { QuizNavigatorItem } from '../../ui/quiz-navigator/quiz-navigator.models';
 import { QuizScoreSummaryComponent } from '../../ui/quiz-score-summary/quiz-score-summary.component';
-import { StatementTextPipe } from '../../ui/statement-view/statement-view.component';
-import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theory-question-view.component';
 import {
   EDITABLE_THEORY_ITEM_TYPES,
   TheoryItemFormComponent,
@@ -127,23 +119,13 @@ import {
   joinPositions,
 } from '../../ui/theory-item-form/theory-item-form.component';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { QuizSelectionCardComponent } from '../../ui/quiz-selection-card/quiz-selection-card.component';
+import {
+  DraftSelection,
+  QuizSelection,
+} from '../../ui/quiz-selection-card/quiz-selection-card.models';
 
-/** A real bank question selected for the new content. */
-interface BankSelection {
-  kind: 'bank';
-  key: string;
-  item: TheoryItemBase;
-  pointsInput: string;
-}
-
-interface DraftSelection {
-  kind: 'draft';
-  key: string;
-  type: TheoryItemType;
-  pointsInput: string;
-}
-
-export type QuizSelection = BankSelection | DraftSelection;
+export type { QuizSelection } from '../../ui/quiz-selection-card/quiz-selection-card.models';
 
 interface DraftSaveError {
   draftKey: string;
@@ -193,31 +175,22 @@ const pointsProblem = (raw: string): PointsProblem => {
     CdkDrag,
     CdkDragHandle,
     CdkDropList,
-    GenericBadge,
     GenericButton,
     GenericCallout,
-    GenericDisclosure,
     GenericEmptyState,
     GenericIcon,
-    GenericDrawer,
     GenericModal,
-    GenericSearchField,
-    GenericSelect,
-    GenericSpinner,
     GenericStepper,
     GenericTitle,
     TPipe,
-    BankPagerComponent,
-    QuizBankItemComponent,
+    QuizBankDrawerComponent,
     QuizInlineCreatorComponent,
     QuizModeStepComponent,
     QuizNavigatorComponent,
     QuizPointsStepComponent,
     QuizReviewStepComponent,
     QuizScoreSummaryComponent,
-    StatementTextPipe,
-    TheoryQuestionViewComponent,
-    TheoryItemFormComponent,
+    QuizSelectionCardComponent,
   ],
   templateUrl: './compose-quiz-page.component.html',
   styleUrl: './compose-quiz-page.component.css',
@@ -321,7 +294,7 @@ export class ComposeQuizPageComponent {
   });
 
   private readonly dragHandles = viewChildren('dragHandle', { read: ElementRef });
-  private readonly draftForms = viewChildren(TheoryItemFormComponent);
+  private readonly selectedCards = viewChildren(QuizSelectionCardComponent);
   private readonly questionList = viewChild<ElementRef<HTMLElement>>('questionList');
 
   readonly draftTypeOptions: GenericSelectOption[] = EDITABLE_THEORY_ITEM_TYPES.map(type => ({
@@ -365,6 +338,18 @@ export class ComposeQuizPageComponent {
   });
 
   readonly pageItems = computed(() => this.lastBankPage()?.content ?? []);
+  readonly bankDrawerItems = computed<readonly QuizBankDrawerItem[]>(() =>
+    this.pageItems().map(summary => ({
+      summary,
+      typeLabel: this.typeLabel(summary.type),
+      modalityLabel: this.modalityLabel(summary),
+      added: this.isSelected(summary.itemVersionId),
+      previewOpen: this.isPreviewOpen(summary.itemVersionId),
+      previewLoading: this.previewIsLoading(summary.itemVersionId),
+      previewError: this.previewHasError(summary.itemVersionId),
+      preview: this.previewOf(summary.itemVersionId) ?? null,
+    })),
+  );
   readonly totalPages = computed(() => this.lastBankPage()?.totalPages ?? 0);
   readonly bankIsEmpty = computed(
     () => !this.bankType() && !this.bankSearch().trim() && this.lastBankPage()?.totalElements === 0,
@@ -718,6 +703,11 @@ export class ComposeQuizPageComponent {
     this.toggleDraftEditor(selection.key);
   }
 
+  toggleSelectionEditor(key: string): void {
+    const selection = this.selected().find(candidate => candidate.key === key);
+    if (selection) this.toggleEditor(selection);
+  }
+
   toggleDraftEditor(key: string): void {
     this.expandedDrafts.update(open => {
       const next = new Set(open);
@@ -732,6 +722,13 @@ export class ComposeQuizPageComponent {
       return form.isComplete();
     }
     return selection.kind === 'bank';
+  }
+
+  selectionStatement(selection: QuizSelection): string {
+    return (
+      this.draftStatement(selection.key) ||
+      (selection.kind === 'bank' ? statementText(selection.item.statement) : '')
+    );
   }
 
   isExpanded(key: string): boolean {
@@ -816,12 +813,22 @@ export class ComposeQuizPageComponent {
     this.selected.update(list => list.filter((_, current) => current !== index));
   }
 
+  removeSelection(key: string): void {
+    const index = this.selected().findIndex(selection => selection.key === key);
+    if (index >= 0) this.removeItem(index);
+  }
+
   setPoints(index: number, value: string): void {
     this.selected.update(list =>
       list.map((selection, current) =>
         current === index ? { ...selection, pointsInput: value } : selection,
       ),
     );
+  }
+
+  setSelectionPoints(key: string, value: string): void {
+    const index = this.selected().findIndex(selection => selection.key === key);
+    if (index >= 0) this.setPoints(index, value);
   }
 
   pointsFieldError(raw: string): string {
@@ -1195,7 +1202,9 @@ export class ComposeQuizPageComponent {
   }
 
   formOf(key: string): TheoryItemFormComponent | undefined {
-    return this.draftForms().find(form => form.key() === key);
+    return this.selectedCards()
+      .map(card => card.getForm())
+      .find(form => form?.key() === key);
   }
 
   private replaceDraft(key: string, item: TheoryItemBase): void {

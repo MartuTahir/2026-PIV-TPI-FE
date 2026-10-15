@@ -7,7 +7,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import { catchError, finalize, forkJoin, map, of } from 'rxjs';
 
@@ -46,6 +46,7 @@ import {
   SectionReorderEvent,
   SectionReorderListComponent,
 } from '../../ui/section-reorder-list/section-reorder-list.component';
+import { RoadmapCourseStatusComponent } from '../../../roadmap/embeds';
 import { GeneralSectionCardComponent } from './general-section-card.component';
 
 function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I18nPort): string {
@@ -76,12 +77,14 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
     SectionFormModalComponent,
     GeneralSectionCardComponent,
     SectionReorderListComponent,
+    RoadmapCourseStatusComponent,
+    RouterLink,
     TPipe,
   ],
   template: `
     <section class="general-page-container" [attr.aria-label]="'courses.general.aria' | t">
       @if (canWrite() && cohortId() && !isArchived()) {
-        <div class="staff-actions-bar" aria-label="Acciones de gestión">
+        <div class="staff-actions-bar" [attr.aria-label]="'courses.general.staffActions' | t">
           <generic-button variant="gold" size="sm" (click)="openMarketplace()">
             {{ 'courses.general.manageMarketplace' | t }}
           </generic-button>
@@ -127,6 +130,13 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
                 >
                   {{ 'courses.general.reorder' | t }}
                 </generic-button>
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [routerLink]="['/roadmap/teacher/course', cohortId()]"
+                >
+                  {{ 'courses.general.roadmapMap' | t }}
+                </generic-button>
                 <generic-button variant="primary" size="sm" (click)="openCreateSection()">
                   {{ 'courses.general.newSection' | t }}
                 </generic-button>
@@ -134,6 +144,11 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
             </div>
           }
         </header>
+
+        <!-- Roadmap of the cohort: each section edits its nodes; this syncs the units once. -->
+        @if (canWrite() && cohortId(); as id) {
+          <app-roadmap-course-status [courseCohortId]="id" />
+        }
 
         @if (sectionActionError()) {
           <div class="workspace-message">

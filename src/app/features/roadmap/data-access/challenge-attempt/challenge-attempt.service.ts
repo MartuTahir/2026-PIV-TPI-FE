@@ -14,6 +14,7 @@ import { StartAttemptResponse } from '../../../challenges/types/challenge-respon
 import { DEMO_STUDENT_ID } from '../mocks/seed';
 import {
   AttemptKind,
+  attemptKindOf,
   ChallengeEligibility,
   GateReason,
   OpenAttemptCommand,
@@ -24,6 +25,7 @@ const GATE_REASONS: ReadonlySet<string> = new Set<GateReason>([
   'course_archived',
   'content_not_read',
   'prerequisite_pending',
+  'unit_prerequisite_pending',
   'no_lives',
   'group_restricted',
   'unknown',
@@ -49,8 +51,9 @@ function toGateReason(raw: string | null | undefined): GateReason | null {
  *
  * 1. asks the gate whether the student can start the node, showing its `reason` when blocked;
  * 2. only when eligible, creates the attempt on the Motor with the snake_case body the backend
- *    expects (`{ course_id, node_id, attempt_type }`, `attempt_type` derived by the gate from the
- *    node's lives policy) and moves to the attempt route in the same tab.
+ *    expects (`{ course_id, node_id, attempt_type }`, `attempt_type` derived from the node's
+ *    lives policy: by the gate when it answers, by the command's `livesPolicy` when it cannot be
+ *    consulted) and moves to the attempt route in the same tab.
  *
  * The student comes from the existing session (`AuthService`), never from a parameter.
  */
@@ -86,13 +89,13 @@ export class ChallengeAttemptService {
           return this.challenges.startAttempt(eligibility?.challengeId ?? command.challengeId, {
             courseId: command.courseId,
             nodeId: command.nodeId,
-            attemptType: eligibility?.attemptType ?? 'NORMAL',
+            attemptType: eligibility?.attemptType ?? attemptKindOf(command.livesPolicy),
           });
         }),
         finalize(() => this._opening.set(false)),
       )
       .subscribe({
-        next: attempt => void this.navigate(command.nodeType, attempt, studentId),
+        next: attempt => void this.navigate(command, attempt, studentId),
         error: () => this.toast.info(this.i18n.t('attemptGate.openFailed')),
       });
   }
@@ -101,7 +104,7 @@ export class ChallengeAttemptService {
    * Consults the gate. The endpoint is service-to-service, so a student session can get 401/403
    * (or the service can be down): the pre-check is an optimisation, never a hard block, because the
    * Motor re-evaluates the gate when the attempt is created. On such a failure it returns `null`
-   * and the attempt is requested anyway.
+   * and the attempt is requested anyway, typed from the node's lives policy instead of the gate.
    */
   private evaluateGate(
     studentId: string,
@@ -124,16 +127,24 @@ export class ChallengeAttemptService {
       );
   }
 
-  /** Same tab: the theoretical attempt by id, the practical one with its challenge and student. */
+  /**
+   * Same tab: the theoretical attempt by id, the practical one with its challenge and student.
+   * The course and unit travel as query params so the attempt can offer a way back to its unit.
+   */
   private navigate(
-    nodeType: OpenAttemptCommand['nodeType'],
+    command: OpenAttemptCommand,
     attempt: StartAttemptResponse,
     studentId: string,
   ): Promise<boolean> {
-    return nodeType === 'theoretical-challenge'
-      ? this.router.navigate(['/challenges/theoretical/attempts', attempt.attemptId])
+    const back = command.sectionId
+      ? { courseId: command.courseId, sectionId: command.sectionId }
+      : {};
+    return command.nodeType === 'theoretical-challenge'
+      ? this.router.navigate(['/challenges/theoretical/attempts', attempt.attemptId], {
+          queryParams: back,
+        })
       : this.router.navigate(['/challenges/practical/attempts', attempt.attemptId], {
-          queryParams: { desafioId: attempt.challengeId, alumnoId: studentId },
+          queryParams: { desafioId: attempt.challengeId, alumnoId: studentId, ...back },
         });
   }
 }

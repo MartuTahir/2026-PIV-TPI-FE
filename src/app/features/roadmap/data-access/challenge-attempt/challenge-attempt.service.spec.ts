@@ -28,6 +28,8 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     nodeId: 'n-1',
     challengeId: 'chal-1',
     nodeType: 'practical-challenge',
+    sectionId: 's-1',
+    livesPolicy: undefined,
   };
 
   beforeEach(() => {
@@ -82,10 +84,27 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     attempt.flush({ attempt_id: 'att-1', challenge_id: 'chal-9', status: 'IN_PROGRESS' });
 
     expect(navigate).toHaveBeenCalledWith(['/challenges/practical/attempts', 'att-1'], {
-      queryParams: { desafioId: 'chal-9', alumnoId: 'stu-1' },
+      queryParams: { desafioId: 'chal-9', alumnoId: 'stu-1', courseId: 'c-1', sectionId: 's-1' },
     });
     expect(service.opening()).toBe(false);
     expect(toastInfo).not.toHaveBeenCalled();
+  });
+
+  it('sends no way back to a unit when the command does not name one', () => {
+    service.open({ ...command, sectionId: undefined });
+
+    httpTesting.expectOne(gateUrl).flush({
+      data: { eligible: true, reason: null, challenge_id: 'chal-1', attempt_type: 'NORMAL' },
+      success: true,
+      timestamp: '2026-10-11T00:00:00Z',
+    });
+    httpTesting
+      .expectOne('/api/engine-challenge/challenges/chal-1/intentos')
+      .flush({ attempt_id: 'att-3', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
+
+    expect(navigate).toHaveBeenCalledWith(['/challenges/practical/attempts', 'att-3'], {
+      queryParams: { desafioId: 'chal-1', alumnoId: 'stu-1' },
+    });
   });
 
   it('shows the gate reason and never creates an attempt when the node is blocked', () => {
@@ -122,8 +141,52 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     attempt.flush({ attempt_id: 'att-2', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
 
     expect(navigate).toHaveBeenCalledWith(['/challenges/practical/attempts', 'att-2'], {
-      queryParams: { desafioId: 'chal-1', alumnoId: 'stu-1' },
+      queryParams: { desafioId: 'chal-1', alumnoId: 'stu-1', courseId: 'c-1', sectionId: 's-1' },
     });
+  });
+
+  it.each([
+    ['RECOVERY', 'LIVES'],
+    ['LLM', 'LLM'],
+    ['STANDARD', 'NORMAL'],
+  ] as const)(
+    'derives the attempt_type from a %s node when the gate cannot be evaluated',
+    (livesPolicy, attemptType) => {
+      service.open({ ...command, livesPolicy });
+
+      httpTesting
+        .expectOne(gateUrl)
+        .flush(
+          { type: 'about:blank', title: 'Forbidden', status: 403 },
+          { status: 403, statusText: 'Forbidden' },
+        );
+
+      const attempt = httpTesting.expectOne('/api/engine-challenge/challenges/chal-1/intentos');
+      expect(attempt.request.body).toEqual({
+        course_id: 'c-1',
+        node_id: 'n-1',
+        attempt_type: attemptType,
+      });
+      attempt.flush({ attempt_id: 'att-5', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
+    },
+  );
+
+  it('keeps the gate attempt_type over the node lives policy when the gate answers', () => {
+    service.open({ ...command, livesPolicy: 'RECOVERY' });
+
+    httpTesting.expectOne(gateUrl).flush({
+      data: { eligible: true, reason: null, challenge_id: 'chal-1', attempt_type: 'NORMAL' },
+      success: true,
+      timestamp: '2026-10-11T00:00:00Z',
+    });
+
+    const attempt = httpTesting.expectOne('/api/engine-challenge/challenges/chal-1/intentos');
+    expect(attempt.request.body).toEqual({
+      course_id: 'c-1',
+      node_id: 'n-1',
+      attempt_type: 'NORMAL',
+    });
+    attempt.flush({ attempt_id: 'att-6', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
   });
 
   it('keeps the session and opens the attempt when the gate returns not-authenticated', () => {
@@ -144,7 +207,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       .flush({ attempt_id: 'att-401', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
 
     expect(navigate).toHaveBeenCalledWith(['/challenges/practical/attempts', 'att-401'], {
-      queryParams: { desafioId: 'chal-1', alumnoId: 'stu-1' },
+      queryParams: { desafioId: 'chal-1', alumnoId: 'stu-1', courseId: 'c-1', sectionId: 's-1' },
     });
     expect(service.opening()).toBe(false);
   });
