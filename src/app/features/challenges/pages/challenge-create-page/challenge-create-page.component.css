@@ -136,7 +136,7 @@
 .standard-summary {
   margin: 0;
   padding-left: 2.25rem;
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
 }
 
@@ -171,7 +171,7 @@
 .advanced-note {
   margin: 0;
   color: var(--tpi-text-secondary);
-  font-size: 0.875rem;
+  font-size: var(--fs-ui);
 }
 
 .advanced-note strong {
