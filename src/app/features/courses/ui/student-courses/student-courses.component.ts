@@ -8,16 +8,19 @@ import {
   signal,
 } from '@angular/core';
 
+import { Router } from '@angular/router';
+
 import {
   GenericBreadcrumb,
   GenericEmptyState,
   GenericSearchField,
+  GenericSegmented,
+  GenericSegmentedOption,
   GenericSelect,
   GenericTabItem,
   GenericTabs,
   GenericText,
   GenericTitle,
-  GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
 
@@ -50,7 +53,7 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
     GenericTabs,
     GenericText,
     GenericTitle,
-    GenericViewToggle,
+    GenericSegmented,
     StudentCourseCardComponent,
     TPipe,
   ],
@@ -91,13 +94,12 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
           />
         </div>
       </div>
-      <generic-view-toggle
-        [groupLabel]="'courses.list.view.group' | t"
-        [cardsLabel]="'courses.list.view.cards' | t"
-        [cardsTitle]="'courses.list.view.cardsTitle' | t"
-        [listLabel]="'courses.list.view.list' | t"
-        [listTitle]="'courses.list.view.listTitle' | t"
-        [(mode)]="view"
+      <generic-segmented
+        size="sm"
+        [label]="'courses.list.view.group' | t"
+        [options]="viewOptions()"
+        [value]="view()"
+        (valueChange)="onViewChange($event)"
       />
     </div>
 
@@ -115,8 +117,6 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
             [enterLabel]="enterLabel()"
             (opened)="opened.emit($event)"
             (chatOpened)="chatOpened.emit($event)"
-            [worldLabel]="worldLabel()"
-            (worldOpened)="worldOpened.emit($event)"
           />
         }
       </div>
@@ -129,8 +129,6 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
             [enterLabel]="enterLabel()"
             (opened)="opened.emit($event)"
             (chatOpened)="chatOpened.emit($event)"
-            [worldLabel]="worldLabel()"
-            (worldOpened)="worldOpened.emit($event)"
           />
         }
       </div>
@@ -201,19 +199,37 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
 })
 export class StudentCoursesComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly router = inject(Router);
 
   readonly courses = input.required<readonly StudentCourse[]>();
   readonly enterLabel = input.required<string>();
   readonly opened = output<string>();
   readonly chatOpened = output<string>();
-  readonly worldLabel = input.required<string>();
-  readonly worldOpened = output<string>();
   readonly homeClicked = output<void>();
 
   readonly tab = signal<StudentCourseTab>('active');
   readonly sort = signal<StudentCourseSort>('recent');
   readonly search = signal('');
   readonly view = signal<ViewMode>('cards');
+
+  readonly viewOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'cards', label: this.i18n.t('courses.list.view.cards') },
+      { value: 'list', label: this.i18n.t('courses.list.view.list') },
+      { value: '3d', label: this.i18n.t('courses.list.view.threeD') },
+    ];
+  });
+
+  onViewChange(value: string): void {
+    if (value === '3d') {
+      void this.router.navigate(['/harbor']);
+      return;
+    }
+    if (value === 'cards' || value === 'list') {
+      this.view.set(value);
+    }
+  }
 
   readonly trail = computed(() => {
     this.i18n.lang();

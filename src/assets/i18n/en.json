@@ -4466,7 +4466,9 @@
         "cards": "Cards",
         "cardsTitle": "Card view with cover",
         "list": "Rows",
-        "listTitle": "Compact row view"
+        "listTitle": "Compact row view",
+        "threeD": "3D",
+        "threeDTitle": "3D Pier Harbor View"
       },
       "loadingBoard": "Loading your subjects and courses...",
       "boardErrorTitle": "Couldn't load the courses",
@@ -5924,22 +5926,26 @@
       "sidebar": {
         "aria": "Course contents",
         "badge": "Exploration Base",
-        "title": "My Classes",
+        "title": "My Courses",
         "subtitle": "Pick an expedition to set sail with your ship and explore its islands.",
         "footer": "Archipelago Harbor · Pier 1",
-        "loading": "Loading the course sections...",
-        "loadErrorTitle": "We could not load the sections",
+        "loading": "Loading courses...",
+        "loadErrorTitle": "We could not load the courses",
         "loadErrorBody": "Please try again.",
         "retry": "Retry",
         "emptyTitle": "No active expeditions",
-        "emptyDescription": "There are no classes yet. Ask your professor to create the first one so you can set sail from the harbor.",
+        "emptyDescription": "There are no courses yet. When you enroll in one, it will appear here.",
+        "coursesCount": "{{ count }} courses",
+        "coursesCountOne": "1 course",
+        "enterCourse": "Enter course",
+        "chat": "Chat",
         "islandsOne": "1 island",
         "islandsMany": "{{ count }} islands",
         "noDescription": "Learning expedition without a description.",
         "openCourse": "View course",
         "openRoadmap": "Set sail",
-        "expandDrawer": "View course classes",
-        "collapseDrawer": "Hide course classes"
+        "expandDrawer": "View courses",
+        "collapseDrawer": "Hide courses"
       },
       "hud": {
         "title": "Customize",

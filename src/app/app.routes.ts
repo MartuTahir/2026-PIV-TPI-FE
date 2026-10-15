@@ -34,7 +34,7 @@ export const routes: Routes = [
   // authGuard and gatesGuard; exit back to the platform is provided in-world via
   // the accessible "Volver al curso" link.
   {
-    path: 'harbor/:cohortId',
+    path: 'harbor',
     canActivate: [authGuard, gatesGuard],
     loadChildren: () => import('./features/harbor/harbor.routes').then(m => m.HARBOR_ROUTES),
   },

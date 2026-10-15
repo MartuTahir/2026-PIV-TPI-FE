@@ -1,12 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  effect,
-  inject,
-  input,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
 import {
@@ -16,18 +8,23 @@ import {
   GenericCallout,
   GenericCard,
   GenericEmptyState,
+  GenericIcon,
   GenericSpinner,
   GenericText,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../core/i18n';
-import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
-import { SECTIONS_PAGE_SIZE, SectionResponse } from '../../../courses/data-access/section.models';
-import { SectionsService } from '../../../courses/data-access/sections.service';
-import { SectionResourcesContainerComponent } from '../../../courses/pages/cohort-general-page/section-resources-container.component';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { CourseBalance } from '../../../accounting/data-access/accounting.models';
+import { AccountingService } from '../../../accounting/data-access/accounting.service';
+import { CohortFacade } from '../../../courses/data-access/cohort.facade';
+import {
+  StudentCourse,
+  toStudentCourse,
+} from '../../../courses/data-access/student-courses.models';
 
-/** Right dock of the harbor: the real sections of one cohort with their contents. */
+/** Right dock of the harbor: student enrolled courses cards with gamification HUD. */
 @Component({
   selector: 'app-harbor-course-sidebar',
   standalone: true,
@@ -38,10 +35,10 @@ import { SectionResourcesContainerComponent } from '../../../courses/pages/cohor
     GenericCallout,
     GenericCard,
     GenericEmptyState,
+    GenericIcon,
     GenericSpinner,
     GenericText,
     GenericTitle,
-    SectionResourcesContainerComponent,
     TPipe,
   ],
   template: `
@@ -77,10 +74,10 @@ import { SectionResourcesContainerComponent } from '../../../courses/pages/cohor
               {{ 'courses.harbor.sidebar.badge' | t }}
             </generic-badge>
             <generic-badge tone="neutral" size="sm">
-              @if (sections().length === 1) {
-                {{ 'courses.harbor.sidebar.islandsOne' | t }}
+              @if (courses().length === 1) {
+                {{ 'courses.harbor.sidebar.coursesCountOne' | t }}
               } @else {
-                {{ 'courses.harbor.sidebar.islandsMany' | t: { count: sections().length } }}
+                {{ 'courses.harbor.sidebar.coursesCount' | t: { count: courses().length } }}
               }
             </generic-badge>
           </div>
@@ -110,30 +107,26 @@ import { SectionResourcesContainerComponent } from '../../../courses/pages/cohor
         <div class="sidebar-titles">
           <generic-title [level]="2">{{ 'courses.harbor.sidebar.title' | t }}</generic-title>
           <generic-text [muted]="true">
-            @if (cohortName()) {
-              {{ cohortName() }}
-            } @else {
-              {{ 'courses.harbor.sidebar.subtitle' | t }}
-            }
+            {{ 'courses.harbor.sidebar.subtitle' | t }}
           </generic-text>
         </div>
       </header>
 
       <div class="sidebar-body">
-        @if (sectionsResource.isLoading()) {
+        @if (isLoading()) {
           <div class="sidebar-state">
             <generic-spinner [label]="'courses.harbor.sidebar.loading' | t" />
           </div>
-        } @else if (sectionsResource.error()) {
+        } @else if (error()) {
           <div class="sidebar-state">
             <generic-callout tone="danger" [title]="'courses.harbor.sidebar.loadErrorTitle' | t">
               <p>{{ 'courses.harbor.sidebar.loadErrorBody' | t }}</p>
-              <generic-button action variant="ghost" size="sm" (click)="sectionsResource.reload()">
+              <generic-button action variant="ghost" size="sm" (click)="reloadCourses()">
                 {{ 'courses.harbor.sidebar.retry' | t }}
               </generic-button>
             </generic-callout>
           </div>
-        } @else if (sections().length === 0) {
+        } @else if (courses().length === 0) {
           <div class="sidebar-state">
             <generic-empty-state
               [title]="'courses.harbor.sidebar.emptyTitle' | t"
@@ -141,70 +134,92 @@ import { SectionResourcesContainerComponent } from '../../../courses/pages/cohor
             />
           </div>
         } @else {
-          <ul class="section-list">
-            @for (section of sections(); track section.id) {
+          <ul class="course-list">
+            @for (course of courses(); track course.id) {
               <li>
-                <generic-card padding="sm">
-                  <article class="section-card">
-                    <h3 class="section-heading">
-                      <button
-                        genericButton
-                        variant="quiet"
-                        type="button"
-                        class="section-toggle"
-                        (click)="toggleSection(section.id)"
-                        [attr.aria-expanded]="openSectionId() === section.id"
-                        [attr.aria-controls]="'section-content-' + section.id"
-                      >
-                        <span class="section-title-wrap">
+                <generic-card
+                  padding="sm"
+                  class="course-card-wrapper"
+                  [class.is-active-cohort]="course.id === cohortId()"
+                >
+                  <article class="sidebar-course-card">
+                    <header class="card-header">
+                      <div class="card-title-wrap">
+                        @if (course.color) {
                           <span
-                            class="section-toggle-chevron"
-                            [class.is-open]="openSectionId() === section.id"
+                            class="color-mark"
+                            [style.background]="course.color"
                             aria-hidden="true"
-                          >
-                            ▶
-                          </span>
-                          <span class="section-title">{{ section.title }}</span>
-                        </span>
-                        <generic-badge [tone]="section.isVisible ? 'success' : 'neutral'" size="sm">
+                          ></span>
+                        }
+                        <h3 class="course-name" [title]="course.name">{{ course.name }}</h3>
+                      </div>
+                      <div class="card-badges">
+                        <generic-badge [tone]="course.active ? 'success' : 'neutral'" size="sm">
                           {{
-                            (section.isVisible
-                              ? 'courses.visibility.visible'
-                              : 'courses.visibility.hidden'
+                            (course.active
+                              ? 'courses.studentCard.active'
+                              : 'courses.studentCard.archived'
                             ) | t
                           }}
                         </generic-badge>
-                      </button>
-                    </h3>
+                        @if (course.modality) {
+                          <generic-badge tone="primary" size="sm">
+                            {{ modalityLabel(course.modality) }}
+                          </generic-badge>
+                        }
+                      </div>
+                    </header>
 
-                    @if (openSectionId() === section.id) {
-                      <div [id]="'section-content-' + section.id" class="section-content">
-                        <p class="section-description">
-                          @if (section.description) {
-                            {{ section.description }}
-                          } @else {
-                            {{ 'courses.harbor.sidebar.noDescription' | t }}
-                          }
-                        </p>
-                        <app-section-resources-container
-                          [courseCohortId]="cohortId()"
-                          [courseSectionId]="section.id"
-                          [sectionTitle]="section.title"
-                        />
-                        <div class="section-actions">
-                          <generic-button variant="ghost" size="sm" (click)="openCourse(section)">
-                            {{ 'courses.harbor.sidebar.openCourse' | t }}
-                          </generic-button>
-                          <generic-button
-                            variant="primary"
-                            size="sm"
-                            (click)="openRoadmap(section)"
-                          >
-                            {{ 'courses.harbor.sidebar.openRoadmap' | t }}
-                          </generic-button>
-                        </div>
+                    @if (course.description) {
+                      <p class="course-desc">{{ course.description }}</p>
+                    }
+
+                    @if (course.period) {
+                      <div class="card-period">
+                        <generic-icon name="clock" [size]="14" />
+                        <span>{{ course.period }}</span>
                       </div>
                     }
+
+                    @if (course.stats; as stats) {
+                      <div class="gamification-mini-hud">
+                        <div class="hud-stat" [title]="'courses.studentCard.livesTitle' | t">
+                          <span class="hud-stat-label">
+                            <generic-icon name="heart" [size]="12" />
+                            {{ 'courses.studentCard.lives' | t }}
+                          </span>
+                          <span class="hud-stat-val">{{ stats.lives }}/{{ stats.maxLives }}</span>
+                        </div>
+                        <div class="hud-stat" [title]="'courses.studentCard.coinsTitle' | t">
+                          <span class="hud-stat-label">
+                            <generic-icon name="coin" [size]="12" />
+                            {{ 'courses.studentCard.coins' | t }}
+                          </span>
+                          <span class="hud-stat-val gold-text">{{ formatCoins(stats.coins) }}</span>
+                        </div>
+                        @if (stats.level !== undefined) {
+                          <div class="hud-stat" [title]="'courses.studentCard.xpTitle' | t">
+                            <span class="hud-stat-label">
+                              <generic-icon name="star" [size]="12" />
+                              {{ 'courses.studentCard.level' | t: { level: stats.level } }}
+                            </span>
+                            <span class="hud-stat-val">
+                              {{ stats.currentXp ?? 0 }}/{{ stats.levelXp ?? 0 }} XP
+                            </span>
+                          </div>
+                        }
+                      </div>
+                    }
+
+                    <div class="card-actions">
+                      <generic-button variant="primary" size="sm" (click)="openCourse(course.id)">
+                        {{ 'courses.harbor.sidebar.enterCourse' | t }}
+                      </generic-button>
+                      <generic-button variant="secondary" size="sm" (click)="openChat(course.id)">
+                        {{ 'courses.harbor.sidebar.chat' | t }}
+                      </generic-button>
+                    </div>
                   </article>
                 </generic-card>
               </li>
@@ -271,76 +286,111 @@ import { SectionResourcesContainerComponent } from '../../../courses/pages/cohor
     .sidebar-state p {
       margin: 0;
     }
-    .section-list {
+    .course-list {
       display: flex;
       flex-direction: column;
-      gap: 1rem;
+      gap: 0.85rem;
       margin: 0;
       padding: 0;
       list-style: none;
     }
-    .section-card {
+    .sidebar-course-card {
       display: grid;
-      gap: 0.75rem;
+      gap: 0.65rem;
     }
-    .section-heading {
+    .course-card-wrapper.is-active-cohort {
+      border: 1.5px solid var(--tpi-primary);
+    }
+    .card-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+    .card-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      min-width: 0;
+      flex: 1;
+    }
+    .course-name {
       margin: 0;
-      font-size: inherit;
-      font-weight: inherit;
+      font-size: var(--fs-body, 1rem);
+      font-weight: 600;
+      color: var(--tpi-text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
-    .section-toggle {
+    .color-mark {
+      display: inline-block;
+      width: 0.65rem;
+      height: 0.65rem;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .card-badges {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      flex-shrink: 0;
+    }
+    .course-desc {
+      margin: 0;
+      font-size: var(--fs-small, 0.82rem);
+      color: var(--tpi-text-secondary);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      line-height: 1.4;
+    }
+    .card-period {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: var(--fs-micro, 0.75rem);
+      color: var(--tpi-text-secondary);
+    }
+    .gamification-mini-hud {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 0.5rem;
-      width: 100%;
-      padding: 0;
-      border: none;
-      background: transparent;
-      cursor: pointer;
-      text-align: left;
-      font-family: inherit;
+      padding: 0.35rem 0.6rem;
+      background: var(--tpi-bg-subtle, rgba(255, 255, 255, 0.04));
+      border: 1px solid var(--tpi-border);
+      border-radius: var(--radius-control, 6px);
     }
-    .section-toggle:focus-visible {
-      outline: 2px solid var(--tpi-primary);
-      outline-offset: 2px;
-      border-radius: var(--radius-control);
+    .hud-stat {
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+      min-width: 0;
     }
-    .section-title-wrap {
+    .hud-stat-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.2rem;
+      font-size: var(--fs-micro, 0.7rem);
+      color: var(--tpi-text-secondary);
+    }
+    .hud-stat-val {
+      font-size: var(--fs-small, 0.8rem);
+      font-weight: 600;
+      color: var(--tpi-text);
+      white-space: nowrap;
+    }
+    .gold-text {
+      color: var(--tpi-gold, #f59e0b);
+    }
+    .card-actions {
       display: flex;
       align-items: center;
       gap: 0.5rem;
-    }
-    .section-toggle-chevron {
-      font-size: var(--fs-micro, 0.75rem);
-      color: var(--tpi-text-secondary);
-      transition: transform 0.2s ease;
-      display: inline-block;
-    }
-    .section-toggle-chevron.is-open {
-      transform: rotate(90deg);
-      color: var(--tpi-warning);
-    }
-    .section-title {
-      color: var(--tpi-text);
-      font-size: var(--fs-body, 1rem);
-      font-weight: 600;
-    }
-    .section-content {
-      display: grid;
-      gap: 0.75rem;
-      padding-top: 0.25rem;
-    }
-    .section-description {
-      margin: 0;
-      color: var(--tpi-text-secondary);
-      font-size: var(--fs-small, 0.82rem);
-    }
-    .section-actions {
-      display: flex;
-      gap: 0.5rem;
       border-top: var(--border-width) solid var(--tpi-border);
-      padding-top: 0.75rem;
+      padding-top: 0.5rem;
     }
     .sidebar-foot {
       padding: 1rem;
@@ -438,15 +488,17 @@ import { SectionResourcesContainerComponent } from '../../../courses/pages/cohor
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class HarborCourseSidebarComponent {
-  /** Cohort whose sections fill the dock. */
-  readonly cohortId = input.required<string>();
+  /** Optional cohort id to focus/highlight. */
+  readonly cohortId = input<string | undefined>(undefined);
 
   /** True while the avatar editor owns the dock: the panel slides away. */
   readonly editorHidden = input(false);
 
   private readonly router = inject(Router);
-  private readonly facade = inject(CohortContextFacade);
-  private readonly sectionsService = inject(SectionsService);
+  private readonly facade = inject(CohortFacade);
+  private readonly accounting = inject(AccountingService);
+  private readonly auth = inject(AuthService);
+  private readonly i18n = inject(I18nPort);
 
   /** Mobile bottom-drawer expanded state. Collapsed by default on mobile screens. */
   readonly mobileExpanded = signal(false);
@@ -456,50 +508,58 @@ export class HarborCourseSidebarComponent {
     this.mobileExpanded.update(expanded => !expanded);
   }
 
-  /** Currently expanded section ID (accordion: only one section open at a time). */
-  readonly openSectionId = signal<string | null>(null);
-  private initializedCohortId: string | null = null;
-
   constructor() {
-    effect(() => {
-      const cid = this.cohortId();
-      const secs = this.sections();
-      if (secs.length > 0 && this.initializedCohortId !== cid) {
-        this.initializedCohortId = cid;
-        this.openSectionId.set(secs[0].id);
-      }
-    });
+    this.facade.pageSize.set(100);
+    this.facade.setTab('ALL');
   }
 
-  /** Cohort display name shown under the dock title. */
-  readonly cohortName = computed(() => this.facade.cohort()?.courseBaseName ?? '');
+  readonly isLoading = this.facade.isLoading;
+  readonly error = this.facade.error;
 
-  private readonly sectionPageSize = SECTIONS_PAGE_SIZE;
-  readonly sectionsResource = this.sectionsService.listCohortSections(
-    () => this.cohortId() || undefined,
-    () => 0,
-    () => this.sectionPageSize,
-  );
+  /** Enrolled student courses mapped from active/archived cohorts and accounting ledger. */
+  readonly courses = computed<StudentCourse[]>(() => {
+    const cohorts = this.facade.cohorts();
+    const accountingData = this.accounting.userAccounting.value();
+    const courseAccountingMap = new Map<string, CourseBalance>();
+    accountingData?.courses.forEach(c => {
+      courseAccountingMap.set(c.courseId, c);
+    });
 
-  readonly sections = computed<SectionResponse[]>(() => {
-    if (this.sectionsResource.error()) return [];
-    return (this.sectionsResource.value()?.content ?? [])
-      .filter(section => !section.parentSectionId)
-      .sort((left, right) => left.orderIndex - right.orderIndex);
+    const currentUser = this.auth.currentUser();
+
+    const mapped = cohorts
+      .filter(cohort => cohort.status === 'ACTIVE' || cohort.status === 'ARCHIVED')
+      .map(cohort => {
+        const acc = courseAccountingMap.get(cohort.id);
+        return toStudentCourse(cohort, acc, undefined, undefined, currentUser);
+      });
+
+    const activeId = this.cohortId();
+    if (!activeId) return mapped;
+    return [...mapped].sort((a, b) => (a.id === activeId ? -1 : b.id === activeId ? 1 : 0));
   });
 
-  /** Toggles a section's expanded state; closes the previous one if opening a new one. */
-  toggleSection(sectionId: string): void {
-    this.openSectionId.update(current => (current === sectionId ? null : sectionId));
+  reloadCourses(): void {
+    this.facade.reload();
   }
 
-  /** Opens the section detail inside the course. */
-  openCourse(section: SectionResponse): void {
-    void this.router.navigate(['/courses', this.cohortId(), 'sections', section.id]);
+  modalityLabel(modality?: string): string {
+    if (!modality) return '';
+    const key = `courses.modality.${modality.toLowerCase()}`;
+    return this.i18n.has(key) ? this.i18n.t(key) : modality;
   }
 
-  /** Sails into the section inside the 3D roadmap. */
-  openRoadmap(section: SectionResponse): void {
-    void this.router.navigate(['/roadmap/play', this.cohortId(), section.id]);
+  formatCoins(coins?: number): string {
+    return new Intl.NumberFormat(this.i18n.locale()).format(coins ?? 0);
+  }
+
+  /** Opens the course overview page. */
+  openCourse(cohortId: string): void {
+    void this.router.navigate(['/courses', cohortId]);
+  }
+
+  /** Opens the course chat. */
+  openChat(cohortId: string): void {
+    void this.router.navigate(['/courses', cohortId, 'chat']);
   }
 }

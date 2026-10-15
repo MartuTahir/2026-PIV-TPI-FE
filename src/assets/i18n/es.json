@@ -4466,7 +4466,9 @@
         "cards": "Tarjeta",
         "cardsTitle": "Vista de Tarjetas con Portada",
         "list": "Filas",
-        "listTitle": "Vista de Filas Compactas"
+        "listTitle": "Vista de Filas Compactas",
+        "threeD": "3D",
+        "threeDTitle": "Vista 3D en el Muelle"
       },
       "loadingBoard": "Cargando tus materias y cursos...",
       "boardErrorTitle": "Error al cargar los cursos",
@@ -5924,22 +5926,26 @@
       "sidebar": {
         "aria": "Contenido del curso",
         "badge": "Base de Exploración",
-        "title": "Mis Clases",
+        "title": "Mis Cursos",
         "subtitle": "Elegí una expedición para zarpar con tu barco y explorar sus islas.",
         "footer": "Puerto del Archipiélago · Muelle 1",
-        "loading": "Cargando las secciones del curso...",
-        "loadErrorTitle": "No pudimos cargar las secciones",
+        "loading": "Cargando cursos...",
+        "loadErrorTitle": "No pudimos cargar los cursos",
         "loadErrorBody": "Volvé a intentarlo.",
         "retry": "Reintentar",
         "emptyTitle": "No hay expediciones activas",
-        "emptyDescription": "Aún no hay clases creadas. Pedile a tu profesor que cree la primera para poder zarpar desde el puerto.",
+        "emptyDescription": "Aún no hay cursos creados. Cuando te inscribas a uno, aparecerá aquí.",
+        "coursesCount": "{{ count }} cursos",
+        "coursesCountOne": "1 curso",
+        "enterCourse": "Ingresar al curso",
+        "chat": "Chat",
         "islandsOne": "1 isla",
         "islandsMany": "{{ count }} islas",
         "noDescription": "Expedición de aprendizaje sin descripción cargada.",
         "openCourse": "Ver curso",
         "openRoadmap": "Zarpar",
-        "expandDrawer": "Ver clases del curso",
-        "collapseDrawer": "Ocultar clases del curso"
+        "expandDrawer": "Ver cursos",
+        "collapseDrawer": "Ocultar cursos"
       },
       "hud": {
         "title": "Personalización",

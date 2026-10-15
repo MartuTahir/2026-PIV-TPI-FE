@@ -199,15 +199,6 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
             </svg>
           </generic-button>
           <generic-button
-            variant="gold"
-            size="sm"
-            type="button"
-            [ariaLabel]="worldLabel() + ': ' + course().name"
-            (click)="worldOpened.emit(course().id)"
-          >
-            {{ worldLabel() }}
-          </generic-button>
-          <generic-button
             variant="secondary"
             size="sm"
             type="button"
@@ -382,15 +373,6 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
               <path d="M5 12h14" />
               <path d="m12 5 7 7-7 7" />
             </svg>
-          </generic-button>
-          <generic-button
-            variant="gold"
-            size="sm"
-            type="button"
-            [ariaLabel]="worldLabel() + ': ' + course().name"
-            (click)="worldOpened.emit(course().id)"
-          >
-            {{ worldLabel() }}
           </generic-button>
           <generic-button
             variant="secondary"
@@ -904,8 +886,6 @@ export class StudentCourseCardComponent {
   readonly enterLabel = input.required<string>();
   readonly opened = output<string>();
   readonly chatOpened = output<string>();
-  readonly worldLabel = input.required<string>();
-  readonly worldOpened = output<string>();
 
   private readonly i18n = inject(I18nPort);
 

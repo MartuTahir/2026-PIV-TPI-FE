@@ -74,18 +74,15 @@ function readInitialMoment(): AtmosphereMode {
           <generic-title [level]="1">{{ 'courses.harbor.title' | t }}</generic-title>
           <generic-text [muted]="true">
             {{ 'courses.harbor.subtitle' | t }}
-            @if (cohortId()) {
-              <span class="opacity-75">({{ cohortId() }})</span>
-            }
           </generic-text>
         </div>
         <generic-button
           variant="ghost"
           size="sm"
-          [routerLink]="['/courses', cohortId()]"
+          [routerLink]="cohortId() ? ['/courses', cohortId()] : ['/courses']"
           class="harbor-back-btn text-xs"
         >
-          ← {{ 'courses.harbor.backToCourse' | t }}
+          ← {{ (cohortId() ? 'courses.harbor.backToCourse' : 'courses.harbor.backToCourses') | t }}
         </generic-button>
       </header>
 
@@ -306,8 +303,8 @@ function readInitialMoment(): AtmosphereMode {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class HarborPageComponent implements AfterViewInit, OnDestroy {
-  /** Cohort id bound from route param `:cohortId`. */
-  readonly cohortId = input<string>();
+  /** Optional cohort id bound from route param `:cohortId`. */
+  readonly cohortId = input<string | undefined>(undefined);
 
   private readonly route = inject(ActivatedRoute);
   private readonly harbor3d = inject(Harbor3dService);

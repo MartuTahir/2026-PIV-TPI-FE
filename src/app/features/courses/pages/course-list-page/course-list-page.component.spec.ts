@@ -26,7 +26,6 @@ import {
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { CourseListPageComponent } from './course-list-page.component';
-import { StudentCoursesComponent } from '../../ui/student-courses/student-courses.component';
 
 const es = spanishI18n();
 
@@ -396,35 +395,6 @@ describe('CourseListPageComponent', () => {
       studentEl.querySelector<HTMLElement>('app-student-course-card generic-button')!.click();
 
       expect(navigated).toEqual(['/courses', 'cohort-201']);
-    });
-
-    it('opens the harbor world with the cohort id', () => {
-      let navigated: unknown[] = [];
-      router.navigate = (commands: readonly unknown[]): Promise<boolean> => {
-        navigated = [...commands];
-        return Promise.resolve(true);
-      };
-
-      studentFixture.componentInstance.openHarborWorld('cohort-201');
-
-      expect(navigated).toEqual(['/harbor', 'cohort-201']);
-    });
-
-    it('wires worldLabel and worldOpened on the student courses child', () => {
-      let navigated: unknown[] = [];
-      router.navigate = (commands: readonly unknown[]): Promise<boolean> => {
-        navigated = [...commands];
-        return Promise.resolve(true);
-      };
-
-      const child = studentFixture.debugElement.query(By.css('app-student-courses'));
-      expect((child.componentInstance as StudentCoursesComponent).worldLabel()).toBe(
-        'Entrar al mundo',
-      );
-
-      child.triggerEventHandler('worldOpened', 'cohort-201');
-
-      expect(navigated).toEqual(['/harbor', 'cohort-201']);
     });
 
     it('shows the spinner while the cohorts load', () => {

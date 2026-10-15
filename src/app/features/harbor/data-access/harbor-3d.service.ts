@@ -178,12 +178,12 @@ export class Harbor3dService {
   private splashes: { mesh: THREE.Mesh; startTime: number; duration: number }[] = [];
 
   // Smooth camera framing and transitions (wide view centered on the character on the dock)
-  private readonly camDefaultPos = new THREE.Vector3(-4.6, 3.2, 7.3);
+  private readonly camDefaultPos = new THREE.Vector3(-5.9, 3.85, 9.4);
   private readonly camDefaultLook = new THREE.Vector3(-0.95, 1.3, 1.4);
   private targetCamPos = this.camDefaultPos.clone();
   private targetCamLook = this.camDefaultLook.clone();
   private curCamLook = this.camDefaultLook.clone();
-  private targetCamFov = 46;
+  private targetCamFov = 48;
   private sidebarWidth = 0;
 
   // Listeners and teardown
@@ -253,7 +253,7 @@ export class Harbor3dService {
 
     // 4. Camera
     const aspect = this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
-    this.camera = new THREE.PerspectiveCamera(46, aspect, 0.1, 250);
+    this.camera = new THREE.PerspectiveCamera(48, aspect, 0.1, 250);
     this.camera.position.copy(this.camDefaultPos);
     this.camera.lookAt(this.camDefaultLook);
     this.updateCameraProjection();
@@ -411,32 +411,32 @@ export class Harbor3dService {
                 ? 'mascota'
                 : 'general';
     if (part === 'cabeza') {
-      this.targetCamPos.set(-3.4, 2.15, 5.0);
+      this.targetCamPos.set(-4.25, 2.25, 6.25);
       this.targetCamLook.set(-0.95, 1.85, 1.4);
-      this.targetCamFov = 42;
+      this.targetCamFov = 44;
     } else if (part === 'cuerpo') {
-      this.targetCamPos.set(-4.0, 1.95, 5.6);
+      this.targetCamPos.set(-5.1, 2.15, 7.1);
       this.targetCamLook.set(-0.95, 1.4, 1.4);
-      this.targetCamFov = 44;
+      this.targetCamFov = 46;
     } else if (part === 'espalda') {
-      this.targetCamPos.set(-4.0, 1.95, 5.6);
+      this.targetCamPos.set(-5.1, 2.15, 7.1);
       this.targetCamLook.set(-0.95, 1.4, 1.4);
-      this.targetCamFov = 44;
+      this.targetCamFov = 46;
       if (this.playerMesh) {
         this.playerMesh.rotation.y = this.basePlayerRotY + Math.PI;
       }
     } else if (part === 'manos') {
-      this.targetCamPos.set(-3.7, 1.8, 5.2);
+      this.targetCamPos.set(-4.65, 1.95, 6.55);
       this.targetCamLook.set(-0.95, 1.4, 1.4);
-      this.targetCamFov = 43;
+      this.targetCamFov = 45;
     } else if (part === 'mascota') {
-      this.targetCamPos.set(-3.8, 1.9, 5.5);
+      this.targetCamPos.set(-5.0, 2.1, 6.95);
       this.targetCamLook.set(-0.45, 1.4, 1.4);
-      this.targetCamFov = 44;
+      this.targetCamFov = 46;
     } else {
       this.targetCamPos.copy(this.camDefaultPos);
       this.targetCamLook.copy(this.camDefaultLook);
-      this.targetCamFov = 46;
+      this.targetCamFov = 48;
       if (this.playerMesh) {
         this.playerMesh.rotation.y = this.basePlayerRotY;
       }

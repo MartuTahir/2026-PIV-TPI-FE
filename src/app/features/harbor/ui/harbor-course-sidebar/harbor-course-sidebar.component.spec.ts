@@ -1,95 +1,84 @@
-import { HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
+import { AuthService } from '../../../../core/auth/auth.service';
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
-import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
-import { CourseContentService } from '../../../courses/data-access/course-content.service';
-import {
-  DEFAULT_SECTION_SETTINGS_RESPONSE,
-  SectionPageResponse,
-  SectionResponse,
-} from '../../../courses/data-access/section.models';
-import { SectionsService } from '../../../courses/data-access/sections.service';
-import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
-import { provideRoadmapEditorTesting } from '../../../roadmap/embeds/roadmap-editor.testing';
+import { AccountingService } from '../../../accounting/data-access/accounting.service';
+import { CohortRole, CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
+import { CohortFacade } from '../../../courses/data-access/cohort.facade';
 import { HarborCourseSidebarComponent } from './harbor-course-sidebar.component';
 
-function makeSection(overrides: Partial<SectionResponse> = {}): SectionResponse {
+function makeCohort(overrides: Partial<CourseCohortItem> = {}): CourseCohortItem {
   return {
-    id: '11111111-1111-4111-8111-111111111111',
-    courseCohortId: 'c-1',
-    title: 'Unidad 1',
-    description: 'Fundamentos',
-    orderIndex: 0,
-    isVisible: true,
-    isActive: true,
-    activeActivityCount: 2,
-    settings: DEFAULT_SECTION_SETTINGS_RESPONSE,
-    createdAt: '2026-01-01T00:00:00Z',
-    updatedAt: '2026-01-01T00:00:00Z',
+    id: 'c-1',
+    courseBaseName: 'Programación IV',
+    shortDescription: 'Desarrollo avanzado de software',
+    courseBaseShortDescription: 'Desarrollo avanzado de software',
+    status: 'ACTIVE',
+    startDate: '2026-03-01',
+    endDate: '2026-06-30',
+    professorRole: CohortRole.Professor,
+    settings: {
+      color: '#3b82f6',
+      modality: 'VIRTUAL',
+      period: '1/3/2026 – 30/6/2026',
+    },
     ...overrides,
   };
 }
 
-class SectionsServiceStub {
-  readonly sectionItems = signal<SectionResponse[]>([]);
+class CohortFacadeStub {
+  readonly cohortsSignal = signal<CourseCohortItem[]>([]);
   readonly loading = signal(false);
   readonly loadError = signal<unknown>(undefined);
-  readonly sectionsResource = {
-    value: () =>
-      ({
-        content: this.sectionItems(),
-        page: 0,
-        size: 50,
-        totalElements: this.sectionItems().length,
-        totalPages: 1,
-      }) satisfies SectionPageResponse,
-    isLoading: this.loading,
-    error: this.loadError,
-    reload: vi.fn<() => void>(),
-  } as unknown as HttpResourceRef<SectionPageResponse | undefined>;
 
-  listCohortSections = vi.fn(() => this.sectionsResource);
+  readonly cohorts = this.cohortsSignal;
+  readonly isLoading = this.loading;
+  readonly error = this.loadError;
+  readonly pageSize = signal(10);
+  setTab = vi.fn();
+  reload = vi.fn();
 }
 
-class CourseContentServiceStub {
-  readonly contentsResource = {
-    value: signal([]),
-    isLoading: signal(false),
-    error: signal<unknown>(undefined),
-    reload: vi.fn<() => void>(),
-  } as unknown as HttpResourceRef<unknown>;
-
-  listSectionContents = vi.fn(() => this.contentsResource);
-  getDownloadUrl = vi.fn();
+class AccountingServiceStub {
+  readonly userAccounting = {
+    value: signal({
+      courses: [
+        {
+          courseId: 'c-1',
+          lives: 3,
+          maxLives: 5,
+          coins: 450,
+          xp: 120,
+          level: 2,
+          currentXp: 120,
+          levelXp: 200,
+        },
+      ],
+    }),
+  };
 }
 
 describe('HarborCourseSidebarComponent', () => {
   let fixture: ComponentFixture<HarborCourseSidebarComponent>;
-  let sectionsService: SectionsServiceStub;
+  let facadeStub: CohortFacadeStub;
   let router: Router;
 
   beforeEach(async () => {
-    sectionsService = new SectionsServiceStub();
+    facadeStub = new CohortFacadeStub();
     await TestBed.configureTestingModule({
       imports: [HarborCourseSidebarComponent],
       providers: [
         provideFakeI18n(),
         provideRouter([]),
-        provideRoadmapEditorTesting(),
-        { provide: SectionsService, useValue: sectionsService },
-        { provide: CourseContentService, useValue: new CourseContentServiceStub() },
+        { provide: CohortFacade, useValue: facadeStub },
+        { provide: AccountingService, useValue: new AccountingServiceStub() },
         {
-          provide: ChallengeAttemptService,
-          useValue: { opening: signal(false), open: vi.fn() },
-        },
-        {
-          provide: CohortContextFacade,
-          useValue: { cohort: signal(null) },
+          provide: AuthService,
+          useValue: { currentUser: signal({ id: 'u-1', email: 'student@utn.edu.ar' }) },
         },
       ],
     }).compileComponents();
@@ -98,44 +87,39 @@ describe('HarborCourseSidebarComponent', () => {
     fixture = TestBed.createComponent(HarborCourseSidebarComponent);
   });
 
-  it('shows the empty state when the cohort has no sections', () => {
-    fixture.componentRef.setInput('cohortId', 'c-1');
-    sectionsService.sectionItems.set([]);
+  it('shows the empty state when the student has no courses', () => {
+    facadeStub.cohortsSignal.set([]);
     fixture.detectChanges();
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('courses.harbor.sidebar.emptyTitle');
   });
 
-  it('lists real sections with course and roadmap entries', () => {
-    fixture.componentRef.setInput('cohortId', 'c-1');
-    sectionsService.sectionItems.set([makeSection()]);
+  it('lists student course cards with gamification HUD and navigates to course and chat', () => {
+    facadeStub.cohortsSignal.set([makeCohort()]);
     fixture.detectChanges();
 
     const root = fixture.nativeElement as HTMLElement;
-    expect(root.textContent).toContain('Unidad 1');
-    expect(root.querySelectorAll('ul.section-list > li').length).toBe(1);
+    expect(root.textContent).toContain('Programación IV');
+    expect(root.textContent).toContain('Desarrollo avanzado de software');
+    expect(root.textContent).toContain('3/5');
+    expect(root.textContent).toContain('450');
 
     const navigate = vi.spyOn(router, 'navigate');
     const buttons = [...root.querySelectorAll('generic-button')] as HTMLElement[];
     expect(buttons.length).toBeGreaterThanOrEqual(2);
+
+    // Primary action: enter course
     buttons[0].click();
-    expect(navigate).toHaveBeenCalledWith([
-      '/courses',
-      'c-1',
-      'sections',
-      '11111111-1111-4111-8111-111111111111',
-    ]);
+    expect(navigate).toHaveBeenCalledWith(['/courses', 'c-1']);
+
+    // Secondary action: open chat
     buttons[1].click();
-    expect(navigate).toHaveBeenCalledWith([
-      '/roadmap/play',
-      'c-1',
-      '11111111-1111-4111-8111-111111111111',
-    ]);
+    expect(navigate).toHaveBeenCalledWith(['/courses', 'c-1', 'chat']);
   });
 
   it('hides the panel from assistive tech in editor mode', () => {
-    fixture.componentRef.setInput('cohortId', 'c-1');
+    facadeStub.cohortsSignal.set([makeCohort()]);
     fixture.componentRef.setInput('editorHidden', true);
     fixture.detectChanges();
 
@@ -144,8 +128,7 @@ describe('HarborCourseSidebarComponent', () => {
   });
 
   it('makes the hidden panel non-focusable via inert', () => {
-    fixture.componentRef.setInput('cohortId', 'c-1');
-    sectionsService.sectionItems.set([makeSection()]);
+    facadeStub.cohortsSignal.set([makeCohort()]);
     fixture.componentRef.setInput('editorHidden', true);
     fixture.detectChanges();
 
@@ -162,45 +145,8 @@ describe('HarborCourseSidebarComponent', () => {
     ).toBe(false);
   });
 
-  it('toggles sections like an accordion showing only one at a time', () => {
-    const sec1 = makeSection({ id: 's-1', title: 'Unidad 1', orderIndex: 0 });
-    const sec2 = makeSection({ id: 's-2', title: 'Unidad 2', orderIndex: 1 });
-    fixture.componentRef.setInput('cohortId', 'c-1');
-    sectionsService.sectionItems.set([sec1, sec2]);
-    fixture.detectChanges();
-
-    const root = fixture.nativeElement as HTMLElement;
-    const toggles = [...root.querySelectorAll<HTMLButtonElement>('button.section-toggle')];
-    expect(toggles).toHaveLength(2);
-
-    // Initial state: section 1 is open, section 2 is closed
-    expect(toggles[0].getAttribute('aria-expanded')).toBe('true');
-    expect(toggles[1].getAttribute('aria-expanded')).toBe('false');
-    expect(root.querySelector('#section-content-s-1')).not.toBeNull();
-    expect(root.querySelector('#section-content-s-2')).toBeNull();
-
-    // Click section 2: section 2 opens, section 1 closes
-    toggles[1].click();
-    fixture.detectChanges();
-
-    expect(toggles[0].getAttribute('aria-expanded')).toBe('false');
-    expect(toggles[1].getAttribute('aria-expanded')).toBe('true');
-    expect(root.querySelector('#section-content-s-1')).toBeNull();
-    expect(root.querySelector('#section-content-s-2')).not.toBeNull();
-
-    // Click section 2 again: collapses section 2
-    toggles[1].click();
-    fixture.detectChanges();
-
-    expect(toggles[0].getAttribute('aria-expanded')).toBe('false');
-    expect(toggles[1].getAttribute('aria-expanded')).toBe('false');
-    expect(root.querySelector('#section-content-s-1')).toBeNull();
-    expect(root.querySelector('#section-content-s-2')).toBeNull();
-  });
-
   it('toggles mobile drawer state and updates accessibility attributes', () => {
-    fixture.componentRef.setInput('cohortId', 'c-1');
-    sectionsService.sectionItems.set([makeSection()]);
+    facadeStub.cohortsSignal.set([makeCohort()]);
     fixture.detectChanges();
 
     const root = fixture.nativeElement as HTMLElement;

@@ -36,7 +36,6 @@ describe('StudentCourseCardComponent', () => {
     fixture = TestBed.createComponent(StudentCourseCardComponent);
     fixture.componentRef.setInput('course', course);
     fixture.componentRef.setInput('enterLabel', 'Continuar cursada');
-    fixture.componentRef.setInput('worldLabel', 'Entrar al mundo');
     fixture.detectChanges();
   });
 
@@ -55,7 +54,7 @@ describe('StudentCourseCardComponent', () => {
     expect(element().querySelector('.row-card')).not.toBeNull();
     expect(element().querySelector('.grid-card')).toBeNull();
     expect(element().querySelector('[role="button"]')).toBeNull();
-    expect(element().querySelectorAll('button').length).toBe(3);
+    expect(element().querySelectorAll('button').length).toBe(2);
   });
 
   for (const appearance of ['arcade', 'sober'] as const) {
@@ -148,26 +147,6 @@ describe('StudentCourseCardComponent', () => {
     element().querySelector<HTMLElement>('.row-action generic-button[variant="primary"]')!.click();
 
     expect(opened).toEqual(['cohort-1']);
-  });
-
-  it('emits the cohort id once when entering the world from the grid', () => {
-    const worlds: string[] = [];
-    fixture.componentInstance.worldOpened.subscribe(id => worlds.push(id));
-
-    element().querySelector<HTMLElement>('.grid-foot generic-button[variant="gold"]')!.click();
-
-    expect(worlds).toEqual(['cohort-1']);
-  });
-
-  it('emits the cohort id once when entering the world from the list row', () => {
-    fixture.componentRef.setInput('view', 'list');
-    fixture.detectChanges();
-    const worlds: string[] = [];
-    fixture.componentInstance.worldOpened.subscribe(id => worlds.push(id));
-
-    element().querySelector<HTMLElement>('.row-action generic-button[variant="gold"]')!.click();
-
-    expect(worlds).toEqual(['cohort-1']);
   });
 
   it('emits the cohort id when clicking chat from list and grid', () => {

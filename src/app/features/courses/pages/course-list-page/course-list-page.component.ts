@@ -106,8 +106,6 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
             [enterLabel]="enterLabel()"
             (opened)="openStudentCourse($event)"
             (chatOpened)="openCourseChat($event)"
-            [worldLabel]="worldLabel()"
-            (worldOpened)="openHarborWorld($event)"
             (homeClicked)="onHomeClicked()"
           />
         }
@@ -493,12 +491,6 @@ export class CourseListPageComponent {
     );
   });
 
-  /** Student card action: opens the 3D harbor world of the cohort. */
-  readonly worldLabel = computed(() => {
-    this.i18n.lang();
-    return this.i18n.t('courses.list.student.enterWorld');
-  });
-
   statusLabel(status: string): string {
     const key = `courses.status.${status}`;
     return this.i18n.has(key) ? this.i18n.t(key) : status;
@@ -619,11 +611,6 @@ export class CourseListPageComponent {
   /** Student card action: opens the course overview page for the cohort. */
   openStudentCourse(cohortId: string): void {
     void this.router.navigate(['/courses', cohortId]);
-  }
-
-  /** Student card action: opens the 3D harbor world of the cohort. */
-  openHarborWorld(cohortId: string): void {
-    void this.router.navigate(['/harbor', cohortId]);
   }
 
   /** Opens the people of this course the student can talk to. */

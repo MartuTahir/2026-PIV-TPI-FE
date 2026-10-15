@@ -1,12 +1,12 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
+
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { StudentCourse } from '../../data-access/student-courses.models';
-import { StudentCourseCardComponent } from '../student-course-card/student-course-card.component';
 import { StudentCoursesComponent } from './student-courses.component';
 
 const COURSES: readonly StudentCourse[] = [
@@ -56,7 +56,6 @@ describe('StudentCoursesComponent', () => {
     fixture = TestBed.createComponent(StudentCoursesComponent);
     fixture.componentRef.setInput('courses', COURSES);
     fixture.componentRef.setInput('enterLabel', 'Continuar cursada');
-    fixture.componentRef.setInput('worldLabel', 'Entrar al mundo');
     fixture.detectChanges();
   });
 
@@ -122,25 +121,13 @@ describe('StudentCoursesComponent', () => {
     expect(opened).toEqual(['c-1']);
   });
 
-  it('binds worldLabel to cards and re-emits worldOpened in grid and list views', () => {
-    for (const mode of ['cards', 'list'] as const) {
-      fixture.componentInstance.view.set(mode);
-      fixture.detectChanges();
+  it('navigates to /harbor when 3D view is selected', () => {
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigate');
 
-      const cards = fixture.debugElement.queryAll(By.directive(StudentCourseCardComponent));
-      expect(cards.length).toBeGreaterThan(0);
-      for (const card of cards) {
-        expect((card.componentInstance as StudentCourseCardComponent).worldLabel()).toBe(
-          'Entrar al mundo',
-        );
-      }
+    fixture.componentInstance.onViewChange('3d');
 
-      const worlds: string[] = [];
-      const sub = fixture.componentInstance.worldOpened.subscribe(id => worlds.push(id));
-      cards[0].triggerEventHandler('worldOpened', 'c-1');
-      expect(worlds).toEqual(['c-1']);
-      sub.unsubscribe();
-    }
+    expect(navigateSpy).toHaveBeenCalledWith(['/harbor']);
   });
 
   it('ignores unknown toolbar values', () => {
