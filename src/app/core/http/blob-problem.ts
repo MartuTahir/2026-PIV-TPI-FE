@@ -2,7 +2,12 @@ import { HttpErrorResponse } from '@angular/common/http';
 
 import { catchError, from, map, Observable, of, switchMap, throwError } from 'rxjs';
 
-import { ApiError, problemTypeSlug, ProblemDetails } from '../models/problem-details.model';
+import {
+  ApiError,
+  problemSlug,
+  ProblemDetails,
+  toProblemDetails,
+} from '../models/problem-details.model';
 
 /**
  * Blob downloads receive error bodies as a Blob, so the interceptor cannot read
@@ -19,7 +24,7 @@ export function mapBlobProblem<T>(source: Observable<T>): Observable<T> {
         map(text => parseProblem(text)),
         catchError(() => of(null)),
         switchMap(problem =>
-          throwError(() => (problem ? new ApiError(problem, problemTypeSlug(problem)) : error)),
+          throwError(() => (problem ? new ApiError(problem, problemSlug(problem)) : error)),
         ),
       );
     }),
@@ -30,11 +35,12 @@ function parseProblem(text: string): ProblemDetails | null {
   const body: unknown = JSON.parse(text);
   if (typeof body !== 'object' || body === null) return null;
   const raw = body as Record<string, unknown>;
-  if (typeof raw['type'] !== 'string' || typeof raw['status'] !== 'number') return null;
+  const problem = toProblemDetails(raw);
+  if (!problem) return null;
+  // Blob bodies skip the case converter, so the snake_case keys are read by hand.
   return {
-    type: raw['type'],
+    ...problem,
     title: typeof raw['title'] === 'string' ? raw['title'] : '',
-    status: raw['status'],
     detail: typeof raw['detail'] === 'string' ? raw['detail'] : '',
     instance: typeof raw['instance'] === 'string' ? raw['instance'] : '',
     requestId: typeof raw['request_id'] === 'string' ? raw['request_id'] : '',
