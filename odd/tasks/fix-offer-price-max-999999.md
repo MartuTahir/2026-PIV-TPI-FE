@@ -257,3 +257,79 @@ migration, template/auction prices, backend contract changes.
 ## Related
 
 Backend ODD: `C:/Users/frach/orca/workspaces/tpi-market/fix-offer-price-max-999999/odd/tasks/fix-offer-price-max-999999.md`
+
+### F1c cause-specific rejection (2026-10-15)
+
+- The human ACCEPTED F1b on 2026-10-15 and requested distinct rejection messages by cause.
+
+- F1c starts at `43ef4065ded25716254981bf382a6b3cf9d9ebd6` on the existing fix branch.
+  Confirmed the official HTTPS origin, clean tracked files and this worktree's own CodeGraph
+  index; used CodeGraph before inspecting the form. Loaded live SkillHub project-gitflow-guard
+  v3, project-quality-gate v3, frontend-ui-kit-compliance v3, angular-testing v1 and
+  user-facing-copy-through-i18n v1. Repository root Generic* import rules override the
+  outdated secondary-entry-point examples in SkillHub. Applied repository design,
+  accessibility/Nielsen guidance, Impeccable 4.5.2 clarify/audit and work-unit-commits;
+  narrow refinement uses the incumbent UI as authority. No UI Kit changes are needed.
+
+- Test-first behavioral RED on the unmodified F1b implementation:
+  `npm test -- --include=src/app/features/marketplace/ui/offer-form/offer-price.spec.ts`,
+  process-local `VITEST_MAX_WORKERS=4`: **16 failed / 21 passed (37)**, exit 1.
+  Exact cause-specific DOM/announcement expectations failed against the shared message.
+  An earlier run used an intermediate spec snapshot (3 failed / 34 passed); corrected
+  Unicode handling in the native edit script and reran before production edits.
+- Cause state replaces the boolean rejection flag while retaining the raw-price
+  linkedSignal reset. Classification checks the complete proposed resulting text:
+  any non-digit wins over length; otherwise the rejected digit string is over limit.
+  The same translated specific message feeds GenericInput.error and the existing
+  sr-only polite status region. Old unused priceInsertionRejected keys were removed.
+  New exact strings: es "No están permitidos caracteres especiales" / "999.999 Max";
+  en "Special characters are not allowed" / "999,999 max".
+- Specs exercise typing keys plus beforeinput, paste and noncancelable input fallback:
+  letters, signs, decimal/exponent/separator/whitespace input, seventh positions,
+  pasted 1000000 and mixed-cause 1.000.000. They assert the unchanged previous value,
+  specific field error and specific live announcement, cause replacement and restoration
+  of the exact-maximum notice after accepted input. Existing legacy and preview specs remain.
+- Source audit: Impeccable detector returned [] for the form; no template/CSS changes,
+  imports, new components or colors. GenericInput still owns error presentation,
+  aria-invalid and aria-describedby; no extra interactive controls or keyboard changes.
+  Nielsen status, consistency, prevention, recovery and contextual-help scores are 0
+  in the scoped source review; other heuristics are unchanged. Real browser/contrast,
+  narrow/wide/theme, zoom and NVDA checks remain F2; no visual acceptance is claimed.
+- The first implementation test attempt compiled an intermediate snapshot containing
+  a boolean setter missed by a CRLF-sensitive edit. Corrected both affected replacements,
+  reviewed the final diff and reran the focused suite without weakening checks.
+
+- Focused GREEN with process-local `VITEST_MAX_WORKERS=4`:
+  `npm test -- --include=src/app/features/marketplace/ui/offer-form/offer-price.spec.ts --include=src/app/features/marketplace/ui/offer-form/offer-form.component.spec.ts --include=src/app/features/marketplace/ui/offer-preview/offer-preview.component.spec.ts --include=src/app/features/marketplace/data-access/catalog-manage.service.spec.ts`
+  passed, exit 0: **4 files / 150 tests passed** (55.54s test duration).
+- Runtime boundary: DOM event tests exercise the installed GenericInput error and
+  announcement; existing HTTP specs retain request omission coverage. Live backend,
+  physical keyboard and assistive-technology testing remain F2. Rollback F1c by reverting
+  the cause-state change, this spec update and the two dictionary-key replacements together;
+  original F1/F1b price enforcement, legacy exemption and preview remain independent.
+
+- Full gate **PASS, exit 0**: `npm run verify` with process-local
+  `VITEST_MAX_WORKERS=4`; no repository worker/test/lint configuration changes.
+  ESLint: 0 errors / 46 existing warnings; Stylelint and Prettier passed;
+  OverlayFocusDirective coverage passed (403 components). Tests: **683 files passed,
+  8753 passed / 1 expected fail / 3 todo (8757 total)**, duration 649.26s.
+  Existing jsdom canvas diagnostics did not cause failures; no skips were added.
+
+  Reproduction (PowerShell):
+
+  ```powershell
+  $env:VITEST_MAX_WORKERS = '4'
+  npm run verify
+  Remove-Item Env:VITEST_MAX_WORKERS
+  ```
+
+- No local `ng build`, UI Kit edit, dependency/configuration change, extra worker,
+  push, PR, merge or deployment. Human browser acceptance remains F2.
+
+- F1c implementation commit: `c2c9ff806461095f1116926d74d50a3300a4d9e0`
+  (`fix(marketplace): explain the price rejection cause`), based on `43ef4065`;
+  4 files, 84 insertions / 22 deletions. Its native pre-commit `npm run lint:all`
+  passed without bypasses: 0 errors / 46 existing warnings, Stylelint, Prettier and
+  403-component overlay coverage OK. This ODD closes in a separate
+  `docs(odd): record cause-specific price rejection evidence` commit;
+  both full SHAs are reported to the coordinator in worker_done.
