@@ -145,7 +145,7 @@ import {
               />
             } @else {
               <p class="locked-message">
-                Contenido bloqueado: cumplí los requisitos para desbloquearlo.
+                {{ 'courses.sectionDetail.lockedContentBody' | t }}
               </p>
             }
             @if (subsections().length > 0) {
@@ -172,7 +172,7 @@ import {
                         />
                       } @else {
                         <p class="locked-message">
-                          Contenido bloqueado: cumplí los requisitos para desbloquearlo.
+                          {{ 'courses.sectionDetail.lockedContentBody' | t }}
                         </p>
                       }
                       @if (canWrite()) {

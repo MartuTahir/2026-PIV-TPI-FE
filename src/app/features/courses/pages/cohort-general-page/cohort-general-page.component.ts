@@ -607,9 +607,12 @@ export class CohortGeneralPageComponent {
     request.pipe(finalize(() => this.completingSectionId.set(null))).subscribe({
       next: () => {
         this.sectionStatus.set(
-          section.isCompleted
-            ? `Marcaste “${section.title}” como pendiente.`
-            : `Marcaste “${section.title}” como completada.`,
+          this.i18n.t(
+            section.isCompleted
+              ? 'courses.general.completionStatusPending'
+              : 'courses.general.completionStatusCompleted',
+            { title: section.title },
+          ),
         );
         this.refreshSectionsAfterCompletion();
       },
@@ -619,8 +622,8 @@ export class CohortGeneralPageComponent {
         }
         this.sectionActionError.set(
           error.status === 403 || error.status === 404
-            ? 'El contenido cambió o ya no está disponible. Actualizamos las secciones.'
-            : 'No pudimos actualizar la completitud. Intentá nuevamente.',
+            ? this.i18n.t('courses.general.completionChangedError')
+            : this.i18n.t('courses.general.completionUpdateError'),
         );
         if (error.status === 403 || error.status === 404) {
           this.refreshSectionsAfterCompletion();

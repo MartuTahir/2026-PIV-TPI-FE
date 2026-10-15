@@ -5107,6 +5107,10 @@
       "loadingOrder": "Loading the order...",
       "emptyTitle": "No sections yet",
       "emptyDescription": "Create the first section to organize this course's content.",
+      "completionStatusPending": "You marked “{{ title }}” as pending.",
+      "completionStatusCompleted": "You marked “{{ title }}” as completed.",
+      "completionChangedError": "The content changed or is no longer available. We refreshed the sections.",
+      "completionUpdateError": "We couldn't update completion. Try again.",
       "restrictions": {
         "deletedGroup": "deleted group",
         "group": "Locked for anyone not in the group {{ name }}.",
@@ -5142,6 +5146,9 @@
       "restrictionsHeading": "Access restrictions",
       "restrictionsIcon": "Restrictions",
       "locked": "Locked",
+      "lockedContent": "Locked content",
+      "lockedPrerequisites": "Complete these first: {{ titles }}.",
+      "lockedUnavailable": "This content is not available yet.",
       "activities": "{{ count }} activities",
       "format": "{{ style }} format",
       "styles": {
@@ -5153,6 +5160,11 @@
       "separatePage": "Separate page",
       "progressVisible": "Progress visible",
       "completionVisible": "Completion visible",
+      "completion": {
+        "completed": "Completed",
+        "mark": "Mark as completed",
+        "updating": "Updating completion…"
+      },
       "subsectionsAria": "Subsections of {{ title }}",
       "subsections": "Subsections",
       "subsectionActions": "Actions for subsection {{ title }}",
@@ -5184,6 +5196,7 @@
       "unavailableTitle": "Section unavailable",
       "unavailableBody": "The requested section wasn't found.",
       "createSubsectionError": "Couldn't create the subsection. Try again.",
+      "lockedContentBody": "Locked content: complete the requirements to unlock it.",
       "breadcrumbSection": "Section"
     },
     "sectionsPage": {
