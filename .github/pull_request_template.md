@@ -37,6 +37,7 @@
 - [ ] `npm run verify` passes locally and the `local-verify` status is green on the last commit (published by `git push`, or run `npm run verify:push`)
 - [ ] Only `@2026-p4-fe/ui` components and `--tpi-*` / `--fs-*` / `--font-*` tokens used (no hex/rgb, no literal font sizes, no native `<button>`/`<table>`/`<input>` except `<button genericButton>`)
 - [ ] Anything missing from the UI kit has an issue (`npm run ui-kit:issue`) and is tagged `ui-kit#N` in the code: #___
+- [ ] Ran `npm run ui:review:pr`; suggestions fixed or justified with `ui-review: <reason>`
 - [ ] Accessibility reviewed (WCAG 2.2 AA, see `docs/skills/accessibility/SKILL.md`)
 - [ ] Texts go through the i18n dictionaries (es/en)
 - [ ] Build OK in CI (the `verify` job runs the production build; local `ng build` is not used)

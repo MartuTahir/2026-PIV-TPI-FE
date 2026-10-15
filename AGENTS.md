@@ -83,7 +83,7 @@ A missing component, variant, color, token, or font size is **never** a reason t
 
 ## 🎨 Design & UI Skills (`docs/design/`, `docs/skills/`)
 
-The repository ships a local skill at [`docs/design/SKILL.md`](./docs/design/SKILL.md). It is the **entry point for how UI is designed and built** in this frontend, and every AI agent or developer must apply it to any visual change. It routes to companion skills under [`docs/skills/`](./docs/skills/) for the detailed rules. In short:
+The repository ships a local skill at [`docs/design/SKILL.md`](./docs/design/SKILL.md). It is the **entry point for how UI is designed and built** in this frontend, and every AI agent or developer must apply it to any visual change. It routes to companion skills under [`docs/skills/`](./docs/skills/) for the detailed rules. To audit a feature or a pull request against the UI kit and these rules, use [`docs/skills/ui-review/SKILL.md`](./docs/skills/ui-review/SKILL.md) (`npm run ui:review -- <feature>`, `npm run ui:review:pr`). In short:
 
 1. **Impeccable** drives the design process (`/impeccable shape`, `audit`, `polish`, ...), using `PRODUCT.md` as product context.
 2. **Generic components come only from `@2026-p4-fe/ui`.** If the component (or a variant/input of it) does not exist, open an issue in [2026-P4-FE/2026-PIV-TPI-UI-KIT](https://github.com/2026-P4-FE/2026-PIV-TPI-UI-KIT/issues) using the template in the skill instead of building a local copy.
