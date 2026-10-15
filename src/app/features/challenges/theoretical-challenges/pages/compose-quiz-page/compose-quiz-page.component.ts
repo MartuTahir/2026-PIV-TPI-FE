@@ -132,6 +132,17 @@ interface EditorState {
   fieldErrors: FieldErrors;
 }
 
+/** A game mode as a large card of the first step. */
+interface GameModeCard {
+  value: 'STANDARD' | 'WIZARD';
+  title: string;
+  description: string;
+  image: string;
+  disabled: boolean;
+}
+
+const GAME_MODE_ART = 'assets/theoretical-challenges/game-modes';
+
 type PreviewErrorMap = Readonly<Record<number, boolean>>;
 type PointsProblem = 'empty' | 'invalid' | 'notPositive' | null;
 
@@ -259,21 +270,21 @@ export class ComposeQuizPageComponent {
   readonly quizMode = signal<'STANDARD' | 'WIZARD'>('STANDARD');
 
   /** The game modes as cards: classic, and the wizard as coming soon. */
-  readonly gameModeCards = computed<GenericOptionCard[]>(() => {
+  readonly gameModeCards = computed<GameModeCard[]>(() => {
     this.i18n.lang();
     return [
       {
         value: 'STANDARD',
         title: this.i18n.t('myQuiz.composer.gameMode.STANDARD.title'),
         description: this.i18n.t('myQuiz.composer.gameMode.STANDARD.description'),
-        icon: 'quiz',
+        image: `${GAME_MODE_ART}/classic.svg`,
+        disabled: false,
       },
       {
         value: 'WIZARD',
-        title: `🧙 ${this.i18n.t('myQuiz.composer.gameMode.WIZARD.title')}`,
+        title: this.i18n.t('myQuiz.composer.gameMode.WIZARD.title'),
         description: this.i18n.t('myQuiz.composer.gameMode.WIZARD.description'),
-        tag: this.i18n.t('myQuiz.composer.gameMode.soon'),
-        tagTone: 'neutral',
+        image: `${GAME_MODE_ART}/wizard.webp`,
         disabled: true,
       },
     ];

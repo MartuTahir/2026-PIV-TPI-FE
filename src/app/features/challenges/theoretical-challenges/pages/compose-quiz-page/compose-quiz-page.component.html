@@ -52,14 +52,36 @@
     <section class="mode-step" aria-labelledby="mode-step-title">
       <h2 id="mode-step-title">{{ 'myQuiz.composer.gameMode.title' | t }}</h2>
       <p class="mode-step-hint">{{ 'myQuiz.composer.gameMode.hint' | t }}</p>
-      <generic-option-cards
-        class="mode-cards"
-        name="game-mode"
-        [label]="'myQuiz.composer.gameMode.title' | t"
-        [options]="gameModeCards()"
-        [value]="quizMode()"
-        (valueChange)="onQuizModeChange($event)"
-      />
+      <!-- Large cards with art; the kit's option cards take no image, so they are native radios. -->
+      <fieldset class="mode-cards">
+        <legend class="sr-only">{{ 'myQuiz.composer.gameMode.title' | t }}</legend>
+        @for (card of gameModeCards(); track card.value) {
+          <label
+            class="mode-card"
+            [class.is-selected]="card.value === quizMode()"
+            [class.is-disabled]="card.disabled"
+          >
+            <input
+              type="radio"
+              name="game-mode"
+              [value]="card.value"
+              [checked]="card.value === quizMode()"
+              [disabled]="card.disabled"
+              (change)="onQuizModeChange(card.value)"
+            />
+            <span class="mode-art">
+              <img [src]="card.image" alt="" width="640" height="360" />
+              @if (card.disabled) {
+                <span class="mode-soon">{{ 'myQuiz.composer.gameMode.soon' | t }}</span>
+              }
+            </span>
+            <span class="mode-text">
+              <span class="mode-title">{{ card.title }}</span>
+              <span class="mode-description">{{ card.description }}</span>
+            </span>
+          </label>
+        }
+      </fieldset>
       <div class="mode-step-actions">
         <generic-button variant="primary" (click)="step.set('compose')">
           {{ 'myQuiz.composer.gameMode.continue' | t }}
