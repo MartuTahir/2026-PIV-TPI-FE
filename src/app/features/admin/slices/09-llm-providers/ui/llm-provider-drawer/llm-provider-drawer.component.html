@@ -193,6 +193,7 @@
           {{ 'admin.llm.common.cancel' | t }}
         </generic-button>
       }
+      <!-- ui-review: only one primary is rendered; the other lives in the exclusive @if branch above -->
       <generic-button variant="primary" [disabled]="busy()" (click)="submit()">
         {{ submitLabel() }}
       </generic-button>

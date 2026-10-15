@@ -71,4 +71,18 @@ describe('CohortAiSettingsPageComponent', () => {
     const scope = (cardsResource.mock.calls[0][0] as () => unknown)();
     expect(scope).toEqual({ kind: 'course', courseId: 'c1' });
   });
+
+  it('showsSkeletonsWhileLoading_andLinksBackToTheCourseSettings', () => {
+    const host = render();
+    expect(host.querySelectorAll('generic-skeleton').length).toBe(2);
+    expect(host.querySelector('generic-back-link a')?.getAttribute('href')).toBe('/courses');
+
+    cohort.set({ id: 'c1' });
+    TestBed.tick();
+
+    expect(host.querySelector('generic-skeleton')).toBeNull();
+    const back = host.querySelector('generic-back-link a');
+    expect(back?.getAttribute('href')).toBe('/courses/c1/settings');
+    expect(back?.textContent).toContain('Volver a la configuración');
+  });
 });

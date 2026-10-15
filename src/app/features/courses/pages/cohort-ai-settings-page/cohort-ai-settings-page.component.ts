@@ -1,8 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
 
-import { GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericBackLink, GenericSkeleton } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { LlmScope } from '../../../admin/slices/09-llm-providers/data-access/llm-provider.models';
@@ -18,10 +17,10 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 @Component({
   selector: 'app-cohort-ai-settings-page',
   imports: [
-    GenericSpinner,
+    GenericBackLink,
+    GenericSkeleton,
     LlmFunctionsPanelComponent,
     LlmProvidersPanelComponent,
-    RouterLink,
     TPipe,
   ],
   templateUrl: './cohort-ai-settings-page.component.html',
@@ -37,9 +36,15 @@ export class CohortAiSettingsPageComponent {
     return id ? { kind: 'course', courseId: id } : null;
   });
 
+  /** Back to Curso → Configuración, where the AI card links here from. */
+  readonly backHref = computed(() => {
+    const id = this.facade.cohort()?.id;
+    return id ? `/courses/${id}/settings` : '/courses';
+  });
+
   /** Removing a key in use: the functions are on this same page. */
   focusFunctions(): void {
-    document
+    this.document
       .getElementById('functions-title-course')
       ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }

@@ -5,20 +5,22 @@
 .panel {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: var(--space-4);
+  max-width: 75rem;
+  margin-inline: auto;
 }
 
 .head {
   display: flex;
   flex-wrap: wrap;
-  gap: 20px;
+  gap: var(--space-4);
   align-items: flex-start;
   justify-content: space-between;
 }
 
 .intro {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
   min-width: 0;
 }
 
@@ -41,13 +43,13 @@
 .strip {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 20px;
+  gap: var(--space-2) var(--space-4);
   align-items: center;
-  padding: 10px 14px;
+  padding: var(--space-2) var(--space-3);
   font-size: var(--fs-small);
   background: var(--tpi-surface);
   border: 1px solid var(--tpi-border);
-  border-radius: 10px;
+  border-radius: var(--radius-card);
 }
 
 .strip.down {
@@ -67,7 +69,7 @@
   display: inline-block;
   width: 8px;
   height: 8px;
-  margin-right: 7px;
+  margin-right: var(--space-2);
   vertical-align: 1px;
   border-radius: 50%;
 }
@@ -88,18 +90,18 @@
 
 .list {
   display: grid;
-  gap: 14px;
+  gap: var(--space-3);
   padding: 0;
   margin: 0;
   list-style: none;
 }
 
 .list:not(.cards) {
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .pagination {
   display: flex;
   justify-content: center;
-  padding-block: 1rem;
+  padding-block: var(--space-4);
 }

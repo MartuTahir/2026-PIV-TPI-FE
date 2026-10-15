@@ -1,6 +1,6 @@
 <section class="page" aria-labelledby="course-ai-title">
   <header class="header">
-    <a class="back" routerLink="..">← {{ 'courses.aiSettings.back' | t }}</a>
+    <generic-back-link [href]="backHref()" [label]="'courses.aiSettings.back' | t" />
     <h2 id="course-ai-title">{{ 'courses.aiSettings.title' | t }}</h2>
     <p class="intro">{{ 'courses.aiSettings.intro' | t }}</p>
   </header>
@@ -9,6 +9,9 @@
     <app-llm-providers-panel [scope]="courseScope" (goToModels)="focusFunctions()" />
     <app-llm-functions-panel [scope]="courseScope" />
   } @else {
-    <generic-spinner size="lg" [label]="'courses.aiSettings.loading' | t" />
+    <div class="loading" role="status" [attr.aria-label]="'courses.aiSettings.loading' | t">
+      <generic-skeleton variant="card" />
+      <generic-skeleton variant="card" />
+    </div>
   }
 </section>

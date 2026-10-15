@@ -5,7 +5,12 @@
   [attr.aria-labelledby]="'provider-' + provider.id"
 >
   <div class="head">
-    <span class="logo" aria-hidden="true">{{ initials() }}</span>
+    <generic-avatar
+      class="logo"
+      aria-hidden="true"
+      [name]="provider.displayName"
+      [size]="layout() === 'row' ? 'sm' : 'md'"
+    />
     <div class="identity">
       <h3 class="name" [id]="'provider-' + provider.id">{{ provider.displayName }}</h3>
       <span class="meta">
@@ -23,6 +28,7 @@
     </div>
     <div class="side">
       <span class="status" aria-live="polite">
+        <!-- ui-review: @let declaration, not visible text -->
         @let result = test();
         @if (result?.status === 'running') {
           <generic-spinner size="sm" [label]="'admin.llm.common.testing' | t" />

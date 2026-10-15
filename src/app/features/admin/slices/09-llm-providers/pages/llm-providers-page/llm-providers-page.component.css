@@ -1,4 +1,4 @@
 .page {
   display: block;
-  padding-block: 8px 24px;
+  padding-block: var(--space-2) var(--space-5);
 }

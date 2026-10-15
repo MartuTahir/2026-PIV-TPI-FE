@@ -1,7 +1,13 @@
 import { formatDate } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
-import { GenericBadge, GenericDropdown, GenericMenuItem, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericAvatar,
+  GenericBadge,
+  GenericDropdown,
+  GenericMenuItem,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { keyDateText, ProviderCard, usageLabel } from '../../data-access/llm-provider.models';
@@ -22,7 +28,7 @@ export type ProviderCardAction = 'edit' | 'rotate' | 'test' | 'remove';
  */
 @Component({
   selector: 'app-llm-provider-card',
-  imports: [GenericBadge, GenericDropdown, GenericSpinner, TPipe],
+  imports: [GenericAvatar, GenericBadge, GenericDropdown, GenericSpinner, TPipe],
   templateUrl: './llm-provider-card.component.html',
   styleUrl: './llm-provider-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -44,18 +50,6 @@ export class LlmProviderCardComponent {
   readonly layout = input<'card' | 'row'>('card');
 
   readonly action = output<ProviderCardAction>();
-
-  readonly initials = computed(
-    () =>
-      this.card()
-        .displayName.replace(/[^\p{L} ]/gu, '')
-        .split(' ')
-        .filter(Boolean)
-        .map(word => word[0])
-        .join('')
-        .slice(0, 2)
-        .toUpperCase() || '··',
-  );
 
   /** "Rotada el …" or "Cargada el …". */
   readonly keyDate = computed(() => keyDateText(this.card(), this.i18n, formatDate));
