@@ -14,6 +14,7 @@ import { StartAttemptResponse } from '../../../challenges/types/challenge-respon
 import { DEMO_STUDENT_ID } from '../mocks/seed';
 import {
   AttemptKind,
+  attemptKindOf,
   ChallengeEligibility,
   GateReason,
   OpenAttemptCommand,
@@ -50,8 +51,9 @@ function toGateReason(raw: string | null | undefined): GateReason | null {
  *
  * 1. asks the gate whether the student can start the node, showing its `reason` when blocked;
  * 2. only when eligible, creates the attempt on the Motor with the snake_case body the backend
- *    expects (`{ course_id, node_id, attempt_type }`, `attempt_type` derived by the gate from the
- *    node's lives policy) and moves to the attempt route in the same tab.
+ *    expects (`{ course_id, node_id, attempt_type }`, `attempt_type` derived from the node's
+ *    lives policy: by the gate when it answers, by the command's `livesPolicy` when it cannot be
+ *    consulted) and moves to the attempt route in the same tab.
  *
  * The student comes from the existing session (`AuthService`), never from a parameter.
  */
@@ -87,7 +89,7 @@ export class ChallengeAttemptService {
           return this.challenges.startAttempt(eligibility?.challengeId ?? command.challengeId, {
             courseId: command.courseId,
             nodeId: command.nodeId,
-            attemptType: eligibility?.attemptType ?? 'NORMAL',
+            attemptType: eligibility?.attemptType ?? attemptKindOf(command.livesPolicy),
           });
         }),
         finalize(() => this._opening.set(false)),
@@ -102,7 +104,7 @@ export class ChallengeAttemptService {
    * Consults the gate. The endpoint is service-to-service, so a student session can get 401/403
    * (or the service can be down): the pre-check is an optimisation, never a hard block, because the
    * Motor re-evaluates the gate when the attempt is created. On such a failure it returns `null`
-   * and the attempt is requested anyway.
+   * and the attempt is requested anyway, typed from the node's lives policy instead of the gate.
    */
   private evaluateGate(
     studentId: string,
