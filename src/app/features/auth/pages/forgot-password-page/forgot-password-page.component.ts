@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericCard,
   GenericInput,
@@ -24,6 +25,7 @@ import { ToastService } from '../../../../core/services/toast.service';
     ReactiveFormsModule,
     RouterLink,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericCard,
     GenericInput,
@@ -33,64 +35,7 @@ import { ToastService } from '../../../../core/services/toast.service';
     TPipe,
   ],
   templateUrl: './forgot-password-page.component.html',
-  styles: `
-    :host {
-      display: block;
-    }
-
-    .auth-page {
-      width: min(100% - 2rem, 30rem);
-      margin: 3rem auto;
-    }
-
-    .auth-header,
-    .form-stack,
-    .success-content {
-      display: flex;
-      flex-direction: column;
-      gap: 1rem;
-    }
-
-    .auth-header {
-      margin-bottom: 1.5rem;
-      text-align: center;
-    }
-
-    .actions {
-      display: flex;
-      justify-content: center;
-      margin-top: 0.5rem;
-    }
-
-    .alt-links {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 0.85rem;
-    }
-
-    .link {
-      padding: 0;
-      border: 0;
-      background: none;
-      font: inherit;
-      font-size: var(--fs-small, 0.875rem);
-      font-weight: 600;
-      color: var(--accent-primary, #0b6bcb);
-      text-decoration: underline;
-      text-underline-offset: 0.22em;
-      cursor: pointer;
-    }
-
-    .link:hover {
-      text-decoration-thickness: 2px;
-    }
-
-    .link:disabled {
-      cursor: default;
-      opacity: 0.6;
-    }
-  `,
+  styleUrl: './forgot-password-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ForgotPasswordPageComponent {
