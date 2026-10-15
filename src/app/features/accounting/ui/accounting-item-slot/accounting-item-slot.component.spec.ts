@@ -59,7 +59,7 @@ describe('AccountingItemSlotComponent', () => {
     expect(host.querySelector('.tpi-qty')?.textContent?.trim()).toBe('×2');
   });
 
-  it('adds the charges left of a multi-use item to its name and its tile', () => {
+  it('adds the charges left of a multi-use item to its name, not to the tile', () => {
     show({
       id: 'i2',
       scope: 'ALL',
@@ -71,21 +71,7 @@ describe('AccountingItemSlotComponent', () => {
     });
 
     expect(tile()?.getAttribute('aria-label')).toBe('Escudo · 1/2 usos, 1 unidades');
-    expect(host.querySelector('.charges')?.textContent?.trim()).toBe('1/2');
-  });
-
-  it('shows no charges for a single-use item', () => {
-    show({
-      id: 'i4',
-      scope: 'ALL',
-      name: 'Cofre',
-      art: { kind: 'chest', tier: 1 },
-      quantity: 1,
-      remainingUses: 1,
-      maxCharges: 1,
-    });
-
-    expect(host.querySelector('.charges')).toBeNull();
+    expect(host.textContent).not.toContain('1/2');
   });
 
   it('marks the picked item and tells the view when it is pressed', () => {

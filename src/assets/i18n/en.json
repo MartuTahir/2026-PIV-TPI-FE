@@ -4370,6 +4370,7 @@
       "levelMax": "Level {{ level }} · top level"
     },
     "inventory": {
+      "uses": "{{ left }} of {{ max }} uses",
       "backpackOf": "{{ course }} backpack",
       "reservedTitle": "In use by a challenge",
       "reservedHint": "They stay reserved until the challenge ends.",

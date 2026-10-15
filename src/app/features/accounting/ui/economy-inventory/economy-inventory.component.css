@@ -54,7 +54,7 @@
 
 .pack-art {
   flex: none;
-  width: 4.5rem;
+  width: 6.5rem;
 }
 
 .slot-meter {
@@ -133,7 +133,7 @@
   opacity: 0.35;
 }
 
-.drop:not(:has(generic-item-slot[state='filled'])) .cdk-drag-placeholder {
+.drop:not(:has(.tpi-filled)) .cdk-drag-placeholder {
   display: none;
 }
 

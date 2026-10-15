@@ -45,11 +45,12 @@
                   (cdkDropListDropped)="dropOnSlot($event)"
                 >
                   @if (cell.item && cell.id) {
-                    <generic-item-slot
-                      state="filled"
-                      [label]="slotLabel(row.row, cell.item)"
-                      [removeLabel]="'accounting.inventory.remove' | t"
-                      (removed)="remove(cell.id)"
+                    <!-- ui-kit: generic-item-slot "filled" always draws a remove button;
+                         this slot uses its kit classes without it, removal is "Quitar" or a drag. -->
+                    <div
+                      class="tpi-slot tpi-filled"
+                      role="group"
+                      [attr.aria-label]="slotLabel(row.row, cell.item)"
                     >
                       <div
                         class="drag"
@@ -70,7 +71,7 @@
                           (picked)="pickFromSlot(cell.id)"
                         />
                       </div>
-                    </generic-item-slot>
+                    </div>
                   } @else {
                     <generic-item-slot
                       [state]="slotState(row.row)"
@@ -127,6 +128,9 @@
           </span>
           @if (current.item.description) {
             <span>{{ current.item.description }}</span>
+          }
+          @if (usesOf(current.item); as uses) {
+            <span class="muted">{{ 'accounting.inventory.uses' | t: uses }}</span>
           }
           @if (current.from === 'pool' && !current.slot) {
             <span class="muted">

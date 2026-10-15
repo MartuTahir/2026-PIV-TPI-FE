@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
-import { GenericBadge, GenericItemIcon, GenericItemTile } from '@2026-p4-fe/ui';
+import { GenericItemIcon, GenericItemTile } from '@2026-p4-fe/ui';
 
 import { AccountingItem } from '../../data-access/accounting.models';
 import { tileScope } from '../../data-access/item-art';
@@ -8,12 +8,13 @@ import { I18nPort } from '../../../../core/i18n';
 
 /**
  * One item of the inventory: the kit item tile with the pixel-art sprite of the item, its scope
- * marker, the units and, for a multi-use item, the charges left. Pressing it picks the item so
- * the view can explain it. Shared by every inventory view so all of them look the same.
+ * marker and the units. The charges left of a multi-use item go in its accessible name, not on
+ * the tile, so they are not read as units. Pressing it picks the item so the view can explain it.
+ * Shared by every inventory view so all of them look the same.
  */
 @Component({
   selector: 'app-accounting-item-slot',
-  imports: [GenericBadge, GenericItemIcon, GenericItemTile],
+  imports: [GenericItemIcon, GenericItemTile],
   templateUrl: './accounting-item-slot.component.html',
   styleUrl: './accounting-item-slot.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

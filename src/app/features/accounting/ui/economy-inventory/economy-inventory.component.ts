@@ -363,6 +363,13 @@ export class EconomyInventoryComponent {
     this.pages.update(pages => ({ ...pages, [scope]: page }));
   }
 
+  /** Uses left of a multi-use item, e.g. 3 of 3; `null` for an item used once. */
+  protected usesOf(item: AccountingItem): { left: number; max: number } | null {
+    return (item.maxCharges ?? 1) > 1 && item.remainingUses !== undefined
+      ? { left: item.remainingUses, max: item.maxCharges ?? 1 }
+      : null;
+  }
+
   protected isEquippable(scope: ItemScope): boolean {
     return isEquippable(scope);
   }

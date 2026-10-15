@@ -4370,6 +4370,7 @@
       "levelMax": "Nivel {{ level }} · nivel máximo"
     },
     "inventory": {
+      "uses": "{{ left }} de {{ max }} usos",
       "backpackOf": "Maleta de {{ course }}",
       "reservedTitle": "En uso en un desafío",
       "reservedHint": "Quedan reservados hasta que termine el desafío.",

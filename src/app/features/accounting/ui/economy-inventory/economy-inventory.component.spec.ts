@@ -62,7 +62,7 @@ describe('EconomyInventoryComponent', () => {
       'Teóricos',
       'Accesorios',
     ]);
-    expect(rows().map(row => row.querySelectorAll('generic-item-slot').length)).toEqual([3, 3, 3]);
+    expect(rows().map(row => row.querySelectorAll('.drop').length)).toEqual([3, 3, 3]);
   });
 
   it('puts each equipped unit in a slot of a row it fits', () => {
@@ -108,7 +108,9 @@ describe('EconomyInventoryComponent', () => {
     expect(selection).toHaveBeenCalledTimes(1);
   });
 
-  it('removes an item from its slot with "Quitar" or the slot button', () => {
+  it('removes an item from its slot with "Quitar", without a remove button on the slot', () => {
+    expect(host.querySelector('.tpi-slot-x')).toBeNull();
+
     click(
       host.querySelector<HTMLButtonElement>('.compartment:nth-child(2) generic-item-tile button'),
     );
@@ -119,11 +121,36 @@ describe('EconomyInventoryComponent', () => {
     expect(titles('.compartment:nth-child(2)')).toEqual([]);
     expect(poolTile('Reloj de prórroga')).not.toBeNull();
 
-    click(host.querySelector<HTMLButtonElement>('.compartment:nth-child(1) .tpi-slot-x'));
+    click(
+      host.querySelector<HTMLButtonElement>('.compartment:nth-child(1) generic-item-tile button'),
+    );
+    press('Quitar');
 
     expect(titles('.compartment:nth-child(1)')).toEqual(['Medalla de oratoria']);
     expect(selection).toHaveBeenCalledTimes(2);
     expect(selection.mock.calls[1][0]).toEqual(['ang-5#0']);
+  });
+
+  it('tells the uses left of a multi-use item in its detail, not on its tile', () => {
+    show({
+      ...course,
+      unlockedItems: [
+        {
+          id: 'sh',
+          name: 'Escudo triple',
+          art: { kind: 'shield', tier: 3 },
+          scope: 'ALL',
+          quantity: 1,
+          remainingUses: 3,
+          maxCharges: 3,
+        },
+      ],
+    });
+    expect(text()).not.toContain('3/3');
+
+    click(poolTile('Escudo triple'));
+
+    expect(host.querySelector('.info')?.textContent).toContain('3 de 3 usos');
   });
 
   it('says so when no free slot fits the picked item', () => {
@@ -211,7 +238,10 @@ describe('EconomyInventoryComponent', () => {
   });
 
   it('keeps a general item in the row the student moved it to after a reload', () => {
-    click(host.querySelector<HTMLButtonElement>('.compartment:nth-child(1) .tpi-slot-x'));
+    click(
+      host.querySelector<HTMLButtonElement>('.compartment:nth-child(1) generic-item-tile button'),
+    );
+    press('Quitar');
     click(poolTile('Pergamino de pistas'));
     click(rows()[2].querySelector<HTMLButtonElement>('generic-item-slot button.tpi-ready'));
 

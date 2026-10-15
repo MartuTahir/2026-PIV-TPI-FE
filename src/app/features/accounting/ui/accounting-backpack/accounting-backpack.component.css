@@ -4,6 +4,7 @@
 
 .backpack {
   position: relative;
+  container-type: inline-size;
   width: 100%;
   max-width: 9rem;
   aspect-ratio: 1;
@@ -64,9 +65,10 @@
   transform: translate(-50%, -50%);
 }
 
+/* Sized against the backpack so two letters always fit the pocket (10 of its 32 px). */
 .emblem-text {
   font-family: var(--font-retro);
-  font-size: 1.1rem;
+  font-size: 10cqi;
   line-height: 1;
   color: color-mix(in srgb, var(--pack) 55%, black);
 }
