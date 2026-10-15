@@ -74,7 +74,7 @@
 
 .course-name {
   margin: 0;
-  font-size: 1.125rem;
+  font-size: var(--fs-h2);
   font-weight: 700;
   color: var(--tpi-text);
   line-height: 1.3;
@@ -114,7 +114,7 @@
 .course-description,
 .course-desc {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: var(--fs-ui);
   line-height: 1.45;
   color: var(--tpi-text-secondary);
   display: -webkit-box;
@@ -130,7 +130,7 @@
   align-items: center;
   gap: 0.25rem 0.5rem;
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
 }
 
 .tile-period generic-icon {
@@ -158,8 +158,8 @@
   width: 1.2rem;
   height: 1.2rem;
   background: var(--tpi-primary);
-  color: #fff;
-  font-size: 0.65rem;
+  color: var(--on-accent-primary);
+  font-size: var(--fs-micro);
   font-weight: bold;
   border-radius: 50%;
 }
@@ -227,7 +227,7 @@ app-course-team-chips {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  font-size: 0.8rem;
+  font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
 }
 

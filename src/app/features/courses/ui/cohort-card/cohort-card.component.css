@@ -44,7 +44,7 @@
 
 :root:not([data-appearance='sober']) .cohort-card:hover {
   transform: translate(-2px, -2px);
-  box-shadow: 5px 5px 0 #000;
+  box-shadow: 5px 5px 0 var(--tpi-text);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -65,7 +65,7 @@
 
 .course-name {
   margin: 0;
-  font-size: 1.125rem;
+  font-size: var(--fs-h2);
   font-weight: 700;
 }
 
@@ -79,13 +79,13 @@
 
 .course-base-name {
   margin: 0.15rem 0 0;
-  font-size: 0.8rem;
+  font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
 }
 
 .course-description {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: var(--fs-ui);
   line-height: 1.45;
   color: var(--tpi-text-secondary);
   display: -webkit-box;
@@ -101,8 +101,8 @@
   width: 1.2rem;
   height: 1.2rem;
   background: var(--tpi-primary);
-  color: #fff;
-  font-size: 0.65rem;
+  color: var(--on-accent-primary);
+  font-size: var(--fs-micro);
   font-weight: bold;
   border-radius: 50%;
 }
@@ -114,19 +114,19 @@
 }
 
 .duration-hint {
-  font-size: 0.75rem;
+  font-size: var(--fs-micro);
   color: var(--accent-secondary);
   font-weight: 600;
 }
 
 .prof-text {
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
   font-weight: 600;
   color: var(--text-primary);
 }
 
 .read-only-indicator {
-  font-size: 0.7rem;
+  font-size: var(--fs-micro);
   color: var(--tpi-text-secondary);
   font-style: italic;
 }
@@ -159,7 +159,7 @@
   align-items: center;
   gap: 0.25rem 0.5rem;
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
 }
 
 .tile-period generic-icon {
@@ -266,7 +266,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
 }
 

@@ -10,7 +10,7 @@
 }
 
 .tag-chip {
-  font-size: 0.75rem;
+  font-size: var(--fs-micro);
   color: var(--tpi-primary);
   background: color-mix(in srgb, var(--tpi-primary) 10%, transparent);
   padding: 0.15rem 0.5rem;

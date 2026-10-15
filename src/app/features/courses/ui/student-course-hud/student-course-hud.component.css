@@ -11,7 +11,7 @@
   display: grid;
   gap: 0.5rem;
   padding: 0.5rem 0.75rem;
-  background: var(--tpi-bg-subtle, rgb(255 255 255 / 4%));
+  background: color-mix(in srgb, var(--tpi-text) 4%, transparent);
   border: 1px solid var(--tpi-border);
   border-radius: 8px;
   overflow: hidden;
@@ -39,7 +39,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  font-size: 0.75rem;
+  font-size: var(--fs-micro);
   font-weight: 500;
   color: var(--tpi-text-secondary);
 }
@@ -51,14 +51,14 @@
 }
 
 .hud-val {
-  font-size: 0.85rem;
+  font-size: var(--fs-ui);
   font-weight: 600;
   color: var(--tpi-text);
   white-space: nowrap;
 }
 
 .gold-text {
-  color: var(--tpi-gold, #f59e0b);
+  color: var(--tpi-warning);
 }
 
 .hud-inventory-btn {
@@ -66,7 +66,7 @@
   align-items: center;
   gap: 0.3rem;
   padding: 0.25rem 0.5rem;
-  font-size: 0.75rem;
+  font-size: var(--fs-micro);
   font-weight: 600;
   color: var(--tpi-text-secondary);
   background: color-mix(in srgb, var(--tpi-text) 5%, transparent);
@@ -122,12 +122,12 @@
 .xp-fill {
   display: block;
   height: 100%;
-  background: linear-gradient(90deg, var(--tpi-primary), #a855f7);
+  background: linear-gradient(90deg, var(--tpi-primary), var(--accent-secondary));
   border-radius: 999px;
   transition: width 0.3s ease;
 }
 
 .xp-val {
-  font-size: 0.75rem;
+  font-size: var(--fs-micro);
   color: var(--tpi-text-secondary);
 }

@@ -1,6 +1,8 @@
 import { NgStyle } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
+import { GenericButtonStyle } from '@2026-p4-fe/ui';
+
 import { TPipe } from '../../../../core/i18n';
 import { CohortGroup } from '../../data-access/cohort-groups.models';
 
@@ -11,7 +13,7 @@ import { CohortGroup } from '../../data-access/cohort-groups.models';
 @Component({
   selector: 'app-participant-groups-menu',
   standalone: true,
-  imports: [NgStyle, TPipe],
+  imports: [NgStyle, GenericButtonStyle, TPipe],
   templateUrl: './participant-groups-menu.component.html',
   styleUrl: './participant-groups-menu.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

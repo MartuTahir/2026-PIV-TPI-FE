@@ -5,7 +5,13 @@ import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 
-import { GenericEmptyState, GenericSpinner, ToastService } from '@2026-p4-fe/ui';
+import {
+  GenericEmptyState,
+  GenericSearchField,
+  GenericSelect,
+  GenericSpinner,
+  ToastService,
+} from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { BLOB_SAVER } from '../../data-access/blob-saver';
@@ -427,14 +433,10 @@ describe('CohortParticipantsPageComponent', () => {
   });
 
   it('updates searchTerm and resets page on search input', () => {
-    const element = fixture.nativeElement as HTMLElement;
-    const searchInput = element.querySelector<HTMLInputElement>('#participant-search');
-    expect(searchInput).not.toBeNull();
-    if (searchInput) {
-      searchInput.value = 'Riquelme';
-      searchInput.dispatchEvent(new Event('input'));
-      fixture.detectChanges();
-    }
+    const search = fixture.debugElement.query(By.directive(GenericSearchField));
+    expect(search).not.toBeNull();
+    (search.componentInstance as GenericSearchField).value.set('Riquelme');
+    fixture.detectChanges();
 
     expect(component.searchTerm()).toBe('Riquelme');
     expect(component.page()).toBe(0);
@@ -442,40 +444,12 @@ describe('CohortParticipantsPageComponent', () => {
     expect(component.filteredParticipants()[0].fullName).toBe('Román Riquelme');
   });
 
-  it('filters participants by role', () => {
-    component.roleFilter.set('PROFESSOR');
-    fixture.detectChanges();
-
-    const filtered = component.filteredParticipants();
-    expect(filtered.length).toBe(1);
-    expect(filtered[0].role).toBe('PROFESSOR');
-    expect(filtered[0].fullName).toBe('Mario Santos');
-  });
-
-  it('filters participants by group', () => {
-    // Groups from cohortGroupsService
-    expect(component.availableGroups().map(g => g.name)).toEqual(['Grupo Alpha', 'Grupo Beta']);
-
-    // Filter by specific group
-    component.groupFilter.set('Grupo Alpha');
-    fixture.detectChanges();
-    expect(component.filteredParticipants().length).toBe(1);
-    expect(component.filteredParticipants()[0].groupName).toBe('Grupo Alpha');
-
-    // Filter by UNASSIGNED
-    component.groupFilter.set('UNASSIGNED');
-    fixture.detectChanges();
-    expect(component.filteredParticipants().length).toBe(1);
-    expect(component.filteredParticipants()[0].fullName).toBe('Mario Santos');
-  });
-
-  it('toggles the filter menu popover', () => {
-    expect(component.isFilterMenuOpen()).toBe(false);
-    component.toggleFilterMenu();
-    expect(component.isFilterMenuOpen()).toBe(true);
-
-    component.closeFilterMenu();
-    expect(component.isFilterMenuOpen()).toBe(false);
+  it('offers sort, role, group and status selects with translated options', () => {
+    const selects = fixture.debugElement.queryAll(By.directive(GenericSelect));
+    expect(selects.length).toBe(4);
+    expect(component.roleFilterOptions()[0].label).toBe('Todos los roles');
+    expect(component.groupFilterOptions().map(option => option.value)).toContain('UNASSIGNED');
+    expect(component.sortSelectOptions()[1].label).toBe('Más recientes');
   });
 
   it('selects role and group from filter menu and clears them', () => {
@@ -513,31 +487,14 @@ describe('CohortParticipantsPageComponent', () => {
     expect(sorted[0].fullName).toBe('Mario Santos');
   });
 
-  it('toggles sort menu popover and selects sort option', () => {
-    expect(component.isSortMenuOpen()).toBe(false);
-    component.toggleSortMenu();
-    expect(component.isSortMenuOpen()).toBe(true);
-
-    // Opening filter menu closes sort menu
-    component.toggleFilterMenu();
-    expect(component.isFilterMenuOpen()).toBe(true);
-    expect(component.isSortMenuOpen()).toBe(false);
-
-    // Opening sort menu closes filter menu
-    component.toggleSortMenu();
-    expect(component.isSortMenuOpen()).toBe(true);
-    expect(component.isFilterMenuOpen()).toBe(false);
-
-    // Selecting a sort option sets sortBy and closes sort menu
+  it('applies the picked sort option and resets the page', () => {
+    component.page.set(2);
     component.selectSort('NEWEST_CONNECTION');
     expect(component.sortBy()).toBe('NEWEST_CONNECTION');
-    expect(component.isSortMenuOpen()).toBe(false);
+    expect(component.page()).toBe(0);
 
-    // Toggling sort menu again and closing
-    component.toggleSortMenu();
-    expect(component.isSortMenuOpen()).toBe(true);
-    component.closeSortMenu();
-    expect(component.isSortMenuOpen()).toBe(false);
+    component.selectSort('anything-else');
+    expect(component.sortBy()).toBe('DEFAULT');
   });
 
   it('renders GenericSpinner when participantsResource is loading (CA-4)', () => {

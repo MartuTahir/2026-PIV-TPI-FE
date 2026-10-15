@@ -46,7 +46,7 @@
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  font-size: 0.875rem;
+  font-size: var(--fs-ui);
   font-weight: 700;
   color: var(--tpi-text);
 }
@@ -61,18 +61,18 @@
 .mockup-badge {
   display: inline-flex;
   align-items: center;
-  font-size: 0.65rem;
+  font-size: var(--fs-micro);
   font-weight: 700;
   padding: 0.15rem 0.45rem;
   border-radius: 999px;
-  background: rgb(16 185 129 / 20%);
-  color: #10b981;
-  border: 1px solid rgb(16 185 129 / 40%);
+  background: color-mix(in srgb, var(--tpi-success) 20%, transparent);
+  color: var(--tpi-success);
+  border: 1px solid color-mix(in srgb, var(--tpi-success) 40%, transparent);
 }
 
 .mockup-desc {
   margin: 0;
-  font-size: 0.75rem;
+  font-size: var(--fs-micro);
   color: var(--tpi-text-secondary);
   line-height: 1.4;
 }
@@ -85,7 +85,7 @@
 }
 
 .hex-badge {
-  font-family: monospace;
-  font-size: 0.72rem;
+  font-family: var(--font-mono);
+  font-size: var(--fs-micro);
   color: var(--tpi-text-secondary);
 }

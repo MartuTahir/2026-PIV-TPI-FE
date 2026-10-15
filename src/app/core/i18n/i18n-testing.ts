@@ -54,13 +54,31 @@ export function provideFakeI18n(dictionary: Record<string, string> = {}): Provid
   return { provide: I18nPort, useValue: new FakeI18nPort(dictionary) };
 }
 
-/** Flattens a nested dictionary into dot-separated keys, e.g. `navbar.items.chat`. */
-function flatten(node: unknown, prefix = ''): Record<string, string> {
-  if (typeof node !== 'object' || node === null) return { [prefix]: String(node) };
-  return Object.entries(node).reduce<Record<string, string>>(
-    (flat, [key, value]) => ({ ...flat, ...flatten(value, prefix ? `${prefix}.${key}` : key) }),
-    {},
-  );
+/**
+ * Flattens a nested dictionary into dot-separated keys, e.g. `navbar.items.chat`. It writes into
+ * one object instead of spreading per key, which made it quadratic on the whole dictionary.
+ */
+function flatten(
+  node: unknown,
+  prefix = '',
+  into: Record<string, string> = {},
+): Record<string, string> {
+  if (typeof node !== 'object' || node === null) {
+    into[prefix] = String(node);
+    return into;
+  }
+  for (const [key, value] of Object.entries(node)) {
+    flatten(value, prefix ? `${prefix}.${key}` : key, into);
+  }
+  return into;
+}
+
+/** The Spanish dictionary flattened once: specs ask for it many times per run. */
+let flatSpanish: Readonly<Record<string, string>> | null = null;
+
+function spanishEntries(): Readonly<Record<string, string>> {
+  flatSpanish ??= flatten(es);
+  return flatSpanish;
 }
 
 /**
@@ -71,7 +89,7 @@ function flatten(node: unknown, prefix = ''): Record<string, string> {
  */
 export function spanishSubset(...prefixes: string[]): Record<string, string> {
   return Object.fromEntries(
-    Object.entries(flatten(es)).filter(([key]) =>
+    Object.entries(spanishEntries()).filter(([key]) =>
       prefixes.some(prefix => key.startsWith(`${prefix}.`)),
     ),
   );
@@ -83,7 +101,7 @@ export function spanishSubset(...prefixes: string[]): Record<string, string> {
  */
 export function spanishI18n(extra: Record<string, string> = {}): FakeI18nPort {
   registerLocaleData(localeEsAr, 'es-AR');
-  return new FakeI18nPort({ ...flatten(es), ...extra });
+  return new FakeI18nPort({ ...spanishEntries(), ...extra });
 }
 
 /** Provides `FakeI18nPort` backed by the real Spanish dictionary, for specs that assert on copy. */

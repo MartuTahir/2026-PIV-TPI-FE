@@ -14,7 +14,7 @@
 
 :host(.inline) .invitation {
   display: inline-flex;
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
 }
 
 :host(.box) .invitation {
@@ -35,7 +35,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  font-size: 0.6875rem;
+  font-size: var(--fs-micro);
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--tpi-text-secondary);
@@ -43,7 +43,7 @@
 }
 
 .invitation-code {
-  font-size: 0.875rem;
+  font-size: var(--fs-ui);
   font-weight: 700;
   color: var(--accent-gold);
   min-width: 7.5rem;

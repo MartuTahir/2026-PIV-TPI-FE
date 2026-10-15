@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
+import { GenericButtonStyle } from '@2026-p4-fe/ui';
+
 import { TPipe } from '../../../../core/i18n';
 
 /**
@@ -9,7 +11,7 @@ import { TPipe } from '../../../../core/i18n';
 @Component({
   selector: 'app-participant-row-actions',
   standalone: true,
-  imports: [TPipe],
+  imports: [GenericButtonStyle, TPipe],
   templateUrl: './participant-row-actions.component.html',
   styleUrl: './participant-row-actions.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

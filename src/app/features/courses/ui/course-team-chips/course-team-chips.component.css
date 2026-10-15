@@ -9,7 +9,7 @@
 }
 
 .team-label {
-  font-size: 0.6875rem;
+  font-size: var(--fs-micro);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -28,10 +28,10 @@
   align-items: center;
   gap: 0.35rem;
   padding: 0.15rem 0.5rem;
-  background: var(--tpi-bg-card, rgb(255 255 255 / 5%));
+  background: color-mix(in srgb, var(--tpi-text) 5%, transparent);
   border: 1px solid var(--tpi-border);
   border-radius: 9999px;
-  font-size: 0.75rem;
+  font-size: var(--fs-micro);
   color: var(--tpi-text);
 }
 
@@ -48,21 +48,21 @@
   width: 1.2rem;
   height: 1.2rem;
   background: var(--tpi-primary);
-  color: #fff;
-  font-size: 0.65rem;
+  color: var(--on-accent-primary);
+  font-size: var(--fs-micro);
   font-weight: bold;
   border-radius: 50%;
 }
 
 .you-badge {
-  font-size: 0.7rem;
+  font-size: var(--fs-micro);
   font-weight: 700;
   color: var(--tpi-primary);
   margin-left: 0.15rem;
 }
 
 .prof-role {
-  font-size: 0.7rem;
+  font-size: var(--fs-micro);
   color: var(--tpi-text-secondary);
 }
 
@@ -74,7 +74,7 @@
 }
 
 :host(.md) .team-label {
-  font-size: 0.8rem;
+  font-size: var(--fs-small);
 }
 
 :host(.md) .professors-chips {
@@ -84,20 +84,20 @@
 :host(.md) .prof-chip {
   gap: 0.4rem;
   padding: 0.2rem 0.6rem;
-  font-size: 0.8rem;
+  font-size: var(--fs-small);
 }
 
 :host(.md) .prof-avatar {
   width: 1.35rem;
   height: 1.35rem;
-  font-size: 0.7rem;
+  font-size: var(--fs-micro);
 }
 
 :host(.md) .you-badge {
-  font-size: 0.75rem;
+  font-size: var(--fs-micro);
   margin-left: 0.2rem;
 }
 
 :host(.md) .prof-role {
-  font-size: 0.75rem;
+  font-size: var(--fs-micro);
 }

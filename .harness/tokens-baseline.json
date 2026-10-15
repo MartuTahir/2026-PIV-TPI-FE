@@ -257,7 +257,7 @@
   "src/app/features/challenges/theoretical-challenges/ui/rosco-wheel/rosco-wheel.component.css": {
     "font-family": 4,
     "font-size": 4,
-    "color": 32
+    "color": 30
   },
   "src/app/features/challenges/theoretical-challenges/ui/theory-item-form/theory-choice-editor.component.css": {
     "font-size": 5,
@@ -290,22 +290,20 @@
     "font-size": 5
   },
   "src/app/features/courses/pages/cohort-participants-page/cohort-participants-page.component.css": {
-    "font-size": 22,
-    "color": 55,
-    "unknown-token": 9
+    "font-size": 4
   },
   "src/app/features/courses/ui/cohort-color-picker/cohort-color-picker.component.css": {
-    "font-size": 8,
-    "color": 48,
-    "font-family": 2
+    "font-size": 4,
+    "color": 17,
+    "font-family": 1
   },
   "src/app/features/courses/ui/cohort-general-links/cohort-general-links.component.css": {
     "font-size": 8,
     "color": 18
   },
   "src/app/features/courses/ui/cohort-participants-table/cohort-participants-table.component.css": {
-    "color": 66,
-    "font-size": 8
+    "font-size": 5,
+    "color": 11
   },
   "src/app/features/marketplace/pages/sales-summary-page/sales-summary-page.component.css": {
     "font-size": 1

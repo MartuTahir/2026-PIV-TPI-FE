@@ -4,7 +4,7 @@
   background: var(--tpi-surface);
   border: 1px solid var(--tpi-border);
   border-radius: 6px;
-  box-shadow: 0 10px 25px rgb(0 0 0 / 50%);
+  box-shadow: 0 10px 25px var(--tpi-overlay);
   padding: 0.35rem;
   z-index: 9999;
   display: flex;
@@ -22,14 +22,16 @@
   background: transparent;
   border: none;
   color: var(--tpi-text);
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
   text-align: left;
   cursor: pointer;
   transition: background 0.15s ease;
+  font-weight: 400;
+  height: auto;
 }
 
 .dropdown-menu-item:hover {
-  background: rgb(255 255 255 / 8%);
+  background: color-mix(in srgb, var(--tpi-text) 8%, transparent);
 }
 
 .multi-group-menu {
@@ -39,7 +41,7 @@
 }
 
 .menu-header-hint {
-  font-size: 0.6875rem;
+  font-size: var(--fs-micro);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -50,7 +52,7 @@
 }
 
 .menu-empty-hint {
-  font-size: 0.75rem;
+  font-size: var(--fs-micro);
   color: var(--tpi-text-secondary);
   padding: 0.5rem;
   font-style: italic;
@@ -79,10 +81,10 @@
   height: 16px;
   border-radius: 3px;
   border: 1px solid var(--tpi-border);
-  background: rgb(255 255 255 / 5%);
-  font-size: 0.6875rem;
+  background: color-mix(in srgb, var(--tpi-text) 5%, transparent);
+  font-size: var(--fs-micro);
   font-weight: bold;
-  color: #fff;
+  color: var(--on-accent-primary);
   flex-shrink: 0;
   transition: all 0.15s ease;
 }
@@ -90,5 +92,5 @@
 .custom-checkbox-indicator.checked {
   background: var(--tpi-primary);
   border-color: var(--tpi-primary);
-  color: #000;
+  color: var(--on-accent-primary);
 }

@@ -11,6 +11,8 @@ import {
   GenericEmptyState,
   GenericIcon,
   GenericModal,
+  GenericSearchField,
+  GenericSelect,
   GenericSelectOption,
   GenericSpinner,
   GenericTextarea,
@@ -43,7 +45,6 @@ import { CohortInvitationsPageComponent } from '../cohort-invitations-page/cohor
 import { CohortParticipantsTableComponent } from '../../ui/cohort-participants-table/cohort-participants-table.component';
 import { CsvImportSummaryComponent } from '../../ui/csv-import-summary/csv-import-summary.component';
 import { ParticipantSummaryComponent } from '../../ui/participant-summary/participant-summary.component';
-import { ParticipantsFilterPanelComponent } from '../../ui/participants-filter-panel/participants-filter-panel.component';
 import { RosterUploadModalComponent } from '../../ui/roster-upload-modal/roster-upload-modal.component';
 
 /** Sorting options for cohort participants. */
@@ -102,11 +103,12 @@ function safeResourceContent<T>(
     GenericEmptyState,
     GenericIcon,
     GenericModal,
+    GenericSearchField,
+    GenericSelect,
     GenericSpinner,
     GenericTextarea,
     OverlayFocusDirective,
     CohortParticipantsTableComponent,
-    ParticipantsFilterPanelComponent,
     ParticipantSummaryComponent,
     CsvImportSummaryComponent,
     CohortInvitationsPageComponent,
@@ -210,11 +212,33 @@ export class CohortParticipantsPageComponent {
     { value: 'GESTOR', label: 'Gestor' },
   ];
 
-  /** Whether the dropdown filter menu popover is currently open. */
-  readonly isFilterMenuOpen = signal<boolean>(false);
+  /** Options of the sort select, translated. */
+  readonly sortSelectOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return this.sortOptions.map(option => ({ ...option, label: this.i18n.t(option.label) }));
+  });
 
-  /** Whether the dropdown sort menu popover is currently open. */
-  readonly isSortMenuOpen = signal<boolean>(false);
+  /** Options of the role filter; `''` lists every role. */
+  readonly roleFilterOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: '', label: this.i18n.t('courses.participants.allRoles') },
+      { value: 'STUDENT', label: this.i18n.t('courses.participants.students') },
+      { value: 'PROFESSOR', label: this.i18n.t('courses.participants.professors') },
+      { value: 'PROFESSOR_READ_ONLY', label: this.i18n.t('courses.participants.observers') },
+      { value: 'GESTOR', label: this.i18n.t('courses.participants.managers') },
+    ];
+  });
+
+  /** Options of the status filter; `''` lists every status. */
+  readonly statusFilterOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: '', label: this.i18n.t('courses.participants.allStatuses') },
+      { value: 'ACTIVE', label: this.i18n.t('courses.participants.activeFilter') },
+      { value: 'INACTIVE', label: this.i18n.t('courses.participants.inactiveFilter') },
+    ];
+  });
 
   /** Active zero-based page index. */
   readonly page = signal<number>(0);
@@ -295,6 +319,16 @@ export class CohortParticipantsPageComponent {
    */
   readonly availableGroups = computed<CohortGroup[]>(() => {
     return this.cohortGroupsResource.value() ?? [];
+  });
+
+  /** Options of the group filter: every group, the unassigned students, or all of them. */
+  readonly groupFilterOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: '', label: this.i18n.t('courses.participants.allGroups') },
+      { value: 'UNASSIGNED', label: this.i18n.t('courses.participants.unassigned') },
+      ...this.availableGroups().map(group => ({ value: group.name, label: group.name })),
+    ];
   });
 
   /**
@@ -559,36 +593,9 @@ export class CohortParticipantsPageComponent {
     return this.i18n.t('courses.participants.errors.generic');
   });
 
-  onSearchInput(event: Event): void {
-    const target = event.target as HTMLInputElement;
-    this.searchTerm.set(target.value);
+  onSearchChange(term: string): void {
+    this.searchTerm.set(term);
     this.page.set(0);
-  }
-
-  toggleFilterMenu(): void {
-    if (this.isFilterMenuOpen()) {
-      this.isFilterMenuOpen.set(false);
-    } else {
-      this.isSortMenuOpen.set(false);
-      this.isFilterMenuOpen.set(true);
-    }
-  }
-
-  closeFilterMenu(): void {
-    this.isFilterMenuOpen.set(false);
-  }
-
-  toggleSortMenu(): void {
-    if (this.isSortMenuOpen()) {
-      this.isSortMenuOpen.set(false);
-    } else {
-      this.isFilterMenuOpen.set(false);
-      this.isSortMenuOpen.set(true);
-    }
-  }
-
-  closeSortMenu(): void {
-    this.isSortMenuOpen.set(false);
   }
 
   selectSort(option: string): void {
@@ -598,7 +605,6 @@ export class CohortParticipantsPageComponent {
       this.sortBy.set('DEFAULT');
     }
     this.page.set(0);
-    this.closeSortMenu();
   }
 
   selectRole(role: string): void {
@@ -614,15 +620,6 @@ export class CohortParticipantsPageComponent {
   selectStatus(status: string): void {
     this.statusFilter.set(status);
     this.page.set(0);
-  }
-
-  onSortChange(value: string | Event): void {
-    if (typeof value === 'string') {
-      this.selectSort(value);
-    } else {
-      const target = value.target as HTMLSelectElement;
-      this.selectSort(target.value);
-    }
   }
 
   clearAllFilters(): void {
