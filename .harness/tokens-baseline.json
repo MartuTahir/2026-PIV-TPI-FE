@@ -8,15 +8,6 @@
   "src/app/features/accounting/ui/accounting-backpack/accounting-backpack.component.css": {
     "font-size": 1
   },
-  "src/app/features/accounting/ui/available-items-carousel/available-items-carousel.component.css": {
-    "font-size": 1
-  },
-  "src/app/features/accounting/ui/economy-inventory/economy-inventory.component.css": {
-    "font-size": 3
-  },
-  "src/app/features/accounting/ui/equip-summary/equip-summary.component.css": {
-    "font-size": 4
-  },
   "src/app/features/admin/pages/global-config-page/global-config-page.component.css": {
     "font-size": 2,
     "color": 5

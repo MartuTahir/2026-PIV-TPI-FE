@@ -4391,12 +4391,11 @@
       "saveError": "We could not save your equipment. Try again in a moment.",
       "saveErrorWithId": "We could not save your equipment. Try again in a moment. Reference code: {{ requestId }}.",
       "search": "Search an item",
-      "noAvailable": "You have no available items in this course."
-    },
-    "carousel": {
-      "previous": "Previous {{ section }}",
-      "next": "Next {{ section }}",
-      "empty": "No available items"
+      "noAvailable": "You have no available items in this course.",
+      "emptySlot": "No items equipped in {{ scope }}",
+      "searchIn": "Search in {{ scope }}",
+      "noMatch": "No item matches \"{{ query }}\".",
+      "poolEmpty": "No available items"
     },
     "slot": {
       "units": "units",
