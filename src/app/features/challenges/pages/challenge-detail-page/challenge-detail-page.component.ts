@@ -1,3 +1,4 @@
+import { revealAdvancedSettings, toggleAllSections } from '../../utils/advanced-settings.util';
 import { HttpContext } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -21,6 +22,7 @@ import {
   GenericCallout,
   GenericEmptyState,
   GenericInput,
+  GenericModal,
   GenericSelect,
   GenericSelectOption,
   GenericSpinner,
@@ -29,26 +31,28 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 
+import { FieldHelpComponent } from '../../ui/field-help/field-help.component';
+import { AuthoringParametersService } from '../../data-access/authoring-parameters.service';
 import { ChallengesService } from '../../data-access/challenges.service';
+import { LeaveConfirmable } from '../../data-access/unsaved-changes.guard';
 import {
   ChallengeDifficulty,
   ChallengeStatus,
   UpdateChallengeRequest,
+  ChallengeOpeningMode,
 } from '../../types/challenge-response';
 import {
   ChallengeSettings,
   CHALLENGE_SETTINGS_DEFAULTS,
+  allowsSingleAttempt,
+  changedSettings,
   resolveChallengeSettings,
+  withoutRetryOptions,
 } from '../../types/challenge-settings';
-import { ChallengeFormTabsComponent } from '../../ui/challenge-form-tabs/challenge-form-tabs.component';
 import { ChallengeSettingsFormComponent } from '../../ui/challenge-settings-form/challenge-settings-form.component';
-import {
-  CHALLENGE_FORM_SECTIONS,
-  isChallengeFormPanel,
-  isChallengeSettingsSection,
-} from '../../types/challenge-form-sections';
 import { challengeErrorMessage } from '../../data-access/challenge-error-message';
 import {
   ChallengeFormField,
@@ -61,7 +65,11 @@ import {
   CHALLENGE_DESCRIPTION_MAX,
   dueDateProblem,
   dueDateToSend,
+  isFutureOpening,
+  opensAtProblem,
+  opensAtToSend,
   toDateTimeLocal,
+  settingsContext,
 } from '../../utils/challenge-authoring.util';
 
 /**
@@ -72,7 +80,7 @@ import {
   selector: 'app-challenge-detail-page',
   standalone: true,
   imports: [
-    ChallengeFormTabsComponent,
+    FieldHelpComponent,
     ChallengeSettingsFormComponent,
     GenericBadge,
     GenericButton,
@@ -81,26 +89,29 @@ import {
     GenericCallout,
     GenericEmptyState,
     GenericInput,
+    GenericModal,
     GenericSelect,
     GenericSpinner,
     GenericCheckbox,
     GenericTextarea,
+    OverlayFocusDirective,
   ],
   templateUrl: './challenge-detail-page.component.html',
   styleUrls: ['./challenge-detail-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ChallengeDetailPageComponent {
+export class ChallengeDetailPageComponent implements LeaveConfirmable {
   private readonly i18n = inject(I18nPort);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly service = inject(ChallengesService);
+  private readonly authoringParameters = inject(AuthoringParametersService);
   private readonly router = inject(Router);
   private readonly settingsForm = viewChild(ChallengeSettingsFormComponent);
 
   /** Route input parameter binding */
   readonly challengeId = input<string>();
-  /** `?tab=` opens the form directly on the requested panel, e.g. when publishing from the catalog. */
+  /** Keeps the existing `?tab=publish` catalog link focused on the publication section. */
   readonly tab = input<string>();
 
   /** Background resources */
@@ -120,8 +131,36 @@ export class ChallengeDetailPageComponent {
   readonly deadline = signal<string>('');
   /** Due date of the loaded version as the engine sent it; keeping it is always allowed. */
   private readonly loadedDueDate = signal<string | null>(null);
+  /** Opening date, as the local value a datetime-local input handles; empty opens on publish. */
+  readonly opensAt = signal<string>('');
+  /** Opening date as the engine sent it; an edit replaces it, so it is always sent back. */
+  private readonly loadedOpensAt = signal<string | null>(null);
+  /** The opening date comes from its own read; without it an edit would erase it. */
+  readonly openingResource = this.service.getChallengeOpeningResource(() => this.challengeId());
+  /** Whether the saved opening date still lies ahead: publishing then asks how to open. */
+  readonly scheduledOpening = computed(() => isFutureOpening(this.loadedOpensAt()));
+  /** Opening date shown in the publish choice. */
+  readonly scheduledOpeningLabel = computed(() => {
+    const opensAt = this.loadedOpensAt();
+    return opensAt ? new Date(opensAt).toLocaleString(this.i18n.lang()) : '';
+  });
+  readonly opensAtError = computed(() => {
+    this.i18n.lang();
+    const problem = opensAtProblem(this.opensAt(), this.deadline());
+    return problem ? this.i18n.t('challengeForm.validation.' + problem) : '';
+  });
+  /** Saving is held while the opening date could not be read, so it is never erased by accident. */
+  readonly openingUnknown = computed(() => !!this.challengeId() && !!this.openingResource.error());
   /** Configurable behavior of the loaded version (G09-HU37). */
   readonly settings = signal<ChallengeSettings>({ ...CHALLENGE_SETTINGS_DEFAULTS });
+  readonly isAdvancedMode = signal(false);
+  readonly showResetModal = signal(false);
+  readonly customizedCount = computed(() => changedSettings(this.settings()).length);
+  readonly allSectionsOpen = computed(() => this.settingsForm()?.allOpen() ?? false);
+  /** What the advanced settings need to know of the basic fields right now. */
+  readonly settingsContext = computed(() =>
+    settingsContext(this.retries(), this.approvalThreshold(), this.mandatory()),
+  );
 
   /** Form status and UX signals */
   readonly isSubmitting = signal<boolean>(false);
@@ -130,14 +169,26 @@ export class ChallengeDetailPageComponent {
   readonly refused = signal<RefusedValues>({});
   readonly successMessage = signal<string | null>(null);
   readonly isFormInitialized = signal<boolean>(false);
-
-  /** Active panel of the form shell; the settings time and scoring groups are their own panels. */
-  readonly activeTab = signal<string>(CHALLENGE_FORM_SECTIONS[0].id);
-  readonly settingsTab = computed(() => isChallengeSettingsSection(this.activeTab()));
-
-  setTab(id: string): void {
-    if (!this.isSubmitting() && !this.publishing()) this.activeTab.set(id);
-  }
+  /** Navigation held while the leave confirmation is open; confirming resumes it. */
+  readonly pendingNavigation = signal<{ url: string } | { cancel: true } | null>(null);
+  /** Lets one navigation through the leave guard, whatever its outcome. */
+  private leaveConfirmed = false;
+  /**
+   * Values the draft had when it was last clean: what the engine sent on load,
+   * then what it answered on save. The leave guard compares against this, not
+   * against library defaults the loaded version may legitimately differ from.
+   */
+  private readonly loadedSnapshot = signal<{
+    title: string;
+    description: string;
+    difficulty: ChallengeDifficulty;
+    mandatory: boolean;
+    retries: string;
+    approvalThreshold: string;
+    deadline: string;
+    opensAt: string;
+    settings: string;
+  } | null>(null);
 
   /** Difficulty dropdown options */
   readonly difficultyOptions = computed<GenericSelectOption[]>(() => {
@@ -159,6 +210,7 @@ export class ChallengeDetailPageComponent {
         approvalThreshold: number;
         settings: ChallengeSettings;
         deadline: string | null;
+        opensAt: string | null;
         currentVersion: number;
         /** Lifecycle from the identity lookup; the version history does not carry it. */
         status?: ChallengeStatus;
@@ -168,7 +220,7 @@ export class ChallengeDetailPageComponent {
     const latestVersion = this.versionsResource.error()
       ? undefined
       : this.versionsResource.value()?.[0];
-    if (!latestVersion) {
+    if (!latestVersion || this.openingResource.isLoading()) {
       return undefined;
     }
     const catalog = this.catalogResource.error() ? undefined : this.catalogResource.value();
@@ -181,6 +233,9 @@ export class ChallengeDetailPageComponent {
       approvalThreshold: latestVersion.approvalThreshold,
       settings: resolveChallengeSettings(latestVersion.settings),
       deadline: latestVersion.dueDate ?? null,
+      opensAt: this.openingResource.error()
+        ? null
+        : (this.openingResource.value()?.opensAt ?? null),
       currentVersion: catalog?.currentVersion ?? latestVersion.versionNumber,
       status: catalog?.status,
     };
@@ -198,22 +253,18 @@ export class ChallengeDetailPageComponent {
   /** Fields stay read-only while a save is in flight and for an archived challenge. */
   readonly fieldsLocked = computed(() => this.isSubmitting() || this.isArchived());
 
-  /** Whether the publish panel is the visible tab; the save action stays hidden there. */
-  readonly isPublishTab = computed(
-    () => this.activeTab() === 'publish' && this.showPublishSection(),
-  );
-
   readonly canPublish = computed(
     () =>
       this.showPublishSection() &&
       !!this.challengeId() &&
       !this.catalogResource.isLoading() &&
+      !this.hasUnsavedChanges() &&
       !this.publishing() &&
       !this.isSubmitting(),
   );
 
   /** Publishes the saved definition in Motor without notifying students. */
-  onPublishChallenge(): void {
+  onPublishChallenge(opening?: ChallengeOpeningMode): void {
     const id = this.challengeId();
     if (!id || !this.canPublish()) {
       return;
@@ -223,8 +274,16 @@ export class ChallengeDetailPageComponent {
     this.publishError.set(null);
     this.publishSuccessMessage.set(null);
 
-    this.service.updateChallengeStatus(id, 'PUBLISHED').subscribe({
+    // With a future opening date the author chooses: open now (default) or keep the date.
+    const mode = this.scheduledOpening() ? (opening ?? 'NOW') : undefined;
+    this.service.updateChallengeStatus(id, 'PUBLISHED', mode).subscribe({
       next: published => {
+        if (mode === 'NOW') {
+          // The engine moved the opening date to now: the form must not send the old one back.
+          this.opensAt.set('');
+          this.loadedOpensAt.set(null);
+          this.snapshotDraft();
+        }
         // Hide the action using the PATCH response, without waiting for a fresh GET.
         this.catalogResource.value.update(catalog =>
           catalog
@@ -235,6 +294,13 @@ export class ChallengeDetailPageComponent {
         this.publishing.set(false);
         this.versionsResource.reload();
         this.catalogResource.reload();
+        afterNextRender(
+          () =>
+            this.host.nativeElement
+              .querySelector<HTMLElement>('generic-callout[role="status"][tabindex="-1"]')
+              ?.focus(),
+          { injector: this.injector },
+        );
       },
       error: (err: unknown) => {
         this.publishing.set(false);
@@ -303,6 +369,10 @@ export class ChallengeDetailPageComponent {
     if (!Number.isInteger(num) || num < 0) {
       return this.i18n.t('challengeForm.validation.retriesInvalid');
     }
+    const ceiling = this.authoringParameters.maxRetries();
+    if (ceiling !== null && num > ceiling) {
+      return this.i18n.t('challengeForm.validation.retriesAboveMax', { max: ceiling });
+    }
     return this.refusal('retries', this.retries());
   });
 
@@ -368,7 +438,9 @@ export class ChallengeDetailPageComponent {
       !this.publishing() &&
       !this.isArchived() &&
       this.basicFieldsValid() &&
-      !this.settingsForm()?.hasErrors(),
+      !this.opensAtError() &&
+      !this.openingUnknown() &&
+      !(this.isAdvancedMode() && this.settingsForm()?.hasErrors()),
   );
 
   /** Explains a disabled Save while nothing is in flight. */
@@ -377,13 +449,73 @@ export class ChallengeDetailPageComponent {
   );
 
   /** Points the blocked notice at the advanced settings when only they hold the problem. */
-  readonly saveBlockedKey = computed(() =>
-    this.basicFieldsValid() ? 'challengeForm.saveBlockedSettings' : 'challengeForm.saveBlocked',
-  );
+  readonly saveBlockedKey = computed(() => {
+    if (this.openingUnknown()) {
+      return 'challengeForm.saveBlockedOpening';
+    }
+    return this.basicFieldsValid()
+      ? 'challengeForm.saveBlockedSettings'
+      : 'challengeForm.saveBlocked';
+  });
+
+  /**
+   * Whether the draft differs from the loaded version: any basic field or
+   * advanced setting changed since load (or since the last save). Clean while
+   * the form is still loading and for archived challenges, which are read-only.
+   */
+  readonly hasUnsavedChanges = computed(() => {
+    if (!this.isFormInitialized() || this.isArchived()) {
+      return false;
+    }
+    const baseline = this.loadedSnapshot();
+    if (!baseline) {
+      return false;
+    }
+    return (
+      this.title() !== baseline.title ||
+      this.description() !== baseline.description ||
+      this.difficulty() !== baseline.difficulty ||
+      this.mandatory() !== baseline.mandatory ||
+      this.retries() !== baseline.retries ||
+      this.approvalThreshold() !== baseline.approvalThreshold ||
+      this.deadline() !== baseline.deadline ||
+      this.opensAt() !== baseline.opensAt ||
+      JSON.stringify(this.settings()) !== baseline.settings
+    );
+  });
+
+  /** Captures the current draft as the clean baseline for the leave guard. */
+  private snapshotDraft(): void {
+    this.loadedSnapshot.set({
+      title: this.title(),
+      description: this.description(),
+      difficulty: this.difficulty(),
+      mandatory: this.mandatory(),
+      retries: this.retries(),
+      approvalThreshold: this.approvalThreshold(),
+      deadline: this.deadline(),
+      opensAt: this.opensAt(),
+      settings: JSON.stringify(this.settings()),
+    });
+  }
 
   private readonly loadedChallengeId = signal<string | null>(null);
 
   constructor() {
+    // Warns before the tab is closed or reloaded with unsaved edits. In-app
+    // navigation is covered by the leave guard; the browser shows its own
+    // confirmation text for this event.
+    effect(onCleanup => {
+      if (!this.hasUnsavedChanges() || typeof window === 'undefined') {
+        return;
+      }
+      const handler = (event: BeforeUnloadEvent): void => {
+        event.preventDefault();
+        event.returnValue = '';
+      };
+      window.addEventListener('beforeunload', handler);
+      onCleanup(() => window.removeEventListener('beforeunload', handler));
+    });
     effect(() => {
       const id = this.challengeId();
       const challenge = this.resolvedChallenge();
@@ -397,30 +529,58 @@ export class ChallengeDetailPageComponent {
         this.approvalThreshold.set(String(challenge.approvalThreshold));
         this.deadline.set(toDateTimeLocal(challenge.deadline));
         this.loadedDueDate.set(challenge.deadline);
+        this.opensAt.set(toDateTimeLocal(challenge.opensAt));
+        this.loadedOpensAt.set(challenge.opensAt);
         this.settings.set(challenge.settings);
+        this.isAdvancedMode.set(changedSettings(challenge.settings).length > 0);
         this.baseVersion.set(challenge.currentVersion || 1);
         this.loadedChallengeId.set(id ?? null);
         this.isFormInitialized.set(true);
-        const requestedTab = this.tab();
-        if (
-          requestedTab &&
-          isChallengeFormPanel(requestedTab) &&
-          (requestedTab !== 'publish' || this.showPublishSection())
-        ) {
-          this.activeTab.set(requestedTab);
+        this.snapshotDraft();
+        if (this.tab() === 'publish' && this.showPublishSection()) {
+          afterNextRender(
+            () =>
+              this.host.nativeElement
+                .querySelector<HTMLElement>('#challenge-publish-title')
+                ?.focus(),
+            { injector: this.injector },
+          );
         }
       }
-      if (challenge && this.activeTab() === 'publish' && !this.showPublishSection()) {
-        this.activeTab.set(CHALLENGE_FORM_SECTIONS[0].id);
-        afterNextRender(
-          () =>
-            this.host.nativeElement
-              .querySelector<HTMLElement>('#challenge-form-tab-basic')
-              ?.focus(),
-          { injector: this.injector },
-        );
-      }
     });
+  }
+
+  /** Reveals or resets advanced settings, confirming before discarding custom values. */
+  toggleAdvancedMode(checked: boolean): void {
+    if (this.fieldsLocked() || this.publishing()) return;
+    if (checked) {
+      this.isAdvancedMode.set(true);
+      revealAdvancedSettings(this.host.nativeElement, this.injector);
+    } else if (this.customizedCount() > 0) {
+      this.showResetModal.set(true);
+    } else {
+      this.isAdvancedMode.set(false);
+    }
+  }
+
+  toggleAllSections(): void {
+    toggleAllSections(this.settingsForm());
+  }
+
+  confirmResetToStandard(): void {
+    this.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS });
+    this.isAdvancedMode.set(false);
+    this.showResetModal.set(false);
+  }
+
+  cancelResetModal(): void {
+    this.showResetModal.set(false);
+  }
+
+  private settingsToSend(): ChallengeSettings {
+    if (!this.isAdvancedMode()) return { ...CHALLENGE_SETTINGS_DEFAULTS };
+    const current = this.settings();
+    return allowsSingleAttempt(this.settingsContext()) ? withoutRetryOptions(current) : current;
   }
 
   /**
@@ -428,6 +588,69 @@ export class ChallengeDetailPageComponent {
    */
   goBack(): void {
     void this.router.navigate(['/challenges']);
+  }
+
+  /**
+   * Leaves for the catalog, asking first when the draft differs from the
+   * loaded version. Wired to the back actions; section changes stay in-page.
+   */
+  requestGoBack(): void {
+    if (this.isSubmitting() || this.publishing()) {
+      return;
+    }
+    if (!this.hasUnsavedChanges()) {
+      this.goBack();
+      return;
+    }
+    // One dialog at a time: the reset confirmation would be orphaned behind the leave one.
+    this.cancelResetModal();
+    this.pendingNavigation.set({ cancel: true });
+  }
+
+  /**
+   * Asked by the route guard before any navigation leaves the page. Unsaved
+   * edits hold the navigation back and open the same confirmation the back
+   * actions use; confirming resumes it.
+   * @param targetUrl the URL the router was heading to
+   */
+  canLeave(targetUrl: string): boolean {
+    if (this.leaveConfirmed || !this.hasUnsavedChanges()) {
+      return true;
+    }
+    if (!this.pendingNavigation()) {
+      this.cancelResetModal();
+      this.pendingNavigation.set({ url: targetUrl });
+    }
+    return false;
+  }
+
+  /**
+   * Leaves through the held navigation. There is nothing to reset: the draft
+   * dies with the page on departure, and a failed navigation keeps it as is.
+   */
+  confirmLeave(): void {
+    const pending = this.pendingNavigation();
+    this.pendingNavigation.set(null);
+    if (!pending) {
+      return;
+    }
+    // The flag clears once the resumed navigation settles, so a second guard
+    // run inside the same navigation still sees it, without leaking it open.
+    this.leaveConfirmed = true;
+    const navigation =
+      'cancel' in pending
+        ? this.router.navigate(['/challenges'])
+        : this.router.navigateByUrl(pending.url);
+    void navigation.finally(() => {
+      this.leaveConfirmed = false;
+    });
+  }
+
+  /**
+   * Stays on the page; the draft is untouched and focus returns to the trigger.
+   */
+  cancelLeave(): void {
+    this.pendingNavigation.set(null);
   }
 
   /**
@@ -442,12 +665,6 @@ export class ChallengeDetailPageComponent {
     ) {
       return;
     }
-    // The publish panel has its own primary action; never create a version from there,
-    // e.g. when the form submits with Enter while that tab is visible.
-    if (this.isPublishTab()) {
-      return;
-    }
-
     if (!this.canSave()) {
       this.focusFirstInvalidField();
       return;
@@ -467,7 +684,8 @@ export class ChallengeDetailPageComponent {
       retries: Number(this.retries().trim()),
       approvalThreshold: Number(this.approvalThreshold().trim()),
       dueDate: dueDateToSend(this.deadline(), this.loadedDueDate()),
-      settings: this.settings(),
+      opensAt: opensAtToSend(this.opensAt(), this.loadedOpensAt()),
+      settings: this.settingsToSend(),
       baseVersion: this.baseVersion(),
     };
 
@@ -493,7 +711,12 @@ export class ChallengeDetailPageComponent {
         this.approvalThreshold.set(String(updated.approvalThreshold));
         this.deadline.set(toDateTimeLocal(updated.dueDate));
         this.loadedDueDate.set(updated.dueDate ?? null);
-        this.settings.set(resolveChallengeSettings(updated.settings));
+        this.opensAt.set(toDateTimeLocal(updated.opensAt));
+        this.loadedOpensAt.set(updated.opensAt ?? null);
+        const updatedSettings = resolveChallengeSettings(updated.settings);
+        this.settings.set(updatedSettings);
+        this.isAdvancedMode.set(changedSettings(updatedSettings).length > 0);
+        this.snapshotDraft();
         this.versionsResource.reload();
         this.catalogResource.reload();
       },
@@ -523,16 +746,14 @@ export class ChallengeDetailPageComponent {
     });
   }
 
-  /** Opens the panel of the first marked field and moves focus to it. */
+  /** Opens any advanced group holding an error and moves focus to the first marked field. */
   private focusFirstInvalidField(): void {
+    if (this.isAdvancedMode()) {
+      this.settingsForm()?.revealErrors();
+    }
     afterNextRender(
       () => {
-        const field = this.host.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]');
-        const section =
-          field?.closest('[data-settings-section]')?.getAttribute('data-settings-section') ??
-          field?.closest('[data-form-view]')?.getAttribute('data-form-view');
-        if (section) this.activeTab.set(section);
-        afterNextRender(() => field?.focus(), { injector: this.injector });
+        this.host.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
       },
       { injector: this.injector },
     );

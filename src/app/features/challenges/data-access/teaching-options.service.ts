@@ -10,12 +10,12 @@ import {
   untracked,
 } from '@angular/core';
 
-import { HttpGenericService } from '../../../../core/http';
-import { PermissionsService } from '../../../../core/services/permissions.service';
-import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { HttpGenericService } from '../../../core/http';
+import { PermissionsService } from '../../../core/services/permissions.service';
+import { TokenStoreService } from '../../../core/services/token-store.service';
 
-import { CourseCohortDetail } from '../../../courses/data-access/cohort-detail.models';
-import { CourseCohortPageResponse } from '../../../courses/data-access/course-cohort.models';
+import { CourseCohortDetail } from '../../courses/data-access/cohort-detail.models';
+import { CourseCohortPageResponse } from '../../courses/data-access/course-cohort.models';
 import { toTeachingOptions } from './teaching-options.models';
 
 /** Session-scoped declarative queries shared by creation and template authoring. */
