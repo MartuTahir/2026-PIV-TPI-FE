@@ -497,7 +497,7 @@ describe('ChallengeSidePanelComponent', () => {
       await showTrackingEntry({ loading: true });
 
       expect(element.querySelector('generic-spinner')).not.toBeNull();
-      expect(element.querySelector('generic-select')).toBeNull();
+      expect(element.querySelector('.tracking-section generic-select')).toBeNull();
     });
   });
 });

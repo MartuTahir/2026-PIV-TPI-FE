@@ -47,6 +47,18 @@ class ChallengesServiceStub {
   result: Challenge = mockCreatedChallenge;
   failure: unknown = null;
 
+  getChallengeResource(): ResourceStub<Challenge> {
+    return resourceStub<Challenge>(undefined);
+  }
+
+  getChallengeVersionsResource(): ResourceStub<Challenge[]> {
+    return resourceStub([]);
+  }
+
+  getChallengeOpeningResource(): ResourceStub<{ opensAt: string | null }> {
+    return resourceStub<{ opensAt: string | null }>(undefined);
+  }
+
   createChallenge(
     payload: CreateChallengeRequest,
     options?: RequestOptions,
@@ -56,6 +68,22 @@ class ChallengesServiceStub {
     this.lastOptions = options;
     return this.failure ? throwError(() => this.failure) : of(this.result);
   }
+}
+
+interface ResourceStub<T> {
+  value: () => T | undefined;
+  isLoading: () => boolean;
+  error: () => unknown;
+  reload: () => void;
+}
+
+function resourceStub<T>(value: T | undefined): ResourceStub<T> {
+  return {
+    value: () => value,
+    isLoading: () => false,
+    error: () => undefined,
+    reload: vi.fn(),
+  };
 }
 
 /** A `validation-failed` problem naming these wire fields, as the interceptor hands it over. */

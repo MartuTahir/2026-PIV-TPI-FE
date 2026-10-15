@@ -721,80 +721,13 @@ describe('ChallengeListPageComponent', () => {
     expect(page.resultSummary()).toEqual({ from: 5, to: 5, total: 12 });
   });
 
-  describe('panel quick edit', () => {
-    const payload: UpdateChallengeRequest = {
-      title: 'Nuevo',
-      description: '',
-      difficulty: 'ADVANCED',
-      mandatory: true,
-      retries: 2,
-      approvalThreshold: 70,
-      baseVersion: 1,
-    };
-
-    beforeEach(() => {
-      value.set({ content: [createdChallenge], page: 0, size: 5, totalElements: 1, totalPages: 1 });
+  describe('edit route', () => {
+    it('opens the shared authoring form with the selected challenge in navigation state', () => {
       page.openPanelEdit(createdChallenge);
-    });
 
-    it('opens the panel in edit mode for the chosen challenge', () => {
-      expect(page.selectedChallenge()).toEqual(createdChallenge);
-      expect(page.activeDrawerTab()).toBe('details');
-      expect(page.panelEditing()).toBe(true);
-    });
-
-    it('saves, leaves edit mode and reloads the catalog', () => {
-      updateChallenge.mockReturnValue(of(createdChallenge));
-      page.saveFromPanel(payload);
-
-      expect(updateChallenge).toHaveBeenCalledWith('challenge-1', payload);
-      expect(page.panelEditing()).toBe(false);
-      expect(page.panelSaving()).toBe(false);
-      expect(reload).toHaveBeenCalledTimes(1);
-    });
-
-    it('keeps edit mode and shows the error when the save fails', () => {
-      updateChallenge.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
-      page.saveFromPanel(payload);
-
-      expect(page.panelEditing()).toBe(true);
-      expect(page.panelSaving()).toBe(false);
-      expect(page.panelSaveError()).toBeTruthy();
-      expect(reload).not.toHaveBeenCalled();
-    });
-
-    it('ignores a second save while one is in flight', () => {
-      updateChallenge.mockReturnValue(new Subject<unknown>());
-      page.saveFromPanel(payload);
-      page.saveFromPanel(payload);
-
-      expect(updateChallenge).toHaveBeenCalledTimes(1);
-    });
-
-    it('leaves another opened challenge alone when an earlier save returns', () => {
-      const pending = new Subject<unknown>();
-      updateChallenge.mockReturnValue(pending);
-      page.saveFromPanel(payload);
-
-      const other = { ...createdChallenge, id: 'challenge-2' };
-      page.openPanelEdit(other);
-      pending.error(new HttpErrorResponse({ status: 500 }));
-
-      expect(page.panelEditing()).toBe(true);
-      expect(page.panelSaving()).toBe(false);
-      expect(page.panelSaveError()).toBeNull();
-    });
-
-    it('clears a previous save error when edit mode closes or reopens', () => {
-      updateChallenge.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
-      page.saveFromPanel(payload);
-
-      page.setPanelEditing(false);
-      expect(page.panelSaveError()).toBeNull();
-
-      page.saveFromPanel(payload);
-      page.setPanelEditing(true);
-      expect(page.panelSaveError()).toBeNull();
+      expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-1', 'edit'], {
+        state: { challenge: createdChallenge },
+      });
     });
   });
 
@@ -1062,8 +995,11 @@ describe('ChallengeListPageComponent', () => {
   });
 
   it('opens the full challenge page', () => {
-    page.openDetail({ id: 'c-9' } as Challenge);
-    expect(navigate).toHaveBeenCalledWith(['/challenges', 'c-9']);
+    const challenge = { id: 'c-9' } as Challenge;
+    page.openDetail(challenge);
+    expect(navigate).toHaveBeenCalledWith(['/challenges', 'c-9', 'view'], {
+      state: { challenge },
+    });
   });
 
   it('opens the shared catalog from the header button', async () => {
@@ -1127,7 +1063,7 @@ describe('ChallengeListPageComponent', () => {
   it('loads versions when switching to history and preserves it when toggling back to details', () => {
     value.set({ content: [createdChallenge], page: 0, size: 10, totalElements: 1, totalPages: 1 });
     page.openDrawerDetails(createdChallenge);
-    expect(readVersionIdFn?.()).toBeUndefined();
+    expect(readVersionIdFn?.()).toBe('challenge-1');
 
     page.setDrawerTab('history');
     expect(readVersionIdFn?.()).toBe('challenge-1');

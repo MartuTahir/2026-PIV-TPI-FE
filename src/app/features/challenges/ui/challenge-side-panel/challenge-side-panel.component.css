@@ -15,6 +15,12 @@
   border-radius: var(--radius-card);
 }
 
+.side-panel.drawer-mode {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
 /* Programmatic focus target when the panel opens: keep the outline subtle. */
 .side-panel:focus {
   outline: none;
@@ -111,6 +117,11 @@
   color: var(--tpi-text-secondary);
   font-style: italic;
   font-weight: 400;
+}
+
+.material-reference-value {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .facts-list {

@@ -72,7 +72,9 @@
   "challengeForm": {
     "createTitle": "Crear desafío",
     "createSubtitle": "Definí los parámetros académicos y de configuración para la consigna.",
-    "editTitle": "Editar desafío",
+    "editTitle": "Edición de desafío",
+    "editSubtitle": "Revisá los datos y guardá los cambios del desafío.",
+    "editError": "No pudimos guardar los cambios del desafío",
     "definition": "Información del desafío",
     "settings": "Configuración",
     "basicInformation": "Datos básicos",
@@ -516,6 +518,7 @@
   "teacherCatalog": {
     "title": "Catálogo de desafíos",
     "subtitle": "Gestioná tus desafíos, consultá sus reglas y revisá su estado.",
+    "preview": "Vista previa",
     "view": {
       "label": "Vista del catálogo",
       "cards": "Grilla",
@@ -597,7 +600,7 @@
     "optional": "Optativo",
     "approval": "Umbral de aprobación",
     "retries": "Límite de reintentos",
-    "materialReference": "Referencia del material",
+    "materialReference": "Material asociado",
     "publish": "Publicar",
     "publishNamed": "Publicar {{ title }}",
     "publication": {

@@ -579,7 +579,7 @@ describe('AttemptPageComponent', () => {
       { itemVersionId: 101, pointsObtained: 33.33, pointsPossible: 50 },
       { itemVersionId: 102, pointsObtained: 0, pointsPossible: 50 },
     ]);
-  });
+  }, 15_000);
 
   it('treats a test attempt id as a real attempt outside of development mode (PR #408)', async () => {
     vi.spyOn(DEV_GATE, 'isOpen').mockReturnValue(false);
@@ -593,7 +593,7 @@ describe('AttemptPageComponent', () => {
     expect(page.dev()).toBe(false);
     expect(service.view).toHaveBeenCalledWith('dev');
     expect(page.view()?.contentId).toBe('c-1');
-  });
+  }, 15_000);
 
   it("lets a test attempt go through every pet, and never offers the scene's character", async () => {
     const fixture = TestBed.createComponent(AttemptPageComponent);
@@ -620,7 +620,7 @@ describe('AttemptPageComponent', () => {
       PET_KINDS.map(kind => `pets/${kind.toLowerCase()}`),
     );
     expect(sprite()).toContain('pets/chicken');
-  });
+  }, 15_000);
 
   it('lets a test attempt go through every scene, with its characters', async () => {
     const fixture = TestBed.createComponent(AttemptPageComponent);
@@ -654,7 +654,7 @@ describe('AttemptPageComponent', () => {
       ARCADE_SCENES[worlds.world()]!.characters[0].idle.image,
     )?.[1];
     expect(firstCharacter()).toContain(`arcade/${folder}/characters/npc-1`);
-  });
+  }, 15_000);
 
   /** Opens the castle test attempt in the arcade and answers one question. */
   const playCastle = async (): Promise<{

@@ -18,6 +18,7 @@ import {
   GenericCallout,
   GenericButton,
   GenericButtonStyle,
+  GenericDrawer,
   GenericEmptyState,
   GenericPagination,
   GenericSearchField,
@@ -34,6 +35,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -80,6 +82,8 @@ export const CATALOG_VIEW_KEY = 'tpi.view.challenges.catalog';
     GenericEmptyState,
     GenericCallout,
     GenericButton,
+    GenericDrawer,
+    OverlayFocusDirective,
     GenericButtonStyle,
     GenericSkeleton,
     TeacherCatalogTableComponent,
@@ -498,9 +502,9 @@ export class ChallengeListPageComponent {
     this.setPanelEditing(false);
     this.selectedChallengeId.set(challenge.id);
     this.activeDrawerTab.set('details');
-    this.historyTargetId.set(null);
+    // The catalog row can omit the full settings snapshot. Load the current version for preview.
+    this.historyTargetId.set(challenge.id);
     this.trackingOpen.set(false);
-    this.focusPanel();
   }
 
   openDrawerHistory(challenge: Challenge): void {
@@ -512,7 +516,6 @@ export class ChallengeListPageComponent {
     this.activeDrawerTab.set('history');
     this.historyTargetId.set(challenge.id);
     this.trackingOpen.set(false);
-    this.focusPanel();
   }
 
   /** Opens the details of the challenge whose tracking entry was requested. */
@@ -525,7 +528,6 @@ export class ChallengeListPageComponent {
     this.activeDrawerTab.set('details');
     this.historyTargetId.set(null);
     this.trackingOpen.set(true);
-    this.focusPanel();
   }
 
   /** Opens the tracking page of the selected challenge with the chosen cohort. */
@@ -629,22 +631,6 @@ export class ChallengeListPageComponent {
     }
   }
 
-  /**
-   * Reveals the panel and moves focus into it, so opening details on a narrow
-   * viewport or at 200% zoom never leaves the panel out of view and keyboard
-   * users land inside the disclosed region.
-   */
-  private focusPanel(): void {
-    afterPaint(() => {
-      const panel = document.getElementById(this.panelId);
-      if (!panel) return;
-      // `scrollIntoView` is missing in some test environments; focus still applies there.
-      panel.scrollIntoView?.({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
-      const close = panel.querySelector<HTMLElement>('[data-panel-close]');
-      (close ?? panel).focus({ preventScroll: true });
-    });
-  }
-
   /** Moves focus to the top of the catalog list (page changes, publish removal). */
   private focusCatalogTop(): void {
     afterPaint(() => {
@@ -652,10 +638,9 @@ export class ChallengeListPageComponent {
     });
   }
 
-  /** Opens the side panel straight in quick-edit mode. */
+  /** Opens the shared authoring form with the selected challenge loaded for editing. */
   openPanelEdit(challenge: Challenge): void {
-    this.openDrawerDetails(challenge);
-    this.setPanelEditing(true);
+    void this.router.navigate(['/challenges', challenge.id, 'edit'], { state: { challenge } });
   }
 
   /** Publishes a draft from the catalog using the same Motor transition as the detail page. */
@@ -710,7 +695,7 @@ export class ChallengeListPageComponent {
   }
 
   openDetail(challenge: Challenge): void {
-    void this.router.navigate(['/challenges', challenge.id]);
+    void this.router.navigate(['/challenges', challenge.id, 'view'], { state: { challenge } });
   }
 
   openContent(challenge: Challenge): void {
@@ -902,12 +887,6 @@ function publicationErrorMessage(failure: unknown, i18n: I18nPort): string {
 }
 
 /** Whether the user asked to reduce motion; reveals and animations stay instant then. */
-function reducedMotion(): boolean {
-  return (
-    typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
-  );
-}
-
 /** Runs after paint when the DOM is available; a no-op in non-DOM contexts. */
 function afterPaint(task: () => void): void {
   if (typeof document === 'undefined' || typeof requestAnimationFrame === 'undefined') {

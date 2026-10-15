@@ -1,4 +1,4 @@
-import { revealAdvancedSettings, toggleAllSections } from '../../utils/advanced-settings.util';
+import { Location } from '@angular/common';
 import { HttpContext } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -9,10 +9,11 @@ import {
   computed,
   effect,
   inject,
+  input,
   signal,
   viewChild,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import {
   GenericBreadcrumb,
@@ -20,11 +21,13 @@ import {
   GenericButton,
   GenericCallout,
   GenericCheckbox,
+  GenericEmptyState,
   GenericInput,
   GenericModal,
   GenericSelect,
   GenericTextarea,
   GenericSelectOption,
+  GenericSpinner,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -41,9 +44,16 @@ import {
   CHALLENGE_SETTINGS_DEFAULTS,
   allowsSingleAttempt,
   changedSettings,
+  resolveChallengeSettings,
   withoutRetryOptions,
 } from '../../types/challenge-settings';
-import { ChallengeType, CreateChallengeRequest } from '../../types/challenge-response';
+import {
+  Challenge,
+  ChallengeDifficulty,
+  ChallengeType,
+  CreateChallengeRequest,
+  UpdateChallengeRequest,
+} from '../../types/challenge-response';
 import { ChallengeSettingsFormComponent } from '../../ui/challenge-settings-form/challenge-settings-form.component';
 import { challengeErrorMessage } from '../../data-access/challenge-error-message';
 import {
@@ -56,9 +66,13 @@ import {
 import {
   CHALLENGE_DESCRIPTION_MAX,
   dueDateProblem,
+  dueDateToSend,
   opensAtProblem,
+  opensAtToSend,
   settingsContext,
+  toDateTimeLocal,
 } from '../../utils/challenge-authoring.util';
+import { revealAdvancedSettings, toggleAllSections } from '../../utils/advanced-settings.util';
 
 /** Routed creation form with optional settings kept separate from the basic definition. */
 @Component({
@@ -76,6 +90,8 @@ import {
     GenericCallout,
     GenericCheckbox,
     GenericModal,
+    GenericEmptyState,
+    GenericSpinner,
     OverlayFocusDirective,
     FieldHelpComponent,
   ],
@@ -84,6 +100,8 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChallengeCreatePageComponent implements LeaveConfirmable {
+  private readonly activatedRoute = inject(ActivatedRoute, { optional: true });
+  private readonly location = inject(Location, { optional: true });
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -91,6 +109,100 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   private readonly challengesService = inject(ChallengesService);
   private readonly authoringParameters = inject(AuthoringParametersService);
   private readonly settingsForm = viewChild(ChallengeSettingsFormComponent);
+
+  readonly challengeId = input<string>();
+  /** Route snapshot fallback keeps edit/view loading even if input binding is unavailable. */
+  private readonly routeChallengeId =
+    this.activatedRoute?.snapshot.paramMap.get('challengeId') ?? null;
+  readonly activeChallengeId = computed(
+    () => this.challengeId() ?? this.routeChallengeId ?? undefined,
+  );
+  readonly navigationChallenge = computed(() =>
+    readChallengeFromState(this.location?.getState() ?? null, this.activeChallengeId()),
+  );
+  readonly readOnly = input(false);
+  readonly isEditing = computed(() => !!this.activeChallengeId());
+  readonly catalogResource = this.challengesService.getChallengeResource(() =>
+    this.activeChallengeId(),
+  );
+  readonly versionsResource = this.challengesService.getChallengeVersionsResource(() =>
+    this.activeChallengeId(),
+  );
+  readonly openingResource = this.challengesService.getChallengeOpeningResource(() =>
+    this.activeChallengeId(),
+  );
+  readonly isFormInitialized = signal(false);
+  readonly loadingFailed = computed(
+    () => !!this.catalogResource.error() || !!this.versionsResource.error(),
+  );
+  readonly openingDateUnavailable = computed(
+    () =>
+      this.isEditing() &&
+      !!this.openingResource.error() &&
+      !hasOpeningDate(this.navigationChallenge()),
+  );
+  readonly latestVersion = computed(() => {
+    const catalog = this.catalogResource.value();
+    const versions = this.versionsResource.value() ?? [];
+    return (
+      versions.find(version => version.versionNumber === catalog?.currentVersion) ??
+      [...versions].sort((left, right) => right.versionNumber - left.versionNumber)[0]
+    );
+  });
+  readonly isReadOnly = computed(
+    () =>
+      this.readOnly() ||
+      this.activatedRoute?.snapshot.data['readOnly'] === true ||
+      this.catalogResource.value()?.status === 'ARCHIVED',
+  );
+  readonly fieldsDisabled = computed(() => this.submitting() || this.isReadOnly());
+  readonly resolvedChallenge = computed(() => {
+    const version = this.latestVersion();
+    const id = this.activeChallengeId();
+    const catalog = this.catalogResource.value();
+    const currentCatalog = catalog?.id === id ? catalog : undefined;
+    const navigationChallenge = this.navigationChallenge();
+    const apiVersionReady =
+      !!version &&
+      !!currentCatalog &&
+      !this.catalogResource.isLoading() &&
+      !this.versionsResource.isLoading();
+    const apiResourcesSettled =
+      !this.catalogResource.isLoading() && !this.versionsResource.isLoading();
+    const source = apiVersionReady
+      ? version
+      : apiResourcesSettled
+        ? navigationChallenge
+        : undefined;
+    const openingReady = !this.openingResource.isLoading() || hasOpeningDate(navigationChallenge);
+    if (!id || !source || (!apiVersionReady && !apiResourcesSettled) || !openingReady) {
+      return undefined;
+    }
+    return {
+      title: source.title,
+      description: source.description ?? '',
+      type: currentCatalog?.type ?? navigationChallenge?.type ?? 'PRACTICAL',
+      difficulty: source.difficulty,
+      mandatory: source.mandatory,
+      retries: source.retries,
+      approvalThreshold: source.approvalThreshold,
+      dueDate: source.dueDate ?? null,
+      opensAt: this.openingResource.error()
+        ? (navigationChallenge?.opensAt ?? null)
+        : (this.openingResource.value()?.opensAt ?? navigationChallenge?.opensAt ?? null),
+      settings: resolveChallengeSettings(source.settings),
+      currentVersion:
+        currentCatalog?.currentVersion ??
+        navigationChallenge?.currentVersion ??
+        version?.versionNumber ??
+        1,
+    };
+  });
+  private readonly loadedChallengeId = signal<string | null>(null);
+  private readonly loadedDueDate = signal<string | null>(null);
+  private readonly loadedOpensAt = signal<string | null>(null);
+  private readonly baseVersion = signal(1);
+  private readonly loadedSnapshot = signal<string | null>(null);
 
   readonly isAdvancedMode = signal(false);
   /** What the advanced settings need to know of the basic fields right now. */
@@ -101,11 +213,14 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   readonly customizedCount = computed(() => changedSettings(this.settings()).length);
   /** Whether every advanced settings group is open, for the expand/collapse control. */
   readonly allSectionsOpen = computed(() => this.settingsForm()?.allOpen() ?? false);
+  readonly pageTitleKey = computed(() =>
+    this.isEditing() ? 'challengeForm.editTitle' : 'challengeForm.createTitle',
+  );
   readonly breadcrumbs = computed<GenericBreadcrumbItem[]>(() => {
     this.i18n.lang();
     return [
       { id: 'catalog', label: this.i18n.t('challengeLibrary.catalog') },
-      { id: 'create', label: this.i18n.t('challengeForm.createTitle') },
+      { id: 'create', label: this.i18n.t(this.pageTitleKey()) },
     ];
   });
   readonly showResetModal = signal(false);
@@ -119,7 +234,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   readonly descriptionMax = CHALLENGE_DESCRIPTION_MAX;
   readonly description = signal('');
   readonly type = signal<ChallengeType>('PRACTICAL');
-  readonly difficulty = signal<'BASIC' | 'MEDIUM' | 'ADVANCED'>('MEDIUM');
+  readonly difficulty = signal<ChallengeDifficulty>('MEDIUM');
   readonly mandatory = signal(true);
   readonly retries = signal('2');
   readonly approvalThreshold = signal('70');
@@ -250,7 +365,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
    */
   readonly deadlineError = computed(() => {
     this.i18n.lang();
-    const problem = dueDateProblem(this.deadline(), null);
+    const problem = dueDateProblem(this.deadline(), this.loadedDueDate());
     if (!problem) {
       return this.refusal('dueDate', this.deadline());
     }
@@ -388,8 +503,16 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
    * initial value, or any advanced setting off the standard one. Untouched
    * defaults stay clean so a pristine form never asks before leaving.
    */
-  readonly hasUnsavedChanges = computed(
-    () =>
+  readonly hasUnsavedChanges = computed(() => {
+    if (this.isReadOnly()) return false;
+    if (this.isEditing()) {
+      return (
+        this.isFormInitialized() &&
+        this.loadedSnapshot() !== null &&
+        this.loadedSnapshot() !== this.formSnapshot()
+      );
+    }
+    return (
       this.title().trim() !== '' ||
       this.description().trim() !== '' ||
       this.type() !== 'PRACTICAL' ||
@@ -401,10 +524,85 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       this.deadlineTime() !== '' ||
       this.opensDate() !== '' ||
       this.opensTime() !== '' ||
-      this.customizedCount() > 0,
-  );
+      this.customizedCount() > 0
+    );
+  });
+
+  private formSnapshot(): string {
+    return JSON.stringify({
+      title: this.title(),
+      description: this.description(),
+      type: this.type(),
+      difficulty: this.difficulty(),
+      mandatory: this.mandatory(),
+      retries: this.retries(),
+      approvalThreshold: this.approvalThreshold(),
+      deadlineDate: this.deadlineDate(),
+      deadlineTime: this.deadlineTime(),
+      opensDate: this.opensDate(),
+      opensTime: this.opensTime(),
+      settings: this.settings(),
+    });
+  }
+
+  private setDateParts(
+    value: string | null,
+    setDate: (value: string) => void,
+    setTime: (value: string) => void,
+  ): void {
+    const localValue = toDateTimeLocal(value);
+    const [date = '', time = ''] = localValue.split('T');
+    setDate(date);
+    setTime(time);
+  }
+
+  reloadChallenge(): void {
+    this.catalogResource.reload();
+    this.versionsResource.reload();
+    this.openingResource.reload();
+  }
 
   constructor() {
+    effect(() => {
+      const id = this.activeChallengeId();
+      const challenge = this.resolvedChallenge();
+      if (!id) {
+        if (this.loadedChallengeId() !== null) {
+          this.resetForm();
+          this.loadedDueDate.set(null);
+          this.loadedOpensAt.set(null);
+          this.baseVersion.set(1);
+          this.loadedSnapshot.set(null);
+        }
+        this.isFormInitialized.set(true);
+        this.loadedChallengeId.set(null);
+        return;
+      }
+      if (this.loadedChallengeId() !== id) {
+        this.isFormInitialized.set(false);
+        this.loadedSnapshot.set(null);
+      }
+      if (!challenge || this.loadedChallengeId() === id) return;
+
+      this.title.set(challenge.title);
+      this.description.set(challenge.description);
+      this.type.set(challenge.type);
+      this.difficulty.set(challenge.difficulty);
+      this.mandatory.set(challenge.mandatory);
+      this.retries.set(String(challenge.retries));
+      this.approvalThreshold.set(String(challenge.approvalThreshold));
+      this.setDateParts(challenge.dueDate, this.deadlineDate, this.deadlineTime);
+      this.setDateParts(challenge.opensAt, this.opensDate, this.opensTime);
+      this.loadedDueDate.set(challenge.dueDate);
+      this.loadedOpensAt.set(challenge.opensAt);
+      this.baseVersion.set(challenge.currentVersion);
+      this.settings.set(challenge.settings);
+      this.isAdvancedMode.set(changedSettings(challenge.settings).length > 0);
+      this.loadedChallengeId.set(id);
+      this.isFormInitialized.set(true);
+      this.loadedSnapshot.set(this.formSnapshot());
+    });
+
     // Warns before the tab is closed or reloaded with an unsaved draft.
     // In-app navigation is covered by the leave guard; the browser shows its
     // own confirmation text for this event.
@@ -426,7 +624,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
    * If custom changes exist and user turns it off, asks for confirmation.
    */
   toggleAdvancedMode(checked: boolean): void {
-    if (this.submitting()) {
+    if (this.submitting() || this.isReadOnly()) {
       return;
     }
     if (checked) {
@@ -482,7 +680,11 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
    * Submits the creation form to the backend service.
    */
   onSubmit(): void {
-    if (this.submitting()) return;
+    if (this.submitting() || this.isReadOnly() || this.loadingFailed()) return;
+    if (this.openingDateUnavailable()) {
+      this.errorMessage.set(this.i18n.t('challengeForm.saveBlockedOpening'));
+      return;
+    }
     this.hasSubmitted.set(true);
     this.errorMessage.set('');
     this.refused.set({});
@@ -506,6 +708,12 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     };
 
     const sent = this.sentValues();
+    const challengeId = this.activeChallengeId();
+    if (challengeId) {
+      this.saveExistingChallenge(challengeId, sent);
+      return;
+    }
+
     this.submitting.set(true);
     // The callout below the tabs shows every failure, so the global toast would only repeat it.
     const options = { context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
@@ -534,6 +742,44 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
         if (refusal?.fields.length) {
           this.focusFirstInvalidField();
         }
+      },
+    });
+  }
+
+  private saveExistingChallenge(id: string, sent: Record<ChallengeFormField, string>): void {
+    const payload: UpdateChallengeRequest = {
+      title: this.title().trim(),
+      description: this.description().trim(),
+      difficulty: this.difficulty(),
+      mandatory: this.mandatory(),
+      retries: Number(this.retries().trim()),
+      approvalThreshold: Number(this.approvalThreshold().trim()),
+      dueDate: dueDateToSend(this.deadline(), this.loadedDueDate()),
+      opensAt: opensAtToSend(this.opensAt(), this.loadedOpensAt()),
+      settings: this.settingsToSend(),
+      baseVersion: this.baseVersion(),
+    };
+    this.submitting.set(true);
+    const options = { context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
+    this.challengesService.updateChallenge(id, payload, options).subscribe({
+      next: () => {
+        this.submitting.set(false);
+        this.leaveConfirmed = true;
+        void this.router.navigate(['/challenges']).finally(() => {
+          this.leaveConfirmed = false;
+        });
+      },
+      error: (err: unknown) => {
+        this.submitting.set(false);
+        const refusal = challengeRefusal(err);
+        const keys = refusalMessageKeys(refusal);
+        this.refused.set(refusedValues(refusal, sent));
+        this.errorMessage.set(
+          keys.length
+            ? keys.map(key => this.i18n.t(key)).join(' ')
+            : challengeErrorMessage(err, this.i18n.t('challengeForm.errors.update')),
+        );
+        if (refusal?.fields.length) this.focusFirstInvalidField();
       },
     });
   }
@@ -669,4 +915,33 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     this.opensTime.set('');
     this.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS });
   }
+}
+
+function readChallengeFromState(
+  state: unknown,
+  challengeId: string | undefined,
+): Challenge | undefined {
+  if (typeof state !== 'object' || state === null || !challengeId) return undefined;
+  const candidate = (state as Record<string, unknown>)['challenge'];
+  if (typeof candidate !== 'object' || candidate === null) return undefined;
+  const challenge = candidate as Record<string, unknown>;
+  if (
+    challenge['id'] !== challengeId ||
+    typeof challenge['title'] !== 'string' ||
+    (challenge['type'] !== 'PRACTICAL' && challenge['type'] !== 'THEORETICAL') ||
+    !['BASIC', 'MEDIUM', 'ADVANCED'].includes(String(challenge['difficulty'])) ||
+    typeof challenge['mandatory'] !== 'boolean' ||
+    typeof challenge['retries'] !== 'number' ||
+    typeof challenge['approvalThreshold'] !== 'number' ||
+    typeof challenge['currentVersion'] !== 'number'
+  ) {
+    return undefined;
+  }
+  return candidate as Challenge;
+}
+
+function hasOpeningDate(challenge: Challenge | undefined): boolean {
+  return (
+    challenge !== undefined && (challenge.opensAt === null || typeof challenge.opensAt === 'string')
+  );
 }
