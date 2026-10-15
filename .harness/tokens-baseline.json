@@ -14,9 +14,6 @@
   "src/app/features/accounting/ui/economy-inventory/economy-inventory.component.css": {
     "font-size": 3
   },
-  "src/app/features/accounting/ui/economy-stats/economy-stats.component.css": {
-    "font-size": 3
-  },
   "src/app/features/accounting/ui/equip-summary/equip-summary.component.css": {
     "font-size": 4
   },

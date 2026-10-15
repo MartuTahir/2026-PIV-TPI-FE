@@ -6,7 +6,7 @@ import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { vi } from 'vitest';
 
-import { GenericSelect, GenericTabs } from '@2026-p4-fe/ui';
+import { GenericSegmented, GenericSelect } from '@2026-p4-fe/ui';
 
 import { Observable, Subject, of, throwError } from 'rxjs';
 
@@ -249,12 +249,12 @@ describe('AccountingPageComponent', () => {
       expect(crumb(host)).toContain(first.courseName);
     });
 
-    it('writes the course to the URL when the student picks another tab', async () => {
+    it('writes the course to the URL when the student picks another course', async () => {
       const { host, harness } = await open('/accounting');
 
       harness.fixture.debugElement
-        .query(By.directive(GenericTabs))
-        .triggerEventHandler('tabChange', { id: third.courseId, label: third.courseName });
+        .query(By.directive(GenericSegmented))
+        .triggerEventHandler('valueChange', third.courseId);
       await settle(harness);
 
       expect(TestBed.inject(Router).url).toContain(`course=${third.courseId}`);
@@ -299,7 +299,7 @@ describe('AccountingPageComponent', () => {
       harness.detectChanges();
       expect(resourceSelect().value()).toBe('lives');
 
-      // A URL change that does not go through the course tabs, like the back button does.
+      // A URL change that does not go through the course switch, like the back button does.
       await TestBed.inject(Router).navigateByUrl(`/accounting?course=${second.courseId}`);
       await settle(harness);
 
@@ -426,16 +426,16 @@ describe('AccountingPageComponent', () => {
       });
 
       expect(host.textContent).toContain('El servicio no está disponible');
-      expect(host.querySelector('generic-tabs')).toBeNull();
+      expect(host.querySelector('generic-segmented')).toBeNull();
       button(host, 'Reintentar')?.click();
 
       expect(enrollments.reload).toHaveBeenCalledTimes(1);
     });
 
-    it('keeps the course tabs while the picked course loads', async () => {
+    it('keeps the course switch while the picked course loads', async () => {
       const { host } = await open('/accounting', { accounting: { loading: true } });
 
-      expect(host.querySelector('generic-tabs')).not.toBeNull();
+      expect(host.querySelector('generic-segmented')).not.toBeNull();
       expect(host.querySelector('generic-spinner')).not.toBeNull();
       expect(host.querySelector('app-economy-stats')).toBeNull();
     });
@@ -444,7 +444,7 @@ describe('AccountingPageComponent', () => {
       const { host, accounting } = await open('/accounting', { accounting: { error: true } });
 
       expect(host.textContent).toContain('No pudimos cargar tu economía');
-      expect(host.querySelector('generic-tabs')).not.toBeNull();
+      expect(host.querySelector('generic-segmented')).not.toBeNull();
       expect(host.querySelector('app-economy-stats')).toBeNull();
       button(host, 'Reintentar')?.click();
 

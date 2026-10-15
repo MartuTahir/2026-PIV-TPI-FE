@@ -6,14 +6,26 @@
   />
 
   <header class="page-header">
-    <generic-title [level]="1">{{ 'accounting.page.title' | t }}</generic-title>
-    <generic-subtitle>
-      @if (isInventory()) {
-        {{ 'accounting.page.inventorySubtitle' | t }}
-      } @else {
-        {{ 'accounting.page.walletSubtitle' | t }}
-      }
-    </generic-subtitle>
+    <div class="heading">
+      <generic-title [level]="1">{{ 'accounting.page.title' | t }}</generic-title>
+      <generic-subtitle>
+        @if (isInventory()) {
+          {{ 'accounting.page.inventorySubtitle' | t }}
+        } @else {
+          {{ 'accounting.page.walletSubtitle' | t }}
+        }
+      </generic-subtitle>
+    </div>
+    @if (!enrollments.isLoading() && !coursesError() && selected(); as current) {
+      <generic-segmented
+        class="course-switch"
+        size="sm"
+        [label]="'accounting.page.course' | t"
+        [options]="courseOptions()"
+        [value]="current.courseId"
+        (valueChange)="onCourseChange($event)"
+      />
+    }
   </header>
 
   @if (enrollments.isLoading()) {
@@ -25,14 +37,6 @@
       [current]="isInventory() ? 'inventory' : 'wallet'"
       [course]="current.courseId"
     />
-
-    <div class="tabs course-tabs">
-      <generic-tabs
-        [tabs]="courseTabs()"
-        [activeId]="current.courseId"
-        (tabChange)="onCourseChange($event)"
-      />
-    </div>
 
     @if (courseError(); as failure) {
       <app-accounting-load-error [error]="failure" (retry)="reloadCourse()" />
@@ -52,7 +56,11 @@
           (unequip)="unequipItem($event)"
         />
       } @else {
-        <app-economy-stats [course]="loaded" (filter)="filterBy($event)" />
+        <app-economy-stats
+          [course]="loaded"
+          [active]="resourceFilter()"
+          (filter)="filterBy($event)"
+        />
         <app-pending-purchases
           [purchases]="pendingPurchases.value()"
           [loading]="pendingPurchases.isLoading()"
