@@ -305,6 +305,29 @@ describe('CohortGeneralPageComponent', () => {
     expect(compiled.textContent).toContain('Unidad 1');
   });
 
+  it('shows the section visibility badge to the teaching staff', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+
+    expect(compiled.querySelector('.section-heading generic-badge')?.textContent).toContain(
+      'Visible',
+    );
+  });
+
+  it('hides the section visibility badge from students', () => {
+    facade.setCohort({ ...mockCohort, professorRole: undefined });
+    facade.setMembership({
+      courseCohortId: mockCohort.id,
+      role: 'STUDENT',
+      canRead: true,
+      canWrite: false,
+    });
+    fixture.detectChanges();
+    const compiled = fixture.nativeElement as HTMLElement;
+
+    expect(compiled.textContent).toContain('Unidad 1');
+    expect(compiled.querySelector('.section-heading generic-badge')).toBeNull();
+  });
+
   it('shows the PDFs assigned to a section and requests an inline URL when opened', () => {
     const replace = vi.fn();
     const popup = {

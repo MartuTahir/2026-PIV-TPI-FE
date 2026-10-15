@@ -79,6 +79,38 @@ describe('GeneralSectionCardComponent', () => {
     expect(text('.section-index').trim()).toBe('01');
   });
 
+  it('shows the visibility of the section and its subsections by default', () => {
+    fixture.componentRef.setInput('subsections', [{ ...SUBSECTION, isVisible: false }]);
+    fixture.detectChanges();
+
+    expect(text('.section-heading generic-badge')).toContain('Visible');
+    expect(text('.subsection-heading generic-badge')).toContain('Oculta');
+  });
+
+  it('hides the visibility of the section and its subsections when asked to', () => {
+    fixture.componentRef.setInput('subsections', [SUBSECTION]);
+    fixture.componentRef.setInput('showVisibility', false);
+    fixture.detectChanges();
+
+    expect(host().querySelector('.section-heading generic-badge')).toBeNull();
+    expect(host().querySelector('.subsection-heading generic-badge')).toBeNull();
+    expect(text('.subsection-card')).toContain('Material teórico');
+  });
+
+  it('keeps the out-of-index badge when the visibility is hidden', () => {
+    fixture.componentRef.setInput('section', {
+      ...SECTION,
+      settings: {
+        ...SECTION.settings,
+        navigation: { ...SECTION.settings.navigation, displayInCourseIndex: false },
+      },
+    });
+    fixture.componentRef.setInput('showVisibility', false);
+    fixture.detectChanges();
+
+    expect(host().querySelectorAll('.section-heading generic-badge').length).toBe(1);
+  });
+
   it('hides the write menus for a read-only role', () => {
     fixture.componentRef.setInput('subsections', [SUBSECTION]);
     fixture.detectChanges();

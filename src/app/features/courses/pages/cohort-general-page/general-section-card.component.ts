@@ -39,12 +39,16 @@ export interface SectionCardAction {
           <div class="section-summary-copy">
             <span class="section-heading">
               <span class="section-title">{{ section().title }}</span>
-              <generic-badge [tone]="section().isVisible ? 'green' : 'neutral'" size="sm">
-                {{
-                  (section().isVisible ? 'courses.visibility.visible' : 'courses.visibility.hidden')
-                    | t
-                }}
-              </generic-badge>
+              @if (showVisibility()) {
+                <generic-badge [tone]="section().isVisible ? 'green' : 'neutral'" size="sm">
+                  {{
+                    (section().isVisible
+                      ? 'courses.visibility.visible'
+                      : 'courses.visibility.hidden'
+                    ) | t
+                  }}
+                </generic-badge>
+              }
               @if (!section().settings.navigation.displayInCourseIndex) {
                 <generic-badge tone="gold" appearance="outline" size="sm">
                   {{ 'courses.sectionCard.outOfIndex' | t }}
@@ -157,17 +161,19 @@ export interface SectionCardAction {
                         <div class="subsection-copy">
                           <div class="subsection-heading">
                             <h5>{{ subsection.title }}</h5>
-                            <generic-badge
-                              [tone]="subsection.isVisible ? 'green' : 'neutral'"
-                              size="sm"
-                            >
-                              {{
-                                (subsection.isVisible
-                                  ? 'courses.visibility.visible'
-                                  : 'courses.visibility.hidden'
-                                ) | t
-                              }}
-                            </generic-badge>
+                            @if (showVisibility()) {
+                              <generic-badge
+                                [tone]="subsection.isVisible ? 'green' : 'neutral'"
+                                size="sm"
+                              >
+                                {{
+                                  (subsection.isVisible
+                                    ? 'courses.visibility.visible'
+                                    : 'courses.visibility.hidden'
+                                  ) | t
+                                }}
+                              </generic-badge>
+                            }
                           </div>
                           @if (subsection.description) {
                             <div [innerHTML]="subsection.description"></div>
@@ -475,6 +481,8 @@ export class GeneralSectionCardComponent {
   readonly position = input.required<number>();
   readonly subsections = input<readonly SectionResponse[]>([]);
   readonly canWrite = input(false);
+  /** Whether the visible/hidden state is shown: only the teaching staff needs it. */
+  readonly showVisibility = input(true);
   /** Access summaries by section id; empty for roles that cannot see restrictions. */
   readonly restrictions = input<Record<string, readonly string[]>>({});
   /** Section being modified right now: its menu entries are disabled. */

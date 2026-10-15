@@ -108,17 +108,19 @@ import {
               <div class="header-main">
                 <h1 class="detail-title">{{ current.title }}</h1>
               </div>
-              <generic-badge
-                [tone]="visibility().tone"
-                appearance="solid"
-                size="sm"
-                [attr.aria-label]="visibility().ariaLabel | t"
-              >
-                <span class="badge-content">
-                  <generic-icon [name]="visibility().icon" [size]="14" />
-                  <span>{{ visibility().label | t }}</span>
-                </span>
-              </generic-badge>
+              @if (!isStudent()) {
+                <generic-badge
+                  [tone]="visibility().tone"
+                  appearance="solid"
+                  size="sm"
+                  [attr.aria-label]="visibility().ariaLabel | t"
+                >
+                  <span class="badge-content">
+                    <generic-icon [name]="visibility().icon" [size]="14" />
+                    <span>{{ visibility().label | t }}</span>
+                  </span>
+                </generic-badge>
+              }
             </header>
 
             <div
@@ -315,6 +317,8 @@ export class CohortSectionDetailPageComponent {
   /** Section identifier bound from the route parameter `:sectionId`. */
   readonly sectionId = input<string>();
   readonly canWrite = this.facade.canWrite;
+  /** Students only reach visible sections, so the visibility badge is staff-only. */
+  readonly isStudent = this.facade.isStudent;
 
   private readonly resource = this.service.getSectionById(() => this.sectionId());
   private readonly sectionsResource = this.service.listCohortSections(

@@ -211,6 +211,7 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
                 [position]="position"
                 [subsections]="subsectionsFor(section.id)"
                 [canWrite]="canWrite()"
+                [showVisibility]="!isStudent()"
                 [restrictions]="restrictionSummariesById()"
                 [mutatingId]="mutatingSectionId()"
                 (action)="handleSectionAction($event.section, $event.item)"
