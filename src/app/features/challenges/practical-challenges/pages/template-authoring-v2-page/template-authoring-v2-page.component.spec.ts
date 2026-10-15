@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
@@ -10,6 +10,11 @@ import { ApiError } from '../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../core/services/toast.service';
 
 import { ChallengeAuthoringService } from '../../data-access/challenge-authoring.service';
+import {
+  AUTHORING_DRAFT_VERSION,
+  readAuthoringDraft,
+  writeAuthoringDraft,
+} from '../../data-access/authoring-draft.store';
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
 import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
@@ -118,7 +123,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(host.textContent).not.toContain('Main.java');
   });
 
-  it('owns the guarded edit route without retaining the authoring alias', () => {
+  it('owns the guarded edit route and preserves legacy authoring links', () => {
     const editRoute = PRACTICAL_CHALLENGES_ROUTES.find(route => route.path === 'edit/:challengeId');
 
     expect(editRoute).toBeDefined();
@@ -128,7 +133,30 @@ describe('TemplateAuthoringV2PageComponent', () => {
     const authoringRoute = PRACTICAL_CHALLENGES_ROUTES.find(
       route => route.path === 'authoring/:challengeId',
     );
-    expect(authoringRoute).toBeUndefined();
+    expect(authoringRoute?.redirectTo).toBe('edit/:challengeId');
+  });
+
+  it('discards a stale local draft when server file paths changed', () => {
+    writeAuthoringDraft(storage, {
+      version: AUTHORING_DRAFT_VERSION,
+      challengeId: 'challenge-1',
+      savedAt: '2026-10-15T00:00:00.000Z',
+      files: [{ path: 'Main.java', content: 'local edit' }],
+      originalPaths: ['Main.java'],
+    });
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    const files = [
+      { path: 'Main.java', content: 'server version' },
+      { path: 'Helper.java', content: 'added remotely' },
+    ];
+
+    render(files);
+
+    expect(fixture.componentInstance.draftFiles()).toEqual(files);
+    expect(readAuthoringDraft(storage, 'challenge-1')).toBeNull();
+    expect(toast.info).toHaveBeenCalledWith(
+      'La plantilla cambió en el servidor. Descartamos el borrador local para evitar perder archivos.',
+    );
   });
 
   it('keeps the workspace panes visible in the empty integration-invalid state', () => {
@@ -248,6 +276,24 @@ describe('TemplateAuthoringV2PageComponent', () => {
         { path: files[1].path, content: 'secret' },
       ],
       [],
+    );
+  });
+
+  it('shows save failures in a visible callout as well as the live status', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    api.syncTemplate.mockReturnValueOnce(throwError(() => new Error('unavailable')));
+
+    fixture.componentInstance.editContent('class Main { int answer = 42; }');
+    fixture.componentInstance.save();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('generic-callout')?.textContent).toContain(
+      'No se pudieron guardar los cambios',
+    );
+    expect(host.querySelector('.sr-status')?.textContent).toContain(
+      'No se pudieron guardar los cambios',
     );
   });
 

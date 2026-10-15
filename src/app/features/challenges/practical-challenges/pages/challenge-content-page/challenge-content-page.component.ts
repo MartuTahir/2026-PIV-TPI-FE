@@ -152,6 +152,10 @@ const buildFileContent = (kind: TemplateFileKind): string => {
       'package ar.edu.utn;',
       '',
       'public class Main {',
+      '    public static int metodo() {',
+      '        return 0;',
+      '    }',
+      '',
       '    public static void main(String[] args) {',
       '        // TODO: implementar el desafío',
       '    }',
@@ -623,7 +627,7 @@ const writeEditorHeight = (key: string, height: number): void => {
           <h2>{{ 'contentPage.addProjectFileTitle' | t }}</h2>
           <form [formGroup]="addForm" (ngSubmit)="addFile()" class="add">
             <div class="add__row">
-              <label for="kind">Tipo de archivo</label>
+              <label for="kind">{{ 'contentPage.fileKind' | t }}</label>
               <select id="kind" formControlName="kind" (change)="onKindChange()">
                 <option value="readme">{{ 'contentPage.kindReadme' | t }}</option>
                 <option value="pom">{{ 'contentPage.kindPom' | t }}</option>

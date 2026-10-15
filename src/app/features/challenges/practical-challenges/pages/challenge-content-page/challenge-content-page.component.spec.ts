@@ -511,6 +511,7 @@ describe('ChallengeContentPageComponent', () => {
     expect(added).toBeDefined();
     expect(added?.content).toContain('class MiTest');
     expect(added?.content).toContain('@Test');
+    expect(added?.content).toContain('ar.edu.utn.Main.metodo()');
   });
 
   it('adds a mandatory private test under the Maven hidden package as a JUnit source', () => {
@@ -604,6 +605,9 @@ describe('ChallengeContentPageComponent', () => {
     expect(fixture.componentInstance.addForm.controls.name.value).toBe('Main.java');
     expect(fixture.componentInstance.addForm.controls.content.value).toContain(
       'package ar.edu.utn;',
+    );
+    expect(fixture.componentInstance.addForm.controls.content.value).toContain(
+      'public static int metodo()',
     );
   });
 

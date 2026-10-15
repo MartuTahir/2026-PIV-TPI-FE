@@ -27,6 +27,11 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
       ),
   },
   {
+    path: 'authoring/:challengeId',
+    pathMatch: 'full',
+    redirectTo: 'edit/:challengeId',
+  },
+  {
     path: 'edit/:challengeId',
     canMatch: [permissionGuard('authorChallenges')],
     loadComponent: () =>

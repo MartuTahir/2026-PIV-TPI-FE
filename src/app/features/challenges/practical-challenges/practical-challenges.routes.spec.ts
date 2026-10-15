@@ -85,6 +85,15 @@ describe('practical challenge authorization', () => {
     expect(launchRoute?.canMatch).toBeUndefined();
   });
 
+  it('redirects legacy authoring links to the canonical editor route', () => {
+    const legacyRoute = PRACTICAL_CHALLENGES_ROUTES.find(
+      route => route.path === 'authoring/:challengeId',
+    );
+
+    expect(legacyRoute?.pathMatch).toBe('full');
+    expect(legacyRoute?.redirectTo).toBe('edit/:challengeId');
+  });
+
   it('keeps the legacy setup route capability-restricted', () => {
     const setupRoute = PRACTICAL_CHALLENGES_ROUTES.find(
       route => route.path === 'setup/:challengeId',

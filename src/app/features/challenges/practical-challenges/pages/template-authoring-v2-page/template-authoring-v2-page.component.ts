@@ -127,6 +127,11 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
             </generic-button>
           </div>
         </header>
+        @if (saveError(); as error) {
+          <generic-callout tone="red" [title]="'practicalAuthoringV2.saveErrorTitle' | t">
+            <p>{{ error }}</p>
+          </generic-callout>
+        }
         @if (service.challenge.isLoading() || filesResource.isLoading()) {
           <section class="state state-loading" aria-live="polite">
             <generic-spinner [label]="'practicalAuthoringV2.loading' | t" />
@@ -440,6 +445,7 @@ export class TemplateAuthoringV2PageComponent {
   readonly draftFiles = signal<WorkspaceFileDto[]>([]);
   readonly saving = signal(false);
   readonly saveMessage = signal('');
+  readonly saveError = signal('');
   private readonly baseline = signal<WorkspaceFileDto[]>([]);
   private seededFor: string | undefined;
   private redirectedChallengeId: string | undefined;
@@ -531,7 +537,12 @@ export class TemplateAuthoringV2PageComponent {
         return;
       const files = [...(this.filesResource.value() ?? [])];
       const localDraft = readAuthoringDraft(this.storage, id);
-      const draftFiles = [...(localDraft?.files ?? files)];
+      const useLocalDraft = localDraft && this.matchesServerPaths(localDraft.originalPaths, files);
+      if (localDraft && !useLocalDraft) {
+        clearAuthoringDraft(this.storage, id);
+        this.toast.info(this.i18n.t('practicalAuthoringV2.draftOutdated'));
+      }
+      const draftFiles = [...(useLocalDraft ? localDraft.files : files)];
       this.seededFor = id;
       this.baseline.set(files.map(file => ({ ...file })));
       this.draftFiles.set(draftFiles.map(file => ({ ...file })));
@@ -565,6 +576,7 @@ export class TemplateAuthoringV2PageComponent {
       files.map(file => (file.path === path ? { ...file, content } : file)),
     );
     this.saveMessage.set('');
+    this.saveError.set('');
     this.persistDraft();
   }
   cancelChanges(): void {
@@ -578,10 +590,12 @@ export class TemplateAuthoringV2PageComponent {
     this.cancelCreation();
     this.clearDraft();
     this.saveMessage.set(this.i18n.t('practicalAuthoringV2.discarded'));
+    this.saveError.set('');
   }
   save(): void {
     if (!this.isDirty() || this.saving()) return;
     this.saving.set(true);
+    this.saveError.set('');
     const savedFiles = this.draftFiles().map(file => ({ ...file }));
     this.service
       .syncTemplate(
@@ -600,10 +614,24 @@ export class TemplateAuthoringV2PageComponent {
           this.saving.set(false);
         },
         error: () => {
-          this.saveMessage.set(this.i18n.t('practicalAuthoringV2.saveError'));
+          const error = this.i18n.t('practicalAuthoringV2.saveError');
+          this.saveMessage.set(error);
+          this.saveError.set(error);
           this.saving.set(false);
         },
       });
+  }
+
+  private matchesServerPaths(
+    draftPaths: readonly string[],
+    serverFiles: readonly WorkspaceFileDto[],
+  ): boolean {
+    const serverPaths = new Set(serverFiles.map(file => file.path));
+    return (
+      draftPaths.length === serverPaths.size &&
+      new Set(draftPaths).size === draftPaths.length &&
+      draftPaths.every(path => serverPaths.has(path))
+    );
   }
   closeFile(path: string): void {
     const index = this.openPaths().indexOf(path);
