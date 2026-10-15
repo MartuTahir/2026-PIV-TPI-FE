@@ -8170,6 +8170,7 @@
     "sealed": "Respuesta sellada"
   },
   "practicalAuthoringV2": {
+    "setupRequired": "Primero debés completar la configuración del desafío.",
     "unsaved": "Cambios sin guardar",
     "pendingChange": "{{ count }} cambio pendiente de guardar.",
     "pendingChanges": "{{ count }} cambios pendientes de guardar.",

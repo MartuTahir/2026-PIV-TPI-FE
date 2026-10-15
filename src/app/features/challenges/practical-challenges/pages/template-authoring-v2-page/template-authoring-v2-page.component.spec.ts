@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../../core/models/problem-details.model';
+import { ToastService } from '../../../../../core/services/toast.service';
 
 import { ChallengeAuthoringService } from '../../data-access/challenge-authoring.service';
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
@@ -15,6 +16,7 @@ import { PRACTICAL_CHALLENGES_ROUTES } from '../../practical-challenges.routes';
 import { TemplateAuthoringV2PageComponent } from './template-authoring-v2-page.component';
 
 describe('TemplateAuthoringV2PageComponent', () => {
+  const toast = { info: vi.fn() };
   const resource = (): {
     isLoading: () => boolean;
     error: () => unknown;
@@ -60,6 +62,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
   };
 
   beforeEach(() => {
+    toast.info.mockClear();
     api.challenge = resource();
     api.templateFiles = resource();
     api.contentStatus = resource();
@@ -79,6 +82,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     TestBed.configureTestingModule({
       imports: [TemplateAuthoringV2PageComponent],
       providers: [
+        { provide: ToastService, useValue: toast },
         { provide: ChallengeAuthoringService, useValue: api },
         provideRouter([]),
         provideSpanishI18n(),
@@ -147,8 +151,10 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
       'No se pudieron cargar los archivos',
     );
-    fixture.componentInstance.filesResource.reload();
-    expect(api.templateFiles.reload).toHaveBeenCalled();
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('generic-callout button')
+      ?.click();
+    expect(api.reload).toHaveBeenCalled();
   });
 
   it('redirects to setup when the practical challenge has not been materialized', () => {
@@ -170,6 +176,11 @@ describe('TemplateAuthoringV2PageComponent', () => {
     fixture.detectChanges();
 
     expect(navigate).toHaveBeenCalledWith(['/challenges/practical/setup', 'challenge-1']);
+    fixture.detectChanges();
+    expect(toast.info).toHaveBeenCalledTimes(1);
+    expect(toast.info).toHaveBeenCalledWith(
+      'Primero debés completar la configuración del desafío.',
+    );
   });
 
   it('does not redirect to setup when loading the practical challenge fails for another reason', () => {
@@ -180,6 +191,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
     fixture.detectChanges();
 
     expect(navigate).not.toHaveBeenCalled();
+    expect(toast.info).not.toHaveBeenCalled();
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-callout')).not.toBeNull();
   });
 
   it('selects the provided Main.java path or the first sorted file without changing its identity', () => {

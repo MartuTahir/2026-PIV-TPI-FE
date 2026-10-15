@@ -27,6 +27,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { ToastService } from '../../../../../core/services/toast.service';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { httpStatus } from '../../data-access/attempt-workspace.state';
 import {
@@ -76,7 +77,11 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
   ],
   template: `
     <div class="ide-shell template-authoring-v2-screen">
-      <section id="workspace" class="workspace" [attr.aria-busy]="filesResource.isLoading()">
+      <section
+        id="workspace"
+        class="workspace"
+        [attr.aria-busy]="service.challenge.isLoading() || filesResource.isLoading()"
+      >
         <header class="challenge-header">
           <div class="challenge-heading">
             <a genericButton variant="ghost" size="sm" routerLink="/challenges">
@@ -115,15 +120,15 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
             </generic-button>
           </div>
         </header>
-        @if (filesResource.isLoading()) {
+        @if (service.challenge.isLoading() || filesResource.isLoading()) {
           <section class="state state-loading" aria-live="polite">
             <generic-spinner [label]="'practicalAuthoringV2.loading' | t" />
             <p>{{ 'practicalAuthoringV2.loading' | t }}</p>
           </section>
-        } @else if (filesResource.error()) {
+        } @else if (service.challenge.error() || filesResource.error()) {
           <generic-callout class="state" tone="red" [title]="'practicalAuthoringV2.loadError' | t">
             <p>{{ 'practicalAuthoringV2.loadErrorDescription' | t }}</p>
-            <generic-button variant="secondary" size="sm" (click)="filesResource.reload()">
+            <generic-button variant="secondary" size="sm" (click)="service.reload()">
               {{ 'practicalAuthoringV2.retry' | t }}
             </generic-button>
           </generic-callout>
@@ -348,6 +353,7 @@ export class TemplateAuthoringV2PageComponent {
   readonly challengeId = input.required<string>();
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
+  private readonly toast = inject(ToastService);
   private readonly injector = inject(Injector);
   private readonly creationForm = viewChild<ElementRef<HTMLElement>>('creationForm');
   private readonly explorer = viewChild<ElementRef<HTMLElement>>('explorer');
@@ -532,6 +538,7 @@ export class TemplateAuthoringV2PageComponent {
         return;
       }
       this.redirectedChallengeId = id;
+      this.toast.info(this.i18n.t('practicalAuthoringV2.setupRequired'));
       void this.router.navigate(['/challenges/practical/setup', id]).catch(() => undefined);
     });
   }

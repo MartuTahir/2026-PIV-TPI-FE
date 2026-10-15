@@ -8170,6 +8170,7 @@
     "sealed": "Answer sealed"
   },
   "practicalAuthoringV2": {
+    "setupRequired": "Complete the challenge setup first.",
     "unsaved": "Unsaved changes",
     "pendingChange": "{{ count }} change pending save.",
     "pendingChanges": "{{ count }} changes pending save.",
