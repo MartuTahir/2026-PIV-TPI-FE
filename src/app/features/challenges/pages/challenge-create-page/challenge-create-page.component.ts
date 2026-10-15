@@ -1,3 +1,4 @@
+import { revealAdvancedSettings, toggleAllSections } from '../../utils/advanced-settings.util';
 import { HttpContext } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -412,7 +413,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     }
     if (checked) {
       this.isAdvancedMode.set(true);
-      this.scrollToSections();
+      revealAdvancedSettings(this.host.nativeElement, this.injector);
     } else {
       if (this.hasCustomSettings()) {
         this.showResetModal.set(true);
@@ -424,36 +425,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
 
   /** Opens every advanced group, or closes them all when they already are open. */
   toggleAllSections(): void {
-    const form = this.settingsForm();
-    if (!form) {
-      return;
-    }
-    if (form.allOpen()) {
-      form.collapseAll();
-    } else {
-      form.expandAll();
-    }
-  }
-
-  /**
-   * Brings the newly revealed advanced settings into view, without animation when the user
-   * asked to reduce motion.
-   */
-  private scrollToSections(): void {
-    afterNextRender(
-      () => {
-        const target = this.host.nativeElement.querySelector<HTMLElement>(
-          '#challenge-advanced-settings',
-        );
-        if (typeof target?.scrollIntoView !== 'function') {
-          return;
-        }
-        const reducedMotion =
-          window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
-        target.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
-      },
-      { injector: this.injector },
-    );
+    toggleAllSections(this.settingsForm());
   }
 
   /**

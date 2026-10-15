@@ -1,3 +1,4 @@
+import { revealAdvancedSettings, toggleAllSections } from '../../utils/advanced-settings.util';
 import { HttpContext } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -506,18 +507,7 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
     if (this.fieldsLocked() || this.publishing()) return;
     if (checked) {
       this.isAdvancedMode.set(true);
-      afterNextRender(
-        () => {
-          const target = this.host.nativeElement.querySelector<HTMLElement>(
-            '#challenge-advanced-settings',
-          );
-          if (typeof target?.scrollIntoView !== 'function') return;
-          const reducedMotion =
-            window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
-          target.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
-        },
-        { injector: this.injector },
-      );
+      revealAdvancedSettings(this.host.nativeElement, this.injector);
     } else if (this.customizedCount() > 0) {
       this.showResetModal.set(true);
     } else {
@@ -526,9 +516,7 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
   }
 
   toggleAllSections(): void {
-    const form = this.settingsForm();
-    if (form?.allOpen()) form.collapseAll();
-    else form?.expandAll();
+    toggleAllSections(this.settingsForm());
   }
 
   confirmResetToStandard(): void {
