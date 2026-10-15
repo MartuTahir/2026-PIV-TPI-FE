@@ -184,6 +184,7 @@ export class LlmFunctionCardComponent {
    * @param choice a model
    * @returns "Groq · llama-3.3-70b-versatile", with its origin in a course
    */
+  // TODO(ui-kit#105): group the options by provider once GenericSelect supports option groups.
   label(choice: ModelChoice): string {
     const base =
       choice.origin === 'platform' && this.isCourse()
