@@ -38,6 +38,11 @@ import {
   EvidenceEntryDetailActionComponent,
 } from '../evidence-entry-detail-action/evidence-entry-detail-action.component';
 import { EvidenceGapBlockComponent } from '../evidence-gap-block/evidence-gap-block.component';
+import {
+  EvidenceTimelineChartComponent,
+  TimelineChartTick,
+} from '../evidence-timeline-chart/evidence-timeline-chart.component';
+import { EvidenceTimelineLegendComponent } from '../evidence-timeline-legend/evidence-timeline-legend.component';
 
 /** One rendered row of the timeline: an event, or an explicit gap block (DSH-003). */
 type TimelineRow =
@@ -155,6 +160,8 @@ const PREFETCH_THRESHOLD_ROWS = 10;
     EvidenceEntryDetailActionComponent,
     EvidenceEventDetailComponent,
     EvidenceGapBlockComponent,
+    EvidenceTimelineChartComponent,
+    EvidenceTimelineLegendComponent,
     GenericButton,
     GenericCallout,
     GenericSelect,
@@ -168,98 +175,17 @@ const PREFETCH_THRESHOLD_ROWS = 10;
     >
       <div class="timeline__overview-head">
         <h3 class="timeline__section-title">{{ 'evidencePanel.timeline.overviewTitle' | t }}</h3>
-        <div class="timeline__legend">
-          <span>
-            <i class="timeline__legend-mark timeline__legend-mark--server"></i>
-            {{ confidenceName('ATTESTED') }}
-          </span>
-          <span>
-            <i class="timeline__legend-mark timeline__legend-mark--match"></i>
-            {{ confidenceName('CORROBORATED') }}
-          </span>
-          <span>
-            <i class="timeline__legend-mark"></i>
-            {{ confidenceName('CLIENT_REPORTED') }}
-          </span>
-          <span>
-            <i class="timeline__legend-swatch timeline__legend-swatch--break"></i>
-            {{ 'evidencePanel.timeline.gapBreak' | t }}
-          </span>
-          <span>
-            <i class="timeline__legend-swatch timeline__legend-swatch--unexplained"></i>
-            {{ 'evidencePanel.timeline.gapUnexplained' | t }}
-          </span>
-        </div>
+        <app-evidence-timeline-legend />
       </div>
       @if (eventDots().length > 0) {
-        <div class="timeline__chart-scroll">
-          <div class="timeline__chart" [style.width.px]="timelineTrackWidth()">
-            @for (tick of timelineTicks(); track tick.key) {
-              <span
-                class="timeline__tick"
-                [class.timeline__tick--start]="tick.edge === 'start'"
-                [class.timeline__tick--end]="tick.edge === 'end'"
-                [style.left.%]="tick.position"
-                aria-hidden="true"
-              >
-                <b>{{ tick.label }}</b>
-              </span>
-            }
-            @for (band of sessionBands(); track band.key) {
-              <span
-                class="timeline__band"
-                [style.left.%]="band.position"
-                [style.width.%]="band.width"
-                [title]="band.label"
-              >
-                {{ band.label }}
-              </span>
-            }
-            @for (band of gapBands(); track band.key) {
-              <button
-                type="button"
-                class="timeline__gap-band"
-                [class.timeline__gap-band--unexplained]="band.unexplained"
-                [style.left.%]="band.position"
-                [style.width.%]="band.width"
-                [attr.aria-label]="band.ariaLabel"
-                [title]="band.ariaLabel"
-                (click)="scrollToRow(band.rowIndex)"
-              >
-                @if (band.unexplained) {
-                  <span class="timeline__gap-band-label">{{ band.label }}</span>
-                  <span class="timeline__gap-band-label timeline__gap-band-label--short">
-                    {{ band.shortLabel }}
-                  </span>
-                } @else {
-                  <span class="timeline__gap-band-label">{{ band.label }}</span>
-                }
-              </button>
-            }
-            <div class="timeline__axis" aria-hidden="true"></div>
-            @for (dot of eventDots(); track dot.key) {
-              <button
-                type="button"
-                class="timeline__dot"
-                [class.timeline__dot--selected]="dot.selected"
-                [class.timeline__dot--highlighted]="dot.highlighted"
-                [style.left.%]="dot.position"
-                [attr.aria-label]="dot.ariaLabel"
-                [attr.aria-current]="dot.selected ? 'true' : null"
-                [title]="dot.ariaLabel"
-                (click)="scrollToRow(dot.rowIndex)"
-              >
-                <i
-                  class="timeline__dot-mark"
-                  [class.timeline__dot-mark--attested]="dot.confidence === 'ATTESTED'"
-                  [class.timeline__dot-mark--corroborated]="dot.confidence === 'CORROBORATED'"
-                  aria-hidden="true"
-                ></i>
-                <i class="timeline__dot-seq" aria-hidden="true">{{ dot.label }}</i>
-              </button>
-            }
-          </div>
-        </div>
+        <app-evidence-timeline-chart
+          [ticks]="timelineTicks()"
+          [sessionBands]="sessionBands()"
+          [gapBands]="gapBands()"
+          [dots]="eventDots()"
+          [trackWidth]="timelineTrackWidth()"
+          (rowRequested)="scrollToRow($event)"
+        />
       } @else {
         <p class="timeline__empty">{{ 'evidencePanel.timeline.overviewEmpty' | t }}</p>
       }
@@ -398,449 +324,268 @@ const PREFETCH_THRESHOLD_ROWS = 10;
       }
     </div>
   `,
-  styles: `
-    .timeline__filters {
-      display: flex;
-      gap: 0.75rem 1rem;
-      align-items: flex-end;
-      flex-wrap: wrap;
-      margin-bottom: 1rem;
-    }
-    .timeline__filters generic-select {
-      flex: 1 1 13rem;
-      min-width: min(13rem, 100%);
-    }
-    .timeline__section-title {
-      margin: 0;
-      color: var(--tpi-text-secondary, #475669);
-      font-size: 0.75rem;
-      font-weight: 600;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-    }
-    .timeline__overview {
-      padding: 1.125rem;
-      border: 1px solid var(--tpi-border);
-      border-radius: var(--radius-card);
-      background: var(--tpi-surface);
-    }
-    .timeline__overview-head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem 1rem;
-      margin-bottom: 0.75rem;
-    }
-    /* A long history slides side to side inside the box. The strip under the
-       chart is reserved for the horizontal scrollbar, so showing it never makes
-       the card taller: the total height is the chart plus that strip, whether or
-       not the bar is there. */
-    .timeline__chart-scroll {
-      --timeline-chart-height: 9.5rem;
-      --timeline-scrollbar-strip: 0.75rem;
-      height: calc(var(--timeline-chart-height) + var(--timeline-scrollbar-strip));
-      overflow-x: auto;
-      overflow-y: hidden;
-      overscroll-behavior-inline: contain;
-      scrollbar-width: thin;
-    }
-    /* Four lanes, as the mock: sessions on top, gaps under them, the time axis,
-       and the event dots below it. */
-    .timeline__chart {
-      position: relative;
-      min-width: 42rem;
-      height: var(--timeline-chart-height, 9.5rem);
-      margin-inline: 1.25rem;
-    }
-    .timeline__tick {
-      position: absolute;
-      top: 0;
-      bottom: 1.5rem;
-      width: 1px;
-      background: var(--tpi-border);
-    }
-    .timeline__tick b {
-      position: absolute;
-      bottom: -1.375rem;
-      left: 0;
-      transform: translateX(-50%);
-      font-family: var(--tpi-font-mono, monospace);
-      font-size: 0.6875rem;
-      font-weight: 400;
-      color: var(--tpi-text-secondary);
-      white-space: nowrap;
-    }
-    /* The first and last tick labels would be clipped by the track edges. */
-    .timeline__tick--start b {
-      transform: none;
-    }
-    .timeline__tick--end b {
-      transform: translateX(-100%);
-    }
-    .timeline__band {
-      position: absolute;
-      top: 0;
-      height: 1.625rem;
-      padding: 0 0.5rem;
-      overflow: hidden;
-      border: 1px solid var(--tpi-border);
-      border-radius: 0.375rem;
-      background: var(--bg-surface-alt);
-      color: var(--tpi-text-secondary);
-      font-family: var(--tpi-font-mono, monospace);
-      font-size: 0.6875rem;
-      line-height: 1.5rem;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    /* A break is information, not a problem: light blue, dashed. An unexplained
-       silence is the one to look at: light amber, solid. Both keep a pale fill so
-       the label on top stays readable (WCAG 1.4.3). */
-    .timeline__gap-band {
-      position: absolute;
-      top: 2.375rem;
-      height: 1.75rem;
-      padding: 0 0.5rem;
-      overflow: hidden;
-      border: 1px dashed var(--tpi-primary);
-      border-radius: 0.375rem;
-      background: color-mix(in srgb, var(--tpi-primary) 12%, var(--tpi-surface));
-      color: var(--tpi-primary);
-      container-type: inline-size;
-      font-family: var(--tpi-font-mono, monospace);
-      font-size: 0.6875rem;
-      font-weight: 600;
-      line-height: 1.625rem;
-      text-align: center;
-      white-space: nowrap;
-      cursor: pointer;
-    }
-    /* The name stays centered in the band; a band too narrow for the full
-       "Sin explicación" swaps to the short "Hueco", so it never truncates. */
-    .timeline__gap-band-label {
-      display: inline-block;
-      max-width: 100%;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .timeline__gap-band-label--short {
-      display: none;
-    }
-    @container (max-width: 9rem) {
-      .timeline__gap-band-label--short {
-        display: inline-block;
+  styles: [
+    `
+      .timeline__filters {
+        display: flex;
+        gap: 0.75rem 1rem;
+        align-items: flex-end;
+        flex-wrap: wrap;
+        margin-bottom: 1rem;
       }
-      .timeline__gap-band-label:not(.timeline__gap-band-label--short) {
-        display: none;
+
+      .timeline__filters generic-select {
+        flex: 1 1 13rem;
+        min-width: min(13rem, 100%);
       }
-    }
-    .timeline__gap-band--unexplained {
-      border-style: solid;
-      border-color: var(--tpi-warning);
-      background: color-mix(in srgb, var(--tpi-warning) 16%, var(--tpi-surface));
-      color: var(--tpi-text);
-    }
-    .timeline__gap-band:focus-visible {
-      outline: 2px solid var(--tpi-primary);
-      outline-offset: 2px;
-    }
-    .timeline__axis {
-      position: absolute;
-      top: 5.875rem;
-      right: 0;
-      left: 0;
-      height: 1px;
-      background: var(--border-highlight);
-    }
-    .timeline__dot {
-      position: absolute;
-      top: 5.125rem;
-      display: flex;
-      width: 1.875rem;
-      margin-left: -0.9375rem;
-      padding: 0;
-      flex-direction: column;
-      align-items: center;
-      gap: 0.3125rem;
-      border: 0;
-      background: transparent;
-      cursor: pointer;
-    }
-    .timeline__dot-mark {
-      width: 1.125rem;
-      height: 1.125rem;
-      border: 2.5px solid var(--tpi-primary);
-      border-radius: 50%;
-      background: transparent;
-    }
-    .timeline__dot-mark--attested {
-      background: var(--tpi-primary);
-    }
-    .timeline__dot-mark--corroborated {
-      background: linear-gradient(90deg, var(--tpi-primary) 50%, transparent 50%);
-    }
-    .timeline__dot-seq {
-      font-family: var(--tpi-font-mono, monospace);
-      font-size: 0.6875rem;
-      font-style: normal;
-      color: var(--tpi-text-secondary);
-    }
-    .timeline__dot--selected .timeline__dot-mark {
-      box-shadow:
-        0 0 0 3px var(--tpi-surface),
-        0 0 0 5px var(--tpi-primary);
-    }
-    .timeline__dot--selected .timeline__dot-seq {
-      color: var(--tpi-text);
-      font-weight: 500;
-    }
-    .timeline__dot--highlighted .timeline__dot-mark {
-      box-shadow:
-        0 0 0 3px var(--tpi-surface),
-        0 0 0 5px var(--tpi-warning);
-    }
-    .timeline__dot:focus-visible {
-      outline: 2px solid var(--tpi-primary);
-      outline-offset: 2px;
-    }
-    .timeline__legend {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      gap: 0.5rem 1rem;
-      color: var(--tpi-text-secondary, #475669);
-      font-size: 0.75rem;
-    }
-    .timeline__legend {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem 1rem;
-      color: var(--tpi-text-secondary);
-      font-size: 0.75rem;
-    }
-    .timeline__legend span {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.375rem;
-    }
-    .timeline__legend-mark,
-    .timeline__legend-swatch {
-      width: 0.75rem;
-      height: 0.75rem;
-      flex: none;
-      border: 2px solid var(--tpi-primary);
-      border-radius: 50%;
-      background: transparent;
-    }
-    .timeline__legend-mark--server {
-      background: var(--tpi-primary);
-    }
-    .timeline__legend-mark--match {
-      background: linear-gradient(90deg, var(--tpi-primary) 50%, transparent 50%);
-    }
-    .timeline__legend-swatch {
-      height: 0.5rem;
-      border-radius: 0.125rem;
-    }
-    .timeline__legend-swatch--break {
-      border-style: dashed;
-      background: color-mix(in srgb, var(--tpi-primary) 12%, var(--tpi-surface));
-    }
-    .timeline__legend-swatch--unexplained {
-      border-color: var(--tpi-warning);
-      background: color-mix(in srgb, var(--tpi-warning) 16%, var(--tpi-surface));
-    }
-    .timeline__empty {
-      margin: 0.75rem 0 0;
-      color: var(--tpi-text-secondary, #475669);
-    }
-    .timeline__list-header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem 1rem;
-      margin-top: 1.25rem;
-    }
-    .timeline__count {
-      color: var(--tpi-text-secondary, #475669);
-      font-size: 0.8125rem;
-    }
-    .timeline__viewport {
-      height: 60vh;
-      min-height: 20rem;
-      max-height: 44rem;
-      border: 1px solid var(--tpi-border);
-      border-radius: var(--radius-card);
-      background: var(--tpi-surface);
-      /* The timeline scrolls itself: reaching its end must never drag the page along. */
-      overscroll-behavior: contain;
-    }
-    /* The list and the detail of the selected fact sit side by side: the detail
-       replaces the right panel of the mock, it is not an overlay. */
-    .timeline__work {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      gap: 1rem;
-      align-items: start;
-    }
-    .timeline__work:has(.timeline__detail-col) {
-      grid-template-columns: minmax(0, 1fr) 24rem;
-    }
-    .timeline__list-col {
-      min-width: 0;
-    }
-    .timeline__detail-col {
-      min-width: 0;
-      max-height: 44rem;
-      overflow: auto;
-    }
-    @media (max-width: 60rem) {
-      .timeline__work:has(.timeline__detail-col) {
+
+      .timeline__section-title {
+        margin: 0;
+        color: var(--tpi-text-secondary);
+        font-size: 0.75rem;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      .timeline__overview {
+        padding: 1.125rem;
+        border: 1px solid var(--tpi-border);
+        border-radius: var(--radius-card);
+        background: var(--tpi-surface);
+      }
+
+      .timeline__overview-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem 1rem;
+        margin-bottom: 0.75rem;
+      }
+
+      .timeline__empty {
+        margin: 0.75rem 0 0;
+        color: var(--tpi-text-secondary);
+      }
+
+      .timeline__list-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem 1rem;
+        margin-top: 1.25rem;
+      }
+
+      .timeline__count {
+        color: var(--tpi-text-secondary);
+        font-size: 0.8125rem;
+      }
+
+      .timeline__viewport {
+        height: 60vh;
+        min-height: 20rem;
+        max-height: 44rem;
+        border: 1px solid var(--tpi-border);
+        border-radius: var(--radius-card);
+        background: var(--tpi-surface);
+
+        /* The timeline scrolls itself: reaching its end must never drag the page along. */
+        overscroll-behavior: contain;
+      }
+
+      /* The list and the detail of the selected fact sit side by side: the detail
+         replaces the right panel of the mock, it is not an overlay. */
+      .timeline__work {
+        display: grid;
         grid-template-columns: minmax(0, 1fr);
+        gap: 1rem;
+        align-items: start;
       }
+
+      .timeline__work:has(.timeline__detail-col) {
+        grid-template-columns: minmax(0, 1fr) 24rem;
+      }
+
+      .timeline__list-col {
+        min-width: 0;
+      }
+
       .timeline__detail-col {
-        max-height: none;
+        min-width: 0;
+        max-height: 44rem;
+        overflow: auto;
       }
-    }
-    .timeline__row {
-      height: var(--timeline-row-height, 96px);
-      box-sizing: border-box;
-      position: relative;
-      display: flex;
-      align-items: stretch;
-      gap: 0.5rem;
-      padding: 0.5rem 0.75rem 0.5rem 2.5rem;
-      border-bottom: 1px solid var(--tpi-border);
-      background: var(--tpi-surface);
-      /* A guard: miscalculated content clips inside its row, it never bleeds
-         over the next one. */
-      overflow: hidden;
-    }
-    /* The whole row is the selection control: clicking it marks its dot on the
-       chart above (the mock's master-detail). */
-    .timeline__row-hit {
-      display: flex;
-      flex: 1 1 auto;
-      min-width: 0;
-      flex-direction: column;
-      gap: 0.125rem;
-      padding: 0;
-      border: 0;
-      background: transparent;
-      color: inherit;
-      font: inherit;
-      text-align: left;
-      cursor: pointer;
-    }
-    /* The row's own lines must not collapse under the clipped summary: the row
-       flexes as a whole, like the virtual scroll expects. */
-    .timeline__row-hit > * {
-      flex: none;
-    }
-    .timeline__row-hit:focus-visible {
-      outline: 2px solid var(--tpi-primary);
-      outline-offset: 2px;
-    }
-    .timeline__row--selected {
-      background: color-mix(in srgb, var(--tpi-primary) 10%, var(--tpi-surface));
-      box-shadow: inset 3px 0 0 var(--tpi-primary);
-    }
-    .timeline__row--selected .timeline__row-hit {
-      cursor: default;
-    }
-    .timeline__row:not(.timeline__row--gap)::before {
-      position: absolute;
-      top: 0;
-      bottom: 0;
-      left: 1.125rem;
-      width: 1px;
-      background: var(--tpi-border);
-      content: '';
-    }
-    .timeline__row:not(.timeline__row--gap)::after {
-      position: absolute;
-      top: 0.875rem;
-      left: 0.8125rem;
-      width: 0.5rem;
-      height: 0.5rem;
-      border: 2px solid var(--tpi-primary);
-      border-radius: 50%;
-      background: var(--tpi-surface);
-      content: '';
-    }
-    .timeline__row--highlighted {
-      background: color-mix(in srgb, var(--tpi-warning) 12%, var(--tpi-surface));
-      box-shadow: inset 3px 0 0 var(--tpi-warning);
-    }
-    .timeline__row--gap {
-      display: flex;
-      align-items: center;
-      border-bottom-style: dashed;
-      background: repeating-linear-gradient(
-        135deg,
-        transparent 0 0.5rem,
-        var(--bg-surface-alt) 0.5rem 0.5625rem
-      );
-    }
-    .timeline__block {
-      width: 100%;
-    }
-    .timeline__meta {
-      display: flex;
-      gap: 0.5rem;
-      font-size: 0.75rem;
-      color: var(--tpi-text-secondary, #475669);
-    }
-    .timeline__summary {
-      margin: 0.125rem 0;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-      /* A file path or command can be one unbreakable token: let it break, or it
-         would stretch the virtual scroll wrapper's shrink-to-fit width. */
-      overflow-wrap: anywhere;
-    }
-    .timeline__labels {
-      display: flex;
-      gap: 0.5rem;
-      align-items: center;
-      min-width: 0;
-      flex-wrap: wrap;
-      row-gap: 0.25rem;
-    }
-    .timeline__detail {
-      margin-left: auto;
-    }
-    .timeline__skew,
-    .timeline__flag,
-    .timeline__payload {
-      font-size: 0.75rem;
-      color: var(--tpi-text-secondary, #475669);
-      min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .timeline__payload--erased {
-      font-style: italic;
-    }
-    .timeline__pager {
-      display: flex;
-      gap: 0.5rem;
-      align-items: center;
-      justify-content: center;
-      margin-top: 0.5rem;
-      min-height: 2rem;
-    }
-    .timeline__end {
-      margin: 0;
-      color: var(--tpi-text-secondary, #475669);
-      font-size: 0.8125rem;
-    }
-  `,
+
+      @media (width <= 60rem) {
+        .timeline__work:has(.timeline__detail-col) {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        .timeline__detail-col {
+          max-height: none;
+        }
+      }
+
+      .timeline__row {
+        height: var(--timeline-row-height, 96px);
+        box-sizing: border-box;
+        position: relative;
+        display: flex;
+        align-items: stretch;
+        gap: 0.5rem;
+        padding: 0.5rem 0.75rem 0.5rem 2.5rem;
+        border-bottom: 1px solid var(--tpi-border);
+        background: var(--tpi-surface);
+
+        /* A guard: miscalculated content clips inside its row, it never bleeds
+           over the next one. */
+        overflow: hidden;
+      }
+
+      /* The whole row is the selection control: clicking it marks its dot on the
+         chart above (the mock's master-detail). */
+      .timeline__row-hit {
+        display: flex;
+        flex: 1 1 auto;
+        min-width: 0;
+        flex-direction: column;
+        gap: 0.125rem;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+      }
+
+      /* The row's own lines must not collapse under the clipped summary: the row
+         flexes as a whole, like the virtual scroll expects. */
+      .timeline__row-hit > * {
+        flex: none;
+      }
+
+      .timeline__row-hit:focus-visible {
+        outline: 2px solid var(--tpi-primary);
+        outline-offset: 2px;
+      }
+
+      .timeline__row--selected {
+        background: color-mix(in srgb, var(--tpi-primary) 10%, var(--tpi-surface));
+        box-shadow: inset 3px 0 0 var(--tpi-primary);
+      }
+
+      .timeline__row--selected .timeline__row-hit {
+        cursor: default;
+      }
+
+      .timeline__row:not(.timeline__row--gap)::before {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 1.125rem;
+        width: 1px;
+        background: var(--tpi-border);
+        content: '';
+      }
+
+      .timeline__row:not(.timeline__row--gap)::after {
+        position: absolute;
+        top: 0.875rem;
+        left: 0.8125rem;
+        width: 0.5rem;
+        height: 0.5rem;
+        border: 2px solid var(--tpi-primary);
+        border-radius: 50%;
+        background: var(--tpi-surface);
+        content: '';
+      }
+
+      .timeline__row--highlighted {
+        background: color-mix(in srgb, var(--tpi-warning) 12%, var(--tpi-surface));
+        box-shadow: inset 3px 0 0 var(--tpi-warning);
+      }
+
+      .timeline__row--gap {
+        display: flex;
+        align-items: center;
+        border-bottom-style: dashed;
+        background: repeating-linear-gradient(
+          135deg,
+          transparent 0 0.5rem,
+          var(--bg-surface-alt) 0.5rem 0.5625rem
+        );
+      }
+
+      .timeline__block {
+        width: 100%;
+      }
+
+      .timeline__meta {
+        display: flex;
+        gap: 0.5rem;
+        font-size: 0.75rem;
+        color: var(--tpi-text-secondary);
+      }
+
+      .timeline__summary {
+        margin: 0.125rem 0;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+
+        /* A file path or command can be one unbreakable token: let it break, or it
+           would stretch the virtual scroll wrapper's shrink-to-fit width. */
+        overflow-wrap: anywhere;
+      }
+
+      .timeline__labels {
+        display: flex;
+        gap: 0.5rem;
+        align-items: center;
+        min-width: 0;
+        flex-wrap: wrap;
+        row-gap: 0.25rem;
+      }
+
+      .timeline__detail {
+        margin-left: auto;
+      }
+
+      .timeline__skew,
+      .timeline__flag,
+      .timeline__payload {
+        font-size: 0.75rem;
+        color: var(--tpi-text-secondary);
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .timeline__payload--erased {
+        font-style: italic;
+      }
+
+      .timeline__pager {
+        display: flex;
+        gap: 0.5rem;
+        align-items: center;
+        justify-content: center;
+        margin-top: 0.5rem;
+        min-height: 2rem;
+      }
+
+      .timeline__end {
+        margin: 0;
+        color: var(--tpi-text-secondary);
+        font-size: 0.8125rem;
+      }
+    `,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EvidenceTimelineComponent {
@@ -1053,7 +798,7 @@ export class EvidenceTimelineComponent {
   }
 
   /** The time ticks of the chart: at most `MAX_CHART_TICKS` instants across the window. */
-  readonly timelineTicks = computed(() => {
+  readonly timelineTicks = computed((): TimelineChartTick[] => {
     const window = this.timelineWindow();
     if (!window || window.span === 0) {
       return [];
@@ -1238,15 +983,6 @@ export class EvidenceTimelineComponent {
 
   /** Localized confidence label shown in the filter option. */
   confidenceText(label: ConfidenceLabel): string {
-    return this.i18n.t(`evidencePanel.confidence.labels.${CONFIDENCE_TRANSLATION_KEYS[label]}`);
-  }
-
-  /**
-   * Localized confidence label, used by the chart legend so each mark is named.
-   * @param label the confidence label
-   * @returns the label text
-   */
-  confidenceName(label: ConfidenceLabel): string {
     return this.i18n.t(`evidencePanel.confidence.labels.${CONFIDENCE_TRANSLATION_KEYS[label]}`);
   }
 
