@@ -1,10 +1,22 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, catchError, forkJoin, map, of } from 'rxjs';
+import {
+  Observable,
+  catchError,
+  forkJoin,
+  from,
+  map,
+  mergeMap,
+  of,
+  switchMap,
+  toArray,
+} from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
+import { PublicProfile } from '../../../core/models/auth.model';
 import { EnrollmentResponse } from '../../courses/data-access/enrollment.models';
 import { COHORT_ROSTER_ENDPOINT, RosterStudent } from '../../courses/data-access/roster.models';
+import { ProfileService } from '../../profile/data-access/profile.service';
 import { paginateAll } from './paginate-all';
 import { AttemptStatus, CourseAttempt, StudentInfo } from './student-attempts.models';
 
@@ -18,14 +30,16 @@ interface AttemptPayload {
  * The roster carries no `studentId` and the legajo (`studentNumber`) is null
  * on legacy rows of both sources, so the join key is the institutional email
  * (normalized to lowercase and trimmed). Only enrollments of `courseId` are
- * kept; when a student has several, the most recently created wins. Students
- * with no roster match keep the enrollment email (or an empty `fullName`
+ * kept; when a student has several, the most recently created wins. Names
+ * resolve from the roster first and from the given user profiles second;
+ * students with neither keep the enrollment email (or an empty `fullName`
  * when there is none) so the view can fall back to email or identifier.
  */
 export function buildStudentDirectory(
   enrollments: EnrollmentResponse[],
   roster: RosterStudent[],
   courseId: string,
+  profiles: Map<string, PublicProfile | null> = new Map<string, PublicProfile | null>(),
 ): Map<string, StudentInfo> {
   const latestByStudent = new Map<string, EnrollmentResponse>();
   for (const enrollment of enrollments) {
@@ -55,9 +69,14 @@ export function buildStudentDirectory(
     const firstName = row?.firstName?.trim() ?? '';
     const lastName = row?.lastName?.trim() ?? '';
     const displayName = `${firstName} ${lastName}`.trim();
+    const profile = profiles.get(studentId);
+    const profileFirst = (profile?.firstNames ?? '').trim();
+    const profileLast = (profile?.lastNames ?? '').trim();
+    const profileName = `${profileFirst} ${profileLast}`.trim();
     const rosterEmail = row?.institutionalEmail?.trim() ?? '';
     const resolvedEmail = enrollmentEmail !== '' ? enrollmentEmail : rosterEmail;
-    const fullName = displayName !== '' ? displayName : resolvedEmail;
+    const resolvedName = displayName !== '' ? displayName : profileName;
+    const fullName = resolvedName !== '' ? resolvedName : resolvedEmail;
     const enrollmentNumber = enrollment.studentNumber?.trim() ?? '';
     const rosterNumber = row?.studentNumber?.trim() ?? '';
     const resolvedNumber = enrollmentNumber !== '' ? enrollmentNumber : rosterNumber;
@@ -87,6 +106,7 @@ function compareCreatedAt(next: string, current: string): number {
 @Injectable({ providedIn: 'root' })
 export class StudentAttemptsService {
   private readonly httpService = inject(HttpGenericService);
+  private readonly profileService = inject(ProfileService);
 
   /**
    * Declarative resource to fetch attempts for a challenge in a course.
@@ -154,9 +174,9 @@ export class StudentAttemptsService {
 
   /**
    * Loads the student directory of a course by joining enrollments with the
-   * roster on the institutional email. Each source degrades to an empty list
-   * on failure, so the attempts table is never blocked when Courses is
-   * unavailable.
+   * roster on the institutional email, then resolving real names from the
+   * users service. Each source degrades gracefully on failure, so the
+   * attempts table is never blocked when Courses or Users is unavailable.
    */
   getCourseStudents(courseId: string): Observable<Map<string, StudentInfo>> {
     const encoded = encodeURIComponent(courseId);
@@ -169,7 +189,34 @@ export class StudentAttemptsService {
       COHORT_ROSTER_ENDPOINT.replace('{cohortId}', encoded),
     ).pipe(catchError(() => of([] as RosterStudent[])));
     return forkJoin({ enrollments: enrollments$, roster: roster$ }).pipe(
-      map(({ enrollments, roster }) => buildStudentDirectory(enrollments, roster, courseId)),
+      switchMap(({ enrollments, roster }) => {
+        const base = buildStudentDirectory(enrollments, roster, courseId);
+        if (base.size === 0) {
+          return of(base);
+        }
+        return this.profiles([...base.keys()]).pipe(
+          map(profiles => buildStudentDirectory(enrollments, roster, courseId, profiles)),
+        );
+      }),
+    );
+  }
+
+  /**
+   * Resolves public profiles with bounded concurrency. A failing lookup
+   * degrades to null so one unknown student never blocks the rest.
+   */
+  private profiles(studentIds: string[]): Observable<Map<string, PublicProfile | null>> {
+    return from(studentIds).pipe(
+      mergeMap(
+        studentId =>
+          this.profileService.getPublicProfile(studentId).pipe(
+            map((profile): [string, PublicProfile | null] => [studentId, profile]),
+            catchError((): Observable<[string, PublicProfile | null]> => of([studentId, null])),
+          ),
+        4,
+      ),
+      toArray(),
+      map(entries => new Map<string, PublicProfile | null>(entries)),
     );
   }
 }

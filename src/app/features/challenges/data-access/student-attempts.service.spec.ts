@@ -6,6 +6,7 @@ import { CourseAttempt, StudentInfo } from './student-attempts.models';
 import { StudentAttemptsService, buildStudentDirectory } from './student-attempts.service';
 import { EnrollmentResponse } from '../../courses/data-access/enrollment.models';
 import { RosterStudent } from '../../courses/data-access/roster.models';
+import { PublicProfile } from '../../../core/models/auth.model';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 
 describe('StudentAttemptsService', () => {
@@ -224,6 +225,50 @@ describe('StudentAttemptsService', () => {
     });
   });
 
+  it('resolves names from user profiles when the roster has none', () => {
+    const directory = buildStudentDirectory(
+      [enrollment('stud-1', { institutionalEmail: 'carlos.tevez@frc.utn.edu.ar' })],
+      [roster({ institutionalEmail: 'carlos.tevez@frc.utn.edu.ar' })],
+      'course-1',
+      new Map([['stud-1', profile({ firstNames: 'Carlos', lastNames: 'Tevez' })]]),
+    );
+
+    expect(directory.get('stud-1')).toEqual({
+      studentId: 'stud-1',
+      fullName: 'Carlos Tevez',
+      studentNumber: null,
+      email: 'carlos.tevez@frc.utn.edu.ar',
+    });
+  });
+
+  it('prefers the roster name over the user profile', () => {
+    const directory = buildStudentDirectory(
+      [enrollment('stud-1', { institutionalEmail: 'carlos.tevez@frc.utn.edu.ar' })],
+      [
+        roster({
+          institutionalEmail: 'carlos.tevez@frc.utn.edu.ar',
+          firstName: 'Carlitos',
+          lastName: 'Tevez',
+        }),
+      ],
+      'course-1',
+      new Map([['stud-1', profile({ firstNames: 'Carlos', lastNames: 'Tevez' })]]),
+    );
+
+    expect(directory.get('stud-1')?.fullName).toBe('Carlitos Tevez');
+  });
+
+  it('keeps the email when the profile lookup failed', () => {
+    const directory = buildStudentDirectory(
+      [enrollment('stud-1', { institutionalEmail: 'carlos.tevez@frc.utn.edu.ar' })],
+      [roster({ institutionalEmail: 'carlos.tevez@frc.utn.edu.ar' })],
+      'course-1',
+      new Map([['stud-1', null]]),
+    );
+
+    expect(directory.get('stud-1')?.fullName).toBe('carlos.tevez@frc.utn.edu.ar');
+  });
+
   it('resolves the directory from the enrollments and roster endpoints', () => {
     let result: Map<string, StudentInfo> | undefined;
     service.getCourseStudents('course-1').subscribe(directory => (result = directory));
@@ -258,7 +303,56 @@ describe('StudentAttemptsService', () => {
       page: 0,
       total_pages: 1,
     });
+    http.expectOne('/api/users/profile/stud-1').flush({
+      id: 'stud-1',
+      first_names: 'Carlos',
+      last_names: 'Tevez',
+      email: null,
+      legajo: null,
+      account_status: null,
+    });
 
+    expect(result?.get('stud-1')).toEqual({
+      studentId: 'stud-1',
+      fullName: 'Carlos Tevez',
+      studentNumber: null,
+      email: 'carlos.tevez@frc.utn.edu.ar',
+    });
+  });
+
+  it('keeps the email when the profile lookup fails, without throwing', () => {
+    let result: Map<string, StudentInfo> | undefined;
+    let failed = false;
+    service.getCourseStudents('course-1').subscribe({
+      next: directory => (result = directory),
+      error: () => (failed = true),
+    });
+
+    http.expectOne('/api/course/course-cohorts/course-1/enrollments?page=0&size=100').flush({
+      content: [
+        {
+          id: 'enr-1',
+          course_cohort_id: 'course-1',
+          student_id: 'stud-1',
+          student_number: null,
+          institutional_email: 'carlos.tevez@frc.utn.edu.ar',
+          status: 'VALIDATED',
+          enrollment_type: 'ROSTER_MATCH',
+          active: true,
+          created_at: '2026-02-10T10:00:00Z',
+        },
+      ],
+      page: 0,
+      total_pages: 1,
+    });
+    http.expectOne('/api/course/course-cohorts/course-1/students?page=0&size=100').flush({
+      content: [],
+      page: 0,
+      total_pages: 0,
+    });
+    http.expectOne('/api/users/profile/stud-1').flush({}, { status: 403, statusText: 'Forbidden' });
+
+    expect(failed).toBe(false);
     expect(result?.get('stud-1')).toEqual({
       studentId: 'stud-1',
       fullName: 'carlos.tevez@frc.utn.edu.ar',
@@ -306,6 +400,18 @@ describe('StudentAttemptsService', () => {
     return {
       institutionalEmail: 'ana.sosa@frc.utn.edu.ar',
       status: 'ENROLLED',
+      ...extra,
+    };
+  }
+
+  function profile(extra: Partial<PublicProfile> = {}): PublicProfile {
+    return {
+      id: 'stud-1',
+      firstNames: 'Carlos',
+      lastNames: 'Tevez',
+      email: null,
+      legajo: null,
+      accountStatus: null,
       ...extra,
     };
   }
