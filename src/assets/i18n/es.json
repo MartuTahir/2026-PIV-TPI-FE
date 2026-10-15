@@ -2677,6 +2677,11 @@
     "attempt": {
       "nav": {
         "label": "Preguntas del cuestionario",
+        "title": "Preguntas",
+        "progress": "{{ answered }} de {{ total }} respondidas",
+        "legendCurrent": "Actual",
+        "legendAnswered": "Respondida",
+        "legendPending": "Sin responder",
         "current": "Pregunta {{ position }}, la que estás viendo",
         "answered": "Pregunta {{ position }}, respondida",
         "pending": "Pregunta {{ position }}, sin responder",
@@ -2782,6 +2787,14 @@
         "failed": "No se pudo guardar",
         "idle": "Sin cambios",
         "saved": "Guardado {{ time }}"
+      },
+      "timer": {
+        "label": "Tiempo restante",
+        "noLimit": "Sin límite de tiempo",
+        "aria": "Tiempo restante: {{ time }}",
+        "fiveMinutes": "Quedan 5 minutos para entregar.",
+        "oneMinute": "Queda 1 minuto para entregar.",
+        "expired": "Se terminó el tiempo: tus respuestas guardadas se entregan solas."
       },
       "dev": {
         "player": "Jugador: {{ name }} (cambiar)",

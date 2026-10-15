@@ -2677,6 +2677,11 @@
     "attempt": {
       "nav": {
         "label": "Quiz questions",
+        "title": "Questions",
+        "progress": "{{ answered }} of {{ total }} answered",
+        "legendCurrent": "Current",
+        "legendAnswered": "Answered",
+        "legendPending": "Not answered",
         "current": "Question {{ position }}, the one on screen",
         "answered": "Question {{ position }}, answered",
         "pending": "Question {{ position }}, not answered",
@@ -2782,6 +2787,14 @@
         "failed": "Could not save",
         "idle": "No changes",
         "saved": "Saved {{ time }}"
+      },
+      "timer": {
+        "label": "Time left",
+        "noLimit": "No time limit",
+        "aria": "Time left: {{ time }}",
+        "fiveMinutes": "5 minutes left to submit.",
+        "oneMinute": "1 minute left to submit.",
+        "expired": "Time is up: your saved answers are submitted automatically."
       },
       "dev": {
         "player": "Player: {{ name }} (change)",

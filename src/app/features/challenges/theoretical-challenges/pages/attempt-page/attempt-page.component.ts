@@ -79,6 +79,7 @@ import {
   AttemptQuestionNavComponent,
 } from '../../ui/attempt-question-nav/attempt-question-nav.component';
 import { AttemptStepperComponent } from '../../ui/attempt-stepper/attempt-stepper.component';
+import { AttemptTimerComponent } from '../../ui/attempt-timer/attempt-timer.component';
 
 /** How long the page waits after the last change before autosaving (HU61). */
 export const AUTOSAVE_DELAY_MS = 1000;
@@ -166,6 +167,7 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
     AttemptResultDialogComponent,
     AttemptQuestionNavComponent,
     AttemptStepperComponent,
+    AttemptTimerComponent,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -219,8 +221,24 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
             {{ 'theoretical.attempt.dev.world' | t: { name: worldLabel() } }}
           </generic-button>
         }
-        @if (showSaveBadge()) {
-          <generic-badge [tone]="saveTone()" appearance="outline">{{ saveLabel() }}</generic-badge>
+        @if ((view() && !submitted()) || showSaveBadge()) {
+          <!-- The time and the save status, together on the right. -->
+          <div class="header-status">
+            @if (view() && !submitted()) {
+              <!-- Counts against the backend's deadline: a reload does not start it over. -->
+              <app-attempt-timer
+                [closesAt]="view()?.closesAt ?? null"
+                [serverTime]="view()?.serverTime ?? null"
+                [stopped]="submitting()"
+                (expired)="timeUp()"
+              />
+            }
+            @if (showSaveBadge()) {
+              <generic-badge [tone]="saveTone()" appearance="outline">{{
+                saveLabel()
+              }}</generic-badge>
+            }
+          </div>
         }
       </header>
 
@@ -401,17 +419,34 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
         gap: 0;
       }
 
-      /* At 200% zoom the header wraps instead of cutting anything off the right edge. */
+      /*
+       * The classic header is a panel: the titles on the left, the time and the save status on
+       * the right. At 200% zoom it wraps instead of cutting anything off the right edge.
+       */
       .attempt-header {
         display: flex;
         flex-wrap: wrap;
         justify-content: space-between;
-        align-items: flex-start;
+        align-items: center;
         gap: 0.75rem 1rem;
+        padding: 1rem 1.25rem;
+        border: 1px solid var(--tpi-border);
+        border-radius: var(--tpi-radius-lg);
+        background: var(--tpi-surface);
       }
 
       .titles {
+        display: grid;
+        gap: 0.2rem;
         min-width: 0;
+      }
+
+      .header-status {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.6rem;
+        align-items: center;
+        margin-inline-start: auto;
       }
 
       /* The arcade's header is a slim bar over the scene: the switch and the save status, on the left. */
@@ -419,6 +454,9 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
         justify-content: flex-start;
         align-items: center;
         padding: 0.4rem 1rem;
+        border: 0;
+        border-radius: 0;
+        background: none;
       }
 
       .visually-hidden {
@@ -430,30 +468,37 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
         white-space: nowrap;
       }
 
-      /* The classic attempt: one question, in the middle of the screen. */
+      /*
+       * The classic attempt: one panel, the questions in a side column and the question on screen
+       * beside them, split by a line.
+       */
       .stage {
         display: grid;
-        grid-template-columns: minmax(10rem, 13rem) minmax(0, 1fr);
+        grid-template-columns: minmax(11rem, 14rem) minmax(0, 1fr);
         grid-template-areas: 'nav question';
-        gap: 1.5rem;
-        align-items: start;
+        align-items: stretch;
         min-height: 55vh;
+        border: 1px solid var(--tpi-border);
+        border-radius: var(--tpi-radius-lg);
+        background: var(--tpi-surface);
       }
 
-      /* Level with the question card, below the "Pregunta N de M" bar of the stepper. */
       .stage-nav {
         grid-area: nav;
-        position: sticky;
-        top: 1rem;
-        margin-top: 3.1rem;
+        padding: 1.25rem;
+        border-inline-end: 1px solid var(--tpi-border);
+        border-start-start-radius: inherit;
+        border-end-start-radius: inherit;
+        background: color-mix(in srgb, var(--tpi-bg) 45%, var(--tpi-surface));
       }
 
       .stage-question {
         grid-area: question;
         width: 100%;
+        padding: 1.25rem 1.5rem 1.5rem;
       }
 
-      /* Narrow screens: the numbers go in a strip above the question. */
+      /* Narrow screens: the numbers go in a band above the question. */
       @media (width <= 720px) {
         .stage {
           grid-template-columns: minmax(0, 1fr);
@@ -463,8 +508,14 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
         }
 
         .stage-nav {
-          position: static;
-          margin-top: 0;
+          border-inline-end: 0;
+          border-block-end: 1px solid var(--tpi-border);
+          border-end-start-radius: 0;
+          border-start-end-radius: inherit;
+        }
+
+        .stage-question {
+          padding: 1rem;
         }
       }
 
@@ -852,6 +903,16 @@ export class AttemptPageComponent {
   }
 
   /**
+   * The time is up: what is pending is saved and the attempt is submitted without asking. The
+   * confirmation, if it was open, gives way to the delivery.
+   */
+  timeUp(): void {
+    if (!this.submitted() && !this.submitting()) {
+      this.submit();
+    }
+  }
+
+  /**
    * Fixes a question's answer, so the draft sends it from now on and it cannot change.
    * @param itemVersionId the question
    */
@@ -953,6 +1014,7 @@ export class AttemptPageComponent {
 
   /** Starts a test attempt over, with no answers. */
   restart(): void {
+    loadedDevAttempts()?.resetDevDeadline(this.attemptId());
     this.showDetail.set(false);
     this.delivery.set('idle');
     this.freeStep.set(0);

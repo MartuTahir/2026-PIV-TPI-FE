@@ -1,0 +1,255 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
+
+import { TPipe } from '../../../../../core/i18n';
+
+/** From here on (5 minutes) the timer turns amber. */
+export const TIMER_WARNING_MS = 5 * 60_000;
+
+/** From here on (1 minute) the timer turns red. */
+export const TIMER_DANGER_MS = 60_000;
+
+/** How the timer looks: no limit, plenty of time, little time, very little time. */
+export type TimerTone = 'none' | 'calm' | 'warning' | 'danger';
+
+/**
+ * Formats what is left as `m:ss`, or `h:mm:ss` from one hour on.
+ * @param ms what is left, in milliseconds; below 0 counts as 0
+ * @returns the time as the timer shows it
+ */
+export const formatRemaining = (ms: number): string => {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = String(total % 60).padStart(2, '0');
+  return hours > 0
+    ? `${hours}:${String(minutes).padStart(2, '0')}:${seconds}`
+    : `${minutes}:${seconds}`;
+};
+
+/**
+ * The countdown of the student's attempt. It counts against the backend's deadline and the
+ * backend's clock, not the computer's: the difference between both clocks is taken when the
+ * view arrives, so a wrong clock or a reload (F5) does not move the deadline.
+ *
+ * Without a deadline it says the attempt has no time limit. It turns amber at 5 minutes and
+ * red at 1, announces both moments to screen readers, and emits `expired` once at 0.
+ * Presentational: the page decides what to do when the time is up.
+ */
+@Component({
+  selector: 'app-attempt-timer',
+  imports: [TPipe],
+  host: { '[attr.data-tone]': 'tone()' },
+  template: `
+    @if (closesAt()) {
+      <div
+        class="timer"
+        role="timer"
+        [attr.aria-label]="'theoretical.attempt.timer.aria' | t: { time: label() }"
+      >
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="13" r="8" />
+          <path d="M12 9v4l2.5 2.5M10 2h4M12 2v3" />
+        </svg>
+        <span class="caption" aria-hidden="true">{{ 'theoretical.attempt.timer.label' | t }}</span>
+        <span class="time" aria-hidden="true">{{ label() }}</span>
+      </div>
+    } @else {
+      <div class="timer">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="13" r="8" />
+          <path d="M12 9v4M10 2h4M12 2v3" />
+        </svg>
+        <span class="caption">{{ 'theoretical.attempt.timer.noLimit' | t }}</span>
+      </div>
+    }
+    <!-- Only the thresholds are announced: reading every second aloud would drown the quiz. -->
+    <span class="visually-hidden" aria-live="polite">
+      @switch (announcement()) {
+        @case ('five') {
+          {{ 'theoretical.attempt.timer.fiveMinutes' | t }}
+        }
+        @case ('one') {
+          {{ 'theoretical.attempt.timer.oneMinute' | t }}
+        }
+        @case ('expired') {
+          {{ 'theoretical.attempt.timer.expired' | t }}
+        }
+      }
+    </span>
+  `,
+  styles: [
+    `
+      :host {
+        display: inline-flex;
+        --timer-accent: var(--tpi-primary);
+      }
+
+      :host([data-tone='none']) {
+        --timer-accent: var(--tpi-text-secondary);
+      }
+
+      :host([data-tone='warning']) {
+        --timer-accent: var(--tpi-warning);
+      }
+
+      :host([data-tone='danger']) {
+        --timer-accent: var(--tpi-danger);
+      }
+
+      /* A pill like the save badge next to it, with the accent on the border and the clock. */
+      .timer {
+        display: inline-flex;
+        gap: 0.5rem;
+        align-items: center;
+        padding: 0.3rem 0.8rem 0.3rem 0.6rem;
+        border: 1px solid color-mix(in srgb, var(--timer-accent) 55%, var(--tpi-border));
+        border-radius: 999px;
+        background: color-mix(in srgb, var(--timer-accent) 12%, var(--tpi-surface));
+        color: var(--tpi-text);
+        line-height: 1.2;
+        transition:
+          border-color 0.3s ease,
+          background-color 0.3s ease;
+      }
+
+      .icon {
+        flex: none;
+        width: 1.1rem;
+        height: 1.1rem;
+        fill: none;
+        stroke: var(--timer-accent);
+        stroke-width: 2;
+        stroke-linecap: round;
+      }
+
+      .caption {
+        color: var(--tpi-text-secondary);
+        font-size: 0.85rem;
+      }
+
+      :host([data-tone='none']) .caption {
+        color: var(--tpi-text);
+      }
+
+      .time {
+        min-width: 3.2rem;
+        color: var(--timer-accent);
+        font-size: 1.05rem;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        text-align: end;
+      }
+
+      /* The last minute beats softly, to be noticed without a reader having to look for it. */
+      :host([data-tone='danger']) .timer {
+        animation: timer-beat 1s ease-in-out infinite;
+      }
+
+      @keyframes timer-beat {
+        50% {
+          background: color-mix(in srgb, var(--timer-accent) 24%, var(--tpi-surface));
+        }
+      }
+
+      .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .timer {
+          transition: none;
+        }
+
+        :host([data-tone='danger']) .timer {
+          animation: none;
+        }
+      }
+    `,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class AttemptTimerComponent {
+  /** When the attempt closes, as the backend sends it (ISO-8601 UTC); null when it has no limit. */
+  readonly closesAt = input<string | null>(null);
+
+  /** The backend's clock when it sent the view (ISO-8601 UTC); null uses the computer's. */
+  readonly serverTime = input<string | null>(null);
+
+  /** Stops the count, once the attempt was submitted. */
+  readonly stopped = input(false);
+
+  /** The time is up. Emitted once per deadline. */
+  readonly expired = output<void>();
+
+  /** The computer's clock, ticking every second. */
+  private readonly now = signal(Date.now());
+
+  /**
+   * How far the backend's clock is from the computer's, taken when the view arrives: the count
+   * goes on with the computer's clock plus this difference.
+   */
+  private readonly offset = computed(() => {
+    const server = this.serverTime();
+    const parsed = server ? Date.parse(server) : Number.NaN;
+    return Number.isNaN(parsed) ? 0 : parsed - untracked(() => Date.now());
+  });
+
+  /** What is left, in milliseconds; null without a deadline. */
+  readonly remaining = computed(() => {
+    const closesAt = this.closesAt();
+    const deadline = closesAt ? Date.parse(closesAt) : Number.NaN;
+    return Number.isNaN(deadline) ? null : Math.max(0, deadline - (this.now() + this.offset()));
+  });
+
+  /** The time as it shows, such as `14:05`. */
+  readonly label = computed(() => formatRemaining(this.remaining() ?? 0));
+
+  /** How the timer looks for what is left. */
+  readonly tone = computed<TimerTone>(() => {
+    const remaining = this.remaining();
+    if (remaining === null) return 'none';
+    if (remaining <= TIMER_DANGER_MS) return 'danger';
+    return remaining <= TIMER_WARNING_MS ? 'warning' : 'calm';
+  });
+
+  /** What screen readers hear: only once each threshold is crossed. */
+  readonly announcement = computed<'five' | 'one' | 'expired' | null>(() => {
+    const remaining = this.remaining();
+    if (remaining === null || this.stopped()) return null;
+    if (remaining === 0) return 'expired';
+    if (remaining <= TIMER_DANGER_MS) return 'one';
+    return remaining <= TIMER_WARNING_MS ? 'five' : null;
+  });
+
+  /** The deadline `expired` was already emitted for, so it is emitted once. */
+  private expiredFor: string | null = null;
+
+  constructor() {
+    const interval = setInterval(() => this.now.set(Date.now()), 1000);
+    inject(DestroyRef).onDestroy(() => clearInterval(interval));
+
+    effect(() => {
+      const closesAt = this.closesAt();
+      if (this.remaining() === 0 && !this.stopped() && closesAt !== this.expiredFor) {
+        this.expiredFor = closesAt;
+        untracked(() => this.expired.emit());
+      }
+    });
+  }
+}
