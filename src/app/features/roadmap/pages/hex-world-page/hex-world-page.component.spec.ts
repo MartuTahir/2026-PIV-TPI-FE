@@ -92,6 +92,13 @@ describe('PlayComponent', () => {
         { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
         {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({ id: 'student-1', role: 'student' }),
+            roles: computed(() => 'student'),
+          },
+        },
+        {
           provide: ActivatedRoute,
           useValue: {
             snapshot: {
@@ -138,6 +145,13 @@ describe('PlayComponent', () => {
         provideRouter([]),
         { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({ id: 'student-1', role: 'student' }),
+            roles: computed(() => 'student'),
+          },
+        },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -236,8 +250,15 @@ describe('PlayComponent', () => {
       imports: [HexWorldPageComponent],
       providers: [
         provideRouter([]),
-        { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
         { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
+        { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({ id: 'student-1', role: 'student' }),
+            roles: computed(() => 'student'),
+          },
+        },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -420,6 +441,13 @@ describe('PlayComponent', () => {
         { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
         {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({ id: 'student-1', role: 'student' }),
+            roles: computed(() => 'student'),
+          },
+        },
+        {
           provide: ActivatedRoute,
           useValue: {
             snapshot: {
@@ -468,6 +496,13 @@ describe('PlayComponent', () => {
         provideRouter([]),
         { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({ id: 'student-1', role: 'student' }),
+            roles: computed(() => 'student'),
+          },
+        },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -522,6 +557,13 @@ describe('PlayComponent', () => {
         { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
         {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({ id: 'student-1', role: 'student' }),
+            roles: computed(() => 'student'),
+          },
+        },
+        {
           provide: ActivatedRoute,
           useValue: {
             snapshot: {
@@ -569,6 +611,13 @@ describe('PlayComponent', () => {
         provideRouter([]),
         { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({ id: 'student-1', role: 'student' }),
+            roles: computed(() => 'student'),
+          },
+        },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -973,6 +1022,13 @@ describe('PlayComponent', () => {
           { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
           { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
           {
+            provide: AuthService,
+            useValue: {
+              currentUser: signal({ id: 'student-1', role: 'student' }),
+              roles: computed(() => 'student'),
+            },
+          },
+          {
             provide: ActivatedRoute,
             useValue: {
               snapshot: {
@@ -1193,6 +1249,13 @@ describe('PlayComponent', () => {
           provideRouter([]),
           { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
           { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+          {
+            provide: AuthService,
+            useValue: {
+              currentUser: signal({ id: 'student-1', role: 'student' }),
+              roles: computed(() => 'student'),
+            },
+          },
           {
             provide: ActivatedRoute,
             useValue: {
@@ -1603,6 +1666,13 @@ describe('PlayComponent', () => {
           provideRouter([]),
           { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
           { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+          {
+            provide: AuthService,
+            useValue: {
+              currentUser: signal({ id: 'student-1', role: 'student' }),
+              roles: computed(() => 'student'),
+            },
+          },
           {
             provide: ActivatedRoute,
             useValue: {

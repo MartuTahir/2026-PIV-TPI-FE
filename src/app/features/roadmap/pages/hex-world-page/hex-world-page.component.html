@@ -238,18 +238,34 @@
         <h2 class="hud-title title-font">
           {{ 'hexWorld.challengeTitle' | t: { title: challenge()!.title } }}
         </h2>
-        @if (question(); as q) {
-          <p class="hud-question">{{ q.text }}</p>
-          <div class="hud-options">
-            @for (o of q.options; track o) {
-              <generic-button variant="cyan" size="sm" class="hud-answer" (click)="answer(o)">
-                {{ o }}
-              </generic-button>
+        @if (isStudentSession()) {
+          @if (question(); as q) {
+            <p class="hud-question">{{ q.text }}</p>
+            <div class="hud-options">
+              @for (o of q.options; track o) {
+                <generic-button variant="cyan" size="sm" class="hud-answer" (click)="answer(o)">
+                  {{ o }}
+                </generic-button>
+              }
+            </div>
+            @if (wrongMsg()) {
+              <p class="hud-wrong ui-font">{{ wrongMsg() }} {{ 'hexWorld.tryAgain' | t }}</p>
             }
-          </div>
-          @if (wrongMsg()) {
-            <p class="hud-wrong ui-font">{{ wrongMsg() }} {{ 'hexWorld.tryAgain' | t }}</p>
           }
+        } @else {
+          <!-- Teacher preview: the challenge as the roadmap knows it, read-only. -->
+          @if (challengeActivity(); as a) {
+            @if (a.description) {
+              <p class="hud-text">{{ a.description }}</p>
+            }
+            <p class="hud-hint">
+              {{ NODE_TYPE_LABEL[a.type] | t }}
+              @if (a.difficulty) {
+                · {{ DIFFICULTY_LABEL[a.difficulty] | t }}
+              }
+            </p>
+          }
+          <p class="hud-hint">{{ 'hexWorld.previewNotice' | t }}</p>
         }
         <button (click)="challenge.set(null)" class="hud-linkbtn ui-font">
           {{ 'hexWorld.keepExploring' | t }}
@@ -325,19 +341,25 @@
         </p>
         <h2 class="hud-title title-font">{{ nearTower()!.title }}</h2>
         @if (!towerPassed(nearTower()!.moduleId)) {
-          @if (canChallenge(nearTower()!.moduleId)) {
+          @if (!isStudentSession()) {
             <generic-button
               variant="cyan"
               size="sm"
               class="hud-btn"
-              [disabled]="!isStudentSession()"
+              (click)="openChallenge(nearTower()!)"
+            >
+              {{ 'hexWorld.viewDetail' | t }}
+            </generic-button>
+            <p class="hud-hint">{{ 'hexWorld.previewNotice' | t }}</p>
+          } @else if (canChallenge(nearTower()!.moduleId)) {
+            <generic-button
+              variant="cyan"
+              size="sm"
+              class="hud-btn"
               (click)="openChallenge(nearTower()!)"
             >
               {{ 'hexWorld.challengeBtn' | t }}
             </generic-button>
-            @if (!isStudentSession()) {
-              <p class="hud-hint">{{ 'hexWorld.previewNotice' | t }}</p>
-            }
           } @else {
             <generic-button class="hud-btn" size="sm" [disabled]="true">
               {{ 'hexWorld.challengeLockedBtn' | t }}

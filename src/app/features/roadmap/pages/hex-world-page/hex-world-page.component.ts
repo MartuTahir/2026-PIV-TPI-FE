@@ -36,6 +36,7 @@ import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { ThemeService } from '../../data-access/theme/theme.service';
 import { isMaterialUrlExpired, openableUrlOf } from '../../domain/material-access';
 import { worldUnlockOf } from '../../domain/world-unlock';
+import { DIFFICULTY_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
 import { worldSectionOf } from '../../domain/world-gen/from-nodes';
 import { sectionLockState, unitLockMessage, unitLockOf } from '../../domain/unlock-rules';
 import {
@@ -322,6 +323,16 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     return annex ? this.activityOf(annex.attachmentId) : undefined;
   });
 
+  /** Read-only activity behind the challenge the teacher previews (from the roadmap data). */
+  protected readonly challengeActivity = computed(() => {
+    const challenge = this.challenge();
+    return challenge ? this.activityOf(challenge.moduleId) : undefined;
+  });
+
+  /** Labels for the read-only challenge detail of the teacher preview. */
+  protected readonly NODE_TYPE_LABEL = NODE_TYPE_LABEL;
+  protected readonly DIFFICULTY_LABEL = DIFFICULTY_LABEL;
+
   protected readonly currentNodeDetail = computed((): NodeDetail | undefined =>
     this.nodeDetail.hasValue() ? this.nodeDetail.value() : undefined,
   );
@@ -460,7 +471,18 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   /** HU-14: every node of the unit (not only content) with the student's status and block reason. */
   protected readonly unitEntries = computed(() => {
     const section = this.store.sectionById(this.activeUnitId());
-    return section ? unitNodeEntriesOf(section, this.store.progress(), this.unitNodes()) : [];
+    if (!section) return [];
+    // A teacher/gestor preview sees every node as available: nothing is locked for them.
+    if (!this.isStudentSession()) {
+      return section.activities.map(activity => ({
+        id: activity.id,
+        type: activity.type,
+        status: 'enabled' as const,
+        isMandatory: activity.isMandatory,
+        title: activity.name,
+      }));
+    }
+    return unitNodeEntriesOf(section, this.store.progress(), this.unitNodes());
   });
   /** Every node of the unit only reveals it exists: the world is shown, but locked (HU-05 CA2). */
   protected readonly unitLocked = computed(() => isUnitLocked(this.unitEntries()));
@@ -472,6 +494,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
    */
   protected readonly unitRulesLock = computed(() => {
     this.i18n.lang();
+    // A teacher/gestor preview never locks a unit: they are reviewing, not playing.
+    if (!this.isStudentSession()) return null;
     const section = this.store.sectionById(this.activeUnitId());
     const roadmap = this.store.roadmap();
     const progress = this.store.progress();
@@ -898,6 +922,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private readonly worldUnlock = computed(() => {
     const attachments = this.layout?.attachments ?? [];
     const towerIds = this.towerIds();
+    // A teacher/gestor preview reveals the whole world: no fog, no blocked stretches.
+    if (!this.isStudentSession()) {
+      return { open: new Set(towerIds), frontier: null };
+    }
     const derived = worldUnlockOf({
       towerIds,
       connections: this.store.connections(),
@@ -1025,9 +1053,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   openChallenge(t: ModulePlaced, practice = false): void {
     this.audio.playClick();
-    // A teacher preview shows the challenge details but never starts an attempt.
+    // A teacher preview shows the challenge detail read-only, but never starts an attempt.
     if (!this.isStudentSession()) {
-      this.showToast(this.i18n.t('hexWorld.previewNotice'));
+      this.challenge.set(t);
       return;
     }
     if (!practice && !this.canChallenge(t.moduleId)) {

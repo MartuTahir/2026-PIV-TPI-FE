@@ -7050,6 +7050,7 @@
     "alreadyRead": "✅ Already read",
     "backTo": "← Back to {{ name }}",
     "challengeBtn": "Challenge ⚔️",
+    "viewDetail": "View detail",
     "challengeLockedBtn": "🔒 Challenge ⚔️",
     "whereIs": "Where are they? 👀",
     "readChests": "📦 Read the chests {{ done }}/{{ total }} first",

@@ -7050,6 +7050,7 @@
     "alreadyRead": "✅ Ya leído",
     "backTo": "← Volver con {{ name }}",
     "challengeBtn": "Desafío ⚔️",
+    "viewDetail": "Ver detalle",
     "challengeLockedBtn": "🔒 Desafío ⚔️",
     "whereIs": "¿Dónde está? 👀",
     "readChests": "📦 Lee los cofres {{ done }}/{{ total }} primero",
