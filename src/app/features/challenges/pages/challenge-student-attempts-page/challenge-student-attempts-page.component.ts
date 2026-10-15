@@ -27,6 +27,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { ChallengesService } from '../../data-access/challenges.service';
 import {
@@ -77,6 +78,7 @@ export class ChallengeStudentAttemptsPageComponent {
 
   readonly studentsMap = signal<Map<string, StudentInfo>>(new Map());
   readonly isLoadingStudents = signal(false);
+  readonly namesUnavailable = signal(false);
   readonly courseName = signal<string>('');
 
   readonly attemptsResource = this.attemptsService.getAttemptsResource(
@@ -125,6 +127,7 @@ export class ChallengeStudentAttemptsPageComponent {
   });
 
   readonly enrichedAttempts = computed<EnrichedCourseAttempt[]>(() => {
+    this.i18n.lang();
     const attempts = this.attemptsResource.value() ?? [];
     const map = this.studentsMap();
     const query = this.searchQuery().trim().toLowerCase();
@@ -132,9 +135,13 @@ export class ChallengeStudentAttemptsPageComponent {
     return attempts
       .map(attempt => {
         const student = map.get(attempt.studentId);
-        const studentName = student?.fullName ?? attempt.studentId;
+        const fullName = student?.fullName?.trim() ?? '';
         const studentNumber = student?.studentNumber ?? null;
         const studentEmail = student?.email ?? null;
+        const studentName =
+          fullName !== ''
+            ? fullName
+            : (studentEmail ?? studentNumber ?? this.formatUnknownStudent(attempt.studentId));
 
         return {
           ...attempt,
@@ -185,12 +192,42 @@ export class ChallengeStudentAttemptsPageComponent {
       const cId = this.courseId();
       if (!cId) return;
 
+      const shortId = cId.slice(0, 8);
       this.coursesService.getCohortById(cId).subscribe({
         next: detail => {
-          this.courseName.set(detail.courseBaseName || cId);
+          // The base name can be null while settings carry the display name.
+          this.courseName.set(cohortDisplayName(detail).trim() || shortId);
         },
         error: () => {
-          this.courseName.set(cId);
+          this.courseName.set(shortId);
+        },
+      });
+    });
+
+    effect(() => {
+      const cId = this.courseId();
+      if (!cId) {
+        this.studentsMap.set(new Map());
+        this.namesUnavailable.set(false);
+        this.isLoadingStudents.set(false);
+        return;
+      }
+
+      this.isLoadingStudents.set(true);
+      this.namesUnavailable.set(false);
+      this.attemptsService.getCourseStudents(cId).subscribe({
+        next: directory => {
+          this.studentsMap.set(directory);
+          // An empty directory means the roster added no names: either both
+          // sources failed or the course has no students yet. Either way the
+          // attempts stay visible and the fallback identifiers apply.
+          this.namesUnavailable.set(directory.size === 0);
+          this.isLoadingStudents.set(false);
+        },
+        error: () => {
+          this.studentsMap.set(new Map());
+          this.namesUnavailable.set(true);
+          this.isLoadingStudents.set(false);
         },
       });
     });
@@ -209,7 +246,7 @@ export class ChallengeStudentAttemptsPageComponent {
   }
 
   formatUnknownStudent(studentId: string): string {
-    return studentId;
+    return this.i18n.t('studentAttempts.unknownStudent', { id: studentId.slice(0, 8) });
   }
 
   isExtraordinaryClosure(attempt: CourseAttempt): boolean {

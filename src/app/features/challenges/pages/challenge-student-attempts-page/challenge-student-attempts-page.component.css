@@ -75,7 +75,8 @@
 }
 
 .error-container,
-.empty-container {
+.empty-container,
+.names-unavailable {
   margin-top: 16px;
 }
 

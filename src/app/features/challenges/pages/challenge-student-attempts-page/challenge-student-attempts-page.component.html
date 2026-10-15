@@ -54,6 +54,18 @@
     </div>
   </div>
 
+  @if (namesUnavailable() && !attemptsResource.isLoading() && !errorMessage()) {
+    <div class="names-unavailable">
+      <generic-callout
+        tone="warning"
+        [title]="'studentAttempts.namesUnavailableTitle' | t"
+        [live]="false"
+      >
+        <p>{{ 'studentAttempts.namesUnavailableMessage' | t }}</p>
+      </generic-callout>
+    </div>
+  }
+
   @if (errorMessage(); as error) {
     <div class="error-container" role="alert">
       <generic-callout tone="danger" [title]="'studentAttempts.errors.title' | t">
