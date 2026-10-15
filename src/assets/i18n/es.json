@@ -2672,6 +2672,14 @@
   },
   "theoretical": {
     "attempt": {
+      "nav": {
+        "label": "Preguntas del cuestionario",
+        "current": "Pregunta {{ position }}, la que estás viendo",
+        "answered": "Pregunta {{ position }}, respondida",
+        "pending": "Pregunta {{ position }}, sin responder",
+        "fixed": "Pregunta {{ position }}, respuesta fijada",
+        "sequentialHint": "Se avanza en orden con «Continuar»."
+      },
       "errors": {
         "forwardOnly": "Este cuestionario es de solo avanzar: una respuesta ya fijada no se puede cambiar ni borrar.",
         "save": "No se pudo guardar el borrador.",

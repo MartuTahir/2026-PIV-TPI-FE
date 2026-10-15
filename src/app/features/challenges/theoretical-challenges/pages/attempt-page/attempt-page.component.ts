@@ -40,7 +40,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { unansweredCount } from '../../data-access/answer-completeness';
+import { isQuestionAnswered, unansweredCount } from '../../data-access/answer-completeness';
 import { reviewOutcomeOf } from '../../data-access/attempt-review';
 import { formatInScale, gradeScaleOf } from '../../data-access/grade-scale';
 import {
@@ -74,6 +74,10 @@ import { AttemptResultComponent } from '../../ui/attempt-result/attempt-result.c
 import { AttemptResultDialogComponent } from '../../ui/attempt-delivery/attempt-result-dialog.component';
 import { SubmitConfirmDialogComponent } from '../../ui/attempt-delivery/submit-confirm-dialog.component';
 import { SubmitSentDialogComponent } from '../../ui/attempt-delivery/submit-sent-dialog.component';
+import {
+  AttemptNavItem,
+  AttemptQuestionNavComponent,
+} from '../../ui/attempt-question-nav/attempt-question-nav.component';
 import { AttemptStepperComponent } from '../../ui/attempt-stepper/attempt-stepper.component';
 
 /** How long the page waits after the last change before autosaving (HU61). */
@@ -160,6 +164,7 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
     ArcadeWalkwayComponent,
     AttemptResultComponent,
     AttemptResultDialogComponent,
+    AttemptQuestionNavComponent,
     AttemptStepperComponent,
     GenericBadge,
     GenericButton,
@@ -295,7 +300,15 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
             @if (!submitted() || delivery() !== 'idle') {
               <!-- One question at a time, in the middle of the screen, whatever the navigation is. -->
               <div class="stage">
+                <app-attempt-question-nav
+                  class="stage-nav"
+                  [items]="navItems()"
+                  [current]="currentIndex()"
+                  [free]="!forward()"
+                  (go)="goTo($event)"
+                />
                 <app-attempt-stepper
+                  class="stage-question"
                   [question]="question"
                   [position]="currentIndex() + 1"
                   [total]="view()?.questions?.length ?? 1"
@@ -420,8 +433,39 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
       /* The classic attempt: one question, in the middle of the screen. */
       .stage {
         display: grid;
-        place-items: center;
+        grid-template-columns: minmax(10rem, 13rem) minmax(0, 1fr);
+        grid-template-areas: 'nav question';
+        gap: 1.5rem;
+        align-items: start;
         min-height: 55vh;
+      }
+
+      /* Level with the question card, below the "Pregunta N de M" bar of the stepper. */
+      .stage-nav {
+        grid-area: nav;
+        position: sticky;
+        top: 1rem;
+        margin-top: 3.1rem;
+      }
+
+      .stage-question {
+        grid-area: question;
+        width: 100%;
+      }
+
+      /* Narrow screens: the numbers go in a strip above the question. */
+      @media (width <= 720px) {
+        .stage {
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-areas:
+            'nav'
+            'question';
+        }
+
+        .stage-nav {
+          position: static;
+          margin-top: 0;
+        }
       }
 
       .attempt-footer {
@@ -607,6 +651,14 @@ export class AttemptPageComponent {
   /** Whether "Volver" shows: free navigation only, and not on the first question (HU74). */
   readonly canGoBack = computed(() => !this.forward() && this.currentIndex() > 0);
 
+  /** The side grid: whether each question has its whole answer and whether it is fixed. */
+  readonly navItems = computed<AttemptNavItem[]>(() =>
+    (this.view()?.questions ?? []).map(question => ({
+      answered: isQuestionAnswered(question, this.answers()[question.itemVersionId]),
+      fixed: this.isFixed(question.itemVersionId),
+    })),
+  );
+
   /** How many questions have no whole answer, for the warning before delivering. */
   readonly unanswered = computed(() =>
     unansweredCount(this.view()?.questions ?? [], this.answers()),
@@ -768,6 +820,18 @@ export class AttemptPageComponent {
     }
     const last = Math.max((this.view()?.questions.length ?? 1) - 1, 0);
     this.freeStep.set(Math.min(this.currentIndex() + 1, last));
+  }
+
+  /**
+   * A square of the side grid: jumps to that question. Only a free navigation moves this way; a
+   * sequential one keeps going with "Continuar".
+   * @param index the question, from 0
+   */
+  goTo(index: number): void {
+    const last = Math.max((this.view()?.questions.length ?? 1) - 1, 0);
+    if (!this.forward() && index >= 0 && index <= last) {
+      this.freeStep.set(index);
+    }
   }
 
   /** "Volver" in the classic view: only a free navigation has it (HU74). */

@@ -2672,6 +2672,14 @@
   },
   "theoretical": {
     "attempt": {
+      "nav": {
+        "label": "Quiz questions",
+        "current": "Question {{ position }}, the one on screen",
+        "answered": "Question {{ position }}, answered",
+        "pending": "Question {{ position }}, not answered",
+        "fixed": "Question {{ position }}, answer fixed",
+        "sequentialHint": "You move in order with “Continue”."
+      },
       "errors": {
         "forwardOnly": "This quiz is forward only: an answer that is already fixed cannot be changed or cleared.",
         "save": "The draft could not be saved.",
