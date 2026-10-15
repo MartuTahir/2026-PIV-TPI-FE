@@ -277,8 +277,9 @@ export class AccountingPageComponent {
   }
 
   /**
-   * Saves the whole equipment selection of the backpack and reloads the course, so the screen
-   * shows what Accounting kept: rejected items and failures go back to where they were.
+   * Saves the whole equipment selection of the backpack. The answer says which instances are
+   * equipped now, so only the items change state, through their signals: rejected ones go back
+   * to their group. A failed save asks for the inventory again, keeping the page on screen.
    */
   protected saveEquipment(itemInstanceIds: string[]): void {
     const courseId = this.courseId();
@@ -294,12 +295,14 @@ export class AccountingPageComponent {
           if (result.rejected.length > 0) {
             this.equipmentError.set('accounting.inventory.saveRejected');
           }
-          this.reloadCourse();
+          this.accounting.applyEquipped(result.equipped);
+          this.equipSummary.applyEquipped(result.equipped);
         },
         error: () => {
           this.savingEquipment.set(false);
           this.equipmentError.set('accounting.inventory.saveFailed');
-          this.reloadCourse();
+          this.accounting.reloadItems();
+          this.equipSummary.reload();
         },
       });
   }

@@ -140,6 +140,7 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
       isLoading: signal(false),
       error: signal(undefined),
       reload: vi.fn<() => void>(),
+      applyEquipped: vi.fn<(equipped: readonly string[]) => void>(),
     };
     return summary;
   };
@@ -149,6 +150,8 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
       isLoading: signal(options.accounting?.loading ?? false),
       error: signal(failureOf(options.accounting)),
       reload: vi.fn<() => void>(),
+      applyEquipped: vi.fn<(equipped: readonly string[]) => void>(),
+      reloadItems: vi.fn<() => void>(),
     };
     return accounting;
   };
@@ -366,8 +369,10 @@ describe('AccountingPageComponent', () => {
       expect(host.querySelector('app-wallet-movements')).toBeNull();
     });
 
-    it('saves the backpack in Accounting and reloads the course to show what it kept', async () => {
-      const { harness, equip, accounting, summary } = await open('/accounting/inventory');
+    it('saves the backpack and updates only the items, without reloading the course', async () => {
+      const { harness, equip, accounting, summary } = await open('/accounting/inventory', {
+        equipAnswer: of({ equipped: ['i-1', 'i-2'], unequipped: [], rejected: [] }),
+      });
 
       harness.fixture.debugElement
         .query(By.css('app-economy-inventory'))
@@ -375,8 +380,11 @@ describe('AccountingPageComponent', () => {
       harness.detectChanges();
 
       expect(equip).toHaveBeenCalledWith(first.courseId, ['i-1', 'i-2']);
-      expect(accounting.reload).toHaveBeenCalledTimes(1);
-      expect(summary.reload).toHaveBeenCalledTimes(1);
+      expect(accounting.applyEquipped).toHaveBeenCalledWith(['i-1', 'i-2']);
+      expect(summary.applyEquipped).toHaveBeenCalledWith(['i-1', 'i-2']);
+      expect(accounting.reload).not.toHaveBeenCalled();
+      expect(summary.reload).not.toHaveBeenCalled();
+      expect(harness.routeNativeElement?.querySelector('app-economy-inventory')).not.toBeNull();
     });
 
     it('says which items could not be equipped and when the save fails', async () => {
@@ -409,7 +417,8 @@ describe('AccountingPageComponent', () => {
       expect(host.querySelector('[role="alert"]')?.textContent).toContain(
         'No pudimos guardar tu equipamiento',
       );
-      expect(accounting.reload).toHaveBeenCalledTimes(1);
+      expect(accounting.reloadItems).toHaveBeenCalledTimes(1);
+      expect(accounting.reload).not.toHaveBeenCalled();
     });
 
     it('shows the equipment summary of the picked course in the inventory', async () => {
