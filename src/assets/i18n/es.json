@@ -2064,7 +2064,7 @@
         "descriptionTooLong": "La descripción puede tener hasta 500 caracteres.",
         "priceRequired": "El precio es obligatorio.",
         "priceRange": "Ingresá un entero entre 1 y 999.999 monedas, con hasta 6 dígitos y sin puntos, comas ni espacios.",
-        "priceInsertionRejected": "Se rechazó la entrada: usá solo dígitos, hasta 6 posiciones (máximo 999.999), sin puntos, comas ni espacios.",
+        "priceInsertionRejected": "999.999 Max. No están permitidos caracteres especiales",
         "priceInvalid": "El precio tiene que ser un número entero positivo.",
         "stockInvalid": "El stock tiene que ser un número entero positivo.",
         "stockBelowSold": "El stock no puede ser menor que las {{ sold }} unidades ya vendidas.",

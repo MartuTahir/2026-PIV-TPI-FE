@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import en from '../../../../../assets/i18n/en.json';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseCatalogManageOffer } from '../../data-access/catalog-manage.models';
 import { togglePayload } from '../../data-access/catalog-manage-update';
@@ -96,6 +97,31 @@ describe('offer coin price boundaries', () => {
     expect(text()).toContain('Entre 1 - 999.999 monedas. Ingresá el valor sin puntos ni comas');
   });
 
+  it('replaces the hint with the accessible UI Kit rejection error and restores it after valid input', () => {
+    const hint = 'Entre 1 - 999.999 monedas. Ingresá el valor sin puntos ni comas';
+    const rejection = '999.999 Max. No están permitidos caracteres especiales';
+    insert('paste', '-1');
+    const element = field();
+    const genericInput = element.closest('generic-input');
+    const error = genericInput?.querySelector('.tpi-err');
+    expect(error?.textContent?.trim()).toBe(rejection);
+    expect(genericInput?.textContent).not.toContain(hint);
+    expect(element.getAttribute('aria-invalid')).toBe('true');
+    expect(element.getAttribute('aria-describedby')?.split(' ')).toContain(error?.id);
+    expect(host().querySelector('.note[role="status"]')?.textContent).not.toContain(rejection);
+    expect(host().querySelector('.sr-only[aria-live="polite"]')?.textContent).toContain(rejection);
+    input('351');
+    expect(genericInput?.querySelector('.tpi-err')).toBeNull();
+    expect(genericInput?.textContent).toContain(hint);
+    expect(element.getAttribute('aria-invalid')).not.toBe('true');
+  });
+
+  it('uses the requested English rejection copy', () => {
+    expect(en.marketplace.offerForm.error.priceInsertionRejected).toBe(
+      '999,999 max. Special characters are not allowed',
+    );
+  });
+
   it('saves and previews the exact endpoints and preserves leading zeros as positions', () => {
     for (const value of ['1', '999999', '000001']) {
       input(value);
@@ -122,12 +148,12 @@ describe('offer coin price boundaries', () => {
       for (const kind of ['paste', 'beforeinput'] as const) {
         expect(insert(kind, value).defaultPrevented).toBe(true);
         expect(component.coinPrice()).toBe('350');
-        expect(text()).toContain('Se rechazó');
+        expect(text()).toContain('999.999 Max. No están permitidos caracteres especiales');
       }
       input(value);
       expect(component.coinPrice()).toBe('350');
       expect(field().value).toBe('350');
-      expect(text()).toContain('Se rechazó');
+      expect(text()).toContain('999.999 Max. No están permitidos caracteres especiales');
     });
 
     it(`independently blocks external assignment ${JSON.stringify(value)} and shows pending preview`, () => {
@@ -229,7 +255,7 @@ describe('offer coin price boundaries', () => {
     fixture.detectChanges();
     insert('paste', '-1');
     expect(text()).toContain('Server price error');
-    expect(text()).toContain('Se rechazó');
+    expect(text()).toContain('999.999 Max. No están permitidos caracteres especiales');
   });
 
   it('keeps a legacy price exact, omits it from edits and status changes, and restores exemption', () => {
@@ -256,14 +282,14 @@ describe('offer coin price boundaries', () => {
 
   it('drops stale rejection feedback when an external or loaded price changes', () => {
     insert('paste', '-1');
-    expect(text()).toContain('Se rechazó');
+    expect(text()).toContain('999.999 Max. No están permitidos caracteres especiales');
     component.coinPrice.set('999999');
     fixture.detectChanges();
     expect(text()).toContain('Llegaste al máximo de 999.999 monedas');
-    expect(text()).not.toContain('Se rechazó');
+    expect(text()).not.toContain('999.999 Max. No están permitidos caracteres especiales');
     load(1234567);
     expect(text()).not.toContain('Llegaste al máximo');
-    expect(text()).not.toContain('Se rechazó');
+    expect(text()).not.toContain('999.999 Max. No están permitidos caracteres especiales');
   });
 
   it('does not exempt an out-of-range template default on create or alter it', () => {

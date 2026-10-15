@@ -2064,7 +2064,7 @@
         "descriptionTooLong": "The description can have up to 500 characters.",
         "priceRequired": "The price is required.",
         "priceRange": "Enter a whole number between 1 and 999,999 coins, with up to 6 digits and no periods, commas or spaces.",
-        "priceInsertionRejected": "Input rejected: use digits only, up to 6 positions (maximum 999,999), with no periods, commas or spaces.",
+        "priceInsertionRejected": "999,999 max. Special characters are not allowed",
         "priceInvalid": "The price must be a positive whole number.",
         "stockInvalid": "The stock must be a positive whole number.",
         "stockBelowSold": "The stock cannot be lower than the {{ sold }} units already sold.",

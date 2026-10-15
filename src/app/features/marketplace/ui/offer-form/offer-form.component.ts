@@ -258,6 +258,9 @@ function cardOf(
                     (input)="onCoinPriceInput($event)"
                     [error]="coinPriceError()"
                   />
+                  <p class="sr-only" role="status" aria-live="polite">
+                    {{ coinPriceRejection() }}
+                  </p>
                   <p class="note" role="status" aria-live="polite">{{ coinPriceFeedback() }}</p>
                 </div>
                 <generic-input
@@ -628,6 +631,18 @@ function cardOf(
         gap: 0.25rem;
       }
 
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+        border: 0;
+      }
+
       .note {
         margin: 0;
         font-size: var(--fs-micro);
@@ -873,15 +888,24 @@ export class OfferFormComponent {
     const original = this.initialValue()?.coinPrice;
     return this.isEdit() && isLegacyOfferPrice(original) && this.coinPrice() === String(original);
   });
-  readonly coinPriceError = computed(
-    () =>
+  readonly coinPriceRejection = computed(() => {
+    this.i18n.lang();
+    return this.coinPriceNotice()
+      ? this.i18n.t('marketplace.offerForm.error.priceInsertionRejected')
+      : '';
+  });
+  readonly coinPriceError = computed(() =>
+    [
       this.visibleError('coinPrice', this.coinPriceRawError()) ||
-      (this.coinPrice() ? this.coinPriceRawError() : ''),
+        (this.coinPrice() ? this.coinPriceRawError() : ''),
+      this.coinPriceRejection(),
+    ]
+      .filter(Boolean)
+      .join(' '),
   );
   readonly coinPriceFeedback = computed(() => {
     this.i18n.lang();
-    if (this.coinPriceNotice())
-      return this.i18n.t('marketplace.offerForm.error.priceInsertionRejected');
+    if (this.coinPriceNotice()) return '';
     return !this.coinPriceRawError() && Number(this.coinPrice()) === MAX_OFFER_COIN_PRICE
       ? this.i18n.t('marketplace.offerForm.priceMaxReached')
       : '';
