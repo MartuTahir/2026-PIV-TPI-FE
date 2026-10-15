@@ -8,5 +8,5 @@ import { InjectionToken } from '@angular/core';
  */
 export const ARCADE_ENABLED = new InjectionToken<boolean>('ARCADE_ENABLED', {
   providedIn: 'root',
-  factory: () => false,
+  factory: (): boolean => false,
 });

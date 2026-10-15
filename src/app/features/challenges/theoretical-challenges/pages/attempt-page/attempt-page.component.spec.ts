@@ -8,6 +8,7 @@ import { vi } from 'vitest';
 
 import { provideFakeI18n, spanishSubset } from '../../../../../core/i18n/i18n-testing';
 import { DEV_GATE } from '../../data-access/dev-attempts';
+import { ARCADE_ENABLED } from '../../data-access/presentation-features';
 import { ChallengeWorldService } from '../../data-access/roadmap-world';
 import { ArcadeWalkwayComponent } from '../../ui/arcade-walkway/arcade-walkway.component';
 import { ARCADE_SCENES } from '../../ui/arcade-walkway/arcade-scenes';
@@ -69,6 +70,7 @@ describe('AttemptPageComponent', () => {
   };
 
   let fixture: ComponentFixture<AttemptPageComponent>;
+  let arcadeEnabled = true;
 
   const pageText = (): string =>
     (fixture.nativeElement as HTMLElement).textContent?.replace(/\s+/g, ' ') ?? '';
@@ -89,6 +91,8 @@ describe('AttemptPageComponent', () => {
     service.saveDraft.mockReturnValue(of({ savedAt: '2026-09-26T15:00:00Z' }));
     TestBed.configureTestingModule({
       providers: [
+        // These specs cover the arcade (HU74), which the app ships turned off.
+        { provide: ARCADE_ENABLED, useFactory: (): boolean => arcadeEnabled },
         { provide: StudentAttemptService, useValue: service },
         provideFakeI18n(spanishSubset('attemptResult')),
         provideRouter([]),
@@ -99,6 +103,22 @@ describe('AttemptPageComponent', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+  });
+
+  describe('with the arcade turned off, as the app ships', () => {
+    beforeAll(() => (arcadeEnabled = false));
+    afterAll(() => (arcadeEnabled = true));
+
+    it('shows an arcade content in the classic view, without the switch to the arcade', () => {
+      service.view.mockReturnValue(of({ ...view, presentationMode: 'ARCADE' as const }));
+      const page = render();
+
+      expect(page.arcadeContent()).toBe(false);
+      expect(page.arcade()).toBe(false);
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('app-arcade-walkway')).toBeNull();
+      expect(host.querySelector('app-toggle-switch')).toBeNull();
+    });
   });
 
   it('PR475: accepts only one submission while delivery is in flight', () => {

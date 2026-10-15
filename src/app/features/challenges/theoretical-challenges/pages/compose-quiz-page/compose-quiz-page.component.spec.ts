@@ -9,6 +9,7 @@ import { expect, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
+import { ARCADE_ENABLED } from '../../data-access/presentation-features';
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
 import { TheoryItem, TheoryItemSummary } from '../../data-access/theory-bank.models';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
@@ -63,6 +64,7 @@ const savedDetail: TheoryItem = {
 class QuizListStubComponent {}
 
 describe('ComposeQuizPageComponent', () => {
+  let arcadeEnabled = false;
   let fixture: ComponentFixture<ComposeQuizPageComponent>;
   let page: ComposeQuizPageComponent;
   let element: HTMLElement;
@@ -91,6 +93,7 @@ describe('ComposeQuizPageComponent', () => {
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
         provideSpanishI18n(),
+        { provide: ARCADE_ENABLED, useFactory: (): boolean => arcadeEnabled },
         { provide: ContentCatalogService, useValue: { compose, reload } },
         { provide: TheoryBankService, useValue: { getItem, createItem, updateItem } },
       ],
@@ -133,6 +136,8 @@ describe('ComposeQuizPageComponent', () => {
     TestBed.tick();
     flushBank(items);
     await fixture.whenStable();
+    // Step 1 is the game mode; the specs below work on the workspace.
+    page.step.set('compose');
     fixture.detectChanges();
   }
 
@@ -156,6 +161,68 @@ describe('ComposeQuizPageComponent', () => {
   const points = (): string[] => page.selected().map(selection => selection.pointsInput);
 
   describe('workspace', () => {
+    it('starts on the game mode: classic picked, the wizard coming soon', async () => {
+      fixture.componentRef.setInput('challengeId', challengeId);
+      fixture.detectChanges();
+      TestBed.tick();
+      flushBank([firstQuestion]);
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(page.step()).toBe('mode');
+      expect(element.querySelector('app-quiz-bank-panel')).toBeNull();
+      expect(page.gameModeCards().map(card => [card.value, card.disabled ?? false])).toEqual([
+        ['STANDARD', false],
+        ['WIZARD', true],
+      ]);
+      expect(element.textContent).toContain('Próximamente');
+      page.onQuizModeChange('WIZARD');
+      expect(page.quizMode()).toBe('STANDARD');
+
+      [...element.querySelectorAll<HTMLButtonElement>('.mode-step-actions button')][0]?.click();
+      fixture.detectChanges();
+      expect(page.step()).toBe('compose');
+      expect(element.querySelector('app-quiz-bank-panel')).not.toBeNull();
+      expect(element.querySelector('.game-mode-chip')?.textContent).toContain('Clásico');
+    });
+
+    it('hides the presentation and the arcade help while the arcade is off', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      page.onPresentationChange('ARCADE');
+      page.save();
+
+      expect(element.querySelector('app-arcade-help')).toBeNull();
+      expect(compose).toHaveBeenCalledWith(
+        challengeId,
+        [{ itemVersionId: 10, order: 1, points: 100 }],
+        100,
+        'CLASSIC',
+        'FREE',
+        'WALKWAY',
+      );
+    });
+
+    it('shuffles the questions keeping their points, and shows them as cards or lines', async () => {
+      await start([firstQuestion, secondQuestion]);
+      page.addItem(firstQuestion);
+      page.addItem(secondQuestion);
+      page.setSelectionPoints('bank-10', '70');
+      const random = vi.spyOn(Math, 'random').mockReturnValue(0);
+
+      page.shuffleQuestions();
+      random.mockRestore();
+
+      expect(page.selected().map(selection => [selection.key, selection.pointsInput])).toEqual([
+        ['bank-20', '30,00'],
+        ['bank-10', '70'],
+      ]);
+      page.listView.set('cards');
+      fixture.detectChanges();
+      expect(element.querySelector('.question-list.is-grid')).not.toBeNull();
+      expect(element.querySelectorAll('li.is-compact').length).toBe(2);
+    });
+
     it('shows the bank and the empty quiz side by side, with no steps', async () => {
       await start();
 
@@ -251,6 +318,7 @@ describe('ComposeQuizPageComponent', () => {
         .expectOne(request => request.url === bankEndpoint)
         .flush('unavailable', { status: 500, statusText: 'Server Error' });
       await fixture.whenStable();
+      page.step.set('compose');
       fixture.detectChanges();
 
       expect(page.pageItems()).toEqual([]);
@@ -502,7 +570,7 @@ describe('ComposeQuizPageComponent', () => {
     it('leaves the grading to each multiple choice question, with no quiz-wide rule', async () => {
       await start();
 
-      expect(element.querySelectorAll('.settings generic-select').length).toBe(2);
+      expect(element.querySelectorAll('.settings generic-select').length).toBe(1);
       expect(element.querySelector('.settings')?.textContent).not.toContain('Opción múltiple');
 
       page.openNewQuestion();
@@ -894,6 +962,8 @@ describe('ComposeQuizPageComponent', () => {
   });
 
   describe('arcade mode and navigation (HU74)', () => {
+    beforeAll(() => (arcadeEnabled = true));
+    afterAll(() => (arcadeEnabled = false));
     const openAnswer: TheoryItemSummary = {
       ...firstQuestion,
       itemId: 3,
