@@ -32,6 +32,7 @@ import { SalesSummaryOffer } from '../../data-access/sales-summary.models';
         (valueChange)="searchChange.emit($event)"
       />
       <generic-table
+        [caption]="'salesSummary.offers.title' | t"
         [columns]="columns()"
         [rows]="rows()"
         [pageSize]="pageSize()"

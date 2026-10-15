@@ -223,9 +223,6 @@
   "src/app/features/ia-governance/pages/governance-alerts-page/governance-alerts-page.component.ts": {
     "input": 1
   },
-  "src/app/features/marketplace/ui/template-picker/template-picker.component.ts": {
-    "input": 1
-  },
   "src/app/features/notifications/ui/notification-bell/notification-bell.component.ts": {
     "button": 3
   },
