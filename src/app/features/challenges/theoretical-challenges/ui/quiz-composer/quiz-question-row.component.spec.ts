@@ -114,7 +114,7 @@ describe('QuizQuestionRowComponent', () => {
     expect(lock().getAttribute('aria-pressed')).toBe('false');
     expect(lockButton().getAttribute('aria-label')).toBe('Fijar el puntaje de la pregunta 2');
     expect(lockButton().textContent?.trim()).toBe('');
-    expect(lock().querySelector('generic-icon')).not.toBeNull();
+    expect(lock().querySelector('svg.lock-icon')).not.toBeNull();
 
     lockButton().click();
     expect(host.toggles).toBe(1);
