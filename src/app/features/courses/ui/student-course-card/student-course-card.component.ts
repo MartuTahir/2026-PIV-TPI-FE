@@ -413,6 +413,7 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
     `
       :host {
         display: block;
+        height: 100%;
       }
 
       /* One layout for both appearances; the kit's tpi-card/tpi-studs classes carry the look
@@ -422,12 +423,14 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
         position: relative;
         display: flex;
         flex-direction: column;
-        height: auto;
+        justify-content: space-between;
+        height: 100%;
+        min-height: 20rem;
         min-width: 0;
         padding: 1.25rem;
         background: var(--bg-surface);
         border: 1px solid var(--border-subtle);
-        border-top: 6px solid var(--tile-accent);
+        border-top: 5px solid var(--tile-accent);
         border-radius: var(--radius-card);
       }
 
@@ -439,9 +442,15 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
         --tile-accent: var(--accent-success-fill);
       }
 
-      /* The course color is only an accent (top border, name mark), never a tinted fill. */
+      /* The course color provides both an accent and a subtle gradient fill. */
       .has-color {
         --tile-accent: var(--cohort-color);
+        background: linear-gradient(
+          160deg,
+          color-mix(in srgb, var(--cohort-color) 16%, var(--bg-surface)) 0%,
+          color-mix(in srgb, var(--cohort-color) 4%, var(--bg-surface)) 100%
+        );
+        border-color: color-mix(in srgb, var(--cohort-color) 40%, var(--border-subtle));
       }
 
       .tile-card:hover {
