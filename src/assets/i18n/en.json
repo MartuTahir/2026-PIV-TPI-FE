@@ -96,6 +96,10 @@
     "published": "Challenge published",
     "publishing": "Publishing...",
     "publishDescription": "Publish the saved definition without notifying students. Save your changes first so you do not publish an older version.",
+    "publishNow": "Publish and open now",
+    "publishKeepOpening": "Publish and keep the opening on {{ date }}",
+    "publishScheduledHint": "This challenge has a scheduled opening. Choose whether it opens now or only on that date.",
+    "saveBlockedOpening": "We could not read the opening date: reload the page so you can save without losing it.",
     "publishBlockedUnsaved": "You have unsaved changes: save them to be able to publish.",
     "fields": {
       "retriesHint": "Suggested: 2. With 0 there is a single attempt.",
@@ -117,11 +121,18 @@
       "deadlineTime": "Deadline time",
       "deadlineTimeHint": "Optional · defaults to 23:59",
       "deadlineHint": "Required: the latest date and time to complete the challenge.",
-      "deadlineDateHint": "Required: the last day to complete the challenge."
+      "deadlineDateHint": "Required: the last day to complete the challenge.",
+      "opensDate": "Opening date",
+      "opensDateHint": "Optional: nobody can start the challenge before then.",
+      "opensTime": "Opening time",
+      "opensTimeHint": "Optional · defaults to 00:00",
+      "opensAt": "Opening date",
+      "opensAtHint": "Optional: before this date students cannot start the challenge. Empty, it opens when published."
     },
     "validation": {
       "deadlineRequired": "Enter the challenge's submission deadline.",
       "deadlinePast": "Choose a deadline later than now.",
+      "opensAfterDeadline": "The opening must be before the deadline.",
       "titleRequired": "Enter a challenge title.",
       "titleTooLong": "The title cannot exceed 100 characters.",
       "descriptionTooLong": "The description cannot exceed 500 characters.",

@@ -144,6 +144,14 @@
             [error]="isArchived() ? '' : deadlineError()"
             [disabled]="fieldsLocked()"
           />
+          <generic-input
+            type="datetime-local"
+            [label]="'challengeForm.fields.opensAt' | t"
+            [hint]="'challengeForm.fields.opensAtHint' | t"
+            [(value)]="opensAt"
+            [error]="isArchived() ? '' : opensAtError()"
+            [disabled]="fieldsLocked() || openingUnknown()"
+          />
         </div>
         <div class="field-with-help">
           <generic-checkbox
@@ -243,14 +251,38 @@
               {{ 'challengeForm.publishBlockedUnsaved' | t }}
             </p>
           }
-          <generic-button
-            type="button"
-            variant="primary"
-            [disabled]="!canPublish()"
-            (click)="onPublishChallenge()"
-          >
-            {{ (publishing() ? 'challengeForm.publishing' : 'challengeForm.publishTitle') | t }}
-          </generic-button>
+          @if (scheduledOpening()) {
+            <p class="publish-hint" role="status">
+              {{ 'challengeForm.publishScheduledHint' | t }}
+            </p>
+            <div class="publish-choices">
+              <generic-button
+                type="button"
+                variant="primary"
+                [disabled]="!canPublish()"
+                (click)="onPublishChallenge('NOW')"
+              >
+                {{ (publishing() ? 'challengeForm.publishing' : 'challengeForm.publishNow') | t }}
+              </generic-button>
+              <generic-button
+                type="button"
+                variant="secondary"
+                [disabled]="!canPublish()"
+                (click)="onPublishChallenge('SCHEDULED')"
+              >
+                {{ 'challengeForm.publishKeepOpening' | t: { date: scheduledOpeningLabel() } }}
+              </generic-button>
+            </div>
+          } @else {
+            <generic-button
+              type="button"
+              variant="primary"
+              [disabled]="!canPublish()"
+              (click)="onPublishChallenge()"
+            >
+              {{ (publishing() ? 'challengeForm.publishing' : 'challengeForm.publishTitle') | t }}
+            </generic-button>
+          }
         </section>
       }
 

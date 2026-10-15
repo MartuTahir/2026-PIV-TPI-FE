@@ -35,6 +35,7 @@ export interface Challenge {
   retries: number;
   approvalThreshold: number; // within the score scale of the version (settings.maxScore)
   dueDate?: string | null; // submission deadline (LocalDateTime, no time zone)
+  opensAt?: string | null; // opening date (LocalDateTime); null opens as soon as it is published
   contentReference?: string | null; // material reference (null while the challenge is incomplete)
   createdAt: string; // ISO-8601 (LocalDateTime)
   settings?: ChallengeSettings;
@@ -97,6 +98,8 @@ export interface CreateChallengeRequest {
   approvalThreshold: number;
   /** Required submission deadline (`YYYY-MM-DDTHH:mm`, no zone); the engine refuses a past one. */
   dueDate: string;
+  /** Optional opening date (`YYYY-MM-DDTHH:mm`, no zone); before it nobody can start the challenge. */
+  opensAt?: string | null;
   settings?: ChallengeSettings;
 }
 
@@ -105,6 +108,16 @@ export interface CreateChallengeRequest {
  */
 export interface UpdateChallengeStatusRequest {
   status: ChallengeStatus;
+  /** Only when publishing a challenge with a future opening date: open it now or keep the date. */
+  opening?: ChallengeOpeningMode;
+}
+
+/** What publishing does with a future opening date. */
+export type ChallengeOpeningMode = 'NOW' | 'SCHEDULED';
+
+/** Opening date of a challenge, as the author reads it (`GET /challenges/{id}/opening`). */
+export interface ChallengeOpening {
+  opensAt: string | null;
 }
 
 export type ChallengeFieldChange =
@@ -174,6 +187,8 @@ export interface UpdateChallengeRequest {
   retries: number;
   approvalThreshold: number;
   dueDate?: string | null;
+  /** The edit replaces the opening date: null clears it, so it must always carry the loaded one. */
+  opensAt?: string | null;
   settings?: ChallengeSettings;
   baseVersion: number;
 }

@@ -96,6 +96,10 @@
     "published": "Desafío publicado",
     "publishing": "Publicando...",
     "publishDescription": "Publicá la definición guardada sin avisar a los alumnos. Guardá los cambios antes de publicar para no publicar una versión anterior.",
+    "publishNow": "Publicar y abrir ahora",
+    "publishKeepOpening": "Publicar y mantener la apertura el {{ date }}",
+    "publishScheduledHint": "Este desafío tiene una apertura programada. Elegí si se abre ahora o recién en esa fecha.",
+    "saveBlockedOpening": "No pudimos leer la fecha de apertura: recargá la página para poder guardar sin perderla.",
     "publishBlockedUnsaved": "Tenés cambios sin guardar: guardalos para poder publicar.",
     "fields": {
       "retriesHint": "Sugerido: 2. Con 0 hay un solo intento.",
@@ -117,11 +121,18 @@
       "deadlineTime": "Hora límite",
       "deadlineTimeHint": "Opcional · por defecto 23:59",
       "deadlineHint": "Obligatoria: fecha y hora máxima para completar el desafío.",
-      "deadlineDateHint": "Obligatoria: último día para completar el desafío."
+      "deadlineDateHint": "Obligatoria: último día para completar el desafío.",
+      "opensDate": "Fecha de apertura",
+      "opensDateHint": "Opcional: hasta entonces nadie puede empezar el desafío.",
+      "opensTime": "Hora de apertura",
+      "opensTimeHint": "Opcional · por defecto 00:00",
+      "opensAt": "Fecha de apertura",
+      "opensAtHint": "Opcional: antes de esta fecha los alumnos no pueden empezar el desafío. Vacía, abre al publicarlo."
     },
     "validation": {
       "deadlineRequired": "Indicá la fecha límite de entrega del desafío.",
       "deadlinePast": "Elegí una fecha límite posterior al momento actual.",
+      "opensAfterDeadline": "La apertura tiene que ser anterior a la fecha límite.",
       "titleRequired": "El título es requerido y no puede estar vacío.",
       "titleTooLong": "El título no puede superar los 100 caracteres.",
       "descriptionTooLong": "La descripción no puede superar los 500 caracteres.",

@@ -77,11 +77,50 @@ export function dueDateProblem(
   return Number.isNaN(time) || time <= now ? 'deadlinePast' : '';
 }
 
+/** Why an opening date blocks creating or saving, as a `challengeForm.validation` key. */
+export type OpensAtProblem = '' | 'opensAfterDeadline';
+
+/**
+ * Mirrors the engine rule: the opening date, when there is one, comes before the deadline. A past
+ * opening date is not an error; the engine treats it as "opens when published".
+ */
+export function opensAtProblem(opens: string, deadline: string): OpensAtProblem {
+  if (!opens || !deadline) {
+    return '';
+  }
+  const start = new Date(opens).getTime();
+  const end = new Date(deadline).getTime();
+  return Number.isNaN(start) || Number.isNaN(end) || start < end ? '' : 'opensAfterDeadline';
+}
+
+/** Whether an opening date, as the engine sent it, still lies ahead of `now`. */
+export function isFutureOpening(
+  opensAt: string | null | undefined,
+  now: number = Date.now(),
+): boolean {
+  if (!opensAt) {
+    return false;
+  }
+  const time = new Date(opensAt).getTime();
+  return !Number.isNaN(time) && time > now;
+}
+
 /**
  * Due date sent on an edit: the loaded value itself while the input still shows it, so seconds
  * the input cannot display are not reported to the engine as a moved deadline.
  */
 export function dueDateToSend(input: string, loaded: string | null | undefined): string | null {
+  if (!input) {
+    return null;
+  }
+  return loaded && input === toDateTimeLocal(loaded) ? loaded : input;
+}
+
+/**
+ * Opening date sent on an edit: the loaded value itself while the input still shows it, so the
+ * seconds the input cannot display are not reported as a change. Empty clears it.
+ */
+export function opensAtToSend(input: string, loaded: string | null | undefined): string | null {
   if (!input) {
     return null;
   }

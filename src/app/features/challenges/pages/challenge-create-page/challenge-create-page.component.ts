@@ -56,6 +56,7 @@ import {
 import {
   CHALLENGE_DESCRIPTION_MAX,
   dueDateProblem,
+  opensAtProblem,
   settingsContext,
 } from '../../utils/challenge-authoring.util';
 
@@ -129,6 +130,19 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   readonly deadline = computed(() =>
     this.deadlineDate() ? `${this.deadlineDate()}T${this.deadlineTime() || '23:59'}` : '',
   );
+  /** Optional opening date, split into the `date` and `time` inputs like the deadline. */
+  readonly opensDate = signal('');
+  readonly opensTime = signal('');
+  /** Local `YYYY-MM-DDTHH:mm`; a date without time opens at the start of that day. */
+  readonly opensAt = computed(() =>
+    this.opensDate() ? `${this.opensDate()}T${this.opensTime() || '00:00'}` : '',
+  );
+  /** The opening has to come before the deadline; a past one just means "when published". */
+  readonly opensAtError = computed(() => {
+    this.i18n.lang();
+    const problem = opensAtProblem(this.opensAt(), this.deadline());
+    return problem ? this.i18n.t('challengeForm.validation.' + problem) : '';
+  });
 
   /** Configurable behavior of the new challenge (G09-HU37). */
   readonly settings = signal<ChallengeSettings>({ ...CHALLENGE_SETTINGS_DEFAULTS });
@@ -348,7 +362,9 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     ) {
       return false;
     }
-    return !dueDateProblem(this.deadline(), null);
+    return (
+      !dueDateProblem(this.deadline(), null) && !opensAtProblem(this.opensAt(), this.deadline())
+    );
   });
 
   /** The advanced settings count only while that mode is on. */
@@ -383,6 +399,8 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       this.approvalThreshold().trim() !== '70' ||
       this.deadlineDate() !== '' ||
       this.deadlineTime() !== '' ||
+      this.opensDate() !== '' ||
+      this.opensTime() !== '' ||
       this.customizedCount() > 0,
   );
 
@@ -483,6 +501,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       retries: Number(this.retries().trim()),
       approvalThreshold: Number(this.approvalThreshold().trim()),
       dueDate: this.deadline(),
+      opensAt: this.opensAt() || null,
       settings: this.settingsToSend(),
     };
 
@@ -646,6 +665,8 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     this.approvalThreshold.set('70');
     this.deadlineDate.set('');
     this.deadlineTime.set('');
+    this.opensDate.set('');
+    this.opensTime.set('');
     this.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS });
   }
 }

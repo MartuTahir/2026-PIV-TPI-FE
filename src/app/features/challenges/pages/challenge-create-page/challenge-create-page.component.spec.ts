@@ -622,6 +622,7 @@ describe('ChallengeCreatePageComponent', () => {
       approvalThreshold: 70,
       // Without a chosen time the deadline closes at the end of that day.
       dueDate: '2099-12-31T23:59',
+      opensAt: null,
       settings: { ...CHALLENGE_SETTINGS_DEFAULTS },
     });
     expect(navigate).toHaveBeenCalledWith([
@@ -630,6 +631,64 @@ describe('ChallengeCreatePageComponent', () => {
       'authoring',
       mockCreatedChallenge.id,
     ]);
+  });
+
+  describe('opening date', () => {
+    it('is optional: nothing is sent and creating stays possible', () => {
+      fillRequired();
+
+      expect(component.opensAt()).toBe('');
+      expect(component.opensAtError()).toBe('');
+      component.onSubmit();
+      expect(serviceStub.callCount).toBe(1);
+      expect(serviceStub.lastPayload?.opensAt).toBeNull();
+    });
+
+    it('sends the opening date, starting at 00:00 when no time is chosen', () => {
+      fillRequired();
+      component.opensDate.set('2099-12-01');
+
+      component.onSubmit();
+
+      expect(serviceStub.lastPayload?.opensAt).toBe('2099-12-01T00:00');
+    });
+
+    it('keeps the chosen time', () => {
+      fillRequired();
+      component.opensDate.set('2099-12-01');
+      component.opensTime.set('08:30');
+
+      component.onSubmit();
+
+      expect(serviceStub.lastPayload?.opensAt).toBe('2099-12-01T08:30');
+    });
+
+    it('refuses an opening on or after the deadline, without calling the engine', () => {
+      fillRequired();
+      component.opensDate.set(FUTURE_DATE);
+      component.opensTime.set('23:59');
+
+      expect(component.opensAtError()).not.toBe('');
+      component.onSubmit();
+      expect(serviceStub.callCount).toBe(0);
+    });
+
+    it('does not reject a past opening: the engine reads it as "opens when published"', () => {
+      fillRequired();
+      component.opensDate.set('2020-01-01');
+
+      expect(component.opensAtError()).toBe('');
+      component.onSubmit();
+      expect(serviceStub.callCount).toBe(1);
+    });
+
+    it('counts as unsaved changes', () => {
+      expect(component.hasUnsavedChanges()).toBe(false);
+
+      component.opensDate.set('2099-12-01');
+
+      expect(component.hasUnsavedChanges()).toBe(true);
+    });
   });
 
   describe('required deadline', () => {

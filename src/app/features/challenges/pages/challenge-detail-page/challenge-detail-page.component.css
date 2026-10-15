@@ -158,3 +158,9 @@
   top: -0.125rem;
   right: 0;
 }
+
+.publish-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}

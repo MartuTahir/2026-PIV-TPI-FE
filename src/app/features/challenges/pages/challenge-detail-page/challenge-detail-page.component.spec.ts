@@ -13,6 +13,8 @@ import { ChallengesService } from '../../data-access/challenges.service';
 import {
   Challenge,
   ChallengeCatalog,
+  ChallengeOpening,
+  ChallengeOpeningMode,
   ChallengeStatus,
   ChallengeVersion,
   UpdateChallengeRequest,
@@ -84,6 +86,19 @@ class ChallengesServiceStub {
     } as unknown as HttpResourceRef<ChallengeCatalog | undefined>;
   }
 
+  /** Opening date the author reads on load; `null` opens as soon as it is published. */
+  readonly openingValue = signal<ChallengeOpening | undefined>({ opensAt: null });
+  readonly openingError = signal<unknown>(null);
+
+  getChallengeOpeningResource(): HttpResourceRef<ChallengeOpening | undefined> {
+    return {
+      value: this.openingValue,
+      isLoading: signal(false),
+      error: this.openingError,
+      reload: () => undefined,
+    } as unknown as HttpResourceRef<ChallengeOpening | undefined>;
+  }
+
   getChallengeVersionsResource(): HttpResourceRef<ChallengeVersion[] | undefined> {
     return {
       value: this.mockVersions,
@@ -114,6 +129,7 @@ class ChallengesServiceStub {
   updateStatusCalls = 0;
   lastUpdateStatusId: string | undefined;
   lastUpdateStatus: ChallengeStatus | undefined;
+  lastUpdateStatusOpening: ChallengeOpeningMode | undefined;
   shouldFailUpdateStatus = false;
   updateStatusResponse: Observable<Challenge> | undefined;
   updateStatusError: unknown = {
@@ -121,10 +137,15 @@ class ChallengesServiceStub {
     error: { detail: 'No se pudo actualizar el estado.' },
   };
 
-  updateChallengeStatus(id: string, status: ChallengeStatus): Observable<Challenge> {
+  updateChallengeStatus(
+    id: string,
+    status: ChallengeStatus,
+    opening?: ChallengeOpeningMode,
+  ): Observable<Challenge> {
     this.updateStatusCalls += 1;
     this.lastUpdateStatusId = id;
     this.lastUpdateStatus = status;
+    this.lastUpdateStatusOpening = opening;
     if (this.updateStatusResponse) {
       return this.updateStatusResponse;
     }
@@ -270,6 +291,107 @@ describe('ChallengeDetailPageComponent', () => {
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('#challenge-advanced-settings'),
     ).not.toBeNull();
+  });
+
+  describe('opening date', () => {
+    function reload(): void {
+      fixture.destroy();
+      fixture = TestBed.createComponent(ChallengeDetailPageComponent);
+      component = fixture.componentInstance;
+      fixture.componentRef.setInput('challengeId', 'test-challenge-id');
+      fixture.detectChanges();
+    }
+
+    it('seeds the opening date the engine holds, as the input shows it', () => {
+      serviceStub.openingValue.set({ opensAt: '2099-11-20T08:30:00' });
+      reload();
+
+      expect(component.opensAt()).toBe('2099-11-20T08:30');
+      expect(component.hasUnsavedChanges()).toBe(false);
+    });
+
+    it('sends the loaded opening date back, so a save never erases it', () => {
+      serviceStub.openingValue.set({ opensAt: '2099-11-20T08:30:00' });
+      reload();
+      component.title.set('Edited title');
+
+      component.onSubmit();
+
+      expect(serviceStub.lastUpdatePayload?.opensAt).toBe('2099-11-20T08:30:00');
+    });
+
+    it('clears it only when the author empties the input', () => {
+      serviceStub.openingValue.set({ opensAt: '2099-11-20T08:30:00' });
+      reload();
+      component.opensAt.set('');
+
+      component.onSubmit();
+
+      expect(serviceStub.lastUpdatePayload?.opensAt).toBeNull();
+    });
+
+    it('refuses an opening on or after the deadline', () => {
+      component.deadline.set('2099-11-01T09:00');
+      component.opensAt.set('2099-11-01T09:00');
+
+      expect(component.opensAtError()).not.toBe('');
+      expect(component.canSave()).toBe(false);
+      component.onSubmit();
+      expect(serviceStub.updateCalls).toBe(0);
+    });
+
+    it('holds the save when the opening date could not be read, instead of erasing it', () => {
+      serviceStub.openingError.set(new Error('503'));
+      reload();
+      component.title.set('Edited title');
+
+      expect(component.openingUnknown()).toBe(true);
+      expect(component.canSave()).toBe(false);
+      expect(component.saveBlockedKey()).toBe('challengeForm.saveBlockedOpening');
+      component.onSubmit();
+      expect(serviceStub.updateCalls).toBe(0);
+    });
+
+    it('publishes with a single action when nothing is scheduled', () => {
+      serviceStub.catalogValue.update(catalog =>
+        catalog ? { ...catalog, type: 'THEORETICAL' } : catalog,
+      );
+      reload();
+
+      expect(component.scheduledOpening()).toBe(false);
+      component.onPublishChallenge();
+
+      expect(serviceStub.lastUpdateStatus).toBe('PUBLISHED');
+      expect(serviceStub.lastUpdateStatusOpening).toBeUndefined();
+    });
+
+    it('asks how to open a challenge whose opening date is still ahead', () => {
+      serviceStub.openingValue.set({ opensAt: '2099-11-20T08:30:00' });
+      reload();
+
+      expect(component.scheduledOpening()).toBe(true);
+    });
+
+    it('opens it now by default and forgets the date, so a later save does not send it back', () => {
+      serviceStub.openingValue.set({ opensAt: '2099-11-20T08:30:00' });
+      reload();
+
+      component.onPublishChallenge();
+
+      expect(serviceStub.lastUpdateStatusOpening).toBe('NOW');
+      expect(component.opensAt()).toBe('');
+      expect(component.scheduledOpening()).toBe(false);
+    });
+
+    it('keeps the opening date when the author chooses to', () => {
+      serviceStub.openingValue.set({ opensAt: '2099-11-20T08:30:00' });
+      reload();
+
+      component.onPublishChallenge('SCHEDULED');
+
+      expect(serviceStub.lastUpdateStatusOpening).toBe('SCHEDULED');
+      expect(component.opensAt()).toBe('2099-11-20T08:30');
+    });
   });
 
   it('seeds the engine due date of the loaded version', () => {
@@ -453,6 +575,7 @@ describe('ChallengeDetailPageComponent', () => {
       retries: 3,
       approvalThreshold: 80,
       dueDate: LOADED_DUE_DATE,
+      opensAt: null,
       settings: { ...CHALLENGE_SETTINGS_DEFAULTS },
       baseVersion: 1,
     });

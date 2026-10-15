@@ -112,6 +112,23 @@
             [disabled]="submitting() || !deadlineDate()"
           />
         </div>
+        <div class="deadline-inputs opens-inputs">
+          <generic-input
+            type="date"
+            [label]="'challengeForm.fields.opensDate' | t"
+            [hint]="'challengeForm.fields.opensDateHint' | t"
+            [(value)]="opensDate"
+            [error]="opensAtError()"
+            [disabled]="submitting()"
+          />
+          <generic-input
+            type="time"
+            [label]="'challengeForm.fields.opensTime' | t"
+            [hint]="'challengeForm.fields.opensTimeHint' | t"
+            [(value)]="opensTime"
+            [disabled]="submitting() || !opensDate()"
+          />
+        </div>
         <div class="mandatory-check-cell">
           <div class="field-with-help">
             <generic-checkbox

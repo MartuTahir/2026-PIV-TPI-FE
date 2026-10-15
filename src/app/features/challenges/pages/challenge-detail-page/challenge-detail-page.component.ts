@@ -42,6 +42,7 @@ import {
   ChallengeDifficulty,
   ChallengeStatus,
   UpdateChallengeRequest,
+  ChallengeOpeningMode,
 } from '../../types/challenge-response';
 import {
   ChallengeSettings,
@@ -64,6 +65,9 @@ import {
   CHALLENGE_DESCRIPTION_MAX,
   dueDateProblem,
   dueDateToSend,
+  isFutureOpening,
+  opensAtProblem,
+  opensAtToSend,
   toDateTimeLocal,
   settingsContext,
 } from '../../utils/challenge-authoring.util';
@@ -127,6 +131,26 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
   readonly deadline = signal<string>('');
   /** Due date of the loaded version as the engine sent it; keeping it is always allowed. */
   private readonly loadedDueDate = signal<string | null>(null);
+  /** Opening date, as the local value a datetime-local input handles; empty opens on publish. */
+  readonly opensAt = signal<string>('');
+  /** Opening date as the engine sent it; an edit replaces it, so it is always sent back. */
+  private readonly loadedOpensAt = signal<string | null>(null);
+  /** The opening date comes from its own read; without it an edit would erase it. */
+  readonly openingResource = this.service.getChallengeOpeningResource(() => this.challengeId());
+  /** Whether the saved opening date still lies ahead: publishing then asks how to open. */
+  readonly scheduledOpening = computed(() => isFutureOpening(this.loadedOpensAt()));
+  /** Opening date shown in the publish choice. */
+  readonly scheduledOpeningLabel = computed(() => {
+    const opensAt = this.loadedOpensAt();
+    return opensAt ? new Date(opensAt).toLocaleString(this.i18n.lang()) : '';
+  });
+  readonly opensAtError = computed(() => {
+    this.i18n.lang();
+    const problem = opensAtProblem(this.opensAt(), this.deadline());
+    return problem ? this.i18n.t('challengeForm.validation.' + problem) : '';
+  });
+  /** Saving is held while the opening date could not be read, so it is never erased by accident. */
+  readonly openingUnknown = computed(() => !!this.challengeId() && !!this.openingResource.error());
   /** Configurable behavior of the loaded version (G09-HU37). */
   readonly settings = signal<ChallengeSettings>({ ...CHALLENGE_SETTINGS_DEFAULTS });
   readonly isAdvancedMode = signal(false);
@@ -162,6 +186,7 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
     retries: string;
     approvalThreshold: string;
     deadline: string;
+    opensAt: string;
     settings: string;
   } | null>(null);
 
@@ -185,6 +210,7 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
         approvalThreshold: number;
         settings: ChallengeSettings;
         deadline: string | null;
+        opensAt: string | null;
         currentVersion: number;
         /** Lifecycle from the identity lookup; the version history does not carry it. */
         status?: ChallengeStatus;
@@ -194,7 +220,7 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
     const latestVersion = this.versionsResource.error()
       ? undefined
       : this.versionsResource.value()?.[0];
-    if (!latestVersion) {
+    if (!latestVersion || this.openingResource.isLoading()) {
       return undefined;
     }
     const catalog = this.catalogResource.error() ? undefined : this.catalogResource.value();
@@ -207,6 +233,9 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
       approvalThreshold: latestVersion.approvalThreshold,
       settings: resolveChallengeSettings(latestVersion.settings),
       deadline: latestVersion.dueDate ?? null,
+      opensAt: this.openingResource.error()
+        ? null
+        : (this.openingResource.value()?.opensAt ?? null),
       currentVersion: catalog?.currentVersion ?? latestVersion.versionNumber,
       status: catalog?.status,
     };
@@ -235,7 +264,7 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
   );
 
   /** Publishes the saved definition in Motor without notifying students. */
-  onPublishChallenge(): void {
+  onPublishChallenge(opening?: ChallengeOpeningMode): void {
     const id = this.challengeId();
     if (!id || !this.canPublish()) {
       return;
@@ -245,8 +274,16 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
     this.publishError.set(null);
     this.publishSuccessMessage.set(null);
 
-    this.service.updateChallengeStatus(id, 'PUBLISHED').subscribe({
+    // With a future opening date the author chooses: open now (default) or keep the date.
+    const mode = this.scheduledOpening() ? (opening ?? 'NOW') : undefined;
+    this.service.updateChallengeStatus(id, 'PUBLISHED', mode).subscribe({
       next: published => {
+        if (mode === 'NOW') {
+          // The engine moved the opening date to now: the form must not send the old one back.
+          this.opensAt.set('');
+          this.loadedOpensAt.set(null);
+          this.snapshotDraft();
+        }
         // Hide the action using the PATCH response, without waiting for a fresh GET.
         this.catalogResource.value.update(catalog =>
           catalog
@@ -401,6 +438,8 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
       !this.publishing() &&
       !this.isArchived() &&
       this.basicFieldsValid() &&
+      !this.opensAtError() &&
+      !this.openingUnknown() &&
       !(this.isAdvancedMode() && this.settingsForm()?.hasErrors()),
   );
 
@@ -410,9 +449,14 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
   );
 
   /** Points the blocked notice at the advanced settings when only they hold the problem. */
-  readonly saveBlockedKey = computed(() =>
-    this.basicFieldsValid() ? 'challengeForm.saveBlockedSettings' : 'challengeForm.saveBlocked',
-  );
+  readonly saveBlockedKey = computed(() => {
+    if (this.openingUnknown()) {
+      return 'challengeForm.saveBlockedOpening';
+    }
+    return this.basicFieldsValid()
+      ? 'challengeForm.saveBlockedSettings'
+      : 'challengeForm.saveBlocked';
+  });
 
   /**
    * Whether the draft differs from the loaded version: any basic field or
@@ -435,6 +479,7 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
       this.retries() !== baseline.retries ||
       this.approvalThreshold() !== baseline.approvalThreshold ||
       this.deadline() !== baseline.deadline ||
+      this.opensAt() !== baseline.opensAt ||
       JSON.stringify(this.settings()) !== baseline.settings
     );
   });
@@ -449,6 +494,7 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
       retries: this.retries(),
       approvalThreshold: this.approvalThreshold(),
       deadline: this.deadline(),
+      opensAt: this.opensAt(),
       settings: JSON.stringify(this.settings()),
     });
   }
@@ -483,6 +529,8 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
         this.approvalThreshold.set(String(challenge.approvalThreshold));
         this.deadline.set(toDateTimeLocal(challenge.deadline));
         this.loadedDueDate.set(challenge.deadline);
+        this.opensAt.set(toDateTimeLocal(challenge.opensAt));
+        this.loadedOpensAt.set(challenge.opensAt);
         this.settings.set(challenge.settings);
         this.isAdvancedMode.set(changedSettings(challenge.settings).length > 0);
         this.baseVersion.set(challenge.currentVersion || 1);
@@ -636,6 +684,7 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
       retries: Number(this.retries().trim()),
       approvalThreshold: Number(this.approvalThreshold().trim()),
       dueDate: dueDateToSend(this.deadline(), this.loadedDueDate()),
+      opensAt: opensAtToSend(this.opensAt(), this.loadedOpensAt()),
       settings: this.settingsToSend(),
       baseVersion: this.baseVersion(),
     };
@@ -662,6 +711,8 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
         this.approvalThreshold.set(String(updated.approvalThreshold));
         this.deadline.set(toDateTimeLocal(updated.dueDate));
         this.loadedDueDate.set(updated.dueDate ?? null);
+        this.opensAt.set(toDateTimeLocal(updated.opensAt));
+        this.loadedOpensAt.set(updated.opensAt ?? null);
         const updatedSettings = resolveChallengeSettings(updated.settings);
         this.settings.set(updatedSettings);
         this.isAdvancedMode.set(changedSettings(updatedSettings).length > 0);
