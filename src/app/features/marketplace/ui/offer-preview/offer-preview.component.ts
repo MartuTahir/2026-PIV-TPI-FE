@@ -2,7 +2,9 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 import {
+  GenericBadge,
   GenericButton,
+  GenericCard,
   GenericIcon,
   GenericItemIcon,
   GenericOfferCard,
@@ -21,7 +23,16 @@ import { CatalogOfferView } from '../catalog-offer/catalog-offer-view';
 @Component({
   selector: 'app-offer-preview',
   standalone: true,
-  imports: [NgTemplateOutlet, GenericButton, GenericIcon, GenericItemIcon, GenericOfferCard, TPipe],
+  imports: [
+    NgTemplateOutlet,
+    GenericBadge,
+    GenericButton,
+    GenericCard,
+    GenericIcon,
+    GenericItemIcon,
+    GenericOfferCard,
+    TPipe,
+  ],
   template: `
     <aside class="offer-preview" aria-labelledby="offer-preview-title">
       <h2 id="offer-preview-title">{{ 'marketplace.shop.previewTitle' | t }}</h2>
@@ -35,25 +46,67 @@ import { CatalogOfferView } from '../catalog-offer/catalog-offer-view';
           <generic-item-icon kind="coin" [size]="18" />
         </ng-template>
 
-        <generic-offer-card
-          [name]="view.name"
-          [typeLabel]="view.typeLabel"
-          [effect]="view.effect"
-          [price]="view.price"
-          [facts]="facts()"
-          [tone]="view.tone"
-          [paused]="paused()"
-          [priceTerm]="'marketplace.shop.priceTerm' | t"
-          [factTerm]="'marketplace.shop.factTerm' | t"
-        >
-          <ng-container art><ng-container [ngTemplateOutlet]="art" /></ng-container>
-          <ng-container coin><ng-container [ngTemplateOutlet]="coin" /></ng-container>
-          <ng-container actions>
-            <generic-button variant="primary" size="sm" [disabled]="true">
-              {{ 'marketplace.shop.buy' | t }}
-            </generic-button>
-          </ng-container>
-        </generic-offer-card>
+        @if (view.price !== null) {
+          <generic-offer-card
+            [name]="view.name"
+            [typeLabel]="view.typeLabel"
+            [effect]="view.effect"
+            [price]="view.price"
+            [facts]="facts()"
+            [tone]="view.tone"
+            [paused]="paused()"
+            [priceTerm]="'marketplace.shop.priceTerm' | t"
+            [factTerm]="'marketplace.shop.factTerm' | t"
+          >
+            <ng-container art><ng-container [ngTemplateOutlet]="art" /></ng-container>
+            <ng-container coin><ng-container [ngTemplateOutlet]="coin" /></ng-container>
+            <ng-container actions>
+              <generic-button variant="primary" size="sm" [disabled]="true">
+                {{ 'marketplace.shop.buy' | t }}
+              </generic-button>
+            </ng-container>
+          </generic-offer-card>
+        } @else {
+          <!-- UI-kit gap: GenericOfferCard has no pending-price input or price slot; see the price ODD. -->
+          <generic-card padding="none">
+            <div class="pending-offer" [class.paused]="paused()">
+              <div class="pending-art" [class]="'pending-art tone-' + view.tone">
+                <ng-container [ngTemplateOutlet]="art" />
+              </div>
+              <div class="pending-body">
+                <div class="pending-meta">
+                  <generic-badge [tone]="view.tone" size="sm">{{ view.typeLabel }}</generic-badge>
+                </div>
+                <h3 class="pending-name">{{ view.name }}</h3>
+                @if (view.effect) {
+                  <p class="pending-effect">{{ view.effect }}</p>
+                }
+                <dl class="pending-facts">
+                  <div>
+                    <dt class="visually-hidden">{{ 'marketplace.shop.priceTerm' | t }}</dt>
+                    <dd class="pending-price">
+                      <span class="pending-coin" aria-hidden="true">
+                        <ng-container [ngTemplateOutlet]="coin" />
+                      </span>
+                      {{ 'marketplace.offerForm.pricePending' | t }}
+                    </dd>
+                  </div>
+                  @for (fact of facts(); track factText(fact)) {
+                    <div>
+                      <dt class="visually-hidden">{{ 'marketplace.shop.factTerm' | t }}</dt>
+                      <dd [class.urgent]="factUrgent(fact)">{{ factText(fact) }}</dd>
+                    </div>
+                  }
+                </dl>
+                <div class="pending-actions">
+                  <generic-button variant="primary" size="sm" [disabled]="true">
+                    {{ 'marketplace.shop.buy' | t }}
+                  </generic-button>
+                </div>
+              </div>
+            </div>
+          </generic-card>
+        }
 
         @if (description()) {
           <p class="desc">{{ description() }}</p>
@@ -70,10 +123,18 @@ import { CatalogOfferView } from '../catalog-offer/catalog-offer-view';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OfferPreviewComponent {
-  readonly offer = input<CatalogOfferView | undefined>(undefined);
+  readonly offer = input<CatalogOfferView<number | null> | undefined>(undefined);
   readonly description = input('');
   /** Not going live: the card is drawn dimmed, as a paused offer is. */
   readonly paused = input(false);
+
+  protected factText(fact: GenericOfferFact): string {
+    return typeof fact === 'string' ? fact : fact.text;
+  }
+
+  protected factUrgent(fact: GenericOfferFact): boolean {
+    return typeof fact !== 'string' && !!fact.urgent;
+  }
 
   /** Stock and validity only: how many were sold is the professor's business. */
   protected readonly facts = computed<GenericOfferFact[]>(() => {
