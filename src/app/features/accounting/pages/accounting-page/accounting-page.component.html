@@ -50,10 +50,9 @@
         />
         <app-economy-inventory
           [course]="loaded"
-          [saving]="equipBusy()"
-          [feedback]="equipFeedback()"
-          (equip)="equipItem($event)"
-          (unequip)="unequipItem($event)"
+          [saving]="savingEquipment()"
+          [saveError]="equipmentError()"
+          (selectionChange)="saveEquipment($event)"
         />
       } @else {
         <app-economy-stats

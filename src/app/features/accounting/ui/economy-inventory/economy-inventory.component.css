@@ -57,6 +57,24 @@
   width: 4.5rem;
 }
 
+.slot-meter {
+  display: flex;
+  gap: 3px;
+  margin-top: var(--space-1);
+}
+
+.slot-meter i {
+  width: 14px;
+  height: 6px;
+  background: var(--bg-surface-alt);
+  border: 1px solid var(--border-subtle);
+}
+
+.slot-meter i.on {
+  background: var(--accent-primary-fill);
+  border-color: var(--accent-primary-fill);
+}
+
 .title {
   margin: 0;
   color: var(--text-primary);
@@ -98,16 +116,41 @@
   font-size: var(--fs-micro);
 }
 
-.warn {
-  color: var(--urgent);
-  font-size: var(--fs-micro);
-}
-
 .slots {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: var(--space-3) var(--space-2);
+  gap: var(--space-2);
+}
+
+.drop {
+  display: inline-flex;
+}
+
+/* Drop targets keep their own look while an item is dragged over them. */
+.drop .cdk-drag-placeholder,
+.pool .cdk-drag-placeholder {
+  opacity: 0.35;
+}
+
+.drop:not(:has(generic-item-slot[state='filled'])) .cdk-drag-placeholder {
+  display: none;
+}
+
+.drag {
+  display: inline-flex;
+  touch-action: pan-y;
+}
+
+.cdk-drag-preview {
+  opacity: 0.9;
+}
+
+.reserved-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  opacity: 0.6;
 }
 
 .reserved {
@@ -117,11 +160,6 @@
   padding: var(--space-3);
   border: var(--border-width) dashed var(--border-subtle);
   border-radius: var(--radius-control);
-}
-
-.reserved .slots {
-  justify-content: flex-start;
-  opacity: 0.6;
 }
 
 .subhead {
@@ -183,9 +221,24 @@
 
 .info-text {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: var(--space-1);
   min-width: 0;
+}
+
+.info-action {
+  flex: none;
+}
+
+.status {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+}
+
+.status.error {
+  color: var(--urgent);
 }
 
 .groups {
@@ -218,14 +271,33 @@
 
 .pool {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(3.25rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(3.5rem, 1fr));
   gap: var(--space-3) var(--space-2);
   align-content: start;
-  height: 11.5rem;
+  min-height: 8.5rem;
   padding: var(--space-2) var(--space-1);
-  overflow-y: auto;
-  overscroll-behavior: contain;
   border-block: 1px solid var(--border-subtle);
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.page {
+  color: var(--text-muted);
+  font-size: var(--fs-micro);
+  font-variant-numeric: tabular-nums;
+}
+
+.left {
+  transform: rotate(90deg);
+}
+
+.right {
+  transform: rotate(-90deg);
 }
 
 .pool .empty {

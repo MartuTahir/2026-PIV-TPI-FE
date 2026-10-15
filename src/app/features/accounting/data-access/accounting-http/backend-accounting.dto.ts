@@ -69,6 +69,24 @@ export interface BackendEquipSummary {
   items: BackendEquipSummaryItem[];
 }
 
+/** Body of the equipment selection (`EquipSelectionRequest`): every instance to end up EQUIPPED. */
+export interface BackendEquipSelectionRequest {
+  itemInstanceIds: string[];
+}
+
+/** Why an instance of the selection could not be equipped (`ItemRejectionReason`). */
+export type BackendItemRejectionReason = 'ITEM_NOT_AVAILABLE' | 'ITEM_NOT_OWNED_BY_STUDENT';
+
+/**
+ * Answer to the equipment selection (`EquipSelectionResponse`): `equipped` is the set the account
+ * ended in, `unequipped` what this request turned off and `rejected` what could not be equipped.
+ */
+export interface BackendEquipSelectionResponse {
+  equipped: string[];
+  unequipped: string[];
+  rejected: { itemInstanceId: string; reason: BackendItemRejectionReason }[];
+}
+
 /** Page envelope shared by every Accounting history endpoint (zero-based `page`). */
 export interface BackendHistoryPage<T> {
   content: T[];

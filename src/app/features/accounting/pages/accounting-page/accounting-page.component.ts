@@ -1,12 +1,13 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   computed,
   inject,
   linkedSignal,
   signal,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import {
@@ -93,6 +94,7 @@ export class AccountingPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
+  private readonly destroyRef = inject(DestroyRef);
 
   /** Enrollments of the student in Course: the list of courses the page offers. */
   protected readonly enrollments = this.data.enrollments;
@@ -141,6 +143,14 @@ export class AccountingPageComponent {
   protected readonly equipSummaryError = computed(() => {
     const error = this.equipSummary.error();
     return error ? toAccountingLoadError(error) : undefined;
+  });
+
+  /** True while the last equipment selection is being saved. */
+  protected readonly savingEquipment = signal(false);
+  /** Message key of the last save that did not go through; cleared when the course changes. */
+  protected readonly equipmentError = linkedSignal<string | undefined, string | null>({
+    source: this.courseId,
+    computation: () => null,
   });
 
   /** Coins reserved by Market orders in progress; only asked for in the wallet view. */
@@ -264,6 +274,34 @@ export class AccountingPageComponent {
     if (this.isInventory()) {
       this.equipSummary.reload();
     }
+  }
+
+  /**
+   * Saves the whole equipment selection of the backpack and reloads the course, so the screen
+   * shows what Accounting kept: rejected items and failures go back to where they were.
+   */
+  protected saveEquipment(itemInstanceIds: string[]): void {
+    const courseId = this.courseId();
+    if (!courseId) return;
+    this.savingEquipment.set(true);
+    this.equipmentError.set(null);
+    this.api
+      .replaceMyEquippedItems(courseId, itemInstanceIds)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: result => {
+          this.savingEquipment.set(false);
+          if (result.rejected.length > 0) {
+            this.equipmentError.set('accounting.inventory.saveRejected');
+          }
+          this.reloadCourse();
+        },
+        error: () => {
+          this.savingEquipment.set(false);
+          this.equipmentError.set('accounting.inventory.saveFailed');
+          this.reloadCourse();
+        },
+      });
   }
 
   protected filterBy(resource: MovementResourceFilter): void {
