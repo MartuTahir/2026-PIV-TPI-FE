@@ -1,0 +1,103 @@
+#!/usr/bin/env node
+/**
+ * ui-review: non-blocking audit of how a feature (or a pull request) uses @2026-p4-fe/ui and the
+ * project design rules. Rules: docs/skills/ui-review/rules.md.
+ *
+ *   node docs/skills/ui-review/scripts/ui-review.mjs courses            # module (src/app/features/courses)
+ *   node docs/skills/ui-review/scripts/ui-review.mjs src/app/core/layout # any folder under src/app
+ *   node docs/skills/ui-review/scripts/ui-review.mjs --pr [--base origin/develop]
+ *   flags: --json (raw findings), --out <file> (write instead of print), --strict (exit 1 on findings)
+ */
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+
+import { harnessDebt, harnessRegressions } from './harness.mjs';
+import { isOlderThanDeclared, loadKitProfile } from './kit-profile.mjs';
+import { renderModuleReport, renderPrComment } from './report.mjs';
+import { RULES } from './rules.mjs';
+import { changedLines, collectFiles, isAudited, loadContexts, runRules } from './scan.mjs';
+
+const ROOT = process.cwd();
+const args = process.argv.slice(2);
+const flag = name => args.includes(name);
+const option = name => (args.includes(name) ? args[args.indexOf(name) + 1] : null);
+const positional = args.filter(
+  (arg, i) => !arg.startsWith('--') && !['--base', '--out'].includes(args[i - 1]),
+);
+
+function emit(text) {
+  const out = option('--out');
+  if (!out) return console.log(text);
+  mkdirSync(dirname(join(ROOT, out)), { recursive: true });
+  writeFileSync(join(ROOT, out), text);
+  console.log(`[ui-review] Informe escrito en ${out}`);
+}
+
+const profile = loadKitProfile(join(ROOT, 'node_modules', '@2026-p4-fe', 'ui'));
+if (!profile) {
+  console.error(
+    '[ui-review] No encuentro @2026-p4-fe/ui en node_modules. Corré `npm install` (o `npm run auth` si falla) desde la raíz del repo.',
+  );
+  process.exit(0);
+}
+const pkgFile = join(ROOT, 'package.json');
+const declared = existsSync(pkgFile)
+  ? JSON.parse(readFileSync(pkgFile, 'utf8')).dependencies?.['@2026-p4-fe/ui']
+  : null;
+const outdated = isOlderThanDeclared(profile.version, declared);
+const date = new Date().toISOString().slice(0, 10);
+
+let findingsCount = 0;
+if (flag('--pr')) {
+  const changed = changedLines(ROOT, option('--base') ?? 'origin/develop');
+  const files = [...changed.keys()].filter(file => isAudited(file) && existsSync(join(ROOT, file)));
+  const all = runRules(RULES, loadContexts(ROOT, files, profile), profile);
+  const findings = all.findings.filter(f => changed.get(f.file)?.has(f.line));
+  const regressions = harnessRegressions(ROOT, files);
+  const result = { findings, inactive: all.inactive };
+  findingsCount = findings.length + regressions.length;
+  emit(
+    flag('--json')
+      ? JSON.stringify({ version: profile.version, ...result, regressions }, null, 2)
+      : renderPrComment({
+          version: profile.version,
+          outdated,
+          result,
+          regressions,
+          olderCount: all.findings.length - findings.length,
+        }),
+  );
+} else {
+  const target = positional[0];
+  if (!target) {
+    console.error(
+      '[ui-review] Indicá un feature (p. ej. `courses`) o una carpeta de src/app, o usá --pr.',
+    );
+    process.exit(0);
+  }
+  const dir = target.includes('/') ? target : `src/app/features/${target}`;
+  const files = collectFiles(ROOT, dir);
+  if (files.length === 0) {
+    console.error(`[ui-review] No hay archivos para auditar en ${dir}.`);
+    process.exit(0);
+  }
+  const result = runRules(RULES, loadContexts(ROOT, files, profile), profile);
+  const debt = harnessDebt(ROOT, files);
+  const regressions = harnessRegressions(ROOT, files);
+  findingsCount = result.findings.length + regressions.length;
+  emit(
+    flag('--json')
+      ? JSON.stringify({ version: profile.version, ...result, debt, regressions }, null, 2)
+      : renderModuleReport({
+          target,
+          version: profile.version,
+          outdated,
+          result,
+          debt,
+          regressions,
+          date,
+        }),
+  );
+}
+// exitCode instead of exit(): a long report piped to another process must not be cut off.
+process.exitCode = flag('--strict') && findingsCount > 0 ? 1 : 0;
