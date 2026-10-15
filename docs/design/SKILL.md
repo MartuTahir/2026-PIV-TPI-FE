@@ -109,6 +109,7 @@ Detailed rules live in `docs/skills/`. Load the ones that apply **before** touch
 | [`nielsen-heuristics`](../skills/nielsen-heuristics/SKILL.md)           | **Always** for UI work — the 10 heuristics with project rules and a PR checklist.                                             |
 | [`overlays-and-disclosure`](../skills/overlays-and-disclosure/SKILL.md) | Before adding a modal/drawer/confirmation, or a dense screen: avoid modals (page → drawer → inline), use `GenericDisclosure`. |
 | [`list-views`](../skills/list-views/SKILL.md)                           | Any collection screen: `GenericViewToggle` (cards ↔ list), centered `GenericPagination`, loading/empty/error states.          |
+| [`ui-review`](../skills/ui-review/SKILL.md)                             | Audit a module or a pull request: kit components, tokens and design rules, one finding per line with what to use instead.     |
 
 Priority when rules conflict: `AGENTS.md` > accessibility > these skills > Impeccable suggestions.
 
@@ -123,4 +124,5 @@ Before opening (or marking ready) a PR that changes UI, verify and mention in th
 - [ ] Accessibility Definition of Done from [`accessibility`](../skills/accessibility/SKILL.md) §3 completed.
 - [ ] No new modal unless it fits the exceptions in [`overlays-and-disclosure`](../skills/overlays-and-disclosure/SKILL.md); dense content collapsed with `GenericDisclosure`.
 - [ ] List screens have the cards/list toggle and a centered `GenericPagination` ([`list-views`](../skills/list-views/SKILL.md)).
+- [ ] `npm run ui:review:pr` run; its suggestions fixed or justified with `ui-review: <reason>`.
 - [ ] `npm run lint:all` passes.

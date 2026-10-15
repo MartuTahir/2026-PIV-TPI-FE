@@ -56,7 +56,7 @@ Complements [`docs/design/SKILL.md`](../../design/SKILL.md), [`accessibility`](.
     <generic-pagination
       [(page)]="page"
       [(pageSize)]="pageSize"
-      [pageSizeOptions]="[12, 24, 48]"
+      [pageSizeOptions]="[10, 12, 20]"
       [total]="total()"
       [noun]="'challenges.noun' | t"
       [showingLabel]="'common.pagination.showing' | t"
@@ -73,6 +73,7 @@ Complements [`docs/design/SKILL.md`](../../design/SKILL.md), [`accessibility`](.
 
 - `page` is **zero-based** in the component; the backend `PaginatedResponse<T>` / `PaginationMeta` page base must be mapped in the data-access layer, not in the template.
 - Page size options are multiples that fill the card grid evenly (12/24/48 for 3- and 4-column grids). Pass `[]` to hide the size select when the server fixes it.
+- Items per page follow the kit: 10, 12 or 20.
 - Changing filters, search or page size resets `page` to 0. Changing **only** the page must scroll/move focus to the top of the list (focus the list heading or container with `tabindex="-1"`) and announce the new range via the live region (Nielsen: _visibility of system status_).
 - Hide the pager when `total` fits in one page and there is no size select to show.
 - Server-side pagination for any collection that can exceed one page; never fetch “all” and slice on the client unless the dataset is bounded and tiny.
