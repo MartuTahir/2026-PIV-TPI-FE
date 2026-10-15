@@ -14,6 +14,8 @@
 .shop {
   display: grid;
   gap: var(--space-4);
+  max-width: 75rem;
+  margin-inline: auto;
 }
 
 .icon {
