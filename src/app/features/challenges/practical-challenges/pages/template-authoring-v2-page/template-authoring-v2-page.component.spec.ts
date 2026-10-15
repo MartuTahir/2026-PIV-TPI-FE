@@ -143,6 +143,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       savedAt: '2026-10-15T00:00:00.000Z',
       files: [{ path: 'Main.java', content: 'local edit' }],
       originalPaths: ['Main.java'],
+      originalFiles: [{ path: 'Main.java', content: 'server version' }],
     });
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     const files = [
@@ -157,6 +158,25 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(toast.info).toHaveBeenCalledWith(
       'La plantilla cambió en el servidor. Descartamos el borrador local para evitar perder archivos.',
     );
+  });
+
+  it('discards a local draft when the server changed a file without changing its path', () => {
+    writeAuthoringDraft(storage, {
+      version: AUTHORING_DRAFT_VERSION,
+      challengeId: 'challenge-1',
+      savedAt: '2026-10-15T00:00:00.000Z',
+      files: [{ path: 'Main.java', content: 'local edit' }],
+      originalPaths: ['Main.java'],
+      originalFiles: [{ path: 'Main.java', content: 'previous server version' }],
+    });
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+
+    render([{ path: 'Main.java', content: 'updated remotely' }]);
+
+    expect(fixture.componentInstance.draftFiles()).toEqual([
+      { path: 'Main.java', content: 'updated remotely' },
+    ]);
+    expect(readAuthoringDraft(storage, 'challenge-1')).toBeNull();
   });
 
   it('keeps the workspace panes visible in the empty integration-invalid state', () => {

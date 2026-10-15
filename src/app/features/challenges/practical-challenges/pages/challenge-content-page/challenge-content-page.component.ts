@@ -1101,6 +1101,9 @@ export class ChallengeContentPageComponent implements OnDestroy {
    */
   readonly originalPaths = signal<ReadonlySet<string>>(new Set());
 
+  /** Snapshot of the server files that the current draft started from. */
+  readonly originalFiles = signal<WorkspaceFileDto[]>([]);
+
   /**
    * Form used to add a new file: its kind, its name and its content, so it is
    * created in a single step. The professor never types the layout path.
@@ -1447,6 +1450,7 @@ export class ChallengeContentPageComponent implements OnDestroy {
       const files = [...(local?.files ?? serverFiles)];
       this.draft.set(files);
       this.originalPaths.set(new Set(local?.originalPaths ?? serverFiles.map(file => file.path)));
+      this.originalFiles.set((local?.originalFiles ?? serverFiles).map(file => ({ ...file })));
       const first = files.find(file => file.path === TEMPLATE_PATHS.main) ?? files[0];
       if (first) {
         this.mainTab.set(isTestPath(first.path) ? 'tests' : 'code');
@@ -1577,6 +1581,7 @@ export class ChallengeContentPageComponent implements OnDestroy {
       savedAt: new Date().toISOString(),
       files: this.draft(),
       originalPaths: [...this.originalPaths()],
+      originalFiles: this.originalFiles().map(file => ({ ...file })),
     });
   }
 
@@ -1654,6 +1659,7 @@ export class ChallengeContentPageComponent implements OnDestroy {
         // The saved copy is now the baseline for future removals, and the local
         // draft is redundant.
         this.originalPaths.set(new Set(this.draft().map(file => file.path)));
+        this.originalFiles.set(this.draft().map(file => ({ ...file })));
         const id = this.challengeId();
         if (isWellFormedIdentifier(id)) {
           clearAuthoringDraft(this.storage, id);

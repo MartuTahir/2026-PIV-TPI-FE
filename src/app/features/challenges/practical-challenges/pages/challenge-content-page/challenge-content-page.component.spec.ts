@@ -794,6 +794,7 @@ describe('ChallengeContentPageComponent', () => {
       savedAt: '2026-01-01T00:00:00Z',
       files: [{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Local {}' }],
       originalPaths: ['src/main/java/ar/edu/utn/Main.java'],
+      originalFiles: [{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Server {}' }],
     });
     seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Server {}' }]);
     fixture.detectChanges();

@@ -537,7 +537,9 @@ export class TemplateAuthoringV2PageComponent {
         return;
       const files = [...(this.filesResource.value() ?? [])];
       const localDraft = readAuthoringDraft(this.storage, id);
-      const useLocalDraft = localDraft && this.matchesServerPaths(localDraft.originalPaths, files);
+      const useLocalDraft =
+        localDraft &&
+        this.matchesServerSnapshot(localDraft.originalPaths, localDraft.originalFiles, files);
       if (localDraft && !useLocalDraft) {
         clearAuthoringDraft(this.storage, id);
         this.toast.info(this.i18n.t('practicalAuthoringV2.draftOutdated'));
@@ -622,15 +624,22 @@ export class TemplateAuthoringV2PageComponent {
       });
   }
 
-  private matchesServerPaths(
+  private matchesServerSnapshot(
     draftPaths: readonly string[],
+    originalFiles: readonly WorkspaceFileDto[],
     serverFiles: readonly WorkspaceFileDto[],
   ): boolean {
     const serverPaths = new Set(serverFiles.map(file => file.path));
-    return (
+    const pathsMatch =
       draftPaths.length === serverPaths.size &&
       new Set(draftPaths).size === draftPaths.length &&
-      draftPaths.every(path => serverPaths.has(path))
+      draftPaths.every(path => serverPaths.has(path));
+    const serverContentByPath = new Map(serverFiles.map(file => [file.path, file.content]));
+    return (
+      pathsMatch &&
+      originalFiles.length === serverContentByPath.size &&
+      new Set(originalFiles.map(file => file.path)).size === originalFiles.length &&
+      originalFiles.every(file => serverContentByPath.get(file.path) === file.content)
     );
   }
   closeFile(path: string): void {
@@ -967,6 +976,7 @@ export class TemplateAuthoringV2PageComponent {
       savedAt: new Date().toISOString(),
       files: this.draftFiles(),
       originalPaths: this.baseline().map(file => file.path),
+      originalFiles: this.baseline().map(file => ({ ...file })),
     });
   }
   private clearDraft(): void {
