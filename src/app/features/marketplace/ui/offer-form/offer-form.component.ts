@@ -82,6 +82,8 @@ function withOneDecimal(value: string): string {
   return match ? `${match[1]}.0` : value;
 }
 
+/** Mirrors tpi-market: an offer name holds 1 to 50 characters, counted as entered. */
+const MAX_NAME_LENGTH = 50;
 const MINUTES_PER_DAY = 24 * 60;
 /** Ten years; keeps `days * MINUTES_PER_DAY` far below tpi-market's Integer TTL limit. */
 const MAX_PUBLICATION_DAYS = 3650;
@@ -205,15 +207,19 @@ function cardOf(
             <fieldset class="offer-pane">
               <legend class="pane-title">{{ 'marketplace.offerForm.generalTitle' | t }}</legend>
               <p class="pane-sub">{{ 'marketplace.offerForm.generalSub' | t }}</p>
+              <!-- Always rendered so the notice is announced when it fills in. -->
+              <p class="sr-only" role="status" aria-live="polite">{{ nameLimitNotice() }}</p>
               <div class="tpi-form-grid">
                 <generic-input
                   class="tpi-full"
                   [label]="'marketplace.offerForm.nameLabel' | t"
                   [placeholder]="'marketplace.offerForm.namePlaceholder' | t"
                   [required]="true"
+                  [maxlength]="maxNameLength"
                   [value]="customName()"
                   (valueChange)="onFieldChange('customName', customName, $event)"
                   [error]="visibleError('customName', customNameRawError())"
+                  [hint]="nameLimitNotice()"
                 />
                 <generic-textarea
                   class="tpi-full"
@@ -603,6 +609,18 @@ function cardOf(
         color: var(--text-muted);
       }
 
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+
       .tpi-form-grid > * {
         min-width: 0;
       }
@@ -847,6 +865,8 @@ export class OfferFormComponent {
   readonly templateId = signal('');
   readonly itemType = signal<ItemType>('SHIELD');
   readonly customName = signal('');
+  /** Native cap on the name field, so typing and paste stop at the backend maximum. */
+  protected readonly maxNameLength = MAX_NAME_LENGTH;
   readonly customDescription = signal('');
   readonly coinPrice = signal('');
   readonly totalStock = signal('');
@@ -1012,12 +1032,33 @@ export class OfferFormComponent {
       : '';
   });
 
+  /** Edit mode: the name still matches the loaded offer, so it is neither checked nor sent. */
+  readonly nameUnchanged = computed(() => {
+    const offer = this.initialValue();
+    return this.isEdit() && !!offer && this.customName() === offer.customName;
+  });
+
   readonly customNameRawError = computed(() => {
     this.i18n.lang();
-    const value = this.customName().trim();
-    if (!value) return this.i18n.t('marketplace.offerForm.error.nameRequired');
-    if (value.length > 150) return this.i18n.t('marketplace.offerForm.error.nameTooLong');
+    const value = this.customName();
+    if (!value.trim()) return this.i18n.t('marketplace.offerForm.error.nameRequired');
+    // A legacy name above the cap stays valid until it is renamed. The length is the
+    // entered text's: the trim only happens when the request is built.
+    if (!this.nameUnchanged() && value.length > MAX_NAME_LENGTH) {
+      return this.i18n.t('marketplace.offerForm.error.nameTooLong', { max: MAX_NAME_LENGTH });
+    }
     return '';
+  });
+
+  /**
+   * Informational, not an error: a valid name of exactly the cap, where the native maxlength
+   * silently stops typing and paste, intact or edited. Above the cap there is none: it is either
+   * the too-long error or an intact legacy name, which stays exempt.
+   */
+  readonly nameLimitNotice = computed(() => {
+    this.i18n.lang();
+    if (this.customName().length !== MAX_NAME_LENGTH || this.customNameRawError()) return '';
+    return this.i18n.t('marketplace.offerForm.nameLimitReached', { max: MAX_NAME_LENGTH });
   });
 
   readonly customDescriptionRawError = computed(() => {
@@ -1607,7 +1648,8 @@ export class OfferFormComponent {
   buildUpdateRequest(): CatalogOfferUpdateRequest {
     const raw = this.totalStock().trim();
     return {
-      customName: this.customName().trim(),
+      // An untouched name is left out so the backend keeps it (legacy names above 50 too).
+      ...(this.nameUnchanged() ? {} : { customName: this.customName().trim() }),
       // "" clears the description on the backend; `undefined` would leave it unchanged.
       customDescription: this.customDescription().trim(),
       coinPrice: Number(this.coinPrice()),

@@ -82,6 +82,7 @@ interface OfferDetailRow {
         margin: 0;
         color: var(--text-primary);
         font-size: 1.5rem;
+        overflow-wrap: anywhere;
       }
 
       .description {
