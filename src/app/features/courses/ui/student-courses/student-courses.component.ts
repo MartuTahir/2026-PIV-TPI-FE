@@ -115,6 +115,8 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
             [enterLabel]="enterLabel()"
             (opened)="opened.emit($event)"
             (chatOpened)="chatOpened.emit($event)"
+            [worldLabel]="worldLabel()"
+            (worldOpened)="worldOpened.emit($event)"
           />
         }
       </div>
@@ -127,6 +129,8 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
             [enterLabel]="enterLabel()"
             (opened)="opened.emit($event)"
             (chatOpened)="chatOpened.emit($event)"
+            [worldLabel]="worldLabel()"
+            (worldOpened)="worldOpened.emit($event)"
           />
         }
       </div>
@@ -202,6 +206,8 @@ export class StudentCoursesComponent {
   readonly enterLabel = input.required<string>();
   readonly opened = output<string>();
   readonly chatOpened = output<string>();
+  readonly worldLabel = input.required<string>();
+  readonly worldOpened = output<string>();
   readonly homeClicked = output<void>();
 
   readonly tab = signal<StudentCourseTab>('active');
