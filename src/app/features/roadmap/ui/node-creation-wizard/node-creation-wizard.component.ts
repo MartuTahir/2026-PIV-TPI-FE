@@ -38,10 +38,12 @@ import type {
   NewActivity,
   NewSection,
   NodeType,
+  PrerequisiteMode,
   Section,
 } from '../../data-access/roadmap/roadmap.models';
 import { XP_BY_DIFFICULTY } from '../../data-access/roadmap/roadmap.models';
 import type { Biome } from '../../data-access/roadmap/biomes';
+import { type RuleCandidate } from '../../domain/unlock-rules';
 import { BIOME_LABEL } from '../labels';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
@@ -58,6 +60,16 @@ export interface NodeWizardResult {
    * inserted after. The parent chains the prerequisites accordingly.
    */
   position: string;
+}
+
+/** What the assistant emits when creating a unit (section) instead of a node. */
+export interface SectionWizardResult {
+  section: NewSection;
+  /** Where in the course the unit goes: `__start`, the id of the unit to follow, or `__end`. */
+  position: string;
+  /** Unit rules: the units to complete before, and whether all or any. */
+  ruleIds: string[];
+  ruleMode: PrerequisiteMode;
 }
 
 interface WizardStep {
@@ -212,6 +224,12 @@ const NAME_MAX = 80;
             [(value)]="newSectionName"
             [error]="sectionNameError()"
           />
+          <generic-textarea
+            [label]="'nodeWizard.sectionDescription' | t"
+            [placeholder]="'nodeWizard.sectionDescriptionPlaceholder' | t"
+            [rows]="2"
+            [(value)]="newSectionDescription"
+          />
           <generic-select
             [label]="'nodeWizard.sectionBiome' | t"
             [options]="biomeOptions()"
@@ -222,13 +240,37 @@ const NAME_MAX = 80;
             type="number"
             [(value)]="sectionXpValue"
           />
+          <generic-select
+            [label]="'nodeWizard.sectionPosition' | t"
+            [options]="sectionPositionOptions()"
+            [(value)]="sectionPositionValue"
+          />
+          <fieldset class="rules-field">
+            <legend>{{ 'nodeWizard.sectionRules' | t }}</legend>
+            <p class="field-hint">{{ 'nodeWizard.sectionRulesHint' | t }}</p>
+            @for (candidate of sectionRuleCandidates(); track candidate.id) {
+              <generic-checkbox
+                [label]="candidate.name"
+                [disabled]="candidate.blocked"
+                [checked]="ruleSelected(candidate.id)"
+                (checkedChange)="toggleRule(candidate.id, $event)"
+              />
+            }
+            @if (ruleModeApplies()) {
+              <generic-select
+                [label]="'rulesWizard.modeQuestion' | t"
+                [options]="ruleModeOptions()"
+                [(value)]="ruleModeValue"
+              />
+            }
+          </fieldset>
           <div class="actions">
             <generic-button variant="ghost" (click)="goToStep('kind')">
               {{ 'nodeWizard.back' | t }}
             </generic-button>
             <span class="spacer"></span>
             <generic-button
-              variant="green"
+              variant="success"
               (click)="createSection()"
               [disabled]="!canCreateSection() || saving()"
             >
@@ -482,6 +524,24 @@ const NAME_MAX = 80;
     .spacer {
       flex: 1;
     }
+    .rules-field {
+      display: grid;
+      gap: 0.5rem;
+      margin: 0;
+      padding: 0.75rem;
+      border: 1px solid var(--tpi-border);
+      border-radius: var(--tpi-radius-md);
+    }
+    .rules-field legend {
+      padding: 0 0.25rem;
+      font-size: 0.875rem;
+      font-weight: 600;
+    }
+    .field-hint {
+      margin: 0;
+      font-size: 0.8125rem;
+      color: var(--tpi-text-secondary);
+    }
     .review {
       display: grid;
       gap: 0.375rem;
@@ -528,7 +588,7 @@ export class NodeCreationWizardComponent implements OnInit {
   readonly completed = output<NodeWizardResult>();
 
   /** Unit (section) ready to save, when the assistant creates a unit instead of a node. */
-  readonly sectionCompleted = output<NewSection>();
+  readonly sectionCompleted = output<SectionWizardResult>();
 
   /**
    * The parent is saving the node: locks the action so a second click cannot create it twice
@@ -553,10 +613,16 @@ export class NodeCreationWizardComponent implements OnInit {
 
   /** What the assistant creates: a node of a unit, or a whole unit (section). */
   readonly kind = signal<WizardKind>('node');
-  /** Unit form (when `kind` is 'section'): name, biome and the XP the unit unlocks. */
+  /** Unit form (when `kind` is 'section'): name, description, biome, order and its unit rules. */
   readonly newSectionName = signal('');
+  readonly newSectionDescription = signal('');
   readonly sectionBiome = signal<Biome>('Forest');
   readonly sectionXp = signal(0);
+  /** Where the unit goes in the course: `__start`, the id of the unit to follow, or `__end`. */
+  readonly sectionPosition = signal<string>('__end');
+  /** Unit rules: what has to be completed before, and whether all or any. */
+  readonly ruleIds = signal<string[]>([]);
+  readonly ruleMode = signal<PrerequisiteMode>('AND');
 
   readonly sectionId = signal('');
   readonly nodeType = signal<NodeType>('theory');
@@ -627,6 +693,67 @@ export class NodeCreationWizardComponent implements OnInit {
   }
   set sectionXpValue(value: string) {
     this.sectionXp.set(Math.max(0, Math.floor(Number(value) || 0)));
+  }
+
+  /** Where the new unit goes in the course: start, after an existing unit, or the end. */
+  readonly sectionPositionOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: '__start', label: this.i18n.t('nodeWizard.sectionPositionStart') },
+      ...this.sections().map(section => ({
+        value: section.id,
+        label: this.i18n.t('nodeWizard.sectionPositionAfter', { name: section.name }),
+      })),
+      { value: '__end', label: this.i18n.t('nodeWizard.sectionPositionEnd') },
+    ];
+  });
+
+  /** String bridge of the position selector with the position key. */
+  get sectionPositionValue(): string {
+    return this.sectionPosition();
+  }
+  set sectionPositionValue(value: string | undefined) {
+    if (value) this.sectionPosition.set(value);
+  }
+
+  /** Units the new one can require as prerequisites (all existing units of the course). */
+  readonly sectionRuleCandidates = computed<RuleCandidate[]>(() => {
+    this.i18n.lang();
+    return this.sections().map(section => ({
+      id: section.id,
+      name: section.name,
+      blocked: false,
+    }));
+  });
+
+  /** All/any only means something with two or more prerequisites. */
+  readonly ruleModeApplies = computed(() => this.ruleIds().length >= 2);
+
+  readonly ruleModeOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'AND', label: this.i18n.t('rulesWizard.modeAll') },
+      { value: 'OR', label: this.i18n.t('rulesWizard.modeAny') },
+    ];
+  });
+
+  /** String bridge of the mode selector with the union. */
+  get ruleModeValue(): string {
+    return this.ruleMode();
+  }
+  set ruleModeValue(value: string | undefined) {
+    if (value === 'AND' || value === 'OR') this.ruleMode.set(value);
+  }
+
+  /** Whether a candidate is ticked as a prerequisite of the new unit. */
+  ruleSelected(id: string): boolean {
+    return this.ruleIds().includes(id);
+  }
+
+  /** Ticks or unticks a prerequisite candidate. */
+  toggleRule(id: string, checked: boolean): void {
+    const current = this.ruleIds();
+    this.ruleIds.set(checked ? [...new Set([...current, id])] : current.filter(x => x !== id));
   }
 
   readonly sectionNameError = computed(() => {
@@ -846,9 +973,15 @@ export class NodeCreationWizardComponent implements OnInit {
   createSection(): void {
     if (!this.canCreateSection() || this.saving()) return;
     this.sectionCompleted.emit({
-      name: this.newSectionName().trim(),
-      xpThreshold: this.sectionXp(),
-      biome: this.sectionBiome(),
+      section: {
+        name: this.newSectionName().trim(),
+        xpThreshold: this.sectionXp(),
+        biome: this.sectionBiome(),
+        description: this.newSectionDescription().trim() || undefined,
+      },
+      position: this.sectionPosition(),
+      ruleIds: this.ruleIds(),
+      ruleMode: this.ruleModeApplies() ? this.ruleMode() : 'AND',
     });
   }
 

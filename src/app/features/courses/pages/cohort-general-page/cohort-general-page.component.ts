@@ -49,10 +49,10 @@ import {
 import { RoadmapCourseStatusComponent } from '../../../roadmap/embeds';
 import { ChallengePoolStore } from '../../../roadmap/data-access/challenge-pool/challenge-pool.store';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
-import type { NewSection } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import {
   NodeCreationWizardComponent,
   type NodeWizardResult,
+  type SectionWizardResult,
 } from '../../../roadmap/ui/node-creation-wizard/node-creation-wizard.component';
 import { GeneralSectionCardComponent } from './general-section-card.component';
 
@@ -639,9 +639,17 @@ export class CohortGeneralPageComponent {
     );
   }
 
-  /** Saves the unit (section) the assistant asked for; closes on success. */
-  onAssistantSectionSave(section: NewSection): void {
-    this.roadmapStore.addSection(section, () => this.closeAssistant());
+  /** Saves the unit (section) the assistant asked for, then its prerequisites; closes on success. */
+  onAssistantSectionSave(result: SectionWizardResult): void {
+    this.roadmapStore.addSection(result.section, result.position, created => {
+      if (result.ruleIds.length === 0) {
+        this.closeAssistant();
+        return;
+      }
+      this.roadmapStore.updateSectionRules(created.id, result.ruleMode, result.ruleIds, () =>
+        this.closeAssistant(),
+      );
+    });
   }
 
   createSection(value: SectionFormValue): void {

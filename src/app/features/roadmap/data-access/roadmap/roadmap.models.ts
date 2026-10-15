@@ -260,6 +260,8 @@ export interface NewSection {
   name: string;
   xpThreshold: number;
   biome?: Biome;
+  /** Visible description of the unit; the backend does not store it yet (kept in the form). */
+  description?: string;
 }
 
 /** Prerequisite: `nodeDestinationId` cannot be entered without completing `nodeOriginId`. */

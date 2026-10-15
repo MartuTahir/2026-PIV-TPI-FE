@@ -415,16 +415,36 @@ export class RoadmapStore {
    * confirmed. That way an error leaves the form open with what the teacher typed, instead
    * of discarding it (05 §6: "do not lose the user's change in the form/canvas").
    */
-  addSection(dto: NewSection, onOk: () => void = noop): void {
-    this.port.addSection(this.courseCohortId(), dto).subscribe({
-      next: () => {
+  /**
+   * Creates a unit (section) at `position` (`__start`, the id of the unit to follow, or `__end`).
+   * The created section goes to `onOk`, so the caller can chain its unit rules.
+   */
+  addSection(
+    dto: NewSection,
+    position = '__end',
+    onOk: (section: Section) => void = noop,
+  ): void {
+    const sortOrder = this.sectionSortOrder(this.sections(), position);
+    this.port.addSection(this.courseCohortId(), dto, sortOrder).subscribe({
+      next: created => {
         this.reload();
         this.feedback.ok(this.i18n.t('roadmapStore.sectionAdded'));
-        onOk();
+        onOk(created);
       },
       error: err =>
         this.feedback.error(this.message(err, this.i18n.t('roadmapStore.sectionAddFailed'))),
     });
+  }
+
+  /** `sort_order` a new unit lands at, from the chosen position (`sort_order` may have gaps). */
+  private sectionSortOrder(sections: Section[], position: string): number {
+    const lastOrder = (): number =>
+      sections.length ? (sections[sections.length - 1].order ?? sections.length) + 1 : 1;
+    if (position === '__start') return sections.length ? (sections[0].order ?? 1) : 1;
+    if (position === '__end') return lastOrder();
+    const after = sections.findIndex(section => section.id === position);
+    if (after < 0) return lastOrder();
+    return (sections[after].order ?? after + 1) + 1;
   }
 
   editSection(sectionId: string, dto: NewSection, onOk: () => void = noop): void {

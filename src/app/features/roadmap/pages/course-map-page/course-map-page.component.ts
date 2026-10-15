@@ -8,7 +8,6 @@ import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-p
 import type {
   Activity,
   IconKey,
-  NewSection,
   NodeType,
   PrerequisiteMode,
 } from '../../data-access/roadmap/roadmap.models';
@@ -28,6 +27,7 @@ import { ENTITY_KIND_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
 import {
   NodeCreationWizardComponent,
   type NodeWizardResult,
+  type SectionWizardResult,
 } from '../../ui/node-creation-wizard/node-creation-wizard.component';
 import {
   type RulesChoice,
@@ -428,9 +428,17 @@ export class CourseMapPageComponent {
     );
   }
 
-  /** Saves the unit (section) the assistant asked for; closes on success. */
-  onAssistantSectionSave(section: NewSection): void {
-    this.store.addSection(section, () => this.closeAssistant());
+  /** Saves the unit (section) the assistant asked for, then its prerequisites; closes on success. */
+  onAssistantSectionSave(result: SectionWizardResult): void {
+    this.store.addSection(result.section, result.position, created => {
+      if (result.ruleIds.length === 0) {
+        this.closeAssistant();
+        return;
+      }
+      this.store.updateSectionRules(created.id, result.ruleMode, result.ruleIds, () =>
+        this.closeAssistant(),
+      );
+    });
   }
 
   /** Opens the dialog of the selected node; units and the course have nothing to edit here. */

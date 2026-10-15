@@ -3,11 +3,12 @@ import { describe, expect, it } from 'vitest';
 import {
   NodeCreationWizardComponent,
   type NodeWizardResult,
+  type SectionWizardResult,
 } from './node-creation-wizard.component';
 import es from '../../../../../assets/i18n/es.json';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { ChallengePoolCatalog } from '../../data-access/challenge-pool/challenge-pool.models';
-import type { NewSection, Section } from '../../data-access/roadmap/roadmap.models';
+import type { Section } from '../../data-access/roadmap/roadmap.models';
 
 const UNITS: Section[] = [
   { id: 'u1', name: 'Unidad 1', xpThreshold: 0, order: 1, activities: [] },
@@ -78,7 +79,7 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
   it('creates a unit when the kind is section', async () => {
     const fixture = await create();
     const component = fixture.componentInstance;
-    let emitted: NewSection | undefined;
+    let emitted: SectionWizardResult | undefined;
     component.sectionCompleted.subscribe(s => (emitted = s));
 
     component.kindValue = 'section';
@@ -89,8 +90,9 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     expect(text(fixture)).toContain('Datos de la unidad');
     component.createSection();
 
-    expect(emitted?.name).toBe('Unidad nueva');
-    expect(emitted?.biome).toBe('Forest');
+    expect(emitted?.section.name).toBe('Unidad nueva');
+    expect(emitted?.section.biome).toBe('Forest');
+    expect(emitted?.position).toBe('__end');
   });
 
   it('warns when there are no sections to choose from', async () => {

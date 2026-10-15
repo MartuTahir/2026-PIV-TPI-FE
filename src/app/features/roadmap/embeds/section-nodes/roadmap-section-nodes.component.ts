@@ -35,7 +35,6 @@ import type {
   IconKey,
   LivesPolicy,
   NewActivity,
-  NewSection,
   NodeType,
   PrerequisiteMode,
 } from '../../data-access/roadmap/roadmap.models';
@@ -61,6 +60,7 @@ import { BIOME_LABEL, DIFFICULTY_LABEL, NODE_TYPE_LABEL } from '../../ui/labels'
 import {
   NodeCreationWizardComponent,
   type NodeWizardResult,
+  type SectionWizardResult,
 } from '../../ui/node-creation-wizard/node-creation-wizard.component';
 import {
   describeRule,
@@ -919,9 +919,17 @@ export class RoadmapSectionNodesComponent {
     );
   }
 
-  /** Saves the unit (section) the assistant asked for; closes on success. */
-  onWizardSectionSave(section: NewSection): void {
-    this.store.addSection(section, () => this.closeWizard());
+  /** Saves the unit (section) the assistant asked for, then its prerequisites; closes on success. */
+  onWizardSectionSave(result: SectionWizardResult): void {
+    this.store.addSection(result.section, result.position, created => {
+      if (result.ruleIds.length === 0) {
+        this.closeWizard();
+        return;
+      }
+      this.store.updateSectionRules(created.id, result.ruleMode, result.ruleIds, () =>
+        this.closeWizard(),
+      );
+    });
   }
 
   /** Opens the rules assistant with the node preselected. */
