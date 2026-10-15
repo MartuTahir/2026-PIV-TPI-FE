@@ -7,6 +7,8 @@ import { By } from '@angular/platform-browser';
 import { NEVER, type Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorldsPageComponent } from './worlds-page.component';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { signal, computed } from '@angular/core';
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
@@ -91,6 +93,13 @@ describe('WorldsComponent (island map)', () => {
                 get: (k: string): string | null => (k === 'id' ? routeCourseId : null),
               },
             },
+          },
+        },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({ id: 'student-1', role: 'student' }),
+            roles: computed(() => 'student'),
           },
         },
       ],

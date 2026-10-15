@@ -577,6 +577,14 @@ describe('RoadmapStore', () => {
       }),
     );
 
+    const auth = TestBed.inject(AuthService);
+    auth.currentUser.set({
+      id: 'stu-demo',
+      email: '',
+      firstName: '',
+      lastName: '',
+      role: 'student',
+    });
     store.open(OTHER_COURSE);
     TestBed.tick();
 
@@ -602,6 +610,77 @@ describe('RoadmapStore', () => {
 
     expect(getProgress).toHaveBeenLastCalledWith('student-b', OTHER_COURSE);
     expect(store.progress()?.studentId).toBe('student-b');
+  });
+
+  it('uses the logged-in student id for different students on progress and reading (T-14.1)', () => {
+    const dummyProgress = {
+      studentId: 'student-a',
+      courseCohortId: COURSE_SEED_ID,
+      xpTotal: 100,
+      currentLives: 3,
+      nodes: [],
+    };
+    const registerSpy = vi.spyOn(port, 'registerProgress').mockReturnValue(of(dummyProgress));
+    const readSpy = vi.spyOn(port, 'markContentRead').mockReturnValue(of(dummyProgress));
+    const auth = TestBed.inject(AuthService);
+    const user = { email: '', firstName: '', lastName: '', role: 'student' };
+
+    auth.currentUser.set({ ...user, id: 'student-a' });
+    store.addProgress(50);
+    expect(registerSpy).toHaveBeenLastCalledWith(
+      'student-a',
+      expect.any(String),
+      50,
+      undefined,
+      undefined,
+    );
+
+    store.markContentRead('node-1');
+    expect(readSpy).toHaveBeenLastCalledWith('student-a', expect.any(String), 'node-1');
+
+    auth.currentUser.set({ ...user, id: 'student-b' });
+    store.addProgress(75);
+    expect(registerSpy).toHaveBeenLastCalledWith(
+      'student-b',
+      expect.any(String),
+      75,
+      undefined,
+      undefined,
+    );
+
+    store.markContentRead('node-2');
+    expect(readSpy).toHaveBeenLastCalledWith('student-b', expect.any(String), 'node-2');
+  });
+
+  it('refuses mutations without a session and announces error via SaveFeedbackService (T-14.1)', () => {
+    const registerSpy = vi.spyOn(port, 'registerProgress');
+    const readSpy = vi.spyOn(port, 'markContentRead');
+    const feedback = TestBed.inject(SaveFeedbackService);
+    const feedbackErrorSpy = vi.spyOn(feedback, 'error');
+    const auth = TestBed.inject(AuthService);
+
+    auth.currentUser.set(null);
+
+    let errorCallbackCalled = false;
+    store.addProgress(
+      50,
+      undefined,
+      undefined,
+      () => undefined,
+      () => {
+        errorCallbackCalled = true;
+      },
+    );
+
+    expect(registerSpy).not.toHaveBeenCalled();
+    expect(errorCallbackCalled).toBe(true);
+    expect(feedbackErrorSpy).toHaveBeenCalledWith(expect.stringContaining('Iniciá sesión'));
+
+    feedbackErrorSpy.mockClear();
+    store.markContentRead('node-1');
+
+    expect(readSpy).not.toHaveBeenCalled();
+    expect(feedbackErrorSpy).toHaveBeenCalledWith(expect.stringContaining('Iniciá sesión'));
   });
 
   describe('materials of Courses (T-04.3)', () => {

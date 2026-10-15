@@ -17,7 +17,7 @@ import {
   SectionMaterials,
   SectionSyncState,
 } from './roadmap.models';
-import { COURSE_SEED_ID, DEMO_STUDENT_ID } from '../mocks/seed';
+import { COURSE_SEED_ID } from '../mocks/seed';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
 import { SyncChannelService } from './sync-channel.service';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -129,9 +129,9 @@ export class RoadmapStore {
   private readonly syncChannel = inject(SyncChannelService, { optional: true });
   private readonly auth = inject(AuthService);
 
-  /** Real id of the logged-in student, with a fallback to the demo student in mock mode. */
-  private get studentId(): string {
-    return this.auth.currentUser()?.id ?? DEMO_STUDENT_ID;
+  /** Real id of the logged-in student, or undefined if no session is active. */
+  private get studentId(): string | undefined {
+    return this.auth.currentUser()?.id;
   }
 
   // Course whose roadmap is open. Starts at the seed course id, but its roadmap/sections are not
@@ -178,7 +178,7 @@ export class RoadmapStore {
   readonly progress = toSignal(
     toObservable(this.progressQuery).pipe(
       switchMap(({ courseCohortId, studentId, opened }) =>
-        !opened
+        !opened || !studentId
           ? of(undefined)
           : this.port.getProgress(studentId, courseCohortId).pipe(
               // A course with no progress yet (or, against the real backend, a
@@ -237,8 +237,14 @@ export class RoadmapStore {
     onOk: (progress: Progress) => void = noop,
     onError: () => void = noop,
   ): void {
+    const studentId = this.studentId;
+    if (!studentId) {
+      this.feedback.error(this.i18n.t('roadmapStore.sessionRequired'));
+      onError();
+      return;
+    }
     this.port
-      .registerProgress(this.studentId, this.courseCohortId(), earnedXp, nodeId, lives)
+      .registerProgress(studentId, this.courseCohortId(), earnedXp, nodeId, lives)
       .subscribe({
         next: progress => {
           this._progressTick.update(n => n + 1);
@@ -252,7 +258,12 @@ export class RoadmapStore {
   }
 
   markContentRead(nodeId: string, onOk: () => void = noop): void {
-    this.port.markContentRead(this.studentId, this.courseCohortId(), nodeId).subscribe({
+    const studentId = this.studentId;
+    if (!studentId) {
+      this.feedback.error(this.i18n.t('roadmapStore.sessionRequired'));
+      return;
+    }
+    this.port.markContentRead(studentId, this.courseCohortId(), nodeId).subscribe({
       next: () => {
         this._progressTick.update(n => n + 1);
         this.feedback.ok(this.i18n.t('roadmapStore.readingOk'));
