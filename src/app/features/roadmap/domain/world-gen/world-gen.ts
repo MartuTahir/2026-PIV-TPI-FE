@@ -172,6 +172,7 @@ export const BIOME_BUILDINGS: Partial<Record<Biome, BiomeBuildings>> = {
       model: JAPAN_KIT.pagoda,
     },
     castle: JAPAN_KIT.pagoda,
+    castleScale: 1.7,
     annexes: [...JAPAN_KIT.annexes],
   },
   // Walled crypt with its roof (the engine lifts it onto the walls) and tombs for the annexes
