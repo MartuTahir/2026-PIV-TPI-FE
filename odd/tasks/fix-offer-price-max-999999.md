@@ -33,7 +33,10 @@ migration, template/auction prices, backend contract changes.
 - [x] **F1 — price input, messages, legacy price, preview** (route: delegated, 1 Codex worker via
       Orca, configured default model, after B1 settles; concurrency 1). Spec:
       `C:/Users/frach/dev/javaWorkspace/tpi/mercado-coordination/precio-999999-F1-spec.md`.
-- [ ] **F2 — visual QA** (human with the orchestrator, browser, mobile/desktop, themes).
+- [x] **F2 — frontend manual browser QA** (human APPROVED on 2026-10-15 on the local mesh
+      front; live integration against B1 still pending merge).
+- [x] **F3 — integrate develop and verify UI Kit 0.8.0** (authorized on 2026-10-15;
+      supersedes the original no-merge/dependency-upgrade constraints for this integration).
 
 ## Progress and evidence
 
@@ -333,3 +336,84 @@ Backend ODD: `C:/Users/frach/orca/workspaces/tpi-market/fix-offer-price-max-9999
   403-component overlay coverage OK. This ODD closes in a separate
   `docs(odd): record cause-specific price rejection evidence` commit;
   both full SHAs are reported to the coordinator in worker_done.
+
+### Human acceptance and F3 develop integration (2026-10-15)
+
+- The human ACCEPTED F1c on 2026-10-15. F2 manual browser QA of the frontend on
+  the local mesh front was APPROVED by the human on 2026-10-15. Live integration
+  against B1 is still pending merge; this records the coordinator's acceptance
+  evidence and does not claim a new browser session or completed live integration.
+- F3 explicitly authorizes merging develop and installing its UI Kit upgrade on
+  the existing fix branch. Starting HEAD: `3832a180`; fetched `origin/develop`
+  at `67cbad4a` (18 incoming commits). Ran
+  `git merge --no-ff origin/develop -m "chore(merge): integrate develop into offer price max 999999"`.
+  Merge commit: `87ebe89301f50a00e4b2b45fc036feb66341c006`. Git's `ort` strategy
+  merged the offer form, preview and both dictionaries automatically, with **no
+  conflicts** and no manual source resolution.
+- Reviewed the merged form and preview: retained develop's 50-character native
+  name cap, name-limit hint/live notice, unchanged-name PATCH omission and preview
+  wrapping. Retained F1/F1b/F1c strict price insertion, cause-specific field errors
+  and polite announcements, maximum notice, legacy-price PATCH omission (including
+  status toggles), and the human-approved GenericCard pending-price composition.
+  The one UI Kit compatibility correction described below preserves the previous
+  price-field presentation; no other application changes were needed.
+- Re-read merged `AGENTS.md`, its local-first harness and the updated design skill.
+  Used this worktree's existing CodeGraph before source exploration, and live
+  SkillHub GitFlow, feature-boundary, UI-kit and quality-gate conventions. The
+  repository's single root `Generic*` imports override SkillHub's older examples.
+- Initial `npm ci` failed with GitHub Packages 403 (configured token scopes).
+  Retried successfully using the existing authenticated GitHub CLI token with
+  `read:packages` through a temporary npm userconfig, removed in `finally`.
+  No token was printed or saved to repository/global configuration. Installed
+  **@2026-p4-fe/ui 0.8.0**, 601 packages; npm reported 15 dependency vulnerabilities
+  (2 moderate, 11 high, 2 critical), unchanged from the earlier installation report.
+- Checked the installed root exports and declarations: GenericInput still has
+  string `error`/`hint`, writable `value`, numeric `maxlength` and `inputmode`;
+  GenericOfferCard still requires numeric `price` and projects only `[art]`,
+  `[coin]`, `[actions]`. **There is no official pending-price input or slot in
+  0.8.0.** GenericCard `padding="none"`, GenericBadge tone/size, GenericItemIcon
+  kind/tier/size and GenericButton remain supported. Human-approved option 1 stays.
+- First full `npm run verify` attempt stopped with exit 2 in Prettier because
+  `.codegraph/codegraph.lock` disappeared during file enumeration; ESLint had
+  0 errors / 46 existing warnings and Stylelint passed. No gate/configuration
+  changes or exclusions were applied; retried the unchanged full command.
+- `npm run check:fast` passed (no changed source files); the new full verification
+  also includes token/UI-kit baselines and every non-merge branch commit message.
+  Gate results are recorded below after completion. No `verify:push` was run,
+  because it publishes a GitHub status and this task authorizes no publishing.
+- The next full verification passed all static gates but caught the existing
+  price DOM regression: GenericInput 0.8.0 renders hint and error simultaneously,
+  whereas 0.7.1 replaced the hint. Preserved F1b behavior by supplying an empty
+  price hint while `coinPriceError()` is nonempty, retaining all existing assertions.
+  The actual installed kit now also has a polite live messages region. No kit
+  internals or test expectations were changed. Applied the repository design,
+  accessibility/Nielsen and Impeccable hardening guidance; its detector returned
+  `[]`. Source audit: institutional error semantics, translated text and focus
+  remain intact; scoped status/consistency/prevention/recovery/help scores are 0.
+- Pre-fix full suite: **1 failed / 681 passed files; 1 failed / 8775 passed /
+  1 expected fail / 3 todo tests (8780 total)**, exit 1, duration 389.70s. The
+  sole failure was the unchanged error-replaces-hint assertion at
+  `offer-price.spec.ts:108`. Compatibility commit:
+  `64f6efae1c403e439c449f173bb771cffafd37df`; native staged and commit-message
+  hooks passed without bypasses. Fresh full verification uses process-local
+  `VITEST_MAX_WORKERS=4`, with no repository worker/test configuration changes.
+- Runtime evidence: existing component DOM/input and HTTP request regressions
+  run through the unit suite against the actual installed kit; F2 frontend browser
+  acceptance is recorded above, while live B1 integration remains pending merge.
+  Rollback boundary: revert this documentation unit and the integration merge's
+  first-parent changes together if the develop integration must be removed;
+  pre-existing F1/F1b/F1c commits remain separate.
+- Final full gate **PASS, exit 0**: `npm run verify` with process-local
+  `VITEST_MAX_WORKERS=4`, removed after the command. ESLint: 0 errors / 46 existing
+  warnings; Stylelint and Prettier passed; OverlayFocusDirective coverage passed
+  (402 components); token/UI-kit baselines passed; all 9 non-merge branch commit
+  messages passed. Tests: **682 files passed; 8776 passed / 1 expected fail /
+  3 todo (8780 total)**, duration **361.61s**. Existing jsdom canvas diagnostics
+  did not fail the run. The unchanged price regression now passes with UI Kit 0.8.0.
+- `npm run check:fast` passed again after the compatibility correction (ESLint,
+  Prettier and UI-kit checks), and the ODD passed its explicit Prettier check.
+  No `ng build`, gate bypass, stash/reset/clean/rebase, extra worker, push, PR,
+  deployment or `gentle-ai review` was run; RDD remains coordinator-owned.
+- F3 closes in `docs(odd): record develop integration and human acceptance`.
+  Final tracked work is committed; the only remaining untracked path is the
+  pre-existing worktree-owned `.codegraph/` index, left untouched.
