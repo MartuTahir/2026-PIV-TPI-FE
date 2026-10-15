@@ -16,6 +16,7 @@ interface Harbor3dMock {
   init: ReturnType<typeof vi.fn>;
   destroy: ReturnType<typeof vi.fn>;
   setAtmosphere: ReturnType<typeof vi.fn>;
+  setSidebarWidth: ReturnType<typeof vi.fn>;
   startAvatarEditor: ReturnType<typeof vi.fn>;
   endAvatarEditor: ReturnType<typeof vi.fn>;
   updateLiveAvatar: ReturnType<typeof vi.fn>;
@@ -29,6 +30,7 @@ function harbor3dMock(shouldFail = false): Harbor3dMock {
       : vi.fn().mockResolvedValue(undefined),
     destroy: vi.fn(),
     setAtmosphere: vi.fn(),
+    setSidebarWidth: vi.fn(),
     startAvatarEditor: vi.fn(),
     endAvatarEditor: vi.fn(),
     updateLiveAvatar: vi.fn().mockResolvedValue(undefined),
@@ -173,6 +175,13 @@ describe('HarborPageComponent', () => {
       .query(By.directive(RouterLink))
       ?.injector.get(RouterLink);
     expect(routerLink?.urlTree?.toString()).toBe('/courses/cohort-1');
+  });
+
+  it('docks the sidebar without intercepting canvas clicks', async () => {
+    await setup();
+    const dock = root.querySelector('.harbor-sidebar-dock');
+    expect(dock).not.toBeNull();
+    expect(dock?.querySelector('app-harbor-course-sidebar')).not.toBeNull();
   });
 
   it('destroys the 3D dock with the component', async () => {

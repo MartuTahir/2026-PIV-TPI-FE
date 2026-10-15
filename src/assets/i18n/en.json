@@ -5937,7 +5937,9 @@
         "islandsMany": "{{ count }} islands",
         "noDescription": "Learning expedition without a description.",
         "openCourse": "View course",
-        "openRoadmap": "Set sail"
+        "openRoadmap": "Set sail",
+        "expandDrawer": "View course classes",
+        "collapseDrawer": "Hide course classes"
       },
       "hud": {
         "title": "Customize",

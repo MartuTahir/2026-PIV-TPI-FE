@@ -5937,7 +5937,9 @@
         "islandsMany": "{{ count }} islas",
         "noDescription": "Expedición de aprendizaje sin descripción cargada.",
         "openCourse": "Ver curso",
-        "openRoadmap": "Zarpar"
+        "openRoadmap": "Zarpar",
+        "expandDrawer": "Ver clases del curso",
+        "collapseDrawer": "Ocultar clases del curso"
       },
       "hud": {
         "title": "Personalización",

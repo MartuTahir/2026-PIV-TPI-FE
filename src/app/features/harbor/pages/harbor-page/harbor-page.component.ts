@@ -31,6 +31,7 @@ import {
   type HudCategory,
 } from '../../data-access/harbor-3d.service';
 import { HarborAvatarHudComponent } from '../../ui/harbor-avatar-hud/harbor-avatar-hud.component';
+import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/harbor-course-sidebar.component';
 
 const TOD_STORAGE_KEY = 'harbor_tod_preference';
 
@@ -49,7 +50,7 @@ function readInitialMoment(): AtmosphereMode {
 }
 
 /**
- * Harbor 3D World stage component with avatar HUD customization.
+ * Harbor 3D World stage component with avatar HUD customization and course sidebar.
  */
 @Component({
   selector: 'app-harbor-page',
@@ -64,6 +65,7 @@ function readInitialMoment(): AtmosphereMode {
     GenericText,
     GenericTitle,
     HarborAvatarHudComponent,
+    HarborCourseSidebarComponent,
   ],
   template: `
     <section class="harbor" [attr.aria-label]="'courses.harbor.title' | t">
@@ -161,6 +163,13 @@ function readInitialMoment(): AtmosphereMode {
               (closed)="closeAvatarEditor()"
             />
           }
+
+          <div #sidebarDock class="harbor-sidebar-dock">
+            <app-harbor-course-sidebar
+              [cohortId]="cohortId() ?? ''"
+              [editorHidden]="editorMode()"
+            />
+          </div>
         }
       </div>
     </section>
@@ -231,10 +240,33 @@ function readInitialMoment(): AtmosphereMode {
       left: 50%;
       transform: translateX(-50%);
     }
-    @media (max-width: 640px) {
-      .harbor-controls {
-        flex-direction: column;
-        align-items: flex-start;
+    .harbor-sidebar-dock {
+      position: absolute;
+      top: 0;
+      right: 0;
+      z-index: 10;
+      height: 100%;
+      width: 100%;
+      pointer-events: none;
+    }
+    .harbor-sidebar-dock app-harbor-course-sidebar {
+      display: block;
+      height: 100%;
+      pointer-events: auto;
+    }
+    @media (min-width: 640px) {
+      .harbor-sidebar-dock {
+        width: 357px;
+      }
+    }
+    @media (min-width: 768px) {
+      .harbor-sidebar-dock {
+        width: 391px;
+      }
+    }
+    @media (min-width: 1280px) {
+      .harbor-sidebar-dock {
+        width: 416px;
       }
     }
     @media (max-width: 639px) {
@@ -247,6 +279,27 @@ function readInitialMoment(): AtmosphereMode {
         -webkit-line-clamp: 1;
         -webkit-box-orient: vertical;
         overflow: hidden;
+      }
+      .harbor-controls {
+        top: var(--tpi-space-2, 0.5rem);
+        left: var(--tpi-space-2, 0.5rem);
+        gap: var(--tpi-space-2, 0.5rem);
+        flex-direction: column;
+        align-items: flex-start;
+      }
+      .harbor-sidebar-dock {
+        top: auto;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        width: 100%;
+        height: auto;
+        max-height: 70dvh;
+        z-index: 25;
+        pointer-events: none;
+      }
+      .harbor-sidebar-dock app-harbor-course-sidebar {
+        height: auto;
       }
     }
   `,
@@ -263,6 +316,7 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
 
   private readonly skyCanvas = viewChild.required<ElementRef<HTMLCanvasElement>>('skyCanvas');
   private readonly sceneCanvas = viewChild.required<ElementRef<HTMLCanvasElement>>('sceneCanvas');
+  private readonly sidebarDock = viewChild<ElementRef<HTMLElement>>('sidebarDock');
 
   /** 3D initialization loading state. */
   readonly loading3d = signal(true);
@@ -291,11 +345,21 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
     ];
   });
 
+  private readonly onWindowResize = (): void => {
+    this.setSidebarWidth();
+  };
+
   ngAfterViewInit(): void {
+    if (typeof window !== 'undefined') {
+      window.addEventListener('resize', this.onWindowResize);
+    }
     this.bootHarbor();
   }
 
   ngOnDestroy(): void {
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('resize', this.onWindowResize);
+    }
     this.harbor3d.destroy();
   }
 
@@ -305,11 +369,13 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
 
   protected openAvatarEditor(): void {
     this.editorMode.set(true);
+    this.setSidebarWidth();
     this.harbor3d.startAvatarEditor();
   }
 
   protected closeAvatarEditor(): void {
     this.editorMode.set(false);
+    this.setSidebarWidth();
     this.harbor3d.endAvatarEditor();
   }
 
@@ -353,11 +419,27 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
         this.harbor3d.setAtmosphere(this.dayMoment());
         if (this.route.snapshot.queryParamMap.get('editor') === 'true') {
           this.openAvatarEditor();
+        } else {
+          this.setSidebarWidth();
         }
       })
       .catch(() => {
         this.loading3d.set(false);
         this.error3d.set(this.i18n.t('courses.harbor.errorInit'));
       });
+  }
+
+  /** Keeps the 3D framing clear of the course dock: hidden in editor mode or on small screens. */
+  private setSidebarWidth(): void {
+    if (typeof window === 'undefined') return;
+    if (this.editorMode()) {
+      this.harbor3d.setSidebarWidth(0);
+      return;
+    }
+    if (window.innerWidth < 640) {
+      this.harbor3d.setSidebarWidth(0);
+      return;
+    }
+    this.harbor3d.setSidebarWidth(this.sidebarDock()?.nativeElement.offsetWidth ?? 0);
   }
 }
