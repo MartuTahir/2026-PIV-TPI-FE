@@ -281,8 +281,8 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
         />
 
         <p class="foot">
-          Percentil: P92 significa que tu XP supera al 92% del curso. Candidatos a promoción:
-          P90, sin vidas perdidas y con el 100% de los obligatorios aprobados.
+          Percentil: P92 significa que tu XP supera al 92% del curso. Candidatos a promoción: P90,
+          sin vidas perdidas y con el 100% de los obligatorios aprobados.
         </p>
         <p class="foot">{{ 'ranking.tiebreak.legend' | t }}</p>
       }
