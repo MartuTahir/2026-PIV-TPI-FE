@@ -9,6 +9,7 @@ import {
   TestRequest,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { HttpGenericService } from '../../../core/http';
@@ -387,6 +388,110 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
       expect(req.request.params.get('search')).toBe('100% & ñ=1');
       expect(req.request.urlWithParams).not.toContain('& ñ');
       expect(req.request.urlWithParams.split('&').length).toBe(1);
+    });
+
+    async function settleResource(): Promise<void> {
+      await Promise.resolve();
+      TestBed.tick();
+      await Promise.resolve();
+      TestBed.tick();
+    }
+
+    it('keeps a 100-item resource request paginated', async () => {
+      const resource = TestBed.runInInjectionContext(() =>
+        service.getChallengesResource(() => ({ page: 2, size: 100 })),
+      );
+      TestBed.tick();
+      const req = listRequest();
+      expect(req.request.params.get('page')).toBe('2');
+      req.flush({ content: [], page: 2, size: 100, totalElements: 350, totalPages: 4 });
+      await settleResource();
+      expect(resource.value()?.page).toBe(2);
+    });
+
+    it('aggregates catalog search pages and resets them when filters change', async () => {
+      const status = signal('DRAFT');
+      const resource = TestBed.runInInjectionContext(() =>
+        service.getCatalogResource(
+          () => ({ size: 100, status: status() }),
+          () => true,
+        ),
+      );
+      TestBed.tick();
+      listRequest().flush({
+        content: [{ id: 'first' }],
+        page: 0,
+        size: 100,
+        totalElements: 2,
+        totalPages: 2,
+      });
+      await settleResource();
+      expect(resource.isLoading()).toBe(true);
+      expect(resource.value()).toBeUndefined();
+      const second = listRequest();
+      expect(second.request.params.get('page')).toBe('1');
+      second.flush({
+        content: [{ id: 'second' }],
+        page: 1,
+        size: 100,
+        totalElements: 2,
+        totalPages: 2,
+      });
+      await settleResource();
+      expect(resource.isLoading()).toBe(false);
+      expect(resource.value()?.content.map(challenge => challenge.id)).toEqual(['first', 'second']);
+
+      resource.reload();
+      TestBed.tick();
+      const reloaded = listRequest();
+      expect(reloaded.request.params.get('page')).toBe('0');
+      reloaded.flush({
+        content: [{ id: 'reloaded' }],
+        page: 0,
+        size: 100,
+        totalElements: 1,
+        totalPages: 1,
+      });
+      await settleResource();
+      expect(resource.value()?.content.map(challenge => challenge.id)).toEqual(['reloaded']);
+
+      status.set('PUBLISHED');
+      TestBed.tick();
+      const next = listRequest();
+      expect(next.request.params.get('page')).toBe('0');
+      expect(next.request.params.get('status')).toBe('PUBLISHED');
+      next.flush({
+        content: [{ id: 'published' }],
+        page: 0,
+        size: 100,
+        totalElements: 1,
+        totalPages: 1,
+      });
+      await settleResource();
+      expect(resource.value()?.content.map(challenge => challenge.id)).toEqual(['published']);
+    });
+
+    it('does not expose partial search results when a later page fails', async () => {
+      const resource = TestBed.runInInjectionContext(() =>
+        service.getCatalogResource(
+          () => ({ size: 100 }),
+          () => true,
+        ),
+      );
+      TestBed.tick();
+      listRequest().flush({
+        content: [{ id: 'first' }],
+        page: 0,
+        size: 100,
+        totalElements: 2,
+        totalPages: 2,
+      });
+      await settleResource();
+      listRequest().flush({}, { status: 500, statusText: 'Server error' });
+      await settleResource();
+      expect(resource.error()).toBeTruthy();
+      expect(resource.isLoading()).toBe(false);
+      expect(resource.value()).toBeUndefined();
     });
 
     it('sends the refinements of the reactive resource too', () => {
