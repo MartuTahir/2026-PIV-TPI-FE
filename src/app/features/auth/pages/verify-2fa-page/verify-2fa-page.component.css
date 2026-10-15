@@ -123,5 +123,11 @@
 }
 
 .link {
+  align-self: flex-start;
   font-size: var(--fs-small);
+}
+
+.link:disabled {
+  cursor: default;
+  opacity: 0.6;
 }
