@@ -46,9 +46,9 @@ const TYPE_MS = 22;
       <header class="npc-dialogue-head">
         <span class="npc-dialogue-avatar" aria-hidden="true">{{ avatar() }}</span>
         <h2 class="npc-dialogue-name title-font">{{ speaker() }}</h2>
-        <button type="button" class="npc-dialogue-close" (click)="choose.emit('bye')">
+        <generic-button variant="quiet" size="sm" (click)="choose.emit('bye')">
           {{ 'npcDialogue.close' | t }}
-        </button>
+        </generic-button>
       </header>
       <button
         type="button"
@@ -104,14 +104,6 @@ const TYPE_MS = 22;
       margin: 0;
       font-size: 1rem;
       color: var(--accent-primary);
-    }
-
-    .npc-dialogue-close {
-      border: none;
-      background: none;
-      color: var(--text-secondary);
-      cursor: pointer;
-      font-size: 0.8rem;
     }
 
     .npc-dialogue-body {
