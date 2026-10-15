@@ -96,6 +96,7 @@ import {
 } from '../../data-access/theory-bank.models';
 import { TheoryBankService, bankPageRequest } from '../../data-access/theory-bank.service';
 import { MechanicKey, mechanicOf } from '../../ui/arcade-walkway/mechanic-labels';
+import { ARCADE_ENABLED } from '../../data-access/presentation-features';
 import { ArcadeHelpComponent } from '../../ui/quiz-composer/arcade-help.component';
 import { QuizBankPanelComponent } from '../../ui/quiz-composer/quiz-bank-panel.component';
 import {
@@ -250,6 +251,8 @@ export class ComposeQuizPageComponent {
 
   /** How the student sees the quiz (HU74): classic unless the professor picks the arcade mode. */
   readonly presentationMode = signal<PresentationMode>('CLASSIC');
+  /** Whether the arcade view can be picked; while it is off, every quiz is classic. */
+  protected readonly arcadeEnabled = inject(ARCADE_ENABLED);
   /** Whether the student can go back to answered questions, in every mode (HU74). */
   readonly navigation = signal<NavigationMode>('FREE');
   /**
@@ -707,7 +710,7 @@ export class ComposeQuizPageComponent {
   // ── Quiz settings ───────────────────────────────────────────────────
 
   onPresentationChange(value: string): void {
-    this.presentationMode.set(value === 'ARCADE' ? 'ARCADE' : 'CLASSIC');
+    this.presentationMode.set(this.arcadeEnabled && value === 'ARCADE' ? 'ARCADE' : 'CLASSIC');
   }
 
   /** Chooses how the student can move between questions (HU74). */

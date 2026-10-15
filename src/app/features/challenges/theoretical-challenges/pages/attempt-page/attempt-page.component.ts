@@ -68,6 +68,7 @@ import { petArt } from '../../ui/arcade-walkway/pet-art';
 import { ToggleSwitchComponent } from '../../ui/toggle-switch/toggle-switch.component';
 import { ArcadeWalkwayComponent } from '../../ui/arcade-walkway/arcade-walkway.component';
 import { ARCADE_SCENES, sceneArt } from '../../ui/arcade-walkway/arcade-scenes';
+import { ARCADE_ENABLED } from '../../data-access/presentation-features';
 import { QuestionOutcome } from '../../ui/arcade-walkway/question-outcome';
 import { AttemptResultComponent } from '../../ui/attempt-result/attempt-result.component';
 import { AttemptResultDialogComponent } from '../../ui/attempt-delivery/attempt-result-dialog.component';
@@ -556,7 +557,10 @@ export class AttemptPageComponent {
   readonly walkwayOutcomes = computed(() => (this.delivery() === 'idle' ? this.outcomes() : null));
 
   /** Whether the professor chose the arcade mode for this content (HU74). */
-  readonly arcadeContent = computed(() => this.view()?.presentationMode === 'ARCADE');
+  private readonly arcadeEnabled = inject(ARCADE_ENABLED);
+  readonly arcadeContent = computed(
+    () => this.arcadeEnabled && this.view()?.presentationMode === 'ARCADE',
+  );
 
   /** Whether the walkway is shown: the content's arcade mode, unless the student left it (HU74). */
   readonly arcade = computed(() => this.arcadeContent() && this.modeOverride() !== 'CLASSIC');
