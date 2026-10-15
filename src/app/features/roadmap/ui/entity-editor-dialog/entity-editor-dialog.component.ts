@@ -5,9 +5,11 @@ import {
   GenericCallout,
   GenericCheckbox,
   GenericDrawer,
+  GenericInput,
   GenericSelect,
   type GenericSelectOption,
   GenericSpinner,
+  GenericTextarea,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -51,6 +53,25 @@ const ICON_KEYS: readonly IconKey[] = [
 /** Value of the "no material" option of the selector (HU-04). */
 const NO_MATERIAL = '';
 
+/** Biomes a section can be set to, in the editor's order (T-41.2). */
+const BIOME_VALUES: readonly Biome[] = [
+  'meadow',
+  'desert',
+  'snow',
+  'lava',
+  'space',
+  'japan',
+  'zombie',
+  'cyberpunk',
+  'cemetery',
+  'pirate',
+];
+
+/** Unknown biome value -> meadow, so an unrecognized option never leaks into the model. */
+function normalizeBiome(value: string): Biome {
+  return (BIOME_VALUES as readonly string[]).includes(value) ? (value as Biome) : 'meadow';
+}
+
 export type EditorKind = 'section' | 'module' | 'attachment' | 'node';
 
 export interface EditorResult {
@@ -87,8 +108,10 @@ export interface EditorResult {
     GenericCallout,
     GenericCheckbox,
     GenericDrawer,
+    GenericInput,
     GenericSelect,
     GenericSpinner,
+    GenericTextarea,
     Icon3dComponent,
     TPipe,
   ],
@@ -265,38 +288,79 @@ export class EntityEditorDialogComponent {
     return this.isChallengeType();
   }
 
-  inputValue(e: Event): string {
-    return (
-      (e.target as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null)?.value ?? ''
+  /** Biomes a section can choose, in the editor's order (T-41.2). */
+  readonly biomeOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return BIOME_VALUES.map(biome => ({
+      value: biome,
+      label: this.i18n.t(`entityEditor.biomes.${biome}`),
+    }));
+  });
+
+  /** Attachment types of a document/module/attachment. */
+  readonly typeOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return this.types.map(type => ({
+      value: type,
+      label: `${this.iconOf(type)} ${this.i18n.t(this.typeLabel[type])}`,
+    }));
+  });
+
+  /** Node types the dialog can set. */
+  readonly nodeTypeOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return this.nodeTypes.map(type => ({
+      value: type,
+      label: this.i18n.t(this.nodeTypeLabel[type]),
+    }));
+  });
+
+  /** Lives policies of a challenge node. */
+  readonly livesPolicyOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return this.livesPolicies.map(policy => ({
+      value: policy,
+      label: this.i18n.t(this.livesPolicyLabel[policy]),
+    }));
+  });
+
+  // `GenericSelect` binds a string; these bridges keep the unions in the signals and validate.
+  get biomeValue(): string {
+    return this.biome();
+  }
+  set biomeValue(value: string) {
+    this.biome.set(normalizeBiome(value));
+  }
+
+  get typeValue(): string {
+    return this.type();
+  }
+  set typeValue(value: string) {
+    this.type.set(
+      this.types.includes(value as AttachmentType) ? (value as AttachmentType) : 'document',
     );
   }
 
-  inputType(e: Event): AttachmentType {
-    const val = (e.target as HTMLSelectElement | null)?.value;
-    return (this.types.includes(val as AttachmentType) ? val : 'document') as AttachmentType;
+  get nodeTypeValue(): string {
+    return this.nodeType();
   }
-  inputBiome(e: Event): Biome {
-    const val = (e.target as HTMLSelectElement | null)?.value;
-    if (val === 'desert') return 'desert';
-    if (val === 'snow') return 'snow';
-    if (val === 'lava') return 'lava';
-    if (val === 'space') return 'space';
-    if (val === 'japan') return 'japan';
-    if (val === 'zombie') return 'zombie';
-    if (val === 'cyberpunk') return 'cyberpunk';
-    if (val === 'cemetery') return 'cemetery';
-    if (val === 'pirate') return 'pirate';
-    return 'meadow';
+  set nodeTypeValue(value: string) {
+    const type = this.nodeTypes.includes(value as NodeType) ? (value as NodeType) : 'theory';
+    if (type !== this.nodeType()) this.changeNodeType(type);
   }
 
-  inputNodeType(e: Event): NodeType {
-    const val = (e.target as HTMLSelectElement | null)?.value;
-    return (this.nodeTypes.includes(val as NodeType) ? val : 'theory') as NodeType;
+  get livesPolicyValue(): string {
+    return this.livesPolicy();
+  }
+  set livesPolicyValue(value: string) {
+    this.livesPolicy.set(
+      this.livesPolicies.includes(value as LivesPolicy) ? (value as LivesPolicy) : 'STANDARD',
+    );
   }
 
-  inputLivesPolicy(e: Event): LivesPolicy {
-    const val = (e.target as HTMLSelectElement | null)?.value;
-    return (this.livesPolicies.includes(val as LivesPolicy) ? val : 'STANDARD') as LivesPolicy;
+  /** Value of the native color input (no `Generic*` colour picker exists yet). */
+  inputValue(e: Event): string {
+    return (e.target as HTMLInputElement | null)?.value ?? '';
   }
 
   iconOf(t: AttachmentType): string {
