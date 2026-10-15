@@ -3,16 +3,13 @@ import { inject, Injectable, ResourceRef } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 
 import {
-  EMPTY,
   Observable,
   catchError,
-  expand,
   forkJoin,
   from,
   map,
   mergeMap,
   of,
-  reduce,
   switchMap,
   toArray,
 } from 'rxjs';
@@ -22,6 +19,7 @@ import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { CourseCohortDetail } from '../../courses/data-access/cohort-detail.models';
 import { EnrollmentResponse } from '../../courses/data-access/enrollment.models';
 import { COHORT_ROSTER_ENDPOINT, RosterStudent } from '../../courses/data-access/roster.models';
+import { paginateAll } from './paginate-all';
 import { ChallengeCatalog, ChallengeVersion } from '../types/challenge-response';
 import {
   TrackingAttempt,
@@ -30,12 +28,6 @@ import {
   TrackingSnapshot,
   trackingStudentIds,
 } from './submission-tracking.models';
-
-interface CoursePage<T> {
-  content: T[];
-  page: number;
-  totalPages: number;
-}
 
 /** Motor attempt-history item: already scoped to one student and cohort, so it carries no ids. */
 type AttemptHistoryItem = Pick<TrackingAttempt, 'attemptId' | 'status'> &
@@ -75,10 +67,11 @@ export class SubmissionTrackingService {
       challenge: this.challengeHeader(challengePath),
       cohort: this.http.get<CourseCohortDetail>(cohortPath),
       // Names are a nicety: a failing roster degrades to "name unavailable" instead of no screen.
-      roster: this.allPages<RosterStudent>(
+      roster: paginateAll<RosterStudent>(
+        this.http,
         COHORT_ROSTER_ENDPOINT.replace('{cohortId}', encodeURIComponent(context.cohortId)),
       ).pipe(catchError(() => of(null))),
-      students: this.allPages<EnrollmentResponse>(cohortPath + '/enrollments').pipe(
+      students: paginateAll<EnrollmentResponse>(this.http, cohortPath + '/enrollments').pipe(
         switchMap(enrollments =>
           this.histories(context, trackingStudentIds(enrollments, context.cohortId)).pipe(
             map(histories => ({ enrollments, ...histories })),
@@ -201,28 +194,6 @@ export class SubmissionTrackingService {
         encodeURIComponent(attemptId) +
         '/calificacion',
       { score },
-    );
-  }
-
-  private allPages<T>(endpoint: string): Observable<T[]> {
-    const page = (index: number): Observable<CoursePage<T>> =>
-      this.http.get<CoursePage<T>>(endpoint, { params: { page: index, size: 100 } }).pipe(
-        map(result => {
-          if (
-            result.page !== index ||
-            !Number.isInteger(result.totalPages) ||
-            result.totalPages < 0 ||
-            !Array.isArray(result.content) ||
-            (result.content.length === 0 && index + 1 < result.totalPages)
-          ) {
-            throw new Error('Invalid pagination from ' + endpoint);
-          }
-          return result;
-        }),
-      );
-    return page(0).pipe(
-      expand(result => (result.page + 1 < result.totalPages ? page(result.page + 1) : EMPTY), 1),
-      reduce((items, result) => items.concat(result.content), [] as T[]),
     );
   }
 }
