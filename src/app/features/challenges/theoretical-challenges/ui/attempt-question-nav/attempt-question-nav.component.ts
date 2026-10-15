@@ -22,7 +22,9 @@ export interface AttemptNavItem {
       <div class="nav-head">
         <h2 class="nav-title">{{ 'theoretical.attempt.nav.title' | t }}</h2>
         <p class="nav-count">
-          {{ 'theoretical.attempt.nav.progress' | t: { answered: answered(), total: items().length } }}
+          {{
+            'theoretical.attempt.nav.progress' | t: { answered: answered(), total: items().length }
+          }}
         </p>
         <div class="nav-bar" aria-hidden="true">
           <span [style.width.%]="items().length ? (answered() / items().length) * 100 : 0"></span>
@@ -60,9 +62,18 @@ export interface AttemptNavItem {
         }
       </ol>
       <ul class="legend" aria-hidden="true">
-        <li><span class="swatch is-current"></span>{{ 'theoretical.attempt.nav.legendCurrent' | t }}</li>
-        <li><span class="swatch is-answered"></span>{{ 'theoretical.attempt.nav.legendAnswered' | t }}</li>
-        <li><span class="swatch"></span>{{ 'theoretical.attempt.nav.legendPending' | t }}</li>
+        <li>
+          <span class="swatch is-current"></span>
+          {{ 'theoretical.attempt.nav.legendCurrent' | t }}
+        </li>
+        <li>
+          <span class="swatch is-answered"></span>
+          {{ 'theoretical.attempt.nav.legendAnswered' | t }}
+        </li>
+        <li>
+          <span class="swatch"></span>
+          {{ 'theoretical.attempt.nav.legendPending' | t }}
+        </li>
       </ul>
       @if (!free()) {
         <p class="hint">{{ 'theoretical.attempt.nav.sequentialHint' | t }}</p>

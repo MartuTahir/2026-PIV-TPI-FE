@@ -14,6 +14,7 @@ import { ContentCatalogService } from '../../data-access/content-catalog.service
 import { TheoryItem, TheoryItemSummary } from '../../data-access/theory-bank.models';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
 import { unsavedCompositionGuard } from '../../data-access/unsaved-composition.guard';
+import { QUIZ_QUESTION_TYPES } from '../../ui/quiz-composer/quiz-composer.models';
 import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-form.component';
 import { BANK_SEARCH_DEBOUNCE_MS, ComposeQuizPageComponent } from './compose-quiz-page.component';
 
@@ -132,6 +133,8 @@ describe('ComposeQuizPageComponent', () => {
     items: TheoryItemSummary[] = [firstQuestion, secondQuestion],
   ): Promise<void> {
     fixture.componentRef.setInput('challengeId', challengeId);
+    // The bank is fetched only while its drawer is open; most specs work with it at hand.
+    page.bankOpen.set(true);
     fixture.detectChanges();
     TestBed.tick();
     flushBank(items);
@@ -165,12 +168,13 @@ describe('ComposeQuizPageComponent', () => {
       fixture.componentRef.setInput('challengeId', challengeId);
       fixture.detectChanges();
       TestBed.tick();
-      flushBank([firstQuestion]);
       await fixture.whenStable();
       fixture.detectChanges();
 
+      // The bank is not asked for until its drawer opens.
+      http.expectNone(request => request.url === bankEndpoint);
       expect(page.step()).toBe('mode');
-      expect(element.querySelector('app-quiz-bank-panel')).toBeNull();
+      expect(element.querySelector('.quiz-panel')).toBeNull();
       expect(page.gameModeCards().map(card => [card.value, card.disabled ?? false])).toEqual([
         ['STANDARD', false],
         ['WIZARD', true],
@@ -182,8 +186,8 @@ describe('ComposeQuizPageComponent', () => {
       [...element.querySelectorAll<HTMLButtonElement>('.mode-step-actions button')][0]?.click();
       fixture.detectChanges();
       expect(page.step()).toBe('compose');
-      expect(element.querySelector('app-quiz-bank-panel')).not.toBeNull();
-      expect(element.querySelector('.game-mode-chip')?.textContent).toContain('Clásico');
+      expect(element.querySelector('.quiz-panel')).not.toBeNull();
+      expect(element.querySelector('app-quiz-bank-panel')).toBeNull();
     });
 
     it('opens the review only when the quiz can be saved, and saves from there', async () => {
@@ -242,10 +246,10 @@ describe('ComposeQuizPageComponent', () => {
       expect(element.querySelectorAll('li.is-compact').length).toBe(2);
     });
 
-    it('shows the bank and the empty quiz side by side, on step 2 of the stepper', async () => {
+    it('shows the empty quiz and the bank in its drawer, on step 2 of the stepper', async () => {
       await start();
 
-      expect(element.querySelector('app-quiz-bank-panel')).not.toBeNull();
+      expect(element.querySelector('generic-drawer app-quiz-bank-panel')).not.toBeNull();
       expect(element.querySelector('.quiz-panel')).not.toBeNull();
       expect(page.stepIndex()).toBe(1);
       expect(page.stepperSteps().map(item => [item.id, item.locked])).toEqual([
@@ -253,49 +257,41 @@ describe('ComposeQuizPageComponent', () => {
         ['compose', false],
         ['review', true],
       ]);
-      expect(element.textContent).toContain('Tu banco');
+      expect(element.textContent).toContain('Banco de preguntas');
       expect(element.textContent).toContain(firstQuestion.statement);
       expect(element.textContent).toContain('Tu cuestionario está vacío');
       expect(element.textContent).not.toContain('Cohorte');
     });
 
-    it('filters the bank only by the question types the quizzes work with', async () => {
+    it('filters the bank by each of the fifteen question types', async () => {
       await start();
 
       expect(page.typeOptions().map(option => option.value)).toEqual([
         'ALL',
-        'MULTIPLE_CHOICE',
-        'SHORT_ANSWER',
-        'OPEN_ANSWER',
-        'MATCHING',
-        'ORDERING',
-        'MISSING_WORD',
-        'CLOZE',
+        ...QUIZ_QUESTION_TYPES,
       ]);
-      expect(page.typeOptions().map(option => option.label)).not.toContain('Numérica');
-      expect(page.typeOptions().map(option => option.label)).not.toContain('Verdadero o falso');
+      expect(QUIZ_QUESTION_TYPES.length).toBe(15);
 
-      page.onTypeChange('NUMERIC');
+      page.onTypeChange('UNKNOWN');
       expect(page.bankType()).toBeUndefined();
     });
 
-    it('creates only the question types the quizzes work with', async () => {
+    it('offers every type to create, with the ones not written by hand yet disabled', async () => {
       await start();
 
-      expect(page.questionTypeCards().map(card => card.title)).toEqual([
-        'Opción múltiple',
-        'Respuesta corta',
-        'Respuesta abierta',
-        'Emparejamiento',
-        'Ordenamiento',
-        'Palabra faltante',
-        'Respuestas anidadas (Cloze)',
+      const cards = page.questionTypeCards();
+      expect(cards.map(card => card.value)).toEqual([...QUIZ_QUESTION_TYPES]);
+      expect(cards.filter(card => card.disabled).map(card => card.value)).toEqual([
+        'RANDOM_MATCHING',
+        'DRAG_AND_DROP_MARKERS',
+        'DRAG_AND_DROP_IMAGE',
       ]);
 
       page.openNewQuestion();
-      page.chooseNewType('NUMERIC');
-      page.chooseNewType('TRUE_FALSE');
+      page.chooseNewType('DRAG_AND_DROP_IMAGE');
       expect(page.editor()?.type).toBeNull();
+      page.chooseNewType('TRUE_FALSE');
+      expect(page.editor()?.type).toBe('TRUE_FALSE');
     });
 
     it('searches the bank once the professor stops typing, without a search button', async () => {
@@ -336,6 +332,7 @@ describe('ComposeQuizPageComponent', () => {
 
     it('keeps the bank readable while its request is in error', async () => {
       fixture.componentRef.setInput('challengeId', challengeId);
+      page.bankOpen.set(true);
       fixture.detectChanges();
       TestBed.tick();
       http
@@ -471,7 +468,7 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.canSave()).toBe(false);
       expect(page.problem()?.position).toBe(1);
       expect(page.problem()?.text).toContain('Faltan');
-      expect(element.textContent).toContain('Ir a la pregunta 1');
+      expect(page.stepperSteps()[2].locked).toBe(true);
     });
 
     it('flags an invalid score on its own row', async () => {
@@ -594,8 +591,9 @@ describe('ComposeQuizPageComponent', () => {
     it('leaves the grading to each multiple choice question, with no quiz-wide rule', async () => {
       await start();
 
-      expect(element.querySelectorAll('.settings generic-select').length).toBe(1);
-      expect(element.querySelector('.settings')?.textContent).not.toContain('Opción múltiple');
+      // With the arcade off the only quiz-wide setting is the navigation, in the footer.
+      expect(element.querySelector('.settings')).toBeNull();
+      expect(element.querySelector('.page-footer .navigation-field')).not.toBeNull();
 
       page.openNewQuestion();
       page.chooseNewType('MULTIPLE_CHOICE');
@@ -740,21 +738,6 @@ describe('ComposeQuizPageComponent', () => {
       page.editQuestion(page.selected()[0].key);
 
       expect(editorForm().statement()).toBe('HTTP no guarda estado.');
-    });
-  });
-
-  describe('student view', () => {
-    it('shows the quiz as the student gets it, with the points of each question', async () => {
-      await start();
-      page.addItem(firstQuestion);
-      createOpenAnswer('HTTP no guarda estado.');
-
-      page.openStudentView();
-      fixture.detectChanges();
-
-      expect(page.studentQuestions().map(question => question.points)).toEqual([50, 50]);
-      expect(page.studentQuestions().every(question => !question.loading)).toBe(true);
-      expect(element.textContent).toContain('Pregunta 2');
     });
   });
 
@@ -955,10 +938,8 @@ describe('ComposeQuizPageComponent', () => {
       expect(leaveTo('/dashboard')).toBe(true);
 
       page.addItem(firstQuestion);
-      page.openStudentView();
       expect(leaveTo('/dashboard')).toBe(false);
       expect(page.pendingNavigation()).toEqual({ kind: 'route', url: '/dashboard' });
-      expect(page.studentViewOpen()).toBe(false);
 
       page.cancelNavigation();
       expect(navigateByUrl).not.toHaveBeenCalled();
@@ -969,19 +950,17 @@ describe('ComposeQuizPageComponent', () => {
       expect(leaveTo('/dashboard')).toBe(true);
     });
 
-    it('goes back right away when nothing was composed, and asks otherwise', async () => {
+    it('goes back to the previous step with the back button, which the first step has not', async () => {
       await start();
       const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      expect(page.step()).toBe('compose');
 
-      page.requestBack();
-      expect(navigate).toHaveBeenCalledWith(['/challenges']);
-
-      navigate.mockClear();
-      page.addItem(firstQuestion);
-      page.requestBack();
+      element.querySelector<HTMLElement>('.page-title .back-button button')?.click();
       fixture.detectChanges();
+
+      expect(page.step()).toBe('mode');
+      expect(element.querySelector('.page-title .back-button')).toBeNull();
       expect(navigate).not.toHaveBeenCalled();
-      expect(element.textContent).toContain('Seguir editando');
     });
   });
 
@@ -1039,7 +1018,8 @@ describe('ComposeQuizPageComponent', () => {
 
       expect(element.textContent).toContain('El escenario lo pone el mundo del roadmap');
       expect(element.textContent).not.toContain('Forma del nivel');
-      expect(element.querySelectorAll('.settings generic-select').length).toBe(2);
+      expect(element.querySelectorAll('.settings generic-select').length).toBe(1);
+      expect(element.querySelector('.page-footer .navigation-field')).not.toBeNull();
     });
 
     it('marks the arcade option with the pixel alien and always sends the walkway', async () => {

@@ -56,6 +56,31 @@ export const NOT_AUTHORED_TYPES: ReadonlySet<TheoryItemType> = new Set<TheoryIte
   'DRAG_AND_DROP_IMAGE',
 ]);
 
+/** A game mode as a large card of the first step of the composer. */
+export interface GameModeCard {
+  value: 'STANDARD' | 'WIZARD';
+  title: string;
+  description: string;
+  image: string;
+  disabled: boolean;
+}
+
+/** How a multiple choice question is graded, as the review shows it. */
+export interface McGrading {
+  mode: string;
+  penalty: boolean;
+  options: { text: string; mark: string; correct: boolean }[];
+}
+
+/** The detail of a question in the review. */
+export interface ReviewDetail {
+  loading: boolean;
+  statement: string;
+  type: TheoryItemType;
+  payload: unknown;
+  grading: McGrading | null;
+}
+
 /** A question of the quiz being composed. */
 export type QuizSelection = BankSelection | DraftSelection;
 

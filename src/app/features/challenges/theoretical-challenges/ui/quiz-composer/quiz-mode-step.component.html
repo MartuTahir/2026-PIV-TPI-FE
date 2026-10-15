@@ -1,0 +1,38 @@
+<section class="mode-step" aria-labelledby="mode-step-title">
+  <h2 id="mode-step-title">{{ 'myQuiz.composer.gameMode.title' | t }}</h2>
+  <p class="mode-step-hint">{{ 'myQuiz.composer.gameMode.hint' | t }}</p>
+  <fieldset class="mode-cards">
+    <legend class="sr-only">{{ 'myQuiz.composer.gameMode.title' | t }}</legend>
+    @for (card of cards(); track card.value) {
+      <label
+        class="mode-card"
+        [class.is-selected]="card.value === value()"
+        [class.is-disabled]="card.disabled"
+      >
+        <input
+          type="radio"
+          name="game-mode"
+          [value]="card.value"
+          [checked]="card.value === value()"
+          [disabled]="card.disabled"
+          (change)="valueChange.emit(card.value)"
+        />
+        <span class="mode-art">
+          <img [src]="card.image" alt="" width="640" height="360" />
+          @if (card.disabled) {
+            <span class="mode-soon">{{ 'myQuiz.composer.gameMode.soon' | t }}</span>
+          }
+        </span>
+        <span class="mode-text">
+          <span class="mode-title">{{ card.title }}</span>
+          <span class="mode-description">{{ card.description }}</span>
+        </span>
+      </label>
+    }
+  </fieldset>
+  <div class="mode-step-actions">
+    <generic-button variant="primary" (click)="continued.emit()">
+      {{ 'myQuiz.composer.gameMode.continue' | t }}
+    </generic-button>
+  </div>
+</section>

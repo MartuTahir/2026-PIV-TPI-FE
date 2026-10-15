@@ -59,11 +59,6 @@ describe('QuizQuestionRowComponent', () => {
     fixture.detectChanges();
   });
 
-  const buttonByText = (text: string): HTMLButtonElement | undefined =>
-    [...element.querySelectorAll<HTMLButtonElement>('button')].find(
-      button => button.textContent?.trim() === text,
-    );
-
   it('shows the position, the statement, the type and the points', () => {
     expect(element.querySelector('.question-number')?.textContent?.trim()).toBe('2');
     expect(element.textContent).toContain(baseRow.statement);

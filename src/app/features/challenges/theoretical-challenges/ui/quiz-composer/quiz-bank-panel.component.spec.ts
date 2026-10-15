@@ -63,9 +63,17 @@ describe('QuizBankPanelComponent', () => {
     );
 
   it('lists the questions of the bank with their type', () => {
-    expect(element.textContent).toContain('Tu banco');
-    expect(element.textContent).toContain(summary.statement);
-    expect(element.textContent).toContain('Opción múltiple');
+    expect(element.querySelector('.bank-row .statement')?.textContent).toContain(summary.statement);
+    expect(element.querySelector('.bank-row .row-type')?.textContent).toContain('Opción múltiple');
+  });
+
+  it('goes back to the quiz from the bottom of the drawer', () => {
+    const back = vi.fn();
+    panel.back.subscribe(back);
+
+    buttonByText('Volver al cuestionario')?.click();
+
+    expect(back).toHaveBeenCalled();
   });
 
   it('adds one question straight to the quiz', () => {

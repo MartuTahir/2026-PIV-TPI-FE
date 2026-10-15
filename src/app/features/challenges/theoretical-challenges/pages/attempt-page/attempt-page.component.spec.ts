@@ -1320,6 +1320,30 @@ describe('AttemptPageComponent', () => {
       expect(text).not.toContain('Sin cambios');
     });
 
+    it('shows the time left next to the save status, and submits by itself when it runs out', () => {
+      vi.setSystemTime(new Date('2026-10-15T12:00:00Z'));
+      service.view.mockReturnValue(
+        of({ ...view, closesAt: '2026-10-15T12:00:02Z', serverTime: '2026-10-15T12:00:00Z' }),
+      );
+      service.submit.mockReturnValue(of({ ...open, status: 'NO_ANSWERS', submitted: true }));
+      render();
+
+      expect(host().querySelector('.header-status app-attempt-timer')).not.toBeNull();
+      expect(service.submit).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(3_000);
+      fixture.detectChanges();
+
+      expect(service.submit).toHaveBeenCalledWith(ATTEMPT);
+    });
+
+    it('frames the question list and the question in a single panel', () => {
+      render();
+
+      expect(host().querySelector('.stage app-attempt-question-nav.stage-nav')).not.toBeNull();
+      expect(host().querySelector('.stage .stage-question')).not.toBeNull();
+    });
+
     it('frees the scene from the page padding and gives it the whole width (4.1)', () => {
       service.view.mockReturnValue(of(arcadeView));
       render();

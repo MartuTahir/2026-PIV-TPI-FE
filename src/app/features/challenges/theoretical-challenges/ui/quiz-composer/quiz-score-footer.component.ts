@@ -1,0 +1,45 @@
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+
+import {
+  GenericButton,
+  GenericProgress,
+  GenericSelect,
+  GenericSelectOption,
+  GenericTooltip,
+} from '@2026-p4-fe/ui';
+
+import { TPipe } from '../../../../../core/i18n';
+
+/**
+ * The footer of the composer's question step: the score of the quiz with "Repartir parejo", how
+ * the student moves through the quiz, and "Revisar y guardar". Presentational: the page owns the
+ * points, the navigation and the steps.
+ */
+@Component({
+  selector: 'app-quiz-score-footer',
+  imports: [GenericButton, GenericProgress, GenericSelect, GenericTooltip, TPipe],
+  templateUrl: './quiz-score-footer.component.html',
+  styleUrl: './quiz-score-footer.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class QuizScoreFooterComponent {
+  /** The sum of the points, in cents of the scale. */
+  readonly totalCents = input.required<number>();
+  /** The full score, in cents of the scale. */
+  readonly fullScore = input.required<number>();
+  readonly totalLabel = input.required<string>();
+  readonly fullScoreLabel = input.required<string>();
+  readonly tone = input<'success' | 'danger' | 'gold'>('gold');
+  /** Whether the quiz has questions to split the score among. */
+  readonly canSplit = input(false);
+  readonly navigationOptions = input.required<GenericSelectOption[]>();
+  readonly navigation = input.required<string>();
+  readonly navigationHint = input('');
+  readonly canSave = input(false);
+  readonly submitError = input<string | null>(null);
+
+  readonly split = output<void>();
+  readonly navigationChange = output<string>();
+  /** "Revisar y guardar": on to the review. */
+  readonly review = output<void>();
+}

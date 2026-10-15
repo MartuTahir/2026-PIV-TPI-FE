@@ -45,14 +45,12 @@ import {
   GenericModal,
   GenericOptionCard,
   GenericOptionCards,
-  GenericProgress,
   GenericSelect,
   GenericSelectOption,
   GenericSpinner,
   GenericStep,
   GenericStepper,
   GenericTitle,
-  GenericTooltip,
   GenericViewToggle,
 } from '@2026-p4-fe/ui';
 
@@ -104,15 +102,20 @@ import { ArcadeHelpComponent } from '../../ui/quiz-composer/arcade-help.componen
 import { QuizBankPanelComponent } from '../../ui/quiz-composer/quiz-bank-panel.component';
 import {
   DraftSelection,
+  GameModeCard,
+  McGrading,
   NOT_AUTHORED_TYPES,
   QUIZ_QUESTION_TYPES,
   QuizBankRow,
   QuizQuestionRow,
   QuizSelection,
+  ReviewDetail,
 } from '../../ui/quiz-composer/quiz-composer.models';
+import { QuizModeStepComponent } from '../../ui/quiz-composer/quiz-mode-step.component';
 import { QuizQuestionRowComponent } from '../../ui/quiz-composer/quiz-question-row.component';
+import { QuizReviewStepComponent } from '../../ui/quiz-composer/quiz-review-step.component';
+import { QuizScoreFooterComponent } from '../../ui/quiz-composer/quiz-score-footer.component';
 import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-form.component';
-import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theory-question-view.component';
 
 export type { QuizSelection } from '../../ui/quiz-composer/quiz-composer.models';
 
@@ -138,34 +141,9 @@ interface EditorState {
   fieldErrors: FieldErrors;
 }
 
-/** How a multiple choice question is graded, as the review shows it. */
-interface McGrading {
-  mode: string;
-  penalty: boolean;
-  options: { text: string; mark: string; correct: boolean }[];
-}
-
-/** The detail of a question in the review. */
-interface ReviewDetail {
-  loading: boolean;
-  statement: string;
-  type: TheoryItemType;
-  payload: unknown;
-  grading: McGrading | null;
-}
-
 /** The steps of the composition, in order. */
 type ComposeStep = 'mode' | 'compose' | 'review';
 const COMPOSE_STEPS: readonly ComposeStep[] = ['mode', 'compose', 'review'];
-
-/** A game mode as a large card of the first step. */
-interface GameModeCard {
-  value: 'STANDARD' | 'WIZARD';
-  title: string;
-  description: string;
-  image: string;
-  disabled: boolean;
-}
 
 const GAME_MODE_ART = 'assets/theoretical-challenges/game-modes';
 
@@ -224,19 +202,19 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
     GenericIcon,
     GenericModal,
     GenericOptionCards,
-    GenericProgress,
     GenericSelect,
     GenericSpinner,
     GenericStepper,
     GenericTitle,
-    GenericTooltip,
     GenericViewToggle,
     TPipe,
     ArcadeHelpComponent,
     QuizBankPanelComponent,
+    QuizModeStepComponent,
     QuizQuestionRowComponent,
+    QuizReviewStepComponent,
+    QuizScoreFooterComponent,
     TheoryItemFormComponent,
-    TheoryQuestionViewComponent,
   ],
   templateUrl: './compose-quiz-page.component.html',
   styleUrl: './compose-quiz-page.component.css',
@@ -330,7 +308,7 @@ export class ComposeQuizPageComponent {
         statement: item?.statement ?? '',
         type: this.typeOf(selection),
         payload: item?.payload,
-        grading: item && item.type === 'MULTIPLE_CHOICE' ? this.mcGrading(item) : null,
+        grading: item?.type === 'MULTIPLE_CHOICE' ? this.mcGrading(item) : null,
       });
     }
     return details;
@@ -456,7 +434,11 @@ export class ComposeQuizPageComponent {
         title: this.typeLabel(type),
         description: this.i18n.t(`myQuiz.composer.typeHints.${type}`),
         ...(unavailable
-          ? { disabled: true, tag: this.i18n.t('myQuiz.composer.typeSoon'), tagTone: 'neutral' as const }
+          ? {
+              disabled: true,
+              tag: this.i18n.t('myQuiz.composer.typeSoon'),
+              tagTone: 'neutral' as const,
+            }
           : {}),
       };
     });

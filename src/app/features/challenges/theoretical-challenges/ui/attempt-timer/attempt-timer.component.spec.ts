@@ -1,0 +1,114 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { expect, vi } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { AttemptTimerComponent, formatRemaining } from './attempt-timer.component';
+
+describe('AttemptTimerComponent', () => {
+  const now = new Date('2026-10-15T12:00:00Z');
+  let fixture: ComponentFixture<AttemptTimerComponent>;
+  let timer: AttemptTimerComponent;
+  let element: HTMLElement;
+
+  const minutesFromNow = (minutes: number): string =>
+    new Date(now.getTime() + minutes * 60_000).toISOString();
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(now);
+    TestBed.configureTestingModule({
+      imports: [AttemptTimerComponent],
+      providers: [provideSpanishI18n()],
+    });
+    fixture = TestBed.createComponent(AttemptTimerComponent);
+    timer = fixture.componentInstance;
+    element = fixture.nativeElement as HTMLElement;
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+    vi.useRealTimers();
+  });
+
+  const tick = (ms: number): void => {
+    vi.advanceTimersByTime(ms);
+    fixture.detectChanges();
+  };
+
+  it('formats what is left as minutes and seconds, with hours from one hour on', () => {
+    expect(formatRemaining(14 * 60_000 + 5_000)).toBe('14:05');
+    expect(formatRemaining(61 * 60_000)).toBe('1:01:00');
+    expect(formatRemaining(-3_000)).toBe('0:00');
+  });
+
+  it('says the attempt has no time limit when there is no deadline', () => {
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('Sin límite de tiempo');
+    expect(element.querySelector('[role="timer"]')).toBeNull();
+    expect(timer.tone()).toBe('none');
+  });
+
+  it('counts down against the deadline and names the time for screen readers', () => {
+    fixture.componentRef.setInput('closesAt', minutesFromNow(15));
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('15:00');
+    expect(element.querySelector('[role="timer"]')?.getAttribute('aria-label')).toBe(
+      'Tiempo restante: 15:00',
+    );
+
+    tick(65_000);
+    expect(element.textContent).toContain('13:55');
+    expect(timer.tone()).toBe('calm');
+  });
+
+  it('counts with the backend clock, not the computer one', () => {
+    // The computer is two minutes behind the backend.
+    fixture.componentRef.setInput('serverTime', minutesFromNow(2));
+    fixture.componentRef.setInput('closesAt', minutesFromNow(10));
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('8:00');
+  });
+
+  it('turns amber at 5 minutes and red at 1, announcing each moment', () => {
+    fixture.componentRef.setInput('closesAt', minutesFromNow(6));
+    fixture.detectChanges();
+    expect(timer.announcement()).toBeNull();
+
+    tick(60_000);
+    expect(timer.tone()).toBe('warning');
+    expect(element.querySelector('[aria-live]')?.textContent).toContain('Quedan 5 minutos');
+
+    tick(4 * 60_000);
+    expect(timer.tone()).toBe('danger');
+    expect(element.querySelector('[aria-live]')?.textContent).toContain('Queda 1 minuto');
+  });
+
+  it('says the time is up once, at 0', () => {
+    const expired = vi.fn();
+    timer.expired.subscribe(expired);
+    fixture.componentRef.setInput('closesAt', minutesFromNow(0.05));
+    fixture.detectChanges();
+    expect(expired).not.toHaveBeenCalled();
+
+    tick(3_000);
+    tick(3_000);
+
+    expect(element.textContent).toContain('0:00');
+    expect(expired).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not say the time is up once the attempt was submitted', () => {
+    const expired = vi.fn();
+    timer.expired.subscribe(expired);
+    fixture.componentRef.setInput('closesAt', minutesFromNow(0.05));
+    fixture.componentRef.setInput('stopped', true);
+    fixture.detectChanges();
+
+    tick(5_000);
+
+    expect(expired).not.toHaveBeenCalled();
+  });
+});

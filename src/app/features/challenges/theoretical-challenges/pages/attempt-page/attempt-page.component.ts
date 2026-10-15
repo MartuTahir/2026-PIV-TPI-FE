@@ -234,9 +234,9 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
               />
             }
             @if (showSaveBadge()) {
-              <generic-badge [tone]="saveTone()" appearance="outline">{{
-                saveLabel()
-              }}</generic-badge>
+              <generic-badge [tone]="saveTone()" appearance="outline">
+                {{ saveLabel() }}
+              </generic-badge>
             }
           </div>
         }

@@ -45,45 +45,12 @@
 
   @if (step() === 'mode') {
     <!-- Step 1: the game mode of the quiz. Classic for now; the wizard comes later. -->
-    <section class="mode-step" aria-labelledby="mode-step-title">
-      <h2 id="mode-step-title">{{ 'myQuiz.composer.gameMode.title' | t }}</h2>
-      <p class="mode-step-hint">{{ 'myQuiz.composer.gameMode.hint' | t }}</p>
-      <!-- Large cards with art; the kit's option cards take no image, so they are native radios. -->
-      <fieldset class="mode-cards">
-        <legend class="sr-only">{{ 'myQuiz.composer.gameMode.title' | t }}</legend>
-        @for (card of gameModeCards(); track card.value) {
-          <label
-            class="mode-card"
-            [class.is-selected]="card.value === quizMode()"
-            [class.is-disabled]="card.disabled"
-          >
-            <input
-              type="radio"
-              name="game-mode"
-              [value]="card.value"
-              [checked]="card.value === quizMode()"
-              [disabled]="card.disabled"
-              (change)="onQuizModeChange(card.value)"
-            />
-            <span class="mode-art">
-              <img [src]="card.image" alt="" width="640" height="360" />
-              @if (card.disabled) {
-                <span class="mode-soon">{{ 'myQuiz.composer.gameMode.soon' | t }}</span>
-              }
-            </span>
-            <span class="mode-text">
-              <span class="mode-title">{{ card.title }}</span>
-              <span class="mode-description">{{ card.description }}</span>
-            </span>
-          </label>
-        }
-      </fieldset>
-      <div class="mode-step-actions">
-        <generic-button variant="primary" (click)="step.set('compose')">
-          {{ 'myQuiz.composer.gameMode.continue' | t }}
-        </generic-button>
-      </div>
-    </section>
+    <app-quiz-mode-step
+      [cards]="gameModeCards()"
+      [value]="quizMode()"
+      (valueChange)="onQuizModeChange($event)"
+      (continued)="step.set('compose')"
+    />
   } @else if (step() === 'compose') {
     @if (isArcade()) {
       <p class="arcade-note">{{ 'myQuiz.mode.sceneDescription' | t }}</p>
@@ -191,180 +158,41 @@
       </section>
     </div>
 
-    <footer class="page-footer">
-      <!-- The score of the quiz and how the student moves through it, next to the save. -->
-      <div class="score-bar">
-        <!-- The sum sits on the line of the bar's label, right over the end of the bar. -->
-        <div class="score-meter">
-          <generic-progress
-            class="score-progress"
-            [value]="totalCents()"
-            [max]="fullScore()"
-            [tone]="progressTone()"
-            [label]="'myQuiz.composer.scoreLabel' | t: { total: fullScoreLabel() }"
-          />
-          <span class="score-total" aria-live="polite">
-            {{ 'myQuiz.composer.scoreValue' | t: { sum: totalLabel(), total: fullScoreLabel() } }}
-          </span>
-        </div>
-        <span class="split-tool">
-          <generic-button
-            variant="ghost"
-            size="sm"
-            [disabled]="selected().length === 0"
-            (click)="splitPointsEvenly()"
-          >
-            {{ 'myQuiz.composer.splitEvenly' | t }}
-          </generic-button>
-          <generic-tooltip [text]="'myQuiz.composer.splitEvenlyTitle' | t" position="top">
-            <button
-              type="button"
-              class="help-dot"
-              [attr.aria-label]="'myQuiz.composer.splitEvenlyHelp' | t"
-            >
-              ?
-            </button>
-          </generic-tooltip>
-        </span>
-      </div>
-      <generic-select
-        class="navigation-field"
-        [label]="'myQuiz.mode.navigation' | t"
-        [options]="navigationOptions()"
-        [value]="navigation()"
-        [title]="navigationHint()"
-        (valueChange)="onNavigationChange($event)"
-      />
-      @if (submitError(); as message) {
-        <p class="submit-error" role="alert">{{ message }}</p>
-      }
-      <div class="footer-actions">
-        <generic-button variant="primary" [disabled]="!canSave()" (click)="goToStep(2)">
-          {{ 'myQuiz.composer.review.go' | t }}
-        </generic-button>
-      </div>
-    </footer>
+    <!-- The score of the quiz and how the student moves through it, next to the save. -->
+    <app-quiz-score-footer
+      [totalCents]="totalCents()"
+      [fullScore]="fullScore()"
+      [totalLabel]="totalLabel()"
+      [fullScoreLabel]="fullScoreLabel()"
+      [tone]="progressTone()"
+      [canSplit]="selected().length > 0"
+      [navigationOptions]="navigationOptions()"
+      [navigation]="navigation()"
+      [navigationHint]="navigationHint()"
+      [canSave]="canSave()"
+      [submitError]="submitError()"
+      (split)="splitPointsEvenly()"
+      (navigationChange)="onNavigationChange($event)"
+      (review)="goToStep(2)"
+    />
   } @else {
     <!-- Step 3: everything the student gets, at a glance, and the only save. -->
-    <section class="review-step" aria-labelledby="review-step-title">
-      <header class="review-head">
-        <h2 id="review-step-title">{{ 'myQuiz.composer.review.title' | t }}</h2>
-        <p>{{ 'myQuiz.composer.review.hint' | t }}</p>
-      </header>
-
-      <dl class="review-facts">
-        <div>
-          <dt>{{ 'myQuiz.composer.review.mode' | t }}</dt>
-          <dd>{{ 'myQuiz.composer.gameMode.STANDARD.title' | t }}</dd>
-        </div>
-        <div>
-          <dt>{{ 'myQuiz.mode.navigation' | t }}</dt>
-          <dd>{{ navigationLabel() }}</dd>
-        </div>
-        <div>
-          <dt>{{ 'myQuiz.composer.review.questions' | t }}</dt>
-          <dd>{{ selected().length }}</dd>
-        </div>
-        <div>
-          <dt>{{ 'myQuiz.composer.review.total' | t }}</dt>
-          <dd>
-            {{ 'myQuiz.composer.scoreValue' | t: { sum: totalLabel(), total: fullScoreLabel() } }}
-          </dd>
-        </div>
-      </dl>
-
-      <div class="review-table">
-        <!-- What each column of the rows below is; the rows stay a plain list for readers. -->
-        <div class="review-columns" aria-hidden="true">
-          <span>#</span>
-          <span>{{ 'myQuiz.composer.review.columns.statement' | t }}</span>
-          <span>{{ 'myQuiz.composer.review.columns.type' | t }}</span>
-          <span class="review-columns-points">
-            {{ 'myQuiz.composer.review.columns.points' | t }}
-          </span>
-          <span></span>
-        </div>
-        <ol class="review-list">
-          @for (row of questionRows(); track row.key) {
-            <li class="review-row">
-              <span class="review-number">{{ row.position }}</span>
-              <span class="review-statement">
-                {{ row.statement || ('myQuiz.inline.untitled' | t) }}
-              </span>
-              <span class="review-type">{{ row.typeLabel }}</span>
-              <span class="review-points">{{ row.pointsInput }}</span>
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [attr.aria-expanded]="openDetails().has(row.key)"
-                [ariaLabel]="'myQuiz.composer.review.detailOf' | t: { position: row.position }"
-                (click)="toggleDetail(row.key)"
-              >
-                {{
-                  (openDetails().has(row.key)
-                    ? 'myQuiz.composer.review.hideDetail'
-                    : 'myQuiz.composer.review.detail'
-                  ) | t
-                }}
-              </generic-button>
-              @if (reviewDetails().get(row.key); as detail) {
-                <div class="review-detail">
-                  @if (detail.loading) {
-                    <generic-spinner [label]="'myQuiz.preview.loading' | t" />
-                  } @else {
-                    <app-theory-question-view
-                      [statement]="detail.statement"
-                      [type]="detail.type"
-                      [payload]="detail.payload"
-                      [gradeScale]="gradeScale()"
-                    />
-                    @if (detail.grading; as grading) {
-                      <dl class="review-grading">
-                        <div>
-                          <dt>{{ 'theoryForm.howGraded' | t }}</dt>
-                          <dd>{{ grading.mode }}</dd>
-                        </div>
-                        <div>
-                          <dt>{{ 'myQuiz.composer.review.penalty' | t }}</dt>
-                          <dd>
-                            {{
-                              (grading.penalty
-                                ? 'myQuiz.composer.review.penaltyYes'
-                                : 'myQuiz.composer.review.penaltyNo'
-                              ) | t
-                            }}
-                          </dd>
-                        </div>
-                      </dl>
-                      <ul class="review-options">
-                        @for (option of grading.options; track $index) {
-                          <li [class.is-correct]="option.correct">
-                            <span class="option-mark">{{ option.mark }}</span>
-                            <span>{{ option.text }}</span>
-                          </li>
-                        }
-                      </ul>
-                    }
-                  }
-                </div>
-              }
-            </li>
-          }
-        </ol>
-      </div>
-
-      @if (submitError(); as message) {
-        <p class="submit-error" role="alert">{{ message }}</p>
-      }
-      <footer class="review-actions">
-        <generic-button variant="quiet" (click)="goToStep(1)">
-          {{ 'myQuiz.composer.review.back' | t }}
-        </generic-button>
-        <generic-button variant="primary" [disabled]="!canSave() || submitting()" (click)="save()">
-          {{ (submitting() ? 'myQuiz.composer.saving' : 'myQuiz.composer.save') | t }}
-        </generic-button>
-      </footer>
-    </section>
+    <app-quiz-review-step
+      [rows]="questionRows()"
+      [navigationLabel]="navigationLabel()"
+      [scoreLabel]="
+        'myQuiz.composer.scoreValue' | t: { sum: totalLabel(), total: fullScoreLabel() }
+      "
+      [details]="reviewDetails()"
+      [openDetails]="openDetails()"
+      [gradeScale]="gradeScale()"
+      [canSave]="canSave()"
+      [submitting]="submitting()"
+      [submitError]="submitError()"
+      (toggleDetail)="toggleDetail($event)"
+      (back)="goToStep(1)"
+      (save)="save()"
+    />
   }
 </section>
 

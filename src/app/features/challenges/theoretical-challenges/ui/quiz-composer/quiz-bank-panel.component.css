@@ -109,6 +109,7 @@
   border-top: 1px dashed var(--tpi-border);
   font-size: 0.9rem;
 }
+
 .panel-foot {
   display: flex;
   flex-wrap: wrap;

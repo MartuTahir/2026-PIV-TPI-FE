@@ -844,8 +844,7 @@ export const gradeDevAttempt = (
     pointsObtained:
       question.type === 'OPEN_ANSWER'
         ? null
-        : Math.round(devScore(key, answers[question.itemVersionId]) * question.points * 100) /
-          100,
+        : Math.round(devScore(key, answers[question.itemVersionId]) * question.points * 100) / 100,
     pointsPossible: question.points,
   }));
   const answered = questions.some(({ question }) => answers[question.itemVersionId] !== undefined);
