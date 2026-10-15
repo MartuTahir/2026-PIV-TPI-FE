@@ -516,14 +516,16 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
   });
 
   /** Text of the live region read by a screen reader. */
-  const announcement = (): string =>
-    host().querySelector('[aria-live="polite"]')?.textContent?.trim() ?? '';
+  // The page's own region: the kit's form fields carry live regions of their own.
+  const liveRegion = (): HTMLElement | null =>
+    host().querySelector<HTMLElement>('.timeseries-page > p[aria-live="polite"]');
+  const announcement = (): string => liveRegion()?.textContent?.trim() ?? '';
 
   describe('screen reader announcements', () => {
     it('has its live region on the page before the first answer, so the answer is spoken', async () => {
       await create();
 
-      expect(host().querySelector('[aria-live="polite"]')).not.toBeNull();
+      expect(liveRegion()).not.toBeNull();
       expect(announcement()).toBe('');
     });
 
