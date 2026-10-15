@@ -2338,7 +2338,8 @@
       "offerNotFoundTitle": "We could not find the offer",
       "offerNotFoundDescription": "There is no offer with id {{ id }} in the course catalog.",
       "saveFallback": "We could not save the changes.",
-      "saved": "You saved the changes to \"{{ name }}\"."
+      "saved": "You saved the changes to \"{{ name }}\".",
+      "searchLabel": "Search offers"
     },
     "misc": {
       "list": {
@@ -2513,6 +2514,20 @@
       "templatePicker": {
         "aria": "Item type"
       }
+    },
+    "devGodMode": {
+      "region": "God mode (development only)",
+      "title": "God mode",
+      "close": "Close",
+      "balance": "Balance:",
+      "refresh": "Refresh",
+      "amount": "Amount",
+      "amountPlaceholder": "E.g. 250",
+      "credit": "Add",
+      "setBalance": "Set balance",
+      "loading": "Loading…",
+      "unlimited": "Unlimited",
+      "updateFailed": "We couldn't update the balance."
     }
   },
   "chat": {
