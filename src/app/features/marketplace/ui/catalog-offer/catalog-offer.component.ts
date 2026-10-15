@@ -179,9 +179,12 @@ import { CatalogOfferView, lackWords } from './catalog-offer-view';
       min-width: 0;
     }
 
-    /* The kit card fills its host (height: 100%), so the host must carry the grid row's height. */
+    /* The kit card fills its host (height: 100%), so the host must carry the grid row's height.
+       Its name has no break rule and the card clips its overflow: a long word breaks here
+       (inherited) so the full name stays visible. */
     generic-offer-card {
       height: 100%;
+      overflow-wrap: anywhere;
     }
 
     .icon {
@@ -260,6 +263,11 @@ import { CatalogOfferView, lackWords } from './catalog-offer-view';
     .name,
     .effect {
       margin: 0;
+    }
+
+    /* The row clips its overflow: a long word wraps and the row grows to show it. */
+    .name {
+      overflow-wrap: anywhere;
     }
 
     .effect {

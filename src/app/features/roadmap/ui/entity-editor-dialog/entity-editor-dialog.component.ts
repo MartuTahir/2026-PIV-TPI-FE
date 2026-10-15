@@ -151,8 +151,8 @@ export class EntityEditorDialogComponent {
   /** Saved mode of the rule, the starting point of the rule section. */
   readonly initialRuleMode = input<PrerequisiteMode>('AND');
 
-  saveResult = output<EditorResult>();
-  cancelled = output<void>();
+  readonly saveResult = output<EditorResult>();
+  readonly cancelled = output<void>();
   /** The teacher asks to read the materials again after Courses failed. */
   readonly retryMaterials = output<void>();
   /** The teacher asks to read the Motor challenge pool again after it failed (HU-47). */
