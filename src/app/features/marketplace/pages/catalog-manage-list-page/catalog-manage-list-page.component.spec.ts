@@ -161,7 +161,7 @@ describe('CatalogManageListPageComponent', () => {
       fixture.detectChanges();
 
       const empty = element().querySelector('generic-empty-state');
-      expect(empty?.textContent).toContain('No tenés cohortes activas');
+      expect(empty?.textContent).toContain('No tenés cursos activos');
       empty?.querySelector('button')?.click();
       fixture.detectChanges();
 
@@ -390,7 +390,7 @@ describe('CatalogManageListPageComponent', () => {
     fixture.detectChanges();
 
     const emptyState = element().querySelector('generic-empty-state');
-    expect(emptyState?.textContent).toContain('No pudimos cargar tus cohortes');
+    expect(emptyState?.textContent).toContain('No pudimos cargar tus cursos');
 
     const retry = element().querySelector<HTMLButtonElement>('generic-empty-state button');
     retry?.click();

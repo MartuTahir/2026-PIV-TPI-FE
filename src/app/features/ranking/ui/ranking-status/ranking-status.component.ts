@@ -19,12 +19,12 @@ const COPY: Record<ZoneStatus, { tag: string; sub: string; tone: Tone }> = {
   },
   outside: {
     tag: 'SIN PUESTO',
-    sub: 'No figurás en esta cohorte todavía',
+    sub: 'No figurás en este curso todavía',
     tone: 'info',
   },
   inactive: {
     tag: 'PERCENTILES INACTIVOS',
-    sub: 'La cohorte aún no llega a 10 inscriptos',
+    sub: 'El curso aún no llega a 10 inscriptos',
     tone: 'info',
   },
 };

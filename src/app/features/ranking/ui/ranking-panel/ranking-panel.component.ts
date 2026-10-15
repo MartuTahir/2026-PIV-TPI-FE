@@ -36,7 +36,7 @@ import { RankingThemeComponent } from '../ranking-theme/ranking-theme.component'
         class="rk-cabinet"
         [attr.role]="inline() ? 'region' : 'dialog'"
         [attr.aria-modal]="inline() ? null : true"
-        aria-label="Ranking de la cohorte"
+        aria-label="Ranking del curso"
       >
         @if (!selection() && !inline()) {
           <button

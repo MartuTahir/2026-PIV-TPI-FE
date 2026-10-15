@@ -911,7 +911,7 @@ export class CohortParticipantsPageComponent {
       .pipe(finalize(() => this.isExporting.set(false)))
       .subscribe({
         next: (blob: Blob) => {
-          this.blobSaver(blob, `participantes-cohorte-${id}.csv`);
+          this.blobSaver(blob, `participantes-curso-${id}.csv`);
           this.toast.show(this.i18n.t('courses.participants.toasts.exported'), { tone: 'green' });
         },
         error: (err: unknown) => {

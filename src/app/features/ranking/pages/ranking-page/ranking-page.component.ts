@@ -109,7 +109,7 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
       <header class="page-head">
         <h1>Ranking</h1>
         <p>
-          Posición por XP dentro de la cohorte. La zona de riesgo depende de los obligatorios
+          Posición por XP dentro del curso. La zona de riesgo depende de los obligatorios
           pendientes, no solo del XP.
         </p>
       </header>
@@ -281,7 +281,7 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
         />
 
         <p class="foot">
-          Percentil: P92 significa que tu XP supera al 92% de la cohorte. Candidatos a promoción:
+          Percentil: P92 significa que tu XP supera al 92% del curso. Candidatos a promoción:
           P90, sin vidas perdidas y con el 100% de los obligatorios aprobados.
         </p>
         <p class="foot">{{ 'ranking.tiebreak.legend' | t }}</p>
@@ -531,7 +531,7 @@ export class RankingPageComponent {
         ? 'Estás en zona de riesgo'
         : m.standing === 'promo'
           ? 'Estás entre los candidatos a promoción'
-          : 'Tu posición en la cohorte'
+          : 'Tu posición en el curso'
       : '';
   });
 
