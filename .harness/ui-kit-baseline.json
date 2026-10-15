@@ -86,22 +86,6 @@
     "button": 1,
     "textarea": 1
   },
-  "src/app/features/auth/pages/forgot-password-page/forgot-password-page.component.html": {
-    "button": 1
-  },
-  "src/app/features/auth/pages/invitation-register-page/invitation-register-page.component.html": {
-    "input": 1,
-    "button": 1
-  },
-  "src/app/features/auth/pages/register-page/register-page.component.html": {
-    "button": 6
-  },
-  "src/app/features/auth/pages/staff-invitation-page/staff-invitation.component.html": {
-    "button": 1
-  },
-  "src/app/features/auth/pages/verify-2fa-page/verify-2fa-page.component.html": {
-    "button": 1
-  },
   "src/app/features/challenges/practical-challenges/evidence/ui/evidence-flags-panel/evidence-flags-panel.component.ts": {
     "button": 1
   },

@@ -1,3 +1,4 @@
+import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
@@ -11,7 +12,12 @@ import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { ChallengesService } from '../../data-access/challenges.service';
 import { CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
-import { Challenge, CreateChallengeRequest } from '../../types/challenge-response';
+import {
+  Challenge,
+  ChallengeVersion,
+  CreateChallengeRequest,
+  UpdateChallengeRequest,
+} from '../../types/challenge-response';
 import { ChallengeSettingsFormComponent } from '../../ui/challenge-settings-form/challenge-settings-form.component';
 import { ChallengeCreatePageComponent } from './challenge-create-page.component';
 import {
@@ -47,6 +53,25 @@ class ChallengesServiceStub {
   result: Challenge = mockCreatedChallenge;
   failure: unknown = null;
 
+  readonly catalog = resourceStub<Challenge>(undefined);
+  readonly versions = resourceStub<ChallengeVersion[]>([]);
+  readonly opening = resourceStub<{ opensAt: string | null }>(undefined);
+  readonly updateChallenge = vi.fn<
+    (id: string, payload: UpdateChallengeRequest, options?: RequestOptions) => Observable<Challenge>
+  >(() => of(this.result));
+
+  getChallengeResource(): ResourceStub<Challenge> {
+    return this.catalog;
+  }
+
+  getChallengeVersionsResource(): ResourceStub<ChallengeVersion[]> {
+    return this.versions;
+  }
+
+  getChallengeOpeningResource(): ResourceStub<{ opensAt: string | null }> {
+    return this.opening;
+  }
+
   createChallenge(
     payload: CreateChallengeRequest,
     options?: RequestOptions,
@@ -56,6 +81,22 @@ class ChallengesServiceStub {
     this.lastOptions = options;
     return this.failure ? throwError(() => this.failure) : of(this.result);
   }
+}
+
+interface ResourceStub<T> {
+  value: WritableSignal<T | undefined>;
+  isLoading: WritableSignal<boolean>;
+  error: WritableSignal<unknown>;
+  reload: () => void;
+}
+
+function resourceStub<T>(value: T | undefined): ResourceStub<T> {
+  return {
+    value: signal(value),
+    isLoading: signal(false),
+    error: signal<unknown>(undefined),
+    reload: vi.fn(),
+  };
 }
 
 /** A `validation-failed` problem naming these wire fields, as the interceptor hands it over. */
@@ -98,6 +139,73 @@ describe('ChallengeCreatePageComponent', () => {
     fixture = TestBed.createComponent(ChallengeCreatePageComponent);
     fixture.detectChanges();
     component = fixture.componentInstance;
+  });
+
+  describe('editing an existing challenge', () => {
+    function loadChallenge(dueDate = FUTURE_DATE + 'T23:59:45'): void {
+      const challenge = { ...mockCreatedChallenge, dueDate, opensAt: '2099-01-01T10:00:00' };
+      vi.spyOn(component, 'navigationChallenge').mockReturnValue(challenge);
+      serviceStub.catalog.value.set(challenge);
+      serviceStub.versions.value.set([
+        { ...challenge, versionNumber: 1, changedFields: [], createdBy: challenge.authorId },
+      ]);
+      fixture.componentRef.setInput('challengeId', challenge.id);
+    }
+
+    it('saves other changes while preserving an expired deadline', () => {
+      serviceStub.opening.value.set({ opensAt: null });
+      loadChallenge('2020-01-01T12:00:45');
+      fixture.detectChanges();
+      component.title.set('Updated title');
+
+      expect(component.isFormInitialized()).toBe(true);
+      expect(component.deadlineDate()).toBe('2020-01-01');
+      expect(component.deadlineTime()).toBe('12:00');
+      expect(component.deadlineError()).toBe('');
+      expect(component.isFormValid()).toBe(true);
+      component.onSubmit();
+
+      expect(serviceStub.updateChallenge).toHaveBeenCalledTimes(1);
+      const [id, payload] = serviceStub.updateChallenge.mock.calls[0];
+      expect(id).toBe(mockCreatedChallenge.id);
+      expect(payload.title).toBe('Updated title');
+      expect(payload.dueDate).toBe('2020-01-01T12:00:45');
+    });
+
+    it('keeps a cleared server opening instead of restoring the navigation date', () => {
+      serviceStub.opening.value.set({ opensAt: null });
+      loadChallenge();
+      fixture.detectChanges();
+      component.onSubmit();
+
+      expect(serviceStub.updateChallenge).toHaveBeenCalledTimes(1);
+      expect(serviceStub.updateChallenge.mock.calls[0][1].opensAt).toBeNull();
+    });
+
+    it('waits for the opening lookup before initializing the form', () => {
+      serviceStub.opening.isLoading.set(true);
+      loadChallenge();
+      fixture.detectChanges();
+      expect(component.isFormInitialized()).toBe(false);
+
+      serviceStub.opening.value.set({ opensAt: '2099-02-01T14:30:45' });
+      serviceStub.opening.isLoading.set(false);
+      fixture.detectChanges();
+      component.onSubmit();
+
+      expect(serviceStub.updateChallenge).toHaveBeenCalledTimes(1);
+      expect(serviceStub.updateChallenge.mock.calls[0][1].opensAt).toBe('2099-02-01T14:30:45');
+    });
+
+    it('uses the navigation opening only when the lookup fails', () => {
+      serviceStub.opening.error.set(new Error('Opening unavailable'));
+      loadChallenge();
+      fixture.detectChanges();
+      component.onSubmit();
+
+      expect(serviceStub.updateChallenge).toHaveBeenCalledTimes(1);
+      expect(serviceStub.updateChallenge.mock.calls[0][1].opensAt).toBe('2099-01-01T10:00:00');
+    });
   });
 
   /** Fills the two fields that start empty: the title and the deadline date. */

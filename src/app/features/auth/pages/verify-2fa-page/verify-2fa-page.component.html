@@ -46,7 +46,15 @@
     </generic-button>
 
     @if (alternateAvailable()) {
-      <button type="button" class="link" [disabled]="loading()" (click)="sendTo('SECONDARY')">
+      <button
+        type="button"
+        genericButton
+        variant="link"
+        size="sm"
+        class="link"
+        [disabled]="loading()"
+        (click)="sendTo('SECONDARY')"
+      >
         {{ 'auth.verify.noPrimaryAccess' | t }}
       </button>
     }

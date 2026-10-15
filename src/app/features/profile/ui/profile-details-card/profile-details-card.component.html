@@ -1,4 +1,4 @@
-<generic-card tone="default" padding="md" class="profile-card">
+<generic-card padding="md" class="profile-card">
   <header class="card-header">
     <div class="card-heading">
       <generic-title [level]="3">{{ 'profile.details.title' | t }}</generic-title>
@@ -118,7 +118,7 @@
       <!-- Always rendered so screen readers announce the message when it appears. -->
       <div id="profile-save-error" role="alert">
         @if (errorMessage()) {
-          <generic-callout tone="red" [title]="'profile.details.saveErrorTitle' | t">
+          <generic-callout tone="danger" [title]="'profile.details.saveErrorTitle' | t">
             <p>{{ errorMessage() }}</p>
           </generic-callout>
         }
@@ -134,7 +134,7 @@
         >
           {{ 'profile.details.cancel' | t }}
         </generic-button>
-        <generic-button type="submit" variant="cyan" size="md" [disabled]="saving()">
+        <generic-button type="submit" variant="primary" size="md" [disabled]="saving()">
           {{ (saving() ? 'profile.details.saving' : 'profile.details.save') | t }}
         </generic-button>
       </div>

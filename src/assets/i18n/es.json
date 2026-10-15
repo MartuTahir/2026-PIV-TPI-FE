@@ -72,7 +72,9 @@
   "challengeForm": {
     "createTitle": "Crear desafío",
     "createSubtitle": "Definí los parámetros académicos y de configuración para la consigna.",
-    "editTitle": "Editar desafío",
+    "editTitle": "Edición de desafío",
+    "editSubtitle": "Revisá los datos y guardá los cambios del desafío.",
+    "editError": "No pudimos guardar los cambios del desafío",
     "definition": "Información del desafío",
     "settings": "Configuración",
     "basicInformation": "Datos básicos",
@@ -516,6 +518,7 @@
   "teacherCatalog": {
     "title": "Catálogo de desafíos",
     "subtitle": "Gestioná tus desafíos, consultá sus reglas y revisá su estado.",
+    "preview": "Vista previa",
     "view": {
       "label": "Vista del catálogo",
       "cards": "Grilla",
@@ -597,7 +600,7 @@
     "optional": "Optativo",
     "approval": "Umbral de aprobación",
     "retries": "Límite de reintentos",
-    "materialReference": "Referencia del material",
+    "materialReference": "Material asociado",
     "publish": "Publicar",
     "publishNamed": "Publicar {{ title }}",
     "publication": {
@@ -652,6 +655,7 @@
     "advanced": "Más filtros",
     "allDifficulties": "Todas las dificultades",
     "mandatoryOnly": "Solo obligatorios",
+    "editFullPage": "Agrandar",
     "noun": "desafíos",
     "rangeSummary": "Mostrando {{ from }}–{{ to }} de {{ total }} desafíos",
     "openFull": "Abrir completo",
@@ -4726,7 +4730,7 @@
       "shortName": "Nombre corto / Sigla (opcional)",
       "shortNamePlaceholder": "Ej: TPI-2026, PROG4",
       "name": "Nombre completo *",
-      "namePlaceholder": "Programación IV",
+      "namePlaceholder": "Ej.: Programación IV",
       "shortDescription": "Descripción corta (opcional)",
       "shortDescriptionPlaceholder": "Resumen para tarjetas y listados (máx. 255 caracteres)",
       "longDescription": "Descripción larga / detallada (opcional)",
@@ -4942,7 +4946,8 @@
         "conflict": "El usuario ya está asignado como profesor de esta cohorte.",
         "notFound": "La cohorte no existe o no está activa.",
         "forbidden": "No tenés permisos de gestor para realizar esta asignación.",
-        "generic": "No se pudo asignar el profesor. Revisá que el backend esté activo."
+        "generic": "No se pudo asignar el profesor. Revisá que el backend esté activo.",
+        "partialFailure": "Se asignaron {{ successCount }} profesores, pero fallaron {{ failedCount }}: {{ names }}. Podés reintentar las asignaciones pendientes."
       }
     },
     "header": {
@@ -5451,7 +5456,7 @@
         "subsection": "No se pudo crear la subsección"
       },
       "title": "Título",
-      "titlePlaceholder": "Unidad 1",
+      "titlePlaceholder": "Ej.: Unidad 1",
       "description": "Descripción",
       "descriptionPlaceholder": "Descripción opcional de la sección",
       "visible": "Visible para estudiantes",
@@ -5939,6 +5944,8 @@
       "searchPlaceholder": "Buscar por nombre...",
       "empty": "No hay usuarios que coincidan con la búsqueda.",
       "selectedUser": "Usuario seleccionado: {{ name }}",
+      "selectedUsersCount": "Usuarios seleccionados: {{ count }}",
+      "selectedState": "Seleccionado",
       "role": "Rol a asignar",
       "assigning": "Asignando...",
       "columns": {
@@ -5960,7 +5967,8 @@
       "available": "Disponible",
       "selectUser": "Debés seleccionar un usuario.",
       "alreadyAssignedNamed": "{{ name }} ya es profesor de esta cohorte.",
-      "alreadyAssigned": "El usuario ya es profesor de esta cohorte."
+      "alreadyAssigned": "El usuario ya es profesor de esta cohorte.",
+      "successMultiple": "Profesores asignados correctamente."
     },
     "staffList": {
       "title": "Equipo docente",

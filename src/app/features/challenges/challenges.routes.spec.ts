@@ -42,6 +42,6 @@ describe('CHALLENGES_ROUTES titles', () => {
 
     expect(typeof route?.title).toBe('function');
     const title = TestBed.runInInjectionContext(() => (route?.title as () => string)());
-    expect(title).toBe('Editar desafío');
+    expect(title).toBe('Edición de desafío');
   });
 });
