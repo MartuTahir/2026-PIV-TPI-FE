@@ -37,11 +37,12 @@
       (keydown.escape)="select('')"
     >
       <svg
+        #svg
         id="map"
         [attr.viewBox]="viewBox()"
         class="map-svg"
         role="img"
-        [attr.aria-label]="'courseMap.mapOf' | t: { name: a.name }"
+        [attr.aria-label]="'courseMap.mapOf' | t: { name: courseName() || a.name }"
       >
         <g [attr.transform]="'translate(' + pan().x + ' ' + pan().y + ') scale(' + zoom() + ')'">
           <defs>
@@ -122,18 +123,10 @@
 
       <!-- Zoom and Export controls -->
       <div class="map-zoom">
-        <button
-          (click)="zoom.set(zoom() * 1.2)"
-          class="icon-btn"
-          [attr.aria-label]="'courseMap.zoomIn' | t"
-        >
+        <button (click)="zoomIn()" class="icon-btn" [attr.aria-label]="'courseMap.zoomIn' | t">
           +
         </button>
-        <button
-          (click)="zoom.set(zoom() / 1.2)"
-          class="icon-btn"
-          [attr.aria-label]="'courseMap.zoomOut' | t"
-        >
+        <button (click)="zoomOut()" class="icon-btn" [attr.aria-label]="'courseMap.zoomOut' | t">
           −
         </button>
         <generic-button variant="ghost" size="sm" (click)="reset()">
