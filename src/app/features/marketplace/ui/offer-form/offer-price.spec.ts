@@ -99,7 +99,7 @@ describe('offer coin price boundaries', () => {
 
   it('replaces the hint with the accessible UI Kit rejection error and restores it after valid input', () => {
     const hint = 'Entre 1 - 999.999 monedas. Ingresá el valor sin puntos ni comas';
-    const rejection = '999.999 Max. No están permitidos caracteres especiales';
+    const rejection = 'No están permitidos caracteres especiales';
     insert('paste', '-1');
     const element = field();
     const genericInput = element.closest('generic-input');
@@ -117,9 +117,10 @@ describe('offer coin price boundaries', () => {
   });
 
   it('uses the requested English rejection copy', () => {
-    expect(en.marketplace.offerForm.error.priceInsertionRejected).toBe(
-      '999,999 max. Special characters are not allowed',
-    );
+    const errors: Record<string, string> = en.marketplace.offerForm.error;
+    expect(errors['priceSpecialCharacters']).toBe('Special characters are not allowed');
+    expect(errors['priceOverLimit']).toBe('999,999 max');
+    expect(errors['priceInsertionRejected']).toBeUndefined();
   });
 
   it('saves and previews the exact endpoints and preserves leading zeros as positions', () => {
@@ -134,6 +135,9 @@ describe('offer coin price boundaries', () => {
   });
 
   for (const value of [
+    'a',
+    ' ',
+    '1.000.000',
     '1000000',
     '-1',
     '1.5',
@@ -145,15 +149,28 @@ describe('offer coin price boundaries', () => {
     '0000001',
   ]) {
     it(`rejects the whole paste, beforeinput and input fallback for ${JSON.stringify(value)}`, () => {
+      const rejection = /^[0-9]+$/.test(value)
+        ? '999.999 Max'
+        : 'No están permitidos caracteres especiales';
       for (const kind of ['paste', 'beforeinput'] as const) {
         expect(insert(kind, value).defaultPrevented).toBe(true);
         expect(component.coinPrice()).toBe('350');
-        expect(text()).toContain('999.999 Max. No están permitidos caracteres especiales');
+        expect(
+          field().closest('generic-input')?.querySelector('.tpi-err')?.textContent?.trim(),
+        ).toBe(rejection);
+        expect(host().querySelector('.sr-only[aria-live="polite"]')?.textContent?.trim()).toBe(
+          rejection,
+        );
       }
       input(value);
       expect(component.coinPrice()).toBe('350');
       expect(field().value).toBe('350');
-      expect(text()).toContain('999.999 Max. No están permitidos caracteres especiales');
+      expect(field().closest('generic-input')?.querySelector('.tpi-err')?.textContent?.trim()).toBe(
+        rejection,
+      );
+      expect(host().querySelector('.sr-only[aria-live="polite"]')?.textContent?.trim()).toBe(
+        rejection,
+      );
     });
 
     it(`independently blocks external assignment ${JSON.stringify(value)} and shows pending preview`, () => {
@@ -170,13 +187,28 @@ describe('offer coin price boundaries', () => {
   }
 
   it('rejects non-digit keys and seventh positions, respecting replacement and shortcuts', () => {
-    for (const key of ['-', '+', '.', ',', 'e', ' ', 'a'])
+    for (const key of ['-', '+', '.', ',', 'e', ' ', 'a']) {
       expect(insert('keydown', key).defaultPrevented).toBe(true);
+      expect(component.coinPrice()).toBe('350');
+      expect(field().closest('generic-input')?.querySelector('.tpi-err')?.textContent?.trim()).toBe(
+        'No están permitidos caracteres especiales',
+      );
+      expect(host().querySelector('.sr-only[aria-live="polite"]')?.textContent?.trim()).toBe(
+        'No están permitidos caracteres especiales',
+      );
+    }
     const element = field('123456');
     const seventh = new KeyboardEvent('keydown', { key: '7', bubbles: true, cancelable: true });
     element.dispatchEvent(seventh);
     expect(seventh.defaultPrevented).toBe(true);
     expect(component.coinPrice()).toBe('123456');
+    fixture.detectChanges();
+    expect(field().closest('generic-input')?.querySelector('.tpi-err')?.textContent?.trim()).toBe(
+      '999.999 Max',
+    );
+    expect(host().querySelector('.sr-only[aria-live="polite"]')?.textContent?.trim()).toBe(
+      '999.999 Max',
+    );
     expect(insert('keydown', '9').defaultPrevented).toBe(false);
     for (const key of ['Backspace', 'Delete', 'ArrowLeft', 'Tab'])
       expect(insert('keydown', key).defaultPrevented).toBe(false);
@@ -255,7 +287,7 @@ describe('offer coin price boundaries', () => {
     fixture.detectChanges();
     insert('paste', '-1');
     expect(text()).toContain('Server price error');
-    expect(text()).toContain('999.999 Max. No están permitidos caracteres especiales');
+    expect(text()).toContain('No están permitidos caracteres especiales');
   });
 
   it('keeps a legacy price exact, omits it from edits and status changes, and restores exemption', () => {
@@ -282,14 +314,37 @@ describe('offer coin price boundaries', () => {
 
   it('drops stale rejection feedback when an external or loaded price changes', () => {
     insert('paste', '-1');
-    expect(text()).toContain('999.999 Max. No están permitidos caracteres especiales');
+    expect(text()).toContain('No están permitidos caracteres especiales');
     component.coinPrice.set('999999');
     fixture.detectChanges();
     expect(text()).toContain('Llegaste al máximo de 999.999 monedas');
-    expect(text()).not.toContain('999.999 Max. No están permitidos caracteres especiales');
+    expect(text()).not.toContain('No están permitidos caracteres especiales');
     load(1234567);
     expect(text()).not.toContain('Llegaste al máximo');
-    expect(text()).not.toContain('999.999 Max. No están permitidos caracteres especiales');
+    expect(text()).not.toContain('No están permitidos caracteres especiales');
+  });
+
+  it('replaces stale rejection causes and restores the maximum notice after accepted input', () => {
+    input('999999');
+    for (const [value, expected] of [
+      ['1000000', '999.999 Max'],
+      ['1.000.000', 'No están permitidos caracteres especiales'],
+      ['1000000', '999.999 Max'],
+    ]) {
+      expect(insert('paste', value).defaultPrevented).toBe(true);
+      expect(component.coinPrice()).toBe('999999');
+      expect(field().closest('generic-input')?.querySelector('.tpi-err')?.textContent?.trim()).toBe(
+        expected,
+      );
+      expect(host().querySelector('.sr-only[aria-live="polite"]')?.textContent?.trim()).toBe(
+        expected,
+      );
+      expect(text()).not.toContain('Llegaste al máximo');
+    }
+    input('999999');
+    expect(field().closest('generic-input')?.querySelector('.tpi-err')).toBeNull();
+    expect(host().querySelector('.sr-only[aria-live="polite"]')?.textContent?.trim()).toBe('');
+    expect(text()).toContain('Llegaste al máximo de 999.999 monedas');
   });
 
   it('does not exempt an out-of-range template default on create or alter it', () => {

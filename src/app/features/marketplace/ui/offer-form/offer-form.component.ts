@@ -880,9 +880,9 @@ export class OfferFormComponent {
   readonly customDescription = signal('');
   readonly coinPrice = signal('');
   private readonly coinPriceInput = viewChild<GenericInput>('coinPriceInput');
-  readonly coinPriceNotice = linkedSignal({
+  readonly coinPriceRejectionCause = linkedSignal({
     source: this.coinPrice,
-    computation: (): boolean => false,
+    computation: (): 'priceSpecialCharacters' | 'priceOverLimit' | null => null,
   });
   readonly legacyCoinPriceIntact = computed(() => {
     const original = this.initialValue()?.coinPrice;
@@ -890,9 +890,8 @@ export class OfferFormComponent {
   });
   readonly coinPriceRejection = computed(() => {
     this.i18n.lang();
-    return this.coinPriceNotice()
-      ? this.i18n.t('marketplace.offerForm.error.priceInsertionRejected')
-      : '';
+    const cause = this.coinPriceRejectionCause();
+    return cause ? this.i18n.t(`marketplace.offerForm.error.${cause}`) : '';
   });
   readonly coinPriceError = computed(() =>
     [
@@ -905,7 +904,7 @@ export class OfferFormComponent {
   );
   readonly coinPriceFeedback = computed(() => {
     this.i18n.lang();
-    if (this.coinPriceNotice()) return '';
+    if (this.coinPriceRejectionCause()) return '';
     return !this.coinPriceRawError() && Number(this.coinPrice()) === MAX_OFFER_COIN_PRICE
       ? this.i18n.t('marketplace.offerForm.priceMaxReached')
       : '';
@@ -1389,9 +1388,9 @@ export class OfferFormComponent {
       (deleting && /^[0-9]*$/.test(value) && value.length < this.coinPrice().length)
     ) {
       this.coinPrice.set(value);
-      this.coinPriceNotice.set(false);
+      this.coinPriceRejectionCause.set(null);
     } else {
-      this.coinPriceNotice.set(true);
+      this.setCoinPriceRejection(value);
     }
     // GenericInput owns a model too: restore both it and the native input after a rejected input
     // event (autofill, IME, drop, or browsers without cancelable beforeinput).
@@ -1418,6 +1417,12 @@ export class OfferFormComponent {
     this.rejectCoinPriceInsertion(event, event.data);
   }
 
+  private setCoinPriceRejection(value: string): void {
+    this.coinPriceRejectionCause.set(
+      /[^0-9]/.test(value) ? 'priceSpecialCharacters' : 'priceOverLimit',
+    );
+  }
+
   private canInsertCoinPrice(value: string): boolean {
     return (
       /^[0-9]{0,6}$/.test(value) ||
@@ -1436,7 +1441,7 @@ export class OfferFormComponent {
     const next = value.slice(0, start) + inserted + value.slice(end);
     if (!this.canInsertCoinPrice(next)) {
       event.preventDefault();
-      this.coinPriceNotice.set(true);
+      this.setCoinPriceRejection(next);
     }
   }
 
