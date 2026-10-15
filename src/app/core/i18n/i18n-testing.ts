@@ -63,6 +63,13 @@ function flatten(node: unknown, prefix = ''): Record<string, string> {
   );
 }
 
+/** Flat Spanish dictionary, built once: flattening the whole file on every call made specs time out. */
+let flatSpanish: Record<string, string> | undefined;
+function spanishFlat(): Record<string, string> {
+  flatSpanish ??= flatten(es);
+  return flatSpanish;
+}
+
 /**
  * The entries of the real Spanish dictionary under some prefixes, flat, for specs that run on
  * `provideFakeI18n` (keys echoed back) but need the real text of a few groups.
@@ -71,7 +78,7 @@ function flatten(node: unknown, prefix = ''): Record<string, string> {
  */
 export function spanishSubset(...prefixes: string[]): Record<string, string> {
   return Object.fromEntries(
-    Object.entries(flatten(es)).filter(([key]) =>
+    Object.entries(spanishFlat()).filter(([key]) =>
       prefixes.some(prefix => key.startsWith(`${prefix}.`)),
     ),
   );
@@ -83,7 +90,7 @@ export function spanishSubset(...prefixes: string[]): Record<string, string> {
  */
 export function spanishI18n(extra: Record<string, string> = {}): FakeI18nPort {
   registerLocaleData(localeEsAr, 'es-AR');
-  return new FakeI18nPort({ ...flatten(es), ...extra });
+  return new FakeI18nPort({ ...spanishFlat(), ...extra });
 }
 
 /** Provides `FakeI18nPort` backed by the real Spanish dictionary, for specs that assert on copy. */
