@@ -394,7 +394,7 @@ describe('ChallengeListPageComponent', () => {
         expect(getOwnChallenges).toHaveBeenCalledTimes(1);
         const sent: ChallengeQueryFilters = getOwnChallenges.mock.calls[0][0] ?? {};
         expect(sent.status).toBe('PUBLISHED');
-        expect(sent.search).toBe('recursion');
+        expect(sent.search).toBeUndefined();
         expect(sent.mandatoryOnly).toBe(true);
         expect(sent.hasContent).toBe(true);
       } finally {
@@ -418,7 +418,7 @@ describe('ChallengeListPageComponent', () => {
       TestBed.tick();
 
       const sent: ChallengeQueryFilters = getOwnChallenges.mock.calls[0][0] ?? {};
-      expect(sent.search).toBe('');
+      expect(sent.search).toBeUndefined();
       expect(sent.mandatoryOnly).toBe(false);
       expect(sent.hasContent).toBeUndefined();
     });
@@ -574,16 +574,19 @@ describe('ChallengeListPageComponent', () => {
       vi.useRealTimers();
     });
 
-    it('sends the search to Motor only after typing pauses, trimmed', () => {
+    it('requests the wider catalog only after the title query pause', () => {
       page.updateFilters({ search: ' Recursion ' });
       TestBed.tick();
-      expect(readFilters().search).toBe('');
+      expect(readFilters().search).toBeUndefined();
+      expect(readFilters().size).toBe(5);
 
       vi.advanceTimersByTime(299);
-      expect(readFilters().search).toBe('');
+      expect(readFilters().size).toBe(5);
 
       vi.advanceTimersByTime(1);
-      expect(readFilters().search).toBe('Recursion');
+      expect(readFilters().search).toBeUndefined();
+      expect(readFilters().page).toBe(0);
+      expect(readFilters().size).toBe(100);
     });
 
     it('sends only the last text when typing continues inside the pause', () => {
@@ -593,39 +596,43 @@ describe('ChallengeListPageComponent', () => {
       page.updateFilters({ search: 'recur' });
       TestBed.tick();
       vi.advanceTimersByTime(200);
-      expect(readFilters().search).toBe('');
+      expect(readFilters().size).toBe(5);
 
       vi.advanceTimersByTime(100);
-      expect(readFilters().search).toBe('recur');
+      expect(readFilters().search).toBeUndefined();
+      expect(readFilters().size).toBe(100);
     });
 
     it('applies a cleared search at once instead of waiting for the pause', () => {
       page.updateFilters({ search: 'recursion' });
       TestBed.tick();
       vi.advanceTimersByTime(300);
-      expect(readFilters().search).toBe('recursion');
+      expect(readFilters().size).toBe(100);
 
       page.updateFilters({ search: '' });
       TestBed.tick();
-      expect(readFilters().search).toBe('');
+      expect(readFilters().search).toBeUndefined();
+      expect(readFilters().size).toBe(5);
     });
 
     it('treats a blank search as no search', () => {
       page.updateFilters({ search: '    ' });
       TestBed.tick();
       vi.advanceTimersByTime(1000);
-      expect(readFilters().search).toBe('');
+      expect(readFilters().search).toBeUndefined();
+      expect(readFilters().size).toBe(5);
     });
 
     it('resetFilters drops an applied search without waiting', () => {
       page.updateFilters({ search: 'recursion' });
       TestBed.tick();
       vi.advanceTimersByTime(300);
-      expect(readFilters().search).toBe('recursion');
+      expect(readFilters().size).toBe(100);
 
       page.resetFilters();
       TestBed.tick();
-      expect(readFilters().search).toBe('');
+      expect(readFilters().search).toBeUndefined();
+      expect(readFilters().size).toBe(5);
       expect(page.activeFilterCount()).toBe(0);
     });
 
@@ -672,34 +679,40 @@ describe('ChallengeListPageComponent', () => {
       expect(readFilters().page).toBe(0);
     });
 
-    it('shows what Motor returned without narrowing it again on the page', () => {
+    it('filters matching titles in the loaded catalog', () => {
       const other = { ...createdChallenge, id: 'other', title: 'Unrelated', mandatory: false };
       value.set({
         content: [createdChallenge, other],
         page: 0,
-        size: 4,
+        size: 100,
         totalElements: 2,
         totalPages: 1,
       });
 
-      page.updateFilters({ search: 'does-not-match-any-title', mandatoryOnly: true });
-      page.setMaterial('WITHOUT');
+      page.updateFilters({ search: 'unrel' });
+      TestBed.tick();
+      vi.advanceTimersByTime(300);
+      TestBed.tick();
 
-      expect(page.currentChallenges()).toEqual([createdChallenge, other]);
+      expect(page.currentChallenges()).toEqual([other]);
+      expect(readFilters().search).toBeUndefined();
     });
 
-    it('describes the global result, never a page-scoped count', () => {
+    it('describes the matching title results', () => {
       value.set({
         content: [createdChallenge],
         page: 0,
-        size: 5,
+        size: 100,
         totalElements: 37,
         totalPages: 8,
       });
       page.updateFilters({ search: 'challenge' });
+      TestBed.tick();
+      vi.advanceTimersByTime(300);
+      TestBed.tick();
 
-      expect(page.resultSummary()).toEqual({ from: 1, to: 1, total: 37 });
-      expect(page.paginationInfo().totalElements).toBe(37);
+      expect(page.resultSummary()).toEqual({ from: 1, to: 1, total: 1 });
+      expect(page.paginationInfo().totalElements).toBe(1);
     });
   });
 

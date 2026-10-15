@@ -148,8 +148,8 @@
     [attr.aria-labelledby]="'challenge-catalog-status-tab-' + activeFilters().status"
     [attr.aria-busy]="itemsResource.isLoading()"
   >
-    <!-- Only before the first value: a reload keeps the table and an open quick edit mounted. -->
-    @if (itemsResource.isLoading() && !itemsResource.hasValue()) {
+    <!-- Keep existing rows mounted for normal reloads; replace them while title-search data loads. -->
+    @if (itemsResource.isLoading() && (!itemsResource.hasValue() || isSearchLoading())) {
       <p role="status">{{ 'teacherCatalog.loading' | t }}</p>
       <div class="loading" [class.loading-cards]="viewMode() === 'cards'" aria-hidden="true">
         @for (placeholder of [0, 1, 2, 3]; track placeholder) {

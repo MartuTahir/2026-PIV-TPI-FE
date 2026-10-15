@@ -63,6 +63,8 @@ import { debouncedText } from '../../utils/debounced-text.util';
 
 /** Rows per catalog page; the side panel height is sized for it. */
 const CATALOG_PAGE_SIZE = 5;
+/** Largest page supported by the challenge service, used to search all loaded titles. */
+const CATALOG_SEARCH_SIZE = 100;
 
 /** Page size of the back-link lookup, and the pages it is willing to scan. */
 const CATALOG_RESTORE_PAGE_SIZE = 100;
@@ -100,9 +102,8 @@ export const CATALOG_VIEW_KEY = 'tpi.view.challenges.catalog';
 /**
  * Teacher challenge catalog.
  *
- * Every filter (status, type, difficulty, search, material and mandatory-only) is
- * applied by Motor before paging, so totals and pages always describe the real result.
- * The search text is debounced so typing does not issue a request per keystroke.
+ * Status, type and difficulty are sent to Motor. Title search is applied locally
+ * because the current endpoint does not support a search parameter.
  * The default layout is `list` (dense management data); the cards/list choice
  * is remembered per screen.
  */
@@ -140,7 +141,7 @@ export class ChallengeListPageComponent {
     size: CATALOG_PAGE_SIZE,
   });
   readonly material = signal('ALL');
-  /** Search text sent to Motor: `activeFilters().search` once typing pauses. */
+  /** Title query applied locally after typing pauses. */
   private readonly appliedSearch = debouncedText(() => this.activeFilters().search);
   /** Material choice as Motor's `hasContent` criterion; absent when both are listed. */
   private readonly hasContentCriterion = computed<boolean | undefined>(() => {
@@ -197,14 +198,14 @@ export class ChallengeListPageComponent {
   private readonly serverFilters = computed(
     () => {
       const { page, size, status, type, difficulty, mandatoryOnly } = this.activeFilters();
+      const isSearching = this.appliedSearch().length > 0;
       return {
-        page,
-        size,
+        page: isSearching ? 0 : page,
+        size: isSearching ? CATALOG_SEARCH_SIZE : size,
         status,
         type,
         difficulty,
         includeArchived: true,
-        search: this.appliedSearch(),
         mandatoryOnly,
         hasContent: this.hasContentCriterion(),
       };
@@ -217,13 +218,18 @@ export class ChallengeListPageComponent {
         a.type === b.type &&
         a.difficulty === b.difficulty &&
         a.includeArchived === b.includeArchived &&
-        a.search === b.search &&
         a.mandatoryOnly === b.mandatoryOnly &&
         a.hasContent === b.hasContent,
     },
   );
 
   readonly itemsResource = this.service.getChallengesResource(this.serverFilters);
+  readonly isSearchLoading = computed(
+    () =>
+      this.appliedSearch().length > 0 &&
+      this.itemsResource.isLoading() &&
+      this.itemsResource.value()?.size !== CATALOG_SEARCH_SIZE,
+  );
 
   constructor() {
     effect(() => {
@@ -232,8 +238,9 @@ export class ChallengeListPageComponent {
       }
       const current = this.itemsResource.value();
       const page = this.activeFilters().page;
-      if (current && current.totalPages > 0 && page >= current.totalPages) {
-        this.setPage(current.totalPages - 1);
+      const totalPages = this.paginationInfo().totalPages;
+      if (current && totalPages > 0 && page >= totalPages) {
+        this.setPage(totalPages - 1);
       }
     });
 
@@ -551,7 +558,6 @@ export class ChallengeListPageComponent {
     }
     const filters = this.activeFilters();
     // The same criteria as the visible list, so the row's position matches its page.
-    const search = this.appliedSearch();
     const hasContent = this.hasContentCriterion();
     const scan = (page: number): void => {
       this.service
@@ -562,7 +568,6 @@ export class ChallengeListPageComponent {
           type: filters.type,
           difficulty: filters.difficulty,
           includeArchived: true,
-          search,
           mandatoryOnly: filters.mandatoryOnly,
           hasContent,
         })
@@ -717,14 +722,34 @@ export class ChallengeListPageComponent {
     this.isDeleteModalOpen.set(true);
   }
 
-  /** Active challenges returned by Motor. */
-  readonly currentChallenges = computed<Challenge[]>(() =>
-    this.itemsResource.error() ? [] : (this.itemsResource.value()?.content ?? []),
-  );
+  /** Challenges returned by Motor that match the title query. */
+  private readonly matchingChallenges = computed<Challenge[]>(() => {
+    if (this.itemsResource.error()) return [];
+    const challenges = this.itemsResource.value()?.content ?? [];
+    const search = normalizeChallengeTitle(this.appliedSearch());
+    return search
+      ? challenges.filter(challenge => normalizeChallengeTitle(challenge.title).includes(search))
+      : challenges;
+  });
 
-  /** Pagination data returned by Motor. */
+  readonly currentChallenges = computed<Challenge[]>(() => {
+    const challenges = this.matchingChallenges();
+    if (!this.appliedSearch()) return challenges;
+    const { page, size } = this.activeFilters();
+    return challenges.slice(page * size, (page + 1) * size);
+  });
+
+  /** Server pagination normally; local result pagination while title search is active. */
   readonly paginationInfo = computed(() => {
     const response = this.itemsResource.error() ? undefined : this.itemsResource.value();
+    if (this.appliedSearch()) {
+      const totalElements = this.matchingChallenges().length;
+      return {
+        page: this.activeFilters().page,
+        totalElements,
+        totalPages: Math.ceil(totalElements / this.activeFilters().size),
+      };
+    }
     return {
       page: response?.page ?? 0,
       totalElements: response?.totalElements ?? 0,
@@ -735,15 +760,11 @@ export class ChallengeListPageComponent {
   /** Whether the catalog result is narrowed by any teacher-selected criterion. */
   readonly hasActiveFilters = computed(() => this.activeFilterCount() > 0);
 
-  /** Global range behind the pager, mapped from the Motor response. */
+  /** Range behind the pager for either server pages or locally filtered titles. */
   readonly resultSummary = computed(() => {
     const info = this.paginationInfo();
-    const size = this.itemsResource.error()
-      ? this.activeFilters().size
-      : (this.itemsResource.value()?.size ?? this.activeFilters().size);
-    const count = this.itemsResource.error()
-      ? 0
-      : (this.itemsResource.value()?.content?.length ?? 0);
+    const size = this.activeFilters().size;
+    const count = this.currentChallenges().length;
     return { from: info.page * size + 1, to: info.page * size + count, total: info.totalElements };
   });
 
@@ -834,6 +855,14 @@ export interface SharingFeedback {
   tone: 'success' | 'danger';
   key: string;
   title: string;
+}
+
+/** Normalizes title text so searches ignore letter case and accents. */
+function normalizeChallengeTitle(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
 }
 
 /** A 409 names why the engine refused the publication; an unknown cause keeps the general text. */

@@ -1,6 +1,7 @@
 import { HttpParams, HttpResourceRef } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Injectable, inject, type ResourceRef } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { EMPTY, Observable, expand, reduce } from 'rxjs';
 
 import { HttpGenericService, RequestOptions } from '../../../core/http';
 import { inlineErrors } from './challenge-error-message';
@@ -30,20 +31,20 @@ export class ChallengesService {
   private readonly endpoint = '/engine-challenge/challenges';
 
   /**
-   * Creates a reactive httpResource ref that re-fetches whenever signals in filtersFn change.
+   * Creates a reactive resource that re-fetches whenever signals in filtersFn change.
+   * A 100-item request is aggregated across server pages for the teacher title search.
    *
    * @param filtersFn Optional callback returning active signal-based filters.
    */
   getChallengesResource(
     filtersFn?: () => ChallengeQueryFilters | undefined,
-  ): HttpResourceRef<ChallengeResponse | undefined> {
-    return this.httpService.resource<ChallengeResponse>(() => {
-      const filters = filtersFn ? filtersFn() : undefined;
-      const params = this.buildHttpParams(filters);
-      return {
-        url: this.endpoint,
-        params,
-      };
+  ): ResourceRef<ChallengeResponse | undefined> {
+    return rxResource<ChallengeResponse, ChallengeQueryFilters>({
+      params: () => filtersFn?.() ?? {},
+      stream: ({ params }) =>
+        params.size === 100 && !params.search
+          ? this.getAllOwnChallenges(params)
+          : this.getOwnChallenges(params),
     });
   }
 
@@ -55,6 +56,27 @@ export class ChallengesService {
   getOwnChallenges(filters?: ChallengeQueryFilters): Observable<ChallengeResponse> {
     const params = this.buildHttpParams(filters);
     return this.httpService.get<ChallengeResponse>(this.endpoint, { params });
+  }
+
+  /** Loads every server page for the title-only teacher catalog search. */
+  private getAllOwnChallenges(filters: ChallengeQueryFilters): Observable<ChallengeResponse> {
+    const firstPageFilters = { ...filters, page: 0, size: 100, search: undefined };
+    return this.getOwnChallenges(firstPageFilters).pipe(
+      expand(response =>
+        response.page + 1 < response.totalPages
+          ? this.getOwnChallenges({ ...firstPageFilters, page: response.page + 1 })
+          : EMPTY,
+      ),
+      reduce(
+        (allPages, response) => ({
+          ...response,
+          content: [...allPages.content, ...response.content],
+          page: 0,
+          size: 100,
+        }),
+        { content: [], page: 0, size: 100, totalElements: 0, totalPages: 0 } as ChallengeResponse,
+      ),
+    );
   }
 
   /**
