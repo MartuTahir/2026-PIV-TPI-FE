@@ -668,3 +668,12 @@
   font-weight: 800;
   text-align: center;
 }
+
+/*
+ * The question editor needs more room than the kit's largest modal (960px): the answers of
+ * each type go in the right column and got cramped. Wider, up to almost the whole window.
+ */
+.editor-modal ::ng-deep .panel.size-xl {
+  width: min(1280px, 94vw);
+  max-width: none;
+}
