@@ -42,6 +42,8 @@ import { RosterUploadService } from '../../data-access/roster-upload.service';
 import { CohortInvitationsPageComponent } from '../cohort-invitations-page/cohort-invitations-page.component';
 import { CohortParticipantsTableComponent } from '../../ui/cohort-participants-table/cohort-participants-table.component';
 import { CsvImportSummaryComponent } from '../../ui/csv-import-summary/csv-import-summary.component';
+import { ParticipantSummaryComponent } from '../../ui/participant-summary/participant-summary.component';
+import { ParticipantsFilterPanelComponent } from '../../ui/participants-filter-panel/participants-filter-panel.component';
 import { RosterUploadModalComponent } from '../../ui/roster-upload-modal/roster-upload-modal.component';
 
 /** Sorting options for cohort participants. */
@@ -104,6 +106,8 @@ function safeResourceContent<T>(
     GenericTextarea,
     OverlayFocusDirective,
     CohortParticipantsTableComponent,
+    ParticipantsFilterPanelComponent,
+    ParticipantSummaryComponent,
     CsvImportSummaryComponent,
     CohortInvitationsPageComponent,
     RosterUploadModalComponent,
@@ -211,9 +215,6 @@ export class CohortParticipantsPageComponent {
 
   /** Whether the dropdown sort menu popover is currently open. */
   readonly isSortMenuOpen = signal<boolean>(false);
-
-  /** Currently expanded accordion section within the filter menu ('role' | 'group' | 'status' | null). */
-  readonly expandedSection = signal<'role' | 'group' | 'status' | null>('role');
 
   /** Active zero-based page index. */
   readonly page = signal<number>(0);
@@ -600,10 +601,6 @@ export class CohortParticipantsPageComponent {
     this.closeSortMenu();
   }
 
-  toggleSection(section: 'role' | 'group' | 'status'): void {
-    this.expandedSection.update(curr => (curr === section ? null : section));
-  }
-
   selectRole(role: string): void {
     this.roleFilter.set(role);
     this.page.set(0);
@@ -633,17 +630,6 @@ export class CohortParticipantsPageComponent {
     this.groupFilter.set('');
     this.statusFilter.set('');
     this.page.set(0);
-  }
-
-  getStatusFilterLabel(status: string): string {
-    switch (status) {
-      case 'ACTIVE':
-        return this.i18n.t('courses.participants.activeFilter');
-      case 'INACTIVE':
-        return this.i18n.t('courses.participants.inactiveFilter');
-      default:
-        return this.i18n.t('courses.participants.allStatuses');
-    }
   }
 
   openStatusModal(participant: CohortParticipant): void {
@@ -736,25 +722,6 @@ export class CohortParticipantsPageComponent {
         this.toast.show(message, { tone: 'red' });
       },
     });
-  }
-
-  getRoleLabel(role: string): string {
-    switch (role) {
-      case 'STUDENT':
-      case 'PROFESSOR':
-      case 'PROFESSOR_READ_ONLY':
-      case 'GESTOR':
-        return this.i18n.t(`courses.participants.roleFilterLabels.${role}`);
-      default:
-        return role;
-    }
-  }
-
-  getGroupDisplayLabel(group: string): string {
-    if (group === 'UNASSIGNED') {
-      return this.i18n.t('courses.participants.noGroup');
-    }
-    return group;
   }
 
   onPageChange(newPage: number): void {

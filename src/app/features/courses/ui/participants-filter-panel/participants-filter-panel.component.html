@@ -1,0 +1,251 @@
+<!-- Role -->
+<div class="filter-menu-group">
+  <button
+    type="button"
+    class="filter-menu-header"
+    (click)="toggleSection('role')"
+    [attr.aria-expanded]="expandedSection() === 'role'"
+  >
+    <span class="menu-header-label">
+      {{ 'courses.participants.role' | t }}
+      @if (role()) {
+        <span class="selected-pill">{{ roleLabel(role()) }}</span>
+      }
+    </span>
+    <svg
+      class="chevron-sm"
+      [class.rotated]="expandedSection() === 'role'"
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      width="14"
+      height="14"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="m6 9 6 6 6-6" />
+    </svg>
+  </button>
+
+  @if (expandedSection() === 'role') {
+    <div class="filter-submenu">
+      <button
+        type="button"
+        class="submenu-item"
+        [class.active]="role() === ''"
+        (click)="roleChange.emit('')"
+      >
+        {{ 'courses.participants.allRoles' | t }}
+        @if (role() === '') {
+          <span class="check-icon">✓</span>
+        }
+      </button>
+      <button
+        type="button"
+        class="submenu-item"
+        [class.active]="role() === 'STUDENT'"
+        (click)="roleChange.emit('STUDENT')"
+      >
+        {{ 'courses.participants.students' | t }}
+        @if (role() === 'STUDENT') {
+          <span class="check-icon">✓</span>
+        }
+      </button>
+      <button
+        type="button"
+        class="submenu-item"
+        [class.active]="role() === 'PROFESSOR'"
+        (click)="roleChange.emit('PROFESSOR')"
+      >
+        {{ 'courses.participants.professors' | t }}
+        @if (role() === 'PROFESSOR') {
+          <span class="check-icon">✓</span>
+        }
+      </button>
+      <button
+        type="button"
+        class="submenu-item"
+        [class.active]="role() === 'PROFESSOR_READ_ONLY'"
+        (click)="roleChange.emit('PROFESSOR_READ_ONLY')"
+      >
+        {{ 'courses.participants.observers' | t }}
+        @if (role() === 'PROFESSOR_READ_ONLY') {
+          <span class="check-icon">✓</span>
+        }
+      </button>
+      <button
+        type="button"
+        class="submenu-item"
+        [class.active]="role() === 'GESTOR'"
+        (click)="roleChange.emit('GESTOR')"
+      >
+        {{ 'courses.participants.managers' | t }}
+        @if (role() === 'GESTOR') {
+          <span class="check-icon">✓</span>
+        }
+      </button>
+    </div>
+  }
+</div>
+
+<div class="menu-divider"></div>
+
+<!-- Group -->
+<div class="filter-menu-group">
+  <button
+    type="button"
+    class="filter-menu-header"
+    (click)="toggleSection('group')"
+    [attr.aria-expanded]="expandedSection() === 'group'"
+  >
+    <span class="menu-header-label">
+      {{ 'courses.participants.group' | t }}
+      @if (group()) {
+        <span class="selected-pill">{{ groupLabel(group()) }}</span>
+      }
+    </span>
+    <svg
+      class="chevron-sm"
+      [class.rotated]="expandedSection() === 'group'"
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      width="14"
+      height="14"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="m6 9 6 6 6-6" />
+    </svg>
+  </button>
+
+  @if (expandedSection() === 'group') {
+    <div class="filter-submenu">
+      <button
+        type="button"
+        class="submenu-item"
+        [class.active]="group() === ''"
+        (click)="groupChange.emit('')"
+      >
+        {{ 'courses.participants.allGroups' | t }}
+        @if (group() === '') {
+          <span class="check-icon">✓</span>
+        }
+      </button>
+      <button
+        type="button"
+        class="submenu-item"
+        [class.active]="group() === 'UNASSIGNED'"
+        (click)="groupChange.emit('UNASSIGNED')"
+      >
+        {{ 'courses.participants.unassigned' | t }}
+        @if (group() === 'UNASSIGNED') {
+          <span class="check-icon">✓</span>
+        }
+      </button>
+      @for (grp of groups(); track grp.id) {
+        <button
+          type="button"
+          class="submenu-item"
+          [class.active]="group() === grp.id || group() === grp.name"
+          (click)="groupChange.emit(grp.name)"
+        >
+          {{ grp.name }}
+          @if (group() === grp.id || group() === grp.name) {
+            <span class="check-icon">✓</span>
+          }
+        </button>
+      }
+    </div>
+  }
+</div>
+
+<div class="menu-divider"></div>
+
+<!-- Status -->
+<div class="filter-menu-group">
+  <button
+    type="button"
+    class="filter-menu-header"
+    (click)="toggleSection('status')"
+    [attr.aria-expanded]="expandedSection() === 'status'"
+  >
+    <span class="menu-header-label">
+      {{ 'courses.participants.status' | t }}
+      @if (status()) {
+        <span class="selected-pill">
+          {{ statusLabel(status()) }}
+        </span>
+      }
+    </span>
+    <svg
+      class="chevron-sm"
+      [class.rotated]="expandedSection() === 'status'"
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      width="14"
+      height="14"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="m6 9 6 6 6-6" />
+    </svg>
+  </button>
+
+  @if (expandedSection() === 'status') {
+    <div class="filter-submenu">
+      <button
+        type="button"
+        class="submenu-item"
+        [class.active]="status() === ''"
+        (click)="statusChange.emit('')"
+      >
+        {{ 'courses.participants.allStatuses' | t }}
+        @if (status() === '') {
+          <span class="check-icon">✓</span>
+        }
+      </button>
+      <button
+        type="button"
+        class="submenu-item"
+        [class.active]="status() === 'ACTIVE'"
+        (click)="statusChange.emit('ACTIVE')"
+      >
+        {{ 'courses.participants.activeFilter' | t }}
+        @if (status() === 'ACTIVE') {
+          <span class="check-icon">✓</span>
+        }
+      </button>
+      <button
+        type="button"
+        class="submenu-item"
+        [class.active]="status() === 'INACTIVE'"
+        (click)="statusChange.emit('INACTIVE')"
+      >
+        {{ 'courses.participants.inactiveFilter' | t }}
+        @if (status() === 'INACTIVE') {
+          <span class="check-icon">✓</span>
+        }
+      </button>
+    </div>
+  }
+</div>
+
+@if (hasActiveFilters()) {
+  <div class="menu-divider"></div>
+  <div class="menu-footer">
+    <button type="button" class="clear-filters-btn" (click)="cleared.emit()">
+      {{ 'courses.participants.clearFilters' | t }}
+    </button>
+  </div>
+}

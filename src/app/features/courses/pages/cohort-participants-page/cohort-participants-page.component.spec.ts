@@ -469,17 +469,10 @@ describe('CohortParticipantsPageComponent', () => {
     expect(component.filteredParticipants()[0].fullName).toBe('Mario Santos');
   });
 
-  it('toggles filter menu popover and accordion sections', () => {
+  it('toggles the filter menu popover', () => {
     expect(component.isFilterMenuOpen()).toBe(false);
     component.toggleFilterMenu();
     expect(component.isFilterMenuOpen()).toBe(true);
-
-    // Accordion section toggling
-    expect(component.expandedSection()).toBe('role');
-    component.toggleSection('group');
-    expect(component.expandedSection()).toBe('group');
-    component.toggleSection('group');
-    expect(component.expandedSection()).toBeNull();
 
     component.closeFilterMenu();
     expect(component.isFilterMenuOpen()).toBe(false);

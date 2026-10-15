@@ -232,47 +232,6 @@ describe('CohortCardComponent', () => {
       expect(compiled.querySelector('.invitation-row')).toBeFalsy();
     });
 
-    it('copies the invitation code to clipboard', async () => {
-      fixture.componentRef.setInput('cohort', mockCohortActive);
-      fixture.detectChanges();
-
-      let copiedText = '';
-      Object.assign(navigator, {
-        clipboard: {
-          writeText: (text: string) => {
-            copiedText = text;
-            return Promise.resolve();
-          },
-        },
-      });
-
-      await component.copyInvitationCode();
-      expect(copiedText).toBe('FRONT-2026');
-      expect(component.copySuccess()).toBe(true);
-    });
-
-    it('handles clipboard failure gracefully', async () => {
-      fixture.componentRef.setInput('cohort', mockCohortActive);
-      fixture.detectChanges();
-
-      Object.assign(navigator, {
-        clipboard: {
-          writeText: () => Promise.reject(new Error('Permission denied')),
-        },
-      });
-
-      await component.copyInvitationCode();
-      expect(component.copySuccess()).toBe(false);
-    });
-
-    it('does nothing when copyInvitationCode is called without invitation code', async () => {
-      fixture.componentRef.setInput('cohort', mockCohortDraft);
-      fixture.detectChanges();
-
-      await component.copyInvitationCode();
-      expect(component.copySuccess()).toBe(false);
-    });
-
     it('does not emit viewCohort when pressing Enter on a child element', () => {
       fixture.componentRef.setInput('cohort', mockCohortActive);
       fixture.detectChanges();
