@@ -28,13 +28,14 @@ import {
   CourseGeneralLink,
   DEFAULT_INVITATION_LINK_TTL_HOURS,
   DEFAULT_REGISTRATION_ALERT_DAYS,
-  DESCRIPTION_MAX_LENGTH,
   DISPLAY_NAME_MAX_LENGTH,
+  LONG_DESCRIPTION_MAX_LENGTH,
   MAX_INVITATION_LINK_TTL_HOURS,
   MAX_REGISTRATION_ALERT_DAYS,
   MAX_STUDENTS_LIMIT,
   MIN_INVITATION_LINK_TTL_HOURS,
   MIN_REGISTRATION_ALERT_DAYS,
+  SHORT_DESCRIPTION_MAX_LENGTH,
   UpdateCohortConfigurationRequest,
 } from '../../data-access/cohort-settings.models';
 import { CohortModality } from '../../data-access/course-cohort.models';
@@ -89,10 +90,12 @@ import { CohortGeneralLinksComponent } from '../cohort-general-links/cohort-gene
         </div>
 
         <div class="two-columns">
-          <generic-input
+          <generic-textarea
             [label]="'courses.settingsForm.shortDescription' | t"
             [placeholder]="'courses.settingsForm.shortDescriptionPlaceholder' | t"
-            [maxlength]="150"
+            [maxLength]="shortDescriptionMaxLength"
+            [showCount]="true"
+            [rows]="2"
             [disabled]="locked()"
             [(value)]="shortDescription"
           />
@@ -100,7 +103,7 @@ import { CohortGeneralLinksComponent } from '../cohort-general-links/cohort-gene
           <generic-textarea
             [label]="'courses.settingsForm.longDescription' | t"
             [placeholder]="'courses.settingsForm.longDescriptionPlaceholder' | t"
-            [maxLength]="descriptionMaxLength"
+            [maxLength]="longDescriptionMaxLength"
             [showCount]="true"
             [rows]="3"
             [disabled]="locked()"
@@ -369,7 +372,8 @@ export class CohortSettingsFormComponent {
 
   readonly saved = output<UpdateCohortConfigurationRequest>();
 
-  readonly descriptionMaxLength = DESCRIPTION_MAX_LENGTH;
+  readonly shortDescriptionMaxLength = SHORT_DESCRIPTION_MAX_LENGTH;
+  readonly longDescriptionMaxLength = LONG_DESCRIPTION_MAX_LENGTH;
   readonly maxStudentsLimit = MAX_STUDENTS_LIMIT;
   readonly defaultInvitationLinkTtlHours = DEFAULT_INVITATION_LINK_TTL_HOURS;
   readonly minInvitationLinkTtlHours = MIN_INVITATION_LINK_TTL_HOURS;
@@ -390,11 +394,8 @@ export class CohortSettingsFormComponent {
   });
 
   readonly displayName = linkedSignal(() => this.settings().displayName);
-  readonly description = linkedSignal(() => this.settings().description);
-  readonly shortDescription = linkedSignal(() => this.settings().shortDescription ?? '');
-  readonly longDescription = linkedSignal(
-    () => this.settings().longDescription ?? this.settings().description,
-  );
+  readonly shortDescription = linkedSignal(() => this.settings().shortDescription);
+  readonly longDescription = linkedSignal(() => this.settings().longDescription);
   readonly generalLinks = linkedSignal<CourseGeneralLink[]>(
     () => this.settings().generalLinks ?? [],
   );
@@ -551,19 +552,11 @@ export class CohortSettingsFormComponent {
     const saved = this.settings();
     const shortDesc = this.shortDescription().trim();
     const longDesc = this.longDescription().trim();
-    const rawDesc = this.description().trim();
-
-    let desc = rawDesc;
-    if (
-      shortDesc !== (saved.shortDescription || '') ||
-      longDesc !== (saved.longDescription || '')
-    ) {
-      desc = shortDesc || longDesc || rawDesc;
-    }
 
     return {
       displayName: this.displayName().trim(),
-      description: desc,
+      // Legacy key kept as a copy of the short description for older readers.
+      description: shortDesc !== saved.shortDescription ? shortDesc : saved.description,
       shortDescription: shortDesc,
       longDescription: longDesc,
       generalLinks: this.generalLinks(),
@@ -658,9 +651,8 @@ export class CohortSettingsFormComponent {
   discard(): void {
     const saved = this.settings();
     this.displayName.set(saved.displayName);
-    this.description.set(saved.description);
-    this.shortDescription.set(saved.shortDescription ?? '');
-    this.longDescription.set(saved.longDescription ?? saved.description);
+    this.shortDescription.set(saved.shortDescription);
+    this.longDescription.set(saved.longDescription);
     this.generalLinks.set(saved.generalLinks ?? []);
     this.color.set(saved.color);
     this.visibility.set(saved.visibility);

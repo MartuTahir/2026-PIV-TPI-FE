@@ -162,7 +162,7 @@ describe('CourseCohortFormModalComponent', () => {
       professorIds: ['prof-1', 'prof-2'],
       settings: {
         modality: 'HYBRID',
-        displayName: 'Programación IV',
+        displayName: 'Programación IV-2027',
         startTime: '18:30',
         endTime: '22:30',
         classroom: 'Aula 304',
@@ -186,6 +186,78 @@ describe('CourseCohortFormModalComponent', () => {
       },
       aiEnabled: true,
     });
+  });
+
+  it('suggests MATERIA-AÑO as the course name and lets the user replace it', () => {
+    let payload: CreateCourseCohortRequest | undefined;
+    component.submitted.subscribe(value => (payload = value));
+
+    component.selectCourseBase(MOCK_COURSE_BASES[0]);
+    component.startDate.set('2027-04-01');
+    component.endDate.set('2027-07-31');
+    expect(component.suggestedDisplayName()).toBe('Programación IV-2027');
+
+    component.displayName.set('PROG4-2027-INTENSIVO');
+    component.submit(new Event('submit') as SubmitEvent);
+
+    expect(payload?.settings?.['displayName']).toBe('PROG4-2027-INTENSIVO');
+  });
+
+  it('explains the suggested name in a hint instead of the placeholder', () => {
+    component.selectCourseBase(MOCK_COURSE_BASES[0]);
+    component.startDate.set('2027-04-01');
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Si lo dejás vacío, se usa Programación IV-2027.');
+  });
+
+  it('shows a taken name on the name field and goes back to the first step', () => {
+    component.selectCourseBase(MOCK_COURSE_BASES[0]);
+    component.startDate.set('2027-04-01');
+    component.currentStep.set(2);
+
+    fixture.componentRef.setInput('nameConflict', true);
+    fixture.detectChanges();
+
+    expect(component.currentStep()).toBe(0);
+    expect(component.nameConflictError()).toBe(
+      'Ya existe un curso con ese nombre. Elegí otro nombre.',
+    );
+
+    component.displayName.set('PROG4-2027-B');
+    expect(component.nameConflictError()).toBe('');
+  });
+
+  it('keeps the clone name on MATERIA-AÑO of the start date until the user edits it', () => {
+    component.setCreationMode('CLONE');
+    component.selectOriginCohort(MOCK_EXISTING_COHORTS[0]);
+    component.startDate.set('2027-04-01');
+    fixture.detectChanges();
+    expect(component.cohortName()).toBe('Programación IV-2027');
+
+    component.startDate.set('2028-04-01');
+    fixture.detectChanges();
+    expect(component.cohortName()).toBe('Programación IV-2028');
+
+    component.cohortName.set('PROG4-INTENSIVO');
+    component.startDate.set('2029-04-01');
+    fixture.detectChanges();
+    expect(component.cohortName()).toBe('PROG4-INTENSIVO');
+  });
+
+  it('sends the description as the short description', () => {
+    let payload: CreateCourseCohortRequest | undefined;
+    component.submitted.subscribe(value => (payload = value));
+
+    component.selectCourseBase(MOCK_COURSE_BASES[0]);
+    component.startDate.set('2027-04-01');
+    component.endDate.set('2027-07-31');
+    component.description.set('  Inglés para ingeniería  ');
+    component.submit(new Event('submit') as SubmitEvent);
+
+    expect(payload?.settings?.['shortDescription']).toBe('Inglés para ingeniería');
+    expect(payload?.settings?.['description']).toBe('Inglés para ingeniería');
   });
 
   it('sends the AI choice made in the last step', () => {

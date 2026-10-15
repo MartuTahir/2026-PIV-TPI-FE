@@ -96,6 +96,9 @@ function configurationErrorKey(error: HttpErrorResponse): string {
       if (detail.includes('calibration')) {
         return 'courses.settings.configErrors.calibration';
       }
+      if (detail.includes('name already exists')) {
+        return 'courses.settings.configErrors.duplicateName';
+      }
       return detail.includes('maxStudents')
         ? 'courses.settings.configErrors.maxStudents'
         : 'courses.settings.configErrors.archived';

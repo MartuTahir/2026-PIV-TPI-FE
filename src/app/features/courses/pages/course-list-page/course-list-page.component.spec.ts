@@ -648,6 +648,27 @@ describe('CourseListPageComponent', () => {
       expect(component.isSubmittingCohort()).toBe(false);
     });
 
+    it('sends a taken cohort name to the modal name field instead of the callout', () => {
+      coursesService.createCohortResponse = throwError(
+        () =>
+          new HttpErrorResponse({
+            error: {
+              message: 'A Course Cohort with this name already exists',
+            },
+            status: 409,
+          }),
+      );
+
+      component.createCourseCohort({
+        courseBaseId: 'course-1',
+        startDate: '2027-04-01',
+        endDate: '2027-08-01',
+      });
+
+      expect(component.cohortNameConflict()).toBe(true);
+      expect(component.cohortRequestError()).toBe('');
+    });
+
     it('deactivates a draft cohort and displays success message on onDeleteCohort', () => {
       const mockDraft: CourseCohortItem = {
         id: 'cohort-102',
@@ -799,6 +820,51 @@ describe('CourseListPageComponent', () => {
 
       expect(component.requestError()).toBe('No se pudo crear');
       expect(component.isSubmitting()).toBe(false);
+    });
+
+    it('explains in Spanish that the course base name is already taken', () => {
+      coursesService.createResponse = throwError(
+        () =>
+          new HttpErrorResponse({
+            error: {
+              message: 'An active Course Base with this name already exists in the institution',
+            },
+            status: 409,
+          }),
+      );
+      component.institutionId.set('institution-1');
+      component.isCreateModalOpen.set(true);
+
+      component.createCourseBase({ institutionId: 'institution-1', name: 'Programación' });
+
+      expect(component.requestError()).toBe(
+        'Ya existe una materia activa con ese nombre en la institución. Elegí otro nombre.',
+      );
+      expect(component.isCreateModalOpen()).toBe(true);
+    });
+
+    it('explains in Spanish that the course base short name is already taken', () => {
+      coursesService.createResponse = throwError(
+        () =>
+          new HttpErrorResponse({
+            error: {
+              message:
+                'An active Course Base with this short name already exists in the institution',
+            },
+            status: 409,
+          }),
+      );
+      component.institutionId.set('institution-1');
+
+      component.createCourseBase({
+        institutionId: 'institution-1',
+        name: 'Inglés técnico',
+        shortName: 'ING-1',
+      });
+
+      expect(component.requestError()).toBe(
+        'Ya existe una materia activa con esa sigla en la institución. Elegí otra sigla.',
+      );
     });
 
     it('closes the create modal unless submitting', () => {

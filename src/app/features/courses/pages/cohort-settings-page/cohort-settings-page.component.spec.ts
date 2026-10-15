@@ -211,6 +211,12 @@ describe('CohortSettingsPageComponent', () => {
     expect(cohortList.reload).not.toHaveBeenCalled();
   });
 
+  it('explains that the new display name is already used by another cohort', () => {
+    failWith(409, 'A Course Cohort with this name already exists');
+
+    expect(component.saveError()).toBe('Ya existe un curso con ese nombre. Elegí otro nombre.');
+  });
+
   it('explains the enrollment rules rejected by the backend', () => {
     failWith(409, 'maxStudents must not be below the 30 students already enrolled');
     expect(component.saveError()).toBe(
