@@ -29,7 +29,6 @@
         [listLabel]="'challengeLibrary.view.list' | t"
         [listTitle]="'challengeLibrary.view.list' | t"
       />
-      <p class="note">{{ 'challengeLibrary.searchScope' | t }}</p>
       <p class="note">{{ 'challengeLibrary.metadataNote' | t }}</p>
       <div class="refresh-status" aria-hidden="true">
         @if (resource.isLoading() && snapshot()) {
@@ -132,13 +131,13 @@
         }
       } @else {
         <generic-empty-state
-          [title]="(query().trim() ? 'challengeLibrary.noMatches' : 'challengeLibrary.empty') | t"
+          [title]="(appliedQuery() ? 'challengeLibrary.noMatches' : 'challengeLibrary.empty') | t"
           [description]="
-            (query().trim() ? 'challengeLibrary.noMatchesDetail' : 'challengeLibrary.emptyDetail')
+            (appliedQuery() ? 'challengeLibrary.noMatchesDetail' : 'challengeLibrary.emptyDetail')
               | t
           "
         />
-        @if (query().trim()) {
+        @if (appliedQuery()) {
           <div class="feedback">
             <generic-button variant="ghost" (click)="query.set('')">
               {{ 'challengeLibrary.clearSearch' | t }}

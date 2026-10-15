@@ -27,8 +27,8 @@ import { translateOrderStatus } from '../../data-access/order-status.text';
       @if (view(); as v) {
         <!-- Visual only: the spinner and the callout carry their own live roles, which would
              duplicate the announcement of this region. -->
-        <div class="order-status__visual" aria-hidden="true">
-          <div class="order-status__header">
+        <div class="order-status-visual" aria-hidden="true">
+          <div class="order-status-header">
             <!-- Outline keeps the badge secondary: the tinted callout below carries the emphasis. -->
             <generic-badge [tone]="v.badgeTone" appearance="outline" size="sm">
               {{ v.label }}
@@ -45,35 +45,7 @@ import { translateOrderStatus } from '../../data-access/order-status.text';
       }
     </div>
   `,
-  styles: `
-    .order-status,
-    .order-status__visual {
-      display: grid;
-      gap: 0.5rem;
-    }
-
-    .order-status__header {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-    }
-
-    p {
-      margin: 0;
-    }
-
-    .visually-hidden {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      border: 0;
-    }
-  `,
+  styleUrl: './order-status.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OrderStatusComponent {

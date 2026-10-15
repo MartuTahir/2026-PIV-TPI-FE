@@ -86,29 +86,7 @@ const SELF_ACTIVATING =
       </div>
     }
   `,
-  styles: `
-    :host {
-      display: grid;
-      flex: 1;
-      gap: 0.75rem;
-    }
-
-    generic-callout {
-      justify-self: stretch;
-    }
-
-    .actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: flex-end;
-      gap: 0.75rem;
-    }
-
-    p {
-      margin: 0;
-    }
-  `,
+  styleUrl: './offer-purchase.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OfferPurchaseComponent {

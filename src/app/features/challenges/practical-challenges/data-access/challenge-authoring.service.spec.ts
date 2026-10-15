@@ -1,9 +1,10 @@
 import { TestBed } from '@angular/core/testing';
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpResourceRequest } from '@angular/common/http';
 
 import { Observable, firstValueFrom, of, throwError } from 'rxjs';
 
 import { HttpGenericService, RequestOptions } from '../../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 
 import {
@@ -32,17 +33,20 @@ describe('ChallengeAuthoringService', () => {
     options?: RequestOptions;
   }
 
-  const resourceCallbacks: (() => string | undefined)[] = [];
+  const resourceCallbacks: (() => string | HttpResourceRequest | undefined)[] = [];
+  let challengePresent = false;
   let postResult$: Observable<unknown>;
   let patchResult$: Observable<unknown>;
   let lastPost: CapturedRequest | undefined;
   let lastPatch: CapturedRequest | undefined;
 
   const httpStub = {
-    resource: (urlOrRequestFn: () => string | undefined): HttpResourceStub => {
+    resource: (
+      urlOrRequestFn: () => string | HttpResourceRequest | undefined,
+    ): HttpResourceStub => {
       resourceCallbacks.push(urlOrRequestFn);
       return {
-        hasValue: (): boolean => false,
+        hasValue: (): boolean => challengePresent,
         value: (): undefined => undefined,
         isLoading: (): boolean => false,
         error: (): undefined => undefined,
@@ -61,6 +65,7 @@ describe('ChallengeAuthoringService', () => {
 
   beforeEach(() => {
     resourceCallbacks.length = 0;
+    challengePresent = false;
     postResult$ = of(undefined);
     patchResult$ = of(undefined);
     lastPost = undefined;
@@ -95,7 +100,16 @@ describe('ChallengeAuthoringService', () => {
 
     service.select('challenge-1');
 
-    expect(resourceCallbacks[0]()).toBe('/practical-challenge/challenges/challenge-1');
+    const challengeRequest = resourceCallbacks[0]();
+    if (!challengeRequest || typeof challengeRequest === 'string') {
+      throw new Error('Expected a challenge request with an HTTP context');
+    }
+    expect(challengeRequest.url).toBe('/practical-challenge/challenges/challenge-1');
+    expect(challengeRequest.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(resourceCallbacks[1]()).toBeUndefined();
+    expect(resourceCallbacks[2]()).toBeUndefined();
+
+    challengePresent = true;
     expect(resourceCallbacks[1]()).toBe(
       '/practical-challenge/challenges/challenge-1/template/files',
     );

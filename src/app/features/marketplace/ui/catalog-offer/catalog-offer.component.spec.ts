@@ -73,9 +73,42 @@ describe('CatalogOfferComponent', () => {
       expect(text).toContain('Activa');
       expect(root.querySelector('generic-item-icon')).not.toBeNull();
     });
+
+    it('lets a long unbroken name wrap inside the card', () => {
+      const name = 'W'.repeat(150);
+      fixture = TestBed.createComponent(CatalogOfferComponent);
+      fixture.componentRef.setInput('offer', {
+        ...toCatalogOfferView(i18n, OFFER, 'ACTIVE'),
+        name,
+      });
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+      const card = root.querySelector('generic-offer-card');
+      if (!card) throw new Error('No offer card');
+
+      expect(root.querySelector('.tpi-offer-name')?.textContent?.trim()).toBe(name);
+      expect(getComputedStyle(card).overflowWrap).toBe('anywhere');
+    });
   });
 
   describe('list view', () => {
+    it('lets a long unbroken name wrap inside the row', () => {
+      const name = 'W'.repeat(150);
+      fixture = TestBed.createComponent(CatalogOfferComponent);
+      fixture.componentRef.setInput('offer', {
+        ...toCatalogOfferView(i18n, OFFER, 'ACTIVE'),
+        name,
+      });
+      fixture.componentRef.setInput('view', 'list');
+      fixture.detectChanges();
+      const heading = (fixture.nativeElement as HTMLElement).querySelector('.name');
+      if (!heading) throw new Error('No offer name');
+
+      expect(heading.textContent?.trim()).toBe(name);
+      expect(getComputedStyle(heading).overflowWrap).toBe('anywhere');
+      expect(getComputedStyle(heading).whiteSpace).not.toBe('nowrap');
+    });
+
     it('draws one compact row with the same content', () => {
       const root = render('ACTIVE', { view: 'list' });
 
