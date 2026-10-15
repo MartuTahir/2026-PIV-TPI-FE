@@ -1,18 +1,25 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { ActivatedRoute, provideRouter, RouterLink } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, RouterLink } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GenericCallout } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { sanitizeModularConfig, type AvatarModularConfig } from '../../data-access/avatar-config';
+import { AvatarModularService } from '../../data-access/avatar-modular.service';
 import { AtmosphereMode, Harbor3dService } from '../../data-access/harbor-3d.service';
+import { HarborAvatarHudComponent } from '../../ui/harbor-avatar-hud/harbor-avatar-hud.component';
 import { HarborPageComponent } from './harbor-page.component';
 
 interface Harbor3dMock {
   init: ReturnType<typeof vi.fn>;
   destroy: ReturnType<typeof vi.fn>;
   setAtmosphere: ReturnType<typeof vi.fn>;
+  startAvatarEditor: ReturnType<typeof vi.fn>;
+  endAvatarEditor: ReturnType<typeof vi.fn>;
+  updateLiveAvatar: ReturnType<typeof vi.fn>;
+  focusCamera: ReturnType<typeof vi.fn>;
 }
 
 function harbor3dMock(shouldFail = false): Harbor3dMock {
@@ -22,7 +29,59 @@ function harbor3dMock(shouldFail = false): Harbor3dMock {
       : vi.fn().mockResolvedValue(undefined),
     destroy: vi.fn(),
     setAtmosphere: vi.fn(),
+    startAvatarEditor: vi.fn(),
+    endAvatarEditor: vi.fn(),
+    updateLiveAvatar: vi.fn().mockResolvedValue(undefined),
+    focusCamera: vi.fn(),
   };
+}
+
+function avatarMock(): {
+  read: ReturnType<typeof vi.fn>;
+  save: ReturnType<typeof vi.fn>;
+} {
+  return {
+    read: vi.fn().mockReturnValue(null),
+    save: vi.fn((config: AvatarModularConfig) => config),
+  };
+}
+
+async function createPage(
+  editorParam: string | null = null,
+  shouldFail = false,
+): Promise<{
+  fixture: ComponentFixture<HarborPageComponent>;
+  harbor3d: Harbor3dMock;
+  avatars: ReturnType<typeof avatarMock>;
+  root: HTMLElement;
+}> {
+  const harbor3d = harbor3dMock(shouldFail);
+  const avatars = avatarMock();
+  await TestBed.configureTestingModule({
+    imports: [HarborPageComponent],
+    providers: [
+      provideSpanishI18n(),
+      provideRouter([]),
+      { provide: Harbor3dService, useValue: harbor3d },
+      { provide: AvatarModularService, useValue: avatars },
+      {
+        provide: ActivatedRoute,
+        useValue: {
+          snapshot: {
+            paramMap: { get: (): string => 'cohort-1' },
+            queryParamMap: convertToParamMap(editorParam ? { editor: editorParam } : {}),
+          },
+        },
+      },
+    ],
+  }).compileComponents();
+  const fixture = TestBed.createComponent(HarborPageComponent);
+  fixture.componentRef.setInput('cohortId', 'cohort-1');
+  fixture.detectChanges();
+  await fixture.whenStable();
+  await Promise.resolve();
+  fixture.detectChanges();
+  return { fixture, harbor3d, avatars, root: fixture.nativeElement as HTMLElement };
 }
 
 describe('HarborPageComponent', () => {
@@ -39,32 +98,10 @@ describe('HarborPageComponent', () => {
   });
 
   async function setup(shouldFail = false): Promise<void> {
-    harbor3d = harbor3dMock(shouldFail);
-    await TestBed.configureTestingModule({
-      imports: [HarborPageComponent],
-      providers: [
-        provideSpanishI18n(),
-        provideRouter([]),
-        { provide: Harbor3dService, useValue: harbor3d },
-        {
-          provide: ActivatedRoute,
-          useValue: {
-            snapshot: {
-              paramMap: { get: (): string => 'cohort-1' },
-              queryParamMap: { get: (): null => null },
-            },
-          },
-        },
-      ],
-    }).compileComponents();
-
-    fixture = TestBed.createComponent(HarborPageComponent);
-    fixture.componentRef.setInput('cohortId', 'cohort-1');
-    fixture.detectChanges();
-    await fixture.whenStable();
-    await Promise.resolve();
-    fixture.detectChanges();
-    root = fixture.nativeElement as HTMLElement;
+    const page = await createPage(null, shouldFail);
+    fixture = page.fixture;
+    harbor3d = page.harbor3d;
+    root = page.root;
   }
 
   it('announces the harbor title to assistive tech', async () => {
@@ -91,6 +128,24 @@ describe('HarborPageComponent', () => {
     expect(sky).toBe(root.querySelector('canvas.harbor-sky'));
     expect(harbor3d.setAtmosphere).toHaveBeenCalledWith(fixture.componentInstance.dayMoment());
     expect(fixture.componentInstance.loading3d()).toBe(false);
+  });
+
+  it('opens the avatar editor from the floating button', async () => {
+    await setup();
+    const btn =
+      root.querySelector<HTMLButtonElement>('.harbor-avatar-btn button') ??
+      root.querySelector<HTMLButtonElement>('.harbor-avatar-btn');
+    btn?.click();
+    fixture.detectChanges();
+
+    expect(harbor3d.startAvatarEditor).toHaveBeenCalledOnce();
+    expect(root.querySelector('.harbor-avatar-btn')?.textContent).toContain('Listo');
+
+    const closeBtn =
+      root.querySelector<HTMLButtonElement>('.harbor-avatar-btn button') ??
+      root.querySelector<HTMLButtonElement>('.harbor-avatar-btn');
+    closeBtn?.click();
+    expect(harbor3d.endAvatarEditor).toHaveBeenCalledOnce();
   });
 
   it('switches the atmosphere from the GenericSegmented control', async () => {
@@ -145,5 +200,43 @@ describe('HarborPageComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.error3d()).toBeNull();
+  });
+});
+
+describe('HarborPageComponent with ?editor=true', () => {
+  it('deep-links straight into avatar edit mode', async () => {
+    const { harbor3d } = await createPage('true');
+    expect(harbor3d.startAvatarEditor).toHaveBeenCalledOnce();
+  });
+});
+
+describe('HarborPageComponent avatar HUD', () => {
+  it('renders the HUD in editor mode and previews saved config changes', async () => {
+    const { fixture, harbor3d, avatars, root } = await createPage();
+
+    expect(root.querySelector('app-harbor-avatar-hud')).toBeNull();
+
+    const btn =
+      root.querySelector<HTMLButtonElement>('.harbor-avatar-btn button') ??
+      root.querySelector<HTMLButtonElement>('.harbor-avatar-btn');
+    btn?.click();
+    fixture.detectChanges();
+
+    const hud = fixture.debugElement.query(By.directive(HarborAvatarHudComponent))
+      ?.componentInstance as HarborAvatarHudComponent;
+    expect(hud).toBeDefined();
+
+    const next = { ...sanitizeModularConfig(null), pet: 'fox' };
+    hud.configChange.emit(next);
+    expect(avatars.save).toHaveBeenCalledWith(next);
+    expect(fixture.componentInstance.avatarConfig()).toEqual(next);
+    expect(harbor3d.updateLiveAvatar).toHaveBeenCalledWith(next);
+
+    hud.categoryFocus.emit('pet');
+    expect(harbor3d.focusCamera).toHaveBeenCalledWith('pet');
+
+    hud.closed.emit();
+    expect(harbor3d.endAvatarEditor).toHaveBeenCalledOnce();
+    expect(fixture.componentInstance.editorMode()).toBe(false);
   });
 });
