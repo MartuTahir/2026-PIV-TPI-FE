@@ -204,6 +204,18 @@ const SCOPE_VALUES = ['active', 'all'] as const;
               <generic-pagination
                 class="pagination"
                 [noun]="noun()"
+                [summaryText]="
+                  'marketplace.misc.list.pageInfo'
+                    | t
+                      : {
+                          page: page() + 1,
+                          pages: totalPages(),
+                          total: totalElements(),
+                          noun: noun(),
+                        }
+                "
+                [navLabel]="'marketplace.misc.list.paginationNav' | t"
+                [pageLabel]="'marketplace.misc.list.pageLabel' | t"
                 [total]="totalElements()"
                 [pageSize]="pageSize"
                 [pageSizeOptions]="noPageSizeChoices"
@@ -385,18 +397,6 @@ export class CatalogManageListPageComponent {
       return undefined;
     }
     return this.summariesByCourse().get(cohortId) ?? null;
-  }
-
-  nextPage(): void {
-    if (this.page() < this.totalPages() - 1) {
-      this.page.update(p => p + 1);
-    }
-  }
-
-  prevPage(): void {
-    if (this.page() > 0) {
-      this.page.update(p => p - 1);
-    }
   }
 
   reload(): void {
