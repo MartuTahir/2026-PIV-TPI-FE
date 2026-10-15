@@ -9,6 +9,8 @@ Cada grupo unifica **sus propias pantallas** (`src/app/features/<feature>/`). La
 2. `npm run ui:review -- <feature> --out docs/skills/ui-review/reports/<feature>.md`
 3. Leé el informe: **Bloqueantes del harness** (deuda congelada que hay que bajar), **Qué cambiar**,
    **Por archivo**, **Revisión humana** y **Siguientes PRs**.
+4. Revisá a mano los estados de carga, vacío y error de cada pantalla con datos remotos usando
+   [`CHECKLIST-ESTADOS.md`](./CHECKLIST-ESTADOS.md).
 
 ## 2. Arreglá en PRs chicos
 
