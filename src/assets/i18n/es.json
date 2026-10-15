@@ -4730,7 +4730,7 @@
       "shortName": "Nombre corto / Sigla (opcional)",
       "shortNamePlaceholder": "Ej: TPI-2026, PROG4",
       "name": "Nombre completo *",
-      "namePlaceholder": "Programación IV",
+      "namePlaceholder": "Ej.: Programación IV",
       "shortDescription": "Descripción corta (opcional)",
       "shortDescriptionPlaceholder": "Resumen para tarjetas y listados (máx. 255 caracteres)",
       "longDescription": "Descripción larga / detallada (opcional)",
@@ -4946,7 +4946,8 @@
         "conflict": "El usuario ya está asignado como profesor de esta cohorte.",
         "notFound": "La cohorte no existe o no está activa.",
         "forbidden": "No tenés permisos de gestor para realizar esta asignación.",
-        "generic": "No se pudo asignar el profesor. Revisá que el backend esté activo."
+        "generic": "No se pudo asignar el profesor. Revisá que el backend esté activo.",
+        "partialFailure": "Se asignaron {{ successCount }} profesores, pero fallaron {{ failedCount }}: {{ names }}. Podés reintentar las asignaciones pendientes."
       }
     },
     "header": {
@@ -5455,7 +5456,7 @@
         "subsection": "No se pudo crear la subsección"
       },
       "title": "Título",
-      "titlePlaceholder": "Unidad 1",
+      "titlePlaceholder": "Ej.: Unidad 1",
       "description": "Descripción",
       "descriptionPlaceholder": "Descripción opcional de la sección",
       "visible": "Visible para estudiantes",
@@ -5943,6 +5944,8 @@
       "searchPlaceholder": "Buscar por nombre...",
       "empty": "No hay usuarios que coincidan con la búsqueda.",
       "selectedUser": "Usuario seleccionado: {{ name }}",
+      "selectedUsersCount": "Usuarios seleccionados: {{ count }}",
+      "selectedState": "Seleccionado",
       "role": "Rol a asignar",
       "assigning": "Asignando...",
       "columns": {
@@ -5964,7 +5967,8 @@
       "available": "Disponible",
       "selectUser": "Debés seleccionar un usuario.",
       "alreadyAssignedNamed": "{{ name }} ya es profesor de esta cohorte.",
-      "alreadyAssigned": "El usuario ya es profesor de esta cohorte."
+      "alreadyAssigned": "El usuario ya es profesor de esta cohorte.",
+      "successMultiple": "Profesores asignados correctamente."
     },
     "staffList": {
       "title": "Equipo docente",
