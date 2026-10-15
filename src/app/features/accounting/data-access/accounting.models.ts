@@ -1,5 +1,7 @@
 import type { ArcadeTone, GenericIconName } from '@2026-p4-fe/ui';
 
+import type { ItemArt } from './item-art';
+
 /** Appearances supported by `generic-badge`. */
 export type BadgeAppearance = 'solid' | 'outline';
 
@@ -103,10 +105,11 @@ export interface CourseBackpack {
 export interface AccountingItem {
   id: string;
   name: string;
-  icon: GenericIconName;
+  /** Pixel-art sprite the item is drawn with. */
+  art: ItemArt;
   /**
-   * What the item is, as Accounting names it (`SHIELD`, `BOOST_XP`, ...). The icon is only
-   * how it is drawn, so rules must read this and never the icon.
+   * What the item is, as Accounting names it (`SHIELD`, `BOOST_XP`, ...). The art is only
+   * how it is drawn, so rules must read this and never the art.
    */
   kind?: string;
   /** What the item does, as Accounting names it (`ABSORB_FAILURE`, ...). */

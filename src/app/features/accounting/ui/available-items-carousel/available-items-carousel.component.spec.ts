@@ -18,7 +18,7 @@ describe('AvailableItemsCarouselComponent', () => {
       id: `i${index}`,
       scope: 'ALL',
       name: `Item ${index}`,
-      icon: 'star',
+      art: { kind: 'xp-boost', tier: 1 },
       quantity: 1,
     }));
 

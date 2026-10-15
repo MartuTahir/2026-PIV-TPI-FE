@@ -46,7 +46,7 @@ import { TPipe } from '../../../../core/i18n';
             </generic-badge>
             <div class="slots">
               @for (item of group.items; track item.id) {
-                <app-accounting-item-slot [item]="item" [quantity]="item.quantity" size="sm" />
+                <app-accounting-item-slot [item]="item" [quantity]="item.quantity" />
               }
             </div>
           </div>
@@ -71,16 +71,12 @@ import { TPipe } from '../../../../core/i18n';
           <ul class="items">
             @for (item of available(); track item.id) {
               <li>
-                <button
-                  type="button"
-                  class="pick"
-                  [class.selected]="pickedId() === item.id"
-                  [attr.aria-pressed]="pickedId() === item.id"
-                  [attr.aria-label]="item.name"
-                  (click)="pickedId.set(item.id)"
-                >
-                  <app-accounting-item-slot [item]="item" [quantity]="item.quantity" size="sm" />
-                </button>
+                <app-accounting-item-slot
+                  [item]="item"
+                  [quantity]="item.quantity"
+                  [selected]="pickedId() === item.id"
+                  (picked)="pickedId.set(item.id)"
+                />
               </li>
             }
           </ul>

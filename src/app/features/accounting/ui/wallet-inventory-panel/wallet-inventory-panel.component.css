@@ -70,22 +70,6 @@
   margin-block-start: 0.75rem;
 }
 
-.pick {
-  padding: 0;
-  border: 2px solid transparent;
-  background: none;
-  cursor: pointer;
-}
-
-.pick.selected {
-  border-color: var(--border-highlight);
-}
-
-.pick:focus-visible {
-  outline: 2px solid var(--border-highlight);
-  outline-offset: 2px;
-}
-
 .detail {
   margin: 0;
   padding: 1rem;

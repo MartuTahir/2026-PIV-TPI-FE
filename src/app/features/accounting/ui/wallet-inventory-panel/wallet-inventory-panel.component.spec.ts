@@ -17,7 +17,7 @@ describe('WalletInventoryPanelComponent', () => {
   };
   const detail = (): string => host.querySelector('.detail')?.textContent?.trim() ?? '';
   const pickFirstItem = (): void => {
-    host.querySelector<HTMLButtonElement>('button.pick')?.click();
+    host.querySelector<HTMLButtonElement>('.items generic-item-tile button')?.click();
     fixture.detectChanges();
   };
 
@@ -36,7 +36,9 @@ describe('WalletInventoryPanelComponent', () => {
 
     pickFirstItem();
 
-    expect(host.querySelector('button.pick.selected')).not.toBeNull();
+    expect(
+      host.querySelector('.items generic-item-tile button[aria-pressed="true"]'),
+    ).not.toBeNull();
     expect(detail()).not.toContain('Tocá un ítem');
   });
 
@@ -45,7 +47,9 @@ describe('WalletInventoryPanelComponent', () => {
 
     showCourse({ ...first });
 
-    expect(host.querySelector('button.pick.selected')).not.toBeNull();
+    expect(
+      host.querySelector('.items generic-item-tile button[aria-pressed="true"]'),
+    ).not.toBeNull();
   });
 
   it('asks the page to open the market and the inventory instead of linking by itself', () => {
@@ -71,7 +75,7 @@ describe('WalletInventoryPanelComponent', () => {
 
     showCourse(second);
 
-    expect(host.querySelector('button.pick.selected')).toBeNull();
+    expect(host.querySelector('.items generic-item-tile button[aria-pressed="true"]')).toBeNull();
     expect(detail()).toContain('Tocá un ítem');
   });
 
@@ -81,7 +85,7 @@ describe('WalletInventoryPanelComponent', () => {
 
     showCourse({ ...first, unlockedItems: [] });
 
-    expect(host.querySelector('button.pick.selected')).toBeNull();
+    expect(host.querySelector('.items generic-item-tile button[aria-pressed="true"]')).toBeNull();
     expect(detail()).toContain('Tocá un ítem');
   });
 

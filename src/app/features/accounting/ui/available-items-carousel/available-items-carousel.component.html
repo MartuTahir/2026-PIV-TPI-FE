@@ -4,14 +4,8 @@
       {{ section().labelKey | t }}
     </generic-badge>
 
-    <div
-      class="carousel"
-      cdkDropList
-      cdkDropListSortingDisabled
-      [cdkDropListDisabled]="saving()"
-      (cdkDropListDropped)="onDrop($event)"
-    >
-      @if (items().length > 0) {
+    @if (items().length > 0) {
+      <div class="carousel">
         <generic-button
           class="arrow"
           variant="ghost"
@@ -27,17 +21,8 @@
 
         <div class="track">
           @for (item of visibleItems(); track item.id) {
-            <div class="item" cdkDrag [cdkDragData]="item" [cdkDragDisabled]="saving()">
-              <app-accounting-item-slot [item]="item" [quantity]="item.quantity" size="sm" />
-              <generic-button
-                variant="secondary"
-                size="sm"
-                [disabled]="saving()"
-                [ariaLabel]="'accounting.inventory.equipAria' | t: { name: item.name }"
-                (click)="requestEquip(item)"
-              >
-                {{ 'accounting.inventory.equip' | t }}
-              </generic-button>
+            <div class="item">
+              <app-accounting-item-slot [item]="item" [quantity]="item.quantity" />
             </div>
           }
         </div>
@@ -54,10 +39,10 @@
             {{ 'accounting.carousel.next' | t: { section: (section().labelKey | t) } }}
           </span>
         </generic-button>
-      } @else {
-        <p class="empty">{{ 'accounting.carousel.empty' | t }}</p>
-      }
-    </div>
+      </div>
+    } @else {
+      <p class="empty">{{ 'accounting.carousel.empty' | t }}</p>
+    }
 
     <p class="description">{{ section().descriptionKey | t }}</p>
   </section>

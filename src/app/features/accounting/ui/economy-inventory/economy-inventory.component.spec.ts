@@ -20,8 +20,8 @@ describe('EconomyInventoryComponent', () => {
   };
   const text = (): string => (host.textContent ?? '').replace(/\s+/g, ' ');
   const labels = (selector: string): string[] =>
-    Array.from(host.querySelectorAll(`${selector} .tile`)).map(
-      tile => tile.getAttribute('aria-label') ?? '',
+    Array.from(host.querySelectorAll(`${selector} generic-item-tile button`)).map(
+      tile => tile.getAttribute('title') ?? '',
     );
 
   beforeEach(async () => {
@@ -42,7 +42,9 @@ describe('EconomyInventoryComponent', () => {
   it('shows the equipped items grouped by scope', () => {
     const groups = Array.from(host.querySelectorAll('.equipped')).map(group => ({
       scope: group.querySelector('generic-badge')?.textContent?.trim(),
-      items: Array.from(group.querySelectorAll('.tile')).map(t => t.getAttribute('aria-label')),
+      items: Array.from(group.querySelectorAll('generic-item-tile button')).map(t =>
+        t.getAttribute('title'),
+      ),
     }));
 
     expect(groups).toEqual([
@@ -182,7 +184,9 @@ describe('EconomyInventoryComponent', () => {
 
     show({
       ...course,
-      unlockedItems: [{ id: 'x', name: 'Misterio', icon: 'scroll', scope: 'OTHER', quantity: 1 }],
+      unlockedItems: [
+        { id: 'x', name: 'Misterio', art: { kind: 'chest', tier: 1 }, scope: 'OTHER', quantity: 1 },
+      ],
     });
 
     expect(badges()).toContain('Otro alcance');
@@ -192,8 +196,8 @@ describe('EconomyInventoryComponent', () => {
     show({
       ...course,
       equippedItems: [
-        { id: 'n', name: 'Nota', icon: 'scroll', scope: 'NO_EXAMS', quantity: 1 },
-        { id: 'a', name: 'Pergamino', icon: 'scroll', scope: 'ALL', quantity: 1 },
+        { id: 'n', name: 'Nota', art: { kind: 'chest', tier: 1 }, scope: 'NO_EXAMS', quantity: 1 },
+        { id: 'a', name: 'Pergamino', art: { kind: 'chest', tier: 1 }, scope: 'ALL', quantity: 1 },
       ],
     });
 

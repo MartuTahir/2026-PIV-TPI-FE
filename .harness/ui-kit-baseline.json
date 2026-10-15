@@ -14,9 +14,6 @@
   "src/app/features/accounting/ui/economy-stats/economy-stats.component.ts": {
     "button": 2
   },
-  "src/app/features/accounting/ui/wallet-inventory-panel/wallet-inventory-panel.component.ts": {
-    "button": 1
-  },
   "src/app/features/admin/pages/global-config-page/global-config-page.component.html": {
     "table": 2
   },

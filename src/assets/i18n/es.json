@@ -4396,7 +4396,7 @@
       "empty": "Sin ítems disponibles"
     },
     "slot": {
-      "empty": "Slot vacío",
+      "units": "unidades",
       "uses": "{{ charges }} usos"
     },
     "backpack": {

@@ -8,9 +8,6 @@
   "src/app/features/accounting/ui/accounting-backpack/accounting-backpack.component.css": {
     "font-size": 1
   },
-  "src/app/features/accounting/ui/accounting-item-slot/accounting-item-slot.component.css": {
-    "unknown-token": 2
-  },
   "src/app/features/accounting/ui/available-items-carousel/available-items-carousel.component.css": {
     "font-size": 1
   },

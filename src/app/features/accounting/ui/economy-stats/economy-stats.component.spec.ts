@@ -14,12 +14,12 @@ describe('EconomyStatsComponent', () => {
   const item = (
     id: string,
     kind: string,
-    icon: AccountingItem['icon'],
+    art: AccountingItem['art'],
     quantity: number,
   ): AccountingItem => ({
     id,
     name: id,
-    icon,
+    art,
     kind,
     scope: 'ALL',
     quantity,
@@ -63,7 +63,7 @@ describe('EconomyStatsComponent', () => {
   });
 
   it('does not talk about life potions: buying a life credits lives, it creates no item', () => {
-    show({ ...course, unlockedItems: [item('potion', 'LIFE', 'heart', 2)] });
+    show({ ...course, unlockedItems: [item('potion', 'LIFE', { kind: 'heart', tier: 1 }, 2)] });
 
     expect(text()).not.toContain('poción');
     expect(text()).not.toContain('pociones');
