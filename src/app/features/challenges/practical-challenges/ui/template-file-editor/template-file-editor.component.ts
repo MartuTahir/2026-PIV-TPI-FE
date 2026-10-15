@@ -115,20 +115,16 @@ const basename = (path: string): string => {
         </aside>
 
         <div class="explorer__editor-area">
-          @if (activePath()) {
-            @defer {
-              <app-monaco-editor
-                class="explorer__editor"
-                [value]="activeContent()"
-                (valueChange)="onEditorChange($event)"
-                [language]="activeLanguage()"
-              />
-            } @placeholder {
-              <div class="explorer__editor-loading">{{ 'templateEditor.loading' | t }}</div>
-            }
-          } @else {
+          @if (!activePath()) {
             <p class="explorer__empty">{{ 'templateEditor.empty' | t }}</p>
           }
+          <app-monaco-editor
+            class="explorer__editor"
+            [value]="activeContent()"
+            (valueChange)="onEditorChange($event)"
+            [language]="activeLanguage()"
+            [readOnly]="!activePath()"
+          />
         </div>
       </div>
     </section>
@@ -344,6 +340,11 @@ export class TemplateFileEditorComponent {
         files: [...files].sort((a, b) => a.path.localeCompare(b.path)),
       }));
   });
+
+  /**
+   * Whether the editor has no files to display.
+   */
+  readonly hasNoFiles = computed(() => this.files().length === 0);
 
   /**
    * Content of the active file, resolved from the working copy.

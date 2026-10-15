@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 
 import { Observable, of, throwError } from 'rxjs';
@@ -11,7 +12,14 @@ import { ApiError } from '../../../../core/models/problem-details.model';
 import { ChallengesService } from '../../data-access/challenges.service';
 import { CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
 import { Challenge, CreateChallengeRequest } from '../../types/challenge-response';
+import { ChallengeSettingsFormComponent } from '../../ui/challenge-settings-form/challenge-settings-form.component';
 import { ChallengeCreatePageComponent } from './challenge-create-page.component';
+import {
+  FAKE_AUTHORING_PARAMETERS,
+  FakeAuthoringParametersService,
+  provideFakeAuthoringParameters,
+} from '../../data-access/authoring-parameters.testing';
+import { AuthoringParametersService } from '../../data-access/authoring-parameters.service';
 
 const mockCreatedChallenge: Challenge = {
   id: 'challenge-123',
@@ -80,6 +88,7 @@ describe('ChallengeCreatePageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [ChallengeCreatePageComponent],
       providers: [
+        provideFakeAuthoringParameters(),
         { provide: ChallengesService, useValue: serviceStub },
         { provide: Router, useValue: { navigate } },
         provideSpanishI18n(),
@@ -111,23 +120,19 @@ describe('ChallengeCreatePageComponent', () => {
       ?.textContent?.trim();
   }
 
-  it('initializes on basic information with defaults and standard mode (settings tabs locked)', () => {
-    expect(component.activeTab()).toBe('basic');
+  it('initializes on basic information with defaults and standard mode (no settings groups)', () => {
+    const root = fixture.nativeElement as HTMLElement;
     expect(component.isAdvancedMode()).toBe(false);
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('generic-modal, generic-drawer'),
-    ).toBeNull();
-    const tabs = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
-      '[role="tab"]',
-    );
-    expect([...tabs].filter(tab => !tab.disabled).length).toBe(1);
+    expect(root.querySelector('generic-modal, generic-drawer')).toBeNull();
+    expect(root.querySelector('[role="tablist"], [role="tab"]')).toBeNull();
+    expect(root.querySelector('app-challenge-settings-form')).toBeNull();
+    expect(root.querySelector('[data-form-view="basic"]')).not.toBeNull();
     expect(component.type()).toBe('PRACTICAL');
     expect(component.difficulty()).toBe('MEDIUM');
     expect(component.mandatory()).toBe(true);
     expect(component.retries()).toBe('2');
     expect(component.approvalThreshold()).toBe('70');
   });
-
   it('exposes a single visible level-one heading below the breadcrumb', () => {
     const root = fixture.nativeElement as HTMLElement;
     const headings = root.querySelectorAll('h1, [role="heading"][aria-level="1"]');
@@ -135,11 +140,8 @@ describe('ChallengeCreatePageComponent', () => {
     expect(headings[0].textContent).toContain('Crear desafío');
     expect(headings[0].classList.contains('visually-hidden')).toBe(false);
     expect(root.querySelector('nav')).not.toBeNull();
-    expect(
-      root.querySelector('[role="tablist"]') ?? root.querySelector('[role="tab"]'),
-    ).not.toBeNull();
+    expect(root.querySelector('[role="tablist"]')).toBeNull();
   });
-
   it('keeps destination selection out of Motor creation and navigates with metadata only', () => {
     fillRequired('Programming');
     fixture.detectChanges();
@@ -147,37 +149,25 @@ describe('ChallengeCreatePageComponent', () => {
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('app-teaching-destination-picker'),
     ).toBeNull();
-    expect(navigate).toHaveBeenCalledWith([
-      '/challenges',
-      'practical',
-      'authoring',
-      'challenge-123',
-    ]);
+    expect(navigate).toHaveBeenCalledWith(['/challenges', 'practical', 'setup', 'challenge-123']);
     expect(Object.keys(serviceStub.lastPayload ?? {})).not.toContain('courseId');
     expect(Object.keys(serviceStub.lastPayload ?? {})).not.toContain('courseCohortId');
   });
 
-  it('has a tab per settings group and preserves values across tabs when advanced mode is on', async () => {
+  it('shows the settings as vertical groups and keeps every value when advanced mode is on', async () => {
     const root = fixture.nativeElement as HTMLElement;
     component.toggleAdvancedMode(true);
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(root.querySelectorAll('[role="tab"]').length).toBe(7);
-    expect(root.querySelector('generic-disclosure')).toBeNull();
+    expect(root.querySelector('[role="tab"]')).toBeNull();
+    expect(root.querySelectorAll('[data-settings-section]').length).toBe(6);
+    expect(root.querySelectorAll('generic-disclosure').length).toBe(6);
     component.title.set('Algoritmos');
     component.description.set('A description');
     component.deadlineDate.set('2030-01-01');
     component.deadlineTime.set('12:00');
-    component.setTab('rewards');
-    fixture.detectChanges();
-    await fixture.whenStable();
-    expect(root.querySelector<HTMLElement>('[data-settings-section="rewards"]')?.hidden).toBe(
-      false,
-    );
-    expect(root.querySelector<HTMLElement>('[data-settings-section="items"]')?.hidden).toBe(true);
     component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, coins: 250 });
-    component.setTab('basic');
     fixture.detectChanges();
     await fixture.whenStable();
     expect(component.title()).toBe('Algoritmos');
@@ -188,27 +178,260 @@ describe('ChallengeCreatePageComponent', () => {
     expect(serviceStub.lastPayload?.settings?.coins).toBe(250);
   });
 
-  it('elevates scroll to show sections when toggling advanced mode on', async () => {
-    const scrollToSpy = vi.spyOn(window, 'scrollTo').mockImplementation((): void => {
-      // Spy on scroll behavior in jsdom
-    });
+  it('keeps the basic fields above the advanced groups and labels both as sections', async () => {
+    const root = fixture.nativeElement as HTMLElement;
     component.toggleAdvancedMode(true);
-    await new Promise(resolve => requestAnimationFrame(resolve));
-    expect(scrollToSpy).toHaveBeenCalled();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const basic = root.querySelector<HTMLElement>('[data-form-view="basic"]')!;
+    const advanced = root.querySelector<HTMLElement>('#challenge-advanced-settings')!;
+    expect(basic).not.toBeNull();
+    expect(advanced).not.toBeNull();
+    expect(basic.compareDocumentPosition(advanced) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(advanced.getAttribute('aria-label')).toBe('Configuración avanzada');
+    expect(basic.getAttribute('aria-labelledby')).toBe('challenge-basic-title');
+    expect(basic.textContent).toContain('Datos básicos');
   });
 
-  it('switches to basic tab and focuses an invalid description', async () => {
+  it('starts with the first group open and expands or collapses all of them', async () => {
+    component.toggleAdvancedMode(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const form = fixture.debugElement.query(By.directive(ChallengeSettingsFormComponent))
+      .componentInstance as ChallengeSettingsFormComponent;
+
+    expect(form.isOpen('window')).toBe(true);
+    expect(form.isOpen('grading')).toBe(false);
+    expect(component.allSectionsOpen()).toBe(false);
+
+    component.toggleAllSections();
+    expect(component.allSectionsOpen()).toBe(true);
+    expect(form.isOpen('visibility')).toBe(true);
+
+    component.toggleAllSections();
+    expect(component.allSectionsOpen()).toBe(false);
+    expect(form.isOpen('window')).toBe(false);
+  });
+
+  it('does nothing when asked to toggle the groups while advanced mode is off', () => {
+    expect(() => component.toggleAllSections()).not.toThrow();
+    expect(component.allSectionsOpen()).toBe(false);
+  });
+  it('brings the advanced groups into view when advanced mode is switched on', async () => {
+    const scrollIntoView = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      component.toggleAdvancedMode(true);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      fixture.detectChanges();
+      expect(scrollIntoView).toHaveBeenCalled();
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+  it('focuses an invalid description even with the advanced groups open', async () => {
     component.title.set('Algoritmos');
     component.description.set('B'.repeat(501));
-    component.setTab('rewards');
+    component.toggleAdvancedMode(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
     component.onSubmit();
     await fixture.whenStable();
-    expect(component.activeTab()).toBe('basic');
     const field = (fixture.nativeElement as HTMLElement).querySelector<HTMLTextAreaElement>(
       'textarea',
     );
     expect(document.activeElement).toBe(field);
     expect(serviceStub.callCount).toBe(0);
+  });
+  it('says everything in the advanced settings is optional and counts what was customized', async () => {
+    const root = fixture.nativeElement as HTMLElement;
+    component.toggleAdvancedMode(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const note = (): string => root.querySelector('.advanced-note')?.textContent ?? '';
+    expect(note()).toContain('Todo es opcional');
+    expect(note()).toContain('Todo en valores estándar');
+    expect(component.customizedCount()).toBe(0);
+
+    component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, coins: 10, maxScore: 200 });
+    fixture.detectChanges();
+
+    expect(component.customizedCount()).toBe(2);
+    expect(note()).toContain('Valores personalizados: 2');
+    expect(note()).not.toContain('Todo en valores estándar');
+  });
+
+  it('asks before leaving advanced mode only when something was customized', async () => {
+    component.toggleAdvancedMode(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    component.toggleAdvancedMode(false);
+    expect(component.showResetModal()).toBe(false);
+    expect(component.isAdvancedMode()).toBe(false);
+
+    component.toggleAdvancedMode(true);
+    component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, coins: 10 });
+    component.toggleAdvancedMode(false);
+
+    expect(component.showResetModal()).toBe(true);
+    expect(component.isAdvancedMode()).toBe(true);
+  });
+
+  it('tells the form how many attempts there are, from the retries typed above', () => {
+    expect(component.settingsContext()).toEqual({
+      retries: 2,
+      approvalThreshold: 70,
+      mandatory: true,
+    });
+
+    component.retries.set('0');
+    component.mandatory.set(false);
+    component.approvalThreshold.set('');
+
+    expect(component.settingsContext()).toEqual({
+      retries: 0,
+      approvalThreshold: null,
+      mandatory: false,
+    });
+  });
+
+  it('explains what retries 0 means next to the retries field', () => {
+    const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text()).toContain('Sugerido: 2. Con 0 hay un solo intento.');
+
+    component.retries.set('0');
+    fixture.detectChanges();
+
+    expect(text()).toContain('Un solo intento: no se configuran espera ni penalización.');
+  });
+
+  it('puts the retry-only options on standard when the retries are changed to 0', async () => {
+    component.toggleAdvancedMode(true);
+    component.settings.set({
+      ...CHALLENGE_SETTINGS_DEFAULTS,
+      cooldownMinutes: 30,
+      retryPenaltyPercent: 20,
+      countedAttempt: 'LAST',
+      coins: 40,
+    });
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    component.retries.set('0');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.settings().cooldownMinutes).toBe(0);
+    expect(component.settings().retryPenaltyPercent).toBe(0);
+    expect(component.settings().countedAttempt).toBe('BEST');
+    expect(component.settings().coins).toBe(40);
+  });
+
+  it('never sends retry-only options with a single attempt, even if they were set elsewhere', () => {
+    fillRequired();
+    component.retries.set('0');
+    component.toggleAdvancedMode(true);
+    component.settings.set({
+      ...CHALLENGE_SETTINGS_DEFAULTS,
+      cooldownMinutes: 45,
+      retryPenaltyPercent: 15,
+      countedAttempt: 'FIRST_PASSED',
+      coins: 25,
+    });
+
+    component.onSubmit();
+
+    const sent = serviceStub.lastPayload?.settings;
+    expect(sent?.cooldownMinutes).toBe(0);
+    expect(sent?.retryPenaltyPercent).toBe(0);
+    expect(sent?.countedAttempt).toBe('BEST');
+    expect(sent?.coins).toBe(25);
+    expect(serviceStub.lastPayload?.retries).toBe(0);
+  });
+
+  it('sends the retry-only options untouched when there can be retries', () => {
+    fillRequired();
+    component.retries.set('3');
+    component.toggleAdvancedMode(true);
+    component.settings.set({
+      ...CHALLENGE_SETTINGS_DEFAULTS,
+      cooldownMinutes: 45,
+      retryPenaltyPercent: 15,
+      countedAttempt: 'FIRST_PASSED',
+    });
+
+    component.onSubmit();
+
+    const sent = serviceStub.lastPayload?.settings;
+    expect(sent?.cooldownMinutes).toBe(45);
+    expect(sent?.retryPenaltyPercent).toBe(15);
+    expect(sent?.countedAttempt).toBe('FIRST_PASSED');
+  });
+
+  it('refuses retries above the PAR-13 ceiling before the engine does', () => {
+    parameters().value.set({ ...FAKE_AUTHORING_PARAMETERS, maxRetries: 3 });
+    fillRequired();
+    component.retries.set('4');
+
+    expect(component.retriesError()).toBe(
+      'El máximo de reintentos permitido es 3 (lo define el Backoffice, PAR-13).',
+    );
+    expect(component.isFormValid()).toBe(false);
+
+    component.onSubmit();
+    expect(serviceStub.callCount).toBe(0);
+  });
+
+  it('allows exactly the ceiling and anything below it, including 0', () => {
+    parameters().value.set({ ...FAKE_AUTHORING_PARAMETERS, maxRetries: 3 });
+    fillRequired();
+
+    for (const retries of ['0', '1', '3']) {
+      component.retries.set(retries);
+      expect(component.retriesError()).toBe('');
+      expect(component.isFormValid()).toBe(true);
+    }
+  });
+
+  it('does not invent a ceiling when the engine does not expose the parameters', () => {
+    parameters().value.set(null);
+    fillRequired();
+    component.retries.set('50');
+
+    expect(component.retriesError()).toBe('');
+    expect(component.isFormValid()).toBe(true);
+  });
+
+  it('applies the ceiling that arrives after the form was already filled', () => {
+    parameters().value.set(null);
+    fillRequired();
+    component.retries.set('9');
+    expect(component.isFormValid()).toBe(true);
+
+    parameters().value.set({ ...FAKE_AUTHORING_PARAMETERS, maxRetries: 4 });
+
+    expect(component.isFormValid()).toBe(false);
+    expect(component.retriesError()).toContain('máximo de reintentos permitido es 4');
+  });
+
+  it('puts a help button next to the basic fields that explain themselves', () => {
+    const buttons = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        'app-field-help button',
+      ),
+    ];
+    const names = buttons.map(button => button.getAttribute('aria-label'));
+
+    expect(names).toContain('Ayuda sobre: Dificultad');
+    expect(names).toContain('Ayuda sobre: Reintentos permitidos');
+    expect(names).toContain('Ayuda sobre: Puntaje de aprobación');
+    expect(names).toContain('Ayuda sobre: Desafío obligatorio');
   });
 
   it('opens theoretical authoring for a theoretical challenge', () => {
@@ -234,7 +457,7 @@ describe('ChallengeCreatePageComponent', () => {
     const input = root.querySelector('input');
     expect(document.activeElement).toBe(input);
     expect(input?.getAttribute('aria-invalid')).toBe('true');
-    const errorId = input?.getAttribute('aria-describedby');
+    const [errorId] = input?.getAttribute('aria-describedby')?.split(/\s+/) ?? [];
     expect(root.querySelector('#' + errorId)?.textContent).toBe(component.titleError());
     expect(serviceStub.callCount).toBe(0);
   });
@@ -269,7 +492,12 @@ describe('ChallengeCreatePageComponent', () => {
     expect(serviceStub.callCount).toBe(0);
   });
 
+  function parameters(): FakeAuthoringParametersService {
+    return TestBed.inject(AuthoringParametersService) as unknown as FakeAuthoringParametersService;
+  }
+
   it('accepts retries above three, which PAR-13 now allows', () => {
+    parameters().value.set({ ...FAKE_AUTHORING_PARAMETERS, maxRetries: 5 });
     fillRequired();
     component.retries.set('5');
     component.onSubmit();
@@ -301,16 +529,22 @@ describe('ChallengeCreatePageComponent', () => {
     expect(serviceStub.callCount).toBe(0);
   });
 
-  it('blocks the submit when the engine would reject a setting', async () => {
+  it('blocks the submit when the engine would reject a setting and opens its group', async () => {
     fillRequired();
     component.toggleAdvancedMode(true);
-    component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, timeLimitMinutes: 99999 });
+    component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, xpMultiplier: 99 });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const form = fixture.debugElement.query(By.directive(ChallengeSettingsFormComponent))
+      .componentInstance as ChallengeSettingsFormComponent;
+    expect(form.isOpen('rewards')).toBe(false);
+    expect(form.summaries().rewards).toBe('Revisá los campos (1)');
+
+    component.onSubmit();
     fixture.detectChanges();
     await fixture.whenStable();
 
-    component.onSubmit();
-    await fixture.whenStable();
-    expect(component.activeTab()).toBe('window');
+    expect(form.isOpen('rewards')).toBe(true);
     expect(serviceStub.callCount).toBe(0);
     // Title and deadline are set, so the notice points at the advanced settings instead.
     expect(blockedNote()).toBe(
@@ -318,6 +552,48 @@ describe('ChallengeCreatePageComponent', () => {
     );
   });
 
+  it('opens every group that holds an error, not only the first one', async () => {
+    fillRequired();
+    component.toggleAdvancedMode(true);
+    component.settings.set({
+      ...CHALLENGE_SETTINGS_DEFAULTS,
+      timeLimitMinutes: 99999,
+      maxScore: 5000,
+      xpMultiplier: 99,
+    });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const form = fixture.debugElement.query(By.directive(ChallengeSettingsFormComponent))
+      .componentInstance as ChallengeSettingsFormComponent;
+    form.collapseAll();
+
+    component.onSubmit();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(form.isOpen('window')).toBe(true);
+    expect(form.isOpen('grading')).toBe(true);
+    expect(form.isOpen('rewards')).toBe(true);
+    expect(form.isOpen('items')).toBe(false);
+    expect(form.isOpen('visibility')).toBe(false);
+  });
+
+  it('ignores settings errors once advanced mode is off', async () => {
+    fillRequired();
+    component.toggleAdvancedMode(true);
+    component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, timeLimitMinutes: 99999 });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(component.isFormValid()).toBe(false);
+
+    component.confirmResetToStandard();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.isAdvancedMode()).toBe(false);
+    expect(component.settings()).toEqual(CHALLENGE_SETTINGS_DEFAULTS);
+    expect(component.isFormValid()).toBe(true);
+  });
   it('submits valid payload and opens the authoring page', () => {
     component.title.set('Introducción a Algoritmos');
     component.description.set('Resolver ejercicios básicos');
@@ -341,32 +617,91 @@ describe('ChallengeCreatePageComponent', () => {
       approvalThreshold: 70,
       // Without a chosen time the deadline closes at the end of that day.
       dueDate: '2099-12-31T23:59',
+      opensAt: null,
       settings: { ...CHALLENGE_SETTINGS_DEFAULTS },
     });
     expect(navigate).toHaveBeenCalledWith([
       '/challenges',
       'practical',
-      'authoring',
+      'setup',
       mockCreatedChallenge.id,
     ]);
   });
 
+  describe('opening date', () => {
+    it('is optional: nothing is sent and creating stays possible', () => {
+      fillRequired();
+
+      expect(component.opensAt()).toBe('');
+      expect(component.opensAtError()).toBe('');
+      component.onSubmit();
+      expect(serviceStub.callCount).toBe(1);
+      expect(serviceStub.lastPayload?.opensAt).toBeNull();
+    });
+
+    it('sends the opening date, starting at 00:00 when no time is chosen', () => {
+      fillRequired();
+      component.opensDate.set('2099-12-01');
+
+      component.onSubmit();
+
+      expect(serviceStub.lastPayload?.opensAt).toBe('2099-12-01T00:00');
+    });
+
+    it('keeps the chosen time', () => {
+      fillRequired();
+      component.opensDate.set('2099-12-01');
+      component.opensTime.set('08:30');
+
+      component.onSubmit();
+
+      expect(serviceStub.lastPayload?.opensAt).toBe('2099-12-01T08:30');
+    });
+
+    it('refuses an opening on or after the deadline, without calling the engine', () => {
+      fillRequired();
+      component.opensDate.set(FUTURE_DATE);
+      component.opensTime.set('23:59');
+
+      expect(component.opensAtError()).not.toBe('');
+      component.onSubmit();
+      expect(serviceStub.callCount).toBe(0);
+    });
+
+    it('does not reject a past opening: the engine reads it as "opens when published"', () => {
+      fillRequired();
+      component.opensDate.set('2020-01-01');
+
+      expect(component.opensAtError()).toBe('');
+      component.onSubmit();
+      expect(serviceStub.callCount).toBe(1);
+    });
+
+    it('counts as unsaved changes', () => {
+      expect(component.hasUnsavedChanges()).toBe(false);
+
+      component.opensDate.set('2099-12-01');
+
+      expect(component.hasUnsavedChanges()).toBe(true);
+    });
+  });
+
   describe('required deadline', () => {
-    it('keeps Create disabled and says why until the title and a deadline are set', () => {
-      expect(createButton()?.disabled).toBe(true);
+    it('keeps Crear operable while required fields are missing and guides what to complete', () => {
+      expect(createButton()?.disabled).toBe(false);
       expect(blockedNote()).toBe(
         'Para crear el desafío, completá el título y la fecha límite y corregí los campos marcados.',
       );
-      // Before a submit attempt the note explains the disabled button; the fields show no error.
+      // Before a submit attempt the note guides the action; the fields show no error.
       expect(component.deadlineError()).toBe('');
 
       component.title.set('Algoritmos');
       fixture.detectChanges();
-      expect(createButton()?.disabled).toBe(true);
+      expect(createButton()?.disabled).toBe(false);
 
       component.deadlineDate.set(FUTURE_DATE);
       fixture.detectChanges();
-      expect(component.canCreate()).toBe(true);
+      expect(component.isFormValid()).toBe(true);
       expect(createButton()?.disabled).toBe(false);
       expect(blockedNote()).toBeUndefined();
     });
@@ -389,7 +724,7 @@ describe('ChallengeCreatePageComponent', () => {
       fixture.detectChanges();
 
       expect(component.deadlineError()).toBe('Elegí una fecha límite posterior al momento actual.');
-      expect(createButton()?.disabled).toBe(true);
+      expect(createButton()?.disabled).toBe(false);
       component.onSubmit();
       expect(serviceStub.callCount).toBe(0);
     });
@@ -440,13 +775,30 @@ describe('ChallengeCreatePageComponent', () => {
     });
   });
 
-  it('cancels without submitting and returns to the catalog', () => {
+  it('asks before leaving with a draft and only navigates once it is confirmed', async () => {
     component.title.set('Borrador');
+    fixture.detectChanges();
     (fixture.nativeElement as HTMLElement)
       .querySelector<HTMLButtonElement>('.page-header button')
       ?.click();
+    fixture.detectChanges();
 
     expect(serviceStub.callCount).toBe(0);
+    expect(navigate).not.toHaveBeenCalled();
+    expect(component.pendingNavigation()).toEqual({ cancel: true });
+    expect(component.title()).toBe('Borrador');
+
+    component.cancelLeave();
+    expect(component.pendingNavigation()).toBeNull();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(component.title()).toBe('Borrador');
+
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('.page-header button')
+      ?.click();
+    component.confirmLeave();
+    await fixture.whenStable();
+
     expect(navigate).toHaveBeenCalledWith(['/challenges']);
     expect(component.title()).toBe('');
   });

@@ -23,6 +23,8 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { readKitTokenDeclarations, stripCssComments } from './kit-tokens.mjs';
+
 const ROOT = process.cwd();
 const BASELINE_FILE = join(ROOT, '.harness', 'tokens-baseline.json');
 const UI_DIR = join(ROOT, 'node_modules', '@2026-p4-fe', 'ui');
@@ -42,7 +44,7 @@ function walk(dir, out = []) {
 }
 
 const toRel = file => file.replace(ROOT, '').replaceAll('\\', '/').replace(/^\//, '');
-const stripComments = text => text.replace(/\/\*[\s\S]*?\*\//g, m => m.replace(/[^\n]/g, ' '));
+const stripComments = stripCssComments;
 
 // --- known custom properties: from the UI kit (any css under the package) + declared inside src/ ---
 function declaredProps(text) {
@@ -51,10 +53,7 @@ function declaredProps(text) {
 const known = new Set();
 const srcFiles = walk(join(ROOT, 'src'));
 for (const file of srcFiles) declaredProps(readFileSync(file, 'utf8')).forEach(p => known.add(p));
-for (const file of ['theme.css', 'kit.css', join('theme', 'tokens.css')]) {
-  const full = join(UI_DIR, file);
-  if (existsSync(full)) declaredProps(readFileSync(full, 'utf8')).forEach(p => known.add(p));
-}
+for (const { name } of readKitTokenDeclarations(UI_DIR)) known.add(name);
 // Properties set at runtime from TypeScript (style.setProperty('--x', ...) / [style.--x]).
 for (const file of walkTs(join(ROOT, 'src'))) {
   const text = readFileSync(file, 'utf8');

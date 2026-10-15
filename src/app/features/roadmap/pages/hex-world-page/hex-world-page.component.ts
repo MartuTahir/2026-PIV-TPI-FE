@@ -954,6 +954,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         challengeId: activity.challengeId,
         nodeType: activity.type,
         sectionId: this.activeUnitId(),
+        livesPolicy: activity.livesPolicy,
       });
       return;
     }

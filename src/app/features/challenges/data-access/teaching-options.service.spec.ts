@@ -3,8 +3,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { PermissionsService } from '../../../../core/services/permissions.service';
-import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { PermissionsService } from '../../../core/services/permissions.service';
+import { TokenStoreService } from '../../../core/services/token-store.service';
 
 import { TeachingOptionsService } from './teaching-options.service';
 

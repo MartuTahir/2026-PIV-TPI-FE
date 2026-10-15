@@ -22,6 +22,7 @@ describe('authoring draft store', () => {
       savedAt: '2026-01-01T00:00:00Z',
       files: [{ path: 'template/starter/Main.java', content: 'class Main {}' }],
       originalPaths: ['template/starter/Main.java'],
+      originalFiles: [{ path: 'template/starter/Main.java', content: 'class Main {}' }],
     });
 
     expect(readAuthoringDraft(storage, 'challenge-1')?.files).toEqual([
@@ -47,6 +48,7 @@ describe('authoring draft store', () => {
         savedAt: '',
         files: [],
         originalPaths: [],
+        originalFiles: [],
       }),
     );
 
@@ -64,6 +66,10 @@ describe('authoring draft store', () => {
           { path: 42, content: 'nope' },
         ],
         originalPaths: ['template/starter/Main.java', 7],
+        originalFiles: [
+          { path: 'template/starter/Main.java', content: 'class Main {}' },
+          { path: 42, content: 'nope' },
+        ],
       }),
     );
 
@@ -71,6 +77,9 @@ describe('authoring draft store', () => {
       { path: 'template/starter/Main.java', content: 'class Main {}' },
     ]);
     expect(parsed?.originalPaths).toEqual(['template/starter/Main.java']);
+    expect(parsed?.originalFiles).toEqual([
+      { path: 'template/starter/Main.java', content: 'class Main {}' },
+    ]);
   });
 
   it('returns null for an empty or unparseable payload', () => {

@@ -44,38 +44,7 @@ import {
       </generic-callout>
     </div>
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-        margin-bottom: 1.5rem;
-      }
-
-      .notice-wrapper {
-        display: block;
-      }
-
-      .notice-description {
-        margin: 0;
-        font-size: 0.95rem;
-        line-height: 1.5;
-        color: inherit;
-      }
-
-      .notice-detail {
-        margin: 0.5rem 0 0 0;
-        font-size: 0.85rem;
-        opacity: 0.85;
-      }
-
-      .notice-actions {
-        margin-top: 0.75rem;
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-      }
-    `,
-  ],
+  styleUrl: './course-enrollment-notice.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CourseEnrollmentNoticeComponent {

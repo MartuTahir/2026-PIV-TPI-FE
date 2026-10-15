@@ -1,4 +1,4 @@
-import { CourseCohortDetail } from '../../../courses/data-access/cohort-detail.models';
+import { CourseCohortDetail } from '../../courses/data-access/cohort-detail.models';
 
 export interface TeachingDestination {
   readonly courseId: string;

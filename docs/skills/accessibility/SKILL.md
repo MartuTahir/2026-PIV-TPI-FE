@@ -85,7 +85,7 @@ The platform is used by students with diverse abilities. Every screen must be fu
 
 ### 2.2 Overlays and disclosures (see [`overlays-and-disclosure`](../overlays-and-disclosure/SKILL.md))
 
-- Prefer pages/drawers/inline over modals. When a modal/drawer is used: focus in → trap → `Esc` closes → focus back to the trigger → rest of the page inert. Focus in/trap/return come from `OverlayFocusDirective` (`core/a11y`, pending — not in `develop` yet, see [`overlays-and-disclosure`](../overlays-and-disclosure/SKILL.md#12-if-you-must-use-genericmodal)), imported by the component that hosts the `<generic-modal>` / `<generic-drawer>`; until it lands, hand-roll `cdkTrapFocus` per the rules above.
+- Prefer pages/drawers/inline over modals. When a modal/drawer is used: focus in → trap → `Esc` closes → focus back to the trigger → rest of the page inert. Focus in/trap/return come from `OverlayFocusDirective` (`core/a11y`, see [`overlays-and-disclosure`](../overlays-and-disclosure/SKILL.md#12-if-you-must-use-genericmodal)), imported by the component that hosts the `<generic-modal>` / `<generic-drawer>`.
 - `GenericDisclosure`: header is a real button with `aria-expanded` + `aria-controls`; a closed section holding an invalid field opens automatically and focus goes to that field.
 - Tooltips never hold essential info; they appear on focus as well as hover and are dismissible with `Esc`.
 
