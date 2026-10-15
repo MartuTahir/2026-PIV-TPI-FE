@@ -31,6 +31,24 @@ const EXAMPLE: RunCommandInput = {
   pairingCode: '7KQX-M2XP',
 };
 
+describe('web appearance in the launch command', () => {
+  it.each(['powershell', 'cmd', 'bash'] as const)('carries safe appearance in %s', shell => {
+    const result = buildRunCommand({ ...EXAMPLE, appearance: 'light:arcade:neon:10b981' }, shell);
+    expect(result.ok && result.value.singleLine).toContain(
+      'TPI_APPEARANCE=light:arcade:neon:10b981',
+    );
+  });
+  it.each([
+    'dark:sober:electric:ffffff;calc',
+    '$(whoami)',
+    'light:arcade:neon:red',
+    'dark:sober:electric:ffffff\n',
+  ])('refuses %s', appearance => {
+    const result = runCommandArgs({ ...EXAMPLE, appearance });
+    expect(!result.ok && result.error.code).toBe('invalid-appearance');
+  });
+});
+
 const built = (input: RunCommandInput, shell: 'powershell' | 'cmd' | 'bash'): RunCommand => {
   const result = buildRunCommand(input, shell);
   if (!result.ok) throw new Error(result.error.code);

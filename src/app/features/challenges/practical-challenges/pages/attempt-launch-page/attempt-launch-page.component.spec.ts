@@ -7,7 +7,13 @@ import { Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
-import { GenericCountdownTimer } from '@2026-p4-fe/ui';
+import {
+  AppearanceService,
+  GenericCountdownTimer,
+  PaletteService,
+  ThemeService,
+} from '@2026-p4-fe/ui';
+import { AccentService } from '../../../../../core/accent/accent.service';
 
 import { elementOf, textOf } from '../../../../../testing/dom.testing';
 import { AssessmentSessionStatus, PairingCode } from '../../data-access/assessment-pairing.models';
@@ -208,6 +214,24 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
   }
 
   describe('launch flow', () => {
+    it('includes the current web appearance and recomputes it when settings change', () => {
+      render();
+      click('request-command');
+      TestBed.inject(ThemeService).theme.set('light');
+      TestBed.inject(AppearanceService).appearance.set('arcade');
+      TestBed.inject(PaletteService).palette.set('neon');
+      TestBed.inject(AccentService).accent.set('#10b981');
+      fixture.detectChanges();
+      const initial = fixture.componentInstance.runCommand();
+      if (!initial?.ok) throw new Error('Expected a valid launch command');
+      expect(initial.value).toContain('TPI_APPEARANCE=light:arcade:neon:10b981');
+      TestBed.inject(ThemeService).theme.set('dark');
+      fixture.detectChanges();
+      const updated = fixture.componentInstance.runCommand();
+      if (!updated?.ok) throw new Error('Expected an updated launch command');
+      expect(updated.value).toContain('TPI_APPEARANCE=dark:arcade:neon:10b981');
+    });
+
     it('SWF-003: requests a code and shows the docker pull and the docker run with that code', () => {
       render();
       click('request-command');

@@ -13,12 +13,17 @@ import {
 } from '@angular/core';
 
 import {
+  AppearanceService,
+  ThemeService,
+  PaletteService,
   GenericBadge,
   GenericButton,
   GenericCallout,
   GenericCard,
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
+
+import { AccentService } from '../../../../../core/accent/accent.service';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { AssessmentSessionStatus, PairingCode } from '../../data-access/assessment-pairing.models';
@@ -298,6 +303,10 @@ const DIFFICULTY_TONES: Record<Difficulty, LaunchBriefChip['tone']> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AttemptLaunchPageComponent {
+  private readonly theme = inject(ThemeService);
+  private readonly appearance = inject(AppearanceService);
+  private readonly palette = inject(PaletteService);
+  private readonly accent = inject(AccentService);
   private readonly pairing = inject(AssessmentPairingService);
   private readonly challenges = inject(PracticalChallengesService);
   private readonly viewport = inject(ViewportService);
@@ -529,7 +538,11 @@ export class AttemptLaunchPageComponent {
       return null;
     }
     const command = buildRunCommand(
-      { imageRef: current.desktopImageRef, pairingCode: current.code },
+      {
+        imageRef: current.desktopImageRef,
+        pairingCode: current.code,
+        appearance: `${this.theme.theme()}:${this.appearance.appearance()}:${this.palette.palette()}:${this.accent.accent()?.slice(1) ?? 'default'}`,
+      },
       this.shell(),
     );
     return command.ok ? { ok: true, value: command.value.singleLine } : command;

@@ -23,6 +23,8 @@ export interface RunCommandInput {
   readonly imageRef: string;
   /** The code of the backend's `pairing-codes` response (`XXXX-XXXX`). */
   readonly pairingCode: string;
+  /** theme:view:palette:accent, captured by the web when opening the app. */
+  readonly appearance?: string;
   /** The app's data volume; `tpi-desktop-data` when absent. */
   readonly volumeName?: string;
   /** Only `--add-host=<host>:<ip or host-gateway>` and `--pull=always|missing|never`. */
@@ -34,6 +36,7 @@ export type RunCommandErrorCode =
   | 'image-not-pinned'
   | 'invalid-image-reference'
   | 'invalid-volume-name'
+  | 'invalid-appearance'
   | 'extra-arg-not-allowed';
 
 export interface RunCommandError {
@@ -115,6 +118,14 @@ function argGroups(input: RunCommandInput): RunCommandResult<readonly (readonly 
   if (imageProblem !== undefined) return fail(imageProblem);
   const volume = input.volumeName ?? DEFAULT_DATA_VOLUME;
   if (!VOLUME.test(volume)) return fail('invalid-volume-name');
+  if (
+    input.appearance !== undefined &&
+    (input.appearance.trim() !== input.appearance ||
+      !/^(light|dark):(arcade|sober):(electric|neon):(default|[0-9a-fA-F]{6})$/.test(
+        input.appearance,
+      ))
+  )
+    return fail('invalid-appearance');
   const extra = input.extraArgs ?? [];
   if (!extra.every(allowedExtraArg)) {
     return fail('extra-arg-not-allowed');
@@ -142,6 +153,7 @@ function argGroups(input: RunCommandInput): RunCommandResult<readonly (readonly 
       ['-v', '/var/run/docker.sock:/var/run/docker.sock'],
       ['-v', `${volume}:/data`],
       ['-e', `TPI_PAIRING_CODE=${input.pairingCode}`],
+      ...(input.appearance === undefined ? [] : [['-e', `TPI_APPEARANCE=${input.appearance}`]]),
       ...(extra.length === 0 ? [] : [extra]),
       [input.imageRef],
     ],
