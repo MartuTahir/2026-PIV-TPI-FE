@@ -149,12 +149,7 @@ describe('ChallengeCreatePageComponent', () => {
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('app-teaching-destination-picker'),
     ).toBeNull();
-    expect(navigate).toHaveBeenCalledWith([
-      '/challenges',
-      'practical',
-      'authoring',
-      'challenge-123',
-    ]);
+    expect(navigate).toHaveBeenCalledWith(['/challenges', 'practical', 'setup', 'challenge-123']);
     expect(Object.keys(serviceStub.lastPayload ?? {})).not.toContain('courseId');
     expect(Object.keys(serviceStub.lastPayload ?? {})).not.toContain('courseCohortId');
   });
@@ -462,7 +457,7 @@ describe('ChallengeCreatePageComponent', () => {
     const input = root.querySelector('input');
     expect(document.activeElement).toBe(input);
     expect(input?.getAttribute('aria-invalid')).toBe('true');
-    const errorId = input?.getAttribute('aria-describedby');
+    const [errorId] = input?.getAttribute('aria-describedby')?.split(/\s+/) ?? [];
     expect(root.querySelector('#' + errorId)?.textContent).toBe(component.titleError());
     expect(serviceStub.callCount).toBe(0);
   });
@@ -628,7 +623,7 @@ describe('ChallengeCreatePageComponent', () => {
     expect(navigate).toHaveBeenCalledWith([
       '/challenges',
       'practical',
-      'authoring',
+      'setup',
       mockCreatedChallenge.id,
     ]);
   });
