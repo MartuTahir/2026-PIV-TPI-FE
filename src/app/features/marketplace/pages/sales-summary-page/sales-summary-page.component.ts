@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { GenericButton, GenericCallout, GenericInput, GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericInput, GenericSkeleton } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -40,7 +40,7 @@ const PERIOD_DEBOUNCE_MS = 400;
     GenericButton,
     GenericCallout,
     GenericInput,
-    GenericSpinner,
+    GenericSkeleton,
     TPipe,
     ManageForbiddenStateComponent,
     SalesFailuresTableComponent,
@@ -54,7 +54,9 @@ const PERIOD_DEBOUNCE_MS = 400;
       <section class="sales">
         <div class="top">
           <div class="head-block">
+            <!-- ui-kit#104: GenericBackLink has no routerLink; ui-kit#103: no arrow-left icon -->
             <a class="back" [routerLink]="['/marketplace/manage', courseId()]">
+              <!-- ui-kit#103 -->
               <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="m12 19-7-7 7-7" />
                 <path d="M19 12H5" />
@@ -85,8 +87,12 @@ const PERIOD_DEBOUNCE_MS = 400;
         </div>
 
         @if (loadingFirstTime()) {
-          <div class="loading-box">
-            <generic-spinner [label]="'salesSummary.loading' | t" />
+          <div class="loading" aria-busy="true">
+            <div class="loading-shapes" aria-hidden="true">
+              <generic-skeleton variant="card" />
+              <generic-skeleton variant="text" [lines]="5" />
+            </div>
+            <p class="tpi-sr-only" role="status">{{ 'salesSummary.loading' | t }}</p>
           </div>
         } @else if (errorMessage(); as message) {
           <generic-callout tone="danger" [title]="'salesSummary.error.title' | t">
@@ -204,7 +210,7 @@ export class SalesSummaryPageComponent {
   /** Whole page renders the forbidden state instead of its content when true. */
   readonly forbidden = computed(() => !this.canView() || isMarketForbidden(this.summary.error()));
 
-  /** Spinner only before the first answer: a reload keeps the page in place. */
+  /** Skeleton only before the first answer: a reload keeps the page in place. */
   readonly loadingFirstTime = computed(() => this.summary.isLoading() && !this.summary.hasValue());
 
   readonly errorMessage = computed(() => {

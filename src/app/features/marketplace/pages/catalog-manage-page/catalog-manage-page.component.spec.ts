@@ -711,10 +711,13 @@ describe('CatalogManagePageComponent', () => {
       expect(text()).not.toContain('No pudimos cargar el catálogo');
     });
 
-    it('shows a spinner while loading, never an empty vitrina', async () => {
+    it('shows card skeletons while loading, never an empty vitrina', async () => {
       await renderAs('PROFESSOR');
 
-      expect(element().querySelector('generic-spinner')).not.toBeNull();
+      expect(element().querySelector('generic-skeleton')).not.toBeNull();
+      expect(element().querySelector('[role="status"]')?.textContent?.trim()).toBe(
+        'Cargando ofertas...',
+      );
       expect(text()).not.toContain('Esta vitrina está vacía.');
       http.expectOne(CATALOG_URL).flush([]);
       await settle();

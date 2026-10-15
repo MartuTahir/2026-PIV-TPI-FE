@@ -2228,7 +2228,8 @@
       "offerNotFoundTitle": "No encontramos la oferta",
       "offerNotFoundDescription": "No hay ninguna oferta con id {{ id }} en el catálogo del curso.",
       "saveFallback": "No pudimos guardar los cambios.",
-      "saved": "Guardaste los cambios de \"{{ name }}\"."
+      "saved": "Guardaste los cambios de \"{{ name }}\".",
+      "searchLabel": "Buscar ofertas"
     },
     "misc": {
       "list": {
@@ -2403,6 +2404,20 @@
       "templatePicker": {
         "aria": "Tipo de ítem"
       }
+    },
+    "devGodMode": {
+      "region": "Modo dios (solo desarrollo)",
+      "title": "Modo dios",
+      "close": "Cerrar",
+      "balance": "Saldo:",
+      "refresh": "Actualizar",
+      "amount": "Monto",
+      "amountPlaceholder": "Ej: 250",
+      "credit": "Sumar",
+      "setBalance": "Fijar saldo",
+      "loading": "Cargando…",
+      "unlimited": "Ilimitado",
+      "updateFailed": "No pudimos actualizar el saldo."
     }
   },
   "chat": {
