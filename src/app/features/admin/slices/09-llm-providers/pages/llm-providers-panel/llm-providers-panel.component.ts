@@ -189,7 +189,11 @@ export class LlmProvidersPanelComponent {
         this.testExisting(card);
         return;
       case 'remove':
-        this.openOverlay({ kind: 'remove', card, usages: card.usage.map(usageLabel) });
+        this.openOverlay({
+          kind: 'remove',
+          card,
+          usages: card.usage.map(usage => usageLabel(usage, this.i18n)),
+        });
         return;
       default:
         this.openOverlay({ kind: action, card });

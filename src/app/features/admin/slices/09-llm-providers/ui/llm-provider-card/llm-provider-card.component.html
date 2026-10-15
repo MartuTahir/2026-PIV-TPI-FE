@@ -31,7 +31,7 @@
         <!-- ui-review: @let declaration, not visible text -->
         @let result = test();
         @if (result?.status === 'running') {
-          <generic-spinner size="sm" [label]="'admin.llm.common.testing' | t" />
+          <generic-spinner size="sm" aria-hidden="true" [label]="'admin.llm.common.testing' | t" />
           <span>{{ 'admin.llm.common.testing' | t }}</span>
         } @else if (testBadge(); as badge) {
           <generic-badge [tone]="badge.tone">{{ badge.text }}</generic-badge>

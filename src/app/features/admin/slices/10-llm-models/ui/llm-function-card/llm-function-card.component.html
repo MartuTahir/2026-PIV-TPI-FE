@@ -3,7 +3,7 @@
     <div class="title">
       <h3 [id]="'function-' + key()">
         {{ name() }}
-        <small>{{ key() }}</small>
+        <small aria-hidden="true">{{ key() }}</small>
       </h3>
       <generic-badge [tone]="status().tone">{{ status().text }}</generic-badge>
     </div>
@@ -77,6 +77,7 @@
               variant="ghost"
               size="sm"
               [disabled]="!slot.ref || testOf(slot.ref)?.status === 'running'"
+              [ariaLabel]="'admin.llm.functions.testSlot' | t: { slot: slot.label }"
               (click)="testRequested.emit(slot.ref ?? '')"
             >
               {{ 'admin.llm.functions.test' | t }}
@@ -92,7 +93,11 @@
               <span class="muted">{{ providerOf(slot.ref) }}</span>
               @if (testOf(slot.ref); as result) {
                 @if (result.status === 'running') {
-                  <generic-spinner size="sm" [label]="'admin.llm.common.testing' | t" />
+                  <generic-spinner
+                    size="sm"
+                    aria-hidden="true"
+                    [label]="'admin.llm.common.testing' | t"
+                  />
                   <span>{{ 'admin.llm.common.testing' | t }}</span>
                 } @else {
                   <generic-badge [tone]="result.status === 'ok' ? 'success' : 'danger'">
@@ -112,7 +117,8 @@
           [disabled]="draft().backups.length >= maxBackups"
           (click)="addBackup()"
         >
-          + {{ 'admin.llm.functions.addBackup' | t }}
+          <span aria-hidden="true">+</span>
+          {{ 'admin.llm.functions.addBackup' | t }}
           @if (draft().backups.length >= maxBackups) {
             {{ 'admin.llm.functions.maxBackups' | t }}
           }

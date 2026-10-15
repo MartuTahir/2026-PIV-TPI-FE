@@ -28,6 +28,7 @@ import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import {
   CredentialField,
   hasBaseUrl,
+  functionName,
   keyDateText,
   NewProvider,
   ProviderCard,
@@ -93,6 +94,12 @@ export class LlmProviderDrawerComponent {
   readonly card = input<ProviderCard | null>(null);
   /** Functions that use the provider, for "Qué se mantiene". */
   readonly usedBy = input<readonly string[]>([]);
+  /** The functions that keep working while the key rotates, translated ("Tutor, Evaluador"). */
+  readonly usedByNames = computed(() =>
+    this.usedBy()
+      .map(fn => functionName(fn, this.i18n))
+      .join(', '),
+  );
   readonly busy = input(false);
   readonly test = input<ProviderTestState | null>(null);
   readonly error = input<DrawerError | null>(null);

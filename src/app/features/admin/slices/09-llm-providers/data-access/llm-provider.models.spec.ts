@@ -2,9 +2,11 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
 
 import {
+  functionName,
   hasBaseUrl,
   needsKey,
   ProviderProtocol,
+  ProviderUsage,
   toProviderProblem,
   usageLabel,
 } from './llm-provider.models';
@@ -67,15 +69,30 @@ describe('llm-provider.models', () => {
     expect(hasBaseUrl(onnx)).toBe(false);
   });
 
-  it('usageLabel_readsFunctionAndRole', () => {
-    expect(
-      usageLabel({
-        function: 'TUTOR',
-        role: 'respaldo 1',
-        deploymentId: 'd',
-        modelId: 'm',
-        courseCohortId: null,
-      }),
-    ).toBe('TUTOR · respaldo 1');
+  it('usageLabel_translatesFunctionAndRole', () => {
+    const texts: Record<string, string> = {
+      'admin.llm.functions.TUTOR.name': 'Tutor',
+      'admin.llm.functions.EVALUATOR.name': 'Evaluador',
+      'admin.llm.functions.principal': 'Principal',
+      'admin.llm.functions.backup': 'Respaldo {{ n }}',
+      'admin.llm.functions.candidateRole': 'candidato',
+    };
+    const i18n = {
+      t: (key: string, params?: Record<string, string | number>): string =>
+        (texts[key] ?? key).replace('{{ n }}', String(params?.['n'] ?? '')),
+    };
+    const usage = (fn: string, role: string): ProviderUsage => ({
+      function: fn,
+      role,
+      deploymentId: 'd',
+      modelId: 'm',
+      courseCohortId: null,
+    });
+
+    expect(usageLabel(usage('TUTOR', 'principal'), i18n)).toBe('Tutor · Principal');
+    expect(usageLabel(usage('TUTOR', 'respaldo 2'), i18n)).toBe('Tutor · Respaldo 2');
+    expect(usageLabel(usage('EVALUATOR', 'candidato'), i18n)).toBe('Evaluador · candidato');
+    expect(usageLabel(usage('SUMMARY', 'otro'), i18n)).toBe('SUMMARY · otro');
+    expect(functionName('MODERATOR', i18n)).toBe('MODERATOR');
   });
 });

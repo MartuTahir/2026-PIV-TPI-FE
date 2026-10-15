@@ -17,7 +17,7 @@
     <p class="text">{{ 'admin.llm.providers.remove.body' | t }}</p>
   }
   <div class="foot">
-    <generic-button variant="ghost" (click)="closed.emit()">
+    <generic-button variant="ghost" cdkFocusInitial (click)="closed.emit()">
       {{ 'admin.llm.common.cancel' | t }}
     </generic-button>
     @if (usages().length) {

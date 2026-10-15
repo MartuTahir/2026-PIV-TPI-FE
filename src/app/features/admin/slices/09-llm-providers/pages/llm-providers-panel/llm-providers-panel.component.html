@@ -14,7 +14,8 @@
       [attr.title]="vaultDown() ? ('admin.llm.providers.vault.downShort' | t) : null"
       (click)="openAdd()"
     >
-      + {{ 'admin.llm.providers.add' | t }}
+      <span aria-hidden="true">+</span>
+      {{ 'admin.llm.providers.add' | t }}
     </generic-button>
   </div>
 

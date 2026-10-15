@@ -55,8 +55,7 @@
               @if (usedBy().length) {
                 <li>
                   {{
-                    'admin.llm.providers.drawer.keepsFunctions'
-                      | t: { functions: usedBy().join(', ') }
+                    'admin.llm.providers.drawer.keepsFunctions' | t: { functions: usedByNames() }
                   }}
                 </li>
               }
@@ -127,7 +126,11 @@
             </generic-button>
             @switch (test()?.status) {
               @case ('running') {
-                <generic-spinner size="sm" [label]="'admin.llm.common.testing' | t" />
+                <generic-spinner
+                  size="sm"
+                  aria-hidden="true"
+                  [label]="'admin.llm.common.testing' | t"
+                />
                 <span>{{ 'admin.llm.common.testing' | t }}</span>
               }
               @case ('ok') {

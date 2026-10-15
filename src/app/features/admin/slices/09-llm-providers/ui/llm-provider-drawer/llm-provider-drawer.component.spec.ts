@@ -143,7 +143,7 @@ describe('LlmProviderDrawerComponent', () => {
     const text = document.body.textContent ?? '';
 
     expect(drawer.title()).toBe('Rotar clave de Groq');
-    expect(text).toContain('Las funciones que lo usan: TUTOR, EVALUATOR');
+    expect(text).toContain('Las funciones que lo usan: Tutor, Evaluador');
     expect(text).toContain('La calibración del evaluador');
     expect(drawer.keyDate()).toBe('Rotada el 02/10/2026');
 

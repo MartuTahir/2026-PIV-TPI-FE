@@ -37,8 +37,8 @@ describe('LlmProviderCardComponent', () => {
     expect(text(host)).toContain('OpenAI compatible · api.groq.com');
     expect(text(host)).toContain('gsk_••••a91F');
     expect(text(host)).toContain('Rotada el 02/10/2026');
-    expect(text(host)).toContain('TUTOR · principal');
-    expect(text(host)).toContain('MODERATOR · principal');
+    expect(text(host)).toContain('Tutor · Principal');
+    expect(text(host)).toContain('Moderador · Principal');
     expect(text(host)).toContain('Activo');
   });
 

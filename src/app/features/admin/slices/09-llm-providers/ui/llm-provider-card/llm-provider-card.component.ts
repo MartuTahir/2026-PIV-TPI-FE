@@ -75,7 +75,7 @@ export class LlmProviderCardComponent {
   readonly usages = computed(() =>
     this.card().usage.map(usage => ({
       key: `${usage.function}-${usage.role}-${usage.deploymentId}-${usage.courseCohortId ?? ''}`,
-      label: usageLabel(usage),
+      label: usageLabel(usage, this.i18n),
       modelId: usage.modelId,
       course: usage.courseCohortId !== null,
     })),

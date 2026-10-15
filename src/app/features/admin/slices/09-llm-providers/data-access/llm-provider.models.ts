@@ -154,13 +154,35 @@ export function hasBaseUrl(protocol: ProviderProtocol): boolean {
 }
 
 /**
- * "TUTOR · principal", "TUTOR · respaldo 1 · curso X": how the "Usado por" chips read.
+ * @param fn function code as llm-service sends it ("TUTOR", "EVALUATOR")
+ * @param i18n translation port
+ * @returns its translated name ("Tutor"), or the code when there is no translation
+ */
+export function functionName(fn: string, i18n: Pick<Translator, 't'>): string {
+  const key = `admin.llm.functions.${fn}.name`;
+  const name = i18n.t(key);
+  return name === key ? fn : name;
+}
+
+/**
+ * "Tutor · Principal", "Tutor · Respaldo 1": how the "Usado por" chips read. llm-service sends the
+ * function as a code and the role in Spanish ("principal", "respaldo 1", "candidato").
  *
  * @param usage one usage of the provider
- * @returns the function and its role, without the course
+ * @param i18n translation port
+ * @returns the translated function and role, without the course
  */
-export function usageLabel(usage: ProviderUsage): string {
-  return `${usage.function} · ${usage.role}`;
+export function usageLabel(usage: ProviderUsage, i18n: Pick<Translator, 't'>): string {
+  const backup = /^respaldo (\d+)$/.exec(usage.role);
+  let role = usage.role;
+  if (usage.role === 'principal') {
+    role = i18n.t('admin.llm.functions.principal');
+  } else if (backup) {
+    role = i18n.t('admin.llm.functions.backup', { n: backup[1] });
+  } else if (usage.role === 'candidato') {
+    role = i18n.t('admin.llm.functions.candidateRole');
+  }
+  return `${functionName(usage.function, i18n)} · ${role}`;
 }
 
 /** What `keyDateText` needs from the translation port. */
