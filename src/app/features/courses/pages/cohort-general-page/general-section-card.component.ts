@@ -85,6 +85,8 @@ export interface SectionCardAction {
                       <app-section-resources-container
                         [courseCohortId]="subsection.courseCohortId"
                         [courseSectionId]="subsection.id"
+                        [editNodes]="canWrite()"
+                        [sectionTitle]="subsection.title"
                         [showCompletion]="canToggleCompletion(subsection)"
                         [completionLabel]="completionLabel(subsection)"
                         [completionDescription]="completionDescription(subsection)"
@@ -166,6 +168,8 @@ export interface SectionCardAction {
                 <app-section-resources-container
                   [courseCohortId]="section().courseCohortId"
                   [courseSectionId]="section().id"
+                  [editNodes]="canWrite()"
+                  [sectionTitle]="section().title"
                   [showCompletion]="canToggleCompletion(section())"
                   [completionLabel]="completionLabel(section())"
                   [completionDescription]="completionDescription(section())"
@@ -283,6 +287,8 @@ export interface SectionCardAction {
                           <app-section-resources-container
                             [courseCohortId]="subsection.courseCohortId"
                             [courseSectionId]="subsection.id"
+                            [editNodes]="canWrite()"
+                            [sectionTitle]="subsection.title"
                             [showCompletion]="canToggleCompletion(subsection)"
                             [completionLabel]="completionLabel(subsection)"
                             [completionDescription]="completionDescription(subsection)"
