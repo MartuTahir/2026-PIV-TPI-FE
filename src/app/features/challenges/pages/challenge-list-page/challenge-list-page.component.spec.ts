@@ -1053,6 +1053,11 @@ describe('ChallengeListPageComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/challenges', 'c-9']);
   });
 
+  it('opens an existing practical challenge in the code editor', () => {
+    page.openContent({ id: 'c-9' } as Challenge);
+    expect(navigate).toHaveBeenCalledWith(['/challenges/practical/edit', 'c-9']);
+  });
+
   it('opens the shared catalog from the header button', async () => {
     const fixture = TestBed.createComponent(ChallengeListPageComponent);
     await fixture.whenStable();

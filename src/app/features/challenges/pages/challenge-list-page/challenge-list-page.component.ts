@@ -709,7 +709,7 @@ export class ChallengeListPageComponent {
   }
 
   openContent(challenge: Challenge): void {
-    void this.router.navigate(['/challenges/practical/authoring', challenge.id]);
+    void this.router.navigate(['/challenges/practical/edit', challenge.id]);
   }
 
   openDelete(challenge: Challenge): void {
