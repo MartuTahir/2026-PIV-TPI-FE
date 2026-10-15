@@ -172,7 +172,8 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
             [class.drop-before]="dropKey() === rowKey(row) && dropBefore()"
             [class.drop-after]="dropKey() === rowKey(row) && !dropBefore()"
             draggable="true"
-            (dragstart)="onRowDragStart(row)"
+            (mousedown)="onRowMouseDown($event)"
+            (dragstart)="onRowDragStart($event, row)"
             (dragover)="onRowDragOver($event, row)"
             (drop)="un && onRowDrop(un.id, row)"
             (dragend)="onRowDragEnd()"
@@ -294,9 +295,11 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
           [sections]="store.sections()"
           [initialSectionId]="sectionId"
           [challengePool]="challengePoolStore.catalog()"
+          [materialsOf]="materialsOf"
           [saving]="wizardSaving()"
           (cancelled)="closeWizard()"
           (retryChallengePool)="challengePoolStore.reload()"
+          (retryMaterials)="store.loadMaterials()"
           (completed)="onWizardSave($event)"
         />
       }
@@ -501,6 +504,9 @@ export class RoadmapSectionNodesComponent {
   /** A file was clicked: the page opens it through Courses. Carries the resource id. */
   readonly openResource = output<string>();
 
+  /** Files and links of a unit, read from Courses: a reading node links to one of them. */
+  readonly materialsOf = (sectionId: string) => this.store.materialChoicesOf(sectionId);
+
   /** A material of the section that is not a node yet is removed from Courses (not the roadmap). */
   readonly removeResource = output<string>();
 
@@ -626,8 +632,20 @@ export class RoadmapSectionNodesComponent {
   readonly dropKey = signal<string | null>(null);
   readonly dropBefore = signal(true);
 
-  onRowDragStart(row: NodeRow): void {
+  onRowDragStart(event: DragEvent, row: NodeRow): void {
+    // The row is draggable, so a press that starts on the action buttons (arrows, edit, rules,
+    // remove) would begin a drag and swallow the click. Cancel that drag: the buttons keep working.
+    if (this.pressedOnActions) {
+      event.preventDefault();
+      return;
+    }
     this.dragRow.set(row);
+  }
+
+  /** Whether the press that may start a drag began on the row's action buttons. */
+  private pressedOnActions = false;
+  onRowMouseDown(event: MouseEvent): void {
+    this.pressedOnActions = !!(event.target as HTMLElement | null)?.closest('.node-actions');
   }
 
   /** Accepts the drop (rejected by default) and marks which half of the row is under the pointer. */

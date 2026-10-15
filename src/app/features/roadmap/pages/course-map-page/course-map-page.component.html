@@ -254,9 +254,11 @@
     <app-node-creation-wizard
       [sections]="store.sections()"
       [challengePool]="challengePoolStore.catalog()"
+      [materialsOf]="materialsOf"
       [saving]="assistantSaving()"
       (cancelled)="closeAssistant()"
       (retryChallengePool)="challengePoolStore.reload()"
+      (retryMaterials)="store.loadMaterials()"
       (completed)="onAssistantSave($event)"
     />
   }

@@ -7248,7 +7248,7 @@
     "reviewType": "Tipo",
     "reviewName": "Nombre",
     "reviewDescription": "Descripción",
-    "reviewUrl": "Enlace",
+    "reviewMaterial": "Material",
     "reviewMandatory": "Obligatoria",
     "yes": "Sí",
     "no": "No",

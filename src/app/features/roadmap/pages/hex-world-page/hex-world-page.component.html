@@ -207,9 +207,11 @@
       <aside class="hud-panel hud-panel-reading" aria-live="polite">
         <p class="hud-icon">{{ emoji(reading()!.type) }}</p>
         <h2 class="hud-title title-font">{{ reading()!.title }}</h2>
-        <div class="hud-reading">
-          {{ textReading(reading()!) }}
-        </div>
+        @if (textReading(reading()!)) {
+          <div class="hud-reading">
+            {{ textReading(reading()!) }}
+          </div>
+        }
         @if (unlockedNodeDetail(); as d) {
           <app-material-access
             [material]="d.material"

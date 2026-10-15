@@ -60,9 +60,6 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
 
-const LOREM =
-  'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.';
-
 /** G09 Market screen, lazily loaded under `marketplace` in app.routes.ts. */
 const MARKET_ROUTE = '/marketplace';
 
@@ -584,7 +581,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   // island loads, and a computed over the field would stay at 0 for good.
   readonly total = computed(() => this.layoutIds().chests.size);
   emoji = (t: AttachmentMarker['type']): string => ATTACHMENT_EMOJI[t];
-  textReading = (m: AttachmentMarker): string => m.description?.trim() || LOREM;
+  /** The reading text is the node's own description; a node with none shows only its material. */
+  textReading = (m: AttachmentMarker): string => m.description?.trim() ?? '';
 
   private layout: WorldLayout | null = null;
   private prevUnlocked = -1;

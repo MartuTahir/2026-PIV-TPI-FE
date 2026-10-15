@@ -254,9 +254,11 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
       <app-node-creation-wizard
         [sections]="roadmapStore.sections()"
         [challengePool]="challengePoolStore.catalog()"
+        [materialsOf]="materialsOf"
         [saving]="assistantSaving()"
         (cancelled)="closeAssistant()"
         (retryChallengePool)="challengePoolStore.reload()"
+        (retryMaterials)="roadmapStore.loadMaterials()"
         (completed)="onAssistantSave($event)"
       />
     }
@@ -378,6 +380,9 @@ export class CohortGeneralPageComponent {
   private readonly sectionsService = inject(SectionsService);
   private readonly i18n = inject(I18nPort);
   protected readonly roadmapStore = inject(RoadmapStore);
+
+  /** Files and links of a unit, read from Courses: a reading node links to one of them. */
+  readonly materialsOf = (sectionId: string) => this.roadmapStore.materialChoicesOf(sectionId);
   protected readonly challengePoolStore = inject(ChallengePoolStore);
   /** Node assistant, opened from the sections workspace (outside the units). */
   readonly assistantOpen = signal(false);

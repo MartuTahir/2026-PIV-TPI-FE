@@ -333,7 +333,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     const target = nodeRows[0];
     if (dragging.kind !== 'node' || target.kind !== 'node') throw new Error('no node rows');
 
-    component.onRowDragStart(dragging);
+    component.onRowDragStart({ preventDefault: () => undefined } as unknown as DragEvent, dragging);
     component.onRowDrop(section.id, target);
     fixture.detectChanges();
 
@@ -359,7 +359,10 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     };
     const resourceRow = { kind: 'resource' as const, resource: material };
 
-    component.onRowDragStart(resourceRow);
+    component.onRowDragStart(
+      { preventDefault: () => undefined } as unknown as DragEvent,
+      resourceRow,
+    );
     component.onRowDrop(section.id, secondChallenge);
     fixture.detectChanges();
 

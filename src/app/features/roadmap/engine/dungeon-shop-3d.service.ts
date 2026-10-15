@@ -1106,7 +1106,8 @@ export class DungeonShop3dService {
 
       playerObj.position.copy(this.playerPos);
       playerObj.rotation.y = this.playerRotY;
-      this.ensureModelLighting(playerObj);
+      // The custom avatar's materials are shared with the world: only toggle its shadows.
+      this.ensureModelLighting(playerObj, typeof avatarSpec === 'string');
 
       this.playerMesh = playerObj;
       this.playerMixer = new THREE.AnimationMixer(playerObj);
@@ -1133,22 +1134,26 @@ export class DungeonShop3dService {
     }
   }
 
-  private ensureModelLighting(obj: THREE.Object3D): void {
+  /**
+   * Lights a loaded model. `ownMaterials` is false for the student's avatar: its materials are
+   * shared with the world's avatar and the `AvatarModularService` caches, so mutating them here
+   * would leak into the world (and into the next build).
+   */
+  private ensureModelLighting(obj: THREE.Object3D, ownMaterials = true): void {
     obj.traverse(child => {
       if ((child as THREE.Mesh).isMesh) {
         const mesh = child as THREE.Mesh;
         mesh.castShadow = true;
         mesh.receiveShadow = true;
-        if (mesh.material) {
-          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-          mats.forEach(m => {
-            if (m instanceof THREE.MeshStandardMaterial) {
-              m.roughness = 0.75;
-              m.metalness = 0.1;
-              m.needsUpdate = true;
-            }
-          });
-        }
+        if (!ownMaterials || !mesh.material) return;
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        mats.forEach(m => {
+          if (m instanceof THREE.MeshStandardMaterial) {
+            m.roughness = 0.75;
+            m.metalness = 0.1;
+            m.needsUpdate = true;
+          }
+        });
       }
     });
   }
@@ -1375,6 +1380,11 @@ export class DungeonShop3dService {
     window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('pointermove', this.onPointerMove);
     this.canvas?.removeEventListener('click', this.onCanvasClick);
+
+    // The avatar (and its ground pet) belong to AvatarModularService and share their geometries and
+    // materials with the world's avatar: detach them so the dispose below never touches them.
+    if (this.playerMesh) this.playerGroup.remove(this.playerMesh);
+    if (this.groundPet) this.scene.remove(this.groundPet);
 
     this.scene?.traverse(obj => {
       if ((obj as THREE.Mesh).isMesh) {

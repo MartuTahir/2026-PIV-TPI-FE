@@ -34,6 +34,7 @@ import {
 } from '../../data-access/challenge-pool/challenge-pool.models';
 import type {
   Difficulty,
+  MaterialChoices,
   NewActivity,
   NodeType,
   Section,
@@ -207,11 +208,32 @@ const NAME_MAX = 80;
             [(value)]="description"
           />
           @if (isTheory()) {
-            <generic-input
-              [label]="'nodeWizard.url' | t"
-              [placeholder]="'nodeWizard.urlPlaceholder' | t"
-              [(value)]="url"
-            />
+            @switch (materials().status) {
+              @case ('loading') {
+                <generic-spinner size="sm" [label]="'entityEditor.materialsLoading' | t" />
+              }
+              @case ('error') {
+                <generic-callout tone="danger" [title]="'entityEditor.materialsErrorTitle' | t">
+                  {{ 'entityEditor.materialsErrorBody' | t }}
+                  <generic-button action variant="ghost" size="sm" (click)="retryMaterials.emit()">
+                    {{ 'entityEditor.retry' | t }}
+                  </generic-button>
+                </generic-callout>
+              }
+              @case ('unmatched') {
+                <generic-callout tone="warning" [title]="'entityEditor.unmatchedTitle' | t">
+                  {{ 'entityEditor.unmatchedBody' | t }}
+                </generic-callout>
+              }
+              @default {
+                <generic-select
+                  [label]="'entityEditor.material' | t"
+                  [options]="materialOptions()"
+                  [hint]="materialHint()"
+                  [(value)]="contentId"
+                />
+              }
+            }
             <generic-checkbox
               [label]="'nodeWizard.mandatoryLabel' | t"
               [description]="'nodeWizard.mandatoryHint' | t"
@@ -314,12 +336,10 @@ const NAME_MAX = 80;
                 </div>
               }
               @if (isTheory()) {
-                @if (url().trim()) {
-                  <div>
-                    <dt>{{ 'nodeWizard.reviewUrl' | t }}</dt>
-                    <dd>{{ url().trim() }}</dd>
-                  </div>
-                }
+                <div>
+                  <dt>{{ 'nodeWizard.reviewMaterial' | t }}</dt>
+                  <dd>{{ materialTitle() }}</dd>
+                </div>
                 <div>
                   <dt>{{ 'nodeWizard.reviewMandatory' | t }}</dt>
                   <dd>{{ (isMandatory() ? 'nodeWizard.yes' : 'nodeWizard.no') | t }}</dd>
@@ -426,6 +446,12 @@ export class NodeCreationWizardComponent implements OnInit {
   /** Motor challenges of both modalities a challenge node can link to (HU-47). */
   readonly challengePool = input<ChallengePoolCatalog>(emptyChallengePoolCatalog());
 
+  /** Files and links of a unit, read from Courses: a reading node links to one of them (T-04.3). */
+  readonly materialsOf = input<(sectionId: string) => MaterialChoices>(() => ({
+    status: 'unmatched',
+    materials: [],
+  }));
+
   /** Node ready to save, with its unit. */
   readonly completed = output<NodeWizardResult>();
 
@@ -441,6 +467,9 @@ export class NodeCreationWizardComponent implements OnInit {
   /** The teacher asks to read the Motor challenge pool again after it failed (HU-47). */
   readonly retryChallengePool = output<void>();
 
+  /** The teacher asks to read the unit materials again after Courses failed. */
+  readonly retryMaterials = output<void>();
+
   private readonly activeStep = signal<NodeWizardStepId>('section');
   readonly activeStepId = this.activeStep.asReadonly();
   protected readonly activeIndex = computed(() => STEPS.findIndex(s => s.id === this.activeStep()));
@@ -451,7 +480,7 @@ export class NodeCreationWizardComponent implements OnInit {
   readonly position = signal<string>('__end');
   readonly name = signal('');
   readonly description = signal('');
-  readonly url = signal('');
+  readonly contentId = signal('');
   readonly challengeId = signal('');
   readonly difficulty = signal<Difficulty>('MEDIUM');
   readonly isMandatory = signal(true);
@@ -522,6 +551,44 @@ export class NodeCreationWizardComponent implements OnInit {
 
   readonly isTheory = computed(() => this.nodeType() === 'theory');
   readonly isChallenge = computed(() => !this.isTheory());
+
+  /** Files and links of the chosen unit, as read from Courses (a reading node links to one). */
+  readonly materials = computed(() => this.materialsOf()(this.sectionId()));
+
+  /** Options of the material selector: none, the unit's files/links, and a missing linked one. */
+  readonly materialOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    const options: GenericSelectOption[] = [
+      { value: '', label: this.i18n.t('entityEditor.noMaterial') },
+      ...this.materials().materials.map(m => ({ value: m.contentId, label: m.title })),
+    ];
+    const current = this.contentId();
+    if (current && !options.some(option => option.value === current)) {
+      options.push({ value: current, label: this.i18n.t('entityEditor.materialMissing') });
+    }
+    return options;
+  });
+
+  /** Explains where the material options come from, or why there are none. */
+  readonly materialHint = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.materials().materials.length > 0
+        ? 'entityEditor.materialHintFiles'
+        : 'entityEditor.materialHintNone',
+    );
+  });
+
+  /** Title of the chosen material, for the review step. */
+  readonly materialTitle = computed(() => {
+    this.i18n.lang();
+    const current = this.contentId();
+    if (!current) return this.i18n.t('entityEditor.noMaterial');
+    return (
+      this.materials().materials.find(m => m.contentId === current)?.title ??
+      this.i18n.t('entityEditor.materialMissing')
+    );
+  });
 
   readonly nameError = computed(() => {
     const length = this.name().trim().length;
@@ -640,7 +707,8 @@ export class NodeCreationWizardComponent implements OnInit {
       allowedRetries: 1,
       description,
       difficulty: theory ? undefined : this.difficulty(),
-      resourceUrl: theory ? this.url().trim() || undefined : undefined,
+      contentId:
+        theory && this.materials().status === 'ready' ? this.contentId() || null : undefined,
       challengeId: theory ? undefined : this.challengeId().trim() || undefined,
     };
     this.completed.emit({ sectionId: this.sectionId(), node, position: this.position() });

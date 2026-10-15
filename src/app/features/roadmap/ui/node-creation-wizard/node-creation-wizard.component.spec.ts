@@ -209,10 +209,14 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     expect(component.activeStepId()).toBe('detail');
   });
 
-  it('emits a theory node with its link and mandatory flag', async () => {
+  it('emits a theory node with its material and mandatory flag', async () => {
     const fixture = await create();
+    fixture.componentRef.setInput('materialsOf', () => ({
+      status: 'ready',
+      materials: [{ contentId: 'm1', title: 'Video de punteros' }],
+    }));
     const component = fixture.componentInstance;
-    let emitted: { sectionId: string; node: { name: string } } | undefined;
+    let emitted: NodeWizardResult | undefined;
     component.completed.subscribe(r => {
       emitted = r;
     });
@@ -222,7 +226,7 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     component.goToStep('detail');
     component.name.set('Lectura inicial');
     component.description.set('Conceptos base');
-    component.url.set('https://example.com/video');
+    component.contentId.set('m1');
     component.isMandatory.set(false);
     component.goToStep('review');
     fixture.detectChanges();
@@ -232,6 +236,7 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
 
     expect(emitted?.sectionId).toBe('u1');
     expect(emitted?.node.name).toBe('Lectura inicial');
+    expect(emitted?.node.contentId).toBe('m1');
   });
 
   it('preselects the section that opened the assistant', async () => {

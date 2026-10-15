@@ -149,6 +149,9 @@ export class CourseMapPageComponent {
   protected readonly kindLabel = ENTITY_KIND_LABEL;
   private readonly i18n = inject(I18nPort);
   readonly store = inject(RoadmapStore);
+
+  /** Files and links of a unit, read from Courses: a reading node links to one of them. */
+  readonly materialsOf = (sectionId: string) => this.store.materialChoicesOf(sectionId);
   /** Name of the course for the root node, from Courses (the roadmap only carries the id). */
   protected readonly courseName = injectCourseName(() => this.store.roadmap()?.courseCohortId);
   /** Motor challenge pool (HU-47) read for the node dialog. */
