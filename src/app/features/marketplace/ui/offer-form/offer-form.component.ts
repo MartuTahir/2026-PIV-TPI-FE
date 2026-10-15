@@ -257,7 +257,7 @@ function cardOf(
                     inputmode="numeric"
                     [required]="true"
                     [value]="coinPrice()"
-                    [hint]="'marketplace.offerForm.priceHelp' | t"
+                    [hint]="coinPriceError() ? '' : ('marketplace.offerForm.priceHelp' | t)"
                     (keydown)="onCoinPriceKeydown($event)"
                     (paste)="onCoinPricePaste($event)"
                     (beforeinput)="onCoinPriceBeforeInput($event)"
