@@ -7,6 +7,7 @@ import { test } from 'node:test';
 
 import { writeFakeKit } from './fixtures/fake-kit.mjs';
 import { planPrs, renderModuleReport, renderPrComment } from './report.mjs';
+import { gitEnv } from './scan.mjs';
 
 const finding = (file, line, id = 'UI-003', severity = 'suggestion') => ({
   id,
@@ -112,13 +113,14 @@ function project() {
     join(cwd, 'src', 'app', 'features', 'x', 'a.component.css'),
     '.a { padding: 12px; }\n',
   );
-  execFileSync('git', ['init', '-q', '-b', 'main'], { cwd });
+  execFileSync('git', ['init', '-q', '-b', 'main'], { cwd, env: gitEnv() });
   return cwd;
 }
 const cli = (cwd, ...args) =>
   spawnSync(process.execPath, [join(import.meta.dirname, 'ui-review.mjs'), ...args], {
     cwd,
     encoding: 'utf8',
+    env: gitEnv(),
   });
 
 test('CLI with a missing base ref explains it without a stack trace', () => {

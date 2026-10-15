@@ -7,6 +7,7 @@ import { test } from 'node:test';
 
 import {
   changedLines,
+  gitEnv,
   isAudited,
   isExempt,
   makeContext,
@@ -86,7 +87,10 @@ test('runRules skips inactive rules and reports why', () => {
 
 test('changedLines: modified, renamed and untracked files, whatever the git config', () => {
   const root = mkdtempSync(join(tmpdir(), 'repo-'));
-  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' });
+  // gitEnv(): inside a git hook GIT_DIR points at the real repo; without it these commands
+  // would rewrite that repo's config and commit into its branch.
+  const git = (...args) =>
+    execFileSync('git', args, { cwd: root, encoding: 'utf8', env: gitEnv() });
   git('init', '-q', '-b', 'main');
   git('config', 'user.email', 't@t');
   git('config', 'user.name', 't');
@@ -122,9 +126,36 @@ test('changedLines: modified, renamed and untracked files, whatever the git conf
 
 test('changedLines explains a missing base', () => {
   const root = mkdtempSync(join(tmpdir(), 'repo-'));
-  execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: root });
+  execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: root, env: gitEnv() });
   assert.throws(
     () => changedLines(root, 'origin/nope'),
     /No encuentro la rama base "origin\/nope"/,
   );
+});
+
+test('changedLines reads the repo at root even when a git hook exported GIT_DIR', () => {
+  const repo = () => {
+    const dir = mkdtempSync(join(tmpdir(), 'repo-'));
+    const git = (...args) =>
+      execFileSync('git', args, { cwd: dir, encoding: 'utf8', env: gitEnv() });
+    git('init', '-q', '-b', 'main');
+    git('config', 'user.email', 't@t');
+    git('config', 'user.name', 't');
+    mkdirSync(join(dir, 'src', 'app'), { recursive: true });
+    writeFileSync(join(dir, 'src', 'app', 'a.css'), 'a {}\n');
+    git('add', '.');
+    git('commit', '-q', '-m', 'base');
+    return dir;
+  };
+  const root = repo();
+  const decoy = repo();
+  writeFileSync(join(root, 'src', 'app', 'b.css'), 'b {}\n');
+  const saved = process.env.GIT_DIR;
+  process.env.GIT_DIR = join(decoy, '.git');
+  try {
+    assert.deepEqual([...changedLines(root, 'main').keys()], ['src/app/b.css']);
+  } finally {
+    if (saved === undefined) delete process.env.GIT_DIR;
+    else process.env.GIT_DIR = saved;
+  }
 });

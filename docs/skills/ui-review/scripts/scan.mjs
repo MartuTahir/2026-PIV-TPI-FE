@@ -154,12 +154,28 @@ export function runRules(rules, contexts, profile) {
   return { findings, inactive };
 }
 
+/** Variables that bind git to one repository; git hooks export them (e.g. GIT_DIR in pre-push). */
+const GIT_REPO_ENV = [
+  'GIT_DIR',
+  'GIT_WORK_TREE',
+  'GIT_INDEX_FILE',
+  'GIT_COMMON_DIR',
+  'GIT_OBJECT_DIRECTORY',
+  'GIT_ALTERNATE_OBJECT_DIRECTORIES',
+  'GIT_PREFIX',
+];
+
+/** The environment without them, so git always works on the repository of its `cwd`. */
+export const gitEnv = () =>
+  Object.fromEntries(Object.entries(process.env).filter(([key]) => !GIT_REPO_ENV.includes(key)));
+
 /** Lines added or modified since the merge base with `base`, plus every line of untracked files. */
 export function changedLines(root, base) {
   // quotepath off: non-ASCII paths come out as-is; stderr ignored: no git warnings in the report.
   const git = (...args) =>
     execFileSync('git', ['-c', 'core.quotepath=off', ...args], {
       cwd: root,
+      env: gitEnv(),
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
     });
