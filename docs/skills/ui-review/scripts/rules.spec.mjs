@@ -325,3 +325,37 @@ test('UI-081 literal accessible names', () => {
     '<img alt="Logo de la app" src="a.png" />\n<generic-input label="Nombre" />\n<generic-input [label]="\'a\' | t" />\n<img alt="" src="b.png" />';
   assert.deepEqual(lines(audit('UI-081', HTML, html)), [1, 2]);
 });
+
+test('calibration: a wrapper around generic-pagination is not hand-made pagination', () => {
+  const html = '<div class="table-pagination">\n  <generic-pagination [page]="p" />\n</div>';
+  assert.equal(audit('UI-050', HTML, html).findings.length, 0);
+});
+
+test('calibration: control flow and bindings with ">" are not fixed text', () => {
+  const html =
+    "<p>{{ 'a' | t }}</p>\n@if (total() > pageSize()) {\n<generic-button (click)=\"n > 1 && go()\">{{ 'b' | t }}</generic-button>\n}";
+  assert.equal(audit('UI-080', HTML, html).findings.length, 0);
+});
+
+test('calibration: format placeholders are not fixed copy', () => {
+  const html =
+    '<generic-input placeholder="FFFFFF" />\n<generic-input placeholder="https://..." />';
+  assert.equal(audit('UI-081', HTML, html).findings.length, 0);
+});
+
+test('calibration: rejecting is destructive', () => {
+  const html =
+    '<generic-button variant="danger">{{ \'courses.enrollments.reject\' | t }}</generic-button>';
+  assert.equal(audit('UI-034', HTML, html).findings.length, 0);
+});
+
+test('calibration: an icon character is reported on its own line', () => {
+  const html = '<button\n  (click)="x()"\n>\n  ✕\n</button>';
+  assert.deepEqual(lines(audit('UI-057', HTML, html)), [4]);
+});
+
+test('calibration: a nested hand-made pager is reported once', () => {
+  const html =
+    '<nav class="pagination-bar">\n  <ul class="pagination-list">\n    <li class="pagination-item">1</li>\n  </ul>\n</nav>';
+  assert.deepEqual(lines(audit('UI-050', HTML, html)), [1]);
+});

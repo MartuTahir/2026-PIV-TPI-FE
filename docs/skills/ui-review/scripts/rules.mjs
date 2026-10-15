@@ -11,7 +11,7 @@ import { staticValue, tagsIn } from './scan.mjs';
 export const PAGE_SIZES = [10, 12, 20];
 const CENTERED_BLOCK = 'max-width: 75rem; margin-inline: auto';
 const DESTRUCTIVE =
-  /elimin|borr|quit|archiv|desactiv|descart|revoc|bloque|expuls|delete|remove|archive|disable|discard|revoke|block|destroy|reset|leave|salir|abandon/i;
+  /elimin|borr|quit|archiv|desactiv|descart|revoc|bloque|expuls|delete|remove|archive|disable|discard|revoke|block|destroy|reset|leave|salir|abandon|rechaz|reject|declin/i;
 
 const isCss = path => path.endsWith('.css');
 const isTs = path => path.endsWith('.ts');
@@ -516,12 +516,27 @@ const PATTERN_RULES = [
     severity: 'suggestion',
     applies: hasTemplate,
     requires: needsComponent('generic-pagination'),
-    check: ctx =>
-      [...tagsIn(ctx, /^(?!generic-pagination$)/)]
-        .filter(tag => classMatches(tag, /\b(pagination|pager)/))
-        .map(tag =>
-          hit(ctx, tag.index, 'paginación armada a mano', '<generic-pagination> centrada'),
-        ),
+    check: ctx => {
+      let insideUntil = -1;
+      return (
+        [...tagsIn(ctx, /^(?!generic-pagination$)/)]
+          // A wrapper that only places the kit pagination is the recommended pattern, not a copy.
+          .filter(
+            tag =>
+              classMatches(tag, /\b(pagination|pager)/) &&
+              !tag.inner.includes('<generic-pagination'),
+          )
+          // One finding per pager: skip its own nested pagination elements.
+          .filter(tag => {
+            if (tag.index < insideUntil) return false;
+            insideUntil = tag.end + tag.inner.length;
+            return true;
+          })
+          .map(tag =>
+            hit(ctx, tag.index, 'paginación armada a mano', '<generic-pagination> centrada'),
+          )
+      );
+    },
   },
   simple(
     'UI-051',
@@ -575,14 +590,22 @@ const PATTERN_RULES = [
     '<svg>',
     '<generic-icon name="…"> (si falta el ícono, pedirlo al kit)',
   ),
-  simple(
-    'UI-057',
-    'Carácter usado como ícono',
-    'generic-icon',
-    />\s*[←→↑↓✓✔×✕▾▴▸◂⋮]\s*</g,
-    'carácter como ícono',
-    '<generic-icon> (con ariaLabel si está solo en un botón)',
-  ),
+  {
+    id: 'UI-057',
+    title: 'Carácter usado como ícono',
+    severity: 'suggestion',
+    applies: hasTemplate,
+    requires: needsComponent('generic-icon'),
+    check: ctx =>
+      [...templateMatches(ctx, />\s*([←→↑↓✓✔×✕▾▴▸◂⋮])\s*</g)].map(({ match, index }) =>
+        hit(
+          ctx,
+          index + match[0].indexOf(match[1]),
+          'carácter como ícono',
+          '<generic-icon> (con ariaLabel si está solo en un botón)',
+        ),
+      ),
+  },
   {
     id: 'UI-058',
     title: 'Ayuda con title',
@@ -703,6 +726,24 @@ const LIST_RULES = [
 
 const LETTERS = /[A-Za-zÁÉÍÓÚÜáéíóúüÑñ]{2,}/;
 const A11Y_TEXT_ATTRS = ['aria-label', 'alt', 'placeholder', 'title', 'label', 'ariaLabel'];
+/** Format hints such as a hex color or a URL are not copy to translate. */
+const FORMAT_HINT = /^(#?[0-9a-f]{3,8}|https?:\/\/\S*)$/i;
+const blank = text => text.replace(/[^\n]/g, ' ');
+
+/** Same-length mask of interpolations, quoted values and control-flow conditions, so a `>` inside them is not read as the end of a tag. */
+function maskTemplate(text) {
+  let out = text.replace(/\{\{[\s\S]*?\}\}/g, blank).replace(/"[^"]*"|'[^']*'/g, blank);
+  for (const match of out.matchAll(/@(?:else\s+)?\w+\s*\(/g)) {
+    let depth = 0;
+    let end = match.index + match[0].length - 1;
+    for (; end < out.length; end++) {
+      if (out[end] === '(') depth++;
+      if (out[end] === ')' && --depth === 0) break;
+    }
+    out = out.slice(0, match.index) + blank(out.slice(match.index, end + 1)) + out.slice(end + 1);
+  }
+  return out;
+}
 
 const I18N_RULES = [
   {
@@ -711,23 +752,21 @@ const I18N_RULES = [
     severity: 'suggestion',
     applies: hasTemplate,
     check: ctx =>
-      [...templateMatches(ctx, />([^<>]+)</g)].flatMap(({ match, index }) => {
-        const text = match[1]
-          .replace(/\{\{[\s\S]*?\}\}/g, ' ')
-          .replace(/@\w+[^{]*\{/g, ' ')
-          .replace(/[{}]/g, ' ')
-          .replace(/&\w+;/g, ' ');
-        const word = LETTERS.exec(text);
-        if (!word) return [];
-        return [
-          hit(
-            ctx,
-            index + 1 + match[1].indexOf(word[0]),
-            text.trim().slice(0, 40),
-            "{{ 'clave' | t }}",
-          ),
-        ];
-      }),
+      ctx.templates.flatMap(template =>
+        [...maskTemplate(template.text).matchAll(/>([^<>]+)</g)].flatMap(match => {
+          const text = match[1].replace(/@\w+/g, ' ').replace(/[{}]/g, ' ').replace(/&\w+;/g, ' ');
+          const word = LETTERS.exec(text);
+          if (!word) return [];
+          return [
+            hit(
+              ctx,
+              template.offset + match.index + 1 + word.index,
+              text.trim().slice(0, 40),
+              "{{ 'clave' | t }}",
+            ),
+          ];
+        }),
+      ),
   },
   {
     id: 'UI-081',
@@ -742,7 +781,8 @@ const I18N_RULES = [
               !a.bound &&
               !a.event &&
               A11Y_TEXT_ATTRS.includes(a.name) &&
-              LETTERS.test(a.value ?? ''),
+              LETTERS.test(a.value ?? '') &&
+              !FORMAT_HINT.test(a.value.trim()),
           )
           .map(a =>
             hit(
