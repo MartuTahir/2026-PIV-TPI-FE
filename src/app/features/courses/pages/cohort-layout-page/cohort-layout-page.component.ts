@@ -9,17 +9,18 @@ import {
   signal,
 } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
-import { finalize } from 'rxjs';
+import { finalize, forkJoin } from 'rxjs';
 
 import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ToastService } from '../../../../core/services/toast.service';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CoursesService } from '../../data-access/courses.service';
 import {
-  InviteProfessorRequest,
+  MultiInviteProfessorRequest,
   ProfessorCandidate,
   toCourseCohortProfessorsPaginatedResponse,
 } from '../../data-access/professor-assignment.models';
@@ -185,6 +186,7 @@ export class CohortLayoutPageComponent {
   private readonly coursesService = inject(CoursesService);
   readonly facade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
+  private readonly toast = inject(ToastService);
 
   /** Cohort ID input bound from route parameter `:cohortId` or `:courseId`. */
   readonly cohortId = input<string>();
@@ -304,18 +306,27 @@ export class CohortLayoutPageComponent {
     }
   }
 
-  assignProfessor(payload: InviteProfessorRequest): void {
+  assignProfessor(payload: MultiInviteProfessorRequest): void {
     const cohortId = this.cohort()?.id;
-    if (!this.isGestor() || this.isArchived() || !cohortId) return;
+    if (!this.isGestor() || this.isArchived() || !cohortId || payload.professorIds.length === 0)
+      return;
     this.isSubmittingAssignment.set(true);
     this.assignmentError.set('');
-    this.coursesService
-      .inviteProfessor(cohortId, payload)
+
+    const requests = payload.professorIds.map(id =>
+      this.coursesService.inviteProfessor(cohortId, {
+        professorId: id,
+        rol: payload.rol,
+      }),
+    );
+
+    forkJoin(requests)
       .pipe(finalize(() => this.isSubmittingAssignment.set(false)))
       .subscribe({
         next: () => {
           this.isAssignModalOpen.set(false);
           this.rosterResource.reload();
+          this.toast.success(this.i18n.t('courses.professorAssignment.successMultiple'));
         },
         error: (error: HttpErrorResponse) =>
           this.assignmentError.set(this.i18n.t(professorAssignmentErrorKey(error))),
