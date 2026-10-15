@@ -3,7 +3,9 @@
     <span class="no-actions-indicator" [title]="'courses.participantsTable.withdrawn' | t">—</span>
   } @else {
     <button
-      genericIconButton
+      genericButton
+      variant="quiet"
+      iconOnly
       size="sm"
       type="button"
       class="edit-action-btn edit-row-btn"
@@ -36,7 +38,9 @@
 
     @if (editing()) {
       <button
-        genericIconButton
+        genericButton
+        variant="quiet"
+        iconOnly
         size="sm"
         type="button"
         class="status-action-btn delete-action-btn"
