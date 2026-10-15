@@ -841,15 +841,15 @@ describe('world-gen v2 (world per section)', () => {
     }
   });
 
-  it('japan: deterministic cherry blossom biome with pagoda, apartment, torii gates, and red plum trees', () => {
+  it('japan: deterministic cherry blossom biome with pagodas, torii gates, and red plum trees', () => {
     expect(biomeOf({ biome: 'japan' })).toBe('japan');
     const wJ1 = genSectionWorld(section({ biome: 'japan' }), 'a1');
     const wJ2 = genSectionWorld(section({ biome: 'japan' }), 'a1');
     expect(wJ1).toEqual(wJ2);
     expect(wJ1.biome).toBe('japan');
 
-    // Terminus castle is replaced by the Japanese apartment building
-    expect(wJ1.castle.model).toContain('apartment.glb');
+    // Terminus building is a pagoda like the challenge towers (no separate landmark)
+    expect(wJ1.castle.model).toContain('pagoda.glb');
 
     // Challenge towers are pagodas
     const challengeTowers = wJ1.modules.filter(m => !m.moduleId.startsWith('__'));
