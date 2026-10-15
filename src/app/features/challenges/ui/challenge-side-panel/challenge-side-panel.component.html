@@ -103,7 +103,11 @@
           (checkedChange)="mandatory.set($event)"
           [disabled]="saving()"
         />
-        <app-challenge-settings-form [(settings)]="settings" [disabled]="saving()" />
+        <app-challenge-settings-form
+          [(settings)]="settings"
+          [context]="settingsContext()"
+          [disabled]="saving()"
+        />
         @if (showSaveBlocked()) {
           <p class="save-blocked" role="status">{{ 'challengeForm.saveBlocked' | t }}</p>
         }

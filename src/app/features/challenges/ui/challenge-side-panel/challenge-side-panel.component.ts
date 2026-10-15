@@ -36,10 +36,7 @@ import {
   UpdateChallengeRequest,
 } from '../../types/challenge-response';
 import { ChallengeSettings, resolveChallengeSettings } from '../../types/challenge-settings';
-import {
-  TeachingDestination,
-  TeachingOptions,
-} from '../../practical-challenges/data-access/teaching-options.models';
+import { TeachingDestination, TeachingOptions } from '../../data-access/teaching-options.models';
 import { ChallengeSettingsFormComponent } from '../challenge-settings-form/challenge-settings-form.component';
 import {
   CHALLENGE_DESCRIPTION_MAX,
@@ -49,6 +46,7 @@ import {
   dueDateToSend,
   formatChallengeDate,
   toDateTimeLocal,
+  settingsContext,
 } from '../../utils/challenge-authoring.util';
 
 /**
@@ -127,6 +125,10 @@ export class ChallengeSidePanelComponent {
   readonly approvalThreshold = signal('');
   readonly deadline = signal('');
   readonly mandatory = signal(true);
+  /** What the advanced settings need to know of the basic fields right now. */
+  readonly settingsContext = computed(() =>
+    settingsContext(this.retries(), this.approvalThreshold(), this.mandatory()),
+  );
   readonly settings = signal<ChallengeSettings>(resolveChallengeSettings(undefined));
   private readonly settingsForm = viewChild(ChallengeSettingsFormComponent);
   /** Due date the form was filled from, as the engine sent it; keeping it is always allowed. */
