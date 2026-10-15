@@ -242,3 +242,86 @@ test('UI-046 big modals are flagged for review', () => {
   assert.deepEqual(lines(r), [1, 2]);
   assert.equal(r.findings[0].severity, 'review');
 });
+
+const PAGE = 'src/app/features/x/pages/list-page/list-page.component.ts';
+
+test('UI-050 to UI-058 hand-made patterns', () => {
+  assert.deepEqual(
+    lines(
+      audit(
+        'UI-050',
+        HTML,
+        '<nav class="pagination-bar">x</nav>\n<generic-pagination class="pagination" />',
+      ),
+    ),
+    [1],
+  );
+  assert.deepEqual(lines(audit('UI-051', HTML, '<a routerLink="..">← Volver</a>')), [1]);
+  assert.deepEqual(lines(audit('UI-052', HTML, '<details><summary>a</summary></details>')), [1]);
+  assert.deepEqual(
+    lines(audit('UI-053', HTML, '<div role="progressbar"></div>\n<div [style.width.%]="p"></div>')),
+    [1, 2],
+  );
+  assert.deepEqual(lines(audit('UI-054', HTML, '<ol class="stepper">x</ol>')), [1]);
+  assert.deepEqual(lines(audit('UI-055', TS, 'const i = name.charAt(0);')), [1]);
+  assert.deepEqual(lines(audit('UI-056', HTML, '<svg viewBox="0 0 1 1"></svg>')), [1]);
+  assert.deepEqual(lines(audit('UI-057', HTML, '<span>✓</span>\n<span>✓ Listo</span>')), [1]);
+  assert.deepEqual(
+    lines(audit('UI-058', HTML, '<span title="Ayuda">?</span>\n<generic-modal title="t" />')),
+    [1],
+  );
+});
+
+test('UI-059 browser dialogs, not methods named confirm', () => {
+  const ts =
+    "remove() {\n  if (!confirm('¿Seguro?')) return;\n}\nconfirm(): void {}\nthis.confirm();";
+  assert.deepEqual(lines(audit('UI-059', TS, ts)), [2]);
+});
+
+test('UI-060 page-level spinner', () => {
+  assert.deepEqual(
+    lines(audit('UI-060', HTML, '<generic-spinner />\n<generic-spinner size="sm" />')),
+    [1],
+  );
+});
+
+test('UI-070 to UI-072 list pages without toggle, centered block or states', () => {
+  const siblings = {
+    html: '<generic-table [rows]="r" caption="c" />',
+    css: ':host { display: block; }',
+  };
+  assert.equal(audit('UI-070', PAGE, '@Component({})', { siblings }).findings.length, 1);
+  assert.equal(audit('UI-071', PAGE, '@Component({})', { siblings }).findings.length, 1);
+  assert.equal(audit('UI-072', PAGE, '@Component({})', { siblings }).findings.length, 1);
+  const good = {
+    html: '<generic-view-toggle /><generic-skeleton /><generic-empty-state /><generic-table caption="c" />',
+    css: '.page { max-width: 75rem; margin-inline: auto; }',
+  };
+  for (const id of ['UI-070', 'UI-071', 'UI-072']) {
+    assert.equal(audit(id, PAGE, '@Component({})', { siblings: good }).findings.length, 0, id);
+  }
+});
+
+test('UI-073 items per page outside 10 / 12 / 20', () => {
+  assert.deepEqual(
+    lines(
+      audit(
+        'UI-073',
+        HTML,
+        '<generic-pagination [pageSizeOptions]="[12, 24, 48]" />\n<generic-pagination [pageSizeOptions]="[10, 20]" />',
+      ),
+    ),
+    [1],
+  );
+});
+
+test('UI-080 literal text in templates', () => {
+  const html = "<p>Hola mundo</p>\n<p>{{ 'a.b' | t }}</p>\n@if (x) {\n<span>·</span>\n}";
+  assert.deepEqual(lines(audit('UI-080', HTML, html)), [1]);
+});
+
+test('UI-081 literal accessible names', () => {
+  const html =
+    '<img alt="Logo de la app" src="a.png" />\n<generic-input label="Nombre" />\n<generic-input [label]="\'a\' | t" />\n<img alt="" src="b.png" />';
+  assert.deepEqual(lines(audit('UI-081', HTML, html)), [1, 2]);
+});
