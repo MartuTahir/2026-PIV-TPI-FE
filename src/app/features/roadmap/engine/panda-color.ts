@@ -22,8 +22,9 @@ export function colorizePanda(model: THREE.Object3D): void {
       return;
     }
 
-    const geometry = mesh.geometry;
-    if (!geometry.getAttribute('color')) paintIslands(geometry);
+    // The glTF ships a COLOR_0 (all white), so GLTFLoader already created a `color` attribute:
+    // always repaint it, otherwise the body keeps that flat white and reads as grey.
+    paintIslands(mesh.geometry);
 
     const source = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
     const material = (source as THREE.MeshStandardMaterial).clone();

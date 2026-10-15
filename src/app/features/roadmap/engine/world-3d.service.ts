@@ -2854,15 +2854,17 @@ export class World3dService {
       this.ocean = ocean;
       this.scene.add(ocean.mesh);
     } else {
-      this.environmentGroup = TabletopBuilder.buildTabletopEnvironment(islandRadius);
-      this.scene.add(this.environmentGroup);
-
       if (this.biome === 'japan') {
-        // Light-blue sky with drifting clouds instead of the store image and the table's dark fog
+        // Open water instead of the store table, under the light-blue sky with clouds
+        const ocean = buildOcean();
+        this.ocean = ocean;
+        this.scene.add(ocean.mesh);
         this.scene.background = new THREE.Color(BIOME_STYLE.japan.sky);
         this.scene.fog = new THREE.Fog(BIOME_STYLE.japan.sky, 50, 140);
         this.buildJapanClouds(islandRadius);
       } else {
+        this.environmentGroup = TabletopBuilder.buildTabletopEnvironment(islandRadius);
+        this.scene.add(this.environmentGroup);
         this.scene.background = this.tabletopBg ?? new THREE.Color(0x231610);
         this.scene.fog = new THREE.Fog(0x231610, 50, 130);
       }
@@ -3370,7 +3372,11 @@ export class World3dService {
         if (this.biome === 'pirate') {
           this.updatePirateSeas(t, dt, char.position);
         }
-        if (this.biome === 'pirate' && this.ocean && !this.reducedMotion) {
+        if (
+          (this.biome === 'pirate' || this.biome === 'japan') &&
+          this.ocean &&
+          !this.reducedMotion
+        ) {
           this.ocean.update(t);
         }
         // Space: the starfield turns very slowly and twinkles; planets spin and bob; the void,
@@ -3762,7 +3768,7 @@ export class World3dService {
       pos[i * 3] = this.petalBase[i * 2];
       pos[i * 3 + 1] = Math.random() * PETAL_HEIGHT;
       pos[i * 3 + 2] = this.petalBase[i * 2 + 1];
-      this.petalVel[i] = 0.5 + Math.random() * 0.8;
+      this.petalVel[i] = 0.22 + Math.random() * 0.35;
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -4142,29 +4148,34 @@ export class World3dService {
       return mat;
     };
 
-    // Place 24 city clusters in two concentric rings around the island
-    const count = 24;
-    const baseRadius = Math.max(55, islandR + 32);
+    // A few dense metropolises far out: each is a tight pack of several city tiles so the horizon
+    // reads as big cities instead of scattered blocks.
+    const cityCount = 6;
+    const baseRadius = Math.max(58, islandR + 34);
 
-    for (let i = 0; i < count; i++) {
-      const angle = (i / count) * Math.PI * 2 + (i % 3) * 0.08;
-      const ringOffset = (i % 2 === 0 ? 0 : 12) + Math.sin(i * 3.7) * 4;
-      const dist = baseRadius + ringOffset;
-      const x = cx + Math.cos(angle) * dist;
-      const z = cz + Math.sin(angle) * dist;
+    for (let c = 0; c < cityCount; c++) {
+      const angle = (c / cityCount) * Math.PI * 2 + 0.3;
+      const dist = baseRadius + (c % 2 === 0 ? 0 : 14) + Math.sin(c * 2.3) * 6;
+      const centerX = cx + Math.cos(angle) * dist;
+      const centerZ = cz + Math.sin(angle) * dist;
 
-      const cluster = cityBase.clone();
-      cluster.position.set(x, -0.6, z);
-      cluster.scale.setScalar(0.75 + (i % 3) * 0.2);
-      cluster.rotation.y = angle + Math.PI + (i % 4) * 0.25;
+      const blocks = 5 + (c % 4);
+      for (let b = 0; b < blocks; b++) {
+        const cluster = cityBase.clone();
+        const off = b === 0 ? 0 : 7 + (b % 3) * 5;
+        const ba = angle + Math.PI / 2 + b * 1.7;
+        cluster.position.set(centerX + Math.cos(ba) * off, -0.6, centerZ + Math.sin(ba) * off);
+        cluster.scale.setScalar(0.7 + ((b + c) % 3) * 0.25);
+        cluster.rotation.y = angle + Math.PI + b * 0.6;
 
-      cluster.traverse(o => {
-        const m = o as THREE.Mesh;
-        if (!m.isMesh) return;
-        m.material = Array.isArray(m.material) ? m.material.map(tintOf) : tintOf(m.material);
-      });
+        cluster.traverse(o => {
+          const m = o as THREE.Mesh;
+          if (!m.isMesh) return;
+          m.material = Array.isArray(m.material) ? m.material.map(tintOf) : tintOf(m.material);
+        });
 
-      group.add(cluster);
+        group.add(cluster);
+      }
     }
 
     if (this.isDestroyed || this.biome !== 'japan') {
