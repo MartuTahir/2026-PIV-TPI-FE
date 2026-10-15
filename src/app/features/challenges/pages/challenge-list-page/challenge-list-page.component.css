@@ -86,12 +86,6 @@
   align-self: center;
 }
 
-.page-hint {
-  margin: 0;
-  font-size: 0.8125rem;
-  color: var(--tpi-text-secondary);
-}
-
 .results-count {
   margin: 0;
   font-size: 0.8125rem;
@@ -113,8 +107,14 @@
   min-width: 0;
 }
 
-/* Programmatic focus target (page changes, publish removal): no visible outline needed. */
-.table-area:focus {
+/* Programmatic focus target (page changes, publish removal). A pointer click on it stays
+   quiet; a keyboard user keeps a visible ring so they can see where focus moved. */
+.table-area:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+.table-area:focus:not(:focus-visible) {
   outline: none;
 }
 

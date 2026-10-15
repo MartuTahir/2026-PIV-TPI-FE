@@ -56,6 +56,7 @@ import {
 } from '../../types/challenge-marketplace-copy';
 import { ChallengeMarketplaceCardComponent } from '../../ui/challenge-marketplace-card/challenge-marketplace-card.component';
 import { ChallengeMarketplacePreviewComponent } from '../../ui/challenge-marketplace-preview/challenge-marketplace-preview.component';
+import { persistViewMode, readPersistedViewMode } from '../../utils/persisted-view-mode.util';
 
 /** `localStorage` key of the cards/list preference of this screen (list-views skill). */
 export const MARKETPLACE_VIEW_KEY = 'tpi.view.challenges.marketplace';
@@ -145,7 +146,7 @@ export class ChallengeMarketplacePageComponent {
   readonly appliedTitle = signal('');
   readonly difficulty = signal<MarketplaceDifficultyFilter>('ALL');
   /** Cards by default; the professor's last choice survives later visits. */
-  readonly viewMode = signal<ViewMode>(readViewMode());
+  readonly viewMode = signal<ViewMode>(readPersistedViewMode(MARKETPLACE_VIEW_KEY, 'cards'));
 
   readonly resource = this.service.getMarketplaceResource(() => ({
     page: this.page(),
@@ -298,11 +299,7 @@ export class ChallengeMarketplacePageComponent {
   /** Switching the layout keeps the filters, the page and the loaded data. */
   setViewMode(mode: ViewMode): void {
     this.viewMode.set(mode);
-    try {
-      localStorage.setItem(MARKETPLACE_VIEW_KEY, mode);
-    } catch {
-      // The layout still works when browser storage is unavailable.
-    }
+    persistViewMode(MARKETPLACE_VIEW_KEY, mode);
   }
 
   /** Copy phase of one challenge; every other card stays idle. */
@@ -472,14 +469,6 @@ export class ChallengeMarketplacePageComponent {
   /** Closes the preview and cancels its reactive resource request. */
   closePreview(): void {
     this.previewId.set(undefined);
-  }
-}
-
-function readViewMode(): ViewMode {
-  try {
-    return localStorage.getItem(MARKETPLACE_VIEW_KEY) === 'list' ? 'list' : 'cards';
-  } catch {
-    return 'cards';
   }
 }
 

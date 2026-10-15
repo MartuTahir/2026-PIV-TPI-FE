@@ -1,0 +1,118 @@
+import { Injectable, inject } from '@angular/core';
+
+import { I18nParams, I18nPort } from '../../../core/i18n';
+import { AuthoringParametersService } from './authoring-parameters.service';
+
+/** Every field that explains itself: the basic ones and each advanced option. */
+export type HelpField =
+  | 'retries'
+  | 'approvalThreshold'
+  | 'difficulty'
+  | 'mandatory'
+  | 'timeLimitMinutes'
+  | 'onTimeLimit'
+  | 'cooldownMinutes'
+  | 'latePolicy'
+  | 'latePenaltyPercent'
+  | 'gradingMode'
+  | 'maxScore'
+  | 'thresholdInclusive'
+  | 'scoreRounding'
+  | 'countedAttempt'
+  | 'retryPenaltyPercent'
+  | 'coins'
+  | 'xpMultiplier'
+  | 'qualityVariationEnabled'
+  | 'aiAdjustmentEnabled'
+  | 'itemsAllowed'
+  | 'allowedItemEffects'
+  | 'maxItemsPerAttempt'
+  | 'llmAllowed'
+  | 'resultsVisibility';
+
+/** Dictionary key of the label each field already shows, used to name its help button. */
+const LABEL_KEYS: Record<HelpField, string> = {
+  retries: 'challengeForm.fields.retries',
+  approvalThreshold: 'challengeHelp.names.approvalThreshold',
+  difficulty: 'challengeForm.fields.difficulty',
+  mandatory: 'challengeForm.fields.mandatory',
+  timeLimitMinutes: 'challengeSettings.window.timeLimitMinutes',
+  onTimeLimit: 'challengeSettings.window.onTimeLimit',
+  cooldownMinutes: 'challengeSettings.window.cooldownMinutes',
+  latePolicy: 'challengeSettings.window.latePolicy',
+  latePenaltyPercent: 'challengeSettings.window.latePenaltyPercent',
+  gradingMode: 'challengeSettings.grading.gradingMode',
+  maxScore: 'challengeSettings.grading.maxScore',
+  thresholdInclusive: 'challengeSettings.grading.thresholdInclusive',
+  scoreRounding: 'challengeSettings.grading.scoreRounding',
+  countedAttempt: 'challengeSettings.grading.countedAttempt',
+  retryPenaltyPercent: 'challengeSettings.grading.retryPenaltyPercent',
+  coins: 'challengeSettings.rewards.coins',
+  xpMultiplier: 'challengeSettings.rewards.xpMultiplier',
+  qualityVariationEnabled: 'challengeSettings.rewards.qualityVariationEnabled',
+  aiAdjustmentEnabled: 'challengeSettings.rewards.aiAdjustmentEnabled',
+  itemsAllowed: 'challengeSettings.items.itemsAllowed',
+  allowedItemEffects: 'challengeSettings.items.allowedItemEffects',
+  maxItemsPerAttempt: 'challengeSettings.items.maxItemsPerAttempt',
+  llmAllowed: 'challengeSettings.lives.llmAllowed',
+  resultsVisibility: 'challengeSettings.visibility.resultsVisibility',
+};
+
+/**
+ * Explanation of each authoring field: what it does, when to use it and what it risks, plus the
+ * Backoffice value it depends on (PAR-xx) when the engine could provide it.
+ *
+ * Reading `text` inside a computed keeps it in sync with the language and with the parameters.
+ */
+@Injectable({ providedIn: 'root' })
+export class FieldHelpService {
+  private readonly i18n = inject(I18nPort);
+  private readonly parameters = inject(AuthoringParametersService);
+
+  /** Help text of a field, with the live Backoffice line appended when it is known. */
+  text(field: HelpField): string {
+    this.i18n.lang();
+    const base = this.i18n.t(`challengeHelp.${field}`);
+    const live = this.liveLine(field);
+    return live ? `${base} ${live}` : base;
+  }
+
+  /** Accessible name of the help button of a field. */
+  label(field: HelpField): string {
+    this.i18n.lang();
+    return this.i18n.t('challengeHelp.ariaLabel', { field: this.i18n.t(LABEL_KEYS[field]) });
+  }
+
+  /** The Backoffice figure behind the field, or an empty text when it is not available. */
+  private liveLine(field: HelpField): string {
+    const parameters = this.parameters.parameters();
+    if (!parameters) {
+      return '';
+    }
+    const t = (key: string, params: I18nParams): string =>
+      this.i18n.t(`challengeHelp.live.${key}`, params);
+    switch (field) {
+      case 'retries':
+        return t('retries', { max: parameters.maxRetries });
+      case 'difficulty':
+      case 'xpMultiplier':
+        return t('xp', {
+          easy: parameters.xpByDifficulty['easy'] ?? '—',
+          medium: parameters.xpByDifficulty['medium'] ?? '—',
+          hard: parameters.xpByDifficulty['hard'] ?? '—',
+        });
+      case 'qualityVariationEnabled':
+        return t('quality', { percent: parameters.qualityVariationPercent });
+      case 'aiAdjustmentEnabled':
+        return t('ai', { percent: parameters.aiAdjustmentPercent });
+      case 'llmAllowed':
+        return t('llm', {
+          low: parameters.xpByComplexity['low'] ?? '—',
+          medium: parameters.xpByComplexity['medium'] ?? '—',
+          high: parameters.xpByComplexity['high'] ?? '—',
+        });
+      default:
+        return '';
+    }
+  }
+}
