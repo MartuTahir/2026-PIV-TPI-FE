@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
 import {
-  GenericBadge,
   GenericButton,
   GenericCallout,
   GenericCheckbox,
@@ -29,7 +28,6 @@ import { QuizBankRow } from './quiz-composer.models';
 @Component({
   selector: 'app-quiz-bank-panel',
   imports: [
-    GenericBadge,
     GenericButton,
     GenericCallout,
     GenericCheckbox,
@@ -75,4 +73,6 @@ export class QuizBankPanelComponent {
   readonly retry = output<void>();
   readonly clearFilters = output<void>();
   readonly create = output<void>();
+  /** Closes the bank and goes back to the quiz. */
+  readonly back = output<void>();
 }

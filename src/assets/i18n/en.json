@@ -1669,6 +1669,7 @@
       "bankTitle": "Question bank",
       "bankToggle": "Question bank",
       "closeBank": "Close the bank",
+      "closeBankBack": "Back to the quiz",
       "toolsLabel": "List tools",
       "bankEmptyDescription": "You have no saved questions yet. Create the first one here.",
       "clearFilters": "Clear filters",
@@ -1704,7 +1705,7 @@
         "list": "Lines",
         "listTitle": "Show one question per line"
       },
-      "shuffle": "Shuffle",
+      "shuffle": "Shuffle questions",
       "shuffleTitle": "Put the questions in a random order; each keeps its points",
       "gameMode": {
         "title": "Game mode",
@@ -1721,6 +1722,7 @@
         }
       },
       "splitEvenlyTitle": "Splits the total evenly again and drops the fixed scores",
+      "splitEvenlyHelp": "What does “Split evenly” do?",
       "automaticHint": "Automatic score: it splits itself. Click to fix it",
       "fixedHint": "Fixed score. Click to return it to the automatic split",
       "steps": {
@@ -1740,6 +1742,11 @@
         "detail": "Detail",
         "hideDetail": "Hide",
         "detailOf": "Show the detail of question {{ position }}",
+        "columns": {
+          "statement": "Statement",
+          "type": "Type",
+          "points": "Score"
+        },
         "penalty": "When wrong",
         "penaltyYes": "Subtracts what the question is worth",
         "penaltyNo": "Worth 0"

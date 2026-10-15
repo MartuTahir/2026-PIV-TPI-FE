@@ -55,51 +55,45 @@
     <ul class="bank-list">
       @for (row of rows(); track row.summary.itemVersionId) {
         <li class="bank-row" [class.is-added]="row.added">
-          <generic-checkbox
-            class="row-check"
-            [label]="
-              'myQuiz.composer.selectQuestion'
-                | t: { statement: row.summary.statement | statementText }
-            "
-            [checked]="row.checked"
-            [disabled]="row.added"
-            (checkedChange)="checkChange.emit({ item: row.summary, checked: $event })"
-          />
-          <div class="row-main">
+          <!-- The statement on top; a line apart, what the question is and how to look at it. -->
+          <div class="row-head">
+            <generic-checkbox
+              class="row-check"
+              [label]="
+                'myQuiz.composer.selectQuestion'
+                  | t: { statement: row.summary.statement | statementText }
+              "
+              [checked]="row.checked"
+              [disabled]="row.added"
+              (checkedChange)="checkChange.emit({ item: row.summary, checked: $event })"
+            />
             <p class="statement">{{ row.summary.statement | statementText }}</p>
-            <div class="row-meta">
-              <generic-badge tone="primary" appearance="outline" size="sm">
-                {{ row.typeLabel }}
-              </generic-badge>
-              @if (row.added) {
-                <generic-badge tone="success" appearance="soft" size="sm">
-                  {{ 'myQuiz.bank.added' | t }}
-                </generic-badge>
-              }
-              <generic-button
-                class="preview-toggle"
-                variant="link"
-                size="sm"
-                [attr.aria-expanded]="row.previewOpen"
-                [attr.aria-controls]="'bank-preview-' + row.summary.itemVersionId"
-                (click)="previewChange.emit({ item: row.summary, open: !row.previewOpen })"
-              >
-                {{
-                  (row.previewOpen ? 'myQuiz.composer.hidePreview' : 'myQuiz.composer.showPreview')
-                    | t
-                }}
-              </generic-button>
-            </div>
+            <generic-button
+              [variant]="row.added ? 'ghost' : 'secondary'"
+              size="sm"
+              [disabled]="row.added"
+              [attr.aria-label]="'myQuiz.composer.addOne' | t"
+              (click)="add.emit(row.summary)"
+            >
+              {{ (row.added ? 'myQuiz.bank.added' : 'myQuiz.bank.add') | t }}
+            </generic-button>
           </div>
-          <generic-button
-            variant="secondary"
-            size="sm"
-            [disabled]="row.added"
-            [attr.aria-label]="'myQuiz.composer.addOne' | t"
-            (click)="add.emit(row.summary)"
-          >
-            {{ (row.added ? 'myQuiz.bank.added' : 'myQuiz.bank.add') | t }}
-          </generic-button>
+          <div class="row-meta">
+            <span class="row-type">{{ row.typeLabel }}</span>
+            <generic-button
+              class="preview-toggle"
+              variant="link"
+              size="sm"
+              [attr.aria-expanded]="row.previewOpen"
+              [attr.aria-controls]="'bank-preview-' + row.summary.itemVersionId"
+              (click)="previewChange.emit({ item: row.summary, open: !row.previewOpen })"
+            >
+              {{
+                (row.previewOpen ? 'myQuiz.composer.hidePreview' : 'myQuiz.composer.showPreview')
+                  | t
+              }}
+            </generic-button>
+          </div>
           @if (row.previewOpen) {
             <div class="row-preview" [id]="'bank-preview-' + row.summary.itemVersionId">
               @if (row.previewLoading) {
@@ -152,4 +146,7 @@
       [pageLabel]="'myQuiz.composer.pagination.page' | t"
     />
   }
+  <generic-button class="back-button" variant="quiet" size="sm" (click)="back.emit()">
+    {{ 'myQuiz.composer.closeBankBack' | t }}
+  </generic-button>
 </footer>

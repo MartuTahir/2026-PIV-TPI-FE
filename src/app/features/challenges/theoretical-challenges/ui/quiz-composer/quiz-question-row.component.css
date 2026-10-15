@@ -101,10 +101,11 @@
 
 /* A compact card of the grid view: the statement, then the points and actions on one line. */
 :host(.is-compact) {
-  grid-template-columns: auto 2.25rem minmax(0, 1fr) auto;
+  /* The statement column keeps room for the points box, so the actions never cover it. */
+  grid-template-columns: auto 2.25rem minmax(5rem, 1fr) auto;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.5rem 0.6rem;
+  gap: 0.6rem 0.5rem;
+  padding: 0.6rem 0.75rem;
 }
 
 :host(.is-compact) .question-content {
@@ -124,10 +125,12 @@
   grid-column: 1 / 4;
   grid-row: 2;
   align-items: center;
+  justify-self: start;
 }
 
 :host(.is-compact) .points-input {
-  width: 5rem;
+  flex: none;
+  width: 5.5rem;
 }
 
 /* The card is small: the label stays for readers, the lock and the number say the rest. */

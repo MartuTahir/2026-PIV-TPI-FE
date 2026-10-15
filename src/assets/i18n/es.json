@@ -1669,6 +1669,7 @@
       "bankTitle": "Banco de preguntas",
       "bankToggle": "Banco de preguntas",
       "closeBank": "Cerrar el banco",
+      "closeBankBack": "Volver al cuestionario",
       "toolsLabel": "Herramientas de la lista",
       "bankEmptyDescription": "Todavía no tenés preguntas guardadas. Creá la primera desde acá.",
       "clearFilters": "Limpiar filtros",
@@ -1704,7 +1705,7 @@
         "list": "Líneas",
         "listTitle": "Ver una pregunta por línea"
       },
-      "shuffle": "Mezclar",
+      "shuffle": "Mezclar preguntas",
       "shuffleTitle": "Ordenar las preguntas al azar; cada una conserva su puntaje",
       "gameMode": {
         "title": "Modo de juego",
@@ -1721,6 +1722,7 @@
         }
       },
       "splitEvenlyTitle": "Vuelve a repartir el total en partes iguales y quita los puntajes fijos",
+      "splitEvenlyHelp": "¿Qué hace «Repartir parejo»?",
       "automaticHint": "Puntaje automático: se reparte solo. Tocá para fijarlo",
       "fixedHint": "Puntaje fijo. Tocá para devolverlo al reparto automático",
       "steps": {
@@ -1740,6 +1742,11 @@
         "detail": "Detalle",
         "hideDetail": "Ocultar",
         "detailOf": "Ver el detalle de la pregunta {{ position }}",
+        "columns": {
+          "statement": "Enunciado",
+          "type": "Tipo",
+          "points": "Puntaje"
+        },
         "penalty": "Si se equivoca",
         "penaltyYes": "Resta lo que vale la pregunta",
         "penaltyNo": "Vale 0"

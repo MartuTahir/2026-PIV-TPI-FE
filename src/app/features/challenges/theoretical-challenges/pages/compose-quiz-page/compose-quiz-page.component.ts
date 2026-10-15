@@ -52,6 +52,7 @@ import {
   GenericStep,
   GenericStepper,
   GenericTitle,
+  GenericTooltip,
   GenericViewToggle,
 } from '@2026-p4-fe/ui';
 
@@ -228,6 +229,7 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
     GenericSpinner,
     GenericStepper,
     GenericTitle,
+    GenericTooltip,
     GenericViewToggle,
     TPipe,
     ArcadeHelpComponent,
