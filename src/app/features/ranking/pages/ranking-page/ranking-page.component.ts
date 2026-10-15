@@ -64,10 +64,18 @@ interface Line {
   tiebreakKey: string | null;
 }
 
+/** Dictionary key of the header drawn above each zone of the table. */
 const ZONE_LABEL: Record<Standing, string> = {
-  promo: 'Candidatos a promoción',
-  regular: 'Regulares',
-  risk: 'Zona de riesgo · obligatorios pendientes',
+  promo: 'ranking.page.zone.promo',
+  regular: 'ranking.page.zone.regular',
+  risk: 'ranking.page.zone.risk',
+};
+
+/** Dictionary key of the title of the own-position card, by the zone the student is in. */
+const ME_TITLE: Record<Standing, string> = {
+  promo: 'ranking.page.meTitle.promo',
+  regular: 'ranking.page.meTitle.regular',
+  risk: 'ranking.page.meTitle.risk',
 };
 
 const ZONE_ORDER: Standing[] = ['promo', 'regular', 'risk'];
@@ -516,7 +524,8 @@ export class RankingPageComponent {
       v.role === 'TEACHER'
         ? v.rows.map(r => this.toLine(r, `${r.name} ${r.lastName}`, false))
         : v.list.map(r =>
-            'name' in r ? this.toLine(r, 'Vos', true) : this.toLine(r, r.pseudonym, false),
+            // The own row shows the translated "you" in the template, never a name.
+            'name' in r ? this.toLine(r, '', true) : this.toLine(r, r.pseudonym, false),
           );
     // Group by zone so each header shows once; the sort is stable, so XP order holds inside a zone.
     return all.sort((a, b) => ZONE_ORDER.indexOf(a.standing) - ZONE_ORDER.indexOf(b.standing));
@@ -524,16 +533,8 @@ export class RankingPageComponent {
 
   protected readonly me = computed(() => this.lines().find(l => l.isMe) ?? null);
 
-  protected readonly meTitle = computed(() => {
-    const m = this.me();
-    return m
-      ? m.standing === 'risk'
-        ? 'Estás en zona de riesgo'
-        : m.standing === 'promo'
-          ? 'Estás entre los candidatos a promoción'
-          : 'Tu posición en el curso'
-      : '';
-  });
+  /** Dictionary key of the own-position card title; only read while `me()` is set. */
+  protected readonly meTitle = computed(() => ME_TITLE[this.me()?.standing ?? 'regular']);
 
   /** Rows of the current page; `zone` is set on the first row of each run to draw its header. */
   protected readonly pageRows = computed(() => {

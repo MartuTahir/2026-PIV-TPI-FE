@@ -28,6 +28,19 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
   },
   {
     path: 'authoring/:challengeId',
+    pathMatch: 'full',
+    redirectTo: 'edit/:challengeId',
+  },
+  {
+    path: 'edit/:challengeId',
+    canMatch: [permissionGuard('authorChallenges')],
+    loadComponent: () =>
+      import('./pages/template-authoring-v2-page/template-authoring-v2-page.component').then(
+        m => m.TemplateAuthoringV2PageComponent,
+      ),
+  },
+  {
+    path: 'setup/:challengeId',
     canMatch: [permissionGuard('authorChallenges')],
     loadComponent: () =>
       import('./pages/challenge-content-page/challenge-content-page.component').then(

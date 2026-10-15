@@ -1,0 +1,11 @@
+<div class="avatar-bar">
+  <generic-button variant="ghost" size="sm" routerLink="/courses">
+    <svg class="back-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="m15 6-6 6 6 6" />
+    </svg>
+    {{ 'avatarEditor.toCourses' | t }}
+  </generic-button>
+  <h2 class="avatar-title">{{ 'avatarEditor.title' | t }}</h2>
+</div>
+
+<app-avatar-panel (closed)="back()" />

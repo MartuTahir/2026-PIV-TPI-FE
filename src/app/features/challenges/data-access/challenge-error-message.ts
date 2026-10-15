@@ -10,6 +10,11 @@ const GENERIC_DETAILS = new Set([
   'You do not have permission for this operation.',
 ]);
 
+/** Whether a problem detail is one of the fixed engine placeholders that hide the real cause. */
+export function isGenericProblemDetail(detail: string): boolean {
+  return GENERIC_DETAILS.has(detail);
+}
+
 /** Server detail carried by an error shape, when it adds information. */
 function serverDetail(error: unknown): string {
   if (!error || typeof error !== 'object') {

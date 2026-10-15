@@ -4,7 +4,11 @@ import {
   provideHttpClient,
   withInterceptors,
 } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  TestRequest,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
 import { HttpGenericService } from '../../../core/http';
@@ -317,6 +321,90 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
     expect(result?.totalPages).toBe(1);
     expect(result?.content[0].authorId).toBe('author-001');
     expect(result?.content[0].approvalThreshold).toBe(70);
+  });
+
+  describe('catalog refinements on the query string', () => {
+    const listUrl = '/api/engine-challenge/challenges';
+
+    function listRequest(): TestRequest {
+      return httpTesting.expectOne(req => req.url === listUrl);
+    }
+
+    it('sends the trimmed search, mandatory-only and hasContent=false as query parameters', () => {
+      service
+        .getOwnChallenges({ search: '  recursion  ', mandatoryOnly: true, hasContent: false })
+        .subscribe();
+
+      const params = listRequest().request.params;
+      expect(params.get('search')).toBe('recursion');
+      expect(params.get('mandatoryOnly')).toBe('true');
+      expect(params.get('hasContent')).toBe('false');
+    });
+
+    it('serializes hasContent=true', () => {
+      service.getOwnChallenges({ hasContent: true }).subscribe();
+
+      expect(listRequest().request.params.get('hasContent')).toBe('true');
+    });
+
+    it('omits every refinement that restricts nothing', () => {
+      service
+        .getOwnChallenges({
+          search: '   ',
+          mandatoryOnly: false,
+          hasContent: undefined,
+          status: 'ALL',
+          type: 'ALL',
+          difficulty: 'ALL',
+        })
+        .subscribe();
+
+      const params = listRequest().request.params;
+      expect(params.keys()).toEqual([]);
+    });
+
+    it('keeps the camelCase parameter names: the case converter only rewrites bodies', () => {
+      service
+        .getOwnChallenges({
+          search: 'x',
+          mandatoryOnly: true,
+          hasContent: true,
+          includeArchived: true,
+        })
+        .subscribe();
+
+      const keys = listRequest().request.params.keys();
+      for (const name of ['search', 'mandatoryOnly', 'hasContent', 'includeArchived']) {
+        expect(keys).toContain(name);
+      }
+      expect(keys.some(key => key.includes('_'))).toBe(false);
+    });
+
+    it('encodes reserved characters of the search instead of splitting the query', () => {
+      service.getOwnChallenges({ search: '100% & ñ=1' }).subscribe();
+
+      const req = listRequest();
+      expect(req.request.params.get('search')).toBe('100% & ñ=1');
+      expect(req.request.urlWithParams).not.toContain('& ñ');
+      expect(req.request.urlWithParams.split('&').length).toBe(1);
+    });
+
+    it('sends the refinements of the reactive resource too', () => {
+      let calls = 0;
+      TestBed.runInInjectionContext(() => {
+        service.getChallengesResource(() => {
+          calls++;
+          return { page: 0, size: 5, search: 'arboles', mandatoryOnly: true, hasContent: true };
+        });
+      });
+      TestBed.tick();
+
+      expect(calls).toBeGreaterThan(0);
+      const req = listRequest();
+      expect(req.request.params.get('search')).toBe('arboles');
+      expect(req.request.params.get('mandatoryOnly')).toBe('true');
+      expect(req.request.params.get('hasContent')).toBe('true');
+    });
   });
 
   // The shared caseConverterInterceptor converts problem+json error bodies too:

@@ -4,6 +4,8 @@ import {
   dueDateProblem,
   dueDateToSend,
   formatChallengeDate,
+  settingsContext,
+  wholeNumberOrNull,
 } from './challenge-authoring.util';
 
 describe('canManageChallenge', () => {
@@ -95,5 +97,36 @@ describe('dueDateToSend', () => {
     expect(dueDateToSend('2026-11-01T09:30', '2026-10-01T09:30:45')).toBe('2026-11-01T09:30');
     expect(dueDateToSend('2026-11-01T09:30', null)).toBe('2026-11-01T09:30');
     expect(dueDateToSend('', '2026-10-01T09:30:45')).toBeNull();
+  });
+});
+
+describe('wholeNumberOrNull', () => {
+  it('reads whole numbers, ignoring surrounding spaces', () => {
+    expect(wholeNumberOrNull('0')).toBe(0);
+    expect(wholeNumberOrNull(' 12 ')).toBe(12);
+  });
+
+  it('answers null for anything that is not a whole number', () => {
+    for (const raw of ['', '   ', 'a', '1.5', '-1', '1e3', '2 3', '0x10']) {
+      expect(wholeNumberOrNull(raw)).toBeNull();
+    }
+  });
+});
+
+describe('settingsContext', () => {
+  it('turns the basic fields into the context the settings need', () => {
+    expect(settingsContext('0', '70', false)).toEqual({
+      retries: 0,
+      approvalThreshold: 70,
+      mandatory: false,
+    });
+  });
+
+  it('keeps null for the fields that hold no number yet', () => {
+    expect(settingsContext('', 'abc', true)).toEqual({
+      retries: null,
+      approvalThreshold: null,
+      mandatory: true,
+    });
   });
 });

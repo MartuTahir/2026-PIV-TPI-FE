@@ -185,12 +185,14 @@ describe('PublishOfferPageComponent', () => {
       );
     }
 
-    it('shows a spinner instead of the form while the templates load', () => {
+    it('shows a skeleton instead of the form while the templates load', () => {
       service.templatesLoading.set(true);
       fixture.detectChanges();
 
-      const spinner = host.querySelector('generic-spinner [role="status"]');
-      expect(spinner?.getAttribute('aria-label')).toBe('Cargando plantillas...');
+      expect(host.querySelector('generic-skeleton')).not.toBeNull();
+      expect(host.querySelector('[role="status"]')?.textContent?.trim()).toBe(
+        'Cargando plantillas...',
+      );
       expect(host.querySelector('app-offer-form')).toBeNull();
     });
 
@@ -462,8 +464,8 @@ describe('PublishOfferPageComponent · redesigned editor shell', () => {
     });
 
     it('says so instead of spinning forever, and offers no form', () => {
-      expect(text()).toContain('No pudimos cargar el curso');
-      expect(host().querySelector('generic-spinner')).toBeNull();
+      expect(text()).toContain('No pudimos cargar la cohorte');
+      expect(host().querySelector('generic-skeleton')).toBeNull();
       expect(host().querySelector('app-offer-form')).toBeNull();
     });
 

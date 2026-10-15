@@ -11,10 +11,11 @@ import { RouterLink } from '@angular/router';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCard,
   GenericEmptyState,
   GenericPagination,
-  GenericSpinner,
+  GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -28,6 +29,7 @@ import { CourseMarketHeaderComponent } from '../../ui/course-market-header';
 import { OrderStatusComponent } from '../../ui/order-status/order-status.component';
 
 /** Gateway identity scopes all queries to the authenticated student's own orders. */
+// ui-review: the purchase history is a chronological list; a cards/list toggle adds nothing.
 @Component({
   selector: 'app-student-orders-page',
   standalone: true,
@@ -37,10 +39,11 @@ import { OrderStatusComponent } from '../../ui/order-status/order-status.compone
     DecimalPipe,
     RouterLink,
     GenericButton,
+    GenericButtonStyle,
     GenericCard,
     GenericEmptyState,
     GenericPagination,
-    GenericSpinner,
+    GenericSkeleton,
     CourseMarketHeaderComponent,
     OrderStatusComponent,
   ],
@@ -62,7 +65,12 @@ import { OrderStatusComponent } from '../../ui/order-status/order-status.compone
             [description]="'marketplace.purchases.unavailableDescription' | t"
           />
         } @else if (history.isLoading()) {
-          <generic-spinner [label]="'marketplace.purchases.loading' | t" />
+          <div class="loading" aria-hidden="true">
+            @for (placeholder of loadingPlaceholders; track placeholder) {
+              <generic-skeleton variant="card" />
+            }
+          </div>
+          <p class="tpi-sr-only">{{ 'marketplace.purchases.loading' | t }}</p>
         } @else if (history.error()) {
           <generic-empty-state
             [title]="'marketplace.purchases.errorTitle' | t"
@@ -77,14 +85,15 @@ import { OrderStatusComponent } from '../../ui/order-status/order-status.compone
             [title]="'marketplace.purchases.emptyTitle' | t"
             [description]="'marketplace.purchases.emptyDescription' | t"
           >
-            <generic-button
+            <a
+              genericButton
               action
               variant="gold"
               size="sm"
               [routerLink]="['/marketplace/course', courseId()]"
             >
               {{ 'marketplace.purchases.storefront' | t }}
-            </generic-button>
+            </a>
           </generic-empty-state>
         } @else {
           <ol class="orders" [attr.aria-label]="'marketplace.purchases.listLabel' | t">
@@ -125,6 +134,9 @@ import { OrderStatusComponent } from '../../ui/order-status/order-status.compone
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StudentOrdersPageComponent {
+  /** Card skeletons shown while the first page of purchases loads. */
+  protected readonly loadingPlaceholders = [0, 1, 2];
+
   private readonly i18n = inject(I18nPort);
   private readonly queries = inject(StudentOrdersService);
   private readonly context = inject(CourseMarketContextService);
