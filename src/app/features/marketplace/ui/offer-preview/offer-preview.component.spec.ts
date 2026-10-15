@@ -41,7 +41,7 @@ describe('OfferPreviewComponent', () => {
     expect(text()).toContain('Así la ve el alumno');
     expect(text()).toContain('Elegí un tipo de ítem para ver la tarjeta.');
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-offer-card')).toBeNull();
-    expect((fixture.nativeElement as HTMLElement).querySelector('svg')).not.toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-icon')).not.toBeNull();
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-item-icon')).toBeNull();
   });
 
