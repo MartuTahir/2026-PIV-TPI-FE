@@ -18,7 +18,7 @@ import {
 import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
 import { ChallengeType } from '../../data-access/practical-challenges.models';
 import { ChallengeContentPageComponent } from './challenge-content-page.component';
-import { TeachingOptionsService } from '../../data-access/teaching-options.service';
+import { TeachingOptionsService } from '../../../data-access/teaching-options.service';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
 describe('ChallengeContentPageComponent', () => {
