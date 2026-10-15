@@ -4240,6 +4240,7 @@
       "unequip": "Remove",
       "unequipAria": "Remove {{ name }} from the backpack",
       "equipHint": "Drag an item into the backpack or use Equip. Only equipped items are used in your challenges.",
+      "equipLimit": "You already have {{ max }} items equipped, the maximum. Remove one to equip another.",
       "saving": "Saving your equipment...",
       "equippedDone": "You equipped {{ name }}.",
       "unequippedDone": "You removed {{ name }} from the backpack.",

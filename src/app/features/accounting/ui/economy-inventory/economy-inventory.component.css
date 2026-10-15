@@ -48,7 +48,8 @@
 }
 
 .zone.cdk-drop-list-receiving {
-  border-color: var(--accent-primary);
+  border-width: 2px;
+  border-color: var(--tpi-primary);
 }
 
 .equipped {

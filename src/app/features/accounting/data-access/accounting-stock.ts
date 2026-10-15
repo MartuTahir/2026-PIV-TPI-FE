@@ -18,6 +18,14 @@ export function groupByScope(items: readonly AccountingItem[]): ScopedItems[] {
   })).filter(group => group.items.length > 0);
 }
 
+/** Most instances Accounting accepts in one selection (`EquipSelectionRequest`, `@Size(max = 50)`). */
+export const MAX_EQUIPPED_INSTANCES = 50;
+
+/** True when `item` is among `equipped`, the only items there is anything to unequip from. */
+export function isEquipped(equipped: readonly AccountingItem[], item: AccountingItem): boolean {
+  return equipped.some(candidate => candidate.id === item.id);
+}
+
 /** Every Accounting instance id grouped into `items`, in order and without repeats. */
 export function instanceIdsOf(items: readonly AccountingItem[]): string[] {
   return [...new Set(items.flatMap(item => item.instanceIds ?? []))];

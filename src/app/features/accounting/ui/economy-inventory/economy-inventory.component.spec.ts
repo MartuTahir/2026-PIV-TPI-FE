@@ -94,6 +94,15 @@ describe('EconomyInventoryComponent', () => {
     expect(removed.map(item => item.name)).toEqual(['Pergamino de pistas']);
   });
 
+  it('ignores an available item dropped from another carousel: it was never equipped', () => {
+    const removed: AccountingItem[] = [];
+    fixture.componentInstance.unequip.subscribe(item => removed.push(item));
+
+    fixture.componentInstance.requestUnequip(course.unlockedItems[0]);
+
+    expect(removed).toEqual([]);
+  });
+
   it('emits equip when an available item asks for it', () => {
     const equipped: AccountingItem[] = [];
     fixture.componentInstance.equip.subscribe(item => equipped.push(item));

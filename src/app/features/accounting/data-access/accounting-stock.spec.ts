@@ -3,6 +3,7 @@ import {
   filterByName,
   groupByScope,
   instanceIdsOf,
+  isEquipped,
   oneUnitOf,
   selectionWith,
   selectionWithout,
@@ -67,6 +68,11 @@ describe('accounting stock', () => {
         instanceIdsOf([equippedShield, equippedBook, { ...book, instanceIds: ['b-1'] }]),
       ).toEqual(['s-1', 's-2', 'b-1']);
       expect(instanceIdsOf([shield])).toEqual([]);
+    });
+
+    it('tells whether an item is among the equipped ones', () => {
+      expect(isEquipped([equippedShield], shield)).toBe(true);
+      expect(isEquipped([equippedShield], book)).toBe(false);
     });
 
     it('acts on one unit of a group, never on all of them', () => {

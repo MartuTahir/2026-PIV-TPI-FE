@@ -156,6 +156,7 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
       isLoading: signal(options.accounting?.loading ?? false),
       error: signal(failureOf(options.accounting)),
       reload: vi.fn<() => void>(),
+      reloadItems: vi.fn<() => void>(),
     };
     return accounting;
   };
@@ -653,14 +654,15 @@ describe('AccountingPageComponent', () => {
       host.querySelector('app-economy-inventory .status generic-callout')?.textContent?.trim() ??
       '';
 
-    it('equips one unit by sending the complete selection, then reloads the course', async () => {
+    it('equips one unit by sending the complete selection, then rereads the inventory', async () => {
       const opened = await open(url, { courses: [course] });
 
       inventory(opened.harness).equip.emit(shield);
       opened.harness.detectChanges();
 
       expect(opened.replaceMyEquipment).toHaveBeenCalledWith(course.courseId, ['b-1', 's-1']);
-      expect(opened.accounting.reload).toHaveBeenCalled();
+      expect(opened.accounting.reloadItems).toHaveBeenCalled();
+      expect(opened.accounting.reload).not.toHaveBeenCalled();
       expect(opened.summary.reload).toHaveBeenCalled();
       expect(callout(opened.host)).toBe('Equipaste Escudo.');
     });
@@ -702,7 +704,7 @@ describe('AccountingPageComponent', () => {
       opened.harness.detectChanges();
 
       expect(callout(opened.host)).toContain('Tu cuenta de este curso está inactiva');
-      expect(opened.accounting.reload).not.toHaveBeenCalled();
+      expect(opened.accounting.reloadItems).not.toHaveBeenCalled();
     });
 
     it('gives the request id when the save fails for another reason', async () => {
@@ -715,6 +717,49 @@ describe('AccountingPageComponent', () => {
       opened.harness.detectChanges();
 
       expect(callout(opened.host)).toContain('Código de consulta: req-9.');
+    });
+
+    it('never asks Accounting to unequip an item that is not equipped', async () => {
+      const opened = await open(url, { courses: [course] });
+
+      inventory(opened.harness).unequip.emit(shield);
+      opened.harness.detectChanges();
+
+      expect(opened.replaceMyEquipment).not.toHaveBeenCalled();
+      expect(callout(opened.host)).toBe('');
+    });
+
+    it('stops at the most instances Accounting accepts, with its own message', async () => {
+      const full = item(
+        'full',
+        'Lleno',
+        Array.from({ length: 50 }, (_, i) => 'f-' + i),
+      );
+      const opened = await open(url, { courses: [{ ...course, equippedItems: [full] }] });
+
+      inventory(opened.harness).equip.emit(shield);
+      opened.harness.detectChanges();
+
+      expect(opened.replaceMyEquipment).not.toHaveBeenCalled();
+      expect(callout(opened.host)).toBe(
+        'Ya tenés 50 ítems equipados, el máximo. Quitá uno para equipar otro.',
+      );
+    });
+
+    it('drops the answer of a course the student already left', async () => {
+      const pending = new Subject<BackendEquipSelection>();
+      const other: CourseAccounting = { ...course, courseId: 'other-course', courseName: 'Otro' };
+      const opened = await open(url, { courses: [course, other], equip: () => pending });
+
+      inventory(opened.harness).equip.emit(shield);
+      await opened.harness.navigateByUrl('/accounting/inventory?course=' + other.courseId);
+      opened.harness.detectChanges();
+      pending.next({ equipped: ['b-1', 's-1'], unequipped: [], rejected: [] });
+      pending.complete();
+      opened.harness.detectChanges();
+
+      expect(opened.accounting.reloadItems).not.toHaveBeenCalled();
+      expect(callout(opened.host)).toBe('');
     });
 
     it('sends one selection at a time and disables the inventory meanwhile', async () => {

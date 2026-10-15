@@ -4240,6 +4240,7 @@
       "unequip": "Quitar",
       "unequipAria": "Quitar {{ name }} de la maleta",
       "equipHint": "Arrastrá un ítem a la maleta o usá Equipar. Solo los ítems equipados se usan en tus desafíos.",
+      "equipLimit": "Ya tenés {{ max }} ítems equipados, el máximo. Quitá uno para equipar otro.",
       "saving": "Guardando tu equipamiento...",
       "equippedDone": "Equipaste {{ name }}.",
       "unequippedDone": "Quitaste {{ name }} de la maleta.",

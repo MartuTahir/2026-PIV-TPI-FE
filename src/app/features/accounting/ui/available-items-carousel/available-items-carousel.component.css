@@ -37,7 +37,7 @@
 
 /* The backpack item dragged over this list: show where it can be dropped back. */
 .carousel.cdk-drop-list-receiving {
-  outline: 2px dashed var(--accent-primary);
+  outline: 2px dashed var(--tpi-primary);
   outline-offset: 4px;
 }
 

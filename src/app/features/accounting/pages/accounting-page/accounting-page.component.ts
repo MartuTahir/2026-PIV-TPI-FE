@@ -22,7 +22,13 @@ import type { GenericTabItem } from '@2026-p4-fe/ui';
 import { finalize, map } from 'rxjs';
 
 import { AccountingApiService } from '../../data-access/accounting-http/accounting-api.service';
-import { oneUnitOf, selectionWith, selectionWithout } from '../../data-access/accounting-stock';
+import {
+  MAX_EQUIPPED_INSTANCES,
+  isEquipped,
+  oneUnitOf,
+  selectionWith,
+  selectionWithout,
+} from '../../data-access/accounting-stock';
 import {
   CUSTOM_PERIOD,
   customWindow,
@@ -179,6 +185,13 @@ export class AccountingPageComponent {
 
   /** An equipment selection is being saved; the inventory disables its controls meanwhile. */
   protected readonly equipSaving = signal(false);
+  /**
+   * The inventory stays disabled until the reload after a save ends too: the next request
+   * replaces the whole selection, so it must start from what Accounting answered last.
+   */
+  protected readonly equipBusy = computed(
+    () => this.equipSaving() || this.accounting.isLoading() || this.equipSummary.isLoading(),
+  );
   /** Outcome of the last equipment change; cleared whenever the course changes. */
   protected readonly equipFeedback = linkedSignal<string | undefined, EquipmentFeedback | null>({
     source: this.courseId,
@@ -284,20 +297,29 @@ export class AccountingPageComponent {
     const unit = oneUnitOf(item);
     const course = this.course();
     if (!unit || !course) return;
-    this.saveEquipment(selectionWith(course.equippedItems, unit), item, unit, 'equip');
+    const selection = selectionWith(course.equippedItems, unit);
+    if (selection.length > MAX_EQUIPPED_INSTANCES) {
+      this.equipFeedback.set({
+        tone: 'warning',
+        text: this.i18n.t('accounting.inventory.equipLimit', { max: MAX_EQUIPPED_INSTANCES }),
+      });
+      return;
+    }
+    this.saveEquipment(selection, item, unit, 'equip');
   }
 
   /** Unequips one unit of `item`: Accounting gets the complete selection without it. */
   protected unequipItem(item: AccountingItem): void {
     const unit = oneUnitOf(item);
     const course = this.course();
-    if (!unit || !course) return;
+    if (!unit || !course || !isEquipped(course.equippedItems, item)) return;
     this.saveEquipment(selectionWithout(course.equippedItems, unit), item, unit, 'unequip');
   }
 
   /**
-   * Saves a selection and refreshes the course and its summary, which carry the new state.
-   * One request at a time: the inventory is disabled until this one ends.
+   * Saves a selection and refreshes the inventory and its summary, which carry the new state.
+   * One request at a time: the inventory is disabled until this one and its reload end. An
+   * answer for a course the student already left is dropped, so it never shows on another one.
    */
   private saveEquipment(
     selection: string[],
@@ -306,7 +328,7 @@ export class AccountingPageComponent {
     action: 'equip' | 'unequip',
   ): void {
     const courseId = this.courseId();
-    if (!courseId || this.equipSaving()) return;
+    if (!courseId || this.equipBusy()) return;
     this.equipSaving.set(true);
     this.equipFeedback.set(null);
     this.api
@@ -317,10 +339,15 @@ export class AccountingPageComponent {
       )
       .subscribe({
         next: result => {
+          if (this.courseId() !== courseId) return;
           this.equipFeedback.set(this.equipOutcome(result, item, unit, action));
-          this.reloadCourse();
+          this.accounting.reloadItems();
+          this.equipSummary.reload();
         },
-        error: (error: unknown) => this.equipFeedback.set(this.equipFailure(error)),
+        error: (error: unknown) => {
+          if (this.courseId() !== courseId) return;
+          this.equipFeedback.set(this.equipFailure(error));
+        },
       });
   }
 

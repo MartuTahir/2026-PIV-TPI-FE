@@ -13,7 +13,12 @@ import { GenericBadge, GenericButton, GenericCallout, GenericInput } from '@2026
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
-import { countUnits, filterByName, groupByScope } from '../../data-access/accounting-stock';
+import {
+  countUnits,
+  filterByName,
+  groupByScope,
+  isEquipped,
+} from '../../data-access/accounting-stock';
 import { ITEM_SCOPE_SECTIONS } from '../../data-access/accounting.models';
 import type {
   AccountingItem,
@@ -218,8 +223,12 @@ export class EconomyInventoryComponent {
     if (!this.saving()) this.equip.emit(item);
   }
 
+  /**
+   * Only an equipped item can be unequipped: a carousel also reports an available item dragged
+   * from another carousel as `returned`, and that drop must not reach Accounting.
+   */
   requestUnequip(item: AccountingItem): void {
-    if (!this.saving()) this.unequip.emit(item);
+    if (!this.saving() && isEquipped(this.course().equippedItems, item)) this.unequip.emit(item);
   }
 
   /** An available item dropped into the backpack; a drop inside the backpack means nothing. */
