@@ -3,20 +3,33 @@
     <div class="title-group">
       <div class="title-row">
         <h3 class="panel-title">{{ challenge().title }}</h3>
-        <button
-          genericIconButton
-          size="sm"
-          type="button"
-          data-panel-close
-          [attr.aria-label]="'teacherCatalog.closeDetails' | t"
-          (click)="closed.emit()"
-        >
-          <svg class="tpi-icon tpi-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M18 6 6 18M6 6l12 12" />
-          </svg>
-        </button>
+        <div class="panel-header-actions">
+          @if (activeTab() === 'details') {
+            <generic-button variant="primary" size="sm" (click)="openFull.emit(challenge())">
+              {{ 'teacherCatalog.editFullPage' | t }}
+            </generic-button>
+          }
+          <button
+            genericIconButton
+            size="sm"
+            type="button"
+            data-panel-close
+            [attr.aria-label]="'teacherCatalog.closeDetails' | t"
+            (click)="closed.emit()"
+          >
+            <svg class="tpi-icon tpi-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
       </div>
       <div class="title-meta">
+        <generic-badge
+          [tone]="challenge().type === 'THEORETICAL' ? 'success' : 'primary'"
+          size="sm"
+        >
+          {{ 'teacherCatalog.types.' + challenge().type | t }}
+        </generic-badge>
         <generic-badge
           [tone]="statusTone()"
           [appearance]="challenge().status === 'ARCHIVED' ? 'outline' : 'soft'"
@@ -316,9 +329,6 @@
         </generic-button>
       }
       <div class="footer-main">
-        <generic-button variant="ghost" size="sm" (click)="openFull.emit(challenge())">
-          {{ 'teacherCatalog.openFull' | t }}
-        </generic-button>
         @if (manageable) {
           @if (challenge().type === 'PRACTICAL' && challenge().incomplete) {
             <generic-button variant="secondary" size="sm" (click)="content.emit(challenge())">

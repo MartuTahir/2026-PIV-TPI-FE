@@ -81,7 +81,7 @@
       [value]="activeFilters().difficulty"
       (valueChange)="setDifficulty($event)"
     />
-    <generic-checkbox
+    <generic-switch
       class="filter-check"
       [label]="'teacherCatalog.mandatoryOnly' | t"
       [checked]="activeFilters().mandatoryOnly"
@@ -217,6 +217,7 @@
           @if (selectedChallenge(); as item) {
             <aside
               class="side-panel-area"
+              [class.is-quick-edit]="viewMode() === 'list' && panelEditing()"
               [id]="panelId"
               [attr.aria-label]="'teacherCatalog.sidePanelAria' | t"
             >

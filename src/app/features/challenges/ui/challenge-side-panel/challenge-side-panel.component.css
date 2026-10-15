@@ -41,6 +41,13 @@
   gap: 0.75rem;
 }
 
+.panel-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 0 0 auto;
+}
+
 .title-group {
   display: flex;
   flex-direction: column;

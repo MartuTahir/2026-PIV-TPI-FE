@@ -28,6 +28,9 @@
             </div>
           </div>
           <div class="card-badges">
+            <generic-badge [tone]="item.type === 'THEORETICAL' ? 'success' : 'primary'" size="sm">
+              {{ 'teacherCatalog.types.' + item.type | t }}
+            </generic-badge>
             <ng-container
               [ngTemplateOutlet]="statusBadge"
               [ngTemplateOutletContext]="{ $implicit: item }"
@@ -42,10 +45,6 @@
             </span>
           </div>
           <dl class="card-facts">
-            <div>
-              <dt>{{ 'teacherCatalog.columns.type' | t }}</dt>
-              <dd>{{ 'teacherCatalog.types.' + item.type | t }}</dd>
-            </div>
             <div>
               <dt>{{ 'teacherCatalog.columns.difficulty' | t }}</dt>
               <dd>
@@ -121,7 +120,12 @@
       </ng-template>
 
       <ng-template genericTableCell="type" let-row>
-        {{ 'teacherCatalog.types.' + rowFor(row).type | t }}
+        <generic-badge
+          [tone]="rowFor(row).type === 'THEORETICAL' ? 'success' : 'primary'"
+          size="sm"
+        >
+          {{ 'teacherCatalog.types.' + rowFor(row).type | t }}
+        </generic-badge>
       </ng-template>
 
       <ng-template genericTableCell="difficulty" let-row>
