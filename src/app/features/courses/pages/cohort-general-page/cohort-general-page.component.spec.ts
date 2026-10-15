@@ -1,6 +1,5 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
-import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 
@@ -437,6 +436,20 @@ describe('CohortGeneralPageComponent', () => {
   });
 
   it('keeps the section description visible while its details are collapsed', () => {
+    sectionsService.sectionItems.set([
+      {
+        ...sectionsService.section,
+        settings: {
+          ...sectionsService.section.settings,
+          presentation: {
+            ...sectionsService.section.settings.presentation,
+            collapsedByDefault: true,
+          },
+        },
+      },
+    ]);
+    fixture.detectChanges();
+
     const compiled = fixture.nativeElement as HTMLElement;
     const disclosure = compiled.querySelector<HTMLDetailsElement>('.section-disclosure');
 
@@ -459,7 +472,21 @@ describe('CohortGeneralPageComponent', () => {
     expect(description?.textContent).toBe('Descripción enriquecida');
   });
 
-  it('shows section actions in a three-dot menu without expanding its details', () => {
+  it('shows section actions in a three-dot menu without expanding its details', async () => {
+    sectionsService.sectionItems.set([
+      {
+        ...sectionsService.section,
+        settings: {
+          ...sectionsService.section.settings,
+          presentation: {
+            ...sectionsService.section.settings.presentation,
+            collapsedByDefault: true,
+          },
+        },
+      },
+    ]);
+    fixture.detectChanges();
+
     const compiled = fixture.nativeElement as HTMLElement;
     const card = compiled.querySelector('.section-card');
     const disclosure = card?.querySelector<HTMLDetailsElement>('.section-disclosure');
@@ -472,10 +499,10 @@ describe('CohortGeneralPageComponent', () => {
     expect(menuTrigger?.textContent).toContain('•••');
 
     menuTrigger?.click();
+    await fixture.whenStable();
     fixture.detectChanges();
 
-    // The kit renders the open menu in a CDK overlay, outside the card.
-    const menu = TestBed.inject(OverlayContainer).getContainerElement();
+    const menu = menuSlot as HTMLElement;
     const menuItems = menu.querySelectorAll('[role="menuitem"]');
     expect(disclosure?.open).toBe(false);
     expect(menuItems.length).toBe(4);
