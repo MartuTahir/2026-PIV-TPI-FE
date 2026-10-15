@@ -3985,6 +3985,66 @@
           "reset": "{{ name }} vuelve a la configuración global"
         }
       }
+    },
+    "calibration": {
+      "errors": {
+        "unavailable": "La calibración no está disponible ahora: falta la política de presupuesto del evaluador o el proveedor no responde.",
+        "noConnection": "No hay conexión con el servidor. Revisá tu red e intentá de nuevo.",
+        "failed": "La solicitud falló ({{ status }}).",
+        "generic": "La solicitud falló.",
+        "noRunId": "La corrida no trae identificador; no se puede ver el detalle."
+      },
+      "profile": {
+        "title": "Perfil de calibración institucional",
+        "subtitle": "Golden set y rúbrica de la calibración base: con ellos se calibran los modelos de la plataforma antes de usarlos como evaluador.",
+        "unavailableTitle": "Calibración no disponible",
+        "loadErrorTitle": "No se pudo cargar el perfil de calibración",
+        "retry": "Reintentar",
+        "emptyTitle": "Sin perfil de calibración",
+        "emptyDescription": "Todavía no hay un perfil de calibración institucional configurado.",
+        "navLabel": "Calibración",
+        "runsLink": "Ver corridas de calibración",
+        "fields": {
+          "goldenSetVersion": "Versión del golden set",
+          "rubricVersion": "Versión de la rúbrica",
+          "configuredAt": "Configurado el"
+        }
+      },
+      "runs": {
+        "title": "Corridas de calibración",
+        "subtitle": "Iniciá una calibración institucional del candidato a evaluador y revisá las corridas con sus errores por dimensión.",
+        "operationFailed": "No se pudo completar la operación",
+        "successTitle": "Calibración",
+        "started": "Calibración iniciada. Se está ejecutando con el candidato a evaluador.",
+        "start": "Iniciar calibración",
+        "starting": "Iniciando…",
+        "startHint": "Se calibra el modelo marcado como candidato a evaluador, con el perfil institucional.",
+        "listTitle": "Corridas",
+        "loading": "Cargando corridas…",
+        "loadErrorTitle": "No se pudieron cargar las corridas",
+        "retry": "Reintentar",
+        "emptyTitle": "Sin corridas",
+        "emptyDescription": "Todavía no se registró ninguna corrida de calibración.",
+        "emptyTable": "Sin corridas.",
+        "showDetail": "Ver detalle",
+        "detailTitle": "Detalle de la corrida",
+        "dimensionsTitle": "Errores por dimensión",
+        "emptyDimensions": "Sin errores por dimensión.",
+        "noDimensions": "La corrida no tiene errores por dimensión.",
+        "otherFieldsTitle": "Otros campos",
+        "emptyOtherFields": "Sin otros campos.",
+        "noState": "Sin estado",
+        "columns": {
+          "state": "Estado",
+          "mae": "MAE",
+          "date": "Fecha",
+          "id": "Id",
+          "dimension": "Dimensión",
+          "error": "Error",
+          "field": "Campo",
+          "value": "Valor"
+        }
+      }
     }
   },
   "onboarding": {

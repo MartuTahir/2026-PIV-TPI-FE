@@ -3985,6 +3985,66 @@
           "reset": "{{ name }} is back to the platform settings"
         }
       }
+    },
+    "calibration": {
+      "errors": {
+        "unavailable": "Calibration is unavailable right now: the evaluator budget policy is missing or the provider is not responding.",
+        "noConnection": "No connection to the server. Check your network and try again.",
+        "failed": "The request failed ({{ status }}).",
+        "generic": "The request failed.",
+        "noRunId": "The run has no id, so its detail cannot be shown."
+      },
+      "profile": {
+        "title": "Institutional calibration profile",
+        "subtitle": "Golden set and rubric of the base calibration: platform models are calibrated with them before being used as evaluator.",
+        "unavailableTitle": "Calibration unavailable",
+        "loadErrorTitle": "The calibration profile could not be loaded",
+        "retry": "Retry",
+        "emptyTitle": "No calibration profile",
+        "emptyDescription": "There is no institutional calibration profile configured yet.",
+        "navLabel": "Calibration",
+        "runsLink": "See calibration runs",
+        "fields": {
+          "goldenSetVersion": "Golden set version",
+          "rubricVersion": "Rubric version",
+          "configuredAt": "Configured at"
+        }
+      },
+      "runs": {
+        "title": "Calibration runs",
+        "subtitle": "Start an institutional calibration of the evaluator candidate and review the runs with their errors by dimension.",
+        "operationFailed": "The operation could not be completed",
+        "successTitle": "Calibration",
+        "started": "Calibration started. It is running with the evaluator candidate.",
+        "start": "Start calibration",
+        "starting": "Starting…",
+        "startHint": "The model marked as evaluator candidate is calibrated with the institutional profile.",
+        "listTitle": "Runs",
+        "loading": "Loading runs…",
+        "loadErrorTitle": "The runs could not be loaded",
+        "retry": "Retry",
+        "emptyTitle": "No runs",
+        "emptyDescription": "No calibration run has been recorded yet.",
+        "emptyTable": "No runs.",
+        "showDetail": "See detail",
+        "detailTitle": "Run detail",
+        "dimensionsTitle": "Errors by dimension",
+        "emptyDimensions": "No errors by dimension.",
+        "noDimensions": "The run has no errors by dimension.",
+        "otherFieldsTitle": "Other fields",
+        "emptyOtherFields": "No other fields.",
+        "noState": "No state",
+        "columns": {
+          "state": "State",
+          "mae": "MAE",
+          "date": "Date",
+          "id": "Id",
+          "dimension": "Dimension",
+          "error": "Error",
+          "field": "Field",
+          "value": "Value"
+        }
+      }
     }
   },
   "onboarding": {
