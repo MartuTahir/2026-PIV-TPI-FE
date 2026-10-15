@@ -123,10 +123,20 @@
 
       <!-- Zoom and Export controls -->
       <div class="map-zoom">
-        <button (click)="zoomIn()" class="icon-btn" [attr.aria-label]="'courseMap.zoomIn' | t">
+        <button
+          genericIconButton
+          size="sm"
+          (click)="zoomIn()"
+          [attr.aria-label]="'courseMap.zoomIn' | t"
+        >
           +
         </button>
-        <button (click)="zoomOut()" class="icon-btn" [attr.aria-label]="'courseMap.zoomOut' | t">
+        <button
+          genericIconButton
+          size="sm"
+          (click)="zoomOut()"
+          [attr.aria-label]="'courseMap.zoomOut' | t"
+        >
           −
         </button>
         <generic-button variant="ghost" size="sm" (click)="reset()">

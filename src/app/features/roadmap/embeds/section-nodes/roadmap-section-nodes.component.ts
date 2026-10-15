@@ -203,24 +203,24 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
               <span class="node-details">{{ detailsOf(row) }}</span>
             </span>
             <span class="node-actions">
-              <button
-                type="button"
-                class="icon-btn"
-                [attr.aria-label]="'courseBuilder.moveUp' | t"
+              <generic-button
+                variant="ghost"
+                size="sm"
                 [disabled]="!node || !un || !canMoveUp(row)"
+                [ariaLabel]="'courseBuilder.moveUp' | t"
                 (click)="node && un && store.moveActivity(un.id, node.id, 'up')"
               >
                 ↑
-              </button>
-              <button
-                type="button"
-                class="icon-btn"
-                [attr.aria-label]="'courseBuilder.moveDown' | t"
+              </generic-button>
+              <generic-button
+                variant="ghost"
+                size="sm"
                 [disabled]="!node || !un || !canMoveDown(row)"
+                [ariaLabel]="'courseBuilder.moveDown' | t"
                 (click)="node && un && store.moveActivity(un.id, node.id, 'down')"
               >
                 ↓
-              </button>
+              </generic-button>
               <generic-button
                 variant="ghost"
                 size="sm"
@@ -438,26 +438,6 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
       align-items: center;
       justify-content: flex-end;
       gap: 0.375rem;
-    }
-    .icon-btn {
-      padding: 0.125rem 0.5rem;
-      border: 0;
-      border-radius: 0.25rem;
-      background: transparent;
-      color: inherit;
-      font: inherit;
-      cursor: pointer;
-    }
-    .icon-btn:hover:not(:disabled) {
-      background: var(--tpi-surface-alt, var(--bg-surface-alt));
-    }
-    .icon-btn:focus-visible {
-      outline: 2px solid var(--tpi-primary);
-      outline-offset: 2px;
-    }
-    .icon-btn:disabled {
-      opacity: 0.3;
-      cursor: default;
     }
     .add-actions {
       display: flex;

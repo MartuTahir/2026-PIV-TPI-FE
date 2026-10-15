@@ -33,7 +33,13 @@ import {
   RulesWizardComponent,
 } from '../../ui/rules-wizard/rules-wizard.component';
 
-import { GenericBadge, GenericButton, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericEmptyState,
+  GenericIconButton,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
 
 interface N {
   id: string;
@@ -139,6 +145,7 @@ function linesFor(s: string, untitled: string): string[] {
     GenericBadge,
     GenericButton,
     GenericEmptyState,
+    GenericIconButton,
     GenericSpinner,
     TPipe,
   ],

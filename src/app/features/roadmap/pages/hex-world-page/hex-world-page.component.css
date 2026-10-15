@@ -208,17 +208,6 @@
   color: var(--accent-danger);
 }
 
-.hud-linkbtn {
-  margin-top: 0.5rem;
-  padding: 0;
-  border: 0;
-  background: none;
-  font-size: 0.75rem;
-  color: var(--tpi-text-secondary);
-  text-decoration: underline;
-  cursor: pointer;
-}
-
 .hud-ok {
   margin-top: 0.25rem;
   font-size: 0.875rem;

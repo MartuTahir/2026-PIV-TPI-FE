@@ -393,7 +393,7 @@ describe('PlayComponent', () => {
     pick('Introducción de la unidad');
     expect(el.querySelector('app-npc-dialogue')).toBeNull();
     // The annex panel (like a chest's) shows, with a way back to the character
-    const back = [...el.querySelectorAll<HTMLElement>('.hud-linkbtn')].find(b =>
+    const back = [...el.querySelectorAll<HTMLElement>('generic-button')].find(b =>
       b.textContent?.includes('Volver con Zorg'),
     );
     expect(back).toBeDefined();

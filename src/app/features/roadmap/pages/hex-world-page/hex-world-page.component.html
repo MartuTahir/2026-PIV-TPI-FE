@@ -11,12 +11,7 @@
     </generic-button>
   </generic-empty-state>
 } @else {
-  <div
-    class="hex rm-dark"
-    data-theme="dark"
-    [class.bg-[#1a110b]]="theme.environment() === 'tabletop'"
-    [class.bg-[#0f0b1a]]="theme.environment() === 'arcade'"
-  >
+  <div class="hex rm-dark" data-theme="dark">
     <canvas #cv class="hex-canvas"></canvas>
 
     <div class="hex-hud">
@@ -269,9 +264,9 @@
           }
           <p class="hud-hint">{{ 'hexWorld.previewNotice' | t }}</p>
         }
-        <button (click)="challenge.set(null)" class="hud-linkbtn ui-font">
+        <generic-button variant="link" size="sm" (click)="challenge.set(null)">
           {{ 'hexWorld.keepExploring' | t }}
-        </button>
+        </generic-button>
       </aside>
     } @else if (shownAnnex(); as annex) {
       <aside class="hud-panel" aria-live="polite">
@@ -327,9 +322,9 @@
         }
         @if (handedAnnex(); as handed) {
           <!-- Space: a character handed this annex; reading it brings the student back to them -->
-          <button type="button" class="hud-linkbtn ui-font" (click)="backToTalk()">
+          <generic-button variant="link" size="sm" (click)="backToTalk()">
             {{ 'hexWorld.backTo' | t: { name: handed.from.character.name | t } }}
-          </button>
+          </generic-button>
         }
       </aside>
     } @else if (nearTower()) {
@@ -368,9 +363,9 @@
             </generic-button>
             @if (towerHint(); as hint) {
               <p class="hud-hint">{{ hint }}</p>
-              <button type="button" class="hud-linkbtn ui-font" (click)="showHolder()">
+              <generic-button variant="link" size="sm" (click)="showHolder()">
                 {{ 'hexWorld.whereIs' | t }}
-              </button>
+              </generic-button>
             } @else {
               <p class="hud-hint">
                 {{
