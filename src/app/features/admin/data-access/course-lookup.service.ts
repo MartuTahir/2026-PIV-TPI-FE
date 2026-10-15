@@ -66,27 +66,29 @@ export class CourseLookupService {
   /** Names resolved so far, keyed by the id that was asked for. It only grows. */
   readonly names: Signal<ReadonlyMap<string, string>> = this.resolvedNames.asReadonly();
 
-  private readonly lookups = this.queue
-    .pipe(
-      mergeMap(
-        id =>
-          this.httpService
-            .get<CohortNameResponse>(courseCohortEndpoint(id), {
-              context: new HttpContext().set(SKIP_ERROR_TOAST, true),
-            })
-            .pipe(
-              map(cohort => ({ id, name: nameOf(cohort) })),
-              catchError(() => of({ id, name: '' })),
-            ),
-        COURSE_LOOKUP_CONCURRENCY,
-      ),
-      takeUntilDestroyed(),
-    )
-    .subscribe(({ id, name }) => {
-      if (name !== '') {
-        this.resolvedNames.update(names => new Map(names).set(id, name));
-      }
-    });
+  constructor() {
+    this.queue
+      .pipe(
+        mergeMap(
+          id =>
+            this.httpService
+              .get<CohortNameResponse>(courseCohortEndpoint(id), {
+                context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+              })
+              .pipe(
+                map(cohort => ({ id, name: nameOf(cohort) })),
+                catchError(() => of({ id, name: '' })),
+              ),
+          COURSE_LOOKUP_CONCURRENCY,
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe(({ id, name }) => {
+        if (name !== '') {
+          this.resolvedNames.update(names => new Map(names).set(id, name));
+        }
+      });
+  }
 
   /**
    * Asks for the names of the given courses. Blank ids and ids already asked for are skipped, so it

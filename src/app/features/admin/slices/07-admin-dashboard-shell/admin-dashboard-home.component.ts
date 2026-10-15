@@ -457,7 +457,7 @@ export class AdminDashboardHomeComponent {
           ids.add(kpi.courseId);
         }
       }
-      untracked(() => this.courses.request(ids));
+      this.courses.request(ids);
     });
     // "Actualizado HH:mm" says when every block was last read fine: a failed read does not move it.
     effect(() => {

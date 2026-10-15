@@ -184,6 +184,34 @@ describe('AdminDashboardHomeComponent', () => {
       expect(fixture.componentInstance.selectedCourse()).toBe('C-1');
     });
 
+    it('names each course by what T02 (Cursos) answers, in the picker, the risk hint and the satisfaction rows', async () => {
+      create('all');
+      await settle({
+        ...HEALTHY,
+        '/course/course-cohorts/C-1': { courseBaseName: 'Programación IV' },
+        '/course/course-cohorts/C-2': { courseBaseName: 'Redes' },
+      });
+
+      expect(fixture.componentInstance.courseOptions().map(option => option.label)).toEqual([
+        'Curso Programación IV',
+        'Curso Redes',
+      ]);
+      expect(fixture.componentInstance.selectedCourseName()).toBe('Programación IV');
+      expect(statTexts()[1]).toContain('Programación IV');
+      expect(text()).toContain('Redes');
+    });
+
+    it('keeps the id of a course whose name T02 (Cursos) does not give', async () => {
+      create('all');
+      await settle();
+
+      expect(fixture.componentInstance.courseOptions().map(option => option.label)).toEqual([
+        'Curso C-1',
+        'Curso C-2',
+      ]);
+      expect(fixture.componentInstance.selectedCourseName()).toBe('C-1');
+    });
+
     it('reads the panel of another course when the admin picks it', async () => {
       create('all');
       await settle();
