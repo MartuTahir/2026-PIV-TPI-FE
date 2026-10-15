@@ -1,10 +1,12 @@
-import { HttpContext } from '@angular/common/http';
+import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, Signal, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, catchError, map, mergeMap, of } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { ApiError } from '../../../core/models/problem-details.model';
+import { cohortDisplayName } from '../../courses/data-access/cohort-settings.models';
 
 /** Lookups in flight at once: a screen with a dozen courses never sends a burst. */
 export const COURSE_LOOKUP_CONCURRENCY = 4;
@@ -23,16 +25,29 @@ export const courseCohortEndpoint = (id: string): string =>
   `/course/course-cohorts/${encodeURIComponent(id)}`;
 
 /**
- * Name of the course of a cohort: its course base name or, when T02 leaves it empty, the display
- * name kept in its settings. Empty when it has neither.
+ * Name of the course of a cohort, as every other screen names it: the display name configured for
+ * the cohort (which tells the cohorts of one subject apart) or, without one, its course base name.
+ * Empty when it has neither.
  */
 function nameOf(cohort: CohortNameResponse): string {
-  const baseName = cohort.courseBaseName?.trim() ?? '';
-  if (baseName !== '') {
-    return baseName;
-  }
-  const displayName = cohort.settings?.['displayName'];
-  return typeof displayName === 'string' ? displayName.trim() : '';
+  return cohortDisplayName({
+    courseBaseName: cohort.courseBaseName ?? '',
+    settings: cohort.settings,
+  }).trim();
+}
+
+/**
+ * Whether T02 (Cursos) gave a final answer for the course: it is not readable by this caller (403)
+ * or there is no such cohort (404). Anything else (5xx, network) may pass, so it is asked again.
+ */
+function isFinalAnswer(error: unknown): boolean {
+  const status =
+    error instanceof ApiError
+      ? error.problem.status
+      : error instanceof HttpErrorResponse
+        ? error.status
+        : undefined;
+  return status === 403 || status === 404;
 }
 
 /**
@@ -49,7 +64,8 @@ export function shortCourseId(id: string): string {
  *
  * Every lookup is optional: it carries `SKIP_ERROR_TOAST`, and an id that cannot be read (404, a
  * 403 for a role T02 does not serve, 5xx, network) only falls back to a short form of the id while
- * the others keep their names. An id is asked for once: resolved or not, asking again sends nothing.
+ * the others keep their names. An id is asked for once when it is resolved or T02 gave a final answer
+ * (403, 404); after a transient failure (5xx, network) the next `request` asks for it again.
  *
  * It is not provided in root on purpose: a page lists it in its own `providers`, so the cache lives
  * as long as that page and the pending lookups are dropped when the user leaves it.
@@ -76,14 +92,17 @@ export class CourseLookupService {
                 context: new HttpContext().set(SKIP_ERROR_TOAST, true),
               })
               .pipe(
-                map(cohort => ({ id, name: nameOf(cohort) })),
-                catchError(() => of({ id, name: '' })),
+                map(cohort => ({ id, name: nameOf(cohort), retry: false })),
+                catchError((error: unknown) => of({ id, name: '', retry: !isFinalAnswer(error) })),
               ),
           COURSE_LOOKUP_CONCURRENCY,
         ),
         takeUntilDestroyed(),
       )
-      .subscribe(({ id, name }) => {
+      .subscribe(({ id, name, retry }) => {
+        if (retry) {
+          this.asked.delete(id);
+        }
         if (name !== '') {
           this.resolvedNames.update(names => new Map(names).set(id, name));
         }
@@ -96,7 +115,7 @@ export class CourseLookupService {
    */
   request(ids: Iterable<string>): void {
     for (const id of ids) {
-      if (id && !this.asked.has(id)) {
+      if (id.trim() !== '' && !this.asked.has(id)) {
         this.asked.add(id);
         this.queue.next(id);
       }

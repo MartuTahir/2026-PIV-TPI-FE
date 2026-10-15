@@ -83,20 +83,51 @@ describe('CourseLookupService', () => {
     expect(service.label(OTHER_ID)).toBe('Redes');
   });
 
-  it('asks for an id once, even when the call is repeated or the lookup failed', () => {
+  it('prefers the display name of the cohort over the course base name, as the other screens do', () => {
+    service.request([COURSE_ID]);
+    controller.expectOne(wireUrl(COURSE_ID)).flush({
+      course_base_name: 'Programación IV',
+      settings: { displayName: 'Programación IV - 2W2' },
+    });
+
+    expect(service.label(COURSE_ID)).toBe('Programación IV - 2W2');
+  });
+
+  it('asks for an id once while it is pending or resolved, even when the call is repeated', () => {
     service.request([COURSE_ID, COURSE_ID]);
-    controller
-      .expectOne(wireUrl(COURSE_ID))
-      .flush(null, { status: 500, statusText: 'Server Error' });
+    controller.expectOne(wireUrl(COURSE_ID)).flush({ course_base_name: 'Redes' });
 
     service.request([COURSE_ID]);
     controller.expectNone(wireUrl(COURSE_ID));
   });
 
-  it('skips blank ids', () => {
-    service.request(['']);
+  for (const status of [403, 404]) {
+    it(`does not ask again for a course T02 answered with ${status}`, () => {
+      service.request([COURSE_ID]);
+      controller.expectOne(wireUrl(COURSE_ID)).flush(null, { status, statusText: 'Final answer' });
+
+      service.request([COURSE_ID]);
+      controller.expectNone(wireUrl(COURSE_ID));
+    });
+  }
+
+  for (const status of [500, 503, 0]) {
+    it(`asks again after a transient failure (${status}), so the name can arrive`, () => {
+      service.request([COURSE_ID]);
+      controller.expectOne(wireUrl(COURSE_ID)).flush(null, { status, statusText: 'Transient' });
+      expect(service.label(COURSE_ID)).toBe('0776184b…');
+
+      service.request([COURSE_ID]);
+      controller.expectOne(wireUrl(COURSE_ID)).flush({ course_base_name: 'Redes' });
+      expect(service.label(COURSE_ID)).toBe('Redes');
+    });
+  }
+
+  it('skips blank ids, spaces included', () => {
+    service.request(['', '   ']);
 
     controller.expectNone(wireUrl(''));
+    controller.expectNone(wireUrl('   '));
   });
 });
 

@@ -169,7 +169,7 @@ export class AdminDashboardHomeComponent {
   private readonly courseChoice = computed(() => {
     const alertsPerCourse = new Map<string, number>();
     for (const alert of this.status.alerts()) {
-      if (alert.courseId) {
+      if (alert.courseId && alert.courseId !== PLATFORM_COURSE) {
         alertsPerCourse.set(alert.courseId, (alertsPerCourse.get(alert.courseId) ?? 0) + 1);
       }
     }
@@ -194,10 +194,12 @@ export class AdminDashboardHomeComponent {
 
   readonly courseOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    return this.courseChoice().ids.map(id => ({
-      value: id,
-      label: this.i18n.t('admin.backoffice.home.course.option', { name: this.courses.label(id) }),
-    }));
+    return this.courseChoice()
+      .ids.map(id => ({
+        value: id,
+        label: this.i18n.t('admin.backoffice.home.course.option', { name: this.courses.label(id) }),
+      }))
+      .sort((a, b) => a.label.localeCompare(b.label));
   });
 
   /** Name of the course on screen (its short id until T02 (Cursos) answers), for the risk hint. */

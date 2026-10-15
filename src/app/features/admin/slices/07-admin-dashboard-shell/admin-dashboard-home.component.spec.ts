@@ -201,6 +201,33 @@ describe('AdminDashboardHomeComponent', () => {
       expect(text()).toContain('Redes');
     });
 
+    it('lists the courses by their name, not by their id', async () => {
+      create('all');
+      await settle({
+        ...HEALTHY,
+        '/course/course-cohorts/C-1': { courseBaseName: 'Zeta' },
+        '/course/course-cohorts/C-2': { courseBaseName: 'Alfa' },
+      });
+
+      expect(fixture.componentInstance.courseOptions().map(option => option.label)).toEqual([
+        'Curso Alfa',
+        'Curso Zeta',
+      ]);
+    });
+
+    it('does not ask T02 (Cursos) for the platform, nor offers it as a course', async () => {
+      create('all');
+      await settle({
+        ...HEALTHY,
+        [ALERTS]: [alert('a1', 'C-1'), alert('a2', 'ALL')],
+      });
+
+      expect(fixture.componentInstance.courseOptions().map(option => option.value)).toEqual([
+        'C-1',
+        'C-2',
+      ]);
+    });
+
     it('keeps the id of a course whose name T02 (Cursos) does not give', async () => {
       create('all');
       await settle();
