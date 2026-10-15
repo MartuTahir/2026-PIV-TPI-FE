@@ -150,4 +150,346 @@ const STYLE_RULES = [
   },
 ];
 
-export const RULES = [...STYLE_RULES];
+const FIELDS = /^generic-(input|select|textarea|checkbox|combobox|time-field|date-time-field)$/;
+const NAME_ATTRS = ['label', 'aria-label', 'ariaLabel'];
+const hasAttr = (tag, names) => tag.attrs.some(attr => names.includes(attr.name) && !attr.event);
+const componentOf = (ctx, tag) => ctx.profile.components.get(tag.name);
+const hit = (ctx, index, used, fix) => ({ line: ctx.lineOf(index), used, fix });
+
+function* inputUses(ctx) {
+  for (const tag of tagsIn(ctx, /^generic-/)) {
+    const component = componentOf(ctx, tag);
+    if (!component) continue;
+    for (const attr of tag.attrs) {
+      if (attr.event) continue;
+      const input = component.inputs.get(attr.name);
+      if (input) yield { tag, attr, input, value: staticValue(attr) };
+    }
+  }
+}
+
+function* templateMatches(ctx, re) {
+  for (const template of ctx.templates) {
+    for (const match of template.text.matchAll(re)) {
+      yield { match, index: template.offset + match.index };
+    }
+  }
+}
+
+const COMPONENT_RULES = [
+  {
+    id: 'UI-010',
+    title: 'Estilos dentro del .ts',
+    severity: 'suggestion',
+    applies: isTs,
+    check: ctx =>
+      [...ctx.text.matchAll(/\bstyles\s*:\s*[[`]/g)].map(m =>
+        hit(ctx, m.index, 'styles: [...]', 'mover al .component.css (styleUrl)'),
+      ),
+  },
+  {
+    id: 'UI-011',
+    title: 'Estilo en línea',
+    severity: 'suggestion',
+    applies: hasTemplate,
+    check: ctx =>
+      [...tagsIn(ctx, /./)].flatMap(tag =>
+        tag.attrs
+          .filter(attr => attr.raw === 'style')
+          .map(attr =>
+            hit(ctx, attr.index, `style="${attr.value}"`, 'una clase en el .css del componente'),
+          ),
+      ),
+  },
+  {
+    id: 'UI-020',
+    title: 'Valor deprecado del kit',
+    severity: 'suggestion',
+    applies: hasTemplate,
+    requires: needsKitTypes,
+    check: ctx =>
+      [...inputUses(ctx)]
+        .filter(use => use.value !== null && use.input.deprecatedValues.has(use.value))
+        .map(use =>
+          hit(
+            ctx,
+            use.attr.index,
+            `<${use.tag.name} ${use.attr.name}="${use.value}">`,
+            use.input.deprecatedValues.get(use.value),
+          ),
+        ),
+  },
+  {
+    id: 'UI-021',
+    title: 'Input deprecado del kit',
+    severity: 'suggestion',
+    applies: hasTemplate,
+    requires: needsKitTypes,
+    check: ctx =>
+      [...inputUses(ctx)]
+        .filter(use => use.input.deprecated)
+        .map(use =>
+          hit(
+            ctx,
+            use.attr.index,
+            `<${use.tag.name} ${use.attr.name}>`,
+            `${use.input.deprecated} Sacar el input.`,
+          ),
+        ),
+  },
+  {
+    id: 'UI-022',
+    title: 'Valor que el componente no tiene',
+    severity: 'suggestion',
+    applies: hasTemplate,
+    requires: needsKitTypes,
+    check: ctx =>
+      [...inputUses(ctx)]
+        .filter(
+          use => use.value !== null && use.input.values && !use.input.values.includes(use.value),
+        )
+        .map(use =>
+          hit(
+            ctx,
+            use.attr.index,
+            `<${use.tag.name} ${use.attr.name}="${use.value}">`,
+            `uno de: ${use.input.values.filter(v => !use.input.deprecatedValues.has(v)).join(', ')}`,
+          ),
+        ),
+  },
+  {
+    id: 'UI-030',
+    title: 'Botón con [loading]',
+    severity: 'suggestion',
+    applies: hasTemplate,
+    requires: profile =>
+      profile.components.get('generic-button')?.inputs.has('loading') === false
+        ? null
+        : 'el botón del kit acepta loading o no está',
+    check: ctx =>
+      [...tagsIn(ctx, /^generic-button$/)].flatMap(tag =>
+        tag.attrs
+          .filter(a => a.name === 'loading')
+          .map(a =>
+            hit(
+              ctx,
+              a.index,
+              '[loading]',
+              '[disabled]="saving()" y cambiar el texto ("Guardando…")',
+            ),
+          ),
+      ),
+  },
+  {
+    id: 'UI-031',
+    title: 'Botón usado para navegar',
+    severity: 'suggestion',
+    applies: hasTemplate,
+    requires: profile =>
+      hasDirective(profile, 'genericButton')
+        ? null
+        : 'el kit instalado no trae la directiva genericButton',
+    check: ctx => [
+      ...[...tagsIn(ctx, /^generic-button$/)]
+        .filter(tag => hasAttr(tag, ['routerLink', 'href']))
+        .map(tag =>
+          hit(ctx, tag.index, '<generic-button routerLink>', '<a genericButton routerLink="…">'),
+        ),
+      ...[...templateMatches(ctx, /<a\b(?:[^>"']|"[^"]*"|'[^']*')*>\s*(<generic-button)/g)].map(
+        ({ match, index }) =>
+          hit(
+            ctx,
+            index + match[0].lastIndexOf('<generic-button'),
+            '<a><generic-button>',
+            '<a genericButton …> (sin anidar)',
+          ),
+      ),
+    ],
+  },
+  {
+    id: 'UI-032',
+    title: 'Botón de ícono sin nombre',
+    severity: 'suggestion',
+    applies: hasTemplate,
+    check: ctx =>
+      [...tagsIn(ctx, /^generic-button$/)]
+        .filter(tag => hasAttr(tag, ['iconOnly']) && !hasAttr(tag, ['ariaLabel', 'aria-label']))
+        .map(tag => hit(ctx, tag.index, 'iconOnly sin ariaLabel', '[ariaLabel]="\'clave\' | t"')),
+  },
+  {
+    id: 'UI-033',
+    title: 'Clase tpi-btn escrita a mano',
+    severity: 'suggestion',
+    applies: hasTemplate,
+    check: ctx =>
+      [...templateMatches(ctx, /class="[^"]*\btpi-btn\b/g)].map(({ index }) =>
+        hit(ctx, index, 'class="tpi-btn"', '<button genericButton> o <a genericButton>'),
+      ),
+  },
+  {
+    id: 'UI-034',
+    title: 'Botón rojo en una acción que no destruye',
+    severity: 'review',
+    applies: hasTemplate,
+    check: ctx =>
+      [...tagsIn(ctx, /^generic-button$/)]
+        .filter(tag => tag.attrs.some(a => a.name === 'variant' && staticValue(a) === 'danger'))
+        .filter(
+          tag => !DESTRUCTIVE.test(`${tag.inner} ${tag.attrs.map(a => a.value ?? '').join(' ')}`),
+        )
+        .map(tag =>
+          hit(
+            ctx,
+            tag.index,
+            'variant="danger"',
+            'secondary; danger solo para confirmar eliminar, archivar o desactivar',
+          ),
+        ),
+  },
+  {
+    id: 'UI-035',
+    title: 'Más de un botón principal',
+    severity: 'review',
+    applies: hasTemplate,
+    check: ctx => {
+      const primaries = [...tagsIn(ctx, /^generic-button$/)].filter(tag => {
+        const variant = tag.attrs.find(a => a.name === 'variant');
+        return !variant || staticValue(variant) === 'primary';
+      });
+      if (primaries.length < 2) return [];
+      return [
+        hit(
+          ctx,
+          primaries[1].index,
+          `${primaries.length} botones primary (sin variant cuenta como primary)`,
+          'uno solo primary por zona; el resto secondary o ghost (revisar ramas @if)',
+        ),
+      ];
+    },
+  },
+  {
+    id: 'UI-040',
+    title: 'Campo sin etiqueta',
+    severity: 'suggestion',
+    applies: hasTemplate,
+    check: ctx =>
+      [...tagsIn(ctx, FIELDS)]
+        .filter(tag => componentOf(ctx, tag)?.inputs.has('label') && !hasAttr(tag, NAME_ATTRS))
+        .map(tag =>
+          hit(
+            ctx,
+            tag.index,
+            `<${tag.name}> sin label`,
+            'label="…" (o aria-label si el diseño la oculta)',
+          ),
+        ),
+  },
+  {
+    id: 'UI-041',
+    title: 'Modal o drawer sin título',
+    severity: 'suggestion',
+    applies: hasTemplate,
+    check: ctx =>
+      [...tagsIn(ctx, /^generic-(modal|drawer)$/)]
+        .filter(tag => componentOf(ctx, tag)?.inputs.has('title') && !hasAttr(tag, ['title']))
+        .map(tag => hit(ctx, tag.index, `<${tag.name}> sin title`, '[title]="\'clave\' | t"')),
+  },
+  {
+    id: 'UI-042',
+    title: 'Tabla sin caption',
+    severity: 'suggestion',
+    applies: hasTemplate,
+    requires: profile =>
+      profile.components.get('generic-table')?.inputs.has('caption')
+        ? null
+        : 'la tabla del kit no tiene caption',
+    check: ctx =>
+      [...tagsIn(ctx, /^generic-table$/)]
+        .filter(tag => !hasAttr(tag, ['caption', 'aria-label']))
+        .map(tag =>
+          hit(ctx, tag.index, '<generic-table> sin caption', '[caption]="\'clave\' | t"'),
+        ),
+  },
+  {
+    id: 'UI-043',
+    title: 'Filtro por columna en la tabla',
+    severity: 'suggestion',
+    applies: isTs,
+    check: ctx =>
+      [...ctx.text.matchAll(/\bfilterable\s*:\s*true/g)].map(m =>
+        hit(
+          ctx,
+          m.index,
+          'filterable: true',
+          'sacarlo; filtrar desde la barra de la página (segmented o combobox)',
+        ),
+      ),
+  },
+  {
+    id: 'UI-044',
+    title: 'Columna de acciones armada a mano',
+    severity: 'suggestion',
+    applies: hasTemplate,
+    requires: profile =>
+      profile.components.get('generic-table')?.inputs.has('actions')
+        ? null
+        : 'la tabla del kit no tiene actions',
+    check: ctx =>
+      [...templateMatches(ctx, /genericTableCell\s*=\s*"(actions|acciones)"/g)].map(({ index }) =>
+        hit(
+          ctx,
+          index,
+          'genericTableCell="actions"',
+          '[actions] + (actionClick) (menú ⋮ por fila)',
+        ),
+      ),
+  },
+  {
+    id: 'UI-045',
+    title: 'Campo de hora nativo',
+    severity: 'suggestion',
+    applies: hasTemplate,
+    requires: profile =>
+      hasComponent(profile, 'generic-time-field') ||
+      hasComponent(profile, 'generic-date-time-field')
+        ? null
+        : 'el kit instalado no trae campos de hora',
+    check: ctx =>
+      [...templateMatches(ctx, /<input\b[^>]*\btype="(time|datetime-local)"/g)].flatMap(
+        ({ match, index }) => {
+          const selector = match[1] === 'time' ? 'generic-time-field' : 'generic-date-time-field';
+          return hasComponent(ctx.profile, selector)
+            ? [hit(ctx, index, `<input type="${match[1]}">`, `<${selector}>`)]
+            : [];
+        },
+      ),
+  },
+  {
+    id: 'UI-046',
+    title: 'Modal grande o con formulario',
+    severity: 'review',
+    applies: hasTemplate,
+    check: ctx =>
+      [...tagsIn(ctx, /^generic-modal$/)].flatMap(tag => {
+        const sizeAttr = tag.attrs.find(a => a.name === 'size');
+        const size = sizeAttr ? staticValue(sizeAttr) : null;
+        const fields = (
+          tag.inner.match(
+            /<generic-(input|select|textarea|checkbox|combobox|time-field|date-time-field)\b/g,
+          ) ?? []
+        ).length;
+        const big = size === 'lg' || size === 'xl';
+        if (!big && fields < 4) return [];
+        return [
+          hit(
+            ctx,
+            tag.index,
+            big ? `size="${size}"` : `${fields} campos`,
+            'modal solo para confirmar o decidir, sm o md; formularios y detalles en drawer o página',
+          ),
+        ];
+      }),
+  },
+];
+
+export const RULES = [...STYLE_RULES, ...COMPONENT_RULES];

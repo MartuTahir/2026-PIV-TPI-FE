@@ -101,3 +101,144 @@ test('a ui-review: comment silences a finding', () => {
     0,
   );
 });
+
+const HTML = 'src/app/features/x/ui/a/a.component.html';
+const TS = 'src/app/features/x/ui/a/a.component.ts';
+const lines = r => r.findings.map(f => f.line);
+
+test('UI-010 styles in the component .ts', () => {
+  assert.deepEqual(lines(audit('UI-010', TS, '@Component({\n  styles: [`a{}`],\n})')), [2]);
+});
+
+test('UI-011 inline style attribute, not [style.x] bindings', () => {
+  assert.deepEqual(
+    lines(audit('UI-011', HTML, '<p style="color: red">a</p>\n<p [style.width.px]="w">b</p>')),
+    [1],
+  );
+});
+
+test('UI-020 deprecated values come from the kit, with its note as the fix', () => {
+  const r = audit(
+    'UI-020',
+    HTML,
+    '<generic-button variant="cyan">a</generic-button>\n<generic-badge [appearance]="\'solid\'" />\n<generic-badge appearance="soft" />',
+  );
+  assert.deepEqual(lines(r), [1, 2]);
+  assert.match(r.findings[1].fix, /renamed to `soft`/);
+});
+
+test('UI-021 deprecated inputs', () => {
+  assert.deepEqual(lines(audit('UI-021', HTML, '<generic-modal title="t" tone="danger" />')), [1]);
+});
+
+test('UI-022 values the component does not have', () => {
+  const r = audit(
+    'UI-022',
+    HTML,
+    '<generic-button size="xl">a</generic-button>\n<generic-button size="sm">b</generic-button>\n<generic-button [size]="s">c</generic-button>',
+  );
+  assert.deepEqual(lines(r), [1]);
+  assert.match(r.findings[0].fix, /sm, md, lg/);
+});
+
+test('UI-030 [loading] only when the kit button has no loading input', () => {
+  assert.equal(
+    audit('UI-030', HTML, '<generic-button [loading]="saving()">a</generic-button>').findings
+      .length,
+    1,
+  );
+});
+
+test('UI-031 generic-button used to navigate', () => {
+  const r = audit(
+    'UI-031',
+    HTML,
+    '<generic-button routerLink="/a">a</generic-button>\n<a href="/b"><generic-button>b</generic-button></a>',
+  );
+  assert.deepEqual(lines(r), [1, 2]);
+});
+
+test('UI-032 icon-only button without a name', () => {
+  const r = audit(
+    'UI-032',
+    HTML,
+    '<generic-button iconOnly>x</generic-button>\n<generic-button iconOnly [ariaLabel]="l">y</generic-button>',
+  );
+  assert.deepEqual(lines(r), [1]);
+});
+
+test('UI-033 hand-written tpi-btn', () => {
+  assert.deepEqual(lines(audit('UI-033', HTML, '<a class="tpi-btn primary" href="/">a</a>')), [1]);
+});
+
+test('UI-034 danger on a non-destructive label', () => {
+  const html =
+    '<generic-button variant="danger">{{ \'common.save\' | t }}</generic-button>\n<generic-button variant="danger">Eliminar curso</generic-button>';
+  const r = audit('UI-034', HTML, html);
+  assert.deepEqual(lines(r), [1]);
+  assert.equal(r.findings[0].severity, 'review');
+});
+
+test('UI-035 more than one primary button in a template', () => {
+  const html =
+    '<generic-button>a</generic-button>\n<generic-button variant="secondary">b</generic-button>\n<generic-button variant="primary">c</generic-button>';
+  assert.deepEqual(lines(audit('UI-035', HTML, html)), [3]);
+});
+
+test('UI-040 field without a label', () => {
+  const r = audit(
+    'UI-040',
+    HTML,
+    '<generic-input [(value)]="v" />\n<generic-input label="Nombre" />\n<generic-input [attr.aria-label]="l" />',
+  );
+  assert.deepEqual(lines(r), [1]);
+});
+
+test('UI-041 modal or drawer without a title', () => {
+  assert.deepEqual(
+    lines(
+      audit(
+        'UI-041',
+        HTML,
+        '<generic-modal [(open)]="o">x</generic-modal>\n<generic-drawer [title]="t">y</generic-drawer>',
+      ),
+    ),
+    [1],
+  );
+});
+
+test('UI-042 table without a caption', () => {
+  assert.deepEqual(lines(audit('UI-042', HTML, '<generic-table [rows]="r" />')), [1]);
+});
+
+test('UI-043 column filters in the table', () => {
+  assert.deepEqual(
+    lines(audit('UI-043', TS, 'cols = [\n  { key: "a", filterable: true },\n];')),
+    [2],
+  );
+});
+
+test('UI-044 hand-made actions column', () => {
+  assert.deepEqual(
+    lines(audit('UI-044', HTML, '<ng-template genericTableCell="actions" let-row>x</ng-template>')),
+    [1],
+  );
+});
+
+test('UI-045 native time fields point to the kit field', () => {
+  const r = audit(
+    'UI-045',
+    HTML,
+    '<input type="time" />\n<input type="datetime-local" />\n<input type="text" />',
+  );
+  assert.deepEqual(lines(r), [1, 2]);
+  assert.match(r.findings[1].fix, /generic-date-time-field/);
+});
+
+test('UI-046 big modals are flagged for review', () => {
+  const html =
+    '<generic-modal title="t" size="lg">x</generic-modal>\n<generic-modal title="t">\n<generic-input label="a" /><generic-input label="b" /><generic-input label="c" /><generic-input label="d" />\n</generic-modal>\n<generic-modal title="t" size="sm">ok</generic-modal>';
+  const r = audit('UI-046', HTML, html);
+  assert.deepEqual(lines(r), [1, 2]);
+  assert.equal(r.findings[0].severity, 'review');
+});
