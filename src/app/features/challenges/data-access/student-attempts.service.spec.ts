@@ -2,9 +2,11 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
+import { CourseAttempt, StudentInfo } from './student-attempts.models';
+import { StudentAttemptsService, buildStudentDirectory } from './student-attempts.service';
+import { EnrollmentResponse } from '../../courses/data-access/enrollment.models';
+import { RosterStudent } from '../../courses/data-access/roster.models';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
-import { CourseAttempt } from './student-attempts.models';
-import { StudentAttemptsService } from './student-attempts.service';
 
 describe('StudentAttemptsService', () => {
   let service: StudentAttemptsService;
@@ -62,11 +64,249 @@ describe('StudentAttemptsService', () => {
     expect(result?.[0].verdict).toBe('PASSED');
   });
 
-  it('returns an empty student map without making external network calls', () => {
-    service.getCourseStudents('course-1').subscribe(students => {
-      expect(students.size).toBe(0);
+  it('joins enrollments with the roster on the institutional email', () => {
+    const directory = buildStudentDirectory(
+      [
+        enrollment('stud-1', { institutionalEmail: 'carlos.tevez@frc.utn.edu.ar' }),
+        enrollment('stud-2', { institutionalEmail: 'lionel.messi@frc.utn.edu.ar' }),
+      ],
+      [
+        roster({
+          institutionalEmail: 'carlos.tevez@frc.utn.edu.ar',
+          studentNumber: '10101',
+          firstName: 'Carlos',
+          lastName: 'Tevez',
+        }),
+        roster({
+          institutionalEmail: 'lionel.messi@frc.utn.edu.ar',
+          studentNumber: '20202',
+          firstName: 'Lionel',
+          lastName: 'Messi',
+        }),
+      ],
+      'course-1',
+    );
+
+    expect(directory.get('stud-1')).toEqual({
+      studentId: 'stud-1',
+      fullName: 'Carlos Tevez',
+      studentNumber: '10101',
+      email: 'carlos.tevez@frc.utn.edu.ar',
+    });
+    expect(directory.get('stud-2')?.fullName).toBe('Lionel Messi');
+  });
+
+  it('matches emails ignoring case and surrounding whitespace', () => {
+    const directory = buildStudentDirectory(
+      [enrollment('stud-1', { institutionalEmail: '  Carlos.Tevez@frc.utn.edu.ar ' })],
+      [
+        roster({
+          institutionalEmail: 'carlos.tevez@frc.utn.edu.ar',
+          firstName: 'Carlos',
+          lastName: 'Tevez',
+        }),
+      ],
+      'course-1',
+    );
+
+    expect(directory.get('stud-1')?.fullName).toBe('Carlos Tevez');
+  });
+
+  it('falls back to the email when the roster has no name', () => {
+    const directory = buildStudentDirectory(
+      [enrollment('stud-1', { institutionalEmail: 'ana.sosa@frc.utn.edu.ar' })],
+      [roster({ institutionalEmail: 'ana.sosa@frc.utn.edu.ar' })],
+      'course-1',
+    );
+
+    expect(directory.get('stud-1')).toEqual({
+      studentId: 'stud-1',
+      fullName: 'ana.sosa@frc.utn.edu.ar',
+      studentNumber: null,
+      email: 'ana.sosa@frc.utn.edu.ar',
+    });
+  });
+
+  it('keeps enrollments without email with an empty name', () => {
+    const directory = buildStudentDirectory(
+      [enrollment('stud-1', { studentNumber: '10101' }), enrollment('stud-2')],
+      [],
+      'course-1',
+    );
+
+    expect(directory.get('stud-1')).toEqual({
+      studentId: 'stud-1',
+      fullName: '',
+      studentNumber: '10101',
+      email: null,
+    });
+    expect(directory.get('stud-2')).toEqual({
+      studentId: 'stud-2',
+      fullName: '',
+      studentNumber: null,
+      email: null,
+    });
+  });
+
+  it('fills a missing legajo from the roster row', () => {
+    const directory = buildStudentDirectory(
+      [enrollment('stud-1', { institutionalEmail: 'ana.sosa@frc.utn.edu.ar' })],
+      [roster({ institutionalEmail: 'ana.sosa@frc.utn.edu.ar', studentNumber: '30303' })],
+      'course-1',
+    );
+
+    expect(directory.get('stud-1')?.studentNumber).toBe('30303');
+  });
+
+  it('keeps the most recent enrollment when a student enrolled twice', () => {
+    const directory = buildStudentDirectory(
+      [
+        enrollment('stud-1', {
+          institutionalEmail: 'old@frc.utn.edu.ar',
+          createdAt: '2026-02-10T10:00:00Z',
+        }),
+        enrollment('stud-1', {
+          institutionalEmail: 'juana.azurduy@frc.utn.edu.ar',
+          createdAt: '2026-03-10T10:00:00Z',
+        }),
+      ],
+      [
+        roster({
+          institutionalEmail: 'juana.azurduy@frc.utn.edu.ar',
+          firstName: 'Juana',
+          lastName: 'Azurduy',
+        }),
+      ],
+      'course-1',
+    );
+
+    expect(directory.size).toBe(1);
+    expect(directory.get('stud-1')).toEqual({
+      studentId: 'stud-1',
+      fullName: 'Juana Azurduy',
+      studentNumber: null,
+      email: 'juana.azurduy@frc.utn.edu.ar',
+    });
+  });
+
+  it('ignores enrollments from other cohorts', () => {
+    const directory = buildStudentDirectory(
+      [
+        enrollment('stud-1', { institutionalEmail: 'carlos.tevez@frc.utn.edu.ar' }),
+        enrollment('stud-9', {
+          institutionalEmail: 'other@frc.utn.edu.ar',
+          courseCohortId: 'course-9',
+        }),
+      ],
+      [
+        roster({ institutionalEmail: 'carlos.tevez@frc.utn.edu.ar' }),
+        roster({ institutionalEmail: 'other@frc.utn.edu.ar' }),
+      ],
+      'course-1',
+    );
+
+    expect(directory.has('stud-9')).toBe(false);
+    expect(directory.size).toBe(1);
+  });
+
+  it('keeps the enrollment email when the roster is empty', () => {
+    const directory = buildStudentDirectory(
+      [enrollment('stud-1', { institutionalEmail: 'carlos.tevez@frc.utn.edu.ar' })],
+      [],
+      'course-1',
+    );
+
+    expect(directory.get('stud-1')).toEqual({
+      studentId: 'stud-1',
+      fullName: 'carlos.tevez@frc.utn.edu.ar',
+      studentNumber: null,
+      email: 'carlos.tevez@frc.utn.edu.ar',
+    });
+  });
+
+  it('resolves the directory from the enrollments and roster endpoints', () => {
+    let result: Map<string, StudentInfo> | undefined;
+    service.getCourseStudents('course-1').subscribe(directory => (result = directory));
+
+    http.expectOne('/api/course/course-cohorts/course-1/enrollments?page=0&size=100').flush({
+      content: [
+        {
+          id: 'enr-1',
+          course_cohort_id: 'course-1',
+          student_id: 'stud-1',
+          student_number: null,
+          institutional_email: 'carlos.tevez@frc.utn.edu.ar',
+          status: 'VALIDATED',
+          enrollment_type: 'ROSTER_MATCH',
+          active: true,
+          created_at: '2026-02-10T10:00:00Z',
+        },
+      ],
+      page: 0,
+      total_pages: 1,
+    });
+    http.expectOne('/api/course/course-cohorts/course-1/students?page=0&size=100').flush({
+      content: [
+        {
+          institutional_email: 'carlos.tevez@frc.utn.edu.ar',
+          student_number: null,
+          first_name: null,
+          last_name: null,
+          status: 'ENROLLED',
+        },
+      ],
+      page: 0,
+      total_pages: 1,
     });
 
-    http.expectNone('/api/course/course-cohorts/course-1/participants?role=STUDENT&size=100');
+    expect(result?.get('stud-1')).toEqual({
+      studentId: 'stud-1',
+      fullName: 'carlos.tevez@frc.utn.edu.ar',
+      studentNumber: null,
+      email: 'carlos.tevez@frc.utn.edu.ar',
+    });
   });
+
+  it('returns an empty directory when both sources fail, without throwing', () => {
+    let result: Map<string, StudentInfo> | undefined;
+    let failed = false;
+    service.getCourseStudents('course-1').subscribe({
+      next: directory => (result = directory),
+      error: () => (failed = true),
+    });
+
+    http
+      .expectOne('/api/course/course-cohorts/course-1/enrollments?page=0&size=100')
+      .flush({}, { status: 500, statusText: 'Server Error' });
+    http
+      .expectOne('/api/course/course-cohorts/course-1/students?page=0&size=100')
+      .flush({}, { status: 500, statusText: 'Server Error' });
+
+    expect(failed).toBe(false);
+    expect(result?.size).toBe(0);
+  });
+
+  function enrollment(
+    studentId: string,
+    extra: Partial<EnrollmentResponse> = {},
+  ): EnrollmentResponse {
+    return {
+      id: `enr-${studentId}`,
+      courseCohortId: 'course-1',
+      studentId,
+      status: 'VALIDATED',
+      enrollmentType: 'MANUAL',
+      active: true,
+      createdAt: '2026-02-10T10:00:00Z',
+      ...extra,
+    };
+  }
+
+  function roster(extra: Partial<RosterStudent> = {}): RosterStudent {
+    return {
+      institutionalEmail: 'ana.sosa@frc.utn.edu.ar',
+      status: 'ENROLLED',
+      ...extra,
+    };
+  }
 });
