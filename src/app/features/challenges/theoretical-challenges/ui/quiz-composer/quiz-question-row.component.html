@@ -36,19 +36,22 @@
     [error]="current.pointsError"
     (valueChange)="pointsChange.emit($event)"
   />
+  <!-- A lock: open (dim) while the points split themselves, closed (gold) once fixed. -->
   <generic-button
     class="lock-toggle"
     size="sm"
+    [iconOnly]="true"
+    [class.is-locked]="current.locked"
     [variant]="current.locked ? 'gold' : 'ghost'"
     [attr.aria-pressed]="current.locked"
-    [attr.aria-label]="
+    [ariaLabel]="
       (current.locked ? 'myQuiz.composer.unlockPoints' : 'myQuiz.composer.lockPoints')
         | t: { position: current.position }
     "
-    [title]="(current.locked ? 'myQuiz.composer.fixed' : 'myQuiz.composer.automatic') | t"
+    [title]="(current.locked ? 'myQuiz.composer.fixedHint' : 'myQuiz.composer.automaticHint') | t"
     (click)="lockToggle.emit()"
   >
-    {{ (current.locked ? 'myQuiz.composer.fixed' : 'myQuiz.composer.automatic') | t }}
+    <generic-icon name="lock" [size]="16" />
   </generic-button>
 </div>
 <div class="row-actions">

@@ -108,19 +108,24 @@ describe('QuizQuestionRowComponent', () => {
     expect(host.points).toEqual(['40']);
   });
 
-  it('says whether the points are automatic or fixed, and toggles them', () => {
-    const automatic = buttonByText('Auto')?.closest('generic-button');
-    expect(automatic?.getAttribute('aria-pressed')).toBe('false');
-    expect(automatic?.getAttribute('aria-label')).toBe('Fijar el puntaje de la pregunta 2');
+  it('shows the points as a lock, open while automatic and closed once fixed', () => {
+    const lock = (): HTMLElement => element.querySelector<HTMLElement>('.lock-toggle')!;
+    const lockButton = (): HTMLButtonElement => lock().querySelector('button')!;
+    expect(lock().getAttribute('aria-pressed')).toBe('false');
+    expect(lockButton().getAttribute('aria-label')).toBe('Fijar el puntaje de la pregunta 2');
+    expect(lockButton().textContent?.trim()).toBe('');
+    expect(lock().querySelector('generic-icon')).not.toBeNull();
 
-    buttonByText('Auto')?.click();
+    lockButton().click();
     expect(host.toggles).toBe(1);
 
     host.row.set({ ...baseRow, locked: true });
     fixture.detectChanges();
-    const fixed = buttonByText('Fijo')?.closest('generic-button');
-    expect(fixed?.getAttribute('aria-pressed')).toBe('true');
-    expect(fixed?.getAttribute('aria-label')).toBe('Devolver la pregunta 2 al reparto automático');
+    expect(lock().getAttribute('aria-pressed')).toBe('true');
+    expect(lock().classList).toContain('is-locked');
+    expect(lockButton().getAttribute('aria-label')).toBe(
+      'Devolver la pregunta 2 al reparto automático',
+    );
   });
 
   it('outlines automatic points and fills fixed ones, so both states read apart', () => {

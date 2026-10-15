@@ -1714,7 +1714,11 @@
           "title": "Mago",
           "description": "Un duelo contra el mago: cada respuesta es un hechizo."
         }
-      }
+      },
+      "orderLabel": "Orden:",
+      "splitEvenlyTitle": "Vuelve a repartir el total en partes iguales y quita los puntajes fijos",
+      "automaticHint": "Puntaje automático: se reparte solo. Tocá para fijarlo",
+      "fixedHint": "Puntaje fijo. Tocá para devolverlo al reparto automático"
     },
     "back": "Catálogo de desafíos",
     "title": "Mi cuestionario",

@@ -90,16 +90,25 @@
   }
 }
 
-/* A compact card of the grid view: statement on two lines, points and actions under it. */
+/* The open lock is dim: the points still split themselves. */
+.lock-toggle:not(.is-locked) {
+  opacity: 0.55;
+}
+
+.lock-toggle:not(.is-locked):hover {
+  opacity: 1;
+}
+
+/* A compact card of the grid view: the statement, then the points and actions on one line. */
 :host(.is-compact) {
-  grid-template-columns: auto 2.25rem minmax(0, 1fr);
-  align-items: start;
-  gap: 0.4rem 0.5rem;
-  padding: 0.5rem;
+  grid-template-columns: auto 2.25rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.6rem;
 }
 
 :host(.is-compact) .question-content {
-  grid-column: 3;
+  grid-column: 3 / -1;
 }
 
 :host(.is-compact) .statement {
@@ -111,13 +120,28 @@
   font-size: 0.9rem;
 }
 
-:host(.is-compact) .points,
-:host(.is-compact) .row-actions {
-  grid-column: 1 / -1;
-  grid-row: auto;
-  align-self: auto;
+:host(.is-compact) .points {
+  grid-column: 1 / 4;
+  grid-row: 2;
+  align-items: center;
+}
+
+:host(.is-compact) .points-input {
+  width: 5rem;
+}
+
+/* The card is small: the label stays for readers, the lock and the number say the rest. */
+:host(.is-compact) .points-input ::ng-deep .tpi-field > label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 :host(.is-compact) .row-actions {
-  justify-content: flex-end;
+  grid-column: 4;
+  grid-row: 2;
+  align-self: center;
 }

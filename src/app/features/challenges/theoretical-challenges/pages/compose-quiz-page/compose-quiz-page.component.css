@@ -275,12 +275,31 @@
 
 .quiz-head-actions {
   display: flex;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+/* An action with the word that says what it acts on: "Orden: Mezclar", "Puntaje: Repartir parejo". */
+.tool-group {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.tool-label {
+  color: var(--tpi-text-secondary);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.score-tools {
+  justify-self: end;
 }
 
 .score-bar {
   display: grid;
-  grid-template-columns: auto minmax(6rem, 1fr) auto;
+  grid-template-columns: auto minmax(6rem, 1fr) auto auto;
   gap: 0.75rem;
   align-items: center;
   padding: 0 1rem 0.75rem;

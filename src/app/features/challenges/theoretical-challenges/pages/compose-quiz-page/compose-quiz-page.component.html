@@ -146,26 +146,18 @@
               [listLabel]="'myQuiz.composer.view.list' | t"
               [listTitle]="'myQuiz.composer.view.listTitle' | t"
             />
-            <generic-button
-              variant="quiet"
-              size="sm"
-              [disabled]="selected().length < 2"
-              [title]="'myQuiz.composer.shuffleTitle' | t"
-              (click)="shuffleQuestions()"
-            >
-              {{ 'myQuiz.composer.shuffle' | t }}
-            </generic-button>
-            <generic-button
-              variant="quiet"
-              size="sm"
-              [disabled]="selected().length === 0"
-              (click)="splitPointsEvenly()"
-            >
-              {{ 'myQuiz.composer.splitEvenly' | t }}
-            </generic-button>
-            <generic-button variant="primary" size="sm" (click)="openNewQuestion()">
-              {{ 'myQuiz.composer.newQuestion' | t }}
-            </generic-button>
+            <span class="tool-group">
+              <span class="tool-label">{{ 'myQuiz.composer.orderLabel' | t }}</span>
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [disabled]="selected().length < 2"
+                [title]="'myQuiz.composer.shuffleTitle' | t"
+                (click)="shuffleQuestions()"
+              >
+                {{ 'myQuiz.composer.shuffle' | t }}
+              </generic-button>
+            </span>
           </div>
         </header>
 
@@ -183,6 +175,18 @@
           />
           <span class="score-total" aria-live="polite">
             {{ 'myQuiz.composer.scoreValue' | t: { sum: totalLabel(), total: fullScoreLabel() } }}
+          </span>
+          <span class="tool-group score-tools">
+            <span class="tool-label">{{ 'myQuiz.composer.pointsLabel' | t }}:</span>
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [disabled]="selected().length === 0"
+              [title]="'myQuiz.composer.splitEvenlyTitle' | t"
+              (click)="splitPointsEvenly()"
+            >
+              {{ 'myQuiz.composer.splitEvenly' | t }}
+            </generic-button>
           </span>
         </div>
 

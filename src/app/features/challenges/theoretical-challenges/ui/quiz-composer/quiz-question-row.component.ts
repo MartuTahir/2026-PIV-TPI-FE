@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
-import { GenericBadge, GenericButton, GenericInput } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton, GenericIcon, GenericInput } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
 import { QuizQuestionRow } from './quiz-composer.models';
@@ -12,7 +12,7 @@ import { QuizQuestionRow } from './quiz-composer.models';
  */
 @Component({
   selector: 'li[app-quiz-question-row]',
-  imports: [GenericBadge, GenericButton, GenericInput, TPipe],
+  imports: [GenericBadge, GenericButton, GenericIcon, GenericInput, TPipe],
   templateUrl: './quiz-question-row.component.html',
   styleUrl: './quiz-question-row.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

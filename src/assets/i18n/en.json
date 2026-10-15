@@ -1714,7 +1714,11 @@
           "title": "Wizard",
           "description": "A duel against the wizard: every answer is a spell."
         }
-      }
+      },
+      "orderLabel": "Order:",
+      "splitEvenlyTitle": "Splits the total evenly again and drops the fixed scores",
+      "automaticHint": "Automatic score: it splits itself. Click to fix it",
+      "fixedHint": "Fixed score. Click to return it to the automatic split"
     },
     "back": "Challenge catalog",
     "title": "My quiz",
