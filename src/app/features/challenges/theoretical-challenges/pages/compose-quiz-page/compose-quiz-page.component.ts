@@ -342,6 +342,11 @@ export class ComposeQuizPageComponent {
     if (open && selection?.kind === 'bank' && !selection.request) this.loadPreview(selection.item);
   }
 
+  /** The name of the step before the current one, for the back button; null on the first. */
+  readonly previousStepLabel = computed(
+    () => this.stepperSteps()[this.stepIndex() - 1]?.label ?? null,
+  );
+
   /** Moves to a step of the stepper; the review only when the quiz can be saved. */
   goToStep(index: number): void {
     const target = COMPOSE_STEPS[index];

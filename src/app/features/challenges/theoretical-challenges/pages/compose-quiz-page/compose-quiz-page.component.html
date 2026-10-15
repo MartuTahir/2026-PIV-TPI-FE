@@ -2,19 +2,21 @@
   <header class="page-header">
     <div class="page-title">
       <!-- Back goes to the previous step; the first step has none. -->
-      @if (stepIndex() > 0) {
+      @if (previousStepLabel(); as previous) {
         <generic-button
           class="back-button"
           variant="ghost"
-          size="sm"
-          [ariaLabel]="'myQuiz.composer.previousStep' | t"
           [title]="'myQuiz.composer.previousStep' | t"
           (click)="goToStep(stepIndex() - 1)"
         >
           <span class="back-arrow" aria-hidden="true">←</span>
+          {{ previous }}
         </generic-button>
       }
-      <generic-title [level]="1">{{ 'myQuiz.title' | t }}</generic-title>
+      <!-- The page keeps its heading; past step 1 the back button names where it goes instead. -->
+      <generic-title [level]="1" [class.sr-only]="stepIndex() > 0">
+        {{ 'myQuiz.title' | t }}
+      </generic-title>
     </div>
 
     @if (step() === 'compose') {
