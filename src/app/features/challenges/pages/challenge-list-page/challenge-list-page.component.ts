@@ -763,7 +763,9 @@ export class ChallengeListPageComponent {
   /** Range behind the pager for either server pages or locally filtered titles. */
   readonly resultSummary = computed(() => {
     const info = this.paginationInfo();
-    const size = this.activeFilters().size;
+    const size = this.appliedSearch()
+      ? this.activeFilters().size
+      : (this.itemsResource.value()?.size ?? this.activeFilters().size);
     const count = this.currentChallenges().length;
     return { from: info.page * size + 1, to: info.page * size + count, total: info.totalElements };
   });

@@ -199,7 +199,7 @@ describe('ChallengeListPageComponent', () => {
     await fixture.whenStable();
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
     expect(panel.hidden).toBe(false);
-    element.querySelector<HTMLInputElement>('generic-checkbox input')!.click();
+    element.querySelector<HTMLInputElement>('generic-switch input')!.click();
     await fixture.whenStable();
     expect(fixture.componentInstance.activeFilters().mandatoryOnly).toBe(true);
     expect(trigger.textContent).toContain('(1)');
@@ -547,8 +547,8 @@ describe('ChallengeListPageComponent', () => {
       type: 'ALL',
       difficulty: 'ALL',
       includeArchived: true,
-      search: '',
       mandatoryOnly: false,
+      hasContent: undefined,
     });
     value.set({ content: [createdChallenge], page: 0, size: 4, totalElements: 12, totalPages: 3 });
     page.setPage(2);
@@ -716,7 +716,7 @@ describe('ChallengeListPageComponent', () => {
     });
   });
 
-  it('maps the pager summary from the global Motor response', () => {
+  it('maps the pager summary from the server page size', () => {
     value.set({ content: [createdChallenge], page: 1, size: 4, totalElements: 12, totalPages: 3 });
     expect(page.resultSummary()).toEqual({ from: 5, to: 5, total: 12 });
   });

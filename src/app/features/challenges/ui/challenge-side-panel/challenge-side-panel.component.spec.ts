@@ -120,7 +120,7 @@ describe('ChallengeSidePanelComponent', () => {
     component.openFull.subscribe(item => (opened = item.id));
 
     const button = [...element.querySelectorAll('generic-button')].find(
-      el => el.textContent?.trim() === 'Abrir completo',
+      el => el.textContent?.trim() === 'Agrandar',
     )!;
     button.querySelector('button')!.click();
 
@@ -142,7 +142,7 @@ describe('ChallengeSidePanelComponent', () => {
     fixture.componentRef.setInput('currentUserId', 'someone-else');
     await fixture.whenStable();
 
-    expect(element.textContent).toContain('Abrir completo');
+    expect(element.textContent).toContain('Agrandar');
     expect(element.textContent).not.toContain('Editar');
   });
 
