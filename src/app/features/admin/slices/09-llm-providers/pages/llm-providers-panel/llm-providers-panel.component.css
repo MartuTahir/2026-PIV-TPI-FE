@@ -24,7 +24,7 @@
 
 .title {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: var(--fs-h2);
 }
 
 .lede,
@@ -35,7 +35,7 @@
 }
 
 .note {
-  font-size: 0.85rem;
+  font-size: var(--fs-small);
 }
 
 .strip {
@@ -44,7 +44,7 @@
   gap: 8px 20px;
   align-items: center;
   padding: 10px 14px;
-  font-size: 0.86rem;
+  font-size: var(--fs-small);
   background: var(--tpi-surface);
   border: 1px solid var(--tpi-border);
   border-radius: 10px;

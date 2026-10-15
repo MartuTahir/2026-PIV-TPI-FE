@@ -10,7 +10,7 @@
 
 .label,
 .divider {
-  font-size: 0.8rem;
+  font-size: var(--fs-small);
   font-weight: 600;
   color: var(--tpi-text-secondary);
 }
@@ -23,13 +23,13 @@
 }
 
 .hint {
-  font-size: 0.8rem;
+  font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
 }
 
 .fixed {
   padding: 8px 10px;
-  font-size: 0.85rem;
+  font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
   background: var(--tpi-bg);
   border: 1px solid var(--tpi-border);
@@ -44,7 +44,7 @@
 
 .mask {
   padding: 2px 6px;
-  font-size: 0.8rem;
+  font-size: var(--fs-small);
   white-space: nowrap;
   background: var(--tpi-bg);
   border: 1px solid var(--tpi-border);
@@ -68,7 +68,7 @@
   gap: 6px;
   padding-left: 1.2rem;
   margin: 0;
-  font-size: 0.85rem;
+  font-size: var(--fs-small);
 }
 
 .foot {

@@ -15,7 +15,7 @@
 
 .title {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: var(--fs-h2);
 }
 
 .lede {
@@ -27,7 +27,7 @@
 .scope {
   padding: 10px 14px;
   margin: 0;
-  font-size: 0.86rem;
+  font-size: var(--fs-small);
   background: color-mix(in srgb, var(--tpi-primary) 10%, transparent);
   border-radius: 10px;
 }

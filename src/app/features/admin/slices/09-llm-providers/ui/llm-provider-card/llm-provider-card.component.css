@@ -37,14 +37,14 @@
 
 .name {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--fs-h3);
 }
 
 .meta,
 .key,
 .none,
 .course {
-  font-size: 0.8rem;
+  font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
 }
 
@@ -62,7 +62,7 @@
 .mask {
   justify-self: start;
   padding: 2px 6px;
-  font-size: 0.8rem;
+  font-size: var(--fs-small);
   color: var(--tpi-text);
   white-space: nowrap;
   background: var(--tpi-bg);
@@ -81,7 +81,7 @@
   display: inline-flex;
   gap: 6px;
   align-items: center;
-  font-size: 0.8rem;
+  font-size: var(--fs-small);
 }
 
 .uses {
@@ -90,13 +90,13 @@
   gap: 6px;
   align-items: center;
   padding: 10px 16px 14px;
-  font-size: 0.84rem;
+  font-size: var(--fs-small);
   border-top: 1px solid var(--tpi-border);
 }
 
 .uses-title {
   margin-right: 4px;
-  font-size: 0.72rem;
+  font-size: var(--fs-micro);
   font-weight: 600;
   color: var(--tpi-text-secondary);
   text-transform: uppercase;
@@ -108,7 +108,7 @@
   gap: 6px;
   align-items: center;
   padding: 2px 10px 2px 3px;
-  font-size: 0.78rem;
+  font-size: var(--fs-small);
   border: 1px solid var(--tpi-border);
   border-radius: 999px;
 }
