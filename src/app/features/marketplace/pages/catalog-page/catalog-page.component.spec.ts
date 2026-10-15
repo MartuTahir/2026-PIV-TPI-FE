@@ -623,7 +623,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       search('missing');
 
       expect(element().textContent).toContain('Nada coincide con esa búsqueda.');
-      expect(element().querySelector('generic-empty-state svg')).not.toBeNull();
+      expect(element().querySelector('generic-empty-state generic-icon')).not.toBeNull();
       buttonText('Limpiar filtros')?.click();
       fixture.detectChanges();
 
@@ -646,11 +646,14 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(element().querySelector('generic-segmented')).toBeNull();
     });
 
-    it('shows a spinner while the vitrina opens', () => {
+    it('shows card skeletons while the vitrina opens', () => {
       mockIsLoading.set(true);
       fixture.detectChanges();
 
-      expect(element().querySelector('generic-spinner')).not.toBeNull();
+      expect(element().querySelector('generic-skeleton')).not.toBeNull();
+      expect(element().querySelector('[role="status"]')?.textContent?.trim()).toBe(
+        'Abriendo la vitrina...',
+      );
     });
   });
 
@@ -777,7 +780,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
     fixture.detectChanges();
 
     expect(element().textContent).toContain('Elegí un curso para abrir su vitrina');
-    const cta = element().querySelector('generic-button[routerLink="/marketplace"]');
+    const cta = element().querySelector('a[routerLink="/marketplace"]');
     expect(cta?.textContent).toContain('Elegir curso');
   });
 });
@@ -847,7 +850,7 @@ describe('CatalogPageComponent · without a course (unreachable through routing)
   it('without a course, only points back to the course picker and loads no catalog', async () => {
     await renderAs('STUDENT');
 
-    const cta = element().querySelector('generic-button[routerLink="/marketplace"]');
+    const cta = element().querySelector('a[routerLink="/marketplace"]');
     expect(cta?.textContent).toContain('Elegir curso');
     expect(element().querySelector('app-course-market-header')).toBeNull();
     // The storefront resource stays idle without a course id.
