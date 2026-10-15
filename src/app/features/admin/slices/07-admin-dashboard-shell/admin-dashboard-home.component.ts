@@ -28,6 +28,8 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 
+import { CourseLookupService } from '../../data-access/course-lookup.service';
+import { teamName } from '../../data-access/team-names';
 import { AdminAuditService } from '../11-admin-audit/data-access/admin-audit.service';
 import { AuditEntry } from '../11-admin-audit/data-access/admin-audit.models';
 import { eventLabelKey } from '../11-admin-audit/data-access/audit-event-types';
@@ -141,9 +143,11 @@ const EMPTY_AUDIT_FILTERS = { resource: '', actorId: '', eventType: '', from: ''
   templateUrl: './admin-dashboard-home.component.html',
   styleUrl: './admin-dashboard-home.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [CourseLookupService],
 })
 export class AdminDashboardHomeComponent {
   private readonly permissions = inject(PermissionsService);
+  private readonly courses = inject(CourseLookupService);
   private readonly i18n = inject(I18nPort);
   private readonly auth = inject(AuthService);
   private readonly status = inject(BackofficeStatusService);
@@ -192,8 +196,14 @@ export class AdminDashboardHomeComponent {
     this.i18n.lang();
     return this.courseChoice().ids.map(id => ({
       value: id,
-      label: this.i18n.t('admin.backoffice.home.course.option', { name: id }),
+      label: this.i18n.t('admin.backoffice.home.course.option', { name: this.courses.label(id) }),
     }));
+  });
+
+  /** Name of the course on screen (its short id until T02 (Cursos) answers), for the risk hint. */
+  readonly selectedCourseName = computed(() => {
+    const id = this.selectedCourse();
+    return id ? this.courses.label(id) : '';
   });
 
   private readonly panel = this.isAdmin
@@ -323,6 +333,7 @@ export class AdminDashboardHomeComponent {
         sources: this.status.sources(),
         highRiskStudents: this.highRiskStudents() ?? 0,
         riskCourseId: this.selectedCourse(),
+        courseName: id => this.courses.label(id),
       },
       (key, params) => this.i18n.t(key, params),
     );
@@ -382,7 +393,7 @@ export class AdminDashboardHomeComponent {
       )
       .map(kpi => ({
         key: kpi.courseId ?? '',
-        label: kpi.courseId ?? '',
+        label: this.courses.label(kpi.courseId ?? ''),
         value: Math.round(kpi.satisfiedPct ?? 0),
         tone: 'primary' as const,
       }))
@@ -395,7 +406,7 @@ export class AdminDashboardHomeComponent {
     this.status.sources().map(source => {
       const max = Math.max(source.thresholdMinutes * 2, source.minutesSinceLastEvent ?? 0, 1);
       return {
-        name: source.sourceTeam,
+        name: teamName(source.sourceTeam),
         minutes: source.minutesSinceLastEvent,
         stale: source.stale,
         max,
@@ -438,6 +449,16 @@ export class AdminDashboardHomeComponent {
   );
 
   constructor() {
+    // The courses the admin can pick, and the ones the satisfaction rows list, are shown by name.
+    effect(() => {
+      const ids = new Set(this.courseChoice().ids);
+      for (const kpi of this.kpiList()) {
+        if (kpi.courseId && kpi.courseId !== PLATFORM_COURSE) {
+          ids.add(kpi.courseId);
+        }
+      }
+      untracked(() => this.courses.request(ids));
+    });
     // "Actualizado HH:mm" says when every block was last read fine: a failed read does not move it.
     effect(() => {
       const read =

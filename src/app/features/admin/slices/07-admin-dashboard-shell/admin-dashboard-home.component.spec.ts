@@ -205,7 +205,7 @@ describe('AdminDashboardHomeComponent', () => {
       const rows = Array.from(host().querySelectorAll('app-attention-queue .row'));
       expect(rows.length).toBe(5);
       expect(rows[0].textContent).toContain('Tasa de reprobación fuera del umbral');
-      expect(rows[rows.length - 1].textContent).toContain('T03 no envía eventos');
+      expect(rows[rows.length - 1].textContent).toContain('Desafíos no envía eventos');
     });
 
     it('says everything is fine when nothing needs attention', async () => {
