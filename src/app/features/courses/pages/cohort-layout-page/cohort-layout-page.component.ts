@@ -9,7 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
-import { finalize, forkJoin } from 'rxjs';
+import { catchError, finalize, forkJoin, map, of } from 'rxjs';
 
 import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
 
@@ -127,6 +127,7 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
           <app-professor-assignment-modal
             [candidates]="candidates()"
             [assignedIds]="assignedIds()"
+            [selectedIds]="selectedCandidateIds()"
             [submitting]="isSubmittingAssignment()"
             [requestError]="assignmentError()"
             (cancelled)="closeAssignModal()"
@@ -222,6 +223,7 @@ export class CohortLayoutPageComponent {
   );
 
   readonly candidates = signal<ProfessorCandidate[]>([]);
+  readonly selectedCandidateIds = signal<string[]>([]);
   readonly isAssignModalOpen = signal(false);
   readonly isSubmittingAssignment = signal(false);
   readonly assignmentError = signal('');
@@ -282,6 +284,7 @@ export class CohortLayoutPageComponent {
   openAssignModal(): void {
     if (!this.isGestor() || this.isArchived() || !this.cohort()?.id) return;
     this.assignmentError.set('');
+    this.selectedCandidateIds.set([]);
     this.coursesService.getProfessors().subscribe({
       next: profs => {
         this.candidates.set(
@@ -303,6 +306,7 @@ export class CohortLayoutPageComponent {
   closeAssignModal(): void {
     if (!this.isSubmittingAssignment()) {
       this.isAssignModalOpen.set(false);
+      this.selectedCandidateIds.set([]);
     }
   }
 
@@ -314,22 +318,60 @@ export class CohortLayoutPageComponent {
     this.assignmentError.set('');
 
     const requests = payload.professorIds.map(id =>
-      this.coursesService.inviteProfessor(cohortId, {
-        professorId: id,
-        rol: payload.rol,
-      }),
+      this.coursesService
+        .inviteProfessor(cohortId, {
+          professorId: id,
+          rol: payload.rol,
+        })
+        .pipe(
+          map(() => ({ id, success: true, error: null as HttpErrorResponse | null })),
+          catchError((error: HttpErrorResponse) => of({ id, success: false, error })),
+        ),
     );
 
     forkJoin(requests)
       .pipe(finalize(() => this.isSubmittingAssignment.set(false)))
       .subscribe({
-        next: () => {
-          this.isAssignModalOpen.set(false);
-          this.rosterResource.reload();
-          this.toast.success(this.i18n.t('courses.professorAssignment.successMultiple'));
+        next: results => {
+          const successful = results.filter(r => r.success);
+          const failed = results.filter(r => !r.success);
+
+          // If at least one assignment succeeded, reload the roster so assignedIds updates immediately
+          if (successful.length > 0) {
+            this.rosterResource.reload();
+          }
+
+          if (failed.length === 0) {
+            this.selectedCandidateIds.set([]);
+            this.isAssignModalOpen.set(false);
+            this.toast.success(this.i18n.t('courses.professorAssignment.successMultiple'));
+          } else {
+            // Retain only the failed IDs in the selection so the user can easily retry
+            const failedIds = failed.map(f => f.id);
+            this.selectedCandidateIds.set(failedIds);
+
+            const failedNames = failed
+              .map(f => this.candidates().find(c => c.id === f.id)?.fullName ?? f.id)
+              .join(', ');
+
+            if (successful.length > 0) {
+              this.assignmentError.set(
+                this.i18n.t('courses.layout.assignErrors.partialFailure', {
+                  successCount: successful.length,
+                  failedCount: failed.length,
+                  names: failedNames,
+                }),
+              );
+            } else {
+              const firstError = failed[0]?.error;
+              this.assignmentError.set(
+                firstError
+                  ? this.i18n.t(professorAssignmentErrorKey(firstError))
+                  : this.i18n.t('courses.layout.assignErrors.generic'),
+              );
+            }
+          }
         },
-        error: (error: HttpErrorResponse) =>
-          this.assignmentError.set(this.i18n.t(professorAssignmentErrorKey(error))),
       });
   }
 }

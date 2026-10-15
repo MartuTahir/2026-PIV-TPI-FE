@@ -135,4 +135,13 @@ describe('ProfessorAssignmentModalComponent', () => {
 
     expect(payload).toEqual({ professorIds: ['prof-001', 'stu-001'], rol: 'PROFESSOR' });
   });
+
+  it('initializes selection from selectedIds input for safe retry workflows', () => {
+    fixture.componentRef.setInput('selectedIds', ['stu-001']);
+    fixture.detectChanges();
+
+    expect(component.selectedUserIds().has('stu-001')).toBe(true);
+    expect(component.selectedCount()).toBe(1);
+    expect(component.selectedUserName()).toBe('Sofía López');
+  });
 });

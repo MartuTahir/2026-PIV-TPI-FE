@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   output,
@@ -200,6 +201,11 @@ export class ProfessorAssignmentModalComponent {
    */
   readonly assignedIds = input<readonly string[]>([]);
 
+  /**
+   * Optionally set initial selected user IDs (e.g. for retrying failed ones).
+   */
+  readonly selectedIds = input<readonly string[]>([]);
+
   readonly submitted = output<MultiInviteProfessorRequest>();
   readonly cancelled = output<void>();
 
@@ -223,6 +229,15 @@ export class ProfessorAssignmentModalComponent {
     ];
   });
   readonly selectedUserIds = signal<Set<string>>(new Set());
+
+  constructor() {
+    effect(() => {
+      const initial = this.selectedIds();
+      if (initial && initial.length > 0) {
+        this.selectedUserIds.set(new Set(initial));
+      }
+    });
+  }
   readonly selectedRol = signal<AssignableProfessorRole>('PROFESSOR');
   readonly hasSubmitted = signal(false);
   readonly assignedNotice = signal('');

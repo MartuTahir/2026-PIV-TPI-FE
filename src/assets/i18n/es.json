@@ -4942,7 +4942,8 @@
         "conflict": "El usuario ya está asignado como profesor de esta cohorte.",
         "notFound": "La cohorte no existe o no está activa.",
         "forbidden": "No tenés permisos de gestor para realizar esta asignación.",
-        "generic": "No se pudo asignar el profesor. Revisá que el backend esté activo."
+        "generic": "No se pudo asignar el profesor. Revisá que el backend esté activo.",
+        "partialFailure": "Se asignaron {{ successCount }} profesores, pero fallaron {{ failedCount }}: {{ names }}. Podés reintentar las asignaciones pendientes."
       }
     },
     "header": {
