@@ -27,6 +27,9 @@ export function colorizePanda(model: THREE.Object3D): void {
 
     const source = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
     const material = (source as THREE.MeshStandardMaterial).clone();
+    // The atlas material's grey base colour multiplies the vertex colours, which would keep the
+    // "white" fur grey: reset it to white so the painted colours show as-is.
+    material.color.set(0xffffff);
     material.vertexColors = true;
     mesh.material = material;
   });

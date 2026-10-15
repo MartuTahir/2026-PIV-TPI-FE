@@ -25,6 +25,7 @@ describe('colorizePanda', () => {
 
     const material = mesh.material as THREE.MeshStandardMaterial;
     expect(material.vertexColors).toBe(true);
+    expect(material.color.getHex()).toBe(0xffffff);
     expect(vertexColor(mesh, 0).getHex()).toBe(new THREE.Color(0xf4f4f6).getHex());
     expect(vertexColor(mesh, 4).getHex()).toBe(new THREE.Color(0x1c1c22).getHex());
     expect(vertexColor(mesh, 6).getHex()).toBe(new THREE.Color(0x1c1c22).getHex());
