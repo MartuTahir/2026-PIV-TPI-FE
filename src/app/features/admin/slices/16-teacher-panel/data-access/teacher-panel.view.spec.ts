@@ -21,6 +21,7 @@ import {
   activityText,
   countedText,
   describePanelFailure,
+  isAccessDenied,
   pageWindow,
   riskFilterItems,
   riskWords,
@@ -1145,5 +1146,25 @@ describe('course on screen', () => {
     // THEN
     expect(heading.name).toBe('C-1');
     expect(heading.hasName).toBe(false);
+  });
+});
+
+describe('isAccessDenied', () => {
+  it('isAccessDenied_forbidden_isTrue', () => {
+    // GIVEN / WHEN / THEN
+    expect(isAccessDenied(new HttpErrorResponse({ status: 403 }))).toBe(true);
+  });
+
+  for (const status of [0, 400, 401, 404, 500, 503]) {
+    it(`isAccessDenied_status${status}_isFalse`, () => {
+      // GIVEN / WHEN / THEN: only a 403 says the access is gone, the rest may pass
+      expect(isAccessDenied(new HttpErrorResponse({ status }))).toBe(false);
+    });
+  }
+
+  it('isAccessDenied_notAnHttpErrorOrNoError_isFalse', () => {
+    // GIVEN / WHEN / THEN
+    expect(isAccessDenied(new Error('boom'))).toBe(false);
+    expect(isAccessDenied(undefined)).toBe(false);
   });
 });

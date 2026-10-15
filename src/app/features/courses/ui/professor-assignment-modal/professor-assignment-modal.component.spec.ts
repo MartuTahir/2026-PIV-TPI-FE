@@ -83,7 +83,7 @@ describe('ProfessorAssignmentModalComponent', () => {
     const rows = fixture.debugElement.queryAll(By.css('generic-table tbody tr'));
     expect(rows.length).toBe(2);
 
-    rows[1].triggerEventHandler('click', null);
+    (rows[1].nativeElement as HTMLElement).click();
     fixture.detectChanges();
 
     expect(component.selectedUserId()).toBe('stu-001');

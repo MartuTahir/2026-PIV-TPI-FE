@@ -518,7 +518,6 @@ describe('CatalogManagePageComponent', () => {
         customName: 'Escudo Arcano',
         customDescription: 'Protege un intento.',
         coinPrice: 350,
-        totalStock: 10,
         active: false,
       });
 
@@ -560,7 +559,7 @@ describe('CatalogManagePageComponent', () => {
       expect(buttonNamed('Activar', cardOf('Escudo Arcano'))?.disabled).toBe(false);
     });
 
-    it('activates a paused offer with unlimited stock', async () => {
+    it('activates a paused offer with unlimited stock without re-sending its stock', async () => {
       await renderOffers();
       const success = vi.spyOn(TestBed.inject(ToastService), 'success');
       buttonNamed('Activar', cardOf('Vida extra'))?.click();
@@ -570,7 +569,6 @@ describe('CatalogManagePageComponent', () => {
         customName: 'Vida extra',
         customDescription: 'Recupera una oportunidad.',
         coinPrice: 150,
-        unlimitedStock: true,
         active: true,
       });
       request.flush({ ...managementOffers[1], active: true });
