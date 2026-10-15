@@ -3,6 +3,7 @@
     [triggerLabel]="'core.helpHint.trigger' | t: { topic: (topic().titleKey | t) }"
     [panelLabel]="topic().titleKey | t"
     [placement]="placement()"
+    [gap]="gap()"
     [width]="360"
     [(open)]="open"
     (closed)="onClosed()"
@@ -13,9 +14,6 @@
 
     <div #root class="hint" [attr.data-help-topic]="topic().id">
       <div class="head">
-        @if (mascot(); as pet) {
-          <span class="mascot" aria-hidden="true" [attr.data-pet]="pet.kind"></span>
-        }
         <generic-title class="title" [level]="2">{{ topic().titleKey | t }}</generic-title>
         <generic-button
           variant="ghost"

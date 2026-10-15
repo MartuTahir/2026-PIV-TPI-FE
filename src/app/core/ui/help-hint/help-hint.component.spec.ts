@@ -1,9 +1,14 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { vi } from 'vitest';
+
+import { GenericPopover } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../auth/auth.service';
 import { provideFakeI18n } from '../../i18n/i18n-testing';
 import { HelpHintComponent } from './help-hint.component';
+import { HelpMascotStage } from './mascot/help-mascot-stage.service';
 import {
   HELP_MASCOT_SOURCE,
   HelpMascot,
@@ -43,6 +48,17 @@ const XP: HelpTopic = {
 
 describe('HelpHintComponent', () => {
   let fixture: ComponentFixture<HelpHintComponent>;
+  const stage = {
+    show: vi.fn<HelpMascotStage['show']>(() => Promise.resolve()),
+    hide: vi.fn<HelpMascotStage['hide']>(() => Promise.resolve()),
+    hop: vi.fn<HelpMascotStage['hop']>(),
+    cheer: vi.fn<HelpMascotStage['cheer']>(),
+    speak: vi.fn<HelpMascotStage['speak']>(),
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
 
   function create(
     options: { role?: string | null; topic?: HelpTopic; mascot?: HelpMascot } = {},
@@ -56,6 +72,7 @@ describe('HelpHintComponent', () => {
           useValue: { currentUser: signal(role === null ? null : { role }) },
         },
         { provide: HELP_MASCOT_SOURCE, useValue: { mascot: signal(mascot) } },
+        { provide: HelpMascotStage, useValue: stage },
       ],
     });
     fixture = TestBed.createComponent(HelpHintComponent);
@@ -239,29 +256,90 @@ describe('HelpHintComponent', () => {
     expect(trigger()).not.toBeNull();
   });
 
-  it('shows the mascot to a student when the source has one', async () => {
-    create({ role: 'student', mascot: { kind: 'fox' } });
+  describe('mascot (dormant until a source provides one)', () => {
+    function gapOfPopover(): number {
+      const popover = fixture.debugElement.query(By.directive(GenericPopover));
+      return (popover.componentInstance as GenericPopover).gap();
+    }
 
-    await open();
+    it('puts the pet of a student on stage when the help opens', async () => {
+      create({ role: 'student', mascot: { kind: 'fox' } });
 
-    expect(panel()!.querySelector('.mascot')?.getAttribute('data-pet')).toBe('fox');
-  });
+      await open();
 
-  it('never shows the mascot to a role that is not a student', async () => {
-    create({ role: 'teacher', mascot: { kind: 'fox' } });
+      expect(stage.show).toHaveBeenCalledTimes(1);
+      expect(stage.show.mock.calls[0][0].kind).toBe('fox');
+    });
 
-    await open();
+    it('leaves room for it between the button and the pop', () => {
+      create({ role: 'student', mascot: { kind: 'fox' } });
 
-    expect(panel()!.querySelector('.mascot')).toBeNull();
-  });
+      expect(gapOfPopover()).toBe(120);
+    });
 
-  it('works without a mascot (the default until Roadmap delivers the contract)', async () => {
-    create({ role: 'student', mascot: undefined });
+    it('takes it down when the help closes', async () => {
+      create({ role: 'student', mascot: { kind: 'fox' } });
+      await open();
 
-    await open();
+      await press('Escape');
 
-    expect(panel()!.querySelector('.mascot')).toBeNull();
-    expect(stepText()).toBe('Primer paso.');
+      expect(stage.hide).toHaveBeenCalledTimes(1);
+    });
+
+    it('hops when the step changes and cheers on the last one', async () => {
+      create({ role: 'student', mascot: { kind: 'fox' } });
+      await open();
+
+      await press('Enter');
+      expect(stage.hop).toHaveBeenCalledTimes(1);
+      expect(stage.cheer).not.toHaveBeenCalled();
+
+      await press('Enter');
+      expect(stage.cheer).toHaveBeenCalledTimes(1);
+    });
+
+    it('talks for about as long as the step takes to read', async () => {
+      create({ role: 'student', mascot: { kind: 'fox' } });
+      await open();
+      await press('Enter');
+
+      const calls = stage.speak.mock.calls;
+      const seconds = calls[calls.length - 1][0];
+
+      expect(seconds).toBeGreaterThanOrEqual(0.8);
+      expect(seconds).toBeLessThanOrEqual(2.4);
+    });
+
+    it('never shows it to a role that is not a student', async () => {
+      create({ role: 'teacher', mascot: { kind: 'fox' } });
+
+      await open();
+
+      expect(stage.show).not.toHaveBeenCalled();
+      expect(gapOfPopover()).toBe(8);
+    });
+
+    it('shows no mascot for a pet that has no model (the pop works the same)', async () => {
+      create({ role: 'student', mascot: { kind: 'owl' } });
+
+      await open();
+
+      expect(stage.show).not.toHaveBeenCalled();
+      expect(gapOfPopover()).toBe(8);
+      expect(stepText()).toBe('Primer paso.');
+    });
+
+    it('does not touch the stage at all while there is no mascot source', async () => {
+      create({ role: 'student' });
+
+      await open();
+      await press('Enter');
+      await press('Escape');
+
+      expect(stage.show).not.toHaveBeenCalled();
+      expect(stage.hop).not.toHaveBeenCalled();
+      expect(stage.hide).not.toHaveBeenCalled();
+    });
   });
 
   it('only allows one to three steps and requires a source (compile-time rules)', () => {

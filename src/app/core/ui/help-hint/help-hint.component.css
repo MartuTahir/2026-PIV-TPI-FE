@@ -32,13 +32,6 @@
   min-width: 0;
 }
 
-/* Room for the student's mascot. Nothing is drawn yet: it turns on when a mascot source exists. */
-.mascot {
-  flex: none;
-  width: 2.5rem;
-  height: 2.5rem;
-}
-
 /* Fixed height of three lines: the pop does not jump in size between steps. */
 .step {
   margin: 0;
