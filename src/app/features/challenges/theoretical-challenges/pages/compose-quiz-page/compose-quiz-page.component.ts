@@ -39,6 +39,7 @@ import {
 import {
   GenericButton,
   GenericCallout,
+  GenericDrawer,
   GenericEmptyState,
   GenericIcon,
   GenericModal,
@@ -105,7 +106,6 @@ import {
   NOT_AUTHORED_TYPES,
   QUIZ_QUESTION_TYPES,
   QuizBankRow,
-  QuizRecentRow,
   QuizQuestionRow,
   QuizSelection,
 } from '../../ui/quiz-composer/quiz-composer.models';
@@ -218,6 +218,7 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
     CdkDropList,
     GenericButton,
     GenericCallout,
+    GenericDrawer,
     GenericEmptyState,
     GenericIcon,
     GenericModal,
@@ -263,7 +264,7 @@ export class ComposeQuizPageComponent {
   readonly selected = signal<QuizSelection[]>([]);
   readonly draftErrors = signal<Readonly<Record<string, FieldErrors>>>({});
   readonly pendingNavigation = signal<PendingNavigation>(null);
-  /** The bank list stays closed until the professor opens it; until then only new questions show. */
+  /** The bank drawer; the bank is fetched only while it is open. */
   readonly bankOpen = signal(false);
   readonly bankType = signal<TheoryItemType | undefined>(undefined);
   readonly bankPage = signal(0);
@@ -495,20 +496,6 @@ export class ComposeQuizPageComponent {
       preview: this.previewOf(summary.itemVersionId) ?? null,
     })),
   );
-  /** Questions written in this session, listed while the bank is closed. */
-  readonly recentRows = computed<readonly QuizRecentRow[]>(() =>
-    this.selected().flatMap(selection =>
-      selection.kind === 'draft'
-        ? [
-            {
-              key: selection.key,
-              statement: selection.request.statement,
-              typeLabel: this.typeLabel(selection.type),
-            },
-          ]
-        : [],
-    ),
-  );
   readonly bankTotal = computed(() => this.lastBankPage()?.totalElements ?? 0);
   readonly bankIsEmpty = computed(
     () => !this.bankType() && !this.bankSearch().trim() && this.lastBankPage()?.totalElements === 0,
@@ -698,8 +685,10 @@ export class ComposeQuizPageComponent {
 
   // ── Bank ────────────────────────────────────────────────────────────
 
-  toggleBank(): void {
-    this.bankOpen.update(open => !open);
+  /** A new question from the bank drawer: the drawer gives way to the editor. */
+  createFromBank(): void {
+    this.bankOpen.set(false);
+    this.openNewQuestion();
   }
 
   /** Searches the bank shortly after the professor stops typing; no Search button needed. */

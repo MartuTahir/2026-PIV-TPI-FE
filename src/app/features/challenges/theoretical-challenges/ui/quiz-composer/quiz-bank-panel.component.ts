@@ -19,12 +19,12 @@ import { GradeScale } from '../../data-access/grade-scale';
 import { TheoryItemSummary } from '../../data-access/theory-bank.models';
 import { StatementTextPipe } from '../statement-view/statement-view.component';
 import { TheoryQuestionViewComponent } from '../theory-question-view/theory-question-view.component';
-import { QuizBankRow, QuizRecentRow } from './quiz-composer.models';
+import { QuizBankRow } from './quiz-composer.models';
 
 /**
- * The professor's bank, always next to the quiz: search as you type, filter by type, look at a
- * question without leaving the list, and add one or several at once. Presentational: the page
- * fetches the bank and owns the selection.
+ * The professor's bank, inside the side drawer of the composer: search as you type, filter by
+ * type, look at a question without leaving the list, and add one or several at once.
+ * Presentational: the page fetches the bank and owns the selection.
  */
 @Component({
   selector: 'app-quiz-bank-panel',
@@ -64,12 +64,7 @@ export class QuizBankPanelComponent {
   readonly total = input(0);
   readonly checkedCount = input(0);
   readonly gradeScale = input.required<GradeScale>();
-  /** Whether the bank list is shown; closed, the panel lists the questions written in this session. */
-  readonly bankOpen = input(false);
-  readonly recentRows = input<readonly QuizRecentRow[]>([]);
 
-  readonly bankToggle = output<void>();
-  readonly editRecent = output<string>();
   readonly searchChange = output<string>();
   readonly typeChange = output<string>();
   readonly add = output<TheoryItemSummary>();

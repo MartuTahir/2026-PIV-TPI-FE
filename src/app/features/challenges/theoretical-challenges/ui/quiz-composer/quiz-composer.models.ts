@@ -59,13 +59,6 @@ export const NOT_AUTHORED_TYPES: ReadonlySet<TheoryItemType> = new Set<TheoryIte
 /** A question of the quiz being composed. */
 export type QuizSelection = BankSelection | DraftSelection;
 
-/** A question written in this session, listed while the bank is closed. */
-export interface QuizRecentRow {
-  readonly key: string;
-  readonly statement: string;
-  readonly typeLabel: string;
-}
-
 /** One question of the bank panel, ready to render. */
 export interface QuizBankRow {
   summary: TheoryItemSummary;

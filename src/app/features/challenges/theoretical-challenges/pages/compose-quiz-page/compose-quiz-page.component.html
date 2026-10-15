@@ -104,38 +104,6 @@
     }
 
     <div class="workspace">
-      <app-quiz-bank-panel
-        class="bank-panel"
-        [rows]="bankRows()"
-        [searchInput]="bankSearchInput()"
-        [typeOptions]="typeOptions()"
-        [typeValue]="selectedTypeValue()"
-        [loading]="bank.isLoading() && !lastBankPage()"
-        [refreshing]="bank.isLoading() && !!lastBankPage()"
-        [failed]="!!bank.error() && !lastBankPage()"
-        [empty]="bankIsEmpty()"
-        [hasFilters]="bankHasFilters()"
-        [page]="bankPage()"
-        [pageSize]="bankPageSize"
-        [total]="bankTotal()"
-        [checkedCount]="bankChecked().size"
-        [gradeScale]="gradeScale()"
-        [bankOpen]="bankOpen()"
-        [recentRows]="recentRows()"
-        (bankToggle)="toggleBank()"
-        (editRecent)="editQuestion($event)"
-        (searchChange)="onBankSearchInput($event)"
-        (typeChange)="onTypeChange($event)"
-        (add)="addItem($event)"
-        (checkChange)="onBankCheck($event.item, $event.checked)"
-        (addChecked)="addChecked()"
-        (previewChange)="onPreviewChange($event.item, $event.open)"
-        (pageChange)="goToBankPage($event)"
-        (retry)="bank.reload()"
-        (clearFilters)="clearBankFilters()"
-        (create)="openNewQuestion()"
-      />
-
       <section class="quiz-panel" aria-labelledby="quiz-questions-title">
         <header class="quiz-head">
           <div class="quiz-head-title">
@@ -146,46 +114,38 @@
             <p>{{ 'myQuiz.composer.quizHint' | t }}</p>
           </div>
           <div class="quiz-head-actions">
-            <generic-view-toggle
-              [(mode)]="listView"
-              [groupLabel]="'myQuiz.composer.view.label' | t"
-              [cardsLabel]="'myQuiz.composer.view.cards' | t"
-              [cardsTitle]="'myQuiz.composer.view.cardsTitle' | t"
-              [listLabel]="'myQuiz.composer.view.list' | t"
-              [listTitle]="'myQuiz.composer.view.listTitle' | t"
-            />
-            <span class="tool-group">
-              <span class="tool-label">{{ 'myQuiz.composer.orderLabel' | t }}</span>
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [disabled]="selected().length < 2"
-                [title]="'myQuiz.composer.shuffleTitle' | t"
-                (click)="shuffleQuestions()"
-              >
-                {{ 'myQuiz.composer.shuffle' | t }}
-              </generic-button>
-            </span>
+            <generic-button
+              variant="secondary"
+              [attr.aria-expanded]="bankOpen()"
+              (click)="bankOpen.set(true)"
+            >
+              {{ 'myQuiz.composer.bankToggle' | t }}
+            </generic-button>
+            <generic-button variant="primary" (click)="openNewQuestion()">
+              {{ 'myQuiz.composer.newQuestion' | t }}
+            </generic-button>
           </div>
         </header>
 
-        <div class="score-bar">
-          <!-- The scale comes from the engine challenge; it is shown, never picked here. -->
-          <span class="scale-chip">
-            {{ 'myQuiz.composer.scaleOption' | t: { scale: gradeScale() } }}
-          </span>
-          <generic-progress
-            class="score-progress"
-            [value]="totalCents()"
-            [max]="fullScore()"
-            [tone]="progressTone()"
-            [label]="'myQuiz.composer.scoreLabel' | t: { total: fullScoreLabel() }"
-          />
-          <span class="score-total" aria-live="polite">
-            {{ 'myQuiz.composer.scoreValue' | t: { sum: totalLabel(), total: fullScoreLabel() } }}
-          </span>
-          <span class="tool-group score-tools">
-            <span class="tool-label">{{ 'myQuiz.composer.pointsLabel' | t }}:</span>
+        <!-- The score on the left; the tools that rearrange the list, together on the right. -->
+        <div class="quiz-toolbar">
+          <div class="score-bar">
+            <!-- The scale comes from the engine challenge; it is shown, never picked here. -->
+            <span class="scale-chip">
+              {{ 'myQuiz.composer.scaleOption' | t: { scale: gradeScale() } }}
+            </span>
+            <generic-progress
+              class="score-progress"
+              [value]="totalCents()"
+              [max]="fullScore()"
+              [tone]="progressTone()"
+              [label]="'myQuiz.composer.scoreLabel' | t: { total: fullScoreLabel() }"
+            />
+            <span class="score-total" aria-live="polite">
+              {{ 'myQuiz.composer.scoreValue' | t: { sum: totalLabel(), total: fullScoreLabel() } }}
+            </span>
+          </div>
+          <div class="list-tools" role="group" [attr.aria-label]="'myQuiz.composer.toolsLabel' | t">
             <generic-button
               variant="ghost"
               size="sm"
@@ -195,15 +155,30 @@
             >
               {{ 'myQuiz.composer.splitEvenly' | t }}
             </generic-button>
-          </span>
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [disabled]="selected().length < 2"
+              [title]="'myQuiz.composer.shuffleTitle' | t"
+              (click)="shuffleQuestions()"
+            >
+              {{ 'myQuiz.composer.shuffle' | t }}
+            </generic-button>
+            <span class="tools-divider" aria-hidden="true"></span>
+            <generic-view-toggle
+              [(mode)]="listView"
+              [groupLabel]="'myQuiz.composer.view.label' | t"
+              [cardsLabel]="'myQuiz.composer.view.cards' | t"
+              [cardsTitle]="'myQuiz.composer.view.cardsTitle' | t"
+              [listLabel]="'myQuiz.composer.view.list' | t"
+              [listTitle]="'myQuiz.composer.view.listTitle' | t"
+            />
+          </div>
         </div>
 
         <div class="quiz-list-frame">
           @if (selected().length === 0) {
-            <generic-empty-state
-              [title]="'myQuiz.empty.title' | t"
-              [description]="'myQuiz.composer.emptyDescription' | t"
-            >
+            <generic-empty-state [title]="'myQuiz.empty.title' | t">
               <generic-icon icon name="quiz" [size]="56" />
             </generic-empty-state>
           } @else {
@@ -378,6 +353,43 @@
     </section>
   }
 </section>
+
+<!-- The bank, on demand: search, filter by type, look at a question and add it to the quiz. -->
+<generic-drawer
+  side="right"
+  size="lg"
+  class="bank-drawer"
+  [(open)]="bankOpen"
+  [title]="'myQuiz.composer.bankTitle' | t"
+  [closeLabel]="'myQuiz.composer.closeBank' | t"
+>
+  <app-quiz-bank-panel
+    [rows]="bankRows()"
+    [searchInput]="bankSearchInput()"
+    [typeOptions]="typeOptions()"
+    [typeValue]="selectedTypeValue()"
+    [loading]="bank.isLoading() && !lastBankPage()"
+    [refreshing]="bank.isLoading() && !!lastBankPage()"
+    [failed]="!!bank.error() && !lastBankPage()"
+    [empty]="bankIsEmpty()"
+    [hasFilters]="bankHasFilters()"
+    [page]="bankPage()"
+    [pageSize]="bankPageSize"
+    [total]="bankTotal()"
+    [checkedCount]="bankChecked().size"
+    [gradeScale]="gradeScale()"
+    (searchChange)="onBankSearchInput($event)"
+    (typeChange)="onTypeChange($event)"
+    (add)="addItem($event)"
+    (checkChange)="onBankCheck($event.item, $event.checked)"
+    (addChecked)="addChecked()"
+    (previewChange)="onPreviewChange($event.item, $event.open)"
+    (pageChange)="goToBankPage($event)"
+    (retry)="bank.reload()"
+    (clearFilters)="clearBankFilters()"
+    (create)="createFromBank()"
+  />
+</generic-drawer>
 
 <generic-modal
   size="xl"

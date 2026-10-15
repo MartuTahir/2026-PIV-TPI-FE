@@ -231,8 +231,6 @@
 .workspace {
   display: grid;
   flex: 1 1 auto;
-  grid-template-columns: minmax(19rem, 2fr) minmax(0, 3fr);
-  gap: 0.75rem;
   min-height: 0;
 }
 
@@ -275,34 +273,41 @@
 .quiz-head-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
+  gap: 0.5rem;
   align-items: center;
 }
 
-/* An action with the word that says what it acts on: "Orden: Mezclar", "Puntaje: Repartir parejo". */
-.tool-group {
-  display: inline-flex;
-  gap: 0.4rem;
+/* The score takes the room left; the list tools keep their size on the right. */
+.quiz-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
   align-items: center;
-}
-
-.tool-label {
-  color: var(--tpi-text-secondary);
-  font-size: 0.85rem;
-  font-weight: 600;
-}
-
-.score-tools {
-  justify-self: end;
+  padding: 0 1rem 0.75rem;
+  border-bottom: 1px solid var(--tpi-border);
 }
 
 .score-bar {
   display: grid;
-  grid-template-columns: auto minmax(6rem, 1fr) auto auto;
+  flex: 1 1 22rem;
+  grid-template-columns: auto minmax(6rem, 1fr) auto;
   gap: 0.75rem;
   align-items: center;
-  padding: 0 1rem 0.75rem;
-  border-bottom: 1px solid var(--tpi-border);
+}
+
+.list-tools {
+  display: flex;
+  flex: none;
+  gap: 0.35rem;
+  align-items: center;
+  margin-left: auto;
+}
+
+.tools-divider {
+  align-self: stretch;
+  width: 1px;
+  margin: 0.2rem 0.35rem;
+  background: var(--tpi-border);
 }
 
 .scale-chip {
@@ -481,11 +486,6 @@
     min-height: 0;
   }
 
-  .workspace {
-    grid-template-columns: 1fr;
-  }
-
-  .bank-panel,
   .quiz-panel {
     max-height: 36rem;
   }
@@ -504,6 +504,11 @@
   .score-progress {
     grid-column: 1 / -1;
     order: 3;
+  }
+
+  .list-tools {
+    flex-wrap: wrap;
+    margin-left: 0;
   }
 }
 
