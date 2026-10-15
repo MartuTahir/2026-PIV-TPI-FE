@@ -24,7 +24,9 @@ import type {
   LivesPolicy,
   MaterialChoices,
   NodeType,
+  PrerequisiteMode,
 } from '../../data-access/roadmap/roadmap.models';
+import type { RuleCandidate } from '../../domain/unlock-rules';
 import { Icon3dComponent } from '../icon-3d/icon-3d.component';
 import {
   ATTACHMENT_TYPE_LABEL,
@@ -70,6 +72,10 @@ export interface EditorResult {
   // Courses material chosen for a reading node (HU-04, T-04.3): null unlinks it. Absent means
   // keep the current one — the materials could not be listed, so nothing was chosen.
   contentId?: string | null;
+  // Rule of the node, edited inside this dialog: what has to be completed before it. Absent means
+  // keep the current rule.
+  ruleIds?: string[];
+  ruleMode?: PrerequisiteMode;
 }
 
 @Component({
@@ -115,6 +121,13 @@ export class EntityEditorDialogComponent {
   /** New nodes are always created available (backend default); the flag is edited afterwards. */
   readonly isNew = input(false);
 
+  /** What the rule of the node can require: the nodes above it in its unit (HU-06). */
+  readonly ruleCandidates = input<readonly RuleCandidate[]>([]);
+  /** Saved prerequisites of the node, the starting point of the rule section. */
+  readonly initialRuleIds = input<readonly string[]>([]);
+  /** Saved mode of the rule, the starting point of the rule section. */
+  readonly initialRuleMode = input<PrerequisiteMode>('AND');
+
   saveResult = output<EditorResult>();
   cancelled = output<void>();
   /** The teacher asks to read the materials again after Courses failed. */
@@ -137,6 +150,9 @@ export class EntityEditorDialogComponent {
   readonly available = signal(true);
   readonly iconKey = signal<IconKey | undefined>(undefined);
   readonly contentId = signal(NO_MATERIAL);
+  /** Rule of the node: what has to be completed before it (edited in this same dialog). */
+  readonly ruleIds = signal<string[]>([]);
+  readonly ruleMode = signal<PrerequisiteMode>('AND');
 
   /**
    * Options of the material selector: none, the files of the unit and, when the linked material
@@ -225,6 +241,8 @@ export class EntityEditorDialogComponent {
       this.available.set(this.initialAvailable());
       this.iconKey.set(this.initialIconKey());
       this.contentId.set(this.initialContentId() ?? NO_MATERIAL);
+      this.ruleIds.set([...this.initialRuleIds()]);
+      this.ruleMode.set(this.initialRuleMode());
     });
   }
 
@@ -298,6 +316,41 @@ export class EntityEditorDialogComponent {
     }
   }
 
+  /** Whether the rule section applies: an existing node with something it can require. */
+  readonly showRules = computed(
+    () => this.kind() === 'node' && !this.isNew() && this.ruleCandidates().length > 0,
+  );
+
+  /** All/any only means something with two or more prerequisites. */
+  readonly ruleModeApplies = computed(() => this.ruleIds().length >= 2);
+
+  readonly ruleModeOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'AND', label: this.i18n.t('rulesWizard.modeAll') },
+      { value: 'OR', label: this.i18n.t('rulesWizard.modeAny') },
+    ];
+  });
+
+  /** String bridge of the mode selector with the union. */
+  get ruleModeValue(): string {
+    return this.ruleMode();
+  }
+  set ruleModeValue(value: string | undefined) {
+    if (value === 'AND' || value === 'OR') this.ruleMode.set(value);
+  }
+
+  /** Whether a candidate is ticked as a prerequisite of the node. */
+  ruleSelected(id: string): boolean {
+    return this.ruleIds().includes(id);
+  }
+
+  /** Ticks or unticks a prerequisite candidate. */
+  toggleRule(id: string, checked: boolean): void {
+    const current = this.ruleIds();
+    this.ruleIds.set(checked ? [...new Set([...current, id])] : current.filter(x => x !== id));
+  }
+
   save(): void {
     this.saveResult.emit({
       title: this.title().trim(),
@@ -314,6 +367,8 @@ export class EntityEditorDialogComponent {
       iconKey: this.iconKey(),
       // Without the list nothing was chosen: keep the current material instead of unlinking it.
       contentId: this.materials().status === 'ready' ? this.contentId() || null : undefined,
+      ruleIds: this.showRules() ? this.ruleIds() : undefined,
+      ruleMode: this.showRules() ? (this.ruleModeApplies() ? this.ruleMode() : 'AND') : undefined,
     });
   }
 }

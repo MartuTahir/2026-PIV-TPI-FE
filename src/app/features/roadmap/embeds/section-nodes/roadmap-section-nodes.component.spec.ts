@@ -601,7 +601,8 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       );
 
       expect(labels.some(l => l.includes('Editar'))).toBe(true);
-      expect(labels.some(l => l.includes('Reglas'))).toBe(true);
+      // Rules are edited inside the node dialog now: no separate button on the row.
+      expect(labels.some(l => l.includes('Reglas'))).toBe(false);
       expect(labels).toContain('✕');
       expect(row.querySelector<HTMLButtonElement>('[aria-label="Subir nodo"]')?.disabled).toBe(
         true,

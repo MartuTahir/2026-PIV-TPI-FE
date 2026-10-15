@@ -163,7 +163,7 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
       }
 
       <ul>
-        @for (row of rows(); track rowKey(row); let first = $first; let last = $last) {
+        @for (row of rows(); track rowKey(row)) {
           @let node = row.kind === 'node' ? row.node : null;
           @let resource = row.resource;
           <li
@@ -207,7 +207,7 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
                 type="button"
                 class="icon-btn"
                 [attr.aria-label]="'courseBuilder.moveUp' | t"
-                [disabled]="!node || !un || first"
+                [disabled]="!node || !un || !canMoveUp(row)"
                 (click)="node && un && store.moveActivity(un.id, node.id, 'up')"
               >
                 ↑
@@ -216,7 +216,7 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
                 type="button"
                 class="icon-btn"
                 [attr.aria-label]="'courseBuilder.moveDown' | t"
-                [disabled]="!node || !un || last || nextIsPending(row)"
+                [disabled]="!node || !un || !canMoveDown(row)"
                 (click)="node && un && store.moveActivity(un.id, node.id, 'down')"
               >
                 ↓
@@ -229,15 +229,6 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
                 (click)="edit(row)"
               >
                 {{ 'courseBuilder.edit' | t }}
-              </generic-button>
-              <generic-button
-                variant="cyan"
-                size="sm"
-                [disabled]="!un"
-                [ariaLabel]="'roadmapNodes.rulesAria' | t: { name: titleOf(row) }"
-                (click)="rules(row)"
-              >
-                {{ 'courseBuilder.rules' | t }}
               </generic-button>
               <generic-button
                 variant="magenta"
@@ -282,6 +273,9 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
           [materials]="store.materialChoicesOf(e.sectionId)"
           [challengePool]="challengePoolStore.catalog()"
           [isNew]="e.isNew"
+          [ruleCandidates]="e.nodeId ? nodeCandidates(e.nodeId) : []"
+          [initialRuleIds]="e.nodeId ? savedPrerequisitesOf(e.nodeId) : []"
+          [initialRuleMode]="e.nodeId ? savedModeOf(e.nodeId) : 'AND'"
           [retriesFromMotor]="retriesFromMotor()"
           (cancelled)="cancelEditing()"
           (retryMaterials)="store.loadMaterials()"
@@ -619,10 +613,26 @@ export class RoadmapSectionNodesComponent {
     return row.kind === 'node' ? NODE_ICON[row.node.type] : 'book';
   }
 
-  /** Whether the row below is a resource without node: a node cannot move past it. */
-  nextIsPending(row: NodeRow): boolean {
-    const rows = this.rows();
-    return rows[rows.indexOf(row) + 1]?.kind === 'resource';
+  /** Rows that are nodes, in order: the arrows move a node only among these. */
+  private nodeRows(): NodeRow[] {
+    return this.rows().filter(r => r.kind === 'node');
+  }
+
+  /** Position of a node row among the node rows (-1 when it is not a node). */
+  private nodePosition(row: NodeRow): number {
+    const key = this.rowKey(row);
+    return this.nodeRows().findIndex(r => this.rowKey(r) === key);
+  }
+
+  /** A node can move up only if another node precedes it (ignores pending resource rows). */
+  canMoveUp(row: NodeRow): boolean {
+    return this.nodePosition(row) > 0;
+  }
+
+  /** A node can move down only if another node follows it (ignores pending resource rows). */
+  canMoveDown(row: NodeRow): boolean {
+    const position = this.nodePosition(row);
+    return position >= 0 && position < this.nodeRows().length - 1;
   }
 
   /** Node being dragged in the list (drag-and-drop reorder); null when not dragging. */
@@ -1019,11 +1029,19 @@ export class RoadmapSectionNodesComponent {
       // chained after the edit: if the edit fails, availability stays untouched.
       const availabilityChanged =
         r.available !== undefined && r.available !== (current.available ?? true);
+      // The rule (edited in the same dialog) travels last, on its own endpoint too.
+      const saveRules = (): void => {
+        if (r.ruleIds === undefined) {
+          close();
+          return;
+        }
+        this.store.updateRules(nodeId, r.ruleMode ?? 'AND', [...r.ruleIds], close);
+      };
       const saveAvailability = (): void => {
         if (availabilityChanged && r.available !== undefined) {
-          this.store.updateAvailability(nodeId, r.available, close);
+          this.store.updateAvailability(nodeId, r.available, saveRules);
         } else {
-          close();
+          saveRules();
         }
       };
       this.store.editActivity(e.sectionId, nodeId, dto, saveAvailability);
