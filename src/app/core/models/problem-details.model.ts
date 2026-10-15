@@ -81,12 +81,21 @@ export type ErrorTypeSlug =
   | 'invalid-google-credential'
   | 'google-not-linked'
   | 'google-email-unusable'
-  | 'google-unavailable';
+  | 'google-unavailable'
+  | 'provider-invalid-identity'
+  | 'invalid-avatar'
+  | 'avatar-not-uploaded'
+  | 'storage-unavailable';
 
 export function problemTypeSlug(problem: ProblemDetails | null | undefined): ErrorTypeSlug | null {
   if (!problem?.type) return null;
   const slug = problem.type.split('/').pop();
   return (slug as ErrorTypeSlug) ?? null;
+}
+
+/** i18n key holding the agreed user-facing message for `slug`. */
+export function errorMessageKey(slug: ErrorTypeSlug): string {
+  return `errors.byType.${slug}`;
 }
 
 /**
