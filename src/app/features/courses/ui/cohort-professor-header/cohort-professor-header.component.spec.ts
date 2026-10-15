@@ -42,7 +42,7 @@ describe('CohortProfessorHeaderComponent', () => {
 
   it('renders status badge and role badge', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('Activo');
+    expect(compiled.textContent).toContain('Activa');
     expect(compiled.textContent).toContain('Profesor');
   });
 
