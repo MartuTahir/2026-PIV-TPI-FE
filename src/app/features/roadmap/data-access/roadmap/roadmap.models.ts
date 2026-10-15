@@ -100,6 +100,9 @@ export interface Activity {
   // adapter assigns it a non-overlapping default on creation; the teacher relocates it by dragging.
   positionX: number;
   positionY: number;
+  // Order of the node inside its unit as the backend keeps it (1-based, may have gaps after a
+  // delete). Absent on sections saved before this field: read it through `sortOrderOf()`.
+  sortOrder?: number;
   // How the node combines its prerequisites (HU-13): 'AND' needs all of them, 'OR' any one.
   // Optional so nodes saved before this field keep working: read it through
   // `prerequisiteModeOf()`, which treats absent as 'AND' (backend default).
@@ -172,6 +175,11 @@ export type PrerequisiteMode = 'AND' | 'OR';
 /** Mode a node applies to its prerequisites; nodes saved without one use 'AND' (backend default). */
 export function prerequisiteModeOf(node: Pick<Activity, 'prerequisiteMode'>): PrerequisiteMode {
   return node.prerequisiteMode ?? 'AND';
+}
+
+/** Order of a node: its `sortOrder` when known, else its 1-based position in the list. */
+export function sortOrderOf(node: Pick<Activity, 'sortOrder'>, index: number): number {
+  return node.sortOrder ?? index + 1;
 }
 
 /** Effective unlock rules of a node after saving — mirror of the backend's RulesResponse. */

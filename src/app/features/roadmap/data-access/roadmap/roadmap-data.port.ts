@@ -83,15 +83,16 @@ export abstract class RoadmapDataPort {
   ): Observable<void>;
 
   /**
-   * Moves an activity to a position inside its unit in one request — mirrors PATCH /nodes/{id} with
-   * `sort_order`. The backend shifts the siblings, so the drag-and-drop needs no step-by-step moves.
-   * `sortOrder` is 1-based.
+   * Moves an activity next to another one in its unit, before or after it (mirrors PATCH
+   * /nodes/{id} with `sort_order`). The backend shifts the siblings; the target node's own order is
+   * used, so it works even when `sort_order` has gaps after a delete.
    */
   abstract reorderActivity(
     courseCohortId: string,
     sectionId: string,
     activityId: string,
-    sortOrder: number,
+    targetActivityId: string,
+    before: boolean,
   ): Observable<void>;
 
   /**

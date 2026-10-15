@@ -661,26 +661,30 @@ export class RoadmapSectionNodesComponent {
     if (!dragged || unit?.id !== sectionId) return;
     if (this.rowKey(dragged) === this.rowKey(target)) return;
 
-    // Node ids in the order the unit has them now (a material without a node is not one yet).
+    // Node ids in order, to resolve where a material lands.
     const nodeIds: string[] = [];
     for (const row of this.rows()) if (row.kind === 'node') nodeIds.push(row.node.id);
-    const draggedNodeId = dragged.kind === 'node' ? dragged.node.id : undefined;
-    // The order without the dragged node, so the index is where it will really end up.
-    const without = draggedNodeId ? nodeIds.filter(id => id !== draggedNodeId) : nodeIds;
-    const targetIndex = target.kind === 'node' ? without.indexOf(target.node.id) : without.length;
-    const insertAt = targetIndex < 0 ? without.length : before ? targetIndex : targetIndex + 1;
 
-    if (draggedNodeId) {
-      this.store.moveActivityTo(sectionId, draggedNodeId, insertAt);
+    if (dragged.kind === 'node') {
+      if (target.kind === 'node') {
+        // Before/after the target node, by its own order (works with sort_order gaps).
+        this.store.moveActivityTo(sectionId, dragged.node.id, target.node.id, before);
+      } else {
+        // Dropped onto a material row: send it to the end of the unit.
+        const last = nodeIds[nodeIds.length - 1];
+        if (last) this.store.moveActivityTo(sectionId, dragged.node.id, last, false);
+      }
       return;
     }
-    if (dragged.kind !== 'resource') return;
-    // Material without a node: give it its reading node at the drop position.
-    this.store.addActivityAt(
-      sectionId,
-      readingNodeOf(dragged.resource),
-      insertAt === 0 ? '__start' : without[insertAt - 1],
-    );
+
+    // A material without a node yet: create its reading node next to the target node.
+    if (target.kind === 'node') {
+      const index = nodeIds.indexOf(target.node.id);
+      const afterId = before ? nodeIds[index - 1] : target.node.id;
+      this.store.addActivityAt(sectionId, readingNodeOf(dragged.resource), afterId ?? '__start');
+      return;
+    }
+    this.store.addActivityAt(sectionId, readingNodeOf(dragged.resource), '__end');
   }
 
   /** Second line of a row: what the resource is, then what the node asks of the student. */

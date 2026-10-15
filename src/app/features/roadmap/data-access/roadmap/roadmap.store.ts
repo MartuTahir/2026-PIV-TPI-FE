@@ -16,6 +16,7 @@ import {
   Section,
   SectionMaterials,
   SectionSyncState,
+  sortOrderOf,
 } from './roadmap.models';
 import { COURSE_SEED_ID, DEMO_STUDENT_ID } from '../mocks/seed';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
@@ -525,20 +526,32 @@ export class RoadmapStore {
   ): void {
     const activities = this.sectionById(sectionId)?.activities ?? [];
     const total = activities.length;
-    let targetIndex: number;
-    if (position === '__start') targetIndex = 0;
-    else if (position === '__end') targetIndex = total;
-    else {
+    // Insert by the neighbors' own order (`sort_order` may have gaps after a delete), not by index.
+    let targetOrder: number;
+    let previousId: string | undefined;
+    let nextId: string | undefined;
+    if (position === '__start') {
+      targetOrder = total ? sortOrderOf(activities[0], 0) : 1;
+      nextId = activities[0]?.id;
+    } else if (position === '__end') {
+      targetOrder = total ? sortOrderOf(activities[total - 1], total - 1) + 1 : 1;
+      previousId = activities[total - 1]?.id;
+    } else {
       const after = activities.findIndex(activity => activity.id === position);
-      targetIndex = after < 0 ? total : after + 1;
+      if (after < 0) {
+        targetOrder = total ? sortOrderOf(activities[total - 1], total - 1) + 1 : 1;
+        previousId = activities[total - 1]?.id;
+      } else {
+        targetOrder = sortOrderOf(activities[after], after) + 1;
+        previousId = activities[after].id;
+        nextId = activities[after + 1]?.id;
+      }
     }
-    const previousId = targetIndex > 0 ? activities[targetIndex - 1]?.id : undefined;
-    const nextId = targetIndex < total ? activities[targetIndex]?.id : undefined;
 
     // The backend inserts at `sort_order` and shifts the following nodes, so one request is enough
     // (no step-by-step moves) and the position is exactly the one the teacher picked.
     this.port
-      .addActivity(this.courseCohortId(), sectionId, dto, targetIndex + 1)
+      .addActivity(this.courseCohortId(), sectionId, dto, targetOrder)
       .pipe(
         switchMap(created => {
           const rules: Observable<unknown>[] = [];
@@ -614,34 +627,39 @@ export class RoadmapStore {
   }
 
   moveActivity(sectionId: string, activityId: string, direction: 'up' | 'down'): void {
-    this.port.moveActivity(this.courseCohortId(), sectionId, activityId, direction).subscribe({
-      next: () => {
-        this.reload();
-        this.feedback.ok(this.i18n.t('roadmapStore.orderSaved'));
-      },
-      error: err =>
-        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeMoveFailed'))),
-    });
+    // One step is the same as dropping the node next to its neighbor.
+    const activities = this.sectionById(sectionId)?.activities ?? [];
+    const from = activities.findIndex(activity => activity.id === activityId);
+    const neighbor = from < 0 ? undefined : activities[direction === 'up' ? from - 1 : from + 1];
+    if (!neighbor) return;
+    this.moveActivityTo(sectionId, activityId, neighbor.id, direction === 'up');
   }
 
   /**
-   * Moves a node to a position inside its unit, for the drag-and-drop of the node list. Reuses the
-   * same `moveActivity` the arrows use — one step per call — so the ordering stays consistent with
-   * the backend and no extra endpoint is needed; it reloads and confirms only once, at the end.
+   * Moves a node next to another one of its unit, before or after it, in one request. The backend
+   * shifts the siblings; the target's own order is used, so it works even when `sort_order` has
+   * gaps after a delete.
    */
-  moveActivityTo(sectionId: string, activityId: string, toIndex: number): void {
+  moveActivityTo(
+    sectionId: string,
+    activityId: string,
+    targetActivityId: string,
+    before: boolean,
+  ): void {
     const activities = this.sectionById(sectionId)?.activities ?? [];
     const from = activities.findIndex(activity => activity.id === activityId);
-    if (from < 0 || toIndex < 0 || toIndex >= activities.length || from === toIndex) return;
-    // One request: the backend moves the node and shifts the siblings (sort_order is 1-based).
-    this.port.reorderActivity(this.courseCohortId(), sectionId, activityId, toIndex + 1).subscribe({
-      next: () => {
-        this.reload();
-        this.feedback.ok(this.i18n.t('roadmapStore.orderSaved'));
-      },
-      error: err =>
-        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeMoveFailed'))),
-    });
+    const to = activities.findIndex(activity => activity.id === targetActivityId);
+    if (from < 0 || to < 0 || from === to) return;
+    this.port
+      .reorderActivity(this.courseCohortId(), sectionId, activityId, targetActivityId, before)
+      .subscribe({
+        next: () => {
+          this.reload();
+          this.feedback.ok(this.i18n.t('roadmapStore.orderSaved'));
+        },
+        error: err =>
+          this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeMoveFailed'))),
+      });
   }
 
   /**

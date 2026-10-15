@@ -23,6 +23,7 @@ import {
   SectionReadingProgress,
   Student,
   StudentLevel,
+  sortOrderOf,
 } from '../roadmap/roadmap.models';
 import { RoadmapDataPort } from '../roadmap/roadmap-data.port';
 import {
@@ -429,24 +430,48 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   }
 
   /**
-   * Moves a node to a position inside its unit in one request (PATCH /nodes/{id} with `sort_order`).
-   * The backend shifts the siblings; `sortOrder` is 1-based.
+   * Moves a node next to another one of its unit, before or after it (PATCH /nodes/{id} with
+   * `sort_order`). The backend shifts the siblings; the target node's own `sort_order` is used, so
+   * it works even when it has gaps after a delete.
    */
   override reorderActivity(
-    _courseCohortId: string,
+    courseCohortId: string,
     _sectionId: string,
     activityId: string,
-    sortOrder: number,
+    targetActivityId: string,
+    before: boolean,
   ): Observable<void> {
-    return this.http
-      .patch<ApiResponse<BackendNodeResponse>>(
-        `${ROADMAP_API_PREFIX}/nodes/${activityId}`,
-        toBackendNodePatchBody({ sortOrder }),
-      )
-      .pipe(
-        map((): void => undefined),
-        this.fail('reorderActivity'),
-      );
+    return this.getRoadmap(courseCohortId).pipe(
+      switchMap((roadmap: Roadmap) => {
+        const activities = roadmap.sections.flatMap((section: Section) => section.activities);
+        const draggedIndex = activities.findIndex((a: Activity) => a.id === activityId);
+        const targetIndex = activities.findIndex((a: Activity) => a.id === targetActivityId);
+        const dragged = activities[draggedIndex];
+        const target = activities[targetIndex];
+        if (!dragged || !target) {
+          return throwError(
+            () => new RoadmapApiError('reorderActivity', 404, 'node.not-found', activityId),
+          );
+        }
+        const from = sortOrderOf(dragged, draggedIndex);
+        const targetOrder = sortOrderOf(target, targetIndex);
+        const to = before
+          ? from > targetOrder
+            ? targetOrder
+            : targetOrder - 1
+          : from > targetOrder
+            ? targetOrder + 1
+            : targetOrder;
+        if (to === from || to < 1) return of(undefined);
+        return this.http
+          .patch<ApiResponse<BackendNodeResponse>>(
+            `${ROADMAP_API_PREFIX}/nodes/${activityId}`,
+            toBackendNodePatchBody({ sortOrder: to }),
+          )
+          .pipe(map((): void => undefined));
+      }),
+      this.fail('reorderActivity'),
+    );
   }
 
   /**
