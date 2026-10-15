@@ -24,6 +24,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { CourseBalance } from '../../../accounting/data-access/accounting.models';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { cohortDisplayName } from '../../data-access/cohort-settings.models';
+import { cohortTeachingTeam, isTutorCurrentUser } from '../../data-access/cohort-tutors.util';
 import { CourseBaseResponse, CreateCourseBaseRequest } from '../../data-access/course-base.models';
 import {
   CloneCourseCohortRequest,
@@ -456,15 +457,28 @@ export class CourseListPageComponent {
     () => (this.auth.currentUser()?.role ?? '').toUpperCase() === 'STUDENT',
   );
 
+  /** Cohorts shown on the student cards: active and archived ones. */
+  private readonly studentCohorts = computed(() =>
+    this.isStudentView()
+      ? this.facade
+          .cohorts()
+          .filter(cohort => cohort.status === 'ACTIVE' || cohort.status === 'ARCHIVED')
+      : [],
+  );
+
+  /** Teaching staff of the student cohorts, so professors assigned later show up too. */
+  private readonly teachingStaff = this.service.getCohortsTeachingStaffResource(
+    computed(() => this.studentCohorts().map(cohort => cohort.id), {
+      equal: (left, right) =>
+        left.length === right.length && left.every((id, index) => id === right[index]),
+    }),
+  );
+
   /**
    * Courses of the student variant: active and archived cohorts of the authenticated user,
-   * enriched with accounting / gamification stats.
+   * enriched with accounting / gamification stats and the current teaching team.
    */
   readonly studentCourses = computed(() => {
-    if (!this.isStudentView()) {
-      return [];
-    }
-    const cohorts = this.facade.cohorts();
     const accountingData = this.accounting.userAccounting.value();
     const courseAccountingMap = new Map<string, CourseBalance>();
     accountingData?.courses.forEach(c => {
@@ -472,13 +486,18 @@ export class CourseListPageComponent {
     });
 
     const currentUser = this.auth.currentUser();
+    const staffByCohort = this.teachingStaff.value();
 
-    return cohorts
-      .filter(cohort => cohort.status === 'ACTIVE' || cohort.status === 'ARCHIVED')
-      .map(cohort => {
-        const acc = courseAccountingMap.get(cohort.id);
-        return toStudentCourse(cohort, acc, undefined, undefined, currentUser);
-      });
+    return this.studentCohorts().map(cohort => {
+      const acc = courseAccountingMap.get(cohort.id);
+      const staff = staffByCohort?.get(cohort.id);
+      const professors = staff
+        ? cohortTeachingTeam(cohort.settings, staff).map(tutor =>
+            isTutorCurrentUser(tutor, currentUser) ? { ...tutor, isCurrentUser: true } : tutor,
+          )
+        : undefined;
+      return toStudentCourse(cohort, acc, professors, undefined, currentUser);
+    });
   });
 
   /** Appearance wording of the card action (mock formal/gamer labels). */
