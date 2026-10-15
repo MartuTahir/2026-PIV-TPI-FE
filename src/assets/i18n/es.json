@@ -8170,6 +8170,53 @@
     "sealBlank": "Escribí algo antes de sellar",
     "sealed": "Respuesta sellada"
   },
+  "rubricAuthoring": {
+    "tabs": {
+      "label": "Secciones de la autoría",
+      "content": "Contenido",
+      "rubric": "Rúbrica"
+    },
+    "title": "Rúbrica de evaluación",
+    "intro": "Definí cuánto pesa cada área en la corrección automática que el sistema calcula para cada entrega. El peso es relativo: ajustá la importancia de cada una y el sistema reparte la nota en proporción.",
+    "loading": "Cargando la rúbrica…",
+    "loadError": "No se pudo cargar la rúbrica",
+    "loadErrorDescription": "Ocurrió un problema temporal. Revisá tu conexión y volvé a intentar.",
+    "retry": "Reintentar",
+    "preset": {
+      "label": "Perfil de evaluación",
+      "placeholder": "Elegí un perfil",
+      "option": "{{ name }} (v{{ version }})",
+      "custom": "Personalizada",
+      "customBase": "Parte de: {{ name }}. Ajustá los pesos abajo."
+    },
+    "dimensions": {
+      "correctness": "Corrección",
+      "performance": "Rendimiento",
+      "complexity": "Complejidad",
+      "style": "Estilo"
+    },
+    "weights": {
+      "legend": "Peso relativo por área"
+    },
+    "threshold": {
+      "label": "Umbral de corrección"
+    },
+    "save": "Guardar rúbrica",
+    "saving": "Guardando…",
+    "saved": "Rúbrica guardada. Aplica a los intentos nuevos.",
+    "saveError": "No se pudo guardar la rúbrica. Revisá los datos y volvé a intentar.",
+    "conflict": "La rúbrica cambió mientras la editabas. Cargamos la versión actual: revisala y volvé a guardar.",
+    "dimensionHints": {
+      "correctness": "Qué tanto pesa que la solución pase las pruebas.",
+      "performance": "Qué tanto pesa la eficiencia (tiempo y memoria).",
+      "complexity": "Qué tanto pesa evitar código enredado o anidado de más.",
+      "style": "Qué tanto pesa la legibilidad y las buenas prácticas."
+    },
+    "split": {
+      "title": "Reparto que aplica el sistema (suma 100%)",
+      "allZero": "Subí al menos un peso por encima de 0 para poder guardar."
+    }
+  },
   "practicalAuthoringV2": {
     "setupRequired": "Primero debés completar la configuración del desafío.",
     "unsaved": "Cambios sin guardar",
