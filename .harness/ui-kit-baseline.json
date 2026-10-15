@@ -102,9 +102,6 @@
   "src/app/features/auth/pages/verify-2fa-page/verify-2fa-page.component.html": {
     "button": 1
   },
-  "src/app/features/challenges/pages/challenge-solve-page/challenge-solve-page.component.ts": {
-    "textarea": 1
-  },
   "src/app/features/challenges/practical-challenges/evidence/ui/evidence-flags-panel/evidence-flags-panel.component.ts": {
     "button": 1
   },
@@ -246,7 +243,7 @@
     "select": 2,
     "input": 3
   },
-  "src/app/features/ranking/pages/ranking-page/ranking-page.component.ts": {
+  "src/app/features/ranking/pages/ranking-page/ranking-page.component.html": {
     "table": 2
   },
   "src/app/features/ranking/ui/ranking-panel/ranking-panel.component.ts": {
@@ -266,7 +263,7 @@
     "button": 1,
     "select": 3
   },
-  "src/app/features/roadmap/pages/course-map-page/course-map-page.component.ts": {
+  "src/app/features/roadmap/pages/course-map-page/course-map-page.component.html": {
     "button": 3
   },
   "src/app/features/roadmap/pages/hex-world-page/hex-world-page.component.html": {

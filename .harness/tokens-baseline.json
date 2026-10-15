@@ -106,14 +106,13 @@
     "font-family": 1
   },
   "src/app/features/admin/slices/15-report-builder/ui/report-config-form/report-config-form.component.css": {
-    "font-size": 6,
-    "color": 1
+    "font-size": 4
   },
   "src/app/features/admin/slices/15-report-builder/ui/report-results/report-results.component.css": {
     "font-size": 1
   },
   "src/app/features/admin/slices/16-teacher-panel/pages/teacher-panel-page/teacher-panel-page.component.css": {
-    "font-size": 2
+    "font-size": 3
   },
   "src/app/features/admin/slices/16-teacher-panel/ui/student-detail/student-detail.component.css": {
     "font-size": 2,
@@ -342,11 +341,27 @@
     "color": 10,
     "font-size": 9
   },
+  "src/app/features/ranking/pages/ranking-page/ranking-page.component.css": {
+    "font-size": 6
+  },
+  "src/app/features/roadmap/pages/course-editor-page/course-editor-page.component.css": {
+    "font-size": 2
+  },
+  "src/app/features/roadmap/pages/course-map-page/course-map-page.component.css": {
+    "font-size": 10,
+    "color": 1
+  },
   "src/app/features/roadmap/pages/hex-world-page/hex-world-page.component.css": {
     "color": 28,
     "font-size": 19
   },
+  "src/app/features/roadmap/pages/my-inventory-page/my-inventory-page.component.css": {
+    "font-size": 1
+  },
   "src/app/features/roadmap/pages/roadmap-shell/roadmap-shell.component.css": {
+    "font-size": 2
+  },
+  "src/app/features/roadmap/pages/teacher-home-page/teacher-home-page.component.css": {
     "font-size": 2
   },
   "src/app/features/roadmap/ui/entity-editor-dialog/entity-editor-dialog.component.css": {
