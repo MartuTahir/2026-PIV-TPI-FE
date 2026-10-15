@@ -1,3 +1,4 @@
+import { I18nPort } from '../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
@@ -512,6 +513,39 @@ describe('CatalogManageListPageComponent', () => {
     fixture.detectChanges();
 
     expect(element().querySelector('generic-pagination')).toBeNull();
+  });
+
+  it('translates the pagination summary and accessible names when the language changes', async () => {
+    mockValue.set({ content: [cohort()], totalElements: 21, totalPages: 3 });
+    fixture.detectChanges();
+
+    const i18n = TestBed.inject(I18nPort);
+    const translate = i18n.t.bind(i18n);
+    vi.spyOn(i18n, 't').mockImplementation((key, params) => {
+      switch (key) {
+        case 'marketplace.misc.list.nounCohorts':
+          return 'cohorts';
+        case 'marketplace.misc.list.pageInfo':
+          return `Page ${params?.['page']} of ${params?.['pages']} (${params?.['total']} ${params?.['noun']})`;
+        case 'marketplace.misc.list.paginationNav':
+          return 'Pagination of';
+        case 'marketplace.misc.list.pageLabel':
+          return 'Page';
+        default:
+          return translate(key, params);
+      }
+    });
+    await i18n.setLang('en');
+    fixture.detectChanges();
+
+    const pagination = element().querySelector('generic-pagination');
+    expect(pagination?.textContent).toContain('Page 1 of 3 (21 cohorts)');
+    expect(pagination?.querySelector('nav')?.getAttribute('aria-label')).toBe(
+      'Pagination of cohorts',
+    );
+    expect(pagination?.querySelector('[aria-current="page"]')?.getAttribute('aria-label')).toBe(
+      'Page 1',
+    );
   });
 
   it('advances and retreats the page signal within bounds via next/prev', () => {

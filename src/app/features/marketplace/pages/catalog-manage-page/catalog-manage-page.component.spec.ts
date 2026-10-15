@@ -715,6 +715,11 @@ describe('CatalogManagePageComponent', () => {
       await renderAs('PROFESSOR');
 
       expect(element().querySelector('generic-skeleton')).not.toBeNull();
+      // A busy ancestor would defer the loading announcement until loading ends.
+      expect(element().querySelector('[role="status"]')?.closest('[aria-busy="true"]')).toBeNull();
+      expect(
+        element().querySelector('generic-skeleton')?.closest('[aria-busy="true"]'),
+      ).not.toBeNull();
       expect(element().querySelector('[role="status"]')?.textContent?.trim()).toBe(
         'Cargando ofertas...',
       );

@@ -92,8 +92,10 @@ type OfferFailure = 'unavailable' | 'forbidden' | 'failed';
         @if (offer(); as current) {
           <app-offer-detail [offer]="current" />
         } @else if (offerResource.isLoading()) {
-          <div aria-busy="true">
-            <generic-skeleton variant="card" aria-hidden="true" />
+          <div>
+            <div aria-busy="true" aria-hidden="true">
+              <generic-skeleton variant="card" />
+            </div>
             <p class="tpi-sr-only" role="status">{{ 'marketplace.misc.offerPage.loading' | t }}</p>
           </div>
         }

@@ -2260,6 +2260,8 @@
         "toMyCourses": "Ir a mis cursos",
         "regionEnter": "Cursos para entrar al mercado",
         "regionManage": "Cohortes disponibles para gestionar",
+        "paginationNav": "Paginación de",
+        "pageLabel": "Página",
         "paginationAria": "Paginación de {{ noun }}",
         "pageInfo": "Página {{ page }} de {{ pages }} ({{ total }} {{ noun }})",
         "previousAria": "Página anterior",

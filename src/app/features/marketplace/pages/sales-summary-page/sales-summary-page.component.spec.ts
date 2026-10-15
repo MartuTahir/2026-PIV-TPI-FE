@@ -150,6 +150,13 @@ describe('SalesSummaryPageComponent', () => {
     fixture.detectChanges();
 
     expect(elementOf(fixture).querySelector('generic-skeleton')).not.toBeNull();
+    // A busy ancestor would defer the loading announcement until loading ends.
+    expect(
+      elementOf(fixture).querySelector('[role="status"]')?.closest('[aria-busy="true"]'),
+    ).toBeNull();
+    expect(
+      elementOf(fixture).querySelector('generic-skeleton')?.closest('[aria-busy="true"]'),
+    ).not.toBeNull();
     expect(elementOf(fixture).querySelector('[role="status"]')?.textContent?.trim()).toBe(
       'Cargando resumen de ventas...',
     );
