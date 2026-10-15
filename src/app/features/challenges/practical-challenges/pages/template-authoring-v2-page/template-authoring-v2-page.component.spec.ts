@@ -11,6 +11,7 @@ import { ToastService } from '../../../../../core/services/toast.service';
 
 import { ChallengeAuthoringService } from '../../data-access/challenge-authoring.service';
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
+import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { PRACTICAL_CHALLENGES_ROUTES } from '../../practical-challenges.routes';
 import { TemplateAuthoringV2PageComponent } from './template-authoring-v2-page.component';
@@ -42,6 +43,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     ),
   };
   let fixture: ComponentFixture<TemplateAuthoringV2PageComponent>;
+  let storage: MemoryDraftStorage;
   const render = (files: { path: string; content: string }[]): void => {
     api.challenge.hasValue = (): boolean => true;
     api.challenge.value = (): unknown => ({ ...challenge, id: 'challenge-1', title: 'Suma' });
@@ -67,6 +69,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     api.templateFiles = resource();
     api.contentStatus = resource();
     api.syncTemplate.mockClear();
+    storage = new MemoryDraftStorage();
     Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
       configurable: true,
       value: vi.fn(),
@@ -84,6 +87,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       providers: [
         { provide: ToastService, useValue: toast },
         { provide: ChallengeAuthoringService, useValue: api },
+        { provide: DRAFT_STORAGE, useValue: storage },
         provideRouter([]),
         provideSpanishI18n(),
       ],
@@ -310,6 +314,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
       [],
     );
     expect(page.isDirty()).toBe(false);
+    expect(api.templateFiles.reload).toHaveBeenCalledTimes(1);
+    expect(api.contentStatus.reload).toHaveBeenCalledTimes(1);
   });
 
   it('persists an empty folder as a Git placeholder and creates files inside the selected folder', () => {
@@ -387,6 +393,41 @@ describe('TemplateAuthoringV2PageComponent', () => {
     page.selectFile('Main.java');
     expect(page.selectedFile()?.content).toBe('edited main');
     expect(page.isDirty()).toBe(true);
+  });
+
+  it('recovers unsaved file, creation, rename, and deletion changes after reopening the editor', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([
+      { path: 'Main.java', content: 'main' },
+      { path: 'Remove.java', content: 'remove' },
+    ]);
+    const page = fixture.componentInstance;
+    page.editContent('edited main');
+    page.beginCreation('folder');
+    page.newName.set('helpers');
+    page.createEntry();
+    page.beginCreation('file', 'helpers');
+    page.newName.set('Helper.java');
+    page.createEntry();
+    page.beginRename({ path: 'helpers/Helper.java', isFolder: false });
+    page.newName.set('Renamed.java');
+    page.renameEntry();
+    page.beginDeletion({ path: 'Remove.java', isFolder: false });
+    page.confirmDeletion();
+    fixture.destroy();
+
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([
+      { path: 'Main.java', content: 'main' },
+      { path: 'Remove.java', content: 'remove' },
+    ]);
+
+    expect(fixture.componentInstance.draftFiles()).toEqual([
+      { path: 'Main.java', content: 'edited main' },
+      { path: 'helpers/.gitkeep', content: '' },
+      { path: 'helpers/Renamed.java', content: '' },
+    ]);
+    expect(fixture.componentInstance.isDirty()).toBe(true);
   });
 
   it('cancels new files and folders, preserving only the original open files', () => {

@@ -36,6 +36,12 @@ import {
   buildAuthoringTemplate,
   isValidAuthoringPath,
 } from '../../data-access/authoring-file-templates';
+import {
+  AUTHORING_DRAFT_VERSION,
+  clearAuthoringDraft,
+  readAuthoringDraft,
+  writeAuthoringDraft,
+} from '../../data-access/authoring-draft.store';
 import { buildAuthoringTree } from '../../data-access/authoring-worktree';
 import {
   AuthoringWorktreeComponent,
@@ -44,6 +50,7 @@ import {
 import { AuthoringContextMenuComponent } from '../../ui/authoring-context-menu/authoring-context-menu.component';
 import { AuthoringOpenFilesComponent } from '../../ui/authoring-open-files/authoring-open-files.component';
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
+import { DRAFT_STORAGE } from '../../data-access/workspace-draft.store';
 import { ChallengeAuthoringService } from '../../data-access/challenge-authoring.service';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 
@@ -355,6 +362,7 @@ export class TemplateAuthoringV2PageComponent {
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
   private readonly injector = inject(Injector);
+  private readonly storage = inject(DRAFT_STORAGE);
   private readonly creationForm = viewChild<ElementRef<HTMLElement>>('creationForm');
   private readonly explorer = viewChild<ElementRef<HTMLElement>>('explorer');
   private readonly editorLayout = viewChild<ElementRef<HTMLElement>>('editorLayout');
@@ -522,12 +530,14 @@ export class TemplateAuthoringV2PageComponent {
       if (!this.filesResource.hasValue() || this.filesResource.isLoading() || this.seededFor === id)
         return;
       const files = [...(this.filesResource.value() ?? [])];
+      const localDraft = readAuthoringDraft(this.storage, id);
+      const draftFiles = [...(localDraft?.files ?? files)];
       this.seededFor = id;
       this.baseline.set(files.map(file => ({ ...file })));
-      this.draftFiles.set(files.map(file => ({ ...file })));
+      this.draftFiles.set(draftFiles.map(file => ({ ...file })));
       const first =
-        files.find(file => file.path === MAIN_SOURCE_PATH) ??
-        files
+        draftFiles.find(file => file.path === MAIN_SOURCE_PATH) ??
+        draftFiles
           .filter(file => !file.path.endsWith('/.gitkeep'))
           .sort((a, b) => a.path.localeCompare(b.path))[0];
       if (first) this.selectFile(first.path);
@@ -555,6 +565,7 @@ export class TemplateAuthoringV2PageComponent {
       files.map(file => (file.path === path ? { ...file, content } : file)),
     );
     this.saveMessage.set('');
+    this.persistDraft();
   }
   cancelChanges(): void {
     this.draftFiles.set(this.baseline().map(file => ({ ...file })));
@@ -565,6 +576,7 @@ export class TemplateAuthoringV2PageComponent {
       this.selectedPath.set(this.openPaths()[0] ?? null);
     this.selectedFolder.set('');
     this.cancelCreation();
+    this.clearDraft();
     this.saveMessage.set(this.i18n.t('practicalAuthoringV2.discarded'));
   }
   save(): void {
@@ -581,6 +593,9 @@ export class TemplateAuthoringV2PageComponent {
       .subscribe({
         next: () => {
           this.baseline.set(savedFiles);
+          this.clearDraft();
+          this.filesResource.reload();
+          this.service.contentStatus.reload();
           this.saveMessage.set(this.i18n.t('practicalAuthoringV2.saved'));
           this.saving.set(false);
         },
@@ -706,6 +721,7 @@ export class TemplateAuthoringV2PageComponent {
       this.selectedFolder.set(`${path}${this.selectedFolder().slice(target.path.length)}`);
     this.renameTarget.set(null);
     this.creationError.set('');
+    this.persistDraft();
     this.saveMessage.set(this.i18n.t('practicalAuthoringV2.renamed', { path }));
   }
   beginDeletion(target: NonNullable<WorktreeContext['target']>): void {
@@ -728,6 +744,7 @@ export class TemplateAuthoringV2PageComponent {
     if (this.selectedFolder() && removes(this.selectedFolder())) this.selectedFolder.set('');
     this.deleteTarget.set(null);
     this.contextTarget.set(undefined);
+    this.persistDraft();
     this.saveMessage.set(this.i18n.t('practicalAuthoringV2.deleted', { path: target.path }));
     afterNextRender(() => this.explorer()?.nativeElement.focus(), { injector: this.injector });
   }
@@ -829,6 +846,7 @@ export class TemplateAuthoringV2PageComponent {
     this.draftFiles.update(current => [...current, file]);
     this.creationMode.set(null);
     this.creationError.set('');
+    this.persistDraft();
     this.saveMessage.set(
       this.i18n.t(
         mode === 'folder'
@@ -907,5 +925,24 @@ export class TemplateAuthoringV2PageComponent {
       md: 'markdown',
     };
     return languages[path.split('.').pop()?.toLowerCase() ?? ''] ?? 'plaintext';
+  }
+  private persistDraft(): void {
+    const id = this.challengeId();
+    if (this.seededFor !== id) return;
+    if (!this.isDirty()) {
+      this.clearDraft();
+      return;
+    }
+    writeAuthoringDraft(this.storage, {
+      version: AUTHORING_DRAFT_VERSION,
+      challengeId: id,
+      savedAt: new Date().toISOString(),
+      files: this.draftFiles(),
+      originalPaths: this.baseline().map(file => file.path),
+    });
+  }
+  private clearDraft(): void {
+    const id = this.challengeId();
+    if (this.seededFor === id) clearAuthoringDraft(this.storage, id);
   }
 }

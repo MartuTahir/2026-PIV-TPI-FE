@@ -41,7 +41,6 @@ import {
 } from '../models/auth.model';
 import { ApiError } from '../models/problem-details.model';
 import { TokenStoreService } from '../services/token-store.service';
-import { LoggerService } from '../logger/logger.service';
 import { AppearanceService } from '@2026-p4-fe/ui';
 
 interface CurrentUser {
@@ -66,7 +65,6 @@ export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly appearanceService = inject(AppearanceService);
-  private readonly logger = inject(LoggerService);
 
   /** Compatibility signals consumed by monolith features pending migration. */
   readonly isAuthenticated = this.tokenStore.isAuthenticated;
@@ -183,16 +181,10 @@ export class AuthService {
   /** Restores the cookie-backed session without failing application startup. */
   restoreSession(): Observable<void> {
     const context = new HttpContext().set(SILENT_AUTH_CHECK, true);
-    const startedAt = performance.now();
-    this.logger.error('auth.restore-session.request-me');
     return this.http.get<MeResponse>(API.me, { context }).pipe(
-      tap(me => {
-        this.logger.error('auth.restore-session.me-succeeded');
-        this.storeCurrentUser(me);
-      }),
+      tap(me => this.storeCurrentUser(me)),
       switchMap(() => this.silentRefresh()),
       catchError((error: unknown) => {
-        this.logger.error('auth.restore-session.me-failed', error);
         const isGate =
           error instanceof ApiError &&
           ['pending-account', 'password-change-required', 'onboarding-pending'].includes(
@@ -210,12 +202,6 @@ export class AuthService {
             return of(undefined);
           }),
         );
-      }),
-      finalize(() => {
-        this.logger.error('auth.restore-session.completed', {
-          authenticated: this.tokenStore.isAuthenticated(),
-          durationMilliseconds: Math.round(performance.now() - startedAt),
-        });
       }),
     );
   }

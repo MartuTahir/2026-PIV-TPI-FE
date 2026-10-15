@@ -209,7 +209,9 @@ export class AuthoringWorktreeComponent {
     name.dataset['segmentsDecorated'] = 'true';
     const segments = treePath.split('/');
     const fragment = document.createDocumentFragment();
-    let segmentPath = '';
+    const suffix = `/${treePath}`;
+    const ancestorPath = path.endsWith(suffix) ? path.slice(0, -suffix.length) : '';
+    let segmentPath = ancestorPath;
     segments.forEach((segment, index) => {
       segmentPath = segmentPath ? `${segmentPath}/${segment}` : segment;
       if (index > 0) {
