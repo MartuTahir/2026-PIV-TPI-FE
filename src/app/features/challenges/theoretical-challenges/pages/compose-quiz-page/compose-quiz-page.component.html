@@ -100,13 +100,10 @@
       </header>
 
       <div class="score-bar">
-        <generic-segmented
-          size="sm"
-          [label]="'myQuiz.composer.scaleLabel' | t"
-          [options]="scaleOptions()"
-          [value]="gradeScaleValue()"
-          (valueChange)="onGradeScaleChange($event)"
-        />
+        <!-- The scale comes from the engine challenge; it is shown, never picked here. -->
+        <span class="scale-chip">
+          {{ 'myQuiz.composer.scaleOption' | t: { scale: gradeScale() } }}
+        </span>
         <generic-progress
           class="score-progress"
           [value]="totalCents()"

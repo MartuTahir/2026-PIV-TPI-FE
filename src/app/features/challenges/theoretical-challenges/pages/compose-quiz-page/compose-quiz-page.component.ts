@@ -46,8 +46,6 @@ import {
   GenericOptionCard,
   GenericOptionCards,
   GenericProgress,
-  GenericSegmented,
-  GenericSegmentedOption,
   GenericSelect,
   GenericSelectOption,
   GenericSpinner,
@@ -66,7 +64,6 @@ import {
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
 import {
   DEFAULT_GRADE_SCALE,
-  GRADE_SCALES,
   GradeScale,
   formatCents,
   fullScoreCents,
@@ -190,7 +187,6 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
     GenericModal,
     GenericOptionCards,
     GenericProgress,
-    GenericSegmented,
     GenericSelect,
     GenericSpinner,
     GenericTitle,
@@ -237,6 +233,10 @@ export class ComposeQuizPageComponent {
   readonly bankChecked = signal<ReadonlyMap<number, TheoryItemSummary>>(new Map());
   readonly submitting = signal(false);
   readonly submitError = signal<string | null>(null);
+  /**
+   * The scale the professor reads the points in. It belongs to the engine challenge (0-10 or
+   * 0-100) and is not picked here; until it is read from the engine it stays at 100.
+   */
   readonly gradeScale = signal<GradeScale>(DEFAULT_GRADE_SCALE);
   readonly previewItems = signal<ReadonlyMap<number, TheoryItem>>(new Map());
   readonly previewLoading = signal<ReadonlySet<number>>(new Set());
@@ -301,14 +301,6 @@ export class ComposeQuizPageComponent {
     );
   });
 
-  readonly scaleOptions = computed<GenericSegmentedOption[]>(() => {
-    this.i18n.lang();
-    return GRADE_SCALES.map(scale => ({
-      value: String(scale),
-      label: this.i18n.t('myQuiz.composer.scaleOption', { scale }),
-    }));
-  });
-
   /** The kinds of question a new one can be, as cards in the editor. */
   readonly questionTypeCards = computed<GenericOptionCard[]>(() => {
     this.i18n.lang();
@@ -369,7 +361,6 @@ export class ComposeQuizPageComponent {
   });
   readonly selectedTypeValue = computed(() => this.bankType() ?? ALL_TYPES);
 
-  readonly gradeScaleValue = computed(() => String(this.gradeScale()));
   readonly fullScore = computed(() => fullScoreCents(this.gradeScale()));
   readonly fullScoreLabel = computed(() => formatCents(this.fullScore()));
   readonly totalCents = computed(() =>

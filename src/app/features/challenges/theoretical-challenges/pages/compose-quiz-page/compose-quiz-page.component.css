@@ -118,6 +118,16 @@
   border-bottom: 1px solid var(--tpi-border);
 }
 
+.scale-chip {
+  padding: 0.2rem 0.55rem;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--tpi-radius-sm);
+  color: var(--tpi-text-secondary);
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 .score-total {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
