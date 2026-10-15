@@ -32,6 +32,8 @@
 }
 
 .bank-results {
+  /* The rows lay out by the width of the panel, not of the window. */
+  container-type: inline-size;
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
@@ -64,6 +66,20 @@
 
 .bank-row.is-added {
   opacity: 0.75;
+}
+
+/* Only the tick shows: its name, with the statement, stays for screen readers. */
+.row-check ::ng-deep .tpi-check-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.row-check {
+  padding-top: 0.15rem;
 }
 
 .row-main {
@@ -105,5 +121,17 @@
 @media (width <= 30rem) {
   .panel-tools {
     grid-template-columns: 1fr;
+  }
+}
+
+/* A narrow panel puts the add button under the statement instead of squeezing it. */
+@container (width < 24rem) {
+  .bank-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .bank-row > generic-button {
+    grid-column: 2;
+    justify-self: start;
   }
 }

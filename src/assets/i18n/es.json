@@ -1665,7 +1665,7 @@
       "bankTitle": "Tu banco",
       "bankEmptyDescription": "Todavía no tenés preguntas guardadas. Creá la primera desde acá.",
       "clearFilters": "Limpiar filtros",
-      "selectQuestion": "Marcar para agregar",
+      "selectQuestion": "Marcar para agregar: {{ statement }}",
       "addOne": "Agregar al cuestionario",
       "addCheckedNone": "Marcá preguntas para agregar varias",
       "addChecked": "Agregar {{ count }} marcadas",

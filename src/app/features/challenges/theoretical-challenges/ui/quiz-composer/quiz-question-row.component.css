@@ -59,13 +59,33 @@
   align-self: end;
 }
 
-@media (width <= 56rem) {
+/*
+ * By the width of the quiz list, not of the window: with the bank beside it the list is much
+ * narrower than the screen. Narrow, the points and actions go under the statement.
+ */
+@container (width < 40rem) {
   :host {
-    grid-template-columns: auto 2.25rem minmax(0, 1fr);
+    grid-template-columns: auto 2.25rem minmax(0, 1fr) auto;
   }
 
-  .points,
-  .row-actions {
+  .question-content {
+    grid-column: 3 / -1;
+  }
+
+  .points {
     grid-column: 3;
+    grid-row: 2;
+  }
+
+  .row-actions {
+    grid-column: 4;
+    grid-row: 2;
+  }
+}
+
+@container (width < 26rem) {
+  .row-actions {
+    grid-column: 3 / -1;
+    grid-row: 3;
   }
 }

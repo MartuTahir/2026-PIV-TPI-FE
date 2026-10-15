@@ -64,7 +64,10 @@
         <li class="bank-row" [class.is-added]="row.added">
           <generic-checkbox
             class="row-check"
-            [label]="'myQuiz.composer.selectQuestion' | t"
+            [label]="
+              'myQuiz.composer.selectQuestion'
+                | t: { statement: row.summary.statement | statementText }
+            "
             [checked]="row.checked"
             [disabled]="row.added"
             (checkedChange)="checkChange.emit({ item: row.summary, checked: $event })"

@@ -1665,7 +1665,7 @@
       "bankTitle": "Your bank",
       "bankEmptyDescription": "You have no saved questions yet. Create the first one here.",
       "clearFilters": "Clear filters",
-      "selectQuestion": "Mark to add",
+      "selectQuestion": "Mark to add: {{ statement }}",
       "addOne": "Add to quiz",
       "addCheckedNone": "Mark questions to add several",
       "addChecked": "Add {{ count }} marked",
