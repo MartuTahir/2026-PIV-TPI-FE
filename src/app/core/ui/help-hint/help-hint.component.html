@@ -1,0 +1,55 @@
+@if (visible()) {
+  <generic-popover
+    [triggerLabel]="'core.helpHint.trigger' | t: { topic: (topic().titleKey | t) }"
+    [panelLabel]="topic().titleKey | t"
+    [placement]="placement()"
+    [width]="360"
+    [(open)]="open"
+    (closed)="onClosed()"
+  >
+    <span popoverTrigger class="glyph">
+      <generic-status-icon tone="info" [size]="16" />
+    </span>
+
+    <div #root class="hint" [attr.data-help-topic]="topic().id">
+      <div class="head">
+        @if (mascot(); as pet) {
+          <span class="mascot" aria-hidden="true" [attr.data-pet]="pet.kind"></span>
+        }
+        <generic-title class="title" [level]="2">{{ topic().titleKey | t }}</generic-title>
+        <generic-button
+          variant="ghost"
+          size="sm"
+          [iconOnly]="true"
+          [ariaLabel]="'core.helpHint.close' | t"
+          (click)="close()"
+        >
+          <generic-icon name="close" [size]="16" />
+        </generic-button>
+      </div>
+
+      <p class="step" aria-live="polite">{{ stepKey() | t }}</p>
+
+      <div class="foot">
+        <span class="tpi-sr-only">
+          {{ 'core.helpHint.step' | t: { current: index() + 1, total: total() } }}
+        </span>
+        <ol class="dots" aria-hidden="true">
+          @for (key of stepKeys(); track key; let i = $index) {
+            <li class="dot" [class.on]="i === index()"></li>
+          }
+        </ol>
+        <div class="nav">
+          @if (!isFirst()) {
+            <generic-button variant="ghost" size="sm" (click)="previous()">
+              {{ 'core.helpHint.previous' | t }}
+            </generic-button>
+          }
+          <generic-button variant="primary" size="sm" (click)="next()">
+            {{ (isLast() ? 'core.helpHint.done' : 'core.helpHint.next') | t }}
+          </generic-button>
+        </div>
+      </div>
+    </div>
+  </generic-popover>
+}

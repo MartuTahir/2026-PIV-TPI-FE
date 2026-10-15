@@ -1,0 +1,283 @@
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { AuthService } from '../../auth/auth.service';
+import { provideFakeI18n } from '../../i18n/i18n-testing';
+import { HelpHintComponent } from './help-hint.component';
+import {
+  HELP_MASCOT_SOURCE,
+  HelpMascot,
+  HelpSources,
+  HelpStepKeys,
+  HelpTopic,
+} from './help-hint.models';
+
+const DICTIONARY: Record<string, string> = {
+  'core.helpHint.trigger': 'Ayuda: {{ topic }}',
+  'core.helpHint.close': 'Cerrar la ayuda',
+  'core.helpHint.previous': 'Anterior',
+  'core.helpHint.next': 'Siguiente',
+  'core.helpHint.done': 'Entendido',
+  'core.helpHint.step': 'Paso {{ current }} de {{ total }}',
+  'test.coins.title': 'Monedas',
+  'test.coins.s1': 'Primer paso.',
+  'test.coins.s2': 'Segundo paso.',
+  'test.coins.s3': 'Tercer paso.',
+  'test.xp.title': 'XP',
+  'test.xp.s1': 'Un solo paso.',
+};
+
+const COINS: HelpTopic = {
+  id: 'coins',
+  titleKey: 'test.coins.title',
+  stepKeys: ['test.coins.s1', 'test.coins.s2', 'test.coins.s3'],
+  sources: ['tpi-accounting@0000000:docs/accounting-modelo.md'],
+};
+
+const XP: HelpTopic = {
+  id: 'xp',
+  titleKey: 'test.xp.title',
+  stepKeys: ['test.xp.s1'],
+  sources: ['definido por el dueño del tema, 2026-10-15'],
+};
+
+describe('HelpHintComponent', () => {
+  let fixture: ComponentFixture<HelpHintComponent>;
+
+  function create(
+    options: { role?: string | null; topic?: HelpTopic; mascot?: HelpMascot } = {},
+  ): void {
+    const { role = 'student', topic = COINS, mascot = null } = options;
+    TestBed.configureTestingModule({
+      providers: [
+        provideFakeI18n(DICTIONARY),
+        {
+          provide: AuthService,
+          useValue: { currentUser: signal(role === null ? null : { role }) },
+        },
+        { provide: HELP_MASCOT_SOURCE, useValue: { mascot: signal(mascot) } },
+      ],
+    });
+    fixture = TestBed.createComponent(HelpHintComponent);
+    fixture.componentRef.setInput('topic', topic);
+    fixture.detectChanges();
+  }
+
+  function trigger(): HTMLButtonElement | null {
+    return (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      'button[aria-haspopup="dialog"]',
+    );
+  }
+
+  function panel(): HTMLElement | null {
+    return document.querySelector<HTMLElement>('[role="dialog"]');
+  }
+
+  function stepText(): string {
+    return panel()?.querySelector('.step')?.textContent?.trim() ?? '';
+  }
+
+  /** What a user (or a screen reader) gets from a button: its text, or its aria-label. */
+  function labelOf(button: HTMLButtonElement): string {
+    const text = button.textContent?.trim();
+    return text ? text : (button.getAttribute('aria-label') ?? '');
+  }
+
+  function buttonLabels(): string[] {
+    return Array.from(panel()?.querySelectorAll<HTMLButtonElement>('button') ?? []).map(labelOf);
+  }
+
+  async function settle(): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  async function open(): Promise<void> {
+    trigger()!.click();
+    await settle();
+  }
+
+  async function press(key: string): Promise<void> {
+    panel()!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    await settle();
+  }
+
+  async function clickButton(label: string): Promise<void> {
+    const button = Array.from(panel()!.querySelectorAll<HTMLButtonElement>('button')).find(
+      candidate => labelOf(candidate) === label,
+    );
+    button!.click();
+    await settle();
+  }
+
+  it('shows an info button named after the concept, with the help closed', () => {
+    create();
+
+    expect(trigger()!.getAttribute('aria-label')).toBe('Ayuda: Monedas');
+    expect(trigger()!.getAttribute('aria-expanded')).toBe('false');
+    expect(panel()).toBeNull();
+  });
+
+  it('opens a dialog named after the concept with the first step', async () => {
+    create();
+
+    await open();
+
+    expect(panel()!.getAttribute('aria-label')).toBe('Monedas');
+    expect(stepText()).toBe('Primer paso.');
+    expect(trigger()!.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('announces the step to screen readers and shows no "Anterior" on the first one', async () => {
+    create();
+
+    await open();
+
+    expect(panel()!.querySelector('.tpi-sr-only')?.textContent?.trim()).toBe('Paso 1 de 3');
+    expect(panel()!.querySelector('.step')?.getAttribute('aria-live')).toBe('polite');
+    expect(buttonLabels()).toEqual(['Cerrar la ayuda', 'Siguiente']);
+  });
+
+  it('goes forward and back with the buttons', async () => {
+    create();
+    await open();
+
+    await clickButton('Siguiente');
+    expect(stepText()).toBe('Segundo paso.');
+    expect(buttonLabels()).toContain('Anterior');
+
+    await clickButton('Anterior');
+    expect(stepText()).toBe('Primer paso.');
+  });
+
+  it('goes forward with Enter and the right arrow, and back with the left arrow', async () => {
+    create();
+    await open();
+
+    await press('Enter');
+    expect(stepText()).toBe('Segundo paso.');
+
+    await press('ArrowRight');
+    expect(stepText()).toBe('Tercer paso.');
+
+    await press('ArrowLeft');
+    expect(stepText()).toBe('Segundo paso.');
+  });
+
+  it('offers "Entendido" on the last step and closes with Enter', async () => {
+    create();
+    await open();
+    await press('Enter');
+    await press('Enter');
+
+    expect(buttonLabels()).toContain('Entendido');
+
+    await press('Enter');
+
+    expect(panel()).toBeNull();
+  });
+
+  it('does not close with the right arrow on the last step', async () => {
+    create();
+    await open();
+    await press('ArrowRight');
+    await press('ArrowRight');
+
+    await press('ArrowRight');
+
+    expect(stepText()).toBe('Tercer paso.');
+    expect(panel()).not.toBeNull();
+  });
+
+  it('closes with Escape and starts again from the first step', async () => {
+    create();
+    await open();
+    await press('Enter');
+
+    await press('Escape');
+    expect(panel()).toBeNull();
+
+    await open();
+    expect(stepText()).toBe('Primer paso.');
+  });
+
+  it('closes with the close button', async () => {
+    create();
+    await open();
+
+    await clickButton('Cerrar la ayuda');
+
+    expect(panel()).toBeNull();
+  });
+
+  it('works with a single step: no previous button and "Entendido" from the start', async () => {
+    create({ topic: XP });
+
+    await open();
+
+    expect(stepText()).toBe('Un solo paso.');
+    expect(panel()!.querySelectorAll('.dot').length).toBe(1);
+    expect(buttonLabels()).toEqual(['Cerrar la ayuda', 'Entendido']);
+  });
+
+  it('renders nothing when the role is not in the audience', () => {
+    create({ role: 'student', topic: { ...COINS, audience: ['teacher', 'admin'] } });
+
+    expect(trigger()).toBeNull();
+  });
+
+  it('renders for a role that is in the audience', () => {
+    create({ role: 'teacher', topic: { ...COINS, audience: ['teacher'] } });
+
+    expect(trigger()).not.toBeNull();
+  });
+
+  it('shows the same help to every role when there is no audience', () => {
+    create({ role: 'admin' });
+
+    expect(trigger()).not.toBeNull();
+  });
+
+  it('shows the mascot to a student when the source has one', async () => {
+    create({ role: 'student', mascot: { kind: 'fox' } });
+
+    await open();
+
+    expect(panel()!.querySelector('.mascot')?.getAttribute('data-pet')).toBe('fox');
+  });
+
+  it('never shows the mascot to a role that is not a student', async () => {
+    create({ role: 'teacher', mascot: { kind: 'fox' } });
+
+    await open();
+
+    expect(panel()!.querySelector('.mascot')).toBeNull();
+  });
+
+  it('works without a mascot (the default until Roadmap delivers the contract)', async () => {
+    create({ role: 'student', mascot: undefined });
+
+    await open();
+
+    expect(panel()!.querySelector('.mascot')).toBeNull();
+    expect(stepText()).toBe('Primer paso.');
+  });
+
+  it('only allows one to three steps and requires a source (compile-time rules)', () => {
+    const topicWith = (stepKeys: HelpStepKeys, sources: HelpSources): HelpTopic => ({
+      id: 'a',
+      titleKey: 'k',
+      stepKeys,
+      sources,
+    });
+
+    // @ts-expect-error four steps are no longer a brief help
+    const tooLong = topicWith(['1', '2', '3', '4'], ['s']);
+    // @ts-expect-error a help without a source must not compile
+    const noSource = topicWith(['1'], []);
+    const valid = topicWith(['1', '2', '3'], ['s']);
+
+    expect([tooLong.id, noSource.id, valid.id]).toEqual(['a', 'a', 'a']);
+  });
+});
