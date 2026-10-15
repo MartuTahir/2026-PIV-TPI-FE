@@ -84,14 +84,16 @@ function splitTop(expr, separator) {
 function deprecatedSubset(note, values) {
   const mentions = [...note.matchAll(/`([^`]+)`/g)].map(match => ({
     value: match[1],
-    replacement: /(?:\bto|\buse|\bas|→)\s*$/i.test(note.slice(0, match.index)),
+    replacement: /(?:\bto|\buse|\bas|\bby|\bof|\bprefer|\binstead|\breplacement:?|→)\s*$/i.test(
+      note.slice(0, match.index),
+    ),
   }));
   // A value presented once as the replacement is never deprecated, even if named again later.
   const replacements = new Set(mentions.filter(m => m.replacement).map(m => m.value));
   const named = [
     ...new Set(mentions.map(m => m.value).filter(v => values.includes(v) && !replacements.has(v))),
   ];
-  return named.length > 0 ? named : values;
+  return named.length > 0 ? named : values.filter(v => !replacements.has(v));
 }
 
 function parseAliases(dts) {

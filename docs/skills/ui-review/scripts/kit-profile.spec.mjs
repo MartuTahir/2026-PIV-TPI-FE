@@ -68,6 +68,22 @@ test('a new @deprecated value in the kit needs no code change', () => {
   assert.deepEqual([...size.deprecatedValues.keys()], ['medium']);
 });
 
+for (const note of [
+  'Prefer `soft`.',
+  'Replaced by `soft`.',
+  '`solid` is deprecated in favor of `soft`.',
+  '`solid` was removed; use `soft` instead.',
+]) {
+  test(`the replacement the kit recommends is never flagged: "${note}"`, () => {
+    const extraDts =
+      `/** @deprecated ${note} */\ntype Look = 'soft' | 'solid';\n` +
+      'declare class GenericTag {\n    readonly look: _angular_core.InputSignal<Look>;\n' +
+      '    static ɵcmp: _angular_core.ɵɵComponentDeclaration<GenericTag, "generic-tag", never, { "look": { "alias": "look"; "required": false; "isSignal": true; }; }, {}, never, never, true, never>;\n}\n';
+    const look = fake({ extraDts }).components.get('generic-tag').inputs.get('look');
+    assert.deepEqual([...look.deprecatedValues.keys()], ['solid']);
+  });
+}
+
 test('converts lengths and picks the closest token', () => {
   assert.equal(toPx('1rem'), 16);
   assert.equal(toPx('12px'), 12);

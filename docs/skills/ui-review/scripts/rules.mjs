@@ -22,6 +22,11 @@ const needsFamily = (fam, label) => profile =>
   tokensOf(profile, fam).length > 0 ? null : `el kit instalado no trae tokens de ${label}`;
 const needsComponent = selector => profile =>
   hasComponent(profile, selector) ? null : `el kit instalado no trae <${selector}>`;
+/** On for as long as the kit still offers `value` on that component input; inactive otherwise. */
+const needsValue = (selector, input, value) => profile =>
+  profile.components.get(selector)?.inputs.get(input)?.values?.includes(value)
+    ? null
+    : `<${selector}> ya no acepta ${input}="${value}"`;
 const needsKitTypes = profile =>
   profile.components.size > 0 ? null : 'no se pudo leer el .d.ts del kit';
 
@@ -150,15 +155,29 @@ const STYLE_RULES = [
   },
 ];
 
-const FIELDS = /^generic-(input|select|textarea|checkbox|combobox|time-field|date-time-field)$/;
 const NAME_ATTRS = ['label', 'aria-label', 'ariaLabel'];
 const hasAttr = (tag, names) => tag.attrs.some(attr => names.includes(attr.name) && !attr.event);
 const componentOf = (ctx, tag) => ctx.profile.components.get(tag.name);
+
+/** A kit directive the tag carries, e.g. `<a genericButton>` -> the selector `a[genericButton]`. */
+function directiveOf(ctx, tag) {
+  for (const [selector, directive] of ctx.profile.directives) {
+    const match = /^([\w-]*)\[([\w-]+)\]$/.exec(selector);
+    if (match && (!match[1] || match[1] === tag.name) && hasAttr(tag, [match[2]])) return directive;
+  }
+  return null;
+}
+
+/** A kit form field: it takes a `label` and holds a value (the kit's own shape, not a name list). */
+const isField = (profile, name) => {
+  const inputs = profile.components.get(name)?.inputs;
+  return Boolean(inputs?.has('label') && (inputs.has('value') || inputs.has('checked')));
+};
 const hit = (ctx, index, used, fix) => ({ line: ctx.lineOf(index), used, fix });
 
 function* inputUses(ctx) {
-  for (const tag of tagsIn(ctx, /^generic-/)) {
-    const component = componentOf(ctx, tag);
+  for (const tag of tagsIn(ctx, /./)) {
+    const component = componentOf(ctx, tag) ?? directiveOf(ctx, tag);
     if (!component) continue;
     for (const attr of tag.attrs) {
       if (attr.event) continue;
@@ -331,6 +350,7 @@ const COMPONENT_RULES = [
     title: 'Botón rojo en una acción que no destruye',
     severity: 'review',
     applies: hasTemplate,
+    requires: needsValue('generic-button', 'variant', 'danger'),
     check: ctx =>
       [...tagsIn(ctx, /^generic-button$/)]
         .filter(tag => tag.attrs.some(a => a.name === 'variant' && staticValue(a) === 'danger'))
@@ -351,6 +371,7 @@ const COMPONENT_RULES = [
     title: 'Más de un botón principal',
     severity: 'review',
     applies: hasTemplate,
+    requires: needsValue('generic-button', 'variant', 'primary'),
     check: ctx => {
       const primaries = [...tagsIn(ctx, /^generic-button$/)].filter(tag => {
         const variant = tag.attrs.find(a => a.name === 'variant');
@@ -373,8 +394,8 @@ const COMPONENT_RULES = [
     severity: 'suggestion',
     applies: hasTemplate,
     check: ctx =>
-      [...tagsIn(ctx, FIELDS)]
-        .filter(tag => componentOf(ctx, tag)?.inputs.has('label') && !hasAttr(tag, NAME_ATTRS))
+      [...tagsIn(ctx, /^generic-/)]
+        .filter(tag => isField(ctx.profile, tag.name) && !hasAttr(tag, NAME_ATTRS))
         .map(tag =>
           hit(
             ctx,
@@ -473,10 +494,8 @@ const COMPONENT_RULES = [
       [...tagsIn(ctx, /^generic-modal$/)].flatMap(tag => {
         const sizeAttr = tag.attrs.find(a => a.name === 'size');
         const size = sizeAttr ? staticValue(sizeAttr) : null;
-        const fields = (
-          tag.inner.match(
-            /<generic-(input|select|textarea|checkbox|combobox|time-field|date-time-field)\b/g,
-          ) ?? []
+        const fields = [...tag.inner.matchAll(/<(generic-[\w-]+)\b/g)].filter(m =>
+          isField(ctx.profile, m[1]),
         ).length;
         const big = size === 'lg' || size === 'xl';
         if (!big && fields < 4) return [];
@@ -633,7 +652,9 @@ const PATTERN_RULES = [
     title: 'Spinner de página',
     severity: 'suggestion',
     applies: hasTemplate,
-    requires: needsComponent('generic-skeleton'),
+    requires: profile =>
+      needsComponent('generic-skeleton')(profile) ??
+      needsValue('generic-spinner', 'size', 'sm')(profile),
     check: ctx =>
       [...tagsIn(ctx, /^generic-spinner$/)]
         .filter(tag => !tag.attrs.some(a => a.name === 'size' && staticValue(a) === 'sm'))

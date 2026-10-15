@@ -84,28 +84,47 @@ test('runRules skips inactive rules and reports why', () => {
   );
 });
 
-test('changedLines: modified, renamed and untracked files', () => {
+test('changedLines: modified, renamed and untracked files, whatever the git config', () => {
   const root = mkdtempSync(join(tmpdir(), 'repo-'));
   const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' });
   git('init', '-q', '-b', 'main');
   git('config', 'user.email', 't@t');
   git('config', 'user.name', 't');
   git('config', 'core.autocrlf', 'false');
-  mkdirSync(join(root, 'src'));
-  writeFileSync(join(root, 'src', 'a.css'), 'a {}\nb {}\nc {}\n');
-  writeFileSync(join(root, 'src', 'old.css'), 'x {}\ny {}\nz {}\nw {}\n');
+  // Settings some developers have: they must not change what the audit sees.
+  git('config', 'color.diff', 'always');
+  git('config', 'diff.noprefix', 'true');
+  const app = join(root, 'src', 'app');
+  mkdirSync(app, { recursive: true });
+  writeFileSync(join(app, 'a.css'), 'a {}\nb {}\nc {}\n');
+  writeFileSync(join(app, 'old.css'), 'x {}\ny {}\nz {}\nw {}\n');
   git('add', '.');
   git('commit', '-q', '-m', 'base');
   git('switch', '-q', '-c', 'feature');
-  writeFileSync(join(root, 'src', 'a.css'), 'a {}\nB {}\nc {}\nd {}\n');
-  renameSync(join(root, 'src', 'old.css'), join(root, 'src', 'new.css'));
-  writeFileSync(join(root, 'src', 'new.css'), 'x {}\ny {}\nz {}\nW {}\n');
+  writeFileSync(join(app, 'a.css'), 'a {}\nB {}\nc {}\nd {}\n');
+  renameSync(join(app, 'old.css'), join(app, 'new.css'));
+  writeFileSync(join(app, 'new.css'), 'x {}\ny {}\nz {}\nW {}\n');
+  writeFileSync(join(app, 'café.css'), 'a {}\n');
   git('add', '-A');
   git('commit', '-q', '-m', 'change');
-  writeFileSync(join(root, 'src', 'fresh.css'), 'q {}\nr {}\n');
+  writeFileSync(join(app, 'fresh.css'), 'q {}\nr {}\n');
+  writeFileSync(join(app, 'niño.css'), 'q {}\n');
+  writeFileSync(join(root, 'notas-reunión.md'), 'not audited\n');
 
   const changed = changedLines(root, 'main');
-  assert.deepEqual([...changed.get('src/a.css')], [2, 4]);
-  assert.deepEqual([...changed.get('src/new.css')], [4]);
-  assert.deepEqual([...changed.get('src/fresh.css')], [1, 2]);
+  assert.deepEqual([...changed.get('src/app/a.css')], [2, 4]);
+  assert.deepEqual([...changed.get('src/app/new.css')], [4]);
+  assert.deepEqual([...changed.get('src/app/café.css')], [1]);
+  assert.deepEqual([...changed.get('src/app/fresh.css')], [1, 2]);
+  assert.deepEqual([...changed.get('src/app/niño.css')], [1]);
+  assert.equal(changed.has('notas-reunión.md'), false);
+});
+
+test('changedLines explains a missing base', () => {
+  const root = mkdtempSync(join(tmpdir(), 'repo-'));
+  execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: root });
+  assert.throws(
+    () => changedLines(root, 'origin/nope'),
+    /No encuentro la rama base "origin\/nope"/,
+  );
 });

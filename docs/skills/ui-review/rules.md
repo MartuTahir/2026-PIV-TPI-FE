@@ -21,49 +21,49 @@ requirement is missing is reported as inactive.
 
 ## Checked by the script
 
-| Id     | Detects                                                    | Use instead                                         | Source                              | Kit requirement              | Severity   |
-| ------ | ---------------------------------------------------------- | --------------------------------------------------- | ----------------------------------- | ---------------------------- | ---------- |
-| UI-001 | literal `border-radius`                                    | the kit radius tokens                               | project                             | radius token family          | suggestion |
-| UI-002 | literal `box-shadow`                                       | the kit shadow tokens                               | project                             | shadow token family          | suggestion |
-| UI-003 | literal padding / margin / gap                             | the closest kit spacing token                       | project                             | spacing token family         | suggestion |
-| UI-004 | `::ng-deep`                                                | style your own wrapper; ask the kit for a variant   | project (`docs/design/SKILL.md` §2) | —                            | suggestion |
-| UI-005 | `outline: none` without `:focus-visible`                   | a visible focus style                               | a11y 1.2                            | —                            | suggestion |
-| UI-006 | animation without `prefers-reduced-motion`                 | a reduced-motion override                           | a11y 1.6                            | —                            | suggestion |
-| UI-010 | `styles` in the component `.ts`                            | the component `.css`                                | project                             | —                            | suggestion |
-| UI-011 | `style="…"` attribute                                      | a class in the component `.css`                     | project                             | —                            | suggestion |
-| UI-020 | an input value the kit marks `@deprecated`                 | the replacement the kit names                       | kit                                 | readable `.d.ts`             | suggestion |
-| UI-021 | an input the kit marks `@deprecated`                       | remove it (kit note)                                | kit                                 | readable `.d.ts`             | suggestion |
-| UI-022 | an input value outside the component's allowed values      | one of the allowed values                           | kit                                 | readable `.d.ts`             | suggestion |
-| UI-030 | `[loading]` on the kit button when it has no such input    | `[disabled]` + label "Guardando…"                   | kit                                 | button without `loading`     | suggestion |
-| UI-031 | kit button used to navigate, or nested in `<a>`            | `<a genericButton>`                                 | kit                                 | `genericButton` directive    | suggestion |
-| UI-032 | icon-only button without a name                            | `ariaLabel`                                         | kit, a11y 1.3                       | —                            | suggestion |
-| UI-033 | hand-written `tpi-btn` class                               | `genericButton` directive                           | project (`CLAUDE.md`)               | —                            | suggestion |
-| UI-034 | `danger` on a non-destructive label                        | `secondary`                                         | project                             | —                            | review     |
-| UI-035 | more than one primary button in a template                 | one primary per region                              | project (Nielsen #8)                | —                            | review     |
-| UI-040 | form field without `label`                                 | `label` (or `aria-label`)                           | a11y 1.7                            | field has a `label` input    | suggestion |
-| UI-041 | modal or drawer without `title`                            | `title`                                             | a11y 1.2                            | overlay has a `title` input  | suggestion |
-| UI-042 | table without caption                                      | `caption`                                           | a11y 1.3                            | table has a `caption` input  | suggestion |
-| UI-043 | `filterable: true` table columns                           | filters in the page bar                             | project                             | —                            | suggestion |
-| UI-044 | hand-made actions column                                   | the table's row actions menu                        | kit                                 | table has an `actions` input | suggestion |
-| UI-045 | native `type="time"` / `datetime-local`                    | the kit time fields                                 | kit                                 | a kit time field             | suggestion |
-| UI-046 | modal `lg` / `xl` or with 4+ fields                        | `sm` / `md`; drawer or page for forms               | project (decision 1)                | —                            | review     |
-| UI-050 | hand-made pagination                                       | the kit pagination, centered                        | project (`list-views`)              | pagination component         | suggestion |
-| UI-051 | hand-made "← Volver"                                       | the kit back link or breadcrumb                     | project                             | back-link component          | suggestion |
-| UI-052 | `<details>`                                                | the kit disclosure                                  | project (`overlays-and-disclosure`) | disclosure component         | suggestion |
-| UI-053 | hand-made progress bar                                     | the kit progress                                    | project                             | progress component           | suggestion |
-| UI-054 | hand-made stepper                                          | the kit stepper                                     | project                             | stepper component            | suggestion |
-| UI-055 | initials built by hand                                     | the kit avatar                                      | project                             | avatar component             | suggestion |
-| UI-056 | inline `<svg>`                                             | the kit icon (ask the kit for a missing one)        | project                             | icon component               | suggestion |
-| UI-057 | a character used as an icon                                | the kit icon                                        | project, a11y 1.3                   | icon component               | suggestion |
-| UI-058 | `title` as help on a native element                        | the kit tooltip                                     | a11y 2.2                            | tooltip component            | suggestion |
-| UI-059 | `confirm()` / `alert()`                                    | inline confirmation with two buttons                | project (`AGENTS.md`)               | —                            | suggestion |
-| UI-060 | page-level spinner                                         | the kit skeleton, or a disabled button "Guardando…" | project (`list-views` §3)           | skeleton component           | suggestion |
-| UI-070 | list page without a view toggle                            | the kit view toggle                                 | project (`list-views` §1)           | view-toggle component        | review     |
-| UI-071 | list page without a centered block                         | `max-width: 75rem; margin-inline: auto`             | project                             | —                            | review     |
-| UI-072 | list page without loading / empty / error states           | kit skeleton + empty state                          | project (`list-views` §3)           | skeleton and empty-state     | review     |
-| UI-073 | items per page other than 10 / 12 / 20                     | `[10, 12, 20]` or a subset                          | kit (pagination docs), decision 3   | —                            | suggestion |
-| UI-080 | fixed text in a template                                   | the `t` pipe                                        | project (`AGENTS.md` #12)           | —                            | suggestion |
-| UI-081 | fixed `aria-label`, `alt`, `placeholder`, `title`, `label` | a bound translated value                            | a11y 1.8                            | —                            | suggestion |
+| Id     | Detects                                                    | Use instead                                         | Source                              | Kit requirement                              | Severity   |
+| ------ | ---------------------------------------------------------- | --------------------------------------------------- | ----------------------------------- | -------------------------------------------- | ---------- |
+| UI-001 | literal `border-radius`                                    | the kit radius tokens                               | project                             | radius token family                          | suggestion |
+| UI-002 | literal `box-shadow`                                       | the kit shadow tokens                               | project                             | shadow token family                          | suggestion |
+| UI-003 | literal padding / margin / gap                             | the closest kit spacing token                       | project                             | spacing token family                         | suggestion |
+| UI-004 | `::ng-deep`                                                | style your own wrapper; ask the kit for a variant   | project (`docs/design/SKILL.md` §2) | —                                            | suggestion |
+| UI-005 | `outline: none` without `:focus-visible`                   | a visible focus style                               | a11y 1.2                            | —                                            | suggestion |
+| UI-006 | animation without `prefers-reduced-motion`                 | a reduced-motion override                           | a11y 1.6                            | —                                            | suggestion |
+| UI-010 | `styles` in the component `.ts`                            | the component `.css`                                | project                             | —                                            | suggestion |
+| UI-011 | `style="…"` attribute                                      | a class in the component `.css`                     | project                             | —                                            | suggestion |
+| UI-020 | an input value the kit marks `@deprecated`                 | the replacement the kit names                       | kit                                 | readable `.d.ts` (components and directives) | suggestion |
+| UI-021 | an input the kit marks `@deprecated`                       | remove it (kit note)                                | kit                                 | readable `.d.ts`                             | suggestion |
+| UI-022 | an input value outside the component's allowed values      | one of the allowed values                           | kit                                 | readable `.d.ts`                             | suggestion |
+| UI-030 | `[loading]` on the kit button when it has no such input    | `[disabled]` + label "Guardando…"                   | kit                                 | button without `loading`                     | suggestion |
+| UI-031 | kit button used to navigate, or nested in `<a>`            | `<a genericButton>`                                 | kit                                 | `genericButton` directive                    | suggestion |
+| UI-032 | icon-only button without a name                            | `ariaLabel`                                         | kit, a11y 1.3                       | —                                            | suggestion |
+| UI-033 | hand-written `tpi-btn` class                               | `genericButton` directive                           | project (`CLAUDE.md`)               | —                                            | suggestion |
+| UI-034 | `danger` on a non-destructive label                        | `secondary`                                         | project                             | button variant `danger`                      | review     |
+| UI-035 | more than one primary button in a template                 | one primary per region                              | project (Nielsen #8)                | button variant `primary`                     | review     |
+| UI-040 | form field without `label`                                 | `label` (or `aria-label`)                           | a11y 1.7                            | a kit component with `label` and a value     | suggestion |
+| UI-041 | modal or drawer without `title`                            | `title`                                             | a11y 1.2                            | overlay has a `title` input                  | suggestion |
+| UI-042 | table without caption                                      | `caption`                                           | a11y 1.3                            | table has a `caption` input                  | suggestion |
+| UI-043 | `filterable: true` table columns                           | filters in the page bar                             | project                             | —                                            | suggestion |
+| UI-044 | hand-made actions column                                   | the table's row actions menu                        | kit                                 | table has an `actions` input                 | suggestion |
+| UI-045 | native `type="time"` / `datetime-local`                    | the kit time fields                                 | kit                                 | a kit time field                             | suggestion |
+| UI-046 | modal `lg` / `xl` or with 4+ fields                        | `sm` / `md`; drawer or page for forms               | project (decision 1)                | —                                            | review     |
+| UI-050 | hand-made pagination                                       | the kit pagination, centered                        | project (`list-views`)              | pagination component                         | suggestion |
+| UI-051 | hand-made "← Volver"                                       | the kit back link or breadcrumb                     | project                             | back-link component                          | suggestion |
+| UI-052 | `<details>`                                                | the kit disclosure                                  | project (`overlays-and-disclosure`) | disclosure component                         | suggestion |
+| UI-053 | hand-made progress bar                                     | the kit progress                                    | project                             | progress component                           | suggestion |
+| UI-054 | hand-made stepper                                          | the kit stepper                                     | project                             | stepper component                            | suggestion |
+| UI-055 | initials built by hand                                     | the kit avatar                                      | project                             | avatar component                             | suggestion |
+| UI-056 | inline `<svg>`                                             | the kit icon (ask the kit for a missing one)        | project                             | icon component                               | suggestion |
+| UI-057 | a character used as an icon                                | the kit icon                                        | project, a11y 1.3                   | icon component                               | suggestion |
+| UI-058 | `title` as help on a native element                        | the kit tooltip                                     | a11y 2.2                            | tooltip component                            | suggestion |
+| UI-059 | `confirm()` / `alert()`                                    | inline confirmation with two buttons                | project (`AGENTS.md`)               | —                                            | suggestion |
+| UI-060 | page-level spinner                                         | the kit skeleton, or a disabled button "Guardando…" | project (`list-views` §3)           | skeleton; spinner size `sm`                  | suggestion |
+| UI-070 | list page without a view toggle                            | the kit view toggle                                 | project (`list-views` §1)           | view-toggle component                        | review     |
+| UI-071 | list page without a centered block                         | `max-width: 75rem; margin-inline: auto`             | project                             | —                                            | review     |
+| UI-072 | list page without loading / empty / error states           | kit skeleton + empty state                          | project (`list-views` §3)           | skeleton and empty-state                     | review     |
+| UI-073 | items per page other than 10 / 12 / 20                     | `[10, 12, 20]` or a subset                          | kit (pagination docs), decision 3   | —                                            | suggestion |
+| UI-080 | fixed text in a template                                   | the `t` pipe                                        | project (`AGENTS.md` #12)           | —                                            | suggestion |
+| UI-081 | fixed `aria-label`, `alt`, `placeholder`, `title`, `label` | a bound translated value                            | a11y 1.8                            | —                                            | suggestion |
 
 ## Human review
 
@@ -99,8 +99,16 @@ covers them through its baselines.
 
 ## When the kit changes
 
-Nothing to do for new tokens, components, allowed values or `@deprecated` marks. Edit this file
-(and `scripts/rules.mjs`) only when the team adopts a new project rule. If the kit renames
-something without a `@deprecated` mark, report it to the kit (`npm run ui-kit:issue`). The kit
-does not mark deprecated tokens (`--font-arcade`, `--color-*`) in its CSS, so the audit cannot
-flag them; once the kit removes them, the harness `unknown-token` check does.
+Nothing to do for new tokens, components, allowed values or `@deprecated` marks: the script reads
+them from the installed kit, on components and on directives such as `genericButton`.
+
+Some rules are about one kit component (the button, the modal, the table, the spinner) and name
+it, and a few rely on one of its values (`danger`, `primary`, `sm`). If a release renames that
+component or drops that value, the rule reports itself inactive (with the reason) or finds nothing;
+it never misfires. Kit components are recognised by the kit's `generic-` selector prefix.
+
+Edit this file (and `scripts/rules.mjs`) only when the team adopts a new project rule or when a
+rule above goes inactive after a kit release. If the kit renames something without a
+`@deprecated` mark, report it to the kit (`npm run ui-kit:issue`). The kit does not mark
+deprecated tokens (`--font-arcade`, `--color-*`) in its CSS, so the audit cannot flag them; once
+the kit removes them, the harness `unknown-token` check does.

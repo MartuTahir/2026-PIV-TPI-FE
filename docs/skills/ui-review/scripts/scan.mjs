@@ -156,12 +156,36 @@ export function runRules(rules, contexts, profile) {
 
 /** Lines added or modified since the merge base with `base`, plus every line of untracked files. */
 export function changedLines(root, base) {
-  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' });
-  const mergeBase = git('merge-base', base, 'HEAD').trim();
+  // quotepath off: non-ASCII paths come out as-is; stderr ignored: no git warnings in the report.
+  const git = (...args) =>
+    execFileSync('git', ['-c', 'core.quotepath=off', ...args], {
+      cwd: root,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+  let mergeBase;
+  try {
+    mergeBase = git('merge-base', base, 'HEAD').trim();
+  } catch {
+    throw new Error(
+      `No encuentro la rama base "${base}". Corré \`git fetch origin\` o pasá --base <rama>.`,
+    );
+  }
   const out = new Map();
   let file = null;
-  for (const line of git('diff', '-U0', '-M', '--diff-filter=ACMR', mergeBase).split('\n')) {
-    const header = /^\+\+\+ b\/(.+)$/.exec(line);
+  const diff = git(
+    'diff',
+    '--no-color',
+    '--no-ext-diff',
+    '--src-prefix=a/',
+    '--dst-prefix=b/',
+    '-U0',
+    '-M',
+    '--diff-filter=ACMR',
+    mergeBase,
+  );
+  for (const line of diff.split('\n')) {
+    const header = /^\+\+\+ b\/(.+?)\r?$/.exec(line);
     if (header) {
       file = toPosix(header[1]);
       out.set(file, new Set());
@@ -174,7 +198,8 @@ export function changedLines(root, base) {
       for (let i = 0; i < count; i++) out.get(file).add(start + i);
     }
   }
-  for (const rel of git('ls-files', '--others', '--exclude-standard').split('\n').filter(Boolean)) {
+  const untracked = git('ls-files', '--others', '--exclude-standard', '-z').split('\0');
+  for (const rel of untracked.filter(isAudited)) {
     const lines = readFileSync(join(root, rel), 'utf8').split('\n');
     const count = lines.at(-1) === '' ? lines.length - 1 : lines.length;
     out.set(toPosix(rel), new Set(Array.from({ length: count }, (_, i) => i + 1)));

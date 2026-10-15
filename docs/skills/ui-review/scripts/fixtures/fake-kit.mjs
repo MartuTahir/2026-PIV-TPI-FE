@@ -29,7 +29,7 @@ export const FAKE_DTS = [
       '    readonly iconOnly: _angular_core.InputSignal<boolean>;\n' +
       '    readonly ariaLabel: _angular_core.InputSignal<string>;\n',
   ),
-  'declare class GenericButtonStyle {\n    static ɵdir: _angular_core.ɵɵDirectiveDeclaration<GenericButtonStyle, "a[genericButton], button[genericButton]", never, {}, {}, never, never, true, never>;\n}\n',
+  'declare class GenericButtonStyle {\n    readonly variant: _angular_core.InputSignalWithTransform<CurrentButtonVariant, ButtonVariant>;\n    static ɵdir: _angular_core.ɵɵDirectiveDeclaration<GenericButtonStyle, "a[genericButton], button[genericButton]", never, { "variant": { "alias": "variant"; "required": false; "isSignal": true; }; }, {}, never, never, true, never>;\n}\n',
   cmp(
     'GenericBadge',
     'generic-badge',
@@ -61,8 +61,9 @@ export const FAKE_DTS = [
   cmp(
     'GenericInput',
     'generic-input',
-    ['label'],
-    '    readonly label: _angular_core.InputSignal<string>;\n',
+    ['label', 'value'],
+    '    readonly label: _angular_core.InputSignal<string>;\n' +
+      '    readonly value: _angular_core.ModelSignal<string>;\n',
   ),
   cmp(
     'GenericTable',
@@ -94,8 +95,14 @@ export const FAKE_DTS = [
   ].map(([cls, sel]) => cmp(cls, sel)),
 ].join('\n');
 
-/** Writes the fake kit into `dir`; `extraDts` is appended to the .d.ts, `tokens` replaces the CSS. */
-export function writeFakeKit(dir, { extraDts = '', tokens = FAKE_TOKENS } = {}) {
+/**
+ * Writes the fake kit into `dir`; `extraDts` is appended to the .d.ts, `tokens` replaces the CSS and
+ * `editDts` rewrites the base .d.ts (to simulate a kit release that renames or drops something).
+ */
+export function writeFakeKit(
+  dir,
+  { extraDts = '', tokens = FAKE_TOKENS, editDts = dts => dts } = {},
+) {
   mkdirSync(join(dir, 'theme'), { recursive: true });
   mkdirSync(join(dir, 'types'), { recursive: true });
   writeFileSync(
@@ -105,6 +112,6 @@ export function writeFakeKit(dir, { extraDts = '', tokens = FAKE_TOKENS } = {}) 
   writeFileSync(join(dir, 'theme.css'), '');
   writeFileSync(join(dir, 'kit.css'), '');
   writeFileSync(join(dir, 'theme', 'tokens.css'), tokens);
-  writeFileSync(join(dir, 'types', '2026-p4-fe-ui.d.ts'), `${FAKE_DTS}\n${extraDts}\n`);
+  writeFileSync(join(dir, 'types', '2026-p4-fe-ui.d.ts'), `${editDts(FAKE_DTS)}\n${extraDts}\n`);
   return dir;
 }

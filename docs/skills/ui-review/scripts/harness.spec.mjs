@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { harnessDebt, parseHarnessOutput } from './harness.mjs';
+import { harnessDebt, harnessRegressions, parseHarnessOutput } from './harness.mjs';
 
 test('reads the frozen debt of the audited files from both baselines', () => {
   const root = mkdtempSync(join(tmpdir(), 'h-'));
@@ -46,4 +46,35 @@ test('parses the detail lines both harness checks print', () => {
       detail: '<button> -> use GenericButton',
     },
   ]);
+});
+
+/** A repo with both harness scripts present (their content is never run: spawn is faked). */
+function repoWithHarness() {
+  const root = mkdtempSync(join(tmpdir(), 'h-'));
+  mkdirSync(join(root, 'scripts', 'harness'), { recursive: true });
+  writeFileSync(join(root, 'scripts', 'harness', 'check-tokens.mjs'), '');
+  writeFileSync(join(root, 'scripts', 'harness', 'check-ui-kit-usage.mjs'), '');
+  return root;
+}
+
+test('runs the harness in chunks so a big folder fits the Windows command line', () => {
+  const calls = [];
+  const spawn = (_node, args) => {
+    calls.push(args.length - 1);
+    return { stdout: '', stderr: '' };
+  };
+  const files = Array.from({ length: 450 }, (_, i) => `src/app/f${i}.html`);
+  harnessRegressions(repoWithHarness(), files, { spawn, chunk: 200 });
+  assert.deepEqual(calls, [200, 200, 50]);
+});
+
+test('a harness run that could not start is reported, not read as "no violations"', () => {
+  const errors = [];
+  const spawn = () => ({ error: new Error('spawn ENAMETOOLONG') });
+  const found = harnessRegressions(repoWithHarness(), ['src/app/a.css'], {
+    spawn,
+    onError: message => errors.push(message),
+  });
+  assert.deepEqual(found, []);
+  assert.match(errors[0], /ENAMETOOLONG/);
 });

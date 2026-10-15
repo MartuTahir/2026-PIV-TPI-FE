@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
+import { writeFakeKit } from './fixtures/fake-kit.mjs';
 import { planPrs, renderModuleReport, renderPrComment } from './report.mjs';
 
 const finding = (file, line, id = 'UI-003', severity = 'suggestion') => ({
@@ -100,4 +101,37 @@ test('CLI without a kit explains how to fix it and exits 0', () => {
   assert.equal(run.status, 0);
   assert.match(`${run.stdout}${run.stderr}`, /npm install/);
   assert.ok(!/at .*\.mjs:\d+/.test(run.stderr), 'no stack trace');
+});
+
+/** A throwaway project: fake kit in node_modules, one feature file, a git repo on `main`. */
+function project() {
+  const cwd = mkdtempSync(join(tmpdir(), 'cli-'));
+  writeFakeKit(join(cwd, 'node_modules', '@2026-p4-fe', 'ui'));
+  mkdirSync(join(cwd, 'src', 'app', 'features', 'x'), { recursive: true });
+  writeFileSync(
+    join(cwd, 'src', 'app', 'features', 'x', 'a.component.css'),
+    '.a { padding: 12px; }\n',
+  );
+  execFileSync('git', ['init', '-q', '-b', 'main'], { cwd });
+  return cwd;
+}
+const cli = (cwd, ...args) =>
+  spawnSync(process.execPath, [join(import.meta.dirname, 'ui-review.mjs'), ...args], {
+    cwd,
+    encoding: 'utf8',
+  });
+
+test('CLI with a missing base ref explains it without a stack trace', () => {
+  const run = cli(project(), '--pr', '--base', 'origin/nope');
+  assert.equal(run.status, 0);
+  assert.match(run.stderr, /git fetch origin/);
+  assert.ok(!/at .*\.mjs:\d+/.test(run.stderr), 'no stack trace');
+});
+
+test('CLI accepts Windows paths for the target and an absolute --out', () => {
+  const cwd = project();
+  const out = join(mkdtempSync(join(tmpdir(), 'out-')), 'r.md');
+  const run = cli(cwd, 'src\\app\\features\\x', '--out', out);
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(readFileSync(out, 'utf8'), /# Auditoría de UI/);
 });

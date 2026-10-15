@@ -9,13 +9,13 @@
  *   flags: --json (raw findings), --out <file> (write instead of print), --strict (exit 1 on findings)
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 import { harnessDebt, harnessRegressions } from './harness.mjs';
 import { isOlderThanDeclared, loadKitProfile } from './kit-profile.mjs';
 import { renderModuleReport, renderPrComment } from './report.mjs';
 import { RULES } from './rules.mjs';
-import { changedLines, collectFiles, isAudited, loadContexts, runRules } from './scan.mjs';
+import { changedLines, collectFiles, isAudited, loadContexts, runRules, toPosix } from './scan.mjs';
 
 const ROOT = process.cwd();
 const args = process.argv.slice(2);
@@ -28,8 +28,9 @@ const positional = args.filter(
 function emit(text) {
   const out = option('--out');
   if (!out) return console.log(text);
-  mkdirSync(dirname(join(ROOT, out)), { recursive: true });
-  writeFileSync(join(ROOT, out), text);
+  const file = resolve(ROOT, out);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, text);
   console.log(`[ui-review] Informe escrito en ${out}`);
 }
 
@@ -49,7 +50,13 @@ const date = new Date().toISOString().slice(0, 10);
 
 let findingsCount = 0;
 if (flag('--pr')) {
-  const changed = changedLines(ROOT, option('--base') ?? 'origin/develop');
+  let changed;
+  try {
+    changed = changedLines(ROOT, option('--base') ?? 'origin/develop');
+  } catch (error) {
+    console.error(`[ui-review] ${error.message}`);
+    process.exit(0);
+  }
   const files = [...changed.keys()].filter(file => isAudited(file) && existsSync(join(ROOT, file)));
   const all = runRules(RULES, loadContexts(ROOT, files, profile), profile);
   const findings = all.findings.filter(f => changed.get(f.file)?.has(f.line));
@@ -75,7 +82,8 @@ if (flag('--pr')) {
     );
     process.exit(0);
   }
-  const dir = target.includes('/') ? target : `src/app/features/${target}`;
+  const posix = toPosix(target).replace(/\/$/, '');
+  const dir = posix.includes('/') ? posix : `src/app/features/${posix}`;
   const files = collectFiles(ROOT, dir);
   if (files.length === 0) {
     console.error(`[ui-review] No hay archivos para auditar en ${dir}.`);

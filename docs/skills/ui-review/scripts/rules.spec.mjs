@@ -359,3 +359,34 @@ test('calibration: a nested hand-made pager is reported once', () => {
     '<nav class="pagination-bar">\n  <ul class="pagination-list">\n    <li class="pagination-item">1</li>\n  </ul>\n</nav>';
   assert.deepEqual(lines(audit('UI-050', HTML, html)), [1]);
 });
+
+const FIELD_DTS =
+  'declare class GenericSwitch {\n    readonly label: _angular_core.InputSignal<string>;\n    readonly checked: _angular_core.ModelSignal<boolean>;\n' +
+  '    static ɵcmp: _angular_core.ɵɵComponentDeclaration<GenericSwitch, "generic-switch", never, { "label": { "alias": "label"; "required": false; "isSignal": true; }; "checked": { "alias": "checked"; "required": false; "isSignal": true; }; }, {}, never, never, true, never>;\n}\n' +
+  'declare class GenericHint {\n    readonly label: _angular_core.InputSignal<string>;\n' +
+  '    static ɵcmp: _angular_core.ɵɵComponentDeclaration<GenericHint, "generic-hint", never, { "label": { "alias": "label"; "required": false; "isSignal": true; }; }, {}, never, never, true, never>;\n}\n';
+
+test('review: a field the kit adds later needs a label with no rule edit', () => {
+  const profile = kit({ extraDts: FIELD_DTS });
+  const html = '<generic-switch [(checked)]="on" />\n<generic-hint />';
+  assert.deepEqual(lines(audit('UI-040', HTML, html, { profile })), [1]);
+});
+
+test('review: deprecated and unknown values are checked on kit directives too', () => {
+  const html =
+    '<a genericButton variant="cyan" href="/">a</a>\n<button genericButton variant="nope">b</button>';
+  assert.deepEqual(lines(audit('UI-020', HTML, html)), [1]);
+  assert.deepEqual(lines(audit('UI-022', HTML, html)), [2]);
+});
+
+test('review: a rule built on a kit value turns inactive when the kit drops that value', () => {
+  const profile = kit({ editDts: dts => dts.replace("| 'danger' | 'ghost'", "| 'ghost'") });
+  const { findings, inactive } = audit(
+    'UI-034',
+    HTML,
+    '<generic-button variant="danger">x</generic-button>',
+    { profile },
+  );
+  assert.equal(findings.length, 0);
+  assert.equal(inactive[0].id, 'UI-034');
+});

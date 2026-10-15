@@ -39,14 +39,32 @@ const RUNS = [
   ['ui-kit', 'scripts/harness/check-ui-kit-usage.mjs', file => /\.(html|ts)$/.test(file)],
 ];
 
-/** New violations over the baseline (the harness prints at most 6 per file and category). */
-export function harnessRegressions(root, files) {
+const warn = message => console.error(`[ui-review] ${message}`);
+
+/**
+ * New violations over the baseline (the harness prints at most 6 per file and category). Files go
+ * in chunks: a whole folder does not fit the Windows command line (32k characters).
+ */
+export function harnessRegressions(
+  root,
+  files,
+  { spawn = spawnSync, chunk = 150, onError = warn } = {},
+) {
   const out = [];
   for (const [check, script, keep] of RUNS) {
     const list = files.filter(keep);
     if (list.length === 0 || !existsSync(join(root, script))) continue;
-    const run = spawnSync(process.execPath, [script, ...list], { cwd: root, encoding: 'utf8' });
-    out.push(...parseHarnessOutput(check, `${run.stdout}\n${run.stderr}`));
+    for (let i = 0; i < list.length; i += chunk) {
+      const run = spawn(process.execPath, [script, ...list.slice(i, i + chunk)], {
+        cwd: root,
+        encoding: 'utf8',
+      });
+      if (run.error) {
+        onError(`No se pudo correr ${script}: ${run.error.message}. Corré npm run lint:all.`);
+        continue;
+      }
+      out.push(...parseHarnessOutput(check, `${run.stdout ?? ''}\n${run.stderr ?? ''}`));
+    }
   }
   return out;
 }
