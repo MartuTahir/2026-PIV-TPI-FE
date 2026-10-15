@@ -22,6 +22,12 @@
   font-size: 1.05rem;
 }
 
+.head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
 .panel-tools {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(9rem, 12rem);
@@ -134,4 +140,8 @@
     grid-column: 2;
     justify-self: start;
   }
+}
+
+.bank-row.recent-row {
+  grid-template-columns: minmax(0, 1fr) auto;
 }

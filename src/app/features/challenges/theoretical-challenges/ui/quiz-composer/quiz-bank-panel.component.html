@@ -1,10 +1,53 @@
 <header class="panel-head">
-  <h2 id="quiz-bank-title">{{ 'myQuiz.composer.bankTitle' | t }}</h2>
-  <generic-button variant="ghost" size="sm" (click)="create.emit()">
-    {{ 'myQuiz.composer.newQuestion' | t }}
-  </generic-button>
+  <h2 id="quiz-bank-title">
+    {{ (bankOpen() ? 'myQuiz.composer.bankTitle' : 'myQuiz.composer.recentTitle') | t }}
+  </h2>
+  <div class="head-actions">
+    <generic-button
+      [variant]="bankOpen() ? 'primary' : 'secondary'"
+      size="sm"
+      [attr.aria-pressed]="bankOpen()"
+      (click)="bankToggle.emit()"
+    >
+      {{ 'myQuiz.composer.bankToggle' | t }}
+    </generic-button>
+    <generic-button [variant]="bankOpen() ? 'ghost' : 'primary'" size="sm" (click)="create.emit()">
+      {{ 'myQuiz.composer.newQuestion' | t }}
+    </generic-button>
+  </div>
 </header>
 
+@if (!bankOpen()) {
+  <div class="bank-results" aria-labelledby="quiz-bank-title">
+    @if (recentRows().length === 0) {
+      <generic-empty-state
+        [title]="'myQuiz.composer.recentEmptyTitle' | t"
+        [description]="'myQuiz.composer.recentEmptyDescription' | t"
+      />
+    } @else {
+      <ul class="bank-list">
+        @for (row of recentRows(); track row.key) {
+          <li class="bank-row recent-row">
+            <div class="row-main">
+              <p class="statement">{{ row.statement | statementText }}</p>
+              <div class="row-meta">
+                <generic-badge tone="primary" appearance="outline" size="sm">
+                  {{ row.typeLabel }}
+                </generic-badge>
+                <generic-badge tone="success" appearance="soft" size="sm">
+                  {{ 'myQuiz.bank.added' | t }}
+                </generic-badge>
+              </div>
+            </div>
+            <generic-button variant="secondary" size="sm" (click)="editRecent.emit(row.key)">
+              {{ 'myQuiz.composer.editRecent' | t }}
+            </generic-button>
+          </li>
+        }
+      </ul>
+    }
+  </div>
+} @else {
 <div class="panel-tools">
   <generic-search-field
     [label]="'myQuiz.bank.searchLabel' | t"
@@ -160,3 +203,4 @@
     />
   }
 </footer>
+}

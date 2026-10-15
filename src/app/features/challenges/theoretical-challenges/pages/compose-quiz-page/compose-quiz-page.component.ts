@@ -104,6 +104,7 @@ import {
   DraftSelection,
   QUIZ_QUESTION_TYPES,
   QuizBankRow,
+  QuizRecentRow,
   QuizQuestionRow,
   QuizSelection,
 } from '../../ui/quiz-composer/quiz-composer.models';
@@ -261,6 +262,8 @@ export class ComposeQuizPageComponent {
   readonly selected = signal<QuizSelection[]>([]);
   readonly draftErrors = signal<Readonly<Record<string, FieldErrors>>>({});
   readonly pendingNavigation = signal<PendingNavigation>(null);
+  /** The bank list stays closed until the professor opens it; until then only new questions show. */
+  readonly bankOpen = signal(false);
   readonly bankType = signal<TheoryItemType | undefined>(undefined);
   readonly bankPage = signal(0);
   readonly bankSearch = signal('');
@@ -450,12 +453,14 @@ export class ComposeQuizPageComponent {
   });
 
   readonly bank = this.httpService.resource<BankPage<TheoryItemSummary>>(() =>
-    bankPageRequest({
-      type: this.bankType(),
-      page: this.bankPage(),
-      size: BANK_PAGE_SIZE,
-      q: this.bankSearch(),
-    }),
+    this.bankOpen()
+      ? bankPageRequest({
+          type: this.bankType(),
+          page: this.bankPage(),
+          size: BANK_PAGE_SIZE,
+          q: this.bankSearch(),
+        })
+      : undefined,
   );
 
   /**
@@ -482,6 +487,20 @@ export class ComposeQuizPageComponent {
       previewError: this.previewErrors()[summary.itemVersionId] ?? false,
       preview: this.previewOf(summary.itemVersionId) ?? null,
     })),
+  );
+  /** Questions written in this session, listed while the bank is closed. */
+  readonly recentRows = computed<readonly QuizRecentRow[]>(() =>
+    this.selected().flatMap(selection =>
+      selection.kind === 'draft'
+        ? [
+            {
+              key: selection.key,
+              statement: selection.request.statement,
+              typeLabel: this.typeLabel(selection.type),
+            },
+          ]
+        : [],
+    ),
   );
   readonly bankTotal = computed(() => this.lastBankPage()?.totalElements ?? 0);
   readonly bankIsEmpty = computed(
@@ -671,6 +690,10 @@ export class ComposeQuizPageComponent {
   }
 
   // ── Bank ────────────────────────────────────────────────────────────
+
+  toggleBank(): void {
+    this.bankOpen.update(open => !open);
+  }
 
   /** Searches the bank shortly after the professor stops typing; no Search button needed. */
   onBankSearchInput(value: string): void {
