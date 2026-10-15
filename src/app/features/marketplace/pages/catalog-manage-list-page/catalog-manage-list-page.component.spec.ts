@@ -304,7 +304,7 @@ describe('CatalogManageListPageComponent', () => {
       mockIsLoading.set(false);
       mockValue.set({ content: [cohort()], totalElements: 12, totalPages: 2 });
       fixture.detectChanges();
-      expect(element().querySelector('nav.pagination-bar')?.textContent).toContain('(12 cursos)');
+      expect(element().querySelector('generic-pagination')?.textContent).toContain('12 cursos');
     });
 
     it('strictly filters out non-active cohorts (drafts, archived) even if returned by the backend', () => {
@@ -369,9 +369,7 @@ describe('CatalogManageListPageComponent', () => {
       fixture.detectChanges();
 
       expect(element().textContent).toContain('No tenés cursos activos');
-      expect(
-        element().querySelector('generic-button[routerLink="/roadmap/student"]'),
-      ).not.toBeNull();
+      expect(element().querySelector('a[href="/roadmap/student"]')).not.toBeNull();
     });
   });
 
@@ -381,7 +379,7 @@ describe('CatalogManageListPageComponent', () => {
 
     const loadingGrid = element().querySelector('[aria-busy="true"]');
     expect(loadingGrid).not.toBeNull();
-    expect(loadingGrid?.querySelectorAll('app-cohort-manage-card-skeleton').length).toBe(3);
+    expect(loadingGrid?.querySelectorAll('generic-skeleton').length).toBe(3);
     expect(element().querySelector('app-shop-course-item')).toBeNull();
   });
 
@@ -403,7 +401,7 @@ describe('CatalogManageListPageComponent', () => {
 
     const emptyState = element().querySelector('generic-empty-state');
     expect(emptyState).not.toBeNull();
-    const cta = element().querySelector('generic-button[routerLink="/courses"]');
+    const cta = element().querySelector('a[href="/courses"]');
     expect(cta).not.toBeNull();
   });
 
@@ -513,7 +511,7 @@ describe('CatalogManageListPageComponent', () => {
     mockValue.set({ content: [cohort()], totalElements: 1, totalPages: 1 });
     fixture.detectChanges();
 
-    expect(element().querySelector('nav.pagination-bar')).toBeNull();
+    expect(element().querySelector('generic-pagination')).toBeNull();
   });
 
   it('advances and retreats the page signal within bounds via next/prev', () => {
@@ -527,16 +525,16 @@ describe('CatalogManageListPageComponent', () => {
     const pageArg = getMyCohortsResource.mock.calls[0]?.[1] as () => number;
     expect(pageArg()).toBe(0);
 
-    const nextButton = Array.from(
-      element().querySelectorAll<HTMLButtonElement>('nav.pagination-bar button'),
-    ).find(btn => btn.textContent?.includes('Siguiente'));
+    const nextButton = element().querySelector<HTMLButtonElement>(
+      'generic-pagination button[aria-label="Página siguiente"]',
+    );
     nextButton?.click();
     fixture.detectChanges();
     expect(pageArg()).toBe(1);
 
-    const prevButton = Array.from(
-      element().querySelectorAll<HTMLButtonElement>('nav.pagination-bar button'),
-    ).find(btn => btn.textContent?.includes('Anterior'));
+    const prevButton = element().querySelector<HTMLButtonElement>(
+      'generic-pagination button[aria-label="Página anterior"]',
+    );
     prevButton?.click();
     fixture.detectChanges();
     expect(pageArg()).toBe(0);
