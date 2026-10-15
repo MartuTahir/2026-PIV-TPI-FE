@@ -92,8 +92,8 @@ const PERIOD_DEBOUNCE_MS = 400;
               <generic-skeleton variant="card" />
               <generic-skeleton variant="text" [lines]="5" />
             </div>
-            <p class="tpi-sr-only" role="status">{{ 'salesSummary.loading' | t }}</p>
           </div>
+          <p class="tpi-sr-only" role="status">{{ 'salesSummary.loading' | t }}</p>
         } @else if (errorMessage(); as message) {
           <generic-callout tone="danger" [title]="'salesSummary.error.title' | t">
             <p>{{ message }}</p>
