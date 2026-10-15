@@ -52,6 +52,8 @@ export class HelpMascotStage {
   private frame = 0;
   private lastTime = 0;
   private session = 0;
+  /** Last spot the mascot stood on: it keeps flying back after the pop (and its spot) is gone. */
+  private lastArea: StageArea | null = null;
 
   /** True while a mascot is on stage (or still leaving). */
   get active(): boolean {
@@ -66,6 +68,7 @@ export class HelpMascotStage {
     const mine = ++this.session;
     this.stopLoop();
     this.motion = null;
+    this.lastArea = null;
 
     const spec = petSpec(request.kind);
     if (!spec) return;
@@ -84,7 +87,7 @@ export class HelpMascotStage {
     motion.setClipRoles(roles);
     this.request = request;
     this.motion = motion;
-    this.canvasElement().hidden = false;
+    this.raise();
 
     const now = this.now();
     motion.enter(now, this.offsetFromOrigin(renderer, request));
@@ -130,7 +133,8 @@ export class HelpMascotStage {
 
     const pose = motion.update(time);
     const requests = motion.takeClipRequests();
-    const area = request.area();
+    const area = request.area() ?? this.lastArea;
+    if (area) this.lastArea = area;
 
     if (area) this.ready?.draw(pose, requests, area, time, delta);
     else this.ready?.clear();
@@ -139,9 +143,9 @@ export class HelpMascotStage {
       this.stopLoop();
       this.motion = null;
       this.request = null;
-      const canvas = this.canvas;
-      if (canvas) canvas.hidden = true;
+      this.lastArea = null;
       this.ready?.clear();
+      this.lower();
     }
   }
 
@@ -159,13 +163,24 @@ export class HelpMascotStage {
     if (!this.canvas) {
       const canvas = this.document.createElement('canvas');
       canvas.setAttribute('aria-hidden', 'true');
-      canvas.hidden = true;
-      // Layout only: it covers the screen, lets every click through and sits above the overlays.
+      // The overlays of the library are drawn in the browser top layer, which no z-index can
+      // beat. The stage lives there too (shown after them) so the mascot is in front of the pop.
+      if (this.usesTopLayer(canvas)) canvas.popover = 'manual';
+      else canvas.hidden = true;
+      // Layout only: it covers the screen and lets every click through. The rest resets the
+      // default look of a popover element (frame, padding, background).
       Object.assign(canvas.style, {
         position: 'fixed',
         inset: '0',
         width: '100%',
         height: '100%',
+        maxWidth: 'none',
+        maxHeight: 'none',
+        margin: '0',
+        padding: '0',
+        border: '0',
+        background: 'transparent',
+        overflow: 'visible',
         pointerEvents: 'none',
         zIndex: '1100',
       });
@@ -175,9 +190,47 @@ export class HelpMascotStage {
     return this.canvas;
   }
 
+  /** Puts the canvas on top of everything, including the pop that was opened just before. */
+  private raise(): void {
+    const canvas = this.canvasElement();
+    if (!this.usesTopLayer(canvas)) {
+      canvas.hidden = false;
+      return;
+    }
+    // Showing it again moves it to the top of the top layer, above the newest overlay.
+    try {
+      canvas.hidePopover();
+    } catch {
+      /* it was not open */
+    }
+    try {
+      canvas.showPopover();
+    } catch {
+      canvas.hidden = false;
+    }
+  }
+
+  private lower(): void {
+    const canvas = this.canvas;
+    if (!canvas) return;
+    if (!this.usesTopLayer(canvas)) {
+      canvas.hidden = true;
+      return;
+    }
+    try {
+      canvas.hidePopover();
+    } catch {
+      /* it was not open */
+    }
+  }
+
+  private usesTopLayer(canvas: HTMLCanvasElement): boolean {
+    return 'popover' in canvas && typeof canvas.showPopover === 'function';
+  }
+
   /** From the mascot's spot to the info button, in scene units (y grows upwards). */
   private offsetFromOrigin(renderer: MascotRenderer, request: StageRequest): Offset {
-    const area = request.area();
+    const area = request.area() ?? this.lastArea;
     const origin = request.origin();
     if (!area || !origin) return { x: 0, y: 0 };
     const units = renderer.unitsPerPixel(area.height);

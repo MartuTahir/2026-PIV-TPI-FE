@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -69,6 +70,7 @@ export class HelpHintComponent {
   private readonly mascotSource = inject(HELP_MASCOT_SOURCE);
   private readonly stage = inject(HelpMascotStage);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly document = inject(DOCUMENT);
   private readonly root = viewChild<ElementRef<HTMLElement>>('root');
 
   /** What to explain. */
@@ -82,6 +84,8 @@ export class HelpHintComponent {
   private readonly wide = signal(this.hasRoomForMascot());
   /** True while this hint put its mascot on stage and has not taken it down yet. */
   private mascotShown = false;
+  /** The pop is fading out and the mascot flying back: it closes when that finishes. */
+  private closing = false;
 
   private readonly role = computed<string | null>(() => this.auth.currentUser()?.role ?? null);
 
@@ -127,13 +131,38 @@ export class HelpHintComponent {
       });
     });
 
+    // The library closes the pop at once (Esc, click outside). To fade it out while the mascot
+    // flies back, those two are taken here, before the library sees them.
+    effect(onCleanup => {
+      if (!this.open()) return;
+      const onKey = (event: KeyboardEvent): void => {
+        if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
+        event.stopImmediatePropagation();
+        event.preventDefault();
+        this.requestClose();
+      };
+      const onPointer = (event: Event): void => {
+        const target = event.target as Node | null;
+        const panel = this.panelElement();
+        if (!target || !panel) return;
+        if (panel.contains(target) || this.host.nativeElement.contains(target)) return;
+        this.requestClose();
+      };
+      this.document.addEventListener('keydown', onKey, true);
+      this.document.addEventListener('pointerdown', onPointer, true);
+      onCleanup(() => {
+        this.document.removeEventListener('keydown', onKey, true);
+        this.document.removeEventListener('pointerdown', onPointer, true);
+      });
+    });
+
     inject(DestroyRef).onDestroy(() => this.takeMascotDown());
   }
 
   /** Forward; on the last step it closes ("Entendido"). */
   protected next(): void {
     if (this.isLast()) {
-      this.open.set(false);
+      this.requestClose();
       return;
     }
     this.index.update(value => value + 1);
@@ -154,7 +183,40 @@ export class HelpHintComponent {
   }
 
   protected close(): void {
-    this.open.set(false);
+    this.requestClose();
+  }
+
+  /**
+   * Closes the way the mock does: the pop fades out while the mascot flies back to the button.
+   * Without motion (or without a panel to animate) it closes at once.
+   */
+  private requestClose(): void {
+    if (!this.open() || this.closing) return;
+    const panel = this.panelElement();
+    if (!panel || typeof panel.animate !== 'function' || this.prefersReducedMotion()) {
+      this.open.set(false);
+      return;
+    }
+    this.closing = true;
+    this.takeMascotDown();
+    const finish = (): void => {
+      this.closing = false;
+      this.open.set(false);
+    };
+    panel
+      .animate(
+        [
+          { opacity: 1, transform: 'none' },
+          { opacity: 0, transform: 'translateX(-6px) scale(0.97)' },
+        ],
+        { duration: 200, easing: 'ease-in', fill: 'forwards' },
+      )
+      .finished.then(finish, finish);
+  }
+
+  private prefersReducedMotion(): boolean {
+    const view = this.document.defaultView;
+    return !!view?.matchMedia && view.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
   protected onResize(): void {

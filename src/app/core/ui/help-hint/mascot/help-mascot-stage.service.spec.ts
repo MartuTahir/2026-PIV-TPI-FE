@@ -190,6 +190,23 @@ describe('HelpMascotStage', () => {
     expect(fake.clear).toHaveBeenCalled();
   });
 
+  it('keeps flying back to the button after the pop it stood beside is gone', async () => {
+    configure(fakeRenderer());
+    const stage = TestBed.inject(HelpMascotStage);
+    let onScreen = true;
+    await stage.show({ kind: 'fox', area: () => (onScreen ? AREA : null), origin: () => ORIGIN });
+    clock = 11;
+    stage.advance(clock);
+    await stage.hide();
+    onScreen = false; // the pop finished fading out
+    fake.draw.mockClear();
+    clock = 11.1;
+    stage.advance(clock);
+
+    expect(fake.draw).toHaveBeenCalledTimes(1);
+    expect(lastDraw()[2]).toEqual(AREA);
+  });
+
   it('shows no mascot when the renderer cannot start (no WebGL) and says so in the log', async () => {
     configure('fails');
     const warn = vi
