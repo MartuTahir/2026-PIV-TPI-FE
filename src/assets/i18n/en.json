@@ -1645,8 +1645,17 @@
         "SHORT_ANSWER": "Writes a word or short phrase.",
         "MISSING_WORD": "Fills the gaps of a text.",
         "OPEN_ANSWER": "Writes freely; you grade it by hand.",
-        "CLOZE": "Several answers inside a text."
+        "CLOZE": "Several answers inside a text.",
+        "TRUE_FALSE": "Picks true or false.",
+        "NUMERIC": "Answers a number, within a margin.",
+        "RANDOM_MATCHING": "Built from your short answers.",
+        "CALCULATED": "Drawn values and a formula.",
+        "CALCULATED_SIMPLE": "One variable and a simple formula.",
+        "CALCULATED_MULTIPLE_CHOICE": "Picks the result of a formula.",
+        "DRAG_AND_DROP_MARKERS": "Drags markers into place.",
+        "DRAG_AND_DROP_IMAGE": "Drags markers onto an image."
       },
+      "typeSoon": "Coming soon",
       "editorProblems": "Before going on, this is missing:",
       "cancelEdit": "Cancel",
       "addToQuiz": "Add to quiz",
@@ -1860,7 +1869,9 @@
       "CLOZE": "Nested answers (Cloze)",
       "CALCULATED": "Calculated",
       "CALCULATED_SIMPLE": "Simple calculated",
-      "CALCULATED_MULTIPLE_CHOICE": "Calculated multiple choice"
+      "CALCULATED_MULTIPLE_CHOICE": "Calculated multiple choice",
+      "DRAG_AND_DROP_MARKERS": "Drag markers",
+      "DRAG_AND_DROP_IMAGE": "Drag onto an image"
     },
     "pointsErrors": {
       "empty": "Required",
@@ -7874,7 +7885,9 @@
       "CLOZE": "Nested answers (Cloze)",
       "CALCULATED": "Calculated",
       "CALCULATED_SIMPLE": "Simple calculated",
-      "CALCULATED_MULTIPLE_CHOICE": "Calculated multiple choice"
+      "CALCULATED_MULTIPLE_CHOICE": "Calculated multiple choice",
+      "DRAG_AND_DROP_MARKERS": "Drag markers",
+      "DRAG_AND_DROP_IMAGE": "Drag onto an image"
     },
     "unexpected": "An unexpected error occurred while processing the request",
     "serverValidation": "Validation error on the server"

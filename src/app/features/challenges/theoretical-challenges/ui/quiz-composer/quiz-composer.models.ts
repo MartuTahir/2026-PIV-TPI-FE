@@ -25,18 +25,36 @@ export interface DraftSelection extends QuizPointsEntry {
 }
 
 /**
- * The kinds of question the theoretical quizzes work with: the ones the composer creates and
- * filters the bank by. Numeric, calculated and true or false questions are left out.
+ * The kinds of question the theoretical quizzes work with: the fifteen of the bank, which the
+ * composer filters by and offers when a new question is written.
  */
 export const QUIZ_QUESTION_TYPES: readonly TheoryItemType[] = [
   'MULTIPLE_CHOICE',
+  'TRUE_FALSE',
   'SHORT_ANSWER',
+  'NUMERIC',
   'OPEN_ANSWER',
   'MATCHING',
+  'RANDOM_MATCHING',
   'ORDERING',
   'MISSING_WORD',
   'CLOZE',
+  'CALCULATED',
+  'CALCULATED_SIMPLE',
+  'CALCULATED_MULTIPLE_CHOICE',
+  'DRAG_AND_DROP_MARKERS',
+  'DRAG_AND_DROP_IMAGE',
 ];
+
+/**
+ * Types listed but not written by hand here yet: random matching is built by the bank from
+ * short answers, and the drag and drop editors are still to come.
+ */
+export const NOT_AUTHORED_TYPES: ReadonlySet<TheoryItemType> = new Set<TheoryItemType>([
+  'RANDOM_MATCHING',
+  'DRAG_AND_DROP_MARKERS',
+  'DRAG_AND_DROP_IMAGE',
+]);
 
 /** A question of the quiz being composed. */
 export type QuizSelection = BankSelection | DraftSelection;

@@ -102,6 +102,7 @@ import { ArcadeHelpComponent } from '../../ui/quiz-composer/arcade-help.componen
 import { QuizBankPanelComponent } from '../../ui/quiz-composer/quiz-bank-panel.component';
 import {
   DraftSelection,
+  NOT_AUTHORED_TYPES,
   QUIZ_QUESTION_TYPES,
   QuizBankRow,
   QuizRecentRow,
@@ -445,11 +446,17 @@ export class ComposeQuizPageComponent {
   /** The kinds of question a new one can be, as cards in the editor. */
   readonly questionTypeCards = computed<GenericOptionCard[]>(() => {
     this.i18n.lang();
-    return QUIZ_QUESTION_TYPES.map(type => ({
-      value: type,
-      title: this.typeLabel(type),
-      description: this.i18n.t(`myQuiz.composer.typeHints.${type}`),
-    }));
+    return QUIZ_QUESTION_TYPES.map(type => {
+      const unavailable = NOT_AUTHORED_TYPES.has(type);
+      return {
+        value: type,
+        title: this.typeLabel(type),
+        description: this.i18n.t(`myQuiz.composer.typeHints.${type}`),
+        ...(unavailable
+          ? { disabled: true, tag: this.i18n.t('myQuiz.composer.typeSoon'), tagTone: 'neutral' as const }
+          : {}),
+      };
+    });
   });
 
   readonly bank = this.httpService.resource<BankPage<TheoryItemSummary>>(() =>
@@ -872,7 +879,7 @@ export class ComposeQuizPageComponent {
   chooseNewType(value: string | undefined): void {
     const state = this.editor();
     const type = QUIZ_QUESTION_TYPES.find(candidate => candidate === value);
-    if (state?.key !== null || !type) return;
+    if (state?.key !== null || !type || NOT_AUTHORED_TYPES.has(type)) return;
     this.typePickerOpen.set(false);
     if (type !== state.type) {
       this.editor.set({ ...state, type, session: ++this.editorSession });

@@ -1645,8 +1645,17 @@
         "SHORT_ANSWER": "Escribe una palabra o frase corta.",
         "MISSING_WORD": "Completa los huecos de un texto.",
         "OPEN_ANSWER": "Desarrolla; la corregís a mano.",
-        "CLOZE": "Varias respuestas dentro de un texto."
+        "CLOZE": "Varias respuestas dentro de un texto.",
+        "TRUE_FALSE": "Elige verdadero o falso.",
+        "NUMERIC": "Responde un número, con margen de error.",
+        "RANDOM_MATCHING": "Se arma sola con tus respuestas cortas.",
+        "CALCULATED": "Valores sorteados y una fórmula.",
+        "CALCULATED_SIMPLE": "Una variable y una fórmula simple.",
+        "CALCULATED_MULTIPLE_CHOICE": "Elige el resultado de una fórmula.",
+        "DRAG_AND_DROP_MARKERS": "Arrastra marcadores a su lugar.",
+        "DRAG_AND_DROP_IMAGE": "Arrastra marcadores sobre una imagen."
       },
+      "typeSoon": "Próximamente",
       "editorProblems": "Antes de seguir, falta:",
       "cancelEdit": "Cancelar",
       "addToQuiz": "Agregar al cuestionario",
@@ -1860,7 +1869,9 @@
       "CLOZE": "Respuestas anidadas (Cloze)",
       "CALCULATED": "Calculada",
       "CALCULATED_SIMPLE": "Calculada simple",
-      "CALCULATED_MULTIPLE_CHOICE": "Calculada de opción múltiple"
+      "CALCULATED_MULTIPLE_CHOICE": "Calculada de opción múltiple",
+      "DRAG_AND_DROP_MARKERS": "Arrastrar marcadores",
+      "DRAG_AND_DROP_IMAGE": "Arrastrar sobre una imagen"
     },
     "pointsErrors": {
       "empty": "Falta",
@@ -7874,7 +7885,9 @@
       "CLOZE": "Respuestas anidadas (Cloze)",
       "CALCULATED": "Calculada",
       "CALCULATED_SIMPLE": "Calculada simple",
-      "CALCULATED_MULTIPLE_CHOICE": "Calculada de opción múltiple"
+      "CALCULATED_MULTIPLE_CHOICE": "Calculada de opción múltiple",
+      "DRAG_AND_DROP_MARKERS": "Arrastrar marcadores",
+      "DRAG_AND_DROP_IMAGE": "Arrastrar sobre una imagen"
     },
     "unexpected": "Ocurrió un error inesperado al procesar la solicitud",
     "serverValidation": "Error de validación en el servidor"
