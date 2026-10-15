@@ -227,7 +227,10 @@ export class ChallengeListPageComponent {
     },
   );
 
-  readonly itemsResource = this.service.getChallengesResource(this.serverFilters);
+  readonly itemsResource = this.service.getCatalogResource(
+    this.serverFilters,
+    () => this.appliedSearch().length > 0,
+  );
   readonly isSearchLoading = computed(
     () =>
       this.appliedSearch().length > 0 &&

@@ -5,6 +5,7 @@ import {
   Component,
   ElementRef,
   Injector,
+  WritableSignal,
   afterNextRender,
   computed,
   effect,
@@ -174,7 +175,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       : apiResourcesSettled
         ? navigationChallenge
         : undefined;
-    const openingReady = !this.openingResource.isLoading() || hasOpeningDate(navigationChallenge);
+    const openingReady = !this.openingResource.isLoading();
     if (!id || !source || (!apiVersionReady && !apiResourcesSettled) || !openingReady) {
       return undefined;
     }
@@ -189,7 +190,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       dueDate: source.dueDate ?? null,
       opensAt: this.openingResource.error()
         ? (navigationChallenge?.opensAt ?? null)
-        : (this.openingResource.value()?.opensAt ?? navigationChallenge?.opensAt ?? null),
+        : (this.openingResource.value()?.opensAt ?? null),
       settings: resolveChallengeSettings(source.settings),
       currentVersion:
         currentCatalog?.currentVersion ??
@@ -478,7 +479,8 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       return false;
     }
     return (
-      !dueDateProblem(this.deadline(), null) && !opensAtProblem(this.opensAt(), this.deadline())
+      !dueDateProblem(this.deadline(), this.loadedDueDate()) &&
+      !opensAtProblem(this.opensAt(), this.deadline())
     );
   });
 
@@ -547,13 +549,13 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
 
   private setDateParts(
     value: string | null,
-    setDate: (value: string) => void,
-    setTime: (value: string) => void,
+    dateSignal: WritableSignal<string>,
+    timeSignal: WritableSignal<string>,
   ): void {
     const localValue = toDateTimeLocal(value);
     const [date = '', time = ''] = localValue.split('T');
-    setDate(date);
-    setTime(time);
+    dateSignal.set(date);
+    timeSignal.set(time);
   }
 
   reloadChallenge(): void {

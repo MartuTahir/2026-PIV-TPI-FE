@@ -1,7 +1,15 @@
 import { HttpParams, HttpResourceRef } from '@angular/common/http';
-import { Injectable, inject, type ResourceRef } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
-import { EMPTY, Observable, expand, reduce } from 'rxjs';
+import {
+  Injectable,
+  Signal,
+  WritableSignal,
+  computed,
+  effect,
+  inject,
+  linkedSignal,
+} from '@angular/core';
+
+import { Observable } from 'rxjs';
 
 import { HttpGenericService, RequestOptions } from '../../../core/http';
 import { inlineErrors } from './challenge-error-message';
@@ -21,6 +29,14 @@ import {
   UpdateChallengeStatusRequest,
 } from '../types/challenge-response';
 
+interface ChallengeCatalogResource {
+  readonly value: WritableSignal<ChallengeResponse | undefined>;
+  readonly isLoading: Signal<boolean>;
+  readonly error: Signal<unknown>;
+  hasValue(): boolean;
+  reload(): boolean;
+}
+
 /**
  * Data-access service for the Challenges feature (Tema 03 - Motor de Desafíos).
  * Connects to the backend via HttpGenericService using `/engine-challenge/challenges`.
@@ -30,22 +46,71 @@ export class ChallengesService {
   private readonly httpService = inject(HttpGenericService);
   private readonly endpoint = '/engine-challenge/challenges';
 
-  /**
-   * Creates a reactive resource that re-fetches whenever signals in filtersFn change.
-   * A 100-item request is aggregated across server pages for the teacher title search.
-   *
-   * @param filtersFn Optional callback returning active signal-based filters.
-   */
+  /** Creates a paginated httpResource that tracks the supplied filters. */
   getChallengesResource(
     filtersFn?: () => ChallengeQueryFilters | undefined,
-  ): ResourceRef<ChallengeResponse | undefined> {
-    return rxResource<ChallengeResponse, ChallengeQueryFilters>({
-      params: () => filtersFn?.() ?? {},
-      stream: ({ params }) =>
-        params.size === 100 && !params.search
-          ? this.getAllOwnChallenges(params)
-          : this.getOwnChallenges(params),
+  ): HttpResourceRef<ChallengeResponse | undefined> {
+    return this.httpService.resource<ChallengeResponse>(() => ({
+      url: this.endpoint,
+      params: this.buildHttpParams(filtersFn?.()),
+    }));
+  }
+
+  /** Loads all matching pages only when the catalog explicitly requests local title search. */
+  getCatalogResource(
+    filtersFn: () => ChallengeQueryFilters,
+    loadAllFn: () => boolean,
+  ): ChallengeCatalogResource {
+    const loadAll = computed(loadAllFn);
+    const query = computed(() => ({ filters: filtersFn(), loadAll: loadAll() }));
+    const pages = linkedSignal({
+      source: query,
+      computation: () => ({ nextPage: 0, responses: [] as ChallengeResponse[] }),
     });
+    const nextPage = computed(() => pages().nextPage);
+    const resource = this.getChallengesResource(() => {
+      const { filters, loadAll } = query();
+      return loadAll ? { ...filters, page: nextPage() } : filters;
+    });
+
+    effect(() => {
+      if (!query().loadAll || resource.isLoading() || resource.error()) return;
+      const response = resource.value();
+      const current = pages();
+      if (!response || current.responses.some(page => page.page === response.page)) return;
+      pages.set({
+        nextPage: Math.min(response.page + 1, Math.max(0, response.totalPages - 1)),
+        responses: [...current.responses, response],
+      });
+    });
+
+    const isLoading = computed(() => {
+      if (resource.error()) return false;
+      if (resource.isLoading()) return true;
+      return (
+        query().loadAll && pages().responses.length < Math.max(1, resource.value()?.totalPages ?? 1)
+      );
+    });
+    const value = linkedSignal(() => {
+      if (resource.error() || isLoading()) return undefined;
+      if (!query().loadAll) return resource.value();
+      const responses = pages().responses;
+      const last = responses.at(-1);
+      return last
+        ? { ...last, content: responses.flatMap(page => page.content), page: 0 }
+        : undefined;
+    });
+
+    return {
+      value,
+      isLoading,
+      error: resource.error,
+      hasValue: (): boolean => value() !== undefined,
+      reload: (): boolean => {
+        pages.set({ nextPage: 0, responses: [] });
+        return resource.reload();
+      },
+    };
   }
 
   /**
@@ -56,27 +121,6 @@ export class ChallengesService {
   getOwnChallenges(filters?: ChallengeQueryFilters): Observable<ChallengeResponse> {
     const params = this.buildHttpParams(filters);
     return this.httpService.get<ChallengeResponse>(this.endpoint, { params });
-  }
-
-  /** Loads every server page for the title-only teacher catalog search. */
-  private getAllOwnChallenges(filters: ChallengeQueryFilters): Observable<ChallengeResponse> {
-    const firstPageFilters = { ...filters, page: 0, size: 100, search: undefined };
-    return this.getOwnChallenges(firstPageFilters).pipe(
-      expand(response =>
-        response.page + 1 < response.totalPages
-          ? this.getOwnChallenges({ ...firstPageFilters, page: response.page + 1 })
-          : EMPTY,
-      ),
-      reduce(
-        (allPages, response) => ({
-          ...response,
-          content: [...allPages.content, ...response.content],
-          page: 0,
-          size: 100,
-        }),
-        { content: [], page: 0, size: 100, totalElements: 0, totalPages: 0 } as ChallengeResponse,
-      ),
-    );
   }
 
   /**

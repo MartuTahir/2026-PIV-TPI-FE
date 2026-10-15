@@ -118,7 +118,7 @@ describe('ChallengeListPageComponent', () => {
           useValue: {
             updateChallenge,
             updateChallengeStatus,
-            getChallengesResource: (
+            getCatalogResource: (
               filters: () => ChallengeQueryFilters,
             ): {
               reload: typeof reload;
