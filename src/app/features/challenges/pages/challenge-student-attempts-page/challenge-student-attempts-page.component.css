@@ -25,12 +25,39 @@
   gap: 8px;
 }
 
+.title-skeleton {
+  width: 320px;
+  max-width: 100%;
+  display: block;
+}
+
 .header-meta {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
   font-size: 0.875rem;
+  color: var(--tpi-text-secondary, #94a3b8);
+}
+
+.meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.meta-item generic-select {
+  min-width: 260px;
+}
+
+.course-skeleton {
+  width: 140px;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.no-courses-label {
+  font-style: italic;
   color: var(--tpi-text-secondary, #94a3b8);
 }
 
@@ -83,8 +110,12 @@
 .loading-container {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
   margin-top: 16px;
+  padding: 16px;
+  background-color: var(--tpi-surface, #1e293b);
+  border: 1px solid var(--tpi-border, #334155);
+  border-radius: 8px;
 }
 
 .table-container {

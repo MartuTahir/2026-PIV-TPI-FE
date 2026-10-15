@@ -658,6 +658,12 @@
     "tableAriaLabel": "Student attempts table",
     "noAttemptsTitle": "No attempts found",
     "noAttemptsDescription": "There are no attempts registered for the selected filters.",
+    "selectCoursePlaceholder": "Select course...",
+    "selectCoursePromptTitle": "Select a course",
+    "selectCoursePromptDescription": "Choose one of the assigned courses to view student attempts.",
+    "noCoursesAssigned": "No courses assigned",
+    "noCoursesAssignedTitle": "Challenge has no assigned courses",
+    "noCoursesAssignedDescription": "This challenge is not yet assigned to any course or cohort.",
     "modal": {
       "title": "Select Course",
       "subtitle": "Choose the cohort or course to view attempts for this challenge",

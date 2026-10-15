@@ -546,4 +546,9 @@ describe('ChallengeListPageComponent', () => {
     page.resetFilters();
     expect(page.selectedChallengeId()).toBeNull();
   });
+
+  it('navigates directly to the challenge attempts page when openStudentAttempts is invoked', () => {
+    page.openStudentAttempts(createdChallenge);
+    expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-1', 'attempts']);
+  });
 });

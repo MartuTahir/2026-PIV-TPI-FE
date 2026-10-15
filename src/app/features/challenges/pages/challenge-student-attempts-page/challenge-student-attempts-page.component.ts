@@ -32,6 +32,7 @@ import { CoursesService } from '../../../courses/data-access/courses.service';
 import { ChallengesService } from '../../data-access/challenges.service';
 import {
   AttemptStatus,
+  ChallengeCourseAssignment,
   CourseAttempt,
   EnrichedCourseAttempt,
   StudentInfo,
@@ -69,17 +70,27 @@ export class ChallengeStudentAttemptsPageComponent {
   private readonly params = toSignal(this.route.paramMap, {
     initialValue: this.route.snapshot.paramMap,
   });
+  private readonly queryParams = toSignal(this.route.queryParamMap, {
+    initialValue: this.route.snapshot.queryParamMap,
+  });
 
-  readonly courseId = computed(() => this.params().get('courseId')?.trim() ?? '');
   readonly challengeId = computed(() => this.params().get('challengeId')?.trim() ?? '');
+  readonly assignedCourses = signal<ChallengeCourseAssignment[]>([]);
+  readonly isLoadingAssignedCourses = signal(true);
+  readonly selectedCourseId = signal<string>('');
+
+  readonly courseId = computed(() => this.selectedCourseId());
 
   readonly statusFilter = signal<AttemptStatus | 'ALL'>('ALL');
   readonly searchQuery = signal<string>('');
 
   readonly studentsMap = signal<Map<string, StudentInfo>>(new Map());
-  readonly isLoadingStudents = signal(false);
+  readonly isLoadingStudents = signal(true);
+  readonly isLoadingCourse = signal(true);
   readonly namesUnavailable = signal(false);
   readonly courseName = signal<string>('');
+
+  readonly courseError = signal<unknown>(null);
 
   readonly attemptsResource = this.attemptsService.getAttemptsResource(
     this.courseId,
@@ -87,29 +98,17 @@ export class ChallengeStudentAttemptsPageComponent {
     this.statusFilter,
   );
 
+  readonly isLoadingTable = computed(
+    () =>
+      Boolean(this.selectedCourseId()) &&
+      (this.attemptsResource.isLoading() || this.isLoadingStudents()),
+  );
+
   readonly versionsResource = this.challengesService.getChallengeVersionsResource(this.challengeId);
 
-  readonly challengeTitle = computed(() => {
-    const versions = this.versionsResource.value();
-    return versions?.[0]?.title ?? this.challengeId();
-  });
-
-  readonly statusOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    return [
-      { value: 'ALL', label: this.i18n.t('studentAttempts.filters.allStatuses') },
-      { value: 'PROVISIONING', label: this.i18n.t('studentAttempts.statuses.PROVISIONING') },
-      { value: 'STARTED', label: this.i18n.t('studentAttempts.statuses.STARTED') },
-      { value: 'SUBMITTED', label: this.i18n.t('studentAttempts.statuses.SUBMITTED') },
-      { value: 'EVALUATING', label: this.i18n.t('studentAttempts.statuses.EVALUATING') },
-      { value: 'COMPLETED', label: this.i18n.t('studentAttempts.statuses.COMPLETED') },
-      { value: 'PENDING_MANUAL', label: this.i18n.t('studentAttempts.statuses.PENDING_MANUAL') },
-      { value: 'FAILED', label: this.i18n.t('studentAttempts.statuses.FAILED') },
-    ];
-  });
-
   readonly errorMessage = computed<string | null>(() => {
-    const err = this.attemptsResource.error();
+    const err =
+      this.attemptsResource.error() ?? this.versionsResource.error() ?? this.courseError();
     if (!err) return null;
 
     if (err instanceof HttpErrorResponse) {
@@ -124,6 +123,52 @@ export class ChallengeStudentAttemptsPageComponent {
       }
     }
     return this.i18n.t('studentAttempts.errors.generic');
+  });
+
+  readonly isInitialLoading = computed(() => {
+    if (this.errorMessage() != null) {
+      return false;
+    }
+    if (this.isLoadingAssignedCourses()) {
+      return true;
+    }
+    const versionsLoading =
+      this.versionsResource.isLoading() && this.versionsResource.value() === undefined;
+    if (!this.selectedCourseId()) {
+      return versionsLoading;
+    }
+    const courseLoading = this.isLoadingCourse();
+    const attemptsLoading =
+      this.attemptsResource.isLoading() && this.attemptsResource.value() === undefined;
+    const studentsLoading = this.isLoadingStudents();
+
+    return versionsLoading || courseLoading || attemptsLoading || studentsLoading;
+  });
+
+  readonly isLoadingTitle = computed(() => this.isInitialLoading());
+
+  readonly challengeTitle = computed(() => {
+    const versions = this.versionsResource.value();
+    return versions?.[0]?.title ?? this.challengeId();
+  });
+
+  readonly courseOptions = computed<GenericSelectOption[]>(() => {
+    return this.assignedCourses().map(c => ({
+      value: c.courseId,
+      label: c.courseName ?? c.courseId.slice(0, 8),
+    }));
+  });
+
+  readonly statusOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'ALL', label: this.i18n.t('studentAttempts.filters.allStatuses') },
+      { value: 'STARTED', label: this.i18n.t('studentAttempts.statuses.STARTED') },
+      { value: 'SUBMITTED', label: this.i18n.t('studentAttempts.statuses.SUBMITTED') },
+      { value: 'COMPLETED', label: this.i18n.t('studentAttempts.statuses.COMPLETED') },
+      { value: 'PENDING_MANUAL', label: this.i18n.t('studentAttempts.statuses.PENDING_MANUAL') },
+      { value: 'FAILED', label: this.i18n.t('studentAttempts.statuses.FAILED') },
+    ];
   });
 
   readonly enrichedAttempts = computed<EnrichedCourseAttempt[]>(() => {
@@ -186,20 +231,71 @@ export class ChallengeStudentAttemptsPageComponent {
   );
 
   constructor() {
-    this.isLoadingStudents.set(false);
+    effect(() => {
+      const chId = this.challengeId();
+      if (!chId) {
+        this.assignedCourses.set([]);
+        this.isLoadingAssignedCourses.set(false);
+        this.selectedCourseId.set('');
+        return;
+      }
+
+      this.isLoadingAssignedCourses.set(true);
+      this.attemptsService.getChallengeAssignedCourses(chId).subscribe({
+        next: courses => {
+          this.assignedCourses.set(courses);
+          this.isLoadingAssignedCourses.set(false);
+
+          const paramCourse = this.params().get('courseId');
+          const queryCourse = this.queryParams().get('courseId');
+          const requested = (paramCourse ?? queryCourse ?? '').trim();
+
+          if (requested && courses.some(c => c.courseId === requested)) {
+            this.selectedCourseId.set(requested);
+          } else if (courses.length === 1) {
+            this.selectedCourseId.set(courses[0].courseId);
+          } else {
+            this.selectedCourseId.set('');
+          }
+        },
+        error: () => {
+          this.assignedCourses.set([]);
+          this.isLoadingAssignedCourses.set(false);
+          this.selectedCourseId.set('');
+        },
+      });
+    });
 
     effect(() => {
       const cId = this.courseId();
-      if (!cId) return;
+      if (!cId) {
+        this.courseName.set('');
+        this.courseError.set(null);
+        this.isLoadingCourse.set(false);
+        return;
+      }
 
+      this.isLoadingCourse.set(true);
+      this.courseError.set(null);
+      const assigned = this.assignedCourses().find(c => c.courseId === cId);
+      if (assigned?.courseName) {
+        this.courseName.set(assigned.courseName);
+      }
       const shortId = cId.slice(0, 8);
       this.coursesService.getCohortById(cId).subscribe({
         next: detail => {
           // The base name can be null while settings carry the display name.
           this.courseName.set(cohortDisplayName(detail).trim() || shortId);
+          this.courseError.set(null);
+          this.isLoadingCourse.set(false);
         },
-        error: () => {
-          this.courseName.set(shortId);
+        error: (err: unknown) => {
+          if (err instanceof HttpErrorResponse && (err.status === 404 || err.status === 403)) {
+            this.courseError.set(err);
+          } else if (!assigned?.courseName) {
+            this.courseName.set(shortId);
+          }
+          this.isLoadingCourse.set(false);
         },
       });
     });
@@ -235,6 +331,16 @@ export class ChallengeStudentAttemptsPageComponent {
 
   rowFor(row: GenericTableRow): EnrichedCourseAttempt {
     return this.rowMap().get(String(row['id']))!;
+  }
+
+  onCourseChange(courseId: string): void {
+    this.selectedCourseId.set(courseId);
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { courseId: courseId || null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   onStatusChange(status: string): void {

@@ -42,3 +42,8 @@ export interface EnrichedCourseAttempt extends CourseAttempt {
   studentNumber: string | null;
   studentEmail: string | null;
 }
+
+export interface ChallengeCourseAssignment {
+  courseId: string;
+  courseName?: string;
+}

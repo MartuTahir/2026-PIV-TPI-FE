@@ -13,48 +13,70 @@
     </div>
 
     <div class="header-main">
-      <generic-title id="attempts-page-title" size="lg" [level]="1">
-        {{ 'studentAttempts.title' | t }}: {{ challengeTitle() }}
-      </generic-title>
+      @if (isLoadingTitle()) {
+        <generic-skeleton variant="title" class="title-skeleton" />
+      } @else {
+        <generic-title id="attempts-page-title" size="lg" [level]="1">
+          {{ challengeTitle() }}
+        </generic-title>
+      }
 
       <div class="header-meta">
         <span class="meta-item">
           <strong>{{ 'studentAttempts.courseLabel' | t }}:</strong>
-          {{ courseName() }}
-        </span>
-        <span class="meta-separator" aria-hidden="true">•</span>
-        <span class="meta-item">
-          <strong>{{ 'studentAttempts.challengeIdLabel' | t }}:</strong>
-          {{ challengeId() }}
+          @if (isInitialLoading()) {
+            <generic-skeleton variant="text" class="course-skeleton" />
+          } @else if (assignedCourses().length > 1) {
+            <generic-select
+              id="course-filter-select"
+              [value]="selectedCourseId()"
+              [options]="courseOptions()"
+              [placeholder]="'studentAttempts.selectCoursePlaceholder' | t"
+              [attr.aria-label]="'studentAttempts.courseLabel' | t"
+              (valueChange)="onCourseChange($event)"
+            />
+          } @else if (assignedCourses().length === 1) {
+            <span>{{ courseName() }}</span>
+          } @else {
+            <span class="no-courses-label">{{ 'studentAttempts.noCoursesAssigned' | t }}</span>
+          }
         </span>
       </div>
     </div>
   </div>
 
-  <div class="toolbar" role="search" [attr.aria-label]="'studentAttempts.filtersLabel' | t">
-    <div class="search-box">
-      <generic-search-field
-        [value]="searchQuery()"
-        [placeholder]="'studentAttempts.searchPlaceholder' | t"
-        (valueChange)="onSearchChange($event)"
-      />
-    </div>
+  @if (selectedCourseId()) {
+    <div class="toolbar" role="search" [attr.aria-label]="'studentAttempts.filtersLabel' | t">
+      <div class="search-box">
+        <generic-search-field
+          [value]="searchQuery()"
+          [placeholder]="'studentAttempts.searchPlaceholder' | t"
+          (valueChange)="onSearchChange($event)"
+        />
+      </div>
 
-    <div class="filter-box">
-      <label for="status-filter-select" class="visually-hidden">
-        {{ 'studentAttempts.filters.statusLabel' | t }}
-      </label>
-      <generic-select
-        id="status-filter-select"
-        [value]="statusFilter()"
-        [options]="statusOptions()"
-        [placeholder]="'studentAttempts.filters.allStatuses' | t"
-        (valueChange)="onStatusChange($event)"
-      />
+      <div class="filter-box">
+        <label for="status-filter-select" class="visually-hidden">
+          {{ 'studentAttempts.filters.statusLabel' | t }}
+        </label>
+        <generic-select
+          id="status-filter-select"
+          [value]="statusFilter()"
+          [options]="statusOptions()"
+          [placeholder]="'studentAttempts.filters.allStatuses' | t"
+          (valueChange)="onStatusChange($event)"
+        />
+      </div>
     </div>
-  </div>
+  }
 
-  @if (namesUnavailable() && !attemptsResource.isLoading() && !errorMessage()) {
+  @if (
+    namesUnavailable() &&
+    !isInitialLoading() &&
+    !isLoadingTable() &&
+    !errorMessage() &&
+    selectedCourseId()
+  ) {
     <div class="names-unavailable">
       <generic-callout
         tone="warning"
@@ -72,11 +94,25 @@
         <p>{{ error }}</p>
       </generic-callout>
     </div>
-  } @else if (attemptsResource.isLoading()) {
+  } @else if (isInitialLoading() || isLoadingTable()) {
     <div class="loading-container" aria-busy="true">
-      <generic-skeleton width="100%" height="48px" />
-      <generic-skeleton width="100%" height="48px" />
-      <generic-skeleton width="100%" height="48px" />
+      @for (row of [1, 2, 3, 4, 5]; track row) {
+        <generic-skeleton variant="text" [lines]="2" />
+      }
+    </div>
+  } @else if (assignedCourses().length === 0) {
+    <div class="empty-container">
+      <generic-empty-state
+        [title]="'studentAttempts.noCoursesAssignedTitle' | t"
+        [description]="'studentAttempts.noCoursesAssignedDescription' | t"
+      />
+    </div>
+  } @else if (!selectedCourseId()) {
+    <div class="empty-container">
+      <generic-empty-state
+        [title]="'studentAttempts.selectCoursePromptTitle' | t"
+        [description]="'studentAttempts.selectCoursePromptDescription' | t"
+      />
     </div>
   } @else if (enrichedAttempts().length === 0) {
     <div class="empty-container">

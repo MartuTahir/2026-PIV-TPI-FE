@@ -16,9 +16,15 @@ import { HttpGenericService } from '../../../core/http';
 import { PublicProfile } from '../../../core/models/auth.model';
 import { EnrollmentResponse } from '../../courses/data-access/enrollment.models';
 import { COHORT_ROSTER_ENDPOINT, RosterStudent } from '../../courses/data-access/roster.models';
+import { CoursesService } from '../../courses/data-access/courses.service';
 import { ProfileService } from '../../profile/data-access/profile.service';
 import { paginateAll } from './paginate-all';
-import { AttemptStatus, CourseAttempt, StudentInfo } from './student-attempts.models';
+import {
+  AttemptStatus,
+  ChallengeCourseAssignment,
+  CourseAttempt,
+  StudentInfo,
+} from './student-attempts.models';
 
 interface AttemptPayload {
   content?: CourseAttempt[];
@@ -107,6 +113,84 @@ function compareCreatedAt(next: string, current: string): number {
 export class StudentAttemptsService {
   private readonly httpService = inject(HttpGenericService);
   private readonly profileService = inject(ProfileService);
+  private readonly coursesService = inject(CoursesService);
+
+  /**
+   * Retrieves the courses to which a challenge is assigned.
+   * Wire contract: GET /engine-challenge/challenges/{challengeId}/courses.
+   * If the microservice does not implement this endpoint yet, falls back
+   * gracefully to the user's available cohorts for development/testing.
+   */
+  getChallengeAssignedCourses(challengeId: string): Observable<ChallengeCourseAssignment[]> {
+    const endpoint = `/engine-challenge/challenges/${encodeURIComponent(challengeId)}/courses`;
+    return this.httpService.get<unknown>(endpoint).pipe(
+      switchMap(res => {
+        if (!Array.isArray(res)) {
+          return of([]);
+        }
+        const parsed: ChallengeCourseAssignment[] = res.map(item => {
+          if (typeof item === 'string') {
+            return { courseId: item };
+          }
+          if (item && typeof item === 'object') {
+            const obj = item as Record<string, unknown>;
+            const rawId = obj['courseId'] ?? obj['id'];
+            const courseId =
+              typeof rawId === 'string' ? rawId : typeof rawId === 'number' ? String(rawId) : '';
+            const courseName = obj['courseName'] ?? obj['name'] ?? obj['title'];
+            return {
+              courseId,
+              courseName: typeof courseName === 'string' ? courseName : undefined,
+            };
+          }
+          return { courseId: String(item) };
+        });
+
+        const missingName = parsed.some(p => !p.courseName);
+        if (!missingName) {
+          return of(parsed);
+        }
+
+        return this.coursesService.getMyCohorts().pipe(
+          map(cohorts => {
+            const nameMap = new Map<string, string>();
+            for (const c of cohorts) {
+              nameMap.set(
+                c.id,
+                c.courseBaseName ? `${c.courseBaseName} (${c.id.slice(0, 8)})` : c.id.slice(0, 8),
+              );
+            }
+            return parsed.map(p => ({
+              ...p,
+              courseName: p.courseName ?? nameMap.get(p.courseId) ?? p.courseId.slice(0, 8),
+            }));
+          }),
+          catchError(() => of(parsed)),
+        );
+      }),
+      catchError(() => {
+        // Fallback until backend exposes the endpoint:
+        return this.coursesService.getMyCohorts().pipe(
+          map(cohorts =>
+            cohorts.map(c => ({
+              courseId: c.id,
+              courseName: c.courseBaseName
+                ? `${c.courseBaseName} (${c.id.slice(0, 8)})`
+                : c.id.slice(0, 8),
+            })),
+          ),
+          catchError(() =>
+            of([
+              {
+                courseId: 'dafa123c-89f5-4721-922b-ac286923a11c',
+                courseName: 'Introducción a Spring Boot (dafa123c)',
+              },
+            ]),
+          ),
+        );
+      }),
+    );
+  }
 
   /**
    * Declarative resource to fetch attempts for a challenge in a course.

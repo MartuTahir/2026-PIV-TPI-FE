@@ -1,19 +1,33 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { Observable, of, throwError } from 'rxjs';
+import {
+  ActivatedRoute,
+  convertToParamMap,
+  ParamMap,
+  provideRouter,
+  Router,
+} from '@angular/router';
+import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
+import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { ChallengesService } from '../../data-access/challenges.service';
-import { CourseAttempt, StudentInfo } from '../../data-access/student-attempts.models';
+import {
+  ChallengeCourseAssignment,
+  CourseAttempt,
+  StudentInfo,
+} from '../../data-access/student-attempts.models';
 import { StudentAttemptsService } from '../../data-access/student-attempts.service';
 import { ChallengeStudentAttemptsPageComponent } from './challenge-student-attempts-page.component';
 
 describe('ChallengeStudentAttemptsPageComponent', () => {
   let fixture: ComponentFixture<ChallengeStudentAttemptsPageComponent>;
   let component: ChallengeStudentAttemptsPageComponent;
+
+  let paramMap$: BehaviorSubject<ParamMap>;
+  let queryParamMap$: BehaviorSubject<ParamMap>;
 
   const mockAttempts = signal<CourseAttempt[] | undefined>(undefined);
   const mockAttemptsError = signal<unknown>(undefined);
@@ -31,6 +45,14 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     ],
   ]);
 
+  let assignedCourses$: Observable<ChallengeCourseAssignment[]>;
+  let studentsDirectory$: Observable<Map<string, StudentInfo>>;
+  let cohortResponse$: Observable<{
+    id: string;
+    courseBaseName: string;
+    settings?: Record<string, unknown>;
+  }>;
+
   const mockStudentAttemptsService = {
     getAttemptsResource: (): {
       value: typeof mockAttempts;
@@ -46,9 +68,12 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
       },
     }),
     getCourseStudents: (): Observable<Map<string, StudentInfo>> => studentsDirectory$,
+    getChallengeAssignedCourses: (): Observable<ChallengeCourseAssignment[]> => assignedCourses$,
   };
 
-  const mockVersions = signal([{ id: 'v1', versionNumber: 1, title: 'Desafío Algoritmos' }]);
+  const mockVersions = signal<{ id: string; versionNumber: number; title: string }[] | undefined>([
+    { id: 'v1', versionNumber: 1, title: 'Desafío Algoritmos' },
+  ]);
   const mockVersionsError = signal<unknown>(undefined);
   const mockVersionsLoading = signal(false);
 
@@ -72,17 +97,23 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     }> => cohortResponse$,
   };
 
-  let studentsDirectory$: Observable<Map<string, StudentInfo>>;
-  let cohortResponse$: Observable<{
-    id: string;
-    courseBaseName: string;
-    settings?: Record<string, unknown>;
-  }>;
-
   beforeEach(async () => {
     mockAttempts.set(undefined);
     mockAttemptsError.set(undefined);
     mockAttemptsLoading.set(false);
+    mockVersions.set([{ id: 'v1', versionNumber: 1, title: 'Desafío Algoritmos' }]);
+    mockVersionsLoading.set(false);
+    mockVersionsError.set(undefined);
+    assignedCourses$ = of([
+      { courseId: 'course-1', courseName: 'Algoritmos y Estructuras de Datos' },
+    ]);
+    paramMap$ = new BehaviorSubject<ParamMap>(
+      convertToParamMap({
+        courseId: 'course-1',
+        challengeId: 'challenge-1',
+      }),
+    );
+    queryParamMap$ = new BehaviorSubject<ParamMap>(convertToParamMap({}));
     studentsDirectory$ = of(mockStudentsMap);
     cohortResponse$ = of({
       id: 'course-1',
@@ -98,17 +129,15 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
           provide: ActivatedRoute,
           useValue: {
             snapshot: {
-              paramMap: convertToParamMap({
-                courseId: 'course-1',
-                challengeId: 'challenge-1',
-              }),
+              get paramMap(): ParamMap {
+                return paramMap$.value;
+              },
+              get queryParamMap(): ParamMap {
+                return queryParamMap$.value;
+              },
             },
-            paramMap: of(
-              convertToParamMap({
-                courseId: 'course-1',
-                challengeId: 'challenge-1',
-              }),
-            ),
+            paramMap: paramMap$.asObservable(),
+            queryParamMap: queryParamMap$.asObservable(),
           },
         },
         { provide: StudentAttemptsService, useValue: mockStudentAttemptsService },
@@ -235,6 +264,7 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
 
   it('falls back to the shortened course id when the cohort lookup fails', () => {
     cohortResponse$ = throwError(() => new Error('Courses down'));
+    assignedCourses$ = of([{ courseId: 'course-1' }]);
     const failureFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
     failureFixture.detectChanges();
 
@@ -348,5 +378,182 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     mockAttemptsError.set(new HttpErrorResponse({ status: 503 }));
     fixture.detectChanges();
     expect(component.errorMessage()).toContain('no está disponible');
+  });
+
+  it('does NOT display the challenge ID in the header meta', () => {
+    const metaText =
+      (fixture.nativeElement as HTMLElement).querySelector('.header-meta')?.textContent ?? '';
+    expect(metaText).not.toContain('challenge-1');
+  });
+
+  it('renders a skeleton for the course name while course lookup is in progress', () => {
+    component.isLoadingCourse.set(true);
+    fixture.detectChanges();
+
+    const courseSkeleton = (fixture.nativeElement as HTMLElement).querySelector(
+      '.header-meta generic-skeleton',
+    );
+    expect(courseSkeleton).not.toBeNull();
+  });
+
+  it('renders table loading skeletons while attempts or student directory are loading', () => {
+    component.isLoadingStudents.set(true);
+    fixture.detectChanges();
+
+    expect(component.isLoadingTable()).toBe(true);
+    const skeletons = (fixture.nativeElement as HTMLElement).querySelectorAll(
+      '.loading-container generic-skeleton',
+    );
+    expect(skeletons.length).toBe(5);
+  });
+
+  it('does NOT display the prefix in the challenge title header', () => {
+    const titleEl = (fixture.nativeElement as HTMLElement).querySelector('#attempts-page-title');
+    expect(titleEl?.textContent?.trim()).toBe('Desafío Algoritmos');
+    expect(titleEl?.textContent).not.toContain('Intentos por alumno:');
+  });
+
+  it('renders a skeleton for the challenge title while versions are loading', () => {
+    mockVersionsLoading.set(true);
+    mockVersions.set(undefined);
+    fixture.detectChanges();
+
+    expect(component.isLoadingTitle()).toBe(true);
+    const titleSkeleton = (fixture.nativeElement as HTMLElement).querySelector('.title-skeleton');
+    expect(titleSkeleton).not.toBeNull();
+  });
+
+  it('filters out transient engine statuses (PROVISIONING, EVALUATING) from the combobox', () => {
+    const values = component.statusOptions().map(opt => opt.value);
+    expect(values).toContain('ALL');
+    expect(values).toContain('STARTED');
+    expect(values).toContain('SUBMITTED');
+    expect(values).toContain('COMPLETED');
+    expect(values).not.toContain('PROVISIONING');
+    expect(values).not.toContain('EVALUATING');
+  });
+
+  it('keeps title and course skeletons visible until attempts and students have also loaded (unified reveal)', () => {
+    // Versions have loaded
+    mockVersionsLoading.set(false);
+    mockVersions.set([{ id: 'v1', versionNumber: 1, title: 'Desafío Algoritmos' }]);
+    // Course has loaded
+    component.isLoadingCourse.set(false);
+    component.courseName.set('Algoritmos 1');
+
+    // But attempts are still in progress
+    mockAttemptsLoading.set(true);
+    mockAttempts.set(undefined);
+    fixture.detectChanges();
+
+    expect(component.isInitialLoading()).toBe(true);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.title-skeleton')).not.toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.course-skeleton')).not.toBeNull();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.loading-container'),
+    ).not.toBeNull();
+
+    // Now attempts finish loading
+    mockAttemptsLoading.set(false);
+    mockAttempts.set([]);
+    component.isLoadingStudents.set(false);
+    fixture.detectChanges();
+
+    expect(component.isInitialLoading()).toBe(false);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.title-skeleton')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.course-skeleton')).toBeNull();
+    expect(
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('#attempts-page-title')
+        ?.textContent?.trim(),
+    ).toBe('Desafío Algoritmos');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.header-meta')?.textContent,
+    ).toContain('Algoritmos 1');
+  });
+
+  it('handles 404 error when challenge is not found and dismisses skeletons', () => {
+    mockVersionsError.set(new HttpErrorResponse({ status: 404 }));
+    mockVersionsLoading.set(false);
+    mockVersions.set(undefined);
+    fixture.detectChanges();
+
+    expect(component.errorMessage()).toContain('no fue encontrado');
+    expect(component.isInitialLoading()).toBe(false);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.error-container')).not.toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.title-skeleton')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.course-skeleton')).toBeNull();
+  });
+
+  it('handles 404 error when course is not found', () => {
+    cohortResponse$ = throwError(() => new HttpErrorResponse({ status: 404 }));
+    const notFoundFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
+    notFoundFixture.detectChanges();
+
+    expect(notFoundFixture.componentInstance.errorMessage()).toContain('no fue encontrado');
+    expect(notFoundFixture.componentInstance.isInitialLoading()).toBe(false);
+    expect(
+      (notFoundFixture.nativeElement as HTMLElement).querySelector('.error-container'),
+    ).not.toBeNull();
+  });
+
+  it('displays select in header and prompt empty state when multiple courses are assigned and none selected', () => {
+    assignedCourses$ = of([
+      { courseId: 'course-1', courseName: 'Algoritmos A' },
+      { courseId: 'course-2', courseName: 'Algoritmos B' },
+    ]);
+    paramMap$.next(convertToParamMap({ challengeId: 'challenge-1' }));
+    queryParamMap$.next(convertToParamMap({}));
+    const multiFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
+    multiFixture.detectChanges();
+
+    expect(multiFixture.componentInstance.assignedCourses().length).toBe(2);
+    expect(multiFixture.componentInstance.selectedCourseId()).toBe('');
+    expect(multiFixture.componentInstance.courseOptions().length).toBe(2);
+
+    const selectEl = (multiFixture.nativeElement as HTMLElement).querySelector(
+      '#course-filter-select',
+    );
+    expect(selectEl).not.toBeNull();
+
+    const emptyPrompt = (multiFixture.nativeElement as HTMLElement).querySelector(
+      '.empty-container generic-empty-state',
+    );
+    expect(emptyPrompt).not.toBeNull();
+  });
+
+  it('updates selectedCourseId and navigates when onCourseChange is called', () => {
+    const router = TestBed.inject(Router);
+    const route = TestBed.inject(ActivatedRoute);
+    const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    component.onCourseChange('course-2');
+
+    expect(component.selectedCourseId()).toBe('course-2');
+    expect(navigateSpy).toHaveBeenCalledWith([], {
+      relativeTo: route,
+      queryParams: { courseId: 'course-2' },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  });
+
+  it('shows no courses assigned state when challenge has 0 assigned courses', () => {
+    assignedCourses$ = of([]);
+    const zeroFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
+    zeroFixture.detectChanges();
+
+    expect(zeroFixture.componentInstance.assignedCourses().length).toBe(0);
+    expect(zeroFixture.componentInstance.selectedCourseId()).toBe('');
+
+    const noCoursesEl = (zeroFixture.nativeElement as HTMLElement).querySelector(
+      '.no-courses-label',
+    );
+    expect(noCoursesEl?.textContent?.trim()).toContain('Sin cursos asignados');
+
+    const emptyContainer = (zeroFixture.nativeElement as HTMLElement).querySelector(
+      '.empty-container generic-empty-state',
+    );
+    expect(emptyContainer).not.toBeNull();
   });
 });

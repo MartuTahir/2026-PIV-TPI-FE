@@ -211,11 +211,4 @@
       (deleted)="onChallengeDeleted()"
     />
   }
-
-  <app-select-course-attempts-modal
-    [(open)]="isSelectCourseModalOpen"
-    [challenge]="selectedAttemptsChallenge()"
-    (courseSelected)="onCourseSelectedForAttempts($event)"
-    (cancelled)="selectedAttemptsChallenge.set(null)"
-  />
 </section>

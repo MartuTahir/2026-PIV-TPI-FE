@@ -658,6 +658,12 @@
     "tableAriaLabel": "Tabla de intentos por alumno",
     "noAttemptsTitle": "No se encontraron intentos",
     "noAttemptsDescription": "No hay intentos registrados para los filtros seleccionados.",
+    "selectCoursePlaceholder": "Seleccionar curso...",
+    "selectCoursePromptTitle": "Seleccioná un curso",
+    "selectCoursePromptDescription": "Elegí uno de los cursos asignados para ver el seguimiento de intentos de los estudiantes.",
+    "noCoursesAssigned": "Sin cursos asignados",
+    "noCoursesAssignedTitle": "Desafío sin cursos asignados",
+    "noCoursesAssignedDescription": "Este desafío todavía no fue asignado a ninguna cohorte o curso.",
     "modal": {
       "title": "Seleccionar curso",
       "subtitle": "Elige la cohorte o curso para consultar los intentos del desafío",

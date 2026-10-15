@@ -40,7 +40,6 @@ import { ChallengeFilters, DEFAULT_CHALLENGE_FILTERS } from '../../types/challen
 import { TeacherCatalogTableComponent } from '../../ui/teacher-catalog-table/teacher-catalog-table.component';
 import { ChallengeSidePanelComponent } from '../../ui/challenge-side-panel/challenge-side-panel.component';
 import { ChallengeDeleteModalComponent } from '../../components/challenge-delete-modal/challenge-delete-modal.component';
-import { SelectCourseAttemptsModalComponent } from '../../components/select-course-attempts-modal/select-course-attempts-modal.component';
 
 /** Rows per catalog page; the side panel height is sized for it. */
 const CATALOG_PAGE_SIZE = 5;
@@ -56,7 +55,6 @@ const CATALOG_PAGE_SIZE = 5;
     TeacherCatalogTableComponent,
     ChallengeSidePanelComponent,
     ChallengeDeleteModalComponent,
-    SelectCourseAttemptsModalComponent,
     GenericTitle,
     GenericSegmented,
     GenericSearchField,
@@ -113,9 +111,6 @@ export class ChallengeListPageComponent {
 
   readonly selectedDeleteChallenge = signal<Challenge | null>(null);
   readonly isDeleteModalOpen = signal(false);
-
-  readonly selectedAttemptsChallenge = signal<Challenge | null>(null);
-  readonly isSelectCourseModalOpen = signal(false);
 
   private readonly serverFilters = computed(
     () => {
@@ -369,20 +364,7 @@ export class ChallengeListPageComponent {
   }
 
   openStudentAttempts(challenge: Challenge): void {
-    this.selectedAttemptsChallenge.set(challenge);
-    this.isSelectCourseModalOpen.set(true);
-  }
-
-  onCourseSelectedForAttempts(event: { challenge: Challenge; courseId: string }): void {
-    this.isSelectCourseModalOpen.set(false);
-    this.selectedAttemptsChallenge.set(null);
-    void this.router.navigate([
-      '/challenges',
-      event.challenge.id,
-      'courses',
-      event.courseId,
-      'attempts',
-    ]);
+    void this.router.navigate(['/challenges', challenge.id, 'attempts']);
   }
 
   /** Active challenges returned by Motor. */
