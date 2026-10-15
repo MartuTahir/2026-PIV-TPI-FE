@@ -115,8 +115,8 @@ export class EntityEditorDialogComponent {
   /** New nodes are always created available (backend default); the flag is edited afterwards. */
   readonly isNew = input(false);
 
-  saveResult = output<EditorResult>();
-  cancelled = output<void>();
+  readonly saveResult = output<EditorResult>();
+  readonly cancelled = output<void>();
   /** The teacher asks to read the materials again after Courses failed. */
   readonly retryMaterials = output<void>();
   /** The teacher asks to read the Motor challenge pool again after it failed (HU-47). */

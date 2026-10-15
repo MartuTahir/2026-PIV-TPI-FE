@@ -1,0 +1,187 @@
+<section class="ranking-page">
+  <header class="page-head">
+    <h1>{{ 'ranking.page.title' | t }}</h1>
+    <p>{{ 'ranking.page.lead' | t }}</p>
+  </header>
+
+  @if (!courseId()) {
+    <!-- The sidebar opens /ranking without a course: the user picks one of theirs first. -->
+    @if (myCourses.isLoading() || choices().length === 1) {
+      <div aria-busy="true">
+        <p class="visually-hidden" role="status">{{ 'ranking.picker.loading' | t }}</p>
+        <generic-skeleton variant="card" />
+      </div>
+    } @else if (myCourses.error()) {
+      <generic-empty-state
+        [title]="'ranking.picker.errorTitle' | t"
+        [description]="'ranking.picker.errorBody' | t"
+      >
+        <generic-button action variant="secondary" size="sm" (click)="myCourses.reload()">
+          {{ 'ranking.picker.retry' | t }}
+        </generic-button>
+      </generic-empty-state>
+    } @else if (choices().length === 0) {
+      <generic-empty-state
+        [title]="'ranking.picker.emptyTitle' | t"
+        [description]="'ranking.picker.emptyBody' | t"
+      />
+    } @else {
+      <nav class="course-pick" [attr.aria-label]="'ranking.picker.choose' | t">
+        <p class="muted">{{ 'ranking.picker.choose' | t }}</p>
+        <ul>
+          @for (course of choices(); track course.id) {
+            <li>
+              <a class="course-link" [routerLink]="['/ranking', course.id]">
+                {{ course.name }}
+              </a>
+            </li>
+          }
+        </ul>
+      </nav>
+    }
+  } @else if (loading()) {
+    <div aria-busy="true">
+      <p class="visually-hidden" role="status">{{ 'ranking.page.loading' | t }}</p>
+      <!-- Same table the ranking renders, so the page does not jump when the data arrives. -->
+      <div class="table-wrap" aria-hidden="true">
+        <table>
+          <thead>
+            <tr>
+              <th class="sk-pos"><generic-skeleton /></th>
+              <th><generic-skeleton /></th>
+              <th class="sk-num"><generic-skeleton /></th>
+              <th class="sk-num"><generic-skeleton /></th>
+              <th class="sk-num"><generic-skeleton /></th>
+              <th class="sk-state"><generic-skeleton /></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (placeholder of skeletonRows; track placeholder) {
+              <tr>
+                <td><generic-skeleton /></td>
+                <td class="sk-who">
+                  <generic-skeleton variant="avatar" />
+                  <generic-skeleton class="sk-name" />
+                </td>
+                <td><generic-skeleton /></td>
+                <td><generic-skeleton /></td>
+                <td><generic-skeleton /></td>
+                <td><generic-skeleton /></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  } @else if (view() === null) {
+    <generic-empty-state
+      [title]="'ranking.page.errorTitle' | t"
+      [description]="'ranking.page.errorBody' | t"
+    >
+      <generic-button action variant="secondary" size="sm" (click)="retry()">
+        {{ 'ranking.page.retry' | t }}
+      </generic-button>
+    </generic-empty-state>
+  } @else {
+    @if (me(); as m) {
+      <generic-callout
+        [tone]="m.standing === 'risk' ? 'danger' : m.standing === 'promo' ? 'success' : 'info'"
+        [title]="meTitle() | t"
+      >
+        <div class="me-card">
+          <span class="me-pos">
+            {{ m.position }}
+            <small>/ {{ total() }}</small>
+          </span>
+          <span>
+            {{
+              'ranking.page.meSummary'
+                | t: { percentile: m.percentile, xp: m.xp, level: m.level ?? '—' }
+            }}
+          </span>
+          <generic-button variant="ghost" size="sm" (click)="goToMe()">
+            {{ 'ranking.page.goToMe' | t }}
+          </generic-button>
+        </div>
+      </generic-callout>
+    }
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="center">#</th>
+            <th>
+              {{ (staff() ? 'ranking.page.col.staffStudent' : 'ranking.page.col.student') | t }}
+            </th>
+            <th class="num">
+              <generic-tooltip #pctlTip [text]="percentileHelp" position="bottom">
+                <span
+                  tabindex="0"
+                  [attr.aria-describedby]="pctlTip.visible() ? pctlTip.tooltipId : null"
+                >
+                  {{ 'ranking.page.col.percentile' | t }}
+                </span>
+              </generic-tooltip>
+            </th>
+            <th class="num">{{ 'ranking.page.col.level' | t }}</th>
+            <th class="num">{{ 'ranking.page.col.xp' | t }}</th>
+            <th class="center">{{ 'ranking.page.col.state' | t }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of pageRows(); track $index) {
+            @if (row.zone) {
+              <tr class="zone" [class]="row.line.standing">
+                <td colspan="6">{{ row.zone | t }}</td>
+              </tr>
+            }
+            <tr [class.me]="row.line.isMe">
+              <td class="center num">{{ row.line.position }}</td>
+              <td>
+                <span class="who">
+                  <app-avatar-sprite label="" [config]="row.line.avatar" [height]="32" />
+                  <span class="who-text">
+                    <span>
+                      {{ row.line.isMe ? ('ranking.page.you' | t) : row.line.label }}
+                    </span>
+                    @if (row.line.tiebreakKey; as key) {
+                      <span class="tiebreak">{{ key | t }}</span>
+                    }
+                  </span>
+                </span>
+              </td>
+              <td class="num">P{{ row.line.percentile }}</td>
+              <td class="num">{{ row.line.level ?? '—' }}</td>
+              <td class="num">{{ row.line.xp }}</td>
+              <td class="center">
+                @if (row.line.standing === 'promo') {
+                  <generic-badge tone="success" size="sm">
+                    {{ 'ranking.page.state.promo' | t }}
+                  </generic-badge>
+                } @else if (row.line.standing === 'risk') {
+                  <generic-badge tone="danger" size="sm">
+                    {{ 'ranking.page.state.risk' | t }}
+                  </generic-badge>
+                } @else {
+                  <span class="muted">{{ 'ranking.page.state.regular' | t }}</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <generic-pagination
+      [(page)]="page"
+      [total]="lines().length"
+      [pageSize]="pageSize"
+      [pageSizeOptions]="[]"
+      [noun]="'ranking.page.noun' | t"
+    />
+
+    <p class="foot">{{ 'ranking.page.foot' | t }}</p>
+    <p class="foot">{{ 'ranking.tiebreak.legend' | t }}</p>
+  }
+</section>

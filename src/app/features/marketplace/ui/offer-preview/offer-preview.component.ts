@@ -154,10 +154,13 @@ import { CatalogOfferView } from '../catalog-offer/catalog-offer-view';
       color: var(--text-muted);
     }
 
-    /* The kit card fills its host (height: 100%): the host needs a height to fill. */
+    /* The kit card fills its host (height: 100%): the host needs a height to fill.
+       The kit name has no break rule and the card clips its overflow, so a long word
+       breaks here (inherited) and the card grows instead of hiding it. */
     generic-offer-card {
       display: block;
       height: auto;
+      overflow-wrap: anywhere;
     }
 
     .desc {

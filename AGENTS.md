@@ -15,11 +15,69 @@ Any AI agent (Claude, Gemini, Cursor, Copilot, Antigravity) or human developer m
    - NEVER run `ng build` locally after changes — rely on static verification (`npm run verify` which runs `npm run lint:all` and `npm run test`).
 3. **Commit Integrity**:
    - Conventional Commits ONLY (`feat(...)`, `fix(...)`, `refactor(...)`, `docs(...)`, `test(...)`, `chore(...)`).
-   - NEVER add `Co-Authored-By` or AI attribution lines to Git commits.
+   - NEVER add `Co-Authored-By` or AI attribution lines to Git commits. `Co-Authored-By` is rejected for any co-author, human or AI; credit people in the PR description instead.
+   - `npm run verify` and CI check **every** non-merge commit of the branch, not only the new ones. A branch that already has a `Co-Authored-By` or `Generated with Claude` line fails until its history is cleaned: reword those commits (`git rebase -i origin/develop`, mark them `reword`, delete the line) and push with `--force-with-lease`, after the human agrees.
 4. **Design Skill for Any UI Work (MANDATORY)**:
    - Before creating or modifying any template, component stylesheet, or presentational component, read and follow [`docs/design/SKILL.md`](./docs/design/SKILL.md).
    - It requires the [Impeccable](https://github.com/pbakaus/impeccable) skill (`npx impeccable install`), enforces the accessibility rules (WCAG 2.2 AA: keyboard navigation, screen readers, ARIA, color blindness, contrast, reduced motion), and mandates consuming every generic component from `@2026-p4-fe/ui` — opening an issue in the UI kit repository when a component is missing.
    - A UI change that skips this skill is treated as a critical violation (see FORBIDDEN #11 and #13).
+5. **Never Bypass the Quality Gates**:
+   - Do NOT use `--no-verify`, `-n`, `HUSKY=0`, force pushes or any other way of skipping hooks, lint, or tests. Fix the cause instead.
+   - Bypass only when the human **explicitly** asks for it in that conversation. Then declare it in the commit message with a `Harness-Bypass: <reason>` trailer (CI reports it on the PR).
+   - If the UI kit lacks a component, variant, color, or token, do not hardcode it silently: open a UI-kit issue (see "Harness" below).
+
+---
+
+## 🛡️ Harness: How These Rules Are Enforced
+
+Rules that are only prose get ignored, so every rule below is checked by a command. Checks run **local first** (seconds), then at commit, push, and finally CI. CI never finds something new; it only confirms what local already guaranteed.
+
+| Stage                         | What runs                                                                                      | Blocks when                                                   |
+| ----------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Claude Code, after each edit  | `.claude/hooks/post-edit.mjs` → `check:fast` on the edited file                                | The file fails ESLint, Stylelint, Prettier, tokens or UI kit  |
+| Claude Code, before finishing | `.claude/hooks/stop.mjs` → `check:fast` on all changed files                                   | Any changed file fails                                        |
+| Claude Code, before a command | `.claude/hooks/guard.mjs`                                                                      | A bypass or protected-file edit (asks the human to confirm)   |
+| `git commit`                  | `.husky/pre-commit` → `npm run check:staged`; `.husky/commit-msg`                              | Staged files fail, or the message is not Conventional Commits |
+| `git push`                    | `.husky/pre-push` → branch name + `npm run verify`                                             | Branch name invalid, lint, tokens, UI kit, or tests fail      |
+| After the push                | `.husky/pre-push` posts the `local-verify` commit status (`scripts/harness/report-status.mjs`) | No status → the PR cannot be merged (required status)         |
+
+Run on demand: `npm run check:fast` (changed files only), `npm run verify` (everything, including commit messages), `npm run verify:push` (verify and publish `local-verify` for the current commit, e.g. after a rebase).
+
+The status is only posted when tracked files are clean, so it always describes the pushed code. A push made with `--no-verify` posts nothing and stays unmergeable. Check `.harness/status.log` if the status does not show up on the PR.
+
+### Rule → check map
+
+| Rule                                                           | Enforced by                                                                 |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| #1 No hardcoded hosts/ports                                    | ESLint `no-restricted-syntax` (`eslint.config.mjs`)                         |
+| #2 No `NgModule`                                               | ESLint `no-restricted-syntax`, `@angular-eslint/prefer-standalone`          |
+| #3 No `*ngIf/*ngFor/*ngSwitch`                                 | ESLint `@angular-eslint/template/prefer-control-flow`                       |
+| #4 No `@Input/@Output/@ViewChild/...`                          | ESLint `no-restricted-syntax`                                               |
+| #5 No constructor DI                                           | ESLint `@angular-eslint/prefer-inject`                                      |
+| #6 `readonly` on signals/inputs/outputs                        | ESLint `no-restricted-syntax`                                               |
+| #8 No `zone.js`                                                | ESLint `no-restricted-syntax`                                               |
+| #9 No `console.log`                                            | ESLint `no-console`                                                         |
+| #10 No tokens/roles in `localStorage`                          | ESLint `no-restricted-syntax` (keys matching token/role/jwt/session/secret) |
+| #11 No native `<button>/<table>/<input>/...`                   | `scripts/harness/check-ui-kit-usage.mjs` (`npm run check:ui-kit`)           |
+| Design tokens (no hex/rgb, literal font sizes/families)        | `scripts/harness/check-tokens.mjs` (`npm run check:tokens`)                 |
+| #12 No direct Transloco import, i18n keys in both dictionaries | ESLint `no-restricted-imports`, `dictionaries.spec.ts`                      |
+| #13 Accessibility                                              | ESLint `templateAccessibility`, `scripts/check-overlay-focus-coverage.mjs`  |
+| Conventional Commits, no AI attribution                        | `.husky/commit-msg` (re-run in CI for every commit)                         |
+| OnPush change detection                                        | ESLint `prefer-on-push-component-change-detection`                          |
+
+Rules without a check (architecture, naming, import order) are reviewed in the PR. If you find yourself breaking one repeatedly, propose a check instead of relying on memory.
+
+### Existing debt (baselines)
+
+Legacy violations of design tokens and native controls are frozen in `.harness/*-baseline.json`. A file may keep its current count but never exceed it; new files start at zero. When you migrate a file, lower the baseline with `npm run check:tokens:update` / `npm run check:ui-kit:update` and commit it.
+
+### When the UI kit is missing something
+
+A missing component, variant, color, token, or font size is **never** a reason to hardcode it silently:
+
+1. Open the issue: `npm run ui-kit:issue -- --type component|variant|token --name <name> --feature <feature> --use-case "<why>"` (add `--dry-run` to preview). It files it in [2026-P4-FE/2026-PIV-TPI-UI-KIT](https://github.com/2026-P4-FE/2026-PIV-TPI-UI-KIT/issues).
+2. Use the closest existing `Generic*` component/token meanwhile, and tag the temporary workaround with the issue number: `<!-- ui-kit#123 -->`, `// TODO(ui-kit#123): replace with GenericXxx`, or `/* ui-kit#123 */`.
+3. The gates accept a violation only when it carries a `ui-kit#N` reference; without it, they fail.
 
 ---
 
@@ -143,8 +201,9 @@ The library `@2026-p4-fe/ui` is strictly a presentational UI component library (
 - **Component Import (flat, single entry point)**:
   - Every component is exported as a `Generic*` class directly from the package root: `import { GenericButton, GenericBadge, GenericSpinner, GenericModal, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';` (see `types/2026-p4-fe-ui.d.ts` in the installed package for the full list — over 50 components, e.g. `GenericTable`, `GenericTabs`, `GenericDrawer`, `GenericNavbar`).
   - Buttons use `variant` values `'primary' | 'secondary' | 'gold' | 'success' | 'danger' | 'ghost' | 'quiet' | 'link'` (since 0.5.0; the legacy `'cyan' | 'magenta' | 'green'` still map to `primary`/`secondary`/`success` but must not be used in new code), and `size` values `'sm' | 'md' | 'lg'`.
+  - A link that must look like a button uses the `GenericButtonStyle` directive on the native element (`<a genericButton variant="secondary" routerLink="...">`, also `<button genericButton>`); never nest a `<generic-button>` inside an `<a>` and never hand-write `tpi-btn` classes.
   - No dedicated confirmation-modal or error-state component exists yet: build a confirmation step with `GenericModal`/inline markup plus two `GenericButton`s, and reuse `GenericEmptyState` for both empty and error placeholders (see `user-delete-page` and `users-list-page` for the pattern).
-  - Design Tokens: `@import '@2026-p4-fe/ui/theme.css';` and `@import '@2026-p4-fe/ui/theme/tokens.css';` in `src/styles.css`. Prefer the `--tpi-*` backward-compat aliases (`--tpi-bg`, `--tpi-surface`, `--tpi-text`, `--tpi-text-secondary`, `--tpi-primary`, `--tpi-danger`, `--tpi-success`, `--tpi-warning`, `--tpi-border`) for component-scoped CSS, as already used by `core/layout` and the `auth` feature.
+  - Design Tokens: `@import '@2026-p4-fe/ui/theme.css';` and `@import '@2026-p4-fe/ui/theme/tokens.css';` in `src/styles.css`. Prefer the `--tpi-*` backward-compat aliases (`--tpi-bg`, `--tpi-surface`, `--tpi-text`, `--tpi-text-secondary`, `--tpi-primary`, `--tpi-danger`, `--tpi-success`, `--tpi-warning`, `--tpi-border`) for component-scoped CSS, as already used by `core/layout` and the `auth` feature. Font sizes come from `--fs-*` and font families from `--font-*`. Never write hex/rgb/hsl colors, literal `font-size` values, or literal `font-family` names in a feature (enforced by `npm run check:tokens`).
 - **No Tailwind, no global utility classes**: the project has no CSS utility framework. Component layout (flex/grid/spacing) is plain CSS in each component's own `.css` file, scoped by Angular's view encapsulation — never global utility classes, never inline Tailwind-style class names.
 
 ### 4. Backend Communication & HTTP Architecture (Angular 22)
@@ -213,7 +272,7 @@ The root router is a shared contract between all teams. Each module plugs into i
 - `tsconfig.app.json` excludes `src/**/*.spec.ts` while `tsconfig.spec.json` includes them with Jasmine types.
 - For pure services, utility functions, and SignalStores, test as pure TypeScript classes/functions without `TestBed` when possible for optimal performance.
 - For components, use `ComponentFixture` from `@angular/core/testing` and set inputs via `fixture.componentRef.setInput(...)`.
-- Validate all code quality gates with `npm run lint:all` before opening or updating a Pull Request.
+- Validate all code quality gates with `npm run verify` before opening or updating a Pull Request (`npm run check:fast` is enough while iterating).
 
 ---
 
