@@ -1698,7 +1698,23 @@
         "listTitle": "Ver una pregunta por línea"
       },
       "shuffle": "Mezclar",
-      "shuffleTitle": "Ordenar las preguntas al azar; cada una conserva su puntaje"
+      "shuffleTitle": "Ordenar las preguntas al azar; cada una conserva su puntaje",
+      "gameMode": {
+        "title": "Modo de juego",
+        "hint": "Elegí cómo se juega este cuestionario. Después armás las preguntas.",
+        "current": "Modo:",
+        "change": "Cambiar modo",
+        "continue": "Continuar",
+        "soon": "Próximamente",
+        "STANDARD": {
+          "title": "Clásico",
+          "description": "Las preguntas una tras otra, con su puntaje. El alumno responde y recibe su nota."
+        },
+        "WIZARD": {
+          "title": "Mago",
+          "description": "Un duelo contra el mago: cada respuesta es un hechizo."
+        }
+      }
     },
     "back": "Catálogo de desafíos",
     "title": "Mi cuestionario",

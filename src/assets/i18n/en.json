@@ -1698,7 +1698,23 @@
         "listTitle": "Show one question per line"
       },
       "shuffle": "Shuffle",
-      "shuffleTitle": "Put the questions in a random order; each keeps its points"
+      "shuffleTitle": "Put the questions in a random order; each keeps its points",
+      "gameMode": {
+        "title": "Game mode",
+        "hint": "Choose how this quiz is played. Then you build its questions.",
+        "current": "Mode:",
+        "change": "Change mode",
+        "continue": "Continue",
+        "soon": "Coming soon",
+        "STANDARD": {
+          "title": "Classic",
+          "description": "The questions one after another, with their points. The student answers and gets a grade."
+        },
+        "WIZARD": {
+          "title": "Wizard",
+          "description": "A duel against the wizard: every answer is a spell."
+        }
+      }
     },
     "back": "Challenge catalog",
     "title": "My quiz",

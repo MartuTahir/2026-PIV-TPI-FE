@@ -54,6 +54,41 @@
   width: 12rem;
 }
 
+/* Step 1: the game mode. */
+.mode-step {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 44rem;
+  padding: 1.25rem;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--tpi-radius-lg);
+  background: var(--tpi-surface);
+}
+
+.mode-step h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.mode-step-hint {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
+.mode-step-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.game-mode-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  width: auto;
+  align-self: center;
+  font-size: 0.875rem;
+}
+
 .arcade-note {
   margin: -0.25rem 0 0;
   color: var(--tpi-text-secondary);

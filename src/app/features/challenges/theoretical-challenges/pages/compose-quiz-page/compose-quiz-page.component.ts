@@ -250,6 +250,38 @@ export class ComposeQuizPageComponent {
   readonly studentViewOpen = signal(false);
   /** How the quiz list shows: one line per question, or compact cards in a grid. */
   readonly listView = signal<'list' | 'cards'>('list');
+  /** Step 1 picks the game mode; step 2 is the workspace. */
+  readonly step = signal<'mode' | 'compose'>('mode');
+  /**
+   * The game mode of the quiz (HU78 `quiz_mode`), not how the student sees it. Only the classic
+   * one exists for now; the backend composes `STANDARD` when none is sent.
+   */
+  readonly quizMode = signal<'STANDARD' | 'WIZARD'>('STANDARD');
+
+  /** The game modes as cards: classic, and the wizard as coming soon. */
+  readonly gameModeCards = computed<GenericOptionCard[]>(() => {
+    this.i18n.lang();
+    return [
+      {
+        value: 'STANDARD',
+        title: this.i18n.t('myQuiz.composer.gameMode.STANDARD.title'),
+        description: this.i18n.t('myQuiz.composer.gameMode.STANDARD.description'),
+        icon: 'quiz',
+      },
+      {
+        value: 'WIZARD',
+        title: `🧙 ${this.i18n.t('myQuiz.composer.gameMode.WIZARD.title')}`,
+        description: this.i18n.t('myQuiz.composer.gameMode.WIZARD.description'),
+        tag: this.i18n.t('myQuiz.composer.gameMode.soon'),
+        tagTone: 'neutral',
+        disabled: true,
+      },
+    ];
+  });
+
+  onQuizModeChange(value: string | undefined): void {
+    if (value === 'STANDARD') this.quizMode.set(value);
+  }
   /** Whether the type cards of a new question show, instead of the one line with its type. */
   readonly typePickerOpen = signal(true);
 
@@ -1087,6 +1119,8 @@ export class ComposeQuizPageComponent {
 
   private resetComposition(): void {
     this.cancelSave();
+    this.step.set('mode');
+    this.quizMode.set('STANDARD');
     this.selected.set([]);
     this.submitting.set(false);
     this.submitError.set(null);

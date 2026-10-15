@@ -14,199 +14,233 @@
       <generic-title [level]="1">{{ 'myQuiz.title' | t }}</generic-title>
     </div>
 
-    <div class="settings" role="group" [attr.aria-label]="'myQuiz.composer.settingsLabel' | t">
-      @if (arcadeEnabled) {
-        <div class="presentation-field">
-          <generic-select
-            [label]="'myQuiz.composer.presentation' | t"
-            [options]="presentationOptions()"
-            [value]="presentationMode()"
-            (valueChange)="onPresentationChange($event)"
-          />
-          <app-arcade-help />
+    @if (step() === 'compose') {
+      <div class="settings" role="group" [attr.aria-label]="'myQuiz.composer.settingsLabel' | t">
+        <div class="game-mode-chip">
+          <span>
+            {{ 'myQuiz.composer.gameMode.current' | t }}
+            <strong>{{ 'myQuiz.composer.gameMode.STANDARD.title' | t }}</strong>
+          </span>
+          <generic-button variant="link" size="sm" (click)="step.set('mode')">
+            {{ 'myQuiz.composer.gameMode.change' | t }}
+          </generic-button>
         </div>
-      }
-      <generic-select
-        [label]="'myQuiz.mode.navigation' | t"
-        [options]="navigationOptions()"
-        [value]="navigation()"
-        [title]="navigationHint()"
-        (valueChange)="onNavigationChange($event)"
-      />
-    </div>
+        @if (arcadeEnabled) {
+          <div class="presentation-field">
+            <generic-select
+              [label]="'myQuiz.composer.presentation' | t"
+              [options]="presentationOptions()"
+              [value]="presentationMode()"
+              (valueChange)="onPresentationChange($event)"
+            />
+            <app-arcade-help />
+          </div>
+        }
+        <generic-select
+          [label]="'myQuiz.mode.navigation' | t"
+          [options]="navigationOptions()"
+          [value]="navigation()"
+          [title]="navigationHint()"
+          (valueChange)="onNavigationChange($event)"
+        />
+      </div>
+    }
   </header>
 
-  @if (isArcade()) {
-    <p class="arcade-note">{{ 'myQuiz.mode.sceneDescription' | t }}</p>
-  }
-
-  @if (isArcade() && hasOpenAnswers()) {
-    <generic-callout tone="gold" [title]="'myQuiz.mode.openAnswersTitle' | t">
-      <p>{{ 'myQuiz.mode.openAnswersDescription' | t }}</p>
-    </generic-callout>
-  }
-
-  <div class="workspace">
-    <app-quiz-bank-panel
-      class="bank-panel"
-      [rows]="bankRows()"
-      [searchInput]="bankSearchInput()"
-      [typeOptions]="typeOptions()"
-      [typeValue]="selectedTypeValue()"
-      [loading]="bank.isLoading() && !lastBankPage()"
-      [refreshing]="bank.isLoading() && !!lastBankPage()"
-      [failed]="!!bank.error() && !lastBankPage()"
-      [empty]="bankIsEmpty()"
-      [hasFilters]="bankHasFilters()"
-      [page]="bankPage()"
-      [pageSize]="bankPageSize"
-      [total]="bankTotal()"
-      [checkedCount]="bankChecked().size"
-      [gradeScale]="gradeScale()"
-      (searchChange)="onBankSearchInput($event)"
-      (typeChange)="onTypeChange($event)"
-      (add)="addItem($event)"
-      (checkChange)="onBankCheck($event.item, $event.checked)"
-      (addChecked)="addChecked()"
-      (previewChange)="onPreviewChange($event.item, $event.open)"
-      (pageChange)="goToBankPage($event)"
-      (retry)="bank.reload()"
-      (clearFilters)="clearBankFilters()"
-      (create)="openNewQuestion()"
-    />
-
-    <section class="quiz-panel" aria-labelledby="quiz-questions-title">
-      <header class="quiz-head">
-        <div class="quiz-head-title">
-          <h2 id="quiz-questions-title">
-            {{ 'myQuiz.questions.title' | t }}
-            <span class="question-count">({{ selected().length }})</span>
-          </h2>
-          <p>{{ 'myQuiz.composer.quizHint' | t }}</p>
-        </div>
-        <div class="quiz-head-actions">
-          <generic-view-toggle
-            [(mode)]="listView"
-            [groupLabel]="'myQuiz.composer.view.label' | t"
-            [cardsLabel]="'myQuiz.composer.view.cards' | t"
-            [cardsTitle]="'myQuiz.composer.view.cardsTitle' | t"
-            [listLabel]="'myQuiz.composer.view.list' | t"
-            [listTitle]="'myQuiz.composer.view.listTitle' | t"
-          />
-          <generic-button
-            variant="quiet"
-            size="sm"
-            [disabled]="selected().length < 2"
-            [title]="'myQuiz.composer.shuffleTitle' | t"
-            (click)="shuffleQuestions()"
-          >
-            {{ 'myQuiz.composer.shuffle' | t }}
-          </generic-button>
-          <generic-button
-            variant="quiet"
-            size="sm"
-            [disabled]="selected().length === 0"
-            (click)="splitPointsEvenly()"
-          >
-            {{ 'myQuiz.composer.splitEvenly' | t }}
-          </generic-button>
-          <generic-button variant="primary" size="sm" (click)="openNewQuestion()">
-            {{ 'myQuiz.composer.newQuestion' | t }}
-          </generic-button>
-        </div>
-      </header>
-
-      <div class="score-bar">
-        <!-- The scale comes from the engine challenge; it is shown, never picked here. -->
-        <span class="scale-chip">
-          {{ 'myQuiz.composer.scaleOption' | t: { scale: gradeScale() } }}
-        </span>
-        <generic-progress
-          class="score-progress"
-          [value]="totalCents()"
-          [max]="fullScore()"
-          [tone]="progressTone()"
-          [label]="'myQuiz.composer.scoreLabel' | t: { total: fullScoreLabel() }"
-        />
-        <span class="score-total" aria-live="polite">
-          {{ 'myQuiz.composer.scoreValue' | t: { sum: totalLabel(), total: fullScoreLabel() } }}
-        </span>
-      </div>
-
-      <div class="quiz-list-frame">
-        @if (selected().length === 0) {
-          <generic-empty-state
-            [title]="'myQuiz.empty.title' | t"
-            [description]="'myQuiz.composer.emptyDescription' | t"
-          >
-            <generic-icon icon name="quiz" [size]="56" />
-          </generic-empty-state>
-        } @else {
-          <ol
-            class="question-list"
-            [class.is-grid]="listView() === 'cards'"
-            cdkDropList
-            [cdkDropListOrientation]="listView() === 'cards' ? 'mixed' : 'vertical'"
-            [cdkDropListLockAxis]="listView() === 'cards' ? null : 'y'"
-            (cdkDropListDropped)="dropQuestion($event)"
-          >
-            @for (row of questionRows(); track row.key; let index = $index) {
-              <li
-                [class.is-compact]="listView() === 'cards'"
-                app-quiz-question-row
-                cdkDrag
-                [attr.data-question-position]="row.position"
-                [row]="row"
-                (pointsChange)="setSelectionPoints(row.key, $event)"
-                (lockToggle)="toggleLock(row.key)"
-                (edit)="editQuestion(row.key)"
-                (remove)="removeSelection(row.key)"
-              >
-                <button
-                  #dragHandle
-                  type="button"
-                  class="drag-handle"
-                  cdkDragHandle
-                  [attr.aria-label]="'myQuiz.composer.moveQuestion' | t: { position: row.position }"
-                  [title]="'myQuiz.composer.moveHint' | t"
-                  (keydown.arrowup)="moveWithKeyboard($event, index, -1)"
-                  (keydown.arrowdown)="moveWithKeyboard($event, index, 1)"
-                >
-                  <span aria-hidden="true">⠿</span>
-                </button>
-              </li>
-            }
-          </ol>
-        }
+  @if (step() === 'mode') {
+    <!-- Step 1: the game mode of the quiz. Classic for now; the wizard comes later. -->
+    <section class="mode-step" aria-labelledby="mode-step-title">
+      <h2 id="mode-step-title">{{ 'myQuiz.composer.gameMode.title' | t }}</h2>
+      <p class="mode-step-hint">{{ 'myQuiz.composer.gameMode.hint' | t }}</p>
+      <generic-option-cards
+        class="mode-cards"
+        name="game-mode"
+        [label]="'myQuiz.composer.gameMode.title' | t"
+        [options]="gameModeCards()"
+        [value]="quizMode()"
+        (valueChange)="onQuizModeChange($event)"
+      />
+      <div class="mode-step-actions">
+        <generic-button variant="primary" (click)="step.set('compose')">
+          {{ 'myQuiz.composer.gameMode.continue' | t }}
+        </generic-button>
       </div>
     </section>
-  </div>
-
-  <footer class="page-footer">
-    <div class="status" [class.is-ready]="canSave()" role="status">
-      <span class="status-text">{{ statusText() }}</span>
-      @if (problem()?.position; as position) {
-        <generic-button variant="link" size="sm" (click)="jumpToQuestion(position)">
-          {{ 'myQuiz.composer.goToQuestion' | t: { position } }}
-        </generic-button>
-      }
-    </div>
-    @if (submitError(); as message) {
-      <p class="submit-error" role="alert">{{ message }}</p>
+  } @else {
+    @if (isArcade()) {
+      <p class="arcade-note">{{ 'myQuiz.mode.sceneDescription' | t }}</p>
     }
-    <div class="footer-actions">
-      <generic-button
-        variant="quiet"
-        [disabled]="selected().length === 0"
-        (click)="openStudentView()"
-      >
-        {{ 'myQuiz.composer.studentView' | t }}
-      </generic-button>
-      <generic-button variant="primary" [disabled]="!canSave() || submitting()" (click)="save()">
-        {{ (submitting() ? 'myQuiz.composer.saving' : 'myQuiz.composer.save') | t }}
-      </generic-button>
+
+    @if (isArcade() && hasOpenAnswers()) {
+      <generic-callout tone="gold" [title]="'myQuiz.mode.openAnswersTitle' | t">
+        <p>{{ 'myQuiz.mode.openAnswersDescription' | t }}</p>
+      </generic-callout>
+    }
+
+    <div class="workspace">
+      <app-quiz-bank-panel
+        class="bank-panel"
+        [rows]="bankRows()"
+        [searchInput]="bankSearchInput()"
+        [typeOptions]="typeOptions()"
+        [typeValue]="selectedTypeValue()"
+        [loading]="bank.isLoading() && !lastBankPage()"
+        [refreshing]="bank.isLoading() && !!lastBankPage()"
+        [failed]="!!bank.error() && !lastBankPage()"
+        [empty]="bankIsEmpty()"
+        [hasFilters]="bankHasFilters()"
+        [page]="bankPage()"
+        [pageSize]="bankPageSize"
+        [total]="bankTotal()"
+        [checkedCount]="bankChecked().size"
+        [gradeScale]="gradeScale()"
+        (searchChange)="onBankSearchInput($event)"
+        (typeChange)="onTypeChange($event)"
+        (add)="addItem($event)"
+        (checkChange)="onBankCheck($event.item, $event.checked)"
+        (addChecked)="addChecked()"
+        (previewChange)="onPreviewChange($event.item, $event.open)"
+        (pageChange)="goToBankPage($event)"
+        (retry)="bank.reload()"
+        (clearFilters)="clearBankFilters()"
+        (create)="openNewQuestion()"
+      />
+
+      <section class="quiz-panel" aria-labelledby="quiz-questions-title">
+        <header class="quiz-head">
+          <div class="quiz-head-title">
+            <h2 id="quiz-questions-title">
+              {{ 'myQuiz.questions.title' | t }}
+              <span class="question-count">({{ selected().length }})</span>
+            </h2>
+            <p>{{ 'myQuiz.composer.quizHint' | t }}</p>
+          </div>
+          <div class="quiz-head-actions">
+            <generic-view-toggle
+              [(mode)]="listView"
+              [groupLabel]="'myQuiz.composer.view.label' | t"
+              [cardsLabel]="'myQuiz.composer.view.cards' | t"
+              [cardsTitle]="'myQuiz.composer.view.cardsTitle' | t"
+              [listLabel]="'myQuiz.composer.view.list' | t"
+              [listTitle]="'myQuiz.composer.view.listTitle' | t"
+            />
+            <generic-button
+              variant="quiet"
+              size="sm"
+              [disabled]="selected().length < 2"
+              [title]="'myQuiz.composer.shuffleTitle' | t"
+              (click)="shuffleQuestions()"
+            >
+              {{ 'myQuiz.composer.shuffle' | t }}
+            </generic-button>
+            <generic-button
+              variant="quiet"
+              size="sm"
+              [disabled]="selected().length === 0"
+              (click)="splitPointsEvenly()"
+            >
+              {{ 'myQuiz.composer.splitEvenly' | t }}
+            </generic-button>
+            <generic-button variant="primary" size="sm" (click)="openNewQuestion()">
+              {{ 'myQuiz.composer.newQuestion' | t }}
+            </generic-button>
+          </div>
+        </header>
+
+        <div class="score-bar">
+          <!-- The scale comes from the engine challenge; it is shown, never picked here. -->
+          <span class="scale-chip">
+            {{ 'myQuiz.composer.scaleOption' | t: { scale: gradeScale() } }}
+          </span>
+          <generic-progress
+            class="score-progress"
+            [value]="totalCents()"
+            [max]="fullScore()"
+            [tone]="progressTone()"
+            [label]="'myQuiz.composer.scoreLabel' | t: { total: fullScoreLabel() }"
+          />
+          <span class="score-total" aria-live="polite">
+            {{ 'myQuiz.composer.scoreValue' | t: { sum: totalLabel(), total: fullScoreLabel() } }}
+          </span>
+        </div>
+
+        <div class="quiz-list-frame">
+          @if (selected().length === 0) {
+            <generic-empty-state
+              [title]="'myQuiz.empty.title' | t"
+              [description]="'myQuiz.composer.emptyDescription' | t"
+            >
+              <generic-icon icon name="quiz" [size]="56" />
+            </generic-empty-state>
+          } @else {
+            <ol
+              class="question-list"
+              [class.is-grid]="listView() === 'cards'"
+              cdkDropList
+              [cdkDropListOrientation]="listView() === 'cards' ? 'mixed' : 'vertical'"
+              [cdkDropListLockAxis]="listView() === 'cards' ? null : 'y'"
+              (cdkDropListDropped)="dropQuestion($event)"
+            >
+              @for (row of questionRows(); track row.key; let index = $index) {
+                <li
+                  [class.is-compact]="listView() === 'cards'"
+                  app-quiz-question-row
+                  cdkDrag
+                  [attr.data-question-position]="row.position"
+                  [row]="row"
+                  (pointsChange)="setSelectionPoints(row.key, $event)"
+                  (lockToggle)="toggleLock(row.key)"
+                  (edit)="editQuestion(row.key)"
+                  (remove)="removeSelection(row.key)"
+                >
+                  <button
+                    #dragHandle
+                    type="button"
+                    class="drag-handle"
+                    cdkDragHandle
+                    [attr.aria-label]="
+                      'myQuiz.composer.moveQuestion' | t: { position: row.position }
+                    "
+                    [title]="'myQuiz.composer.moveHint' | t"
+                    (keydown.arrowup)="moveWithKeyboard($event, index, -1)"
+                    (keydown.arrowdown)="moveWithKeyboard($event, index, 1)"
+                  >
+                    <span aria-hidden="true">⠿</span>
+                  </button>
+                </li>
+              }
+            </ol>
+          }
+        </div>
+      </section>
     </div>
-  </footer>
+
+    <footer class="page-footer">
+      <div class="status" [class.is-ready]="canSave()" role="status">
+        <span class="status-text">{{ statusText() }}</span>
+        @if (problem()?.position; as position) {
+          <generic-button variant="link" size="sm" (click)="jumpToQuestion(position)">
+            {{ 'myQuiz.composer.goToQuestion' | t: { position } }}
+          </generic-button>
+        }
+      </div>
+      @if (submitError(); as message) {
+        <p class="submit-error" role="alert">{{ message }}</p>
+      }
+      <div class="footer-actions">
+        <generic-button
+          variant="quiet"
+          [disabled]="selected().length === 0"
+          (click)="openStudentView()"
+        >
+          {{ 'myQuiz.composer.studentView' | t }}
+        </generic-button>
+        <generic-button variant="primary" [disabled]="!canSave() || submitting()" (click)="save()">
+          {{ (submitting() ? 'myQuiz.composer.saving' : 'myQuiz.composer.save') | t }}
+        </generic-button>
+      </div>
+    </footer>
+  }
 </section>
 
 <generic-drawer
