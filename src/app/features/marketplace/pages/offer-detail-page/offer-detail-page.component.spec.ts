@@ -173,6 +173,8 @@ describe('OfferDetailPageComponent', () => {
 
     expect(host.querySelector('generic-skeleton')).not.toBeNull();
     expect(host.querySelector('[role="status"]')?.textContent?.trim()).toBe('Cargando la oferta…');
+    const status = host.querySelector('[role="status"]');
+    expect(status?.closest('[aria-busy="true"], [aria-hidden="true"]')).toBeNull();
     expect(host.querySelector('app-offer-detail')).toBeNull();
     expect(host.querySelector('[role="alert"]')).toBeNull();
   });
