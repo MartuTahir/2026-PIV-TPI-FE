@@ -30,3 +30,12 @@ test('blanks comments but keeps the line count', () => {
   assert.equal(stripCssComments(text).split('\n').length, 4);
   assert.ok(!stripCssComments(text).includes('one'));
 });
+
+test('reads the same names as the old declaredProps, empty values included', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kit-'));
+  writeFileSync(join(dir, 'theme.css'), ':root { --empty:; --spaced : 1px; --last: 2px }\n');
+  assert.deepEqual(
+    readKitTokenDeclarations(dir).map(t => t.name),
+    ['--empty', '--spaced', '--last'],
+  );
+});

@@ -124,7 +124,7 @@ const STYLE_RULES = [
     severity: 'suggestion',
     applies: isCss,
     check: ctx =>
-      ctx.text.includes(':focus-visible')
+      stripCssComments(ctx.text).includes(':focus-visible')
         ? []
         : [...declarations(ctx, /^outline$/)]
             .filter(d => /^(none|0)$/.test(d.value))
@@ -140,7 +140,7 @@ const STYLE_RULES = [
     severity: 'suggestion',
     applies: isCss,
     check: ctx => {
-      if (ctx.text.includes('prefers-reduced-motion')) return [];
+      if (stripCssComments(ctx.text).includes('prefers-reduced-motion')) return [];
       const line = firstLine(ctx, /@keyframes|(?:^|[;{\s])animation(?:-name)?\s*:/m);
       return line
         ? [
@@ -341,9 +341,11 @@ const COMPONENT_RULES = [
     severity: 'suggestion',
     applies: hasTemplate,
     check: ctx =>
-      [...templateMatches(ctx, /class="[^"]*\btpi-btn\b/g)].map(({ index }) =>
-        hit(ctx, index, 'class="tpi-btn"', '<button genericButton> o <a genericButton>'),
-      ),
+      [...tagsIn(ctx, /./)]
+        .filter(tag => classMatches(tag, /\btpi-btn\b/))
+        .map(tag =>
+          hit(ctx, tag.index, 'class="tpi-btn"', '<button genericButton> o <a genericButton>'),
+        ),
   },
   {
     id: 'UI-034',
@@ -476,14 +478,15 @@ const COMPONENT_RULES = [
         ? null
         : 'el kit instalado no trae campos de hora',
     check: ctx =>
-      [...templateMatches(ctx, /<input\b[^>]*\btype="(time|datetime-local)"/g)].flatMap(
-        ({ match, index }) => {
-          const selector = match[1] === 'time' ? 'generic-time-field' : 'generic-date-time-field';
-          return hasComponent(ctx.profile, selector)
-            ? [hit(ctx, index, `<input type="${match[1]}">`, `<${selector}>`)]
-            : [];
-        },
-      ),
+      [...tagsIn(ctx, /^input$/)].flatMap(tag => {
+        const typeAttr = tag.attrs.find(a => a.name === 'type');
+        const type = typeAttr ? staticValue(typeAttr) : null;
+        if (type !== 'time' && type !== 'datetime-local') return [];
+        const selector = type === 'time' ? 'generic-time-field' : 'generic-date-time-field';
+        return hasComponent(ctx.profile, selector)
+          ? [hit(ctx, tag.index, `<input type="${type}">`, `<${selector}>`)]
+          : [];
+      }),
   },
   {
     id: 'UI-046',

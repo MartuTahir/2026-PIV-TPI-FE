@@ -34,12 +34,17 @@ function emit(text) {
   console.log(`[ui-review] Informe escrito en ${out}`);
 }
 
+/** The audit could not run: explain why; under --strict that is a failure, not a pass. */
+function stop(message) {
+  console.error(`[ui-review] ${message}`);
+  process.exit(flag('--strict') ? 1 : 0);
+}
+
 const profile = loadKitProfile(join(ROOT, 'node_modules', '@2026-p4-fe', 'ui'));
 if (!profile) {
-  console.error(
-    '[ui-review] No encuentro @2026-p4-fe/ui en node_modules. Corré `npm install` (o `npm run auth` si falla) desde la raíz del repo.',
+  stop(
+    'No encuentro @2026-p4-fe/ui en node_modules. Corré `npm install` (o `npm run auth` si falla) desde la raíz del repo.',
   );
-  process.exit(0);
 }
 const pkgFile = join(ROOT, 'package.json');
 const declared = existsSync(pkgFile)
@@ -54,8 +59,7 @@ if (flag('--pr')) {
   try {
     changed = changedLines(ROOT, option('--base') ?? 'origin/develop');
   } catch (error) {
-    console.error(`[ui-review] ${error.message}`);
-    process.exit(0);
+    stop(error.message);
   }
   const files = [...changed.keys()].filter(file => isAudited(file) && existsSync(join(ROOT, file)));
   const all = runRules(RULES, loadContexts(ROOT, files, profile), profile);
@@ -77,17 +81,13 @@ if (flag('--pr')) {
 } else {
   const target = positional[0];
   if (!target) {
-    console.error(
-      '[ui-review] Indicá un feature (p. ej. `courses`) o una carpeta de src/app, o usá --pr.',
-    );
-    process.exit(0);
+    stop('Indicá un feature (p. ej. `courses`) o una carpeta de src/app, o usá --pr.');
   }
   const posix = toPosix(target).replace(/\/$/, '');
   const dir = posix.includes('/') ? posix : `src/app/features/${posix}`;
   const files = collectFiles(ROOT, dir);
   if (files.length === 0) {
-    console.error(`[ui-review] No hay archivos para auditar en ${dir}.`);
-    process.exit(0);
+    stop(`No hay archivos para auditar en ${dir}.`);
   }
   const result = runRules(RULES, loadContexts(ROOT, files, profile), profile);
   const debt = harnessDebt(ROOT, files);

@@ -137,3 +137,9 @@ test('CLI accepts Windows paths for the target and an absolute --out', () => {
   assert.equal(run.status, 0, run.stderr);
   assert.match(readFileSync(out, 'utf8'), /# Auditoría de UI/);
 });
+
+test('--strict fails when the audit cannot run', () => {
+  const cwd = mkdtempSync(join(tmpdir(), 'cli-'));
+  assert.equal(cli(cwd, 'courses', '--strict').status, 1);
+  assert.equal(cli(project(), '--pr', '--base', 'origin/nope', '--strict').status, 1);
+});

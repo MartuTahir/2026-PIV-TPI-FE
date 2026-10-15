@@ -390,3 +390,21 @@ test('review: a rule built on a kit value turns inactive when the kit drops that
   assert.equal(findings.length, 0);
   assert.equal(inactive[0].id, 'UI-034');
 });
+
+test('follow-up: a comment does not switch off UI-005 or UI-006', () => {
+  const css =
+    '/* see :focus-visible and prefers-reduced-motion later */\na { outline: none; animation: spin 1s; }';
+  assert.equal(audit('UI-005', CSS, css).findings.length, 1);
+  assert.equal(audit('UI-006', CSS, css).findings.length, 1);
+});
+
+test('follow-up: UI-033 and UI-045 read past a ">" inside an attribute', () => {
+  assert.deepEqual(
+    lines(audit('UI-045', HTML, '<input (change)="n > 1 && go()" type="time" />')),
+    [1],
+  );
+  assert.deepEqual(
+    lines(audit('UI-033', HTML, '<a [x]="a > b" class="tpi-btn" href="/">a</a>')),
+    [1],
+  );
+});

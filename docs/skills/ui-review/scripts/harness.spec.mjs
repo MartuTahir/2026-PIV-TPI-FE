@@ -78,3 +78,13 @@ test('a harness run that could not start is reported, not read as "no violations
   assert.deepEqual(found, []);
   assert.match(errors[0], /ENAMETOOLONG/);
 });
+
+test('a harness run that crashed is reported, not read as "no violations"', () => {
+  const errors = [];
+  const spawn = () => ({ status: 1, stdout: '', stderr: 'TypeError: boom' });
+  harnessRegressions(repoWithHarness(), ['src/app/a.css'], {
+    spawn,
+    onError: message => errors.push(message),
+  });
+  assert.match(errors[0] ?? '', /TypeError: boom/);
+});

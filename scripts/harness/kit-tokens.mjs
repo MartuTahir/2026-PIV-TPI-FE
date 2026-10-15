@@ -19,7 +19,8 @@ export function readKitTokenDeclarations(uiDir) {
     const full = join(uiDir, file);
     if (!existsSync(full)) continue;
     const text = stripCssComments(readFileSync(full, 'utf8'));
-    for (const match of text.matchAll(/(--[\w-]+)\s*:\s*([^;}]+)/g)) {
+    // Same name match as check-tokens' original `(--[\w-]+)\s*:`; the value may be empty.
+    for (const match of text.matchAll(/(--[\w-]+)\s*:\s*([^;}]*)/g)) {
       out.push({ name: match[1], value: match[2].trim() });
     }
   }

@@ -63,7 +63,14 @@ export function harnessRegressions(
         onError(`No se pudo correr ${script}: ${run.error.message}. Corré npm run lint:all.`);
         continue;
       }
-      out.push(...parseHarnessOutput(check, `${run.stdout ?? ''}\n${run.stderr ?? ''}`));
+      const output = `${run.stdout ?? ''}\n${run.stderr ?? ''}`;
+      const found = parseHarnessOutput(check, output);
+      // Exit 1 with no violation lines is a crash, not a pass.
+      if (run.status !== 0 && found.length === 0) {
+        onError(`${script} falló: ${output.trim().split('\n').slice(-3).join(' ')}`);
+        continue;
+      }
+      out.push(...found);
     }
   }
   return out;
