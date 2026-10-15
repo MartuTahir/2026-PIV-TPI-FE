@@ -411,7 +411,11 @@
     }
 
     @if (inShop()) {
-      <app-shop-interior (openMarket)="goToMarket()" (closed)="closeShop()" />
+      <app-shop-interior
+        [biome]="currentBiome()"
+        (openMarket)="goToMarket()"
+        (closed)="closeShop()"
+      />
     }
 
     @if (loading()) {

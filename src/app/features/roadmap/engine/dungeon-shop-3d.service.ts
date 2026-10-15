@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { LoggerService } from '../../../core/logger/logger.service';
 import type { AvatarBuild } from './avatar-modular.service';
+import { JAPAN_KIT } from '../domain/world-gen/japan-kit';
 import type { Avatar } from '../domain/world-gen/world-gen';
 
 function prefersReducedMotion(): boolean {
@@ -31,6 +32,8 @@ export class DungeonShop3dService {
   private animId = 0;
   private running = false;
   private callbacks?: DungeonShopCallbacks;
+  /** Biome of the world the shop was entered from; `japan` swaps the room for its apartment. */
+  private biome?: string;
   private readonly reduceMotion = prefersReducedMotion();
 
   private gltfLoader = new GLTFLoader();
@@ -90,9 +93,11 @@ export class DungeonShop3dService {
     canvas: HTMLCanvasElement,
     callbacks?: DungeonShopCallbacks,
     avatarSpec?: Avatar | AvatarBuild,
+    biome?: string,
   ): Promise<void> {
     this.canvas = canvas;
     this.callbacks = callbacks;
+    this.biome = biome;
     this.torchLights = [];
     this.keysPressed.clear();
     this.lastNearCounter = false;
@@ -120,10 +125,10 @@ export class DungeonShop3dService {
       antialias: true,
       powerPreference: 'high-performance',
       alpha: false,
-      logarithmicDepthBuffer: true,
     });
     this.renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    // Cap the pixel ratio: on HiDPI screens the interior is fill-rate bound and 2× costs ~4× pixels.
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.35;
@@ -149,8 +154,9 @@ export class DungeonShop3dService {
     this.dioramaGroup.add(this.playerGroup);
     this.scene.add(this.dioramaGroup);
 
-    // 7. Construction of the diorama room (full floor with hexagons without overlapping wood)
-    this.buildRoomStructure();
+    // 7. Room: the Japan biome uses its apartment; the rest build the procedural bazaar.
+    if (this.biome === 'japan') await this.buildJapanRoom();
+    else this.buildRoomStructure();
 
     // 8. Furniture: Counter moved to the right outside the wooden floor
     this.buildMerchantCounterAndGoods();
@@ -243,8 +249,8 @@ export class DungeonShop3dService {
     const mainSun = new THREE.DirectionalLight(0xfff1e0, 1.4);
     mainSun.position.set(5.0, 12.0, 7.5);
     mainSun.castShadow = true;
-    mainSun.shadow.mapSize.width = 2048;
-    mainSun.shadow.mapSize.height = 2048;
+    mainSun.shadow.mapSize.width = 1024;
+    mainSun.shadow.mapSize.height = 1024;
     mainSun.shadow.camera.near = 0.5;
     mainSun.shadow.camera.far = 30;
     mainSun.shadow.camera.left = -8;
@@ -265,8 +271,8 @@ export class DungeonShop3dService {
     // Spotlight over the counter
     const counterSpot = new THREE.PointLight(0xffe2b8, 2.2, 8.0, 1.6);
     counterSpot.position.set(3.5, 3.3, -0.6);
-    counterSpot.castShadow = true;
-    counterSpot.shadow.bias = -0.001;
+    // Point lights with shadows render a 6-face cube map each: too costly here, so they only light.
+    counterSpot.castShadow = false;
     this.scene.add(counterSpot);
     this.torchLights.push({ light: counterSpot, baseIntensity: 2.2, phase: 1.2 });
   }
@@ -274,8 +280,7 @@ export class DungeonShop3dService {
   private addTorchLight(x: number, y: number, z: number, color: number, intensity: number): void {
     const pl = new THREE.PointLight(color, intensity, 9.0, 1.8);
     pl.position.set(x, y, z);
-    pl.castShadow = true;
-    pl.shadow.bias = -0.001;
+    pl.castShadow = false;
     this.scene.add(pl);
     this.torchLights.push({
       light: pl,
@@ -287,6 +292,32 @@ export class DungeonShop3dService {
   // -------------------------------------------------------------
   // Diorama Architecture (Complete stone mesh and planks up to the end)
   // -------------------------------------------------------------
+  /** Japan: the biome's `apartment` asset replaces the procedural bazaar as the room. */
+  private async buildJapanRoom(): Promise<void> {
+    try {
+      const gltf = await this.gltfLoader.loadAsync(JAPAN_KIT.apartment);
+      const model = gltf.scene;
+      // Fit the apartment to the room footprint and drop it onto the floor.
+      const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
+      model.scale.setScalar(size.x > 0.001 ? 12 / size.x : 1);
+      const fitted = new THREE.Box3().setFromObject(model);
+      const center = fitted.getCenter(new THREE.Vector3());
+      model.position.set(-center.x, -fitted.min.y, -center.z);
+      model.traverse(o => {
+        const mesh = o as THREE.Mesh;
+        if (mesh.isMesh) {
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+        }
+      });
+      this.roomGroup.add(model);
+    } catch (err) {
+      this.logger.error('Failed to build the Japan shop room', err);
+      // Fall back to the procedural room so the shop is never empty.
+      this.buildRoomStructure();
+    }
+  }
+
   private buildRoomStructure(): void {
     // 1. Diorama polygon with the correct front chamfer (in 2D, negative Y maps to positive Z with rotateX(-90deg))
     const roomShape = new THREE.Shape();

@@ -5,6 +5,7 @@ import {
   ElementRef,
   HostListener,
   inject,
+  input,
   OnDestroy,
   output,
   signal,
@@ -321,6 +322,9 @@ export class ShopInteriorComponent implements AfterViewInit, OnDestroy {
   readonly closed = output<void>();
   readonly openMarket = output<void>();
 
+  /** Biome of the world it was opened from: `japan` swaps the room for its apartment. */
+  readonly biome = input<string>();
+
   readonly nearCounter = signal(false);
 
   readonly transitioning = signal(true);
@@ -352,6 +356,7 @@ export class ShopInteriorComponent implements AfterViewInit, OnDestroy {
         onNearCounter: (isNear: boolean) => this.nearCounter.set(isNear),
       },
       avatarSpec,
+      this.biome(),
     );
 
     this.audio.playUnlock();
