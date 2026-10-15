@@ -16,15 +16,6 @@
 
     @if (step() === 'compose') {
       <div class="settings" role="group" [attr.aria-label]="'myQuiz.composer.settingsLabel' | t">
-        <div class="game-mode-chip">
-          <span>
-            {{ 'myQuiz.composer.gameMode.current' | t }}
-            <strong>{{ 'myQuiz.composer.gameMode.STANDARD.title' | t }}</strong>
-          </span>
-          <generic-button variant="link" size="sm" (click)="step.set('mode')">
-            {{ 'myQuiz.composer.gameMode.change' | t }}
-          </generic-button>
-        </div>
         @if (arcadeEnabled) {
           <div class="presentation-field">
             <generic-select
@@ -46,6 +37,14 @@
       </div>
     }
   </header>
+
+  <nav class="compose-stepper" [attr.aria-label]="'myQuiz.composer.steps.label' | t">
+    <generic-stepper
+      [steps]="stepperSteps()"
+      [currentIndex]="stepIndex()"
+      (stepClick)="goToStep($event.index)"
+    />
+  </nav>
 
   @if (step() === 'mode') {
     <!-- Step 1: the game mode of the quiz. Classic for now; the wizard comes later. -->
@@ -88,7 +87,7 @@
         </generic-button>
       </div>
     </section>
-  } @else {
+  } @else if (step() === 'compose') {
     @if (isArcade()) {
       <p class="arcade-note">{{ 'myQuiz.mode.sceneDescription' | t }}</p>
     }
@@ -261,11 +260,123 @@
         >
           {{ 'myQuiz.composer.studentView' | t }}
         </generic-button>
-        <generic-button variant="primary" [disabled]="!canSave() || submitting()" (click)="save()">
-          {{ (submitting() ? 'myQuiz.composer.saving' : 'myQuiz.composer.save') | t }}
+        <generic-button variant="primary" [disabled]="!canSave()" (click)="goToStep(2)">
+          {{ 'myQuiz.composer.review.go' | t }}
         </generic-button>
       </div>
     </footer>
+  } @else {
+    <!-- Step 3: everything the student gets, at a glance, and the only save. -->
+    <section class="review-step" aria-labelledby="review-step-title">
+      <header class="review-head">
+        <h2 id="review-step-title">{{ 'myQuiz.composer.review.title' | t }}</h2>
+        <p>{{ 'myQuiz.composer.review.hint' | t }}</p>
+      </header>
+
+      <dl class="review-facts">
+        <div>
+          <dt>{{ 'myQuiz.composer.review.mode' | t }}</dt>
+          <dd>{{ 'myQuiz.composer.gameMode.STANDARD.title' | t }}</dd>
+        </div>
+        <div>
+          <dt>{{ 'myQuiz.mode.navigation' | t }}</dt>
+          <dd>{{ navigationLabel() }}</dd>
+        </div>
+        <div>
+          <dt>{{ 'myQuiz.composer.review.questions' | t }}</dt>
+          <dd>{{ selected().length }}</dd>
+        </div>
+        <div>
+          <dt>{{ 'myQuiz.composer.review.total' | t }}</dt>
+          <dd>
+            {{ 'myQuiz.composer.scoreValue' | t: { sum: totalLabel(), total: fullScoreLabel() } }}
+          </dd>
+        </div>
+      </dl>
+
+      <ol class="review-list">
+        @for (row of questionRows(); track row.key) {
+          <li class="review-row">
+            <span class="review-number">{{ row.position }}</span>
+            <span class="review-statement">
+              {{ row.statement || ('myQuiz.inline.untitled' | t) }}
+            </span>
+            <span class="review-type">{{ row.typeLabel }}</span>
+            <span class="review-points">{{ row.pointsInput }}</span>
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [attr.aria-expanded]="openDetails().has(row.key)"
+              [ariaLabel]="'myQuiz.composer.review.detailOf' | t: { position: row.position }"
+              (click)="toggleDetail(row.key)"
+            >
+              {{
+                (openDetails().has(row.key)
+                  ? 'myQuiz.composer.review.hideDetail'
+                  : 'myQuiz.composer.review.detail'
+                ) | t
+              }}
+            </generic-button>
+            @if (reviewDetails().get(row.key); as detail) {
+              <div class="review-detail">
+                @if (detail.loading) {
+                  <generic-spinner [label]="'myQuiz.preview.loading' | t" />
+                } @else {
+                  <app-theory-question-view
+                    [statement]="detail.statement"
+                    [type]="detail.type"
+                    [payload]="detail.payload"
+                    [gradeScale]="gradeScale()"
+                  />
+                  @if (detail.grading; as grading) {
+                    <dl class="review-grading">
+                      <div>
+                        <dt>{{ 'theoryForm.howGraded' | t }}</dt>
+                        <dd>{{ grading.mode }}</dd>
+                      </div>
+                      <div>
+                        <dt>{{ 'myQuiz.composer.review.penalty' | t }}</dt>
+                        <dd>
+                          {{
+                            (grading.penalty
+                              ? 'myQuiz.composer.review.penaltyYes'
+                              : 'myQuiz.composer.review.penaltyNo'
+                            ) | t
+                          }}
+                        </dd>
+                      </div>
+                    </dl>
+                    <ul class="review-options">
+                      @for (option of grading.options; track $index) {
+                        <li [class.is-correct]="option.correct">
+                          <span class="option-mark">{{ option.mark }}</span>
+                          <span>{{ option.text }}</span>
+                        </li>
+                      }
+                    </ul>
+                  }
+                }
+              </div>
+            }
+          </li>
+        }
+      </ol>
+
+      @if (submitError(); as message) {
+        <p class="submit-error" role="alert">{{ message }}</p>
+      }
+      <footer class="review-actions">
+        <generic-button variant="quiet" (click)="goToStep(1)">
+          {{ 'myQuiz.composer.review.back' | t }}
+        </generic-button>
+        <generic-button variant="quiet" (click)="openStudentView()">
+          {{ 'myQuiz.composer.studentView' | t }}
+        </generic-button>
+        <generic-button variant="primary" [disabled]="!canSave() || submitting()" (click)="save()">
+          {{ (submitting() ? 'myQuiz.composer.saving' : 'myQuiz.composer.save') | t }}
+        </generic-button>
+      </footer>
+    </section>
   }
 </section>
 

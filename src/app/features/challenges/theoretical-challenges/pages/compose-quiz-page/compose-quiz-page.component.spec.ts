@@ -186,6 +186,25 @@ describe('ComposeQuizPageComponent', () => {
       expect(element.querySelector('.game-mode-chip')?.textContent).toContain('Clásico');
     });
 
+    it('opens the review only when the quiz can be saved, and saves from there', async () => {
+      await start();
+      page.goToStep(2);
+      expect(page.step()).toBe('compose');
+
+      page.addItem(firstQuestion);
+      page.goToStep(2);
+      fixture.detectChanges();
+
+      expect(page.step()).toBe('review');
+      expect(element.querySelector('.review-list')?.textContent).toContain(firstQuestion.statement);
+      expect(element.querySelector('.review-facts')?.textContent).toContain('100,00 / 100,00');
+      [...element.querySelectorAll<HTMLElement>('.review-actions generic-button')]
+        .find(button => button.textContent?.includes('Guardar cuestionario'))
+        ?.querySelector('button')
+        ?.click();
+      expect(compose).toHaveBeenCalled();
+    });
+
     it('hides the presentation and the arcade help while the arcade is off', async () => {
       await start();
       page.addItem(firstQuestion);
@@ -223,12 +242,17 @@ describe('ComposeQuizPageComponent', () => {
       expect(element.querySelectorAll('li.is-compact').length).toBe(2);
     });
 
-    it('shows the bank and the empty quiz side by side, with no steps', async () => {
+    it('shows the bank and the empty quiz side by side, on step 2 of the stepper', async () => {
       await start();
 
       expect(element.querySelector('app-quiz-bank-panel')).not.toBeNull();
       expect(element.querySelector('.quiz-panel')).not.toBeNull();
-      expect(element.querySelector('generic-stepper')).toBeNull();
+      expect(page.stepIndex()).toBe(1);
+      expect(page.stepperSteps().map(item => [item.id, item.locked])).toEqual([
+        ['mode', false],
+        ['compose', false],
+        ['review', true],
+      ]);
       expect(element.textContent).toContain('Tu banco');
       expect(element.textContent).toContain(firstQuestion.statement);
       expect(element.textContent).toContain('Tu cuestionario está vacío');

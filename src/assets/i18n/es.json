@@ -1702,8 +1702,6 @@
       "gameMode": {
         "title": "Modo de juego",
         "hint": "Elegí cómo se juega este cuestionario. Después armás las preguntas.",
-        "current": "Modo:",
-        "change": "Cambiar modo",
         "continue": "Continuar",
         "soon": "Próximamente",
         "STANDARD": {
@@ -1718,7 +1716,28 @@
       "orderLabel": "Orden:",
       "splitEvenlyTitle": "Vuelve a repartir el total en partes iguales y quita los puntajes fijos",
       "automaticHint": "Puntaje automático: se reparte solo. Tocá para fijarlo",
-      "fixedHint": "Puntaje fijo. Tocá para devolverlo al reparto automático"
+      "fixedHint": "Puntaje fijo. Tocá para devolverlo al reparto automático",
+      "steps": {
+        "label": "Pasos para crear el cuestionario",
+        "mode": "Modo de juego",
+        "compose": "Preguntas",
+        "review": "Revisión y guardado"
+      },
+      "review": {
+        "go": "Revisar y guardar",
+        "title": "Revisión",
+        "hint": "Así queda el cuestionario. Si está todo bien, guardalo.",
+        "mode": "Modo de juego",
+        "questions": "Preguntas",
+        "total": "Puntaje total",
+        "back": "Volver a las preguntas",
+        "detail": "Detalle",
+        "hideDetail": "Ocultar",
+        "detailOf": "Ver el detalle de la pregunta {{ position }}",
+        "penalty": "Si se equivoca",
+        "penaltyYes": "Resta lo que vale la pregunta",
+        "penaltyNo": "Vale 0"
+      }
     },
     "back": "Catálogo de desafíos",
     "title": "Mi cuestionario",

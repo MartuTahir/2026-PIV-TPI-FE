@@ -1702,8 +1702,6 @@
       "gameMode": {
         "title": "Game mode",
         "hint": "Choose how this quiz is played. Then you build its questions.",
-        "current": "Mode:",
-        "change": "Change mode",
         "continue": "Continue",
         "soon": "Coming soon",
         "STANDARD": {
@@ -1718,7 +1716,28 @@
       "orderLabel": "Order:",
       "splitEvenlyTitle": "Splits the total evenly again and drops the fixed scores",
       "automaticHint": "Automatic score: it splits itself. Click to fix it",
-      "fixedHint": "Fixed score. Click to return it to the automatic split"
+      "fixedHint": "Fixed score. Click to return it to the automatic split",
+      "steps": {
+        "label": "Steps to create the quiz",
+        "mode": "Game mode",
+        "compose": "Questions",
+        "review": "Review and save"
+      },
+      "review": {
+        "go": "Review and save",
+        "title": "Review",
+        "hint": "This is how the quiz looks. If everything is right, save it.",
+        "mode": "Game mode",
+        "questions": "Questions",
+        "total": "Total score",
+        "back": "Back to the questions",
+        "detail": "Detail",
+        "hideDetail": "Hide",
+        "detailOf": "Show the detail of question {{ position }}",
+        "penalty": "When wrong",
+        "penaltyYes": "Subtracts what the question is worth",
+        "penaltyNo": "Worth 0"
+      }
     },
     "back": "Challenge catalog",
     "title": "My quiz",

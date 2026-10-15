@@ -49,6 +49,8 @@ import {
   GenericSelect,
   GenericSelectOption,
   GenericSpinner,
+  GenericStep,
+  GenericStepper,
   GenericTitle,
   GenericViewToggle,
 } from '@2026-p4-fe/ui';
@@ -83,6 +85,8 @@ import {
   BANK_PAGE_SIZE,
   BankPage,
   FieldErrors,
+  MultipleChoiceScoringMode,
+  PENALTY_FLOOR,
   TheoryItem,
   TheoryItemBase,
   TheoryItemRequest,
@@ -131,6 +135,26 @@ interface EditorState {
   type: TheoryItemType | null;
   fieldErrors: FieldErrors;
 }
+
+/** How a multiple choice question is graded, as the review shows it. */
+interface McGrading {
+  mode: string;
+  penalty: boolean;
+  options: { text: string; mark: string; correct: boolean }[];
+}
+
+/** The detail of a question in the review. */
+interface ReviewDetail {
+  loading: boolean;
+  statement: string;
+  type: TheoryItemType;
+  payload: unknown;
+  grading: McGrading | null;
+}
+
+/** The steps of the composition, in order. */
+type ComposeStep = 'mode' | 'compose' | 'review';
+const COMPOSE_STEPS: readonly ComposeStep[] = ['mode', 'compose', 'review'];
 
 /** A game mode as a large card of the first step. */
 interface GameModeCard {
@@ -201,6 +225,7 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
     GenericProgress,
     GenericSelect,
     GenericSpinner,
+    GenericStepper,
     GenericTitle,
     GenericViewToggle,
     TPipe,
@@ -261,8 +286,72 @@ export class ComposeQuizPageComponent {
   readonly studentViewOpen = signal(false);
   /** How the quiz list shows: one line per question, or compact cards in a grid. */
   readonly listView = signal<'list' | 'cards'>('list');
-  /** Step 1 picks the game mode; step 2 is the workspace. */
-  readonly step = signal<'mode' | 'compose'>('mode');
+
+  /** Step 1 picks the game mode, step 2 builds the questions, step 3 reviews and saves. */
+  readonly step = signal<ComposeStep>('mode');
+  readonly stepIndex = computed(() => COMPOSE_STEPS.indexOf(this.step()));
+
+  /** The steps of the stepper; the review opens once the quiz can be saved. */
+  readonly stepperSteps = computed<GenericStep[]>(() => {
+    this.i18n.lang();
+    return COMPOSE_STEPS.map(id => ({
+      id,
+      label: this.i18n.t(`myQuiz.composer.steps.${id}`),
+      locked: id === 'review' && !this.canSave(),
+    }));
+  });
+
+  /** What the navigation picked is called, for the review. */
+  readonly navigationLabel = computed(
+    () => this.navigationOptions().find(option => option.value === this.navigation())?.label ?? '',
+  );
+
+  /** The questions of the review whose detail is open. */
+  readonly openDetails = signal<ReadonlySet<string>>(new Set());
+
+  /**
+   * The detail of each open question of the review: how the student sees it and, for a
+   * multiple choice one, how it is graded.
+   */
+  readonly reviewDetails = computed<ReadonlyMap<string, ReviewDetail>>(() => {
+    this.i18n.lang();
+    const details = new Map<string, ReviewDetail>();
+    for (const selection of this.selected()) {
+      if (!this.openDetails().has(selection.key)) continue;
+      const item =
+        selection.request ??
+        (selection.kind === 'bank' ? this.previewOf(selection.item.itemVersionId) : undefined);
+      details.set(selection.key, {
+        loading: item === undefined,
+        statement: item?.statement ?? '',
+        type: this.typeOf(selection),
+        payload: item?.payload,
+        grading: item && item.type === 'MULTIPLE_CHOICE' ? this.mcGrading(item) : null,
+      });
+    }
+    return details;
+  });
+
+  /** Opens or closes the detail of a question in the review, loading it when needed. */
+  toggleDetail(key: string): void {
+    const open = !this.openDetails().has(key);
+    this.openDetails.update(keys => {
+      const next = new Set(keys);
+      if (open) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+    const selection = this.selected().find(candidate => candidate.key === key);
+    if (open && selection?.kind === 'bank' && !selection.request) this.loadPreview(selection.item);
+  }
+
+  /** Moves to a step of the stepper; the review only when the quiz can be saved. */
+  goToStep(index: number): void {
+    const target = COMPOSE_STEPS[index];
+    if (!target || (target === 'review' && !this.canSave())) return;
+    this.step.set(target);
+  }
+
   /**
    * The game mode of the quiz (HU78 `quiz_mode`), not how the student sees it. Only the classic
    * one exists for now; the backend composes `STANDARD` when none is sent.
@@ -1029,6 +1118,34 @@ export class ComposeQuizPageComponent {
   private openEditor(state: Omit<EditorState, 'session'>): void {
     this.editorProblems.set([]);
     this.editor.set({ ...state, session: ++this.editorSession });
+  }
+
+  /** How a multiple choice question is graded: its mode, its penalty and each option's mark. */
+  private mcGrading(item: { payload: unknown; criterion?: unknown }): McGrading {
+    const options = (item.payload as { options?: string[] } | null)?.options ?? [];
+    const criterion = (item.criterion ?? {}) as {
+      correctIndex?: number;
+      correctIndexes?: number[];
+      weights?: number[];
+      scoring?: { mode?: MultipleChoiceScoringMode; floor?: number };
+    };
+    const weights = criterion.weights ?? [];
+    const mode: MultipleChoiceScoringMode =
+      criterion.scoring?.mode ?? (weights.length ? 'WEIGHTED' : 'SINGLE');
+    const correct = (index: number): boolean => {
+      if (mode === 'WEIGHTED') return (weights[index] ?? 0) > 0;
+      if (mode === 'SINGLE') return (criterion.correctIndex ?? 0) === index;
+      return (criterion.correctIndexes ?? []).includes(index);
+    };
+    return {
+      mode: this.i18n.t(`theoryForm.mode.${mode}.label`),
+      penalty: criterion.scoring?.floor === PENALTY_FLOOR,
+      options: options.map((text, index) => ({
+        text,
+        correct: correct(index),
+        mark: mode === 'WEIGHTED' ? `${weights[index] ?? 0} %` : correct(index) ? '✓' : '',
+      })),
+    };
   }
 
   private typeOf(selection: QuizSelection): TheoryItemType {
