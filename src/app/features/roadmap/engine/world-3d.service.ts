@@ -63,6 +63,7 @@ import { buildNeonOutlines } from './cyberpunk-neon';
 import { buildSkyline, driftClouds } from './cyberpunk-skyline';
 import { CYBER_NEON, cyberFitOf } from '../domain/world-gen/cyberpunk-kit';
 import { JAPAN_KIT, isJapanProp, japanFitOf } from '../domain/world-gen/japan-kit';
+import { colorizePanda } from './panda-color';
 import { buildIconObject } from '../ui/icon-3d/icon-3d-geometries';
 
 interface VolcanoState {
@@ -2610,6 +2611,7 @@ export class World3dService {
       const baseScale = this.npcBaseScale(kind, spot.model);
       if (baseScale !== undefined) model.scale.setScalar(baseScale * (size ?? 1));
       if (tint !== undefined) this.tintNpc(model, tint);
+      if (spot.model === JAPAN_KIT.panda) colorizePanda(model);
       shadowed(model);
       const [ax, az] = this.ax(spot.q, spot.r);
       const [bx, bz] = this.ax(spot.patrolTo.q, spot.patrolTo.r);

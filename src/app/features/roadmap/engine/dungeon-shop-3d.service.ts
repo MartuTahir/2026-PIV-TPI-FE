@@ -108,12 +108,12 @@ export class DungeonShop3dService {
     this.customAvatarBuild = null;
     this.groundPet = null;
 
-    // 1. Scene background: deep indigo for the bazaar; a warm dark tone for Japan's apartment
-    //    so the indigo backdrop does not read as a blue film over the walls.
-    const bg = this.biome === 'japan' ? 0x0e0a07 : 0x130a21;
+    // 1. Scene background: deep indigo for the bazaar; white for Japan's apartment (matching
+    //    its window panes) and no fog, so the room reads as bright instead of a dark film.
+    const isJapan = this.biome === 'japan';
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(bg);
-    this.scene.fog = new THREE.FogExp2(bg, this.biome === 'japan' ? 0.005 : 0.009);
+    this.scene.background = new THREE.Color(isJapan ? 0xffffff : 0x130a21);
+    this.scene.fog = isJapan ? null : new THREE.FogExp2(0x130a21, 0.009);
 
     // 2. Isometric Diorama Camera
     const aspect = canvas.clientWidth / (canvas.clientHeight || 1);
@@ -300,9 +300,27 @@ export class DungeonShop3dService {
       const gltf = await this.gltfLoader.loadAsync(JAPAN_KIT.apartment);
       const model = gltf.scene;
 
+      const box = new THREE.Box3().setFromObject(model);
+      const cx = (box.min.x + box.max.x) / 2;
+
+      // The apartment only models a left wall: duplicate its tall panels, mirrored, to close
+      // the room as a right wall. (Low floor trims are skipped to avoid z-fighting.)
+      const leftWall: THREE.Object3D[] = [];
+      model.traverse(o => {
+        const mesh = o as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        const b = new THREE.Box3().setFromObject(mesh);
+        if (b.max.x < box.min.x + 0.15 && b.max.y > box.min.y + 0.5) leftWall.push(mesh);
+      });
+      for (const m of leftWall) {
+        const clone = m.clone(true) as THREE.Mesh;
+        clone.position.x = 2 * cx - m.position.x;
+        clone.scale.x = -m.scale.x;
+        m.parent?.add(clone);
+      }
+
       // Crop the wall closest to the camera (the +Z side): it sits between the camera and the
       // room and would block the view. Floor and back/side walls are kept.
-      const box = new THREE.Box3().setFromObject(model);
       const frontZ = box.max.z - (box.max.z - box.min.z) * 0.15;
       const toRemove: THREE.Object3D[] = [];
       model.traverse(o => {
