@@ -41,7 +41,11 @@ export abstract class RoadmapDataPort {
    * changed), 409 when the course is archived and 404 when the sync is turned off.
    */
   abstract syncSections(courseCohortId: string): Observable<Roadmap>;
-  abstract addSection(courseCohortId: string, dto: NewSection, sortOrder?: number): Observable<Section>;
+  abstract addSection(
+    courseCohortId: string,
+    dto: NewSection,
+    sortOrder?: number,
+  ): Observable<Section>;
   abstract updateSection(
     courseCohortId: string,
     sectionId: string,

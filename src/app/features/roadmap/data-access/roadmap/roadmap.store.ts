@@ -419,11 +419,7 @@ export class RoadmapStore {
    * Creates a unit (section) at `position` (`__start`, the id of the unit to follow, or `__end`).
    * The created section goes to `onOk`, so the caller can chain its unit rules.
    */
-  addSection(
-    dto: NewSection,
-    position = '__end',
-    onOk: (section: Section) => void = noop,
-  ): void {
+  addSection(dto: NewSection, position = '__end', onOk: (section: Section) => void = noop): void {
     const sortOrder = this.sectionSortOrder(this.sections(), position);
     this.port.addSection(this.courseCohortId(), dto, sortOrder).subscribe({
       next: created => {

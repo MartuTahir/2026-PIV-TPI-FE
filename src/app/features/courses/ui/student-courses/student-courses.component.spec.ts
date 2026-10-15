@@ -125,7 +125,8 @@ describe('StudentCoursesComponent', () => {
     const roadmap: string[] = [];
     fixture.componentInstance.openRoadmap.subscribe(id => roadmap.push(id));
 
-    element().querySelector<HTMLElement>('app-student-course-card generic-button[variant="gold"]')!
+    element()
+      .querySelector<HTMLElement>('app-student-course-card generic-button[variant="gold"]')!
       .click();
 
     expect(roadmap).toEqual(['c-1']);
