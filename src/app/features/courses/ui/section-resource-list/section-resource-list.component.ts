@@ -20,7 +20,7 @@ import { CourseContent } from '../../data-access/course-content.models';
       <section class="resources" [attr.aria-label]="'courses.resourceList.aria' | t">
         <h4>{{ 'courses.resourceList.title' | t }}</h4>
         <ul>
-          @for (content of contents(); track content.id) {
+          @for (content of contents(); track content.id; let isFirst = $first) {
             <li>
               <span class="resource-icon" aria-hidden="true">
                 <generic-icon [name]="iconName(content)" [size]="20" />
@@ -52,67 +52,31 @@ import { CourseContent } from '../../data-access/course-content.models';
                 }
                 <span class="resource-details">{{ resourceDetails(content) }}</span>
               </span>
+              @if (isFirst && showCompletion()) {
+                <generic-checkbox
+                  class="completion-control"
+                  [label]="completionLabel()"
+                  [description]="completionDescription()"
+                  [checked]="completionChecked()"
+                  [disabled]="completionDisabled()"
+                  (checkedChange)="completionRequested.emit()"
+                />
+              }
             </li>
           }
           @if (showCompletion() && contents().length === 0) {
-            <generic-checkbox
-              class="completion-control"
-              [label]="completionLabel()"
-              [description]="completionDescription()"
-              [checked]="completionChecked()"
-              [disabled]="completionDisabled()"
-              (checkedChange)="completionRequested.emit()"
-            />
+            <li class="completion-only">
+              <generic-checkbox
+                class="completion-control"
+                [label]="completionLabel()"
+                [description]="completionDescription()"
+                [checked]="completionChecked()"
+                [disabled]="completionDisabled()"
+                (checkedChange)="completionRequested.emit()"
+              />
+            </li>
           }
-        </div>
-        @if (contents().length > 0) {
-          <ul>
-            @for (content of contents(); track content.id; let isFirst = $first) {
-              <li>
-                <span class="resource-icon" aria-hidden="true">
-                  <generic-icon [name]="iconName(content)" [size]="20" />
-                </span>
-                <span class="resource-copy">
-                  @if (content.type === 'FILE') {
-                    <generic-button
-                      class="resource-title-link"
-                      variant="link"
-                      size="sm"
-                      [disabled]="openingContentId() !== null"
-                      [ariaLabel]="'Abrir archivo ' + content.title + ' en una pestaña nueva'"
-                      (click)="openFileRequested.emit(content)"
-                    >
-                      {{ content.title }}
-                    </generic-button>
-                  } @else if (content.externalUrl; as url) {
-                    <a
-                      class="resource-title-link"
-                      [href]="url"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {{ content.title }}
-                      <span class="sr-only">en una pestaña nueva</span>
-                    </a>
-                  } @else {
-                    <span class="resource-title">{{ content.title }}</span>
-                  }
-                  <span class="resource-details">{{ resourceDetails(content) }}</span>
-                </span>
-                @if (isFirst && showCompletion()) {
-                  <generic-checkbox
-                    class="completion-control"
-                    [label]="completionLabel()"
-                    [description]="completionDescription()"
-                    [checked]="completionChecked()"
-                    [disabled]="completionDisabled()"
-                    (checkedChange)="completionRequested.emit()"
-                  />
-                }
-              </li>
-            }
-          </ul>
-        }
+        </ul>
       </section>
     }
   `,
@@ -125,15 +89,8 @@ import { CourseContent } from '../../data-access/course-content.models';
     .resources {
       margin-top: 1rem;
     }
-    .resources-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      margin-bottom: 0.6rem;
-    }
     h4 {
-      margin: 0;
+      margin: 0 0 0.6rem;
       color: var(--tpi-text);
       font-size: 0.9rem;
     }
@@ -197,6 +154,10 @@ import { CourseContent } from '../../data-access/course-content.models';
       li {
         grid-template-columns: auto minmax(0, 1fr);
       }
+      .completion-control {
+        grid-column: 2;
+        justify-self: start;
+      }
       .resource-copy {
         min-width: 0;
       }
@@ -236,7 +197,7 @@ export function contentIconName(content: CourseContent): ContentIconName {
   return content.contentType === 'application/pdf' ? 'pdf' : 'folder';
 }
 
-/** Second line of a section resource: «Archivo · 240 KB», «Enlace externo»... */
+/** Second line of a section resource. */
 export function contentDetails(i18n: I18nPort, content: CourseContent): string {
   if (content.type === 'LINK') return i18n.t('courses.resourceList.externalLink');
   if (content.type === 'VIDEO_EXTERNAL') return i18n.t('courses.resourceList.externalVideo');
@@ -245,6 +206,6 @@ export function contentDetails(i18n: I18nPort, content: CourseContent): string {
 
 function fileSize(i18n: I18nPort, size: number | null): string {
   if (size === null) return i18n.t('courses.resourceList.sizeUnavailable');
-  if (size < 1024 * 1024) return `${Math.max(1, Math.round(size / 1024))} KB`;
-  return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+  if (size < 1024 * 1024) return String(Math.max(1, Math.round(size / 1024)) + ' KB');
+  return String((size / (1024 * 1024)).toFixed(1) + ' MB');
 }
