@@ -1,7 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericButtonStyle,
+  GenericCallout,
+  GenericEmptyState,
+  GenericSkeleton,
+} from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 
@@ -29,9 +35,10 @@ type OfferFailure = 'unavailable' | 'forbidden' | 'failed';
   imports: [
     RouterLink,
     OfferDetailComponent,
-    GenericSpinner,
+    GenericSkeleton,
     GenericCallout,
     GenericButton,
+    GenericButtonStyle,
     GenericEmptyState,
     CourseMarketHeaderComponent,
     DevGodModePanelComponent,
@@ -51,21 +58,29 @@ type OfferFailure = 'unavailable' | 'forbidden' | 'failed';
           [title]="'marketplace.misc.offerPage.unavailableTitle' | t"
           [description]="'marketplace.misc.offerPage.unavailableDescription' | t"
         >
-          <generic-button action variant="secondary" size="sm" [routerLink]="storefrontLink()">
+          <a genericButton action variant="secondary" size="sm" [routerLink]="storefrontLink()">
             {{ 'marketplace.misc.offerPage.backToShowcase' | t }}
-          </generic-button>
+          </a>
         </generic-empty-state>
       }
       @case ('forbidden') {
         <div role="alert">
-          <generic-callout tone="red" [title]="'marketplace.misc.offerPage.noAccessTitle' | t">
+          <generic-callout
+            tone="danger"
+            [live]="false"
+            [title]="'marketplace.misc.offerPage.noAccessTitle' | t"
+          >
             <p>{{ 'marketplace.misc.offerPage.noAccess' | t }}</p>
           </generic-callout>
         </div>
       }
       @case ('failed') {
         <div role="alert">
-          <generic-callout tone="red" [title]="'marketplace.misc.offerPage.errorTitle' | t">
+          <generic-callout
+            tone="danger"
+            [live]="false"
+            [title]="'marketplace.misc.offerPage.errorTitle' | t"
+          >
             <p>{{ 'marketplace.misc.offerPage.loadFailed' | t }}</p>
             <generic-button variant="ghost" size="sm" (click)="retry()">
               {{ 'marketplace.misc.offerPage.retry' | t }}
@@ -77,21 +92,16 @@ type OfferFailure = 'unavailable' | 'forbidden' | 'failed';
         @if (offer(); as current) {
           <app-offer-detail [offer]="current" />
         } @else if (offerResource.isLoading()) {
-          <generic-spinner [label]="'marketplace.misc.offerPage.loading' | t" />
+          <div aria-busy="true">
+            <generic-skeleton variant="card" aria-hidden="true" />
+            <p class="tpi-sr-only" role="status">{{ 'marketplace.misc.offerPage.loading' | t }}</p>
+          </div>
         }
       }
     }
     <app-dev-god-mode-panel [courseId]="courseId()" />
   `,
-  styles: [
-    `
-      :host {
-        display: grid;
-        gap: 1.25rem;
-        min-width: 0;
-      }
-    `,
-  ],
+  styleUrl: './offer-detail-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OfferDetailPageComponent {

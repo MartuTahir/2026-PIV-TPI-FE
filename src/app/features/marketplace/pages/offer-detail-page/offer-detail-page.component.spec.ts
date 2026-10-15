@@ -167,12 +167,12 @@ describe('OfferDetailPageComponent', () => {
     expect(service.offerIdFn?.()).toBe('offer-123');
   });
 
-  it('shows the spinner while the offer is loading', () => {
+  it('shows a skeleton while the offer is loading', () => {
     service.isLoading.set(true);
     render();
 
-    const spinner = host.querySelector('generic-spinner [role="status"]');
-    expect(spinner?.getAttribute('aria-label')).toBe('Cargando la oferta…');
+    expect(host.querySelector('generic-skeleton')).not.toBeNull();
+    expect(host.querySelector('[role="status"]')?.textContent?.trim()).toBe('Cargando la oferta…');
     expect(host.querySelector('app-offer-detail')).toBeNull();
     expect(host.querySelector('[role="alert"]')).toBeNull();
   });
@@ -213,7 +213,7 @@ describe('OfferDetailPageComponent', () => {
     expect(emptyState()?.textContent).toContain(
       'Esta oferta no existe o ya no se encuentra disponible.',
     );
-    const backBtn = host.querySelector('generic-empty-state generic-button');
+    const backBtn = host.querySelector('generic-empty-state a');
     expect(backBtn?.textContent).toContain('Volver a la vitrina');
 
     const emptyStateDe = fixture.debugElement.query(By.css('generic-empty-state'));
