@@ -2,7 +2,10 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
+
+import { GenericTooltip } from '@2026-p4-fe/ui';
 
 import { CourseMarketHeaderComponent } from './course-market-header.component';
 
@@ -84,7 +87,12 @@ describe('CourseMarketHeaderComponent', () => {
       const wallet = element().querySelector<HTMLAnchorElement>('a.wallet');
       expect(wallet?.textContent?.replace(/\s+/g, ' ').trim()).toBe('1.240 monedas');
       expect(wallet?.getAttribute('href')).toBe('/accounting');
-      expect(wallet?.getAttribute('title')).toBe('Ver movimientos en el Banco');
+      expect(
+        fixture.debugElement
+          .query(By.directive(GenericTooltip))
+          ?.injector.get(GenericTooltip)
+          .text(),
+      ).toBe('Ver movimientos en el Banco');
       expect(wallet?.querySelector('generic-item-icon')).not.toBeNull();
     });
 

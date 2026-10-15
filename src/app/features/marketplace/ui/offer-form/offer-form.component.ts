@@ -506,6 +506,7 @@ function cardOf(
 
         <div class="offer-actions">
           <generic-button type="button" variant="ghost" [disabled]="saving()" (click)="onBack()">
+            <!-- ui-kit#103: no arrow-left icon -->
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
               <path d="m12 19-7-7 7-7" />
               <path d="M19 12H5" />
@@ -523,6 +524,7 @@ function cardOf(
           >
             {{ nextLabel() }}
             @if (!isLastStep()) {
+              <!-- ui-kit#103: no arrow-right icon -->
               <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M5 12h14" />
                 <path d="m12 5 7 7-7 7" />
@@ -539,184 +541,7 @@ function cardOf(
       />
     </div>
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-        min-width: 0;
-      }
-
-      .offer-editor {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) 21.25rem;
-        gap: 1.5rem;
-        align-items: start;
-      }
-
-      @media (max-width: 61.25rem) {
-        .offer-editor {
-          grid-template-columns: 1fr;
-        }
-      }
-
-      .offer-form {
-        min-width: 0;
-        padding: 0;
-        overflow: hidden;
-      }
-
-      .icon {
-        flex: none;
-        width: 1rem;
-        height: 1rem;
-        fill: none;
-        stroke: currentcolor;
-        stroke-width: 2;
-        stroke-linecap: round;
-        stroke-linejoin: round;
-      }
-
-      .offer-pane {
-        min-width: 0;
-        margin: 0;
-        padding: 1.5rem 1.5rem 0.5rem;
-        border: 0;
-      }
-
-      /* Floated so the legend sits inside the pane instead of on the fieldset border. */
-      .pane-title {
-        float: left;
-        width: 100%;
-        padding: 0;
-        margin: 0 0 0.375rem;
-        color: var(--text-primary);
-        font-family: var(--font-retro);
-        font-size: var(--fs-h2-px);
-        font-weight: 400;
-        line-height: 1.5;
-      }
-
-      :host-context([data-appearance='sober']) .pane-title {
-        font-size: var(--fs-h2);
-        font-weight: 700;
-        line-height: 1.3;
-      }
-
-      .pane-sub {
-        clear: both;
-        margin: 0.375rem 0 1.25rem;
-        font-size: var(--fs-small);
-        color: var(--text-muted);
-      }
-
-      .sr-only {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        padding: 0;
-        margin: -1px;
-        overflow: hidden;
-        clip: rect(0, 0, 0, 0);
-        white-space: nowrap;
-        border: 0;
-      }
-
-      .tpi-form-grid > * {
-        min-width: 0;
-      }
-
-      .active-field {
-        display: flex;
-        flex-direction: column;
-        gap: 0.25rem;
-      }
-
-      .note {
-        margin: 0;
-        font-size: var(--fs-micro);
-        color: var(--text-muted);
-      }
-
-      .toggle-error {
-        margin: 0;
-        font-size: var(--fs-micro);
-        font-weight: 600;
-        color: var(--urgent);
-      }
-
-      .offer-pane generic-callout,
-      .summary {
-        margin-top: 1rem;
-      }
-
-      .summary {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-        gap: 0.75rem;
-        margin: 0;
-      }
-
-      .summary > div {
-        display: flex;
-        flex-direction: column;
-        gap: 0.25rem;
-        padding: 0.75rem 1rem;
-        background: var(--bg-surface-alt);
-        border: 1px solid var(--border-subtle);
-        border-radius: var(--radius-control);
-      }
-
-      .summary dt {
-        font-size: var(--fs-micro);
-        color: var(--text-muted);
-      }
-
-      .summary dd {
-        margin: 0;
-        font-size: var(--fs-ui);
-        font-weight: 600;
-        color: var(--text-primary);
-      }
-
-      .offer-actions {
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-        padding: 1rem 1.5rem;
-        margin-top: 1rem;
-        border-top: 1px solid var(--border-subtle);
-      }
-
-      .footer-err {
-        flex: 1;
-        text-align: right;
-        font-size: var(--fs-small);
-        font-weight: 600;
-        color: var(--urgent);
-      }
-
-      .next {
-        margin-left: auto;
-      }
-
-      @media (max-width: 37.5rem) {
-        .offer-pane,
-        .offer-actions {
-          padding-inline: 1rem;
-        }
-
-        .offer-actions {
-          flex-wrap: wrap;
-        }
-
-        .footer-err {
-          flex-basis: 100%;
-          order: -1;
-          text-align: left;
-        }
-      }
-    `,
-  ],
+  styleUrl: './offer-form.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OfferFormComponent {
