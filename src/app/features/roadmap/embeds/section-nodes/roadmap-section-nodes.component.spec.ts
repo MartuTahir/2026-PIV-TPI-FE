@@ -325,19 +325,49 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(component.wizardSaving()).toBe(true);
   });
 
-  it('reorders a node by dragging it onto another one', () => {
+  it('reorders a node by dragging it before another one', () => {
     const { fixture, section } = unitWhere(() => true);
     const component = fixture.componentInstance;
-    const activities = store().sectionById(section.id)?.activities ?? [];
-    const dragging = activities[activities.length - 1];
-    const target = activities[0];
+    const nodeRows = component.rows().filter(r => r.kind === 'node');
+    const dragging = nodeRows[nodeRows.length - 1];
+    const target = nodeRows[0];
+    if (dragging.kind !== 'node' || target.kind !== 'node') throw new Error('no node rows');
 
-    component.onNodeDragStart(dragging.id);
-    component.onNodeDrop(section.id, { kind: 'node', node: target });
+    component.onRowDragStart(dragging);
+    component.onRowDrop(section.id, target);
     fixture.detectChanges();
 
     const after = store().sectionById(section.id)?.activities ?? [];
-    expect(after[0].id).toBe(dragging.id);
+    expect(after[0].id).toBe(dragging.node.id);
+  });
+
+  it('drops a material between two challenges, creating its reading node there', () => {
+    const { fixture, section } = unitWhere(() => true);
+    const component = fixture.componentInstance;
+    const nodeRows = component.rows().filter(r => r.kind === 'node');
+    const secondChallenge = nodeRows[1];
+    if (secondChallenge?.kind !== 'node') throw new Error('need two node rows');
+
+    // A material of the section that is not a node yet.
+    const material = {
+      id: 'mat-x',
+      title: 'Material nuevo',
+      kind: 'FILE' as const,
+      icon: 'pdf' as const,
+      detail: 'Archivo · 1 KB',
+      url: null,
+    };
+    const resourceRow = { kind: 'resource' as const, resource: material };
+
+    component.onRowDragStart(resourceRow);
+    component.onRowDrop(section.id, secondChallenge);
+    fixture.detectChanges();
+
+    const after = store().sectionById(section.id)?.activities ?? [];
+    const created = after.find(a => a.contentId === 'mat-x');
+    expect(created).toBeDefined();
+    // It lands before the second node it was dropped onto.
+    expect(after[1].id).toBe(created?.id);
   });
 
   it('saves the rules assistant and closes it', () => {

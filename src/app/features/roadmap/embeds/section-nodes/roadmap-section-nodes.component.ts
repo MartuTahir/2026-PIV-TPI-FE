@@ -168,13 +168,14 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
           @let resource = row.resource;
           <li
             [class.pending]="!node"
-            [class.dragging]="!!node && dragNodeId() === node.id"
-            [class.drop-target]="!!node && dragOverId() === node.id"
-            [attr.draggable]="node ? 'true' : null"
-            (dragstart)="node && onNodeDragStart(node.id)"
-            (dragover)="node && onNodeDragOver($event, node.id)"
-            (drop)="node && un && onNodeDrop(un.id, row)"
-            (dragend)="onNodeDragEnd()"
+            [class.dragging]="!!dragRow() && rowKey(dragRow()!) === rowKey(row)"
+            [class.drop-before]="dropKey() === rowKey(row) && dropBefore()"
+            [class.drop-after]="dropKey() === rowKey(row) && !dropBefore()"
+            draggable="true"
+            (dragstart)="onRowDragStart(row)"
+            (dragover)="onRowDragOver($event, row)"
+            (drop)="un && onRowDrop(un.id, row)"
+            (dragend)="onRowDragEnd()"
           >
             <span class="node-icon" aria-hidden="true">
               <generic-icon [name]="iconOf(row)" [size]="20" />
@@ -395,9 +396,11 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
       opacity: 0.5;
       cursor: grabbing;
     }
-    li.drop-target {
-      border-color: var(--tpi-primary);
-      box-shadow: inset 0 0 0 1px var(--tpi-primary);
+    li.drop-before {
+      box-shadow: inset 0 3px 0 0 var(--tpi-primary);
+    }
+    li.drop-after {
+      box-shadow: inset 0 -3px 0 0 var(--tpi-primary);
     }
     li.empty {
       display: block;
@@ -617,35 +620,67 @@ export class RoadmapSectionNodesComponent {
   }
 
   /** Node being dragged in the list (drag-and-drop reorder); null when not dragging. */
-  readonly dragNodeId = signal<string | null>(null);
-  /** Row the dragged node hovers, for the drop cue. */
-  readonly dragOverId = signal<string | null>(null);
+  /** Row being dragged (a node or a material), for the drop cue and the move. */
+  readonly dragRow = signal<NodeRow | null>(null);
+  /** Row the dragged item hovers, and the half of it (before/after) it would land on. */
+  readonly dropKey = signal<string | null>(null);
+  readonly dropBefore = signal(true);
 
-  onNodeDragStart(activityId: string): void {
-    this.dragNodeId.set(activityId);
+  onRowDragStart(row: NodeRow): void {
+    this.dragRow.set(row);
   }
 
-  /** Accepts the drop (rejected by default) and marks the row under the pointer. */
-  onNodeDragOver(event: DragEvent, activityId: string): void {
-    if (!this.dragNodeId() || this.dragNodeId() === activityId) return;
+  /** Accepts the drop (rejected by default) and marks which half of the row is under the pointer. */
+  onRowDragOver(event: DragEvent, row: NodeRow): void {
+    const dragged = this.dragRow();
+    if (!dragged || this.rowKey(dragged) === this.rowKey(row)) return;
     event.preventDefault();
-    this.dragOverId.set(activityId);
+    const el = event.currentTarget as HTMLElement | null;
+    if (el) {
+      const rect = el.getBoundingClientRect();
+      this.dropBefore.set(event.clientY < rect.top + rect.height / 2);
+    }
+    this.dropKey.set(this.rowKey(row));
   }
 
-  onNodeDragEnd(): void {
-    this.dragNodeId.set(null);
-    this.dragOverId.set(null);
+  onRowDragEnd(): void {
+    this.dragRow.set(null);
+    this.dropKey.set(null);
   }
 
-  /** Drops the dragged node onto another node of the same unit: it takes that node's position. */
-  onNodeDrop(sectionId: string, target: NodeRow): void {
-    const dragged = this.dragNodeId();
-    this.onNodeDragEnd();
-    if (!dragged || target.kind !== 'node' || dragged === target.node.id) return;
-    const activities = this.store.sectionById(sectionId)?.activities ?? [];
-    const to = activities.findIndex(activity => activity.id === target.node.id);
-    if (to < 0) return;
-    this.store.moveActivityTo(sectionId, dragged, to);
+  /**
+   * Drops the dragged row next to the target one, before or after it. A node moves in the unit's
+   * order; a material without a node yet creates its reading node at that position, so a reading
+   * can sit between two challenges instead of always landing at the end of the unit.
+   */
+  onRowDrop(sectionId: string, target: NodeRow): void {
+    const dragged = this.dragRow();
+    const before = this.dropBefore();
+    this.onRowDragEnd();
+    const unit = this.unit();
+    if (!dragged || unit?.id !== sectionId) return;
+    if (this.rowKey(dragged) === this.rowKey(target)) return;
+
+    // Node ids in the order the unit has them now (a material without a node is not one yet).
+    const nodeIds: string[] = [];
+    for (const row of this.rows()) if (row.kind === 'node') nodeIds.push(row.node.id);
+    const draggedNodeId = dragged.kind === 'node' ? dragged.node.id : undefined;
+    // The order without the dragged node, so the index is where it will really end up.
+    const without = draggedNodeId ? nodeIds.filter(id => id !== draggedNodeId) : nodeIds;
+    const targetIndex = target.kind === 'node' ? without.indexOf(target.node.id) : without.length;
+    const insertAt = targetIndex < 0 ? without.length : before ? targetIndex : targetIndex + 1;
+
+    if (draggedNodeId) {
+      this.store.moveActivityTo(sectionId, draggedNodeId, insertAt);
+      return;
+    }
+    if (dragged.kind !== 'resource') return;
+    // Material without a node: give it its reading node at the drop position.
+    this.store.addActivityAt(
+      sectionId,
+      readingNodeOf(dragged.resource),
+      insertAt === 0 ? '__start' : without[insertAt - 1],
+    );
   }
 
   /** Second line of a row: what the resource is, then what the node asks of the student. */
