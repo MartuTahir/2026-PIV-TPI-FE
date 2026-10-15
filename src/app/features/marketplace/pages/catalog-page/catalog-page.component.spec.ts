@@ -27,7 +27,7 @@ import { PURCHASE_ERROR_KEYS } from '../../data-access/orders.errors';
 import { CreateOrderRequest, CreateOrderResponse } from '../../data-access/orders.models';
 import { OrderTrackingService } from '../../data-access/order-tracking.service';
 
-import { OrderStatusEvent } from '../../data-access/order-status.models';
+import { OrderStatus, OrderStatusEvent } from '../../data-access/order-status.models';
 import { OrdersService } from '../../data-access/orders.service';
 import {
   CatalogPageComponent,
@@ -1095,12 +1095,89 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
       expect(component.purchaseViewFor(fixture.componentInstance.offers()[0]).processing).toBe(
         false,
       );
-      expect(component.isDetailOpen()).toBe(false);
+      // The dialog stays open on its result step instead of closing by itself.
+      expect(component.isDetailOpen()).toBe(true);
+      expect(component.selectedPurchase()?.view.outcome?.kind).toBe(
+        status === 'CONFIRMED'
+          ? 'success'
+          : status === 'SETTLED_UNCREDITED'
+            ? 'warning'
+            : 'failure',
+      );
       const expectedReloads = status === 'CONFIRMED' || status === 'SETTLED_UNCREDITED' ? 1 : 0;
       expect(ACCOUNTING_STUB.userAccounting.reload).toHaveBeenCalledTimes(expectedReloads);
       fixture.detectChanges();
       expect(ACCOUNTING_STUB.userAccounting.reload).toHaveBeenCalledTimes(expectedReloads);
     }
+  });
+
+  function finishOrder(status: OrderStatus): void {
+    trackingStub.event.set({
+      orderId: 'order-1',
+      offerId: 7,
+      courseId: 'course-1',
+      status,
+      createdAt: '2026-10-06',
+    });
+    fixture.detectChanges();
+  }
+
+  it('turns the dialog into "¡Compra exitosa!" with the happy mascot once the order is confirmed', () => {
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+    finishOrder('CONFIRMED');
+
+    expect(dialog()?.querySelector('h2')?.textContent).toContain('¡Compra exitosa!');
+    expect(dialog()?.querySelector('generic-status-icon')?.className).toContain('tone-success');
+    expect(dialog()?.querySelector('app-mascot [data-mood]')?.getAttribute('data-mood')).toBe(
+      'happy',
+    );
+    expect(dialog()?.textContent).toContain('Escudo Rúnico ya está en tu inventario.');
+    expect(confirmButton()).toBeNull();
+  });
+
+  it('shows a rejected order inside the same dialog with the worried mascot', () => {
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+    finishOrder('REJECTED_INSUFFICIENT_FUNDS');
+
+    expect(dialog()?.querySelector('h2')?.textContent).toContain('La compra fue rechazada');
+    expect(dialog()?.querySelector('generic-status-icon')?.className).toContain('tone-danger');
+    expect(dialog()?.querySelector('app-mascot [data-mood]')?.getAttribute('data-mood')).toBe(
+      'oops',
+    );
+  });
+
+  it('closes the result step with "Listo" and starts over when the offer is opened again', () => {
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+    finishOrder('CONFIRMED');
+
+    const done = Array.from(dialog()?.querySelectorAll('button') ?? []).find(button =>
+      button.textContent?.includes('Listo'),
+    );
+    done?.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.isDetailOpen()).toBe(false);
+    expect(dialog()).toBeNull();
+
+    clickCardPurchase('Escudo Rúnico');
+
+    expect(fixture.componentInstance.purchaseState().status).toBe('idle');
+    expect(dialog()?.querySelector('h2')?.textContent).toContain('Confirmar compra');
+    expect(confirmButton()?.disabled).toBe(false);
+  });
+
+  it('buys with Enter while the dialog is open, and never while it is closed', () => {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(orders.createOrder).not.toHaveBeenCalled();
+
+    clickCardPurchase('Escudo Rúnico');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    fixture.detectChanges();
+
+    expect(orders.createOrder).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the dialog open and exposes problem details and validated field errors', () => {
