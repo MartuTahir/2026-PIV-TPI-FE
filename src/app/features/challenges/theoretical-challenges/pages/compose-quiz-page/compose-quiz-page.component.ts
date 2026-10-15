@@ -50,6 +50,7 @@ import {
   GenericSelectOption,
   GenericSpinner,
   GenericTitle,
+  GenericViewToggle,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
@@ -190,6 +191,7 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
     GenericSelect,
     GenericSpinner,
     GenericTitle,
+    GenericViewToggle,
     TPipe,
     ArcadeHelpComponent,
     QuizBankPanelComponent,
@@ -246,6 +248,8 @@ export class ComposeQuizPageComponent {
   /** What still blocks the question in the editor, shown once the professor tried to confirm it. */
   readonly editorProblems = signal<string[]>([]);
   readonly studentViewOpen = signal(false);
+  /** How the quiz list shows: one line per question, or compact cards in a grid. */
+  readonly listView = signal<'list' | 'cards'>('list');
   /** Whether the type cards of a new question show, instead of the one line with its type. */
   readonly typePickerOpen = signal(true);
 
@@ -653,6 +657,16 @@ export class ComposeQuizPageComponent {
   /** Gives every question the same points again, dropping the values fixed by hand. */
   splitPointsEvenly(): void {
     this.updateSelections(list => list.map(selection => ({ ...selection, locked: false })));
+  }
+
+  /** Puts the questions in a random order; each keeps its points. */
+  shuffleQuestions(): void {
+    const next = [...this.selected()];
+    for (let index = next.length - 1; index > 0; index--) {
+      const other = Math.floor(Math.random() * (index + 1));
+      [next[index], next[other]] = [next[other], next[index]];
+    }
+    this.selected.set(next);
   }
 
   onGradeScaleChange(value: string): void {

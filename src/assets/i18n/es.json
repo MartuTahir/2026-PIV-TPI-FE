@@ -1689,7 +1689,16 @@
         "imageAlt": "Captura del modo arcade: un escenario pixelado con el personaje del alumno, un sapo con una pregunta y cofres en el camino."
       },
       "typeChosen": "Tipo:",
-      "changeType": "Cambiar tipo"
+      "changeType": "Cambiar tipo",
+      "view": {
+        "label": "Vista de las preguntas",
+        "cards": "Tarjetas",
+        "cardsTitle": "Ver las preguntas como tarjetas compactas",
+        "list": "Líneas",
+        "listTitle": "Ver una pregunta por línea"
+      },
+      "shuffle": "Mezclar",
+      "shuffleTitle": "Ordenar las preguntas al azar; cada una conserva su puntaje"
     },
     "back": "Catálogo de desafíos",
     "title": "Mi cuestionario",

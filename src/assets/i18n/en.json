@@ -1689,7 +1689,16 @@
         "imageAlt": "Capture of the arcade mode: a pixel art scene with the student character, a frog asking a question and chests along the way."
       },
       "typeChosen": "Type:",
-      "changeType": "Change type"
+      "changeType": "Change type",
+      "view": {
+        "label": "Questions view",
+        "cards": "Cards",
+        "cardsTitle": "Show the questions as compact cards",
+        "list": "Lines",
+        "listTitle": "Show one question per line"
+      },
+      "shuffle": "Shuffle",
+      "shuffleTitle": "Put the questions in a random order; each keeps its points"
     },
     "back": "Challenge catalog",
     "title": "My quiz",

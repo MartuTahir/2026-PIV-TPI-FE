@@ -89,3 +89,35 @@
     grid-row: 3;
   }
 }
+
+/* A compact card of the grid view: statement on two lines, points and actions under it. */
+:host(.is-compact) {
+  grid-template-columns: auto 2.25rem minmax(0, 1fr);
+  align-items: start;
+  gap: 0.4rem 0.5rem;
+  padding: 0.5rem;
+}
+
+:host(.is-compact) .question-content {
+  grid-column: 3;
+}
+
+:host(.is-compact) .statement {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font-size: 0.9rem;
+}
+
+:host(.is-compact) .points,
+:host(.is-compact) .row-actions {
+  grid-column: 1 / -1;
+  grid-row: auto;
+  align-self: auto;
+}
+
+:host(.is-compact) .row-actions {
+  justify-content: flex-end;
+}

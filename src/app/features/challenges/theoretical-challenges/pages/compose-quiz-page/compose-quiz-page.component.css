@@ -151,6 +151,12 @@
   list-style: none;
 }
 
+/* Compact cards in a grid, as many per line as fit. */
+.question-list.is-grid {
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 0.5rem;
+}
+
 .drag-handle {
   display: grid;
   place-items: center;

@@ -85,6 +85,23 @@
           <p>{{ 'myQuiz.composer.quizHint' | t }}</p>
         </div>
         <div class="quiz-head-actions">
+          <generic-view-toggle
+            [(mode)]="listView"
+            [groupLabel]="'myQuiz.composer.view.label' | t"
+            [cardsLabel]="'myQuiz.composer.view.cards' | t"
+            [cardsTitle]="'myQuiz.composer.view.cardsTitle' | t"
+            [listLabel]="'myQuiz.composer.view.list' | t"
+            [listTitle]="'myQuiz.composer.view.listTitle' | t"
+          />
+          <generic-button
+            variant="quiet"
+            size="sm"
+            [disabled]="selected().length < 2"
+            [title]="'myQuiz.composer.shuffleTitle' | t"
+            (click)="shuffleQuestions()"
+          >
+            {{ 'myQuiz.composer.shuffle' | t }}
+          </generic-button>
           <generic-button
             variant="quiet"
             size="sm"
@@ -127,12 +144,15 @@
         } @else {
           <ol
             class="question-list"
+            [class.is-grid]="listView() === 'cards'"
             cdkDropList
-            cdkDropListLockAxis="y"
+            [cdkDropListOrientation]="listView() === 'cards' ? 'mixed' : 'vertical'"
+            [cdkDropListLockAxis]="listView() === 'cards' ? null : 'y'"
             (cdkDropListDropped)="dropQuestion($event)"
           >
             @for (row of questionRows(); track row.key; let index = $index) {
               <li
+                [class.is-compact]="listView() === 'cards'"
                 app-quiz-question-row
                 cdkDrag
                 [attr.data-question-position]="row.position"
