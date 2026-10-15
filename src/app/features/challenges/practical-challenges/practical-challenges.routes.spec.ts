@@ -64,18 +64,16 @@ describe('practical challenge authorization', () => {
     expect(runGuard(evidenceRoute?.canMatch?.[0])).toBe(true);
   });
 
-  it('keeps authoring capability-restricted and the student launch route unguarded', () => {
-    const authoringRoute = PRACTICAL_CHALLENGES_ROUTES.find(
-      route => route.path === 'authoring/:challengeId',
-    );
-    const authoringGuards = authoringRoute?.canMatch ?? [];
-    expect(authoringGuards).toHaveLength(1);
+  it('keeps editing capability-restricted and the student launch route unguarded', () => {
+    const editRoute = PRACTICAL_CHALLENGES_ROUTES.find(route => route.path === 'edit/:challengeId');
+    const editGuards = editRoute?.canMatch ?? [];
+    expect(editGuards).toHaveLength(1);
 
     role.set('PROFESSOR');
-    expect(runGuard(authoringGuards[0])).toBe(true);
+    expect(runGuard(editGuards[0])).toBe(true);
 
     role.set('STUDENT');
-    const deniedResult = runGuard(authoringGuards[0]);
+    const deniedResult = runGuard(editGuards[0]);
     expect(deniedResult).toBeInstanceOf(UrlTree);
     if (!(deniedResult instanceof UrlTree)) throw new Error('Expected a dashboard redirect');
     expect(TestBed.inject(Router).serializeUrl(deniedResult)).toBe('/dashboard');
@@ -85,6 +83,21 @@ describe('practical challenge authorization', () => {
     );
     expect(launchRoute).toBeDefined();
     expect(launchRoute?.canMatch).toBeUndefined();
+  });
+
+  it('keeps the legacy setup route capability-restricted', () => {
+    const setupRoute = PRACTICAL_CHALLENGES_ROUTES.find(
+      route => route.path === 'setup/:challengeId',
+    );
+    const guards = setupRoute?.canMatch ?? [];
+    expect(guards).toHaveLength(1);
+
+    role.set('PROFESSOR');
+    expect(runGuard(guards[0])).toBe(true);
+
+    role.set('STUDENT');
+    const deniedResult = runGuard(guards[0]);
+    expect(deniedResult).toBeInstanceOf(UrlTree);
   });
 });
 

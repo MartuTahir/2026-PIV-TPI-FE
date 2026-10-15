@@ -12,7 +12,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import {
   GenericButton,
   GenericButtonStyle,
@@ -28,6 +28,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { httpStatus } from '../../data-access/attempt-workspace.state';
 import {
   AUTHORING_TEMPLATE_PATHS,
   AuthoringTemplate,
@@ -346,6 +347,7 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
 export class TemplateAuthoringV2PageComponent {
   readonly challengeId = input.required<string>();
   private readonly i18n = inject(I18nPort);
+  private readonly router = inject(Router);
   private readonly injector = inject(Injector);
   private readonly creationForm = viewChild<ElementRef<HTMLElement>>('creationForm');
   private readonly explorer = viewChild<ElementRef<HTMLElement>>('explorer');
@@ -426,6 +428,7 @@ export class TemplateAuthoringV2PageComponent {
   readonly saveMessage = signal('');
   private readonly baseline = signal<WorkspaceFileDto[]>([]);
   private seededFor: string | undefined;
+  private redirectedChallengeId: string | undefined;
 
   readonly challengeTitle = computed(() => {
     const challenge = this.service.challenge.hasValue()
@@ -522,6 +525,14 @@ export class TemplateAuthoringV2PageComponent {
           .filter(file => !file.path.endsWith('/.gitkeep'))
           .sort((a, b) => a.path.localeCompare(b.path))[0];
       if (first) this.selectFile(first.path);
+    });
+    effect(() => {
+      const id = this.challengeId();
+      if (httpStatus(this.service.challenge.error()) !== 404 || this.redirectedChallengeId === id) {
+        return;
+      }
+      this.redirectedChallengeId = id;
+      void this.router.navigate(['/challenges/practical/setup', id]).catch(() => undefined);
     });
   }
 

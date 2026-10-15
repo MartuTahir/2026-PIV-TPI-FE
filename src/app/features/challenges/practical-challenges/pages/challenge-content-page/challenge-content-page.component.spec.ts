@@ -1,0 +1,824 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
+import { provideRouter, Router } from '@angular/router';
+
+import { of, throwError } from 'rxjs';
+import { vi } from 'vitest';
+
+import {
+  ChallengeAuthoringService,
+  ChallengeAuthoringWriteError,
+} from '../../data-access/challenge-authoring.service';
+import { WriteHttpResponseError } from '../../data-access/write-http-error';
+import {
+  AUTHORING_DRAFT_VERSION,
+  readAuthoringDraft,
+  writeAuthoringDraft,
+} from '../../data-access/authoring-draft.store';
+import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
+import { ChallengeType } from '../../data-access/practical-challenges.models';
+import { ChallengeContentPageComponent } from './challenge-content-page.component';
+import { TeachingOptionsService } from '../../data-access/teaching-options.service';
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+
+describe('ChallengeContentPageComponent', () => {
+  const DEFAULT_HAND_OFF_TYPE = ChallengeType.AlgorithmsWithAutomaticTests;
+  const resourceStub = {
+    isLoading: (): boolean => false,
+    error: (): unknown => undefined,
+    hasValue: (): boolean => false,
+    value: (): unknown => undefined,
+    reload: vi.fn(),
+  };
+
+  const serviceStub = {
+    challenge: { ...resourceStub },
+    templateFiles: { ...resourceStub },
+    contentStatus: { ...resourceStub },
+    select: vi.fn(),
+    reload: vi.fn(),
+    ensureFromMotor: vi.fn(),
+    updateStatement: vi.fn(),
+    syncTemplate: vi.fn(),
+  };
+
+  const readyChallenge = {
+    id: 'challenge-1',
+    title: 'Suma',
+    statement: 'Consigna',
+    difficulty: 'BASIC',
+    type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+    language: 'JAVA',
+    repositoryUrl: 'https://git.test/org/repo',
+    versionCommitSha: 'sha-0',
+  };
+
+  let fixture: ComponentFixture<ChallengeContentPageComponent>;
+  let storage: MemoryDraftStorage;
+  const teachingStub = {
+    enabled: signal(false),
+    loading: signal(false),
+    error: signal<unknown>(undefined),
+    options: signal({
+      courses: [{ value: 'course-1', label: 'Programming' }],
+      cohorts: [{ value: 'cohort-1', courseId: 'course-1', label: 'Programming — 2026' }],
+    }),
+    load: vi.fn(),
+    reload: vi.fn(),
+  };
+
+  const nativeText = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+  const setChallenge = (
+    id = 'challenge-1',
+    course = 'course-1',
+    cohort?: string,
+    type?: ChallengeType,
+  ): void => {
+    fixture.componentRef.setInput('challengeId', id);
+    fixture.componentRef.setInput('courseId', course);
+    if (cohort !== undefined) {
+      fixture.componentRef.setInput('cohortId', cohort);
+    }
+    if (type !== undefined) {
+      fixture.componentRef.setInput('type', type);
+    }
+  };
+
+  const seedReady = (files: { path: string; content: string }[]): void => {
+    serviceStub.challenge.hasValue = (): boolean => true;
+    serviceStub.challenge.value = (): unknown => readyChallenge;
+    serviceStub.templateFiles.hasValue = (): boolean => true;
+    serviceStub.templateFiles.value = (): unknown => files;
+    setChallenge();
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    teachingStub.enabled.set(false);
+    teachingStub.error.set(undefined);
+    storage = new MemoryDraftStorage();
+    serviceStub.challenge = { ...resourceStub };
+    serviceStub.templateFiles = { ...resourceStub };
+    serviceStub.contentStatus = { ...resourceStub };
+    serviceStub.ensureFromMotor.mockImplementation(
+      (_id: string, _course: string, _type: ChallengeType, cohort?: string) =>
+        of({ ...readyChallenge, courseCohortId: cohort }),
+    );
+    serviceStub.updateStatement.mockImplementation(() => of(readyChallenge));
+    serviceStub.syncTemplate.mockImplementation(() =>
+      of({ commitSha: 'sha-1', branch: 'main', timestamp: '2026-01-01T00:00:00Z' }),
+    );
+    TestBed.configureTestingModule({
+      imports: [ChallengeContentPageComponent],
+      providers: [
+        { provide: ChallengeAuthoringService, useValue: serviceStub },
+        { provide: DRAFT_STORAGE, useValue: storage },
+        { provide: TeachingOptionsService, useValue: teachingStub },
+        provideSpanishI18n(),
+        provideRouter([]),
+      ],
+    });
+    fixture = TestBed.createComponent(ChallengeContentPageComponent);
+  });
+
+  it('imports the Motor challenge with the route course before selecting it', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+    setChallenge();
+    fixture.detectChanges();
+
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-1',
+      'course-1',
+      DEFAULT_HAND_OFF_TYPE,
+      undefined,
+    );
+    expect(serviceStub.select).toHaveBeenCalledWith('challenge-1');
+    expect(navigate).toHaveBeenCalledWith(['/challenges/practical/edit', 'challenge-1']);
+  });
+
+  it('prefills the only teaching assignment but does not prepare it before confirmation', () => {
+    teachingStub.enabled.set(true);
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.destination()).toEqual({
+      courseId: 'course-1',
+      cohortId: 'cohort-1',
+    });
+    expect(serviceStub.ensureFromMotor).not.toHaveBeenCalled();
+    expect((fixture.nativeElement as HTMLElement).querySelector('#course')).toBeNull();
+    fixture.componentInstance.chooseCourse();
+    fixture.detectChanges();
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-1',
+      'course-1',
+      DEFAULT_HAND_OFF_TYPE,
+      'cohort-1',
+    );
+    expect(serviceStub.select).toHaveBeenCalledWith('challenge-1');
+  });
+
+  it('rejects an untrusted route destination instead of preparing it', () => {
+    teachingStub.enabled.set(true);
+    setChallenge('challenge-1', 'other-course', 'cohort-1');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.invalidDestinationContext()).toBe(true);
+    expect(serviceStub.ensureFromMotor).not.toHaveBeenCalled();
+  });
+
+  it('does not select a challenge returned with a different stored cohort', () => {
+    serviceStub.ensureFromMotor.mockReturnValue(
+      of({ ...readyChallenge, courseCohortId: 'other-cohort' }),
+    );
+    setChallenge('challenge-1', 'course-1', 'cohort-1');
+    fixture.detectChanges();
+    expect(serviceStub.select).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.ensureError()).toContain('otra comisión');
+  });
+
+  it('preserves the cohort when retrying a failed preparation', () => {
+    serviceStub.ensureFromMotor.mockReturnValue(
+      throwError(() => new ChallengeAuthoringWriteError(503, 'unavailable')),
+    );
+    setChallenge('challenge-1', 'course-1', 'cohort-1');
+    fixture.detectChanges();
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledTimes(1);
+    fixture.componentInstance.retryEnsure();
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledTimes(2);
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-1',
+      'course-1',
+      DEFAULT_HAND_OFF_TYPE,
+      'cohort-1',
+    );
+  });
+
+  it('imports the Motor challenge with the route cohort when the entry carries one', () => {
+    setChallenge('challenge-1', 'course-1', 'cohort-1');
+    fixture.detectChanges();
+
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-1',
+      'course-1',
+      DEFAULT_HAND_OFF_TYPE,
+      'cohort-1',
+    );
+    expect(serviceStub.select).toHaveBeenCalledWith('challenge-1');
+  });
+
+  it('autocompletes the hand-off from a route that carries course, cohort and type', () => {
+    setChallenge('challenge-1', 'course-1', 'cohort-1', ChallengeType.TimedHackathon);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.needsCourse()).toBe(false);
+    expect(fixture.componentInstance.typeChosen()).toBe(ChallengeType.TimedHackathon);
+    expect(nativeText()).not.toContain('¿En qué curso');
+    expect(nativeText()).not.toContain('Tipo de desafío');
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-1',
+      'course-1',
+      ChallengeType.TimedHackathon,
+      'cohort-1',
+    );
+    expect(serviceStub.select).toHaveBeenCalledWith('challenge-1');
+  });
+
+  it('asks for the course and the type before importing when the route did not carry one', () => {
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.needsCourse()).toBe(true);
+    expect(serviceStub.ensureFromMotor).not.toHaveBeenCalled();
+    expect(nativeText()).toContain('¿En qué curso');
+    expect(nativeText()).toContain('Tipo de desafío');
+    expect(nativeText()).toContain('Comisión (opcional)');
+    expect(nativeText()).toContain('único lenguaje soportado');
+    expect(nativeText()).not.toContain('Motor');
+
+    fixture.componentInstance.courseForm.controls.course.setValue('course-9');
+    fixture.componentInstance.courseForm.controls.cohort.setValue('cohort-9');
+    fixture.componentInstance.courseForm.controls.type.setValue(ChallengeType.Refactoring);
+    fixture.componentInstance.chooseCourse();
+    fixture.detectChanges();
+
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-1',
+      'course-9',
+      ChallengeType.Refactoring,
+      'cohort-9',
+    );
+  });
+
+  it('resets the prepared state when the route changes to another challenge', () => {
+    // Angular reuses the instance between authoring URLs: the second challenge
+    // must never be imported with the first one's course.
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.componentRef.setInput('courseId', 'course-1');
+    fixture.componentRef.setInput('cohortId', 'cohort-1');
+    fixture.detectChanges();
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-1',
+      'course-1',
+      DEFAULT_HAND_OFF_TYPE,
+      'cohort-1',
+    );
+
+    fixture.componentRef.setInput('challengeId', 'challenge-2');
+    fixture.componentRef.setInput('courseId', undefined);
+    fixture.componentRef.setInput('cohortId', undefined);
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.needsCourse()).toBe(true);
+    expect(serviceStub.ensureFromMotor).not.toHaveBeenCalledWith(
+      'challenge-2',
+      'course-1',
+      DEFAULT_HAND_OFF_TYPE,
+      'cohort-1',
+    );
+
+    fixture.componentInstance.courseForm.controls.course.setValue('course-2');
+    fixture.componentInstance.chooseCourse();
+    fixture.detectChanges();
+
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-2',
+      'course-2',
+      DEFAULT_HAND_OFF_TYPE,
+      undefined,
+    );
+  });
+
+  it('shows the Motor hand-off failure and retries it', () => {
+    serviceStub.ensureFromMotor.mockReturnValue(
+      throwError(() => new ChallengeAuthoringWriteError(503, 'motor unavailable')),
+    );
+    setChallenge();
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    expect(serviceStub.select).not.toHaveBeenCalled();
+    expect(nativeText()).toContain('No se pudo preparar el desafío');
+    expect(nativeText()).toContain('no está disponible');
+
+    serviceStub.ensureFromMotor.mockImplementation(() => of(readyChallenge));
+    fixture.componentInstance.retryEnsure();
+
+    expect(serviceStub.select).toHaveBeenCalledWith('challenge-1');
+  });
+
+  it('seeds the statement draft from the loaded challenge', () => {
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.statement()).toBe('Consigna');
+  });
+
+  it('saves the edited statement and reloads the derived content', () => {
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
+    fixture.detectChanges();
+
+    fixture.componentInstance.statement.set('Nueva consigna');
+    fixture.componentInstance.saveStatement();
+
+    expect(serviceStub.updateStatement).toHaveBeenCalledWith('Nueva consigna');
+    expect(fixture.componentInstance.statementSaved()).toBe(true);
+    expect(serviceStub.challenge.reload).toHaveBeenCalled();
+    expect(serviceStub.contentStatus.reload).toHaveBeenCalled();
+  });
+
+  it('does not save a statement that did not change', () => {
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
+    fixture.detectChanges();
+
+    fixture.componentInstance.saveStatement();
+
+    expect(serviceStub.updateStatement).not.toHaveBeenCalled();
+  });
+
+  it('collapses the consigna editor after a successful save and reopens it', () => {
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.statementOpen()).toBe(true);
+
+    fixture.componentInstance.statement.set('Nueva consigna');
+    fixture.componentInstance.saveStatement();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.statementOpen()).toBe(false);
+    expect(fixture.componentInstance.statementSaved()).toBe(true);
+
+    fixture.componentInstance.toggleStatement();
+    expect(fixture.componentInstance.statementOpen()).toBe(true);
+  });
+
+  it('shows a small missing hint near the save button instead of a prominent banner', () => {
+    serviceStub.contentStatus.hasValue = (): boolean => true;
+    serviceStub.contentStatus.value = (): unknown => ({
+      complete: false,
+      missing: ['tests/src/test/java/ar/edu/utn/hidden/'],
+    });
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.missingHint()).toContain('Falta completar');
+    expect(fixture.componentInstance.missingHint()).toContain('tests privados obligatorios');
+    expect(nativeText()).not.toContain('Contenido incompleto');
+  });
+
+  it('shows the files as tabs grouped by code and tests', () => {
+    seedReady([
+      { path: 'README.md', content: '# Readme' },
+      { path: 'pom.xml', content: '<project />' },
+      { path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' },
+      {
+        path: 'src/test/java/ar/edu/utn/visible/SumaParesTest.java',
+        content: 'class SumaParesTest {}',
+      },
+      {
+        path: 'tests/src/test/java/ar/edu/utn/hidden/HiddenTest.java',
+        content: 'class HiddenTest {}',
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.mainTab()).toBe('code');
+    expect(fixture.componentInstance.selectedFile()?.path).toBe(
+      'src/main/java/ar/edu/utn/Main.java',
+    );
+    expect(nativeText()).toContain('Main.java');
+
+    fixture.componentInstance.setMainTab('tests');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.mainTab()).toBe('tests');
+    expect(fixture.componentInstance.selectedFile()?.path).toBe(
+      'src/test/java/ar/edu/utn/visible/SumaParesTest.java',
+    );
+    expect(nativeText()).toContain('SumaParesTest.java');
+  });
+
+  it('keeps the consigna out of the code tabs and of the saved payload', () => {
+    seedReady([
+      { path: 'consigna.md', content: '# Consigna' },
+      { path: 'README.md', content: '# Readme' },
+      { path: 'pom.xml', content: '<project />' },
+      { path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' },
+      {
+        path: 'tests/src/test/java/ar/edu/utn/hidden/HiddenTest.java',
+        content: 'class HiddenTest {}',
+      },
+    ]);
+    serviceStub.syncTemplate.mockReturnValue(
+      of({ commitSha: 'sha-1', branch: 'main', timestamp: '2026-01-01T00:00:00Z' }),
+    );
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.codeFiles().map(file => file.path)).toEqual([
+      'README.md',
+      'pom.xml',
+      'src/main/java/ar/edu/utn/Main.java',
+    ]);
+    expect(fixture.componentInstance.selectedFile()?.path).toBe(
+      'src/main/java/ar/edu/utn/Main.java',
+    );
+
+    fixture.componentInstance.saveContent();
+
+    expect(serviceStub.syncTemplate).toHaveBeenCalledWith(
+      [
+        { path: 'README.md', content: '# Readme' },
+        { path: 'pom.xml', content: '<project />' },
+        { path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' },
+        {
+          path: 'tests/src/test/java/ar/edu/utn/hidden/HiddenTest.java',
+          content: 'class HiddenTest {}',
+        },
+      ],
+      [],
+    );
+  });
+
+  it('seeds the working copy from the loaded content', () => {
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.draft()).toEqual([
+      { path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' },
+    ]);
+  });
+
+  it('keeps root template files loaded from the template editable', () => {
+    seedReady([
+      { path: 'README.md', content: '# Base' },
+      { path: 'pom.xml', content: '<project />' },
+      { path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' },
+    ]);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    expect(component.codeFiles().map(file => file.path)).toEqual([
+      'README.md',
+      'pom.xml',
+      'src/main/java/ar/edu/utn/Main.java',
+    ]);
+    component.onFileContent('README.md', '# Editado');
+    component.onFileContent('pom.xml', '<project><name>Editado</name></project>');
+    component.onFileContent('src/main/java/ar/edu/utn/Main.java', 'class Main { int x; }');
+
+    expect(component.draft()).toEqual([
+      { path: 'README.md', content: '# Editado' },
+      { path: 'pom.xml', content: '<project><name>Editado</name></project>' },
+      { path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main { int x; }' },
+    ]);
+  });
+
+  it('uses the visible Java package for a public test source', () => {
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component.addForm.controls.kind.setValue('test-public');
+    component.onKindChange();
+    component.addForm.controls.name.setValue('visible-test');
+    component.addFile();
+
+    expect(component.draft()[0]?.content).toContain('package ar.edu.utn.visible;');
+    expect(component.draft()[0]?.content).not.toContain('package ar.edu.utn.public;');
+  });
+
+  it('gives the file kind selector an accessible Spanish name', () => {
+    seedReady([]);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const kind = host.querySelector('#kind');
+    const label = host.querySelector('label[for="kind"]');
+    expect(kind).not.toBeNull();
+    expect(label?.textContent?.trim()).toBe('Tipo de archivo');
+  });
+  it('adds an optional public test under the Maven public package as a JUnit source', () => {
+    fixture.detectChanges();
+
+    fixture.componentInstance.addForm.controls.kind.setValue('test-public');
+    fixture.componentInstance.onKindChange();
+    fixture.componentInstance.addForm.controls.name.setValue('suma');
+    fixture.componentInstance.addFile();
+
+    const added = fixture.componentInstance
+      .draft()
+      .find(file => file.path === 'src/test/java/ar/edu/utn/visible/suma.java');
+    expect(added).toBeDefined();
+    expect(added?.content).toContain('class MiTest');
+    expect(added?.content).toContain('@Test');
+  });
+
+  it('adds a mandatory private test under the Maven hidden package as a JUnit source', () => {
+    fixture.detectChanges();
+
+    fixture.componentInstance.addForm.controls.kind.setValue('test-private');
+    fixture.componentInstance.onKindChange();
+    fixture.componentInstance.addForm.controls.name.setValue('secreta');
+    fixture.componentInstance.addFile();
+
+    const added = fixture.componentInstance
+      .draft()
+      .find(file => file.path === 'tests/src/test/java/ar/edu/utn/hidden/secreta.java');
+    expect(added).toBeDefined();
+    expect(added?.content).toContain('class MiTest');
+  });
+
+  it('previews the fixed Maven project paths and labels the visibility requirement', () => {
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    expect(component.addPreview()).toBe('README.md');
+    component.addForm.controls.kind.setValue('pom');
+    expect(component.addPreview()).toBe('pom.xml');
+    component.addForm.controls.kind.setValue('main');
+    expect(component.addPreview()).toBe('src/main/java/ar/edu/utn/Main.java');
+    component.addForm.controls.kind.setValue('test-public');
+    component.addForm.controls.name.setValue('PublicTest');
+    expect(component.addPreview()).toBe('src/test/java/ar/edu/utn/visible/PublicTest.java');
+    component.addForm.controls.kind.setValue('test-private');
+    component.addForm.controls.name.setValue('HiddenTest');
+    expect(component.addPreview()).toBe('tests/src/test/java/ar/edu/utn/hidden/HiddenTest.java');
+  });
+
+  it('publishes the private-test wrapper shown in the tree and used for new files', () => {
+    seedReady([]);
+    fixture.detectChanges();
+    fixture.componentInstance.addForm.controls.kind.setValue('test-private');
+    fixture.componentInstance.addForm.controls.name.setValue('HiddenTest');
+    fixture.detectChanges();
+
+    expect(nativeText()).toContain(
+      'tests/src/test/java/ar/edu/utn/hidden/ (privado · obligatorio)',
+    );
+    expect(fixture.componentInstance.addPreview()).toBe(
+      'tests/src/test/java/ar/edu/utn/hidden/HiddenTest.java',
+    );
+  });
+
+  it('shows a public test as optional and a hidden test as mandatory and private', () => {
+    seedReady([]);
+    fixture.detectChanges();
+    fixture.componentInstance.addForm.controls.kind.setValue('test-public');
+    fixture.detectChanges();
+    expect(nativeText()).toContain('opcional');
+
+    fixture.componentInstance.addForm.controls.kind.setValue('test-private');
+    fixture.detectChanges();
+    expect(nativeText()).toContain('privado: no se comparte con estudiantes y es obligatorio');
+  });
+
+  it('counts hidden tests separately from optional public tests', () => {
+    seedReady([
+      {
+        path: 'src/test/java/ar/edu/utn/visible/PublicTest.java',
+        content: 'class PublicTest {}',
+      },
+      {
+        path: 'tests/src/test/java/ar/edu/utn/hidden/HiddenTest.java',
+        content: 'class HiddenTest {}',
+      },
+    ]);
+    fixture.detectChanges();
+
+    const draftFiles: readonly { path: string; content: string }[] =
+      fixture.componentInstance.draft();
+    const publicTestCount = draftFiles.filter(file => file.path.includes('/visible/')).length;
+    const hiddenTestCount = draftFiles.filter(file => file.path.includes('/hidden/')).length;
+    expect(publicTestCount).toBe(1);
+    expect(hiddenTestCount).toBe(1);
+  });
+
+  it('fills the Main example content and a default name when none was typed', () => {
+    fixture.detectChanges();
+
+    fixture.componentInstance.insertExample();
+
+    fixture.componentInstance.addForm.controls.kind.setValue('main');
+    fixture.componentInstance.addForm.controls.name.reset('');
+    fixture.componentInstance.insertExample();
+    expect(fixture.componentInstance.addForm.controls.name.value).toBe('Main.java');
+    expect(fixture.componentInstance.addForm.controls.content.value).toContain(
+      'package ar.edu.utn;',
+    );
+  });
+
+  it('fills the JUnit test example and keeps a name already typed', () => {
+    fixture.detectChanges();
+
+    fixture.componentInstance.addForm.controls.kind.setValue('test-public');
+    fixture.componentInstance.addForm.controls.name.setValue('mi-caso');
+    fixture.componentInstance.insertExample();
+
+    expect(fixture.componentInstance.addForm.controls.name.value).toBe('mi-caso');
+    const content = fixture.componentInstance.addForm.controls.content.value;
+    expect(content).toContain('class SumaParesTest');
+    expect(content).toContain('assertEquals');
+    expect(content).toContain('package ar.edu.utn.visible;');
+    expect(content).not.toContain('package ar.edu.utn.public;');
+  });
+
+  it('does not add a file whose path already exists', () => {
+    seedReady([{ path: 'README.md', content: 'x' }]);
+    fixture.detectChanges();
+
+    fixture.componentInstance.addForm.setValue({ kind: 'readme', name: 'README.md', content: '' });
+    fixture.componentInstance.addFile();
+
+    expect(fixture.componentInstance.addError()).toContain('Ya existe');
+    expect(fixture.componentInstance.draft().length).toBe(1);
+  });
+
+  it('retires a loaded file through deletedPaths on save', () => {
+    seedReady([
+      { path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' },
+      { path: 'src/test/java/ar/edu/utn/visible/case-1.java', content: '{}' },
+    ]);
+    serviceStub.syncTemplate.mockReturnValue(
+      of({ commitSha: 'sha-1', branch: 'main', timestamp: '2026-01-01T00:00:00Z' }),
+    );
+    fixture.detectChanges();
+
+    fixture.componentInstance.removeFile('src/test/java/ar/edu/utn/visible/case-1.java');
+    fixture.componentInstance.saveContent();
+
+    expect(serviceStub.syncTemplate).toHaveBeenCalledWith(
+      [{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }],
+      ['src/test/java/ar/edu/utn/visible/case-1.java'],
+    );
+  });
+
+  it('shows a friendly message naming the missing pieces when the content is incomplete', () => {
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
+    serviceStub.syncTemplate.mockReturnValue(
+      throwError(
+        () =>
+          new ChallengeAuthoringWriteError(400, 'incomplete-challenge-content', {
+            type: 'https://tpi.utn.frc/errors/incomplete-challenge-content',
+            title: 'Incomplete challenge content',
+            detail:
+              'The challenge content is incomplete; it is missing: tests/src/test/java/ar/edu/utn/hidden/',
+            retryAfter: undefined,
+          }),
+      ),
+    );
+    fixture.detectChanges();
+
+    fixture.componentInstance.saveContent();
+
+    expect(fixture.componentInstance.contentError()).toContain('aún no está completo');
+    expect(fixture.componentInstance.contentError()).toContain('tests privados obligatorios');
+  });
+
+  it('shows a generic incomplete message when the 400 carries no type', () => {
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
+    serviceStub.syncTemplate.mockReturnValue(
+      throwError(() => new ChallengeAuthoringWriteError(400, 'incomplete')),
+    );
+    fixture.detectChanges();
+
+    fixture.componentInstance.saveContent();
+
+    expect(fixture.componentInstance.contentError()).toContain('contenido quedaría incompleto');
+    expect(fixture.componentInstance.contentError()).toContain('Revisá lo que falta');
+  });
+
+  it('shows the problem title, detail, type and retry delay for a rejected save', () => {
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
+    serviceStub.syncTemplate.mockReturnValue(
+      throwError(
+        () =>
+          new ChallengeAuthoringWriteError(429, 'rate limited', {
+            type: 'https://example.test/problems/rate-limited',
+            title: 'Límite de uso alcanzado',
+            detail: 'Esperá antes de sincronizar nuevamente.',
+            retryAfter: '45',
+          }),
+      ),
+    );
+    fixture.detectChanges();
+
+    fixture.componentInstance.saveContent();
+
+    expect(fixture.componentInstance.contentError()).toContain('Límite de uso alcanzado');
+    expect(fixture.componentInstance.contentError()).toContain(
+      'Esperá antes de sincronizar nuevamente.',
+    );
+    expect(fixture.componentInstance.contentError()).toContain(
+      'https://example.test/problems/rate-limited',
+    );
+    expect(fixture.componentInstance.contentError()).toContain('Retry-After: 45');
+  });
+
+  it('shows a protocol error instead of a network fallback for an empty success body', () => {
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
+    serviceStub.syncTemplate.mockReturnValue(
+      throwError(() => new WriteHttpResponseError('empty-body', 'POST /template/sync')),
+    );
+    fixture.detectChanges();
+
+    fixture.componentInstance.saveContent();
+
+    expect(fixture.componentInstance.contentError()).toContain(
+      'el servidor respondió sin el contenido esperado',
+    );
+    expect(fixture.componentInstance.contentError()).not.toContain('Revisá tu conexión');
+  });
+
+  it('applies an editor save to the local working copy', () => {
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
+    fixture.detectChanges();
+
+    fixture.componentInstance.onFileContent(
+      'src/main/java/ar/edu/utn/Main.java',
+      'class Main { int x; }',
+    );
+
+    expect(fixture.componentInstance.draft()).toEqual([
+      { path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main { int x; }' },
+    ]);
+  });
+
+  it('flags the files whose content differs from the saved template', () => {
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
+    fixture.detectChanges();
+    fixture.componentInstance.onFileContent(
+      'src/main/java/ar/edu/utn/Main.java',
+      'class Main { int x; }',
+    );
+    fixture.componentInstance.addForm.setValue({
+      kind: 'test-public',
+      name: 'suma',
+      content: '{}',
+    });
+    fixture.componentInstance.addFile();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.modifiedPaths()).toEqual([
+      'src/main/java/ar/edu/utn/Main.java',
+      'src/test/java/ar/edu/utn/visible/suma.java',
+    ]);
+  });
+
+  it('keeps a local draft while the working copy differs from the server', () => {
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
+    fixture.detectChanges();
+
+    fixture.componentInstance.addForm.setValue({
+      kind: 'test-public',
+      name: 'suma',
+      content: '{}',
+    });
+    fixture.componentInstance.addFile();
+    fixture.detectChanges();
+
+    const stored = readAuthoringDraft(storage, 'challenge-1');
+    expect(stored?.files).toEqual([
+      { path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' },
+      { path: 'src/test/java/ar/edu/utn/visible/suma.java', content: '{}' },
+    ]);
+  });
+
+  it('seeds the working copy from a stored local draft', () => {
+    writeAuthoringDraft(storage, {
+      version: AUTHORING_DRAFT_VERSION,
+      challengeId: 'challenge-1',
+      savedAt: '2026-01-01T00:00:00Z',
+      files: [{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Local {}' }],
+      originalPaths: ['src/main/java/ar/edu/utn/Main.java'],
+    });
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Server {}' }]);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.draft()).toEqual([
+      { path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Local {}' },
+    ]);
+  });
+
+  it('restores the working copy from the local draft on a fresh instance', () => {
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Server {}' }]);
+    fixture.detectChanges();
+    fixture.componentInstance.onFileContent('src/main/java/ar/edu/utn/Main.java', 'class Local {}');
+    fixture.detectChanges();
+
+    const second = TestBed.createComponent(ChallengeContentPageComponent);
+    second.componentRef.setInput('challengeId', 'challenge-1');
+    second.detectChanges();
+
+    expect(second.componentInstance.draft()).toEqual([
+      { path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Local {}' },
+    ]);
+  });
+
+  it('shows not-found when the challenge resource is in error', () => {
+    serviceStub.challenge.error = (): unknown => ({ status: 404 });
+    setChallenge();
+
+    expect(() => fixture.detectChanges()).not.toThrow();
+    expect(nativeText()).toContain('No se pudo cargar el desafío');
+  });
+});

@@ -149,12 +149,7 @@ describe('ChallengeCreatePageComponent', () => {
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('app-teaching-destination-picker'),
     ).toBeNull();
-    expect(navigate).toHaveBeenCalledWith([
-      '/challenges',
-      'practical',
-      'authoring',
-      'challenge-123',
-    ]);
+    expect(navigate).toHaveBeenCalledWith(['/challenges', 'practical', 'setup', 'challenge-123']);
     expect(Object.keys(serviceStub.lastPayload ?? {})).not.toContain('courseId');
     expect(Object.keys(serviceStub.lastPayload ?? {})).not.toContain('courseCohortId');
   });
@@ -628,7 +623,7 @@ describe('ChallengeCreatePageComponent', () => {
     expect(navigate).toHaveBeenCalledWith([
       '/challenges',
       'practical',
-      'authoring',
+      'setup',
       mockCreatedChallenge.id,
     ]);
   });

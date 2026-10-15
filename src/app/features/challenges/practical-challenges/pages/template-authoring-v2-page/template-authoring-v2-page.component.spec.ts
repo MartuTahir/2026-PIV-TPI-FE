@@ -1,11 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 
 import { of } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../../core/models/problem-details.model';
 
 import { ChallengeAuthoringService } from '../../data-access/challenge-authoring.service';
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
@@ -14,7 +15,13 @@ import { PRACTICAL_CHALLENGES_ROUTES } from '../../practical-challenges.routes';
 import { TemplateAuthoringV2PageComponent } from './template-authoring-v2-page.component';
 
 describe('TemplateAuthoringV2PageComponent', () => {
-  const resource = () => ({
+  const resource = (): {
+    isLoading: () => boolean;
+    error: () => unknown;
+    hasValue: () => boolean;
+    value: () => unknown;
+    reload: ReturnType<typeof vi.fn>;
+  } => ({
     isLoading: (): boolean => false,
     error: (): unknown => undefined,
     hasValue: (): boolean => false,
@@ -33,7 +40,6 @@ describe('TemplateAuthoringV2PageComponent', () => {
     ),
   };
   let fixture: ComponentFixture<TemplateAuthoringV2PageComponent>;
-
   const render = (files: { path: string; content: string }[]): void => {
     api.challenge.hasValue = (): boolean => true;
     api.challenge.value = (): unknown => ({ ...challenge, id: 'challenge-1', title: 'Suma' });
@@ -80,6 +86,20 @@ describe('TemplateAuthoringV2PageComponent', () => {
     });
   });
 
+  it('loads the existing repository directly into the editor', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    api.templateFiles.hasValue = (): boolean => true;
+    api.templateFiles.value = (): unknown => [
+      { path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' },
+    ];
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(api.select).toHaveBeenCalledWith('challenge-1');
+    expect(host.querySelector('form')).toBeNull();
+    expect(fixture.componentInstance.selectedPath()).toBe('src/main/java/ar/edu/utn/Main.java');
+  });
+
   it('renders loading and does not invent files before the response arrives', () => {
     api.templateFiles.isLoading = (): boolean => true;
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
@@ -90,19 +110,17 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(host.textContent).not.toContain('Main.java');
   });
 
-  it('owns the guarded canonical authoring route without retaining the v2 alias', () => {
+  it('owns the guarded edit route without retaining the authoring alias', () => {
+    const editRoute = PRACTICAL_CHALLENGES_ROUTES.find(route => route.path === 'edit/:challengeId');
+
+    expect(editRoute).toBeDefined();
+    if (!editRoute) throw new Error('Expected the canonical edit route');
+    const editGuards = editRoute.canMatch ?? [];
+    expect(editGuards.length).toBe(1);
     const authoringRoute = PRACTICAL_CHALLENGES_ROUTES.find(
       route => route.path === 'authoring/:challengeId',
     );
-
-    expect(authoringRoute).toBeDefined();
-    if (!authoringRoute) throw new Error('Expected the canonical authoring route');
-    const authoringGuards = authoringRoute.canMatch ?? [];
-    expect(authoringGuards.length).toBe(1);
-    const v2Route = PRACTICAL_CHALLENGES_ROUTES.find(
-      route => route.path === 'authoring-v2/:challengeId',
-    );
-    expect(v2Route).toBeUndefined();
+    expect(authoringRoute).toBeUndefined();
   });
 
   it('keeps the workspace panes visible in the empty integration-invalid state', () => {
@@ -131,6 +149,37 @@ describe('TemplateAuthoringV2PageComponent', () => {
     );
     fixture.componentInstance.filesResource.reload();
     expect(api.templateFiles.reload).toHaveBeenCalled();
+  });
+
+  it('redirects to setup when the practical challenge has not been materialized', () => {
+    api.challenge.error = (): unknown =>
+      new ApiError(
+        {
+          type: '/problems/challenge-not-found',
+          title: 'Challenge not found',
+          status: 404,
+          detail: 'The challenge has not been prepared.',
+          instance: '/practical-challenge/challenges/challenge-1',
+          requestId: 'request-1',
+        },
+        'challenge-not-found',
+      );
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+
+    expect(navigate).toHaveBeenCalledWith(['/challenges/practical/setup', 'challenge-1']);
+  });
+
+  it('does not redirect to setup when loading the practical challenge fails for another reason', () => {
+    api.challenge.error = (): unknown => ({ status: 500 });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('selects the provided Main.java path or the first sorted file without changing its identity', () => {

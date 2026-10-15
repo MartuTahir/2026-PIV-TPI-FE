@@ -515,8 +515,9 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
         const authoringPath = createdChallenge.type === 'PRACTICAL' ? 'practical' : 'theoretical';
         // The draft just became a challenge: let this one navigation through the guard.
         this.leaveConfirmed = true;
+        const screen = createdChallenge.type === 'PRACTICAL' ? 'setup' : 'authoring';
         void this.router
-          .navigate(['/challenges', authoringPath, 'authoring', createdChallenge.id])
+          .navigate(['/challenges', authoringPath, screen, createdChallenge.id])
           .finally(() => {
             this.leaveConfirmed = false;
           });
