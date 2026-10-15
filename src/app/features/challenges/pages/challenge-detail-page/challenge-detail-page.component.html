@@ -238,6 +238,11 @@
             </generic-callout>
           }
           <p class="publish-hint">{{ 'challengeForm.publishDescription' | t }}</p>
+          @if (hasUnsavedChanges()) {
+            <p class="publish-hint" role="status">
+              {{ 'challengeForm.publishBlockedUnsaved' | t }}
+            </p>
+          }
           <generic-button
             type="button"
             variant="primary"

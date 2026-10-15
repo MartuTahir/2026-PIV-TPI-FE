@@ -398,105 +398,69 @@
     </div>
   </ng-template>
 
-  @if (activeSection() === null) {
-    <div data-settings-section="window">
-      <generic-disclosure
-        [title]="'challengeSettings.window.title' | t"
-        [summary]="summaries().window"
-        [open]="isOpen('window')"
-        (openChange)="setOpen('window', $event)"
-      >
-        <ng-container [ngTemplateOutlet]="windowFields" />
-      </generic-disclosure>
-    </div>
-  } @else {
-    <section data-settings-section="window" [hidden]="activeSection() !== 'window'">
+  <div data-settings-section="window">
+    <generic-disclosure
+      [title]="'challengeSettings.window.title' | t"
+      [summary]="summaries().window"
+      [open]="isOpen('window')"
+      (openChange)="setOpen('window', $event)"
+    >
       <ng-container [ngTemplateOutlet]="windowFields" />
-    </section>
-  }
+    </generic-disclosure>
+  </div>
 
-  @if (activeSection() === null) {
-    <div data-settings-section="grading">
-      <generic-disclosure
-        [title]="'challengeSettings.grading.title' | t"
-        [summary]="summaries().grading"
-        [open]="isOpen('grading')"
-        (openChange)="setOpen('grading', $event)"
-      >
-        <ng-container [ngTemplateOutlet]="gradingFields" />
-      </generic-disclosure>
-    </div>
-  } @else {
-    <section data-settings-section="grading" [hidden]="activeSection() !== 'grading'">
+  <div data-settings-section="grading">
+    <generic-disclosure
+      [title]="'challengeSettings.grading.title' | t"
+      [summary]="summaries().grading"
+      [open]="isOpen('grading')"
+      (openChange)="setOpen('grading', $event)"
+    >
       <ng-container [ngTemplateOutlet]="gradingFields" />
-    </section>
-  }
+    </generic-disclosure>
+  </div>
 
-  @if (activeSection() === null) {
-    <div data-settings-section="rewards">
-      <generic-disclosure
-        [title]="'challengeSettings.rewards.title' | t"
-        [summary]="summaries().rewards"
-        [open]="isOpen('rewards')"
-        (openChange)="setOpen('rewards', $event)"
-      >
-        <ng-container [ngTemplateOutlet]="rewardsFields" />
-      </generic-disclosure>
-    </div>
-  } @else {
-    <section data-settings-section="rewards" [hidden]="activeSection() !== 'rewards'">
+  <div data-settings-section="rewards">
+    <generic-disclosure
+      [title]="'challengeSettings.rewards.title' | t"
+      [summary]="summaries().rewards"
+      [open]="isOpen('rewards')"
+      (openChange)="setOpen('rewards', $event)"
+    >
       <ng-container [ngTemplateOutlet]="rewardsFields" />
-    </section>
-  }
+    </generic-disclosure>
+  </div>
 
-  @if (activeSection() === null) {
-    <div data-settings-section="items">
-      <generic-disclosure
-        [title]="'challengeSettings.items.title' | t"
-        [summary]="summaries().items"
-        [open]="isOpen('items')"
-        (openChange)="setOpen('items', $event)"
-      >
-        <ng-container [ngTemplateOutlet]="itemsFields" />
-      </generic-disclosure>
-    </div>
-  } @else {
-    <section data-settings-section="items" [hidden]="activeSection() !== 'items'">
+  <div data-settings-section="items">
+    <generic-disclosure
+      [title]="'challengeSettings.items.title' | t"
+      [summary]="summaries().items"
+      [open]="isOpen('items')"
+      (openChange)="setOpen('items', $event)"
+    >
       <ng-container [ngTemplateOutlet]="itemsFields" />
-    </section>
-  }
+    </generic-disclosure>
+  </div>
 
-  @if (activeSection() === null) {
-    <div data-settings-section="lives">
-      <generic-disclosure
-        [title]="'challengeSettings.lives.title' | t"
-        [summary]="summaries().lives"
-        [open]="isOpen('lives')"
-        (openChange)="setOpen('lives', $event)"
-      >
-        <ng-container [ngTemplateOutlet]="livesFields" />
-      </generic-disclosure>
-    </div>
-  } @else {
-    <section data-settings-section="lives" [hidden]="activeSection() !== 'lives'">
+  <div data-settings-section="lives">
+    <generic-disclosure
+      [title]="'challengeSettings.lives.title' | t"
+      [summary]="summaries().lives"
+      [open]="isOpen('lives')"
+      (openChange)="setOpen('lives', $event)"
+    >
       <ng-container [ngTemplateOutlet]="livesFields" />
-    </section>
-  }
+    </generic-disclosure>
+  </div>
 
-  @if (activeSection() === null) {
-    <div data-settings-section="visibility">
-      <generic-disclosure
-        [title]="'challengeSettings.visibility.title' | t"
-        [summary]="summaries().visibility"
-        [open]="isOpen('visibility')"
-        (openChange)="setOpen('visibility', $event)"
-      >
-        <ng-container [ngTemplateOutlet]="visibilityFields" />
-      </generic-disclosure>
-    </div>
-  } @else {
-    <section data-settings-section="visibility" [hidden]="activeSection() !== 'visibility'">
+  <div data-settings-section="visibility">
+    <generic-disclosure
+      [title]="'challengeSettings.visibility.title' | t"
+      [summary]="summaries().visibility"
+      [open]="isOpen('visibility')"
+      (openChange)="setOpen('visibility', $event)"
+    >
       <ng-container [ngTemplateOutlet]="visibilityFields" />
-    </section>
-  }
+    </generic-disclosure>
+  </div>
 </div>

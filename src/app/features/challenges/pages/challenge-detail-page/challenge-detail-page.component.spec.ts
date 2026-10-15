@@ -229,6 +229,30 @@ describe('ChallengeDetailPageComponent', () => {
     expect(component.settings()).toEqual(CHALLENGE_SETTINGS_DEFAULTS);
   });
 
+  it('closes the reset confirmation when leaving is requested, so dialogs never stack', () => {
+    component.toggleAdvancedMode(true);
+    component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, timeLimitMinutes: 30 });
+    component.toggleAdvancedMode(false);
+    expect(component.showResetModal()).toBe(true);
+
+    component.requestGoBack();
+
+    expect(component.showResetModal()).toBe(false);
+    expect(component.pendingNavigation()).toEqual({ cancel: true });
+  });
+
+  it('closes the reset confirmation when a navigation is held by the guard', () => {
+    component.toggleAdvancedMode(true);
+    component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, timeLimitMinutes: 30 });
+    component.toggleAdvancedMode(false);
+    expect(component.showResetModal()).toBe(true);
+
+    expect(component.canLeave('/courses')).toBe(false);
+
+    expect(component.showResetModal()).toBe(false);
+    expect(component.pendingNavigation()).toEqual({ url: '/courses' });
+  });
+
   it('opens advanced settings when the loaded version customized them', async () => {
     serviceStub.mockVersions.set([
       {
@@ -574,6 +598,20 @@ describe('ChallengeDetailPageComponent', () => {
       expect(component.canPublish()).toBe(false);
       component.onPublishChallenge();
       expect(serviceStub.updateStatusCalls).toBe(0);
+    });
+
+    it('explains why publishing is off while there are unsaved changes', async () => {
+      const hint = (): string =>
+        (fixture.nativeElement as HTMLElement).querySelector('section[data-form-view="publish"]')
+          ?.textContent ?? '';
+      await fixture.whenStable();
+      expect(hint()).not.toContain('cambios sin guardar');
+
+      component.title.set('Updated draft title');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(hint()).toContain('cambios sin guardar');
     });
 
     it('focuses the inline publication heading for the publish deep link', async () => {

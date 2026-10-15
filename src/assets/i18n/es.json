@@ -96,6 +96,7 @@
     "published": "Desafío publicado",
     "publishing": "Publicando...",
     "publishDescription": "Publicá la definición guardada sin avisar a los alumnos. Guardá los cambios antes de publicar para no publicar una versión anterior.",
+    "publishBlockedUnsaved": "Tenés cambios sin guardar: guardalos para poder publicar.",
     "fields": {
       "retriesHint": "Sugerido: 2. Con 0 hay un solo intento.",
       "retriesSingleHint": "Un solo intento: no se configuran espera ni penalización.",

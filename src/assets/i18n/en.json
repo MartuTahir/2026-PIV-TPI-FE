@@ -96,6 +96,7 @@
     "published": "Challenge published",
     "publishing": "Publishing...",
     "publishDescription": "Publish the saved definition without notifying students. Save your changes first so you do not publish an older version.",
+    "publishBlockedUnsaved": "You have unsaved changes: save them to be able to publish.",
     "fields": {
       "retriesHint": "Suggested: 2. With 0 there is a single attempt.",
       "retriesSingleHint": "A single attempt: no wait or penalty to configure.",

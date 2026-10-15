@@ -148,7 +148,6 @@ export class ChallengeSettingsFormComponent {
 
   readonly settings = model<ChallengeSettings>({ ...CHALLENGE_SETTINGS_DEFAULTS });
   readonly disabled = input(false);
-  readonly activeSection = input<string | null>(null);
   /** Values of the basic fields that some options below depend on. */
   readonly context = input<SettingsContext>(EMPTY_SETTINGS_CONTEXT);
 

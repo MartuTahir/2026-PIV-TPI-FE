@@ -566,6 +566,8 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
       this.goBack();
       return;
     }
+    // One dialog at a time: the reset confirmation would be orphaned behind the leave one.
+    this.cancelResetModal();
     this.pendingNavigation.set({ cancel: true });
   }
 
@@ -580,6 +582,7 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
       return true;
     }
     if (!this.pendingNavigation()) {
+      this.cancelResetModal();
       this.pendingNavigation.set({ url: targetUrl });
     }
     return false;
