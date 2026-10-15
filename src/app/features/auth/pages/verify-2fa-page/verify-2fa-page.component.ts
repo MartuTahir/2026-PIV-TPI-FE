@@ -13,7 +13,7 @@ import { Router } from '@angular/router';
 import { GenericButton, GenericCallout, GenericInput } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { LoginChallengeResponse } from '../../../../core/models/auth.model';
+import { AlternateCodeRequest } from '../../../../core/models/auth.model';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { LoginFlowState } from '../../../../core/services/login-flow-state.service';
@@ -26,6 +26,8 @@ const CHALLENGE_TTL_SECONDS = 5 * 60;
 const DONE_MS = 1200;
 /** How long the mascot looks startled after a wrong code. */
 const OOPS_MS = 700;
+/** A recovery code: ten letters or digits, with an optional hyphen in the middle. */
+const RECOVERY_CODE = /^[A-Za-z0-9]{5}-?[A-Za-z0-9]{5}$/;
 
 /** Verification-code step of the login flow. */
 @Component({
@@ -49,6 +51,13 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
     this.loginFlowState.pending()?.alternateAvailable ?? false,
   );
   protected readonly code = signal('');
+  /** The person answers with an authenticator app: nothing was mailed. */
+  protected readonly usesApp = computed(
+    () => this.loginFlowState.pending()?.secondFactor === 'TOTP',
+  );
+  /** Typing a recovery code instead of the six digits of the app. */
+  protected readonly recoveryMode = signal(false);
+  protected readonly recoveryCode = signal('');
   protected readonly loading = signal(false);
   protected readonly done = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
@@ -67,7 +76,7 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
   }
 
   /** Asks the backend to send the live challenge to the chosen mailbox. */
-  sendTo(channel: LoginChallengeResponse['channel']): void {
+  sendTo(channel: AlternateCodeRequest['channel']): void {
     const pending = this.loginFlowState.pending();
     if (!pending || this.loading()) return;
     const previousMask = this.maskedEmail();
@@ -146,16 +155,39 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
     }
   }
 
+  /** Keeps what the person typed, without spaces and in capitals, as the codes are printed. */
+  updateRecovery(value: string): void {
+    this.recoveryCode.set(value.replace(/\s/g, '').toUpperCase());
+  }
+
+  /** Switches between the code of the app and a recovery code, and drops the last error. */
+  toggleRecovery(): void {
+    this.recoveryMode.update(on => !on);
+    this.errorMessage.set(null);
+  }
+
+  protected readonly canSubmit = computed(() => {
+    if (this.loading() || this.secondsLeft() === 0) return false;
+    return this.recoveryMode() ? RECOVERY_CODE.test(this.recoveryCode()) : this.code().length === 6;
+  });
+
+  /** What a screen reader hears when the way of answering changes. */
+  protected readonly modeAnnouncement = computed(() => {
+    if (!this.usesApp()) return '';
+    return this.recoveryMode() ? 'auth.verify.totp.modeRecovery' : 'auth.verify.totp.modeApp';
+  });
+
   submit(): void {
     const pending = this.loginFlowState.pending();
-    if (!pending || this.code().length !== 6 || this.loading() || this.secondsLeft() === 0) {
+    if (!pending || !this.canSubmit()) {
       return;
     }
 
     this.errorMessage.set(null);
     this.loading.set(true);
+    const code = this.recoveryMode() ? this.recoveryCode() : this.code();
 
-    this.authService.verify2fa({ challengeId: pending.challengeId, code: this.code() }).subscribe({
+    this.authService.verify2fa({ challengeId: pending.challengeId, code }).subscribe({
       next: () => {
         this.loading.set(false);
         const target = pending.returnUrl ?? '/dashboard';
@@ -170,7 +202,11 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
         this.stage?.react('oops', OOPS_MS);
         if (error instanceof ApiError) {
           if (error.slug === 'invalid-code') {
-            this.errorMessage.set(this.i18n.t('auth.verify.errors.invalid'));
+            this.errorMessage.set(
+              this.i18n.t(
+                this.usesApp() ? 'auth.verify.totp.errors.invalid' : 'auth.verify.errors.invalid',
+              ),
+            );
           } else if (error.slug === 'too-many-attempts') {
             this.errorMessage.set(
               this.i18n.t('auth.verify.errors.tooManyAttempts', {

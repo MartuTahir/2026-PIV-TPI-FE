@@ -1224,6 +1224,20 @@
       "done": {
         "title": "¡Hola de nuevo!",
         "text": "Entrando a tu inicio."
+      },
+      "totp": {
+        "subtitle": "Abrí tu app de autenticación e ingresá el código de 6 dígitos que muestra.",
+        "code": "Código de tu app",
+        "codeHint": "Son 6 números y cambian cada 30 segundos.",
+        "recoveryCode": "Código de recuperación",
+        "recoveryHint": "Tiene el formato XXXXX-XXXXX y sirve una sola vez.",
+        "useRecovery": "No tengo mi celular, usar un código de recuperación",
+        "useApp": "Usar el código de mi app",
+        "modeApp": "Ingresá el código de 6 dígitos de tu app de autenticación.",
+        "modeRecovery": "Ingresá uno de tus códigos de recuperación.",
+        "errors": {
+          "invalid": "Ese código no coincide. Revisá que la hora de tu celular sea automática, o probá con un código de recuperación."
+        }
       }
     },
     "staffInvitation": {

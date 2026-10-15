@@ -1224,6 +1224,20 @@
       "done": {
         "title": "Welcome back!",
         "text": "Taking you to your dashboard."
+      },
+      "totp": {
+        "subtitle": "Open your authenticator app and enter the 6-digit code it shows.",
+        "code": "Code from your app",
+        "codeHint": "6 digits that change every 30 seconds.",
+        "recoveryCode": "Recovery code",
+        "recoveryHint": "It looks like XXXXX-XXXXX and works only once.",
+        "useRecovery": "I don't have my phone, use a recovery code",
+        "useApp": "Use the code from my app",
+        "modeApp": "Enter the 6-digit code from your authenticator app.",
+        "modeRecovery": "Enter one of your recovery codes.",
+        "errors": {
+          "invalid": "That code doesn't match. Check that your phone's clock is set to automatic, or try a recovery code."
+        }
       }
     },
     "staffInvitation": {
