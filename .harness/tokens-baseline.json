@@ -162,11 +162,8 @@
     "color": 6,
     "font-size": 1
   },
-  "src/app/features/challenges/pages/challenge-create-page/challenge-create-page.component.css": {
-    "font-size": 1
-  },
   "src/app/features/challenges/pages/challenge-list-page/challenge-list-page.component.css": {
-    "font-size": 3
+    "font-size": 2
   },
   "src/app/features/challenges/pages/my-attempts-page/my-attempts-page.component.css": {
     "font-size": 1
