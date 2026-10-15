@@ -82,9 +82,17 @@ function withOneDecimal(value: string): string {
   return match ? `${match[1]}.0` : value;
 }
 
+/** Mirrors tpi-market: an offer name holds 1 to 50 characters, counted as entered. */
+const MAX_NAME_LENGTH = 50;
 const MINUTES_PER_DAY = 24 * 60;
 /** Ten years; keeps `days * MINUTES_PER_DAY` far below tpi-market's Integer TTL limit. */
 const MAX_PUBLICATION_DAYS = 3650;
+/** Mirrors tpi-market: a finite stock is a whole number from 1 to 500. */
+const MAX_TOTAL_STOCK = 500;
+/** Digits the stock field takes: as many as MAX_TOTAL_STOCK has. */
+const MAX_STOCK_DIGITS = String(MAX_TOTAL_STOCK).length;
+/** The only text a finite stock may hold: plain digits, at most MAX_STOCK_DIGITS of them. */
+const STOCK_PATTERN = new RegExp(`^[0-9]{1,${MAX_STOCK_DIGITS}}$`);
 
 type StepId = 'template' | 'general' | 'pricing' | 'mechanics';
 
@@ -199,15 +207,19 @@ function cardOf(
             <fieldset class="offer-pane">
               <legend class="pane-title">{{ 'marketplace.offerForm.generalTitle' | t }}</legend>
               <p class="pane-sub">{{ 'marketplace.offerForm.generalSub' | t }}</p>
+              <!-- Always rendered so the notice is announced when it fills in. -->
+              <p class="sr-only" role="status" aria-live="polite">{{ nameLimitNotice() }}</p>
               <div class="tpi-form-grid">
                 <generic-input
                   class="tpi-full"
                   [label]="'marketplace.offerForm.nameLabel' | t"
                   [placeholder]="'marketplace.offerForm.namePlaceholder' | t"
                   [required]="true"
+                  [maxlength]="maxNameLength"
                   [value]="customName()"
                   (valueChange)="onFieldChange('customName', customName, $event)"
                   [error]="visibleError('customName', customNameRawError())"
+                  [hint]="nameLimitNotice()"
                 />
                 <generic-textarea
                   class="tpi-full"
@@ -241,13 +253,15 @@ function cardOf(
                 />
                 <generic-input
                   [label]="'marketplace.offerForm.unitsLabel' | t"
-                  type="number"
+                  type="text"
+                  inputmode="numeric"
                   [placeholder]="'marketplace.offerForm.noLimit' | t"
                   [hint]="'marketplace.offerForm.optional' | t"
                   [value]="totalStock()"
-                  (valueChange)="onIntFieldChange('totalStock', totalStock, $event)"
-                  (keydown)="preventIntegerKey($event)"
-                  [error]="visibleError('totalStock', totalStockRawError())"
+                  (valueChange)="onStockChange($event)"
+                  (keydown)="onStockKeydown($event)"
+                  (paste)="onStockPaste($event)"
+                  [error]="stockError()"
                 />
                 @if (itemType() !== 'LIFE') {
                   <generic-input
@@ -595,6 +609,18 @@ function cardOf(
         color: var(--text-muted);
       }
 
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+
       .tpi-form-grid > * {
         min-width: 0;
       }
@@ -839,9 +865,13 @@ export class OfferFormComponent {
   readonly templateId = signal('');
   readonly itemType = signal<ItemType>('SHIELD');
   readonly customName = signal('');
+  /** Native cap on the name field, so typing and paste stop at the backend maximum. */
+  protected readonly maxNameLength = MAX_NAME_LENGTH;
   readonly customDescription = signal('');
   readonly coinPrice = signal('');
   readonly totalStock = signal('');
+  /** Why the last keystroke or paste into the stock was refused; cleared on the next value. */
+  readonly stockNotice = signal('');
   readonly itemValidityDays = signal('');
   /** Publication length in days; sent as `publicationTtlMinutes` (create only). */
   readonly publicationDays = signal('');
@@ -924,9 +954,11 @@ export class OfferFormComponent {
     const offer = this.initialValue();
     const unitsSold = offer?.unitsSold ?? 0;
     const rawStock = this.totalStock().trim();
-    const totalStock = rawStock ? Number(rawStock) : undefined;
+    // Only a stock that passed validation is drawn; anything else is flagged, never guessed.
+    const stockInvalid = !!rawStock && !!this.totalStockRawError();
+    const totalStock = rawStock && !stockInvalid ? Number(rawStock) : undefined;
     const validity = Number(this.itemValidityDays());
-    return toCatalogOfferView(
+    const view = toCatalogOfferView(
       this.i18n,
       {
         id: offer?.id ?? 0,
@@ -948,6 +980,12 @@ export class OfferFormComponent {
       },
       'ACTIVE',
     );
+    if (!stockInvalid) {
+      return view;
+    }
+    const stock = { text: this.i18n.t('marketplace.offerForm.previewStockInvalid'), urgent: true };
+    // Swapped by identity: toCatalogOfferView reuses its `stock` object as the stock fact.
+    return { ...view, stock, facts: view.facts.map(fact => (fact === view.stock ? stock : fact)) };
   });
 
   readonly applicableChallengesDisplay = computed(() => {
@@ -994,12 +1032,33 @@ export class OfferFormComponent {
       : '';
   });
 
+  /** Edit mode: the name still matches the loaded offer, so it is neither checked nor sent. */
+  readonly nameUnchanged = computed(() => {
+    const offer = this.initialValue();
+    return this.isEdit() && !!offer && this.customName() === offer.customName;
+  });
+
   readonly customNameRawError = computed(() => {
     this.i18n.lang();
-    const value = this.customName().trim();
-    if (!value) return this.i18n.t('marketplace.offerForm.error.nameRequired');
-    if (value.length > 150) return this.i18n.t('marketplace.offerForm.error.nameTooLong');
+    const value = this.customName();
+    if (!value.trim()) return this.i18n.t('marketplace.offerForm.error.nameRequired');
+    // A legacy name above the cap stays valid until it is renamed. The length is the
+    // entered text's: the trim only happens when the request is built.
+    if (!this.nameUnchanged() && value.length > MAX_NAME_LENGTH) {
+      return this.i18n.t('marketplace.offerForm.error.nameTooLong', { max: MAX_NAME_LENGTH });
+    }
     return '';
+  });
+
+  /**
+   * Informational, not an error: a valid name of exactly the cap, where the native maxlength
+   * silently stops typing and paste, intact or edited. Above the cap there is none: it is either
+   * the too-long error or an intact legacy name, which stays exempt.
+   */
+  readonly nameLimitNotice = computed(() => {
+    this.i18n.lang();
+    if (this.customName().length !== MAX_NAME_LENGTH || this.customNameRawError()) return '';
+    return this.i18n.t('marketplace.offerForm.nameLimitReached', { max: MAX_NAME_LENGTH });
   });
 
   readonly customDescriptionRawError = computed(() => {
@@ -1026,13 +1085,38 @@ export class OfferFormComponent {
       : this.i18n.t('marketplace.offerForm.error.priceInvalid');
   });
 
+  /**
+   * Editing, whether the stock still reads as the loaded offer's. An untouched stock is
+   * not sent, so a legacy offer above the cap can keep it while other fields change.
+   */
+  readonly stockUnchanged = computed(() => {
+    const offer = this.initialValue();
+    if (!this.isEdit() || !offer) return false;
+    const loaded = offer.totalStock !== undefined ? String(offer.totalStock) : '';
+    return this.totalStock().trim() === loaded;
+  });
+
+  /**
+   * The stock field's message: its validation or backend error stays visible, and a refused
+   * keystroke or paste adds its reason after it instead of hiding it.
+   */
+  readonly stockError = computed(() =>
+    [this.visibleError('totalStock', this.totalStockRawError()), this.stockNotice()]
+      .filter(Boolean)
+      .join(' '),
+  );
+
   readonly totalStockRawError = computed(() => {
     this.i18n.lang();
     const raw = this.totalStock().trim();
-    if (!raw) return '';
+    if (!raw || this.stockUnchanged()) return '';
+    // Checked as text before `Number`: "1e2", "1.5" or "-1" must not pass as a valid number.
+    if (!STOCK_PATTERN.test(raw)) return this.i18n.t('marketplace.offerForm.error.stockInvalid');
     const value = Number(raw);
-    if (!Number.isInteger(value) || value <= 0)
-      return this.i18n.t('marketplace.offerForm.error.stockInvalid');
+    if (value < 1) return this.i18n.t('marketplace.offerForm.error.stockInvalid');
+    if (value > MAX_TOTAL_STOCK) {
+      return this.i18n.t('marketplace.offerForm.error.stockMax', { max: MAX_TOTAL_STOCK });
+    }
     const unitsSold = this.initialValue()?.unitsSold;
     if (this.isEdit() && unitsSold !== undefined && value < unitsSold) {
       return this.i18n.t('marketplace.offerForm.error.stockBelowSold', { sold: unitsSold });
@@ -1274,6 +1358,66 @@ export class OfferFormComponent {
     }
   }
 
+  /** Stores the stock exactly as written: a bad value is flagged by validation, never rewritten. */
+  onStockChange(value: string): void {
+    this.touch('totalStock');
+    this.stockNotice.set('');
+    this.totalStock.set(value);
+  }
+
+  /**
+   * Refuses a keystroke that would put a non-digit, or more than MAX_STOCK_DIGITS digits, into
+   * the stock, and says why. Editing keys (Backspace, arrows, Tab...) and shortcuts such as Ctrl+V pass.
+   */
+  onStockKeydown(event: KeyboardEvent): void {
+    if (event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey) {
+      return;
+    }
+    if (!/^[0-9]$/.test(event.key)) {
+      this.refuseStockInput(event, 'stockDigitsOnly');
+      return;
+    }
+    if (this.stockAfterInsert(event.target, event.key).length > MAX_STOCK_DIGITS) {
+      this.refuseStockInput(event, 'stockMaxDigits');
+    }
+  }
+
+  /**
+   * Rejects a paste whole when the stock it would leave has a non-digit or more than
+   * MAX_STOCK_DIGITS digits: the previous value stays and the reason is shown. Nothing is trimmed to fit.
+   */
+  onStockPaste(event: ClipboardEvent): void {
+    const pasted = event.clipboardData?.getData('text') ?? '';
+    const next = this.stockAfterInsert(event.target, pasted);
+    if (!/^[0-9]*$/.test(next) || next.length > MAX_STOCK_DIGITS) {
+      this.refuseStockInput(event, 'stockPasteRejected');
+    }
+  }
+
+  /** The stock text once `inserted` replaces the input's current selection (or is appended). */
+  private stockAfterInsert(target: EventTarget | null, inserted: string): string {
+    if (!(target instanceof HTMLInputElement)) {
+      return this.totalStock() + inserted;
+    }
+    const value = target.value;
+    const start = target.selectionStart ?? value.length;
+    const end = target.selectionEnd ?? start;
+    return value.slice(0, start) + inserted + value.slice(end);
+  }
+
+  private refuseStockInput(
+    event: Event,
+    reason: 'stockDigitsOnly' | 'stockMaxDigits' | 'stockPasteRejected',
+  ): void {
+    event.preventDefault();
+    this.stockNotice.set(
+      this.i18n.t(`marketplace.offerForm.error.${reason}`, {
+        digits: MAX_STOCK_DIGITS,
+        max: MAX_TOTAL_STOCK,
+      }),
+    );
+  }
+
   onTemplateChange(templateId: string | undefined): void {
     this.touch('templateId');
     this.stepMessage.set('');
@@ -1504,11 +1648,17 @@ export class OfferFormComponent {
   buildUpdateRequest(): CatalogOfferUpdateRequest {
     const raw = this.totalStock().trim();
     return {
-      customName: this.customName().trim(),
+      // An untouched name is left out so the backend keeps it (legacy names above 50 too).
+      ...(this.nameUnchanged() ? {} : { customName: this.customName().trim() }),
       // "" clears the description on the backend; `undefined` would leave it unchanged.
       customDescription: this.customDescription().trim(),
       coinPrice: Number(this.coinPrice()),
-      ...(raw ? { totalStock: Number(raw), unlimitedStock: false } : { unlimitedStock: true }),
+      // An untouched stock is left out so the backend keeps it (legacy stocks above 500 too).
+      ...(this.stockUnchanged()
+        ? {}
+        : raw
+          ? { totalStock: Number(raw), unlimitedStock: false }
+          : { unlimitedStock: true }),
       // Checked against the current time, not `isExpired()`: that computed has no clock
       // dependency, so it would miss a deadline reached while the form stayed open.
       ...(isPublicationExpired(this.initialValue()?.publicationExpiresAt)

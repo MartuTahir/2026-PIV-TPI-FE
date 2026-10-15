@@ -1,23 +1,25 @@
+<!-- No submit button: Enter sends the form because its only text field makes the submission
+     implicit. A second text field would take that away (the spec guards it). -->
 <form class="course-form" (submit)="submit($event)" novalidate>
   @if (mode() === 'list') {
     <generic-select
       label="Curso"
-      placeholder="Elegí uno de tus cursos"
+      placeholder="Elegí un curso"
+      [hint]="pickedHint"
       [options]="courses()"
       [value]="picked()"
-      [error]="error()"
-      (valueChange)="picked.set($event)"
+      (valueChange)="pick($event)"
     />
   } @else {
     <generic-input
       label="Curso"
       placeholder="Identificador del curso"
+      [hint]="typedHint"
       [value]="draft()"
       [error]="error()"
-      (valueChange)="draft.set($event)"
+      (valueChange)="type($event)"
     />
   }
-  <generic-button type="submit" variant="primary" size="md">Ver panel</generic-button>
   @if (courses().length > 0) {
     <generic-button
       class="mode-switch"
@@ -26,7 +28,7 @@
       size="sm"
       (click)="switchMode()"
     >
-      {{ mode() === 'list' ? 'Escribir el identificador' : 'Elegir de mis cursos' }}
+      {{ mode() === 'list' ? 'Escribir el identificador' : 'Elegir de la lista' }}
     </generic-button>
   }
 </form>

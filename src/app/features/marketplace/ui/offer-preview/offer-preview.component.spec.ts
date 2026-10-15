@@ -91,4 +91,21 @@ describe('OfferPreviewComponent', () => {
     expect(card()?.classList).toContain('tpi-is-paused');
     expect(card()?.textContent).not.toContain('Pausada');
   });
+
+  it('renders a full 50-character name without spaces, wrapped instead of clipped', () => {
+    const name = 'W'.repeat(50);
+    fixture.componentRef.setInput('offer', { ...VIEW, name });
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    const heading = element.querySelector('.tpi-offer-name');
+    const card = element.querySelector('generic-offer-card');
+    if (!heading || !card) throw new Error('No offer card name');
+
+    expect(heading.textContent?.trim()).toBe(name);
+    // The kit leaves the name without a break rule: the card lets it break anywhere.
+    expect(getComputedStyle(card).overflowWrap).toBe('anywhere');
+    expect(getComputedStyle(heading).whiteSpace).not.toBe('nowrap');
+    expect(getComputedStyle(heading).textOverflow).not.toBe('ellipsis');
+    expect(heading.className).not.toMatch(/ellipsis|truncate|clamp/);
+  });
 });

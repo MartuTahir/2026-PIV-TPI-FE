@@ -1991,6 +1991,7 @@
       "generalSub": "The name and the description appear in the shop exactly as you write them.",
       "nameLabel": "Offer name",
       "namePlaceholder": "For example: Lab runic shield",
+      "nameLimitReached": "You reached the {{ max }}-character maximum. You cannot type any more.",
       "descriptionLabel": "Description",
       "descriptionPlaceholder": "Say what this item does when a student buys it",
       "pricingTitle": "Price and availability",
@@ -2040,6 +2041,7 @@
       "saveChanges": "Save changes",
       "publish": "Publish offer",
       "unnamed": "Unnamed offer",
+      "previewStockInvalid": "Invalid stock",
       "allChallenges": "All challenges",
       "byTime": "By time",
       "byTimeMinutes": "By time ({{ minutes }} min)",
@@ -2055,13 +2057,17 @@
       "error": {
         "template": "Choose a base template to continue.",
         "nameRequired": "The name is required.",
-        "nameTooLong": "The name can have up to 150 characters.",
+        "nameTooLong": "The name can have up to {{ max }} characters.",
         "descriptionRequired": "The description is required.",
         "descriptionTooLong": "The description can have up to 500 characters.",
         "priceRequired": "The price is required.",
         "priceInvalid": "The price must be a positive whole number.",
         "stockInvalid": "The stock must be a positive whole number.",
         "stockBelowSold": "The stock cannot be lower than the {{ sold }} units already sold.",
+        "stockMax": "The stock can be up to {{ max }} units.",
+        "stockDigitsOnly": "The stock accepts digits only, up to {{ digits }} digits (max {{ max }}).",
+        "stockMaxDigits": "The stock accepts up to {{ digits }} digits (max {{ max }}).",
+        "stockPasteRejected": "Paste rejected: the stock accepts digits only, up to {{ digits }} digits (max {{ max }}).",
         "validityInvalid": "The validity must be a whole, positive number of days.",
         "publicationInvalid": "The duration must be a whole, positive number of days.",
         "publicationMax": "The duration can be up to {{ max }} days.",
@@ -3881,6 +3887,51 @@
       "completedExercises": "Tie broken by exercises",
       "shared": "Shared position",
       "legend": "With the same XP, the position is set by more badges, fewer lost lives and more completed exercises, in that order."
+    },
+    "picker": {
+      "loading": "Loading your courses...",
+      "errorTitle": "We couldn't load your courses",
+      "errorBody": "Try again in a few minutes.",
+      "retry": "Retry",
+      "emptyTitle": "You are not in any course yet",
+      "emptyBody": "The ranking is per course: once you join one, you will see your position here.",
+      "choose": "Pick a course to see its ranking."
+    },
+    "page": {
+      "title": "Ranking",
+      "lead": "Position by XP within the cohort. The risk zone depends on the pending mandatory activities, not only on XP.",
+      "loading": "Loading the ranking...",
+      "errorTitle": "We couldn't load the ranking",
+      "errorBody": "Try again in a few minutes.",
+      "retry": "Retry",
+      "meTitle": {
+        "promo": "You are among the promotion candidates",
+        "regular": "Your position in the cohort",
+        "risk": "You are in the risk zone"
+      },
+      "meSummary": "Percentile P{{ percentile }} · {{ xp }} XP · Level {{ level }}",
+      "goToMe": "Go to my position",
+      "col": {
+        "staffStudent": "Student",
+        "student": "Student",
+        "percentile": "Percentile",
+        "level": "Level",
+        "xp": "XP",
+        "state": "Status"
+      },
+      "zone": {
+        "promo": "Promotion candidates",
+        "regular": "Regular",
+        "risk": "Risk zone · pending mandatory activities"
+      },
+      "state": {
+        "promo": "Candidate",
+        "regular": "Regular",
+        "risk": "At risk"
+      },
+      "you": "You",
+      "noun": "positions",
+      "foot": "Percentile: P92 means your XP is above 92% of the cohort. Promotion candidates: P90, no lost lives and 100% of the mandatory activities passed."
     }
   },
   "invitation": {
@@ -7228,6 +7279,9 @@
     "mapHint": "Select any node to see its properties and manage it in real time.",
     "summary": "{{ nodes }} nodes · {{ edges }} branches",
     "notFound": "Subject not found",
+    "loading": "Loading the map…",
+    "loadError": "We couldn't load the map",
+    "retry": "Retry",
     "toList": "Back to the list",
     "untitled": "(untitled)",
     "newNode": "New node",
@@ -7498,9 +7552,6 @@
     "pageRetry": "Retry"
   },
   "roadmapShell": {
-    "switchView": "Switch view",
-    "student": "Student",
-    "teacher": "Teacher",
     "streak": "{{ n }} day streak",
     "lives": "{{ filled }} of {{ max }} lives",
     "desktopTitle": "This section requires a computer",

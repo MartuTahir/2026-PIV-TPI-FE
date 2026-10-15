@@ -509,7 +509,6 @@ describe('PublishOfferPageComponent · redesigned editor shell', () => {
             customName: 'Escudo Rúnico',
             customDescription: 'Protege',
             coinPrice: 350,
-            totalStock: 10,
             active: false,
           },
         ],
@@ -520,7 +519,7 @@ describe('PublishOfferPageComponent · redesigned editor shell', () => {
       expect(router.navigate).toHaveBeenCalledWith(['/marketplace/manage', 'COURSE_PROG4_2026']);
     });
 
-    it('asks for unlimited stock when the created offer has none', () => {
+    it('does not re-send the stock when the created offer has none', () => {
       service.publishResult = of({ ...CREATED, totalStock: undefined });
 
       fixture.componentInstance.setPublishActive(false);
@@ -530,7 +529,6 @@ describe('PublishOfferPageComponent · redesigned editor shell', () => {
         customName: 'Escudo Rúnico',
         customDescription: 'Protege',
         coinPrice: 350,
-        unlimitedStock: true,
         active: false,
       });
     });

@@ -3,6 +3,9 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { signal } from '@angular/core';
+import { Observable, of } from 'rxjs';
+
+import { CoursesService } from '../../../courses/data-access/courses.service';
 
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
@@ -28,6 +31,13 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
         provideRouter([]),
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
         provideSpanishI18n(),
+        // The root node shows the course name, read from Courses.
+        {
+          provide: CoursesService,
+          useValue: {
+            getCohortById: (): Observable<object> => of({ courseBaseName: 'Programación IV' }),
+          },
+        },
         {
           provide: ChallengePoolStore,
           useValue: { catalog: signal(emptyChallengePoolCatalog()), reload: (): void => undefined },
