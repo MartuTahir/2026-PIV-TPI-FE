@@ -243,9 +243,9 @@
   }
 </section>
 
-<generic-drawer
-  side="right"
-  size="lg"
+<generic-modal
+  size="xl"
+  class="editor-modal"
   [open]="editor() !== null"
   [title]="editorTitle()"
   [subtitle]="editorSubtitle()"
@@ -285,6 +285,7 @@
           [item]="editorItem()"
           [fieldErrors]="session.fieldErrors"
           [key]="'editor-' + session.session"
+          [columns]="true"
         />
       }
       @if (editorProblems().length) {
@@ -308,7 +309,7 @@
       </generic-button>
     </div>
   }
-</generic-drawer>
+</generic-modal>
 
 <generic-drawer
   side="right"
