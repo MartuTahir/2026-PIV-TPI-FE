@@ -3,6 +3,7 @@ import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { catchError, forkJoin, map, of, switchMap, type Observable } from 'rxjs';
 import { RoadmapDataPort } from './roadmap-data.port';
 import {
+  Activity,
   CONTENT_LINK_FAILED,
   CourseOverview,
   CourseSummary,
@@ -10,6 +11,7 @@ import {
   NewActivity,
   NewSection,
   PrerequisiteMode,
+  prerequisiteModeOf,
   Progress,
   RetiredUnit,
   Roadmap,
@@ -18,6 +20,7 @@ import {
   SectionSyncState,
   sortOrderOf,
 } from './roadmap.models';
+import { prerequisitesOf } from '../../domain/unlock-rules';
 import { COURSE_SEED_ID, DEMO_STUDENT_ID } from '../mocks/seed';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
 import { SyncChannelService } from './sync-channel.service';
@@ -528,7 +531,8 @@ export class RoadmapStore {
   /**
    * Adds a node to a position of its unit and keeps the linear order: `position` is `__start`,
    * `__end` or the id of the node it goes after. The new node requires the node before it and the
-   * node that now follows requires the new one, so the unit still unlocks in order unless the
+   * node that now follows requires the new one (preserving its prerequisite mode and any other
+   * prerequisites, replacing the previous node), so the unit still unlocks in order unless the
    * teacher sets other rules. The node is appended first and then moved to its index. If a rule
    * cannot be saved the node stays (it is shown and the form closes) and the teacher is told, so
    * saving again does not duplicate it.
@@ -546,9 +550,11 @@ export class RoadmapStore {
     let targetOrder: number;
     let previousId: string | undefined;
     let nextId: string | undefined;
+    let nextActivity: Activity | undefined;
     if (position === '__start') {
       targetOrder = total ? sortOrderOf(activities[0], 0) : 1;
       nextId = activities[0]?.id;
+      nextActivity = activities[0];
     } else if (position === '__end') {
       targetOrder = total ? sortOrderOf(activities[total - 1], total - 1) + 1 : 1;
       previousId = activities[total - 1]?.id;
@@ -561,8 +567,12 @@ export class RoadmapStore {
         targetOrder = sortOrderOf(activities[after], after) + 1;
         previousId = activities[after].id;
         nextId = activities[after + 1]?.id;
+        nextActivity = activities[after + 1];
       }
     }
+
+    const nextMode = nextActivity ? prerequisiteModeOf(nextActivity) : 'AND';
+    const nextCurrentPrereqs = nextId ? prerequisitesOf(this.connections(), nextId) : [];
 
     // The backend inserts at `sort_order` and shifts the following nodes, so one request is enough
     // (no step-by-step moves) and the position is exactly the one the teacher picked.
@@ -577,7 +587,15 @@ export class RoadmapStore {
             );
           }
           if (nextId) {
-            rules.push(this.port.updateRules(this.courseCohortId(), nextId, 'AND', [created.id]));
+            const nextPrereqs =
+              previousId && nextCurrentPrereqs.includes(previousId)
+                ? nextCurrentPrereqs.map(id => (id === previousId ? created.id : id))
+                : [created.id, ...nextCurrentPrereqs];
+            rules.push(
+              this.port.updateRules(this.courseCohortId(), nextId, nextMode, [
+                ...new Set(nextPrereqs),
+              ]),
+            );
           }
           return rules.length
             ? forkJoin(rules).pipe(

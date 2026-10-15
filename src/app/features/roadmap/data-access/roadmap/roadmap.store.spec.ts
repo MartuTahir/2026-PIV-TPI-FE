@@ -227,17 +227,53 @@ describe('RoadmapStore', () => {
       store.open(COURSE_SEED_ID);
       const section = store.sections()[0];
       const target = section.activities[0];
+      const following = section.activities[1];
 
       store.addActivityAt(section.id, reading, target.id);
 
       const after = store.sectionById(section.id)?.activities ?? [];
-      expect(after[1].name).toBe('Lectura nueva');
+      const created = after[1];
+      expect(created.name).toBe('Lectura nueva');
       expect(
         store
           .connections()
-          .filter(c => c.nodeDestinationId === after[1].id)
+          .filter(c => c.nodeDestinationId === created.id)
           .map(c => c.nodeOriginId),
       ).toEqual([target.id]);
+      expect(
+        store
+          .connections()
+          .filter(c => c.nodeDestinationId === following.id)
+          .map(c => c.nodeOriginId),
+      ).toEqual([created.id]);
+    });
+
+    it('preserves other prerequisites and OR mode of the following node when inserting in the middle', () => {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      const target = section.activities[0];
+      const following = section.activities[1];
+      const otherSection = store.sections()[1];
+      const extraPrereq = otherSection.activities[0];
+
+      // Give the following node multiple prerequisites with OR mode
+      store.updateRules(following.id, 'OR', [target.id, extraPrereq.id]);
+
+      store.addActivityAt(section.id, reading, target.id);
+
+      const after = store.sectionById(section.id)?.activities ?? [];
+      const created = after[1];
+      const updatedFollowing = after[2];
+
+      expect(created.name).toBe('Lectura nueva');
+      expect(updatedFollowing.id).toBe(following.id);
+      expect(updatedFollowing.prerequisiteMode).toBe('OR');
+      expect(
+        store
+          .connections()
+          .filter(c => c.nodeDestinationId === updatedFollowing.id)
+          .map(c => c.nodeOriginId),
+      ).toEqual([created.id, extraPrereq.id]);
     });
 
     it('appends at the end with the previous node as prerequisite', () => {
