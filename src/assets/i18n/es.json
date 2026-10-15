@@ -4430,6 +4430,19 @@
     },
     "movements": {
       "title": "Movimientos",
+      "countOne": "1 movimiento",
+      "countOther": "{{ count }} movimientos",
+      "clearSearch": "Borrar búsqueda",
+      "clearFilters": "Limpiar filtros",
+      "more": "Más info",
+      "detail": {
+        "kind": "Tipo",
+        "date": "Fecha y hora",
+        "amount": "Movimiento",
+        "origin": "Origen",
+        "reversal": "Revierte un movimiento anterior",
+        "id": "ID de operación"
+      },
       "resource": "Recurso",
       "resources": {
         "all": "Todos",
@@ -4464,6 +4477,9 @@
       "yesterday": "Ayer",
       "pagination": {
         "noun": "movimientos",
+        "showing": "Mostrando",
+        "of": "de",
+        "pageSize": "Por página",
         "nav": "Paginación de",
         "previous": "Página anterior",
         "next": "Página siguiente",

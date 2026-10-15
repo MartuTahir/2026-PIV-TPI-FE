@@ -4430,6 +4430,19 @@
     },
     "movements": {
       "title": "Movements",
+      "countOne": "1 movement",
+      "countOther": "{{ count }} movements",
+      "clearSearch": "Clear search",
+      "clearFilters": "Clear filters",
+      "more": "More info",
+      "detail": {
+        "kind": "Type",
+        "date": "Date and time",
+        "amount": "Change",
+        "origin": "Origin",
+        "reversal": "Reverts an earlier movement",
+        "id": "Operation ID"
+      },
       "resource": "Resource",
       "resources": {
         "all": "All",
@@ -4464,6 +4477,9 @@
       "yesterday": "Yesterday",
       "pagination": {
         "noun": "movements",
+        "showing": "Showing",
+        "of": "of",
+        "pageSize": "Per page",
         "nav": "Pagination of",
         "previous": "Previous page",
         "next": "Next page",

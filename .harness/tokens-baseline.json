@@ -23,10 +23,6 @@
   "src/app/features/accounting/ui/wallet-inventory-panel/wallet-inventory-panel.component.css": {
     "font-size": 3
   },
-  "src/app/features/accounting/ui/wallet-movements/wallet-movements.component.css": {
-    "font-size": 4,
-    "unknown-token": 2
-  },
   "src/app/features/admin/pages/global-config-page/global-config-page.component.css": {
     "font-size": 2,
     "color": 5
