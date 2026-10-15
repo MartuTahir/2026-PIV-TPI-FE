@@ -140,8 +140,8 @@ const STATUS_VALUES = ['ALL', 'ACTIVE', 'INACTIVE', 'EXPIRED'] as const;
                 <generic-skeleton variant="card" />
               }
             </div>
-            <p class="tpi-sr-only" role="status">{{ 'marketplace.manage.loadingOffers' | t }}</p>
           </div>
+          <p class="tpi-sr-only" role="status">{{ 'marketplace.manage.loadingOffers' | t }}</p>
         } @else if (errorMessage(); as message) {
           <generic-callout tone="danger" [title]="'marketplace.manage.loadFailedTitle' | t">
             <p>{{ message }}</p>
