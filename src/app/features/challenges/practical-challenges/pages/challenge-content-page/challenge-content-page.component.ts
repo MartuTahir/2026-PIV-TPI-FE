@@ -27,8 +27,8 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
   TeachingDestination,
   validTeachingDestination,
-} from '../../data-access/teaching-options.models';
-import { TeachingOptionsService } from '../../data-access/teaching-options.service';
+} from '../../../data-access/teaching-options.models';
+import { TeachingOptionsService } from '../../../data-access/teaching-options.service';
 import { TeachingDestinationPickerComponent } from '../../ui/teaching-destination-picker/teaching-destination-picker.component';
 import { isWellFormedIdentifier } from '../../data-access/attempt-workspace.state';
 import {
