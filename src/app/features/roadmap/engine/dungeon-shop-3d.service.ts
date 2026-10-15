@@ -108,10 +108,12 @@ export class DungeonShop3dService {
     this.customAvatarBuild = null;
     this.groundPet = null;
 
-    // 1. Scene with a deep purple/indigo background
+    // 1. Scene background: deep indigo for the bazaar; a warm dark tone for Japan's apartment
+    //    so the indigo backdrop does not read as a blue film over the walls.
+    const bg = this.biome === 'japan' ? 0x0e0a07 : 0x130a21;
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x130a21);
-    this.scene.fog = new THREE.FogExp2(0x130a21, 0.009);
+    this.scene.background = new THREE.Color(bg);
+    this.scene.fog = new THREE.FogExp2(bg, this.biome === 'japan' ? 0.005 : 0.009);
 
     // 2. Isometric Diorama Camera
     const aspect = canvas.clientWidth / (canvas.clientHeight || 1);
@@ -297,6 +299,18 @@ export class DungeonShop3dService {
     try {
       const gltf = await this.gltfLoader.loadAsync(JAPAN_KIT.apartment);
       const model = gltf.scene;
+
+      // Crop the wall closest to the camera (the +Z side): it sits between the camera and the
+      // room and would block the view. Floor and back/side walls are kept.
+      const box = new THREE.Box3().setFromObject(model);
+      const frontZ = box.max.z - (box.max.z - box.min.z) * 0.15;
+      const toRemove: THREE.Object3D[] = [];
+      model.traverse(o => {
+        if (!(o as THREE.Mesh).isMesh) return;
+        if (new THREE.Box3().setFromObject(o).min.z > frontZ) toRemove.push(o);
+      });
+      for (const o of toRemove) o.parent?.remove(o);
+
       // Fit the apartment to the room footprint and drop it onto the floor.
       const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
       model.scale.setScalar(size.x > 0.001 ? 12 / size.x : 1);
@@ -305,10 +319,14 @@ export class DungeonShop3dService {
       model.position.set(-center.x, -fitted.min.y, -center.z);
       model.traverse(o => {
         const mesh = o as THREE.Mesh;
-        if (mesh.isMesh) {
-          mesh.castShadow = true;
-          mesh.receiveShadow = true;
-        }
+        if (!mesh.isMesh) return;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        // The apartment is an exterior diorama (single-sided faces): from inside its inner
+        // faces would be culled and the indigo backdrop would show through the walls, so we
+        // render both sides here.
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        for (const m of mats) if (m) m.side = THREE.DoubleSide;
       });
       this.roomGroup.add(model);
     } catch (err) {
@@ -707,15 +725,19 @@ export class DungeonShop3dService {
     this.createBanner(-3.5, 2.9, wallZ + wallThick / 2 + 0.04);
     this.createBanner(3.8, 2.9, wallZ + wallThick / 2 + 0.04);
 
-    // 3. Wooden door proportional to 3.36m characters (height 3.65m)
-    this.buildCharacterScaledDoor(0, 0, wallZ + wallThick / 2);
+    // 3-4. Wooden door + heraldic emblem: only for the procedural bazaar. Japan's apartment
+    //      has its own walls, so the medieval door and shield are skipped there.
+    if (this.biome !== 'japan') {
+      this.buildCharacterScaledDoor(0, 0, wallZ + wallThick / 2);
+      await this.loadHeraldicWallEmblem(0, 4.35, wallZ + wallThick / 2 + 0.06);
+    }
 
-    // 4. Heraldic Shield with Crossed Swords IN FRONT raised above the door at y = 4.35
-    await this.loadHeraldicWallEmblem(0, 4.35, wallZ + wallThick / 2 + 0.06);
-
-    // 5. Windows on the side walls
-    this.createSideWindow(-5.9, 2.6, -0.6, Math.PI / 2);
-    this.createSideWindow(5.9, 2.6, -0.6, -Math.PI / 2);
+    // 5. Windows on the side walls (skipped for Japan: their bluish glass would overlay the
+    //    apartment walls).
+    if (this.biome !== 'japan') {
+      this.createSideWindow(-5.9, 2.6, -0.6, Math.PI / 2);
+      this.createSideWindow(5.9, 2.6, -0.6, -Math.PI / 2);
+    }
 
     // 6. Decorative crates on the left
     this.createLeftProps();
