@@ -8,6 +8,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
@@ -37,7 +38,8 @@ import {
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { HttpGenericService } from '../../../../core/http';
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import type { CourseCohortPageResponse } from '../../../courses/data-access/course-cohort.models';
 import { RankingDataPort } from '../../data-access/ranking-data.port';
@@ -60,6 +62,31 @@ const PAGE_SIZE = 10;
 const MY_COURSES_URL = '/course/course-cohorts/me?page=0&size=100';
 
 type Standing = 'promo' | 'regular' | 'risk';
+
+/** Why the ranking could not be read; each one has its own message (T-45.7). */
+type Failure = 'forbidden' | 'notFound' | 'unavailable' | 'unknown';
+
+const FAILURE_BY_STATUS: Readonly<Record<number, Failure>> = {
+  403: 'forbidden',
+  404: 'notFound',
+  502: 'unavailable',
+  503: 'unavailable',
+  504: 'unavailable',
+};
+
+/**
+ * A problem+json answer reaches the page as the `ApiError` of the auth interceptor; a network
+ * failure (status 0) or a body that is not problem+json, as the raw `HttpErrorResponse`.
+ */
+function failureOf(error: unknown): Failure {
+  const status =
+    error instanceof ApiError
+      ? error.problem.status
+      : error instanceof HttpErrorResponse
+        ? error.status
+        : 0;
+  return FAILURE_BY_STATUS[status] ?? 'unknown';
+}
 
 interface Line {
   position: number;
@@ -144,6 +171,7 @@ export class RankingPageComponent {
 
   private readonly injector = inject(Injector);
   private readonly auth = inject(AuthService);
+  private readonly i18n = inject(I18nPort);
 
   /**
    * Load state of each photo url. Only the ones that loaded are drawn: a broken or expired url
@@ -237,10 +265,10 @@ export class RankingPageComponent {
   protected readonly skeletonRows = Array.from({ length: PAGE_SIZE }, (_, index) => index);
 
   /**
-   * `undefined` while loading, `null` when the fetch failed. Refetches (back to loading, first
+   * The ranking, or why it failed; `undefined` while loading. Refetches (back to loading, first
    * page) when `:courseId` changes or the user retries.
    */
-  protected readonly view = toSignal(
+  private readonly result = toSignal(
     combineLatest([
       this.route.paramMap.pipe(
         map(p => p.get('courseId')),
@@ -253,14 +281,57 @@ export class RankingPageComponent {
       switchMap(([id]) =>
         id
           ? this.data.getRanking(id).pipe(
-              catchError(() => of(null)),
+              catchError((error: unknown) => of({ failure: failureOf(error) })),
               startWith(undefined),
             )
           : of(undefined),
       ),
     ),
   );
-  protected readonly loading = computed(() => this.view() === undefined);
+  /** `undefined` while loading, `null` when the fetch failed. */
+  protected readonly view = computed(() => {
+    const result = this.result();
+    return result && 'failure' in result ? null : result;
+  });
+  protected readonly failure = computed(() => {
+    const result = this.result();
+    return result && 'failure' in result ? result.failure : null;
+  });
+  protected readonly loading = computed(() => this.result() === undefined);
+
+  /**
+   * Notice above the table when the backend could not build a full, current view (T-45.7):
+   * `DEGRADED` lacks some data, `STALE` comes from its cache, with the date when not from today.
+   */
+  protected readonly dataNotice = computed<{ tone: 'info' | 'warning'; text: string } | null>(
+    () => {
+      const v = this.view();
+      if (v?.dataStatus === 'DEGRADED') {
+        return { tone: 'info', text: this.i18n.t('ranking.page.dataStatus.degraded') };
+      }
+      if (v?.dataStatus !== 'STALE' || !v.generatedAt) return null;
+      const built = new Date(v.generatedAt);
+      const locale = this.i18n.locale();
+      const time = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(
+        built,
+      );
+      if (built.toDateString() === new Date().toDateString()) {
+        return {
+          tone: 'warning',
+          text: this.i18n.t('ranking.page.dataStatus.staleToday', { time }),
+        };
+      }
+      const date = new Intl.DateTimeFormat(locale, {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      }).format(built);
+      return {
+        tone: 'warning',
+        text: this.i18n.t('ranking.page.dataStatus.stale', { date, time }),
+      };
+    },
+  );
   protected readonly staff = computed(() => this.view()?.role === 'TEACHER');
   protected readonly total = computed(() => this.view()?.totalEnrolled ?? 0);
 

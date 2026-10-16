@@ -4897,9 +4897,30 @@
     "page": {
       "title": "Ranking",
       "loading": "Loading the ranking...",
-      "errorTitle": "We couldn't load the ranking",
-      "errorBody": "Try again in a few minutes.",
+      "error": {
+        "forbidden": {
+          "title": "You don't have access to this ranking",
+          "body": "Only the course's teachers and enrolled students can see it."
+        },
+        "notFound": {
+          "title": "We couldn't find this course",
+          "body": "Check the link or pick the course from the menu."
+        },
+        "unavailable": {
+          "title": "The ranking isn't available right now",
+          "body": "One of the services isn't responding. Try again in a few minutes."
+        },
+        "unknown": {
+          "title": "We couldn't load the ranking",
+          "body": "Check your connection and try again."
+        }
+      },
       "retry": "Retry",
+      "dataStatus": {
+        "degraded": "Some data is missing (lives, level or names). The XP order is up to date.",
+        "staleToday": "We couldn't update the ranking. Showing data from {{ time }}.",
+        "stale": "We couldn't update the ranking. Showing data from {{ date }} at {{ time }}."
+      },
       "meTitle": {
         "promo": "You are among the promotion candidates",
         "regular": "Your position in the cohort",

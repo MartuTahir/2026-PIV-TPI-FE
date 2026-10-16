@@ -1,3 +1,4 @@
+import { HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
 import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
@@ -5,6 +6,7 @@ import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { API } from '../../../../core/config/api.config';
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { ApiResponse } from '../../../../core/models/api-response.model';
 import type { PublicProfile } from '../../../../core/models/auth.model';
 import type { CohortParticipant as GroupParticipant } from '../../../courses/data-access/cohort-groups.models';
@@ -71,7 +73,7 @@ const PARTICIPANTS_PAGE_SIZE = 100;
  * HTTP implementation of {@link RankingDataPort} against `tpi-roadmap` (HU-24, T-24.4). The
  * server decides the view by the session role and enforces anonymity (RF-RNK-03): this adapter
  * never trims rows, it only maps them (`ranking-mapper.ts`). Errors are left untouched for the
- * caller, which shows its error state.
+ * caller, which explains each one in its error state, so the global error toast is skipped.
  */
 @Injectable()
 export class HttpRankingAdapter extends RankingDataPort {
@@ -83,6 +85,7 @@ export class HttpRankingAdapter extends RankingDataPort {
     return this.http
       .get<ApiResponse<BackendRankingView>>(
         `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/ranking`,
+        { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
       )
       .pipe(
         switchMap((response: ApiResponse<BackendRankingView>) => {
