@@ -1,28 +1,37 @@
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { signal } from '@angular/core';
+import { Router, provideRouter } from '@angular/router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ThemeService } from '@2026-p4-fe/ui';
 
 import { VisionService } from '../../a11y/vision.service';
 import { NOTIFICATION_EVENT_SOURCE_FACTORY } from '../../../features/notifications/data-access/services/notifications.service';
+import { ChatPanelStateService } from '../../../features/chat/data-access/chat-panel-state.service';
+import { ChatUnreadPollingService } from '../../../features/chat/data-access/chat-unread-polling.service';
 import { provideFakeI18n } from '../../i18n/i18n-testing';
 import { TopbarComponent } from './topbar.component';
 
 describe('TopbarComponent', () => {
   let fixture: ComponentFixture<TopbarComponent>;
+  const unreadTotal = signal(0);
+  const polling = { total: unreadTotal, start: vi.fn(), stop: vi.fn() };
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const trigger = (): HTMLButtonElement => host().querySelector<HTMLButtonElement>('.me-chip')!;
   const menu = (): HTMLElement | null => host().querySelector('#account-menu');
 
   beforeEach(() => {
+    unreadTotal.set(0);
+    polling.start.mockClear();
+    polling.stop.mockClear();
     TestBed.configureTestingModule({
       imports: [TopbarComponent],
       providers: [
-        provideRouter([]),
+        provideRouter([{ path: '**', children: [] }]),
+        { provide: ChatUnreadPollingService, useValue: polling },
         provideHttpClient(),
         provideHttpClientTesting(),
         provideFakeI18n({ 'navbar.roles.PROFESSOR': 'Profesor' }),
@@ -158,6 +167,79 @@ describe('TopbarComponent', () => {
     });
     fixture.detectChanges();
     expect(chatLink()).toBeNull();
+  });
+
+  describe('chat panel wiring', () => {
+    const chatBadge = (): HTMLElement | null =>
+      host().querySelector('.actions > generic-popover generic-badge');
+    const chatTrigger = (): HTMLElement | null =>
+      host().querySelector('.actions > generic-popover button');
+
+    it('starts the unread polling for roles that have the chat', () => {
+      expect(polling.start).toHaveBeenCalled();
+    });
+
+    it('stops the unread polling when the signed-in role has no chat', () => {
+      fixture.componentRef.setInput('user', {
+        firstName: 'Ada',
+        lastName: 'Lovelace',
+        role: 'ADMIN',
+      });
+      fixture.detectChanges();
+
+      expect(polling.stop).toHaveBeenCalled();
+    });
+
+    it('shows no badge when nothing is unread', () => {
+      expect(chatBadge()).toBeNull();
+    });
+
+    it('shows the unread total as a badge on the chat icon', () => {
+      unreadTotal.set(4);
+      fixture.detectChanges();
+
+      expect(chatBadge()?.textContent).toContain('4');
+    });
+
+    it('caps the badge at 99+', () => {
+      unreadTotal.set(150);
+      fixture.detectChanges();
+
+      expect(chatBadge()?.textContent).toContain('99+');
+    });
+
+    it('announces the unread total in the accessible name of the trigger', () => {
+      unreadTotal.set(4);
+      fixture.detectChanges();
+
+      expect(chatTrigger()?.getAttribute('aria-label')).toContain('chat.panel.triggerUnread');
+    });
+
+    it('closes the panel when the user navigates to the full chat', async () => {
+      const state = TestBed.inject(ChatPanelStateService);
+      state.open();
+      fixture.detectChanges();
+
+      await TestBed.inject(Router).navigateByUrl('/chat/rooms');
+      fixture.detectChanges();
+
+      expect(state.isOpen()).toBe(false);
+    });
+
+    it('keeps the panel open when navigating elsewhere', async () => {
+      const state = TestBed.inject(ChatPanelStateService);
+      state.open();
+      fixture.detectChanges();
+
+      await TestBed.inject(Router).navigateByUrl('/courses');
+      fixture.detectChanges();
+
+      expect(state.isOpen()).toBe(true);
+    });
+
+    it('does not build the panel page while the panel is closed', () => {
+      expect(host().querySelector('app-chat-panel-page')).toBeNull();
+    });
   });
 
   it('keeps the gamification shortcuts out of the staff menu', () => {

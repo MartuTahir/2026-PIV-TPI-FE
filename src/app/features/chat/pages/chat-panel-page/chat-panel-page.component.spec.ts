@@ -19,6 +19,7 @@ import {
   ChatPanelDataService,
   ChatPanelDataStatus,
 } from '../../data-access/chat-panel-data.service';
+import { Conversation } from '../../data-access/chat.models';
 import { PanelCourse, PanelRow } from '../../data-access/chat-panel.logic';
 import {
   ChatPanelTab,
@@ -86,6 +87,7 @@ class ChatPanelDataServiceStub {
   readonly conversationsFailed = signal(false);
   readonly conversationsLoading = signal(false);
   readonly courses = signal<readonly PanelCourse[]>([]);
+  readonly conversations = signal<readonly Conversation[]>([]);
   readonly rosters = signal<ReadonlyMap<string, readonly PanelDirectoryPerson[]>>(new Map());
   readonly searchLoadingState = signal(false);
   readonly searchResults = signal<readonly PanelSearchResult[]>([]);
@@ -588,6 +590,86 @@ describe('ChatPanelPageComponent', () => {
     expect(toast.error).toHaveBeenCalledWith('Esa conversación todavía no está habilitada.');
     expect(state.target()).toBeNull();
     expect(state.view()).toBe('list');
+  });
+
+  describe('pending target from a notification', () => {
+    const DIRECT_ID = '3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30';
+    const conversation = (id: string, courseId: string | null): Conversation => ({
+      id,
+      kind: 'STUDENT_PAIR',
+      courseId,
+      access: 'OPEN',
+      canWrite: true,
+      archive: {
+        archiveEffect: 'NONE',
+        aiInteractionsPreserved: false,
+        pendingModerationKept: false,
+      },
+      memberIds: [],
+    });
+
+    it('waits for the data before resolving the target', async () => {
+      data.courses.set(COURSES);
+      data.conversations.set([conversation(DIRECT_ID, 'c2')]);
+      state.openFromUrl(`/chat/direct/${DIRECT_ID}`);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(state.pendingTarget()).not.toBeNull();
+      expect(state.target()).toBeNull();
+    });
+
+    it('opens a direct conversation in the course it belongs to', async () => {
+      data.courses.set(COURSES);
+      data.conversations.set([conversation(DIRECT_ID, 'c2')]);
+      data.status.set('ready');
+      state.openFromUrl(`/chat/direct/${DIRECT_ID}`);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(state.courseId()).toBe('c2');
+      expect(state.tab()).toBe('individual');
+      expect(state.target()).toEqual({ kind: 'direct', conversationId: DIRECT_ID });
+      expect(state.pendingTarget()).toBeNull();
+    });
+
+    it('opens a course room on the group tab', async () => {
+      data.courses.set([...COURSES, { id: DIRECT_ID, name: 'Química', unread: 0 }]);
+      data.status.set('ready');
+      state.openFromUrl(`/chat/courses/${DIRECT_ID}`);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(state.courseId()).toBe(DIRECT_ID);
+      expect(state.tab()).toBe('group');
+      expect(state.target()).toEqual({ kind: 'course', courseId: DIRECT_ID });
+    });
+
+    it('reloads once when the direct conversation is not known yet, then gives up', async () => {
+      data.courses.set(COURSES);
+      data.status.set('ready');
+      state.openFromUrl(`/chat/direct/${DIRECT_ID}`);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(data.reload).toHaveBeenCalledTimes(1);
+
+      data.status.set('ready');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(data.reload).toHaveBeenCalledTimes(1);
+      expect(state.pendingTarget()).toBeNull();
+      expect(state.target()).toBeNull();
+    });
+
+    it('drops the pending target when the data failed to load', async () => {
+      data.status.set('error');
+      state.openFromUrl(`/chat/courses/${DIRECT_ID}`);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(state.pendingTarget()).toBeNull();
+    });
   });
 
   it('reports a generic failure and keeps the list when the open fails', async () => {

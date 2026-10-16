@@ -1,5 +1,6 @@
 import { Injectable, computed, signal } from '@angular/core';
 
+import { chatTargetFromUrl } from './chat-notification-target';
 import { ChatPanelTab, ChatPanelTarget, ChatPanelView } from './chat-panel.models';
 
 /**
@@ -16,7 +17,10 @@ export class ChatPanelStateService {
   private readonly tabState = signal<ChatPanelTab>('individual');
   private readonly targetState = signal<ChatPanelTarget | null>(null);
   private readonly queryState = signal('');
+  private readonly pendingTargetState = signal<ChatPanelTarget | null>(null);
 
+  /** Conversation a notification asked for, waiting for the panel data to place it. */
+  readonly pendingTarget = this.pendingTargetState.asReadonly();
   readonly isOpen = this.isOpenState.asReadonly();
   readonly courseId = this.courseIdState.asReadonly();
   readonly tab = this.tabState.asReadonly();
@@ -32,6 +36,24 @@ export class ChatPanelStateService {
 
   close(): void {
     this.isOpenState.set(false);
+  }
+
+  /**
+   * Opens the panel on the conversation a notification url points at.
+   * Returns false, touching nothing, when the url is not a direct conversation or a course room.
+   */
+  openFromUrl(url: string | null): boolean {
+    const target = chatTargetFromUrl(url);
+    if (target === null) {
+      return false;
+    }
+    this.pendingTargetState.set(target);
+    this.isOpenState.set(true);
+    return true;
+  }
+
+  clearPending(): void {
+    this.pendingTargetState.set(null);
   }
 
   toggle(): void {
@@ -73,5 +95,6 @@ export class ChatPanelStateService {
     this.tabState.set('individual');
     this.targetState.set(null);
     this.queryState.set('');
+    this.pendingTargetState.set(null);
   }
 }

@@ -8,6 +8,7 @@ import {
   type RequestOptions,
 } from '../../../../core/http/http-generic.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
 import type {
   UnreadCountResponse,
   UserNotification,
@@ -215,6 +216,26 @@ describe('NotificationBellComponent', () => {
     const service = TestBed.inject(NotificationsService);
     expect(service.notifications()[0]?.isRead).toBe(true);
     expect(service.isPanelOpen()).toBe(false);
+  });
+
+  it('opens the chat panel on the conversation instead of navigating to the full chat', async () => {
+    const conversationId = '3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30';
+    http.items = [{ ...notification('chat-1'), targetUrl: `/chat/direct/${conversationId}` }];
+    await create();
+    clickTrigger();
+
+    const item = host().querySelector('.bell__item');
+    if (!(item instanceof HTMLButtonElement)) {
+      throw new Error('Notification item was not rendered');
+    }
+    item.click();
+    fixture.detectChanges();
+
+    const panel = TestBed.inject(ChatPanelStateService);
+    expect(panel.isOpen()).toBe(true);
+    expect(panel.pendingTarget()).toEqual({ kind: 'direct', conversationId });
+    expect(navigated).toEqual([]);
+    expect(TestBed.inject(NotificationsService).isPanelOpen()).toBe(false);
   });
 
   it('follows the target url the backend stored for a market notification', async () => {

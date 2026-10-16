@@ -3506,6 +3506,7 @@
     },
     "panel": {
       "title": "Chat",
+      "triggerUnread": "Chat, {{ count }} unread",
       "back": "Back to the list",
       "course": {
         "label": "Course",

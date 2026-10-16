@@ -17,6 +17,7 @@ import { GenericEmptyState, GenericSearchField } from '@2026-p4-fe/ui';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
+import { resolvePendingTarget } from '../../data-access/chat-notification-target';
 import { ChatPanelDataService } from '../../data-access/chat-panel-data.service';
 import { PanelRow, otherCoursesUnread, tabUnread } from '../../data-access/chat-panel.logic';
 import { PanelSearchResult } from '../../data-access/chat-panel.models';
@@ -129,7 +130,35 @@ export class ChatPanelPageComponent {
     return target?.kind === 'course' ? target.courseId : null;
   });
 
+  /** A direct conversation from a notification may be newer than the loaded list: reload once. */
+  private reloadedForPending = false;
+
   constructor() {
+    // A notification asked for a conversation: once the data is loaded, select its course and
+    // tab and open it. A direct chat the list does not know yet triggers one reload before giving up.
+    effect(() => {
+      const pending = this.state.pendingTarget();
+      const status = this.data.status();
+      if (pending === null || status === 'idle' || status === 'loading') {
+        return;
+      }
+      const resolved =
+        status === 'ready' ? resolvePendingTarget(pending, this.data.conversations()) : null;
+      untracked(() => {
+        if (resolved !== null) {
+          this.state.selectCourse(resolved.courseId);
+          this.state.selectTab(resolved.tab);
+          this.state.openTarget(resolved.target);
+        } else if (status === 'ready' && !this.reloadedForPending) {
+          this.reloadedForPending = true;
+          this.data.reload();
+          return;
+        }
+        this.reloadedForPending = false;
+        this.state.clearPending();
+      });
+    });
+
     effect(() => {
       if (!this.state.isOpen() || this.data.status() !== 'idle') {
         return;

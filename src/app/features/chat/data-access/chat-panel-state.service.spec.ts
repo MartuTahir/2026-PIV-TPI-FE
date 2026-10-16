@@ -124,6 +124,35 @@ describe('ChatPanelStateService', () => {
     expect(service.query()).toBe('  matias ');
   });
 
+  describe('opening from a notification url', () => {
+    const ID = '3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30';
+
+    it('opens the panel on a pending target for a chat url and reports it handled', () => {
+      const handled = service.openFromUrl(`/chat/direct/${ID}`);
+
+      expect(handled).toBe(true);
+      expect(service.isOpen()).toBe(true);
+      expect(service.pendingTarget()).toEqual({ kind: 'direct', conversationId: ID });
+    });
+
+    it('does nothing and reports it unhandled for any other url', () => {
+      expect(service.openFromUrl('/courses')).toBe(false);
+      expect(service.openFromUrl(null)).toBe(false);
+      expect(service.isOpen()).toBe(false);
+      expect(service.pendingTarget()).toBeNull();
+    });
+
+    it('clears the pending target once it is consumed and on reset', () => {
+      service.openFromUrl(`/chat/courses/${ID}`);
+      service.clearPending();
+      expect(service.pendingTarget()).toBeNull();
+
+      service.openFromUrl(`/chat/courses/${ID}`);
+      service.reset();
+      expect(service.pendingTarget()).toBeNull();
+    });
+  });
+
   it('clears the search query on reset', () => {
     service.open();
     service.setQuery('ana');

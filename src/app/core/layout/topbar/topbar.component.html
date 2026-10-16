@@ -3,16 +3,31 @@
 
   <div class="actions">
     @if (hasChat()) {
-      <a
-        genericIconButton
-        [routerLink]="chat.path"
-        [attr.aria-label]="chat.labelKey | t"
-        [title]="chat.labelKey | t"
+      <generic-popover
+        [triggerLabel]="
+          unreadTotal() > 0
+            ? ('chat.panel.triggerUnread' | t: { count: unreadLabel() })
+            : (chat.labelKey | t)
+        "
+        [panelLabel]="'chat.panel.title' | t"
+        placement="bottom"
+        alignment="end"
+        [width]="384"
+        [open]="chatPanel.isOpen()"
+        (openChange)="$event ? chatPanel.open() : chatPanel.close()"
       >
-        <svg class="tpi-icon" aria-hidden="true" focusable="false">
+        <svg popoverTrigger class="tpi-icon" aria-hidden="true" focusable="false">
           <use href="#nav-chat" />
         </svg>
-      </a>
+        @if (unreadTotal() > 0) {
+          <generic-badge popoverTrigger class="chat-badge" tone="red" size="sm">
+            {{ unreadLabel() }}
+          </generic-badge>
+        }
+        <div class="chat-panel-host">
+          <app-chat-panel-page />
+        </div>
+      </generic-popover>
     }
 
     <app-notification-bell />

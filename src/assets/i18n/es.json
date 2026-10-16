@@ -3506,6 +3506,7 @@
     },
     "panel": {
       "title": "Chat",
+      "triggerUnread": "Chat, {{ count }} sin leer",
       "back": "Volver a la lista",
       "course": {
         "label": "Curso",
