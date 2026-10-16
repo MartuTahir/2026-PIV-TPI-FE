@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
+import { GenericButtonStyle } from '@2026-p4-fe/ui';
+
 import { ConfidenceLabel } from '../../evidence-panel.models';
 
 /** A time mark on the chart axis; the first and last are pinned to the edges. */
@@ -50,6 +52,7 @@ export interface TimelineChartDot {
 @Component({
   selector: 'app-evidence-timeline-chart',
   standalone: true,
+  imports: [GenericButtonStyle],
   template: `
     <div class="timeline__chart-scroll">
       <div class="timeline__chart" [style.width.px]="trackWidth()">
@@ -76,6 +79,8 @@ export interface TimelineChartDot {
         }
         @for (band of gapBands(); track band.key) {
           <button
+            genericButton
+            variant="quiet"
             type="button"
             class="timeline__gap-band"
             [class.timeline__gap-band--unexplained]="band.unexplained"
@@ -98,6 +103,8 @@ export interface TimelineChartDot {
         <div class="timeline__axis" aria-hidden="true"></div>
         @for (dot of dots(); track dot.key) {
           <button
+            genericButton
+            variant="quiet"
             type="button"
             class="timeline__dot"
             [class.timeline__dot--selected]="dot.selected"
@@ -216,6 +223,7 @@ export interface TimelineChartDot {
         text-align: center;
         white-space: nowrap;
         cursor: pointer;
+        display: block;
       }
 
       /* The name stays centered in the band; a band too narrow for the full
@@ -275,6 +283,9 @@ export interface TimelineChartDot {
         border: 0;
         background: transparent;
         cursor: pointer;
+        justify-content: flex-start;
+        height: auto;
+        font: inherit;
       }
 
       .timeline__dot-mark {

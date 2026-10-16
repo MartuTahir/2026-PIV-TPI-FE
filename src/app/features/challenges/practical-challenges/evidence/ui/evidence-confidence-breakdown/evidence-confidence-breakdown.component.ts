@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
+import { GenericButtonStyle } from '@2026-p4-fe/ui';
+
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { ConfidenceLabel } from '../../evidence-panel.models';
@@ -20,7 +22,7 @@ const CONFIDENCE_LABEL_KEYS: Readonly<Record<ConfidenceLabel, string>> = {
 @Component({
   selector: 'app-evidence-confidence-breakdown',
   standalone: true,
-  imports: [TPipe],
+  imports: [GenericButtonStyle, TPipe],
   template: `
     <div class="summary__confidence-bar" role="img" [attr.aria-label]="confidenceBarLabel()">
       @for (label of labels; track label) {
@@ -43,6 +45,8 @@ const CONFIDENCE_LABEL_KEYS: Readonly<Record<ConfidenceLabel, string>> = {
     >
       @for (label of labels; track label) {
         <button
+          genericButton
+          variant="quiet"
           type="button"
           class="summary__ckey"
           [class.summary__ckey--active]="confidenceFilter() === label"
@@ -126,6 +130,10 @@ const CONFIDENCE_LABEL_KEYS: Readonly<Record<ConfidenceLabel, string>> = {
         font: inherit;
         text-align: left;
         cursor: pointer;
+        align-items: stretch;
+        justify-content: flex-start;
+        height: auto;
+        white-space: normal;
       }
 
       .summary__ckey:hover {
