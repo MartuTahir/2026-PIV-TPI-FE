@@ -11,31 +11,6 @@
   "src/app/features/accounting/ui/accounting-backpack/accounting-backpack.component.css": {
     "font-size": 1
   },
-  "src/app/features/accounting/ui/accounting-item-slot/accounting-item-slot.component.css": {
-    "unknown-token": 2
-  },
-  "src/app/features/accounting/ui/available-items-carousel/available-items-carousel.component.css": {
-    "font-size": 1
-  },
-  "src/app/features/accounting/ui/economy-inventory/economy-inventory.component.css": {
-    "font-size": 3
-  },
-  "src/app/features/accounting/ui/economy-stats/economy-stats.component.css": {
-    "font-size": 3
-  },
-  "src/app/features/accounting/ui/equip-summary/equip-summary.component.css": {
-    "font-size": 4
-  },
-  "src/app/features/accounting/ui/pending-purchases/pending-purchases.component.css": {
-    "font-size": 2
-  },
-  "src/app/features/accounting/ui/wallet-inventory-panel/wallet-inventory-panel.component.css": {
-    "font-size": 3
-  },
-  "src/app/features/accounting/ui/wallet-movements/wallet-movements.component.css": {
-    "font-size": 4,
-    "unknown-token": 2
-  },
   "src/app/features/admin/pages/global-config-page/global-config-page.component.css": {
     "font-size": 2,
     "color": 5
@@ -157,7 +132,7 @@
     "color": 2
   },
   "src/app/features/challenges/pages/challenge-list-page/challenge-list-page.component.css": {
-    "font-size": 2
+    "font-size": 1
   },
   "src/app/features/challenges/pages/my-attempts-page/my-attempts-page.component.css": {
     "font-size": 1

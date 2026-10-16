@@ -148,6 +148,15 @@ describe('ChallengeMarketplacePageComponent', () => {
     fixture.detectChanges();
   }
 
+  it('keeps the author helper on its own row without an empty loading row', async () => {
+    await respond();
+
+    expect(root.querySelector('.data > .note')?.textContent).toContain('El autor se muestra');
+    expect(root.querySelector('.toolbar .note')).toBeNull();
+    expect(root.querySelector('.refresh-status')).toBeNull();
+    expect(root.querySelector<HTMLElement>('.copy-status')?.hidden).toBe(true);
+  });
+
   describe('loading the catalog', () => {
     it('requests the first page with the page size and no filters', () => {
       const params = request().request.params;
@@ -553,17 +562,20 @@ describe('ChallengeMarketplacePageComponent', () => {
       expect(component.page()).toBe(0);
     });
 
-    it('keeps the current cards while the next page loads', async () => {
+    it('keeps the current cards while the next page loads and sets inert', async () => {
       await respond([recursion], 0, 30);
       component.changePage(1);
       fixture.detectChanges();
 
       expect(root.querySelectorAll('app-challenge-marketplace-card').length).toBe(1);
-      expect(root.querySelector('generic-skeleton')).toBeNull();
+      const cards = root.querySelector<HTMLElement & { inert?: boolean }>('.cards')!;
+      expect(cards.inert || cards.hasAttribute('inert')).toBeTruthy();
       await respond([sorting], 1, 30);
+      fixture.detectChanges();
       expect(root.querySelector('app-challenge-marketplace-card')?.textContent).toContain(
         'Ordenamiento',
       );
+      expect(cards?.inert || cards?.hasAttribute('inert')).toBeFalsy();
     });
   });
 

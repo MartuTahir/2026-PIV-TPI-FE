@@ -1,8 +1,8 @@
-import { CdkDragDrop, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { vi } from 'vitest';
 
-import { GenericInput } from '@2026-p4-fe/ui';
+import { GenericSearchField } from '@2026-p4-fe/ui';
 
 import { COURSES_FIXTURE } from '../../data-access/accounting.fixtures';
 import type { AccountingItem, CourseAccounting } from '../../data-access/accounting.models';
@@ -12,6 +12,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 describe('EconomyInventoryComponent', () => {
   let fixture: ComponentFixture<EconomyInventoryComponent>;
   let host: HTMLElement;
+  let selection: ReturnType<typeof vi.fn<(ids: string[]) => void>>;
   const [course] = COURSES_FIXTURE;
 
   const show = (value: CourseAccounting): void => {
@@ -19,193 +20,233 @@ describe('EconomyInventoryComponent', () => {
     fixture.detectChanges();
   };
   const text = (): string => (host.textContent ?? '').replace(/\s+/g, ' ');
-  const labels = (selector: string): string[] =>
-    Array.from(host.querySelectorAll(`${selector} .tile`)).map(
-      tile => tile.getAttribute('aria-label') ?? '',
+  const titles = (selector: string): string[] =>
+    Array.from(host.querySelectorAll(`${selector} generic-item-tile button`)).map(
+      tile => tile.getAttribute('title') ?? '',
     );
+  const rows = (): Element[] => Array.from(host.querySelectorAll('.compartment'));
+  const poolTile = (name: string): HTMLButtonElement | null =>
+    host.querySelector<HTMLButtonElement>(`.catalog generic-item-tile button[title^="${name}"]`);
+  const press = (label: string): void => {
+    Array.from(host.querySelectorAll<HTMLButtonElement>('.info generic-button button'))
+      .find(button => button.textContent?.includes(label))
+      ?.click();
+    fixture.detectChanges();
+  };
+  const click = (element: HTMLElement | null | undefined): void => {
+    element?.click();
+    fixture.detectChanges();
+  };
 
   beforeEach(async () => {
+    localStorage.clear();
     await TestBed.configureTestingModule({
       providers: [provideSpanishI18n()],
       imports: [EconomyInventoryComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(EconomyInventoryComponent);
     host = fixture.nativeElement as HTMLElement;
+    selection = vi.fn<(ids: string[]) => void>();
+    fixture.componentInstance.selectionChange.subscribe(selection);
     show(course);
   });
 
-  it('names the backpack after the course and counts the equipped units', () => {
+  it('names the backpack after the course and counts the slots in use', () => {
     expect(text()).toContain('Maleta de Angular Avanzado');
-    expect(text()).toContain('3 ítems equipados');
+    expect(text()).toContain('3 de 9 ranuras ocupadas');
   });
 
-  it('shows the equipped items grouped by scope', () => {
-    const groups = Array.from(host.querySelectorAll('.equipped')).map(group => ({
-      scope: group.querySelector('generic-badge')?.textContent?.trim(),
-      items: Array.from(group.querySelectorAll('.tile')).map(t => t.getAttribute('aria-label')),
-    }));
-
-    expect(groups).toEqual([
-      { scope: 'Todos los desafíos', items: ['Pergamino de pistas', 'Medalla de oratoria'] },
-      { scope: 'Teóricos', items: ['Reloj de prórroga'] },
+  it('has three rows of three slots: Prácticos, Teóricos and Accesorios', () => {
+    expect(rows().map(row => row.querySelector('generic-badge')?.textContent?.trim())).toEqual([
+      'Prácticos',
+      'Teóricos',
+      'Accesorios',
     ]);
+    expect(rows().map(row => row.querySelectorAll('.drop').length)).toEqual([3, 3, 3]);
   });
 
-  it('shows the items a challenge in progress reserved, apart from the rest', () => {
-    expect(text()).toContain('En uso en un desafío');
-    expect(labels('.reserved')).toEqual(['Escudo · 1/2 usos']);
+  it('puts each equipped unit in a slot of a row it fits', () => {
+    expect(titles('.compartment:nth-child(1)')).toEqual([
+      'Pergamino de pistas',
+      'Medalla de oratoria',
+    ]);
+    expect(titles('.compartment:nth-child(2)')).toEqual(['Reloj de prórroga']);
+    expect(titles('.compartment:nth-child(3)')).toEqual([]);
   });
 
-  it('hides the reserved block when nothing is reserved', () => {
-    show({ ...course, reservedItems: [] });
-
-    expect(host.querySelector('.reserved')).toBeNull();
+  it('shows the items a challenge in progress reserved, apart from the backpack', () => {
+    expect(titles('.reserved')).toEqual(['Escudo · 1/2 usos']);
   });
 
-  it('says so when nothing is equipped', () => {
-    show({ ...course, equippedItems: [] });
+  it('equips one unit of the picked item and leaves the rest in its group', () => {
+    click(poolTile('Caja de herramientas'));
+    expect(text()).toContain('2 libres');
 
-    expect(text()).toContain('Todavía no equipaste ítems en este curso.');
+    press('Equipar');
+
+    expect(titles('.compartment:nth-child(1)')).toContain('Caja de herramientas');
+    expect(poolTile('Caja de herramientas')?.textContent).not.toContain('×');
+    expect(selection).toHaveBeenCalledTimes(1);
+    const [ids] = selection.mock.calls[0];
+    expect(ids.length).toBe(4);
+    expect(ids.filter(id => id.startsWith('ang-11#')).length).toBe(1);
   });
 
-  it('joins the backpack and the available items in one drag and drop group', () => {
-    const group = fixture.debugElement.query(By.directive(CdkDropListGroup));
-    expect((group.nativeElement as HTMLElement).classList.contains('inventory')).toBe(true);
-    // The backpack plus one drop list per scope carousel, all inside the same group.
-    expect(group.queryAll(By.directive(CdkDropList)).length).toBeGreaterThan(1);
-    expect(host.querySelector('.backpack .zone.cdk-drop-list')).not.toBeNull();
-    expect(host.querySelectorAll('.zone .slot.cdk-drag').length).toBe(3);
-    expect(text()).not.toContain('todavía no está disponible');
-    expect(text()).toContain('Arrastrá un ítem a la maleta o usá Equipar.');
+  it('places the picked item in the free slot the student presses', () => {
+    click(poolTile('Libro de Signals'));
+    const theory = rows()[1];
+    const practice = rows()[0];
+
+    expect(
+      practice.querySelector<HTMLButtonElement>('generic-item-slot button.tpi-off'),
+    ).not.toBeNull();
+    click(theory.querySelector<HTMLButtonElement>('generic-item-slot button.tpi-ready'));
+
+    expect(
+      titles('.compartment:nth-child(2)').some(title => title.startsWith('Libro de Signals')),
+    ).toBe(true);
+    expect(selection).toHaveBeenCalledTimes(1);
   });
 
-  it('never lets a reserved item move', () => {
-    expect(host.querySelector('.reserved .cdk-drag, .reserved generic-button')).toBeNull();
-  });
+  it('removes an item from its slot with "Quitar", without a remove button on the slot', () => {
+    expect(host.querySelector('.tpi-slot-x')).toBeNull();
 
-  it('gives every equipped item a labelled remove button that emits unequip', () => {
-    const removed: AccountingItem[] = [];
-    fixture.componentInstance.unequip.subscribe(item => removed.push(item));
-
-    const button = host.querySelector<HTMLButtonElement>('.zone .slot generic-button button');
-    expect(button?.getAttribute('aria-label')).toBe('Quitar Pergamino de pistas de la maleta');
-    button?.click();
-
-    expect(removed.map(item => item.name)).toEqual(['Pergamino de pistas']);
-  });
-
-  it('ignores an available item dropped from another carousel: it was never equipped', () => {
-    const removed: AccountingItem[] = [];
-    fixture.componentInstance.unequip.subscribe(item => removed.push(item));
-
-    fixture.componentInstance.requestUnequip(course.unlockedItems[0]);
-
-    expect(removed).toEqual([]);
-  });
-
-  it('emits equip when an available item asks for it', () => {
-    const equipped: AccountingItem[] = [];
-    fixture.componentInstance.equip.subscribe(item => equipped.push(item));
-
-    host.querySelector<HTMLButtonElement>('.catalog .item generic-button button')?.click();
-
-    expect(equipped.length).toBe(1);
-  });
-
-  it('equips what is dropped into the backpack from another list, and nothing else', () => {
-    const equipped: AccountingItem[] = [];
-    fixture.componentInstance.equip.subscribe(item => equipped.push(item));
-    const [item] = course.unlockedItems;
-    const drop = (sameList: boolean): CdkDragDrop<unknown, unknown, AccountingItem> => {
-      const container = {};
-      return {
-        container,
-        previousContainer: sameList ? container : {},
-        item: { data: item },
-      } as unknown as CdkDragDrop<unknown, unknown, AccountingItem>;
-    };
-
-    fixture.componentInstance.onBackpackDrop(drop(true));
-    fixture.componentInstance.onBackpackDrop(drop(false));
-
-    expect(equipped).toEqual([item]);
-  });
-
-  it('disables every control and says so while a selection is saved', () => {
-    const asked: AccountingItem[] = [];
-    fixture.componentInstance.equip.subscribe(item => asked.push(item));
-    fixture.componentInstance.unequip.subscribe(item => asked.push(item));
-    fixture.componentRef.setInput('saving', true);
-    fixture.detectChanges();
-
-    const buttons = Array.from(
-      host.querySelectorAll<HTMLButtonElement>(
-        '.zone generic-button button, .catalog .item button',
-      ),
+    click(
+      host.querySelector<HTMLButtonElement>('.compartment:nth-child(2) generic-item-tile button'),
     );
-    expect(buttons.length).toBeGreaterThan(0);
-    expect(buttons.every(button => button.disabled)).toBe(true);
-    expect(text()).toContain('Guardando tu equipamiento...');
+    expect(text()).toContain('En la mochila');
 
-    fixture.componentInstance.requestEquip(course.unlockedItems[0]);
-    fixture.componentInstance.requestUnequip(course.equippedItems[0]);
-    expect(asked).toEqual([]);
-  });
+    press('Quitar');
 
-  it('shows the outcome of the last change in a callout', () => {
-    fixture.componentRef.setInput('feedback', { tone: 'success', text: 'Equipaste Libro.' });
-    fixture.detectChanges();
+    expect(titles('.compartment:nth-child(2)')).toEqual([]);
+    expect(poolTile('Reloj de prórroga')).not.toBeNull();
 
-    expect(host.querySelector('.status generic-callout')?.textContent).toContain(
-      'Equipaste Libro.',
+    click(
+      host.querySelector<HTMLButtonElement>('.compartment:nth-child(1) generic-item-tile button'),
     );
+    press('Quitar');
+
+    expect(titles('.compartment:nth-child(1)')).toEqual(['Medalla de oratoria']);
+    expect(selection).toHaveBeenCalledTimes(2);
+    expect(selection.mock.calls[1][0]).toEqual(['ang-5#0']);
   });
 
-  it('narrows the available items with the search', () => {
-    const all = labels('.catalog');
-    expect(all.length).toBeGreaterThan(1);
+  it('tells the uses left of a multi-use item in its detail, not on its tile', () => {
+    show({
+      ...course,
+      unlockedItems: [
+        {
+          id: 'sh',
+          name: 'Escudo triple',
+          art: { kind: 'shield', tier: 3 },
+          scope: 'ALL',
+          quantity: 1,
+          remainingUses: 3,
+          maxCharges: 3,
+        },
+      ],
+    });
+    expect(text()).not.toContain('3/3');
 
+    click(poolTile('Escudo triple'));
+
+    expect(host.querySelector('.info')?.textContent).toContain('3 de 3 usos');
+  });
+
+  it('says so when no free slot fits the picked item', () => {
+    const units = (id: string, n: number): AccountingItem => ({
+      id,
+      name: `Práctico ${id}`,
+      art: { kind: 'chest', tier: 1 },
+      scope: 'PRACTICAL_ONLY',
+      quantity: n,
+    });
+    show({ ...course, equippedItems: [units('full', 3)], unlockedItems: [units('more', 1)] });
+
+    click(poolTile('Práctico more'));
+
+    expect(text()).toContain('No queda una ranura libre');
+  });
+
+  it('pages each group of available items with arrows', () => {
+    const many = Array.from({ length: 12 }, (_, i): AccountingItem => ({
+      id: `g${i}`,
+      name: `General ${String(i).padStart(2, '0')}`,
+      art: { kind: 'chest', tier: 1 },
+      scope: 'ALL',
+      quantity: 1,
+    }));
+    show({ ...course, unlockedItems: many, equippedItems: [] });
+    const general = (): Element => host.querySelectorAll('.group')[0];
+
+    expect(general().querySelectorAll('generic-item-tile').length).toBe(10);
+    expect(general().querySelector('.page')?.textContent?.trim()).toBe('1 / 2');
+
+    const [, next] = Array.from(general().querySelectorAll<HTMLButtonElement>('.pager button'));
+    click(next);
+
+    expect(general().querySelectorAll('generic-item-tile').length).toBe(2);
+    expect(general().querySelector('.page')?.textContent?.trim()).toBe('2 / 2');
+  });
+
+  it('narrows each group with its own search', () => {
     fixture.debugElement
-      .query(By.directive(GenericInput))
-      .triggerEventHandler('valueChange', 'cofre');
+      .queryAll(By.directive(GenericSearchField))[1]
+      .triggerEventHandler('valueChange', 'zzz');
     fixture.detectChanges();
 
-    expect(labels('.catalog')).toEqual(['Cofre sorpresa']);
+    expect(text()).toContain('Ningún ítem coincide con "zzz".');
+    expect(poolTile('Estrella de bonus')).not.toBeNull();
   });
 
-  it('only adds a carousel for items of an unknown scope when there are some', () => {
+  it('only adds a group for items of an unknown scope when there are some', () => {
     const badges = (): string[] =>
-      Array.from(host.querySelectorAll('app-available-items-carousel generic-badge')).map(
+      Array.from(host.querySelectorAll('.group generic-badge')).map(
         b => b.textContent?.trim() ?? '',
       );
     expect(badges()).not.toContain('Otro alcance');
 
     show({
       ...course,
-      unlockedItems: [{ id: 'x', name: 'Misterio', icon: 'scroll', scope: 'OTHER', quantity: 1 }],
-    });
-
-    expect(badges()).toContain('Otro alcance');
-  });
-
-  it('warns that equipped items of a scope Accounting does not apply yet are never used', () => {
-    show({
-      ...course,
-      equippedItems: [
-        { id: 'n', name: 'Nota', icon: 'scroll', scope: 'NO_EXAMS', quantity: 1 },
-        { id: 'a', name: 'Pergamino', icon: 'scroll', scope: 'ALL', quantity: 1 },
+      unlockedItems: [
+        { id: 'x', name: 'Misterio', art: { kind: 'chest', tier: 1 }, scope: 'OTHER', quantity: 1 },
       ],
     });
 
-    const warnings = Array.from(host.querySelectorAll('.equipped .meta')).map(
-      p => p.textContent?.trim() ?? '',
-    );
-    expect(warnings).toEqual(['Todavía no se usan en ningún desafío']);
+    expect(badges()).toContain('Otro alcance');
+    click(poolTile('Misterio'));
+    expect(text()).toContain('todavía no tiene una fila');
   });
 
-  it('says so when the student has no available item', () => {
-    show({ ...course, unlockedItems: [] });
+  it('blocks the actions while the page saves and explains a failed save', () => {
+    fixture.componentRef.setInput('saving', true);
+    click(poolTile('Caja de herramientas'));
 
-    expect(text()).toContain('No tenés ítems disponibles en este curso.');
+    const equip = Array.from(
+      host.querySelectorAll<HTMLButtonElement>('.info generic-button button'),
+    )[0];
+    expect(equip.disabled).toBe(true);
+    expect(text()).toContain('Guardando tu equipamiento');
+
+    fixture.componentRef.setInput('saving', false);
+    fixture.componentRef.setInput('saveError', 'accounting.inventory.saveFailed');
+    fixture.detectChanges();
+
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+      'No pudimos guardar tu equipamiento',
+    );
+  });
+
+  it('keeps a general item in the row the student moved it to after a reload', () => {
+    click(
+      host.querySelector<HTMLButtonElement>('.compartment:nth-child(1) generic-item-tile button'),
+    );
+    press('Quitar');
+    click(poolTile('Pergamino de pistas'));
+    click(rows()[2].querySelector<HTMLButtonElement>('generic-item-slot button.tpi-ready'));
+
+    show({ ...course, equippedItems: [...course.equippedItems] });
+
+    expect(titles('.compartment:nth-child(3)')).toEqual(['Pergamino de pistas']);
   });
 });

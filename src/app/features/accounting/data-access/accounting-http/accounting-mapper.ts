@@ -1,5 +1,3 @@
-import type { GenericIconName } from '@2026-p4-fe/ui';
-
 import {
   AccountingItem,
   CourseAccounting,
@@ -9,6 +7,7 @@ import {
   ItemScope,
   PendingPurchase,
 } from '../accounting.models';
+import { itemArt } from '../item-art';
 import { levelFromXp } from '../level-curve';
 import {
   BackendAccountState,
@@ -18,18 +17,6 @@ import {
   BackendInventoryItem,
   BackendItemStatus,
 } from './backend-accounting.dto';
-
-/** Icon drawn for each known Accounting `itemType`; unknown types fall back to a scroll. */
-const ITEM_TYPE_ICONS: Readonly<Record<string, GenericIconName>> = {
-  SHIELD: 'lock',
-  LIFE: 'heart',
-  BOOST_XP: 'star',
-  BOOST_COINS: 'coin',
-  STREAK_FREEZE: 'clock',
-  LOOT_CHEST: 'chest',
-};
-
-const DEFAULT_ITEM_ICON: GenericIconName = 'scroll';
 
 /** Scopes Accounting may send; `OTHER` is only this screen's name for the rest. */
 const KNOWN_SCOPES: ReadonlySet<string> = new Set(
@@ -77,7 +64,7 @@ export function backendItemsToAccountingItems(items: BackendEquipSummaryItem[]):
     grouped.set(id, {
       id,
       name: instance.itemName,
-      icon: ITEM_TYPE_ICONS[instance.itemType] ?? DEFAULT_ITEM_ICON,
+      art: itemArt(instance.itemType, instance.maxCharges),
       kind: instance.itemType,
       ...(instance.itemEffect ? { effect: instance.itemEffect } : {}),
       scope: scopeOf(instance.applicableChallengeScope),

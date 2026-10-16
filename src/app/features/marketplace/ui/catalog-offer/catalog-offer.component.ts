@@ -146,10 +146,10 @@ import { CatalogOfferView, lackWords } from './catalog-offer-view';
               <dd>{{ offer().sold }}</dd>
             </div>
           }
-          @if (offer().validity; as validity) {
+          @if (offer().publicationExpiry; as expiry) {
             <div class="validity">
               <dt class="visually-hidden">{{ 'marketplace.shop.validityTerm' | t }}</dt>
-              <dd>{{ validity }}</dd>
+              <dd>{{ expiry }}</dd>
             </div>
           }
         </dl>

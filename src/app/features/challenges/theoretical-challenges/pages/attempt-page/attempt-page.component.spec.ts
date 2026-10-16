@@ -9,6 +9,7 @@ import { vi } from 'vitest';
 import { provideFakeI18n, spanishSubset } from '../../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 import { DEV_GATE } from '../../data-access/dev-attempts';
+import { ARCADE_ENABLED } from '../../data-access/presentation-features';
 import { ChallengeWorldService } from '../../data-access/roadmap-world';
 import { ArcadeWalkwayComponent } from '../../ui/arcade-walkway/arcade-walkway.component';
 import { ARCADE_SCENES } from '../../ui/arcade-walkway/arcade-scenes';
@@ -71,6 +72,7 @@ describe('AttemptPageComponent', () => {
   };
 
   let fixture: ComponentFixture<AttemptPageComponent>;
+  let arcadeEnabled = true;
 
   const pageText = (): string =>
     (fixture.nativeElement as HTMLElement).textContent?.replace(/\s+/g, ' ') ?? '';
@@ -91,6 +93,8 @@ describe('AttemptPageComponent', () => {
     service.saveDraft.mockReturnValue(of({ savedAt: '2026-09-26T15:00:00Z' }));
     TestBed.configureTestingModule({
       providers: [
+        // These specs cover the arcade (HU74), which the app ships turned off.
+        { provide: ARCADE_ENABLED, useFactory: (): boolean => arcadeEnabled },
         { provide: StudentAttemptService, useValue: service },
         provideFakeI18n(spanishSubset('attemptResult')),
         provideRouter([]),
@@ -101,6 +105,22 @@ describe('AttemptPageComponent', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+  });
+
+  describe('with the arcade turned off, as the app ships', () => {
+    beforeAll(() => (arcadeEnabled = false));
+    afterAll(() => (arcadeEnabled = true));
+
+    it('shows an arcade content in the classic view, without the switch to the arcade', () => {
+      service.view.mockReturnValue(of({ ...view, presentationMode: 'ARCADE' as const }));
+      const page = render();
+
+      expect(page.arcadeContent()).toBe(false);
+      expect(page.arcade()).toBe(false);
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('app-arcade-walkway')).toBeNull();
+      expect(host.querySelector('app-toggle-switch')).toBeNull();
+    });
   });
 
   it('PR475: accepts only one submission while delivery is in flight', () => {
@@ -1372,6 +1392,30 @@ describe('AttemptPageComponent', () => {
       expect(text).not.toContain('Jugador:');
       expect(text).not.toContain('Escenario:');
       expect(text).not.toContain('Sin cambios');
+    });
+
+    it('shows the time left next to the save status, and submits by itself when it runs out', () => {
+      vi.setSystemTime(new Date('2026-10-15T12:00:00Z'));
+      service.view.mockReturnValue(
+        of({ ...view, closesAt: '2026-10-15T12:00:02Z', serverTime: '2026-10-15T12:00:00Z' }),
+      );
+      service.submit.mockReturnValue(of({ ...open, status: 'NO_ANSWERS', submitted: true }));
+      render();
+
+      expect(host().querySelector('.header-status app-attempt-timer')).not.toBeNull();
+      expect(service.submit).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(3_000);
+      fixture.detectChanges();
+
+      expect(service.submit).toHaveBeenCalledWith(ATTEMPT);
+    });
+
+    it('frames the question list and the question in a single panel', () => {
+      render();
+
+      expect(host().querySelector('.stage app-attempt-question-nav.stage-nav')).not.toBeNull();
+      expect(host().querySelector('.stage .stage-question')).not.toBeNull();
     });
 
     it('frees the scene from the page padding and gives it the whole width (4.1)', () => {

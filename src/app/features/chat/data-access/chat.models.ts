@@ -332,3 +332,23 @@ export interface StompSubscriptionHandle {
   /** Method to unsubscribe and release listeners. */
   readonly unsubscribe: () => void;
 }
+
+/** Unread count of one channel, from `GET /api/notifications/chat/unread`. */
+export interface ChatUnreadChannel {
+  /** Channel or conversation identifier. */
+  readonly channelId: string;
+  /** Messages the caller has not read in that channel. */
+  readonly count: number;
+}
+
+/**
+ * Per-channel unread counts for the signed-in person.
+ * `GET /api/notifications/chat/unread`. The case converter reads the snake_case wire,
+ * so `channel_id` and the `channels` collection arrive camelCase.
+ */
+export interface ChatUnreadBreakdown {
+  /** Total unread messages across every channel. */
+  readonly total: number;
+  /** One entry per channel with unread messages. */
+  readonly channels: readonly ChatUnreadChannel[];
+}

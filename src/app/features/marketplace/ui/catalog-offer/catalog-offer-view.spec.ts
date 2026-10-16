@@ -119,23 +119,15 @@ describe('toCatalogOfferView', () => {
     ).toBe('7 de 10 disponibles');
   });
 
-  it('lists stock, sold units and validity as facts, in that order', () => {
+  it('lists stock and sold units without an item expiry fact', () => {
     const view = toCatalogOfferView(
       i18n,
-      offer({ totalStock: 5, availableStock: 5, unitsSold: 0, itemValidityDays: 7 }),
+      offer({ totalStock: 5, availableStock: 5, unitsSold: 0 }),
       'ACTIVE',
     );
     expect(view.sold).toBe('0 vendidas');
-    expect(view.validity).toBe('Vence a los 7 días');
-    expect(view.facts).toEqual([
-      { text: '5 de 5 disponibles', urgent: false },
-      '0 vendidas',
-      'Vence a los 7 días',
-    ]);
-    expect(toCatalogOfferView(i18n, offer(), 'ACTIVE').validity).toBeNull();
-    expect(toCatalogOfferView(i18n, offer({ itemValidityDays: 1 }), 'ACTIVE').validity).toBe(
-      'Vence al día',
-    );
+    expect(view.facts).toEqual([{ text: '5 de 5 disponibles', urgent: false }, '0 vendidas']);
+    expect(view.publicationExpiry).toBeNull();
   });
 
   it('falls back to an empty effect when the backend sent no summary', () => {

@@ -47,6 +47,11 @@
   overflow-wrap: anywhere;
 }
 
+.version-reason.is-empty {
+  color: var(--tpi-text-secondary);
+  font-style: italic;
+}
+
 .version-actor {
   margin: -0.25rem 0 0;
   font-size: 0.8125rem;
