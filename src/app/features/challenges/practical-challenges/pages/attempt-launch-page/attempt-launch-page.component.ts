@@ -1,4 +1,5 @@
 import { formatDate } from '@angular/common';
+import { ActivatedRoute, Router } from '@angular/router';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -11,7 +12,13 @@ import {
   untracked,
 } from '@angular/core';
 
-import { GenericBadge, GenericCallout, GenericCard, GenericSkeleton } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCallout,
+  GenericCard,
+  GenericSkeleton,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { AssessmentSessionStatus, PairingCode } from '../../data-access/assessment-pairing.models';
@@ -73,6 +80,7 @@ const DIFFICULTY_TONES: Record<Difficulty, LaunchBriefChip['tone']> = {
     AttemptLaunchBriefComponent,
     DesktopOnlyNoticeComponent,
     GenericBadge,
+    GenericButton,
     GenericCallout,
     GenericCard,
     GenericSkeleton,
@@ -93,6 +101,12 @@ const DIFFICULTY_TONES: Record<Difficulty, LaunchBriefChip['tone']> = {
           }
         </h1>
       </header>
+
+      @if (roadmapLink) {
+        <generic-button variant="ghost" size="sm" (click)="backToRoadmap()">
+          {{ 'attemptLaunch.backToRoadmap' | t }}
+        </generic-button>
+      }
 
       @if (!isDesktop()) {
         <app-desktop-only-notice />
@@ -287,10 +301,28 @@ export class AttemptLaunchPageComponent {
   private readonly pairing = inject(AssessmentPairingService);
   private readonly challenges = inject(PracticalChallengesService);
   private readonly viewport = inject(ViewportService);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   protected readonly i18n = inject(I18nPort);
 
   /** Attempt id, bound from the `attempts/:attemptId` route parameter. */
   readonly attemptId = input<string>();
+
+  /**
+   * Unit the attempt was opened from, when the entry point provided it: the page then offers a
+   * direct way back to that unit in the roadmap. Null when the course or the unit is unknown.
+   */
+  get roadmapLink(): readonly string[] | null {
+    const courseId = this.route.snapshot.queryParamMap.get('courseId');
+    const sectionId = this.route.snapshot.queryParamMap.get('sectionId');
+    return courseId && sectionId ? ['/roadmap/play', courseId, sectionId] : null;
+  }
+
+  /** Returns to the unit (roadmap world) the challenge was opened from. */
+  backToRoadmap(): void {
+    const link = this.roadmapLink;
+    if (link) void this.router.navigate(link);
+  }
 
   readonly shells = computed((): readonly LaunchShellOption[] => {
     this.i18n.lang();

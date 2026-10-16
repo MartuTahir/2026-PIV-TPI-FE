@@ -5,6 +5,7 @@ import {
   isValidUsdAmount,
   percentChange,
   percentOf,
+  sameUsdAmount,
   sumUsd,
 } from './decimal-usd';
 
@@ -83,6 +84,25 @@ describe('decimal-usd', () => {
       expect(formatUsd('-0.001', 'es-AR', 2)).toBe('US$ 0,00');
       expect(formatUsd('-0.0000', 'en')).toBe('US$ 0.00');
       expect(formatUsd('-0.006', 'es-AR', 2)).toBe('-US$ 0,01');
+    });
+  });
+
+  describe('sameUsdAmount', () => {
+    it('sameUsdAmount_sameMoneyWithOtherZeros_isTheSame', () => {
+      expect(sameUsdAmount('500', '500.0000')).toBe(true);
+      expect(sameUsdAmount('500.00', '500.0000')).toBe(true);
+      expect(sameUsdAmount(' 0500.5 ', '500.5000')).toBe(true);
+    });
+
+    it('sameUsdAmount_otherMoney_isNotTheSame', () => {
+      expect(sameUsdAmount('500.0001', '500.0000')).toBe(false);
+      expect(sameUsdAmount('50', '500')).toBe(false);
+    });
+
+    it('sameUsdAmount_unreadableAmount_isNeverTheSame', () => {
+      expect(sameUsdAmount('', '')).toBe(false);
+      expect(sameUsdAmount('abc', 'abc')).toBe(false);
+      expect(sameUsdAmount('500', '')).toBe(false);
     });
   });
 

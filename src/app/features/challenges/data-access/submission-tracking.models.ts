@@ -43,8 +43,6 @@ export interface TrackingSnapshot {
   attempts: TrackingAttempt[];
   enrollments: EnrollmentResponse[];
   roster: RosterStudent[];
-  /** Students whose attempt history could not be loaded; never reported as "not started". */
-  failedStudentIds: string[];
   /** The official roster failed, so names are unavailable but attempts remain valid. */
   rosterUnavailable: boolean;
 }
@@ -56,8 +54,6 @@ export interface TrackingRow {
   studentNumber: string | null;
   enrolled: boolean;
   attempt: TrackingAttempt | null;
-  /** True when the student's attempts are unknown because their history request failed. */
-  unavailable: boolean;
 }
 
 export type TrackingState =
@@ -144,8 +140,7 @@ export function trackingRows(snapshot: TrackingSnapshot): TrackingRow[] {
   }
   const rows: TrackingRow[] = [];
   const attempted = new Set<string>();
-  const failed = new Set(snapshot.failedStudentIds);
-  const identity = (studentId: string): Omit<TrackingRow, 'id' | 'attempt' | 'unavailable'> => {
+  const identity = (studentId: string): Omit<TrackingRow, 'id' | 'attempt'> => {
     const enrollment = students.get(studentId);
     const studentNumber = enrollment?.studentNumber ?? null;
     const student = studentNumber ? roster.get(studentNumber) : undefined;
@@ -168,18 +163,15 @@ export function trackingRows(snapshot: TrackingSnapshot): TrackingRow[] {
       id: attempt.attemptId,
       ...identity(attempt.studentId),
       attempt,
-      unavailable: false,
     });
   }
   for (const [studentId, enrollment] of students) {
     if (attempted.has(studentId)) continue;
-    const unavailable = failed.has(studentId);
-    if (unavailable || (enrollment.active && enrollment.status === 'VALIDATED')) {
+    if (enrollment.active && enrollment.status === 'VALIDATED') {
       rows.push({
         id: 'student-' + studentId,
         ...identity(studentId),
         attempt: null,
-        unavailable,
       });
     }
   }
@@ -194,7 +186,6 @@ export function trackingSummary(rows: TrackingRow[]): {
   notStarted: number;
   pending: number;
   other: number;
-  unavailable: number;
 } {
   const latest = new Map<string, TrackingRow>();
   const timestamp = (item: TrackingRow): string =>
@@ -223,11 +214,9 @@ export function trackingSummary(rows: TrackingRow[]): {
     notStarted: 0,
     pending: 0,
     other: 0,
-    unavailable: 0,
   };
   for (const row of latest.values()) {
-    if (row.unavailable) result.unavailable++;
-    else if (!row.attempt) result.notStarted++;
+    if (!row.attempt) result.notStarted++;
     else if (['PROVISIONING', 'STARTED'].includes(row.attempt.status)) result.solving++;
     else if (['SUBMITTED', 'EVALUATING', 'PENDING_MANUAL'].includes(row.attempt.status))
       result.pending++;

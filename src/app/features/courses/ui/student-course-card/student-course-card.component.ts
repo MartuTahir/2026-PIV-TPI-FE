@@ -107,20 +107,20 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
                 <span class="hud-val gold-text">{{ formattedCoins() }}</span>
               </div>
 
-              <div class="hud-item" title="Inventario y mochila">
+              <div class="hud-item" [title]="'courses.studentCard.backpackTitle' | t">
                 <span class="hud-label">
                   <generic-icon name="bag" [size]="14" />
-                  {{ 'courses.studentCard.inventory' | t }}
+                  {{ 'courses.studentCard.backpack' | t }}
                 </span>
                 <a
                   class="hud-inventory-btn"
                   [routerLink]="['/accounting/inventory']"
                   [queryParams]="{ course: course().id }"
-                  title="Ver inventario y mochila del curso"
-                  aria-label="Ver inventario y mochila del curso"
+                  [title]="'courses.studentCard.backpackLink' | t"
+                  [attr.aria-label]="'courses.studentCard.backpackLink' | t"
                   (click)="$event.stopPropagation()"
                 >
-                  <span>{{ 'courses.studentCard.viewInventory' | t }}</span>
+                  <span>{{ 'courses.studentCard.viewBackpack' | t }}</span>
                 </a>
               </div>
 

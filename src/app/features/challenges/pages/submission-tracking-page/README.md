@@ -6,10 +6,12 @@ no default challenge, implicit cohort or global selection state.
 
 ## Data contracts
 
-- Motor: `GET /engine-challenge/challenges/{id}` and one
-  `GET /{id}/attempts?courseId=<cohort>&studentId=<student>` per student that was
-  ever validated in the cohort. Each response already carries status, score,
-  verdict and closure reason, so no per-attempt detail is requested.
+- Motor: `GET /engine-challenge/challenges/{id}` and a single
+  `GET /engine-challenge/courses/{cohortId}/challenges/{id}/attempts`, the professor
+  view of the challenge in the cohort. Each item names its student and already
+  carries status, score, verdict and closure reason, so no per-attempt detail is
+  requested. Only students that were ever validated in the cohort are kept, and a
+  cohort without them sends no attempts request.
 - Courses: `GET /course/course-cohorts/{cohortId}`, paginated
   `/{cohortId}/enrollments` and `/{cohortId}/students`.
 - Mutations: `POST /engine-challenge/challenges/{id}/intentos/{attemptId}/anulacion`
@@ -21,23 +23,17 @@ All requests use the application's HTTP client, interceptors and session. Motor'
 Student identity is joined by `studentId` in enrollments and `studentNumber`
 in the official roster. Missing names/numbers remain explicitly unavailable.
 
-All enrollment and roster pages are fetched. Attempt histories use at most four
-concurrent requests. Switching context cancels pending requests.
+All enrollment and roster pages are fetched. Switching context cancels pending
+requests.
 
-Motor filters by cohort on the server, so attempts from other cohorts are never
-downloaded and cannot fail the screen with a 403. The request count is bounded by
-the cohort size, not by the challenge's attempts across every cohort. A single
-cohort-wide bulk query would remove the remaining per-student requests, but Motor
-does not expose one: the history endpoint requires `studentId` for professors and
-`GET /{id}/intentos` has no cohort filter and no student identity.
+Motor filters by cohort and challenge on the server, so attempts from other cohorts
+are never downloaded, and the request count no longer grows with the cohort size:
+the screen used to send one history request per student.
 
-Partial loads are shown with a warning instead of an empty screen:
-
-- A failed student history keeps the other rows. That student is listed as
-  "could not load" and counted apart, never as "not started".
-- A failed roster keeps every attempt; names are reported as unavailable.
-- The challenge, the cohort and the enrollments are still required, and the query
-  fails when every history is rejected (for example a 403 for the whole cohort).
+A failed roster is shown with a warning instead of an empty screen: every attempt
+is kept and names are reported as unavailable. The challenge, the cohort, the
+enrollments and the attempts are required; the query fails when the attempts read
+is rejected (for example a 403 when the professor is not assigned to the cohort).
 
 ## Summary semantics
 
@@ -80,12 +76,14 @@ workspace no longer offers this entry point.
 
 The catalog breadcrumb returns to `/challenges` and the challenge breadcrumb opens
 `/challenges/:challengeId`. The back link preserves `?challenge=<id>&cohortId=<id>`
-and navigates through the router, without reloading the application. The catalog
-migration is a separate branch, and the catalog-to-tracking navigation is not
-part of this change; it remains pending follow-up work. The teacher catalog has
-no tracking output, and tracking requires an explicit `cohortId` query parameter.
-The cohort-selection UX for that navigation is still undecided. This screen does
-not modify the catalog or shell.
+and navigates through the router, without reloading the application. The catalog owns
+the inbound entry: the row action of a published challenge opens its side panel with
+the tracking section, where the professor picks one of their own cohorts and confirms
+it before navigating. A draft exposes no entry, since no attempt can exist yet. On the
+return trip the catalog expands the requested row — moving to the page that holds it
+when it is not the loaded one — and prefills the cohort from the query parameters, so
+open tracking never happens without that explicit confirmation. This screen does not
+modify the catalog or shell.
 
 ## Verification
 

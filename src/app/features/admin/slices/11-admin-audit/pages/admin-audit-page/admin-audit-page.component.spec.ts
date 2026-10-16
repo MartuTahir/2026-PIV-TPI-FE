@@ -1,10 +1,12 @@
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
 import {
   AUDIT_PAGE_SIZE,
@@ -103,6 +105,7 @@ describe('AdminAuditPageComponent', () => {
       providers: [
         { provide: AdminAuditService, useValue: serviceStub },
         { provide: ExportService, useValue: exportService },
+        provideSpanishI18n(),
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(AdminAuditPageComponent);
@@ -111,6 +114,15 @@ describe('AdminAuditPageComponent', () => {
 
   function element(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
+  }
+
+  /** Entries of the open kit menu, which renders in a CDK overlay outside the component. */
+  function menuItems(): HTMLButtonElement[] {
+    return Array.from(
+      TestBed.inject(OverlayContainer)
+        .getContainerElement()
+        .querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
+    );
   }
 
   function button(label: string): HTMLElement | undefined {
@@ -325,7 +337,7 @@ describe('AdminAuditPageComponent', () => {
   function pickFormat(label: string): void {
     element().querySelector<HTMLButtonElement>('generic-dropdown button')?.click();
     fixture.detectChanges();
-    Array.from(element().querySelectorAll<HTMLButtonElement>('generic-dropdown [role="menuitem"]'))
+    menuItems()
       .find(item => item.textContent?.trim() === label)
       ?.click();
     fixture.detectChanges();

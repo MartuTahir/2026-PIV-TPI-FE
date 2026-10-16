@@ -262,10 +262,10 @@ import { CohortGeneralLinksComponent } from '../cohort-general-links/cohort-gene
           [disabled]="locked() || !hasChanges()"
           (click)="discard()"
         >
-          Descartar cambios
+          {{ 'courses.settingsForm.discard' | t }}
         </generic-button>
         <generic-button type="submit" variant="primary" [disabled]="locked()">
-          {{ submitting() ? 'Guardando...' : 'Guardar cambios' }}
+          {{ (submitting() ? 'courses.common.saving' : 'courses.settingsForm.saveChanges') | t }}
         </generic-button>
       </div>
 
@@ -648,7 +648,7 @@ export class CohortSettingsFormComponent {
       return;
     }
     if (!this.hasChanges()) {
-      this.submitHint.set('No hay cambios para guardar.');
+      this.submitHint.set(this.i18n.t('courses.settingsForm.noChanges'));
       return;
     }
     this.submitHint.set('');

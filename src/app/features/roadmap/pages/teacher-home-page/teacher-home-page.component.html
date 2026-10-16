@@ -1,0 +1,93 @@
+<div class="rm-page">
+  <div class="rm-bar">
+    <h2 class="rm-bar-title title-font">{{ 'teacherHome.bar' | t }}</h2>
+  </div>
+
+  <!-- Main title -->
+  <h1 class="rm-heading title-font">{{ 'teacherHome.heading' | t }}</h1>
+  <p class="rm-lead">{{ 'teacherHome.lead' | t }}</p>
+
+  @switch (loadState()) {
+    @case ('loading') {
+      <div class="state-container" [attr.aria-label]="'teacherHome.loading' | t" aria-busy="true">
+        <generic-spinner [label]="'teacherHome.loading' | t" />
+      </div>
+    }
+    @case ('error') {
+      <generic-callout tone="danger" [title]="'teacherHome.errorTitle' | t">
+        <p>{{ 'teacherHome.errorBody' | t }}</p>
+        <generic-button action variant="ghost" size="sm" (click)="load()">
+          {{ 'teacherHome.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    }
+    @default {
+      <!-- Subject list -->
+      <div class="rm-list">
+        @for (a of courses(); track a.courseCohortId) {
+          <generic-card>
+            <div class="subject-row">
+              <div class="subject-info">
+                @if (isArchived(a)) {
+                  <span class="subject-name subject-name-plain">{{ a.name }}</span>
+                } @else {
+                  <a
+                    [routerLink]="['/roadmap/teacher/course', a.courseCohortId]"
+                    class="subject-name"
+                  >
+                    {{ a.name }}
+                  </a>
+                }
+                <p class="subject-desc">
+                  {{
+                    (a.sections === 1 ? 'teacherHome.unitOne' : 'teacherHome.unitMany')
+                      | t: { n: a.sections }
+                  }}
+                  ·
+                  {{
+                    (a.nodes === 1 ? 'teacherHome.nodeOne' : 'teacherHome.nodeMany')
+                      | t: { n: a.nodes }
+                  }}
+                </p>
+              </div>
+
+              <div class="rm-bar-actions">
+                <generic-badge [tone]="statusTone(a.status)" appearance="solid" size="sm">
+                  {{ statusLabel(a.status) | t }}
+                </generic-badge>
+
+                @if (!isArchived(a)) {
+                  <generic-button
+                    size="sm"
+                    [routerLink]="['/roadmap/teacher/course', a.courseCohortId]"
+                  >
+                    {{ 'teacherHome.edit' | t }}
+                  </generic-button>
+                  <generic-button
+                    size="sm"
+                    variant="gold"
+                    [routerLink]="['/roadmap/badges', a.courseCohortId]"
+                  >
+                    {{ 'teacherHome.badges' | t }}
+                  </generic-button>
+                  <generic-button
+                    size="sm"
+                    variant="secondary"
+                    [routerLink]="['/roadmap/teacher/progress', a.courseCohortId]"
+                  >
+                    {{ 'groupProgress.openFromCourse' | t }}
+                  </generic-button>
+                }
+              </div>
+            </div>
+          </generic-card>
+        } @empty {
+          <generic-empty-state
+            [title]="'teacherHome.emptyTitle' | t"
+            [description]="'teacherHome.emptyBody' | t"
+          />
+        }
+      </div>
+    }
+  }
+</div>
