@@ -46,7 +46,7 @@ export const ACCOUNTING_HELP_TOPICS: Readonly<
       'accounting.help.movements.step3',
     ],
     sources: [
-      `${MODEL} (L400-406)`,
+      `${MODEL} (L400-406, L566-570)`,
       'tpi-accounting@a95634c9:CLAUDE.md (reglas del dinero)',
       OWNER,
     ],

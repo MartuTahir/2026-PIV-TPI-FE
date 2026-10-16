@@ -4891,7 +4891,7 @@
       "movements": {
         "title": "Movimientos",
         "step1": "Los movimientos son el historial de tus monedas y vidas. Cada fila es un cambio, y queda registrada: no se edita ni se borra.",
-        "step2": "“Desafío” es lo que ganaste por aprobar. “Mercado” es lo que gastaste en una compra.",
+        "step2": "“Desafío” es lo que movió un desafío: las monedas que ganaste al aprobar o la vida que perdiste. “Mercado” es lo que movió una compra: las monedas que gastaste o las vidas que compraste.",
         "step3": "Si un movimiento tiene un error, se corrige con una reversión. Solo la puede pedir un administrador."
       },
       "items": {
