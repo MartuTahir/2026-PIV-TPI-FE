@@ -566,7 +566,7 @@ const PREFETCH_THRESHOLD_ROWS = 10;
     @if (pageFailed() || loading() || hasMore()) {
       <div class="timeline__pager">
         @if (pageFailed()) {
-          <generic-callout tone="red" [title]="'evidencePanel.timeline.paging.failedTitle' | t">
+          <generic-callout tone="danger" [title]="'evidencePanel.timeline.paging.failedTitle' | t">
             <generic-text [muted]="false">
               {{ 'evidencePanel.timeline.paging.failedDescription' | t }}
             </generic-text>

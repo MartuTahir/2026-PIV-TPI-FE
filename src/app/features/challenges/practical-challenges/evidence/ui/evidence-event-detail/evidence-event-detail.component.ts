@@ -592,7 +592,7 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
           }
         }
         @case ('denied') {
-          <generic-callout tone="red" [title]="'evidencePanel.detail.states.denied.title' | t">
+          <generic-callout tone="danger" [title]="'evidencePanel.detail.states.denied.title' | t">
             <generic-text [muted]="false">
               {{ 'evidencePanel.detail.states.denied.description' | t }}
             </generic-text>
@@ -605,7 +605,10 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
           />
         }
         @case ('disabled') {
-          <generic-callout tone="gold" [title]="'evidencePanel.detail.states.disabled.title' | t">
+          <generic-callout
+            tone="warning"
+            [title]="'evidencePanel.detail.states.disabled.title' | t"
+          >
             <generic-text [muted]="false">
               {{ 'evidencePanel.detail.states.disabled.description' | t }}
             </generic-text>
@@ -615,7 +618,7 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
           </generic-callout>
         }
         @case ('error') {
-          <generic-callout tone="red" [title]="'evidencePanel.detail.states.error.title' | t">
+          <generic-callout tone="danger" [title]="'evidencePanel.detail.states.error.title' | t">
             <generic-text [muted]="false">
               {{ 'evidencePanel.detail.states.error.description' | t }}
             </generic-text>

@@ -7,7 +7,7 @@
 .context-essentials {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem 2rem;
+  gap: var(--space-4) var(--space-6);
   margin: 0;
 }
 
@@ -17,19 +17,19 @@ dt {
 }
 
 dd {
-  margin: 0.25rem 0 0;
+  margin: var(--space-1) 0 0;
   font-size: var(--fs-body);
   overflow-wrap: anywhere;
 }
 
 .context-note {
-  margin: 1rem 0 0;
+  margin: var(--space-4) 0 0;
   font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
 }
 
 .context-updated {
-  margin: 0.5rem 0 0;
+  margin: var(--space-2) 0 0;
   font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
 }

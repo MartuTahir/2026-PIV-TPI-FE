@@ -79,14 +79,14 @@ import { evidenceEventText, evidenceValueText } from '../../evidence-catalog';
         <generic-spinner [label]="'evidencePanel.loading' | t" />
       }
       @case ('forbidden') {
-        <generic-callout tone="red" [title]="'evidencePanel.states.forbidden.title' | t">
+        <generic-callout tone="danger" [title]="'evidencePanel.states.forbidden.title' | t">
           <generic-text [muted]="false">
             {{ 'evidencePanel.states.forbidden.description' | t }}
           </generic-text>
         </generic-callout>
       }
       @case ('disabled') {
-        <generic-callout tone="gold" [title]="'evidencePanel.states.disabled.title' | t">
+        <generic-callout tone="warning" [title]="'evidencePanel.states.disabled.title' | t">
           <generic-text [muted]="false">
             {{ 'evidencePanel.states.disabled.description' | t }}
           </generic-text>
@@ -102,7 +102,7 @@ import { evidenceEventText, evidenceValueText } from '../../evidence-catalog';
         />
       }
       @case ('error') {
-        <generic-callout tone="red" [title]="'evidencePanel.states.error.title' | t">
+        <generic-callout tone="danger" [title]="'evidencePanel.states.error.title' | t">
           <generic-text [muted]="false">
             {{ 'evidencePanel.states.error.description' | t }}
           </generic-text>
