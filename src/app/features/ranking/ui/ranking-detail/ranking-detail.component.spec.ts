@@ -132,8 +132,8 @@ describe('RankingDetailComponent', () => {
     expect(comp.earnedBadges()[0].badgeId).toBe('b-1');
   });
 
-  it('fetches badges when row matches CURRENT_STUDENT_ID even if auth has no current user (mock/seed fallback)', () => {
-    currentUserSignal.set(null);
+  it('identifies the logged-in student and fetches their badges, and not CURRENT_STUDENT_ID when they differ (T-14.3)', () => {
+    currentUserSignal.set({ ...currentUserSignal()!, id: 'student-logged-in', role: 'student' });
     badgesDataMock.getStudentBadges.mockClear();
 
     const mockSeedRow: RankingRow = {
@@ -146,7 +146,16 @@ describe('RankingDetailComponent', () => {
     newFixture.componentRef.setInput('total', 30);
     newFixture.detectChanges();
 
-    expect(badgesDataMock.getStudentBadges).toHaveBeenCalledWith(COHORT_ID, CURRENT_STUDENT_ID);
+    expect(badgesDataMock.getStudentBadges).not.toHaveBeenCalled();
+
+    const loggedInRow: RankingRow = {
+      ...MOCK_ROW,
+      studentId: 'student-logged-in',
+    };
+    newFixture.componentRef.setInput('row', loggedInRow);
+    newFixture.detectChanges();
+
+    expect(badgesDataMock.getStudentBadges).toHaveBeenCalledWith(COHORT_ID, 'student-logged-in');
   });
 
   it('does NOT fetch badges when a teacher opens the mock CURRENT_STUDENT_ID row (would 403)', () => {

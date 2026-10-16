@@ -22,7 +22,6 @@ import type { Section as WorldSection } from '../../domain/world-gen/world-types
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
 import { VisitService } from '../../data-access/roadmap/visit.service';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
-import { DEMO_STUDENT_ID } from '../../data-access/mocks/seed';
 import {
   defaultIconKeyOf,
   prerequisiteModeOf,
@@ -508,18 +507,21 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   protected readonly readingSummary = computed(() => readingSummaryOf(this.unitNodes()));
 
   protected readonly readingProgress = rxResource({
-    params: () =>
-      this.aid() && this.activeUnitId()
-        ? { courseCohortId: this.aid(), sectionId: this.activeUnitId() }
-        : undefined,
-    stream: ({ params }) =>
-      this.port
-        .getSectionReadingProgress(
-          this.auth.currentUser()?.id ?? DEMO_STUDENT_ID,
-          params.courseCohortId,
-          params.sectionId,
-        )
-        .pipe(catchError(() => of(undefined))),
+    params: () => {
+      const studentId = this.auth.currentUser()?.id;
+      return this.aid() && this.activeUnitId()
+        ? { courseCohortId: this.aid(), sectionId: this.activeUnitId(), studentId }
+        : undefined;
+    },
+    stream: ({ params }) => {
+      if (!params.studentId) {
+        this.toastService.error(this.i18n.t('hexWorld.sessionRequired'));
+        return of(undefined);
+      }
+      return this.port
+        .getSectionReadingProgress(params.studentId, params.courseCohortId, params.sectionId)
+        .pipe(catchError(() => of(undefined)));
+    },
   });
 
   protected readonly readingProgressLabel = computed(() => {
