@@ -3497,6 +3497,64 @@
       "openError": "Could not open the support conversation.",
       "bannerLabel": "Official Support / Administration message",
       "bannerMessage": "This message comes from the platform administration."
+    },
+    "panel": {
+      "title": "Chat",
+      "back": "Back to the list",
+      "course": {
+        "label": "Course",
+        "aria": "Choose a course",
+        "otherUnread": "+{{ count }} in others"
+      },
+      "tabs": {
+        "aria": "Chat type",
+        "individual": "Direct",
+        "group": "Groups"
+      },
+      "groupRoom": "Group room",
+      "members": "{{ count }} members",
+      "unreadAria": "{{ count }} unread",
+      "role": {
+        "professor": "Teacher"
+      },
+      "unknownPerson": "Person",
+      "loading": "Loading conversations…",
+      "error": {
+        "title": "We could not load your chats",
+        "message": "Check your connection and try again.",
+        "retry": "Retry"
+      },
+      "errors": {
+        "notEnabled": "That conversation is not enabled yet.",
+        "openFailed": "The conversation could not be opened."
+      },
+      "empty": {
+        "individual": {
+          "title": "No conversations yet",
+          "description": "When a teacher or classmate messages you, it will show up here."
+        },
+        "group": {
+          "title": "No group room yet",
+          "description": "The course room will appear here once it is available."
+        },
+        "noCourses": {
+          "title": "You are not enrolled in any course",
+          "description": "Once you join a course, you will be able to chat with your group."
+        }
+      },
+      "search": {
+        "label": "Search people",
+        "placeholder": "Search by name or legajo",
+        "clear": "Clear search",
+        "existing": "You already have a chat",
+        "new": "Start a chat",
+        "count": "Results: {{ count }}",
+        "readOnly": "Read only",
+        "empty": {
+          "title": "No matches",
+          "description": "Try another name or legajo, or pick a different course."
+        }
+      }
     }
   },
   "theoretical": {
