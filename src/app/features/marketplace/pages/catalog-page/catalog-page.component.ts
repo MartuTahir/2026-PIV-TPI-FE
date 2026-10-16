@@ -52,7 +52,6 @@ import {
 import { CreateOrderResponse } from '../../data-access/orders.models';
 import { OrderTrackingService } from '../../data-access/order-tracking.service';
 import {
-import {
   isCancellableOrderStatus,
   isFinalOrderStatus,
   OrderStatus,
@@ -140,8 +139,8 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
 export function normalizeCatalogSearch(value: string): string {
   return value
     .normalize('NFD')
-    .replace(/nÌƒ/gi, match => (match.startsWith('N') ? 'Ã‘' : 'Ã±'))
-    .replace(/[Ì€-Í¯]/g, '')
+    .replace(/n\u0303/gi, match => (match.startsWith('N') ? '\u00D1' : '\u00F1'))
+    .replace(/[\u0300-\u036f]/g, '')
     .trim()
     .toLocaleLowerCase('es-AR');
 }
