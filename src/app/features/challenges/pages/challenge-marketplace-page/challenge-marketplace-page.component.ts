@@ -260,6 +260,7 @@ export class ChallengeMarketplacePageComponent {
     if (title === this.appliedTitle()) {
       return;
     }
+    this.snapshot.set(undefined);
     this.appliedTitle.set(title);
     this.page.set(0);
   }
@@ -269,6 +270,7 @@ export class ChallengeMarketplacePageComponent {
     if (difficulty === this.difficulty()) {
       return;
     }
+    this.snapshot.set(undefined);
     this.difficulty.set(difficulty);
     this.page.set(0);
   }
@@ -278,6 +280,7 @@ export class ChallengeMarketplacePageComponent {
     this.query.set('');
     this.appliedTitle.set('');
     this.difficulty.set('ALL');
+    this.snapshot.set(undefined);
     this.page.set(0);
   }
 
@@ -294,6 +297,7 @@ export class ChallengeMarketplacePageComponent {
       return;
     }
     this.page.set(page);
+    this.heading()?.nativeElement.focus({ preventScroll: true });
   }
 
   /** Switching the layout keeps the filters, the page and the loaded data. */
