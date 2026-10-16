@@ -161,6 +161,7 @@ export class Harbor3dService {
   // Character and rotation
   private readonly AVATAR_TARGET_HEIGHT = 1.6;
   private readonly CANONICAL_BASE_HEIGHT = 0.5824;
+  private readonly FALLBACK_MODEL_HEIGHT = 1.82;
   private playerMesh: THREE.Object3D | null = null;
   private playerMixer: THREE.AnimationMixer | null = null;
   private customAvatarBuild: AvatarBuild | null = null;
@@ -182,12 +183,13 @@ export class Harbor3dService {
   private splashes: { mesh: THREE.Mesh; startTime: number; duration: number }[] = [];
 
   // Smooth camera framing and transitions (view showing full dock extending to screen edge and closer character)
+  private readonly DEFAULT_CAM_FOV = 50;
   private readonly camDefaultPos = new THREE.Vector3(-2.9, 3.0, 7.6);
   private readonly camDefaultLook = new THREE.Vector3(-0.9, 1.3, 1.4);
   private targetCamPos = this.camDefaultPos.clone();
   private targetCamLook = this.camDefaultLook.clone();
   private curCamLook = this.camDefaultLook.clone();
-  private targetCamFov = 50;
+  private targetCamFov = this.DEFAULT_CAM_FOV;
   private sidebarWidth = 0;
 
   // Listeners and teardown
@@ -257,7 +259,7 @@ export class Harbor3dService {
 
     // 4. Camera
     const aspect = this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
-    this.camera = new THREE.PerspectiveCamera(50, aspect, 0.1, 250);
+    this.camera = new THREE.PerspectiveCamera(this.DEFAULT_CAM_FOV, aspect, 0.1, 250);
     this.camera.position.copy(this.camDefaultPos);
     this.camera.lookAt(this.camDefaultLook);
     this.updateCameraProjection();
@@ -429,7 +431,7 @@ export class Harbor3dService {
     } else {
       this.targetCamPos.copy(this.camDefaultPos);
       this.targetCamLook.copy(this.camDefaultLook);
-      this.targetCamFov = 50;
+      this.targetCamFov = this.DEFAULT_CAM_FOV;
       if (this.playerMesh) {
         this.playerMesh.rotation.y = this.basePlayerRotY;
       }
@@ -1091,7 +1093,9 @@ export class Harbor3dService {
 
       // Normalizes height to AVATAR_TARGET_HEIGHT (1.6m) regardless of whether
       // it is a modular build (base scaled to 0.32) or a raw fallback model (scale 1.0)
-      const baseHeight = this.customAvatarBuild ? this.CANONICAL_BASE_HEIGHT : 1.82;
+      const baseHeight = this.customAvatarBuild
+        ? this.CANONICAL_BASE_HEIGHT
+        : this.FALLBACK_MODEL_HEIGHT;
       const scaleFactor = this.AVATAR_TARGET_HEIGHT / baseHeight;
       this.playerMesh.scale.setScalar(scaleFactor);
 
