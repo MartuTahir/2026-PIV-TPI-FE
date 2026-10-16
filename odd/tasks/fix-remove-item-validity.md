@@ -1,0 +1,47 @@
+# fix-remove-item-validity — frontend (2026-PIV-TPI-FE, marketplace)
+
+Taiga: US #9323 · Task #9330. Plan: `plan-vigencia-compra-cohorte.md` revision 2, approved by the human on 2026-10-16
+(«si»). Branch `fix/tema-09-remove-item-validity` from `origin/develop` `6809c8ac`. Delivery strategy: `single-pr`
+(one PR per repository; this repository only; no push, PR, merge or deploy without a specific human authorization).
+
+## Specs
+
+- **S1** — The create and edit offer form does not show or send any validity after purchase: no
+  «Vigencia después de la compra (días)» field, no `item_validity_days` in the publish or update request.
+- **S2** — No offer card, offer view or preview shows an item expiry row («Vence a los N días»).
+- **S3** — The marketplace feature has no remaining reference to `itemValidityDays` / `item_validity_days` /
+  `validityOf` for items, and no orphan i18n key (`offerForm.validityLabel`, `noExpiry`, `validityLocked`,
+  `error.validityInvalid`, `shop.validityOne`, `shop.validityMany` unless still used by another feature),
+  in both `es.json` and `en.json`.
+- **S4** — The offer publication duration (`publicationTtlMinutes`, «Publicación visible por (días)»,
+  «Disponible hasta DD/MM/AAAA», the `validity` of shop and detail views) is unchanged. Its behavior after the
+  end of the cohort belongs to Task #9331 and is not touched here.
+- **S5** — Specs cover the removal: the form neither renders nor sends validity, and cards/previews show no
+  expiry row. Existing specs of everything else keep passing.
+- **S6** — No payload or contract of another microservice changes. The backend stays as is: `item_validity_days`
+  was removed in US-5225/Task-5229 (`fda3fca4`) and four backend tests keep that absence.
+
+## Constraints
+
+- Scope: `src/app/features/marketplace` and the two dictionaries. No UI Kit change, no dependency update, no
+  form API migration, no other feature.
+- Gate: `npm run verify` (never a local `ng build`, never a bypass). Conventional commits, no attribution.
+- Skills consulted (SkillHub v1, not copied): `angular-forms`, `angular-http`, `angular-testing`.
+- Repository rules: root `Generic*` imports from `@2026-p4-fe/ui`, i18n keys in both dictionaries,
+  English identifiers and comments.
+
+## Tasks
+
+| ID | Spec | Path | Commit |
+| --- | --- | --- | --- |
+| F1 — remove item validity from form, models, service, views and dictionaries (route: delegated, 1 Codex worker via Orca, concurrency 1) | S1–S5 | `src/app/features/marketplace/**`, `src/assets/i18n/{es,en}.json` | pending |
+| F2 — record evidence in this document | — | `odd/tasks/fix-remove-item-validity.md` | pending |
+
+## Log
+
+- **L2 (2026-10-16)** — Orca-managed worktree created from `origin/develop` `6809c8ac` (the frontend base moved
+  from `adeaacb8`; the new base already carries the order-cancellation marketplace changes, so residual references
+  were rescanned on it: 10 files, 34 matches). Own CodeGraph index initialized.
+- **L1 (2026-10-15)** — Original request (Task #9330, textual): «limitar **Vigencia después de la compra (días)**
+  por la duración restante de la cohorte». Superseded the same day by the human: «ya no hay vigencia de los items
+  ni vencimiento, solo se conserva la duracion de la oferta» (decided with Accounting and the Mercado team).
