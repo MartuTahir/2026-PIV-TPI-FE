@@ -8,7 +8,6 @@ All 3D models and textures in this directory are distributed under Creative Comm
 - **Models:**
   - `torii_gate.glb` - Japanese traditional Torii shrine gate
   - `pagoda.glb` - Multi-tiered East Asian pagoda temple
-  - `train_station.glb` - Japanese suburban rural train station platform
   - `House_4x5.gltf` - Traditional Japanese wooden house / residence
   - `apartment.glb` - Urban Japanese apartment complex backdrop
   - `city_distant.glb` - Distant low-poly city skyline silhouette

@@ -308,12 +308,10 @@
     "font-size": 2
   },
   "src/app/features/roadmap/pages/course-map-page/course-map-page.component.css": {
-    "font-size": 10,
-    "color": 1
+    "font-size": 10
   },
   "src/app/features/roadmap/pages/hex-world-page/hex-world-page.component.css": {
-    "color": 28,
-    "font-size": 19
+    "font-size": 18
   },
   "src/app/features/roadmap/pages/my-inventory-page/my-inventory-page.component.css": {
     "font-size": 1
@@ -323,9 +321,6 @@
   },
   "src/app/features/roadmap/pages/teacher-home-page/teacher-home-page.component.css": {
     "font-size": 2
-  },
-  "src/app/features/roadmap/ui/entity-editor-dialog/entity-editor-dialog.component.css": {
-    "font-size": 4
   },
   "src/app/features/roadmap/ui/roadmap-theme/roadmap-theme.component.css": {
     "font-size": 3

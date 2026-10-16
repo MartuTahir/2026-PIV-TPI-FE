@@ -141,25 +141,6 @@ describe('CohortLayoutPageComponent', () => {
     expect(compiled.textContent).not.toContain('Acceso de solo lectura');
   });
 
-  it('opens the worlds of the cohort roadmap from the roadmap button, for every role', () => {
-    let lastNavigated: unknown[] = [];
-    router.navigate = (commands: readonly unknown[]): Promise<boolean> => {
-      lastNavigated = [...commands];
-      return Promise.resolve(true);
-    };
-    facade.setCohort(mockCohort);
-    facade.setMembership({
-      courseCohortId: mockCohort.id,
-      role: 'PROFESSOR',
-      canRead: true,
-      canWrite: true,
-    });
-
-    fixture.componentInstance.openRoadmap(mockCohort.id);
-
-    expect(lastNavigated).toEqual(['/roadmap/play', 'cohort-300']);
-  });
-
   it('navigates back to /courses when goBack is called', () => {
     let lastNavigated: unknown[] = [];
     router.navigate = (commands: readonly unknown[]): Promise<boolean> => {

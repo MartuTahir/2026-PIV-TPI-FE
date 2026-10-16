@@ -97,7 +97,6 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
           [regenerateError]="regenerateCodeError()"
           (back)="goBack()"
           (regenerate)="regenerateInvitationCode()"
-          (openRoadmap)="openRoadmap(currentCohort.id)"
           (assignProfessors)="openAssignModal()"
           (manageVitrina)="openMarketplace(currentCohort.id)"
         />
@@ -265,14 +264,6 @@ export class CohortLayoutPageComponent {
 
   goBack(): void {
     void this.router.navigate(['/courses']);
-  }
-
-  /**
-   * Opens the roadmap of the cohort as it is played (its worlds). The roadmap has no menu entry of
-   * its own: it is reached from its course, and its nodes are edited in the course content.
-   */
-  openRoadmap(cohortId: string): void {
-    void this.router.navigate(['/roadmap/play', cohortId]);
   }
 
   openMarketplace(cohortId: string): void {
