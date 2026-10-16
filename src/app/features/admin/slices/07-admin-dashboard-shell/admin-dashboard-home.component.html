@@ -73,7 +73,7 @@
           [tone]="(highRiskStudents() ?? 0) > 0 ? 'danger' : 'primary'"
           [hint]="
             selectedCourse()
-              ? ('admin.backoffice.home.stats.risk.hint' | t: { course: selectedCourse() ?? '' })
+              ? ('admin.backoffice.home.stats.risk.hint' | t: { course: selectedCourseName() })
               : ('admin.backoffice.home.stats.risk.noCourse' | t)
           "
         />

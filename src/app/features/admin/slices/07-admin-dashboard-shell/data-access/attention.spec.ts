@@ -128,6 +128,30 @@ describe('buildAttentionItems', () => {
     expect(details['alert-p']).toContain('detailPlatform');
   });
 
+  it('names the course of an alert and of the risk item with the lookup it is given', () => {
+    const names: Record<string, string> = { 'C-9': 'Programación IV' };
+    const queue = buildAttentionItems(
+      input({
+        alerts: [alert('c', 5, 'C-9')],
+        highRiskStudents: 2,
+        riskCourseId: 'C-9',
+        courseName: id => names[id] ?? id,
+      }),
+      t,
+      NOW,
+    );
+    const details = Object.fromEntries(queue.items.map(item => [item.id, item.detail]));
+
+    expect(details['alert-c']).toContain('"course":"Programación IV"');
+    expect(details['risk']).toContain('"course":"Programación IV"');
+  });
+
+  it('names the silent source by its team name, not by its code', () => {
+    const queue = buildAttentionItems(input({ sources: [source('T02', true, 45)] }), t, NOW);
+
+    expect(queue.items[0].title).toContain('"source":"Cursos"');
+  });
+
   it('keeps the most urgent items and counts the rest', () => {
     const alerts = Array.from({ length: MAX_ATTENTION_ITEMS + 3 }, (_, i) => alert(`a${i}`, i + 1));
 

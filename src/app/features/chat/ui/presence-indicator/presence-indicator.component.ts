@@ -156,7 +156,7 @@ const DEFAULT_MAX_VISIBLE = 5;
 })
 export class PresenceIndicatorComponent {
   /** Current connection lifecycle state. */
-  readonly status = input.required<ConnectionStatus>();
+  readonly status = input<ConnectionStatus>('CONNECTED');
 
   /** Participants in this channel as reported by the server. */
   readonly participants = input<PresenceParticipant[]>([]);

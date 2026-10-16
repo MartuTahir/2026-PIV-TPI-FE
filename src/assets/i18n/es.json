@@ -2556,6 +2556,8 @@
       "blockedBannerTitle": "Aviso de entrega",
       "blockedNotice": "Tu mensaje no fue enviado porque incumple las normas. Si creés que fue un error, solicitá una apelación.",
       "statusSending": "Enviando…",
+      "statusPendingReview": "En revisión de moderación",
+      "pendingReviewTooltip": "Tu mensaje está siendo revisado por el sistema de moderación.",
       "statusDelivered": "Entregado",
       "statusBlocked": "No entregado",
       "statusFailed": "Error de envío",
@@ -4012,6 +4014,10 @@
     "footnote": "Los pedidos rechazados al crearse por falta de stock no se registran, así que no aparecen en esta lista."
   },
   "ranking": {
+    "panel": {
+      "noCourseTitle": "No se especificó un curso",
+      "noCourseDescription": "Es necesario indicar el curso para consultar el ranking."
+    },
     "tiebreak": {
       "badges": "Desempate por insignias",
       "lostLives": "Desempate por vidas perdidas",
@@ -4563,8 +4569,9 @@
         "loading": "Cargando tus cursos...",
         "errorTitle": "Error al cargar tus cursos",
         "errorBody": "No se pudieron obtener tus cursos. Verificá que el backend esté activo.",
-        "enterArcade": "Entrar al Mundo",
-        "enterFormal": "Continuar cursada"
+        "enterArcade": "Entrar al curso",
+        "enterFormal": "Continuar cursada",
+        "enterWorld": "Entrar al mundo"
       },
       "title": "Mis Cursos",
       "subtitle": "Visualizá y gestioná las materias y cursos a los que estás asociado según tus permisos.",
@@ -4597,7 +4604,9 @@
         "cards": "Tarjeta",
         "cardsTitle": "Vista de Tarjetas con Portada",
         "list": "Filas",
-        "listTitle": "Vista de Filas Compactas"
+        "listTitle": "Vista de Filas Compactas",
+        "threeD": "3D",
+        "threeDTitle": "Vista 3D en el Muelle"
       },
       "loadingBoard": "Cargando tus materias y cursos...",
       "boardErrorTitle": "Error al cargar los cursos",
@@ -4635,6 +4644,8 @@
       "copy": "Copiar",
       "viewCourseAria": "Ver curso {{ name }}",
       "viewCourse": "Ver curso",
+      "roadmap": "Modo Aventura",
+      "roadmapAria": "Abrir {{ name }} en Modo Aventura (Roadmap 3D)",
       "readOnly": "Solo lectura",
       "periodAria": "Período de cursada",
       "period": "Período",
@@ -5301,7 +5312,8 @@
       "openErrorTitle": "No se pudo abrir el archivo",
       "popupBlocked": "El navegador bloqueó la nueva pestaña. Habilitá las ventanas emergentes e intentá nuevamente.",
       "opening": "Abriendo archivo...",
-      "accessError": "No pudimos generar el acceso al archivo. Volvé a intentarlo en unos segundos."
+      "accessError": "No pudimos generar el acceso al archivo. Volvé a intentarlo en unos segundos.",
+      "removeError": "No se pudo quitar el material. Intentá nuevamente."
     },
     "sectionDetail": {
       "navAria": "Navegación de secciones",
@@ -6042,6 +6054,270 @@
       "coinOther": "monedas",
       "chat": "Chat",
       "chatAria": "Chat del curso: {{ name }}"
+    },
+    "harbor": {
+      "title": "Muelle del archipiélago",
+      "subtitle": "Elegí una sección para ver sus materiales o entrá al curso.",
+      "editAvatar": "Editar personaje",
+      "close": "Cerrar",
+      "ready": "Listo",
+      "todAria": "Momento del día en el muelle",
+      "day": "Día",
+      "sunset": "Atardecer",
+      "night": "Noche",
+      "back": "Volver a Mis Cursos",
+      "backToCourses": "Volver a Mis Cursos",
+      "loading": "Cargando muelle...",
+      "sidebar": {
+        "aria": "Contenido del curso",
+        "badge": "Base de Exploración",
+        "title": "Mis Cursos",
+        "subtitle": "Elegí una expedición para zarpar con tu barco y explorar sus islas.",
+        "footer": "Puerto del Archipiélago · Muelle 1",
+        "loading": "Cargando cursos...",
+        "loadErrorTitle": "No pudimos cargar los cursos",
+        "loadErrorBody": "Volvé a intentarlo.",
+        "retry": "Reintentar",
+        "emptyTitle": "No hay expediciones activas",
+        "emptyDescription": "Aún no hay cursos creados. Cuando te inscribas a uno, aparecerá aquí.",
+        "coursesCount": "{{ count }} cursos",
+        "coursesCountOne": "1 curso",
+        "enterCourse": "Ingresar al curso",
+        "enterRoadmap": "Ingresar a Roadmap",
+        "chat": "Chat",
+        "islandsOne": "1 isla",
+        "islandsMany": "{{ count }} islas",
+        "noDescription": "Expedición de aprendizaje sin descripción cargada.",
+        "openCourse": "Ver curso",
+        "openRoadmap": "Zarpar",
+        "expandDrawer": "Ver cursos",
+        "collapseDrawer": "Ocultar cursos"
+      },
+      "hud": {
+        "title": "Personalización",
+        "liveView": "Muelle 3D · Vista en vivo",
+        "ready": "Listo",
+        "readyAria": "Guardar cambios y volver al muelle",
+        "closeAria": "Cerrar el editor y volver al muelle",
+        "sectionsAria": "Secciones del cuerpo",
+        "prevOptions": "Opciones anteriores",
+        "nextOptions": "Opciones siguientes",
+        "category": {
+          "head": "Cabeza",
+          "body": "Cuerpo",
+          "back": "Espalda",
+          "hands": "Manos",
+          "pet": "Mascota"
+        },
+        "categoryHint": {
+          "head": "Rostro, cabello, barba y accesorios",
+          "body": "Armadura, clase, pantalones y botas",
+          "back": "Mochila, capa y guitarra",
+          "hands": "Armas, periféricos y accesorios en mano",
+          "pet": "Compañeros voladores y terrestres"
+        },
+        "subtab": {
+          "headStyle": "Rostro / Clase",
+          "hairStyle": "Cabello",
+          "beardStyle": "Barba",
+          "headItem": "Accesorio cabeza",
+          "characterClass": "Arquetipo",
+          "topStyle": "Torso / Armadura",
+          "pantsStyle": "Pantalón",
+          "shoesStyle": "Calzado",
+          "backItem": "Espalda",
+          "rightHandItem": "Mano derecha",
+          "leftHandItem": "Mano izquierda",
+          "pet": "Mascota / Compañero"
+        },
+        "torso": {
+          "hooded": "Torso encapuchado",
+          "knight": "Parte superior A (Caballero)",
+          "barbarian": "Parte superior B (Bárbaro)",
+          "mage": "Parte superior C (Mago)",
+          "ranger": "Parte superior D (Arquero)",
+          "rogue": "Parte superior E (Pícaro)",
+          "skeletonWarrior": "Parte superior F (Esqueleto guerrero)",
+          "skeletonMage": "Parte superior G (Esqueleto mago)",
+          "skeletonRogue": "Parte superior H (Esqueleto pícaro)",
+          "skeletonMinion": "Parte superior I (Esqueleto minion)",
+          "mannequin": "Parte superior J (Maniquí)"
+        },
+        "pants": {
+          "hooded": "Pantalón encapuchado",
+          "knight": "Pantalón A (Caballero)",
+          "barbarian": "Pantalón B (Bárbaro)",
+          "mage": "Pantalón C (Mago)",
+          "ranger": "Pantalón D (Arquero)",
+          "rogue": "Pantalón E (Pícaro)",
+          "skeletonWarrior": "Pantalón F (Esqueleto guerrero)",
+          "skeletonMage": "Pantalón G (Esqueleto mago)",
+          "skeletonRogue": "Pantalón H (Esqueleto pícaro)",
+          "skeletonMinion": "Pantalón I (Esqueleto minion)",
+          "mannequin": "Pantalón J (Maniquí)"
+        },
+        "shoes": {
+          "sneakers": "Zapatillas urbanas",
+          "knight": "Zapatos A (Caballero)",
+          "barbarian": "Zapatos B (Bárbaro)",
+          "mage": "Zapatos C (Mago)",
+          "ranger": "Zapatos D (Arquero)",
+          "rogue": "Zapatos E (Pícaro)",
+          "skeletonWarrior": "Zapatos F (Esqueleto guerrero)",
+          "skeletonMage": "Zapatos G (Esqueleto mago)",
+          "skeletonRogue": "Zapatos H (Esqueleto pícaro)",
+          "skeletonMinion": "Zapatos I (Esqueleto minion)",
+          "mannequin": "Zapatos J (Maniquí)"
+        },
+        "hair": {
+          "default": "Original / Por defecto",
+          "mage": "Mago (largo)",
+          "ranger": "Arquero (ondulado)",
+          "knight": "Caballero (corto)",
+          "rogue": "Pícaro (despeinado)",
+          "none": "Ninguno (rapado)"
+        },
+        "beard": {
+          "none": "Ninguno",
+          "long": "Barba larga",
+          "short": "Barba corta",
+          "mask": "Tapaboca"
+        },
+        "back": {
+          "none": "Ninguno",
+          "cape": "Capa",
+          "backpack": "Mochila",
+          "keyboardBack": "Teclado gamer",
+          "giantUsb": "USB gigante",
+          "guitar": "Guitarra",
+          "shieldBadge": "Escudo emblema",
+          "shieldBadgeColor": "Escudo emblema color",
+          "shieldRound": "Escudo redondo",
+          "shieldRoundBarbarian": "Escudo bárbaro",
+          "shieldRoundColor": "Escudo redondo color",
+          "shieldSpikes": "Escudo con púas",
+          "shieldSpikesColor": "Escudo púas color",
+          "shieldSquare": "Escudo cuadrado",
+          "shieldSquareColor": "Escudo cuadrado color",
+          "skeletonShieldLargeA": "Escudo grande A",
+          "skeletonShieldLargeB": "Escudo grande B",
+          "skeletonShieldSmallA": "Escudo pequeño A",
+          "skeletonShieldSmallB": "Escudo pequeño B"
+        },
+        "headItem": {
+          "none": "Ninguno",
+          "headphones": "Auriculares gamer",
+          "propellerHat": "Gorro cóptero",
+          "saiyanScouter": "Visor saiyajin",
+          "gamerGlasses": "Anteojos gamer",
+          "bearHat": "Gorro de oso",
+          "helmet": "Casco",
+          "skelHelmet": "Casco esqueleto",
+          "skelMageHat": "Sombrero esqueleto",
+          "skelHood": "Capucha esqueleto",
+          "starOrbit": "Estrellitas",
+          "flowerAntennae": "Flores antena"
+        },
+        "pet": {
+          "none": "Ninguna",
+          "ovni": "Ovni",
+          "drone": "Dron",
+          "owl": "Búho",
+          "bat": "Murciélago",
+          "ghost": "Fantasma",
+          "demon": "Diablillo",
+          "alpaking": "Alien volador",
+          "dragon": "Dragón",
+          "chicken": "Gallina",
+          "fox": "Zorro",
+          "robot": "Robot",
+          "alien": "Alien",
+          "cactoro": "Cactoro",
+          "demonWalk": "Demonio caminante",
+          "ninja": "Ninja",
+          "penguin": "Pingüino",
+          "robotV2": "Robot V2",
+          "snowman": "Muñeco de nieve",
+          "yeti": "Yeti",
+          "zombie": "Zombi"
+        },
+        "hand": {
+          "none": "Ninguna",
+          "mouseGamer": "Mouse gamer",
+          "rubberDuck": "Patito de hule",
+          "mateArgentino": "Mate",
+          "energyCan": "Red Bull",
+          "pokeball": "Pokéball",
+          "keyboardGamer": "Teclado gamer"
+        },
+        "weapon": {
+          "sword1h": "Espada 1M",
+          "sword2h": "Espada 2M",
+          "axe1h": "Hacha 1M",
+          "axe2h": "Hacha 2M",
+          "dagger": "Daga",
+          "staff": "Báculo",
+          "wand": "Varita",
+          "bow": "Arco",
+          "crossbow": "Ballesta",
+          "skeletonBlade": "Espada esquelética",
+          "skeletonAxe": "Hacha esquelética",
+          "skeletonStaff": "Báculo esquelético",
+          "skeletonCrossbow": "Ballesta esquelética",
+          "mugFull": "Jarra llena",
+          "mugEmpty": "Jarra vacía",
+          "smokebomb": "Bomba humo",
+          "puzzlecube": "Cubo Rubik"
+        },
+        "color": {
+          "original": "Original",
+          "black": "Negro",
+          "brown": "Castaño",
+          "blond": "Rubio",
+          "redhead": "Pelirrojo",
+          "gray": "Canoso",
+          "white": "Blanco",
+          "red": "Rojo",
+          "blue": "Azul",
+          "green": "Verde",
+          "yellow": "Amarillo",
+          "purple": "Púrpura",
+          "orange": "Naranja"
+        },
+        "guitar": {
+          "variantA": "Rosa (variante A)",
+          "variantB": "Azul (variante B)"
+        },
+        "archetype": {
+          "knight": "Arquetipo A (Caballero)",
+          "barbarian": "Arquetipo B (Bárbaro)",
+          "mage": "Arquetipo C (Mago)",
+          "ranger": "Arquetipo D (Arquero)",
+          "rogue": "Arquetipo E (Pícaro)",
+          "skeletonWarrior": "Arquetipo F (Esqueleto guerrero)",
+          "skeletonMage": "Arquetipo G (Esqueleto mago)",
+          "skeletonRogue": "Arquetipo H (Esqueleto pícaro)",
+          "skeletonMinion": "Arquetipo I (Esqueleto minion)",
+          "mannequin": "Arquetipo J (Maniquí)"
+        },
+        "head": {
+          "knight": "Cabeza A (Caballero)",
+          "barbarian": "Cabeza B (Bárbaro)",
+          "mage": "Cabeza C (Mago)",
+          "ranger": "Cabeza D (Arquero)",
+          "rogue": "Cabeza E (Pícaro)",
+          "skeletonWarrior": "Cabeza F (Esqueleto guerrero)",
+          "skeletonMage": "Cabeza G (Esqueleto mago)",
+          "skeletonRogue": "Cabeza H (Esqueleto pícaro)",
+          "skeletonMinion": "Cabeza I (Esqueleto minion)",
+          "mannequin": "Cabeza J (Maniquí)"
+        }
+      },
+      "backToCourse": "Volver al curso",
+      "sceneAria": "Escenario 3D interactivo del muelle",
+      "errorTitle": "No pudimos iniciar el muelle 3D",
+      "errorInit": "Tu navegador o dispositivo no soporta aceleración 3D WebGL.",
+      "retry": "Reintentar"
     }
   },
   "attemptLaunch": {
@@ -7149,6 +7425,7 @@
     }
   },
   "hexWorld": {
+    "sessionRequired": "Iniciá sesión para registrar tu lectura.",
     "notFound": "Mundo no encontrado",
     "loadFailed": "No se pudo cargar el mundo",
     "backToClasses": "← Volver a Mis cursos",
@@ -7198,11 +7475,13 @@
     "contentLoading": "Cargando contenido",
     "contentErrorTitle": "No se pudo cargar el contenido",
     "contentNotYours": "Este contenido no pertenece a tu curso.",
+    "previewNotice": "Vista previa del docente: podés ver los detalles, pero no resolverlos.",
     "reread": "Releer 🔁",
     "read": "Leer 📖",
     "alreadyRead": "✅ Ya leído",
     "backTo": "← Volver con {{ name }}",
     "challengeBtn": "Desafío ⚔️",
+    "viewDetail": "Ver detalle",
     "challengeLockedBtn": "🔒 Desafío ⚔️",
     "whereIs": "¿Dónde está? 👀",
     "readChests": "📦 Lee los cofres {{ done }}/{{ total }} primero",
@@ -7344,11 +7623,39 @@
     "title": "🧩 Asistente de nodo",
     "subtitle": "Unidad, tipo, detalle y revisión antes de guardar",
     "step": {
-      "section": "1. Unidad",
-      "type": "2. Tipo",
-      "detail": "3. Detalle",
-      "review": "4. Revisión"
+      "kind": "1. Qué crear",
+      "section": "2. Unidad",
+      "type": "3. Tipo",
+      "detail": "4. Detalle",
+      "review": "5. Revisión",
+      "sectionForm": "2. Unidad"
     },
+    "kindQuestion": "¿Qué querés crear?",
+    "kindLabel": "Crear",
+    "kind": {
+      "node": "🧩 Un nodo",
+      "section": "🗂️ Una unidad"
+    },
+    "kindDesc": {
+      "node": "Un contenido o desafío dentro de una unidad.",
+      "section": "Una unidad nueva del roadmap, con su bioma."
+    },
+    "next": "Siguiente →",
+    "sectionFormTitle": "Datos de la unidad",
+    "sectionName": "Nombre de la unidad",
+    "sectionNamePlaceholder": "Nombre visible (3 a 80 caracteres)…",
+    "sectionDescription": "Descripción de la unidad",
+    "sectionDescriptionPlaceholder": "Descripción u objetivos de la unidad…",
+    "sectionPosition": "Orden en el curso",
+    "sectionPositionStart": "Al inicio del curso",
+    "sectionPositionAfter": "Después de {{ name }}",
+    "sectionPositionEnd": "Al final del curso",
+    "sectionRules": "Prerrequisitos",
+    "sectionRulesHint": "Unidades que el alumno debe completar antes de empezar esta.",
+    "sectionBiome": "Bioma",
+    "sectionXp": "XP de la unidad",
+    "createSection": "✓ Crear unidad",
+    "back": "← Volver",
     "type": {
       "theory": "📄 Lectura",
       "theoretical-challenge": "✏️ Desafío teórico",
@@ -7400,7 +7707,7 @@
     "reviewType": "Tipo",
     "reviewName": "Nombre",
     "reviewDescription": "Descripción",
-    "reviewUrl": "Enlace",
+    "reviewMaterial": "Material",
     "reviewMandatory": "Obligatoria",
     "yes": "Sí",
     "no": "No",
@@ -7410,7 +7717,11 @@
     "missingTitle": "Falta algo",
     "missingBody": "Volvé al detalle: el nombre (3 a 80) y el desafío son obligatorios.",
     "backDetail": "← Detalle",
-    "create": "✓ Crear nodo"
+    "create": "✓ Crear nodo",
+    "position": "Ubicación en la unidad",
+    "positionStart": "Al inicio",
+    "positionAfter": "Después de «{{ name }}»",
+    "positionEnd": "Al final"
   },
   "courseMap": {
     "expandAll": "Expandir todo",
@@ -7440,7 +7751,10 @@
     "untitled": "(sin título)",
     "newNode": "Nuevo nodo",
     "editNode": "Editar nodo",
-    "unitInCourses": "Las unidades se gestionan en Materias: desde acá solo se editan sus nodos."
+    "unitInCourses": "Las unidades se gestionan en Materias: desde acá solo se editan sus nodos.",
+    "legendUnits": "Unidad → nodo (contención)",
+    "legendPrereq": "Prerequisito entre nodos",
+    "legendNode": "Nodo"
   },
   "entityEditor": {
     "defaultHeading": "Editar",
@@ -7530,11 +7844,13 @@
     "rulesAria": "Reglas del nodo {{ name }}",
     "removeAria": "Quitar el nodo {{ name }}",
     "removePendingAria": "{{ name }} todavía no es un nodo: no hay nada que quitar",
+    "removeResourceAria": "Quitar el material {{ name }}",
     "noNodeYet": "Lectura sin configurar",
     "newChallengeHeading": "Nuevo desafío",
     "biome": "Bioma de la unidad",
     "unitRules": "🔒 Reglas de la unidad",
-    "unitRulesAria": "Reglas de la unidad {{ name }}"
+    "unitRulesAria": "Reglas de la unidad {{ name }}",
+    "dragHint": "Arrastrá un nodo para cambiar su orden en la unidad."
   },
   "islandCard": {
     "complete": "✅ Completada",
@@ -7579,10 +7895,12 @@
     "unitLocked": {
       "one": "Para entrar completá la unidad: {{ name }}",
       "all": "Para entrar completá las unidades: {{ names }}",
-      "any": "Para entrar completá alguna de estas unidades: {{ names }}"
+      "any": "Para entrar completá alguna de estas unidades: {{ names }}",
+      "generic": "Esta unidad todavía está bloqueada: completá la unidad anterior para entrar."
     }
   },
   "roadmapStore": {
+    "sessionRequired": "Iniciá sesión para registrar tu progreso.",
     "syncArchived": "La materia está archivada: sus unidades ya no se sincronizan con Materias.",
     "syncNothing": "No hay nada para sincronizar: la sincronización con Materias no está habilitada, o la materia todavía no tiene unidades en Materias.",
     "syncForbidden": "Solo el profesor a cargo de la materia puede sincronizar sus unidades.",
@@ -7729,6 +8047,7 @@
     "emptyBody": "Cuando tengas cursos asignados en Cursos, van a aparecer acá."
   },
   "attemptGate": {
+    "sessionRequired": "Iniciá sesión para abrir el desafío.",
     "prerequisite_pending": "Te falta completar un nodo previo",
     "content_not_read": "Te falta leer el material obligatorio de la unidad",
     "no_lives": "No tenés vidas disponibles",
