@@ -61,6 +61,10 @@ export interface CourseChannelMessage {
         <p class="message__text">{{ message().text }}</p>
         @if (message().status === 'SENDING' || message().status === 'PENDING_REVIEW') {
           <span class="message__status" role="status">{{ 'chat.courseChannel.sending' | t }}</span>
+        } @else if (message().status === 'PENDING_REVIEW') {
+          <span class="message__status" role="status">
+            {{ 'chat.channel.statusPendingReview' | t }}
+          </span>
         }
       }
     </article>

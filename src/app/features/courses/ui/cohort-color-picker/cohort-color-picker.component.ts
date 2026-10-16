@@ -22,6 +22,7 @@ import {
   hsvToHex,
   normalizeHex,
 } from '../../../../core/accent/accent-color';
+import { CohortColorPreviewComponent } from '../cohort-color-preview/cohort-color-preview.component';
 
 /**
  * Advanced color picker for course cohorts.
@@ -33,7 +34,7 @@ import {
 @Component({
   selector: 'app-cohort-color-picker',
   standalone: true,
-  imports: [GenericButton, TPipe],
+  imports: [GenericButton, CohortColorPreviewComponent, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './cohort-color-picker.component.html',
   styleUrl: './cohort-color-picker.component.css',
