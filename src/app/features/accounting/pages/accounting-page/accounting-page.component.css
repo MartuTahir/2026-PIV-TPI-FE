@@ -1,30 +1,40 @@
 :host {
   display: block;
-  padding: 1.5rem;
+  padding: var(--space-5) var(--space-6) var(--space-7);
 }
 
 .page {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: var(--space-4);
+  max-width: 85rem;
+  margin: 0 auto;
 }
 
 .page-header {
   display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
 }
 
-.tabs {
+.heading {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-width: 60ch;
+}
+
+.course-switch {
+  max-width: 100%;
   overflow-x: auto;
 }
 
 .wallet {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 24rem;
-  gap: 1.5rem;
+  grid-template-columns: minmax(0, 1fr) 20rem;
+  gap: var(--space-4);
   align-items: start;
 }
 
@@ -36,6 +46,6 @@
 
 @media (width < 640px) {
   :host {
-    padding: 1rem;
+    padding: var(--space-4);
   }
 }

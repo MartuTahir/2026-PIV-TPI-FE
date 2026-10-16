@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { MarketplaceOffer } from '../../data-access/marketplace.models';
+import { PurchaseOutcome } from '../../data-access/purchase-outcome';
 import { OfferDetailModalComponent } from './offer-detail-modal.component';
 
 const OFFER: MarketplaceOffer = {
@@ -22,7 +23,13 @@ const OFFER: MarketplaceOffer = {
   standalone: true,
   imports: [OfferDetailModalComponent],
   template: `
-    <app-offer-detail-modal [offer]="offer()" [balance]="balance()" [(open)]="isOpen">
+    <app-offer-detail-modal
+      [offer]="offer()"
+      [balance]="balance()"
+      [outcome]="outcome()"
+      [failed]="failed()"
+      [(open)]="isOpen"
+    >
       <button footer type="button" class="projected-action">Acción</button>
     </app-offer-detail-modal>
   `,
@@ -32,6 +39,8 @@ class ModalHostComponent {
   readonly offer = signal<MarketplaceOffer>(OFFER);
   readonly balance = signal<number | null | undefined>(1240);
   readonly isOpen = signal(false);
+  readonly outcome = signal<PurchaseOutcome | null>(null);
+  readonly failed = signal(false);
 }
 
 describe('OfferDetailModalComponent', () => {
@@ -198,5 +207,72 @@ describe('OfferDetailModalComponent', () => {
     expect(action).not.toBeNull();
     expect(action?.closest('[role="dialog"] footer')).not.toBeNull();
     expect(action?.closest('.tpi-modal-body')).toBeNull();
+  });
+
+  function mood(): string | null {
+    return host.querySelector('app-mascot [data-mood]')?.getAttribute('data-mood') ?? null;
+  }
+
+  it('stages the mascot over a kit card that holds the item, as on the login', () => {
+    open();
+
+    const rig = host.querySelector('[role="dialog"] .rig');
+    expect(rig?.querySelector('app-mascot')).not.toBeNull();
+    expect(rig?.querySelector('generic-card .item h3')?.textContent).toContain('Escudo Rúnico');
+    expect(mood()).toBe('idle');
+  });
+
+  it('makes the mascot react to a failed purchase request', () => {
+    fixture.componentInstance.failed.set(true);
+    open();
+
+    expect(mood()).toBe('oops');
+  });
+
+  it('turns into the success step: title, check, happy mascot and no price breakdown', () => {
+    fixture.componentInstance.outcome.set({
+      kind: 'success',
+      title: '¡Compra exitosa!',
+      detail: 'Escudo Rúnico ya está en tu inventario.',
+    });
+    open();
+
+    const dialog = host.querySelector('[role="dialog"]');
+    expect(dialog?.querySelector('h2')?.textContent).toContain('¡Compra exitosa!');
+    expect(dialog?.querySelector('generic-status-icon')?.className).toContain('tone-success');
+    expect(dialog?.querySelector('.result')?.textContent).toContain('ya está en tu inventario');
+    expect(mood()).toBe('happy');
+    expect(dialog?.querySelector('.facts')).toBeNull();
+    expect(dialog?.querySelector('.balance')).toBeNull();
+  });
+
+  it('announces the result through a live region that exists before it', () => {
+    open();
+    const region = host.querySelector('[aria-live="polite"]');
+    expect(region?.textContent?.trim()).toBe('');
+
+    fixture.componentInstance.outcome.set({
+      kind: 'failure',
+      title: 'La compra fue rechazada',
+      detail: 'No te alcanzan las monedas. No se te cobró nada.',
+    });
+    fixture.detectChanges();
+
+    expect(host.querySelector('[aria-live="polite"]')).toBe(region);
+    expect(region?.textContent).toContain('La compra fue rechazada');
+    expect(host.querySelector('generic-status-icon')?.className).toContain('tone-danger');
+    expect(mood()).toBe('oops');
+  });
+
+  it('shows an uncredited charge as a warning', () => {
+    fixture.componentInstance.outcome.set({
+      kind: 'warning',
+      title: 'No pudimos entregarte el ítem',
+      detail: 'Contactá a un docente.',
+    });
+    open();
+
+    expect(host.querySelector('generic-status-icon')?.className).toContain('tone-warning');
+    expect(mood()).toBe('oops');
   });
 });

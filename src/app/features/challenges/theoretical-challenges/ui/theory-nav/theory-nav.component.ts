@@ -33,21 +33,28 @@ import { TPipe } from '../../../../../core/i18n';
   `,
   styles: [
     `
+      :host {
+        display: block;
+        min-width: 0;
+      }
+
       .back {
         display: inline-block;
-        margin-bottom: 0.5rem;
+        margin-bottom: var(--space-2);
       }
 
       .theory-nav {
         display: flex;
-        gap: 1.25rem;
-        border-bottom: 1px solid var(--tpi-border, #374151);
-        margin-bottom: 1rem;
+        flex-wrap: wrap;
+        gap: var(--space-1) var(--space-4);
+        border-bottom: 1px solid var(--tpi-border);
+        margin-bottom: var(--space-4);
+        min-width: 0;
       }
 
       a {
-        padding: 0.5rem 0;
-        color: var(--tpi-text-secondary, #9ca3af);
+        padding: var(--space-2) 0;
+        color: var(--tpi-text-secondary);
         text-decoration: none;
         border-bottom: 2px solid transparent;
       }

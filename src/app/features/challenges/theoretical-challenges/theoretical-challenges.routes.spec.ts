@@ -3,9 +3,24 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, UrlTree } from '@angular/router';
 
 import { AuthService } from '../../../core/auth/auth.service';
+import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { Role } from '../../../core/models/auth.model';
 import { TokenStoreService } from '../../../core/services/token-store.service';
 import { localRoleGuard, THEORETICAL_CHALLENGES_ROUTES } from './theoretical-challenges.routes';
+
+const EXPECTED_TITLES: Record<string, string> = {
+  bank: 'Banco de preguntas',
+  generator: 'Generar preguntas con IA',
+  'generator/:cohortId/requests/:requestId': 'Revisar preguntas generadas',
+  'questions/new': 'Nueva pregunta',
+  'questions/:itemId/edit': 'Editar pregunta',
+  quizzes: 'Mis desafíos teóricos',
+  'authoring/:challengeId': 'Mi cuestionario',
+  'attempts/:attemptId': 'Desafío teórico',
+  'attempts/:attemptId/review': 'Mis respuestas',
+  corrections: 'Corrección pendiente',
+  'quizzes/:contentId/preview': 'Vista previa',
+};
 
 describe('theoretical challenge authorization', () => {
   const role = signal<Role | undefined>(undefined);
@@ -21,6 +36,7 @@ describe('theoretical challenge authorization', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
+        provideSpanishI18n(),
         { provide: TokenStoreService, useValue: tokenStore },
         // AuthService keeps the legacy role names; the guard must not read them.
         { provide: AuthService, useValue: { roles: signal('teacher') } },
@@ -57,6 +73,13 @@ describe('theoretical challenge authorization', () => {
       expect(TestBed.runInInjectionContext(guard)).toBe(true);
       role.set(required === 'STUDENT' ? 'PROFESSOR' : 'STUDENT');
       expect(TestBed.runInInjectionContext(guard) instanceof UrlTree).toBe(true);
+    });
+
+    it(`resolves the ${route.path} route title to its translated heading`, () => {
+      expect(typeof route.title).toBe('function');
+      const resolved = TestBed.runInInjectionContext(() => (route.title as () => string)());
+      expect(resolved.trim().length).toBeGreaterThan(0);
+      expect(resolved).toBe(EXPECTED_TITLES[route.path!]);
     });
   }
 

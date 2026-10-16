@@ -22,7 +22,12 @@ import { SyncChannelService } from '../../data-access/roadmap/sync-channel.servi
 import type { Biome, Section } from '../../domain/world-gen/world-types';
 import { VisitService } from '../../data-access/roadmap/visit.service';
 import { worldSectionOf } from '../../domain/world-gen/from-nodes';
-import { sectionLockState, unitLockMessage, unitLockOf } from '../../domain/unlock-rules';
+import {
+  sectionLockState,
+  unitLockMessage,
+  unitLockOf,
+  unitLockReasonKey,
+} from '../../domain/unlock-rules';
 import { IslandDockCardComponent } from '../../ui/island-card/island-dock-card.component';
 import { IslandHoverCardComponent } from '../../ui/island-card/island-hover-card.component';
 import { Archipelago3dService, type ArchipelagoSection } from '../../engine/archipelago-3d.service';
@@ -531,13 +536,14 @@ export class WorldsPageComponent implements OnDestroy {
     const roadmap = this.store.roadmap();
     const progress = this.store.progress();
     if (!section || !roadmap || !progress) return null;
-    if (!sectionLockState(section, roadmap, progress).locked) return null;
+    const state = sectionLockState(section, roadmap, progress);
+    if (!state.locked) return null;
     const lock = unitLockOf(this.store.sections(), progress, sectionId);
     if (lock) {
       const message = unitLockMessage(lock);
       return this.i18n.t(message.key, message.params);
     }
-    return this.i18n.t('worldsPage.unitLocked.generic');
+    return this.i18n.t(unitLockReasonKey(state.reason));
   }
 
   private section(id: string): Section | undefined {

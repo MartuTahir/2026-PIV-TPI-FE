@@ -23,6 +23,8 @@ import { caseConverterInterceptor } from '../../../core/interceptors/case-conver
 import {
   ChatAppealSubmissionResponse,
   ChatMessageDto,
+  ChatUnreadBreakdown,
+  CourseChannel,
   DirectoryRequest,
   OpenConversationRequest,
 } from './chat.models';
@@ -30,6 +32,8 @@ import { ChatService } from './chat.service';
 
 class HttpGenericServiceStub {
   readonly capturedRequestFns: (() => string | HttpResourceRequest | undefined)[] = [];
+  getEndpoint = '';
+  getResult: unknown = { total: 0, channels: [] };
   postEndpoint = '';
   postBody: unknown;
   postOptions: RequestOptions | undefined;
@@ -45,6 +49,11 @@ class HttpGenericServiceStub {
   ): HttpResourceRef<T | undefined> {
     this.capturedRequestFns.push(urlOrRequestFn);
     return {} as HttpResourceRef<T | undefined>;
+  }
+
+  get<T>(endpoint: string): Observable<T> {
+    this.getEndpoint = endpoint;
+    return of(this.getResult as T);
   }
 
   post<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
@@ -123,6 +132,36 @@ describe('ChatService', () => {
     const request = httpStub.capturedRequestFns.at(-1)?.();
 
     expect(request).toBeUndefined();
+  });
+
+  it('queries GET /chat/unread and returns the camelCase breakdown', () => {
+    let result: ChatUnreadBreakdown | undefined;
+    httpStub.getResult = { total: 3, channels: [{ channelId: 'channel-1', count: 3 }] };
+
+    service.unreadBreakdown().subscribe(breakdown => {
+      result = breakdown;
+    });
+
+    expect(httpStub.getEndpoint).toBe('/notifications/chat/unread');
+    expect(result).toEqual({ total: 3, channels: [{ channelId: 'channel-1', count: 3 }] });
+  });
+
+  it('queries GET /chat/courses/{courseId}/channel for the group room', () => {
+    let result: CourseChannel | undefined;
+    httpStub.getResult = {
+      id: 'g-1',
+      courseId: 'course-1',
+      type: 'COURSE_GROUP',
+      status: 'ACTIVE',
+      members: [{ userId: 'user-1', role: 'STUDENT' }],
+    };
+
+    service.fetchCourseChannel('course-1').subscribe(channel => {
+      result = channel;
+    });
+
+    expect(httpStub.getEndpoint).toBe('/notifications/chat/courses/course-1/channel');
+    expect(result).toEqual(httpStub.getResult);
   });
 
   it('posts the directory and opens one offered conversation in camelCase', () => {
