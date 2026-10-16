@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
-import { catchError, finalize, forkJoin, map, of } from 'rxjs';
+import { Observable, catchError, finalize, forkJoin, map, of } from 'rxjs';
 
 import {
   GenericButton,
@@ -31,6 +31,7 @@ import {
 import {
   CreateSectionRequest,
   SECTIONS_PAGE_SIZE,
+  SectionBlockedBy,
   SectionResponse,
   UpdateSectionRequest,
 } from '../../data-access/section.models';
@@ -170,7 +171,7 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
         }
         <p class="sr-only" role="status" aria-live="polite">{{ sectionStatus() }}</p>
 
-        @if (sectionsResource.isLoading()) {
+        @if (sectionsResource.isLoading() && allSections().length === 0) {
           <div class="loading-state">
             <generic-spinner [label]="'courses.general.loading' | t" />
           </div>
@@ -222,9 +223,14 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
                 [position]="position"
                 [subsections]="subsectionsFor(section.id)"
                 [canWrite]="canWrite()"
+                [studentView]="isStudent()"
+                [completingSectionId]="completingSectionId()"
+                [blockedBy]="blockedByById()"
+                [completionEligibleSectionIds]="completionEligibleSectionIds()"
                 [restrictions]="restrictionSummariesById()"
                 [mutatingId]="mutatingSectionId()"
                 (action)="handleSectionAction($event.section, $event.item)"
+                (completionRequested)="toggleSectionCompletion($event)"
               />
             }
           </div>
@@ -398,7 +404,7 @@ export class CohortGeneralPageComponent {
   /** Identifier of the active cohort, derived from the shared cohort context. */
   readonly cohortId = computed(() => this.cohort()?.id);
 
-  /** Restriction summaries are visible only to the teaching staff, never students. */
+  /** Restriction summaries are visible only to the teaching staff. */
   readonly canViewRestrictions = computed(() => {
     const role = this.facade.membership()?.role ?? this.cohort()?.professorRole;
     return role === 'GESTOR' || role === 'PROFESSOR' || role === 'PROFESSOR_READ_ONLY';
@@ -410,10 +416,23 @@ export class CohortGeneralPageComponent {
     () => 0,
     () => this.sectionPageSize,
   );
+  /** Keeps the visible tree mounted while a silent list refresh is in flight. */
+  private readonly lastLoadedSections = signal<SectionResponse[]>([]);
   readonly allSections = computed<SectionResponse[]>(() => {
     if (this.sectionsResource.error()) return [];
-    return this.sectionsResource.value()?.content ?? [];
+    return this.sectionsResource.value()?.content ?? this.lastLoadedSections();
   });
+  readonly blockedByById = computed<Record<string, readonly SectionBlockedBy[]>>(() =>
+    Object.fromEntries(this.allSections().map(section => [section.id, section.blockedBy ?? []])),
+  );
+  readonly completionEligibleSectionIds = computed<ReadonlySet<string>>(
+    () =>
+      new Set(
+        this.allSections()
+          .filter(section => section.isCompletionPrerequisite === true)
+          .map(section => section.id),
+      ),
+  );
   readonly sections = computed<SectionResponse[]>(() =>
     this.allSections()
       .filter(section => !section.parentSectionId)
@@ -448,6 +467,8 @@ export class CohortGeneralPageComponent {
   readonly sectionCreateError = signal('');
   readonly subsectionParent = signal<SectionResponse | null>(null);
   readonly mutatingSectionId = signal<string | null>(null);
+  /** A student completion mutation currently in flight. */
+  readonly completingSectionId = signal<string | null>(null);
   readonly deleteSectionTarget = signal<SectionResponse | null>(null);
   readonly isDeletingSection = signal(false);
   readonly sectionDeleteError = signal('');
@@ -460,8 +481,14 @@ export class CohortGeneralPageComponent {
   constructor() {
     effect(() => {
       this.cohortId();
+      this.lastLoadedSections.set([]);
       this.isReorderMode.set(false);
       this.orderedSections.set([]);
+    });
+
+    effect(() => {
+      const page = this.sectionsResource.value();
+      if (page) this.lastLoadedSections.set(page.content);
     });
 
     effect(() => {
@@ -591,6 +618,56 @@ export class CohortGeneralPageComponent {
     if (item.id === 'delete') {
       this.requestSectionDelete(section);
     }
+  }
+
+  /** Persists a student completion toggle, then reloads the entire access tree from the backend. */
+  toggleSectionCompletion(section: SectionResponse): void {
+    if (
+      !this.isStudent() ||
+      section.accessState === 'LOCKED' ||
+      section.isCompletionPrerequisite !== true ||
+      this.completingSectionId() !== null
+    ) {
+      return;
+    }
+
+    this.completingSectionId.set(section.id);
+    this.sectionActionError.set('');
+    const request: Observable<unknown> = section.isCompleted
+      ? this.sectionsService.uncompleteSection(section.id)
+      : this.sectionsService.completeSection(section.id);
+
+    request.pipe(finalize(() => this.completingSectionId.set(null))).subscribe({
+      next: () => {
+        this.sectionStatus.set(
+          this.i18n.t(
+            section.isCompleted
+              ? 'courses.general.completionStatusPending'
+              : 'courses.general.completionStatusCompleted',
+            { title: section.title },
+          ),
+        );
+        this.refreshSectionsAfterCompletion();
+      },
+      error: (error: HttpErrorResponse) => {
+        if (error.status === 401) {
+          return;
+        }
+        this.sectionActionError.set(
+          error.status === 403 || error.status === 404
+            ? this.i18n.t('courses.general.completionChangedError')
+            : this.i18n.t('courses.general.completionUpdateError'),
+        );
+        if (error.status === 403 || error.status === 404) {
+          this.refreshSectionsAfterCompletion();
+        }
+      },
+    });
+  }
+
+  private refreshSectionsAfterCompletion(): void {
+    this.sectionsService.invalidateListingCache();
+    this.sectionsResource.reload();
   }
 
   openCreateSection(): void {

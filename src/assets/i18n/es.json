@@ -5250,6 +5250,10 @@
       "loadingOrder": "Cargando el orden...",
       "emptyTitle": "Todavía no hay secciones",
       "emptyDescription": "Creá la primera sección para organizar el contenido de esta cohorte.",
+      "completionStatusPending": "Marcaste “{{ title }}” como pendiente.",
+      "completionStatusCompleted": "Marcaste “{{ title }}” como completada.",
+      "completionChangedError": "El contenido cambió o ya no está disponible. Actualizamos las secciones.",
+      "completionUpdateError": "No pudimos actualizar la completitud. Intentá nuevamente.",
       "restrictions": {
         "deletedGroup": "grupo eliminado",
         "group": "Bloqueada para quienes no pertenezcan al grupo {{ name }}.",
@@ -5285,6 +5289,9 @@
       "restrictionsHeading": "Restricciones de acceso",
       "restrictionsIcon": "Restricciones",
       "locked": "Bloqueada",
+      "lockedContent": "Contenido bloqueado",
+      "lockedPrerequisites": "Completá primero: {{ titles }}.",
+      "lockedUnavailable": "Este contenido todavía no está disponible.",
       "activities": "{{ count }} actividades",
       "format": "Formato {{ style }}",
       "styles": {
@@ -5296,6 +5303,11 @@
       "separatePage": "Página separada",
       "progressVisible": "Progreso visible",
       "completionVisible": "Finalización visible",
+      "completion": {
+        "completed": "Completada",
+        "mark": "Marcar como completada",
+        "updating": "Actualizando completitud…"
+      },
       "subsectionsAria": "Subsecciones de {{ title }}",
       "subsections": "Subsecciones",
       "subsectionActions": "Acciones de la subsección {{ title }}",
@@ -5328,6 +5340,7 @@
       "unavailableTitle": "Sección no disponible",
       "unavailableBody": "No se encontró la sección solicitada.",
       "createSubsectionError": "No se pudo crear la subsección. Intentá nuevamente.",
+      "lockedContentBody": "Contenido bloqueado: cumplí los requisitos para desbloquearlo.",
       "breadcrumbSection": "Sección"
     },
     "sectionsPage": {
