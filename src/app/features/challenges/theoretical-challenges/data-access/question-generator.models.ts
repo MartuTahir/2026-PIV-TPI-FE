@@ -117,6 +117,14 @@ export interface GenerationRequestPayload {
   instructions?: string;
 }
 
+/**
+ * What the professor asked for, as the service echoes it in `parameters`: the
+ * body of E1 without `kind` and `total_questions`, which the request carries
+ * itself. Optional fields that were not asked for are absent, never null.
+ * Only the professor who made the request receives it.
+ */
+export type GenerationRequestParameters = Omit<GenerationRequestPayload, 'kind' | 'totalQuestions'>;
+
 /** A generation request as E1, E2 and E3 return it. */
 export interface GenerationRequest {
   id: string;
@@ -135,6 +143,11 @@ export interface GenerationRequest {
   failureCode?: string;
   /** Wire: `failure_detail`. Informative only; never shown as the cause. */
   failureDetail?: string;
+  /**
+   * What was asked for, so the request can be sent again. Absent while llm-service
+   * does not return it yet; then the request cannot be repeated from the front.
+   */
+  parameters?: GenerationRequestParameters;
 }
 
 /** Body of `GET …/generation-requests` (E2): the professor's own requests, newest first. */

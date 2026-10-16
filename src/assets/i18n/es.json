@@ -3929,6 +3929,7 @@
         "forbidden": "No sos profesor de este curso, así que no podés generar preguntas para él.",
         "notFound": "El pedido no existe o no es tuyo.",
         "reused": "Este envío ya se usó con otros datos. Volvé a enviar el formulario.",
+        "retryRejected": "Este pedido no se puede repetir tal cual: el material o las indicaciones ya no son válidos. Armá uno nuevo desde el formulario.",
         "budget": "El generador no tiene presupuesto disponible ahora. Probá más tarde.",
         "limit": "Llegaste al tope de pedidos de hoy en este curso.",
         "limitWait": "Llegaste al tope de pedidos de hoy en este curso. Podés volver a pedir en {{ wait }}.",

@@ -42,6 +42,7 @@ import {
   isRetryableFailure,
   nextPollDelay,
   toGenerationPayload,
+  toRetryPayload,
   validateGenerationForm,
 } from '../../data-access/question-generator.rules';
 import {
@@ -216,6 +217,11 @@ export const followedStatusMessage = (
                 </generic-button>
               }
             </generic-callout>
+            @if (retryError(); as message) {
+              <generic-callout tone="danger" [title]="'theoretical.generator.submitError' | t">
+                <p>{{ message }}</p>
+              </generic-callout>
+            }
           </section>
         }
 
@@ -386,19 +392,21 @@ export class QuestionGeneratorPageComponent {
     return status === 'FAILED' ? 'danger' : 'info';
   });
 
-  /**
-   * What each request sent in this visit asked for. The service does not return
-   * the parameters of a request, so only these can be sent again (HU92 CA4).
-   */
-  private readonly sentPayloads = signal<ReadonlyMap<string, GenerationRequestPayload>>(new Map());
+  /** Why the last retry could not be sent, shown next to the retry button. */
+  protected readonly retryError = signal<string | null>(null);
 
-  /** The parameters to send again when the followed request failed and retrying makes sense. */
+  /**
+   * The body to send again when the followed request failed and retrying makes
+   * sense. It is built from what the service returned for that request, so it
+   * works for requests of earlier visits too. Without `parameters` (llm-service
+   * not upgraded yet) there is nothing to send and no retry is offered (HU92 CA4).
+   */
   protected readonly retryPayload = computed<GenerationRequestPayload | undefined>(() => {
     const request = this.followed.value();
     if (request?.status !== 'FAILED' || !isRetryableFailure(request.failureCode)) {
       return undefined;
     }
-    return this.sentPayloads().get(request.id);
+    return toRetryPayload(request);
   });
 
   protected readonly materialErrorMessage = computed(
@@ -454,6 +462,7 @@ export class QuestionGeneratorPageComponent {
       untracked(() => {
         this.followedId.set(undefined);
         this.submitError.set(null);
+        this.retryError.set(null);
         this.attempted.set(false);
       });
     });
@@ -496,7 +505,7 @@ export class QuestionGeneratorPageComponent {
     if (this.submission?.form !== form) {
       this.submission = { form, key: crypto.randomUUID() };
     }
-    this.dispatch(cohortId, toGenerationPayload(form), this.submission.key);
+    this.dispatch(cohortId, toGenerationPayload(form), this.submission.key, 'submit');
   }
 
   /**
@@ -515,28 +524,47 @@ export class QuestionGeneratorPageComponent {
     if (this.retryAttempt?.requestId !== failedId) {
       this.retryAttempt = { requestId: failedId, key: crypto.randomUUID() };
     }
-    this.dispatch(cohortId, payload, this.retryAttempt.key);
+    this.dispatch(cohortId, payload, this.retryAttempt.key, 'retry');
   }
 
-  /** Asks for the generation (E1) and follows the request it creates. */
-  private dispatch(cohortId: string, payload: GenerationRequestPayload, key: string): void {
+  /**
+   * Asks for the generation (E1) and follows the request it creates. A failure is
+   * shown where the professor acted: next to the form, or next to the retry button.
+   */
+  private dispatch(
+    cohortId: string,
+    payload: GenerationRequestPayload,
+    key: string,
+    origin: 'submit' | 'retry',
+  ): void {
     this.submitting.set(true);
     this.submitError.set(null);
+    this.retryError.set(null);
     this.generator.createRequest(cohortId, payload, key).subscribe({
       next: request => {
         this.submitting.set(false);
         this.submission = null;
         this.retryAttempt = null;
         this.attempted.set(false);
-        this.sentPayloads.update(sent => new Map(sent).set(request.id, payload));
         this.follow(request);
         this.requests.reload();
       },
       error: (error: unknown) => {
         this.submitting.set(false);
-        this.submitError.set(describeGeneratorError(error, this.t));
+        const status = error instanceof HttpErrorResponse ? error.status : undefined;
+        if (origin === 'retry') {
+          // The service checks a retry like any request: 400 means it cannot be repeated as it is.
+          this.retryError.set(
+            status === 400
+              ? this.t('theoretical.generator.errors.retryRejected')
+              : describeGeneratorError(error, this.t).message,
+          );
+        } else {
+          this.submitError.set(describeGeneratorError(error, this.t));
+        }
         // 422 idempotency_key_reused: the key went with another body, so the next try needs a new one.
-        if (error instanceof HttpErrorResponse && error.status === 422) {
+        // A rejected retry (400) created nothing and sends the same body, so it also starts over.
+        if (status === 422 || (origin === 'retry' && status === 400)) {
           this.submission = null;
           this.retryAttempt = null;
         }

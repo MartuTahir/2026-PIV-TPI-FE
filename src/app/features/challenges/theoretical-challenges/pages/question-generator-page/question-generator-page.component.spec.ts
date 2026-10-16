@@ -12,6 +12,7 @@ import {
   GenerationMaterialList,
   GenerationRequest,
   GenerationRequestList,
+  GenerationRequestParameters,
 } from '../../data-access/question-generator.models';
 import {
   DEFAULT_GENERATION_FORM,
@@ -323,6 +324,25 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
   describe('retrying a failed request (HU92 CA4)', () => {
     const RETRY_LABEL = 'Volver a pedir con los mismos datos';
 
+    /** What the service returned for the request: the only source of the retry. */
+    const PARAMS: GenerationRequestParameters = {
+      typePercent: { multipleChoice: 40, trueFalse: 30, singleWord: 10, essay: 20 },
+      difficultyPercent: { easy: 20, medium: 50, hard: 30 },
+      documents: [{ documentId: 'doc-1', pageFrom: 2, pageTo: 3 }, { documentId: 'doc-2' }],
+      focusTopic: 'normalización',
+      instructions: 'Preguntas cortas, sin código.',
+    };
+    const EXPECTED_BODY = { kind: 'THEORY', totalQuestions: 5, ...PARAMS };
+
+    const failedRequest = (overrides: Partial<GenerationRequest> = {}): GenerationRequest =>
+      request({
+        status: 'FAILED',
+        failureCode: 'GENERATION_FAILED',
+        totalQuestions: 5,
+        parameters: PARAMS,
+        ...overrides,
+      });
+
     const retryButton = (
       fixture: ComponentFixture<QuestionGeneratorPageComponent>,
     ): HTMLButtonElement | undefined =>
@@ -330,70 +350,125 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
         (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'),
       ).find(button => button.textContent?.includes(RETRY_LABEL));
 
-    const failFollowed = (
+    /** The professor opens a request listed from an earlier visit, as the server returns it. */
+    const openFailed = (
       fixture: ComponentFixture<QuestionGeneratorPageComponent>,
-      failureCode: string,
+      failed: GenerationRequest = failedRequest(),
     ): void => {
-      followed.value.set(request({ status: 'FAILED', failureCode }));
+      const list = fixture.debugElement.query(By.directive(GenerationRequestListComponent))
+        .componentInstance as GenerationRequestListComponent;
+      list.followed.emit(failed);
+      followed.value.set(failed);
       fixture.detectChanges();
     };
 
-    it('scenario 3 - sends the same parameters as a new request and follows it', () => {
-      createRequest
-        .mockReturnValueOnce(of(request({ id: 'req-1' })))
-        .mockReturnValueOnce(of(request({ id: 'req-2' })));
-      requests.value.set({ items: [request({ id: 'req-1' })] });
+    const alertText = (fixture: ComponentFixture<QuestionGeneratorPageComponent>): string =>
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('[role="alert"]'))
+        .map(alert => alert.textContent ?? '')
+        .join(' ');
+
+    beforeEach(() => {
+      requests.value.set({ items: [failedRequest()] });
+    });
+
+    it('scenario 3 - sends again a request from a previous visit with the exact body built from its status', () => {
+      createRequest.mockReturnValueOnce(of(request({ id: 'req-2' })));
       const fixture = render();
-      fillAndSubmit(fixture, validForm({ totalQuestions: 5 }));
-      failFollowed(fixture, 'GENERATION_FAILED');
+      openFailed(fixture);
 
       retryButton(fixture)?.click();
       fixture.detectChanges();
 
-      expect(createRequest).toHaveBeenCalledTimes(2);
-      const [first, second] = createRequest.mock.calls as [string, unknown, string][];
-      expect(second[1]).toEqual(first[1]);
-      expect(second[2]).not.toBe(first[2]);
+      expect(createRequest).toHaveBeenCalledTimes(1);
+      const [cohortId, payload, key] = createRequest.mock.calls[0] as [string, unknown, string];
+      expect(cohortId).toBe('c-1');
+      expect(payload).toEqual(EXPECTED_BODY);
+      expect(key).toMatch(/^[0-9a-f-]{36}$/);
       const list = fixture.debugElement.query(By.directive(GenerationRequestListComponent))
         .componentInstance as GenerationRequestListComponent;
       expect(list.followedId()).toBe('req-2');
+      expect(requests.reload).toHaveBeenCalled();
     });
 
-    it('retries with the parameters of the failed request, not the ones edited afterwards', () => {
-      createRequest
-        .mockReturnValueOnce(of(request({ id: 'req-1' })))
-        .mockReturnValueOnce(of(request({ id: 'req-2' })));
+    it('scenario 3 - the old request stays listed as failed and the new one is announced', () => {
+      createRequest.mockReturnValueOnce(of(request({ id: 'req-2' })));
       const fixture = render();
-      fillAndSubmit(fixture, validForm({ totalQuestions: 5 }));
-      form(fixture).value.set(validForm({ totalQuestions: 20 }));
-      failFollowed(fixture, 'ATTEMPTS_EXHAUSTED');
+      openFailed(fixture);
+
+      retryButton(fixture)?.click();
+      expect(createRequest).toHaveBeenCalledTimes(1);
+      followed.value.set(request({ id: 'req-2', status: 'PENDING' }));
+      requests.value.set({ items: [request({ id: 'req-2', status: 'PENDING' }), failedRequest()] });
+      fixture.detectChanges();
+
+      const list = fixture.debugElement.query(By.directive(GenerationRequestListComponent))
+        .componentInstance as GenerationRequestListComponent;
+      expect(list.requests().map(item => [item.id, item.status])).toEqual([
+        ['req-2', 'PENDING'],
+        ['req-1', 'FAILED'],
+      ]);
+      const liveRegion = (fixture.nativeElement as HTMLElement).querySelector(
+        '[aria-labelledby="followed-heading"] p[aria-live="polite"]',
+      );
+      expect(liveRegion?.textContent).toContain('Tu pedido está en cola');
+    });
+
+    it('retries with the parameters of the failed request, not the ones typed in the form afterwards', () => {
+      createRequest.mockReturnValueOnce(of(request({ id: 'req-2' })));
+      const fixture = render();
+      form(fixture).value.set(validForm({ totalQuestions: 20, focusTopic: 'otro tema' }));
+      openFailed(fixture);
 
       retryButton(fixture)?.click();
 
-      const [first, second] = createRequest.mock.calls as [string, unknown, string][];
-      expect(second[1]).toEqual(first[1]);
+      expect(createRequest.mock.calls[0][1]).toEqual(EXPECTED_BODY);
+    });
+
+    it('does not send null for what the request did not ask for', () => {
+      createRequest.mockReturnValueOnce(of(request({ id: 'req-2' })));
+      const fixture = render();
+      openFailed(
+        fixture,
+        failedRequest({
+          parameters: {
+            typePercent: PARAMS.typePercent,
+            difficultyPercent: PARAMS.difficultyPercent,
+            documents: [{ documentId: 'doc-1' }],
+          },
+        }),
+      );
+
+      retryButton(fixture)?.click();
+
+      const payload = createRequest.mock.calls[0][1] as Record<string, unknown>;
+      expect(Object.keys(payload).sort()).toEqual([
+        'difficultyPercent',
+        'documents',
+        'kind',
+        'totalQuestions',
+        'typePercent',
+      ]);
+      expect(Object.keys((payload['documents'] as object[])[0])).toEqual(['documentId']);
+      expect(JSON.stringify(payload)).not.toContain('null');
     });
 
     it('reuses the key when a retry is clicked again after a network error', () => {
       createRequest
-        .mockReturnValueOnce(of(request({ id: 'req-1' })))
         .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })))
         .mockReturnValueOnce(of(request({ id: 'req-2' })));
       const fixture = render();
-      fillAndSubmit(fixture);
-      failFollowed(fixture, 'GENERATION_FAILED');
+      openFailed(fixture);
 
       retryButton(fixture)?.click();
       fixture.detectChanges();
       retryButton(fixture)?.click();
 
-      expect(createRequest).toHaveBeenCalledTimes(3);
-      expect(createRequest.mock.calls[2][2]).toBe(createRequest.mock.calls[1][2]);
+      expect(createRequest).toHaveBeenCalledTimes(2);
+      expect(createRequest.mock.calls[1][2]).toBe(createRequest.mock.calls[0][2]);
     });
 
     it('uses a new key for the next retry after a 422 idempotency_key_reused', () => {
       createRequest
-        .mockReturnValueOnce(of(request({ id: 'req-1' })))
         .mockReturnValueOnce(
           throwError(
             () =>
@@ -402,33 +477,29 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
         )
         .mockReturnValueOnce(of(request({ id: 'req-2' })));
       const fixture = render();
-      fillAndSubmit(fixture);
-      failFollowed(fixture, 'GENERATION_FAILED');
+      openFailed(fixture);
 
       retryButton(fixture)?.click();
       fixture.detectChanges();
       retryButton(fixture)?.click();
 
-      expect(createRequest).toHaveBeenCalledTimes(3);
-      expect(createRequest.mock.calls[2][2]).not.toBe(createRequest.mock.calls[1][2]);
+      expect(createRequest).toHaveBeenCalledTimes(2);
+      expect(createRequest.mock.calls[1][2]).not.toBe(createRequest.mock.calls[0][2]);
     });
 
     it('does not send the retry twice while the first one is in flight', () => {
-      createRequest
-        .mockReturnValueOnce(of(request({ id: 'req-1' })))
-        .mockReturnValueOnce(new Subject<GenerationRequest>());
+      createRequest.mockReturnValueOnce(new Subject<GenerationRequest>());
       const fixture = render();
-      fillAndSubmit(fixture);
-      failFollowed(fixture, 'GENERATION_FAILED');
+      openFailed(fixture);
 
       retryButton(fixture)?.click();
       retryButton(fixture)?.click();
 
-      expect(createRequest).toHaveBeenCalledTimes(2);
+      expect(createRequest).toHaveBeenCalledTimes(1);
     });
 
-    it('shows why a retry failed and keeps the retry available', () => {
-      createRequest.mockReturnValueOnce(of(request({ id: 'req-1' }))).mockReturnValueOnce(
+    it('shows why a retry failed, announced as an alert, and keeps the retry available', () => {
+      createRequest.mockReturnValueOnce(
         throwError(
           () =>
             new HttpErrorResponse({
@@ -438,52 +509,117 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
         ),
       );
       const fixture = render();
-      fillAndSubmit(fixture);
-      failFollowed(fixture, 'GENERATION_FAILED');
+      openFailed(fixture);
 
       retryButton(fixture)?.click();
       fixture.detectChanges();
 
-      expect(text(fixture)).toContain('Podés volver a pedir en 10 min.');
+      expect(alertText(fixture)).toContain('Podés volver a pedir en 10 min.');
       expect(retryButton(fixture)?.disabled).toBe(false);
     });
 
-    it('announces the status of the new request once the retry is accepted', () => {
-      createRequest
-        .mockReturnValueOnce(of(request({ id: 'req-1' })))
-        .mockReturnValueOnce(of(request({ id: 'req-2' })));
-      const fixture = render();
-      fillAndSubmit(fixture);
-      failFollowed(fixture, 'GENERATION_FAILED');
+    describe('when the service rejects the repeated request with 400', () => {
+      const reject = (): HttpErrorResponse =>
+        new HttpErrorResponse({
+          status: 400,
+          error: {
+            error: 'validation_error',
+            violations: ['documents: el documento fue retirado'],
+          },
+        });
 
-      retryButton(fixture)?.click();
-      followed.value.set(request({ id: 'req-2', status: 'PENDING' }));
-      fixture.detectChanges();
+      it('explains that it cannot be repeated as it is, in an alert, and does not send again by itself', () => {
+        createRequest.mockReturnValueOnce(throwError(reject));
+        const fixture = render();
+        openFailed(fixture);
 
-      const liveRegion = (fixture.nativeElement as HTMLElement).querySelector(
-        '[aria-labelledby="followed-heading"] p[aria-live="polite"]',
-      );
-      expect(liveRegion?.textContent).toContain('Tu pedido está en cola');
+        retryButton(fixture)?.click();
+        fixture.detectChanges();
+
+        expect(alertText(fixture)).toContain('no se puede repetir tal cual');
+        expect(alertText(fixture)).not.toContain('documento fue retirado');
+        expect(createRequest).toHaveBeenCalledTimes(1);
+        expect(retryButton(fixture)?.disabled).toBe(false);
+      });
+
+      it('uses a new key if the professor tries again, because the rejection is final', () => {
+        createRequest
+          .mockReturnValueOnce(throwError(reject))
+          .mockReturnValueOnce(of(request({ id: 'req-2' })));
+        const fixture = render();
+        openFailed(fixture);
+
+        retryButton(fixture)?.click();
+        fixture.detectChanges();
+        retryButton(fixture)?.click();
+
+        expect(createRequest).toHaveBeenCalledTimes(2);
+        expect(createRequest.mock.calls[1][2]).not.toBe(createRequest.mock.calls[0][2]);
+      });
+
+      it('clears the explanation once the request is followed again', () => {
+        createRequest
+          .mockReturnValueOnce(throwError(reject))
+          .mockReturnValueOnce(of(request({ id: 'req-2' })));
+        const fixture = render();
+        openFailed(fixture);
+
+        retryButton(fixture)?.click();
+        fixture.detectChanges();
+        retryButton(fixture)?.click();
+        fixture.detectChanges();
+
+        expect(alertText(fixture)).not.toContain('tal cual');
+      });
     });
 
-    it('does not offer to retry when the same request would fail again', () => {
+    it('never writes the instructions of the request to the console or to browser storage', () => {
+      const secret = 'INSTRUCCION-SECRETA';
+      const consoleSpies = (['debug', 'error', 'info', 'log', 'warn'] as const).map(method =>
+        vi.spyOn(console, method).mockImplementation(() => undefined),
+      );
+      createRequest
+        .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 400 })))
+        .mockReturnValueOnce(of(request({ id: 'req-2' })));
       const fixture = render();
-      fillAndSubmit(fixture);
-      failFollowed(fixture, 'INSUFFICIENT_MATERIAL');
+      openFailed(fixture, failedRequest({ parameters: { ...PARAMS, instructions: secret } }));
+
+      retryButton(fixture)?.click();
+      fixture.detectChanges();
+      retryButton(fixture)?.click();
+      fixture.detectChanges();
+
+      expect(createRequest.mock.calls[0][1]).toMatchObject({ instructions: secret });
+      expect(JSON.stringify(consoleSpies.map(spy => spy.mock.calls))).not.toContain(secret);
+      expect(JSON.stringify({ ...localStorage })).not.toContain(secret);
+      expect(JSON.stringify({ ...sessionStorage })).not.toContain(secret);
+      vi.restoreAllMocks();
+    });
+
+    it('does not offer to retry when the same request would fail again, even with its parameters', () => {
+      const fixture = render();
+      openFailed(fixture, failedRequest({ failureCode: 'INSUFFICIENT_MATERIAL' }));
 
       expect(retryButton(fixture)).toBeUndefined();
       expect(text(fixture)).toContain('más documentos o más páginas');
     });
 
-    it('does not offer to retry a request whose parameters this visit does not know', () => {
-      requests.value.set({ items: [request({ id: 'old', status: 'FAILED' })] });
+    it('does not offer to retry a request that came without parameters, and does not break', () => {
       const fixture = render();
-      const list = fixture.debugElement.query(By.directive(GenerationRequestListComponent))
-        .componentInstance as GenerationRequestListComponent;
-      list.followed.emit(request({ id: 'old', status: 'FAILED' }));
-      failFollowed(fixture, 'GENERATION_FAILED');
+      openFailed(fixture, failedRequest({ parameters: undefined }));
 
       expect(retryButton(fixture)).toBeUndefined();
+      expect(text(fixture)).toContain('No se pudieron generar las preguntas');
     });
+
+    it.each(['PENDING', 'GENERATING', 'READY'] as const)(
+      'does not offer to retry a %s request',
+      status => {
+        const fixture = render();
+        openFailed(fixture, failedRequest({ status, failureCode: undefined }));
+
+        expect(retryButton(fixture)).toBeUndefined();
+      },
+    );
   });
 });

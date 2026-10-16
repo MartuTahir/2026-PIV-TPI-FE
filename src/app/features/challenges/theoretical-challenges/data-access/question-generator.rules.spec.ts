@@ -2,7 +2,11 @@ import { ValueProvider } from '@angular/core';
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
 
-import { GenerationMaterialDocument } from './question-generator.models';
+import {
+  GenerationMaterialDocument,
+  GenerationRequest,
+  GenerationRequestParameters,
+} from './question-generator.models';
 import {
   DEFAULT_GENERATION_FORM,
   GenerationFormValue,
@@ -14,6 +18,7 @@ import {
   isRetryableFailure,
   nextPollDelay,
   toGenerationPayload,
+  toRetryPayload,
   validateGenerationForm as validateGenerationFormRule,
 } from './question-generator.rules';
 
@@ -192,6 +197,63 @@ describe('isRetryableFailure (HU92 CA4)', () => {
       expect(isRetryableFailure(code)).toBe(true);
     },
   );
+});
+
+describe('toRetryPayload (HU92 CA4, from the parameters the service returns)', () => {
+  const parameters: GenerationRequestParameters = {
+    typePercent: { multipleChoice: 50, trueFalse: 20, singleWord: 10, essay: 20 },
+    difficultyPercent: { easy: 30, medium: 50, hard: 20 },
+    documents: [{ documentId: 'doc-1', pageFrom: 2, pageTo: 3 }, { documentId: 'doc-2' }],
+    focusTopic: 'normalización',
+    instructions: 'Preguntas cortas.',
+  };
+  const failed = (overrides: Partial<GenerationRequest> = {}): GenerationRequest => ({
+    id: 'req-1',
+    kind: 'THEORY',
+    status: 'FAILED',
+    totalQuestions: 7,
+    createdAt: '2026-10-10T10:00:00Z',
+    parameters,
+    ...overrides,
+  });
+
+  it('builds the body of E1 from kind, total_questions and every parameter', () => {
+    expect(toRetryPayload(failed())).toEqual({ kind: 'THEORY', totalQuestions: 7, ...parameters });
+  });
+
+  it('has nothing to send when the service did not return the parameters', () => {
+    expect(toRetryPayload(failed({ parameters: undefined }))).toBeUndefined();
+  });
+
+  it('does not invent the optional fields that were not asked for', () => {
+    const payload = toRetryPayload(
+      failed({ parameters: { ...parameters, focusTopic: undefined, instructions: undefined } }),
+    );
+
+    expect(payload).toBeDefined();
+    expect(Object.keys(payload ?? {})).not.toContain('focusTopic');
+    expect(Object.keys(payload ?? {})).not.toContain('instructions');
+  });
+
+  it('keeps the page range only where the request had one', () => {
+    const payload = toRetryPayload(failed());
+
+    expect(payload?.documents[1]).toEqual({ documentId: 'doc-2' });
+    expect(Object.keys(payload?.documents[1] ?? {})).toEqual(['documentId']);
+  });
+
+  it('sends a request without documents as it is, so the service answers 400 and the page explains it', () => {
+    expect(
+      toRetryPayload(failed({ parameters: { ...parameters, documents: [] } }))?.documents,
+    ).toEqual([]);
+  });
+
+  it('does not share objects with the status it was built from', () => {
+    const payload = toRetryPayload(failed());
+
+    expect(payload?.typePercent).not.toBe(parameters.typePercent);
+    expect(payload?.documents).not.toBe(parameters.documents);
+  });
 });
 
 describe('formatWait', () => {

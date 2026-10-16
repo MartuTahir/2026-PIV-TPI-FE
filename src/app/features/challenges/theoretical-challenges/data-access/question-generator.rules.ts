@@ -6,6 +6,7 @@ import {
   DifficultyPercent,
   GenerationDocumentReference,
   GenerationMaterialDocument,
+  GenerationRequest,
   GenerationRequestPayload,
   GeneratorProblem,
   TypePercent,
@@ -254,6 +255,44 @@ const NON_RETRYABLE_FAILURES: readonly string[] = ['INSUFFICIENT_MATERIAL', 'INV
  */
 export const isRetryableFailure = (failureCode: string | undefined): boolean =>
   !NON_RETRYABLE_FAILURES.includes(failureCode ?? '');
+
+/**
+ * Builds the body of E1 that asks again for a request, from what the service
+ * returned for it (HU92 CA4).
+ * @param request a request as E1, E2 or E3 return it
+ * @returns the body, or undefined when the service did not return the parameters
+ */
+export const toRetryPayload = (
+  request: GenerationRequest,
+): GenerationRequestPayload | undefined => {
+  const { parameters } = request;
+  if (!parameters) {
+    return undefined;
+  }
+  const payload: GenerationRequestPayload = {
+    kind: request.kind,
+    totalQuestions: request.totalQuestions,
+    typePercent: { ...parameters.typePercent },
+    difficultyPercent: { ...parameters.difficultyPercent },
+    documents: parameters.documents.map(({ documentId, pageFrom, pageTo }) => {
+      const reference: GenerationDocumentReference = { documentId };
+      if (pageFrom !== undefined) {
+        reference.pageFrom = pageFrom;
+      }
+      if (pageTo !== undefined) {
+        reference.pageTo = pageTo;
+      }
+      return reference;
+    }),
+  };
+  if (parameters.focusTopic !== undefined) {
+    payload.focusTopic = parameters.focusTopic;
+  }
+  if (parameters.instructions !== undefined) {
+    payload.instructions = parameters.instructions;
+  }
+  return payload;
+};
 
 /**
  * Says a wait in words.
