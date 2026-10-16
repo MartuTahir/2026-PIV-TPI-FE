@@ -111,7 +111,7 @@ describe('StudentCourseCardComponent', () => {
     });
     fixture.detectChanges();
 
-    expect(element().querySelectorAll('.avatar-stack .prof-avatar').length).toBe(1);
+    expect(element().querySelectorAll('.avatar-stack .avatar').length).toBe(1);
     expect(element().querySelector('.team-summary')?.textContent?.trim()).toBe('Ana');
   });
 
