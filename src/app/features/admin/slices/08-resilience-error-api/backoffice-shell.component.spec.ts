@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { matchScreen } from '../../../../core/layout/navigation/backoffice-catalog';
@@ -221,6 +222,20 @@ describe('BackofficeShellComponent', () => {
       await shell.whenStable();
 
       expect(router.url).toBe('/admin/reports/builder');
+    });
+
+    it('keeps the current tab selected when a guard holds the navigation back', async () => {
+      const { shell, host } = await renderAt('/admin/audit', [allowing('all')]);
+      vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(false);
+
+      tabButtons(host)
+        .find(tab => tabName(tab) === 'Constructor de reportes')
+        ?.click();
+      await shell.whenStable();
+      shell.detectChanges();
+
+      const selected = tabButtons(host).filter(tab => tab.getAttribute('aria-selected') === 'true');
+      expect(selected.map(tabName)).toEqual(['Auditoría']);
     });
   });
 

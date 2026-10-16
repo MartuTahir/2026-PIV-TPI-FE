@@ -27,6 +27,25 @@ export const TIME_ZONES: readonly string[] = [
   'UTC',
 ];
 
+/**
+ * Translation key suffix of each offered time zone, under `admin.settings.timeZones`: the admin
+ * reads a city and country, not an IANA id. A zone missing here is shown by its id.
+ */
+export const TIME_ZONE_NAME_KEYS: Readonly<Record<string, string>> = {
+  'America/Argentina/Cordoba': 'cordoba',
+  'America/Argentina/Buenos_Aires': 'buenosAires',
+  'America/Montevideo': 'montevideo',
+  'America/Santiago': 'santiago',
+  'America/Sao_Paulo': 'saoPaulo',
+  'America/Asuncion': 'asuncion',
+  'America/La_Paz': 'laPaz',
+  'America/Lima': 'lima',
+  'America/Bogota': 'bogota',
+  'America/Mexico_City': 'mexicoCity',
+  'Europe/Madrid': 'madrid',
+  UTC: 'utc',
+};
+
 /** Number locales offered, all supported by the backend JVM. */
 export const NUMBER_LOCALES: readonly string[] = [
   'es-AR',
@@ -36,6 +55,19 @@ export const NUMBER_LOCALES: readonly string[] = [
   'en-GB',
   'pt-BR',
 ];
+
+/**
+ * Translation key suffix of each offered number locale, under `admin.settings.numberLocales`:
+ * several locales share the same separators, so the name is what tells them apart.
+ */
+export const NUMBER_LOCALE_NAME_KEYS: Readonly<Record<string, string>> = {
+  'es-AR': 'esAR',
+  'es-ES': 'esES',
+  'es-MX': 'esMX',
+  'en-US': 'enUS',
+  'en-GB': 'enGB',
+  'pt-BR': 'ptBR',
+};
 
 /** Date patterns offered, so the admin picks how a date looks instead of typing a pattern. */
 export const DATE_TIME_FORMATS: readonly string[] = [
@@ -99,8 +131,8 @@ export function withCurrent(choices: readonly string[], current: string): readon
 }
 
 /**
- * Offset of a time zone at the reference instant, in the form `formatDate` takes ("-0300").
- * Falls back to UTC when the browser does not know the zone.
+ * Offset of a time zone at an instant (the preview one by default), in the form `formatDate`
+ * takes ("-0300"). Falls back to UTC when the browser does not know the zone.
  */
 export function zoneOffset(timeZone: string, instant: Date = PREVIEW_INSTANT): string {
   try {
@@ -143,14 +175,21 @@ const parseDays = (text: string): number | null => {
   return days >= 1 && days <= MAX_PERIOD_DAYS ? days : null;
 };
 
+/** The three report limits, in the order the form shows them. */
+export const REPORT_LIMIT_FIELDS: readonly ReportLimitField[] = [
+  'minDays',
+  'defaultDays',
+  'maxDays',
+];
+
 /**
  * Checks the report limits the way the backend does (whole days between 1 and 366,
- * min ≤ default ≤ max), so the admin sees the problem before saving.
+ * min ≤ default ≤ max), so the admin sees the problem before saving. A rule between two
+ * limits marks both of them: either one can be the one to fix.
  */
 export function validateReportLimits(draft: ReportLimitsDraft): SystemSettingsErrors {
   const errors: SystemSettingsErrors = {};
-  const fields: ReportLimitField[] = ['minDays', 'defaultDays', 'maxDays'];
-  for (const field of fields) {
+  for (const field of REPORT_LIMIT_FIELDS) {
     if (parseDays(draft[field]) === null) {
       errors[field] = 'admin.settings.errors.days';
     }
@@ -160,9 +199,18 @@ export function validateReportLimits(draft: ReportLimitsDraft): SystemSettingsEr
   const min = Number(draft.minDays);
   const value = Number(draft.defaultDays);
   const max = Number(draft.maxDays);
-  if (value < min) errors.defaultDays = 'admin.settings.errors.defaultBelowMin';
-  if (value > max) errors.defaultDays = 'admin.settings.errors.defaultAboveMax';
-  if (min > max) errors.maxDays = 'admin.settings.errors.maxBelowMin';
+  if (value < min) {
+    errors.minDays = 'admin.settings.errors.minAboveDefault';
+    errors.defaultDays = 'admin.settings.errors.defaultBelowMin';
+  }
+  if (value > max) {
+    errors.defaultDays = 'admin.settings.errors.defaultAboveMax';
+    errors.maxDays = 'admin.settings.errors.maxBelowDefault';
+  }
+  if (min > max) {
+    errors.minDays = 'admin.settings.errors.minAboveMax';
+    errors.maxDays = 'admin.settings.errors.maxBelowMin';
+  }
   return errors;
 }
 
@@ -222,16 +270,28 @@ export function changedSettings(
   return changes;
 }
 
+/** The settings the draft changed, valid or not, in the order the form shows them. */
+export function dirtyFields(
+  draft: SystemSettingsDraft,
+  saved: SystemSettings,
+): (keyof SystemSettingsDraft)[] {
+  const savedDraft = toDraft(saved);
+  const fields: (keyof SystemSettingsDraft)[] = [];
+  if (draft.language !== savedDraft.language) fields.push('language');
+  if (draft.timeZone !== savedDraft.timeZone) fields.push('timeZone');
+  if (draft.dateTimeFormat !== savedDraft.dateTimeFormat) fields.push('dateTimeFormat');
+  if (draft.numberLocale !== savedDraft.numberLocale) fields.push('numberLocale');
+  if (
+    REPORT_LIMIT_FIELDS.some(
+      field => draft.reportLimits[field].trim() !== savedDraft.reportLimits[field],
+    )
+  ) {
+    fields.push('reportLimits');
+  }
+  return fields;
+}
+
 /** Whether the draft differs from the saved settings, valid or not. */
 export function isDirty(draft: SystemSettingsDraft, saved: SystemSettings): boolean {
-  const savedDraft = toDraft(saved);
-  return (
-    draft.language !== savedDraft.language ||
-    draft.timeZone !== savedDraft.timeZone ||
-    draft.dateTimeFormat !== savedDraft.dateTimeFormat ||
-    draft.numberLocale !== savedDraft.numberLocale ||
-    draft.reportLimits.minDays.trim() !== savedDraft.reportLimits.minDays ||
-    draft.reportLimits.defaultDays.trim() !== savedDraft.reportLimits.defaultDays ||
-    draft.reportLimits.maxDays.trim() !== savedDraft.reportLimits.maxDays
-  );
+  return dirtyFields(draft, saved).length > 0;
 }

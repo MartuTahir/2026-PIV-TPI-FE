@@ -4758,26 +4758,28 @@
       },
       "groups": {
         "region": "Language and region",
-        "regionHint": "How texts, times and numbers are shown to every user.",
-        "dates": "Date and time",
-        "datesHint": "Choose how a date looks. The preview uses the chosen time zone.",
+        "regionHint": "The language and time the whole platform sees.",
+        "formats": "Formats",
+        "formatsHint": "How dates and numbers are written in reports, audit and dashboards.",
         "reports": "Report period",
         "reportsHint": "Number of days a report can cover. All of them go from 1 to {{ max }} days."
       },
       "fields": {
         "language": {
           "label": "Default language",
-          "hint": "The one a user sees until they choose another."
+          "hint": "The one people see when they have not chosen another in their profile."
         },
         "timeZone": {
           "label": "Official time zone",
-          "hint": "Dates and times are shown in this zone."
+          "hint": "Platform dates and times are shown in this zone."
         },
         "numberLocale": {
-          "label": "Number format"
+          "label": "Number format",
+          "hint": "Thousands and decimal separators of numbers."
         },
         "dateTimeFormat": {
-          "label": "Date and time format"
+          "label": "Date and time format",
+          "hint": "How dates are shown in reports, audit and dashboards."
         },
         "minDays": {
           "label": "Minimum",
@@ -4796,16 +4798,38 @@
         "es": "Español",
         "en": "English"
       },
-      "preview": {
-        "date": "It will look like: {{ value }}",
-        "number": "It will look like: {{ value }}",
-        "unavailable": "This browser cannot show the preview."
+      "timeZones": {
+        "cordoba": "Córdoba (Argentina)",
+        "buenosAires": "Buenos Aires (Argentina)",
+        "montevideo": "Montevideo (Uruguay)",
+        "santiago": "Santiago (Chile)",
+        "saoPaulo": "São Paulo (Brazil)",
+        "asuncion": "Asunción (Paraguay)",
+        "laPaz": "La Paz (Bolivia)",
+        "lima": "Lima (Peru)",
+        "bogota": "Bogotá (Colombia)",
+        "mexicoCity": "Mexico City (Mexico)",
+        "madrid": "Madrid (Spain)",
+        "utc": "UTC (universal time)"
       },
+      "timeZoneOption": "GMT{{ offset }} · {{ name }}",
+      "numberLocales": {
+        "esAR": "Spanish (Argentina)",
+        "esES": "Spanish (Spain)",
+        "esMX": "Spanish (Mexico)",
+        "enUS": "English (United States)",
+        "enGB": "English (United Kingdom)",
+        "ptBR": "Portuguese (Brazil)"
+      },
+      "numberLocaleOption": "{{ name }} · {{ sample }}",
       "actions": {
         "save": "Save changes",
         "saving": "Saving…",
         "discard": "Discard changes",
-        "upToDate": "There are no unsaved changes."
+        "upToDate": "There are no unsaved changes.",
+        "pending": "Unsaved: {{ list }}.",
+        "listJoin": "{{ first }} and {{ last }}",
+        "savedAt": "Saved at {{ time }}"
       },
       "messages": {
         "saved": "Settings saved",
@@ -4816,13 +4840,30 @@
       },
       "errors": {
         "days": "Enter a whole number of days between 1 and {{ max }}.",
+        "minAboveDefault": "The minimum cannot be longer than the default period.",
         "defaultBelowMin": "The default period cannot be shorter than the minimum.",
         "defaultAboveMax": "The default period cannot be longer than the maximum.",
+        "maxBelowDefault": "The maximum cannot be shorter than the default period.",
+        "minAboveMax": "The minimum cannot be longer than the maximum.",
         "maxBelowMin": "The maximum cannot be shorter than the minimum.",
         "rejected": "The server did not accept this value. Choose another one and try again.",
         "forbidden": "Only an administrator can change the settings.",
         "network": "There is no connection to the server. Try again in a few seconds.",
         "unexpected": "This value could not be saved. Try again in a few seconds."
+      },
+      "confirm": {
+        "title": "Apply the change to the whole platform?",
+        "description": "Every student, teacher and administrator will see it as soon as you save it.",
+        "from": "Before: {{ value }}",
+        "to": "After: {{ value }}",
+        "cancel": "Keep editing",
+        "apply": "Apply to the whole platform"
+      },
+      "leave": {
+        "title": "Leave without saving the settings?",
+        "description": "The changes you did not save will be lost.",
+        "stay": "Keep editing",
+        "confirm": "Leave without saving"
       }
     }
   },

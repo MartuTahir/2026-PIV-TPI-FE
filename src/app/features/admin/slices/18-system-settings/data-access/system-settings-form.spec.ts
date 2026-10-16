@@ -6,6 +6,7 @@ import { DEFAULT_SYSTEM_SETTINGS } from '../../../../../core/config/system-setti
 
 import {
   changedSettings,
+  dirtyFields,
   formatDatePreview,
   formatNumberPreview,
   ReportLimitsDraft,
@@ -79,17 +80,39 @@ describe('system settings form', () => {
     );
   });
 
-  it('rejects report limits out of order, on the field to fix', () => {
+  it('rejects report limits out of order, on both fields of the broken rule', () => {
     expect(validateReportLimits(limits('10', '5', '180'))).toEqual({
+      minDays: 'admin.settings.errors.minAboveDefault',
       defaultDays: 'admin.settings.errors.defaultBelowMin',
     });
     expect(validateReportLimits(limits('7', '200', '180'))).toEqual({
       defaultDays: 'admin.settings.errors.defaultAboveMax',
+      maxDays: 'admin.settings.errors.maxBelowDefault',
     });
     expect(validateReportLimits(limits('90', '30', '60'))).toEqual({
+      minDays: 'admin.settings.errors.minAboveMax',
       defaultDays: 'admin.settings.errors.defaultBelowMin',
       maxDays: 'admin.settings.errors.maxBelowMin',
     });
+  });
+
+  it('names the changed settings in the order the form shows them', () => {
+    const draft = {
+      ...toDraft(DEFAULT_SYSTEM_SETTINGS),
+      numberLocale: 'en-US',
+      timeZone: 'UTC',
+      reportLimits: limits('7', '30', ' 180 '),
+    };
+
+    expect(dirtyFields(draft, DEFAULT_SYSTEM_SETTINGS)).toEqual(['timeZone', 'numberLocale']);
+    expect(
+      dirtyFields({ ...draft, reportLimits: limits('7', '45', '180') }, DEFAULT_SYSTEM_SETTINGS),
+    ).toEqual(['timeZone', 'numberLocale', 'reportLimits']);
+  });
+
+  it('reads the offset in force at a given instant', () => {
+    expect(zoneOffset('Europe/Madrid', new Date(Date.UTC(2026, 6, 1)))).toBe('+0200');
+    expect(zoneOffset('Europe/Madrid', new Date(Date.UTC(2026, 0, 15)))).toBe('+0100');
   });
 
   it('lists only the changed settings, with the limits as numbers', () => {

@@ -27,20 +27,20 @@
   float: left;
   width: 100%;
   padding: 0;
-  font-size: var(--fs-h3);
-  font-weight: 600;
-  color: var(--tpi-text);
 }
 
+/* The group hint explains the group; it sits below the title and never outweighs a label. */
 .group-hint {
   margin: 0;
   max-width: 65ch;
+  font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
 }
 
 .fields {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  align-items: start;
   gap: var(--space-4) var(--space-5);
   max-width: 56rem;
 }
@@ -51,10 +51,17 @@
   max-width: 40rem;
 }
 
-.group-error {
-  margin: 0;
-  color: var(--tpi-danger);
-  font-weight: 600;
+/* Side by side, a narrow column wraps a message into three lines: each field keeps that room, so
+   a hint turning into an error never pushes the actions. Stacked on a phone, the message fits in
+   one or two lines and the reserve would only leave gaps. */
+@media (width >= 48rem) {
+  .fields-days generic-input {
+    min-height: 8rem;
+  }
+}
+
+.group generic-callout {
+  max-width: 40rem;
 }
 
 .actions {
@@ -68,5 +75,6 @@
 
 .actions-note {
   margin: 0;
+  font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
 }

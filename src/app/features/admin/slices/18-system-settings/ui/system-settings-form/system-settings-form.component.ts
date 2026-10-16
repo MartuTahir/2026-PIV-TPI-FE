@@ -7,9 +7,17 @@ import {
   inject,
   input,
   output,
+  viewChild,
 } from '@angular/core';
 
-import { GenericButton, GenericInput, GenericSelect, GenericSelectOption } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericInput,
+  GenericSelect,
+  GenericSelectOption,
+  GenericTitle,
+} from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../../core/i18n';
 
@@ -33,13 +41,13 @@ export interface ReportLimitChange {
 }
 
 /**
- * Form of the system settings (HU19): language and region, date and time, and the report
- * limits. Presentational: the page owns the draft, the validation and the saving.
+ * Form of the system settings (HU19): language and region, formats, and the report limits.
+ * Presentational: the page owns the draft, the validation and the saving.
  */
 @Component({
   selector: 'app-system-settings-form',
   standalone: true,
-  imports: [GenericButton, GenericInput, GenericSelect, TPipe],
+  imports: [GenericButton, GenericCallout, GenericInput, GenericSelect, GenericTitle, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './system-settings-form.component.html',
   styleUrl: './system-settings-form.component.css',
@@ -47,6 +55,7 @@ export interface ReportLimitChange {
 export class SystemSettingsFormComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly status = viewChild<ElementRef<HTMLElement>>('status');
 
   readonly draft = input.required<SystemSettingsDraft>();
   readonly errors = input<SystemSettingsErrors>({});
@@ -54,15 +63,17 @@ export class SystemSettingsFormComponent {
   readonly timeZoneOptions = input.required<GenericSelectOption[]>();
   readonly dateTimeFormatOptions = input.required<GenericSelectOption[]>();
   readonly numberLocaleOptions = input.required<GenericSelectOption[]>();
-  /** How a date looks with the drafted pattern and zone; null when it cannot be shown. */
-  readonly datePreview = input<string | null>(null);
-  /** How a number looks with the drafted locale; null when it cannot be shown. */
-  readonly numberPreview = input<string | null>(null);
   readonly dirty = input(false);
   readonly saving = input(false);
+  /** What is pending, named by setting; empty when nothing changed. */
+  readonly pendingSummary = input('');
+  /** When this session last saved; empty before the first save. */
+  readonly savedNote = input('');
 
   readonly fieldChange = output<SettingFieldChange>();
   readonly limitChange = output<ReportLimitChange>();
+  /** A limit lost focus: the page starts showing its problem from then on. */
+  readonly limitBlur = output<ReportLimitField>();
   readonly save = output<void>();
   readonly discard = output<void>();
 
@@ -83,5 +94,10 @@ export class SystemSettingsFormComponent {
       },
       { injector: this.injector },
     );
+  }
+
+  /** Moves focus to the status line, so the result of a save is read where the admin is. */
+  focusStatus(): void {
+    afterNextRender(() => this.status()?.nativeElement.focus(), { injector: this.injector });
   }
 }

@@ -4758,26 +4758,28 @@
       },
       "groups": {
         "region": "Idioma y región",
-        "regionHint": "Cómo se muestran los textos, las horas y los números a todos los usuarios.",
-        "dates": "Fecha y hora",
-        "datesHint": "Elegí cómo se ve una fecha. La vista previa usa la zona horaria elegida.",
+        "regionHint": "El idioma y la hora que ve toda la plataforma.",
+        "formats": "Formatos",
+        "formatsHint": "Cómo se escriben las fechas y los números en reportes, auditoría y paneles.",
         "reports": "Período de los reportes",
         "reportsHint": "Cantidad de días que puede abarcar un reporte. Todos van entre 1 y {{ max }} días."
       },
       "fields": {
         "language": {
           "label": "Idioma predeterminado",
-          "hint": "El que ve un usuario que no eligió otro."
+          "hint": "El que ven quienes no eligieron otro idioma en su perfil."
         },
         "timeZone": {
           "label": "Zona horaria oficial",
-          "hint": "Las fechas y horas se muestran en esta zona."
+          "hint": "Las fechas y horas de la plataforma se muestran en esta zona."
         },
         "numberLocale": {
-          "label": "Formato de números"
+          "label": "Formato de números",
+          "hint": "Separador de miles y de decimales de los números."
         },
         "dateTimeFormat": {
-          "label": "Formato de fecha y hora"
+          "label": "Formato de fecha y hora",
+          "hint": "Así se muestran las fechas en reportes, auditoría y paneles."
         },
         "minDays": {
           "label": "Mínimo",
@@ -4796,16 +4798,38 @@
         "es": "Español",
         "en": "English"
       },
-      "preview": {
-        "date": "Así se verá: {{ value }}",
-        "number": "Así se verá: {{ value }}",
-        "unavailable": "Este navegador no puede mostrar la vista previa."
+      "timeZones": {
+        "cordoba": "Córdoba (Argentina)",
+        "buenosAires": "Buenos Aires (Argentina)",
+        "montevideo": "Montevideo (Uruguay)",
+        "santiago": "Santiago (Chile)",
+        "saoPaulo": "San Pablo (Brasil)",
+        "asuncion": "Asunción (Paraguay)",
+        "laPaz": "La Paz (Bolivia)",
+        "lima": "Lima (Perú)",
+        "bogota": "Bogotá (Colombia)",
+        "mexicoCity": "Ciudad de México (México)",
+        "madrid": "Madrid (España)",
+        "utc": "UTC (tiempo universal)"
       },
+      "timeZoneOption": "GMT{{ offset }} · {{ name }}",
+      "numberLocales": {
+        "esAR": "Español (Argentina)",
+        "esES": "Español (España)",
+        "esMX": "Español (México)",
+        "enUS": "Inglés (Estados Unidos)",
+        "enGB": "Inglés (Reino Unido)",
+        "ptBR": "Portugués (Brasil)"
+      },
+      "numberLocaleOption": "{{ name }} · {{ sample }}",
       "actions": {
         "save": "Guardar cambios",
         "saving": "Guardando…",
         "discard": "Descartar cambios",
-        "upToDate": "No hay cambios sin guardar."
+        "upToDate": "No hay cambios sin guardar.",
+        "pending": "Sin guardar: {{ list }}.",
+        "listJoin": "{{ first }} y {{ last }}",
+        "savedAt": "Guardado a las {{ time }}"
       },
       "messages": {
         "saved": "Configuración guardada",
@@ -4816,13 +4840,30 @@
       },
       "errors": {
         "days": "Ingresá un número entero de días entre 1 y {{ max }}.",
+        "minAboveDefault": "El mínimo no puede ser mayor que el período por defecto.",
         "defaultBelowMin": "El período por defecto no puede ser menor que el mínimo.",
         "defaultAboveMax": "El período por defecto no puede ser mayor que el máximo.",
+        "maxBelowDefault": "El máximo no puede ser menor que el período por defecto.",
+        "minAboveMax": "El mínimo no puede ser mayor que el máximo.",
         "maxBelowMin": "El máximo no puede ser menor que el mínimo.",
         "rejected": "El servidor no aceptó este valor. Elegí otro e intentá de nuevo.",
         "forbidden": "Solo un administrador puede cambiar la configuración.",
         "network": "No hay conexión con el servidor. Intentá de nuevo en unos segundos.",
         "unexpected": "No se pudo guardar este valor. Intentá de nuevo en unos segundos."
+      },
+      "confirm": {
+        "title": "¿Aplicar el cambio a toda la plataforma?",
+        "description": "Todos los alumnos, docentes y administradores lo van a ver apenas lo guardes.",
+        "from": "Antes: {{ value }}",
+        "to": "Después: {{ value }}",
+        "cancel": "Seguir editando",
+        "apply": "Aplicar a toda la plataforma"
+      },
+      "leave": {
+        "title": "¿Salir sin guardar la configuración?",
+        "description": "Los cambios que no guardaste se van a perder.",
+        "stay": "Seguir editando",
+        "confirm": "Salir sin guardar"
       }
     }
   },

@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { permissionGuard } from '../../core/guards/permission.guard';
 
 import type { AdminRoutePlaceholderComponent } from './slices/08-resilience-error-api/ui/admin-route-placeholder.component';
+import { unsavedSettingsGuard } from './slices/18-system-settings/data-access/unsaved-settings.guard';
 
 const loadPlaceholder = (): Promise<typeof AdminRoutePlaceholderComponent> =>
   import('./slices/08-resilience-error-api/ui/admin-route-placeholder.component').then(
@@ -57,6 +58,7 @@ export const ADMIN_ROUTES: Routes = [
       {
         path: 'settings',
         canMatch: [permissionGuard('editGlobalConfig')],
+        canDeactivate: [unsavedSettingsGuard],
         loadComponent: () =>
           import('./slices/18-system-settings/pages/system-settings-page/system-settings-page.component').then(
             m => m.SystemSettingsPageComponent,

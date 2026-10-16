@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
 import { Observable, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -32,6 +33,7 @@ describe('SystemSettingsPageComponent', () => {
     TestBed.configureTestingModule({
       imports: [SystemSettingsPageComponent],
       providers: [
+        provideRouter([]),
         provideSpanishI18n(),
         { provide: SystemSettingsService, useValue: settings },
         { provide: ToastService, useValue: toast },
@@ -46,6 +48,7 @@ describe('SystemSettingsPageComponent', () => {
   const inputs = (): HTMLInputElement[] => Array.from(element.querySelectorAll('input'));
   const button = (text: string): HTMLButtonElement =>
     Array.from(element.querySelectorAll('button')).find(b => b.textContent?.includes(text))!;
+  const dialog = (): HTMLElement | null => element.querySelector('[role="dialog"]');
 
   const choose = (select: HTMLSelectElement, value: string): void => {
     select.value = value;
@@ -57,14 +60,21 @@ describe('SystemSettingsPageComponent', () => {
     input.dispatchEvent(new Event('input'));
     fixture.detectChanges();
   };
-  const submit = async (): Promise<void> => {
-    element.querySelector('form')!.dispatchEvent(new Event('submit'));
+  const leave = (input: HTMLInputElement): void => {
+    input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    fixture.detectChanges();
+  };
+  const settle = async (): Promise<void> => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
   };
+  const submit = async (): Promise<void> => {
+    element.querySelector('form')!.dispatchEvent(new Event('submit'));
+    await settle();
+  };
 
-  it('shows a spinner while the settings load', () => {
+  it('shows a placeholder while the settings load', () => {
     settings.isLoaded.set(false);
     settings.isLoading.set(true);
     fixture.detectChanges();
@@ -84,45 +94,104 @@ describe('SystemSettingsPageComponent', () => {
     expect(reload).toHaveBeenCalled();
   });
 
-  it('shows the saved settings with live previews and nothing to save', () => {
+  it('shows the saved settings with readable choices and nothing to save', () => {
     expect(selects().map(select => select.value)).toEqual([
       'es',
       'America/Argentina/Cordoba',
-      'es-AR',
       'dd/MM/yyyy HH:mm',
+      'es-AR',
     ]);
     expect(inputs().map(input => input.value)).toEqual(['7', '30', '180']);
-    expect(element.textContent).toContain('Así se verá: 25/10/2026 14:45');
-    expect(element.textContent).toContain('Así se verá: 1.234.567,89');
+    expect(selects()[1].selectedOptions[0].textContent).toContain(
+      'GMT-03:00 · Córdoba (Argentina)',
+    );
+    expect(selects()[2].selectedOptions[0].textContent).toContain('25/10/2026 14:45');
+    expect(selects()[3].selectedOptions[0].textContent).toContain(
+      'Español (Argentina) · 1.234.567,89',
+    );
+    expect(element.textContent).toContain('No hay cambios sin guardar.');
     expect(button('Guardar cambios').disabled).toBe(true);
   });
 
-  it('updates the preview as soon as another format is chosen', () => {
-    choose(selects()[3], 'yyyy-MM-dd HH:mm');
+  it('names what is pending as soon as a setting changes', () => {
+    choose(selects()[2], 'yyyy-MM-dd HH:mm');
+    type(inputs()[1], '45');
 
-    expect(element.textContent).toContain('Así se verá: 2026-10-25 14:45');
+    expect(element.textContent).toContain(
+      'Sin guardar: Formato de fecha y hora y Período de los reportes.',
+    );
     expect(button('Guardar cambios').disabled).toBe(false);
   });
 
-  it('saves only the changed settings and confirms it', async () => {
+  it('saves only the changed settings, confirms it and keeps a saved note', async () => {
     const update = vi.spyOn(settings, 'update');
-    choose(selects()[0], 'en');
+    choose(selects()[3], 'en-US');
     type(inputs()[1], '14');
 
     await submit();
 
     expect(update.mock.calls).toEqual([
-      ['SYS-01', 'en'],
+      ['SYS-04', 'en-US'],
       ['SYS-05', { minDays: 7, defaultDays: 14, maxDays: 180 }],
     ]);
     expect(toast.success).toHaveBeenCalledWith(
       'Configuración guardada',
       'Los cambios ya se aplican en toda la plataforma.',
     );
+    expect(element.textContent).toContain('Guardado a las');
     expect(button('Guardar cambios').disabled).toBe(true);
   });
 
-  it('blocks the save and points at the field when the limits are out of order', async () => {
+  it('asks before a language or time zone change reaches every user', async () => {
+    const update = vi.spyOn(settings, 'update');
+    choose(selects()[0], 'en');
+
+    await submit();
+
+    expect(update).not.toHaveBeenCalled();
+    expect(dialog()?.textContent).toContain('¿Aplicar el cambio a toda la plataforma?');
+    expect(dialog()?.textContent).toContain('Antes: Español');
+    expect(dialog()?.textContent).toContain('Después: English');
+
+    button('Aplicar a toda la plataforma').click();
+    await settle();
+
+    expect(update.mock.calls).toEqual([['SYS-01', 'en']]);
+    expect(dialog()).toBeNull();
+  });
+
+  it('keeps editing when the confirmation is cancelled', async () => {
+    const update = vi.spyOn(settings, 'update');
+    choose(selects()[1], 'UTC');
+    await submit();
+
+    button('Seguir editando').click();
+    await settle();
+
+    expect(update).not.toHaveBeenCalled();
+    expect(dialog()).toBeNull();
+    expect(selects()[1].value).toBe('UTC');
+  });
+
+  it('waits for the admin to leave a limit before pointing at its problem', () => {
+    type(inputs()[1], '3');
+
+    expect(inputs()[1].getAttribute('aria-invalid')).toBeNull();
+
+    leave(inputs()[1]);
+
+    expect(inputs()[1].getAttribute('aria-invalid')).toBe('true');
+    expect(inputs()[0].getAttribute('aria-invalid')).toBeNull();
+    expect(element.textContent).toContain(
+      'El período por defecto no puede ser menor que el mínimo.',
+    );
+
+    type(inputs()[1], '30');
+
+    expect(inputs()[1].getAttribute('aria-invalid')).toBeNull();
+  });
+
+  it('blocks the save and marks both fields of the broken rule', async () => {
     const update = vi.spyOn(settings, 'update');
     type(inputs()[1], '200');
 
@@ -133,6 +202,7 @@ describe('SystemSettingsPageComponent', () => {
       'El período por defecto no puede ser mayor que el máximo.',
     );
     expect(inputs()[1].getAttribute('aria-invalid')).toBe('true');
+    expect(inputs()[2].getAttribute('aria-invalid')).toBe('true');
   });
 
   it('keeps a rejected value next to its error while applying the others', async () => {
@@ -145,6 +215,8 @@ describe('SystemSettingsPageComponent', () => {
     choose(selects()[1], 'UTC');
 
     await submit();
+    button('Aplicar a toda la plataforma').click();
+    await settle();
 
     expect(settings.settings().language).toBe('en');
     expect(selects()[1].value).toBe('UTC');
@@ -160,6 +232,33 @@ describe('SystemSettingsPageComponent', () => {
 
     expect(selects()[0].value).toBe('es');
     expect(button('Guardar cambios').disabled).toBe(true);
+  });
+
+  it('holds a navigation back while there are unsaved changes', async () => {
+    const page = fixture.componentInstance;
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+
+    expect(page.canLeave('/admin/parameters')).toBe(true);
+
+    choose(selects()[2], 'yyyy-MM-dd HH:mm');
+
+    expect(page.canLeave('/admin/parameters')).toBe(false);
+    fixture.detectChanges();
+    expect(dialog()?.textContent).toContain('¿Salir sin guardar la configuración?');
+
+    button('Salir sin guardar').click();
+    await settle();
+
+    expect(navigate).toHaveBeenCalledWith('/admin/parameters');
+  });
+
+  it('keeps unsaved edits when the saved settings reload', () => {
+    choose(selects()[2], 'yyyy-MM-dd HH:mm');
+
+    settings.settings.update(saved => ({ ...saved, numberLocale: 'en-US' }));
+    fixture.detectChanges();
+
+    expect(selects()[2].value).toBe('yyyy-MM-dd HH:mm');
   });
 
   it('maps each failed save to the message the admin can act on', () => {

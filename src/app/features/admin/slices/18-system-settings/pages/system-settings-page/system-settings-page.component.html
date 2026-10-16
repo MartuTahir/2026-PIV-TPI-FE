@@ -14,12 +14,13 @@
       [timeZoneOptions]="timeZoneOptions()"
       [dateTimeFormatOptions]="dateTimeFormatOptions()"
       [numberLocaleOptions]="numberLocaleOptions()"
-      [datePreview]="datePreview()"
-      [numberPreview]="numberPreview()"
       [dirty]="dirty()"
       [saving]="saving()"
+      [pendingSummary]="pendingSummary()"
+      [savedNote]="savedNote()"
       (fieldChange)="onFieldChange($event)"
       (limitChange)="onLimitChange($event)"
+      (limitBlur)="onLimitBlur($event)"
       (save)="save()"
       (discard)="discard()"
     />
@@ -34,7 +35,7 @@
     </generic-empty-state>
   } @else {
     <div class="loading" aria-busy="true">
-      <p class="visually-hidden" role="status">{{ 'admin.settings.load.loading' | t }}</p>
+      <p class="tpi-sr-only" role="status">{{ 'admin.settings.load.loading' | t }}</p>
       @for (group of skeletonGroups; track group) {
         <div class="loading-group" aria-hidden="true">
           <generic-skeleton variant="title" />
@@ -42,5 +43,55 @@
         </div>
       }
     </div>
+  }
+
+  @if (confirmingSave()) {
+    <generic-modal
+      size="md"
+      [open]="true"
+      [title]="'admin.settings.confirm.title' | t"
+      [subtitle]="'admin.settings.confirm.description' | t"
+      [closeLabel]="'admin.settings.confirm.cancel' | t"
+      (closed)="cancelSave()"
+    >
+      <dl class="confirm-changes">
+        @for (change of sensitiveChanges(); track change.label) {
+          <div class="confirm-change">
+            <dt>{{ change.label }}</dt>
+            <dd>{{ 'admin.settings.confirm.from' | t: { value: change.from } }}</dd>
+            <dd class="confirm-to">{{ 'admin.settings.confirm.to' | t: { value: change.to } }}</dd>
+          </div>
+        }
+      </dl>
+      <div footer class="modal-actions">
+        <generic-button variant="quiet" (click)="cancelSave()" cdkFocusInitial>
+          {{ 'admin.settings.confirm.cancel' | t }}
+        </generic-button>
+        <generic-button variant="primary" (click)="confirmSave()">
+          {{ 'admin.settings.confirm.apply' | t }}
+        </generic-button>
+      </div>
+    </generic-modal>
+  }
+
+  @if (pendingLeave()) {
+    <generic-modal
+      size="sm"
+      [open]="true"
+      [title]="'admin.settings.leave.title' | t"
+      [subtitle]="'admin.settings.leave.description' | t"
+      [closeLabel]="'admin.settings.leave.stay' | t"
+      (closed)="cancelLeave()"
+    >
+      <p class="leave-pending">{{ pendingSummary() }}</p>
+      <div footer class="modal-actions">
+        <generic-button variant="quiet" (click)="cancelLeave()" cdkFocusInitial>
+          {{ 'admin.settings.leave.stay' | t }}
+        </generic-button>
+        <generic-button variant="danger" (click)="confirmLeave()">
+          {{ 'admin.settings.leave.confirm' | t }}
+        </generic-button>
+      </div>
+    </generic-modal>
   }
 </section>
