@@ -2,7 +2,7 @@ import { inject, Injectable, NgZone } from '@angular/core';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { AvatarModularService, type AvatarBuild } from './avatar-modular.service';
-import type { AvatarModularConfig } from './avatar-config';
+import { sanitizeModularConfig, type AvatarModularConfig } from './avatar-config';
 import { createCloudSky, type CloudSkyInstance } from './cloud-sky';
 import { createRopeTubeMesh, createRopeCollarMesh } from './rope-material';
 import { LoggerService } from '../../../core/logger/logger.service';
@@ -559,10 +559,8 @@ export class Harbor3dService {
   }
 
   async reloadPlayer(): Promise<void> {
-    const config = this.avatarModular.read();
-    if (config) {
-      await this.updateLiveAvatar(config);
-    }
+    const config = this.avatarModular.read() ?? sanitizeModularConfig(null);
+    await this.updateLiveAvatar(config);
   }
 
   // -------------------------------------------------------------
@@ -1076,27 +1074,25 @@ export class Harbor3dService {
       const generalAnims = await this.getGeneralAnims();
       if (!this.running) return;
 
-      const savedConfig = this.avatarModular.read();
-      if (savedConfig) {
-        try {
-          this.customAvatarBuild = await this.avatarModular.buildAvatar(savedConfig);
-          this.currentAvatarConfig = structuredClone(savedConfig);
-          this.playerMesh = this.customAvatarBuild.group;
-          if (this.customAvatarBuild.groundPet) {
-            this.groundPet = this.customAvatarBuild.groundPet;
-            this.scene.add(this.groundPet);
-          }
-        } catch {
-          const gltf = await this.gltfLoader.loadAsync('assets/harbor/world/characters/Knight.glb');
-          this.playerMesh = gltf.scene;
+      const effectiveConfig = this.avatarModular.read() ?? sanitizeModularConfig(null);
+      try {
+        this.customAvatarBuild = await this.avatarModular.buildAvatar(effectiveConfig);
+        this.currentAvatarConfig = structuredClone(effectiveConfig);
+        this.playerMesh = this.customAvatarBuild.group;
+        if (this.customAvatarBuild.groundPet) {
+          this.groundPet = this.customAvatarBuild.groundPet;
+          this.scene.add(this.groundPet);
         }
-      } else {
+      } catch (buildErr) {
+        this.logger.warn('[Harbor3D] Modular build fallback', buildErr);
         const gltf = await this.gltfLoader.loadAsync('assets/harbor/world/characters/Knight.glb');
         this.playerMesh = gltf.scene;
       }
 
-      // Constant humanoid reference scale: prevents avatar from jumping or shrinking
-      const scaleFactor = this.AVATAR_TARGET_HEIGHT / this.CANONICAL_BASE_HEIGHT;
+      // Normalizes height to AVATAR_TARGET_HEIGHT (1.6m) regardless of whether
+      // it is a modular build (base scaled to 0.32) or a raw fallback model (scale 1.0)
+      const baseHeight = this.customAvatarBuild ? this.CANONICAL_BASE_HEIGHT : 1.82;
+      const scaleFactor = this.AVATAR_TARGET_HEIGHT / baseHeight;
       this.playerMesh.scale.setScalar(scaleFactor);
 
       if (this.groundPet) {
