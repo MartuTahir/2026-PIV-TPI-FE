@@ -26,7 +26,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
     kbd {
       padding: 2px 5px;
       font-family: var(--font-ui, inherit);
-      font-size: 0.7em;
+      font-size: var(--fs-micro);
       font-weight: 700;
       line-height: 1;
       letter-spacing: 0.04em;
