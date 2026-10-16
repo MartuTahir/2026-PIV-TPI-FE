@@ -7722,7 +7722,8 @@
       "course_archived": "The course is archived",
       "not_enrolled": "You are not enrolled in this course",
       "unknown": "Not available for now",
-      "unit_prerequisite_pending": "You still have to complete an earlier unit"
+      "unit_prerequisite_pending": "You still have to complete an earlier unit",
+      "origin_unavailable": "We could not check whether you can enter: a service is not responding. Try again in a few minutes"
     },
     "material": {
       "FILE": "File",
@@ -8206,7 +8207,9 @@
     "unknown": "Not available for now",
     "openFailed": "⚠️ The attempt could not be opened. Try again.",
     "blocked": "🔒 {{ reason }}",
-    "unit_prerequisite_pending": "You still have to complete an earlier unit"
+    "unit_prerequisite_pending": "You still have to complete an earlier unit",
+    "date_restricted": "This challenge is not open on this date yet",
+    "origin_unavailable": "We could not check whether you can enter: a service is not responding. Try again in a few minutes"
   },
   "avatarEditor": {
     "toCourses": "My courses",

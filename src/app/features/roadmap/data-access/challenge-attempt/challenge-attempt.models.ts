@@ -30,6 +30,9 @@ export type GateReason =
   | 'unit_prerequisite_pending'
   | 'no_lives'
   | 'group_restricted'
+  | 'date_restricted'
+  // Accounting or Courses did not answer and there is no fresh data (gate v1.4, HT-31 T-31.1).
+  | 'origin_unavailable'
   | 'unknown';
 
 /**

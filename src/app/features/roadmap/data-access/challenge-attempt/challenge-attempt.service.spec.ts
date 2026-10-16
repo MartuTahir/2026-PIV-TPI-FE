@@ -11,7 +11,6 @@ import { authInterceptor } from '../../../../core/interceptors/auth.interceptor'
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import { HttpGenericService } from '../../../../core/http';
 import { OpenAttemptCommand } from './challenge-attempt.models';
 import { ChallengeAttemptService } from './challenge-attempt.service';
@@ -46,7 +45,6 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         provideHttpClient(withInterceptors([authInterceptor, caseConverterInterceptor])),
         provideHttpClientTesting(),
         HttpGenericService,
-        ChallengesService,
         ChallengeAttemptService,
         {
           provide: AuthService,
@@ -308,5 +306,86 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     httpTesting.expectNone('/api/engine-challenge/challenges/chal-1/intentos');
     expect(navigate).not.toHaveBeenCalled();
     expect(service.opening()).toBe(false);
+  });
+
+  it.each([
+    ['origin_unavailable', 'No pudimos verificar si podés entrar'],
+    ['date_restricted', 'no está habilitado por fecha'],
+  ])('shows the %s gate reason in words instead of the generic one (HT-31)', (reason, text) => {
+    service.open(command);
+
+    httpTesting.expectOne(gateUrl).flush({
+      data: { eligible: false, reason, challenge_id: 'chal-1', attempt_type: 'NORMAL' },
+      success: true,
+      timestamp: '2026-10-16T00:00:00Z',
+    });
+
+    httpTesting.expectNone('/api/engine-challenge/challenges/chal-1/intentos');
+    expect(toastInfo).toHaveBeenCalledWith(expect.stringContaining(text));
+    expect(toastInfo).not.toHaveBeenCalledWith(expect.stringContaining('No disponible por ahora'));
+  });
+
+  /** The student cannot read the gate (service only): the Motor's refusal brings the reason. */
+  function skipTheGate(): void {
+    httpTesting
+      .expectOne(gateUrl)
+      .flush(
+        { type: 'about:blank', title: 'Forbidden', status: 403 },
+        { status: 403, statusText: 'Forbidden' },
+      );
+  }
+
+  it('shows the gate reason the Motor forwards on student-not-eligible, without a global toast', () => {
+    service.open(command);
+    skipTheGate();
+    const errorsBeforeMotor = toastError.mock.calls.length;
+
+    httpTesting.expectOne('/api/engine-challenge/challenges/chal-1/intentos').flush(
+      {
+        type: '/errors/student-not-eligible',
+        title: 'Student not eligible',
+        status: 403,
+        detail: 'The student is not eligible to start this challenge.',
+        reason: 'origin_unavailable',
+      },
+      { status: 403, statusText: 'Forbidden' },
+    );
+
+    expect(toastInfo).toHaveBeenCalledWith(
+      expect.stringContaining('No pudimos verificar si podés entrar'),
+    );
+    expect(toastError.mock.calls.length).toBe(errorsBeforeMotor);
+    expect(navigate).not.toHaveBeenCalled();
+    expect(service.opening()).toBe(false);
+  });
+
+  it('falls back to the generic reason when the Motor refusal brings none', () => {
+    service.open(command);
+    skipTheGate();
+
+    httpTesting
+      .expectOne('/api/engine-challenge/challenges/chal-1/intentos')
+      .flush(
+        { type: '/errors/student-not-eligible', title: 'Student not eligible', status: 403 },
+        { status: 403, statusText: 'Forbidden' },
+      );
+
+    expect(toastInfo).toHaveBeenCalledWith(expect.stringContaining('No disponible por ahora'));
+  });
+
+  it('shows any other Motor error once, with its own message', () => {
+    service.open(command);
+    skipTheGate();
+    const errorsBeforeMotor = toastError.mock.calls.length;
+
+    httpTesting
+      .expectOne('/api/engine-challenge/challenges/chal-1/intentos')
+      .flush(
+        { type: '/errors/attempts-exhausted', title: 'Attempts exhausted', status: 409 },
+        { status: 409, statusText: 'Conflict' },
+      );
+
+    expect(toastError.mock.calls.length).toBe(errorsBeforeMotor + 1);
+    expect(toastInfo).not.toHaveBeenCalledWith(expect.stringContaining('No se pudo abrir'));
   });
 });
