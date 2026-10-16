@@ -230,10 +230,10 @@ describe('ParameterCatalogPageComponent', () => {
     return (debugElement?.componentInstance as ParameterEditModalComponent | undefined) ?? null;
   }
 
-  it('should merge the registry with the 6 external parameters sorted by key', async () => {
+  it('should merge the registry with the 5 external parameters sorted by key', async () => {
     await createFixture();
 
-    expect(fixture.componentInstance.totalCount()).toBe(apiParameters.length + 6);
+    expect(fixture.componentInstance.totalCount()).toBe(apiParameters.length + 5);
     expect(rowKeys()[0]).toBe('PAR-01');
     expect(rowKeys()).toContain(EXTERNAL_PARAMETERS[0].key);
   });
