@@ -8,7 +8,14 @@
     <div class="title-block">
       <generic-title [level]="1">{{ pageTitleKey() | t }}</generic-title>
       <p class="page-subtitle">
-        {{ (isEditing() ? 'challengeForm.editSubtitle' : 'challengeForm.createSubtitle') | t }}
+        {{
+          (isReadOnly()
+            ? 'challengeForm.viewSubtitle'
+            : isEditing()
+              ? 'challengeForm.editSubtitle'
+              : 'challengeForm.createSubtitle'
+          ) | t
+        }}
       </p>
     </div>
   </header>
@@ -43,29 +50,36 @@
         <p>{{ errorMessage() }}</p>
       </generic-callout>
     }
+    @if (isReadOnly()) {
+      <generic-callout tone="info" [title]="'challengeForm.viewNoticeTitle' | t" role="status">
+        <p>{{ 'challengeForm.viewNotice' | t }}</p>
+      </generic-callout>
+    }
     <section class="form-section" data-form-view="basic" aria-labelledby="challenge-basic-title">
       <generic-title [level]="2" id="challenge-basic-title">
         {{ 'challengeForm.basicInformation' | t }}
       </generic-title>
-      <generic-input
-        [label]="'challengeForm.fields.title' | t"
-        [placeholder]="'challengeForm.fields.titlePlaceholder' | t"
-        [required]="true"
-        [maxlength]="100"
-        [(value)]="title"
-        [error]="titleError()"
-        [disabled]="fieldsDisabled()"
-      />
-      <generic-textarea
-        [label]="'challengeForm.fields.description' | t"
-        [placeholder]="'challengeForm.fields.descriptionPlaceholder' | t"
-        [maxLength]="descriptionMax"
-        [showCount]="true"
-        [rows]="3"
-        [(value)]="description"
-        [error]="descriptionError()"
-        [disabled]="fieldsDisabled()"
-      />
+      <div class="intro-grid">
+        <generic-input
+          [label]="'challengeForm.fields.title' | t"
+          [placeholder]="'challengeForm.fields.titlePlaceholder' | t"
+          [required]="true"
+          [maxlength]="100"
+          [(value)]="title"
+          [error]="titleError()"
+          [disabled]="fieldsDisabled()"
+        />
+        <generic-textarea
+          [label]="'challengeForm.fields.description' | t"
+          [placeholder]="'challengeForm.fields.descriptionPlaceholder' | t"
+          [maxLength]="descriptionMax"
+          [showCount]="true"
+          [rows]="2"
+          [(value)]="description"
+          [error]="descriptionError()"
+          [disabled]="fieldsDisabled()"
+        />
+      </div>
 
       <div class="form-grid">
         <generic-select
@@ -169,27 +183,26 @@
             <app-field-help class="field-help-slot" field="mandatory" />
           </div>
         </div>
-      </div>
+        <div class="advanced-toggle-block">
+          <generic-checkbox
+            [label]="'challengeForm.advancedSettings.switchLabel' | t"
+            [checked]="isAdvancedMode() && !showResetModal()"
+            (checkedChange)="toggleAdvancedMode($event)"
+            [disabled]="fieldsDisabled()"
+          />
 
-      <div class="advanced-toggle-block">
-        <generic-checkbox
-          [label]="'challengeForm.advancedSettings.switchLabel' | t"
-          [checked]="isAdvancedMode() && !showResetModal()"
-          (checkedChange)="toggleAdvancedMode($event)"
-          [disabled]="fieldsDisabled()"
-        />
-
-        @if (!isAdvancedMode()) {
-          <p class="standard-summary">
-            <span class="standard-summary-title">
-              {{ 'challengeForm.advancedSettings.standardSummaryTitle' | t }}
-            </span>
-            {{ 'challengeForm.advancedSettings.summaryGrading' | t }} ·
-            {{ 'challengeForm.advancedSettings.summaryWindow' | t }} ·
-            {{ 'challengeForm.advancedSettings.summaryLlm' | t }} ·
-            {{ 'challengeForm.advancedSettings.summaryResults' | t }}
-          </p>
-        }
+          @if (!isAdvancedMode()) {
+            <p class="standard-summary">
+              <span class="standard-summary-title">
+                {{ 'challengeForm.advancedSettings.standardSummaryTitle' | t }}
+              </span>
+              {{ 'challengeForm.advancedSettings.summaryGrading' | t }} ·
+              {{ 'challengeForm.advancedSettings.summaryWindow' | t }} ·
+              {{ 'challengeForm.advancedSettings.summaryLlm' | t }} ·
+              {{ 'challengeForm.advancedSettings.summaryResults' | t }}
+            </p>
+          }
+        </div>
       </div>
     </section>
     @if (isAdvancedMode() || isReadOnly()) {

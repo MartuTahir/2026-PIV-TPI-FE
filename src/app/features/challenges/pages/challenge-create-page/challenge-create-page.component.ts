@@ -236,7 +236,11 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   /** Whether every advanced settings group is open, for the expand/collapse control. */
   readonly allSectionsOpen = computed(() => this.settingsForm()?.allOpen() ?? false);
   readonly pageTitleKey = computed(() =>
-    this.isEditing() ? 'challengeForm.editTitle' : 'challengeForm.createTitle',
+    this.isReadOnly()
+      ? 'challengeForm.viewTitle'
+      : this.isEditing()
+        ? 'challengeForm.editTitle'
+        : 'challengeForm.createTitle',
   );
   readonly breadcrumbs = computed<GenericBreadcrumbItem[]>(() => {
     this.i18n.lang();

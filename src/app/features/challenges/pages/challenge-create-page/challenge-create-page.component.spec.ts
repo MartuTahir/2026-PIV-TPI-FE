@@ -154,6 +154,23 @@ describe('ChallengeCreatePageComponent', () => {
       fixture.componentRef.setInput('challengeId', challenge.id);
     }
 
+    it('presents the view route as read-only without changing edit permissions', () => {
+      serviceStub.opening.value.set({ opensAt: null });
+      loadChallenge();
+      fixture.componentRef.setInput('readOnly', true);
+      fixture.detectChanges();
+
+      const root = fixture.nativeElement as HTMLElement;
+      expect(component.pageTitleKey()).toBe('challengeForm.viewTitle');
+      expect(root.querySelector('h1, [role="heading"][aria-level="1"]')?.textContent).toContain(
+        'Detalle de desafío',
+      );
+      expect(root.textContent).toContain('Los datos de este desafío no se pueden modificar');
+      expect(component.fieldsDisabled()).toBe(true);
+      expect(root.querySelector('.page-actions generic-button[variant="primary"]')).toBeNull();
+      expect(serviceStub.updateChallenge).not.toHaveBeenCalled();
+    });
+
     it('saves other changes while preserving an expired deadline', () => {
       serviceStub.opening.value.set({ opensAt: null });
       loadChallenge('2020-01-01T12:00:45');
@@ -822,7 +839,9 @@ describe('ChallengeCreatePageComponent', () => {
       await fixture.whenStable();
 
       expect(component.deadlineError()).toBe('Indicá la fecha límite de entrega del desafío.');
-      const dateInput = (fixture.nativeElement as HTMLElement).querySelector('input[type="date"]');
+      const dateInput = (fixture.nativeElement as HTMLElement).querySelector(
+        'input[type="date"][aria-invalid="true"]',
+      );
       expect(document.activeElement).toBe(dateInput);
       expect(serviceStub.callCount).toBe(0);
     });
@@ -854,7 +873,9 @@ describe('ChallengeCreatePageComponent', () => {
       expect(component.deadlineError()).toBe(
         'El servidor tomó esta fecha límite como vencida. Elegí una fecha y hora más adelante.',
       );
-      const dateInput = (fixture.nativeElement as HTMLElement).querySelector('input[type="date"]');
+      const dateInput = (fixture.nativeElement as HTMLElement).querySelector(
+        'input[type="date"][aria-invalid="true"]',
+      );
       expect(document.activeElement).toBe(dateInput);
       expect(component.titleError()).toBe('');
 
