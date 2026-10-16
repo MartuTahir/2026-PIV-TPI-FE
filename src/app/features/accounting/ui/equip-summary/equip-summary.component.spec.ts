@@ -7,7 +7,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 const item = (id: string, scope: AccountingItem['scope'], quantity = 1): AccountingItem => ({
   id,
   name: id,
-  icon: 'star',
+  art: { kind: 'xp-boost', tier: 1 },
   scope,
   quantity,
 });

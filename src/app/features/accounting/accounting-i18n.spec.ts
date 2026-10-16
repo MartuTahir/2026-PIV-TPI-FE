@@ -93,7 +93,7 @@ describe('accounting translations', () => {
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Lives');
-    expect(text).toContain('Filter movements');
+    expect(text).toContain('See movements');
     expect(text).toContain('1,234');
     expect(text).not.toContain('Vidas');
   });

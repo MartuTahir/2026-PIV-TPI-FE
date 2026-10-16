@@ -3,8 +3,8 @@
  * (`HttpGenericService` prepends it). The gateway exposes the service as
  * `/api/accounting/**`, without a version segment.
  *
- * Every endpoint is scoped to one course: accounts are per student and course. All are GET
- * except the equipment selection, a PUT.
+ * Every endpoint is scoped to one course: accounts are per student and course. All are GETs
+ * but the equipment selection, a PUT.
  * `/me` endpoints take the student from the gateway identity (`X-User-Id`).
  */
 const accounts = (courseId: string): string =>
@@ -22,10 +22,10 @@ export const ACCOUNTING_ENDPOINTS = {
   myCoinsMovements: (courseId: string): string => `${accounts(courseId)}/me/coins-movements`,
   /** STUDENT: own lives movements, paged. */
   myLivesMovements: (courseId: string): string => `${accounts(courseId)}/me/lives-movements`,
+  /** STUDENT (PUT): replaces the whole set of own equipped item instances. */
+  myEquippedItems: (courseId: string): string => `${accounts(courseId)}/me/items/equipped`,
   /** STUDENT: own coins reserved by Market orders still in progress (PENDING holds). */
   myCoinHolds: (courseId: string): string => `${accounts(courseId)}/me/coin-holds`,
-  /** STUDENT (PUT): replace the own equipment selection with the listed instances. */
-  myEquippedItems: (courseId: string): string => `${accounts(courseId)}/me/items/equipped`,
 
   /** ADMIN, PROFESSOR: balance and lives of a student. */
   studentAccount: (courseId: string, studentId: string): string => student(courseId, studentId),
