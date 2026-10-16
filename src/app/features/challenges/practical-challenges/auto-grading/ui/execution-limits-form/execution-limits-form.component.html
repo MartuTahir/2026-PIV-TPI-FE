@@ -25,4 +25,34 @@
       }
     </div>
   </div>
+
+  @if (timeoutSegmentOptions().length > 0) {
+    <div class="execution-limits-form-field">
+      <span class="execution-limits-form-label" id="timeout-limits-label">
+        {{ 'autoGrading.timeout' | t }}
+      </span>
+      <generic-segmented
+        data-testid="timeout-segmented"
+        [formField]="executionForm.timeoutSec"
+        [label]="'autoGrading.timeout' | t"
+        [options]="timeoutSegmentOptions()"
+        (valueChange)="onTimeoutChange($event)"
+      />
+    </div>
+  }
+
+  @if (memorySegmentOptions().length > 0) {
+    <div class="execution-limits-form-field">
+      <span class="execution-limits-form-label" id="memory-limits-label">
+        {{ 'autoGrading.memory' | t }}
+      </span>
+      <generic-segmented
+        data-testid="memory-segmented"
+        [formField]="executionForm.memoryMb"
+        [label]="'autoGrading.memory' | t"
+        [options]="memorySegmentOptions()"
+        (valueChange)="onMemoryChange($event)"
+      />
+    </div>
+  }
 </form>

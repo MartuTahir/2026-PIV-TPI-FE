@@ -6,7 +6,8 @@
   max-width: 40rem;
 }
 
-.execution-limits-form-image-group {
+.execution-limits-form-image-group,
+.execution-limits-form-field {
   display: flex;
   flex-direction: column;
   gap: var(--space-1, 0.25rem);

@@ -50,6 +50,10 @@ describe('ExecutionLimitsFormComponent', () => {
           'autoGrading.profile': 'Perfil de ejecución',
           'autoGrading.profilePlaceholder': 'Seleccionar un perfil',
           'autoGrading.image': 'Imagen base',
+          'autoGrading.timeout': 'Límite de tiempo',
+          'autoGrading.timeoutUnit': '{{ n }} s',
+          'autoGrading.memory': 'Límite de memoria',
+          'autoGrading.memoryUnit': '{{ n }} MB',
         }),
       ],
     });
@@ -141,6 +145,92 @@ describe('ExecutionLimitsFormComponent', () => {
 
       const imageContainer = host.querySelector('.execution-limits-form-image-value');
       expect(imageContainer?.getAttribute('aria-labelledby')).toBe('profile-image-label');
+    });
+  });
+
+  describe('T4: time and memory GenericSegmented limits', () => {
+    it('renders timeout options in GenericSegmented with mapped string labels', () => {
+      fixture.componentRef.setInput('timeoutOptions', [30, 60, 120]);
+      fixture.componentRef.setInput('timeoutSec', 60);
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const timeoutSegmented = host.querySelector(
+        'generic-segmented[data-testid="timeout-segmented"]',
+      );
+      expect(timeoutSegmented).not.toBeNull();
+
+      const buttons = Array.from(timeoutSegmented?.querySelectorAll('button') ?? []);
+      expect(buttons.map(b => b.textContent?.trim())).toEqual(['30 s', '60 s', '120 s']);
+
+      const selectedButton = timeoutSegmented?.querySelector('button[aria-pressed="true"]');
+      expect(selectedButton?.textContent?.trim()).toBe('60 s');
+    });
+
+    it('renders memory options in GenericSegmented with mapped string labels', () => {
+      fixture.componentRef.setInput('memoryOptions', [256, 512, 1024]);
+      fixture.componentRef.setInput('memoryMb', 512);
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const memorySegmented = host.querySelector(
+        'generic-segmented[data-testid="memory-segmented"]',
+      );
+      expect(memorySegmented).not.toBeNull();
+
+      const buttons = Array.from(memorySegmented?.querySelectorAll('button') ?? []);
+      expect(buttons.map(b => b.textContent?.trim())).toEqual(['256 MB', '512 MB', '1024 MB']);
+
+      const selectedButton = memorySegmented?.querySelector('button[aria-pressed="true"]');
+      expect(selectedButton?.textContent?.trim()).toBe('512 MB');
+    });
+
+    it('emits timeoutChange with number when a timeout option is clicked', () => {
+      fixture.componentRef.setInput('timeoutOptions', [30, 60, 120]);
+      fixture.componentRef.setInput('timeoutSec', 30);
+      fixture.detectChanges();
+
+      let emittedTimeout: number | null = null;
+      component.timeoutChange.subscribe((sec: number) => {
+        emittedTimeout = sec;
+      });
+
+      const host = fixture.nativeElement as HTMLElement;
+      const timeoutSegmented = host.querySelector(
+        'generic-segmented[data-testid="timeout-segmented"]',
+      );
+      const buttons = Array.from(timeoutSegmented?.querySelectorAll('button') ?? []);
+      const option120 = buttons.find(b => b.textContent?.trim() === '120 s');
+      expect(option120).toBeDefined();
+
+      option120?.click();
+      fixture.detectChanges();
+
+      expect(emittedTimeout).toBe(120);
+    });
+
+    it('emits memoryChange with number when a memory option is clicked', () => {
+      fixture.componentRef.setInput('memoryOptions', [256, 512, 1024]);
+      fixture.componentRef.setInput('memoryMb', 256);
+      fixture.detectChanges();
+
+      let emittedMemory: number | null = null;
+      component.memoryChange.subscribe((mb: number) => {
+        emittedMemory = mb;
+      });
+
+      const host = fixture.nativeElement as HTMLElement;
+      const memorySegmented = host.querySelector(
+        'generic-segmented[data-testid="memory-segmented"]',
+      );
+      const buttons = Array.from(memorySegmented?.querySelectorAll('button') ?? []);
+      const option1024 = buttons.find(b => b.textContent?.trim() === '1024 MB');
+      expect(option1024).toBeDefined();
+
+      option1024?.click();
+      fixture.detectChanges();
+
+      expect(emittedMemory).toBe(1024);
     });
   });
 });
