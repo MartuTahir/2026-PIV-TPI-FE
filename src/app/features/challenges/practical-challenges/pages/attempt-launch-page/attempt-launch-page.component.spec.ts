@@ -232,6 +232,18 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       expect(updated.value).toContain('TPI_APPEARANCE=dark:arcade:neon:10b981');
     });
 
+    it('keeps the launch command available when cosmetic settings are invalid', () => {
+      render();
+      click('request-command');
+      TestBed.inject(AccentService).accent.set('#invalid');
+      fixture.detectChanges();
+      const command = fixture.componentInstance.runCommand();
+      if (!command?.ok) throw new Error('Expected the launch command without appearance');
+      expect(command.value).not.toContain('TPI_APPEARANCE');
+      expect(command.value).toContain('TPI_PAIRING_CODE=');
+      expect(requestCode).toHaveBeenCalledTimes(1);
+    });
+
     it('SWF-003: requests a code and shows the docker pull and the docker run with that code', () => {
       render();
       click('request-command');

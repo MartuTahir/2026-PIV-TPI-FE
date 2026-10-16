@@ -7437,7 +7437,6 @@
       "image-not-pinned": "The app image must be pinned by digest (<repository>@sha256:<64 hex>) or be the id of a local image (sha256:<64 hex>).",
       "invalid-image-reference": "The app image reference has characters or a shape that a docker command cannot carry.",
       "invalid-volume-name": "The data volume name must start with a letter or a digit and use only letters, digits, \"_\", \".\" and \"-\" (64 at most).",
-      "invalid-appearance": "The appearance settings are invalid.",
       "extra-arg-not-allowed": "Only --add-host=<host>:<address> and --pull=always|missing|never can be added to the command."
     },
     "troubles": {

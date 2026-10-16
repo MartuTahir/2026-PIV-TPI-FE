@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
-import { GenericButtonStyle, GenericTooltip } from '@2026-p4-fe/ui';
+import { GenericTooltip } from '@2026-p4-fe/ui';
 
 import { FieldHelpService, HelpField } from '../../data-access/field-help.service';
 
@@ -10,7 +10,7 @@ import { FieldHelpService, HelpField } from '../../data-access/field-help.servic
  */
 @Component({
   selector: 'app-field-help',
-  imports: [GenericButtonStyle, GenericTooltip],
+  imports: [GenericTooltip],
   templateUrl: './field-help.component.html',
   styleUrl: './field-help.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

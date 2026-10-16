@@ -32,20 +32,21 @@ const EXAMPLE: RunCommandInput = {
 };
 
 describe('web appearance in the launch command', () => {
-  it.each(['powershell', 'cmd', 'bash'] as const)('carries safe appearance in %s', shell => {
-    const result = buildRunCommand({ ...EXAMPLE, appearance: 'light:arcade:neon:10b981' }, shell);
-    expect(result.ok && result.value.singleLine).toContain(
-      'TPI_APPEARANCE=light:arcade:neon:10b981',
-    );
-  });
   it.each([
     'dark:sober:electric:ffffff;calc',
     '$(whoami)',
     'light:arcade:neon:red',
     'dark:sober:electric:ffffff\n',
-  ])('refuses %s', appearance => {
-    const result = runCommandArgs({ ...EXAMPLE, appearance });
-    expect(!result.ok && result.error.code).toBe('invalid-appearance');
+    'dark:sober:future:default',
+    ' dark:sober:electric:default',
+    '',
+  ])('omits invalid or unsupported appearance %j without changing launch arguments', appearance => {
+    expect(runCommandArgs({ ...EXAMPLE, appearance })).toEqual(runCommandArgs(EXAMPLE));
+    for (const shell of ['powershell', 'cmd', 'bash'] as const) {
+      expect(buildRunCommand({ ...EXAMPLE, appearance }, shell)).toEqual(
+        buildRunCommand(EXAMPLE, shell),
+      );
+    }
   });
 });
 
