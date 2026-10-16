@@ -2556,6 +2556,8 @@
       "blockedBannerTitle": "Aviso de entrega",
       "blockedNotice": "Tu mensaje no fue enviado porque incumple las normas. Si creés que fue un error, solicitá una apelación.",
       "statusSending": "Enviando…",
+      "statusPendingReview": "En revisión de moderación",
+      "pendingReviewTooltip": "Tu mensaje está siendo revisado por el sistema de moderación.",
       "statusDelivered": "Entregado",
       "statusBlocked": "No entregado",
       "statusFailed": "Error de envío",
