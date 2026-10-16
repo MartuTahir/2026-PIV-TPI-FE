@@ -12,7 +12,7 @@ export interface PetSpec {
   readonly size: number;
 }
 
-/** Where the Harbor world keeps its pets (PR #571 of the front repo, not merged yet). */
+/** Where the Harbor world keeps its pets (`src/assets/harbor/mascotas`). */
 const PETS_BASE = 'assets/harbor/mascotas';
 
 const glb = (file: string, type: PetType, size = 1.1): PetSpec => ({
@@ -24,9 +24,10 @@ const glb = (file: string, type: PetType, size = 1.1): PetSpec => ({
 /**
  * Pets that have a model, by the value of the avatar's `pet` field.
  *
- * This mirrors `PET_GLB` of the Harbor world (PR #573 of the front repo: 18 models, flying or
- * ground, plus the chicken). It is a copy on purpose while that PR is not merged: once it is,
- * replace this table by its catalog so there is a single source of truth.
+ * This mirrors `PET_GLB` of the Harbor world (`features/harbor/data-access/pet-catalog.ts`: 18
+ * models, flying or ground, plus the chicken). It is a copy on purpose, so `core` does not depend
+ * on a feature that belongs to another group. `help-mascot.catalog.spec.ts` compares both and
+ * fails as soon as Harbor adds, renames or changes a pet.
  *
  * Not drawn yet: `owl`, which Roadmap builds in code (`createFlyingOwl`) and does not expose.
  * A pet without an entry here is shown as "no mascot", never as an error.
@@ -63,7 +64,8 @@ const PETS: Readonly<Record<string, PetSpec>> = {
  * @returns what is needed to draw it, or `null` when it has no model (nothing is drawn)
  */
 export function petSpec(kind: string): PetSpec | null {
-  return PETS[kind] ?? null;
+  // Own keys only: a `pet` such as "constructor" must not be read from `Object.prototype`.
+  return Object.hasOwn(PETS, kind) ? PETS[kind] : null;
 }
 
 /** Pets that can be drawn, for tests and tooling. */
