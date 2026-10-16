@@ -72,7 +72,9 @@
   "challengeForm": {
     "createTitle": "Create challenge",
     "createSubtitle": "Set the academic and configuration parameters for the statement.",
-    "editTitle": "Edit challenge",
+    "editTitle": "Challenge editing",
+    "editSubtitle": "Review the details and save your challenge changes.",
+    "editError": "We couldn't save the challenge changes",
     "definition": "Challenge information",
     "settings": "Settings",
     "basicInformation": "Basic information",
@@ -516,6 +518,7 @@
   "teacherCatalog": {
     "title": "Challenge catalog",
     "subtitle": "Manage your challenges, review their rules and check their status.",
+    "preview": "Preview",
     "view": {
       "label": "Catalog view",
       "cards": "Grid",
@@ -597,7 +600,7 @@
     "optional": "Optional",
     "approval": "Passing threshold",
     "retries": "Retry limit",
-    "materialReference": "Material reference",
+    "materialReference": "Linked material",
     "publish": "Publish",
     "publishNamed": "Publish {{ title }}",
     "publication": {
@@ -652,6 +655,7 @@
     "advanced": "More filters",
     "allDifficulties": "All difficulties",
     "mandatoryOnly": "Required only",
+    "editFullPage": "Expand",
     "noun": "challenges",
     "rangeSummary": "Showing {{ from }}–{{ to }} of {{ total }} challenges",
     "openFull": "Open full page",
@@ -4726,7 +4730,7 @@
       "shortName": "Short name / Code (optional)",
       "shortNamePlaceholder": "E.g.: TPI-2026, PROG4",
       "name": "Full name *",
-      "namePlaceholder": "Programming IV",
+      "namePlaceholder": "E.g.: Programming IV",
       "shortDescription": "Short description (optional)",
       "shortDescriptionPlaceholder": "Summary for cards and lists (max. 255 characters)",
       "longDescription": "Long / detailed description (optional)",
@@ -4942,7 +4946,8 @@
         "conflict": "The user is already assigned as a professor of this course.",
         "notFound": "The course doesn't exist or isn't active.",
         "forbidden": "You don't have manager permissions to make this assignment.",
-        "generic": "Couldn't assign the professor. Check that the backend is running."
+        "generic": "Couldn't assign the professor. Check that the backend is running.",
+        "partialFailure": "Assigned {{ successCount }} professors, but {{ failedCount }} failed: {{ names }}. You can retry the pending assignments."
       }
     },
     "header": {
@@ -5451,7 +5456,7 @@
         "subsection": "Couldn't create the subsection"
       },
       "title": "Title",
-      "titlePlaceholder": "Unit 1",
+      "titlePlaceholder": "E.g.: Unit 1",
       "description": "Description",
       "descriptionPlaceholder": "Optional section description",
       "visible": "Visible to students",
@@ -5939,6 +5944,8 @@
       "searchPlaceholder": "Search by name...",
       "empty": "No users match the search.",
       "selectedUser": "Selected user: {{ name }}",
+      "selectedUsersCount": "Selected users: {{ count }}",
+      "selectedState": "Selected",
       "role": "Role to assign",
       "assigning": "Assigning...",
       "columns": {
@@ -5960,7 +5967,8 @@
       "available": "Available",
       "selectUser": "You must pick a user.",
       "alreadyAssignedNamed": "{{ name }} is already a professor of this course.",
-      "alreadyAssigned": "The user is already a professor of this course."
+      "alreadyAssigned": "The user is already a professor of this course.",
+      "successMultiple": "Professors successfully assigned."
     },
     "staffList": {
       "title": "Teaching team",

@@ -54,39 +54,7 @@ const PASSWORD_STRENGTH_LABELS = ['Muy débil', 'Débil', 'Regular', 'Buena', 'F
     GenericTitle,
   ],
   templateUrl: './change-password-page.component.html',
-  styles: `
-    :host {
-      display: block;
-    }
-
-    .auth-page {
-      width: min(100% - 2rem, 30rem);
-      margin: 3rem auto;
-    }
-
-    .auth-header,
-    .form-stack,
-    .password-field {
-      display: flex;
-      flex-direction: column;
-      gap: 1rem;
-    }
-
-    .auth-header {
-      margin-bottom: 1.5rem;
-      text-align: center;
-    }
-
-    .password-field {
-      gap: 0.5rem;
-    }
-
-    .actions {
-      display: flex;
-      justify-content: center;
-      margin-top: 0.5rem;
-    }
-  `,
+  styleUrl: './change-password-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChangePasswordPageComponent {

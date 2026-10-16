@@ -16,6 +16,8 @@ import { catchError, of } from 'rxjs';
 import {
   GenericAvatar,
   GenericButton,
+  GenericButtonStyle,
+  GenericImportButton,
   GenericCheckbox,
   GenericInput,
   GenericSpinner,
@@ -60,6 +62,8 @@ function passwordsMatch(group: {
     AuthShell,
     GenericAvatar,
     GenericButton,
+    GenericButtonStyle,
+    GenericImportButton,
     GenericCheckbox,
     GenericInput,
     GenericSpinner,
@@ -128,10 +132,8 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
   }
 
   /** Client-side checks are UX only; users-service is the authority. */
-  onPhotoSelected(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
+  onPhotoSelected(files: File[]): void {
+    const file = files[0];
     if (!file || this.uploadingPhoto()) return;
 
     if (!AVATAR_TYPES.includes(file.type)) {

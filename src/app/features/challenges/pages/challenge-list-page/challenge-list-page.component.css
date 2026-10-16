@@ -132,6 +132,19 @@
   min-height: 20rem;
 }
 
+.side-panel-area.drawer-content {
+  flex: 1 1 auto;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  max-width: 100%;
+}
+
+.side-panel-area.is-quick-edit {
+  flex-basis: clamp(34rem, 46vw, 52rem);
+  width: clamp(34rem, 46vw, 52rem);
+}
+
 /* Motion only when the user did not ask to reduce it. */
 @media (prefers-reduced-motion: no-preference) {
   .table-area {
