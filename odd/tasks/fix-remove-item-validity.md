@@ -32,13 +32,23 @@ Taiga: US #9323 · Task #9330. Plan: `plan-vigencia-compra-cohorte.md` revision 
 
 ## Tasks
 
-| ID | Spec | Path | Commit |
-| --- | --- | --- | --- |
-| F1 — remove item validity from form, models, service, views and dictionaries (route: delegated, 1 Codex worker via Orca, concurrency 1) | S1–S5 | `src/app/features/marketplace/**`, `src/assets/i18n/{es,en}.json` | pending |
-| F2 — record evidence in this document | — | `odd/tasks/fix-remove-item-validity.md` | pending |
+| ID                                                                                                                                      | Spec  | Path                                                              | Commit      |
+| --------------------------------------------------------------------------------------------------------------------------------------- | ----- | ----------------------------------------------------------------- | ----------- |
+| F1 — remove item validity from form, models, service, views and dictionaries (route: delegated, 1 Codex worker via Orca, concurrency 1) | S1–S5 | `src/app/features/marketplace/**`, `src/assets/i18n/{es,en}.json` | `64a490a9`  |
+| F2 — record evidence in this document                                                                                                   | —     | `odd/tasks/fix-remove-item-validity.md`                           | this commit |
 
 ## Log
 
+- **L4 (2026-10-16)** — Coordinator acceptance of F1. Orca Run `run_1a2f4d3aba46`, task `task_edd5b8f12748`,
+  dispatch `ctx_a473ee9a99ae`, agent codex, model requested/effective `null` (configured default; terminal showed
+  GPT-5.6-Sol medium). The first prompt stayed unsent in the composer and the coordinator submitted it with Enter
+  only. `worker_done` validated against the active task and dispatch (outcome succeeded), worker released, delivery
+  `delivery_d742730dc149` acknowledged. Worker evidence: RED first on the touched specs, focused tests 179/179, full
+  suite 9413 passed / 1 expected fail / 3 todo, residual scan with no hits. Diff reviewed: 12 files, +24 / −119; the
+  `validity` field of the shared card view stays because the shop card and the detail modal use it for the
+  publication expiry (S4). The worker's `npm run verify` stopped only on Prettier for this document, which it was not
+  allowed to edit; the coordinator formatted it and reruns the aggregate gate (see L5).
+- **L3 (2026-10-16)** — F1 dispatched to one Codex worker (concurrency 1), spec at the Run task `task_edd5b8f12748`.
 - **L2 (2026-10-16)** — Orca-managed worktree created from `origin/develop` `6809c8ac` (the frontend base moved
   from `adeaacb8`; the new base already carries the order-cancellation marketplace changes, so residual references
   were rescanned on it: 10 files, 34 matches). Own CodeGraph index initialized.
