@@ -292,6 +292,13 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
       .bank-filter {
         flex: 0 1 13rem;
       }
+
+      .bank-table-container ::ng-deep table th:nth-child(5),
+      .bank-table-container ::ng-deep table td:nth-child(5),
+      .bank-table-container ::ng-deep table th:last-child,
+      .bank-table-container ::ng-deep table td:last-child {
+        white-space: nowrap;
+      }
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
