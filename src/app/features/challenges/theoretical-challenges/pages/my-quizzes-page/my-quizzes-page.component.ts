@@ -121,7 +121,7 @@ const PAGE_SIZE = 20;
     `
       :host {
         display: block;
-        padding: var(--space-4) var(--space-6);
+        padding: var(--space-4) var(--space-5);
       }
 
       .quizzes-page {
@@ -186,10 +186,10 @@ export class MyQuizzesPageComponent {
     const header = (key: string): string => this.i18n.t('teacherCatalog.columns.' + key);
     return [
       { key: 'title', header: header('title') },
-      { key: 'difficulty', header: header('difficulty'), width: '160px' },
-      { key: 'dueDate', header: header('dueDate'), width: '200px' },
-      { key: 'status', header: header('status'), width: '160px' },
-      { key: 'actions', header: header('actions'), align: 'right', width: '120px' },
+      { key: 'difficulty', header: header('difficulty') },
+      { key: 'dueDate', header: header('dueDate') },
+      { key: 'status', header: header('status') },
+      { key: 'actions', header: header('actions'), align: 'right' },
     ];
   });
 
