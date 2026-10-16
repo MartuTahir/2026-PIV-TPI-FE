@@ -5,18 +5,18 @@
 
 .library {
   display: grid;
-  gap: 1.5rem;
+  gap: var(--space-3);
   color: var(--tpi-text);
 }
 
 .intro {
-  margin: 0.5rem 0 0;
+  margin: var(--space-2) 0 0;
   color: var(--text-secondary);
 }
 
 .data {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-3);
   min-width: 0;
 }
 
@@ -24,7 +24,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
-  gap: 0.75rem 1rem;
+  gap: var(--space-3) var(--space-4);
 }
 
 .search {
@@ -40,18 +40,12 @@
 .refresh-status {
   display: flex;
   align-items: center;
-  min-height: 14px;
 }
 
 .note {
   color: var(--text-secondary);
-  font-size: var(--fs-small);
+  font-size: var(--fs-body);
   margin: 0;
-}
-
-.toolbar .note,
-.toolbar .refresh-status {
-  grid-column: 1 / -1;
 }
 
 .cards {

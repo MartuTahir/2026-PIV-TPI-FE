@@ -222,6 +222,15 @@ describe('ChallengeListPageComponent', () => {
     expect(input.getAttribute('placeholder')).toBe('Escribí el título del desafío');
   });
 
+  it('shows the catalog subtitle in the same heading block as the title', async () => {
+    const fixture = TestBed.createComponent(ChallengeListPageComponent);
+    await fixture.whenStable();
+
+    const heading = (fixture.nativeElement as HTMLElement).querySelector('.page-heading');
+    expect(heading?.textContent).toContain('Catálogo de desafíos');
+    expect(heading?.querySelector('.intro')?.textContent).toContain('Gestioná tus desafíos');
+  });
+
   it('keeps the visible page size on the pager while a title search aggregates the wider catalog', () => {
     const matches = Array.from({ length: 8 }, (_, index) => ({
       ...createdChallenge,

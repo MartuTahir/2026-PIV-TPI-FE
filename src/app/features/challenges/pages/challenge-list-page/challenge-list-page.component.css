@@ -5,7 +5,7 @@
 
 .catalog {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--space-3);
   min-width: 0;
   color: var(--tpi-text);
 }
@@ -19,21 +19,31 @@
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 1rem;
+  gap: var(--space-4);
+}
+
+.page-heading {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.intro {
+  margin: 0;
+  color: var(--tpi-text-secondary);
 }
 
 .page-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 
 .filter-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 0.75rem 1rem;
+  gap: var(--space-3) var(--space-4);
   width: 100%;
 }
 
@@ -88,7 +98,7 @@
 
 .results-count {
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: var(--fs-body);
   color: var(--tpi-text-secondary);
 }
 

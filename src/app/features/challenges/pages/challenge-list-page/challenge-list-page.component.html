@@ -1,7 +1,8 @@
 <section class="catalog" [attr.aria-label]="'teacherCatalog.title' | t">
   <header class="page-head">
-    <div>
+    <div class="page-heading">
       <generic-title [level]="1">{{ 'teacherCatalog.title' | t }}</generic-title>
+      <p class="intro">{{ 'teacherCatalog.subtitle' | t }}</p>
     </div>
     <div class="page-actions">
       <generic-button variant="ghost" (click)="openTheoreticalPage()">
@@ -48,6 +49,7 @@
         ({{ activeFilterCount() }})
       }
     </button>
+    <!-- ui-kit#TBD: GenericViewToggle needs a toolbar-height variant matching search and buttons. -->
     <generic-view-toggle
       class="view-toggle"
       [mode]="viewMode()"

@@ -14,6 +14,7 @@
   <div class="data" [attr.aria-busy]="resource.isLoading()">
     <div class="toolbar">
       <div class="filters" role="search" [attr.aria-label]="'challengeMarketplace.filters' | t">
+        <!-- ui-kit#TBD: GenericSearchField needs an optional visible label matching GenericSelect. -->
         <generic-search-field
           class="search"
           [value]="query()"
@@ -31,6 +32,7 @@
           (valueChange)="onDifficultyChange($event)"
         />
       </div>
+      <!-- ui-kit#TBD: GenericViewToggle needs a toolbar-height variant matching search/select. -->
       <generic-view-toggle
         class="view-toggle"
         [mode]="viewMode()"
@@ -41,13 +43,13 @@
         [listLabel]="'challengeMarketplace.view.list' | t"
         [listTitle]="'challengeMarketplace.view.list' | t"
       />
-      <p class="note">{{ 'challengeMarketplace.authorNote' | t }}</p>
-      <div class="refresh-status" aria-hidden="true">
-        @if (resource.isLoading() && snapshot()) {
-          <generic-spinner size="sm" [label]="'challengeMarketplace.loading' | t" />
-        }
-      </div>
     </div>
+    <p class="note">{{ 'challengeMarketplace.authorNote' | t }}</p>
+    @if (resource.isLoading() && snapshot()) {
+      <div class="refresh-status" aria-hidden="true">
+        <generic-spinner size="sm" [label]="'challengeMarketplace.loading' | t" />
+      </div>
+    }
 
     <div class="announcement" role="status" aria-live="polite">
       @if (resource.isLoading()) {
@@ -57,7 +59,13 @@
       }
     </div>
 
-    <div class="copy-status" role="status" aria-live="polite" aria-atomic="true">
+    <div
+      class="copy-status"
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+      [hidden]="!copyState()"
+    >
       @if (copyState(); as copy) {
         @switch (copy.phase) {
           @case ('requesting') {
