@@ -1379,19 +1379,19 @@ describe('AttemptPageComponent', () => {
     it('does not show the "Sin cambios" status in production, but shows a real one', () => {
       vi.spyOn(DEV_GATE, 'isOpen').mockReturnValue(false);
       const page = render();
-      expect(host().querySelector('.attempt-header generic-badge')).toBeNull();
+      expect(host().querySelector('.header-status > generic-badge')).toBeNull();
 
       page.answer(7, { value: true });
       fixture.detectChanges();
 
-      expect(host().querySelector('.attempt-header generic-badge')).not.toBeNull();
+      expect(host().querySelector('.header-status > generic-badge')).not.toBeNull();
     });
 
     it('never shows the "Sin cambios" status, not even while developing', () => {
       vi.spyOn(DEV_GATE, 'isOpen').mockReturnValue(true);
       render();
 
-      expect(host().querySelector('.header-status generic-badge')).toBeNull();
+      expect(host().querySelector('.header-status > generic-badge')).toBeNull();
       expect(pageText()).not.toContain('Sin cambios');
     });
 
@@ -1403,7 +1403,9 @@ describe('AttemptPageComponent', () => {
 
       expect(host().querySelector('.attempt-header')).toBeNull();
       expect(host().querySelector('.scene-corner.end app-attempt-timer')).not.toBeNull();
-      expect(host().querySelector('.scene-corner.end generic-badge')).not.toBeNull();
+      expect(
+        host().querySelector('.scene-corner.end .header-status > generic-badge'),
+      ).not.toBeNull();
     });
 
     it('has no way to change the player or the scene in production (4.4)', () => {

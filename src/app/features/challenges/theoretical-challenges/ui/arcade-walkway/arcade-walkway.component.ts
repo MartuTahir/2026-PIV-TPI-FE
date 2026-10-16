@@ -74,6 +74,9 @@ const PROMPT_CEILING = 46;
 /** How long the "sent" mark of a machine stays on screen, in milliseconds. */
 const SENT_MARK_MS = 1100;
 
+/** How long a machine stays open after taking an answer, so the "sent" mark is seen over it. */
+export const MACHINE_CLOSE_MS = 1000;
+
 /** The machine a spot opens, or null for a spot that is no machine. */
 const machineMechanic = (spot: Spot | undefined): 'TYPEWRITER' | 'CALCULATOR' | 'LECTERN' | null =>
   spot?.kind === 'typewriter'
@@ -451,6 +454,11 @@ export class ArcadeWalkwayComponent {
 
   /** The question whose typewriter or calculator is open in front of the scene, or null. */
   readonly machineIndex = signal<number | null>(null);
+
+  /** Whether the machine that just took an answer is about to close, so a second send is ignored. */
+  private readonly machineClosing = signal(false);
+
+  private machineTimer: ReturnType<typeof setTimeout> | undefined;
 
   /** The spot of that machine, from 0: in a `CLOZE`, its blank is the one the machine answers. */
   readonly machineSpot = signal<number | null>(null);
@@ -1067,6 +1075,7 @@ export class ArcadeWalkwayComponent {
     const destroyRef = inject(DestroyRef);
     destroyRef.onDestroy(() => {
       clearTimeout(this.sentTimer);
+      clearTimeout(this.machineTimer);
       this.stopWalking();
       this.stopTour();
     });
@@ -1966,14 +1975,23 @@ export class ArcadeWalkwayComponent {
     if (index === null || this.machineLocked(index)) {
       return;
     }
+    if (this.machineClosing()) {
+      return;
+    }
     const spotIndex = this.machineSpot();
     this.answerSpot(index, blankOf(this.stations()[index]?.spots[spotIndex ?? -1]), response);
-    this.closeMachine();
-    if (response !== undefined) {
-      // The answer is in: the machine and the character's sign go away, nothing is left to dismiss.
-      this.closeSign();
-      this.showSentMark();
+    if (response === undefined) {
+      this.closeMachine();
+      return;
     }
+    // The answer is in: the machine stays for a moment, with the "sent" mark over it, and then it
+    // and the character's sign go away by themselves, so nothing is left to dismiss.
+    this.showSentMark();
+    this.machineClosing.set(true);
+    this.machineTimer = setTimeout(() => {
+      this.closeMachine();
+      this.closeSign();
+    }, MACHINE_CLOSE_MS);
   }
 
   /** Shows the "sent" mark over the scene for a moment, so the student knows the answer left. */
@@ -2024,6 +2042,8 @@ export class ArcadeWalkwayComponent {
 
   /** Closes the machine without answering: the question stays as it was. */
   closeMachine(): void {
+    clearTimeout(this.machineTimer);
+    this.machineClosing.set(false);
     this.machineIndex.set(null);
     this.machineSpot.set(null);
     this.scene()?.nativeElement.focus();

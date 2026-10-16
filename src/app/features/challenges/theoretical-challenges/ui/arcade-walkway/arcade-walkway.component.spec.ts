@@ -10,6 +10,7 @@ import { QuestionOutcome } from './question-outcome';
 import { ARCADE_SCENES, SceneArt, sceneArt } from './arcade-scenes';
 import {
   ArcadeWalkwayComponent,
+  MACHINE_CLOSE_MS,
   SPOT_GAP,
   NPC_SPACING,
   NPC_SPACING_SHARE,
@@ -2156,7 +2157,11 @@ describe('ArcadeWalkwayComponent', () => {
     walkway.machineIndex.set(0);
     walkway.machineSpot.set(0);
 
+    vi.useFakeTimers();
     walkway.confirmParchment('Es confiable');
+    expect(walkway.machineIndex()).toBe(0);
+    vi.advanceTimersByTime(MACHINE_CLOSE_MS);
+    vi.useRealTimers();
 
     expect(walkway.machineIndex()).toBeNull();
     expect(walkway.signIndex()).toBeNull();

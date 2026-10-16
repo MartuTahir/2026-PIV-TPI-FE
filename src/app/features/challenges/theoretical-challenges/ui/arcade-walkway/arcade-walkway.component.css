@@ -23,14 +23,14 @@
 
 .scene-corner {
   position: absolute;
-  top: 2cqh;
-  left: 2cqh;
+  top: 1.25rem;
+  left: 1.5rem;
   z-index: 6;
 }
 
 .scene-corner.end {
   left: auto;
-  right: 2cqh;
+  right: 1.5rem;
 }
 
 .scene-corner:empty {
