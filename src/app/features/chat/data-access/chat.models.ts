@@ -217,11 +217,13 @@ export interface MessageBlockedFeedback {
  * Finite delivery state of a local chat message.
  *
  * - `SENDING`: Optimistic state while in flight over the wire.
+ * - `PENDING_REVIEW`: Under deferred asynchronous evaluation by Capa 2 LLM moderation (F1).
  * - `DELIVERED`: Acknowledged or broadcasted to the channel.
  * - `BLOCKED`: Rejected by backend moderation rules (HU 4/4 / RF-CHT-12).
  * - `FAILED`: Network or transport failure unrelated to moderation.
  */
-export type LocalMessageDeliveryStatus = 'SENDING' | 'DELIVERED' | 'BLOCKED' | 'FAILED';
+export type LocalMessageDeliveryStatus =
+  'SENDING' | 'PENDING_REVIEW' | 'DELIVERED' | 'BLOCKED' | 'FAILED';
 
 /**
  * Rich local chat message entity stored in the channel state manager.
@@ -240,6 +242,10 @@ export interface LocalChatMessage {
   readonly text: string;
   /** Finite delivery status in the client session. */
   readonly status: LocalMessageDeliveryStatus;
+  /** Normalized moderation status conforming to frontend integration guide. */
+  readonly moderationStatus?: 'ALLOWED' | 'PENDING_REVIEW' | 'BLOCKED';
+  /** Flag marking optimistic local status before broadcast confirmation. */
+  readonly isPendingLocal?: boolean;
   /** Bubble orientation: 'me' for current user, 'them' for incoming messages. */
   readonly from: 'me' | 'them';
   /** ISO timestamp when the message was initiated on the client. */

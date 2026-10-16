@@ -438,6 +438,10 @@ export class ChannelPageComponent {
     if (blocked > 0) {
       return `${blocked} ${this.i18n.t('chat.channel.statusBlocked')}`;
     }
+    const pendingReview = this.channelState.pendingReviewCount();
+    if (pendingReview > 0) {
+      return this.i18n.t('chat.channel.statusPendingReview');
+    }
     const pending = this.channelState.pendingCount();
     if (pending > 0) {
       return this.i18n.t('chat.channel.statusSending');
@@ -451,7 +455,10 @@ export class ChannelPageComponent {
       let displayText = m.text;
       if (m.status === 'BLOCKED') {
         displayText =
+          m.displayMessage ??
           'Tu mensaje no fue enviado porque incumple las normas. Si creés que fue un error, solicitá una apelación.';
+      } else if (m.status === 'PENDING_REVIEW') {
+        displayText = `${m.text} 🕒 (${this.i18n.t('chat.channel.statusPendingReview')})`;
       } else if (m.status === 'SENDING') {
         displayText = `${m.text} (${this.i18n.t('chat.channel.statusSending')})`;
       }

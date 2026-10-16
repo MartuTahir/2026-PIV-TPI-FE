@@ -6,6 +6,7 @@ import {
   GenericButton,
   GenericCard,
   GenericImportButton,
+  GenericIcon,
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
@@ -25,7 +26,15 @@ interface IdentityFact {
 @Component({
   selector: 'app-profile-identity',
   standalone: true,
-  imports: [GenericAvatar, GenericBadge, GenericButton, GenericCard, GenericImportButton, TPipe],
+  imports: [
+    GenericIcon,
+    GenericAvatar,
+    GenericBadge,
+    GenericButton,
+    GenericCard,
+    GenericImportButton,
+    TPipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <generic-card padding="none">
@@ -70,7 +79,7 @@ interface IdentityFact {
                 {{ me().email }}
                 @if (me().emailVerified) {
                   <span class="verified">
-                    <span aria-hidden="true">✓</span>
+                    <generic-icon name="check" [size]="12" />
                     {{ 'profile.identity.verified' | t }}
                   </span>
                 } @else {
@@ -80,7 +89,7 @@ interface IdentityFact {
             </div>
             <generic-badge [tone]="isActive() ? 'success' : 'gold'" size="sm">
               @if (isActive()) {
-                <span aria-hidden="true">✓</span>
+                <generic-icon name="check" [size]="12" />
               }
               {{ 'profile.status.' + me().accountStatus | t }}
             </generic-badge>

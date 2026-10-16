@@ -1,5 +1,6 @@
 import { I18nParams } from '../../../../../core/i18n/i18n.models';
 
+import { teamName } from '../../../data-access/team-names';
 import { Alert } from '../../14-alerts/data-access/alerts.models';
 import { SourceIngestionStats } from '../../06-ingestion-monitor/data-access/ingestion-event.model';
 
@@ -30,6 +31,8 @@ export interface AttentionInput {
   highRiskStudents: number;
   /** Course the risk figure belongs to, or null when no course is selected. */
   riskCourseId: string | null;
+  /** Readable name of a course id; the id itself when omitted (a spec, or no lookup yet). */
+  courseName?: (courseId: string) => string;
 }
 
 export interface AttentionQueue {
@@ -92,6 +95,7 @@ export function buildAttentionItems(
   now: number = Date.now(),
 ): AttentionQueue {
   const ranked: Ranked[] = [];
+  const courseName = input.courseName ?? ((courseId: string): string => courseId);
 
   for (const alert of input.alerts) {
     const elapsed = Math.max(0, (now - Date.parse(alert.triggeredAt)) / 60_000);
@@ -107,7 +111,7 @@ export function buildAttentionItems(
           indicator: t(`admin.backoffice.home.indicators.${alert.indicator}`),
         }),
         detail: alert.courseId
-          ? t(`${KEYS}.alert.detailCourse`, { course: alert.courseId, value, when })
+          ? t(`${KEYS}.alert.detailCourse`, { course: courseName(alert.courseId), value, when })
           : t(`${KEYS}.alert.detailPlatform`, { value, when }),
         action: t(`${KEYS}.alert.action`),
         route: '/admin/alerts',
@@ -124,7 +128,9 @@ export function buildAttentionItems(
         kind: 'risk',
         severity: 'danger',
         title: t(`${KEYS}.risk.${count === 1 ? 'titleOne' : 'titleMany'}`, { count }),
-        detail: t(`${KEYS}.risk.detail`, { course: input.riskCourseId ?? '' }),
+        detail: t(`${KEYS}.risk.detail`, {
+          course: input.riskCourseId ? courseName(input.riskCourseId) : '',
+        }),
         action: t(`${KEYS}.risk.action`),
         route: input.riskCourseId
           ? `/admin/reports/teacher/${encodeURIComponent(input.riskCourseId)}`
@@ -141,7 +147,7 @@ export function buildAttentionItems(
         id: `stale-${source.sourceTeam}`,
         kind: 'stale',
         severity: 'warning',
-        title: t(`${KEYS}.stale.title`, { source: source.sourceTeam }),
+        title: t(`${KEYS}.stale.title`, { source: teamName(source.sourceTeam) }),
         detail:
           silent === null
             ? t(`${KEYS}.stale.detailNever`, { threshold: source.thresholdMinutes })

@@ -2,32 +2,44 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   computed,
   inject,
   input,
   linkedSignal,
+  signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCard,
   GenericEmptyState,
   GenericPagination,
-  GenericSpinner,
+  GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { marketErrorMessage, marketProblemOf } from '../../data-access/market-api-error';
-import { OrderStatusEvent } from '../../data-access/order-status.models';
+import { cancelOrderErrorMessage } from '../../data-access/orders.errors';
+import { OrdersService } from '../../data-access/orders.service';
+import {
+  OrderStatus,
+  OrderStatusEvent,
+  isCancellableOrderStatus,
+} from '../../data-access/order-status.models';
 import { StudentOrdersService } from '../../data-access/student-orders.service';
 import { StudentOrder, toOrderStatusEvent } from '../../data-access/student-orders.models';
+import { CancelOrderComponent } from '../../ui/cancel-order/cancel-order.component';
 import { CourseMarketHeaderComponent } from '../../ui/course-market-header';
 import { OrderStatusComponent } from '../../ui/order-status/order-status.component';
 
 /** Gateway identity scopes all queries to the authenticated student's own orders. */
+// ui-review: the purchase history is a chronological list; a cards/list toggle adds nothing.
 @Component({
   selector: 'app-student-orders-page',
   standalone: true,
@@ -37,10 +49,12 @@ import { OrderStatusComponent } from '../../ui/order-status/order-status.compone
     DecimalPipe,
     RouterLink,
     GenericButton,
+    GenericButtonStyle,
     GenericCard,
     GenericEmptyState,
     GenericPagination,
-    GenericSpinner,
+    GenericSkeleton,
+    CancelOrderComponent,
     CourseMarketHeaderComponent,
     OrderStatusComponent,
   ],
@@ -62,7 +76,12 @@ import { OrderStatusComponent } from '../../ui/order-status/order-status.compone
             [description]="'marketplace.purchases.unavailableDescription' | t"
           />
         } @else if (history.isLoading()) {
-          <generic-spinner [label]="'marketplace.purchases.loading' | t" />
+          <div class="loading" aria-hidden="true">
+            @for (placeholder of loadingPlaceholders; track placeholder) {
+              <generic-skeleton variant="card" />
+            }
+          </div>
+          <p class="tpi-sr-only">{{ 'marketplace.purchases.loading' | t }}</p>
         } @else if (history.error()) {
           <generic-empty-state
             [title]="'marketplace.purchases.errorTitle' | t"
@@ -77,14 +96,15 @@ import { OrderStatusComponent } from '../../ui/order-status/order-status.compone
             [title]="'marketplace.purchases.emptyTitle' | t"
             [description]="'marketplace.purchases.emptyDescription' | t"
           >
-            <generic-button
+            <a
+              genericButton
               action
               variant="gold"
               size="sm"
               [routerLink]="['/marketplace/course', courseId()]"
             >
               {{ 'marketplace.purchases.storefront' | t }}
-            </generic-button>
+            </a>
           </generic-empty-state>
         } @else {
           <ol class="orders" [attr.aria-label]="'marketplace.purchases.listLabel' | t">
@@ -102,7 +122,18 @@ import { OrderStatusComponent } from '../../ui/order-status/order-status.compone
                     {{ 'marketplace.purchases.purchase' | t }} #{{ order.orderId }} ·
                     {{ order.createdAt | date: 'dd/MM/yyyy HH:mm' }}
                   </p>
-                  <app-order-status [event]="eventFor(order)" />
+                  <div class="order-status-row">
+                    <app-order-status [event]="eventFor(order)" />
+                    @if (isCancellable(order.status) || noticeFor(order.orderId)) {
+                      <app-cancel-order
+                        [orderId]="order.orderId"
+                        [cancellable]="isCancellable(order.status)"
+                        [cancelling]="isCancelling(order.orderId)"
+                        [notice]="noticeFor(order.orderId)"
+                        (cancelConfirmed)="onCancelOrder($event)"
+                      />
+                    }
+                  </div>
                 </generic-card>
               </li>
             }
@@ -125,9 +156,15 @@ import { OrderStatusComponent } from '../../ui/order-status/order-status.compone
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StudentOrdersPageComponent {
+  /** Card skeletons shown while the first page of purchases loads. */
+  protected readonly loadingPlaceholders = [0, 1, 2];
+
   private readonly i18n = inject(I18nPort);
   private readonly queries = inject(StudentOrdersService);
+  private readonly ordersService = inject(OrdersService);
   private readonly context = inject(CourseMarketContextService);
+  private readonly destroyRef = inject(DestroyRef);
+
   readonly courseId = input.required<string>();
   readonly showHistory = this.context.canSeeOwnInventory;
   readonly courseName = this.context.courseName(() => this.courseId());
@@ -150,6 +187,54 @@ export class StudentOrdersPageComponent {
   readonly errorMessage = computed(() =>
     marketErrorMessage(this.i18n, this.history.error(), this.retryFallback()),
   );
+
+  readonly cancellingOrderIds = signal<ReadonlySet<string | number>>(new Set());
+  readonly cancelNotices = signal<ReadonlyMap<string | number, string>>(new Map());
+
+  isCancellable(status: OrderStatus): boolean {
+    return isCancellableOrderStatus(status);
+  }
+
+  isCancelling(orderId: string | number): boolean {
+    return this.cancellingOrderIds().has(orderId);
+  }
+
+  noticeFor(orderId: string | number): string | null {
+    return this.cancelNotices().get(orderId) ?? null;
+  }
+
+  onCancelOrder(orderId: string | number): void {
+    if (this.isCancelling(orderId)) return;
+    this.cancellingOrderIds.update(ids => new Set(ids).add(orderId));
+    this.cancelNotices.update(notices => {
+      const next = new Map(notices);
+      next.delete(orderId);
+      return next;
+    });
+
+    this.ordersService
+      .cancelOrder(orderId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.cancellingOrderIds.update(ids => {
+            const next = new Set(ids);
+            next.delete(orderId);
+            return next;
+          });
+          this.history.reload();
+        },
+        error: (error: unknown) => {
+          this.cancellingOrderIds.update(ids => {
+            const next = new Set(ids);
+            next.delete(orderId);
+            return next;
+          });
+          const message = cancelOrderErrorMessage(this.i18n, error);
+          this.cancelNotices.update(notices => new Map(notices).set(orderId, message));
+        },
+      });
+  }
   eventFor(order: StudentOrder): OrderStatusEvent {
     return toOrderStatusEvent(order, this.courseId());
   }

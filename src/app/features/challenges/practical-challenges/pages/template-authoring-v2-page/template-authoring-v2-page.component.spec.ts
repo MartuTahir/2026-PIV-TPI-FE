@@ -1,0 +1,649 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { provideRouter, Router } from '@angular/router';
+
+import { of, throwError } from 'rxjs';
+import { vi } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../../core/models/problem-details.model';
+import { ToastService } from '../../../../../core/services/toast.service';
+
+import { ChallengeAuthoringService } from '../../data-access/challenge-authoring.service';
+import {
+  AUTHORING_DRAFT_VERSION,
+  readAuthoringDraft,
+  writeAuthoringDraft,
+} from '../../data-access/authoring-draft.store';
+import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
+import { RubricAuthoringService } from '../../data-access/rubric-authoring.service';
+import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
+import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
+import { PRACTICAL_CHALLENGES_ROUTES } from '../../practical-challenges.routes';
+import { TemplateAuthoringV2PageComponent } from './template-authoring-v2-page.component';
+
+describe('TemplateAuthoringV2PageComponent', () => {
+  const toast = { info: vi.fn() };
+  const resource = (): {
+    isLoading: () => boolean;
+    error: () => unknown;
+    hasValue: () => boolean;
+    value: () => unknown;
+    reload: ReturnType<typeof vi.fn>;
+  } => ({
+    isLoading: (): boolean => false,
+    error: (): unknown => undefined,
+    hasValue: (): boolean => false,
+    value: (): unknown => undefined,
+    reload: vi.fn(),
+  });
+  const api = {
+    challenge: resource(),
+    templateFiles: resource(),
+    contentStatus: resource(),
+    select: vi.fn(),
+    reload: vi.fn(),
+    syncTemplate: vi.fn(
+      (_files: readonly { path: string; content: string }[], _deleted: readonly string[] = []) =>
+        of({ commitSha: 'sha-1', branch: 'main', timestamp: '' }),
+    ),
+  };
+  // The rubric tab container reads its own service; the page spec only checks it mounts.
+  const rubricApi = {
+    profiles: resource(),
+    rubric: resource(),
+    select: vi.fn(),
+    reload: vi.fn(),
+  };
+  let fixture: ComponentFixture<TemplateAuthoringV2PageComponent>;
+  let storage: MemoryDraftStorage;
+  const render = (files: { path: string; content: string }[]): void => {
+    api.challenge.hasValue = (): boolean => true;
+    api.challenge.value = (): unknown => ({ ...challenge, id: 'challenge-1', title: 'Suma' });
+    api.templateFiles.hasValue = (): boolean => true;
+    api.templateFiles.value = (): unknown => files;
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+  };
+  const challenge = {
+    id: 'challenge-1',
+    title: 'Suma',
+    statement: '',
+    difficulty: 'BASIC',
+    type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+    language: 'JAVA',
+    repositoryUrl: '',
+    versionCommitSha: '',
+  };
+  let originalScrollIntoView: PropertyDescriptor | undefined;
+  let originalMatchMedia: PropertyDescriptor | undefined;
+
+  /** Puts a global back exactly as it was so later specs in the same worker see the real one. */
+  function restoreProperty(target: object, key: string, original?: PropertyDescriptor): void {
+    if (original) {
+      Object.defineProperty(target, key, original);
+    } else {
+      Reflect.deleteProperty(target, key);
+    }
+  }
+
+  afterEach(() => {
+    restoreProperty(HTMLElement.prototype, 'scrollIntoView', originalScrollIntoView);
+    restoreProperty(window, 'matchMedia', originalMatchMedia);
+  });
+
+  beforeEach(() => {
+    toast.info.mockClear();
+    api.challenge = resource();
+    api.templateFiles = resource();
+    api.contentStatus = resource();
+    api.syncTemplate.mockClear();
+    storage = new MemoryDraftStorage();
+    originalScrollIntoView = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      'scrollIntoView',
+    );
+    originalMatchMedia = Object.getOwnPropertyDescriptor(window, 'matchMedia');
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      writable: true,
+      value: vi.fn(),
+    });
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      writable: true,
+      value: vi.fn(() => ({
+        matches: false,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+      })),
+    });
+    TestBed.configureTestingModule({
+      imports: [TemplateAuthoringV2PageComponent],
+      providers: [
+        { provide: ToastService, useValue: toast },
+        { provide: ChallengeAuthoringService, useValue: api },
+        { provide: RubricAuthoringService, useValue: rubricApi },
+        { provide: DRAFT_STORAGE, useValue: storage },
+        provideRouter([]),
+        provideSpanishI18n(),
+      ],
+    });
+  });
+
+  it('loads the existing repository directly into the editor', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    api.templateFiles.hasValue = (): boolean => true;
+    api.templateFiles.value = (): unknown => [
+      { path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' },
+    ];
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(api.select).toHaveBeenCalledWith('challenge-1');
+    expect(host.querySelector('form')).toBeNull();
+    expect(fixture.componentInstance.selectedPath()).toBe('src/main/java/ar/edu/utn/Main.java');
+  });
+
+  it('renders loading and does not invent files before the response arrives', () => {
+    api.templateFiles.isLoading = (): boolean => true;
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).toContain('Cargando archivos');
+    expect(host.textContent).not.toContain('Main.java');
+  });
+
+  it('owns the guarded edit route and preserves legacy authoring links', () => {
+    const editRoute = PRACTICAL_CHALLENGES_ROUTES.find(route => route.path === 'edit/:challengeId');
+
+    expect(editRoute).toBeDefined();
+    if (!editRoute) throw new Error('Expected the canonical edit route');
+    const editGuards = editRoute.canMatch ?? [];
+    expect(editGuards.length).toBe(1);
+    const authoringRoute = PRACTICAL_CHALLENGES_ROUTES.find(
+      route => route.path === 'authoring/:challengeId',
+    );
+    expect(authoringRoute?.redirectTo).toBe('edit/:challengeId');
+  });
+
+  it('discards a stale local draft when server file paths changed', () => {
+    writeAuthoringDraft(storage, {
+      version: AUTHORING_DRAFT_VERSION,
+      challengeId: 'challenge-1',
+      savedAt: '2026-10-15T00:00:00.000Z',
+      files: [{ path: 'Main.java', content: 'local edit' }],
+      originalPaths: ['Main.java'],
+      originalFiles: [{ path: 'Main.java', content: 'server version' }],
+    });
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    const files = [
+      { path: 'Main.java', content: 'server version' },
+      { path: 'Helper.java', content: 'added remotely' },
+    ];
+
+    render(files);
+
+    expect(fixture.componentInstance.draftFiles()).toEqual(files);
+    expect(readAuthoringDraft(storage, 'challenge-1')).toBeNull();
+    expect(toast.info).toHaveBeenCalledWith(
+      'La plantilla cambió en el servidor. Descartamos el borrador local para evitar perder archivos.',
+    );
+  });
+
+  it('discards a local draft when the server changed a file without changing its path', () => {
+    writeAuthoringDraft(storage, {
+      version: AUTHORING_DRAFT_VERSION,
+      challengeId: 'challenge-1',
+      savedAt: '2026-10-15T00:00:00.000Z',
+      files: [{ path: 'Main.java', content: 'local edit' }],
+      originalPaths: ['Main.java'],
+      originalFiles: [{ path: 'Main.java', content: 'previous server version' }],
+    });
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+
+    render([{ path: 'Main.java', content: 'updated remotely' }]);
+
+    expect(fixture.componentInstance.draftFiles()).toEqual([
+      { path: 'Main.java', content: 'updated remotely' },
+    ]);
+    expect(readAuthoringDraft(storage, 'challenge-1')).toBeNull();
+  });
+
+  it('keeps the workspace panes visible in the empty integration-invalid state', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([]);
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).toContain('plantilla todavía no tiene archivos');
+    expect(host.querySelector('.explorer')).not.toBeNull();
+    expect(host.querySelector('.editor')).not.toBeNull();
+    expect(host.querySelector('.editor app-monaco-editor')).not.toBeNull();
+    expect(host.querySelector('app-template-file-editor')).toBeNull();
+    expect(host.textContent).not.toContain('Agregá un archivo');
+    const editor = fixture.debugElement.query(By.directive(MonacoEditorComponent))
+      .componentInstance as MonacoEditorComponent;
+    expect(editor.readOnly()).toBe(true);
+    expect(editor.value()).toBe('');
+  });
+
+  it('renders a fetch error with a retry action', () => {
+    api.templateFiles.error = (): unknown => new Error('unavailable');
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'No se pudieron cargar los archivos',
+    );
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('generic-callout button')
+      ?.click();
+    expect(api.reload).toHaveBeenCalled();
+  });
+
+  it('redirects to setup when the practical challenge has not been materialized', () => {
+    api.challenge.error = (): unknown =>
+      new ApiError(
+        {
+          type: '/problems/challenge-not-found',
+          title: 'Challenge not found',
+          status: 404,
+          detail: 'The challenge has not been prepared.',
+          instance: '/practical-challenge/challenges/challenge-1',
+          requestId: 'request-1',
+        },
+        'challenge-not-found',
+      );
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+
+    expect(navigate).toHaveBeenCalledWith(['/challenges/practical/setup', 'challenge-1']);
+    fixture.detectChanges();
+    expect(toast.info).toHaveBeenCalledTimes(1);
+    expect(toast.info).toHaveBeenCalledWith(
+      'Primero debés completar la configuración del desafío.',
+    );
+  });
+
+  it('does not redirect to setup when loading the practical challenge fails for another reason', () => {
+    api.challenge.error = (): unknown => ({ status: 500 });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+
+    expect(navigate).not.toHaveBeenCalled();
+    expect(toast.info).not.toHaveBeenCalled();
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-callout')).not.toBeNull();
+  });
+
+  it('selects the provided Main.java path or the first sorted file without changing its identity', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    const files = [
+      { path: 'z-last.txt', content: 'z' },
+      { path: 'src/test/java/ar/edu/utn/visible/Visible.java', content: 'visible' },
+      { path: 'src/main/java/ar/edu/utn/Main.java', content: 'main' },
+      { path: 'tests/src/test/java/ar/edu/utn/hidden/Hidden.java', content: 'hidden' },
+    ];
+    render(files);
+    expect(fixture.componentInstance.selectedPath()).toBe('src/main/java/ar/edu/utn/Main.java');
+    expect(
+      fixture.componentInstance.treeFiles().map((file: WorkspaceFileDto) => file.path),
+    ).toEqual(files.map(file => file.path).sort());
+    expect(fixture.componentInstance.publicFiles()[0].path).toBe(
+      'src/test/java/ar/edu/utn/visible/Visible.java',
+    );
+    expect(fixture.componentInstance.privateFiles()[0].path).toBe(
+      'tests/src/test/java/ar/edu/utn/hidden/Hidden.java',
+    );
+    expect(fixture.componentInstance.publicFiles()[0].path).toBe(files[1].path);
+
+    expect(fixture.componentInstance.projectFiles().map(file => file.path)).toContain('z-last.txt');
+  });
+
+  it('keeps file drafts independent, cancel restores baseline, and save submits the current working copy', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    const files = [
+      { path: 'src/main/java/ar/edu/utn/Main.java', content: 'main' },
+      { path: 'tests/src/test/java/ar/edu/utn/hidden/Secret.java', content: 'secret' },
+    ];
+    render(files);
+    fixture.componentInstance.editContent('edited main');
+    fixture.componentInstance.selectFile(files[1].path);
+    fixture.componentInstance.editContent('edited secret');
+    expect(fixture.componentInstance.draftFiles().map(file => file.content)).toEqual([
+      'edited main',
+      'edited secret',
+    ]);
+    fixture.componentInstance.cancelChanges();
+    expect(fixture.componentInstance.draftFiles()).toEqual(files);
+    fixture.componentInstance.selectFile(files[0].path);
+    fixture.componentInstance.editContent('saved main');
+    fixture.componentInstance.save();
+    expect(api.syncTemplate).toHaveBeenCalledWith(
+      [
+        { path: files[0].path, content: 'saved main' },
+        { path: files[1].path, content: 'secret' },
+      ],
+      [],
+    );
+  });
+
+  it('shows save failures in a visible callout as well as the live status', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    api.syncTemplate.mockReturnValueOnce(throwError(() => new Error('unavailable')));
+
+    fixture.componentInstance.editContent('class Main { int answer = 42; }');
+    fixture.componentInstance.save();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('generic-callout')?.textContent).toContain(
+      'No se pudieron guardar los cambios',
+    );
+    expect(host.querySelector('.sr-status')?.textContent).toContain(
+      'No se pudieron guardar los cambios',
+    );
+  });
+
+  it('provides a named keyboard-operable tree and exposes the creation toolbar', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    const host = fixture.nativeElement as HTMLElement;
+    const tree = host.querySelector('[role="tree"]')!;
+    expect(tree.getAttribute('aria-label')).toBe('Archivos de la plantilla');
+    const fileButton = host.querySelector<HTMLElement>('.monaco-tree-row')!;
+    expect(fileButton.tabIndex).toBe(0);
+    fileButton.focus();
+    expect(fixture.componentInstance.selectedPath()).toBe('Main.java');
+    expect(host.querySelector('monaco-tree')).not.toBeNull();
+    expect(host.querySelectorAll('.monaco-tree-row').length).toBe(1);
+    expect(host.querySelector('app-template-file-editor')).toBeNull();
+  });
+  it('moves keyboard focus and selection together without losing edits when switching files', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([
+      { path: 'Main.java', content: 'class Main {}' },
+      { path: 'pom.xml', content: '<project />' },
+    ]);
+    const host = fixture.nativeElement as HTMLElement;
+    const buttons = host.querySelectorAll<HTMLElement>('.monaco-tree-row');
+    buttons[0].focus();
+    const editor = fixture.debugElement.query(By.directive(MonacoEditorComponent))
+      .componentInstance as MonacoEditorComponent;
+    editor.value.set('class Main { int answer = 42; }');
+    buttons[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    buttons[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(buttons[1]);
+    expect(fixture.componentInstance.selectedPath()).toBe('pom.xml');
+    expect(buttons[1].tabIndex).toBe(0);
+    expect(buttons[0].tabIndex).toBe(-1);
+    expect(editor.value()).toBe('<project />');
+    expect(editor.language()).toBe('xml');
+    buttons[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+    buttons[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    fixture.detectChanges();
+    expect(editor.value()).toBe('class Main { int answer = 42; }');
+    fixture.componentInstance.cancelChanges();
+    fixture.detectChanges();
+    expect(editor.value()).toBe('class Main {}');
+  });
+  it('creates a file from the empty state, opens it, saves it and removes the empty message', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([]);
+    const page = fixture.componentInstance;
+    page.beginCreation('file');
+    page.newName.set('Helper.java');
+    page.createEntry();
+    fixture.detectChanges();
+    expect(page.selectedPath()).toBe('Helper.java');
+    expect(page.openPaths()).toEqual(['Helper.java']);
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+      'plantilla todavía no tiene archivos',
+    );
+    page.editContent('class Helper {}');
+    page.save();
+    expect(api.syncTemplate).toHaveBeenCalledWith(
+      [{ path: 'Helper.java', content: 'class Helper {}' }],
+      [],
+    );
+    expect(page.isDirty()).toBe(false);
+    expect(api.templateFiles.reload).toHaveBeenCalledTimes(1);
+    expect(api.contentStatus.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('persists an empty folder as a Git placeholder and creates files inside the selected folder', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([]);
+    const page = fixture.componentInstance;
+    page.beginCreation('folder');
+    page.newName.set('helpers');
+    page.createEntry();
+    expect(page.folderPaths()).toEqual(['helpers']);
+    expect(page.draftFiles()).toEqual([{ path: 'helpers/.gitkeep', content: '' }]);
+    expect(page.treeFiles()).toEqual([]);
+    page.beginCreation('file', 'helpers');
+    expect(page.newName()).toBe('');
+    page.newName.set('Helper.java');
+    page.createEntry();
+    page.save();
+    expect(api.syncTemplate).toHaveBeenCalledWith(
+      [
+        { path: 'helpers/.gitkeep', content: '' },
+        { path: 'helpers/Helper.java', content: '' },
+      ],
+      [],
+    );
+  });
+
+  it('uses the filename and package path when creating from a Java template', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([]);
+    const page = fixture.componentInstance;
+    page.beginCreation('template', 'src/test/java/ar/edu/utn/visible');
+    page.chooseTemplate('public-test');
+    page.newName.set('HelperTest.java');
+    page.createEntry();
+    expect(page.publicFiles()[0].content).toContain('class HelperTest');
+    expect(page.publicFiles()[0].content).toContain('package ar.edu.utn.visible;');
+    expect(page.publicFiles()[0].content).toContain('org.junit.jupiter.api.Test');
+    expect(page.selectedPath()).toBe(page.publicFiles()[0].path);
+  });
+
+  it('rejects duplicate and invalid paths without overwriting drafts', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'original' }]);
+    const page = fixture.componentInstance;
+    for (const path of [
+      'Main.java',
+      'main.java',
+      '../Secret.java',
+      '/root.java',
+      'Main.java/child.java',
+    ]) {
+      page.beginCreation('file');
+      page.newName.set(path);
+      page.createEntry();
+      expect(page.creationError()).not.toBe('');
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: 'original' }]);
+    }
+  });
+
+  it('retains drafts when closing tabs, chooses an adjacent file and supports reopening', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([
+      { path: 'Main.java', content: 'main' },
+      { path: 'pom.xml', content: 'pom' },
+    ]);
+    const page = fixture.componentInstance;
+    page.editContent('edited main');
+    page.selectFile('pom.xml');
+    expect(page.openPaths()).toEqual(['Main.java', 'pom.xml']);
+    page.closeFile('pom.xml');
+    expect(page.selectedPath()).toBe('Main.java');
+    page.closeFile('Main.java');
+    expect(page.selectedPath()).toBeNull();
+    expect(page.draftFiles()[0].content).toBe('edited main');
+    page.selectFile('Main.java');
+    expect(page.selectedFile()?.content).toBe('edited main');
+    expect(page.isDirty()).toBe(true);
+  });
+
+  it('recovers unsaved file, creation, rename, and deletion changes after reopening the editor', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([
+      { path: 'Main.java', content: 'main' },
+      { path: 'Remove.java', content: 'remove' },
+    ]);
+    const page = fixture.componentInstance;
+    page.editContent('edited main');
+    page.beginCreation('folder');
+    page.newName.set('helpers');
+    page.createEntry();
+    page.beginCreation('file', 'helpers');
+    page.newName.set('Helper.java');
+    page.createEntry();
+    page.beginRename({ path: 'helpers/Helper.java', isFolder: false });
+    page.newName.set('Renamed.java');
+    page.renameEntry();
+    page.beginDeletion({ path: 'Remove.java', isFolder: false });
+    page.confirmDeletion();
+    fixture.destroy();
+
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([
+      { path: 'Main.java', content: 'main' },
+      { path: 'Remove.java', content: 'remove' },
+    ]);
+
+    expect(fixture.componentInstance.draftFiles()).toEqual([
+      { path: 'Main.java', content: 'edited main' },
+      { path: 'helpers/.gitkeep', content: '' },
+      { path: 'helpers/Renamed.java', content: '' },
+    ]);
+    expect(fixture.componentInstance.isDirty()).toBe(true);
+  });
+
+  it('cancels new files and folders, preserving only the original open files', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'main' }]);
+    const page = fixture.componentInstance;
+    page.beginCreation('folder');
+    page.newName.set('helpers');
+    page.createEntry();
+    page.beginCreation('file', 'helpers');
+    page.newName.set('Helper.java');
+    page.createEntry();
+    page.cancelChanges();
+    expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: 'main' }]);
+    expect(page.folderPaths()).toEqual([]);
+    expect(page.openPaths()).toEqual(['Main.java']);
+    expect(page.selectedPath()).toBe('Main.java');
+  });
+
+  it('opens the creation menu on right click and positions it inside the viewport', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([]);
+    const host = fixture.nativeElement as HTMLElement;
+    host.querySelector('.tree-wrap')?.dispatchEvent(
+      new MouseEvent('contextmenu', {
+        bubbles: true,
+        cancelable: true,
+        clientX: 9999,
+        clientY: 9999,
+      }),
+    );
+    fixture.detectChanges();
+    expect(host.querySelector('app-authoring-context-menu')).not.toBeNull();
+    expect(fixture.componentInstance.contextPoint()!.x).toBeLessThan(window.innerWidth);
+    expect(fixture.componentInstance.creationMenuItems().map(item => item.id)).toEqual([
+      'file',
+      'folder',
+      'template',
+    ]);
+    fixture.componentInstance.onCreationMenuPick('folder');
+    fixture.detectChanges();
+    expect(host.querySelector('app-authoring-context-menu')).toBeNull();
+    expect(fixture.componentInstance.creationMode()).toBe('folder');
+    fixture.componentInstance.dismissContextMenu();
+    expect(document.activeElement).toBe(host.querySelector('.explorer'));
+  });
+  it('keeps the content panel mounted but hidden, and hides the save actions, on the rubric tab', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    const host = fixture.nativeElement as HTMLElement;
+    const actions = host.querySelector<HTMLElement>('.challenge-actions')!;
+    const contentPanel = host.querySelector<HTMLElement>('.tab-panel:not(.rubric-panel)')!;
+    const editor = fixture.debugElement.query(By.directive(MonacoEditorComponent));
+    expect(actions.hidden).toBe(false);
+    expect(contentPanel.hidden).toBe(false);
+    expect(host.querySelector('app-rubric-authoring-tab')).toBeNull();
+
+    fixture.componentInstance.selectTab('rubric');
+    fixture.detectChanges();
+
+    expect(actions.hidden).toBe(true);
+    expect(contentPanel.hidden).toBe(true);
+    expect(host.querySelector('app-rubric-authoring-tab')).not.toBeNull();
+    expect(fixture.debugElement.query(By.directive(MonacoEditorComponent))).toBe(editor);
+  });
+
+  it('restores the same workspace, with its edits, when going back to the content tab', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    const host = fixture.nativeElement as HTMLElement;
+    fixture.componentInstance.editContent('class Main { int answer = 42; }');
+    fixture.componentInstance.selectTab('rubric');
+    fixture.detectChanges();
+
+    fixture.componentInstance.selectTab('content');
+    fixture.detectChanges();
+
+    expect(host.querySelector<HTMLElement>('.challenge-actions')!.hidden).toBe(false);
+    expect(host.querySelector('app-rubric-authoring-tab')).toBeNull();
+    expect(fixture.componentInstance.isDirty()).toBe(true);
+    expect(fixture.componentInstance.draftFiles()[0].content).toBe(
+      'class Main { int answer = 42; }',
+    );
+  });
+
+  it('ignores unknown tab ids', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+
+    fixture.componentInstance.selectTab('unknown');
+
+    expect(fixture.componentInstance.activeTab()).toBe('content');
+  });
+
+  it('infers directories from folder context and always creates at root from toolbar actions', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'main/java/.gitkeep', content: '' }]);
+    const page = fixture.componentInstance;
+    page.selectedFolder.set('main/java');
+    page.beginCreation('file');
+    page.newName.set('Root.java');
+    page.createEntry();
+    expect(page.selectedPath()).toBe('Root.java');
+    page.openTreeContextMenu({
+      directory: 'main/java',
+      x: 0,
+      y: 0,
+      origin: fixture.nativeElement as HTMLElement,
+    });
+    page.onCreationMenuPick('file');
+    page.newName.set('Helper.java');
+    page.createEntry();
+    expect(page.selectedPath()).toBe('main/java/Helper.java');
+    expect(page.worktree()).toEqual([
+      { name: 'main/java', content: [{ name: 'Helper.java' }] },
+      { name: 'Root.java' },
+    ]);
+  });
+});

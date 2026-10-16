@@ -17,6 +17,7 @@ import { SalesSummaryFailure } from '../../data-access/sales-summary.models';
     <section class="failures" aria-labelledby="sales-failures-title">
       <h2 id="sales-failures-title">{{ 'salesSummary.failures.title' | t }}</h2>
       <generic-table
+        [caption]="'salesSummary.failures.title' | t"
         [columns]="columns()"
         [rows]="rows()"
         [searchable]="false"

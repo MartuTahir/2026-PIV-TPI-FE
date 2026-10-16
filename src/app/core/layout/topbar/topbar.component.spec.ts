@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { ThemeService } from '@2026-p4-fe/ui';
 
+import { VisionService } from '../../a11y/vision.service';
 import { NOTIFICATION_EVENT_SOURCE_FACTORY } from '../../../features/notifications/data-access/services/notifications.service';
 import { provideFakeI18n } from '../../i18n/i18n-testing';
 import { TopbarComponent } from './topbar.component';
@@ -124,6 +125,26 @@ describe('TopbarComponent', () => {
     trigger().click();
     fixture.detectChanges();
     expect(menu()?.querySelector('[aria-label="auth.stage.theme"]')).toBeNull();
+  });
+
+  it('turns the color blind mode on and off from the account menu', () => {
+    localStorage.removeItem('tpi-vision');
+    const vision = TestBed.inject(VisionService);
+    vision.set('default');
+    trigger().click();
+    fixture.detectChanges();
+    const toggle = menu()!.querySelector<HTMLInputElement>('generic-switch input[role="switch"]')!;
+
+    expect(toggle.checked).toBe(false);
+    toggle.click();
+    fixture.detectChanges();
+    expect(vision.mode()).toBe('colorblind');
+    expect(document.documentElement.getAttribute('data-vision')).toBe('colorblind');
+
+    toggle.click();
+    fixture.detectChanges();
+    expect(vision.mode()).toBe('default');
+    expect(document.documentElement.hasAttribute('data-vision')).toBe(false);
   });
 
   it('puts the community chat next to the notifications for students and professors', () => {

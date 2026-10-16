@@ -39,24 +39,7 @@ const ERROR_KEYS: Record<string, string> = {
       />
     </div>
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-
-    .google {
-      display: flex;
-      flex-direction: column;
-      gap: 0.75rem;
-      margin-top: 1rem;
-    }
-
-    .or {
-      margin: 0;
-      text-align: center;
-      color: var(--tpi-text-secondary);
-    }
-  `,
+  styleUrl: './google-login.component.css',
 })
 export class GoogleLoginComponent {
   private readonly auth = inject(AuthService);

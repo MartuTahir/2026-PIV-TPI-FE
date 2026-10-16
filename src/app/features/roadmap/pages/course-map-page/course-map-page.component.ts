@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -25,11 +25,22 @@ import {
 } from '../../ui/entity-editor-dialog/editor-mappers';
 import { ENTITY_KIND_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
 import {
+  NodeCreationWizardComponent,
+  type NodeWizardResult,
+  type SectionWizardResult,
+} from '../../ui/node-creation-wizard/node-creation-wizard.component';
+import {
   type RulesChoice,
   RulesWizardComponent,
 } from '../../ui/rules-wizard/rules-wizard.component';
 
-import { GenericBadge, GenericButton, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericEmptyState,
+  GenericIconButton,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
 
 interface N {
   id: string;
@@ -53,6 +64,8 @@ interface E {
   y1: number;
   x2: number;
   y2: number;
+  /** `tree` is the course→unit→node containment; `prereq` is a node prerequisite (`connections`). */
+  kind: 'tree' | 'prereq';
 }
 
 /** Node dialog of the map: units are managed in Courses, so it never edits one (T-37.1). */
@@ -129,9 +142,11 @@ function linesFor(s: string, untitled: string): string[] {
     RouterLink,
     EntityEditorDialogComponent,
     RulesWizardComponent,
+    NodeCreationWizardComponent,
     GenericBadge,
     GenericButton,
     GenericEmptyState,
+    GenericIconButton,
     GenericSpinner,
     TPipe,
   ],
@@ -142,14 +157,21 @@ export class CourseMapPageComponent {
   protected readonly kindLabel = ENTITY_KIND_LABEL;
   private readonly i18n = inject(I18nPort);
   readonly store = inject(RoadmapStore);
+
+  /** Files and links of a unit, read from Courses: a reading node links to one of them. */
+  readonly materialsOf = (sectionId: string) => this.store.materialChoicesOf(sectionId);
   /** Name of the course for the root node, from Courses (the roadmap only carries the id). */
-  private readonly courseName = injectCourseName(() => this.store.roadmap()?.courseCohortId);
+  protected readonly courseName = injectCourseName(() => this.store.roadmap()?.courseCohortId);
   /** Motor challenge pool (HU-47) read for the node dialog. */
   readonly challengePoolStore = inject(ChallengePoolStore);
   private readonly visits = inject(VisitService);
   readonly sections = this.store.sections;
   readonly zoom = signal(1);
-  readonly pan = signal({ x: 40, y: 40 });
+  readonly pan = signal({ x: 0, y: 0 });
+  /** Zoom limits: `1` is the whole graph fitting the canvas, `4` the closest the map goes. */
+  private static readonly MIN_ZOOM = 1;
+  private static readonly MAX_ZOOM = 4;
+  private readonly svgRef = viewChild<ElementRef<SVGSVGElement>>('svg');
   readonly selId = signal('');
   readonly collapsed = signal<string[]>([]);
   /** Nodes visited and passed in the open course, as the role switch left them in this browser. */
@@ -243,16 +265,16 @@ export class CourseMapPageComponent {
     if (!roadmap) return [];
     const byId = new Map(this.nodes().map(n => [n.id, n]));
     const es: E[] = [];
-    const link = (f: string, t: string): void => {
+    const link = (f: string, t: string, kind: E['kind']): void => {
       const p = byId.get(f);
       const q = byId.get(t);
-      if (p && q) es.push({ x1: p.x, y1: p.y, x2: q.x, y2: q.y });
+      if (p && q) es.push({ x1: p.x, y1: p.y, x2: q.x, y2: q.y, kind });
     };
     for (const u of roadmap.sections) {
-      link(roadmap.courseCohortId, u.id);
-      for (const a of u.activities) link(u.id, a.id);
+      link(roadmap.courseCohortId, u.id, 'tree');
+      for (const a of u.activities) link(u.id, a.id, 'tree');
     }
-    for (const c of roadmap.connections) link(c.nodeOriginId, c.nodeDestinationId);
+    for (const c of roadmap.connections) link(c.nodeOriginId, c.nodeDestinationId, 'prereq');
     return es;
   });
 
@@ -269,14 +291,21 @@ export class CourseMapPageComponent {
     const sections = this.store.sections();
     return !!sections.length && sections.every(u => this.collapsed().includes(u.id));
   });
-  readonly viewBox = computed(() => {
+  /** Frame that contains the whole graph, in SVG units; `zoom = 1` draws it fitting the canvas. */
+  readonly frame = computed(() => {
     const ns = this.nodes();
-    if (!ns.length) return '0 0 800 600';
+    if (!ns.length) return { minX: 0, minY: 0, w: 900, h: 760 };
     const xs = ns.map(n => n.x);
     const ys = ns.map(n => n.y);
-    const w = Math.max(...xs) - Math.min(...xs) + 480;
-    const h = Math.max(...ys) - Math.min(...ys) + 340;
-    return `${Math.min(...xs) - 240} -130 ${Math.max(w, 900)} ${Math.max(h, 760)}`;
+    const minX = Math.min(...xs) - 240;
+    const minY = Math.min(...ys) - 170;
+    const w = Math.max(Math.max(...xs) - Math.min(...xs) + 480, 900);
+    const h = Math.max(Math.max(...ys) - Math.min(...ys) + 340, 760);
+    return { minX, minY, w, h };
+  });
+  readonly viewBox = computed(() => {
+    const f = this.frame();
+    return `${f.minX} ${f.minY} ${f.w} ${f.h}`;
   });
 
   emojiFor(n: Pick<N, 'kind' | 'nodeType'>): string {
@@ -357,8 +386,8 @@ export class CourseMapPageComponent {
   }
 
   reset(): void {
-    this.zoom.set(1);
-    this.pan.set({ x: 40, y: 40 });
+    this.zoom.set(CourseMapPageComponent.MIN_ZOOM);
+    this.pan.set({ x: 0, y: 0 });
   }
 
   openNewNode(sectionId: string): void {
@@ -371,6 +400,44 @@ export class CourseMapPageComponent {
       biome: 'meadow',
       nodeType: 'theory',
       url: '',
+    });
+  }
+
+  /** Node assistant of the map toolbar: the unit is chosen in its stepper, outside the units. */
+  readonly assistantOpen = signal(false);
+  readonly assistantSaving = signal(false);
+
+  openAssistant(): void {
+    this.assistantOpen.set(true);
+  }
+
+  closeAssistant(): void {
+    this.assistantOpen.set(false);
+    this.assistantSaving.set(false);
+  }
+
+  onAssistantSave(result: NodeWizardResult): void {
+    if (this.assistantSaving()) return;
+    this.assistantSaving.set(true);
+    this.store.addActivityAt(
+      result.sectionId,
+      result.node,
+      result.position,
+      () => this.closeAssistant(),
+      () => this.assistantSaving.set(false),
+    );
+  }
+
+  /** Saves the unit (section) the assistant asked for, then its prerequisites; closes on success. */
+  onAssistantSectionSave(result: SectionWizardResult): void {
+    this.store.addSection(result.section, result.position, created => {
+      if (result.ruleIds.length === 0) {
+        this.closeAssistant();
+        return;
+      }
+      this.store.updateSectionRules(created.id, result.ruleMode, result.ruleIds, () =>
+        this.closeAssistant(),
+      );
     });
   }
 
@@ -440,9 +507,13 @@ export class CourseMapPageComponent {
 
   doPan(e: PointerEvent): void {
     if (!this.dragging) return;
-    const p = this.pan();
-    this.pan.set({ x: p.x + (e.clientX - this.last.x), y: p.y + (e.clientY - this.last.y) });
+    const dx = e.clientX - this.last.x;
+    const dy = e.clientY - this.last.y;
     this.last = { x: e.clientX, y: e.clientY };
+    // `pan` lives in SVG (viewBox) units, so the pointer delta is converted to keep the drag 1:1.
+    const p = this.pan();
+    const k = this.viewBoxPerScreenPixel();
+    this.pan.set({ x: p.x + dx * k, y: p.y + dy * k });
   }
 
   endPan(): void {
@@ -451,7 +522,53 @@ export class CourseMapPageComponent {
 
   onWheel(e: WheelEvent): void {
     e.preventDefault();
-    this.zoom.set(Math.min(3, Math.max(0.3, this.zoom() * (e.deltaY < 0 ? 1.1 : 0.9))));
+    // A gentle, pointer-centred zoom: the point under the cursor stays put.
+    this.zoomTowards(Math.exp(-e.deltaY * 0.0012), e.clientX, e.clientY);
+  }
+
+  zoomIn(): void {
+    this.zoomTowards(1.25);
+  }
+
+  zoomOut(): void {
+    this.zoomTowards(1 / 1.25);
+  }
+
+  /** Applies a zoom step, clamped to the fit..closest range, keeping a screen point fixed. */
+  private zoomTowards(factor: number, screenX?: number, screenY?: number): void {
+    const current = this.zoom();
+    const next = Math.min(
+      CourseMapPageComponent.MAX_ZOOM,
+      Math.max(CourseMapPageComponent.MIN_ZOOM, current * factor),
+    );
+    if (next === current) return;
+    const svg = this.svgRef()?.nativeElement;
+    const ctm = svg?.getScreenCTM();
+    if (svg && ctm) {
+      const rect = svg.getBoundingClientRect();
+      const point = svg.createSVGPoint();
+      point.x = screenX ?? rect.left + rect.width / 2;
+      point.y = screenY ?? rect.top + rect.height / 2;
+      const anchor = point.matrixTransform(ctm.inverse());
+      const p = this.pan();
+      const ratio = next / current;
+      this.pan.set({
+        x: anchor.x - (anchor.x - p.x) * ratio,
+        y: anchor.y - (anchor.y - p.y) * ratio,
+      });
+    }
+    this.zoom.set(next);
+  }
+
+  /** SVG (viewBox) units the pointer travels per screen pixel, so panning matches the cursor. */
+  private viewBoxPerScreenPixel(): number {
+    const svg = this.svgRef()?.nativeElement;
+    const f = this.frame();
+    const width = svg?.clientWidth ?? 0;
+    const height = svg?.clientHeight ?? 0;
+    if (!width || !height) return 1;
+    const scale = Math.min(width / f.w, height / f.h);
+    return scale > 0 ? 1 / scale : 1;
   }
 
   private download(href: string, name: string): void {
