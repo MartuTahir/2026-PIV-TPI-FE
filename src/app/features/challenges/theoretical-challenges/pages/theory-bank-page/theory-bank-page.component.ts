@@ -248,17 +248,20 @@ export const parseSortOption = (value: string): BankSort | undefined => {
     `
       :host {
         display: block;
+        min-width: 0;
         padding: var(--space-4) var(--space-5);
       }
 
       .bank-page {
         display: grid;
+        grid-template-columns: minmax(0, 1fr);
         gap: var(--space-3);
         min-width: 0;
       }
 
       .bank-table-container {
         display: grid;
+        grid-template-columns: minmax(0, 1fr);
         gap: var(--space-3);
         align-content: start;
         min-width: 0;
@@ -327,6 +330,14 @@ export const parseSortOption = (value: string): BankSort | undefined => {
 
       .bank-filter {
         flex: 1 1 12rem;
+        min-width: 0;
+        max-width: 100%;
+      }
+
+      generic-card,
+      generic-table,
+      app-bank-pager {
+        display: block;
         min-width: 0;
         max-width: 100%;
       }

@@ -121,18 +121,23 @@ const PAGE_SIZE = 20;
     `
       :host {
         display: block;
+        min-width: 0;
         padding: var(--space-4) var(--space-5);
       }
 
       .quizzes-page {
         display: grid;
+        grid-template-columns: minmax(0, 1fr);
         gap: var(--space-3);
+        min-width: 0;
       }
 
       .quizzes-table-container {
         display: grid;
+        grid-template-columns: minmax(0, 1fr);
         gap: var(--space-3);
         align-content: start;
+        min-width: 0;
       }
 
       .quizzes-header {
@@ -141,10 +146,15 @@ const PAGE_SIZE = 20;
         gap: var(--space-4);
         align-items: center;
         justify-content: space-between;
+        min-width: 0;
       }
 
+      generic-card,
+      generic-table,
       .pager {
         display: block;
+        min-width: 0;
+        max-width: 100%;
       }
     `,
   ],
