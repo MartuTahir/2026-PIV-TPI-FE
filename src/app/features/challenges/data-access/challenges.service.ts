@@ -78,6 +78,16 @@ export class ChallengesService {
       const response = resource.value();
       const current = pages();
       if (!response || current.responses.some(page => page.page === response.page)) return;
+      // A response left over from the previous request can still arrive right as `loadAll`
+      // turns on: it carries the old page size and would strand a short stale page inside the
+      // aggregation. Only the page this query asked for, at the active page size, is collected.
+      const filters = query().filters;
+      const staleSinglePage =
+        filters.size !== undefined &&
+        response.size !== filters.size &&
+        response.content.length < response.totalElements &&
+        response.totalPages > 1;
+      if (staleSinglePage || response.page !== current.nextPage) return;
       pages.set({
         nextPage: Math.min(response.page + 1, Math.max(0, response.totalPages - 1)),
         responses: [...current.responses, response],
@@ -92,13 +102,21 @@ export class ChallengesService {
       );
     });
     const value = linkedSignal(() => {
-      if (resource.error() || isLoading()) return undefined;
-      if (!query().loadAll) return resource.value();
-      const responses = pages().responses;
-      const last = responses.at(-1);
-      return last
-        ? { ...last, content: responses.flatMap(page => page.content), page: 0 }
-        : undefined;
+      if (resource.error()) return undefined;
+      if (query().loadAll) {
+        if (isLoading()) return undefined;
+        const responses = pages().responses;
+        const last = responses.at(-1);
+        return last
+          ? {
+              ...last,
+              content: responses.flatMap(page => page.content),
+              page: 0,
+              size: query().filters.size ?? last.size,
+            }
+          : undefined;
+      }
+      return resource.value();
     });
 
     return {

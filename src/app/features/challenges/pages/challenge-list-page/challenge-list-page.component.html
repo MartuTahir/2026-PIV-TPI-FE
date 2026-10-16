@@ -28,7 +28,7 @@
     <generic-search-field
       class="filter-search"
       [label]="'teacherCatalog.search' | t"
-      [placeholder]="'teacherCatalog.search' | t"
+      [placeholder]="'teacherCatalog.searchPlaceholder' | t"
       [clearLabel]="'teacherCatalog.clear' | t"
       [value]="activeFilters().search"
       (valueChange)="updateFilters({ search: $event })"
@@ -149,7 +149,7 @@
     [attr.aria-busy]="itemsResource.isLoading()"
   >
     <!-- Keep existing rows mounted for normal reloads; replace them while title-search data loads. -->
-    @if (itemsResource.isLoading() && (!itemsResource.hasValue() || isSearchLoading())) {
+    @if (itemsResource.isLoading() && (!snapshot() || isSearchLoading())) {
       <p role="status">{{ 'teacherCatalog.loading' | t }}</p>
       <div class="loading" [class.loading-cards]="viewMode() === 'cards'" aria-hidden="true">
         @for (placeholder of [0, 1, 2, 3]; track placeholder) {
@@ -272,29 +272,17 @@
       }
 
       @if (paginationInfo().totalPages > 1) {
-        @let pageSize = itemsResource.value()?.size ?? activeFilters().size;
         <div class="pager-row">
-          <p class="pager-summary">
-            {{
-              'teacherCatalog.rangeSummary'
-                | t
-                  : {
-                      from: resultSummary().from,
-                      to: resultSummary().to,
-                      total: resultSummary().total,
-                    }
-            }}
-          </p>
-          <!-- The kit has no centred layout: its summary is blanked and rendered on the left by this page. -->
           <generic-pagination
             class="pager"
-            summaryText=" "
             [page]="paginationInfo().page"
             (pageChange)="setPage($event)"
-            [pageSize]="pageSize"
+            [pageSize]="activeFilters().size"
             [pageSizeOptions]="[]"
             [total]="paginationInfo().totalElements"
             [noun]="'teacherCatalog.noun' | t"
+            [showingLabel]="'teacherCatalog.showing' | t"
+            [ofLabel]="'teacherCatalog.of' | t"
             [navLabel]="'teacherCatalog.pagination' | t"
             [previousLabel]="'teacherCatalog.previous' | t"
             [nextLabel]="'teacherCatalog.next' | t"

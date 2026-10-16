@@ -224,7 +224,8 @@
       @if (response.totalElements > 0 && response.content.length > 0) {
         <div class="pagination">
           <generic-pagination
-            [page]="response.page"
+            class="pager"
+            [page]="page()"
             (pageChange)="changePage($event)"
             [pageSize]="response.size"
             [pageSizeOptions]="[]"

@@ -74,6 +74,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
+  transition: opacity 0.15s ease-in-out;
 }
 
 .loading {
@@ -87,12 +88,19 @@
 
 .table-scroll {
   overflow-x: auto;
+  transition: opacity 0.15s ease-in-out;
 }
 
 generic-title:focus-visible,
 .table-scroll:focus-visible {
   outline: 2px solid var(--tpi-primary);
   outline-offset: -2px;
+}
+
+.data[aria-busy='true'] .cards,
+.data[aria-busy='true'] .table-scroll {
+  opacity: 0.6;
+  pointer-events: none;
 }
 
 generic-table {
@@ -126,10 +134,14 @@ generic-table {
 }
 
 .pagination {
-  display: flex;
-  justify-content: center;
-  min-width: 0;
+  display: block;
+  width: 100%;
   padding-block: 1rem;
+}
+
+.pager {
+  display: block;
+  width: 100%;
 }
 
 .copy-status {
