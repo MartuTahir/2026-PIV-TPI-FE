@@ -54,6 +54,7 @@ describe('ExecutionLimitsFormComponent', () => {
           'autoGrading.timeoutUnit': '{{ n }} s',
           'autoGrading.memory': 'Límite de memoria',
           'autoGrading.memoryUnit': '{{ n }} MB',
+          'autoGrading.validation.profileRequired': 'Debe seleccionar un perfil',
         }),
       ],
     });
@@ -231,6 +232,37 @@ describe('ExecutionLimitsFormComponent', () => {
       fixture.detectChanges();
 
       expect(emittedMemory).toBe(1024);
+    });
+  });
+
+  describe('T6: bridged disabled and error states', () => {
+    it('bridges disabled state to GenericSelect and GenericSegmented options', () => {
+      fixture.componentRef.setInput('profiles', MOCK_PROFILES);
+      fixture.componentRef.setInput('timeoutOptions', [30, 60]);
+      fixture.componentRef.setInput('memoryOptions', [256, 512]);
+      fixture.componentRef.setInput('disabled', true);
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const selectEl = host.querySelector<HTMLSelectElement>('generic-select select');
+      expect(selectEl?.disabled).toBe(true);
+
+      const segmentedButtons = host.querySelectorAll<HTMLButtonElement>('generic-segmented button');
+      expect(segmentedButtons.length).toBeGreaterThan(0);
+      for (const btn of Array.from(segmentedButtons)) {
+        expect(btn.disabled).toBe(true);
+      }
+    });
+
+    it('bridges profile error to GenericSelect [error]', () => {
+      fixture.componentRef.setInput('profiles', MOCK_PROFILES);
+      fixture.componentRef.setInput('selectedProfileId', '');
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      // When profileId is empty, profileError returns the translated validation message
+      const errorEl = host.querySelector('generic-select .tpi-err');
+      expect(errorEl?.textContent).toContain('Debe seleccionar un perfil');
     });
   });
 });

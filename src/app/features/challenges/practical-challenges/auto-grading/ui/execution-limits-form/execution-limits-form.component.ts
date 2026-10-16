@@ -7,7 +7,7 @@ import {
   linkedSignal,
   output,
 } from '@angular/core';
-import { form, FormField } from '@angular/forms/signals';
+import { disabled, form, FormField, required } from '@angular/forms/signals';
 
 import {
   GenericSegmented,
@@ -51,13 +51,14 @@ export class ExecutionLimitsFormComponent {
   readonly memoryMb = input<number | null>(null);
   readonly timeoutOptions = input<readonly number[]>([]);
   readonly memoryOptions = input<readonly number[]>([]);
+  readonly disabled = input<boolean>(false);
 
   readonly profileChange = output<string>();
   readonly timeoutChange = output<number>();
   readonly memoryChange = output<number>();
 
   /**
-   * Internal Signal Forms model kept in sync with the external inputs.
+   * Internal Signal Forms model kept in sync with external inputs.
    */
   private readonly formModel = linkedSignal<ExecutionLimitsFormModel>(() => ({
     profileId: this.selectedProfileId() ?? '',
@@ -66,9 +67,16 @@ export class ExecutionLimitsFormComponent {
   }));
 
   /**
-   * Signal Form schema instance.
+   * Signal Form schema with validation and disabled rules.
    */
-  readonly executionForm = form(this.formModel);
+  readonly executionForm = form(this.formModel, path => {
+    disabled(path.profileId, () => this.disabled());
+    disabled(path.timeoutSec, () => this.disabled());
+    disabled(path.memoryMb, () => this.disabled());
+    required(path.profileId);
+    required(path.timeoutSec);
+    required(path.memoryMb);
+  });
 
   /**
    * Options formatted for `GenericSelect`.
@@ -81,22 +89,36 @@ export class ExecutionLimitsFormComponent {
   );
 
   /**
-   * Time limit options formatted for `GenericSegmented` with translated units.
+   * Bridged validation error message for `GenericSelect`.
+   * Signal Forms outputs `errors: ValidationError[]`, bridged explicitly to `[error]`.
+   */
+  readonly profileError = computed(() => {
+    const errors = this.executionForm.profileId().errors();
+    if (errors.length === 0) {
+      return '';
+    }
+    return this.i18n.t('autoGrading.validation.profileRequired');
+  });
+
+  /**
+   * Time limit options formatted for `GenericSegmented` with translated units and bridged disabled state.
    */
   readonly timeoutSegmentOptions = computed<GenericSegmentedOption[]>(() =>
     this.timeoutOptions().map(sec => ({
       value: String(sec),
       label: this.i18n.t('autoGrading.timeoutUnit', { n: sec }),
+      disabled: this.disabled(),
     })),
   );
 
   /**
-   * Memory limit options formatted for `GenericSegmented` with translated units.
+   * Memory limit options formatted for `GenericSegmented` with translated units and bridged disabled state.
    */
   readonly memorySegmentOptions = computed<GenericSegmentedOption[]>(() =>
     this.memoryOptions().map(mb => ({
       value: String(mb),
       label: this.i18n.t('autoGrading.memoryUnit', { n: mb }),
+      disabled: this.disabled(),
     })),
   );
 
