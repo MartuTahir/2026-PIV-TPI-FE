@@ -5,7 +5,7 @@
     @if (!status()) {
       <generic-text size="sm">{{ 'profile.totp.loading' | t }}</generic-text>
     } @else if (status()?.enabled) {
-      <generic-badge tone="green">{{ 'profile.totp.on' | t }}</generic-badge>
+      <generic-badge tone="success">{{ 'profile.totp.on' | t }}</generic-badge>
       <generic-text size="sm">{{ 'profile.totp.onHint' | t }}</generic-text>
       <generic-text size="sm">
         {{ 'profile.totp.codesLeft' | t: { count: status()?.recoveryCodesRemaining ?? 0 } }}
@@ -103,6 +103,7 @@
 
   <div footer class="actions">
     @if (stage() === 'codes') {
+      <!-- ui-review: UI-035 one primary per step; these @if/@switch branches are exclusive. -->
       <generic-button variant="primary" size="sm" [disabled]="!saved()" (click)="finish()">
         {{ 'profile.totp.done' | t }}
       </generic-button>
