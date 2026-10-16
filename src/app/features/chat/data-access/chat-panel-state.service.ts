@@ -18,7 +18,10 @@ export class ChatPanelStateService {
   private readonly targetState = signal<ChatPanelTarget | null>(null);
   private readonly queryState = signal('');
   private readonly pendingTargetState = signal<ChatPanelTarget | null>(null);
+  private readonly availableState = signal(false);
 
+  /** Whether the signed-in role has the panel; the topbar that hosts it keeps this in sync. */
+  readonly available = this.availableState.asReadonly();
   /** Conversation a notification asked for, waiting for the panel data to place it. */
   readonly pendingTarget = this.pendingTargetState.asReadonly();
   readonly isOpen = this.isOpenState.asReadonly();
@@ -38,12 +41,18 @@ export class ChatPanelStateService {
     this.isOpenState.set(false);
   }
 
+  /** Called by the topbar when the signed-in role gains or loses the panel. */
+  setAvailable(available: boolean): void {
+    this.availableState.set(available);
+  }
+
   /**
    * Opens the panel on the conversation a notification url points at.
-   * Returns false, touching nothing, when the url is not a direct conversation or a course room.
+   * Returns false, touching nothing, when the url is not a direct conversation or a course room,
+   * or when the panel is not available, so the caller keeps navigating to the full chat.
    */
   openFromUrl(url: string | null): boolean {
-    const target = chatTargetFromUrl(url);
+    const target = this.availableState() ? chatTargetFromUrl(url) : null;
     if (target === null) {
       return false;
     }

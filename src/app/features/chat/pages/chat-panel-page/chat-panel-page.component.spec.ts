@@ -137,6 +137,8 @@ describe('ChatPanelPageComponent', () => {
     fixture = TestBed.createComponent(ChatPanelPageComponent);
     element = fixture.nativeElement as HTMLElement;
     state = TestBed.inject(ChatPanelStateService);
+    // Mounted without the topbar, which is what marks the panel available for the role.
+    state.setAvailable(true);
     data = TestBed.inject(ChatPanelDataService) as unknown as ChatPanelDataServiceStub;
     fixture.detectChanges();
     await fixture.whenStable();

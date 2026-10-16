@@ -190,6 +190,20 @@ describe('TopbarComponent', () => {
       expect(polling.stop).toHaveBeenCalled();
     });
 
+    it('makes the panel available only to the roles that have the chat', () => {
+      const state = TestBed.inject(ChatPanelStateService);
+      expect(state.available()).toBe(true);
+
+      fixture.componentRef.setInput('user', {
+        firstName: 'Ada',
+        lastName: 'Lovelace',
+        role: 'ADMIN',
+      });
+      fixture.detectChanges();
+
+      expect(state.available()).toBe(false);
+    });
+
     it('draws the trigger with the kit chat icon and no hand-made svg', () => {
       const trigger = chatTrigger()!;
 

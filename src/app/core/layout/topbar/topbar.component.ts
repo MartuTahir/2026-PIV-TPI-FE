@@ -101,8 +101,17 @@ export class TopbarComponent {
   });
 
   constructor() {
-    // The unread badge needs fresh counts only for the roles that have the chat.
-    effect(() => (this.hasChat() ? this.chatPolling.start() : this.chatPolling.stop()));
+    // The unread badge needs fresh counts only for the roles that have the chat, and only
+    // those roles may have a chat notification opened in the panel.
+    effect(() => {
+      const hasChat = this.hasChat();
+      this.chatPanel.setAvailable(hasChat);
+      if (hasChat) {
+        this.chatPolling.start();
+      } else {
+        this.chatPolling.stop();
+      }
+    });
 
     // The full chat page replaces the floating panel, so the panel gets out of its way.
     effect(() => {

@@ -127,6 +127,8 @@ describe('ChatPanelStateService', () => {
   describe('opening from a notification url', () => {
     const ID = '3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30';
 
+    beforeEach(() => service.setAvailable(true));
+
     it('opens the panel on a pending target for a chat url and reports it handled', () => {
       const handled = service.openFromUrl(`/chat/direct/${ID}`);
 
@@ -138,6 +140,14 @@ describe('ChatPanelStateService', () => {
     it('does nothing and reports it unhandled for any other url', () => {
       expect(service.openFromUrl('/courses')).toBe(false);
       expect(service.openFromUrl(null)).toBe(false);
+      expect(service.isOpen()).toBe(false);
+      expect(service.pendingTarget()).toBeNull();
+    });
+
+    it('leaves a chat url unhandled while the signed-in role has no panel', () => {
+      service.setAvailable(false);
+
+      expect(service.openFromUrl(`/chat/direct/${ID}`)).toBe(false);
       expect(service.isOpen()).toBe(false);
       expect(service.pendingTarget()).toBeNull();
     });

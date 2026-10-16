@@ -100,6 +100,7 @@ describe('NotificationsPageComponent Navigation Ownership', () => {
 
     it('opens the chat panel instead of navigating for a chat notification', () => {
       const chatUrl = '/chat/direct/3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30';
+      TestBed.inject(ChatPanelStateService).setAvailable(true);
 
       page.onNotificationSelected({ ...testUnreadItem, targetUrl: chatUrl });
 
@@ -108,6 +109,15 @@ describe('NotificationsPageComponent Navigation Ownership', () => {
         conversationId: '3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30',
       });
       expect(mockRouter.navigateByUrl).not.toHaveBeenCalled();
+    });
+
+    it('navigates to the full chat when the signed-in role has no chat panel', () => {
+      const chatUrl = '/chat/3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30';
+
+      page.onNotificationSelected({ ...testUnreadItem, targetUrl: chatUrl });
+
+      expect(TestBed.inject(ChatPanelStateService).isOpen()).toBe(false);
+      expect(mockRouter.navigateByUrl).toHaveBeenCalledWith(chatUrl);
     });
 
     it('marks unread notification as read but does not navigate if targetUrl is null', () => {

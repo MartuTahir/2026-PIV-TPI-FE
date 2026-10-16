@@ -210,6 +210,8 @@ describe('Chat panel (student, end to end)', () => {
     fixture = TestBed.createComponent(ChatPanelPageComponent);
     element = fixture.nativeElement as HTMLElement;
     state = TestBed.inject(ChatPanelStateService);
+    // Mounted without the topbar, which is what marks the panel available for the role.
+    state.setAvailable(true);
     polling = TestBed.inject(ChatUnreadPollingService);
   });
 
