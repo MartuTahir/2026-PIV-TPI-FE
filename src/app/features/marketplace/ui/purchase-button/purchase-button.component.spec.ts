@@ -88,7 +88,7 @@ describe('PurchaseButtonComponent', () => {
   it('ignores clicks that reach the host while processing (double click)', () => {
     setInput('processing', true);
 
-    host.querySelector('generic-button')?.dispatchEvent(new Event('click'));
+    host.querySelector('button')?.dispatchEvent(new Event('click'));
 
     expect(purchaseCount).toBe(0);
   });
@@ -96,9 +96,29 @@ describe('PurchaseButtonComponent', () => {
   it('stays disabled when the disabled input is set, even if not processing', () => {
     setInput('disabled', true);
 
-    host.querySelector('generic-button')?.dispatchEvent(new Event('click'));
+    host.querySelector('button')?.dispatchEvent(new Event('click'));
 
     expect(host.querySelector('button')?.disabled).toBe(true);
     expect(purchaseCount).toBe(0);
+  });
+
+  it('shows the key hint hidden from assistive tech and exposes the shortcut on the button', () => {
+    fixture.componentRef.setInput('keyShortcut', 'Enter');
+    fixture.componentRef.setInput('keyHint', 'Enter');
+    fixture.detectChanges();
+
+    const button = host.querySelector('button');
+    expect(button?.getAttribute('aria-keyshortcuts')).toBe('Enter');
+    expect(button?.querySelector('app-key-hint kbd')?.textContent).toBe('Enter');
+    expect(button?.querySelector('app-key-hint')?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('marks itself as the initial focus of an overlay only while it is enabled', () => {
+    fixture.componentRef.setInput('initialFocus', true);
+    fixture.detectChanges();
+    expect(host.querySelector('button')?.hasAttribute('cdkFocusInitial')).toBe(true);
+
+    setInput('processing', true);
+    expect(host.querySelector('button')?.hasAttribute('cdkFocusInitial')).toBe(false);
   });
 });

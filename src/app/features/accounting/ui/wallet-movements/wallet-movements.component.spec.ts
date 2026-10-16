@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
-import { GenericInput, GenericPagination, GenericSelect } from '@2026-p4-fe/ui';
+import { GenericInput, GenericPagination, GenericSearchField, GenericSelect } from '@2026-p4-fe/ui';
 
 import type {
   BackendCoinsMovement,
@@ -51,7 +51,7 @@ describe('WalletMovementsComponent', () => {
     (host.querySelector('.summary')?.textContent ?? '').replace(/\s+/g, ' ').trim();
   const rows = (): number => host.querySelectorAll('li.row').length;
   const emit = (
-    directive: typeof GenericInput | typeof GenericSelect,
+    directive: typeof GenericInput | typeof GenericSearchField | typeof GenericSelect,
     index: number,
     value: string,
   ): void => {
@@ -88,7 +88,7 @@ describe('WalletMovementsComponent', () => {
   it('keeps the period totals when the list is narrowed by the name search', () => {
     show([coin('a', 20, 'Quiz'), coin('b', -500, 'Poción')]);
 
-    emit(GenericInput, 0, 'pocion');
+    emit(GenericSearchField, 0, 'pocion');
 
     expect(rows()).toBe(1);
     expect(summary()).toContain('+20');
@@ -146,10 +146,10 @@ describe('WalletMovementsComponent', () => {
       expect(summary()).toContain('+25');
     });
 
-    it('has no pager when everything fits in one page', () => {
-      show(many(20));
+    it('has no pager when everything fits in the smallest page', () => {
+      show(many(10));
 
-      expect(rows()).toBe(20);
+      expect(rows()).toBe(10);
       expect(pager()).toBeUndefined();
     });
 
@@ -157,7 +157,7 @@ describe('WalletMovementsComponent', () => {
       show(many(45));
       goTo(2);
 
-      emit(GenericInput, 0, 'quiz');
+      emit(GenericSearchField, 0, 'quiz');
 
       expect(pager()?.page()).toBe(0);
       expect(rows()).toBe(20);
@@ -182,13 +182,23 @@ describe('WalletMovementsComponent', () => {
       expect(pager()?.page()).toBe(0);
     });
 
-    it('shows only the numbered pages, without the summary line or a page size select', () => {
+    it('says which movements it shows and lets the student pick the page size', () => {
       show(many(25));
       const pagerHost = host.querySelector('generic-pagination')!;
 
-      expect(pagerHost.querySelector('select')).toBeNull();
-      expect(pagerHost.querySelector('.tpi-pager-summary')?.textContent?.trim()).toBe('');
-      expect(pagerHost.querySelectorAll('.tpi-num').length).toBe(2);
+      expect(pagerHost.textContent).toContain('Mostrando');
+      expect(pagerHost.textContent).toContain('25');
+      expect(pagerHost.querySelector('select')).not.toBeNull();
+    });
+
+    it('pages with the size the student picked', () => {
+      show(many(25));
+      fixture.debugElement
+        .query(By.directive(GenericPagination))
+        .triggerEventHandler('pageSizeChange', 10);
+      fixture.detectChanges();
+
+      expect(rows()).toBe(10);
     });
   });
 
@@ -253,8 +263,8 @@ describe('WalletMovementsComponent', () => {
     it('shows the movements of a valid range', () => {
       show([coin('a', 20, 'Quiz')]);
       pickCustom();
-      emit(GenericInput, 1, '2026-10-01');
-      emit(GenericInput, 2, '2026-10-07');
+      emit(GenericInput, 0, '2026-10-01');
+      emit(GenericInput, 1, '2026-10-07');
 
       expect(fixture.componentInstance.rangeFrom()).toBe('2026-10-01');
       expect(fixture.componentInstance.rangeTo()).toBe('2026-10-07');
@@ -276,6 +286,50 @@ describe('WalletMovementsComponent', () => {
       show([coin('a', 20, 'Quiz')]);
 
       expect(host.querySelector('.notice')).toBeNull();
+    });
+  });
+
+  describe('detail and filters', () => {
+    const more = (): HTMLButtonElement | null =>
+      host.querySelector<HTMLButtonElement>('li.row button[genericButton]');
+
+    it('groups the movements by day with the net change of the day', () => {
+      show([coin('a', 30, 'Quiz'), coin('b', -10, 'Compra')], [life('l', -1)]);
+
+      const day = host.querySelector('.day')?.textContent?.replace(/\s+/g, ' ');
+      expect(day).toContain('+20 monedas');
+      expect(day).toContain('−1 vida');
+    });
+
+    it('opens the detail of a movement with its date and operation id', () => {
+      show([coin('mov-1', 30, 'Quiz')]);
+
+      more()?.click();
+      fixture.detectChanges();
+
+      expect(more()?.getAttribute('aria-expanded')).toBe('true');
+      expect(host.querySelector('.detail')?.textContent).toContain('mov-1');
+
+      more()?.click();
+      fixture.detectChanges();
+
+      expect(host.querySelector('.detail')).toBeNull();
+    });
+
+    it('offers to clear the filters only while a filter narrows the list', () => {
+      show([coin('a', 30, 'Quiz')], [life('l', -1)]);
+      const clear = (): HTMLButtonElement | undefined =>
+        Array.from(host.querySelectorAll<HTMLButtonElement>('.period generic-button button')).find(
+          button => button.textContent?.includes('Limpiar filtros'),
+        );
+      expect(clear()).toBeUndefined();
+
+      emit(GenericSelect, 0, 'lives');
+      clear()?.click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.resource()).toBe('all');
+      expect(rows()).toBe(2);
     });
   });
 });

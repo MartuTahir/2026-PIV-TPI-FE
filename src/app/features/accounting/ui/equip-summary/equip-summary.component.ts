@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { GenericBadge, GenericIcon, GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericItemIcon, GenericSpinner } from '@2026-p4-fe/ui';
 
 import type { AccountingLoadError } from '../../data-access/accounting-error';
 import { countUnits, groupByScope } from '../../data-access/accounting-stock';
@@ -15,7 +15,7 @@ import { TPipe } from '../../../../core/i18n';
  */
 @Component({
   selector: 'app-equip-summary',
-  imports: [TPipe, GenericBadge, GenericIcon, GenericSpinner, AccountingLoadErrorComponent],
+  imports: [TPipe, GenericBadge, GenericItemIcon, GenericSpinner, AccountingLoadErrorComponent],
   template: `
     <section class="summary" aria-labelledby="equip-summary-title">
       <h2 id="equip-summary-title" class="title">{{ 'accounting.summary.title' | t }}</h2>
@@ -25,7 +25,7 @@ import { TPipe } from '../../../../core/i18n';
         <dl class="facts">
           <div class="fact">
             <dt>
-              <generic-icon name="heart" [size]="14" />
+              <generic-item-icon kind="heart" [size]="14" />
               {{ 'accounting.summary.lives' | t }}
             </dt>
             <dd>

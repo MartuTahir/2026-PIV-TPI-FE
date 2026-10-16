@@ -688,8 +688,12 @@ describe('CohortGeneralPageComponent empty sections', () => {
     expect(emptyFixture.componentInstance.isCreateSectionOpen()).toBe(true);
     expect(compiled.querySelector('app-section-form-modal')).toBeTruthy();
 
-    // The roadmap of the cohort is edited from here: its map and the sync of its units.
+    // The roadmap of the cohort is edited from here: its map, its badges and the sync of its units.
     expect(compiled.textContent).toContain('Ver mapa del roadmap');
+    const badges = Array.from(compiled.querySelectorAll<HTMLElement>('generic-button')).find(
+      button => button.textContent?.includes('Insignias del curso'),
+    );
+    expect(badges).toBeTruthy();
     expect(compiled.querySelector('app-roadmap-course-status')).toBeTruthy();
   });
 });

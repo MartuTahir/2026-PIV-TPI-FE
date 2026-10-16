@@ -1,14 +1,22 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
+  ElementRef,
+  inject,
   input,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 
-import { GenericButton } from '@2026-p4-fe/ui';
+import { A11yModule } from '@angular/cdk/a11y';
+
+import { GenericButton, GenericButtonStyle, GenericCard } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 
@@ -29,47 +37,77 @@ export interface NpcDialogueFrame {
 /** Milliseconds per revealed character of the typewriter effect. */
 const TYPE_MS = 22;
 
+/** Gives each dialogue its own title id. */
+let nextDialogueId = 0;
+
 /**
- * Conversation box of the hexagonal world's character: types the frame's text out, then shows its
- * options. Clicking the box skips the typing. Only presentation: the page owns the script.
+ * Conversation with the hexagonal world's character: types the frame's text out, then shows its
+ * options. Clicking the text skips the typing. Only presentation: the page owns the script.
+ *
+ * It looks like the small kit modal (kit card, title and close button) but sits at the bottom of
+ * the world without a backdrop, so the student keeps seeing their avatar talking to the character:
+ * GenericModal is always centred and blurs the scene. The focus moves in, is trapped while it is
+ * open and goes back on close; Escape belongs to the page.
  */
 @Component({
   selector: 'app-npc-dialogue',
-  imports: [GenericButton, TPipe],
+  imports: [A11yModule, GenericButton, GenericButtonStyle, GenericCard, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section
+      #box
       class="npc-dialogue"
       role="dialog"
-      [attr.aria-label]="'npcDialogue.talkWith' | t: { name: speaker() }"
+      aria-modal="true"
+      tabindex="-1"
+      cdkTrapFocus
+      [attr.aria-labelledby]="titleId"
     >
-      <header class="npc-dialogue-head">
-        <span class="npc-dialogue-avatar" aria-hidden="true">{{ avatar() }}</span>
-        <h2 class="npc-dialogue-name title-font">{{ speaker() }}</h2>
-        <generic-button variant="quiet" size="sm" (click)="choose.emit('bye')">
-          {{ 'npcDialogue.close' | t }}
-        </generic-button>
-      </header>
-      <button
-        type="button"
-        class="npc-dialogue-body"
-        [attr.aria-label]="frame().text"
-        (click)="skipTyping()"
-      >
-        <p class="npc-dialogue-text" aria-live="polite">{{ shownText() }}</p>
-        @if (frame().code && typed()) {
-          <pre class="npc-dialogue-code"><code>{{ frame().code }}</code></pre>
-        }
-      </button>
-      @if (typed()) {
-        <div class="npc-dialogue-options">
-          @for (option of frame().options; track option.id) {
-            <generic-button variant="secondary" size="sm" (click)="choose.emit(option.id)">
-              {{ option.label }}
-            </generic-button>
+      <generic-card padding="md">
+        <header class="npc-dialogue-head">
+          <span class="npc-dialogue-avatar" aria-hidden="true">{{ avatar() }}</span>
+          <h2 class="npc-dialogue-name" [id]="titleId">
+            {{ 'npcDialogue.talkWith' | t: { name: speaker() } }}
+          </h2>
+          <button
+            type="button"
+            genericButton
+            variant="ghost"
+            size="sm"
+            [iconOnly]="true"
+            class="npc-dialogue-close"
+            [attr.aria-label]="'npcDialogue.close' | t"
+            (click)="choose.emit('bye')"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+          </button>
+        </header>
+        <div class="npc-dialogue-content">
+          <div class="npc-dialogue-main">
+            <!-- The text itself is the control that skips the typing, as before. -->
+            <button
+              type="button"
+              class="npc-dialogue-body"
+              [attr.aria-label]="frame().text"
+              (click)="skipTyping()"
+            >
+              <p class="npc-dialogue-text" aria-live="polite">{{ shownText() }}</p>
+            </button>
+            @if (frame().code && typed()) {
+              <pre class="npc-dialogue-code"><code>{{ frame().code }}</code></pre>
+            }
+          </div>
+          @if (typed()) {
+            <div class="npc-dialogue-options">
+              @for (option of frame().options; track option.id) {
+                <generic-button variant="secondary" size="sm" (click)="choose.emit(option.id)">
+                  {{ option.label }}
+                </generic-button>
+              }
+            </div>
           }
         </div>
-      }
+      </generic-card>
     </section>
   `,
   styles: `
@@ -78,32 +116,43 @@ const TYPE_MS = 22;
       left: 50%;
       bottom: 1rem;
       transform: translateX(-50%);
-      width: min(40rem, calc(100% - 2rem));
-      padding: 0.9rem 1rem;
-      border: 2px solid var(--accent-primary);
-      border-radius: 0.75rem;
-      background: color-mix(in srgb, var(--color-base-100) 9200%, transparent);
-      color: var(--text-primary);
-      box-shadow: 0 0 24px color-mix(in srgb, var(--accent-primary) 2500%, transparent);
+      /* Grows sideways, never upwards: wide lines keep the box low so the characters stay visible. */
+      width: min(72rem, calc(100% - 2rem));
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-card);
       z-index: 30;
+    }
+
+    .npc-dialogue:focus-visible {
+      outline: 2px solid var(--accent-primary-fill);
+      outline-offset: 2px;
     }
 
     .npc-dialogue-head {
       display: flex;
       align-items: center;
       gap: 0.5rem;
-      margin-bottom: 0.4rem;
+      margin-bottom: 0.5rem;
     }
 
     .npc-dialogue-avatar {
-      font-size: 1.4rem;
+      font-size: var(--fs-h3);
+      line-height: 1;
     }
 
     .npc-dialogue-name {
       flex: 1;
       margin: 0;
-      font-size: 1rem;
-      color: var(--accent-primary);
+      font-size: var(--fs-h3);
+      line-height: 1.5;
+    }
+
+    .npc-dialogue-close svg {
+      width: 1rem;
+      height: 1rem;
+      fill: none;
+      stroke: currentcolor;
+      stroke-width: 2;
     }
 
     .npc-dialogue-body {
@@ -118,8 +167,25 @@ const TYPE_MS = 22;
       font: inherit;
     }
 
+    .npc-dialogue-body:focus-visible {
+      outline: 2px solid var(--accent-primary-fill);
+      outline-offset: 2px;
+    }
+
+    /* Text on the left, options on the right: the height stays at a few lines. */
+    .npc-dialogue-content {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.75rem;
+    }
+
+    /* Never taller than a third of the screen: long text or code scrolls inside. */
+    .npc-dialogue-main {
+      max-height: 35vh;
+      overflow-y: auto;
+    }
+
     .npc-dialogue-text {
-      min-height: 2.6em;
       margin: 0;
       line-height: 1.35;
     }
@@ -127,10 +193,10 @@ const TYPE_MS = 22;
     .npc-dialogue-code {
       margin: 0.5rem 0 0;
       padding: 0.5rem 0.75rem;
-      border-radius: 0.5rem;
-      background: var(--color-base-100);
-      color: var(--accent-primary);
-      font-size: 0.85rem;
+      border-radius: var(--radius-control);
+      background: var(--bg-surface-alt);
+      font-family: var(--font-mono);
+      font-size: var(--fs-small);
       white-space: pre;
       overflow-x: auto;
     }
@@ -139,7 +205,18 @@ const TYPE_MS = 22;
       display: flex;
       flex-wrap: wrap;
       gap: 0.5rem;
-      margin-top: 0.75rem;
+    }
+
+    @media (width >= 48rem) {
+      .npc-dialogue-content {
+        grid-template-columns: minmax(0, 1fr) minmax(12rem, auto);
+        align-items: start;
+      }
+
+      .npc-dialogue-options {
+        flex-direction: column;
+        align-items: stretch;
+      }
     }
   `,
 })
@@ -151,11 +228,24 @@ export class NpcDialogueComponent {
   /** Option picked by the student, or 'bye' when they close the box. */
   readonly choose = output<string>();
 
+  protected readonly titleId = `npc-dialogue-title-${nextDialogueId++}`;
+
+  private readonly box = viewChild.required<ElementRef<HTMLElement>>('box');
+  private readonly document = inject(DOCUMENT);
+
   private readonly revealed = signal(0);
   protected readonly typed = computed(() => this.revealed() >= this.frame().text.length);
   protected readonly shownText = computed(() => this.frame().text.slice(0, this.revealed()));
 
   constructor() {
+    // Take the focus on open and give it back on close (keyboard and screen reader users).
+    const active = this.document.activeElement;
+    const returnTo = active instanceof HTMLElement && active !== this.document.body ? active : null;
+    afterNextRender(() => this.box().nativeElement.focus());
+    inject(DestroyRef).onDestroy(() => {
+      if (returnTo?.isConnected) returnTo.focus();
+    });
+
     // Restart the typewriter on every new frame
     effect(onCleanup => {
       const length = this.frame().text.length;

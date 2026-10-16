@@ -1,0 +1,150 @@
+:host {
+  display: grid;
+  grid-template-columns: auto 2.25rem minmax(0, 1fr) auto auto;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--tpi-radius-md);
+  background: var(--tpi-surface);
+}
+
+.question-number {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  aspect-ratio: 1;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--tpi-radius-md);
+  color: var(--tpi-primary);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.question-content {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.statement {
+  margin: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+
+.question-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+/* The points, their toggle and the actions share the line of the input box, under its label. */
+.points {
+  display: flex;
+  gap: 0.4rem;
+  align-items: flex-end;
+  align-self: end;
+}
+
+.points-input {
+  width: 6.5rem;
+}
+
+.row-actions {
+  display: flex;
+  gap: 0.35rem;
+  align-items: flex-end;
+  align-self: end;
+}
+
+/*
+ * By the width of the quiz list, not of the window: with the bank beside it the list is much
+ * narrower than the screen. Narrow, the points and actions go under the statement.
+ */
+@container (width < 40rem) {
+  :host {
+    grid-template-columns: auto 2.25rem minmax(0, 1fr) auto;
+  }
+
+  .question-content {
+    grid-column: 3 / -1;
+  }
+
+  .points {
+    grid-column: 3;
+    grid-row: 2;
+  }
+
+  .row-actions {
+    grid-column: 4;
+    grid-row: 2;
+  }
+}
+
+@container (width < 26rem) {
+  .row-actions {
+    grid-column: 3 / -1;
+    grid-row: 3;
+  }
+}
+
+/* The open lock is dim: the points still split themselves. */
+.lock-toggle:not(.is-locked) {
+  opacity: 0.55;
+}
+
+.lock-toggle:not(.is-locked):hover {
+  opacity: 1;
+}
+
+/* A compact card of the grid view: the statement, then the points and actions on one line. */
+:host(.is-compact) {
+  /* The statement column keeps room for the points box, so the actions never cover it. */
+  grid-template-columns: auto 2.25rem minmax(5rem, 1fr) auto;
+  align-items: center;
+  gap: 0.6rem 0.5rem;
+  padding: 0.6rem 0.75rem;
+}
+
+:host(.is-compact) .question-content {
+  grid-column: 3 / -1;
+}
+
+:host(.is-compact) .statement {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font-size: var(--fs-ui);
+}
+
+:host(.is-compact) .points {
+  grid-column: 1 / 4;
+  grid-row: 2;
+  align-items: center;
+  justify-self: start;
+}
+
+:host(.is-compact) .points-input {
+  flex: none;
+  width: 5.5rem;
+}
+
+/* The card is small: the label stays for readers, the lock and the number say the rest. */
+:host(.is-compact) .points-input ::ng-deep .tpi-field > label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+:host(.is-compact) .row-actions {
+  grid-column: 4;
+  grid-row: 2;
+  align-self: center;
+}

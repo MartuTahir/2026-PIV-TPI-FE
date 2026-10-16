@@ -1071,7 +1071,7 @@
       },
       "bar": "CATÁLOGO DE INSIGNIAS",
       "total": "{{ n }} en total",
-      "back": "◀ Volver al editor",
+      "back": "◀ Volver al curso",
       "newTitle": "Nueva insignia",
       "name": "Nombre",
       "icon": "Ícono",
@@ -1230,6 +1230,22 @@
       "done": {
         "title": "¡Hola de nuevo!",
         "text": "Entrando a tu inicio."
+      },
+      "totp": {
+        "subtitle": "Abrí tu app de autenticación e ingresá el código de 6 dígitos que muestra.",
+        "code": "Código de tu app",
+        "codeHint": "Son 6 números y cambian cada 30 segundos.",
+        "changesIn": "El código de tu app cambia en",
+        "stepExpiresIn": "Esta verificación vence en",
+        "recoveryCode": "Código de recuperación",
+        "recoveryHint": "Tiene el formato XXXXX-XXXXX y sirve una sola vez.",
+        "useRecovery": "No tengo mi celular, usar un código de recuperación",
+        "useApp": "Usar el código de mi app",
+        "modeApp": "Ingresá el código de 6 dígitos de tu app de autenticación.",
+        "modeRecovery": "Ingresá uno de tus códigos de recuperación.",
+        "errors": {
+          "invalid": "Ese código no coincide o ya se usó. Revisá que la hora de tu celular sea automática, esperá al próximo código o probá con un código de recuperación."
+        }
       }
     },
     "staffInvitation": {
@@ -1719,6 +1735,61 @@
         "invalid": "Revisá los datos: algún campo no es válido.",
         "failed": "No pudimos guardar los cambios. Probá de nuevo."
       }
+    },
+    "totp": {
+      "title": "Aplicación de autenticación",
+      "loading": "Cargando…",
+      "on": "Activada",
+      "off": "Desactivada",
+      "onHint": "Al iniciar sesión te pedimos el código de 6 dígitos de tu app, en lugar de enviarlo por correo.",
+      "offHint": "Usá una app como Google Authenticator para recibir el código de acceso sin depender del correo.",
+      "codesLeft": "Códigos de recuperación disponibles: {{ count }}.",
+      "lowTitle": "Te quedan pocos códigos de recuperación",
+      "lowText": "Generá códigos nuevos antes de quedarte sin ninguno.",
+      "enable": "Activar",
+      "disable": "Desactivar",
+      "regenerate": "Generar códigos nuevos",
+      "drawerTitle": "Aplicación de autenticación",
+      "close": "Cerrar",
+      "cancel": "Cancelar",
+      "next": "Siguiente",
+      "confirm": "Confirmar",
+      "done": "Listo",
+      "reveal": "Mostrar contraseña",
+      "hide": "Ocultar contraseña",
+      "passwordLead": "Para empezar, confirmá tu contraseña. Al activarla vamos a cerrar tus otras sesiones abiertas.",
+      "passwordLabel": "Contraseña",
+      "keyLead": "En tu app de autenticación elegí agregar una cuenta con una clave e ingresá esta:",
+      "keyHelp": "Elegí que sea por tiempo (TOTP). No compartas esta clave con nadie.",
+      "keyAdded": "Ya la agregué",
+      "backToKey": "Volver a ver la clave",
+      "loadErrorTitle": "No pudimos cargar esta sección",
+      "loadErrorText": "No pudimos leer el estado de la aplicación de autenticación. Probá de nuevo en unos segundos.",
+      "retry": "Reintentar",
+      "useRecovery": "No tengo mi celular: usar un código de recuperación",
+      "useApp": "Usar el código de mi app",
+      "recoveryLabel": "Código de recuperación",
+      "recoveryHint": "Tiene el formato XXXXX-XXXXX y sirve una sola vez.",
+      "codeLead": "Ingresá el código de 6 dígitos que muestra la app.",
+      "regenerateLead": "Ingresá el código de 6 dígitos de tu app. Los códigos de recuperación anteriores dejan de funcionar.",
+      "codeLabel": "Código de 6 dígitos",
+      "codesTitle": "Guardá tus códigos de recuperación",
+      "codesText": "Sirven para entrar si perdés el celular. Cada uno funciona una sola vez y no los vas a poder ver de nuevo.",
+      "codesSaved": "Ya guardé mis códigos en un lugar seguro",
+      "disableTitle": "Desactivar la aplicación",
+      "disableText": "Vamos a volver a enviarte el código por correo. Confirmá tu contraseña y un código de tu app.",
+      "disabled": "Desactivamos la aplicación de autenticación.",
+      "errorTitle": "No pudimos continuar",
+      "errors": {
+        "invalidCode": "Ese código no coincide o ya se usó. Revisá que la hora de tu celular sea automática y esperá al próximo código.",
+        "invalidPassword": "La contraseña no es correcta.",
+        "tooManyAttempts": "Hiciste demasiados intentos. Esperá unos minutos y probá de nuevo.",
+        "alreadyActive": "La aplicación ya está activada.",
+        "notActive": "La aplicación no está activada.",
+        "setupRequired": "Primero tenés que iniciar la activación.",
+        "setupConflict": "Hubo un cambio al mismo tiempo. Probá de nuevo.",
+        "unknown": "No pudimos completar la acción. Probá de nuevo."
+      }
     }
   },
   "levelHud": {
@@ -1728,6 +1799,144 @@
     "missingOne": "Falta 1 XP para el nivel {{ next }}"
   },
   "myQuiz": {
+    "composer": {
+      "settingsLabel": "Configuración del cuestionario",
+      "presentation": "Presentación",
+      "scaleLabel": "Escala de la nota",
+      "scaleOption": "0 a {{ scale }}",
+      "scoreLabel": "Puntaje asignado sobre {{ total }}",
+      "scoreValue": "{{ sum }} / {{ total }}",
+      "quizHint": "Arrastrá para ordenar. Los puntajes se reparten solos; si escribís uno, queda fijo.",
+      "splitEvenly": "Repartir parejo",
+      "newQuestion": "Nueva pregunta",
+      "moveQuestion": "Mover la pregunta {{ position }}",
+      "moveHint": "Arrastrá, o usá las flechas arriba y abajo",
+      "goToQuestion": "Ir a la pregunta {{ position }}",
+      "ready": "Listo para guardar: {{ count }} preguntas suman {{ total }}.",
+      "save": "Guardar cuestionario",
+      "saving": "Guardando…",
+      "newTitle": "Nueva pregunta",
+      "editTitle": "Editar pregunta",
+      "newSubtitle": "Se agrega al cuestionario y llega a tu banco cuando guardes el cuestionario.",
+      "editBankSubtitle": "Los cambios se guardan en tu banco como una versión nueva cuando guardes el cuestionario.",
+      "closeEditor": "Cerrar el editor",
+      "chooseType": "Tipo de pregunta",
+      "typeHints": {
+        "MULTIPLE_CHOICE": "Elige entre varias opciones.",
+        "MATCHING": "Une cada elemento con su par.",
+        "ORDERING": "Pone los elementos en orden.",
+        "SHORT_ANSWER": "Escribe una palabra o frase corta.",
+        "MISSING_WORD": "Completa los huecos de un texto.",
+        "OPEN_ANSWER": "Desarrolla; la corregís a mano.",
+        "CLOZE": "Varias respuestas dentro de un texto.",
+        "TRUE_FALSE": "Elige verdadero o falso.",
+        "NUMERIC": "Responde un número, con margen de error.",
+        "RANDOM_MATCHING": "Se arma sola con tus respuestas cortas.",
+        "CALCULATED": "Valores sorteados y una fórmula.",
+        "CALCULATED_SIMPLE": "Una variable y una fórmula simple.",
+        "CALCULATED_MULTIPLE_CHOICE": "Elige el resultado de una fórmula.",
+        "DRAG_AND_DROP_MARKERS": "Arrastra marcadores a su lugar.",
+        "DRAG_AND_DROP_IMAGE": "Arrastra marcadores sobre una imagen."
+      },
+      "typeSoon": "Próximamente",
+      "editorProblems": "Antes de seguir, falta:",
+      "cancelEdit": "Cancelar",
+      "addToQuiz": "Agregar al cuestionario",
+      "keepChanges": "Guardar cambios",
+      "pendingBankWrite": "Se guarda en el banco",
+      "lockPoints": "Fijar el puntaje de la pregunta {{ position }}",
+      "unlockPoints": "Devolver la pregunta {{ position }} al reparto automático",
+      "fixed": "Fijo",
+      "automatic": "Auto",
+      "editQuestion": "Editar la pregunta {{ position }}",
+      "removeQuestion": "Quitar la pregunta {{ position }}",
+      "bankTitle": "Banco de preguntas",
+      "bankToggle": "Banco de preguntas",
+      "closeBank": "Cerrar el banco",
+      "closeBankBack": "Volver al cuestionario",
+      "toolsLabel": "Herramientas de la lista",
+      "bankEmptyDescription": "Todavía no tenés preguntas guardadas. Creá la primera desde acá.",
+      "clearFilters": "Limpiar filtros",
+      "selectQuestion": "Marcar para agregar: {{ statement }}",
+      "addOne": "Agregar al cuestionario",
+      "addCheckedNone": "Marcá preguntas para agregar varias",
+      "addChecked": "Agregar {{ count }} marcadas",
+      "questionsNoun": "preguntas",
+      "pagination": {
+        "showing": "Mostrando",
+        "of": "de",
+        "pageSize": "Por página",
+        "nav": "Paginación del banco",
+        "previous": "Página anterior",
+        "next": "Página siguiente",
+        "page": "Página"
+      },
+      "showPreview": "Ver",
+      "hidePreview": "Ocultar",
+      "pointsLabel": "Puntaje",
+      "arcadeHelp": {
+        "trigger": "¿Qué es el modo arcade?",
+        "title": "Modo arcade",
+        "description": "El alumno recorre un escenario de juego y cada pregunta aparece como un personaje u objeto del camino. Las preguntas y la nota son las mismas que en el modo clásico, y el alumno puede pasarse al clásico cuando quiera.",
+        "imageAlt": "Captura del modo arcade: un escenario pixelado con el personaje del alumno, un sapo con una pregunta y cofres en el camino."
+      },
+      "typeChosen": "Tipo:",
+      "changeType": "Cambiar tipo",
+      "view": {
+        "label": "Vista de las preguntas",
+        "cards": "Tarjetas",
+        "cardsTitle": "Ver las preguntas como tarjetas compactas",
+        "list": "Líneas",
+        "listTitle": "Ver una pregunta por línea"
+      },
+      "shuffle": "Mezclar preguntas",
+      "shuffleTitle": "Ordenar las preguntas al azar; cada una conserva su puntaje",
+      "gameMode": {
+        "title": "Modo de juego",
+        "hint": "Elegí cómo se juega este cuestionario. Después armás las preguntas.",
+        "continue": "Continuar",
+        "soon": "Próximamente",
+        "STANDARD": {
+          "title": "Clásico",
+          "description": "Las preguntas una tras otra, con su puntaje. El alumno responde y recibe su nota."
+        },
+        "WIZARD": {
+          "title": "Mago",
+          "description": "Un duelo contra el mago: cada respuesta es un hechizo."
+        }
+      },
+      "splitEvenlyTitle": "Vuelve a repartir el total en partes iguales y quita los puntajes fijos",
+      "splitEvenlyHelp": "¿Qué hace «Repartir parejo»?",
+      "automaticHint": "Puntaje automático: se reparte solo. Tocá para fijarlo",
+      "fixedHint": "Puntaje fijo. Tocá para devolverlo al reparto automático",
+      "steps": {
+        "label": "Pasos para crear el cuestionario",
+        "mode": "Modo de juego",
+        "compose": "Preguntas",
+        "review": "Revisión y guardado"
+      },
+      "review": {
+        "go": "Revisar y guardar",
+        "title": "Revisión",
+        "hint": "Así queda el cuestionario. Si está todo bien, guardalo.",
+        "mode": "Modo de juego",
+        "questions": "Preguntas",
+        "total": "Puntaje total",
+        "back": "Volver a las preguntas",
+        "detail": "Detalle",
+        "hideDetail": "Ocultar",
+        "detailOf": "Ver el detalle de la pregunta {{ position }}",
+        "columns": {
+          "statement": "Enunciado",
+          "type": "Tipo",
+          "points": "Puntaje"
+        },
+        "penalty": "Si se equivoca",
+        "penaltyYes": "Resta lo que vale la pregunta",
+        "penaltyNo": "Vale 0"
+      },
+      "previousStep": "Volver al paso anterior"
+    },
     "back": "Catálogo de desafíos",
     "title": "Mi cuestionario",
     "information": {
@@ -1790,7 +1999,8 @@
       "title": "Vista previa",
       "summary": "Cómo verá esta pregunta el estudiante",
       "loading": "Cargando vista previa…",
-      "error": "No pudimos cargar la vista previa."
+      "error": "No pudimos cargar la vista previa.",
+      "retry": "Reintentar"
     },
     "score": {
       "title": "Puntaje total",
@@ -1847,7 +2057,9 @@
       "CLOZE": "Respuestas anidadas (Cloze)",
       "CALCULATED": "Calculada",
       "CALCULATED_SIMPLE": "Calculada simple",
-      "CALCULATED_MULTIPLE_CHOICE": "Calculada de opción múltiple"
+      "CALCULATED_MULTIPLE_CHOICE": "Calculada de opción múltiple",
+      "DRAG_AND_DROP_MARKERS": "Arrastrar marcadores",
+      "DRAG_AND_DROP_IMAGE": "Arrastrar sobre una imagen"
     },
     "pointsErrors": {
       "empty": "Falta",
@@ -1940,6 +2152,14 @@
       "checkStatus": "Consultar estado",
       "validationErrors": "Errores de validación"
     },
+    "cancelOrder": {
+      "button": "Cancelar compra",
+      "cancelling": "Cancelando…",
+      "confirmTitle": "¿Cancelar compra?",
+      "confirmBody": "¿Estás seguro de que querés cancelar esta compra en curso? Si la cancelás, no se descontarán monedas.",
+      "confirmButton": "Sí, cancelar",
+      "keepOrder": "Seguir con la compra"
+    },
     "orderStatus": {
       "processingLabel": "En proceso",
       "processingTitle": "Compra en proceso",
@@ -1955,6 +2175,7 @@
       "expiredDetail": "La reserva de monedas expiró. No se te cobró nada, intentá de nuevo.",
       "cancelledLabel": "Cancelada",
       "cancelledTitle": "La compra fue cancelada",
+      "cancelledByStudentDetail": "Cancelaste la compra. Las monedas reservadas vuelven a tu saldo.",
       "notCharged": "La compra no se completó y no se descontaron monedas.",
       "refunded": "No se pudo entregar el ítem. Te devolvimos las monedas.",
       "cancelledDetail": "La compra no se pudo completar. Podés intentar de nuevo.",
@@ -2054,6 +2275,11 @@
       "purchaseFailedTitle": "No pudimos completar la compra",
       "cancel": "Cancelar",
       "processing": "Procesando la compra, esperá un momento.",
+      "purchaseSuccessTitle": "¡Compra exitosa!",
+      "purchaseSuccessDetail": "{{ name }} ya está en tu inventario.",
+      "done": "Listo",
+      "keyEnter": "Enter",
+      "keyEscape": "Esc",
       "noDescription": "Esta recompensa no tiene una descripción adicional.",
       "effect": "Efecto",
       "noEffect": "Sin detalle adicional.",
@@ -2209,6 +2435,10 @@
       "perExamAttemptsMany": "Por examen ({{ n }} intentos)"
     },
     "errors": {
+      "cancel": {
+        "NOT_CANCELLABLE": "Ya no se puede cancelar: la compra se está confirmando",
+        "GENERIC": "No se pudo cancelar la compra. Probá de nuevo."
+      },
       "purchase": {
         "CONNECTION": "No pudimos conectar con el mercado. Probá de nuevo en unos segundos.",
         "GENERIC": "No pudimos procesar la compra.",
@@ -2674,6 +2904,19 @@
   },
   "theoretical": {
     "attempt": {
+      "nav": {
+        "label": "Preguntas del cuestionario",
+        "title": "Preguntas",
+        "progress": "{{ answered }} de {{ total }} respondidas",
+        "legendCurrent": "Actual",
+        "legendAnswered": "Respondida",
+        "legendPending": "Sin responder",
+        "current": "Pregunta {{ position }}, la que estás viendo",
+        "answered": "Pregunta {{ position }}, respondida",
+        "pending": "Pregunta {{ position }}, sin responder",
+        "fixed": "Pregunta {{ position }}, respuesta fijada",
+        "sequentialHint": "Se avanza en orden con «Continuar»."
+      },
       "errors": {
         "forwardOnly": "Este cuestionario es de solo avanzar: una respuesta ya fijada no se puede cambiar ni borrar.",
         "save": "No se pudo guardar el borrador.",
@@ -2773,6 +3016,15 @@
         "failed": "No se pudo guardar",
         "idle": "Sin cambios",
         "saved": "Guardado {{ time }}"
+      },
+      "timer": {
+        "label": "Tiempo restante",
+        "noLimit": "Sin límite de tiempo",
+        "aria": "Tiempo restante: {{ time }}",
+        "fiveMinutes": "Quedan 5 minutos para entregar.",
+        "oneMinute": "Queda 1 minuto para entregar.",
+        "expired": "Se terminó el tiempo: tus respuestas guardadas se entregan solas.",
+        "pastDeadline": "El plazo venció: entregá cuando quieras."
       },
       "dev": {
         "player": "Jugador: {{ name }} (cambiar)",
@@ -4041,7 +4293,6 @@
     },
     "page": {
       "title": "Ranking",
-      "lead": "Posición por XP dentro de la cohorte. La zona de riesgo depende de los obligatorios pendientes, no solo del XP.",
       "loading": "Cargando el ranking...",
       "errorTitle": "No pudimos traer el ranking",
       "errorBody": "Probá de nuevo en unos minutos.",
@@ -4051,15 +4302,21 @@
         "regular": "Tu posición en la cohorte",
         "risk": "Estás en zona de riesgo"
       },
-      "meSummary": "Percentil P{{ percentile }} · {{ xp }} XP · Nivel {{ level }}",
+      "meXp": "{{ xp }} XP",
+      "meLevel": "Nivel {{ level }}",
+      "meBar": "Avance hacia el próximo puesto",
+      "meBarValue": "{{ xp }} de {{ target }} XP",
       "goToMe": "Ir a mi posición",
       "col": {
         "staffStudent": "Alumno",
         "student": "Estudiante",
-        "percentile": "Percentil",
         "level": "Nivel",
         "xp": "XP",
-        "state": "Estado"
+        "state": "Estado",
+        "badges": "Insignias",
+        "fileNumber": "Legajo",
+        "mandatory": "Obligatorios",
+        "lostLives": "Vidas perdidas"
       },
       "zone": {
         "promo": "Candidatos a promoción",
@@ -4073,7 +4330,63 @@
       },
       "you": "Vos",
       "noun": "posiciones",
-      "foot": "Percentil: P92 significa que tu XP supera al 92% de la cohorte. Candidatos a promoción: P90, sin vidas perdidas y con el 100% de los obligatorios aprobados."
+      "zonesOff": "Este curso tiene menos de 10 inscriptos: todavía no hay zonas de promoción ni de riesgo, el ranking solo ordena por XP.",
+      "howPromo": {
+        "summary": "¿Cómo se calcula la promoción?",
+        "intro": "Un estudiante es candidato a promoción si cumple las tres condiciones:",
+        "zone": "Estar entre el 10 % con más XP del curso (zona P90).",
+        "lives": "No haber perdido ninguna vida.",
+        "mandatory": "Tener aprobados todos los ejercicios obligatorios.",
+        "risk": "Quien queda en el 10 % con menos XP (zona P10) y tiene obligatorios pendientes está en riesgo de regularidad.",
+        "min": "Las zonas se activan cuando el curso tiene 10 o más inscriptos. Con menos, el ranking solo ordena por XP."
+      },
+      "gap": {
+        "behind": "Te faltan {{ xp }} XP para el puesto {{ position }}",
+        "tied": "Empatás en XP con el puesto {{ position }}: lo define el desempate",
+        "top": "Estás en el primer puesto"
+      }
+    },
+    "detail": {
+      "title": "Detalle del ranking",
+      "fileNumber": "Legajo {{ n }}",
+      "position": "Puesto",
+      "level": "Nivel actual",
+      "xp": "XP total",
+      "xpHint": "{{ pct }}% del nivel actual",
+      "lives": "Vidas",
+      "closing": "Cierre del curso",
+      "badges": "Insignias",
+      "lostLives": "Vidas perdidas",
+      "exercises": "Ejercicios",
+      "mandatory": "Obligatorios",
+      "candidate": "Candidato a promoción",
+      "risk": "Riesgo de regularidad",
+      "regular": "Regular",
+      "noZones": "Sin zonas todavía",
+      "earned": "Obtenida",
+      "locked": "Bloqueada",
+      "badge": "Insignia",
+      "open": "Ver detalle de {{ name }}",
+      "openMine": "Ver mi detalle",
+      "close": "Cerrar detalle",
+      "nextPosition": "Próximo puesto",
+      "gap": {
+        "behind": "A {{ xp }} XP del puesto {{ position }}",
+        "tied": "Empatado en XP con el puesto {{ position }}",
+        "top": "Primer puesto"
+      },
+      "checklist": {
+        "title": "Condiciones de promoción",
+        "zone": "Estar en la zona de promoción (P90)",
+        "zoneOff": "Las zonas se activan con 10 o más inscriptos",
+        "lostLives": "No perder vidas",
+        "lostLivesValue": "{{ n }} perdidas",
+        "mandatory": "Aprobar todos los obligatorios",
+        "mandatoryValue": "{{ pct }} % aprobado",
+        "ok": "Cumplido",
+        "pending": "Pendiente",
+        "unknown": "Sin dato"
+      }
     }
   },
   "invitation": {
@@ -4307,27 +4620,49 @@
       "inventorySubtitle": "Tus ítems de cada curso: los equipados, los que usa un desafío en curso y los disponibles.",
       "wallet": "Billetera",
       "inventory": "Inventario",
+      "course": "Curso",
       "loadingCourses": "Cargando tus cursos...",
       "loadingEconomy": "Cargando tu economía...",
       "noCoursesTitle": "Sin cursos",
       "noCoursesDescription": "Cuando te matricules en un curso vas a ver acá su economía."
     },
     "errors": {
-      "no-account": {
-        "title": "Todavía no tenés cuenta en este curso",
-        "description": "Se crea cuando Cursos confirma tu matrícula. Probá de nuevo en un rato."
+      "session-expired": {
+        "title": "Tu sesión venció",
+        "description": "Volvé a iniciar sesión para ver tu economía."
       },
       "forbidden": {
         "title": "No podés ver esta economía",
         "description": "Esta sección es solo para los alumnos del curso."
       },
+      "no-account": {
+        "title": "Todavía no tenés cuenta en este curso",
+        "description": "Verificá que estés inscripto en el curso: la cuenta se crea con la matrícula."
+      },
+      "provisioning": {
+        "title": "Tu cuenta se está creando",
+        "description": "Ya estás inscripto y tu cuenta está en camino. Probá de nuevo en unos segundos."
+      },
+      "inactive": {
+        "title": "Tu cuenta de este curso está dada de baja",
+        "description": "Conservás lo que tenías, pero no podés operar mientras no te vuelvas a inscribir."
+      },
+      "busy": {
+        "title": "Hay otra operación en curso",
+        "description": "Tu cuenta está ocupada con otra operación. Probá de nuevo en unos segundos.",
+        "wait": "Tu cuenta está ocupada con otra operación. Probá de nuevo en {{ seconds }} segundos."
+      },
       "unavailable": {
         "title": "El servicio no está disponible",
         "description": "No pudimos comunicarnos con el servidor. Volvé a intentarlo en unos segundos."
       },
+      "client-error": {
+        "title": "No pudimos cargar tu economía",
+        "description": "Hubo un problema con el pedido. Si se repite, reportalo con el código de referencia."
+      },
       "unknown": {
         "title": "No pudimos cargar tu economía",
-        "description": "Ocurrió un error inesperado. Volvé a intentarlo en unos segundos."
+        "description": "Ocurrió un error inesperado. Volvé a intentarlo y, si se repite, reportalo con el código de referencia."
       },
       "retry": "Reintentar",
       "reference": "Código de referencia:"
@@ -4346,7 +4681,7 @@
         "description": "Solo en desafíos teóricos"
       },
       "NO_EXAMS": {
-        "label": "Sin exámenes",
+        "label": "Accesorios",
         "description": "Todavía no se usan en ningún desafío"
       },
       "OTHER": {
@@ -4365,30 +4700,51 @@
       "lives": "Vidas",
       "coins": "Monedas",
       "xp": "XP",
-      "filterMovements": "Filtrar movimientos",
+      "filterMovements": "Ver movimientos",
+      "clearFilter": "Quitar filtro",
+      "coinsHint": "Disponibles para gastar en el Mercado",
       "xpBar": "XP del nivel",
       "xpUnavailable": "XP no disponible por ahora.",
       "levelProgress": "Nivel {{ level }} · faltan {{ missing }} XP para el {{ next }}",
       "levelMax": "Nivel {{ level }} · nivel máximo"
     },
     "inventory": {
+      "uses": "{{ left }} de {{ max }} usos",
       "backpackOf": "Maleta de {{ course }}",
-      "equippedOne": "{{ count }} ítem equipado",
-      "equippedOther": "{{ count }} ítems equipados",
-      "nothingEquipped": "Todavía no equipaste ítems en este curso.",
       "reservedTitle": "En uso en un desafío",
       "reservedHint": "Quedan reservados hasta que termine el desafío.",
-      "readOnly": "Equipar y desequipar ítems desde acá todavía no está disponible.",
       "search": "Buscá un ítem",
-      "noAvailable": "No tenés ítems disponibles en este curso."
-    },
-    "carousel": {
-      "previous": "Anteriores {{ section }}",
-      "next": "Siguientes {{ section }}",
-      "empty": "Sin ítems disponibles"
+      "noAvailable": "No tenés ítems disponibles en este curso.",
+      "emptySlot": "Sin ítems equipados en {{ scope }}",
+      "searchIn": "Buscar en {{ scope }}",
+      "noMatch": "Ningún ítem coincide con \"{{ query }}\".",
+      "poolEmpty": "Sin ítems disponibles",
+      "slotsUsed": "{{ count }} de {{ total }} ranuras ocupadas · 3 por fila",
+      "rowHint": "{{ scope }} o de todos los desafíos",
+      "slotWith": "{{ item }} en {{ scope }}",
+      "remove": "Quitar",
+      "equip": "Equipar",
+      "dragHint": "Arrastrá un ítem a una ranura libre de su fila, o tocalo y usá Equipar. Para sacarlo, arrastralo de vuelta a su grupo o usá Quitar.",
+      "freeUnits": "{{ count }} libres",
+      "inBackpack": "En la mochila",
+      "noFreeSlot": "No queda una ranura libre donde entre este ítem.",
+      "notEquippable": "Este ítem todavía no tiene una fila en la mochila.",
+      "saving": "Guardando tu equipamiento...",
+      "saveFailed": "No pudimos guardar tu equipamiento. Volvimos a cargar el que tenés.",
+      "saveRejected": "Algunos ítems no se pudieron equipar.",
+      "saveBusy": "Tu cuenta está ocupada con otra operación. Probá guardar de nuevo en unos segundos.",
+      "saveInactive": "Tu cuenta de este curso está dada de baja: no podés cambiar tu equipamiento.",
+      "rejected": {
+        "ACCOUNTING_ITEM_NOT_AVAILABLE": "Algunos ítems no se pudieron equipar porque están reservados para un desafío o ya se usaron.",
+        "ACCOUNTING_ITEM_NOT_OWNED": "Algunos ítems no son de tu cuenta y no se equiparon.",
+        "ACCOUNTING_ITEM_PURCHASE_NOT_CONFIRMED": "Algunos ítems todavía no se pueden equipar porque su compra no terminó de confirmarse."
+      },
+      "page": "{{ page }} / {{ total }}",
+      "previousPage": "Página anterior de {{ scope }}",
+      "nextPage": "Página siguiente de {{ scope }}"
     },
     "slot": {
-      "empty": "Slot vacío",
+      "units": "unidades",
       "uses": "{{ charges }} usos"
     },
     "backpack": {
@@ -4405,6 +4761,7 @@
       "noAvailable": "No tenés ítems disponibles en este curso.",
       "legend": "Referencias",
       "detailHint": "Tocá un ítem para ver qué hace y en qué desafíos aplica.",
+      "owned": "Tenés {{ count }}",
       "market": "Mercado",
       "viewInventory": "Ver inventario"
     },
@@ -4419,6 +4776,19 @@
     },
     "movements": {
       "title": "Movimientos",
+      "countOne": "1 movimiento",
+      "countOther": "{{ count }} movimientos",
+      "clearSearch": "Borrar búsqueda",
+      "clearFilters": "Limpiar filtros",
+      "more": "Más info",
+      "detail": {
+        "kind": "Tipo",
+        "date": "Fecha y hora",
+        "amount": "Movimiento",
+        "origin": "Origen",
+        "reversal": "Revierte un movimiento anterior",
+        "id": "ID de operación"
+      },
       "resource": "Recurso",
       "resources": {
         "all": "Todos",
@@ -4453,6 +4823,9 @@
       "yesterday": "Ayer",
       "pagination": {
         "noun": "movimientos",
+        "showing": "Mostrando",
+        "of": "de",
+        "pageSize": "Por página",
         "nav": "Paginación de",
         "previous": "Página anterior",
         "next": "Página siguiente",
@@ -5284,6 +5657,7 @@
       "loadOrderError": "No se pudieron cargar las secciones para ordenar.",
       "saveOrderError": "No se pudo guardar el orden. Se restauró el anterior.",
       "roadmapMap": "🗺️ Ver mapa del roadmap",
+      "roadmapBadges": "🏅 Insignias del curso",
       "staffActions": "Acciones de gestión",
       "manageMarketplace": "Gestionar vitrina"
     },
@@ -6642,7 +7016,7 @@
     "false": "Falso",
     "trueShort": "V",
     "falseShort": "F",
-    "penaltyLabel": "Si responde mal, resta lo que vale la pregunta",
+    "penaltyLabel": "Si responde mal, resta lo que vale la pregunta (ej.: vale 2 puntos → −2)",
     "unansweredZero": "Sin responder siempre vale 0.",
     "statement": "Enunciado",
     "statementPlaceholder": "Escriba aquí la consigna detallada...",
@@ -6755,23 +7129,23 @@
     "mode": {
       "SINGLE": {
         "label": "Una correcta",
-        "help": "El alumno elige una sola opción. Si es la correcta, suma lo que vale la pregunta.",
-        "penalty": "Si elige una incorrecta, resta lo que vale la pregunta"
+        "help": "El alumno elige una sola opción: si es la correcta suma lo que vale la pregunta; si no, 0 (o resta lo que vale, si marcás la casilla).",
+        "penalty": "Si elige una incorrecta, resta lo que vale la pregunta (ej.: vale 2 puntos → −2)"
       },
       "WEIGHTED": {
         "label": "Pesos por opción",
-        "help": "El alumno marca varias. Se suman los pesos de lo que marca: las correctas suman 100 % y las incorrectas pueden restar lo que quieras.",
-        "penalty": "Permitir que la pregunta reste hasta lo que vale (piso −100 %)"
+        "help": "El alumno marca varias y se suman los pesos de lo que marca: las correctas suman 100 % y las incorrectas pueden descontar, sin que la pregunta baje de 0. Si escribís el peso de una correcta queda fijo y las demás se reparten el resto.",
+        "penalty": "Permitir que reste hasta lo que vale la pregunta (ej.: vale 2 puntos → hasta −2)"
       },
       "ALL_OR_NOTHING": {
         "label": "Todo o nada",
-        "help": "Suma lo que vale solo si marca exactamente las correctas. Si le falta alguna, 0.",
-        "penalty": "Si marca una incorrecta, resta lo que vale la pregunta"
+        "help": "Solo suma si marca exactamente todas las correctas. Ej. con 3 correctas: marca 2 bien → 0; marca las 3 → todo; marca una incorrecta → 0 (o resta lo que vale, si marcás la casilla).",
+        "penalty": "Si marca una incorrecta, resta lo que vale la pregunta (ej.: vale 2 puntos → −2)"
       },
       "PARTIAL_WRONG_CANCELS": {
         "label": "Parcial, una incorrecta anula",
-        "help": "Cada correcta marcada suma su parte. Si marca una incorrecta, se anula la pregunta.",
-        "penalty": "Si marca una incorrecta, resta lo que vale la pregunta"
+        "help": "Cada correcta marcada suma su parte. Ej. con 3 correctas: marca 2 bien → 2/3 del puntaje; marca una incorrecta → 0 (o resta lo que vale, si marcás la casilla).",
+        "penalty": "Si marca una incorrecta, resta lo que vale la pregunta (ej.: vale 2 puntos → −2)"
       }
     },
     "clozeType": {
@@ -6842,7 +7216,18 @@
     "rank": "{{ n }}º",
     "toggleCorrect": "Alternar como opción correcta",
     "correctMarked": "Correcta",
-    "markCorrectShort": "Marcar correcta"
+    "markCorrectShort": "Marcar correcta",
+    "kind": {
+      "SINGLE": "Una correcta",
+      "MULTIPLE": "Varias correctas",
+      "WEIGHTED": "Pesos por opción (avanzado)"
+    },
+    "partialLabel": "Dar puntaje parcial por cada acierto",
+    "partialDescription": "Si la apagás, solo suma si marca exactamente todas las correctas. En los dos casos, una incorrecta anula la pregunta.",
+    "weightAuto": "Auto",
+    "weightFixed": "Fijo",
+    "lockWeight": "Fijar el peso de la opción {{ n }}",
+    "unlockWeight": "Devolver la opción {{ n }} al reparto automático"
   },
   "contentPage": {
     "back": "← Volver al catálogo",
@@ -8273,7 +8658,9 @@
       "CLOZE": "Respuestas anidadas (Cloze)",
       "CALCULATED": "Calculada",
       "CALCULATED_SIMPLE": "Calculada simple",
-      "CALCULATED_MULTIPLE_CHOICE": "Calculada de opción múltiple"
+      "CALCULATED_MULTIPLE_CHOICE": "Calculada de opción múltiple",
+      "DRAG_AND_DROP_MARKERS": "Arrastrar marcadores",
+      "DRAG_AND_DROP_IMAGE": "Arrastrar sobre una imagen"
     },
     "unexpected": "Ocurrió un error inesperado al procesar la solicitud",
     "serverValidation": "Error de validación en el servidor"

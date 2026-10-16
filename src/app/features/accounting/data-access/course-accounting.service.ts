@@ -8,6 +8,7 @@ import {
   toEquipSummary,
   toPendingPurchases,
 } from './accounting-http/accounting-mapper';
+import type { BackendItemStatus } from './accounting-http/backend-accounting.dto';
 import { CourseAccounting, CourseRef, EquipSummary, PendingPurchase } from './accounting.models';
 import { enrollmentToCourseRef } from './course-http/course-enrollment-mapper';
 import {
@@ -33,6 +34,13 @@ export interface CourseAccountingRef {
   /** Error of the account or inventory request, the ones the course cannot do without. */
   readonly error: Signal<unknown>;
   reload(): void;
+  /**
+   * Marks as EQUIPPED exactly the instances Accounting says are equipped now, and the rest
+   * that were as AVAILABLE, without asking again: only what changed is drawn again.
+   */
+  applyEquipped(equipped: readonly string[]): void;
+  /** Asks for the inventory again, keeping what is shown until it answers. */
+  reloadItems(): void;
 }
 
 /** Equipment summary of one course, read with `httpResource`. */
@@ -41,6 +49,28 @@ export interface EquipSummaryRef {
   readonly isLoading: Signal<boolean>;
   readonly error: Signal<unknown>;
   reload(): void;
+  /** Same as `CourseAccountingRef.applyEquipped`, for the summary. */
+  applyEquipped(equipped: readonly string[]): void;
+}
+
+/**
+ * The instances in their state after an equipment change: the listed ones become EQUIPPED
+ * and an EQUIPPED one left out goes back to AVAILABLE. Reserved and consumed ones stay.
+ */
+export function withEquipped<T extends { itemInstanceId: string; status: BackendItemStatus }>(
+  items: readonly T[],
+  equipped: readonly string[],
+): T[] {
+  const on = new Set(equipped);
+  return items.map(item => {
+    if (item.status === 'AVAILABLE' && on.has(item.itemInstanceId)) {
+      return { ...item, status: 'EQUIPPED' };
+    }
+    if (item.status === 'EQUIPPED' && !on.has(item.itemInstanceId)) {
+      return { ...item, status: 'AVAILABLE' };
+    }
+    return item;
+  });
 }
 
 /** Purchases in progress of one course, read with `httpResource`. */
@@ -108,6 +138,15 @@ export class CourseAccountingService {
         items.reload();
         xp.reload();
       },
+      applyEquipped: (equipped): void => {
+        if (!items.hasValue()) return;
+        items.value.update(inventory =>
+          inventory ? { ...inventory, items: withEquipped(inventory.items, equipped) } : inventory,
+        );
+      },
+      reloadItems: (): void => {
+        items.reload();
+      },
     };
   }
 
@@ -132,6 +171,12 @@ export class CourseAccountingService {
       error: summary.error,
       reload: (): void => {
         summary.reload();
+      },
+      applyEquipped: (equipped): void => {
+        if (!summary.hasValue()) return;
+        summary.value.update(raw =>
+          raw ? { ...raw, items: withEquipped(raw.items, equipped) } : raw,
+        );
       },
     };
   }

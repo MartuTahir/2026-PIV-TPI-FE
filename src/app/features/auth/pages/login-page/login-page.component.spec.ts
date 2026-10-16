@@ -147,6 +147,32 @@ describe('LoginPageComponent', () => {
       maskedEmail: 'a****@frc.utn.edu.ar',
       channel: 'INSTITUTIONAL',
       alternateAvailable: false,
+      secondFactor: 'EMAIL',
+    });
+    expect(navigate).toHaveBeenCalledWith('/verify-code');
+  });
+
+  it('keeps that the code comes from an authenticator app and that no address is shown', () => {
+    create();
+    login.mockReturnValue(
+      of({
+        challengeId: 'c-2',
+        message: 'app',
+        maskedEmail: null,
+        channel: null,
+        alternateAvailable: false,
+        secondFactor: 'TOTP',
+      }),
+    );
+    fill('ana@frc.utn.edu.ar', 'secret');
+
+    submit();
+
+    expect(TestBed.inject(LoginFlowState).pending()).toMatchObject({
+      challengeId: 'c-2',
+      maskedEmail: null,
+      channel: null,
+      secondFactor: 'TOTP',
     });
     expect(navigate).toHaveBeenCalledWith('/verify-code');
   });
