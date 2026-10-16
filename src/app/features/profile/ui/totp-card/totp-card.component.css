@@ -33,3 +33,8 @@ generic-card {
   display: grid;
   flex: 1;
 }
+
+.qr {
+  display: flex;
+  justify-content: center;
+}

@@ -77,7 +77,12 @@
     }
     @case ('key') {
       <generic-text size="sm">{{ 'profile.totp.keyLead' | t }}</generic-text>
-      <!-- ui-kit#107: replace with GenericQrCode when it exists. -->
+      @if (setup()?.otpauthUri; as link) {
+        <div class="qr">
+          <generic-qr-code [value]="link" [label]="'profile.totp.qrLabel' | t" size="lg" />
+        </div>
+        <generic-text size="sm">{{ 'profile.totp.keyManual' | t }}</generic-text>
+      }
       <generic-code-block [code]="setup()?.secret ?? ''" />
       <generic-text size="sm">{{ 'profile.totp.keyHelp' | t }}</generic-text>
     }

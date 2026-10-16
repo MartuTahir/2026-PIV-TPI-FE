@@ -103,6 +103,26 @@ describe('TotpCardComponent', () => {
     expect(button('Confirmar')?.disabled).toBe(true);
   });
 
+  it('draws the otpauth link as a QR code and keeps the key as text for who cannot scan', () => {
+    create();
+    click('Activar');
+    set('setup', SETUP);
+
+    const qr = host.querySelector('generic-qr-code svg');
+    expect(qr?.getAttribute('role')).toBe('img');
+    expect(qr?.getAttribute('aria-label')).toContain('QR');
+    expect(host.textContent).toContain('JBSWY3DPEHPK3PXP');
+  });
+
+  it('shows only the key when the setup has no link to draw', () => {
+    create();
+    click('Activar');
+    set('setup', { secret: 'JBSWY3DPEHPK3PXP', otpauthUri: '' });
+
+    expect(host.querySelector('generic-qr-code')).toBeNull();
+    expect(host.textContent).toContain('JBSWY3DPEHPK3PXP');
+  });
+
   it('sends the code of the app to confirm the setup', () => {
     create();
     const confirmed = vi.fn();
