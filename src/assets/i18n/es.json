@@ -8646,7 +8646,8 @@
       "course_archived": "El curso está archivado",
       "not_enrolled": "No estás inscripto en este curso",
       "unknown": "No disponible por ahora",
-      "unit_prerequisite_pending": "Te falta completar una unidad anterior"
+      "unit_prerequisite_pending": "Te falta completar una unidad anterior",
+      "origin_unavailable": "No pudimos verificar si podés entrar: un servicio no responde. Probá en unos minutos"
     },
     "material": {
       "FILE": "Archivo",
@@ -9130,7 +9131,9 @@
     "unknown": "No disponible por ahora",
     "openFailed": "⚠️ No se pudo abrir el intento. Intentá nuevamente.",
     "blocked": "🔒 {{ reason }}",
-    "unit_prerequisite_pending": "Te falta completar una unidad anterior"
+    "unit_prerequisite_pending": "Te falta completar una unidad anterior",
+    "date_restricted": "Este desafío todavía no está habilitado por fecha",
+    "origin_unavailable": "No pudimos verificar si podés entrar: un servicio no responde. Probá en unos minutos"
   },
   "avatarEditor": {
     "toCourses": "Mis cursos",
