@@ -98,6 +98,11 @@ export interface BackendRoadmapResponse {
   id: string;
   courseId: string;
   archived: boolean;
+  /** `group_selection` (HU-44): only for a student with the group filter on. */
+  groupSelection?: {
+    availableGroups: { id: string; name: string }[];
+    selectedGroupId: string | null;
+  } | null;
   sections: BackendSectionResponse[];
 }
 

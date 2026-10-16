@@ -11,6 +11,7 @@ import {
   Connection,
   CourseMaterials,
   CourseSummary,
+  GroupOption,
   NewActivity,
   NewSection,
   NodeDetail,
@@ -94,6 +95,8 @@ export class RoadmapApiError extends Error {
   readonly fieldErrors: readonly RoadmapFieldError[];
   /** `trace_id` the backend stamps on the problem, to correlate a failure with its logs. */
   readonly traceId?: string;
+  /** Groups to choose from, in the 400 `group.selection-required` (HU-44, T-33.1). */
+  readonly availableGroups?: GroupOption[];
 
   constructor(
     operation: string,
@@ -105,6 +108,7 @@ export class RoadmapApiError extends Error {
       backendCode?: string;
       fieldErrors?: RoadmapFieldError[];
       traceId?: string;
+      availableGroups?: GroupOption[];
     } = {},
   ) {
     super(`Roadmap ${operation} failed: ${message}`);
@@ -115,26 +119,42 @@ export class RoadmapApiError extends Error {
     this.backendCode = extra.backendCode;
     this.fieldErrors = extra.fieldErrors ?? [];
     this.traceId = extra.traceId;
+    this.availableGroups = extra.availableGroups;
   }
+}
+
+/** Groups of a `group.selection-required` body, in either case the interceptor left them. */
+function availableGroupsOf(body: Record<string, unknown> | undefined): GroupOption[] | undefined {
+  const raw = body?.['availableGroups'] ?? body?.['available_groups'];
+  if (!Array.isArray(raw)) return undefined;
+  return raw
+    .filter(
+      (group): group is { id: string; name: string } =>
+        typeof group === 'object' &&
+        group !== null &&
+        typeof (group as { id?: unknown }).id === 'string' &&
+        typeof (group as { name?: unknown }).name === 'string',
+    )
+    .map(group => ({ id: group.id, name: group.name }));
 }
 
 /** Prefix of every gateway problem+json `type` (see the gateway contract skill). */
 const PROBLEM_TYPE_PREFIX = 'https://tpi.utn.frc/errors/';
 
 function problemBody(error: unknown):
-  | {
+  | ({
       type?: unknown;
       title?: unknown;
       detail?: unknown;
       code?: unknown;
       errors?: unknown;
       traceId?: unknown;
-    }
+    } & Record<string, unknown>)
   | undefined {
   if (error instanceof HttpErrorResponse) {
     const body: unknown = error.error;
     if (typeof body === 'object' && body !== null) {
-      return body;
+      return body as Record<string, unknown>;
     }
   }
   return undefined;
@@ -175,6 +195,7 @@ function toRoadmapApiError(
     backendCode: typeof body?.code === 'string' ? body.code : undefined,
     fieldErrors: fieldErrorsOf(body?.errors),
     traceId,
+    availableGroups: availableGroupsOf(body),
   });
 }
 
@@ -239,9 +260,12 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       );
   }
 
-  override getRoadmap(courseCohortId: string): Observable<Roadmap> {
+  override getRoadmap(courseCohortId: string, groupId?: string): Observable<Roadmap> {
     return this.http
-      .get<ApiResponse<BackendRoadmapResponse>>(`${ROADMAP_API_PREFIX}/courses/${courseCohortId}`)
+      .get<ApiResponse<BackendRoadmapResponse>>(
+        `${ROADMAP_API_PREFIX}/courses/${courseCohortId}`,
+        groupId ? { params: { group_id: groupId } } : undefined,
+      )
       .pipe(
         map((response: ApiResponse<BackendRoadmapResponse>) =>
           backendRoadmapToRoadmap(courseCohortId, response.data),
@@ -826,10 +850,15 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
    * `studentId` must be a real backend UUID enrolled in the course (`student_course`):
    * a student with no enrollment row gets 403 `student.not-enrolled`.
    */
-  override getProgress(studentId: string, courseCohortId: string): Observable<Progress> {
+  override getProgress(
+    studentId: string,
+    courseCohortId: string,
+    groupId?: string,
+  ): Observable<Progress> {
     return this.http
       .get<ApiResponse<BackendStudentProgress>>(
         `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/students/${studentId}/progress`,
+        groupId ? { params: { group_id: groupId } } : undefined,
       )
       .pipe(
         map((response: ApiResponse<BackendStudentProgress>) =>

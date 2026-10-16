@@ -4,7 +4,7 @@ import type { ComponentFixture } from '@angular/core/testing';
 import type { WritableSignal } from '@angular/core';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { By } from '@angular/platform-browser';
-import { NEVER, type Observable, of, throwError } from 'rxjs';
+import { NEVER, type Observable, map, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorldsPageComponent } from './worlds-page.component';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -17,6 +17,7 @@ import { SyncChannelService } from '../../data-access/roadmap/sync-channel.servi
 import { ArchipelagoDockService } from '../../data-access/session/archipelago-dock.service';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import type { CourseCohortDetail } from '../../../courses/data-access/cohort-detail.models';
+import type { Roadmap } from '../../data-access/roadmap/roadmap.models';
 
 /** Members the component keeps `protected`, seen from the test. */
 interface WorldsInternals {
@@ -456,5 +457,70 @@ describe('WorldsComponent (island map)', () => {
     (zoomBtn?.nativeElement as HTMLButtonElement | undefined)?.click();
     fixture.detectChanges();
     expect(mock3d.resetCameraZoom).toHaveBeenCalledTimes(1);
+  });
+
+  describe('group of the student (HU-44, T-33.1)', () => {
+    const GROUPS = [
+      { id: 'g-1', name: '2W1' },
+      { id: 'g-2', name: '2W2' },
+    ];
+
+    /** Seed course read through the group filter: the backend says which groups the student has. */
+    function groupedAdapter(
+      groups: typeof GROUPS,
+      askFirst = false,
+    ): new () => InMemoryRoadmapAdapter {
+      return class extends InMemoryRoadmapAdapter {
+        override getRoadmap(courseCohortId: string, groupId?: string): Observable<Roadmap> {
+          if (askFirst && !groupId) {
+            return throwError(() => ({ status: 400, availableGroups: groups }));
+          }
+          return super.getRoadmap(courseCohortId).pipe(
+            map(roadmap => ({
+              ...roadmap,
+              groupSelection: { availableGroups: groups, selectedGroupId: groupId ?? groups[0].id },
+            })),
+          );
+        }
+      };
+    }
+
+    function groupSelect(fixture: ComponentFixture<WorldsPageComponent>): HTMLSelectElement | null {
+      return (fixture.nativeElement as HTMLElement).querySelector('generic-select select');
+    }
+
+    it('lets a student in several groups pick which one to see', async () => {
+      const fixture = await create({ port: groupedAdapter(GROUPS) });
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const comp = fixture.componentInstance as unknown as WorldsInternals;
+      const select = groupSelect(fixture);
+      const options = [...(select?.options ?? [])].map(option => option.textContent?.trim());
+
+      expect(options).toEqual(expect.arrayContaining(['2W1', '2W2']));
+      select!.value = 'g-2';
+      select!.dispatchEvent(new Event('change'));
+      await fixture.whenStable();
+
+      expect(comp.store.selectedGroupId()).toBe('g-2');
+    });
+
+    it('shows no selector for a student in a single group', async () => {
+      const fixture = await create({ port: groupedAdapter([GROUPS[0]]) });
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(groupSelect(fixture)).toBeNull();
+    });
+
+    it('asks to pick a group first when the backend needs one, instead of a load error', async () => {
+      const fixture = await create({ port: groupedAdapter(GROUPS, true) });
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(text(fixture)).toContain('Elegí tu comisión');
+      expect(text(fixture)).not.toContain('No pudimos cargar el archipiélago');
+      expect(groupSelect(fixture)).not.toBeNull();
+    });
   });
 });

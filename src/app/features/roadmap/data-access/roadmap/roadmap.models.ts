@@ -276,6 +276,24 @@ export interface Roadmap {
   connections: Connection[];
   /** Flag indicating whether the cohort is archived (read-only for roadmap and ranking). */
   archived?: boolean;
+  /**
+   * Groups of the student and the one this roadmap was read with (HU-44, T-33.1). Only present
+   * when the backend filters the roadmap by group; absent for staff and with the filter off.
+   */
+  groupSelection?: GroupSelection;
+}
+
+/** A group (commission) of the student in the course. */
+export interface GroupOption {
+  id: string;
+  name: string;
+}
+
+/** Groups the student can see the roadmap with, and the one the response used. */
+export interface GroupSelection {
+  availableGroups: GroupOption[];
+  /** null when the student has no group. */
+  selectedGroupId: string | null;
 }
 
 export interface NewSection {

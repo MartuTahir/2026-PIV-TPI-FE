@@ -10965,6 +10965,10 @@
     "lockedTitle": "Completá las unidades requisito para entrar"
   },
   "worldsPage": {
+    "groupLabel": "Comisión",
+    "groupPlaceholder": "Elegí una comisión",
+    "groupPickTitle": "Elegí tu comisión",
+    "groupPickBody": "Estás en más de una comisión: elegí con cuál querés ver el recorrido. Tu XP es la misma en todas.",
     "back": "← Mis cursos",
     "backTitle": "Volver a Mis cursos",
     "title": "🌍 Archipiélago {{ name }}",

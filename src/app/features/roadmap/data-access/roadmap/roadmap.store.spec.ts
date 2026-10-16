@@ -822,6 +822,76 @@ describe('RoadmapStore', () => {
     expect([...store.completedNodeIds()]).toEqual(['read-content', 'approved-challenge']);
   });
 
+  describe('group of the student (HU-44, T-33.1)', () => {
+    const GROUPS = [
+      { id: 'g-1', name: '2W1' },
+      { id: 'g-2', name: '2W2' },
+    ];
+
+    it('asks the student to pick a group when the backend needs one', () => {
+      vi.spyOn(port, 'getRoadmap').mockReturnValue(
+        throwError(() => ({ status: 400, code: 'about:blank', availableGroups: GROUPS })),
+      );
+
+      store.open(OTHER_COURSE);
+
+      expect(store.roadmapStatus()).toBe('group-required');
+      expect(store.availableGroups()).toEqual(GROUPS);
+      expect(store.roadmap()).toBeNull();
+    });
+
+    it('reads the roadmap and the progress of the group the student picks, with the same XP', () => {
+      const getRoadmap = vi
+        .spyOn(port, 'getRoadmap')
+        .mockImplementation((courseCohortId: string, groupId?: string) =>
+          groupId
+            ? of({
+                courseCohortId,
+                name: 'Curso',
+                sections: [],
+                connections: [],
+                groupSelection: { availableGroups: GROUPS, selectedGroupId: groupId },
+              })
+            : throwError(() => ({ status: 400, availableGroups: GROUPS })),
+        );
+      const getProgress = vi
+        .spyOn(port, 'getProgress')
+        .mockImplementation((studentId, courseCohortId) =>
+          of({ studentId, courseCohortId, xpTotal: 900, currentLives: 3, nodes: [] }),
+        );
+      vi.spyOn(port, 'getMyLevel').mockReturnValue(throwError(() => new Error('not under test')));
+      TestBed.inject(AuthService).currentUser.set({
+        id: 'student-g',
+        email: '',
+        firstName: '',
+        lastName: '',
+        role: 'student',
+      });
+
+      store.open(OTHER_COURSE);
+      store.selectGroup('g-2');
+      TestBed.tick();
+
+      expect(getRoadmap).toHaveBeenLastCalledWith(OTHER_COURSE, 'g-2');
+      expect(getProgress).toHaveBeenLastCalledWith('student-g', OTHER_COURSE, 'g-2');
+      expect(store.roadmapStatus()).toBe('ready');
+      expect(store.selectedGroupId()).toBe('g-2');
+      expect(store.progress()?.xpTotal).toBe(900);
+    });
+
+    it('forgets the group when another course opens', () => {
+      vi.spyOn(port, 'getRoadmap').mockReturnValue(
+        throwError(() => ({ status: 400, availableGroups: GROUPS })),
+      );
+      store.open(OTHER_COURSE);
+      store.selectGroup('g-2');
+
+      store.open(COURSE_SEED_ID);
+
+      expect(store.selectedGroupId()).toBeNull();
+    });
+  });
+
   it('refetches progress when the signed-in student changes', () => {
     const getProgress = vi
       .spyOn(port, 'getProgress')

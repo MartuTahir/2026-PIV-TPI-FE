@@ -240,6 +240,17 @@ export function backendRoadmapToRoadmap(
     sections,
     connections,
     archived: dto.archived,
+    ...(dto.groupSelection
+      ? {
+          groupSelection: {
+            availableGroups: dto.groupSelection.availableGroups.map(group => ({
+              id: group.id,
+              name: group.name,
+            })),
+            selectedGroupId: dto.groupSelection.selectedGroupId ?? null,
+          },
+        }
+      : {}),
   };
 }
 

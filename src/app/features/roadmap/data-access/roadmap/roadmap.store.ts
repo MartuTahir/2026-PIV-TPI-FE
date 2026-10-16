@@ -8,6 +8,8 @@ import {
   CONTENT_LINK_FAILED,
   CourseOverview,
   CourseSummary,
+  GroupOption,
+  GroupSelection,
   MaterialChoices,
   NewActivity,
   NewSection,
@@ -47,6 +49,19 @@ const noop = (): void => undefined;
  */
 function isNotFound(err: unknown): boolean {
   return statusOf(err) === 404;
+}
+
+/**
+ * Groups to choose from when the backend needs the student to pick one (HU-44, T-33.1): the 400
+ * `group.selection-required` lists them. Its problem+json has no `type` (see `isNotFound`), so the
+ * 400 with a list of groups is what tells it apart. Null for any other error.
+ */
+function groupChoicesOf(err: unknown): GroupOption[] | null {
+  if (typeof err !== 'object' || err === null) return null;
+  const { availableGroups } = err as { availableGroups?: unknown };
+  return statusOf(err) === 400 && Array.isArray(availableGroups)
+    ? (availableGroups as GroupOption[])
+    : null;
 }
 
 function statusOf(err: unknown): number | undefined {
@@ -199,10 +214,20 @@ export class RoadmapStore {
   readonly roadmapMissing = this._roadmapMissing.asReadonly();
   // How the read of the open course ended, so a screen tells "still loading" from "it failed":
   // without it, a failure other than 404 looked the same as a read still in flight.
-  private readonly _roadmapStatus = signal<'idle' | 'loading' | 'ready' | 'missing' | 'error'>(
-    'idle',
-  );
+  // 'group-required': the student is in several groups and has to pick one first (HU-44).
+  private readonly _roadmapStatus = signal<
+    'idle' | 'loading' | 'ready' | 'missing' | 'error' | 'group-required'
+  >('idle');
   readonly roadmapStatus = this._roadmapStatus.asReadonly();
+  // Group the student chose (HU-44, T-33.1); null while the backend picks it or none applies.
+  private readonly _chosenGroupId = signal<string | null>(null);
+  private readonly _groupSelection = signal<GroupSelection | null>(null);
+  /** Groups of the student in the open course; empty when the roadmap is not filtered by group. */
+  readonly availableGroups = computed(() => this._groupSelection()?.availableGroups ?? []);
+  /** Group the roadmap and the progress are read with. */
+  readonly selectedGroupId = computed(
+    () => this._chosenGroupId() ?? this._groupSelection()?.selectedGroupId ?? null,
+  );
   readonly sections = computed(() => this._roadmap()?.sections ?? []);
   readonly connections = computed(() => this._roadmap()?.connections ?? []);
   // Courses files each unit can link to its content nodes (HU-04, T-04.3), by section id. Only
@@ -224,13 +249,17 @@ export class RoadmapStore {
     studentId: this.studentId,
     tick: this._progressTick(),
     opened: this._hasOpened(),
+    groupId: this._chosenGroupId(),
   }));
   readonly progress = toSignal(
     toObservable(this.progressQuery).pipe(
-      switchMap(({ courseCohortId, studentId, opened }) =>
+      switchMap(({ courseCohortId, studentId, opened, groupId }) =>
         !opened || !studentId || !courseCohortId
           ? of(undefined)
-          : this.port.getProgress(studentId, courseCohortId).pipe(
+          : (groupId
+              ? this.port.getProgress(studentId, courseCohortId, groupId)
+              : this.port.getProgress(studentId, courseCohortId)
+            ).pipe(
               // A course with no progress yet (or, against the real backend, a
               // student.not-enrolled 403 until Cursos/Tema 02 exists) must not crash every
               // screen that reads `progress()`.
@@ -346,6 +375,8 @@ export class RoadmapStore {
    */
   open(courseCohortId: string): void {
     this._hasOpened.set(true);
+    this._chosenGroupId.set(null);
+    this._groupSelection.set(null);
     this._courseCohortId.set(courseCohortId);
     this._roadmap.set(null);
     this._roadmapMissing.set(false);
@@ -458,9 +489,10 @@ export class RoadmapStore {
   reload(): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
-    this.port.getRoadmap(courseCohortId).subscribe({
+    this.port.getRoadmap(courseCohortId, this._chosenGroupId() ?? undefined).subscribe({
       next: r => {
         if (this.courseCohortId() !== courseCohortId) return;
+        this._groupSelection.set(r.groupSelection ?? null);
         this._roadmap.set(r);
         this._roadmapMissing.set(false);
         this._roadmapStatus.set('ready');
@@ -468,10 +500,28 @@ export class RoadmapStore {
       error: (err: unknown) => {
         if (this.courseCohortId() !== courseCohortId) return;
         this._roadmap.set(null);
+        const choices = groupChoicesOf(err);
+        if (choices) {
+          this._groupSelection.set({ availableGroups: choices, selectedGroupId: null });
+          this._roadmapMissing.set(false);
+          this._roadmapStatus.set('group-required');
+          return;
+        }
         this._roadmapMissing.set(isNotFound(err));
         this._roadmapStatus.set(isNotFound(err) ? 'missing' : 'error');
       },
     });
+  }
+
+  /**
+   * Reads the roadmap and the progress with another group of the student (HU-44, T-33.1). The
+   * XP is the cohort's, so it stays; the units are the ones open for that group.
+   */
+  selectGroup(groupId: string): void {
+    if (!groupId || groupId === this.selectedGroupId()) return;
+    this._chosenGroupId.set(groupId);
+    this._roadmapStatus.set('loading');
+    this.reload();
   }
 
   /** Builds the open course's roadmap from the standard template (init-mvp) and reloads it. */
