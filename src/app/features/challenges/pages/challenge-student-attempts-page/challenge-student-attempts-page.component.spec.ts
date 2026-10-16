@@ -637,6 +637,20 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     ).toBeNull();
   });
 
+  it('labels the course combobox with the enriched course names and short-id fallback', () => {
+    assignedCourses$ = of([
+      { courseId: 'course-1', courseName: 'Algoritmos A' },
+      { courseId: 'dafa123c-89f5-4721-922b-ac286923a11c' },
+    ]);
+    const labeledFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
+    labeledFixture.detectChanges();
+
+    expect(labeledFixture.componentInstance.courseOptions()).toEqual([
+      { value: 'course-1', label: 'Algoritmos A' },
+      { value: 'dafa123c-89f5-4721-922b-ac286923a11c', label: 'dafa123c' },
+    ]);
+  });
+
   it('does NOT render table skeletons on entry when multiple courses exist and none is selected', () => {
     assignedCourses$ = of([
       { courseId: 'course-1', courseName: 'Curso A' },

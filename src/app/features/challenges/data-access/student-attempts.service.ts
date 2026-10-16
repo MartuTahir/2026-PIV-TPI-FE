@@ -23,6 +23,7 @@ import {
   AttemptStatus,
   ChallengeCourseAssignment,
   CourseAttempt,
+  RoadmapChallengeCourseDto,
   StudentInfo,
 } from './student-attempts.models';
 
@@ -30,220 +31,6 @@ interface AttemptPayload {
   content?: CourseAttempt[];
   data?: CourseAttempt[];
 }
-
-export const MOCK_COURSE_ATTEMPTS: CourseAttempt[] = [
-  {
-    attemptId: 'att-mock-1',
-    studentId: 'stud-mock-1',
-    courseId: 'mock-course',
-    challengeId: 'mock-ch',
-    attemptNumber: 1,
-    status: 'COMPLETED',
-    startedAt: '2026-10-14T09:00:00Z',
-    submittedAt: '2026-10-14T09:42:00Z',
-    completedAt: '2026-10-14T09:45:00Z',
-    durationMinutes: 42,
-    score: 100,
-    effectiveScore: 95,
-    verdict: 'PASSED',
-    late: false,
-    closureReason: null,
-  },
-  {
-    attemptId: 'att-mock-2',
-    studentId: 'stud-mock-2',
-    courseId: 'mock-course',
-    challengeId: 'mock-ch',
-    attemptNumber: 2,
-    status: 'COMPLETED',
-    startedAt: '2026-10-14T10:15:00Z',
-    submittedAt: '2026-10-14T11:05:00Z',
-    completedAt: '2026-10-14T11:10:00Z',
-    durationMinutes: 50,
-    score: 45,
-    effectiveScore: 40,
-    verdict: 'FAILED',
-    late: false,
-    closureReason: null,
-  },
-  {
-    attemptId: 'att-mock-3',
-    studentId: 'stud-mock-3',
-    courseId: 'mock-course',
-    challengeId: 'mock-ch',
-    attemptNumber: 1,
-    status: 'SUBMITTED',
-    startedAt: '2026-10-14T14:00:00Z',
-    submittedAt: '2026-10-14T14:35:00Z',
-    completedAt: null,
-    durationMinutes: 35,
-    score: null,
-    effectiveScore: null,
-    verdict: null,
-    late: false,
-    closureReason: null,
-  },
-  {
-    attemptId: 'att-mock-4',
-    studentId: 'stud-mock-4',
-    courseId: 'mock-course',
-    challengeId: 'mock-ch',
-    attemptNumber: 1,
-    status: 'EVALUATING',
-    startedAt: '2026-10-14T15:30:00Z',
-    submittedAt: '2026-10-14T16:10:00Z',
-    completedAt: null,
-    durationMinutes: 40,
-    score: null,
-    effectiveScore: null,
-    verdict: null,
-    late: false,
-    closureReason: null,
-  },
-  {
-    attemptId: 'att-mock-5',
-    studentId: 'stud-mock-5',
-    courseId: 'mock-course',
-    challengeId: 'mock-ch',
-    attemptNumber: 1,
-    status: 'PENDING_MANUAL',
-    startedAt: '2026-10-14T16:00:00Z',
-    submittedAt: '2026-10-14T16:48:00Z',
-    completedAt: null,
-    durationMinutes: 48,
-    score: null,
-    effectiveScore: null,
-    verdict: null,
-    late: false,
-    closureReason: null,
-  },
-  {
-    attemptId: 'att-mock-6',
-    studentId: 'stud-mock-6',
-    courseId: 'mock-course',
-    challengeId: 'mock-ch',
-    attemptNumber: 1,
-    status: 'STARTED',
-    startedAt: '2026-10-15T08:20:00Z',
-    submittedAt: null,
-    completedAt: null,
-    durationMinutes: null,
-    score: null,
-    effectiveScore: null,
-    verdict: null,
-    late: false,
-    closureReason: null,
-  },
-  {
-    attemptId: 'att-mock-7',
-    studentId: 'stud-mock-7',
-    courseId: 'mock-course',
-    challengeId: 'mock-ch',
-    attemptNumber: 1,
-    status: 'FAILED',
-    startedAt: '2026-10-13T11:00:00Z',
-    submittedAt: null,
-    completedAt: null,
-    durationMinutes: 60,
-    score: null,
-    effectiveScore: null,
-    verdict: null,
-    late: false,
-    closureReason: 'TIMEOUT',
-  },
-  {
-    attemptId: 'att-mock-8',
-    studentId: 'stud-mock-8',
-    courseId: 'mock-course',
-    challengeId: 'mock-ch',
-    attemptNumber: 1,
-    status: 'FAILED',
-    startedAt: '2026-10-12T17:10:00Z',
-    submittedAt: null,
-    completedAt: null,
-    durationMinutes: null,
-    score: null,
-    effectiveScore: null,
-    verdict: null,
-    late: false,
-    closureReason: 'CANCELLED',
-  },
-];
-
-export const MOCK_STUDENTS: [string, StudentInfo][] = [
-  [
-    'stud-mock-1',
-    {
-      studentId: 'stud-mock-1',
-      fullName: 'Lucía Fernández',
-      studentNumber: '10234',
-      email: 'lucia.fernandez@alumnos.frc.utn.edu.ar',
-    },
-  ],
-  [
-    'stud-mock-2',
-    {
-      studentId: 'stud-mock-2',
-      fullName: 'Martín Rodríguez',
-      studentNumber: '10456',
-      email: 'martin.rodriguez@alumnos.frc.utn.edu.ar',
-    },
-  ],
-  [
-    'stud-mock-3',
-    {
-      studentId: 'stud-mock-3',
-      fullName: 'Sofía Gómez',
-      studentNumber: '10567',
-      email: 'sofia.gomez@alumnos.frc.utn.edu.ar',
-    },
-  ],
-  [
-    'stud-mock-4',
-    {
-      studentId: 'stud-mock-4',
-      fullName: 'Mateo Benítez',
-      studentNumber: '10678',
-      email: 'mateo.benitez@alumnos.frc.utn.edu.ar',
-    },
-  ],
-  [
-    'stud-mock-5',
-    {
-      studentId: 'stud-mock-5',
-      fullName: 'Valentina Rossi',
-      studentNumber: '10789',
-      email: 'valentina.rossi@alumnos.frc.utn.edu.ar',
-    },
-  ],
-  [
-    'stud-mock-6',
-    {
-      studentId: 'stud-mock-6',
-      fullName: 'Joaquín Morales',
-      studentNumber: '10890',
-      email: 'joaquin.morales@alumnos.frc.utn.edu.ar',
-    },
-  ],
-  [
-    'stud-mock-7',
-    {
-      studentId: 'stud-mock-7',
-      fullName: 'Camila Herrera',
-      studentNumber: '10901',
-      email: 'camila.herrera@alumnos.frc.utn.edu.ar',
-    },
-  ],
-  [
-    'stud-mock-8',
-    {
-      studentId: 'stud-mock-8',
-      fullName: 'Ignacio Paz',
-      studentNumber: '10992',
-      email: 'ignacio.paz@alumnos.frc.utn.edu.ar',
-    },
-  ],
-];
 
 /**
  * Joins enrollments with the cohort roster into a student directory.
@@ -323,6 +110,23 @@ function compareCreatedAt(next: string, current: string): number {
   return nextTime - currentTime;
 }
 
+/**
+ * Reads a course identifier from a roadmap assignment item, accepting a bare
+ * string id or an object in either casing (`courseId` after the case converter,
+ * raw `course_id` otherwise). Returns an empty string when nothing is present.
+ */
+function extractCourseId(item: unknown): string {
+  if (typeof item === 'string') {
+    return item;
+  }
+  if (item && typeof item === 'object') {
+    const dto = item as RoadmapChallengeCourseDto;
+    const rawId = dto.courseId ?? dto.course_id;
+    return typeof rawId === 'string' ? rawId : '';
+  }
+  return '';
+}
+
 @Injectable({ providedIn: 'root' })
 export class StudentAttemptsService {
   private readonly httpService = inject(HttpGenericService);
@@ -331,78 +135,58 @@ export class StudentAttemptsService {
 
   /**
    * Retrieves the courses to which a challenge is assigned.
-   * Wire contract: GET /engine-challenge/challenges/{challengeId}/courses.
-   * If the microservice does not implement this endpoint yet, falls back
-   * gracefully to the user's available cohorts for development/testing.
+   *
+   * Wire contract: GET /roadmap/challenges/{challengeId}/courses (tpi-roadmap).
+   * An empty array means the challenge is not assigned to any node yet, and it
+   * is deliberately surfaced as-is instead of falling back to the user's
+   * cohorts, so the view can show its empty state. Names are enriched on a
+   * best-effort basis from the user's cohorts: when Courses is unavailable the
+   * assignments survive with a shortened UUID label, and any roadmap failure
+   * degrades to an empty list without leaking an unhandled HTTP error.
    */
   getChallengeAssignedCourses(challengeId: string): Observable<ChallengeCourseAssignment[]> {
-    const endpoint = `/engine-challenge/challenges/${encodeURIComponent(challengeId)}/courses`;
-    return this.httpService.get<unknown>(endpoint).pipe(
+    const encodedId = encodeURIComponent(challengeId);
+    return this.httpService.get<unknown>(`/roadmap/challenges/${encodedId}/courses`).pipe(
       switchMap(res => {
         if (!Array.isArray(res)) {
-          return of([]);
+          return of<ChallengeCourseAssignment[]>([]);
         }
-        const parsed: ChallengeCourseAssignment[] = res.map(item => {
-          if (typeof item === 'string') {
-            return { courseId: item };
-          }
-          if (item && typeof item === 'object') {
-            const obj = item as Record<string, unknown>;
-            const rawId = obj['courseId'] ?? obj['id'];
-            const courseId =
-              typeof rawId === 'string' ? rawId : typeof rawId === 'number' ? String(rawId) : '';
-            const courseName = obj['courseName'] ?? obj['name'] ?? obj['title'];
-            return {
-              courseId,
-              courseName: typeof courseName === 'string' ? courseName : undefined,
-            };
-          }
-          return { courseId: String(item) };
-        });
 
-        const missingName = parsed.some(p => !p.courseName);
-        if (!missingName) {
-          return of(parsed);
+        const parsed: ChallengeCourseAssignment[] = [];
+        for (const item of res) {
+          const courseId = extractCourseId(item);
+          if (courseId !== '') {
+            parsed.push({ courseId });
+          }
+        }
+
+        if (parsed.length === 0) {
+          return of<ChallengeCourseAssignment[]>(parsed);
         }
 
         return this.coursesService.getMyCohorts().pipe(
           map(cohorts => {
             const nameMap = new Map<string, string>();
-            for (const c of cohorts) {
-              nameMap.set(
-                c.id,
-                c.courseBaseName ? `${c.courseBaseName} (${c.id.slice(0, 8)})` : c.id.slice(0, 8),
-              );
+            for (const cohort of cohorts) {
+              nameMap.set(cohort.id, cohort.courseBaseName || cohort.id.slice(0, 8));
             }
-            return parsed.map(p => ({
-              ...p,
-              courseName: p.courseName ?? nameMap.get(p.courseId) ?? p.courseId.slice(0, 8),
+            return parsed.map(assignment => ({
+              ...assignment,
+              courseName: nameMap.get(assignment.courseId) ?? assignment.courseId.slice(0, 8),
             }));
           }),
-          catchError(() => of(parsed)),
-        );
-      }),
-      catchError(() => {
-        // Fallback until backend exposes the endpoint:
-        return this.coursesService.getMyCohorts().pipe(
-          map(cohorts =>
-            cohorts.map(c => ({
-              courseId: c.id,
-              courseName: c.courseBaseName
-                ? `${c.courseBaseName} (${c.id.slice(0, 8)})`
-                : c.id.slice(0, 8),
-            })),
-          ),
+          // Courses unavailable: keep the assignments with a shortened UUID label.
           catchError(() =>
-            of([
-              {
-                courseId: 'dafa123c-89f5-4721-922b-ac286923a11c',
-                courseName: 'Introducción a Spring Boot (dafa123c)',
-              },
-            ]),
+            of<ChallengeCourseAssignment[]>(
+              parsed.map(assignment => ({
+                ...assignment,
+                courseName: assignment.courseId.slice(0, 8),
+              })),
+            ),
           ),
         );
       }),
+      catchError(() => of<ChallengeCourseAssignment[]>([])),
     );
   }
 
@@ -435,27 +219,19 @@ export class StudentAttemptsService {
       },
       {
         parse: (raw: unknown): CourseAttempt[] => {
-          let list: CourseAttempt[] = [];
           if (Array.isArray(raw)) {
-            list = raw as CourseAttempt[];
-          } else if (raw && typeof raw === 'object') {
+            return raw as CourseAttempt[];
+          }
+          if (raw && typeof raw === 'object') {
             const container = raw as AttemptPayload;
             if (Array.isArray(container.content)) {
-              list = container.content;
-            } else if (Array.isArray(container.data)) {
-              list = container.data;
+              return container.content;
+            }
+            if (Array.isArray(container.data)) {
+              return container.data;
             }
           }
-          const cId = courseId() ?? '';
-          const chId = challengeId() ?? '';
-          const mockWithIds = MOCK_COURSE_ATTEMPTS.map(a => ({
-            ...a,
-            courseId: cId || a.courseId,
-            challengeId: chId || a.challengeId,
-          }));
-          const existingIds = new Set(list.map(a => a.attemptId));
-          const additions = mockWithIds.filter(m => !existingIds.has(m.attemptId));
-          return [...list, ...additions];
+          return [];
         },
       },
     );
@@ -497,23 +273,11 @@ export class StudentAttemptsService {
     return forkJoin({ enrollments: enrollments$, roster: roster$ }).pipe(
       switchMap(({ enrollments, roster }) => {
         const base = buildStudentDirectory(enrollments, roster, courseId);
-        const mergeMockStudents = (dir: Map<string, StudentInfo>): Map<string, StudentInfo> => {
-          const merged = new Map(dir);
-          for (const [id, info] of MOCK_STUDENTS) {
-            if (!merged.has(id)) {
-              merged.set(id, info);
-            }
-          }
-          return merged;
-        };
-
         if (base.size === 0) {
-          return of(mergeMockStudents(base));
+          return of(base);
         }
         return this.profiles([...base.keys()]).pipe(
-          map(profiles =>
-            mergeMockStudents(buildStudentDirectory(enrollments, roster, courseId, profiles)),
-          ),
+          map(profiles => buildStudentDirectory(enrollments, roster, courseId, profiles)),
         );
       }),
     );

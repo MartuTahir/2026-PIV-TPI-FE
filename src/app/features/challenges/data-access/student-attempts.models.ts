@@ -47,3 +47,16 @@ export interface ChallengeCourseAssignment {
   courseId: string;
   courseName?: string;
 }
+
+/**
+ * Raw assignment item returned by GET /api/roadmap/challenges/{challengeId}/courses.
+ * The roadmap names the fields `course_id`/`node_id` on the wire; the global
+ * case converter turns them into camelCase before they reach this layer, so both
+ * spellings are declared to stay resilient either way.
+ */
+export interface RoadmapChallengeCourseDto {
+  courseId?: string;
+  course_id?: string;
+  nodeId?: string;
+  node_id?: string;
+}
