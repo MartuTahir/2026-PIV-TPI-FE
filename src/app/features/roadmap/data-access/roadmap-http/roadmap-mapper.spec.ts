@@ -14,9 +14,11 @@ import {
   frontIconKeyToBackend,
   frontNodeTypeToBackend,
   fromBackendBiome,
+  fromBackendRule,
   toBackendNodeBody,
   toBackendNodePatchBody,
   toBackendRulesBody,
+  toBackendRuleTreeBody,
   toBackendBiome,
   toBackendSectionBody,
   toMaterialStatus,
@@ -624,5 +626,98 @@ describe('roadmap-mapper', () => {
         [],
       );
     });
+  });
+});
+
+describe('rule trees (HU-59)', () => {
+  const tree = {
+    op: 'AND' as const,
+    operands: [
+      { elementId: 'a' },
+      { op: 'OR' as const, operands: [{ elementId: 'b' }, { elementId: 'c' }] },
+    ],
+  };
+
+  it('builds the body of a rule tree as { rule }, a copy of the front tree', () => {
+    const body = toBackendRuleTreeBody(tree);
+
+    expect(body).toEqual({ rule: tree });
+    expect(body.rule).not.toBe(tree);
+    expect(toBackendRuleTreeBody({ op: 'AND', operands: [] })).toEqual({
+      rule: { op: 'AND', operands: [] },
+    });
+  });
+
+  it('reads a backend tree, and a flat rule read as a one-level group', () => {
+    expect(fromBackendRule(tree)).toEqual(tree);
+    expect(
+      fromBackendRule({ op: 'OR', operands: [{ elementId: 'a' }, { elementId: 'b' }] }),
+    ).toEqual({ op: 'OR', operands: [{ elementId: 'a' }, { elementId: 'b' }] });
+  });
+
+  it('reads nothing when the rule is absent or has a shape this editor does not know', () => {
+    expect(fromBackendRule(undefined)).toBeUndefined();
+    expect(fromBackendRule(null)).toBeUndefined();
+    // A leaf asking for XP belongs to unit rules (T-58.3): not shown as half a rule.
+    expect(
+      fromBackendRule({
+        op: 'AND',
+        operands: [{ elementId: 'a' }, { minXp: 100 } as unknown as { elementId: string }],
+      }),
+    ).toBeUndefined();
+    expect(fromBackendRule({ op: 'XOR', operands: [] } as never)).toBeUndefined();
+    expect(fromBackendRule({ elementId: 'a' })).toBeUndefined();
+  });
+
+  it('keeps the rule on the activity, and leaves it out when the node has none', () => {
+    const base = { id: 'n-1', type: 'EXAM' as const, name: 'Final', sortOrder: 1, mandatory: true };
+
+    expect(backendNodeToActivity({ ...base, rule: tree }).rule).toEqual(tree);
+    expect('rule' in backendNodeToActivity(base)).toBe(false);
+    expect('rule' in backendNodeToActivity({ ...base, rule: null })).toBe(false);
+  });
+
+  it('draws one edge per node of the tree, even when the flat field lists only some', () => {
+    const roadmap = backendRoadmapToRoadmap('c-1', {
+      id: 'r-1',
+      courseId: 'c-1',
+      archived: false,
+      sections: [
+        {
+          id: 's-1',
+          name: 'Unidad',
+          sortOrder: 1,
+          nodes: [
+            { id: 'a', type: 'CONTENT', name: 'A', sortOrder: 1, mandatory: true },
+            { id: 'b', type: 'CONTENT', name: 'B', sortOrder: 2, mandatory: true },
+            { id: 'c', type: 'CONTENT', name: 'C', sortOrder: 3, mandatory: true },
+            {
+              id: 'd',
+              type: 'EXAM',
+              name: 'D',
+              sortOrder: 4,
+              mandatory: true,
+              prerequisiteNodeIds: ['a'],
+              rule: tree,
+            },
+          ],
+        },
+      ],
+    } satisfies BackendRoadmapResponse);
+
+    expect(roadmap.connections.map(connection => connection.id)).toEqual(['a->d', 'b->d', 'c->d']);
+  });
+
+  it('carries the tree of the saved rules back to the editor', () => {
+    const saved = backendRulesToNodeRules(
+      'd',
+      { mode: 'AND', prerequisiteNodeIds: ['a', 'b', 'c'], rule: tree },
+      ['a', 'b', 'c'],
+    );
+
+    expect(saved.rule).toEqual(tree);
+    expect(
+      'rule' in backendRulesToNodeRules('d', { mode: 'OR', prerequisiteNodeIds: ['a'] }, ['a']),
+    ).toBe(false);
   });
 });
