@@ -1,3 +1,4 @@
+import { HttpResourceRef } from '@angular/common/http';
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -6,14 +7,44 @@ import { Observable, of, throwError } from 'rxjs';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { MeResponse } from '../../../../core/models/auth.model';
+import { MeResponse, TermsOfServiceDocument } from '../../../../core/models/auth.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { GitLinkService } from '../../../onboarding/data-access/git-link.service';
 import { ProfileService } from '../../data-access/profile.service';
 import { NotificationPreferenceKey } from '../../data-access/notification-preferences.service';
+import { TermsService } from '../../../auth/data-access/terms.service';
 import { ProfilePageComponent } from './profile-page.component';
 import { vi } from 'vitest';
 import { GenericSwitch } from '@2026-p4-fe/ui';
+
+/** `TermsAcceptanceComponent`/`TermsHistoryComponent`/`MyTermsHistoryComponent` have their own specs. */
+function stubTermsService(): TermsService {
+  const emptyPage = {
+    data: [],
+    pagination: { page: 0, pageSize: 10, totalItems: 0, totalPages: 0 },
+    success: true,
+    timestamp: '2026-01-01T00:00:00Z',
+  };
+  const resource = {
+    value: (): TermsOfServiceDocument | undefined => undefined,
+    isLoading: (): boolean => true,
+    error: (): unknown => undefined,
+  };
+  const pageResource = {
+    value: () => emptyPage,
+    isLoading: (): boolean => false,
+    error: (): unknown => undefined,
+  };
+  return {
+    currentTermsResource: (): HttpResourceRef<TermsOfServiceDocument | undefined> =>
+      resource as unknown as HttpResourceRef<TermsOfServiceDocument | undefined>,
+    versionResource: (): HttpResourceRef<TermsOfServiceDocument | undefined> =>
+      resource as unknown as HttpResourceRef<TermsOfServiceDocument | undefined>,
+    historyResource: (): unknown => pageResource,
+    myHistoryResource: (): unknown => pageResource,
+    revokeTerms: (): Observable<void> => of(undefined),
+  } as unknown as TermsService;
+}
 
 @Component({ standalone: true, template: '' })
 class LoginRouteStub {}
@@ -88,6 +119,7 @@ describe('ProfilePageComponent logout confirmation', () => {
             takeNotice: (): null => null,
           },
         },
+        { provide: TermsService, useValue: stubTermsService() },
         {
           provide: AuthService,
           useValue: {

@@ -1,4 +1,31 @@
 {
+  "termsAcceptance": {
+    "loading": "Cargando los términos vigentes…",
+    "loadError": "No pudimos cargar los términos vigentes. Probá de nuevo en unos segundos.",
+    "viewFull": "Ver términos completos",
+    "viewFullWithVersion": "Ver términos completos (versión {{ version }})",
+    "acceptLabel": "Acepto los Términos y Condiciones"
+  },
+  "termsHistory": {
+    "title": "Ver versiones anteriores",
+    "summary": "Historial público de todas las versiones de los Términos y Condiciones.",
+    "loading": "Cargando el historial…",
+    "loadError": "No pudimos cargar el historial. Probá de nuevo en unos segundos.",
+    "empty": "Todavía no hay versiones retiradas.",
+    "entryTitle": "Versión {{ version }}",
+    "noun": "versiones"
+  },
+  "myTermsHistory": {
+    "loading": "Cargando tu historial…",
+    "loadError": "No pudimos cargar tu historial. Probá de nuevo en unos segundos.",
+    "empty": "Todavía no aceptaste ni retiraste ningún término.",
+    "entryVersion": "Versión {{ version }}",
+    "noun": "eventos",
+    "events": {
+      "ACCEPTED": "Aceptaste",
+      "REVOKED": "Retiraste"
+    }
+  },
   "myAttempts": {
     "title": "Mis intentos",
     "noun": "intentos",
@@ -1169,6 +1196,10 @@
     }
   },
   "auth": {
+    "register": {
+      "termsRequired": "Tenés que aceptar los términos y condiciones.",
+      "currentTermsLoadFailed": "No pudimos cargar los términos y condiciones vigentes. Recargá la página."
+    },
     "stage": {
       "appearance": "Apariencia",
       "theme": "Tema",
@@ -1608,7 +1639,14 @@
       "close": "Cerrar términos",
       "version": "Versión {{ version }}",
       "loading": "Cargando los términos…",
-      "loadError": "No pudimos cargar los términos. Probá de nuevo en unos segundos."
+      "loadError": "No pudimos cargar los términos. Probá de nuevo en unos segundos.",
+      "upcomingTitle": "Próxima versión",
+      "upcoming": "La versión {{ version }} ya está programada: {{ summary }}",
+      "revoke": "Retirar mi aceptación",
+      "revokeConfirmTitle": "¿Retirar tu aceptación?",
+      "revokeConfirmText": "Vamos a cerrar tu sesión de inmediato. La próxima vez que inicies sesión vas a tener que volver a aceptar los términos vigentes.",
+      "revokeCancel": "Cancelar",
+      "revokeFailed": "No pudimos retirar tu aceptación. Probá de nuevo en unos segundos."
     },
     "signOut": {
       "title": "Cerrar sesión",

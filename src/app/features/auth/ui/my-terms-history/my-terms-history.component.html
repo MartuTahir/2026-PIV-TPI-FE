@@ -1,0 +1,33 @@
+@if (historyResource.isLoading()) {
+  <generic-spinner size="sm" [label]="'myTermsHistory.loading' | t" />
+} @else if (historyResource.error()) {
+  <generic-callout tone="danger">{{ 'myTermsHistory.loadError' | t }}</generic-callout>
+} @else if (historyResource.value(); as historyPage) {
+  @if (historyPage.data.length === 0) {
+    <generic-empty-state [description]="'myTermsHistory.empty' | t" />
+  } @else {
+    <ul class="events">
+      @for (event of historyPage.data; track event.versionCode + event.occurredAt) {
+        <li class="event">
+          <generic-badge [tone]="event.eventType === 'ACCEPTED' ? 'success' : 'danger'" size="sm">
+            {{ 'myTermsHistory.events.' + event.eventType | t }}
+          </generic-badge>
+          <span class="version">
+            {{ 'myTermsHistory.entryVersion' | t: { version: event.versionCode } }}
+          </span>
+          <time class="when" [attr.datetime]="event.occurredAt">
+            {{ event.occurredAt | date: 'dd/MM/yyyy HH:mm' }}
+          </time>
+        </li>
+      }
+    </ul>
+    <generic-pagination
+      [page]="page()"
+      (pageChange)="page.set($event)"
+      [total]="historyPage.pagination.totalItems"
+      [pageSize]="pageSize"
+      [pageSizeOptions]="[]"
+      [noun]="'myTermsHistory.noun' | t"
+    />
+  }
+}

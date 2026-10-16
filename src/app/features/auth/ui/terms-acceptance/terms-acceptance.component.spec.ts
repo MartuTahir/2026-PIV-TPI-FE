@@ -1,0 +1,118 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { HttpResourceRef } from '@angular/common/http';
+import { describe, expect, it } from 'vitest';
+
+import { elementOf, textOf } from '../../../../testing/dom.testing';
+import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { TermsOfServiceDocument } from '../../../../core/models/auth.model';
+import { TermsService } from '../../data-access/terms.service';
+import { TermsAcceptanceComponent } from './terms-acceptance.component';
+
+interface FakeResource<T> {
+  value: () => T | undefined;
+  isLoading: () => boolean;
+  error: () => unknown;
+}
+
+const DOC: TermsOfServiceDocument = {
+  versionCode: 'v2',
+  effectiveFrom: '2026-01-01T00:00:00Z',
+  enforcementDate: null,
+  changeSummary: 'Resumen de cambios de la v2.',
+  sections: {
+    STUDENT: 'Texto completo para estudiantes.',
+    PROFESSOR: 'Texto completo para profesores.',
+    GESTOR: 'Texto completo para gestores.',
+    ADMIN: 'Texto completo para administradores.',
+  },
+  upcoming: null,
+};
+
+function fakeResource(state: {
+  value?: TermsOfServiceDocument;
+  isLoading?: boolean;
+  error?: unknown;
+}): FakeResource<TermsOfServiceDocument> {
+  return {
+    value: () => state.value,
+    isLoading: () => state.isLoading ?? false,
+    error: () => state.error,
+  };
+}
+
+async function createFixture(
+  resource: FakeResource<TermsOfServiceDocument>,
+): Promise<ComponentFixture<TermsAcceptanceComponent>> {
+  await TestBed.configureTestingModule({
+    imports: [TermsAcceptanceComponent],
+    providers: [
+      provideFakeI18n(),
+      {
+        provide: TermsService,
+        useValue: {
+          currentTermsResource: (): HttpResourceRef<TermsOfServiceDocument | undefined> =>
+            resource as unknown as HttpResourceRef<TermsOfServiceDocument | undefined>,
+        },
+      },
+    ],
+  }).compileComponents();
+  const fixture = TestBed.createComponent(TermsAcceptanceComponent);
+  fixture.componentRef.setInput('role', 'STUDENT');
+  return fixture;
+}
+
+describe('TermsAcceptanceComponent', () => {
+  it('shows a spinner while the current version is loading', async () => {
+    const fixture = await createFixture(fakeResource({ isLoading: true }));
+    fixture.detectChanges();
+    expect(elementOf(fixture).querySelector('generic-spinner')).toBeTruthy();
+    expect(elementOf(fixture).querySelector('generic-checkbox')).toBeFalsy();
+  });
+
+  it('shows an inline error when the current version fails to load', async () => {
+    const fixture = await createFixture(fakeResource({ error: new Error('boom') }));
+    fixture.detectChanges();
+    expect(elementOf(fixture).querySelector('generic-callout')).toBeTruthy();
+    expect(elementOf(fixture).querySelector('generic-checkbox')).toBeFalsy();
+  });
+
+  it('shows the change summary before the full text, and the section matching the role', async () => {
+    const fixture = await createFixture(fakeResource({ value: DOC }));
+    fixture.detectChanges();
+    const text = textOf(fixture);
+    expect(text).toContain('Resumen de cambios de la v2.');
+    expect(text).toContain('Texto completo para estudiantes.');
+    expect(text).not.toContain('Texto completo para profesores.');
+  });
+
+  it('emits the resolved versionCode once the document loads', async () => {
+    const fixture = await createFixture(fakeResource({ value: DOC }));
+    let resolved: string | null | undefined;
+    fixture.componentInstance.versionResolved.subscribe(value => (resolved = value));
+    fixture.detectChanges();
+    expect(resolved).toBe('v2');
+  });
+
+  it('emits null while there is no document to accept', async () => {
+    const fixture = await createFixture(fakeResource({ isLoading: true }));
+    let resolved: string | null | undefined = 'untouched';
+    fixture.componentInstance.versionResolved.subscribe(value => (resolved = value));
+    fixture.detectChanges();
+    expect(resolved).toBeNull();
+  });
+
+  it('hides the checkbox when showCheckbox is false', async () => {
+    const fixture = await createFixture(fakeResource({ value: DOC }));
+    fixture.componentRef.setInput('showCheckbox', false);
+    fixture.detectChanges();
+    expect(elementOf(fixture).querySelector('generic-checkbox')).toBeFalsy();
+  });
+
+  it('toggles the checked model directly, the way register-page wires the checkbox', async () => {
+    const fixture = await createFixture(fakeResource({ value: DOC }));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.checked()).toBe(false);
+    fixture.componentInstance.checked.set(true);
+    expect(fixture.componentInstance.checked()).toBe(true);
+  });
+});

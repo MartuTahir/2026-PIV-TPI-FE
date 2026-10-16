@@ -1,4 +1,31 @@
 {
+  "termsAcceptance": {
+    "loading": "Loading the current terms…",
+    "loadError": "We couldn't load the current terms. Try again in a few seconds.",
+    "viewFull": "View full terms",
+    "viewFullWithVersion": "View full terms (version {{ version }})",
+    "acceptLabel": "I accept the Terms and Conditions"
+  },
+  "termsHistory": {
+    "title": "View previous versions",
+    "summary": "Public history of every version of the Terms and Conditions.",
+    "loading": "Loading the history…",
+    "loadError": "We couldn't load the history. Try again in a few seconds.",
+    "empty": "There are no retired versions yet.",
+    "entryTitle": "Version {{ version }}",
+    "noun": "versions"
+  },
+  "myTermsHistory": {
+    "loading": "Loading your history…",
+    "loadError": "We couldn't load your history. Try again in a few seconds.",
+    "empty": "You haven't accepted or revoked any terms yet.",
+    "entryVersion": "Version {{ version }}",
+    "noun": "events",
+    "events": {
+      "ACCEPTED": "You accepted",
+      "REVOKED": "You revoked"
+    }
+  },
   "myAttempts": {
     "title": "My attempts",
     "noun": "attempts",
@@ -1169,6 +1196,10 @@
     }
   },
   "auth": {
+    "register": {
+      "termsRequired": "You have to accept the terms and conditions.",
+      "currentTermsLoadFailed": "We couldn't load the current terms and conditions. Reload the page."
+    },
     "stage": {
       "appearance": "Appearance",
       "theme": "Theme",
@@ -1608,7 +1639,14 @@
       "close": "Close terms",
       "version": "Version {{ version }}",
       "loading": "Loading the terms…",
-      "loadError": "We couldn't load the terms. Try again in a few seconds."
+      "loadError": "We couldn't load the terms. Try again in a few seconds.",
+      "upcomingTitle": "Next version",
+      "upcoming": "Version {{ version }} is already scheduled: {{ summary }}",
+      "revoke": "Withdraw my acceptance",
+      "revokeConfirmTitle": "Withdraw your acceptance?",
+      "revokeConfirmText": "We'll sign you out right away. Next time you sign in you'll have to accept the current terms again.",
+      "revokeCancel": "Cancel",
+      "revokeFailed": "We couldn't withdraw your acceptance. Try again in a few seconds."
     },
     "signOut": {
       "title": "Sign out",

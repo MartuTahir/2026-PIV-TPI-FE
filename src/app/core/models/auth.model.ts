@@ -123,17 +123,6 @@ export interface OnboardingRequest {
   tourOk: boolean;
 }
 
-/**
- * @deprecated Flat single-section shape from before DEC-T16. Replaced by
- * {@link TermsOfServiceDocument} (per-role sections, per-locale resolved by the
- * backend). Kept only until the three duplicated accept-terms checkboxes and
- * the profile terms drawer are migrated to the shared component.
- */
-export interface TermsOfService {
-  version: string;
-  texto?: string;
-}
-
 /** One terms version as the public/persona endpoints resolve it for a single locale (DEC-T16). */
 export interface TermsVersionSummary {
   versionCode: string;

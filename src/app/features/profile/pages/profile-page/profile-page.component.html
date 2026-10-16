@@ -284,10 +284,23 @@
                       {{ 'profile.terms.pending' | t }}
                     }
                   </span>
-                  <generic-button variant="ghost" size="sm" (click)="openTerms()">
-                    {{ 'profile.terms.read' | t }}
+                </div>
+                @if (upcomingTerms(); as upcoming) {
+                  <generic-callout tone="info" [title]="'profile.terms.upcomingTitle' | t">
+                    {{
+                      'profile.terms.upcoming'
+                        | t: { version: upcoming.versionCode, summary: upcoming.changeSummary }
+                    }}
+                  </generic-callout>
+                }
+                <app-terms-acceptance [role]="me.role" [showCheckbox]="false" />
+                <div class="row end">
+                  <generic-button variant="ghost" size="sm" (click)="requestRevoke()">
+                    {{ 'profile.terms.revoke' | t }}
                   </generic-button>
                 </div>
+                <app-terms-history [role]="me.role" />
+                <app-my-terms-history />
               </section>
             </generic-card>
             <generic-card>
@@ -329,23 +342,24 @@
     </div>
   </generic-modal>
 
-  <generic-drawer
-    [open]="termsOpen()"
-    [title]="'profile.terms.title' | t"
-    [closeLabel]="'profile.terms.close' | t"
-    (openChange)="termsOpen.set($event)"
+  <generic-modal
+    [(open)]="revokeConfirmOpen"
+    [title]="'profile.terms.revokeConfirmTitle' | t"
+    size="sm"
   >
-    @if (terms(); as current) {
-      <p class="terms-version">
-        {{ 'profile.terms.version' | t: { version: current.version } }}
-      </p>
-      <div class="terms-text">{{ current.texto }}</div>
-    } @else if (terms() === null) {
-      <p>{{ 'profile.terms.loadError' | t }}</p>
-    } @else {
-      <generic-spinner size="sm" [label]="'profile.terms.loading' | t" />
+    <p>{{ 'profile.terms.revokeConfirmText' | t }}</p>
+    @if (revokeError()) {
+      <generic-callout tone="danger">{{ revokeError() }}</generic-callout>
     }
-  </generic-drawer>
+    <div footer class="confirm-actions">
+      <generic-button variant="ghost" size="sm" [disabled]="revoking()" (click)="cancelRevoke()">
+        {{ 'profile.terms.revokeCancel' | t }}
+      </generic-button>
+      <generic-button variant="danger" size="sm" [disabled]="revoking()" (click)="confirmRevoke()">
+        {{ 'profile.terms.revoke' | t }}
+      </generic-button>
+    </div>
+  </generic-modal>
 } @else {
   <generic-empty-state
     [title]="'profile.error.title' | t"

@@ -55,27 +55,6 @@
   flex-wrap: wrap;
 }
 
-.terms-link {
-  font-size: var(--fs-micro);
-  place-self: flex-start start;
-  margin-top: calc(-1 * var(--space-2));
-}
-
-.terms-box {
-  max-height: 12rem;
-  margin-top: var(--space-2);
-  padding: var(--space-4);
-  overflow-y: auto;
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card);
-  font-size: var(--fs-micro);
-  color: var(--tpi-text-secondary);
-}
-
-.terms-text {
-  white-space: pre-line;
-}
-
 .alert {
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-card);

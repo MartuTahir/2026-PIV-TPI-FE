@@ -27,7 +27,6 @@ import {
   GenericCallout,
   GenericCard,
   GenericEmptyState,
-  GenericDrawer,
   GenericModal,
   GenericSegmented,
   GenericSegmentedOption,
@@ -45,7 +44,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LanguageSwitcherComponent } from '../../../../core/layout/language-switcher/language-switcher.component';
 import { NAVIGATION_BY_ROLE, primaryRole } from '../../../../core/layout/navigation/navigation';
-import { MeResponse, TermsOfService } from '../../../../core/models/auth.model';
+import { MeResponse } from '../../../../core/models/auth.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -76,6 +75,10 @@ import { SecondaryEmailPanelComponent } from '../../ui/secondary-email-card/seco
 import { TotpPanelComponent } from '../../ui/totp-card/totp-panel.component';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { VisionService } from '../../../../core/a11y/vision.service';
+import { TermsService } from '../../../auth/data-access/terms.service';
+import { MyTermsHistoryComponent } from '../../../auth/ui/my-terms-history/my-terms-history.component';
+import { TermsAcceptanceComponent } from '../../../auth/ui/terms-acceptance/terms-acceptance.component';
+import { TermsHistoryComponent } from '../../../auth/ui/terms-history/terms-history.component';
 
 /** i18n keys of the photo errors the backend can explain. */
 const PHOTO_ERROR_KEYS: Record<string, string> = {
@@ -107,7 +110,6 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     GenericCallout,
     GenericCard,
     GenericEmptyState,
-    GenericDrawer,
     GenericModal,
     GenericSegmented,
     GenericSpinner,
@@ -126,6 +128,9 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     ProfileStudentsPanelComponent,
     ProfileDetailsCardComponent,
     ProfileIdentityComponent,
+    TermsAcceptanceComponent,
+    TermsHistoryComponent,
+    MyTermsHistoryComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './profile-page.component.html',
@@ -175,9 +180,13 @@ export class ProfilePageComponent {
   protected readonly photoBusy = signal(false);
   protected readonly photoError = signal<string | null>(null);
 
-  protected readonly termsOpen = signal(false);
-  /** Terms text: `undefined` until loaded, `null` if the request failed. */
-  protected readonly terms = signal<TermsOfService | null | undefined>(undefined);
+  private readonly termsService = inject(TermsService);
+  /** Drives the "Próxima versión" row and the shared widget's role section (DEC-T11). */
+  protected readonly currentTermsResource = this.termsService.currentTermsResource();
+  protected readonly upcomingTerms = computed(() => this.currentTermsResource.value()?.upcoming);
+  protected readonly revokeConfirmOpen = signal(false);
+  protected readonly revoking = signal(false);
+  protected readonly revokeError = signal<string | null>(null);
   protected readonly logoutConfirmOpen = signal(false);
 
   /** Active tab id: 'account', 'appearance' or 'security' (as in the redesign mock). */
@@ -494,15 +503,34 @@ export class ProfilePageComponent {
     void this.router.navigateByUrl(url);
   }
 
-  /** Opens the terms in a modal, loading their text the first time. */
-  protected openTerms(): void {
-    this.termsOpen.set(true);
-    if (this.terms()) return;
-    this.terms.set(undefined);
-    this.authService
-      .terms()
-      .pipe(catchError(() => of(null)))
-      .subscribe(terms => this.terms.set(terms));
+  protected requestRevoke(): void {
+    this.revokeError.set(null);
+    this.revokeConfirmOpen.set(true);
+  }
+
+  protected cancelRevoke(): void {
+    this.revokeConfirmOpen.set(false);
+  }
+
+  /**
+   * Voluntary withdrawal (DEC-T10): clears the acceptance server-side, which ends the
+   * session immediately — same cycle as a forced rejection (2a) on the next login.
+   */
+  protected confirmRevoke(): void {
+    if (this.revoking()) return;
+    this.revoking.set(true);
+    this.termsService.revokeTerms().subscribe({
+      next: () => {
+        this.revoking.set(false);
+        this.revokeConfirmOpen.set(false);
+        this.authService.clearLocalSession();
+        void this.router.navigateByUrl('/login');
+      },
+      error: () => {
+        this.revoking.set(false);
+        this.revokeError.set(this.i18n.t('profile.terms.revokeFailed'));
+      },
+    });
   }
 
   /** Translated message for a failed request: the key of its problem slug, or the fallback. */
