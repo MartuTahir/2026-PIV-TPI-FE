@@ -1,22 +1,23 @@
 <section class="mode-step" aria-labelledby="mode-step-title">
   <h2 id="mode-step-title">{{ 'myQuiz.composer.gameMode.title' | t }}</h2>
   <p class="mode-step-hint">{{ 'myQuiz.composer.gameMode.hint' | t }}</p>
-  <fieldset class="mode-cards">
-    <legend class="sr-only">{{ 'myQuiz.composer.gameMode.title' | t }}</legend>
+  <div class="mode-cards" role="radiogroup" aria-labelledby="mode-step-title">
     @for (card of cards(); track card.value) {
-      <label
+      <button
+        genericButton
+        variant="quiet"
+        type="button"
+        role="radio"
         class="mode-card"
         [class.is-selected]="card.value === value()"
         [class.is-disabled]="card.disabled"
+        [attr.data-mode]="card.value"
+        [attr.aria-checked]="card.value === value()"
+        [attr.tabindex]="card.value === focusableValue() ? 0 : -1"
+        [disabled]="card.disabled"
+        (click)="valueChange.emit(card.value)"
+        (keydown)="moveWithArrows($event)"
       >
-        <input
-          type="radio"
-          name="game-mode"
-          [value]="card.value"
-          [checked]="card.value === value()"
-          [disabled]="card.disabled"
-          (change)="valueChange.emit(card.value)"
-        />
         <span class="mode-art">
           <img [src]="card.image" alt="" width="640" height="360" />
           @if (card.disabled) {
@@ -27,9 +28,9 @@
           <span class="mode-title">{{ card.title }}</span>
           <span class="mode-description">{{ card.description }}</span>
         </span>
-      </label>
+      </button>
     }
-  </fieldset>
+  </div>
   <div class="mode-step-actions">
     <generic-button variant="primary" (click)="continued.emit()">
       {{ 'myQuiz.composer.gameMode.continue' | t }}

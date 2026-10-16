@@ -31,16 +31,25 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1.25rem;
   min-height: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
 }
 
+/* A kit button acting as a radio: undo the button sizing so the card keeps its own layout. */
 .mode-card {
   position: relative;
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
+  align-items: stretch;
+  justify-content: stretch;
+  gap: 0;
+  width: 100%;
+  height: auto;
+  padding: 0;
   overflow: hidden;
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  text-align: start;
+  white-space: normal;
   border: 2px solid var(--tpi-border);
   border-radius: var(--tpi-radius-lg);
   background: var(--tpi-bg);
@@ -50,7 +59,7 @@
     transform 150ms ease;
 }
 
-.mode-card:has(input:focus-visible) {
+.mode-card:focus-visible {
   outline: 2px solid var(--tpi-primary);
   outline-offset: 3px;
 }
@@ -63,13 +72,6 @@
 .mode-card.is-selected {
   border-color: var(--tpi-primary);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--tpi-primary) 30%, transparent);
-}
-
-/* The radio stays reachable by keyboard and readers, but the whole card is its face. */
-.mode-card input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
 }
 
 .mode-art {
@@ -89,6 +91,7 @@
 
 /* Coming soon: the art fades to grey, as disabled. */
 .mode-card.is-disabled {
+  opacity: 1;
   cursor: not-allowed;
 }
 
@@ -134,15 +137,6 @@
 
 .mode-card.is-disabled .mode-text {
   opacity: 0.6;
-}
-
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 
 .mode-step-actions {
