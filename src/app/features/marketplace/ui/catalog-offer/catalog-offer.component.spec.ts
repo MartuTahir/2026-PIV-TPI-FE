@@ -18,7 +18,6 @@ const OFFER: CourseCatalogManageOffer = {
   totalStock: 10,
   availableStock: 4,
   unitsSold: 6,
-  itemValidityDays: 7,
   active: true,
   configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
   effectSummary: 'Absorbe un fallo.',
@@ -69,7 +68,7 @@ describe('CatalogOfferComponent', () => {
       expect(text).toContain('350');
       expect(text).toContain('4 de 10 disponibles');
       expect(text).toContain('6 vendidas');
-      expect(text).toContain('Vence a los 7 días');
+      expect(text).not.toContain('Vence');
       expect(text).toContain('Activa');
       expect(root.querySelector('generic-item-icon')).not.toBeNull();
     });
@@ -120,16 +119,13 @@ describe('CatalogOfferComponent', () => {
       expect(text).toContain('350');
       expect(text).toContain('4 de 10 disponibles');
       expect(text).toContain('6 vendidas');
-      expect(text).toContain('Vence a los 7 días');
+      expect(text).not.toContain('Vence');
       expect(text).toContain('Pausar');
     });
 
-    it('leaves the validity line out when the offer does not expire', () => {
+    it('leaves item validity out of the management row', () => {
       fixture = TestBed.createComponent(CatalogOfferComponent);
-      fixture.componentRef.setInput(
-        'offer',
-        toCatalogOfferView(i18n, { ...OFFER, itemValidityDays: undefined }, 'ACTIVE'),
-      );
+      fixture.componentRef.setInput('offer', toCatalogOfferView(i18n, OFFER, 'ACTIVE'));
       fixture.componentRef.setInput('view', 'list');
       fixture.detectChanges();
 

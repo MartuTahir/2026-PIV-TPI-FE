@@ -305,25 +305,22 @@ describe('OfferFormComponent', () => {
     });
   });
 
-  describe('item validity for LIFE offers (US-3684 T03)', () => {
+  describe('post-purchase duration removal (Task #9330)', () => {
     beforeEach(() => {
       fixture.componentRef.setInput('templates', ALL_TEMPLATES);
       fixture.detectChanges();
     });
 
-    it('does not send the validity typed under another template once LIFE is picked', () => {
+    it('does not render an item validity field for any template', () => {
       component.onTemplateChange('tpl-shield-base');
-      component.itemValidityDays.set('30');
-      component.onTemplateChange('tpl-life-potion');
+      component.customName.set('Escudo');
+      component.customDescription.set('Protege');
+      component.goToStep('pricing');
+      fixture.detectChanges();
 
-      expect(component.buildPublishRequest().itemValidityDays).toBeUndefined();
-    });
-
-    it('still sends the validity for other item types', () => {
-      component.onTemplateChange('tpl-shield-base');
-      component.itemValidityDays.set('30');
-
-      expect(component.buildPublishRequest().itemValidityDays).toBe(30);
+      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+        'Vigencia después de la compra',
+      );
     });
   });
 
@@ -891,7 +888,6 @@ describe('OfferFormComponent', () => {
           customDescription: 'Protege',
           coinPrice: 350,
           totalStock: 10,
-          itemValidityDays: undefined,
           publicationTtlMinutes: undefined,
           configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'PRACTICAL_ONLY' },
         },
@@ -1265,7 +1261,6 @@ describe('OfferFormComponent', () => {
 
     it('flags only the stock fact of the preview as invalid and keeps the other facts', () => {
       seedCreate();
-      component.itemValidityDays.set('30');
       component.onStockChange('5');
       const validFacts = component.previewView()?.facts ?? [];
       component.onStockChange('501');

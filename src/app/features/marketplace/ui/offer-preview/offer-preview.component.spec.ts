@@ -45,13 +45,13 @@ describe('OfferPreviewComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-item-icon')).toBeNull();
   });
 
-  it('draws the student card: stock and validity, never the professor facts', () => {
+  it('draws the student card with stock, never item expiry or professor facts', () => {
     fixture.componentRef.setInput('offer', VIEW);
     fixture.detectChanges();
 
     expect(text()).toContain('Escudo Rúnico');
     expect(text()).toContain('8 de 10 disponibles');
-    expect(text()).toContain('Vence a los 7 días');
+    expect(text()).not.toContain('Vence');
     expect(text()).not.toContain('2 vendidas');
     expect(text()).not.toContain('Activa');
   });
