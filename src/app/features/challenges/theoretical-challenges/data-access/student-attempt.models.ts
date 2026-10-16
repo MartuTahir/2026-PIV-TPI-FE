@@ -42,6 +42,13 @@ export interface StudentContent {
   levelKind?: 'WALKWAY' | 'TOWER';
   /** HU71: the scale points and grades show in; absent means 100 (`gradeScaleOf`). */
   gradeScale?: GradeScale;
+  /**
+   * When the attempt closes (ISO-8601 UTC), the engine's time limit. Absent or null means no
+   * limit. Not sent by the backend yet: it waits for the engine to pass its deadline on opening.
+   */
+  closesAt?: string | null;
+  /** The backend's clock when it built this view, so the countdown does not trust the computer's. */
+  serverTime?: string;
 }
 
 /** Body of `PUT /attempts/{attemptId}/draft` (`SaveDraftRequest`). */
