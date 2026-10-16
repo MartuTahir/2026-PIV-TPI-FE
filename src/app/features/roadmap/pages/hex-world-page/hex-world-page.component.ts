@@ -78,6 +78,7 @@ import {
   NpcDialogueComponent,
   type NpcDialogueFrame,
 } from '../../ui/npc-dialogue/npc-dialogue.component';
+import { HexNpcPromptComponent } from '../../ui/hex-npc-prompt/hex-npc-prompt.component';
 import {
   afterReadingLine,
   annexIdOf,
@@ -129,6 +130,7 @@ const HINT_MS = 8000;
     MarketAccessComponent,
     ShopInteriorComponent,
     NpcDialogueComponent,
+    HexNpcPromptComponent,
     GenericButton,
     GenericDropdown,
     GenericPopover,
