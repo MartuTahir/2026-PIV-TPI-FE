@@ -645,24 +645,34 @@ describe('PlayComponent', () => {
     const comp = fixture.componentInstance;
     expect(comp.theme.effects()).toBe(true);
 
+    // The effects switch lives in the HUD's Settings menu.
     const html = fixture.nativeElement as HTMLElement;
-    const fxBtn = [...html.querySelectorAll('button')].find(b => b.textContent?.includes('FX:'));
-    expect(fxBtn).toBeTruthy();
-    expect(fxBtn?.textContent).toContain('FX: ON');
+    const openSettings = (): void => {
+      [...html.querySelectorAll('button')].find(b => b.textContent?.includes('Ajustes'))?.click();
+      fixture.detectChanges();
+    };
+    const fxItem = (): HTMLElement | undefined =>
+      [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(i =>
+        i.textContent?.includes('FX:'),
+      );
+    openSettings();
+    expect(fxItem()?.textContent).toContain('FX: ON');
 
-    fxBtn?.click();
+    fxItem()?.click();
     fixture.detectChanges();
 
     expect(comp.theme.effects()).toBe(false);
-    expect(fxBtn?.textContent).toContain('FX: OFF');
+    openSettings();
+    expect(fxItem()?.textContent).toContain('FX: OFF');
     expect(mockWorld3d.setEffectsEnabled).toHaveBeenCalledWith(false);
 
     // Reactivate
-    fxBtn?.click();
+    fxItem()?.click();
     fixture.detectChanges();
 
     expect(comp.theme.effects()).toBe(true);
-    expect(fxBtn?.textContent).toContain('FX: ON');
+    openSettings();
+    expect(fxItem()?.textContent).toContain('FX: ON');
     expect(mockWorld3d.setEffectsEnabled).toHaveBeenCalledWith(true);
   });
 
