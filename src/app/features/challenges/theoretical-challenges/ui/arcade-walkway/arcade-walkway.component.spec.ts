@@ -2089,6 +2089,44 @@ describe('ArcadeWalkwayComponent', () => {
       expect(reached).toEqual([1, 2]);
     });
 
+    it('plays the keys when nothing has the focus, so the first one needs no click', () => {
+      render();
+      (document.activeElement as HTMLElement | null)?.blur();
+      expect(document.activeElement).toBe(document.body);
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', cancelable: true }));
+
+      expect(walkway.direction()).toBe(1);
+      expect(document.activeElement).toBe(
+        (fixture.nativeElement as HTMLElement).querySelector('.scene'),
+      );
+    });
+
+    it('keeps the Enter that sends a machine answer from reaching the scene', () => {
+      const open: StudentQuestion = {
+        itemVersionId: 40,
+        statement: 'Explicá TCP',
+        type: 'OPEN_ANSWER',
+        points: 0,
+        payload: {},
+      };
+      const host = render();
+      fixture.componentRef.setInput('questions', [open]);
+      fixture.detectChanges();
+      standAt(0);
+      walkway.machineIndex.set(0);
+      walkway.machineSpot.set(0);
+      fixture.detectChanges();
+      const reached = vi.fn();
+      host.querySelector('.scene')!.addEventListener('keydown', reached);
+
+      host
+        .querySelector('.machine-dialog')!
+        .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+
+      expect(reached).not.toHaveBeenCalled();
+    });
+
     it('ignores the keys that come from the control over the scene', () => {
       const host = render();
       const corner = host.querySelector('.scene-corner')!;

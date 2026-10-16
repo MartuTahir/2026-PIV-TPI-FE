@@ -22,6 +22,9 @@
   <div class="scene-corner">
     <ng-content select="[sceneCorner]" />
   </div>
+  <div class="scene-corner end">
+    <ng-content select="[sceneCornerEnd]" />
+  </div>
   <!-- Parallax: the ground moves with the world, the trees slower the farther they are. -->
   @for (layer of art().layers; track layer.image) {
     <div
@@ -445,6 +448,7 @@
       "
       tabindex="-1"
       (keydown.escape)="closeMachine()"
+      (keydown)="$event.stopPropagation()"
     >
       <img class="dialog-portrait" [src]="character(machine.index).portrait" alt="" />
       <div class="dialog-body">

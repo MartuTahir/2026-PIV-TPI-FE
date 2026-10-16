@@ -28,6 +28,11 @@
   z-index: 6;
 }
 
+.scene-corner.end {
+  left: auto;
+  right: 2cqh;
+}
+
 .scene-corner:empty {
   display: none;
 }

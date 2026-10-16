@@ -306,6 +306,7 @@ const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
   ],
   templateUrl: './arcade-walkway.component.html',
   styleUrl: './arcade-walkway.component.css',
+  host: { '(document:keydown)': 'onDocumentKeyDown($event)' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ArcadeWalkwayComponent {
@@ -1342,6 +1343,23 @@ export class ArcadeWalkwayComponent {
    */
   private answeredInFull(index: number): boolean {
     return this.isAnswered(this.questions()[index].itemVersionId);
+  }
+
+  /**
+   * Keys pressed while nothing has the focus (the shell moves it to the page content after a
+   * navigation, which takes it from the scene): the scene takes it back and plays the key, so the
+   * student never has to click the game first.
+   * @param event the key pressed anywhere on the page
+   */
+  onDocumentKeyDown(event: KeyboardEvent): void {
+    const scene = this.scene()?.nativeElement;
+    const active = document.activeElement;
+    const nothingFocused = active === null || active === document.body || active.id === 'main';
+    if (!scene || !this.interactive() || !nothingFocused || event.defaultPrevented) {
+      return;
+    }
+    scene.focus({ preventScroll: true });
+    this.onKeyDown(event);
   }
 
   /**

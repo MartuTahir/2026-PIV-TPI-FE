@@ -1387,11 +1387,23 @@ describe('AttemptPageComponent', () => {
       expect(host().querySelector('.attempt-header generic-badge')).not.toBeNull();
     });
 
-    it('shows the "Sin cambios" status while developing', () => {
+    it('never shows the "Sin cambios" status, not even while developing', () => {
       vi.spyOn(DEV_GATE, 'isOpen').mockReturnValue(true);
       render();
 
-      expect(host().querySelector('.attempt-header generic-badge')).not.toBeNull();
+      expect(host().querySelector('.header-status generic-badge')).toBeNull();
+      expect(pageText()).not.toContain('Sin cambios');
+    });
+
+    it('puts the time and the save status over the arcade scene, with no bar above it', () => {
+      service.view.mockReturnValue(of(arcadeView));
+      const page = render();
+      page.answer(7, { value: true });
+      fixture.detectChanges();
+
+      expect(host().querySelector('.attempt-header')).toBeNull();
+      expect(host().querySelector('.scene-corner.end app-attempt-timer')).not.toBeNull();
+      expect(host().querySelector('.scene-corner.end generic-badge')).not.toBeNull();
     });
 
     it('has no way to change the player or the scene in production (4.4)', () => {

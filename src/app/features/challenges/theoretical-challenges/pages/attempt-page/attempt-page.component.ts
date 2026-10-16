@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -52,7 +53,6 @@ import {
   loadDevAttempts,
   loadedDevAttempts,
 } from '../../data-access/dev-attempts';
-import { DEV_GATE } from '../../data-access/dev-attempts';
 import { FORWARD_ONLY_KEY, hasBackendProblem } from '../../data-access/theory-bank.models';
 import {
   AttemptResult,
@@ -180,6 +180,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
     SubmitSentDialogComponent,
     ToggleSwitchComponent,
     TPipe,
+    NgTemplateOutlet,
   ],
   host: { '[class.arcade]': 'arcade()', '(window:resize)': 'fitScene()' },
   template: `
@@ -188,35 +189,9 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         <!-- The arcade has no title bar, but the page keeps its heading for the outline and for readers. -->
         <h1 class="visually-hidden">{{ 'theoretical.attempt.header.title' | t }}</h1>
       }
-      <header class="attempt-header" [class.toolbar]="arcade()">
-        @if (!arcade()) {
-          <div class="titles">
-            <generic-title [level]="1">{{ 'theoretical.attempt.header.title' | t }}</generic-title>
-            <generic-subtitle>{{ 'theoretical.attempt.header.subtitle' | t }}</generic-subtitle>
-            @if (forward()) {
-              <generic-subtitle>
-                {{ 'theoretical.attempt.header.forwardOnly' | t }}
-              </generic-subtitle>
-            }
-          </div>
-        }
-        @if (roadmapLink) {
-          <generic-button variant="ghost" size="sm" (click)="backToRoadmap()">
-            {{ 'theoretical.attempt.header.backToRoadmap' | t }}
-          </generic-button>
-        }
-        @if (canSwitchMode() && !arcade()) {
-          <!-- HU74: the student can go to the arcade, and come back, while answering. In the arcade the
-               switch lives inside the scene. -->
-          <app-toggle-switch
-            class="mode-switch"
-            [label]="'theoretical.attempt.modeSwitch.arcadeLabel' | t"
-            [checked]="false"
-            (checkedChange)="switchMode($event ? 'ARCADE' : 'CLASSIC')"
-          />
-        }
+      <!-- The time and the save status: in the header, or over the scene in the arcade. -->
+      <ng-template #status>
         @if ((view() && !submitted()) || showSaveBadge()) {
-          <!-- The time and the save status, together on the right. -->
           <div class="header-status">
             @if (view() && !submitted()) {
               <!-- Counts against the backend's deadline: a reload does not start it over. -->
@@ -234,7 +209,41 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
             }
           </div>
         }
-      </header>
+      </ng-template>
+
+      @if (!arcade()) {
+        <header class="attempt-header">
+          @if (!arcade()) {
+            <div class="titles">
+              <generic-title [level]="1">
+                {{ 'theoretical.attempt.header.title' | t }}
+              </generic-title>
+              <generic-subtitle>{{ 'theoretical.attempt.header.subtitle' | t }}</generic-subtitle>
+              @if (forward()) {
+                <generic-subtitle>
+                  {{ 'theoretical.attempt.header.forwardOnly' | t }}
+                </generic-subtitle>
+              }
+            </div>
+          }
+          @if (roadmapLink) {
+            <generic-button variant="ghost" size="sm" (click)="backToRoadmap()">
+              {{ 'theoretical.attempt.header.backToRoadmap' | t }}
+            </generic-button>
+          }
+          @if (canSwitchMode() && !arcade()) {
+            <!-- HU74: the student can go to the arcade, and come back, while answering. In the arcade the
+               switch lives inside the scene. -->
+            <app-toggle-switch
+              class="mode-switch"
+              [label]="'theoretical.attempt.modeSwitch.arcadeLabel' | t"
+              [checked]="false"
+              (checkedChange)="switchMode($event ? 'ARCADE' : 'CLASSIC')"
+            />
+          }
+          <ng-container [ngTemplateOutlet]="status" />
+        </header>
+      }
 
       @if (loading()) {
         <generic-spinner [label]="'theoretical.attempt.loading' | t" />
@@ -282,16 +291,24 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               (exit)="submit()"
               (detail)="openResult()"
             >
-              @if (canSwitchMode()) {
-                <!-- HU74: the way back to the classic view is a control of the scene itself. -->
-                <app-toggle-switch
-                  sceneCorner
-                  class="scene-switch"
-                  [label]="'theoretical.attempt.modeSwitch.label' | t"
-                  [checked]="false"
-                  (checkedChange)="switchMode($event ? 'CLASSIC' : 'ARCADE')"
-                />
-              }
+              <!-- HU74: the controls of the page are over the scene itself, not in a bar above it. -->
+              <div sceneCorner class="scene-controls">
+                @if (roadmapLink) {
+                  <generic-button variant="ghost" size="sm" (click)="backToRoadmap()">
+                    {{ 'theoretical.attempt.header.backToRoadmap' | t }}
+                  </generic-button>
+                }
+                @if (canSwitchMode()) {
+                  <app-toggle-switch
+                    [label]="'theoretical.attempt.modeSwitch.label' | t"
+                    [checked]="false"
+                    (checkedChange)="switchMode($event ? 'CLASSIC' : 'ARCADE')"
+                  />
+                }
+              </div>
+              <div sceneCornerEnd class="scene-controls">
+                <ng-container [ngTemplateOutlet]="status" />
+              </div>
             </app-arcade-walkway>
           }
           <!-- The detail comes below the walkway once the student asks for it, or at once when there is no grade. -->
@@ -459,8 +476,10 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
       }
 
       /* The switch over the scene: a plate that reads on any backdrop. */
-      .scene-switch {
-        display: block;
+      .scene-controls {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
         padding: 0.35rem 0.6rem;
         border-radius: 0.5rem;
         background: color-mix(in srgb, var(--tpi-bg) 82%, transparent);
@@ -513,16 +532,6 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         gap: 0.6rem;
         align-items: center;
         margin-inline-start: auto;
-      }
-
-      /* The arcade's header is a slim bar over the scene: the switch and the save status, on the left. */
-      .attempt-header.toolbar {
-        justify-content: flex-start;
-        align-items: center;
-        padding: 0.4rem 1rem;
-        border: 0;
-        border-radius: 0;
-        background: none;
       }
 
       .visually-hidden {
@@ -852,11 +861,11 @@ export class AttemptPageComponent {
   );
 
   /**
-   * Whether the save status shows. "Sin cambios" is a development aid: a production build only
-   * shows it once there is something to say (saving, saved, failed).
+   * Whether the save status shows: only once there is something to say (saving, saved, failed).
+   * There is no "Sin cambios" badge.
    */
   readonly showSaveBadge = computed(
-    () => this.canAnswer() && !!this.view() && (this.saveState() !== 'idle' || DEV_GATE.isOpen()),
+    () => this.canAnswer() && !!this.view() && this.saveState() !== 'idle',
   );
 
   /** Status badge text. */
