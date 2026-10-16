@@ -129,6 +129,23 @@ describe('TotpPanelComponent', () => {
     expect(toast.error).not.toHaveBeenCalled();
   });
 
+  it('never writes the key or the recovery codes to the browser: no storage and no cookies', () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    const storageBefore = [localStorage.length, sessionStorage.length];
+    const cookiesBefore = document.cookie;
+
+    panel().startSetup('secret');
+    panel().confirm('123456');
+
+    expect(setItem).not.toHaveBeenCalled();
+    expect([localStorage.length, sessionStorage.length]).toEqual(storageBefore);
+    expect(document.cookie).toBe(cookiesBefore);
+    const everythingKept = JSON.stringify({ ...localStorage, ...sessionStorage }) + document.cookie;
+    expect(everythingKept).not.toContain('KEY');
+    expect(everythingKept).not.toContain('AAAAA-BBBBB');
+    setItem.mockRestore();
+  });
+
   it('forgets the key, the codes and the error when the panel closes', () => {
     panel().startSetup('secret');
     api.confirm.mockReturnValue(throwError(() => problem('invalid-code')));
