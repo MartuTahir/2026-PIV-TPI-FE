@@ -799,6 +799,13 @@ describe('RoadmapStore', () => {
   });
 
   it('refreshProgress() re-reads the student progress without reopening the course', () => {
+    TestBed.inject(AuthService).currentUser.set({
+      id: 'stu',
+      email: '',
+      firstName: '',
+      lastName: '',
+      role: 'student',
+    });
     // The in-memory getMyLevel reads progress itself; keep it out of the getProgress calls.
     vi.spyOn(port, 'getMyLevel').mockReturnValue(throwError(() => new Error('not under test')));
     const getProgress = vi.spyOn(port, 'getProgress').mockReturnValue(
@@ -812,6 +819,7 @@ describe('RoadmapStore', () => {
     );
     store.open(OTHER_COURSE);
     TestBed.tick();
+    expect(getProgress).toHaveBeenCalledWith('stu', OTHER_COURSE);
     const afterOpen = getProgress.mock.calls.length;
 
     store.refreshProgress();
