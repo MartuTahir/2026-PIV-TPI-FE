@@ -4,26 +4,18 @@
   [title]="heading() || ('entityEditor.defaultHeading' | t)"
   (closed)="cancelled.emit()"
 >
-  <label class="field">
-    {{ 'entityEditor.title' | t }}
-    <input
-      [value]="title()"
-      (input)="title.set(inputValue($event))"
-      [placeholder]="'entityEditor.titlePlaceholder' | t"
-      class="field-input"
-    />
-  </label>
+  <generic-input
+    [label]="'entityEditor.title' | t"
+    [placeholder]="'entityEditor.titlePlaceholder' | t"
+    [(value)]="title"
+  />
 
-  <label class="field">
-    {{ 'entityEditor.description' | t }}
-    <textarea
-      [value]="description()"
-      (input)="description.set(inputValue($event))"
-      rows="2"
-      [placeholder]="'entityEditor.descriptionPlaceholder' | t"
-      class="field-input"
-    ></textarea>
-  </label>
+  <generic-textarea
+    [label]="'entityEditor.description' | t"
+    [placeholder]="'entityEditor.descriptionPlaceholder' | t"
+    [rows]="2"
+    [(value)]="description"
+  />
 
   @if (kind() === 'section') {
     <div class="field-grid">
@@ -40,60 +32,36 @@
         </div>
       </label>
 
-      <label class="field">
-        {{ 'entityEditor.biome' | t }}
-        <select [value]="biome()" (change)="biome.set(inputBiome($event))" class="field-input">
-          <option value="meadow">{{ 'entityEditor.biomes.meadow' | t }}</option>
-          <option value="desert">{{ 'entityEditor.biomes.desert' | t }}</option>
-          <option value="snow">{{ 'entityEditor.biomes.snow' | t }}</option>
-          <option value="lava">{{ 'entityEditor.biomes.lava' | t }}</option>
-          <option value="space">{{ 'entityEditor.biomes.space' | t }}</option>
-          <option value="japan">{{ 'entityEditor.biomes.japan' | t }}</option>
-          <option value="zombie">{{ 'entityEditor.biomes.zombie' | t }}</option>
-          <option value="cyberpunk">{{ 'entityEditor.biomes.cyberpunk' | t }}</option>
-          <option value="cemetery">{{ 'entityEditor.biomes.cemetery' | t }}</option>
-          <option value="pirate">{{ 'entityEditor.biomes.pirate' | t }}</option>
-        </select>
-      </label>
+      <generic-select
+        [label]="'entityEditor.biome' | t"
+        [options]="biomeOptions()"
+        [(value)]="biomeValue"
+      />
     </div>
   }
 
   @if (kind() === 'attachment') {
     <div class="field-grid">
-      <label class="field">
-        {{ 'entityEditor.type' | t }}
-        <select [value]="type()" (change)="type.set(inputType($event))" class="field-input">
-          @for (t of types; track t) {
-            <option [value]="t">{{ iconOf(t) }} {{ typeLabel[t] }}</option>
-          }
-        </select>
-      </label>
-      <label class="field">
-        {{ 'entityEditor.resourceUrl' | t }}
-        <input
-          [value]="url()"
-          (input)="url.set(inputValue($event))"
-          placeholder="https://…"
-          class="field-input"
-        />
-      </label>
+      <generic-select
+        [label]="'entityEditor.type' | t"
+        [options]="typeOptions()"
+        [(value)]="typeValue"
+      />
+      <generic-input
+        [label]="'entityEditor.resourceUrl' | t"
+        placeholder="https://…"
+        [(value)]="url"
+      />
     </div>
   }
 
   @if (kind() === 'node') {
     <div class="field-grid">
-      <label class="field">
-        {{ 'entityEditor.nodeType' | t }}
-        <select
-          [value]="nodeType()"
-          (change)="changeNodeType(inputNodeType($event))"
-          class="field-input"
-        >
-          @for (t of nodeTypes; track t) {
-            <option [value]="t">{{ nodeTypeLabel[t] | t }}</option>
-          }
-        </select>
-      </label>
+      <generic-select
+        [label]="'entityEditor.nodeType' | t"
+        [options]="nodeTypeOptions()"
+        [(value)]="nodeTypeValue"
+      />
       @if (nodeType() === 'theory') {
         <div class="field-full">
           @switch (materials().status) {
@@ -191,25 +159,20 @@
                 [attr.title]="iconKeyLabel[code] | t"
                 (click)="iconKey.set(code)"
               >
-                <app-icon-3d [iconKey]="code" [size]="60" />
+                <app-icon-3d [iconKey]="code" [size]="48" />
               </button>
             }
           </div>
         </div>
       }
       @if (isPolicyType()) {
-        <label class="field field-full">
-          {{ 'entityEditor.livesPolicy' | t }}
-          <select
-            [value]="livesPolicy()"
-            (change)="livesPolicy.set(inputLivesPolicy($event))"
-            class="field-input"
-          >
-            @for (p of livesPolicies; track p) {
-              <option [value]="p">{{ livesPolicyLabel[p] | t }}</option>
-            }
-          </select>
-        </label>
+        <div class="field-full">
+          <generic-select
+            [label]="'entityEditor.livesPolicy' | t"
+            [options]="livesPolicyOptions()"
+            [(value)]="livesPolicyValue"
+          />
+        </div>
       }
       @if (!isNew()) {
         <div class="field-full">
@@ -219,6 +182,28 @@
             (checkedChange)="available.set($event)"
           />
         </div>
+      }
+      @if (showRules()) {
+        <fieldset class="field-full rules-field">
+          <legend>{{ 'rulesWizard.node.titleFor' | t: { name: title() } }}</legend>
+          <p class="field-hint">{{ 'rulesWizard.node.question' | t }}</p>
+          @for (candidate of ruleCandidates(); track candidate.id) {
+            <generic-checkbox
+              [label]="candidate.name"
+              [description]="candidate.detail ?? ''"
+              [disabled]="candidate.blocked"
+              [checked]="ruleSelected(candidate.id)"
+              (checkedChange)="toggleRule(candidate.id, $event)"
+            />
+          }
+          @if (ruleModeApplies()) {
+            <generic-select
+              [label]="'rulesWizard.modeQuestion' | t"
+              [options]="ruleModeOptions()"
+              [(value)]="ruleModeValue"
+            />
+          }
+        </fieldset>
       }
       @if (retriesFromMotor() !== null) {
         <p class="field-hint">

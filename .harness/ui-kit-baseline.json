@@ -3,7 +3,7 @@
     "button": 1
   },
   "src/app/core/layout/topbar/topbar.component.html": {
-    "button": 3
+    "button": 2
   },
   "src/app/core/ui/row-actions-menu/row-actions-menu.component.ts": {
     "button": 2
@@ -37,12 +37,8 @@
     "table": 6
   },
   "src/app/features/admin/slices/02-parameter-mutation/ui/parameter-edit-modal/parameter-edit-modal.component.ts": {
-    "button": 3,
     "select": 1,
     "input": 5
-  },
-  "src/app/features/admin/slices/04-parameter-history/ui/parameter-history-panel/parameter-history-panel.component.ts": {
-    "button": 1
   },
   "src/app/features/admin/slices/06-ingestion-monitor/ui/freshness-header-badge/freshness-header-badge.component.ts": {
     "button": 1
@@ -85,22 +81,6 @@
   "src/app/features/admin/ui/trigger-status-dialog/trigger-status-dialog.component.ts": {
     "button": 1,
     "textarea": 1
-  },
-  "src/app/features/auth/pages/forgot-password-page/forgot-password-page.component.html": {
-    "button": 1
-  },
-  "src/app/features/auth/pages/invitation-register-page/invitation-register-page.component.html": {
-    "input": 1,
-    "button": 1
-  },
-  "src/app/features/auth/pages/register-page/register-page.component.html": {
-    "button": 6
-  },
-  "src/app/features/auth/pages/staff-invitation-page/staff-invitation.component.html": {
-    "button": 1
-  },
-  "src/app/features/auth/pages/verify-2fa-page/verify-2fa-page.component.html": {
-    "button": 1
   },
   "src/app/features/challenges/practical-challenges/evidence/ui/evidence-flags-panel/evidence-flags-panel.component.ts": {
     "button": 1
@@ -183,9 +163,6 @@
   "src/app/features/challenges/theoretical-challenges/ui/toggle-switch/toggle-switch.component.ts": {
     "button": 1
   },
-  "src/app/features/challenges/ui/challenge-side-panel/challenge-side-panel.component.html": {
-    "button": 1
-  },
   "src/app/features/chat/pages/admin-support-page/admin-support-page.component.ts": {
     "button": 1
   },
@@ -249,34 +226,23 @@
   "src/app/features/ranking/ui/staff-ranking-table/staff-ranking-table.component.ts": {
     "table": 1
   },
-  "src/app/features/roadmap/embeds/section-nodes/roadmap-section-nodes.component.ts": {
-    "button": 2
-  },
   "src/app/features/roadmap/pages/badges-catalog-page/badges-catalog-page.component.ts": {
     "input": 2,
     "button": 1,
     "select": 3
   },
   "src/app/features/roadmap/pages/course-map-page/course-map-page.component.html": {
-    "button": 3
-  },
-  "src/app/features/roadmap/pages/hex-world-page/hex-world-page.component.html": {
-    "button": 3
+    "button": 1
   },
   "src/app/features/roadmap/ui/avatar-panel/avatar-panel.component.ts": {
     "button": 3,
     "select": 2
   },
   "src/app/features/roadmap/ui/entity-editor-dialog/entity-editor-dialog.component.html": {
-    "input": 3,
-    "textarea": 1,
-    "select": 4,
-    "button": 1
-  },
-  "src/app/features/roadmap/ui/feedback-toast/feedback-toast.component.ts": {
+    "input": 1,
     "button": 1
   },
   "src/app/features/roadmap/ui/npc-dialogue/npc-dialogue.component.ts": {
-    "button": 2
+    "button": 1
   }
 }

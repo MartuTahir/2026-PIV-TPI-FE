@@ -5,7 +5,13 @@ import { FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, of } from 'rxjs';
 
-import { GenericButton, GenericCallout, GenericCheckbox, GenericInput } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericButtonStyle,
+  GenericCallout,
+  GenericCheckbox,
+  GenericInput,
+} from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -34,6 +40,7 @@ function passwordsMatch(group: {
     ReactiveFormsModule,
     RouterLink,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericCheckbox,
     GenericInput,

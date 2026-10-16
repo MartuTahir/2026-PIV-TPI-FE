@@ -59,7 +59,7 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .wrap {
@@ -123,17 +123,11 @@ app-mascot {
   position: relative;
   z-index: 1;
   display: block;
-  padding: 26px 28px 24px;
+  padding: var(--space-5);
   background: var(--bg-surface);
   border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card, 0 12px 32px -12px rgb(0 0 0 / 35%));
-}
-
-:host-context([data-appearance='sober']) .card {
-  box-shadow:
-    0 18px 40px -20px rgb(15 23 42 / 35%),
-    0 1px 3px rgb(15 23 42 / 8%);
+  box-shadow: var(--shadow-card);
 }
 
 @media (width <= 640px) {
@@ -153,7 +147,7 @@ app-mascot {
   }
 
   .card {
-    padding: 22px 18px 20px;
+    padding: var(--space-5) var(--space-4) var(--space-4);
   }
 }
 

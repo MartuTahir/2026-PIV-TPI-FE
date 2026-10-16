@@ -83,6 +83,8 @@ export class ChallengeSidePanelComponent {
   private readonly i18n = inject(I18nPort);
 
   readonly challenge = input.required<Challenge>();
+  readonly drawerMode = input(false);
+  readonly readOnlyView = input(false);
   readonly activeTab = model<'details' | 'history'>('details');
   readonly currentUserId = input<string | null>(null);
   readonly isAdmin = input(false);
@@ -130,6 +132,24 @@ export class ChallengeSidePanelComponent {
     settingsContext(this.retries(), this.approvalThreshold(), this.mandatory()),
   );
   readonly settings = signal<ChallengeSettings>(resolveChallengeSettings(undefined));
+  readonly previewVersion = computed(() => {
+    const currentVersion = this.challenge().currentVersion;
+    return (
+      this.versions()?.find(version => version.versionNumber === currentVersion) ??
+      this.sortedVersions()[0]
+    );
+  });
+  readonly previewSettings = computed(() =>
+    resolveChallengeSettings(this.previewVersion()?.settings ?? this.challenge().settings),
+  );
+  readonly previewSettingsContext = computed(() => {
+    const version = this.previewVersion();
+    return settingsContext(
+      String(version?.retries ?? this.challenge().retries),
+      String(version?.approvalThreshold ?? this.challenge().approvalThreshold),
+      version?.mandatory ?? this.challenge().mandatory,
+    );
+  });
   private readonly settingsForm = viewChild(ChallengeSettingsFormComponent);
   /** Due date the form was filled from, as the engine sent it; keeping it is always allowed. */
   private readonly loadedDueDate = signal<string | null>(null);
