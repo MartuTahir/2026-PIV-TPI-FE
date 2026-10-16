@@ -120,8 +120,8 @@ describe('TheoryBankPageComponent', () => {
     const page = render();
 
     expect(page.typeOptions()[0]).toEqual({ value: ALL_TYPES, label: 'Todos los tipos' });
-    // "Todos los tipos" plus the 13 question types (10 of them, and the 3 calculated ones, HU38).
-    expect(page.typeOptions().length).toBe(14);
+    // "Todos los tipos" plus the 15 question types of the bank.
+    expect(page.typeOptions().length).toBe(16);
     expect(page.selectedTypeValue()).toBe(ALL_TYPES);
   });
 

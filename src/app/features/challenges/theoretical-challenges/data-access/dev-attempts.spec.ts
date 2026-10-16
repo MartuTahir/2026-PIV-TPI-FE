@@ -12,6 +12,7 @@ import {
   DEV_DOORS_ATTEMPT_ID,
   DEV_JAPAN_ATTEMPT_ID,
   DEV_LAVA_ATTEMPT_ID,
+  DEV_MACHINES_ATTEMPT_ID,
   DEV_MATCH_ATTEMPT_ID,
   DEV_ORDER_ATTEMPT_ID,
   DEV_PIRATE_ISLAND_ATTEMPT_ID,
@@ -194,6 +195,19 @@ describe('dev attempts', () => {
     expect(result.grade).toBe(80);
     expect(result.submittedAt).toBe('2026-10-04T12:00:00.000Z');
     expect(result.items.find(item => item.itemVersionId === 205)?.pointsObtained).toBe(0);
+  });
+
+  it('leaves a quiz with an open answer pending of a professor, without a grade', () => {
+    const result = gradeDevAttempt(DEV_MACHINES_ATTEMPT_ID, {
+      701: { value: 12.5 },
+      703: { answer: 'Sirve de base para otras clases.' },
+    });
+
+    expect(result.status).toBe('UNDER_REVIEW');
+    expect(result.correction).toBe('DEFERRED');
+    expect(result.grade).toBeNull();
+    expect(result.items.find(item => item.itemVersionId === 701)?.pointsObtained).toBe(25);
+    expect(result.items.find(item => item.itemVersionId === 703)?.pointsObtained).toBeNull();
   });
 
   it('closes a quiz without answers with no grade', () => {

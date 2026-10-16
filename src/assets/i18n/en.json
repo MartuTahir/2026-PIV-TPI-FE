@@ -1808,6 +1808,144 @@
     "missingOne": "1 XP left to level {{ next }}"
   },
   "myQuiz": {
+    "composer": {
+      "settingsLabel": "Quiz settings",
+      "presentation": "Presentation",
+      "scaleLabel": "Grade scale",
+      "scaleOption": "0 to {{ scale }}",
+      "scoreLabel": "Score assigned out of {{ total }}",
+      "scoreValue": "{{ sum }} / {{ total }}",
+      "quizHint": "Drag to reorder. Scores split themselves; type one and it stays fixed.",
+      "splitEvenly": "Split evenly",
+      "newQuestion": "New question",
+      "moveQuestion": "Move question {{ position }}",
+      "moveHint": "Drag, or use the up and down arrows",
+      "goToQuestion": "Go to question {{ position }}",
+      "ready": "Ready to save: {{ count }} questions add up to {{ total }}.",
+      "save": "Save quiz",
+      "saving": "Saving…",
+      "newTitle": "New question",
+      "editTitle": "Edit question",
+      "newSubtitle": "It is added to the quiz and reaches your bank when you save the quiz.",
+      "editBankSubtitle": "Changes are saved to your bank as a new version when you save the quiz.",
+      "closeEditor": "Close the editor",
+      "chooseType": "Question type",
+      "typeHints": {
+        "MULTIPLE_CHOICE": "Picks among several options.",
+        "MATCHING": "Pairs each element with its match.",
+        "ORDERING": "Puts the elements in order.",
+        "SHORT_ANSWER": "Writes a word or short phrase.",
+        "MISSING_WORD": "Fills the gaps of a text.",
+        "OPEN_ANSWER": "Writes freely; you grade it by hand.",
+        "CLOZE": "Several answers inside a text.",
+        "TRUE_FALSE": "Picks true or false.",
+        "NUMERIC": "Answers a number, within a margin.",
+        "RANDOM_MATCHING": "Built from your short answers.",
+        "CALCULATED": "Drawn values and a formula.",
+        "CALCULATED_SIMPLE": "One variable and a simple formula.",
+        "CALCULATED_MULTIPLE_CHOICE": "Picks the result of a formula.",
+        "DRAG_AND_DROP_MARKERS": "Drags markers into place.",
+        "DRAG_AND_DROP_IMAGE": "Drags markers onto an image."
+      },
+      "typeSoon": "Coming soon",
+      "editorProblems": "Before going on, this is missing:",
+      "cancelEdit": "Cancel",
+      "addToQuiz": "Add to quiz",
+      "keepChanges": "Save changes",
+      "pendingBankWrite": "Saved to the bank",
+      "lockPoints": "Fix the score of question {{ position }}",
+      "unlockPoints": "Return question {{ position }} to the automatic split",
+      "fixed": "Fixed",
+      "automatic": "Auto",
+      "editQuestion": "Edit question {{ position }}",
+      "removeQuestion": "Remove question {{ position }}",
+      "bankTitle": "Question bank",
+      "bankToggle": "Question bank",
+      "closeBank": "Close the bank",
+      "closeBankBack": "Back to the quiz",
+      "toolsLabel": "List tools",
+      "bankEmptyDescription": "You have no saved questions yet. Create the first one here.",
+      "clearFilters": "Clear filters",
+      "selectQuestion": "Mark to add: {{ statement }}",
+      "addOne": "Add to quiz",
+      "addCheckedNone": "Mark questions to add several",
+      "addChecked": "Add {{ count }} marked",
+      "questionsNoun": "questions",
+      "pagination": {
+        "showing": "Showing",
+        "of": "of",
+        "pageSize": "Per page",
+        "nav": "Bank pagination",
+        "previous": "Previous page",
+        "next": "Next page",
+        "page": "Page"
+      },
+      "showPreview": "View",
+      "hidePreview": "Hide",
+      "pointsLabel": "Score",
+      "arcadeHelp": {
+        "trigger": "What is the arcade mode?",
+        "title": "Arcade mode",
+        "description": "The student walks through a game scene and each question shows up as a character or an object along the way. The questions and the grade are the same as in the classic mode, and the student can switch to the classic mode at any time.",
+        "imageAlt": "Capture of the arcade mode: a pixel art scene with the student character, a frog asking a question and chests along the way."
+      },
+      "typeChosen": "Type:",
+      "changeType": "Change type",
+      "view": {
+        "label": "Questions view",
+        "cards": "Cards",
+        "cardsTitle": "Show the questions as compact cards",
+        "list": "Lines",
+        "listTitle": "Show one question per line"
+      },
+      "shuffle": "Shuffle questions",
+      "shuffleTitle": "Put the questions in a random order; each keeps its points",
+      "gameMode": {
+        "title": "Game mode",
+        "hint": "Choose how this quiz is played. Then you build its questions.",
+        "continue": "Continue",
+        "soon": "Coming soon",
+        "STANDARD": {
+          "title": "Classic",
+          "description": "The questions one after another, with their points. The student answers and gets a grade."
+        },
+        "WIZARD": {
+          "title": "Wizard",
+          "description": "A duel against the wizard: every answer is a spell."
+        }
+      },
+      "splitEvenlyTitle": "Splits the total evenly again and drops the fixed scores",
+      "splitEvenlyHelp": "What does “Split evenly” do?",
+      "automaticHint": "Automatic score: it splits itself. Click to fix it",
+      "fixedHint": "Fixed score. Click to return it to the automatic split",
+      "steps": {
+        "label": "Steps to create the quiz",
+        "mode": "Game mode",
+        "compose": "Questions",
+        "review": "Review and save"
+      },
+      "review": {
+        "go": "Review and save",
+        "title": "Review",
+        "hint": "This is how the quiz looks. If everything is right, save it.",
+        "mode": "Game mode",
+        "questions": "Questions",
+        "total": "Total score",
+        "back": "Back to the questions",
+        "detail": "Detail",
+        "hideDetail": "Hide",
+        "detailOf": "Show the detail of question {{ position }}",
+        "columns": {
+          "statement": "Statement",
+          "type": "Type",
+          "points": "Score"
+        },
+        "penalty": "When wrong",
+        "penaltyYes": "Subtracts what the question is worth",
+        "penaltyNo": "Worth 0"
+      },
+      "previousStep": "Back to the previous step"
+    },
     "back": "Challenge catalog",
     "title": "My quiz",
     "information": {
@@ -1870,7 +2008,8 @@
       "title": "Preview",
       "summary": "How the student will see this question",
       "loading": "Loading preview…",
-      "error": "We couldn't load the preview."
+      "error": "We couldn't load the preview.",
+      "retry": "Try again"
     },
     "score": {
       "title": "Total score",
@@ -1927,7 +2066,9 @@
       "CLOZE": "Nested answers (Cloze)",
       "CALCULATED": "Calculated",
       "CALCULATED_SIMPLE": "Simple calculated",
-      "CALCULATED_MULTIPLE_CHOICE": "Calculated multiple choice"
+      "CALCULATED_MULTIPLE_CHOICE": "Calculated multiple choice",
+      "DRAG_AND_DROP_MARKERS": "Drag markers",
+      "DRAG_AND_DROP_IMAGE": "Drag onto an image"
     },
     "pointsErrors": {
       "empty": "Required",
@@ -2772,6 +2913,19 @@
   },
   "theoretical": {
     "attempt": {
+      "nav": {
+        "label": "Quiz questions",
+        "title": "Questions",
+        "progress": "{{ answered }} of {{ total }} answered",
+        "legendCurrent": "Current",
+        "legendAnswered": "Answered",
+        "legendPending": "Not answered",
+        "current": "Question {{ position }}, the one on screen",
+        "answered": "Question {{ position }}, answered",
+        "pending": "Question {{ position }}, not answered",
+        "fixed": "Question {{ position }}, answer fixed",
+        "sequentialHint": "You move in order with “Continue”."
+      },
       "errors": {
         "forwardOnly": "This quiz is forward only: an answer that is already fixed cannot be changed or cleared.",
         "save": "The draft could not be saved.",
@@ -2871,6 +3025,15 @@
         "failed": "Could not save",
         "idle": "No changes",
         "saved": "Saved {{ time }}"
+      },
+      "timer": {
+        "label": "Time left",
+        "noLimit": "No time limit",
+        "aria": "Time left: {{ time }}",
+        "fiveMinutes": "5 minutes left to submit.",
+        "oneMinute": "1 minute left to submit.",
+        "expired": "Time is up: your saved answers are submitted automatically.",
+        "pastDeadline": "The deadline has passed: hand in whenever you are ready."
       },
       "dev": {
         "player": "Player: {{ name }} (change)",
@@ -6862,7 +7025,7 @@
     "false": "False",
     "trueShort": "T",
     "falseShort": "F",
-    "penaltyLabel": "If the answer is wrong, it subtracts the question's value",
+    "penaltyLabel": "A wrong answer subtracts what the question is worth (e.g. worth 2 points → −2)",
     "unansweredZero": "Unanswered is always worth 0.",
     "statement": "Statement",
     "statementPlaceholder": "Write the detailed prompt here...",
@@ -6975,23 +7138,23 @@
     "mode": {
       "SINGLE": {
         "label": "One correct",
-        "help": "The student picks a single option. If it is the correct one, it earns the question's value.",
-        "penalty": "If they pick a wrong one, it subtracts the question's value"
+        "help": "The student picks one option: the correct one earns what the question is worth; otherwise, 0 (or minus its worth, with the checkbox).",
+        "penalty": "Picking a wrong option subtracts what the question is worth (e.g. worth 2 points → −2)"
       },
       "WEIGHTED": {
         "label": "Weights per option",
-        "help": "The student ticks several. The weights of what they tick are added: the correct ones add up to 100 % and the wrong ones can subtract as much as you want.",
-        "penalty": "Allow the question to subtract up to its value (floor −100 %)"
+        "help": "The student marks several and the weights of what is marked add up: the correct ones add up to 100 % and the wrong ones can subtract, without the question going below 0. Typing the weight of a correct one fixes it and the others share the rest.",
+        "penalty": "Allow it to subtract up to what the question is worth (e.g. worth 2 points → down to −2)"
       },
       "ALL_OR_NOTHING": {
         "label": "All or nothing",
-        "help": "Earns its value only if they tick exactly the correct ones. If any is missing, 0.",
-        "penalty": "If they tick a wrong one, it subtracts the question's value"
+        "help": "It only scores when exactly every correct answer is picked. E.g. with 3 correct: 2 right → 0; all 3 → full score; a wrong one → 0 (or minus its worth, with the checkbox).",
+        "penalty": "Marking a wrong option subtracts what the question is worth (e.g. worth 2 points → −2)"
       },
       "PARTIAL_WRONG_CANCELS": {
         "label": "Partial, a wrong one cancels",
-        "help": "Each correct one ticked earns its share. If they tick a wrong one, the question is cancelled.",
-        "penalty": "If they tick a wrong one, it subtracts the question's value"
+        "help": "Each correct answer picked earns its share. E.g. with 3 correct: 2 right → 2/3 of the score; a wrong one → 0 (or minus its worth, with the checkbox).",
+        "penalty": "Marking a wrong option subtracts what the question is worth (e.g. worth 2 points → −2)"
       }
     },
     "clozeType": {
@@ -7062,7 +7225,18 @@
     "rank": "#{{ n }}",
     "toggleCorrect": "Toggle as correct option",
     "correctMarked": "Correct",
-    "markCorrectShort": "Mark correct"
+    "markCorrectShort": "Mark correct",
+    "kind": {
+      "SINGLE": "One correct",
+      "MULTIPLE": "Several correct",
+      "WEIGHTED": "Weights per option (advanced)"
+    },
+    "partialLabel": "Give a partial score for each right answer",
+    "partialDescription": "When off, it only scores if exactly every correct answer is picked. Either way, a wrong answer cancels the question.",
+    "weightAuto": "Auto",
+    "weightFixed": "Fixed",
+    "lockWeight": "Fix the weight of option {{ n }}",
+    "unlockWeight": "Return option {{ n }} to the automatic split"
   },
   "contentPage": {
     "back": "← Back to the catalog",
@@ -8493,7 +8667,9 @@
       "CLOZE": "Nested answers (Cloze)",
       "CALCULATED": "Calculated",
       "CALCULATED_SIMPLE": "Simple calculated",
-      "CALCULATED_MULTIPLE_CHOICE": "Calculated multiple choice"
+      "CALCULATED_MULTIPLE_CHOICE": "Calculated multiple choice",
+      "DRAG_AND_DROP_MARKERS": "Drag markers",
+      "DRAG_AND_DROP_IMAGE": "Drag onto an image"
     },
     "unexpected": "An unexpected error occurred while processing the request",
     "serverValidation": "Validation error on the server"
