@@ -86,8 +86,13 @@
     @if (rangeProblem()) {
       <!-- Nothing was asked for: the notice above says what is missing. -->
     } @else if (loading()) {
-      <div class="state" aria-busy="true">
-        <generic-spinner [label]="'accounting.movements.loading' | t" />
+      <div
+        class="state"
+        role="status"
+        aria-busy="true"
+        [attr.aria-label]="'accounting.movements.loading' | t"
+      >
+        <generic-skeleton variant="text" [lines]="5" />
       </div>
     } @else if (error()) {
       <generic-empty-state

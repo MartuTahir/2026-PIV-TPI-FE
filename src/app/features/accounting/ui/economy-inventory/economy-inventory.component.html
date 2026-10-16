@@ -238,6 +238,8 @@
             }
           </div>
           @if (group.pageCount > 1) {
+            <!-- Compact previous/next per scope inside the narrow inventory column. -->
+            <!-- ui-review: generic-pagination adds a summary and page-size select that do not fit -->
             <div class="pager">
               <generic-button
                 variant="ghost"

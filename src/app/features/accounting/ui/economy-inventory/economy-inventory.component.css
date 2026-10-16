@@ -20,7 +20,7 @@
 .suitcase {
   position: sticky;
   top: var(--space-4);
-  padding-top: 1.125rem;
+  padding-top: var(--space-4);
 }
 
 .handle {
@@ -59,7 +59,7 @@
 
 .slot-meter {
   display: flex;
-  gap: 3px;
+  gap: var(--space-1);
   margin-top: var(--space-1);
 }
 

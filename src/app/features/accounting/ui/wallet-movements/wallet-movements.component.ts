@@ -20,7 +20,7 @@ import {
   GenericPagination,
   GenericSearchField,
   GenericSelect,
-  GenericSpinner,
+  GenericSkeleton,
 } from '@2026-p4-fe/ui';
 import type { GenericSelectOption } from '@2026-p4-fe/ui';
 
@@ -75,7 +75,7 @@ interface DayView extends MovementDayGroup {
     GenericPagination,
     GenericSearchField,
     GenericSelect,
-    GenericSpinner,
+    GenericSkeleton,
   ],
   templateUrl: './wallet-movements.component.html',
   styleUrl: './wallet-movements.component.css',
@@ -224,6 +224,7 @@ export class WalletMovementsComponent {
 
   protected when(movement: WalletMovement): string {
     const text = this.fullDate().format(movement.occurredAt);
+    // ui-review: capitalizes the formatted date (weekday first), these are not initials.
     return text.charAt(0).toUpperCase() + text.slice(1);
   }
 
