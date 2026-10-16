@@ -1,0 +1,41 @@
+<div class="rm-page">
+  <div class="rm-bar">
+    <generic-button variant="ghost" size="sm" [routerLink]="courseLink()">
+      {{ 'courseEditor.backToCourse' | t }}
+    </generic-button>
+  </div>
+
+  <header class="editor-head">
+    <h1 class="editor-title title-font">
+      🗺️
+      @if (courseName() === undefined) {
+        <!-- The name comes from Courses: a placeholder until it arrives, never a fallback. -->
+        <generic-skeleton class="title-skeleton" variant="title" />
+      } @else {
+        {{ courseName() || ('courseEditor.newCourse' | t) }}
+      }
+    </h1>
+    @if (store.roadmap()) {
+      <div class="editor-counts">
+        <generic-badge tone="cyan">
+          {{ 'courseEditor.unitsBadge' | t: { n: counts().sections } }}
+        </generic-badge>
+        <generic-badge tone="cyan">
+          {{ 'courseEditor.nodesBadge' | t: { n: counts().nodes } }}
+        </generic-badge>
+        <generic-badge tone="cyan">
+          {{ 'courseEditor.prereqBadge' | t: { n: counts().prerequisites } }}
+        </generic-badge>
+      </div>
+    }
+    <a class="manage-units" [routerLink]="courseLink()">
+      {{ 'courseEditor.editInCourse' | t }}
+    </a>
+  </header>
+
+  <app-roadmap-course-status [courseCohortId]="courseCohortId()" />
+
+  <div class="editor-view">
+    <router-outlet />
+  </div>
+</div>
