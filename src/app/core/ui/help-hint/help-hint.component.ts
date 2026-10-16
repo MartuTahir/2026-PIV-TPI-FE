@@ -1,4 +1,5 @@
 import { DOCUMENT } from '@angular/common';
+import { OverlayContainer } from '@angular/cdk/overlay';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -71,6 +72,7 @@ export class HelpHintComponent {
   private readonly stage = inject(HelpMascotStage);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly document = inject(DOCUMENT);
+  private readonly overlays = inject(OverlayContainer);
   private readonly root = viewChild<ElementRef<HTMLElement>>('root');
 
   /** What to explain. */
@@ -139,6 +141,8 @@ export class HelpHintComponent {
       if (!this.open()) return;
       const onKey = (event: KeyboardEvent): void => {
         if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
+        // The Escape of another overlay (a select, a modal) belongs to that overlay.
+        if (this.fromAnotherOverlay(event.target)) return;
         event.stopImmediatePropagation();
         event.preventDefault();
         this.requestClose();
@@ -148,6 +152,8 @@ export class HelpHintComponent {
         const panel = this.panelElement();
         if (!target || !panel) return;
         if (panel.contains(target) || this.host.nativeElement.contains(target)) return;
+        // Like the library: a click inside another overlay (a toast, a select) does not close it.
+        if (this.fromAnotherOverlay(target)) return;
         this.requestClose();
       };
       this.document.addEventListener('keydown', onKey, true);
@@ -227,6 +233,13 @@ export class HelpHintComponent {
         { duration: 200, easing: 'ease-in', fill: 'forwards' },
       )
       .finished.then(finish, finish);
+  }
+
+  /** True when the event comes from an overlay that is not this help (not ours to close). */
+  private fromAnotherOverlay(target: EventTarget | null): boolean {
+    if (!(target instanceof Node)) return false;
+    const panel = this.panelElement();
+    return this.overlays.getContainerElement().contains(target) && !panel?.contains(target);
   }
 
   private prefersReducedMotion(): boolean {

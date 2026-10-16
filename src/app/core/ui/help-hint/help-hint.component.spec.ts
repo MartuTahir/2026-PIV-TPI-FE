@@ -1,3 +1,4 @@
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -259,6 +260,51 @@ describe('HelpHintComponent', () => {
     expect(animate).toHaveBeenCalledTimes(1);
     expect(panel()).not.toBeNull();
     expect(trigger()!.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  describe('clicks and Escape that belong to another overlay', () => {
+    let other: HTMLElement;
+
+    beforeEach(() => {
+      create();
+      other = document.createElement('div');
+      TestBed.inject(OverlayContainer).getContainerElement().appendChild(other);
+    });
+
+    afterEach(() => other.remove());
+
+    it('keeps the help open on a click inside another overlay', async () => {
+      await open();
+
+      other.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      await settle();
+
+      expect(panel()).not.toBeNull();
+    });
+
+    it('does not swallow the Escape of another overlay', async () => {
+      await open();
+      const reached = vi.fn();
+      document.body.addEventListener('keydown', reached);
+
+      other.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      document.body.removeEventListener('keydown', reached);
+
+      // The overlay that owns that Escape still gets it: the help did not stop it.
+      expect(reached).toHaveBeenCalledTimes(1);
+    });
+
+    it('still closes on a click on the page and on Escape from the page', async () => {
+      await open();
+      document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      await settle();
+      expect(panel()).toBeNull();
+
+      await open();
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await settle();
+      expect(panel()).toBeNull();
+    });
   });
 
   it('closes with the close button', async () => {
