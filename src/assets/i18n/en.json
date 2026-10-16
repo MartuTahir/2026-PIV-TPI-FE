@@ -8497,6 +8497,53 @@
     "sealBlank": "Write something before sealing",
     "sealed": "Answer sealed"
   },
+  "rubricAuthoring": {
+    "tabs": {
+      "label": "Authoring sections",
+      "content": "Content",
+      "rubric": "Rubric"
+    },
+    "title": "Evaluation rubric",
+    "intro": "Define how much each area weighs in the automatic grading the system computes for each submission. The weight is relative: adjust the importance of each one and the system splits the grade proportionally.",
+    "loading": "Loading the rubric…",
+    "loadError": "The rubric could not be loaded",
+    "loadErrorDescription": "A temporary problem occurred. Check your connection and try again.",
+    "retry": "Retry",
+    "preset": {
+      "label": "Evaluation profile",
+      "placeholder": "Choose a profile",
+      "option": "{{ name }} (v{{ version }})",
+      "custom": "Custom",
+      "customBase": "Based on: {{ name }}. Adjust the weights below."
+    },
+    "dimensions": {
+      "correctness": "Correctness",
+      "performance": "Performance",
+      "complexity": "Complexity",
+      "style": "Style"
+    },
+    "weights": {
+      "legend": "Relative weight per area"
+    },
+    "threshold": {
+      "label": "Correctness threshold"
+    },
+    "save": "Save rubric",
+    "saving": "Saving…",
+    "saved": "Rubric saved. It applies to new attempts.",
+    "saveError": "The rubric could not be saved. Check the values and try again.",
+    "conflict": "The rubric changed while you were editing it. We loaded the current version: review it and save again.",
+    "dimensionHints": {
+      "correctness": "How much it matters that the solution passes the tests.",
+      "performance": "How much efficiency (time and memory) matters.",
+      "complexity": "How much avoiding tangled or over-nested code matters.",
+      "style": "How much readability and good practices matter."
+    },
+    "split": {
+      "title": "Split the system applies (adds up to 100%)",
+      "allZero": "Raise at least one weight above 0 to be able to save."
+    }
+  },
   "practicalAuthoringV2": {
     "setupRequired": "Complete the challenge setup first.",
     "unsaved": "Unsaved changes",
