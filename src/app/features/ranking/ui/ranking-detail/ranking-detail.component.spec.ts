@@ -132,8 +132,8 @@ describe('RankingDetailComponent', () => {
     expect(comp.earnedBadges()[0].badgeId).toBe('b-1');
   });
 
-  it('fetches badges when row matches CURRENT_STUDENT_ID even if auth has no current user (mock/seed fallback)', () => {
-    currentUserSignal.set(null);
+  it('identifies the logged-in student and fetches their badges, and not CURRENT_STUDENT_ID when they differ (T-14.3)', () => {
+    currentUserSignal.set({ ...currentUserSignal()!, id: 'student-logged-in', role: 'student' });
     badgesDataMock.getStudentBadges.mockClear();
 
     const mockSeedRow: RankingRow = {
@@ -146,22 +146,32 @@ describe('RankingDetailComponent', () => {
     newFixture.componentRef.setInput('total', 30);
     newFixture.detectChanges();
 
-    expect(badgesDataMock.getStudentBadges).toHaveBeenCalledWith(COHORT_ID, CURRENT_STUDENT_ID);
+    expect(badgesDataMock.getStudentBadges).not.toHaveBeenCalled();
+
+    const loggedInRow: RankingRow = {
+      ...MOCK_ROW,
+      studentId: 'student-logged-in',
+    };
+    newFixture.componentRef.setInput('row', loggedInRow);
+    newFixture.detectChanges();
+
+    expect(badgesDataMock.getStudentBadges).toHaveBeenCalledWith(COHORT_ID, 'student-logged-in');
   });
 
-  it('does NOT fetch badges when a teacher opens the mock CURRENT_STUDENT_ID row (would 403)', () => {
+  it('fetches the badges of the student a teacher opens, by the id of that row', () => {
     currentUserSignal.set({ ...currentUserSignal()!, id: 'prof-1', role: 'teacher' });
     badgesDataMock.getStudentBadges.mockClear();
 
     const newFixture = TestBed.createComponent(RankingDetailComponent);
-    newFixture.componentRef.setInput('row', { ...MOCK_ROW, studentId: CURRENT_STUDENT_ID });
+    newFixture.componentRef.setInput('row', { ...MOCK_ROW, studentId: 'stu-07' });
     newFixture.componentRef.setInput('total', 30);
     newFixture.detectChanges();
 
-    expect(badgesDataMock.getStudentBadges).not.toHaveBeenCalled();
+    expect(badgesDataMock.getStudentBadges).toHaveBeenCalledWith(COHORT_ID, 'stu-07');
+    expect((newFixture.nativeElement as HTMLElement).textContent).toContain('Insignias obtenidas');
   });
 
-  it('does NOT fetch badges or send mock student IDs for other students (e.g. stu-07)', () => {
+  it('does NOT fetch the badges of another student for a student session (e.g. stu-07)', () => {
     badgesDataMock.getStudentBadges.mockClear();
 
     const otherRow: RankingRow = {
@@ -208,7 +218,7 @@ describe('RankingDetailComponent', () => {
 
     // Clicking retry attempts to fetch again
     badgesDataMock.getStudentBadges = vi.fn(() => of(MOCK_STUDENT_BADGES));
-    const retryBtn = compiled.querySelector<HTMLButtonElement>('generic-button button, button');
+    const retryBtn = compiled.querySelector<HTMLButtonElement>('generic-empty-state button');
     expect(retryBtn).toBeTruthy();
     retryBtn?.click();
     newFixture.detectChanges();

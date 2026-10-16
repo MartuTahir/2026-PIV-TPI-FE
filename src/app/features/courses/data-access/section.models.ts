@@ -3,6 +3,13 @@ import { PaginatedResponse, PaginationMeta } from '../../../core/models';
 export type SectionContentFormat = 'HTML' | 'PLAIN_TEXT';
 export type SectionDisplayStyle = 'CARD' | 'BANNER' | 'COMPACT';
 export type SectionOpenMode = 'INLINE' | 'SEPARATE_PAGE';
+export type SectionAccessState = 'AVAILABLE' | 'LOCKED';
+
+/** Safe prerequisite reference returned to students for locked-node explanations. */
+export interface SectionBlockedBy {
+  sectionId: string;
+  title: string;
+}
 
 export interface SectionContentSettings {
   format: SectionContentFormat;
@@ -101,6 +108,14 @@ export interface SectionResponse {
   orderIndex: number;
   isVisible: boolean;
   isActive: boolean;
+  /** Authorization state resolved by the backend for the current user. */
+  accessState?: SectionAccessState;
+  /** Completion state resolved by the backend for the enrolled student. */
+  isCompleted?: boolean;
+  /** Whether this node must be completed before another node can be accessed. */
+  isCompletionPrerequisite?: boolean;
+  /** Safe prerequisite references explaining why this node is locked. */
+  blockedBy?: readonly SectionBlockedBy[];
   activeActivityCount: number;
   settings: SectionSettingsResponse;
   createdAt: string;

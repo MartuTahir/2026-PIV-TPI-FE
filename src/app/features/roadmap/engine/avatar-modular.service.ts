@@ -145,6 +145,19 @@ export class AvatarModularService {
   }
 
   /**
+   * Drops every cached scene (character classes, cosmetics, stars and hats). The world's teardown
+   * disposes the GPU resources its avatar clones share with these caches, so after a world is
+   * destroyed the next build must reload from scratch; keeping the disposed sources made the avatar
+   * stop updating (e.g. after changing a unit's biome and the world rebuilding).
+   */
+  resetCaches(): void {
+    this.classModels.clear();
+    this.mixed.clear();
+    this.stars.clear();
+    this.hats.clear();
+  }
+
+  /**
    * Persists the avatar for the active course, debounced (the panel saves on every change); a
    * course-less session stays local. A failed write keeps the local avatar and retries on the
    * next change.

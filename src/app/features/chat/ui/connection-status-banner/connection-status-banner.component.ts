@@ -143,7 +143,7 @@ export class ConnectionStatusBannerComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   /** Current connection lifecycle state. */
-  readonly status = input.required<ConnectionStatus>();
+  readonly status = input<ConnectionStatus>('CONNECTED');
 
   /** Current reconnect attempt number (0 when connected or not retrying). */
   readonly attempt = input(0);

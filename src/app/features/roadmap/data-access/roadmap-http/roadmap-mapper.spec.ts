@@ -83,6 +83,7 @@ describe('roadmap-mapper', () => {
       challengeId: 'ch-1',
       positionX: 0,
       positionY: 0,
+      sortOrder: 1,
       prerequisiteMode: 'AND',
       livesPolicy: 'RECOVERY',
       available: true,

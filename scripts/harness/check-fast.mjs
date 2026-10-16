@@ -44,46 +44,15 @@ const scriptFiles = files.filter(file => /\.(ts|html)$/.test(file));
 const styleFiles = files.filter(file => /\.(css|scss)$/.test(file));
 const formatFiles = files.filter(file => /\.(ts|html|css|scss|json|md)$/.test(file));
 
-const CHUNK_SIZE = 40;
-function chunk(array, size) {
-  const result = [];
-  for (let i = 0; i < array.length; i += size) {
-    result.push(array.slice(i, i + size));
-  }
-  return result;
-}
-
 const steps = [
-  scriptFiles.length > 0 && {
-    label: 'eslint',
-    command: 'eslint',
-    baseArgs: [],
-    files: scriptFiles,
-  },
-  styleFiles.length > 0 && {
-    label: 'stylelint',
-    command: 'stylelint',
-    baseArgs: [],
-    files: styleFiles,
-  },
-  formatFiles.length > 0 && {
-    label: 'prettier',
-    command: 'prettier',
-    baseArgs: ['--check'],
-    files: formatFiles,
-  },
-  scriptFiles.length > 0 && {
-    label: 'ui-kit',
-    command: 'node:scripts/harness/check-ui-kit-usage.mjs',
-    baseArgs: [],
-    files: scriptFiles,
-  },
-  styleFiles.length > 0 && {
-    label: 'tokens',
-    command: 'node:scripts/harness/check-tokens.mjs',
-    baseArgs: [],
-    files: styleFiles,
-  },
+  scriptFiles.length > 0 && ['eslint', ['eslint', ...scriptFiles]],
+  styleFiles.length > 0 && ['stylelint', ['stylelint', ...styleFiles]],
+  formatFiles.length > 0 && ['prettier', ['prettier', '--check', ...formatFiles]],
+  scriptFiles.length > 0 && [
+    'ui-kit',
+    ['node:scripts/harness/check-ui-kit-usage.mjs', ...scriptFiles],
+  ],
+  styleFiles.length > 0 && ['tokens', ['node:scripts/harness/check-tokens.mjs', ...styleFiles]],
 ].filter(Boolean);
 
 if (steps.length === 0) {
@@ -91,23 +60,31 @@ if (steps.length === 0) {
   process.exit(0);
 }
 
+const NPX_BATCH_SIZE = 40;
+
 let failed = false;
-for (const step of steps) {
-  console.log(`[check:fast] ${step.label} (${step.files.length} file(s))`);
-  const chunks = chunk(step.files, CHUNK_SIZE);
-  for (const fileChunk of chunks) {
-    const isNode = step.command.startsWith('node:');
-    const result = isNode
-      ? spawnSync('node', [step.command.slice(5), ...step.baseArgs, ...fileChunk], {
-          stdio: 'inherit',
-        })
-      : spawnSync('npx', ['--no-install', step.command, ...step.baseArgs, ...fileChunk], {
-          stdio: 'inherit',
-          shell: process.platform === 'win32',
-        });
-    if (result.status !== 0) {
-      failed = true;
+for (const [label, npxArgs] of steps) {
+  console.log(`[check:fast] ${label} (${npxArgs.length - 1} file(s))`);
+  const [command, ...rest] = npxArgs;
+  if (command.startsWith('node:')) {
+    for (let i = 0; i < rest.length; i += NPX_BATCH_SIZE) {
+      const batch = rest.slice(i, i + NPX_BATCH_SIZE);
+      const result = spawnSync('node', [command.slice(5), ...batch], { stdio: 'inherit' });
+      if (result.status !== 0) failed = true;
     }
+    continue;
+  }
+  // On Windows npx runs through cmd.exe, whose command line caps at ~8 KB: a merge that
+  // stages a hundred files overflows it, so the files go in batches.
+  const flags = rest.filter(arg => arg.startsWith('-'));
+  const targets = rest.filter(arg => !arg.startsWith('-'));
+  for (let i = 0; i < targets.length; i += NPX_BATCH_SIZE) {
+    const batch = targets.slice(i, i + NPX_BATCH_SIZE);
+    const result = spawnSync('npx', ['--no-install', command, ...flags, ...batch], {
+      stdio: 'inherit',
+      shell: process.platform === 'win32',
+    });
+    if (result.status !== 0) failed = true;
   }
 }
 

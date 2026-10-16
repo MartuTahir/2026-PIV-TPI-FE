@@ -67,9 +67,14 @@ export function loadUnitContent(
   );
 }
 
-/** A unit is locked for the student when it has content and every node only reveals it exists. */
-export function isUnitLocked(nodes: readonly NodeDetail[]): boolean {
-  return nodes.length > 0 && nodes.every(node => node.status === 'locked');
+/**
+ * A unit is locked for the student when it has nodes and every one of them only reveals it exists:
+ * no node to enter. It reads the merged entries, so it covers every node type — units without
+ * content nodes included, which the old content-only check missed. The entry lock derived from the
+ * unit's own rules lives in `sectionLockState`.
+ */
+export function isUnitLocked(entries: readonly UnitNodeEntry[]): boolean {
+  return entries.length > 0 && entries.every(entry => entry.status === 'locked');
 }
 
 /** Read vs visible content nodes, for the summary line above the list. */

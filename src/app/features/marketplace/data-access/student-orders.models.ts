@@ -20,6 +20,7 @@ export interface StudentOrder {
   readonly createdAt: string;
   readonly failureReason?: string | null;
   readonly settlementMark?: 'SETTLED_UNCREDITED' | null;
+  readonly cancellationReason?: string | null;
 }
 
 export interface StudentOrderDetail extends StudentOrder {
@@ -34,7 +35,10 @@ export function toOrderStatusEvent(order: StudentOrder, courseId: string): Order
     offerId: order.offerId,
     status: order.settlementMark ?? (order.status === 'CREATED' ? 'PROCESSING' : order.status),
     createdAt: order.createdAt,
-    reason: order.status === 'REJECTED_INSUFFICIENT_FUNDS' ? 'INSUFFICIENT_FUNDS' : undefined,
+    reason:
+      order.status === 'REJECTED_INSUFFICIENT_FUNDS'
+        ? 'INSUFFICIENT_FUNDS'
+        : (order.cancellationReason ?? undefined),
     message: order.failureReason ?? undefined,
   };
 }

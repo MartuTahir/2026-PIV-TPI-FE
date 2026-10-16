@@ -149,6 +149,7 @@ describe('TeacherCatalogTableComponent', () => {
     const items = component.rowActionsFor(draft);
     expect(items.map(i => i.id)).toEqual([
       'details',
+      'preview',
       'studentAttempts',
       'edit',
       'content',
@@ -211,7 +212,12 @@ describe('TeacherCatalogTableComponent', () => {
     await fixture.whenStable();
 
     const nonAuthorActions = component.rowActionsFor(draft);
-    expect(nonAuthorActions.map(i => i.id)).toEqual(['details', 'studentAttempts', 'history']);
+    expect(nonAuthorActions.map(i => i.id)).toEqual([
+      'details',
+      'preview',
+      'studentAttempts',
+      'history',
+    ]);
 
     fixture.componentRef.setInput('isAdmin', true);
     await fixture.whenStable();

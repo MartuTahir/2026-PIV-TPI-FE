@@ -96,9 +96,7 @@
                     size="sm"
                     (click)="navigate('/admin/whitelist')"
                   >
-                    <svg class="tpi-icon" aria-hidden="true" focusable="false">
-                      <use href="#nav-key" />
-                    </svg>
+                    <generic-icon name="key" [size]="16" />
                     {{ 'profile.admin.access' | t }}
                   </generic-button>
                 </div>
@@ -155,6 +153,17 @@
                   <span class="mode-label">{{ 'navbar.language' | t }}</span>
                   <app-language-switcher />
                 </div>
+                <div class="mode vision">
+                  <span class="mode-label" aria-hidden="true">
+                    {{ 'profile.appearance.vision' | t }}
+                  </span>
+                  <generic-switch
+                    [label]="'profile.appearance.colorblind' | t"
+                    [hint]="'profile.appearance.colorblindHint' | t"
+                    [checked]="colorblind()"
+                    (checkedChange)="setColorblind($event)"
+                  />
+                </div>
               </div>
 
               <app-accent-picker
@@ -194,6 +203,7 @@
             </generic-card>
             <app-google-account-panel />
             <app-secondary-email-panel />
+            <app-totp-panel />
           </div>
 
           <!-- Opt-in/out of the staff access request notifications. -->
@@ -268,7 +278,7 @@
                 <div class="row">
                   <span class="who">
                     @if (me.termsVersion) {
-                      <span aria-hidden="true">✓</span>
+                      <generic-icon name="check" [size]="12" />
                       {{ 'profile.terms.accepted' | t: { version: me.termsVersion } }}
                     } @else {
                       {{ 'profile.terms.pending' | t }}

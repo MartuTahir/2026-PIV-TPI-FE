@@ -1,5 +1,14 @@
 import { HttpParams, HttpResourceRef } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import {
+  Injectable,
+  Signal,
+  WritableSignal,
+  computed,
+  effect,
+  inject,
+  linkedSignal,
+} from '@angular/core';
+
 import { Observable } from 'rxjs';
 
 import { HttpGenericService, RequestOptions } from '../../../core/http';
@@ -20,6 +29,14 @@ import {
   UpdateChallengeStatusRequest,
 } from '../types/challenge-response';
 
+interface ChallengeCatalogResource {
+  readonly value: WritableSignal<ChallengeResponse | undefined>;
+  readonly isLoading: Signal<boolean>;
+  readonly error: Signal<unknown>;
+  hasValue(): boolean;
+  reload(): boolean;
+}
+
 /**
  * Data-access service for the Challenges feature (Tema 03 - Motor de Desafíos).
  * Connects to the backend via HttpGenericService using `/engine-challenge/challenges`.
@@ -29,22 +46,112 @@ export class ChallengesService {
   private readonly httpService = inject(HttpGenericService);
   private readonly endpoint = '/engine-challenge/challenges';
 
-  /**
-   * Creates a reactive httpResource ref that re-fetches whenever signals in filtersFn change.
-   *
-   * @param filtersFn Optional callback returning active signal-based filters.
-   */
+  /** Creates a paginated httpResource that tracks the supplied filters. */
   getChallengesResource(
     filtersFn?: () => ChallengeQueryFilters | undefined,
   ): HttpResourceRef<ChallengeResponse | undefined> {
-    return this.httpService.resource<ChallengeResponse>(() => {
-      const filters = filtersFn ? filtersFn() : undefined;
-      const params = this.buildHttpParams(filters);
-      return {
-        url: this.endpoint,
-        params,
-      };
+    return this.httpService.resource<ChallengeResponse>(() => ({
+      url: this.endpoint,
+      params: this.buildHttpParams(filtersFn?.()),
+    }));
+  }
+
+  /** Loads all matching pages only when the catalog explicitly requests local title search. */
+  getCatalogResource(
+    filtersFn: () => ChallengeQueryFilters,
+    loadAllFn: () => boolean,
+  ): ChallengeCatalogResource {
+    const loadAll = computed(loadAllFn);
+    const query = computed(() => ({ filters: filtersFn(), loadAll: loadAll() }));
+    const pages = linkedSignal({
+      source: query,
+      computation: () => ({ nextPage: 0, responses: [] as ChallengeResponse[] }),
     });
+    const nextPage = computed(() => pages().nextPage);
+
+    let requestSeq = 0;
+    let expectedLoadAll = false;
+    let expectedPage = 0;
+
+    const resource = this.httpService.resource<{
+      seq: number;
+      isLoadAll: boolean;
+      page: number;
+      response: ChallengeResponse;
+    }>(
+      () => {
+        const { filters, loadAll } = query();
+        const page = loadAll ? nextPage() : filters.page;
+        requestSeq++;
+        expectedLoadAll = loadAll;
+        expectedPage = page ?? 0;
+        return {
+          url: this.endpoint,
+          params: this.buildHttpParams({ ...filters, page }),
+        };
+      },
+      {
+        parse: (raw: unknown) => ({
+          seq: requestSeq,
+          isLoadAll: expectedLoadAll,
+          page: expectedPage,
+          response: raw as ChallengeResponse,
+        }),
+      },
+    );
+
+    effect(() => {
+      if (!query().loadAll || resource.isLoading() || resource.error()) return;
+      const parsed = resource.value();
+      if (parsed?.seq !== requestSeq || !parsed?.isLoadAll) return;
+      const response = parsed.response;
+      const current = pages();
+      if (current.responses.some(page => page.page === response.page)) return;
+      if (response.page !== current.nextPage) return;
+      pages.set({
+        nextPage: Math.min(response.page + 1, Math.max(0, response.totalPages - 1)),
+        responses: [...current.responses, response],
+      });
+    });
+
+    const isLoading = computed(() => {
+      if (resource.error()) return false;
+      if (resource.isLoading()) return true;
+      const current = resource.value();
+      if (current?.seq !== requestSeq) return true;
+      return (
+        query().loadAll &&
+        pages().responses.length < Math.max(1, current?.response?.totalPages ?? 1)
+      );
+    });
+    const value = linkedSignal(() => {
+      if (resource.error()) return undefined;
+      if (query().loadAll) {
+        if (isLoading()) return undefined;
+        const responses = pages().responses;
+        const last = responses.at(-1);
+        return last
+          ? {
+              ...last,
+              content: responses.flatMap(page => page.content),
+              page: 0,
+              size: query().filters.size ?? last.size,
+            }
+          : undefined;
+      }
+      return resource.value()?.response;
+    });
+
+    return {
+      value,
+      isLoading,
+      error: resource.error,
+      hasValue: (): boolean => value() !== undefined,
+      reload: (): boolean => {
+        pages.set({ nextPage: 0, responses: [] });
+        return resource.reload();
+      },
+    };
   }
 
   /**

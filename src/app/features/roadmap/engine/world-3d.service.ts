@@ -63,7 +63,8 @@ import { buildNeonOutlines } from './cyberpunk-neon';
 import { buildSkyline, driftClouds } from './cyberpunk-skyline';
 import { CYBER_NEON, cyberFitOf } from '../domain/world-gen/cyberpunk-kit';
 import { JAPAN_KIT, isJapanProp, japanFitOf } from '../domain/world-gen/japan-kit';
-import { buildIconObject } from '../ui/icon-3d/icon-3d-geometries';
+import { colorizePanda } from './panda-color';
+import { buildIconObject, buildPlaceIconObject } from '../ui/icon-3d/icon-3d-geometries';
 
 interface VolcanoState {
   x: number;
@@ -443,7 +444,7 @@ const BIOME_STYLE: Record<
   snow: { sky: 0xdcecf5, hemiGround: 0xb9c8d4, sand: 0xeef3f6, road: 0x6b7280, water: 0xa8cdea },
   lava: { sky: 0x2b0f0a, hemiGround: 0x7a2d12, sand: 0x2e2a28, road: 0x5a514d, water: 0xff5a1a },
   space: { sky: 0x0b1026, hemiGround: 0x3a3f4b, sand: 0xb8b8c0, road: 0x5c5f6b, water: 0x24124a },
-  japan: { sky: 0xffeef2, hemiGround: 0x7fa382, sand: 0xded7c8, road: 0x69584b, water: 0x2a9d8f },
+  japan: { sky: 0x9fd8f5, hemiGround: 0x7fa382, sand: 0xded7c8, road: 0x69584b, water: 0x2a9d8f },
   // Ruined city: muddy olive ground, light cracked-concrete trail and grass field instead of water.
   zombie: { sky: 0x5b6b4f, hemiGround: 0x4a5240, sand: 0x5d634f, road: 0x959380, water: 0x6e8560 },
   // Night graveyard: withered grass, dark earth path and murky water
@@ -469,6 +470,9 @@ const SNOW_COUNT = 500;
 const SNOW_HEIGHT = 14;
 const EMBER_COUNT = 300;
 const EMBER_HEIGHT = 12;
+/** Cherry-blossom petals drifting around the Japan plum trees. */
+const PETAL_COUNT = 320;
+const PETAL_HEIGHT = 6;
 
 export interface WorldCallbacks {
   onProgress: (pct: number) => void;
@@ -480,8 +484,8 @@ export interface WorldCallbacks {
   /** The student entered/left the talking range of a character (space only); null = none. */
   onNearNpc?: (npc: NpcSpot | null) => void;
   isOpenGroup: (group: string) => boolean;
-  unlockedCount: () => number;
-  towerIds: () => string[];
+  /** First tower still under the fog (its stretch anchors the wall); null = nothing hidden. */
+  frontierTowerId: () => string | null;
 }
 
 @Injectable()
@@ -530,7 +534,7 @@ export class World3dService {
   // Challenge icon above each tower (HU-43, T-43.4): real 3D geometry (buildIconObject), not a
   // flat sprite — bobs and spins slowly so a small shape still reads as 3D from any angle.
   private iconFloaters: { obj: THREE.Object3D; baseY: number; phase: number }[] = [];
-  private clouds: THREE.Group[] = [];
+  private clouds: THREE.Object3D[] = [];
   private tumbleweeds: THREE.Group[] = [];
   private snow: THREE.Points | null = null;
   private snowVel: Float32Array | null = null;
@@ -630,6 +634,12 @@ export class World3dService {
   private biome: Biome = 'meadow';
   private japanCityGroup: THREE.Group | null = null;
   private japanApartmentGroup: THREE.Group | null = null;
+  /** Japan sky clouds (soft sprites over the island) and their group, for teardown. */
+  private japanCloudGroup: THREE.Group | null = null;
+  /** Japan cherry-blossom petals: the points cloud, fall speeds and per-petal tree anchor. */
+  private petals: THREE.Points | null = null;
+  private petalVel: Float32Array | null = null;
+  private petalBase: Float32Array | null = null;
   private apartmentBuildPromise: Promise<void> | null = null;
   private inStore = false;
   private islandRadius = 28;
@@ -1373,6 +1383,7 @@ export class World3dService {
   setEffectsEnabled(on: boolean): void {
     this.effectsOn = on;
     if (this.snow) this.snow.visible = on;
+    if (this.petals) this.petals.visible = on;
     if (this.embers) this.embers.visible = on;
     if (this.stars) this.stars.visible = on;
     for (const m of this.mist) m.s.visible = on;
@@ -2491,16 +2502,15 @@ export class World3dService {
         this.iconFloaters.push({ obj: icon, baseY: iy, phase: Math.random() * 6 });
       }
       if (m.moduleId.startsWith('__market') || m.moduleId === LIBRARY_ID) {
+        // Same floating 3D icon as the towers (not a flat emoji), so the skyline reads as one set.
+        // Not grouped: the market and the library are never fogged.
         const topY = new THREE.Box3().setFromObject(g).max.y;
-        const my = topY + 0.35;
-        const sign = m.moduleId === LIBRARY_ID ? '📚' : '🏪';
-        const spr = new THREE.Sprite(
-          new THREE.SpriteMaterial({ map: this.emojiTexture(sign), depthTest: false }),
-        );
-        spr.scale.set(0.6, 0.6, 1);
-        spr.position.set(x, my, z);
-        this.scene.add(spr);
-        this.floaters.push({ s: spr, y: my, p: Math.random() * 6 });
+        const icon = buildPlaceIconObject(m.moduleId === LIBRARY_ID ? 'library' : 'market');
+        icon.scale.setScalar(0.5);
+        const iy = topY + 0.5;
+        icon.position.set(x, iy, z);
+        this.scene.add(icon);
+        this.iconFloaters.push({ obj: icon, baseY: iy, phase: Math.random() * 6 });
       }
       tick();
     }
@@ -2549,6 +2559,8 @@ export class World3dService {
 
     /** Flames of the cemetery's lampposts and lanterns (world position), for `startGraveLights`. */
     const flames: THREE.Vector3[] = [];
+    /** Japan plum trees (world position), to drop cherry petals around them. */
+    const japanTrees: { x: number; z: number }[] = [];
     for (const d of layout.decor) {
       const [x, z] = this.ax(d.q, d.r, d.ox, d.oz);
       const g = d.model.startsWith('proc:')
@@ -2575,6 +2587,7 @@ export class World3dService {
         if (flame !== undefined) flames.push(new THREE.Vector3(x, flame * g.scale.x, z));
       } else if (isJapanProp(d.model)) {
         this.normalizeJapanProp(g, d.model);
+        if (d.model === JAPAN_KIT.tree) japanTrees.push({ x, z });
       } else if (isPirateProp(d.model)) {
         g.scale.multiplyScalar(PIRATE_SCALE[d.model] ?? PIRATE_DEFAULT_SCALE);
         g.position.y += PIRATE_SINK[d.model] ?? 0;
@@ -2610,6 +2623,7 @@ export class World3dService {
       const baseScale = this.npcBaseScale(kind, spot.model);
       if (baseScale !== undefined) model.scale.setScalar(baseScale * (size ?? 1));
       if (tint !== undefined) this.tintNpc(model, tint);
+      if (spot.model === JAPAN_KIT.panda) colorizePanda(model);
       shadowed(model);
       const [ax, az] = this.ax(spot.q, spot.r);
       const [bx, bz] = this.ax(spot.patrolTo.q, spot.patrolTo.r);
@@ -2648,6 +2662,10 @@ export class World3dService {
     // Snowfall (snow only): 1 draw call following the character
     if (this.biome === 'snow') {
       this.startSnowfall((layout.boundR ?? 14) * this.sx);
+    }
+    // Cherry blossoms (japan only): petals falling around the plum trees
+    if (this.biome === 'japan' && japanTrees.length) {
+      this.startPetals(japanTrees);
     }
 
     // Cemetery: ground mist + will-o'-the-wisps over the island, and flickering lamp lights
@@ -2793,6 +2811,7 @@ export class World3dService {
       this.environmentGroup = null;
     }
     this.stopOcean();
+    this.stopJapanClouds();
 
     // 2. Instantiate a new environment according to the theme
     if (theme === 'arcade') {
@@ -2834,14 +2853,17 @@ export class World3dService {
       this.ocean = ocean;
       this.scene.add(ocean.mesh);
     } else {
-      this.environmentGroup = TabletopBuilder.buildTabletopEnvironment(islandRadius);
-      this.scene.add(this.environmentGroup);
-
       if (this.biome === 'japan') {
-        // Bright pink sky instead of the store image and the table's dark fog
+        // Open water instead of the store table, under the light-blue sky with clouds
+        const ocean = buildOcean();
+        this.ocean = ocean;
+        this.scene.add(ocean.mesh);
         this.scene.background = new THREE.Color(BIOME_STYLE.japan.sky);
         this.scene.fog = new THREE.Fog(BIOME_STYLE.japan.sky, 50, 140);
+        this.buildJapanClouds(islandRadius);
       } else {
+        this.environmentGroup = TabletopBuilder.buildTabletopEnvironment(islandRadius);
+        this.scene.add(this.environmentGroup);
         this.scene.background = this.tabletopBg ?? new THREE.Color(0x231610);
         this.scene.fog = new THREE.Fog(0x231610, 50, 130);
       }
@@ -3157,11 +3179,12 @@ export class World3dService {
     }
     this.booted = true;
 
-    const ids = this.callbacks.towerIds();
-    const n = this.callbacks.unlockedCount();
-    if (n < ids.length && this.fogWall.length) {
-      const towers = this.layout.modules.filter(m => !m.moduleId.startsWith('__'));
-      const lockedRoads = this.layout.roads.filter(r => r.group === ids[n]);
+    const frontierId = this.callbacks.frontierTowerId();
+    const frontierTower = frontierId
+      ? this.layout.modules.find(m => m.moduleId === frontierId)
+      : undefined;
+    if (frontierTower && this.fogWall.length) {
+      const lockedRoads = this.layout.roads.filter(r => r.group === frontierId);
       let minX = Infinity;
       let targetRoad = lockedRoads[0];
       for (const r of lockedRoads) {
@@ -3171,8 +3194,9 @@ export class World3dService {
           targetRoad = r;
         }
       }
-      const t = towers[n];
-      const [cutX, roadZ] = targetRoad ? this.ax(targetRoad.q, targetRoad.r) : this.ax(t.q, t.r);
+      const [cutX, roadZ] = targetRoad
+        ? this.ax(targetRoad.q, targetRoad.r)
+        : this.ax(frontierTower.q, frontierTower.r);
 
       // Invisible physical barrier at the entrance of the stretch
       this.frontier = { x: cutX - this.sx * 0.3, z: roadZ, dx: 1, dz: 0 };
@@ -3302,6 +3326,19 @@ export class World3dService {
         }
         attr.needsUpdate = true;
       }
+      // Cherry blossoms: flutter down around their tree and respawn at the top
+      if (this.effectsOn && this.petals && this.petalVel && this.petalBase) {
+        const attr = this.petals.geometry.getAttribute('position') as THREE.BufferAttribute;
+        const arr = attr.array as Float32Array;
+        for (let i = 0; i < PETAL_COUNT; i++) {
+          const j = i * 3;
+          arr[j] = this.petalBase[i * 2] + Math.sin(t * 1.2 + i * 1.3) * 0.9;
+          arr[j + 1] -= this.petalVel[i] * dt;
+          arr[j + 2] = this.petalBase[i * 2 + 1] + Math.cos(t * 1.0 + i * 1.9) * 0.9;
+          if (arr[j + 1] < 0.05) arr[j + 1] += PETAL_HEIGHT;
+        }
+        attr.needsUpdate = true;
+      }
       // Cemetery: drifting mist, hovering wisps and flickering lamps (still with reduced motion)
       if (this.effectsOn && !this.reducedMotion) this.updateCemeteryAmbience(t);
       // Magma: incandescent pulse + volcano smoke + rising embers
@@ -3334,7 +3371,11 @@ export class World3dService {
         if (this.biome === 'pirate') {
           this.updatePirateSeas(t, dt, char.position);
         }
-        if (this.biome === 'pirate' && this.ocean && !this.reducedMotion) {
+        if (
+          (this.biome === 'pirate' || this.biome === 'japan') &&
+          this.ocean &&
+          !this.reducedMotion
+        ) {
           this.ocean.update(t);
         }
         // Space: the starfield turns very slowly and twinkles; planets spin and bob; the void,
@@ -3653,6 +3694,106 @@ export class World3dService {
     mat.dispose();
     this.snow = null;
     this.snowVel = null;
+  }
+
+  /** Japan sky: a handful of soft cloud sprites over the island (drifted by the render loop). */
+  private buildJapanClouds(islandRadius: number): void {
+    this.stopJapanClouds();
+    const group = new THREE.Group();
+    const texture = this.fogTexture();
+    for (let i = 0; i < 9; i++) {
+      const sprite = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: texture,
+          transparent: true,
+          opacity: 0.9,
+          depthWrite: false,
+          fog: false,
+        }),
+      );
+      const a = (i / 9) * Math.PI * 2 + 0.4;
+      const dist = islandRadius * (0.5 + Math.random() * 0.9);
+      sprite.position.set(Math.cos(a) * dist, 10 + Math.random() * 7, Math.sin(a) * dist);
+      const s = 7 + Math.random() * 7;
+      sprite.scale.set(s, s * 0.55, 1);
+      group.add(sprite);
+      this.clouds.push(sprite);
+    }
+    this.japanCloudGroup = group;
+    this.scene.add(group);
+  }
+
+  private stopJapanClouds(): void {
+    this.clouds = [];
+    if (!this.japanCloudGroup) return;
+    this.scene.remove(this.japanCloudGroup);
+    this.japanCloudGroup.traverse(o => {
+      const sprite = o as THREE.Sprite;
+      if (!sprite.isSprite) return;
+      sprite.material.map?.dispose();
+      sprite.material.dispose();
+    });
+    this.japanCloudGroup = null;
+  }
+
+  /** Pink cherry-blossom petal sprite (a soft teardrop). */
+  private petalTexture(): THREE.Texture {
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 64;
+    const ctx = c.getContext('2d')!;
+    ctx.translate(32, 32);
+    ctx.rotate(-0.5);
+    const g = ctx.createLinearGradient(0, -26, 0, 26);
+    g.addColorStop(0, 'rgba(255, 226, 238, 1)');
+    g.addColorStop(1, 'rgba(244, 143, 177, 1)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 12, 22, 0, 0, Math.PI * 2);
+    ctx.fill();
+    return new THREE.CanvasTexture(c);
+  }
+
+  /** Japan: pink petals fluttering down around each plum tree (one draw call). */
+  private startPetals(trees: { x: number; z: number }[]): void {
+    this.stopPetals();
+    const pos = new Float32Array(PETAL_COUNT * 3);
+    this.petalVel = new Float32Array(PETAL_COUNT);
+    this.petalBase = new Float32Array(PETAL_COUNT * 2);
+    for (let i = 0; i < PETAL_COUNT; i++) {
+      const tree = trees[i % trees.length];
+      this.petalBase[i * 2] = tree.x + (Math.random() - 0.5) * 2.6;
+      this.petalBase[i * 2 + 1] = tree.z + (Math.random() - 0.5) * 2.6;
+      pos[i * 3] = this.petalBase[i * 2];
+      pos[i * 3 + 1] = Math.random() * PETAL_HEIGHT;
+      pos[i * 3 + 2] = this.petalBase[i * 2 + 1];
+      this.petalVel[i] = 0.22 + Math.random() * 0.35;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const mat = new THREE.PointsMaterial({
+      map: this.petalTexture(),
+      size: 0.26,
+      transparent: true,
+      opacity: 0.95,
+      depthWrite: false,
+      sizeAttenuation: true,
+    });
+    this.petals = new THREE.Points(geo, mat);
+    this.petals.frustumCulled = false;
+    this.scene.add(this.petals);
+  }
+
+  private stopPetals(): void {
+    if (!this.petals) return;
+    this.scene.remove(this.petals);
+    this.petals.geometry.dispose();
+    const mat = this.petals.material as THREE.PointsMaterial;
+    mat.map?.dispose();
+    mat.dispose();
+    this.petals = null;
+    this.petalVel = null;
+    this.petalBase = null;
   }
 
   /** Embers (lava only): like snowfall but rising. */
@@ -4006,29 +4147,34 @@ export class World3dService {
       return mat;
     };
 
-    // Place 24 city clusters in two concentric rings around the island
-    const count = 24;
-    const baseRadius = Math.max(55, islandR + 32);
+    // A few dense metropolises far out: each is a tight pack of several city tiles so the horizon
+    // reads as big cities instead of scattered blocks.
+    const cityCount = 6;
+    const baseRadius = Math.max(58, islandR + 34);
 
-    for (let i = 0; i < count; i++) {
-      const angle = (i / count) * Math.PI * 2 + (i % 3) * 0.08;
-      const ringOffset = (i % 2 === 0 ? 0 : 12) + Math.sin(i * 3.7) * 4;
-      const dist = baseRadius + ringOffset;
-      const x = cx + Math.cos(angle) * dist;
-      const z = cz + Math.sin(angle) * dist;
+    for (let c = 0; c < cityCount; c++) {
+      const angle = (c / cityCount) * Math.PI * 2 + 0.3;
+      const dist = baseRadius + (c % 2 === 0 ? 0 : 14) + Math.sin(c * 2.3) * 6;
+      const centerX = cx + Math.cos(angle) * dist;
+      const centerZ = cz + Math.sin(angle) * dist;
 
-      const cluster = cityBase.clone();
-      cluster.position.set(x, -0.6, z);
-      cluster.scale.setScalar(0.75 + (i % 3) * 0.2);
-      cluster.rotation.y = angle + Math.PI + (i % 4) * 0.25;
+      const blocks = 5 + (c % 4);
+      for (let b = 0; b < blocks; b++) {
+        const cluster = cityBase.clone();
+        const off = b === 0 ? 0 : 7 + (b % 3) * 5;
+        const ba = angle + Math.PI / 2 + b * 1.7;
+        cluster.position.set(centerX + Math.cos(ba) * off, -0.6, centerZ + Math.sin(ba) * off);
+        cluster.scale.setScalar(0.7 + ((b + c) % 3) * 0.25);
+        cluster.rotation.y = angle + Math.PI + b * 0.6;
 
-      cluster.traverse(o => {
-        const m = o as THREE.Mesh;
-        if (!m.isMesh) return;
-        m.material = Array.isArray(m.material) ? m.material.map(tintOf) : tintOf(m.material);
-      });
+        cluster.traverse(o => {
+          const m = o as THREE.Mesh;
+          if (!m.isMesh) return;
+          m.material = Array.isArray(m.material) ? m.material.map(tintOf) : tintOf(m.material);
+        });
 
-      group.add(cluster);
+        group.add(cluster);
+      }
     }
 
     if (this.isDestroyed || this.biome !== 'japan') {
@@ -5555,6 +5701,7 @@ export class World3dService {
     this.clouds = [];
     this.tumbleweeds = [];
     this.stopSnowfall();
+    this.stopPetals();
     this.stopEmbers();
     this.stopStarfield();
     this.stopSpaceSky();
@@ -5593,5 +5740,8 @@ export class World3dService {
     this.colliders = [];
     this.walk.clear();
     this.roadKeys.clear();
+    // The avatar clones share geometry/materials with the module caches, which the traverse above
+    // just disposed: drop them so the next build reloads instead of reusing disposed resources.
+    this.avatarModular.resetCaches();
   }
 }

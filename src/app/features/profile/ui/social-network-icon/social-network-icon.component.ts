@@ -51,17 +51,7 @@ import { SocialNetwork } from '../../data-access/profile-details.models';
       }
     </svg>
   `,
-  styles: `
-    :host {
-      display: inline-flex;
-      flex-shrink: 0;
-    }
-
-    .mark {
-      width: 1.125rem;
-      height: 1.125rem;
-    }
-  `,
+  styleUrl: './social-network-icon.component.css',
 })
 export class SocialNetworkIconComponent {
   readonly network = input.required<SocialNetwork>();

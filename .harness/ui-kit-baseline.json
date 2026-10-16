@@ -11,12 +11,6 @@
   "src/app/core/ui/side-panel/side-panel.component.ts": {
     "button": 1
   },
-  "src/app/features/accounting/ui/economy-stats/economy-stats.component.ts": {
-    "button": 2
-  },
-  "src/app/features/accounting/ui/wallet-inventory-panel/wallet-inventory-panel.component.ts": {
-    "button": 1
-  },
   "src/app/features/admin/pages/global-config-page/global-config-page.component.html": {
     "table": 2
   },
@@ -81,22 +75,6 @@
   "src/app/features/admin/ui/trigger-status-dialog/trigger-status-dialog.component.ts": {
     "button": 1,
     "textarea": 1
-  },
-  "src/app/features/auth/pages/forgot-password-page/forgot-password-page.component.html": {
-    "button": 1
-  },
-  "src/app/features/auth/pages/invitation-register-page/invitation-register-page.component.html": {
-    "input": 1,
-    "button": 1
-  },
-  "src/app/features/auth/pages/register-page/register-page.component.html": {
-    "button": 6
-  },
-  "src/app/features/auth/pages/staff-invitation-page/staff-invitation.component.html": {
-    "button": 1
-  },
-  "src/app/features/auth/pages/verify-2fa-page/verify-2fa-page.component.html": {
-    "button": 1
   },
   "src/app/features/challenges/practical-challenges/evidence/ui/evidence-flags-panel/evidence-flags-panel.component.ts": {
     "button": 1
@@ -179,9 +157,7 @@
   "src/app/features/challenges/theoretical-challenges/ui/toggle-switch/toggle-switch.component.ts": {
     "button": 1
   },
-  "src/app/features/challenges/ui/field-help/field-help.component.html": {
-    "button": 1
-  },
+
   "src/app/features/chat/pages/admin-support-page/admin-support-page.component.ts": {
     "button": 1
   },
@@ -236,43 +212,14 @@
   "src/app/features/ranking/pages/ranking-page/ranking-page.component.html": {
     "table": 2
   },
-  "src/app/features/ranking/ui/ranking-panel/ranking-panel.component.ts": {
-    "button": 4
-  },
-  "src/app/features/ranking/ui/ranking-status/ranking-status.component.ts": {
-    "button": 1
-  },
-  "src/app/features/ranking/ui/staff-ranking-table/staff-ranking-table.component.ts": {
-    "table": 1
-  },
-  "src/app/features/roadmap/embeds/section-nodes/roadmap-section-nodes.component.ts": {
-    "button": 2
-  },
-  "src/app/features/roadmap/pages/badges-catalog-page/badges-catalog-page.component.ts": {
-    "input": 2,
-    "button": 1,
-    "select": 3
-  },
   "src/app/features/roadmap/pages/course-map-page/course-map-page.component.html": {
-    "button": 3
-  },
-  "src/app/features/roadmap/pages/hex-world-page/hex-world-page.component.html": {
-    "button": 3
-  },
-  "src/app/features/roadmap/ui/avatar-panel/avatar-panel.component.ts": {
-    "button": 3,
-    "select": 2
+    "button": 1
   },
   "src/app/features/roadmap/ui/entity-editor-dialog/entity-editor-dialog.component.html": {
-    "input": 3,
-    "textarea": 1,
-    "select": 4,
-    "button": 1
-  },
-  "src/app/features/roadmap/ui/feedback-toast/feedback-toast.component.ts": {
+    "input": 1,
     "button": 1
   },
   "src/app/features/roadmap/ui/npc-dialogue/npc-dialogue.component.ts": {
-    "button": 2
+    "button": 1
   }
 }

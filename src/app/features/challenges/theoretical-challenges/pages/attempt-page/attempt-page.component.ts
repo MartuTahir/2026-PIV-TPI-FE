@@ -43,7 +43,7 @@ import {
   challengeErrorMessage,
   challengeErrorStatus,
 } from '../../../data-access/challenge-error-message';
-import { unansweredCount } from '../../data-access/answer-completeness';
+import { isQuestionAnswered, unansweredCount } from '../../data-access/answer-completeness';
 import { reviewOutcomeOf } from '../../data-access/attempt-review';
 import { formatInScale, gradeScaleOf } from '../../data-access/grade-scale';
 import {
@@ -61,6 +61,7 @@ import {
   StudentContent,
 } from '../../data-access/student-attempt.models';
 import { StudentAttemptService } from '../../data-access/student-attempt.service';
+import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
 import {
   ChallengeWorldService,
   DEFAULT_WORLD,
@@ -71,12 +72,18 @@ import { petArt } from '../../ui/arcade-walkway/pet-art';
 import { ToggleSwitchComponent } from '../../ui/toggle-switch/toggle-switch.component';
 import { ArcadeWalkwayComponent } from '../../ui/arcade-walkway/arcade-walkway.component';
 import { ARCADE_SCENES, sceneArt } from '../../ui/arcade-walkway/arcade-scenes';
+import { ARCADE_ENABLED } from '../../data-access/presentation-features';
 import { QuestionOutcome } from '../../ui/arcade-walkway/question-outcome';
 import { AttemptResultComponent } from '../../ui/attempt-result/attempt-result.component';
 import { AttemptResultDialogComponent } from '../../ui/attempt-delivery/attempt-result-dialog.component';
 import { SubmitConfirmDialogComponent } from '../../ui/attempt-delivery/submit-confirm-dialog.component';
 import { SubmitSentDialogComponent } from '../../ui/attempt-delivery/submit-sent-dialog.component';
+import {
+  AttemptNavItem,
+  AttemptQuestionNavComponent,
+} from '../../ui/attempt-question-nav/attempt-question-nav.component';
 import { AttemptStepperComponent } from '../../ui/attempt-stepper/attempt-stepper.component';
+import { AttemptTimerComponent } from '../../ui/attempt-timer/attempt-timer.component';
 
 /** How long the page waits after the last change before autosaving (HU61). */
 export const AUTOSAVE_DELAY_MS = 1000;
@@ -162,7 +169,9 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
     ArcadeWalkwayComponent,
     AttemptResultComponent,
     AttemptResultDialogComponent,
+    AttemptQuestionNavComponent,
     AttemptStepperComponent,
+    AttemptTimerComponent,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -216,8 +225,24 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
             {{ 'theoretical.attempt.dev.world' | t: { name: worldLabel() } }}
           </generic-button>
         }
-        @if (showSaveBadge()) {
-          <generic-badge [tone]="saveTone()" appearance="outline">{{ saveLabel() }}</generic-badge>
+        @if ((view() && !submitted()) || showSaveBadge()) {
+          <!-- The time and the save status, together on the right. -->
+          <div class="header-status">
+            @if (view() && !submitted()) {
+              <!-- Counts against the backend's deadline: a reload does not start it over. -->
+              <app-attempt-timer
+                [closesAt]="view()?.closesAt ?? null"
+                [serverTime]="view()?.serverTime ?? null"
+                [stopped]="submitting()"
+                (expired)="timeUp()"
+              />
+            }
+            @if (showSaveBadge()) {
+              <generic-badge [tone]="saveTone()" appearance="outline">
+                {{ saveLabel() }}
+              </generic-badge>
+            }
+          </div>
         }
       </header>
 
@@ -297,7 +322,15 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
             @if (!submitted() || delivery() !== 'idle') {
               <!-- One question at a time, in the middle of the screen, whatever the navigation is. -->
               <div class="stage">
+                <app-attempt-question-nav
+                  class="stage-nav"
+                  [items]="navItems()"
+                  [current]="currentIndex()"
+                  [free]="!forward()"
+                  (go)="goTo($event)"
+                />
                 <app-attempt-stepper
+                  class="stage-question"
                   [question]="question"
                   [position]="currentIndex() + 1"
                   [total]="view()?.questions?.length ?? 1"
@@ -390,17 +423,34 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
         gap: 0;
       }
 
-      /* At 200% zoom the header wraps instead of cutting anything off the right edge. */
+      /*
+       * The classic header is a panel: the titles on the left, the time and the save status on
+       * the right. At 200% zoom it wraps instead of cutting anything off the right edge.
+       */
       .attempt-header {
         display: flex;
         flex-wrap: wrap;
         justify-content: space-between;
-        align-items: flex-start;
+        align-items: center;
         gap: 0.75rem 1rem;
+        padding: 1rem 1.25rem;
+        border: 1px solid var(--tpi-border);
+        border-radius: var(--tpi-radius-lg);
+        background: var(--tpi-surface);
       }
 
       .titles {
+        display: grid;
+        gap: 0.2rem;
         min-width: 0;
+      }
+
+      .header-status {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.6rem;
+        align-items: center;
+        margin-inline-start: auto;
       }
 
       /* The arcade's header is a slim bar over the scene: the switch and the save status, on the left. */
@@ -408,6 +458,9 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
         justify-content: flex-start;
         align-items: center;
         padding: 0.4rem 1rem;
+        border: 0;
+        border-radius: 0;
+        background: none;
       }
 
       .visually-hidden {
@@ -419,11 +472,55 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
         white-space: nowrap;
       }
 
-      /* The classic attempt: one question, in the middle of the screen. */
+      /*
+       * The classic attempt: one panel, the questions in a side column and the question on screen
+       * beside them, split by a line.
+       */
       .stage {
         display: grid;
-        place-items: center;
+        grid-template-columns: minmax(11rem, 14rem) minmax(0, 1fr);
+        grid-template-areas: 'nav question';
+        align-items: stretch;
         min-height: 55vh;
+        border: 1px solid var(--tpi-border);
+        border-radius: var(--tpi-radius-lg);
+        background: var(--tpi-surface);
+      }
+
+      .stage-nav {
+        grid-area: nav;
+        padding: 1.25rem;
+        border-inline-end: 1px solid var(--tpi-border);
+        border-start-start-radius: inherit;
+        border-end-start-radius: inherit;
+        background: color-mix(in srgb, var(--tpi-bg) 45%, var(--tpi-surface));
+      }
+
+      .stage-question {
+        grid-area: question;
+        width: 100%;
+        padding: 1.25rem 1.5rem 1.5rem;
+      }
+
+      /* Narrow screens: the numbers go in a band above the question. */
+      @media (width <= 720px) {
+        .stage {
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-areas:
+            'nav'
+            'question';
+        }
+
+        .stage-nav {
+          border-inline-end: 0;
+          border-block-end: 1px solid var(--tpi-border);
+          border-end-start-radius: 0;
+          border-start-end-radius: inherit;
+        }
+
+        .stage-question {
+          padding: 1rem;
+        }
       }
 
       .attempt-footer {
@@ -461,6 +558,9 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
 })
 export class AttemptPageComponent {
   private readonly attempts = inject(StudentAttemptService);
+
+  /** Broadcasts a roadmap progress refresh once the attempt is delivered. */
+  private readonly syncChannel = inject(SyncChannelService);
 
   /** The student's pet, which plays them in the arcade modes (roadmap, spike). */
   protected readonly pets = inject(StudentPetService);
@@ -559,7 +659,10 @@ export class AttemptPageComponent {
   readonly walkwayOutcomes = computed(() => (this.delivery() === 'idle' ? this.outcomes() : null));
 
   /** Whether the professor chose the arcade mode for this content (HU74). */
-  readonly arcadeContent = computed(() => this.view()?.presentationMode === 'ARCADE');
+  private readonly arcadeEnabled = inject(ARCADE_ENABLED);
+  readonly arcadeContent = computed(
+    () => this.arcadeEnabled && this.view()?.presentationMode === 'ARCADE',
+  );
 
   /** Whether the walkway is shown: the content's arcade mode, unless the student left it (HU74). */
   readonly arcade = computed(() => this.arcadeContent() && this.modeOverride() !== 'CLASSIC');
@@ -605,6 +708,14 @@ export class AttemptPageComponent {
 
   /** Whether "Volver" shows: free navigation only, and not on the first question (HU74). */
   readonly canGoBack = computed(() => !this.forward() && this.currentIndex() > 0);
+
+  /** The side grid: whether each question has its whole answer and whether it is fixed. */
+  readonly navItems = computed<AttemptNavItem[]>(() =>
+    (this.view()?.questions ?? []).map(question => ({
+      answered: isQuestionAnswered(question, this.answers()[question.itemVersionId]),
+      fixed: this.isFixed(question.itemVersionId),
+    })),
+  );
 
   /** How many questions have no whole answer, for the warning before delivering. */
   readonly unanswered = computed(() =>
@@ -769,6 +880,18 @@ export class AttemptPageComponent {
     this.freeStep.set(Math.min(this.currentIndex() + 1, last));
   }
 
+  /**
+   * A square of the side grid: jumps to that question. Only a free navigation moves this way; a
+   * sequential one keeps going with "Continuar".
+   * @param index the question, from 0
+   */
+  goTo(index: number): void {
+    const last = Math.max((this.view()?.questions.length ?? 1) - 1, 0);
+    if (!this.forward() && index >= 0 && index <= last) {
+      this.freeStep.set(index);
+    }
+  }
+
   /** "Volver" in the classic view: only a free navigation has it (HU74). */
   back(): void {
     if (this.canGoBack()) {
@@ -784,6 +907,16 @@ export class AttemptPageComponent {
   /** "Seguir respondiendo": the student does not deliver yet. */
   cancelSubmit(): void {
     this.delivery.set('idle');
+  }
+
+  /**
+   * The time is up: what is pending is saved and the attempt is submitted without asking. The
+   * confirmation, if it was open, gives way to the delivery.
+   */
+  timeUp(): void {
+    if (!this.submitted() && !this.submitting()) {
+      this.submit();
+    }
   }
 
   /**
@@ -888,6 +1021,7 @@ export class AttemptPageComponent {
 
   /** Starts a test attempt over, with no answers. */
   restart(): void {
+    loadedDevAttempts()?.resetDevDeadline(this.attemptId());
     this.showDetail.set(false);
     this.delivery.set('idle');
     this.freeStep.set(0);
@@ -980,6 +1114,11 @@ export class AttemptPageComponent {
           this.result.set(result);
           if (this.forward() && result.submitted) {
             this.committed.set(new Set((this.view()?.questions ?? []).map(q => q.itemVersionId)));
+          }
+          // A real delivery may complete its roadmap node: let the roadmap refresh its progress
+          // without a manual reload. A local test attempt grades in the front and completes nothing.
+          if (!devData) {
+            this.syncChannel.broadcast({ type: 'roadmap_updated' });
           }
           this.finishSending();
         },

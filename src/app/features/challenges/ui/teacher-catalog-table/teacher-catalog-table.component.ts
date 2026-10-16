@@ -67,6 +67,7 @@ export class TeacherCatalogTableComponent {
   readonly canViewTracking = input(false);
 
   readonly selectChallenge = output<Challenge>();
+  readonly preview = output<Challenge>();
   readonly openHistory = output<Challenge>();
   /** Opens the attempt tracking entry of the chosen challenge. */
   readonly tracking = output<Challenge>();
@@ -130,6 +131,7 @@ export class TeacherCatalogTableComponent {
     const editable = manage && item.status !== 'ARCHIVED';
     const actions: GenericMenuItem[] = [
       { id: 'details', label: this.i18n.t('teacherCatalog.viewDetails') },
+      { id: 'preview', label: this.i18n.t('teacherCatalog.preview') },
       { id: 'studentAttempts', label: this.i18n.t('teacherCatalog.studentAttempts') },
     ];
     if (editable) {
@@ -173,6 +175,9 @@ export class TeacherCatalogTableComponent {
         break;
       case 'details':
         this.selectChallenge.emit(item);
+        break;
+      case 'preview':
+        this.preview.emit(item);
         break;
       case 'history':
         this.openHistory.emit(item);

@@ -50,6 +50,27 @@ export const CHALLENGES_ROUTES: Routes = [
       ),
   },
   {
+    path: ':challengeId/edit',
+    canMatch: [permissionGuard('authorChallenges')],
+    canDeactivate: [unsavedChangesGuard],
+    title: () => inject(I18nPort).t('challengeForm.editTitle'),
+    data: { readOnly: false },
+    loadComponent: () =>
+      import('./pages/challenge-create-page/challenge-create-page.component').then(
+        m => m.ChallengeCreatePageComponent,
+      ),
+  },
+  {
+    path: ':challengeId/view',
+    canMatch: [permissionGuard('authorChallenges')],
+    title: () => inject(I18nPort).t('challengeForm.editTitle'),
+    data: { readOnly: true },
+    loadComponent: () =>
+      import('./pages/challenge-create-page/challenge-create-page.component').then(
+        m => m.ChallengeCreatePageComponent,
+      ),
+  },
+  {
     path: 'practical',
     loadChildren: () =>
       import('./practical-challenges/practical-challenges.routes').then(
