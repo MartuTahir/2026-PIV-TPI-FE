@@ -75,7 +75,7 @@ describe('AutoGradingPageComponent', () => {
       providers: [
         { provide: AutoGradingStore, useValue: storeMock },
         provideFakeI18n({
-          'autoGrading.title': 'Corrección automática',
+          'autoGrading.title': 'Ejecución y límites',
           'autoGrading.loading': 'Cargando perfiles...',
           'autoGrading.errorTitle': 'Error al cargar perfiles',
           'autoGrading.errorDescription': 'No se pudo conectar con el servicio.',
@@ -95,7 +95,7 @@ describe('AutoGradingPageComponent', () => {
     const host = fixture.nativeElement as HTMLElement;
     const heading = host.querySelector('generic-title [role="heading"]');
     expect(heading).not.toBeNull();
-    expect(heading?.textContent?.trim()).toBe('Corrección automática');
+    expect(heading?.textContent?.trim()).toBe('Ejecución y límites');
   });
 
   it('allows leaving the page immediately (canLeave returns true)', () => {
