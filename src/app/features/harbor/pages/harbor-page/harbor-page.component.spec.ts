@@ -158,7 +158,7 @@ describe('HarborPageComponent', () => {
     expect(fixture.componentInstance.loading3d()).toBe(false);
   });
 
-  it('opens the avatar editor from the floating button', async () => {
+  it('opens the avatar editor from the floating button and keeps time-of-day controls visible', async () => {
     await setup();
     const btn =
       root.querySelector<HTMLButtonElement>('.harbor-avatar-btn button') ??
@@ -167,12 +167,14 @@ describe('HarborPageComponent', () => {
     fixture.detectChanges();
 
     expect(harbor3d.startAvatarEditor).toHaveBeenCalledOnce();
-    expect(root.querySelector('.harbor-avatar-btn')?.textContent).toContain('Listo');
+    expect(root.querySelector('.harbor-controls.is-editing')).not.toBeNull();
+    expect(root.querySelectorAll('generic-segmented button').length).toBe(3);
+    expect(root.querySelector('.harbor-avatar-btn')).toBeNull();
 
-    const closeBtn =
-      root.querySelector<HTMLButtonElement>('.harbor-avatar-btn button') ??
-      root.querySelector<HTMLButtonElement>('.harbor-avatar-btn');
-    closeBtn?.click();
+    const hud = fixture.debugElement.query(By.directive(HarborAvatarHudComponent))
+      ?.componentInstance as HarborAvatarHudComponent;
+    hud.closed.emit();
+    fixture.detectChanges();
     expect(harbor3d.endAvatarEditor).toHaveBeenCalledOnce();
   });
 

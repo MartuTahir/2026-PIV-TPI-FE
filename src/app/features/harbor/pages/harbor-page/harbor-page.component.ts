@@ -126,7 +126,7 @@ function readInitialMoment(): AtmosphereMode {
         }
 
         @if (!loading3d() && !error3d()) {
-          <div class="harbor-controls">
+          <div class="harbor-controls" [class.is-editing]="editorMode()">
             @if (!editorMode()) {
               <generic-button
                 class="harbor-avatar-btn"
@@ -136,16 +136,6 @@ function readInitialMoment(): AtmosphereMode {
               >
                 <span aria-hidden="true">✨</span>
                 <span>{{ 'courses.harbor.editAvatar' | t }}</span>
-              </generic-button>
-            } @else {
-              <generic-button
-                class="harbor-avatar-btn"
-                variant="primary"
-                size="sm"
-                (click)="closeAvatarEditor()"
-              >
-                <span aria-hidden="true">✔</span>
-                <span>{{ 'courses.harbor.ready' | t }}</span>
               </generic-button>
             }
 
@@ -258,11 +248,10 @@ function readInitialMoment(): AtmosphereMode {
       align-items: center;
       gap: var(--tpi-space-3, 0.75rem);
     }
-    .harbor-tod-picker.is-editing {
-      position: fixed;
-      top: var(--tpi-space-4, 1rem);
+    .harbor-controls.is-editing {
       left: 50%;
       transform: translateX(-50%);
+      z-index: 35;
     }
     .harbor-sidebar-dock {
       position: absolute;
@@ -310,6 +299,12 @@ function readInitialMoment(): AtmosphereMode {
         gap: var(--tpi-space-2, 0.5rem);
         flex-direction: column;
         align-items: flex-start;
+      }
+      .harbor-controls.is-editing {
+        top: 4.1rem;
+        left: 50%;
+        transform: translateX(-50%);
+        align-items: center;
       }
       .harbor-sidebar-dock {
         top: auto;
@@ -430,7 +425,7 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
   }
 
   protected openCourse(cohortId: string): void {
-    void this.router.navigate(['/courses', cohortId]);
+    void this.router.navigate(['/roadmap/play', cohortId]);
   }
 
   protected openChat(cohortId: string): void {
@@ -495,6 +490,9 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
           this.openAvatarEditor();
         } else {
           this.setSidebarWidth();
+          if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(() => this.setSidebarWidth());
+          }
         }
       })
       .catch(() => {
@@ -514,6 +512,8 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
       this.harbor3d.setSidebarWidth(0);
       return;
     }
-    this.harbor3d.setSidebarWidth(this.sidebarDock()?.nativeElement.offsetWidth ?? 0);
+    const measuredWidth = this.sidebarDock()?.nativeElement.offsetWidth ?? 0;
+    const fallbackWidth = window.innerWidth >= 1280 ? 416 : window.innerWidth >= 768 ? 391 : 357;
+    this.harbor3d.setSidebarWidth(measuredWidth > 0 ? measuredWidth : fallbackWidth);
   }
 }

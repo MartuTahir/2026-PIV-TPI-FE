@@ -5938,6 +5938,7 @@
         "coursesCount": "{{ count }} cursos",
         "coursesCountOne": "1 curso",
         "enterCourse": "Ingresar al curso",
+        "enterRoadmap": "Ingresar a Roadmap",
         "chat": "Chat",
         "islandsOne": "1 isla",
         "islandsMany": "{{ count }} islas",

@@ -159,9 +159,12 @@ export class Harbor3dService {
   }[] = [];
 
   // Character and rotation
+  private readonly AVATAR_TARGET_HEIGHT = 1.6;
+  private readonly CANONICAL_BASE_HEIGHT = 0.5824;
   private playerMesh: THREE.Object3D | null = null;
   private playerMixer: THREE.AnimationMixer | null = null;
   private customAvatarBuild: AvatarBuild | null = null;
+  private currentAvatarConfig: AvatarModularConfig | null = null;
   private groundPet: THREE.Group | null = null;
   private basePlayerRotY = 0;
 
@@ -178,13 +181,13 @@ export class Harbor3dService {
   private whaleMixer: THREE.AnimationMixer | null = null;
   private splashes: { mesh: THREE.Mesh; startTime: number; duration: number }[] = [];
 
-  // Smooth camera framing and transitions (wide view centered on the character on the dock)
-  private readonly camDefaultPos = new THREE.Vector3(-5.9, 3.85, 9.4);
-  private readonly camDefaultLook = new THREE.Vector3(-0.95, 1.3, 1.4);
+  // Smooth camera framing and transitions (wide view showing full dock, ship, island, and centered character)
+  private readonly camDefaultPos = new THREE.Vector3(-6.2, 4.9, 12.6);
+  private readonly camDefaultLook = new THREE.Vector3(-1.35, 1.0, 1.85);
   private targetCamPos = this.camDefaultPos.clone();
   private targetCamLook = this.camDefaultLook.clone();
   private curCamLook = this.camDefaultLook.clone();
-  private targetCamFov = 48;
+  private targetCamFov = 46;
   private sidebarWidth = 0;
 
   // Listeners and teardown
@@ -254,7 +257,7 @@ export class Harbor3dService {
 
     // 4. Camera
     const aspect = this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
-    this.camera = new THREE.PerspectiveCamera(48, aspect, 0.1, 250);
+    this.camera = new THREE.PerspectiveCamera(46, aspect, 0.1, 250);
     this.camera.position.copy(this.camDefaultPos);
     this.camera.lookAt(this.camDefaultLook);
     this.updateCameraProjection();
@@ -375,8 +378,8 @@ export class Harbor3dService {
     this.camera.aspect = w / h;
 
     if (this.sidebarWidth > 0 && !this.isEditMode) {
-      // Offsets the right course sidebar to center the dock and boat in the visible area
-      this.camera.setViewOffset(w + this.sidebarWidth, h, this.sidebarWidth, 0, w, h);
+      // Shifts the optical axis left by sidebarWidth / 2 to center the scene in the visible area without stretching aspect ratio
+      this.camera.setViewOffset(w, h, this.sidebarWidth / 2, 0, w, h);
     } else {
       this.camera.clearViewOffset();
     }
@@ -387,6 +390,7 @@ export class Harbor3dService {
   startAvatarEditor(): void {
     this.isEditMode = true;
     if (this.canvas) this.canvas.style.cursor = 'grab';
+    this.avatarModular.preloadEditorAssets();
     this.updateCameraProjection();
     this.focusCamera('head');
   }
@@ -400,32 +404,32 @@ export class Harbor3dService {
 
   focusCamera(category: HudCategory): void {
     if (category === 'head') {
-      this.targetCamPos.set(-4.25, 2.25, 6.25);
-      this.targetCamLook.set(-0.95, 1.85, 1.4);
-      this.targetCamFov = 44;
+      this.targetCamPos.set(-3.75, 2.05, 5.45);
+      this.targetCamLook.set(-0.95, 1.45, 1.4);
+      this.targetCamFov = 42;
     } else if (category === 'body') {
-      this.targetCamPos.set(-5.1, 2.15, 7.1);
-      this.targetCamLook.set(-0.95, 1.4, 1.4);
-      this.targetCamFov = 46;
+      this.targetCamPos.set(-4.35, 1.95, 6.2);
+      this.targetCamLook.set(-0.95, 1.15, 1.4);
+      this.targetCamFov = 44;
     } else if (category === 'back') {
-      this.targetCamPos.set(-5.1, 2.15, 7.1);
-      this.targetCamLook.set(-0.95, 1.4, 1.4);
-      this.targetCamFov = 46;
+      this.targetCamPos.set(-4.35, 1.95, 6.2);
+      this.targetCamLook.set(-0.95, 1.15, 1.4);
+      this.targetCamFov = 44;
       if (this.playerMesh) {
         this.playerMesh.rotation.y = this.basePlayerRotY + Math.PI;
       }
     } else if (category === 'hands') {
-      this.targetCamPos.set(-4.65, 1.95, 6.55);
-      this.targetCamLook.set(-0.95, 1.4, 1.4);
-      this.targetCamFov = 45;
+      this.targetCamPos.set(-4.05, 1.85, 5.85);
+      this.targetCamLook.set(-0.95, 1.15, 1.4);
+      this.targetCamFov = 43;
     } else if (category === 'pet') {
-      this.targetCamPos.set(-5.0, 2.1, 6.95);
-      this.targetCamLook.set(-0.45, 1.4, 1.4);
-      this.targetCamFov = 46;
+      this.targetCamPos.set(-4.35, 1.9, 6.15);
+      this.targetCamLook.set(-0.55, 1.1, 1.4);
+      this.targetCamFov = 44;
     } else {
       this.targetCamPos.copy(this.camDefaultPos);
       this.targetCamLook.copy(this.camDefaultLook);
-      this.targetCamFov = 48;
+      this.targetCamFov = 46;
       if (this.playerMesh) {
         this.playerMesh.rotation.y = this.basePlayerRotY;
       }
@@ -448,6 +452,36 @@ export class Harbor3dService {
     if (!this.running) return;
     const buildId = ++this.liveAvatarBuildId;
     try {
+      const scaleFactor = this.AVATAR_TARGET_HEIGHT / this.CANONICAL_BASE_HEIGHT;
+
+      // Fast path: update parts, accessories, gear, or pets in place without rebuilding the rig or restarting the idle mixer
+      if (
+        this.customAvatarBuild?.updateInPlace &&
+        this.currentAvatarConfig?.topStyle === newConfig.topStyle
+      ) {
+        const prevSnapshot = structuredClone(this.currentAvatarConfig);
+        this.currentAvatarConfig = structuredClone(newConfig);
+        await this.customAvatarBuild.updateInPlace(prevSnapshot, newConfig);
+        if (buildId !== this.liveAvatarBuildId || !this.running) return;
+
+        const prevRotY = this.playerMesh ? this.playerMesh.rotation.y : this.basePlayerRotY;
+        if (this.groundPet && this.groundPet !== this.customAvatarBuild.groundPet) {
+          this.scene.remove(this.groundPet);
+          this.groundPet = null;
+        }
+        if (this.customAvatarBuild.groundPet) {
+          this.groundPet = this.customAvatarBuild.groundPet;
+          this.groundPet.scale.setScalar(scaleFactor);
+          this.groundPet.position.set(-0.95 + 0.38 * scaleFactor, 0.58, 1.4 + 0.18 * scaleFactor);
+          this.groundPet.rotation.y = prevRotY - 0.35;
+          if (!this.scene.children.includes(this.groundPet)) {
+            this.scene.add(this.groundPet);
+          }
+        }
+        this.applyPlayerShadows();
+        return;
+      }
+
       const generalAnims = await this.getGeneralAnims();
       if (buildId !== this.liveAvatarBuildId || !this.running) return;
 
@@ -476,6 +510,7 @@ export class Harbor3dService {
       }
 
       this.customAvatarBuild = newBuild;
+      this.currentAvatarConfig = structuredClone(newConfig);
       this.playerMesh = newBuild.group;
 
       if (this.customAvatarBuild.groundPet) {
@@ -484,9 +519,6 @@ export class Harbor3dService {
       }
 
       // Constant humanoid reference scale: prevents avatar from jumping or shrinking when hats/heads change!
-      const targetH = 2.15;
-      const CANONICAL_BASE_HEIGHT = 0.5824;
-      const scaleFactor = targetH / CANONICAL_BASE_HEIGHT;
       this.playerMesh.scale.setScalar(scaleFactor);
 
       if (this.groundPet) {
@@ -498,16 +530,7 @@ export class Harbor3dService {
       this.playerMesh.position.set(-0.95, 0.58, 1.4);
       this.playerMesh.rotation.y = prevRotY;
 
-      this.playerMesh.traverse(c => {
-        if (c instanceof THREE.Mesh) {
-          c.castShadow = true;
-          c.receiveShadow = true;
-          const mats = Array.isArray(c.material) ? c.material : [c.material];
-          mats.forEach(m => {
-            if (m instanceof THREE.MeshStandardMaterial) m.roughness = 0.65;
-          });
-        }
-      });
+      this.applyPlayerShadows();
 
       this.playerGroup.add(this.playerMesh);
 
@@ -520,6 +543,19 @@ export class Harbor3dService {
     } catch (err) {
       this.logger.warn('[Harbor3D] Live avatar update failed', err);
     }
+  }
+
+  private applyPlayerShadows(): void {
+    this.playerMesh?.traverse(c => {
+      if (c instanceof THREE.Mesh) {
+        c.castShadow = true;
+        c.receiveShadow = true;
+        const mats = Array.isArray(c.material) ? c.material : [c.material];
+        mats.forEach(m => {
+          if (m instanceof THREE.MeshStandardMaterial) m.roughness = 0.65;
+        });
+      }
+    });
   }
 
   async reloadPlayer(): Promise<void> {
@@ -1037,15 +1073,14 @@ export class Harbor3dService {
   // -------------------------------------------------------------
   private async setupPlayer(): Promise<void> {
     try {
-      const generalAnims = await this.gltfLoader.loadAsync(
-        'assets/harbor/world/characters/Rig_Medium_General.glb',
-      );
+      const generalAnims = await this.getGeneralAnims();
       if (!this.running) return;
 
       const savedConfig = this.avatarModular.read();
       if (savedConfig) {
         try {
           this.customAvatarBuild = await this.avatarModular.buildAvatar(savedConfig);
+          this.currentAvatarConfig = structuredClone(savedConfig);
           this.playerMesh = this.customAvatarBuild.group;
           if (this.customAvatarBuild.groundPet) {
             this.groundPet = this.customAvatarBuild.groundPet;
@@ -1061,9 +1096,7 @@ export class Harbor3dService {
       }
 
       // Constant humanoid reference scale: prevents avatar from jumping or shrinking
-      const targetH = 2.15;
-      const CANONICAL_BASE_HEIGHT = 0.5824;
-      const scaleFactor = targetH / CANONICAL_BASE_HEIGHT;
+      const scaleFactor = this.AVATAR_TARGET_HEIGHT / this.CANONICAL_BASE_HEIGHT;
       this.playerMesh.scale.setScalar(scaleFactor);
 
       if (this.groundPet) {
@@ -1080,16 +1113,7 @@ export class Harbor3dService {
       this.basePlayerRotY = Math.atan2(toCamX, toCamZ);
       this.playerMesh.rotation.y = this.basePlayerRotY;
 
-      this.playerMesh.traverse(c => {
-        if (c instanceof THREE.Mesh) {
-          c.castShadow = true;
-          c.receiveShadow = true;
-          const mats = Array.isArray(c.material) ? c.material : [c.material];
-          mats.forEach(m => {
-            if (m && m instanceof THREE.MeshStandardMaterial) m.roughness = 0.65;
-          });
-        }
-      });
+      this.applyPlayerShadows();
 
       this.playerGroup.add(this.playerMesh);
 
@@ -1104,10 +1128,10 @@ export class Harbor3dService {
     }
 
     this.playerCollider = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.75, 0.75, 2.5, 16),
+      new THREE.CylinderGeometry(0.65, 0.65, 1.9, 16),
       new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }),
     );
-    this.playerCollider.position.set(-0.95, 0.58 + 1.25, 1.4);
+    this.playerCollider.position.set(-0.95, 0.58 + 0.95, 1.4);
     this.scene.add(this.playerCollider);
   }
 

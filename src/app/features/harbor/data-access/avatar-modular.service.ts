@@ -63,6 +63,11 @@ export interface AvatarBuild {
   tick(t: number, dt: number): void;
   /** Detaches the ground pet and releases references (no GPU dispose: cached geometries). */
   detach(): void;
+  /** Incremental in-place update when the base torso class has not changed. */
+  updateInPlace?(
+    prevConfig: AvatarModularConfig,
+    nextConfig: AvatarModularConfig,
+  ): Promise<{ groundPetChanged: boolean }>;
 }
 
 /**
@@ -78,13 +83,50 @@ export class AvatarModularService {
   private readonly classPromises = new Map<string, Promise<GLTF | null>>();
   private readonly mixed = new Map<string, THREE.Group | null>();
   private readonly mixedPromises = new Map<string, Promise<THREE.Group | null>>();
+  private readonly gearCache = new Map<string, THREE.Group | null>();
+  private readonly gearPromises = new Map<string, Promise<THREE.Group | null>>();
   private readonly petsCache = new Map<string, THREE.Group | null>();
+  private readonly petPromises = new Map<string, Promise<THREE.Group | null>>();
   private readonly petClips = new Map<string, THREE.AnimationClip[]>();
   private readonly starsCache = new Map<string, THREE.Group | null>();
+  private readonly faceGeomCache = new Map<string, THREE.BufferGeometry>();
+  private readonly legGeomCache = new Map<
+    string,
+    { pantsGeom: THREE.BufferGeometry; shoesGeom: THREE.BufferGeometry }
+  >();
+  private bullGltfPromise: Promise<GLTF | null> | null = null;
+  private preloadingStarted = false;
   private readonly hatsCache = new Map<
     string,
     { hMesh?: THREE.SkinnedMesh; vMesh?: THREE.SkinnedMesh; bMesh?: THREE.SkinnedMesh }
   >();
+
+  /** Pre-warms character rigs and pets in the background when the avatar editor opens. */
+  preloadEditorAssets(): void {
+    if (this.preloadingStarted) return;
+    this.preloadingStarted = true;
+    const classes = [
+      'Knight',
+      'Barbarian',
+      'Mage',
+      'Ranger',
+      'Rogue',
+      'Rogue_Hooded',
+      'Mannequin',
+      'Skeleton_Warrior',
+      'Skeleton_Mage',
+      'Skeleton_Rogue',
+      'Skeleton_Minion',
+    ];
+    void (async (): Promise<void> => {
+      for (const cls of classes) {
+        await this.getClass(cls);
+      }
+      for (const petId of Object.keys(PET_GLB)) {
+        await this.loadPet(petId, 'A');
+      }
+    })();
+  }
 
   /** Config saved by the avatar editor; `null` when the student has no character yet. */
   read(): AvatarModularConfig | null {
@@ -196,30 +238,41 @@ export class AvatarModularService {
     const hit = this.petsCache.get(key);
     // SkeletonUtils.clone: skinned GLBs collapse with a flat clone().
     if (hit !== undefined) return hit ? (SkeletonUtils.clone(hit) as THREE.Group) : null;
-    try {
-      const gltf = await this.loader.loadAsync(BASE_PETS + def.file);
-      const src = gltf.scene;
-      this.enhancePetMaterial(id, src, robotVariant);
-      const box = new THREE.Box3().setFromObject(src);
-      const size = box.getSize(new THREE.Vector3());
-      const maxDim = Math.max(size.x, size.y, size.z) || 1;
-      const s = def.targetSize / maxDim;
-      src.scale.setScalar(s);
-      src.traverse(c => {
-        if ((c as THREE.Mesh).isMesh) c.castShadow = true;
-      });
-      // Recomputes bounds with scale applied: ground pets rest their feet at y = 0.
-      const fit = new THREE.Box3().setFromObject(src);
-      if (def.type === 'ground') src.position.y -= fit.min.y;
-      else src.position.sub(fit.getCenter(new THREE.Vector3()));
-      // Clips are shared by key (mixers are created per clone, never shared).
-      this.petClips.set(key, gltf.animations ?? []);
-      this.petsCache.set(key, src);
-      return SkeletonUtils.clone(src) as THREE.Group;
-    } catch {
-      this.petsCache.set(key, null);
-      return null;
+
+    let p = this.petPromises.get(key);
+    if (!p) {
+      p = (async (): Promise<THREE.Group | null> => {
+        try {
+          const gltf = await this.loader.loadAsync(BASE_PETS + def.file);
+          const src = gltf.scene;
+          this.enhancePetMaterial(id, src, robotVariant);
+          const box = new THREE.Box3().setFromObject(src);
+          const size = box.getSize(new THREE.Vector3());
+          const maxDim = Math.max(size.x, size.y, size.z) || 1;
+          const s = def.targetSize / maxDim;
+          src.scale.setScalar(s);
+          src.traverse(c => {
+            if ((c as THREE.Mesh).isMesh) c.castShadow = true;
+          });
+          // Recomputes bounds with scale applied: ground pets rest their feet at y = 0.
+          const fit = new THREE.Box3().setFromObject(src);
+          if (def.type === 'ground') src.position.y -= fit.min.y;
+          else src.position.sub(fit.getCenter(new THREE.Vector3()));
+          // Clips are shared by key (mixers are created per clone, never shared).
+          this.petClips.set(key, gltf.animations ?? []);
+          this.petsCache.set(key, src);
+          return src;
+        } catch {
+          this.petsCache.set(key, null);
+          return null;
+        } finally {
+          this.petPromises.delete(key);
+        }
+      })();
+      this.petPromises.set(key, p);
     }
+    const cachedSrc = await p;
+    return cachedSrc ? (SkeletonUtils.clone(cachedSrc) as THREE.Group) : null;
   }
 
   /**
@@ -674,8 +727,12 @@ export class AvatarModularService {
     bullHolder.position.set(0, -0.15, 0);
     group.add(bullHolder);
 
-    void this.loader.loadAsync(BASE_PETS + 'bull.glb').then(bullGltf => {
-      const bull = bullGltf.scene;
+    this.bullGltfPromise ??= this.loader
+      .loadAsync(BASE_PETS + 'bull.glb')
+      .catch((): GLTF | null => null);
+    void this.bullGltfPromise.then(bullGltf => {
+      if (!bullGltf) return;
+      const bull = SkeletonUtils.clone(bullGltf.scene) as THREE.Group;
       this.enhancePetMaterial('bull', bull);
       const bBox = new THREE.Box3().setFromObject(bull);
       const bSize = bBox.getSize(new THREE.Vector3());
@@ -767,7 +824,7 @@ export class AvatarModularService {
       body = model;
       baseHeight = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3()).y;
     }
-    const pet = this.applyPet(group, config, rgb, baseHeight);
+    let currentPet = this.applyPet(group, config, rgb, baseHeight);
 
     const tick = (t: number, dt: number): void => {
       for (const o of rgb) {
@@ -777,19 +834,86 @@ export class AvatarModularService {
         }
         (o.userData['updateRGB'] as RgbTick)(t);
       }
-      pet.tick(t, dt);
+      currentPet.tick(t, dt);
     };
-    return {
+
+    const buildResult: AvatarBuild = {
       group,
       body,
       baseHeight,
-      groundPet: pet.ground,
+      groundPet: currentPet.ground,
       tick,
       detach: (): void => {
-        pet.ground?.parent?.remove(pet.ground);
+        currentPet.ground?.parent?.remove(currentPet.ground);
         rgb.clear();
       },
+      updateInPlace: async (
+        prev: AvatarModularConfig,
+        next: AvatarModularConfig,
+      ): Promise<{ groundPetChanged: boolean }> => {
+        const modularChanged =
+          prev.headStyle !== next.headStyle ||
+          prev.hairStyle !== next.hairStyle ||
+          prev.hairColor !== next.hairColor ||
+          prev.beardStyle !== next.beardStyle ||
+          prev.beardColor !== next.beardColor ||
+          prev.pantsStyle !== next.pantsStyle ||
+          prev.shoesStyle !== next.shoesStyle ||
+          prev.shoesColor !== next.shoesColor;
+
+        const cosmeticsChanged =
+          modularChanged ||
+          prev.headItem !== next.headItem ||
+          prev.backItem !== next.backItem ||
+          prev.backpackColor !== next.backpackColor ||
+          prev.guitarColor !== next.guitarColor ||
+          prev.starOrbitColor !== next.starOrbitColor;
+
+        const handsChanged =
+          prev.rightHandItem !== next.rightHandItem || prev.leftHandItem !== next.leftHandItem;
+
+        const petChanged =
+          prev.pet !== next.pet ||
+          prev.robotVariant !== next.robotVariant ||
+          prev.chickenVariant !== next.chickenVariant;
+
+        if (modularChanged && body !== group) {
+          await this.applyModularParts(body, next);
+        }
+        if (cosmeticsChanged && body !== group) {
+          await this.applyCosmetics(body, next, rgb);
+        }
+        if (handsChanged && body !== group) {
+          await this.attachItems(body, next, rgb);
+        }
+        if (modularChanged || cosmeticsChanged || handsChanged) {
+          body.traverse(c => {
+            if (c instanceof THREE.Mesh) {
+              c.castShadow = true;
+              c.receiveShadow = true;
+              const mats = Array.isArray(c.material) ? c.material : [c.material];
+              mats.forEach(m => {
+                if (m instanceof THREE.MeshStandardMaterial) m.roughness = 0.65;
+              });
+            }
+          });
+        }
+
+        if (petChanged) {
+          const oldFlying: THREE.Object3D[] = [];
+          group.children.forEach(c => {
+            if (c !== body && c.name?.startsWith('pet_')) oldFlying.push(c);
+          });
+          oldFlying.forEach(c => group.remove(c));
+          currentPet.ground?.parent?.remove(currentPet.ground);
+          currentPet = this.applyPet(group, next, rgb, baseHeight);
+          buildResult.groundPet = currentPet.ground;
+        }
+
+        return { groundPetChanged: petChanged };
+      },
     };
+    return buildResult;
   }
 
   private getRigAndSkin(
@@ -955,13 +1079,19 @@ export class AvatarModularService {
             effectiveHeadClass,
           );
           if (isHumanHead && effectiveHairType !== 'default') {
-            headMesh.geometry = extractFaceGeometry(
-              origHead,
-              effectiveHeadClass,
-              false,
-              trimBangs,
-              stretchForehead,
-            );
+            const faceCacheKey = `${effectiveHeadClass}|${trimBangs ? 1 : 0}|${stretchForehead ? 1 : 0}`;
+            let cachedFaceGeom = this.faceGeomCache.get(faceCacheKey);
+            if (!cachedFaceGeom) {
+              cachedFaceGeom = extractFaceGeometry(
+                origHead,
+                effectiveHeadClass,
+                false,
+                trimBangs,
+                stretchForehead,
+              );
+              this.faceGeomCache.set(faceCacheKey, cachedFaceGeom);
+            }
+            headMesh.geometry = cachedFaceGeom;
           }
           const remappedHead = remapSkinnedMesh(headMesh, targetSkin.skeleton);
           remappedHead.name = 'modular_head';
@@ -987,6 +1117,20 @@ export class AvatarModularService {
       await mounter.mountMask(targetRig, targetSkin, config.beardColor || '#ffffff');
     }
 
+    const getCachedLegSplit = (
+      legClass: string,
+      side: string,
+      origLeg: THREE.SkinnedMesh,
+    ): { pantsGeom: THREE.BufferGeometry; shoesGeom: THREE.BufferGeometry } => {
+      const key = `${legClass}|${side}`;
+      let hit = this.legGeomCache.get(key);
+      if (!hit) {
+        hit = splitLegGeometry(origLeg, 0.15);
+        this.legGeomCache.set(key, hit);
+      }
+      return hit;
+    };
+
     // 4. Modular pants
     const pantsClass = config.pantsStyle || config.characterClass || 'Knight';
     const pantsGltf = await this.getClass(pantsClass);
@@ -997,7 +1141,7 @@ export class AvatarModularService {
         if (pantsClass === 'Mannequin') legName = `Mannequin_Medium_Leg${side}`;
         const origLeg = pantsGltf.scene.getObjectByName(legName) as THREE.SkinnedMesh | undefined;
         if (origLeg) {
-          const { pantsGeom } = splitLegGeometry(origLeg, 0.15);
+          const { pantsGeom } = getCachedLegSplit(pantsClass, side, origLeg);
           const pMesh = origLeg.clone();
           pMesh.geometry = pantsGeom;
           const remappedPants = remapSkinnedMesh(pMesh, targetSkin.skeleton);
@@ -1020,9 +1164,9 @@ export class AvatarModularService {
         if (shoesClass === 'Mannequin') legName = `Mannequin_Medium_Leg${side}`;
         const origLeg = shoesGltf.scene.getObjectByName(legName) as THREE.SkinnedMesh | undefined;
         if (origLeg) {
-          const { shoesGeom } = splitLegGeometry(origLeg, 0.15);
+          const { shoesGeom } = getCachedLegSplit(shoesClass, side, origLeg);
           const sMesh = origLeg.clone();
-          sMesh.geometry = shoesGeom;
+          sMesh.geometry = isSneakers || config.shoesColor ? shoesGeom.clone() : shoesGeom;
           const remappedShoes = remapSkinnedMesh(sMesh, targetSkin.skeleton);
           remappedShoes.name = `modular_shoes_${side.toLowerCase()}`;
           if (isSneakers || config.shoesColor) {
@@ -1270,6 +1414,27 @@ export class AvatarModularService {
     }
   }
 
+  private loadGearGltf(fileName: string): Promise<THREE.Group | null> {
+    const hit = this.gearCache.get(fileName);
+    if (hit !== undefined) return Promise.resolve(hit);
+    const existing = this.gearPromises.get(fileName);
+    if (existing) return existing;
+    const p = (async (): Promise<THREE.Group | null> => {
+      try {
+        const gltf = await this.loader.loadAsync(BASE_GEAR + fileName);
+        this.gearCache.set(fileName, gltf.scene);
+        return gltf.scene;
+      } catch {
+        this.gearCache.set(fileName, null);
+        return null;
+      } finally {
+        this.gearPromises.delete(fileName);
+      }
+    })();
+    this.gearPromises.set(fileName, p);
+    return p;
+  }
+
   private async loadWeapon(
     fileName: string,
     rgb: Set<THREE.Object3D>,
@@ -1323,12 +1488,8 @@ export class AvatarModularService {
       r.position.set(0, 0.08, -0.05);
       return r;
     }
-    try {
-      const gltf = await this.loader.loadAsync(BASE_GEAR + fileName);
-      return gltf.scene;
-    } catch {
-      return null;
-    }
+    const cachedGear = await this.loadGearGltf(fileName);
+    return cachedGear ? cachedGear.clone(true) : null;
   }
 
   private findHandSlot(model: THREE.Group, side: 'r' | 'l'): THREE.Object3D | null {
@@ -1358,18 +1519,18 @@ export class AvatarModularService {
   ): Promise<void> {
     const rHand = this.findHandSlot(model, 'r');
     const lHand = this.findHandSlot(model, 'l');
-    if (rHand && config.rightHandItem && config.rightHandItem !== 'none') {
-      const item = await this.loadWeapon(config.rightHandItem, rgb);
-      if (item) {
-        while (rHand.children.length > 0) rHand.remove(rHand.children[0]);
-        rHand.add(item);
+    if (rHand) {
+      while (rHand.children.length > 0) rHand.remove(rHand.children[0]);
+      if (config.rightHandItem && config.rightHandItem !== 'none') {
+        const item = await this.loadWeapon(config.rightHandItem, rgb);
+        if (item) rHand.add(item);
       }
     }
-    if (lHand && config.leftHandItem && config.leftHandItem !== 'none') {
-      const item = await this.loadWeapon(config.leftHandItem, rgb);
-      if (item) {
-        while (lHand.children.length > 0) lHand.remove(lHand.children[0]);
-        lHand.add(item);
+    if (lHand) {
+      while (lHand.children.length > 0) lHand.remove(lHand.children[0]);
+      if (config.leftHandItem && config.leftHandItem !== 'none') {
+        const item = await this.loadWeapon(config.leftHandItem, rgb);
+        if (item) lHand.add(item);
       }
     }
   }

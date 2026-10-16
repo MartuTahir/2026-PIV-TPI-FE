@@ -507,12 +507,15 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
       padding: 0;
       z-index: 10;
     }
-    .hud-rail-tab {
+    button.hud-rail-tab {
       display: flex;
       flex-direction: row;
       align-items: center;
+      justify-content: flex-start;
+      height: auto;
+      min-height: 2.85rem;
       gap: 0.75rem;
-      padding: 0.55rem 1.1rem 0.55rem 0.75rem;
+      padding: 0.45rem 1.1rem 0.45rem 0.65rem;
       background: var(--hud-glass-alt);
       border: 1px solid var(--hud-border);
       border-radius: 999px;
@@ -526,9 +529,10 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
       cursor: pointer;
       transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
     }
-    .hud-rail-tab .hud-tab-icon {
+    button.hud-rail-tab .hud-tab-icon {
       width: 2rem;
       height: 2rem;
+      flex-shrink: 0;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -538,23 +542,23 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
       line-height: 1;
       transition: transform 0.2s;
     }
-    .hud-rail-tab:hover {
+    button.hud-rail-tab:hover {
       background: var(--hud-glass-hover);
       color: var(--hud-accent-light);
       border-color: var(--hud-accent-border);
       transform: translateX(4px);
     }
-    .hud-rail-tab:hover .hud-tab-icon {
+    button.hud-rail-tab:hover .hud-tab-icon {
       transform: scale(1.15);
     }
-    .hud-rail-tab.is-active {
+    button.hud-rail-tab.is-active {
       background: var(--hud-active-tab-gradient);
       color: var(--hud-accent);
       border: 2px solid var(--hud-accent);
       box-shadow: 0 0 16px var(--hud-accent-glow);
       transform: translateX(8px);
     }
-    .hud-rail-tab.is-active .hud-tab-icon {
+    button.hud-rail-tab.is-active .hud-tab-icon {
       background: var(--hud-accent-icon-bg);
       box-shadow: 0 0 10px var(--hud-accent-glow);
     }
@@ -593,7 +597,9 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
       gap: 0.5rem;
       flex-wrap: wrap;
     }
-    .hud-chip {
+    button.hud-chip {
+      height: auto;
+      min-height: 2rem;
       padding: 0.35rem 0.85rem;
       border-radius: 999px;
       border: 1px solid var(--hud-border-subtle);
@@ -604,11 +610,11 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
       cursor: pointer;
       transition: all 0.15s;
     }
-    .hud-chip:hover {
+    button.hud-chip:hover {
       background: var(--hud-glass-hover-alt);
       color: var(--hud-text-bright);
     }
-    .hud-chip.is-active {
+    button.hud-chip.is-active {
       background: var(--hud-accent-bg);
       border-color: var(--hud-accent);
       color: var(--hud-accent-light);
@@ -620,9 +626,10 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
       gap: 0.5rem;
       flex-wrap: wrap;
     }
-    .hud-swatch {
-      width: 1.4rem;
-      height: 1.4rem;
+    button.hud-swatch {
+      width: 1.5rem;
+      height: 1.5rem;
+      min-width: 1.5rem;
       border-radius: 50%;
       border: 2px solid var(--hud-border-swatch);
       box-shadow: var(--hud-shadow-swatch);
@@ -630,25 +637,27 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
       transition: all 0.15s;
       padding: 0;
     }
-    .hud-swatch:hover {
+    button.hud-swatch:hover {
       transform: scale(1.18);
       border-color: var(--hud-text-bright);
     }
-    .hud-swatch.is-active {
+    button.hud-swatch.is-active {
       transform: scale(1.22);
       border-color: var(--hud-accent);
       box-shadow: 0 0 10px var(--hud-accent);
     }
     .hud-carousel {
       display: flex;
-      align-items: center;
+      align-items: stretch;
       gap: 0.5rem;
       position: relative;
       width: 100%;
     }
-    .hud-carousel-arrow {
+    button.hud-carousel-arrow {
       flex: 0 0 2.25rem;
-      height: 4.5rem;
+      height: auto;
+      min-height: 4.85rem;
+      padding: 0;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -665,13 +674,13 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
       user-select: none;
       z-index: 2;
     }
-    .hud-carousel-arrow:hover {
+    button.hud-carousel-arrow:hover {
       background: var(--hud-accent-bg);
       border-color: var(--hud-accent);
       color: var(--hud-text-bright);
       transform: scale(1.05);
     }
-    .hud-carousel-arrow:active {
+    button.hud-carousel-arrow:active {
       transform: scale(0.95);
     }
     .hud-scroller {
@@ -702,15 +711,21 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
       width: max-content;
       padding: 0 0.25rem;
     }
-    .hud-item-card {
-      flex: 0 0 6.5rem;
+    button.hud-item-card {
+      flex: 0 0 7.5rem;
+      height: auto;
+      min-height: 4.85rem;
+      white-space: normal;
       scroll-snap-align: center;
       display: flex;
       flex-direction: column;
       align-items: center;
+      justify-content: center;
       text-align: center;
-      gap: 0.4rem;
-      padding: 0.6rem 0.45rem;
+      gap: 0.35rem;
+      padding: 0.55rem 0.5rem;
+      box-sizing: border-box;
+      overflow: hidden;
       background: var(--hud-glass-card);
       border: 1px solid var(--hud-border-subtle);
       border-radius: 12px;
@@ -718,13 +733,13 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
       cursor: pointer;
       transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
     }
-    .hud-item-card:hover {
+    button.hud-item-card:hover {
       background: var(--hud-glass-hover);
       border-color: var(--hud-border-hover);
       transform: translateY(-2px);
       box-shadow: var(--hud-shadow-card-hover);
     }
-    .hud-item-card.is-selected {
+    button.hud-item-card.is-selected {
       background: var(--hud-selected-card-gradient);
       border: 2px solid var(--hud-accent);
       box-shadow: 0 0 14px var(--hud-accent-glow);
@@ -733,14 +748,20 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
     }
     .hud-item-icon {
       font-size: var(--fs-h2);
-      line-height: 1;
+      line-height: 1.1;
+      flex-shrink: 0;
       filter: drop-shadow(0 2px 4px var(--hud-drop-shadow));
     }
     .hud-item-label {
       font-size: var(--fs-micro);
       font-weight: 700;
-      line-height: 1.25;
+      line-height: 1.2;
       word-break: break-word;
+      overflow-wrap: anywhere;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
     }
     .hud-live {
       position: absolute;
@@ -750,11 +771,11 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
       clip-path: inset(50%);
       white-space: nowrap;
     }
-    .hud-rail-tab:focus-visible,
-    .hud-chip:focus-visible,
-    .hud-swatch:focus-visible,
-    .hud-carousel-arrow:focus-visible,
-    .hud-item-card:focus-visible {
+    button.hud-rail-tab:focus-visible,
+    button.hud-chip:focus-visible,
+    button.hud-swatch:focus-visible,
+    button.hud-carousel-arrow:focus-visible,
+    button.hud-item-card:focus-visible {
       outline: 2px solid var(--tpi-warning);
       outline-offset: 2px;
     }
@@ -764,10 +785,10 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
         left: 0.5rem;
         gap: 0.4rem;
       }
-      .hud-rail-tab {
+      button.hud-rail-tab {
         padding: 0.45rem 0.7rem;
       }
-      .hud-rail-tab .hud-tab-label {
+      button.hud-rail-tab .hud-tab-label {
         display: none;
       }
       .hud-tray {
@@ -775,8 +796,8 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
         bottom: 0.5rem;
         padding: 0.5rem;
       }
-      .hud-item-card {
-        flex: 0 0 5.25rem;
+      button.hud-item-card {
+        flex: 0 0 6.25rem;
         padding: 0.5rem 0.35rem;
       }
     }
