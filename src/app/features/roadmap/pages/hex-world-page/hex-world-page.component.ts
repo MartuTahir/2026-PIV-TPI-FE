@@ -71,6 +71,7 @@ import {
   NpcDialogueComponent,
   type NpcDialogueFrame,
 } from '../../ui/npc-dialogue/npc-dialogue.component';
+import { HexNpcPromptComponent } from '../../ui/hex-npc-prompt/hex-npc-prompt.component';
 import {
   afterReadingLine,
   annexIdOf,
@@ -111,6 +112,7 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
     MarketAccessComponent,
     ShopInteriorComponent,
     NpcDialogueComponent,
+    HexNpcPromptComponent,
     GenericButton,
     GenericSpinner,
     GenericCallout,
