@@ -15,6 +15,13 @@
     "entryTitle": "Version {{ version }}",
     "noun": "versions"
   },
+  "termsNotice": {
+    "title": "There's a new version of the Terms and Conditions",
+    "simple": "We published a new version. Accepting it isn't mandatory yet.",
+    "withDeadline": "Starting {{ date }} you'll have to accept the new terms.",
+    "acceptNow": "Accept now",
+    "dismiss": "Got it"
+  },
   "myTermsHistory": {
     "loading": "Loading your history…",
     "loadError": "We couldn't load your history. Try again in a few seconds.",

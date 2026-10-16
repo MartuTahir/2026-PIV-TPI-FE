@@ -63,6 +63,9 @@ describe('MainLayoutComponent', () => {
             roles: signal<Role[]>([role]),
             hasAnyRole: (allowed: Role[]): boolean => allowed.includes(role),
             isAdmin: (): boolean => role === 'ADMIN',
+            // The terms notice banner reads these; no newer version in these specs.
+            newerTermsAvailable: (): boolean => false,
+            termsReacceptanceRequired: (): boolean => false,
           },
         },
       ],

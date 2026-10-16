@@ -12,6 +12,7 @@ import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter, skip } from 'rxjs';
 
 import { AuthService } from '../../auth/auth.service';
+import { TermsNoticeBannerComponent } from '../../../features/auth/ui/terms-notice-banner/terms-notice-banner.component';
 import { TPipe } from '../../i18n';
 import { PermissionsService } from '../../services/permissions.service';
 import { TokenStoreService } from '../../services/token-store.service';
@@ -36,6 +37,7 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
     SidebarComponent,
     TopbarComponent,
     BottomNavComponent,
+    TermsNoticeBannerComponent,
   ],
   template: `
     <a class="skip-link" href="#main" (click)="skipToMain($event)">
@@ -52,6 +54,7 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
           (signOut)="signOut()"
           (photoExpired)="refreshAvatar()"
         />
+        <app-terms-notice-banner />
         <main id="main" class="content" tabindex="-1" #main>
           <router-outlet />
         </main>
