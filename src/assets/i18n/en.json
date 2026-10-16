@@ -1236,7 +1236,7 @@
         "modeApp": "Enter the 6-digit code from your authenticator app.",
         "modeRecovery": "Enter one of your recovery codes.",
         "errors": {
-          "invalid": "That code doesn't match. Check that your phone's clock is set to automatic, or try a recovery code."
+          "invalid": "That code doesn't match or was already used. Check that your phone's clock is set to automatic, wait for the next code, or try a recovery code."
         }
       }
     },
@@ -1746,7 +1746,7 @@
       "done": "Done",
       "reveal": "Show password",
       "hide": "Hide password",
-      "passwordLead": "To start, confirm your password.",
+      "passwordLead": "To start, confirm your password. Turning it on signs you out of your other sessions.",
       "passwordLabel": "Password",
       "keyLead": "In your authenticator app choose to add an account with a key and enter this one:",
       "keyHelp": "Pick the time-based option (TOTP). Do not share this key with anyone.",
@@ -1762,7 +1762,7 @@
       "disabled": "The authenticator app is turned off.",
       "errorTitle": "We could not continue",
       "errors": {
-        "invalidCode": "That code doesn't match. Check that your phone's clock is set to automatic.",
+        "invalidCode": "That code doesn't match or was already used. Check that your phone's clock is set to automatic and wait for the next code.",
         "invalidPassword": "The password is not correct.",
         "tooManyAttempts": "Too many attempts. Wait a few minutes and try again.",
         "alreadyActive": "The app is already turned on.",

@@ -1236,7 +1236,7 @@
         "modeApp": "Ingresá el código de 6 dígitos de tu app de autenticación.",
         "modeRecovery": "Ingresá uno de tus códigos de recuperación.",
         "errors": {
-          "invalid": "Ese código no coincide. Revisá que la hora de tu celular sea automática, o probá con un código de recuperación."
+          "invalid": "Ese código no coincide o ya se usó. Revisá que la hora de tu celular sea automática, esperá al próximo código o probá con un código de recuperación."
         }
       }
     },
@@ -1746,7 +1746,7 @@
       "done": "Listo",
       "reveal": "Mostrar contraseña",
       "hide": "Ocultar contraseña",
-      "passwordLead": "Para empezar, confirmá tu contraseña.",
+      "passwordLead": "Para empezar, confirmá tu contraseña. Al activarla vamos a cerrar tus otras sesiones abiertas.",
       "passwordLabel": "Contraseña",
       "keyLead": "En tu app de autenticación elegí agregar una cuenta con una clave e ingresá esta:",
       "keyHelp": "Elegí que sea por tiempo (TOTP). No compartas esta clave con nadie.",
@@ -1762,7 +1762,7 @@
       "disabled": "Desactivamos la aplicación de autenticación.",
       "errorTitle": "No pudimos continuar",
       "errors": {
-        "invalidCode": "Ese código no coincide. Revisá que la hora de tu celular sea automática.",
+        "invalidCode": "Ese código no coincide o ya se usó. Revisá que la hora de tu celular sea automática y esperá al próximo código.",
         "invalidPassword": "La contraseña no es correcta.",
         "tooManyAttempts": "Hiciste demasiados intentos. Esperá unos minutos y probá de nuevo.",
         "alreadyActive": "La aplicación ya está activada.",
