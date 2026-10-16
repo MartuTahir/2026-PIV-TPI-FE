@@ -1,10 +1,11 @@
+import { CdkDragDrop, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
 import { GenericInput } from '@2026-p4-fe/ui';
 
 import { COURSES_FIXTURE } from '../../data-access/accounting.fixtures';
-import type { CourseAccounting } from '../../data-access/accounting.models';
+import type { AccountingItem, CourseAccounting } from '../../data-access/accounting.models';
 import { EconomyInventoryComponent } from './economy-inventory.component';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
@@ -67,10 +68,97 @@ describe('EconomyInventoryComponent', () => {
     expect(text()).toContain('Todavía no equipaste ítems en este curso.');
   });
 
-  it('is read only: no drag and drop and no unequip button', () => {
-    expect(host.querySelector('[cdkdrag], .cdk-drag, .cdk-drop-list')).toBeNull();
-    expect(host.querySelector('.remove-btn')).toBeNull();
-    expect(text()).toContain('todavía no está disponible');
+  it('joins the backpack and the available items in one drag and drop group', () => {
+    const group = fixture.debugElement.query(By.directive(CdkDropListGroup));
+    expect((group.nativeElement as HTMLElement).classList.contains('inventory')).toBe(true);
+    // The backpack plus one drop list per scope carousel, all inside the same group.
+    expect(group.queryAll(By.directive(CdkDropList)).length).toBeGreaterThan(1);
+    expect(host.querySelector('.backpack .zone.cdk-drop-list')).not.toBeNull();
+    expect(host.querySelectorAll('.zone .slot.cdk-drag').length).toBe(3);
+    expect(text()).not.toContain('todavía no está disponible');
+    expect(text()).toContain('Arrastrá un ítem a la maleta o usá Equipar.');
+  });
+
+  it('never lets a reserved item move', () => {
+    expect(host.querySelector('.reserved .cdk-drag, .reserved generic-button')).toBeNull();
+  });
+
+  it('gives every equipped item a labelled remove button that emits unequip', () => {
+    const removed: AccountingItem[] = [];
+    fixture.componentInstance.unequip.subscribe(item => removed.push(item));
+
+    const button = host.querySelector<HTMLButtonElement>('.zone .slot generic-button button');
+    expect(button?.getAttribute('aria-label')).toBe('Quitar Pergamino de pistas de la maleta');
+    button?.click();
+
+    expect(removed.map(item => item.name)).toEqual(['Pergamino de pistas']);
+  });
+
+  it('ignores an available item dropped from another carousel: it was never equipped', () => {
+    const removed: AccountingItem[] = [];
+    fixture.componentInstance.unequip.subscribe(item => removed.push(item));
+
+    fixture.componentInstance.requestUnequip(course.unlockedItems[0]);
+
+    expect(removed).toEqual([]);
+  });
+
+  it('emits equip when an available item asks for it', () => {
+    const equipped: AccountingItem[] = [];
+    fixture.componentInstance.equip.subscribe(item => equipped.push(item));
+
+    host.querySelector<HTMLButtonElement>('.catalog .item generic-button button')?.click();
+
+    expect(equipped.length).toBe(1);
+  });
+
+  it('equips what is dropped into the backpack from another list, and nothing else', () => {
+    const equipped: AccountingItem[] = [];
+    fixture.componentInstance.equip.subscribe(item => equipped.push(item));
+    const [item] = course.unlockedItems;
+    const drop = (sameList: boolean): CdkDragDrop<unknown, unknown, AccountingItem> => {
+      const container = {};
+      return {
+        container,
+        previousContainer: sameList ? container : {},
+        item: { data: item },
+      } as unknown as CdkDragDrop<unknown, unknown, AccountingItem>;
+    };
+
+    fixture.componentInstance.onBackpackDrop(drop(true));
+    fixture.componentInstance.onBackpackDrop(drop(false));
+
+    expect(equipped).toEqual([item]);
+  });
+
+  it('disables every control and says so while a selection is saved', () => {
+    const asked: AccountingItem[] = [];
+    fixture.componentInstance.equip.subscribe(item => asked.push(item));
+    fixture.componentInstance.unequip.subscribe(item => asked.push(item));
+    fixture.componentRef.setInput('saving', true);
+    fixture.detectChanges();
+
+    const buttons = Array.from(
+      host.querySelectorAll<HTMLButtonElement>(
+        '.zone generic-button button, .catalog .item button',
+      ),
+    );
+    expect(buttons.length).toBeGreaterThan(0);
+    expect(buttons.every(button => button.disabled)).toBe(true);
+    expect(text()).toContain('Guardando tu equipamiento...');
+
+    fixture.componentInstance.requestEquip(course.unlockedItems[0]);
+    fixture.componentInstance.requestUnequip(course.equippedItems[0]);
+    expect(asked).toEqual([]);
+  });
+
+  it('shows the outcome of the last change in a callout', () => {
+    fixture.componentRef.setInput('feedback', { tone: 'success', text: 'Equipaste Libro.' });
+    fixture.detectChanges();
+
+    expect(host.querySelector('.status generic-callout')?.textContent).toContain(
+      'Equipaste Libro.',
+    );
   });
 
   it('narrows the available items with the search', () => {
