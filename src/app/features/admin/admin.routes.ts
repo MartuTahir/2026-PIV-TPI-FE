@@ -13,14 +13,6 @@ export const ADMIN_ROUTES: Routes = [
   // Screens rendered outside the Backoffice shell. They are listed before it on purpose:
   // the shell's wildcard child would otherwise capture their paths.
   {
-    path: 'settings',
-    canMatch: [permissionGuard('editGlobalConfig')],
-    loadComponent: () =>
-      import('./pages/global-config-page/global-config-page.component').then(
-        m => m.GlobalConfigPageComponent,
-      ),
-  },
-  {
     path: 'notification-triggers',
     loadComponent: () =>
       import('./pages/trigger-catalog-page/trigger-catalog-page.component').then(
@@ -59,6 +51,15 @@ export const ADMIN_ROUTES: Routes = [
         loadComponent: () =>
           import('./slices/01-parameters-catalog/pages/parameter-catalog-page/parameter-catalog-page.component').then(
             m => m.ParameterCatalogPageComponent,
+          ),
+      },
+      // 18-system-settings (HU19, ADMIN-only, as PUT /backoffice/system-settings/{key})
+      {
+        path: 'settings',
+        canMatch: [permissionGuard('editGlobalConfig')],
+        loadComponent: () =>
+          import('./slices/18-system-settings/pages/system-settings-page/system-settings-page.component').then(
+            m => m.SystemSettingsPageComponent,
           ),
       },
       // 11-admin-audit (ADMIN-only, as GET /backoffice/audit)

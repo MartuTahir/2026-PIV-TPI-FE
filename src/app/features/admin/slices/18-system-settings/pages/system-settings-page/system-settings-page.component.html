@@ -1,0 +1,46 @@
+<section class="settings-page" aria-labelledby="h-system-settings">
+  <header class="page-head">
+    <generic-title id="h-system-settings" [level]="2">
+      {{ 'admin.settings.title' | t }}
+    </generic-title>
+    <p class="page-subtitle">{{ 'admin.settings.subtitle' | t }}</p>
+  </header>
+
+  @if (isLoaded()) {
+    <app-system-settings-form
+      [draft]="draft()"
+      [errors]="errors()"
+      [languageOptions]="languageOptions()"
+      [timeZoneOptions]="timeZoneOptions()"
+      [dateTimeFormatOptions]="dateTimeFormatOptions()"
+      [numberLocaleOptions]="numberLocaleOptions()"
+      [datePreview]="datePreview()"
+      [numberPreview]="numberPreview()"
+      [dirty]="dirty()"
+      [saving]="saving()"
+      (fieldChange)="onFieldChange($event)"
+      (limitChange)="onLimitChange($event)"
+      (save)="save()"
+      (discard)="discard()"
+    />
+  } @else if (hasLoadError()) {
+    <generic-empty-state
+      [title]="'admin.settings.load.errorTitle' | t"
+      [description]="'admin.settings.load.errorDescription' | t"
+    >
+      <generic-button action variant="secondary" size="sm" (click)="retry()">
+        {{ 'admin.settings.load.retry' | t }}
+      </generic-button>
+    </generic-empty-state>
+  } @else {
+    <div class="loading" aria-busy="true">
+      <p class="visually-hidden" role="status">{{ 'admin.settings.load.loading' | t }}</p>
+      @for (group of skeletonGroups; track group) {
+        <div class="loading-group" aria-hidden="true">
+          <generic-skeleton variant="title" />
+          <generic-skeleton variant="text" [lines]="3" />
+        </div>
+      }
+    </div>
+  }
+</section>

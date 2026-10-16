@@ -41,6 +41,14 @@ export class SystemSettingsService {
   /** Whether the settings came from the backend (false while they are the defaults). */
   readonly isLoaded: Signal<boolean> = computed(() => this.settingsResource.hasValue());
 
+  /** Whether the settings are being fetched (first load or reload). */
+  readonly isLoading: Signal<boolean> = computed(() => this.settingsResource.isLoading());
+
+  /** Whether the last fetch failed; `settings()` keeps answering the defaults meanwhile. */
+  readonly hasLoadError: Signal<boolean> = computed(
+    () => this.settingsResource.status() === 'error',
+  );
+
   /** Fetches the settings again, e.g. after another tab changed them. */
   reload(): void {
     this.settingsResource.reload();

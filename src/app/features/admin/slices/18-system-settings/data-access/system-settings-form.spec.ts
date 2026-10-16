@@ -1,0 +1,122 @@
+import { registerLocaleData } from '@angular/common';
+import localeEsAr from '@angular/common/locales/es-AR';
+import { describe, expect, it } from 'vitest';
+
+import { DEFAULT_SYSTEM_SETTINGS } from '../../../../../core/config/system-settings';
+
+import {
+  changedSettings,
+  formatDatePreview,
+  formatNumberPreview,
+  ReportLimitsDraft,
+  isDirty,
+  toDraft,
+  validateReportLimits,
+  withCurrent,
+  zoneOffset,
+} from './system-settings-form';
+
+registerLocaleData(localeEsAr, 'es-AR');
+
+const limits = (minDays: string, defaultDays: string, maxDays: string): ReportLimitsDraft => ({
+  minDays,
+  defaultDays,
+  maxDays,
+});
+
+describe('system settings form', () => {
+  it('starts the draft from the saved settings, with the limits as text', () => {
+    expect(toDraft(DEFAULT_SYSTEM_SETTINGS)).toEqual({
+      language: 'es',
+      timeZone: 'America/Argentina/Cordoba',
+      dateTimeFormat: 'dd/MM/yyyy HH:mm',
+      numberLocale: 'es-AR',
+      reportLimits: limits('7', '30', '180'),
+    });
+  });
+
+  it('keeps a saved value that is not among the offered ones first', () => {
+    expect(withCurrent(['a', 'b'], 'b')).toEqual(['a', 'b']);
+    expect(withCurrent(['a', 'b'], 'z')).toEqual(['z', 'a', 'b']);
+  });
+
+  it('reads the offset of a time zone and falls back to UTC for an unknown one', () => {
+    expect(zoneOffset('America/Argentina/Cordoba')).toBe('-0300');
+    expect(zoneOffset('UTC')).toBe('+0000');
+    expect(zoneOffset('Mars/Olympus')).toBe('+0000');
+  });
+
+  it('previews a date in the chosen pattern and zone', () => {
+    expect(formatDatePreview('dd/MM/yyyy HH:mm', 'America/Argentina/Cordoba', 'es-AR')).toBe(
+      '25/10/2026 14:45',
+    );
+    expect(formatDatePreview('yyyy-MM-dd HH:mm', 'UTC', 'en-US')).toBe('2026-10-25 17:45');
+  });
+
+  it('previews a number in the chosen locale', () => {
+    expect(formatNumberPreview('es-AR')).toBe('1.234.567,89');
+    expect(formatNumberPreview('en-US')).toBe('1,234,567.89');
+    expect(formatNumberPreview('not a locale!')).toBeNull();
+  });
+
+  it('accepts report limits in order and within range', () => {
+    expect(validateReportLimits(limits('7', '30', '180'))).toEqual({});
+    expect(validateReportLimits(limits('1', '1', '366'))).toEqual({});
+  });
+
+  it('rejects days that are not whole numbers between 1 and 366', () => {
+    expect(validateReportLimits(limits('0', '30', '180')).minDays).toBe(
+      'admin.settings.errors.days',
+    );
+    expect(validateReportLimits(limits('7', '7.5', '180')).defaultDays).toBe(
+      'admin.settings.errors.days',
+    );
+    expect(validateReportLimits(limits('7', '30', '367')).maxDays).toBe(
+      'admin.settings.errors.days',
+    );
+    expect(validateReportLimits(limits('', '30', '180')).minDays).toBe(
+      'admin.settings.errors.days',
+    );
+  });
+
+  it('rejects report limits out of order, on the field to fix', () => {
+    expect(validateReportLimits(limits('10', '5', '180'))).toEqual({
+      defaultDays: 'admin.settings.errors.defaultBelowMin',
+    });
+    expect(validateReportLimits(limits('7', '200', '180'))).toEqual({
+      defaultDays: 'admin.settings.errors.defaultAboveMax',
+    });
+    expect(validateReportLimits(limits('90', '30', '60'))).toEqual({
+      defaultDays: 'admin.settings.errors.defaultBelowMin',
+      maxDays: 'admin.settings.errors.maxBelowMin',
+    });
+  });
+
+  it('lists only the changed settings, with the limits as numbers', () => {
+    const draft = {
+      ...toDraft(DEFAULT_SYSTEM_SETTINGS),
+      dateTimeFormat: 'yyyy-MM-dd HH:mm',
+      reportLimits: limits('7', ' 14 ', '180'),
+    };
+
+    expect(changedSettings(draft, DEFAULT_SYSTEM_SETTINGS)).toEqual([
+      { key: 'SYS-03', field: 'dateTimeFormat', value: 'yyyy-MM-dd HH:mm' },
+      {
+        key: 'SYS-05',
+        field: 'reportLimits',
+        value: { minDays: 7, defaultDays: 14, maxDays: 180 },
+      },
+    ]);
+  });
+
+  it('lists nothing and is not dirty when the draft matches the saved settings', () => {
+    const draft = toDraft(DEFAULT_SYSTEM_SETTINGS);
+
+    expect(changedSettings(draft, DEFAULT_SYSTEM_SETTINGS)).toEqual([]);
+    expect(isDirty(draft, DEFAULT_SYSTEM_SETTINGS)).toBe(false);
+    expect(isDirty({ ...draft, language: 'en' }, DEFAULT_SYSTEM_SETTINGS)).toBe(true);
+    expect(
+      isDirty({ ...draft, reportLimits: limits('7', '', '180') }, DEFAULT_SYSTEM_SETTINGS),
+    ).toBe(true);
+  });
+});

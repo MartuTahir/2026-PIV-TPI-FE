@@ -1,0 +1,131 @@
+<form class="settings-form" novalidate (submit)="onSubmit($event)">
+  <fieldset class="group">
+    <legend class="group-title">{{ 'admin.settings.groups.region' | t }}</legend>
+    <p class="group-hint">{{ 'admin.settings.groups.regionHint' | t }}</p>
+
+    <div class="fields">
+      <generic-select
+        [label]="'admin.settings.fields.language.label' | t"
+        [hint]="'admin.settings.fields.language.hint' | t"
+        [error]="errors().language ? (errors().language! | t) : ''"
+        [options]="languageOptions()"
+        [value]="draft().language"
+        (valueChange)="fieldChange.emit({ field: 'language', value: $event })"
+      />
+
+      <generic-select
+        [label]="'admin.settings.fields.timeZone.label' | t"
+        [hint]="'admin.settings.fields.timeZone.hint' | t"
+        [error]="errors().timeZone ? (errors().timeZone! | t) : ''"
+        [options]="timeZoneOptions()"
+        [value]="draft().timeZone"
+        (valueChange)="fieldChange.emit({ field: 'timeZone', value: $event })"
+      />
+
+      <generic-select
+        [label]="'admin.settings.fields.numberLocale.label' | t"
+        [hint]="
+          numberPreview()
+            ? ('admin.settings.preview.number' | t: { value: numberPreview()! })
+            : ('admin.settings.preview.unavailable' | t)
+        "
+        [error]="errors().numberLocale ? (errors().numberLocale! | t) : ''"
+        [options]="numberLocaleOptions()"
+        [value]="draft().numberLocale"
+        (valueChange)="fieldChange.emit({ field: 'numberLocale', value: $event })"
+      />
+    </div>
+  </fieldset>
+
+  <fieldset class="group">
+    <legend class="group-title">{{ 'admin.settings.groups.dates' | t }}</legend>
+    <p class="group-hint">{{ 'admin.settings.groups.datesHint' | t }}</p>
+
+    <div class="fields">
+      <generic-select
+        [label]="'admin.settings.fields.dateTimeFormat.label' | t"
+        [hint]="
+          datePreview()
+            ? ('admin.settings.preview.date' | t: { value: datePreview()! })
+            : ('admin.settings.preview.unavailable' | t)
+        "
+        [error]="errors().dateTimeFormat ? (errors().dateTimeFormat! | t) : ''"
+        [options]="dateTimeFormatOptions()"
+        [value]="draft().dateTimeFormat"
+        (valueChange)="fieldChange.emit({ field: 'dateTimeFormat', value: $event })"
+      />
+    </div>
+  </fieldset>
+
+  <fieldset class="group">
+    <legend class="group-title">{{ 'admin.settings.groups.reports' | t }}</legend>
+    <p class="group-hint">
+      {{ 'admin.settings.groups.reportsHint' | t: { max: maxDays } }}
+    </p>
+
+    <div class="fields fields-days">
+      <generic-input
+        type="number"
+        inputmode="numeric"
+        [min]="1"
+        [max]="maxDays"
+        [step]="1"
+        [required]="true"
+        [label]="'admin.settings.fields.minDays.label' | t"
+        [hint]="'admin.settings.fields.minDays.hint' | t"
+        [error]="errors().minDays ? (errors().minDays! | t: { max: maxDays }) : ''"
+        [value]="draft().reportLimits.minDays"
+        (valueChange)="limitChange.emit({ field: 'minDays', value: $event })"
+      />
+
+      <generic-input
+        type="number"
+        inputmode="numeric"
+        [min]="1"
+        [max]="maxDays"
+        [step]="1"
+        [required]="true"
+        [label]="'admin.settings.fields.defaultDays.label' | t"
+        [hint]="'admin.settings.fields.defaultDays.hint' | t"
+        [error]="errors().defaultDays ? (errors().defaultDays! | t: { max: maxDays }) : ''"
+        [value]="draft().reportLimits.defaultDays"
+        (valueChange)="limitChange.emit({ field: 'defaultDays', value: $event })"
+      />
+
+      <generic-input
+        type="number"
+        inputmode="numeric"
+        [min]="1"
+        [max]="maxDays"
+        [step]="1"
+        [required]="true"
+        [label]="'admin.settings.fields.maxDays.label' | t"
+        [hint]="'admin.settings.fields.maxDays.hint' | t"
+        [error]="errors().maxDays ? (errors().maxDays! | t: { max: maxDays }) : ''"
+        [value]="draft().reportLimits.maxDays"
+        (valueChange)="limitChange.emit({ field: 'maxDays', value: $event })"
+      />
+    </div>
+
+    @if (errors().reportLimits) {
+      <p class="group-error" role="alert">{{ errors().reportLimits! | t }}</p>
+    }
+  </fieldset>
+
+  <div class="actions">
+    <generic-button type="submit" variant="primary" [disabled]="!dirty() || saving()">
+      {{ (saving() ? 'admin.settings.actions.saving' : 'admin.settings.actions.save') | t }}
+    </generic-button>
+    <generic-button
+      type="button"
+      variant="secondary"
+      [disabled]="!dirty() || saving()"
+      (click)="discard.emit()"
+    >
+      {{ 'admin.settings.actions.discard' | t }}
+    </generic-button>
+    @if (!dirty() && !saving()) {
+      <p class="actions-note">{{ 'admin.settings.actions.upToDate' | t }}</p>
+    }
+  </div>
+</form>

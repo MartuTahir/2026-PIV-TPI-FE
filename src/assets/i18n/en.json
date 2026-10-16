@@ -2581,7 +2581,7 @@
       "type": "Question type",
       "typePlaceholder": "Choose a type",
       "quantity": "Quantity",
-      "quantityError": "Enter a whole number between 1 and {{max}}.",
+      "quantityError": "Enter a whole number between 1 and {{ max }}.",
       "add": "Add to complete",
       "untitled": "New question without a statement",
       "complete": "Complete",
@@ -4528,7 +4528,8 @@
         "teacherPanel": "Teacher panel",
         "kpis": "Survey KPIs",
         "reportBuilder": "Report builder",
-        "audit": "Audit"
+        "audit": "Audit",
+        "settings": "System"
       },
       "screens": {
         "parameterHistory": "History of {{ name }}",
@@ -4744,6 +4745,84 @@
           "invertedRange": "The \"from\" date must be before the \"to\" date.",
           "futureDate": "You cannot choose a future date."
         }
+      }
+    },
+    "settings": {
+      "title": "System settings",
+      "subtitle": "Language, time zone, formats and report limits for the whole platform. Changes apply as soon as you save them.",
+      "load": {
+        "loading": "Loading the settings…",
+        "errorTitle": "The settings could not be loaded",
+        "errorDescription": "Meanwhile the platform uses the default values. Try again in a few seconds.",
+        "retry": "Try again"
+      },
+      "groups": {
+        "region": "Language and region",
+        "regionHint": "How texts, times and numbers are shown to every user.",
+        "dates": "Date and time",
+        "datesHint": "Choose how a date looks. The preview uses the chosen time zone.",
+        "reports": "Report period",
+        "reportsHint": "Number of days a report can cover. All of them go from 1 to {{ max }} days."
+      },
+      "fields": {
+        "language": {
+          "label": "Default language",
+          "hint": "The one a user sees until they choose another."
+        },
+        "timeZone": {
+          "label": "Official time zone",
+          "hint": "Dates and times are shown in this zone."
+        },
+        "numberLocale": {
+          "label": "Number format"
+        },
+        "dateTimeFormat": {
+          "label": "Date and time format"
+        },
+        "minDays": {
+          "label": "Minimum",
+          "hint": "Days of the shortest period."
+        },
+        "defaultDays": {
+          "label": "Default",
+          "hint": "Days shown when a report opens."
+        },
+        "maxDays": {
+          "label": "Maximum",
+          "hint": "Days of the longest period."
+        }
+      },
+      "languages": {
+        "es": "Español",
+        "en": "English"
+      },
+      "preview": {
+        "date": "It will look like: {{ value }}",
+        "number": "It will look like: {{ value }}",
+        "unavailable": "This browser cannot show the preview."
+      },
+      "actions": {
+        "save": "Save changes",
+        "saving": "Saving…",
+        "discard": "Discard changes",
+        "upToDate": "There are no unsaved changes."
+      },
+      "messages": {
+        "saved": "Settings saved",
+        "savedDetail": "The changes already apply to the whole platform.",
+        "partial": "Some changes were not saved",
+        "failed": "The changes were not saved",
+        "partialDetail": "Check the marked fields and try again."
+      },
+      "errors": {
+        "days": "Enter a whole number of days between 1 and {{ max }}.",
+        "defaultBelowMin": "The default period cannot be shorter than the minimum.",
+        "defaultAboveMax": "The default period cannot be longer than the maximum.",
+        "maxBelowMin": "The maximum cannot be shorter than the minimum.",
+        "rejected": "The server did not accept this value. Choose another one and try again.",
+        "forbidden": "Only an administrator can change the settings.",
+        "network": "There is no connection to the server. Try again in a few seconds.",
+        "unexpected": "This value could not be saved. Try again in a few seconds."
       }
     }
   },
