@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
 import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
 import { CourseCohortPageResponse } from './course-cohort.models';
@@ -191,6 +192,7 @@ describe('CoursesService', () => {
     service.archiveCourseCohort('cohort-uuid-123').subscribe();
 
     expect(httpService.postEndpoint).toBe('/course/course-cohorts/cohort-uuid-123/archive');
+    expect(httpService.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('sends patch request to deactivateCourseCohort endpoint', () => {

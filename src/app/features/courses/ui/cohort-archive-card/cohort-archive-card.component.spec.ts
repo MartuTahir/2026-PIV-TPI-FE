@@ -54,6 +54,7 @@ describe('CohortArchiveCardComponent', () => {
     expect(text()).toContain('situación académica final');
     expect(text()).toContain('Cuestionarios bloqueantes entregados');
     expect(text()).toContain('sin desafíos abiertos');
+    expect(text()).toContain('Sin intentos esperando nota en el evaluador.');
   });
 
   it('does not let a read-only user archive', () => {

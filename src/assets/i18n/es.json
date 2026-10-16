@@ -4831,7 +4831,8 @@
         "active": "El curso debe estar activo.",
         "noPending": "Sin solicitudes de matrícula pendientes.",
         "finalStatus": "Todos los alumnos con situación académica final.",
-        "quizzes": "Cuestionarios bloqueantes entregados y sin desafíos abiertos."
+        "quizzes": "Cuestionarios bloqueantes entregados y sin desafíos abiertos.",
+        "evaluations": "Sin intentos esperando nota en el evaluador."
       },
       "alreadyArchived": "El curso ya está archivado.",
       "noPermission": "Solo un Gestor o un profesor con permiso de edición puede archivar.",
@@ -5192,10 +5193,13 @@
       "MISSING_FINAL_ACADEMIC_STATUS": "Hay alumnos sin situación académica final. Cargala para todos antes de archivar.",
       "PENDING_BLOCKING_QUIZZES": "Hay alumnos que todavía no entregaron un cuestionario marcado como bloqueante.",
       "OPEN_CHALLENGE_ATTEMPTS": "Hay desafíos con intentos abiertos o sin calificar en el Motor de Desafíos.",
+      "PENDING_LLM_EVALUATIONS": "El evaluador todavía tiene intentos sin nota publicada. Esperá a que se califiquen antes de archivar.",
+      "PENDING_LLM_EVALUATIONS_COUNT": "El evaluador todavía tiene {{ count }} intento(s) sin nota publicada. Esperá a que se califiquen antes de archivar.",
+      "PENDING_LLM_EVALUATIONS_COUNT_SINCE": "El evaluador todavía tiene {{ count }} intento(s) sin nota publicada, el más antiguo desde el {{ date }}. Esperá a que se califiquen antes de archivar.",
       "forbidden": "No tenés permiso para archivar esta cohorte.",
       "notFound": "La cohorte no existe o fue dada de baja.",
       "conflict": "La cohorte todavía no cumple los requisitos para archivarse.",
-      "unavailable": "El Motor de Desafíos no está disponible y no se puede confirmar que no haya desafíos abiertos. Intentá más tarde.",
+      "unavailable": "El Motor de Desafíos o el evaluador no están disponibles y no se puede confirmar que no queden desafíos abiertos ni intentos sin nota. Intentá más tarde.",
       "generic": "No se pudo archivar la cohorte. Intentá nuevamente en unos minutos."
     },
     "settings": {
