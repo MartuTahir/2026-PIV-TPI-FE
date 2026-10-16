@@ -68,6 +68,7 @@ const PAGE_SIZE = 20;
         <div class="quizzes-table-container" [attr.aria-busy]="resource.isLoading()">
           <generic-card padding="none">
             <generic-table
+              [caption]="'myQuizzes.title' | t"
               [columns]="columns()"
               [rows]="tableRows()"
               [searchable]="false"
@@ -85,7 +86,9 @@ const PAGE_SIZE = 20;
               <ng-template genericTableCell="status" let-value>
                 {{ 'teacherCatalog.statuses.' + rowFor(value).status | t }}
               </ng-template>
+              <!-- ui-review: single primary navigation action (Abrir), not a multi-action row menu -->
               <ng-template genericTableCell="actions" let-value>
+                <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
                 @let item = rowFor(value);
                 <generic-button
                   variant="ghost"

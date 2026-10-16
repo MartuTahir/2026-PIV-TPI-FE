@@ -219,6 +219,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
           }
           <generic-card padding="none">
             <generic-table
+              [caption]="'theoryBankUi.title' | t"
               [columns]="columns()"
               [rows]="tableRows()"
               [searchable]="false"
