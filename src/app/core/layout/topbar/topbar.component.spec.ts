@@ -237,6 +237,34 @@ describe('TopbarComponent', () => {
       expect(state.isOpen()).toBe(true);
     });
 
+    it('labels the trigger as a dialog opener and reflects the open state', () => {
+      const trigger = chatTrigger()!;
+      expect(trigger.getAttribute('aria-haspopup')).toBe('dialog');
+      expect(trigger.getAttribute('aria-expanded')).toBe('false');
+      expect(trigger.getAttribute('aria-label')).toBeTruthy();
+
+      TestBed.inject(ChatPanelStateService).open();
+      fixture.detectChanges();
+
+      expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('opens a labelled dialog, closes it with Escape and gives the focus back', () => {
+      const state = TestBed.inject(ChatPanelStateService);
+      const trigger = chatTrigger()!;
+      state.open();
+      fixture.detectChanges();
+
+      const dialog = document.querySelector('[role="dialog"]');
+      expect(dialog?.getAttribute('aria-label')).toBe('chat.panel.title');
+
+      dialog?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+
+      expect(state.isOpen()).toBe(false);
+      expect(document.activeElement).toBe(trigger);
+    });
+
     it('does not build the panel page while the panel is closed', () => {
       expect(host().querySelector('app-chat-panel-page')).toBeNull();
     });
