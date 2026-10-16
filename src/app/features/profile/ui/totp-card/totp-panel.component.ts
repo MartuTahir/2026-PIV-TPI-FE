@@ -32,6 +32,8 @@ const ERROR_KEYS: Record<string, string> = {
       [setup]="setup()"
       [recoveryCodes]="recoveryCodes()"
       [error]="error()"
+      [loadFailed]="loadFailed()"
+      (retry)="retry()"
       (setupSubmit)="startSetup($event)"
       (confirmSubmit)="confirm($event)"
       (regenerateSubmit)="regenerate($event)"
@@ -50,6 +52,8 @@ export class TotpPanelComponent {
   protected readonly setup = signal<TotpSetup | null>(null);
   protected readonly recoveryCodes = signal<string[] | null>(null);
   protected readonly error = signal<string | null>(null);
+  /** The first read of the status failed: nothing to show yet, so the card offers to retry. */
+  protected readonly loadFailed = signal(false);
 
   constructor() {
     this.reload();
@@ -87,6 +91,8 @@ export class TotpPanelComponent {
     this.api.disable(password, code).subscribe({
       next: () => {
         this.busy.set(false);
+        // The answer is enough to know it is off: the card does not wait for the read below.
+        this.status.set({ enabled: false, pending: false, recoveryCodesRemaining: 0 });
         this.toast.success(this.i18n.t('profile.totp.disabled'));
         this.reload();
       },
@@ -101,10 +107,17 @@ export class TotpPanelComponent {
     this.error.set(null);
   }
 
+  /** Shows the new codes. The status is set from the answer, and the read only refreshes it. */
   private showCodes(codes: string[]): void {
     this.busy.set(false);
     this.setup.set(null);
     this.recoveryCodes.set(codes);
+    this.status.set({ enabled: true, pending: false, recoveryCodesRemaining: codes.length });
+    this.reload();
+  }
+
+  protected retry(): void {
+    this.loadFailed.set(false);
     this.reload();
   }
 
@@ -115,9 +128,15 @@ export class TotpPanelComponent {
 
   private reload(): void {
     this.api.status().subscribe({
-      next: status => this.status.set(status),
-      // The card keeps what it had; a read that fails is not worth a toast on every visit.
-      error: () => undefined,
+      next: status => {
+        this.loadFailed.set(false);
+        this.status.set(status);
+      },
+      // With nothing to show the card says so and offers to retry. With something already
+      // there (set from an answer) it keeps it: no toast on every visit for a read that failed.
+      error: () => {
+        if (!this.status()) this.loadFailed.set(true);
+      },
     });
   }
 

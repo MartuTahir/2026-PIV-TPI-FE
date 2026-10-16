@@ -30,6 +30,7 @@ interface PanelInternals {
   recoveryCodes(): string[] | null;
   error(): string | null;
   busy(): boolean;
+  status(): unknown;
 }
 
 describe('TotpPanelComponent', () => {
@@ -44,6 +45,7 @@ describe('TotpPanelComponent', () => {
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
 
   const panel = (): PanelInternals => fixture.componentInstance as never;
+  const panelStatus = (): unknown => panel().status();
   const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
   beforeEach(() => {
@@ -72,24 +74,6 @@ describe('TotpPanelComponent', () => {
   it('reads the status when it opens', () => {
     expect(api.status).toHaveBeenCalledOnce();
     expect(text()).toContain('Desactivada');
-  });
-
-  it('keeps the card as it was when the status cannot be read', () => {
-    api.status.mockReturnValue(throwError(() => problem('server-error')));
-    TestBed.resetTestingModule();
-    TestBed.configureTestingModule({
-      imports: [TotpPanelComponent],
-      providers: [
-        provideSpanishI18n(),
-        { provide: TotpApi, useValue: api },
-        { provide: ToastService, useValue: toast },
-      ],
-    });
-    fixture = TestBed.createComponent(TotpPanelComponent);
-    fixture.detectChanges();
-
-    expect(text()).toContain('Cargando');
-    expect(toast.error).not.toHaveBeenCalled();
   });
 
   it('sends the password and keeps the key it gets back', () => {
@@ -165,5 +149,75 @@ describe('TotpPanelComponent', () => {
     panel().startSetup('right');
 
     expect(panel().error()).toBeNull();
+  });
+
+  describe('when a read of the status fails', () => {
+    /** Every read after the first `now` ones fails; the panel already did its first read. */
+    function failStatusFrom(now: number): void {
+      let calls = 0;
+      api.status.mockImplementation(() =>
+        ++calls > now
+          ? throwError(() => problem('server-error'))
+          : of({ enabled: false, pending: false, recoveryCodesRemaining: 0 }),
+      );
+    }
+
+    it('says so and offers to try again, when there is nothing to show yet', () => {
+      api.status.mockReturnValue(throwError(() => problem('server-error')));
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        imports: [TotpPanelComponent],
+        providers: [
+          provideSpanishI18n(),
+          { provide: TotpApi, useValue: api },
+          { provide: ToastService, useValue: toast },
+        ],
+      });
+      fixture = TestBed.createComponent(TotpPanelComponent);
+      fixture.detectChanges();
+
+      expect(text()).toContain('No pudimos cargar esta sección');
+      expect(text()).not.toContain('Cargando');
+      expect(toast.error).not.toHaveBeenCalled();
+
+      api.status.mockReturnValue(of({ enabled: true, pending: false, recoveryCodesRemaining: 4 }));
+      const retry = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('button'),
+      ).find(item => item.textContent?.includes('Reintentar'));
+      retry?.click();
+      fixture.detectChanges();
+
+      expect(text()).toContain('Activada');
+      expect(text()).not.toContain('No pudimos cargar esta sección');
+    });
+
+    it('still knows it is off after turning it off, so the confirmation can close', () => {
+      failStatusFrom(0);
+
+      panel().disable('secret', '123456');
+
+      expect(toast.success).toHaveBeenCalled();
+      expect(panelStatus()).toEqual({ enabled: false, pending: false, recoveryCodesRemaining: 0 });
+    });
+
+    it('still knows it is on, with its codes, after confirming', () => {
+      failStatusFrom(0);
+
+      panel().confirm('123456');
+
+      expect(panel().recoveryCodes()).toEqual(['AAAAA-BBBBB']);
+      expect(panelStatus()).toEqual({ enabled: true, pending: false, recoveryCodesRemaining: 1 });
+    });
+
+    it('counts the new codes after replacing them', () => {
+      failStatusFrom(0);
+      api.regenerateRecoveryCodes.mockReturnValue(
+        of({ recoveryCodes: Array.from({ length: 10 }, (_, i) => `CODE${i}-ABCDE`) }),
+      );
+
+      panel().regenerate('654321');
+
+      expect(panelStatus()).toEqual({ enabled: true, pending: false, recoveryCodesRemaining: 10 });
+    });
   });
 });

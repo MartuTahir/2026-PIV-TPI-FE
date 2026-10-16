@@ -203,4 +203,185 @@ describe('TotpCardComponent', () => {
 
     expect(host.textContent).not.toContain('Desactivar la aplicación');
   });
+
+  describe('after the review', () => {
+    interface Inner {
+      password: { (): string; set(v: string): void };
+      code: { (): string; set(v: string): void };
+      saved: { set(v: boolean): void };
+      onDrawerOpen(open: boolean): void;
+      submitDisable(): void;
+      toggleDisableMode(): void;
+      updateDisableRecovery(v: string): void;
+    }
+    const inner = (): Inner => fixture.componentInstance as never;
+
+    it('says the status could not be read and offers to try again', () => {
+      create(null);
+      const retried = vi.fn();
+      fixture.componentInstance.retry.subscribe(retried);
+
+      set('loadFailed', true);
+
+      expect(host.textContent).toContain('No pudimos cargar esta sección');
+      expect(host.textContent).not.toContain('Cargando');
+      click('Reintentar');
+      expect(retried).toHaveBeenCalledOnce();
+    });
+
+    it('keeps showing the status it has even if a later read failed', () => {
+      create(ON);
+
+      set('loadFailed', true);
+
+      expect(host.textContent).toContain('Activada');
+      expect(host.textContent).not.toContain('No pudimos cargar esta sección');
+    });
+
+    it('does not close on Esc, the backdrop or the X while the recovery codes are not saved', () => {
+      create();
+      const dismissed = vi.fn();
+      fixture.componentInstance.dismissed.subscribe(dismissed);
+      click('Activar');
+      set('recoveryCodes', ['AAAAA-BBBBB']);
+
+      inner().onDrawerOpen(false);
+
+      expect(dismissed).not.toHaveBeenCalled();
+      expect(host.textContent).toContain('Guardá tus códigos de recuperación');
+    });
+
+    it('lets the panel close once the person says the codes are saved', () => {
+      create();
+      const dismissed = vi.fn();
+      fixture.componentInstance.dismissed.subscribe(dismissed);
+      click('Activar');
+      set('recoveryCodes', ['AAAAA-BBBBB']);
+      inner().saved.set(true);
+      fixture.detectChanges();
+
+      inner().onDrawerOpen(false);
+
+      expect(dismissed).toHaveBeenCalledOnce();
+    });
+
+    it('closes freely at the earlier steps, where nothing is lost', () => {
+      create();
+      const dismissed = vi.fn();
+      fixture.componentInstance.dismissed.subscribe(dismissed);
+      click('Activar');
+
+      inner().onDrawerOpen(false);
+
+      expect(dismissed).toHaveBeenCalledOnce();
+    });
+
+    it('keeps the password while it may be wrong and drops it once the setup answers', () => {
+      create();
+      click('Activar');
+      inner().password.set('secret');
+      fixture.detectChanges();
+      click('Siguiente');
+      expect(inner().password()).toBe('secret');
+
+      set('setup', SETUP);
+      fixture.detectChanges();
+
+      expect(inner().password()).toBe('');
+    });
+
+    it('goes back to the key, for who typed it wrong, without asking the password again', () => {
+      create();
+      const setupSubmit = vi.fn();
+      fixture.componentInstance.setupSubmit.subscribe(setupSubmit);
+      click('Activar');
+      set('setup', SETUP);
+      click('Ya la agregué');
+      expect(host.textContent).toContain('muestra la app');
+
+      click('Volver a ver la clave');
+
+      expect(host.textContent).toContain('JBSWY3DPEHPK3PXP');
+      expect(host.textContent).not.toContain('muestra la app');
+      expect(setupSubmit).not.toHaveBeenCalled();
+    });
+
+    it('does not offer to go back to the key when only the recovery codes are replaced', () => {
+      create(ON);
+
+      click('Generar códigos nuevos');
+
+      expect(button('Volver a ver la clave')).toBeUndefined();
+    });
+
+    it('keeps the password and the code after a rejected attempt to turn it off', () => {
+      create(ON);
+      click('Desactivar');
+      inner().password.set('wrong');
+      inner().code.set('123456');
+      const disabled = vi.fn();
+      fixture.componentInstance.disableSubmit.subscribe(disabled);
+
+      inner().submitDisable();
+
+      expect(disabled).toHaveBeenCalledOnce();
+      expect(inner().password()).toBe('wrong');
+      expect(inner().code()).toBe('123456');
+    });
+
+    it('clears both once it is off', () => {
+      create(ON);
+      click('Desactivar');
+      inner().password.set('secret');
+      inner().code.set('123456');
+
+      set('status', OFF);
+
+      expect(inner().password()).toBe('');
+      expect(inner().code()).toBe('');
+    });
+
+    it('turns it off with a recovery code too, typed in any way', () => {
+      create(ON);
+      const disabled = vi.fn();
+      fixture.componentInstance.disableSubmit.subscribe(disabled);
+      click('Desactivar');
+      click('No tengo mi celular');
+      expect(host.textContent).toContain('Código de recuperación');
+      inner().password.set('secret');
+
+      inner().updateDisableRecovery(' abcde fghij ');
+      inner().submitDisable();
+
+      expect(disabled).toHaveBeenCalledExactlyOnceWith({ password: 'secret', code: 'ABCDEFGHIJ' });
+    });
+
+    it('does not send a recovery code that is not shaped like one', () => {
+      create(ON);
+      const disabled = vi.fn();
+      fixture.componentInstance.disableSubmit.subscribe(disabled);
+      click('Desactivar');
+      inner().toggleDisableMode();
+      inner().password.set('secret');
+
+      for (const typo of ['ABCDE', 'ABCDE-FGHI', 'ABCDE_FGHIJ']) {
+        inner().updateDisableRecovery(typo);
+        inner().submitDisable();
+      }
+
+      expect(disabled).not.toHaveBeenCalled();
+    });
+
+    it('comes back to the app code when the switch is pressed again, with an empty field', () => {
+      create(ON);
+      click('Desactivar');
+      inner().toggleDisableMode();
+      inner().updateDisableRecovery('ABCDEFGHIJ');
+
+      inner().toggleDisableMode();
+
+      expect(inner().code()).toBe('');
+      expect(host.textContent).not.toContain('XXXXX-XXXXX');
+    });
+  });
 });

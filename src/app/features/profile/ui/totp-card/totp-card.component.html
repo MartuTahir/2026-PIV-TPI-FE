@@ -2,7 +2,14 @@
   <div class="stack">
     <generic-title [level]="2">{{ 'profile.totp.title' | t }}</generic-title>
 
-    @if (!status()) {
+    @if (loadFailed() && !status()) {
+      <generic-callout tone="danger" [title]="'profile.totp.loadErrorTitle' | t">
+        {{ 'profile.totp.loadErrorText' | t }}
+      </generic-callout>
+      <generic-button variant="secondary" size="sm" (click)="retry.emit()">
+        {{ 'profile.totp.retry' | t }}
+      </generic-button>
+    } @else if (!status()) {
       <generic-text size="sm">{{ 'profile.totp.loading' | t }}</generic-text>
     } @else if (status()?.enabled) {
       <generic-badge tone="success">{{ 'profile.totp.on' | t }}</generic-badge>
@@ -40,6 +47,7 @@
 
 <generic-drawer
   [open]="drawerOpen()"
+  [dismissable]="drawerDismissable()"
   (openChange)="onDrawerOpen($event)"
   [title]="'profile.totp.drawerTitle' | t"
   size="sm"
@@ -87,6 +95,11 @@
         (valueChange)="code.set($event)"
         (completed)="submitCode($event)"
       />
+      @if (flow() === 'enable') {
+        <generic-button variant="link" size="sm" [disabled]="busy()" (click)="backToKey()">
+          {{ 'profile.totp.backToKey' | t }}
+        </generic-button>
+      }
     }
     @case ('codes') {
       <generic-callout tone="warning" [title]="'profile.totp.codesTitle' | t">
@@ -167,13 +180,29 @@
     [disabled]="busy()"
     (valueChange)="password.set($event)"
   />
-  <generic-otp-input
-    [length]="6"
-    [label]="'profile.totp.codeLabel' | t"
-    [value]="code()"
-    [disabled]="busy()"
-    (valueChange)="code.set($event)"
-  />
+  @if (disableWithRecovery()) {
+    <generic-input
+      type="text"
+      autocomplete="off"
+      [label]="'profile.totp.recoveryLabel' | t"
+      [hint]="'profile.totp.recoveryHint' | t"
+      [required]="true"
+      [value]="code()"
+      [disabled]="busy()"
+      (valueChange)="updateDisableRecovery($event)"
+    />
+  } @else {
+    <generic-otp-input
+      [length]="6"
+      [label]="'profile.totp.codeLabel' | t"
+      [value]="code()"
+      [disabled]="busy()"
+      (valueChange)="code.set($event)"
+    />
+  }
+  <generic-button variant="link" size="sm" [disabled]="busy()" (click)="toggleDisableMode()">
+    {{ (disableWithRecovery() ? 'profile.totp.useApp' : 'profile.totp.useRecovery') | t }}
+  </generic-button>
   <div footer class="actions">
     <generic-button variant="ghost" size="sm" [disabled]="busy()" (click)="onDisableOpen(false)">
       {{ 'profile.totp.cancel' | t }}
@@ -181,7 +210,7 @@
     <generic-button
       variant="danger"
       size="sm"
-      [disabled]="busy() || !password() || code().length !== 6"
+      [disabled]="busy() || !canDisable()"
       (click)="submitDisable()"
     >
       {{ 'profile.totp.disable' | t }}

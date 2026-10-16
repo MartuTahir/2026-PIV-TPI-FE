@@ -25,6 +25,7 @@ import {
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { TPipe } from '../../../../core/i18n';
+import { RECOVERY_CODE, tidyRecoveryCode } from '../../../../core/utils/recovery-code';
 import { TotpSetup, TotpStatus } from '../../data-access/totp.api';
 
 /** What the side panel is doing: turning the app on, or replacing the recovery codes. */
@@ -69,11 +70,15 @@ export class TotpCardComponent {
   readonly recoveryCodes = input<string[] | null>(null);
   /** Already translated; shown inside whatever panel is open. */
   readonly error = input<string | null>(null);
+  /** The status could not be read, so there is nothing to show yet: say so and offer to retry. */
+  readonly loadFailed = input(false);
 
   readonly setupSubmit = output<string>();
   readonly confirmSubmit = output<string>();
   readonly regenerateSubmit = output<string>();
   readonly disableSubmit = output<{ password: string; code: string }>();
+  /** Read the status again, after it failed. */
+  readonly retry = output<void>();
   /** The side panel or the modal closed: the panel forgets the key and the codes. */
   readonly dismissed = output<void>();
 
@@ -86,6 +91,8 @@ export class TotpCardComponent {
   protected readonly keyRead = signal(false);
   /** The person says the recovery codes are somewhere safe. */
   protected readonly saved = signal(false);
+  /** Turning it off with a recovery code, for who lost the phone. */
+  protected readonly disableWithRecovery = signal(false);
 
   /** Where the side panel stands, from what the panel handed down. */
   protected readonly stage = computed<'password' | 'key' | 'code' | 'codes'>(() => {
@@ -94,6 +101,16 @@ export class TotpCardComponent {
     if (!this.setup()) return 'password';
     return this.keyRead() ? 'code' : 'key';
   });
+
+  /**
+   * The recovery codes are shown once and TOTP is already on when they appear, so the panel
+   * cannot be closed (Esc, backdrop, the X) until the person says they were saved.
+   */
+  protected readonly drawerDismissable = computed(() => this.stage() !== 'codes' || this.saved());
+
+  protected readonly canDisable = computed(
+    () => !!this.password() && this.codeLooksRight(this.disableWithRecovery()),
+  );
 
   protected readonly codesText = computed(() => (this.recoveryCodes() ?? []).join('\n'));
   protected readonly lowOnCodes = computed(() => {
@@ -105,7 +122,15 @@ export class TotpCardComponent {
     // Turning it off worked: the confirmation has nothing left to ask.
     effect(() => {
       const status = this.status();
-      if (status && !status.enabled) this.disableOpen.set(false);
+      if (status && !status.enabled) {
+        this.disableOpen.set(false);
+        this.password.set('');
+        this.code.set('');
+      }
+    });
+    // The password is kept while it may still be wrong; once it was accepted it is dropped.
+    effect(() => {
+      if (this.setup()) this.password.set('');
     });
   }
 
@@ -125,7 +150,7 @@ export class TotpCardComponent {
   }
 
   protected onDrawerOpen(open: boolean): void {
-    if (open) return;
+    if (open || !this.drawerDismissable()) return;
     this.finish();
   }
 
@@ -137,7 +162,6 @@ export class TotpCardComponent {
   protected submitPassword(): void {
     if (!this.password() || this.busy()) return;
     this.setupSubmit.emit(this.password());
-    this.password.set('');
   }
 
   protected submitCode(code: string = this.code()): void {
@@ -148,10 +172,24 @@ export class TotpCardComponent {
   }
 
   protected submitDisable(): void {
-    if (!this.password() || this.code().length !== CODE_LENGTH || this.busy()) return;
+    if (!this.canDisable() || this.busy()) return;
     this.disableSubmit.emit({ password: this.password(), code: this.code() });
-    this.password.set('');
+  }
+
+  /** Switches between the code of the app and a recovery code in the confirmation. */
+  protected toggleDisableMode(): void {
+    this.disableWithRecovery.update(on => !on);
     this.code.set('');
+  }
+
+  protected updateDisableRecovery(value: string): void {
+    this.code.set(tidyRecoveryCode(value));
+  }
+
+  /** Goes back to the key, for who typed it wrong into the app. The password is not asked again. */
+  protected backToKey(): void {
+    this.code.set('');
+    this.keyRead.set(false);
   }
 
   /** Closes the side panel. The panel forgets the key and the codes. */
@@ -160,10 +198,15 @@ export class TotpCardComponent {
     this.dismissed.emit();
   }
 
+  private codeLooksRight(recovery: boolean): boolean {
+    return recovery ? RECOVERY_CODE.test(this.code()) : this.code().length === CODE_LENGTH;
+  }
+
   private reset(): void {
     this.password.set('');
     this.code.set('');
     this.saved.set(false);
     this.keyRead.set(false);
+    this.disableWithRecovery.set(false);
   }
 }
