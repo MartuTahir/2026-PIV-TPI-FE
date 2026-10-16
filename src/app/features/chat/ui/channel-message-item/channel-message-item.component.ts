@@ -18,7 +18,7 @@ export interface CourseChannelMessage {
   readonly authorName?: string | null;
   /** Accent of the course, applied to a teacher's bubble. */
   readonly courseAccent?: string | null;
-  readonly status: 'SENDING' | 'DELIVERED' | 'BLOCKED' | 'FAILED';
+  readonly status: 'SENDING' | 'PENDING_REVIEW' | 'DELIVERED' | 'BLOCKED' | 'FAILED';
   /** Neutral text from moderation. Absent uses the shared blocked notice. */
   readonly displayMessage?: string;
   readonly appealPending?: boolean;
@@ -38,6 +38,7 @@ export interface CourseChannelMessage {
       [class.message--me]="message().from === 'me'"
       [class.message--professor]="isTeacher()"
       [class.message--blocked]="isBlocked()"
+      [class.message--pending]="message().status === 'PENDING_REVIEW'"
       [style.--course-accent]="message().courseAccent || '#f59e0b'"
     >
       <div class="message__meta">
@@ -61,6 +62,14 @@ export interface CourseChannelMessage {
         <p class="message__text">{{ message().text }}</p>
         @if (message().status === 'SENDING') {
           <span class="message__status" role="status">{{ 'chat.courseChannel.sending' | t }}</span>
+        } @else if (message().status === 'PENDING_REVIEW') {
+          <span
+            class="message__status"
+            role="status"
+            [attr.title]="'chat.channel.pendingReviewTooltip' | t"
+          >
+            🕒 {{ 'chat.channel.statusPendingReview' | t }}
+          </span>
         }
       }
     </article>
@@ -137,6 +146,10 @@ export interface CourseChannelMessage {
     .message--blocked .message__text {
       color: inherit;
       font-weight: 600;
+    }
+
+    .message--pending {
+      opacity: 0.6;
     }
 
     .message__status {

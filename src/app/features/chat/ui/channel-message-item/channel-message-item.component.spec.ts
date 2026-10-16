@@ -107,4 +107,20 @@ describe('ChannelMessageItemComponent', () => {
     expect(element.querySelector('.message__name')?.textContent?.trim()).toBe('Ana Paz');
     expect(element.textContent).not.toContain('Alumno');
   });
+
+  it('renders pending review indicator and opacity class when status is PENDING_REVIEW', () => {
+    const element = render({
+      id: '6',
+      text: 'Mensaje pendiente de moderación',
+      from: 'me',
+      authorRole: 'STUDENT',
+      status: 'PENDING_REVIEW',
+    });
+
+    const article = element.querySelector('article');
+    expect(article?.classList.contains('message--pending')).toBe(true);
+    expect(element.textContent).toContain('Mensaje pendiente de moderación');
+    expect(element.textContent).toContain('En revisión de moderación');
+    expect(element.textContent).toContain('🕒');
+  });
 });
