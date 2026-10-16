@@ -1033,7 +1033,7 @@ describe('HttpRoadmapAdapter', () => {
     });
 
     it('keeps the groups of the student and the one the roadmap was read with', () => {
-      httpService.getHandler = () =>
+      httpService.getHandler = (): Observable<unknown> =>
         of(
           wrap({ ...ROADMAP, groupSelection: { availableGroups: GROUPS, selectedGroupId: 'g-1' } }),
         );
@@ -1045,7 +1045,7 @@ describe('HttpRoadmapAdapter', () => {
     });
 
     it('reads the groups to pick from in the 400 that asks the student to choose', () => {
-      httpService.getHandler = () =>
+      httpService.getHandler = (): Observable<unknown> =>
         throwError(
           () =>
             new HttpErrorResponse({
