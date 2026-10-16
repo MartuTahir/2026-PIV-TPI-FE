@@ -6717,7 +6717,9 @@
       "deleteAria": "Eliminar link {{ name }}",
       "delete": "Eliminar",
       "nameRequired": "Ingresá un nombre para el enlace.",
-      "urlRequired": "Ingresá una dirección URL."
+      "urlRequired": "Ingresá una dirección URL.",
+      "telegramGroup": "Grupo oficial de Telegram",
+      "discordGroup": "Servidor oficial de Discord"
     },
     "colorPicker": {
       "palettes": "Paletas recomendadas",
@@ -6755,6 +6757,8 @@
     },
     "general": {
       "aria": "Sección General del Curso",
+      "courseLinksAria": "Enlaces y canales del curso",
+      "courseLinksTitle": "Enlaces y canales",
       "savedTitle": "Cambios guardados",
       "contentTitle": "Contenido del curso",
       "contentSubtitle": "Secciones ordenadas como las verá el equipo docente.",
@@ -6767,6 +6771,7 @@
       "loadErrorBody": "Verificá que el backend esté disponible y volvé a intentar.",
       "reorderHint": "Reordená con los botones o arrastrando. Cada movimiento se guarda en el backend.",
       "reorderErrorTitle": "No se pudo reordenar",
+      "dragHint": "Arrastrá una unidad para cambiar su orden en el curso.",
       "loadingOrder": "Cargando el orden...",
       "emptyTitle": "Todavía no hay secciones",
       "emptyDescription": "Creá la primera sección para organizar el contenido de esta cohorte.",
@@ -6798,6 +6803,7 @@
       "deleteError": "No se pudo dar de baja la sección.",
       "loadOrderError": "No se pudieron cargar las secciones para ordenar.",
       "saveOrderError": "No se pudo guardar el orden. Se restauró el anterior.",
+      "saveOrderSuccess": "Se actualizó el orden de las unidades.",
       "roadmapMap": "🗺️ Ver mapa del roadmap",
       "roadmapBadges": "🏅 Insignias del curso",
       "staffActions": "Acciones de gestión",
@@ -9794,7 +9800,7 @@
     "edit": "Editar",
     "rules": "🔗 Reglas",
     "noNodes": "Todavía no hay nodos en esta unidad.",
-    "wizard": "🧩 Asistente",
+    "wizard": "Asistente",
     "noMaterial": "Sin material",
     "loadingMaterial": "cargando…",
     "materialMissing": "no disponible en Materias",

@@ -6717,7 +6717,9 @@
       "deleteAria": "Delete link {{ name }}",
       "delete": "Delete",
       "nameRequired": "Enter a name for the link.",
-      "urlRequired": "Enter a URL."
+      "urlRequired": "Enter a URL.",
+      "telegramGroup": "Official Telegram group",
+      "discordGroup": "Official Discord server"
     },
     "colorPicker": {
       "palettes": "Recommended palettes",
@@ -6755,6 +6757,8 @@
     },
     "general": {
       "aria": "Course General Section",
+      "courseLinksAria": "Course links and channels",
+      "courseLinksTitle": "Links & Channels",
       "savedTitle": "Changes saved",
       "contentTitle": "Course content",
       "contentSubtitle": "Sections in the order the teaching team will see them.",
@@ -6767,6 +6771,7 @@
       "loadErrorBody": "Check that the backend is available and try again.",
       "reorderHint": "Reorder with the buttons or by dragging. Every move is saved to the backend.",
       "reorderErrorTitle": "Couldn't reorder",
+      "dragHint": "Drag a unit to change its order in the course.",
       "loadingOrder": "Loading the order...",
       "emptyTitle": "No sections yet",
       "emptyDescription": "Create the first section to organize this course's content.",
@@ -6798,6 +6803,7 @@
       "deleteError": "Couldn't remove the section.",
       "loadOrderError": "Couldn't load the sections to reorder.",
       "saveOrderError": "Couldn't save the order. The previous one was restored.",
+      "saveOrderSuccess": "Unit order updated.",
       "roadmapMap": "🗺️ View roadmap map",
       "roadmapBadges": "🏅 Course badges",
       "staffActions": "Management actions",
@@ -9794,7 +9800,7 @@
     "edit": "Edit",
     "rules": "🔗 Rules",
     "noNodes": "There are no nodes in this unit yet.",
-    "wizard": "🧩 Assistant",
+    "wizard": "Assistant",
     "noMaterial": "No material",
     "loadingMaterial": "loading…",
     "materialMissing": "not available in Subjects",
