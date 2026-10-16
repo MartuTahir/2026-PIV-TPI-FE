@@ -74,12 +74,17 @@
     "createSubtitle": "Definí los parámetros académicos y de configuración para la consigna.",
     "editTitle": "Edición de desafío",
     "editSubtitle": "Revisá los datos y guardá los cambios del desafío.",
+    "viewTitle": "Detalle de desafío",
+    "viewSubtitle": "Consultá los datos de este desafío sin modificarlos.",
+    "viewNoticeTitle": "Solo lectura",
+    "viewNotice": "Los datos de este desafío no se pueden modificar desde esta vista.",
     "editError": "No pudimos guardar los cambios del desafío",
     "definition": "Información del desafío",
     "settings": "Configuración",
     "basicInformation": "Datos básicos",
     "optionalDetails": "Descripción y fecha límite",
     "backToCatalog": "Volver al catálogo",
+    "backToCourse": "Volver al curso",
     "backToList": "Volver a la lista",
     "close": "Cerrar",
     "cancel": "Cancelar",
@@ -113,6 +118,7 @@
       "description": "Descripción (opcional)",
       "descriptionPlaceholder": "Breve descripción o consigna inicial",
       "type": "Tipo",
+      "typeLockedHint": "Modalidad fijada desde la sección del curso",
       "difficulty": "Dificultad",
       "retries": "Reintentos permitidos",
       "threshold": "Puntaje de aprobación (0 a {{ maximum }})",
@@ -121,6 +127,8 @@
       "deadline": "Fecha límite de entrega",
       "deadlineDate": "Fecha límite",
       "deadlineTime": "Hora límite",
+      "noDate": "Sin fecha",
+      "noTime": "Sin hora",
       "deadlineTimeHint": "Opcional · por defecto 23:59",
       "deadlineHint": "Obligatoria: fecha y hora máxima para completar el desafío.",
       "deadlineDateHint": "Obligatoria: último día para completar el desafío.",
@@ -205,6 +213,7 @@
       "summaryResults": "resultados inmediatos",
       "resetModalTitle": "¿Volver a la configuración estándar?",
       "resetModalMessage": "Se descartarán las opciones personalizadas y se aplicarán los valores predeterminados de la cátedra.",
+      "resetModalCancel": "Cancelar",
       "resetModalConfirm": "Restablecer a estándar"
     }
   },
@@ -2722,11 +2731,7 @@
       "total": "Puntaje asignado",
       "questions": "Preguntas",
       "edit": "Editar",
-      "blockedTitle": "Todavía no se puede guardar",
-      "modes": {
-        "CLASSIC": "Clásico",
-        "ARCADE": "Arcade"
-      }
+      "blockedTitle": "Todavía no se puede guardar"
     }
   },
   "marketplace": {
@@ -2853,8 +2858,6 @@
       "stockAvailableOf": "{{ available }} de {{ total }} disponibles",
       "stockAvailable": "{{ available }} disponibles",
       "sold": "{{ n }} vendidas",
-      "validityOne": "Vence al día",
-      "validityMany": "Vence a los {{ days }} días",
       "status": {
         "ACTIVE": "Activa",
         "INACTIVE": "Pausada",
@@ -2945,9 +2948,6 @@
       "unitsLabel": "Unidades a la venta",
       "noLimit": "Sin límite",
       "optional": "Opcional",
-      "validityLabel": "Vigencia después de la compra (días)",
-      "noExpiry": "No vence",
-      "validityLocked": "No se puede cambiar después de publicar.",
       "publicationDaysLabel": "Publicación visible por (días)",
       "noEndDate": "Sin fecha de fin",
       "activeLabel": "Publicarla activa",
@@ -3016,7 +3016,6 @@
         "stockDigitsOnly": "El stock admite solo dígitos, hasta {{ digits }} cifras (máximo {{ max }}).",
         "stockMaxDigits": "El stock admite hasta {{ digits }} cifras (máximo {{ max }}).",
         "stockPasteRejected": "Se rechazó el pegado: el stock admite solo dígitos, hasta {{ digits }} cifras (máximo {{ max }}).",
-        "validityInvalid": "La vigencia tiene que ser una cantidad entera y positiva de días.",
         "publicationInvalid": "La duración tiene que ser una cantidad entera y positiva de días.",
         "publicationMax": "La duración puede ser de hasta {{ max }} días.",
         "chargesRequired": "Las cargas son obligatorias.",
@@ -3503,6 +3502,64 @@
       "openError": "No se pudo abrir la conversación de soporte.",
       "bannerLabel": "Mensaje oficial de Soporte / Administración",
       "bannerMessage": "Este mensaje proviene de la administración de la plataforma."
+    },
+    "panel": {
+      "title": "Chat",
+      "back": "Volver a la lista",
+      "course": {
+        "label": "Curso",
+        "aria": "Elegir curso",
+        "otherUnread": "+{{ count }} en otros"
+      },
+      "tabs": {
+        "aria": "Tipo de chat",
+        "individual": "Individuales",
+        "group": "Grupales"
+      },
+      "groupRoom": "Sala grupal",
+      "members": "{{ count }} miembros",
+      "unreadAria": "{{ count }} sin leer",
+      "role": {
+        "professor": "Docente"
+      },
+      "unknownPerson": "Persona",
+      "loading": "Cargando conversaciones…",
+      "error": {
+        "title": "No pudimos cargar tus chats",
+        "message": "Revisá tu conexión e intentá de nuevo.",
+        "retry": "Reintentar"
+      },
+      "errors": {
+        "notEnabled": "Esa conversación todavía no está habilitada.",
+        "openFailed": "No se pudo abrir la conversación."
+      },
+      "empty": {
+        "individual": {
+          "title": "No tenés conversaciones",
+          "description": "Cuando un docente o compañero te escriba, la vas a ver acá."
+        },
+        "group": {
+          "title": "Todavía no hay sala grupal",
+          "description": "La sala del curso va a aparecer acá cuando esté disponible."
+        },
+        "noCourses": {
+          "title": "No estás inscripto en ningún curso",
+          "description": "Cuando te sumes a un curso, vas a poder chatear con tu grupo."
+        }
+      },
+      "search": {
+        "label": "Buscar personas",
+        "placeholder": "Buscar por nombre o legajo",
+        "clear": "Limpiar búsqueda",
+        "existing": "Ya tenés un chat",
+        "new": "Iniciar chat",
+        "count": "Resultados: {{ count }}",
+        "readOnly": "Solo lectura",
+        "empty": {
+          "title": "Sin coincidencias",
+          "description": "Probá con otro nombre o legajo, o elegí otro curso."
+        }
+      }
     }
   },
   "theoretical": {
@@ -3534,7 +3591,13 @@
         "forwardOnly": "Este cuestionario es de solo avanzar: cada respuesta queda fija al pasar a la siguiente.",
         "backToRoadmap": "Volver al roadmap"
       },
+      "modeChoice": {
+        "title": "¿Cómo desea ver el desafío?",
+        "hint": "Puede cambiar de vista mientras responde.",
+        "start": "Empezar"
+      },
       "modeSwitch": {
+        "arcadeLabel": "Jugar en modo arcade",
         "label": "Jugar en modo clásico",
         "hint": "Podés volver al arcade cuando quieras."
       },
@@ -3630,8 +3693,6 @@
         "pastDeadline": "El plazo venció: entregá cuando quieras."
       },
       "dev": {
-        "player": "Jugador: {{ name }} (cambiar)",
-        "world": "Escenario: {{ name }} (cambiar)",
         "restart": "Jugar de nuevo (dev)"
       },
       "walkway": {
@@ -8457,6 +8518,13 @@
     "backToClasses": "← Volver a Mis cursos",
     "backTitle": "Volver a Mis cursos",
     "myClasses": "← Mis cursos",
+    "backToWorlds": "◀ Mundos",
+
+    "progressTitle": "Nodos visitados: {{ visited }} de {{ total }} · Lecturas obligatorias: {{ reading }}",
+    "settings": "⚙️ Ajustes",
+    "settingsCamera": "🎥 Cámara: {{ mode }}",
+    "settingsAvatar": "🧍 Personaje: {{ name }}",
+    "controlsHelp": "Controles del mundo",
     "worlds": "Mundos",
     "readingTitle": "Avance de lectura obligatoria de la unidad",
     "listToggleTitle": "Mostrar u ocultar la lista de nodos de la unidad",
@@ -8599,7 +8667,8 @@
       "course_archived": "El curso está archivado",
       "not_enrolled": "No estás inscripto en este curso",
       "unknown": "No disponible por ahora",
-      "unit_prerequisite_pending": "Te falta completar una unidad anterior"
+      "unit_prerequisite_pending": "Te falta completar una unidad anterior",
+      "origin_unavailable": "No pudimos verificar si podés entrar: un servicio no responde. Probá en unos minutos"
     },
     "material": {
       "FILE": "Archivo",
@@ -8922,7 +8991,7 @@
       "one": "Para entrar completá la unidad: {{ name }}",
       "all": "Para entrar completá las unidades: {{ names }}",
       "any": "Para entrar completá alguna de estas unidades: {{ names }}",
-      "generic": "Esta unidad todavía está bloqueada: completá la unidad anterior para entrar."
+      "generic": "Esta unidad todavía está bloqueada: primero completá lo que piden sus nodos en otras unidades."
     }
   },
   "roadmapStore": {
@@ -9083,7 +9152,9 @@
     "unknown": "No disponible por ahora",
     "openFailed": "⚠️ No se pudo abrir el intento. Intentá nuevamente.",
     "blocked": "🔒 {{ reason }}",
-    "unit_prerequisite_pending": "Te falta completar una unidad anterior"
+    "unit_prerequisite_pending": "Te falta completar una unidad anterior",
+    "date_restricted": "Este desafío todavía no está habilitado por fecha",
+    "origin_unavailable": "No pudimos verificar si podés entrar: un servicio no responde. Probá en unos minutos"
   },
   "avatarEditor": {
     "toCourses": "Mis cursos",
@@ -9459,11 +9530,10 @@
   },
   "presentationMode": {
     "legend": "Modo de juego",
-    "classicLocked": "Un cuestionario clásico no puede pasar a arcade.",
     "classicLabel": "Clásico",
-    "classicDescription": "Todas las preguntas en una sola página, como hasta ahora.",
+    "classicDescription": "Todas las preguntas en una sola página.",
     "arcadeLabel": "Arcade",
-    "arcadeDescription": "Una pasarela 2D: la mascota del alumno camina y los personajes le hacen las preguntas.",
+    "arcadeDescription": "Una pasarela 2D: su mascota camina y los personajes le hacen las preguntas.",
     "sampleQuestion": "{{ n }}. ¿Qué protocolo es orientado a conexión?"
   },
   "typewriter": {

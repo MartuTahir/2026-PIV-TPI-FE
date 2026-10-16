@@ -1,0 +1,205 @@
+import '@angular/compiler';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+try {
+  TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
+} catch {
+  // Already initialized by test runner
+}
+
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { PanelRow } from '../../data-access/chat-panel.logic';
+import { ChatPanelListComponent } from './chat-panel-list.component';
+
+const INDIVIDUAL_ROWS: readonly PanelRow[] = [
+  {
+    key: 'direct:1',
+    target: { kind: 'direct', conversationId: '1' },
+    title: 'Ana Pérez',
+    isGroup: false,
+    isProfessor: false,
+    memberCount: null,
+    unread: 0,
+  },
+  {
+    key: 'direct:2',
+    target: { kind: 'direct', conversationId: '2' },
+    title: 'Bruno Gómez',
+    isGroup: false,
+    isProfessor: true,
+    memberCount: null,
+    unread: 3,
+  },
+];
+
+const GROUP_ROWS: readonly PanelRow[] = [
+  {
+    key: 'course:1',
+    target: { kind: 'course', courseId: '1' },
+    title: null,
+    isGroup: true,
+    isProfessor: false,
+    memberCount: 5,
+    unread: 2,
+  },
+];
+
+describe('ChatPanelListComponent', () => {
+  let fixture: ComponentFixture<ChatPanelListComponent>;
+  let element: HTMLElement;
+
+  beforeEach(async () => {
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [ChatPanelListComponent],
+      providers: [provideSpanishI18n()],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(ChatPanelListComponent);
+    element = fixture.nativeElement as HTMLElement;
+    applyDefaults();
+  });
+
+  afterEach(() => {
+    fixture?.destroy();
+    TestBed.resetTestingModule();
+    vi.restoreAllMocks();
+  });
+
+  function applyDefaults(): void {
+    fixture.componentRef.setInput('tab', 'individual');
+    fixture.componentRef.setInput('individualRows', INDIVIDUAL_ROWS);
+    fixture.componentRef.setInput('groupRows', GROUP_ROWS);
+    fixture.componentRef.setInput('individualUnread', 0);
+    fixture.componentRef.setInput('groupUnread', 0);
+    fixture.componentRef.setInput('status', 'ready');
+    fixture.detectChanges();
+  }
+
+  function items(): readonly HTMLButtonElement[] {
+    return Array.from(element.querySelectorAll<HTMLButtonElement>('.conv-item'));
+  }
+
+  it('emits the tab id when a tab is selected', () => {
+    const emitted = vi.fn();
+    fixture.componentInstance.tabChange.subscribe(emitted);
+
+    element.querySelector<HTMLButtonElement>('[role="tab"][data-tab-id="group"]')?.click();
+    fixture.detectChanges();
+
+    expect(emitted).toHaveBeenCalledWith('group');
+  });
+
+  it('shows the unread count on a tab when there is unread', () => {
+    fixture.componentRef.setInput('groupUnread', 4);
+    fixture.detectChanges();
+
+    expect(element.querySelector('[role="tab"][data-tab-id="group"]')?.textContent).toContain('4');
+  });
+
+  it('lists one row per conversation and no group row in the individual tab', () => {
+    expect(items().length).toBe(2);
+    expect(element.querySelector('[role="tabpanel"]')?.getAttribute('id')).toBe(
+      'chat-panel-panel-individual',
+    );
+  });
+
+  it('hides the avatar from assistive technology because the name is already read', () => {
+    const avatars = Array.from(element.querySelectorAll('.conv-item generic-avatar'));
+
+    expect(avatars.length).toBeGreaterThan(0);
+    expect(avatars.every(avatar => avatar.getAttribute('aria-hidden') === 'true')).toBe(true);
+  });
+
+  it('emits the clicked row', () => {
+    const emitted = vi.fn();
+    fixture.componentInstance.rowSelect.subscribe(emitted);
+
+    items()[1].click();
+    fixture.detectChanges();
+
+    expect(emitted).toHaveBeenCalledWith(INDIVIDUAL_ROWS[1]);
+  });
+
+  it('gives the unread badge an accessible text and omits it when nothing is unread', () => {
+    expect(items()[1].querySelector('.conv-unread-text')?.textContent?.trim()).toBe('3 sin leer');
+    expect(items()[0].querySelector('.conv-unread-text')).toBeNull();
+  });
+
+  it('shows the professor badge only for a professor row', () => {
+    expect(items()[1].textContent).toContain('Docente');
+    expect(items()[0].textContent).not.toContain('Docente');
+  });
+
+  it('shows the member count on a group row', () => {
+    fixture.componentRef.setInput('tab', 'group');
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('5 miembros');
+    expect(items().length).toBe(1);
+  });
+
+  it('marks unread rows with the highlighted class', () => {
+    expect(items()[0].classList.contains('conv-item-unread')).toBe(false);
+    expect(items()[1].classList.contains('conv-item-unread')).toBe(true);
+  });
+
+  it('shows a polite loading skeleton and no rows while loading', () => {
+    fixture.componentRef.setInput('status', 'loading');
+    fixture.detectChanges();
+
+    expect(element.querySelector('[role="status"]')?.textContent).toContain(
+      'Cargando conversaciones',
+    );
+    expect(element.querySelector('generic-skeleton')).not.toBeNull();
+    expect(element.querySelector('generic-spinner')).toBeNull();
+    expect(items().length).toBe(0);
+  });
+
+  it('shows the error callout and emits retry', () => {
+    fixture.componentRef.setInput('status', 'error');
+    fixture.detectChanges();
+
+    const retry = vi.fn();
+    fixture.componentInstance.retry.subscribe(retry);
+
+    expect(element.querySelector('.tpi-alert')).not.toBeNull();
+    expect(element.textContent).toContain('No pudimos cargar tus chats');
+
+    Array.from(element.querySelectorAll<HTMLButtonElement>('button'))
+      .find(button => button.textContent?.includes('Reintentar'))
+      ?.click();
+
+    expect(retry).toHaveBeenCalled();
+  });
+
+  it('shows the tab-specific empty state when there are no rows', () => {
+    fixture.componentRef.setInput('individualRows', []);
+    fixture.detectChanges();
+    expect(element.textContent).toContain('No tenés conversaciones');
+
+    fixture.componentRef.setInput('tab', 'group');
+    fixture.componentRef.setInput('groupRows', []);
+    fixture.detectChanges();
+    expect(element.textContent).toContain('Todavía no hay sala grupal');
+  });
+
+  it('falls back to the unknown-person copy when the counterpart name is missing', () => {
+    fixture.componentRef.setInput('individualRows', [
+      {
+        key: 'direct:9',
+        target: { kind: 'direct', conversationId: '9' },
+        title: null,
+        isGroup: false,
+        isProfessor: false,
+        memberCount: null,
+        unread: 0,
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(items()[0].textContent).toContain('Persona');
+  });
+});

@@ -74,12 +74,17 @@
     "createSubtitle": "Set the academic and configuration parameters for the statement.",
     "editTitle": "Challenge editing",
     "editSubtitle": "Review the details and save your challenge changes.",
+    "viewTitle": "Challenge details",
+    "viewSubtitle": "Review this challenge without changing it.",
+    "viewNoticeTitle": "Read only",
+    "viewNotice": "The challenge details cannot be changed from this view.",
     "editError": "We couldn't save the challenge changes",
     "definition": "Challenge information",
     "settings": "Settings",
     "basicInformation": "Basic information",
     "optionalDetails": "Description and deadline",
     "backToCatalog": "Back to catalog",
+    "backToCourse": "Back to course",
     "backToList": "Back to list",
     "close": "Close",
     "cancel": "Cancel",
@@ -113,6 +118,7 @@
       "description": "Description (optional)",
       "descriptionPlaceholder": "Short description or initial instructions",
       "type": "Type",
+      "typeLockedHint": "Modality set by the course section",
       "difficulty": "Difficulty",
       "retries": "Allowed retries",
       "threshold": "Passing score (0 to {{ maximum }})",
@@ -121,6 +127,8 @@
       "deadline": "Submission deadline",
       "deadlineDate": "Deadline date",
       "deadlineTime": "Deadline time",
+      "noDate": "No date",
+      "noTime": "No time",
       "deadlineTimeHint": "Optional · defaults to 23:59",
       "deadlineHint": "Required: the latest date and time to complete the challenge.",
       "deadlineDateHint": "Required: the last day to complete the challenge.",
@@ -205,6 +213,7 @@
       "summaryResults": "instant results",
       "resetModalTitle": "Switch back to standard configuration?",
       "resetModalMessage": "Custom options will be discarded and course defaults will be applied.",
+      "resetModalCancel": "Cancel",
       "resetModalConfirm": "Reset to standard"
     }
   },
@@ -2722,11 +2731,7 @@
       "total": "Assigned score",
       "questions": "Questions",
       "edit": "Edit",
-      "blockedTitle": "It cannot be saved yet",
-      "modes": {
-        "CLASSIC": "Classic",
-        "ARCADE": "Arcade"
-      }
+      "blockedTitle": "It cannot be saved yet"
     }
   },
   "marketplace": {
@@ -2853,8 +2858,6 @@
       "stockAvailableOf": "{{ available }} of {{ total }} available",
       "stockAvailable": "{{ available }} available",
       "sold": "{{ n }} sold",
-      "validityOne": "Expires after 1 day",
-      "validityMany": "Expires after {{ days }} days",
       "status": {
         "ACTIVE": "Active",
         "INACTIVE": "Paused",
@@ -2945,9 +2948,6 @@
       "unitsLabel": "Units for sale",
       "noLimit": "No limit",
       "optional": "Optional",
-      "validityLabel": "Validity after purchase (days)",
-      "noExpiry": "Does not expire",
-      "validityLocked": "It cannot be changed after publishing.",
       "publicationDaysLabel": "Publication visible for (days)",
       "noEndDate": "No end date",
       "activeLabel": "Publish it as active",
@@ -3016,7 +3016,6 @@
         "stockDigitsOnly": "The stock accepts digits only, up to {{ digits }} digits (max {{ max }}).",
         "stockMaxDigits": "The stock accepts up to {{ digits }} digits (max {{ max }}).",
         "stockPasteRejected": "Paste rejected: the stock accepts digits only, up to {{ digits }} digits (max {{ max }}).",
-        "validityInvalid": "The validity must be a whole, positive number of days.",
         "publicationInvalid": "The duration must be a whole, positive number of days.",
         "publicationMax": "The duration can be up to {{ max }} days.",
         "chargesRequired": "The charges are required.",
@@ -3503,6 +3502,64 @@
       "openError": "Could not open the support conversation.",
       "bannerLabel": "Official Support / Administration message",
       "bannerMessage": "This message comes from the platform administration."
+    },
+    "panel": {
+      "title": "Chat",
+      "back": "Back to the list",
+      "course": {
+        "label": "Course",
+        "aria": "Choose a course",
+        "otherUnread": "+{{ count }} in others"
+      },
+      "tabs": {
+        "aria": "Chat type",
+        "individual": "Direct",
+        "group": "Groups"
+      },
+      "groupRoom": "Group room",
+      "members": "{{ count }} members",
+      "unreadAria": "{{ count }} unread",
+      "role": {
+        "professor": "Teacher"
+      },
+      "unknownPerson": "Person",
+      "loading": "Loading conversations…",
+      "error": {
+        "title": "We could not load your chats",
+        "message": "Check your connection and try again.",
+        "retry": "Retry"
+      },
+      "errors": {
+        "notEnabled": "That conversation is not enabled yet.",
+        "openFailed": "The conversation could not be opened."
+      },
+      "empty": {
+        "individual": {
+          "title": "No conversations yet",
+          "description": "When a teacher or classmate messages you, it will show up here."
+        },
+        "group": {
+          "title": "No group room yet",
+          "description": "The course room will appear here once it is available."
+        },
+        "noCourses": {
+          "title": "You are not enrolled in any course",
+          "description": "Once you join a course, you will be able to chat with your group."
+        }
+      },
+      "search": {
+        "label": "Search people",
+        "placeholder": "Search by name or legajo",
+        "clear": "Clear search",
+        "existing": "You already have a chat",
+        "new": "Start a chat",
+        "count": "Results: {{ count }}",
+        "readOnly": "Read only",
+        "empty": {
+          "title": "No matches",
+          "description": "Try another name or legajo, or pick a different course."
+        }
+      }
     }
   },
   "theoretical": {
@@ -3534,7 +3591,13 @@
         "forwardOnly": "This quiz is forward only: each answer is fixed once you move on to the next one.",
         "backToRoadmap": "Back to roadmap"
       },
+      "modeChoice": {
+        "title": "How would you like to view the challenge?",
+        "hint": "You can switch views while you answer.",
+        "start": "Start"
+      },
       "modeSwitch": {
+        "arcadeLabel": "Play in arcade mode",
         "label": "Play in classic mode",
         "hint": "You can go back to the arcade whenever you want."
       },
@@ -3630,8 +3693,6 @@
         "pastDeadline": "The deadline has passed: hand in whenever you are ready."
       },
       "dev": {
-        "player": "Player: {{ name }} (change)",
-        "world": "World: {{ name }} (change)",
         "restart": "Play again (dev)"
       },
       "walkway": {
@@ -8457,6 +8518,13 @@
     "backToClasses": "← Back to My courses",
     "backTitle": "Back to My courses",
     "myClasses": "← My courses",
+    "backToWorlds": "◀ Worlds",
+
+    "progressTitle": "Visited nodes: {{ visited }} of {{ total }} · Mandatory readings: {{ reading }}",
+    "settings": "⚙️ Settings",
+    "settingsCamera": "🎥 Camera: {{ mode }}",
+    "settingsAvatar": "🧍 Character: {{ name }}",
+    "controlsHelp": "World controls",
     "worlds": "Worlds",
     "readingTitle": "Mandatory reading progress of the unit",
     "listToggleTitle": "Show or hide the list of nodes of the unit",
@@ -8599,7 +8667,8 @@
       "course_archived": "The course is archived",
       "not_enrolled": "You are not enrolled in this course",
       "unknown": "Not available for now",
-      "unit_prerequisite_pending": "You still have to complete an earlier unit"
+      "unit_prerequisite_pending": "You still have to complete an earlier unit",
+      "origin_unavailable": "We could not check whether you can enter: a service is not responding. Try again in a few minutes"
     },
     "material": {
       "FILE": "File",
@@ -8922,7 +8991,7 @@
       "one": "To enter, complete the unit: {{ name }}",
       "all": "To enter, complete the units: {{ names }}",
       "any": "To enter, complete any of these units: {{ names }}",
-      "generic": "This unit is still locked: complete the previous unit to enter."
+      "generic": "This unit is still locked: first complete what its nodes require in other units."
     }
   },
   "roadmapStore": {
@@ -9083,7 +9152,9 @@
     "unknown": "Not available for now",
     "openFailed": "⚠️ The attempt could not be opened. Try again.",
     "blocked": "🔒 {{ reason }}",
-    "unit_prerequisite_pending": "You still have to complete an earlier unit"
+    "unit_prerequisite_pending": "You still have to complete an earlier unit",
+    "date_restricted": "This challenge is not open on this date yet",
+    "origin_unavailable": "We could not check whether you can enter: a service is not responding. Try again in a few minutes"
   },
   "avatarEditor": {
     "toCourses": "My courses",
@@ -9459,11 +9530,10 @@
   },
   "presentationMode": {
     "legend": "Play mode",
-    "classicLocked": "A classic quiz cannot become arcade.",
     "classicLabel": "Classic",
-    "classicDescription": "All the questions on a single page, as until now.",
+    "classicDescription": "All the questions on a single page.",
     "arcadeLabel": "Arcade",
-    "arcadeDescription": "A 2D walkway: the student's pet walks and the characters ask the questions.",
+    "arcadeDescription": "A 2D walkway: your pet walks and the characters ask you the questions.",
     "sampleQuestion": "{{ n }}. Which protocol is connection-oriented?"
   },
   "typewriter": {
