@@ -4466,27 +4466,49 @@
       "inventorySubtitle": "Your items in each course: equipped, in use by a challenge in progress and available.",
       "wallet": "Wallet",
       "inventory": "Inventory",
+      "course": "Course",
       "loadingCourses": "Loading your courses...",
       "loadingEconomy": "Loading your economy...",
       "noCoursesTitle": "No courses",
       "noCoursesDescription": "Once you enroll in a course, its economy shows up here."
     },
     "errors": {
-      "no-account": {
-        "title": "You have no account in this course yet",
-        "description": "It is created once Courses confirms your enrollment. Try again in a while."
+      "session-expired": {
+        "title": "Your session expired",
+        "description": "Sign in again to see your economy."
       },
       "forbidden": {
         "title": "You cannot see this economy",
         "description": "This section is only for the students of the course."
       },
+      "no-account": {
+        "title": "You have no account in this course yet",
+        "description": "Check that you are enrolled in the course: the account is created with the enrollment."
+      },
+      "provisioning": {
+        "title": "Your account is being created",
+        "description": "You are enrolled and your account is on its way. Try again in a few seconds."
+      },
+      "inactive": {
+        "title": "Your account in this course is closed",
+        "description": "You keep what you had, but you cannot operate until you enroll again."
+      },
+      "busy": {
+        "title": "Another operation is in progress",
+        "description": "Your account is busy with another operation. Try again in a few seconds.",
+        "wait": "Your account is busy with another operation. Try again in {{ seconds }} seconds."
+      },
       "unavailable": {
         "title": "The service is not available",
         "description": "We could not reach the server. Try again in a few seconds."
       },
+      "client-error": {
+        "title": "We could not load your economy",
+        "description": "Something went wrong with the request. If it happens again, report it with the reference code."
+      },
       "unknown": {
         "title": "We could not load your economy",
-        "description": "Something unexpected happened. Try again in a few seconds."
+        "description": "Something unexpected happened. Try again and, if it happens again, report it with the reference code."
       },
       "retry": "Retry",
       "reference": "Reference code:"
@@ -4505,7 +4527,7 @@
         "description": "Only in theoretical challenges"
       },
       "NO_EXAMS": {
-        "label": "No exams",
+        "label": "Accessories",
         "description": "Not used in any challenge yet"
       },
       "OTHER": {
@@ -4524,43 +4546,51 @@
       "lives": "Lives",
       "coins": "Coins",
       "xp": "XP",
-      "filterMovements": "Filter movements",
+      "filterMovements": "See movements",
+      "clearFilter": "Clear filter",
+      "coinsHint": "Ready to spend in the Market",
       "xpBar": "Level XP",
       "xpUnavailable": "XP not available right now.",
       "levelProgress": "Level {{ level }} · {{ missing }} XP to level {{ next }}",
       "levelMax": "Level {{ level }} · top level"
     },
     "inventory": {
+      "uses": "{{ left }} of {{ max }} uses",
       "backpackOf": "{{ course }} backpack",
-      "equippedOne": "{{ count }} item equipped",
-      "equippedOther": "{{ count }} items equipped",
-      "nothingEquipped": "You have not equipped any item in this course yet.",
       "reservedTitle": "In use by a challenge",
       "reservedHint": "They stay reserved until the challenge ends.",
-      "equip": "Equip",
-      "equipAria": "Equip {{ name }}",
-      "unequip": "Remove",
-      "unequipAria": "Remove {{ name }} from the backpack",
-      "equipHint": "Drag an item into the backpack or use Equip. Only equipped items are used in your challenges.",
-      "equipLimit": "You already have {{ max }} items equipped, the maximum. Remove one to equip another.",
-      "saving": "Saving your equipment...",
-      "equippedDone": "You equipped {{ name }}.",
-      "unequippedDone": "You removed {{ name }} from the backpack.",
-      "rejectedNotAvailable": "{{ name }} could not be equipped: it is no longer available.",
-      "rejectedNotOwned": "{{ name }} could not be equipped: it does not belong to your account.",
-      "accountInactive": "Your account in this course is inactive: you cannot change your equipment.",
-      "saveError": "We could not save your equipment. Try again in a moment.",
-      "saveErrorWithId": "We could not save your equipment. Try again in a moment. Reference code: {{ requestId }}.",
       "search": "Search an item",
-      "noAvailable": "You have no available items in this course."
-    },
-    "carousel": {
-      "previous": "Previous {{ section }}",
-      "next": "Next {{ section }}",
-      "empty": "No available items"
+      "noAvailable": "You have no available items in this course.",
+      "emptySlot": "No items equipped in {{ scope }}",
+      "searchIn": "Search in {{ scope }}",
+      "noMatch": "No item matches \"{{ query }}\".",
+      "poolEmpty": "No available items",
+      "slotsUsed": "{{ count }} of {{ total }} slots used · 3 per row",
+      "rowHint": "{{ scope }} or any-challenge items",
+      "slotWith": "{{ item }} in {{ scope }}",
+      "remove": "Remove",
+      "equip": "Equip",
+      "dragHint": "Drag an item to a free slot of its row, or tap it and use Equip. To take it out, drag it back to its group or use Remove.",
+      "freeUnits": "{{ count }} free",
+      "inBackpack": "In the backpack",
+      "noFreeSlot": "There is no free slot this item fits in.",
+      "notEquippable": "This item has no row in the backpack yet.",
+      "saving": "Saving your equipment...",
+      "saveFailed": "We could not save your equipment. We reloaded the one you have.",
+      "saveRejected": "Some items could not be equipped.",
+      "saveBusy": "Your account is busy with another operation. Try saving again in a few seconds.",
+      "saveInactive": "Your account in this course is closed: you cannot change your equipment.",
+      "rejected": {
+        "ACCOUNTING_ITEM_NOT_AVAILABLE": "Some items could not be equipped because they are reserved for a challenge or already used.",
+        "ACCOUNTING_ITEM_NOT_OWNED": "Some items are not from your account and were not equipped.",
+        "ACCOUNTING_ITEM_PURCHASE_NOT_CONFIRMED": "Some items cannot be equipped yet because their purchase is not confirmed."
+      },
+      "page": "{{ page }} / {{ total }}",
+      "previousPage": "Previous page of {{ scope }}",
+      "nextPage": "Next page of {{ scope }}"
     },
     "slot": {
-      "empty": "Empty slot",
+      "units": "units",
       "uses": "{{ charges }} uses"
     },
     "backpack": {
@@ -4577,6 +4607,7 @@
       "noAvailable": "You have no available items in this course.",
       "legend": "Legend",
       "detailHint": "Tap an item to see what it does and which challenges it applies to.",
+      "owned": "You own {{ count }}",
       "market": "Market",
       "viewInventory": "View inventory"
     },
@@ -4591,6 +4622,19 @@
     },
     "movements": {
       "title": "Movements",
+      "countOne": "1 movement",
+      "countOther": "{{ count }} movements",
+      "clearSearch": "Clear search",
+      "clearFilters": "Clear filters",
+      "more": "More info",
+      "detail": {
+        "kind": "Type",
+        "date": "Date and time",
+        "amount": "Change",
+        "origin": "Origin",
+        "reversal": "Reverts an earlier movement",
+        "id": "Operation ID"
+      },
       "resource": "Resource",
       "resources": {
         "all": "All",
@@ -4625,6 +4669,9 @@
       "yesterday": "Yesterday",
       "pagination": {
         "noun": "movements",
+        "showing": "Showing",
+        "of": "of",
+        "pageSize": "Per page",
         "nav": "Pagination of",
         "previous": "Previous page",
         "next": "Next page",

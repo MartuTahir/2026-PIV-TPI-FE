@@ -14,12 +14,12 @@ describe('EconomyStatsComponent', () => {
   const item = (
     id: string,
     kind: string,
-    icon: AccountingItem['icon'],
+    art: AccountingItem['art'],
     quantity: number,
   ): AccountingItem => ({
     id,
     name: id,
-    icon,
+    art,
     kind,
     scope: 'ALL',
     quantity,
@@ -43,6 +43,7 @@ describe('EconomyStatsComponent', () => {
   it('shows lives, coins and the XP left to the next level', () => {
     expect(text()).toContain('4/5');
     expect(text()).toContain('450');
+    expect(text()).toContain('4.540');
     expect(text()).toContain('340 / 700');
     expect(text()).toContain('Nivel 8 · faltan 360 XP para el 9');
   });
@@ -63,7 +64,7 @@ describe('EconomyStatsComponent', () => {
   });
 
   it('does not talk about life potions: buying a life credits lives, it creates no item', () => {
-    show({ ...course, unlockedItems: [item('potion', 'LIFE', 'heart', 2)] });
+    show({ ...course, unlockedItems: [item('potion', 'LIFE', { kind: 'heart', tier: 1 }, 2)] });
 
     expect(text()).not.toContain('poción');
     expect(text()).not.toContain('pociones');
@@ -73,10 +74,24 @@ describe('EconomyStatsComponent', () => {
     const filter = vi.fn<(resource: string) => void>();
     fixture.componentInstance.filter.subscribe(filter);
 
-    const links = Array.from(host.querySelectorAll<HTMLButtonElement>('button.link'));
+    const links = Array.from(host.querySelectorAll<HTMLButtonElement>('generic-button button'));
     links[0].click();
     links[1].click();
 
     expect(filter.mock.calls).toEqual([['lives'], ['coins']]);
+  });
+
+  it('marks the cell of the active filter and offers to clear it', () => {
+    const filter = vi.fn<(resource: string) => void>();
+    fixture.componentInstance.filter.subscribe(filter);
+    fixture.componentRef.setInput('active', 'coins');
+    fixture.detectChanges();
+
+    const coins = host.querySelector('.res.coins');
+    expect(coins?.classList).toContain('active');
+    expect(coins?.textContent).toContain('Quitar filtro');
+    coins?.querySelector<HTMLButtonElement>('generic-button button')?.click();
+
+    expect(filter).toHaveBeenCalledWith('all');
   });
 });

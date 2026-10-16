@@ -5,11 +5,16 @@ import { TestBed } from '@angular/core/testing';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { User } from '../../auth/data-access/auth.models';
-import { BackendAccountState, BackendInventory } from './accounting-http/backend-accounting.dto';
+import {
+  BackendAccountState,
+  BackendInventory,
+  BackendItemStatus,
+} from './accounting-http/backend-accounting.dto';
 import {
   CourseAccountingRef,
   CourseAccountingService,
   EquipSummaryRef,
+  withEquipped,
 } from './course-accounting.service';
 import { BackendCourseEnrollment } from './course-http/course-enrollments-api.service';
 
@@ -357,5 +362,28 @@ describe('CourseAccountingService', () => {
       http.expectNone(r => r.url.includes('coin-holds'));
       expect(purchases.value()).toBeUndefined();
     });
+  });
+});
+
+describe('withEquipped', () => {
+  const unit = (
+    itemInstanceId: string,
+    status: BackendItemStatus,
+  ): { itemInstanceId: string; status: BackendItemStatus } => ({ itemInstanceId, status });
+
+  it('equips the listed instances and frees the equipped ones left out', () => {
+    const items = [
+      unit('a', 'AVAILABLE'),
+      unit('b', 'EQUIPPED'),
+      unit('c', 'EQUIPPED'),
+      unit('r', 'RESERVED'),
+    ];
+
+    expect(withEquipped(items, ['a', 'c', 'r'])).toEqual([
+      unit('a', 'EQUIPPED'),
+      unit('b', 'AVAILABLE'),
+      unit('c', 'EQUIPPED'),
+      unit('r', 'RESERVED'),
+    ]);
   });
 });
