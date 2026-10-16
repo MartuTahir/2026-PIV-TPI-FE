@@ -18,7 +18,7 @@
 
 .review-head h2 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: var(--fs-h2);
 }
 
 .review-head p {
@@ -43,7 +43,7 @@
 .review-facts dt,
 .review-grading dt {
   color: var(--tpi-text-secondary);
-  font-size: 0.8rem;
+  font-size: var(--fs-small);
 }
 
 .review-facts dd {
@@ -88,7 +88,7 @@
   padding-block: 0.45rem;
   background: var(--tpi-bg);
   color: var(--tpi-text-secondary);
-  font-size: 0.75rem;
+  font-size: var(--fs-micro);
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -112,7 +112,7 @@
 
 .review-type {
   color: var(--tpi-text-secondary);
-  font-size: 0.8rem;
+  font-size: var(--fs-small);
 }
 
 .review-points {

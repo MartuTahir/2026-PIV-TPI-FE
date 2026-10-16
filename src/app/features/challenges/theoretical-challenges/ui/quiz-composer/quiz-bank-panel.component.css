@@ -86,7 +86,7 @@
   gap: 0.4rem;
   align-items: center;
   color: var(--tpi-primary);
-  font-size: 0.85rem;
+  font-size: var(--fs-small);
   font-weight: 700;
 }
 
@@ -107,7 +107,7 @@
 .row-preview {
   padding: 0.75rem;
   border-top: 1px dashed var(--tpi-border);
-  font-size: 0.9rem;
+  font-size: var(--fs-ui);
 }
 
 .panel-foot {

@@ -18,7 +18,7 @@
 
 .mode-step h2 {
   margin: 0;
-  font-size: 1.35rem;
+  font-size: var(--fs-h1);
 }
 
 .mode-step-hint {
@@ -99,7 +99,7 @@
 .mode-card.is-disabled .mode-art::after {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgb(70 74 84 / 25%) 0%, rgb(30 32 38 / 85%) 100%);
+  background: linear-gradient(180deg, transparent 0%, var(--tpi-overlay) 100%);
   content: '';
 }
 
@@ -124,7 +124,7 @@
 }
 
 .mode-title {
-  font-size: 1.25rem;
+  font-size: var(--fs-h2);
   font-weight: 800;
 }
 

@@ -37,7 +37,7 @@
   top: 0;
   right: 0;
   color: var(--tpi-text);
-  font-size: 0.95rem;
+  font-size: var(--fs-body);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
@@ -63,7 +63,7 @@
   color: var(--tpi-text-secondary);
   cursor: help;
   font: inherit;
-  font-size: 0.7rem;
+  font-size: var(--fs-micro);
   font-weight: 700;
   line-height: 1;
 }
