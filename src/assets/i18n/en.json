@@ -3530,6 +3530,10 @@
         "message": "Check your connection and try again.",
         "retry": "Retry"
       },
+      "errors": {
+        "notEnabled": "That conversation is not enabled yet.",
+        "openFailed": "The conversation could not be opened."
+      },
       "empty": {
         "individual": {
           "title": "No conversations yet",
@@ -3542,6 +3546,19 @@
         "noCourses": {
           "title": "You are not enrolled in any course",
           "description": "Once you join a course, you will be able to chat with your group."
+        }
+      },
+      "search": {
+        "label": "Search people",
+        "placeholder": "Search by name or legajo",
+        "clear": "Clear search",
+        "existing": "You already have a chat",
+        "new": "Start a chat",
+        "count": "Results: {{ count }}",
+        "readOnly": "Read only",
+        "empty": {
+          "title": "No matches",
+          "description": "Try another name or legajo, or pick a different course."
         }
       }
     }

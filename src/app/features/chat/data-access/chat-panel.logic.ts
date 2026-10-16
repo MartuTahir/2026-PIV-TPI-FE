@@ -1,5 +1,13 @@
-import type { ChatPanelTarget } from './chat-panel.models';
-import type { ChatUnreadBreakdown, Conversation, CourseChannel } from './chat.models';
+import type { ChatPanelTarget, PanelSearchResult } from './chat-panel.models';
+import type {
+  ChatUnreadBreakdown,
+  Conversation,
+  ConversationOffer,
+  CourseChannel,
+  DirectoryPerson,
+} from './chat.models';
+import { courseChatPeople } from './course-people.logic';
+import type { RosterPerson } from './course-people.logic';
 
 /** One course row of the floating chat panel, with its total unread count. */
 export interface PanelCourse {
@@ -33,8 +41,8 @@ export interface PanelRow {
 export interface IndividualRowsArgs {
   /** Course whose direct rooms are listed. */
   readonly courseId: string;
-  /** Signed-in person, excluded from the counterpart lookup. */
-  readonly selfId: string;
+  /** Signed-in person, excluded from the counterpart lookup; null when the caller is unknown. */
+  readonly selfId: string | null;
   /** Every conversation the caller belongs to. */
   readonly conversations: readonly Conversation[];
   /** Unread count per channel id. */
@@ -147,8 +155,15 @@ export function tabUnread(rows: readonly PanelRow[]): number {
   return rows.reduce((total, row) => total + row.unread, 0);
 }
 
-/** The other member of a one-to-one room, excluding the signed-in person. */
-function counterpartOf(conversation: Conversation, selfId: string): string | null {
+/**
+ * The other member of a one-to-one room, excluding the signed-in person.
+ * Without a signed-in id the two members cannot be told apart, so the counterpart
+ * stays unknown instead of naming an arbitrary member.
+ */
+function counterpartOf(conversation: Conversation, selfId: string | null): string | null {
+  if (!selfId) {
+    return null;
+  }
   return conversation.memberIds.find(memberId => memberId !== selfId) ?? null;
 }
 
@@ -168,4 +183,86 @@ function compareRows(a: PanelRow, b: PanelRow): number {
   }
   const byTitle = a.title.localeCompare(b.title, 'es');
   return byTitle !== 0 ? byTitle : a.key.localeCompare(b.key);
+}
+
+/** Everything the panel search needs to match the people of one course. */
+export interface SearchPeopleArgs {
+  /** Course whose roster is searched. Only the people of this course can be returned. */
+  readonly courseId: string;
+  /** Signed-in person; they are never offered a conversation with themselves. */
+  readonly actor: DirectoryPerson;
+  /** Valid roster of the course, before the directory decides who is reachable. */
+  readonly roster: readonly RosterPerson[];
+  /** Offers the directory resolved for the course, empty until the call settles. */
+  readonly offers: readonly ConversationOffer[];
+  /** Every conversation the caller belongs to, to tell an existing room from a new one. */
+  readonly conversations: readonly Conversation[];
+  /** Raw search text; a blank query returns no result. */
+  readonly query: string;
+}
+
+/**
+ * People of the course that the panel may open a direct room with and that match the query.
+ * Reachability comes from `courseChatPeople` with an empty query, so self, the people the
+ * directory hides and the pairs without a room kind stay out. The match is accent- and
+ * case-insensitive over the name and the legajo, and the rows are sorted by name in Spanish
+ * order. A blank query returns nothing.
+ */
+export function searchPeople(args: SearchPeopleArgs): readonly PanelSearchResult[] {
+  const needle = normaliseSearch(args.query);
+  if (!needle) {
+    return [];
+  }
+  return courseChatPeople(args.actor, args.roster, args.offers, '')
+    .filter(person => queryMatches(person.name, person.legajo, needle))
+    .map(person => ({
+      userId: person.userId,
+      name: person.name,
+      legajo: person.legajo,
+      role: person.role,
+      kind: person.kind,
+      access: person.access,
+      existingConversationId: existingConversationId(
+        args.conversations,
+        args.courseId,
+        person.userId,
+      ),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+}
+
+/** Whether the name or the legajo contains the already normalised needle. */
+function queryMatches(name: string, legajo: string | null, needle: string): boolean {
+  return normaliseSearch(name).includes(needle) || normaliseSearch(legajo ?? '').includes(needle);
+}
+
+/**
+ * Direct room of one course with a person, or null when there is none yet.
+ * Only a non-group conversation of that course whose members include the person counts.
+ */
+function existingConversationId(
+  conversations: readonly Conversation[],
+  courseId: string,
+  personId: string,
+): string | null {
+  const found = conversations.find(
+    conversation =>
+      conversation.courseId === courseId &&
+      conversation.kind !== 'GROUP' &&
+      conversation.memberIds.includes(personId),
+  );
+  return found?.id ?? null;
+}
+
+/**
+ * Lower-cased, accent-insensitive form of a text, for the panel search comparisons.
+ * Decomposes the ligatures (NFD) and drops the combining marks, so `Pérez` and
+ * `perez` match the same query. It lives here, not in `course-people.logic`, because
+ * only the floating panel matches accents this way.
+ */
+function normaliseSearch(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
 }

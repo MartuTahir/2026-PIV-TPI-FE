@@ -1,6 +1,6 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Observable, catchError, forkJoin, of, tap } from 'rxjs';
+import { Observable, catchError, forkJoin, of, tap, throwError } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
@@ -13,12 +13,33 @@ import type { MyCohortSummary } from '../../courses/data-access/course-cohort.mo
 import { CoursesService } from '../../courses/data-access/courses.service';
 import { ChatPeopleDirectory } from './chat-people-directory';
 import type { GroupRowsArgs, IndividualRowsArgs, PanelCourse, PanelRow } from './chat-panel.logic';
-import { courseUnread, groupRows, individualRows, unreadByChannel } from './chat-panel.logic';
-import type { ChatPanelTab } from './chat-panel.models';
-import type { ChatUnreadBreakdown, Conversation, CourseChannel } from './chat.models';
+import {
+  courseUnread,
+  groupRows,
+  individualRows,
+  searchPeople as matchPanelPeople,
+  unreadByChannel,
+} from './chat-panel.logic';
+import type { ChatPanelTab, PanelDirectoryPerson, PanelSearchResult } from './chat-panel.models';
+import type {
+  ChatUnreadBreakdown,
+  Conversation,
+  ConversationOffer,
+  CourseChannel,
+  DirectoryCourse,
+  DirectoryPerson,
+  OpenConversationRequest,
+  ParticipantRole,
+} from './chat.models';
 import { ChatService } from './chat.service';
 import type { RosterPerson } from './course-people.logic';
-import { rosterPerson } from './course-people.logic';
+import {
+  chatPhase,
+  chatRole,
+  courseSnapshot,
+  directoryRequest,
+  rosterPerson,
+} from './course-people.logic';
 
 /** Loading lifecycle of the floating chat panel data. */
 export type ChatPanelDataStatus = 'idle' | 'loading' | 'ready' | 'error';
@@ -36,6 +57,9 @@ type RosterRole = 'STUDENT' | 'PROFESSOR';
  * Data access of the floating chat panel (Tema 11, PR 2A).
  * Loads the caller's active cohorts, their rosters, the group channels, the
  * conversations and the unread breakdown, and exposes every read as a signal.
+ *
+ * The search scope is the roster of the selected course only: the panel never
+ * reads the global user directory, so a student session stays inside its courses.
  */
 @Injectable({ providedIn: 'root' })
 export class ChatPanelDataService {
@@ -51,6 +75,14 @@ export class ChatPanelDataService {
   private readonly coursesBase = signal<readonly CourseIdentity[]>([]);
   private readonly groupChannelsState = signal<ReadonlyMap<string, CourseChannel>>(new Map());
   private readonly unreadState = signal<ReadonlyMap<string, number>>(new Map());
+  private readonly coursePhasesState = signal<ReadonlyMap<string, string>>(new Map());
+  private readonly courseRostersState = signal<ReadonlyMap<string, readonly RosterPerson[]>>(
+    new Map(),
+  );
+  private readonly offersState = signal<ReadonlyMap<string, readonly ConversationOffer[]>>(
+    new Map(),
+  );
+  private readonly offersPendingState = signal<ReadonlySet<string>>(new Set());
 
   /** Lifecycle of the last load. */
   readonly status = this.statusState.asReadonly();
@@ -64,6 +96,8 @@ export class ChatPanelDataService {
    * container combines this with `status === 'error'` to show the error state.
    */
   readonly conversationsFailed = computed(() => this.chat.conversations.error() !== undefined);
+  /** Whether the conversations resource is still fetching, so the list does not flash empty. */
+  readonly conversationsLoading = computed(() => this.chat.conversations.isLoading());
   /** Courses of the caller, with their unread count. */
   readonly courses = computed<readonly PanelCourse[]>(() => {
     const conversations = this.conversations();
@@ -79,6 +113,10 @@ export class ChatPanelDataService {
   readonly groupChannels = this.groupChannelsState.asReadonly();
   /** Unread count per channel id. */
   readonly unread = this.unreadState.asReadonly();
+  /** Valid roster of every loaded course, keyed by course id; the search scope of the panel. */
+  readonly rosters = this.courseRostersState.asReadonly();
+  /** Offers the directory resolved per course, keyed by course id. */
+  readonly offers = this.offersState.asReadonly();
 
   /** Loads courses, rosters, group channels, conversations and unread counts. */
   load(): void {
@@ -108,6 +146,10 @@ export class ChatPanelDataService {
     this.coursesBase.set([]);
     this.groupChannelsState.set(new Map());
     this.unreadState.set(new Map());
+    this.coursePhasesState.set(new Map());
+    this.courseRostersState.set(new Map());
+    this.offersState.set(new Map());
+    this.offersPendingState.set(new Set());
     this.load();
   }
 
@@ -132,9 +174,117 @@ export class ChatPanelDataService {
     return individualRows(args);
   }
 
-  /** Signed-in person, used to find the counterpart of a one-to-one room. */
-  private selfId(): string {
-    return this.auth.currentUser()?.id ?? this.tokenStore.userId() ?? '';
+  /**
+   * Resolves the offers of one course once, so the search knows whom the directory
+   * makes reachable and which pairs are read-only. A failure is tolerated with empty
+   * offers, which keeps the roster people the directory omits visible. A course that
+   * was already requested is never asked again.
+   */
+  ensureOffers(courseId: string): void {
+    if (this.offersState().has(courseId) || this.offersPendingState().has(courseId)) {
+      return;
+    }
+    const roster = this.courseRostersState().get(courseId);
+    const actor = this.actor();
+    if (!roster || !actor) {
+      return;
+    }
+    this.offersPendingState.update(current => new Set(current).add(courseId));
+    const course = courseSnapshot(courseId, this.phaseOf(courseId), roster, actor);
+    this.chat
+      .directory(directoryRequest(actor, course, roster))
+      .pipe(
+        catchError(() => of<readonly ConversationOffer[]>([])),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(offers => {
+        this.offersState.update(current => new Map(current).set(courseId, offers));
+        this.offersPendingState.update(current => {
+          const next = new Set(current);
+          next.delete(courseId);
+          return next;
+        });
+      });
+  }
+
+  /** Whether the offers of a course are still being resolved. */
+  searchLoading(courseId: string | null): boolean {
+    return courseId !== null && this.offersPendingState().has(courseId);
+  }
+
+  /**
+   * People of the selected course that match the query, ready for the results list.
+   * Empty without a selected course or without a signed-in actor.
+   */
+  searchPeople(courseId: string | null, query: string): readonly PanelSearchResult[] {
+    if (!courseId) {
+      return [];
+    }
+    const actor = this.actor();
+    if (!actor) {
+      return [];
+    }
+    return matchPanelPeople({
+      courseId,
+      actor,
+      roster: this.courseRostersState().get(courseId) ?? [],
+      offers: this.offersState().get(courseId) ?? [],
+      conversations: this.conversations(),
+      query,
+    });
+  }
+
+  /**
+   * Asks the backend to open (or reuse) the direct conversation with a person and
+   * returns it. `courseId` is `null` when the panel has no course selected.
+   * Without a signed-in actor the call is refused before it crosses the wire.
+   */
+  openWith(person: PanelDirectoryPerson, courseId: string | null): Observable<Conversation> {
+    const actor = this.actor();
+    if (!actor) {
+      return throwError(() => new Error('The chat panel needs a signed-in actor to open a room.'));
+    }
+    const request: OpenConversationRequest = {
+      actor,
+      peer: { id: person.userId, role: person.role },
+      course: courseId === null ? null : this.courseFor(courseId, actor),
+      reason: null,
+    };
+    return this.chat.openConversation(request);
+  }
+
+  /** The category phase of a course, defaulting to `'ACTIVE'` when it is unknown. */
+  private phaseOf(courseId: string): string {
+    return this.coursePhasesState().get(courseId) ?? 'ACTIVE';
+  }
+
+  /** Signed-in actor of the directory and open calls; null when the session is unknown. */
+  private actor(): DirectoryPerson | null {
+    const id = this.selfId();
+    if (!id) {
+      return null;
+    }
+    return { id, role: this.actorRole() };
+  }
+
+  /** Signed-in person, used to find the counterpart of a one-to-one room; null when unknown. */
+  private selfId(): string | null {
+    const id = this.auth.currentUser()?.id ?? this.tokenStore.userId() ?? '';
+    return id.trim() || null;
+  }
+
+  /** Role the open call sends as the actor, taken from the session claims. */
+  private actorRole(): ParticipantRole {
+    return chatRole(this.tokenStore.roles()[0] ?? null);
+  }
+
+  /** The course snapshot of `openWith`, built from the roster loaded during hydration. */
+  private courseFor(courseId: string, actor: DirectoryPerson): DirectoryCourse | null {
+    const roster = this.courseRostersState().get(courseId);
+    if (!roster) {
+      return null;
+    }
+    return courseSnapshot(courseId, this.phaseOf(courseId), roster, actor);
   }
 
   /**
@@ -146,6 +296,9 @@ export class ChatPanelDataService {
    */
   private hydrate(cohorts: readonly MyCohortSummary[]): void {
     this.coursesBase.set(cohorts.map(cohort => ({ id: cohort.id, name: cohort.courseBaseName })));
+    this.coursePhasesState.set(
+      new Map(cohorts.map(cohort => [cohort.id, chatPhase(cohort.status)])),
+    );
     const rosters = cohorts.flatMap(cohort => [
       this.roster$(cohort.id, 'STUDENT'),
       this.roster$(cohort.id, 'PROFESSOR'),
@@ -167,19 +320,35 @@ export class ChatPanelDataService {
       )
       .pipe(
         catchError(() => of<CohortParticipantPageResponse>({ content: [] })),
-        tap(page => this.rememberRoster(page.content ?? [])),
+        tap(page => this.rememberRoster(cohortId, page.content ?? [])),
       );
   }
 
-  /** Stores the valid participants of a roster in the people directory. */
-  private rememberRoster(participants: readonly CohortParticipant[]): void {
-    const rows = participants
+  /**
+   * Stores the valid participants of a roster in the shared people directory, for
+   * the bubble names, and keeps the per-course roster the search and the course
+   * snapshot of `openWith` read.
+   */
+  private rememberRoster(cohortId: string, participants: readonly CohortParticipant[]): void {
+    const people = participants
       .map(participant => rosterPerson(participant))
-      .filter((person): person is RosterPerson => person !== null)
-      .map(person => ({ userId: person.userId, name: person.name, role: person.role }));
-    if (rows.length > 0) {
-      this.directory.remember(rows);
+      .filter((person): person is RosterPerson => person !== null);
+    if (people.length === 0) {
+      return;
     }
+    this.directory.remember(
+      people.map(person => ({ userId: person.userId, name: person.name, role: person.role })),
+    );
+    this.courseRostersState.update(current => {
+      const next = new Map(current);
+      const known = next.get(cohortId) ?? [];
+      const byId = new Map(known.map(person => [person.userId, person]));
+      for (const person of people) {
+        byId.set(person.userId, person);
+      }
+      next.set(cohortId, [...byId.values()]);
+      return next;
+    });
   }
 
   /** The group channel of one course, tolerating a failing request. */

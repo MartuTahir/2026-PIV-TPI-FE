@@ -42,7 +42,7 @@
                 <generic-icon name="users" [size]="20" />
               </span>
             } @else {
-              <generic-avatar size="md" [name]="displayName(row)" />
+              <generic-avatar size="md" [name]="displayName(row)" aria-hidden="true" />
             }
             <span class="conv-body">
               <span class="conv-name">{{ displayName(row) }}</span>

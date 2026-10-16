@@ -4,17 +4,26 @@ import type {
   ChatUnreadBreakdown,
   ChatUnreadChannel,
   Conversation,
+  ConversationOffer,
   CourseChannel,
+  DirectoryPerson,
 } from './chat.models';
 import {
   courseUnread,
   groupRows,
   individualRows,
   otherCoursesUnread,
+  searchPeople,
   tabUnread,
   unreadByChannel,
 } from './chat-panel.logic';
-import type { IndividualRowsArgs, PanelCourse, PanelRow } from './chat-panel.logic';
+import type {
+  IndividualRowsArgs,
+  PanelCourse,
+  PanelRow,
+  SearchPeopleArgs,
+} from './chat-panel.logic';
+import type { RosterPerson } from './course-people.logic';
 
 const ARCHIVE = {
   archiveEffect: 'NONE',
@@ -207,6 +216,29 @@ describe('chat panel individual rows', () => {
     expect(rows[0].unread).toBe(0);
   });
 
+  it('keeps the counterpart unknown when the signed-in id is blank', () => {
+    const conversations = [direct('conv-1', 'c-1', ['me', 'ana'])];
+    const names = new Map([
+      ['me', 'Yo'],
+      ['ana', 'Ana'],
+    ]);
+    const roles = new Map([['me', 'PROFESSOR']]);
+    const args: IndividualRowsArgs = {
+      courseId: 'c-1',
+      selfId: '',
+      conversations,
+      unread: new Map(),
+      nameOf: userId => names.get(userId) ?? null,
+      roleOf: userId => roles.get(userId) ?? null,
+    };
+
+    const rows = individualRows(args);
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0].title).toBeNull();
+    expect(rows[0].isProfessor).toBe(false);
+  });
+
   it('sorts by unread descending, then title ascending, null titles last', () => {
     const conversations = [
       direct('conv-zoe', 'c-1', ['me', 'zoe']),
@@ -288,5 +320,115 @@ describe('chat panel tab unread', () => {
 
   it('is zero without rows', () => {
     expect(tabUnread([])).toBe(0);
+  });
+});
+
+const ACTOR: DirectoryPerson = { id: 'me', role: 'STUDENT' };
+
+function rosterPerson(
+  userId: string,
+  name: string,
+  role: RosterPerson['role'],
+  legajo: string | null = null,
+): RosterPerson {
+  return { userId, name, legajo, role };
+}
+
+function offer(
+  peerId: string | null,
+  access: ConversationOffer['access'],
+  kind: ConversationOffer['kind'] = 'STUDENT_PAIR',
+  courseId: string | null = 'c-1',
+): ConversationOffer {
+  return { kind, courseId, peerId, access };
+}
+
+function searchArgs(overrides: Partial<SearchPeopleArgs> = {}): SearchPeopleArgs {
+  return {
+    courseId: 'c-1',
+    actor: ACTOR,
+    roster: [
+      rosterPerson('me', 'Ana Propia', 'STUDENT'),
+      rosterPerson('ana', 'Ana Pérez', 'STUDENT', '100'),
+      rosterPerson('luis', 'Luis Gómez', 'PROFESSOR'),
+    ],
+    offers: [],
+    conversations: [],
+    query: '',
+    ...overrides,
+  };
+}
+
+describe('chat panel people search', () => {
+  it('returns no result for a blank query', () => {
+    expect(searchPeople(searchArgs({ query: '   ' }))).toEqual([]);
+  });
+
+  it('matches a name ignoring the case and the accents', () => {
+    expect(searchPeople(searchArgs({ query: 'PERÉZ' })).map(entry => entry.userId)).toEqual([
+      'ana',
+    ]);
+    expect(searchPeople(searchArgs({ query: 'perez' })).map(entry => entry.userId)).toEqual([
+      'ana',
+    ]);
+  });
+
+  it('matches the legajo of a person', () => {
+    expect(searchPeople(searchArgs({ query: '100' })).map(entry => entry.userId)).toEqual(['ana']);
+  });
+
+  it('excludes the actor even when they match the query', () => {
+    expect(searchPeople(searchArgs({ query: 'ana' })).map(entry => entry.userId)).toEqual(['ana']);
+  });
+
+  it('excludes the people the directory hides', () => {
+    const roster = [
+      rosterPerson('ana', 'Ana Uno', 'STUDENT'),
+      rosterPerson('luis', 'Ana Luis', 'PROFESSOR'),
+    ];
+    const offers = [offer('ana', 'HIDDEN')];
+
+    const results = searchPeople(searchArgs({ roster, offers, query: 'ana' }));
+
+    expect(results.map(entry => entry.userId)).toEqual(['luis']);
+  });
+
+  it('carries the kind and the access the directory resolved', () => {
+    const offers = [offer('ana', 'CLOSED', 'STUDENT_TEACHER')];
+
+    const results = searchPeople(searchArgs({ offers, query: 'ana' }));
+
+    expect(results[0]).toMatchObject({ kind: 'STUDENT_TEACHER', access: 'CLOSED' });
+  });
+
+  it('marks the direct conversation of the course as the existing one', () => {
+    const conversations = [
+      direct('conv-group', 'c-1', ['me', 'ana'], 'GROUP'),
+      direct('conv-1', 'c-1', ['me', 'ana']),
+    ];
+
+    const results = searchPeople(searchArgs({ conversations, query: 'ana' }));
+
+    expect(results[0].existingConversationId).toBe('conv-1');
+  });
+
+  it('ignores a conversation of another course when looking for the existing one', () => {
+    const conversations = [direct('conv-other', 'c-2', ['me', 'ana'])];
+
+    const results = searchPeople(searchArgs({ conversations, query: 'ana' }));
+
+    expect(results[0].existingConversationId).toBeNull();
+  });
+
+  it('sorts the results by name in Spanish order', () => {
+    const roster = [
+      rosterPerson('zoe', 'Zoe Ana', 'STUDENT'),
+      rosterPerson('nano', 'Ñaño Ana', 'STUDENT'),
+      rosterPerson('ana', 'Ana Zoe', 'STUDENT'),
+    ];
+
+    const results = searchPeople(searchArgs({ roster, query: 'ana' }));
+
+    expect(results.map(entry => entry.name)).toEqual(['Ana Zoe', 'Ñaño Ana', 'Zoe Ana']);
   });
 });

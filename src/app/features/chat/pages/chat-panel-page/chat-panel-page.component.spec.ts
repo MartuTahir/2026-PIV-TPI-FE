@@ -1,8 +1,10 @@
 import '@angular/compiler';
+import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 try {
@@ -12,14 +14,20 @@ try {
 }
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ToastService } from '../../../../core/services/toast.service';
 import {
   ChatPanelDataService,
   ChatPanelDataStatus,
 } from '../../data-access/chat-panel-data.service';
 import { PanelCourse, PanelRow } from '../../data-access/chat-panel.logic';
-import { ChatPanelTab } from '../../data-access/chat-panel.models';
+import {
+  ChatPanelTab,
+  PanelDirectoryPerson,
+  PanelSearchResult,
+} from '../../data-access/chat-panel.models';
 import { ChatPanelStateService } from '../../data-access/chat-panel-state.service';
 import { ChatPanelListComponent } from '../../ui/chat-panel-list/chat-panel-list.component';
+import { ChatPanelSearchResultsComponent } from '../../ui/chat-panel-search-results/chat-panel-search-results.component';
 import { ChatPanelPageComponent } from './chat-panel-page.component';
 
 const COURSES: readonly PanelCourse[] = [
@@ -37,12 +45,40 @@ const DIRECT_ROW: PanelRow = {
   unread: 0,
 };
 
+const ANA: PanelSearchResult = {
+  userId: 'ana',
+  name: 'Ana Pérez',
+  legajo: '100',
+  role: 'STUDENT',
+  kind: 'STUDENT_PAIR',
+  access: 'OPEN',
+  existingConversationId: null,
+};
+
+const ANA_EXISTING: PanelSearchResult = { ...ANA, existingConversationId: 'conv-1' };
+
 class ChatPanelDataServiceStub {
   readonly status = signal<ChatPanelDataStatus>('idle');
   readonly conversationsFailed = signal(false);
+  readonly conversationsLoading = signal(false);
   readonly courses = signal<readonly PanelCourse[]>([]);
+  readonly rosters = signal<ReadonlyMap<string, readonly PanelDirectoryPerson[]>>(new Map());
+  readonly searchLoadingState = signal(false);
+  readonly searchResults = signal<readonly PanelSearchResult[]>([]);
+  openHandler: () => Observable<{ id: string }> = () => of({ id: 'conv-9' });
+
   readonly load = vi.fn((): void => this.status.set('loading'));
   readonly reload = vi.fn((): void => this.status.set('loading'));
+  readonly ensureOffers = vi.fn((_courseId: string): void => undefined);
+  readonly searchLoading = vi.fn((_courseId: string | null): boolean => this.searchLoadingState());
+  readonly searchPeople = vi.fn(
+    (_courseId: string | null, _query: string): readonly PanelSearchResult[] =>
+      this.searchResults(),
+  );
+  readonly openWith = vi.fn(
+    (_person: PanelDirectoryPerson, _courseId: string | null): Observable<{ id: string }> =>
+      this.openHandler(),
+  );
   readonly rowsFor = vi.fn((_courseId: string, tab: ChatPanelTab): readonly PanelRow[] =>
     tab === 'individual' ? [DIRECT_ROW] : [],
   );
@@ -53,14 +89,17 @@ describe('ChatPanelPageComponent', () => {
   let element: HTMLElement;
   let state: ChatPanelStateService;
   let data: ChatPanelDataServiceStub;
+  let toast: { error: ReturnType<typeof vi.fn> };
 
   beforeEach(async () => {
     TestBed.resetTestingModule();
+    toast = { error: vi.fn() };
     await TestBed.configureTestingModule({
       imports: [ChatPanelPageComponent],
       providers: [
         provideSpanishI18n(),
         { provide: ChatPanelDataService, useClass: ChatPanelDataServiceStub },
+        { provide: ToastService, useValue: toast },
       ],
     }).compileComponents();
 
@@ -103,6 +142,15 @@ describe('ChatPanelPageComponent', () => {
 
     data.courses.set(COURSES);
     data.status.set('ready');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(state.courseId()).toBe('c1');
+  });
+
+  it('selects the first course as soon as the courses are known, even if the rest failed or is still loading', async () => {
+    data.courses.set(COURSES);
+    data.status.set('loading');
     fixture.detectChanges();
     await fixture.whenStable();
 
@@ -220,6 +268,29 @@ describe('ChatPanelPageComponent', () => {
     expect((list.componentInstance as ChatPanelListComponent).status()).toBe('loading');
   });
 
+  it('reports loading while the conversations are still loading', async () => {
+    data.courses.set(COURSES);
+    data.status.set('ready');
+    data.conversationsLoading.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const list = fixture.debugElement.query(By.directive(ChatPanelListComponent));
+    expect(list).not.toBeNull();
+    expect((list.componentInstance as ChatPanelListComponent).status()).toBe('loading');
+  });
+
+  it('does not flash the empty state while the conversations load', async () => {
+    data.courses.set([]);
+    data.status.set('ready');
+    data.conversationsLoading.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(element.querySelector('generic-empty-state')).toBeNull();
+    expect(element.querySelector('app-chat-panel-list')).not.toBeNull();
+  });
+
   it('shows the no-courses empty state when ready without courses', async () => {
     data.courses.set([]);
     data.status.set('ready');
@@ -228,6 +299,16 @@ describe('ChatPanelPageComponent', () => {
 
     expect(element.querySelector('app-chat-panel-list')).toBeNull();
     expect(element.querySelector('generic-empty-state')).not.toBeNull();
+  });
+
+  it('hides the picker and the search when there is no course to choose from', async () => {
+    data.courses.set([]);
+    data.status.set('ready');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(element.querySelector('app-chat-panel-course-picker')).toBeNull();
+    expect(element.querySelector('generic-search-field')).toBeNull();
   });
 
   it('sends the selected course and its unread total to the picker', async () => {
@@ -258,5 +339,179 @@ describe('ChatPanelPageComponent', () => {
     expect(tools?.querySelector('app-chat-panel-list')).toBeNull();
     expect(body?.querySelector('app-chat-panel-list')).not.toBeNull();
     expect(body?.querySelector('app-chat-panel-course-picker')).toBeNull();
+  });
+
+  it('renders the search field next to the course picker in the panel tools', async () => {
+    data.courses.set(COURSES);
+    data.status.set('ready');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const tools = element.querySelector('.panel-tools');
+
+    expect(tools?.querySelector('generic-search-field')).not.toBeNull();
+    expect(tools?.querySelector('app-chat-panel-course-picker')).not.toBeNull();
+  });
+
+  it('sends the typed text to the state, resolves the offers and swaps the list for the results', async () => {
+    data.courses.set(COURSES);
+    data.status.set('ready');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const input = element.querySelector<HTMLInputElement>('generic-search-field input');
+    expect(input).not.toBeNull();
+    input!.value = '  matias ';
+    input!.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(state.query()).toBe('  matias ');
+    expect(data.ensureOffers).toHaveBeenCalledWith('c1');
+    expect(element.querySelector('app-chat-panel-search-results')).not.toBeNull();
+    expect(element.querySelector('app-chat-panel-list')).toBeNull();
+  });
+
+  it('keeps the normal list while the query is only spaces', async () => {
+    data.courses.set(COURSES);
+    data.status.set('ready');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    state.setQuery('   ');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(element.querySelector('app-chat-panel-search-results')).toBeNull();
+    expect(element.querySelector('app-chat-panel-list')).not.toBeNull();
+  });
+
+  it('searches the selected course with the trimmed query and renders the matches', async () => {
+    data.courses.set(COURSES);
+    data.status.set('ready');
+    data.searchResults.set([ANA]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    state.setQuery('  ana ');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(data.searchPeople).toHaveBeenCalledWith('c1', 'ana');
+    expect(element.textContent).toContain('Ana Pérez');
+  });
+
+  it('sends the search loading state to the results', async () => {
+    data.courses.set(COURSES);
+    data.status.set('ready');
+    data.searchLoadingState.set(true);
+    data.searchResults.set([ANA]);
+    state.setQuery('ana');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const results = fixture.debugElement.query(By.directive(ChatPanelSearchResultsComponent));
+    expect(results).not.toBeNull();
+    expect((results.componentInstance as ChatPanelSearchResultsComponent).loading()).toBe(true);
+  });
+
+  it('opens a new chat and switches the view when a result without a room is selected', async () => {
+    data.courses.set(COURSES);
+    data.status.set('ready');
+    data.searchResults.set([ANA]);
+    state.setQuery('ana');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const row = element.querySelector<HTMLButtonElement>('.search-item');
+    expect(row).not.toBeNull();
+    row!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(data.openWith).toHaveBeenCalledWith(ANA, 'c1');
+    expect(state.target()).toEqual({ kind: 'direct', conversationId: 'conv-9' });
+    expect(state.view()).toBe('conversation');
+  });
+
+  it('opens an existing chat without calling the backend', async () => {
+    data.courses.set(COURSES);
+    data.status.set('ready');
+    data.searchResults.set([ANA_EXISTING]);
+    state.setQuery('ana');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const row = element.querySelector<HTMLButtonElement>('.search-item');
+    expect(row).not.toBeNull();
+    row!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(data.openWith).not.toHaveBeenCalled();
+    expect(state.target()).toEqual({ kind: 'direct', conversationId: 'conv-1' });
+    expect(state.view()).toBe('conversation');
+  });
+
+  it('blocks a second selection while a new chat is being opened and frees the rows afterwards', async () => {
+    const pending = new Subject<{ id: string }>();
+    data.courses.set(COURSES);
+    data.status.set('ready');
+    data.searchResults.set([ANA]);
+    data.openHandler = (): Observable<{ id: string }> => pending;
+    state.setQuery('ana');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const row = (): HTMLButtonElement => element.querySelector<HTMLButtonElement>('.search-item')!;
+    row().click();
+    fixture.detectChanges();
+    expect(row().disabled).toBe(true);
+
+    row().click();
+    expect(data.openWith).toHaveBeenCalledTimes(1);
+
+    pending.error(new HttpErrorResponse({ status: 500, statusText: 'Server Error' }));
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(row().disabled).toBe(false);
+  });
+
+  it('warns that the room is not enabled yet when the open answers 403', async () => {
+    data.courses.set(COURSES);
+    data.status.set('ready');
+    data.searchResults.set([ANA]);
+    data.openHandler = (): Observable<{ id: string }> =>
+      throwError(() => new HttpErrorResponse({ status: 403, statusText: 'Forbidden' }));
+    state.setQuery('ana');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    element.querySelector<HTMLButtonElement>('.search-item')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(toast.error).toHaveBeenCalledWith('Esa conversación todavía no está habilitada.');
+    expect(state.target()).toBeNull();
+    expect(state.view()).toBe('list');
+  });
+
+  it('reports a generic failure and keeps the list when the open fails', async () => {
+    data.courses.set(COURSES);
+    data.status.set('ready');
+    data.searchResults.set([ANA]);
+    data.openHandler = (): Observable<{ id: string }> => throwError(() => new Error('boom'));
+    state.setQuery('ana');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    element.querySelector<HTMLButtonElement>('.search-item')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(toast.error).toHaveBeenCalledWith('No se pudo abrir la conversación.');
+    expect(state.target()).toBeNull();
+    expect(state.view()).toBe('list');
   });
 });

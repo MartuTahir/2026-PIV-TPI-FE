@@ -7,20 +7,21 @@
     class="picker-trigger"
     aria-haspopup="listbox"
     [attr.aria-expanded]="isOpen()"
-    [attr.aria-label]="'chat.panel.course.aria' | t"
     (click)="toggle()"
   >
     @if (selectedCourse(); as course) {
       <span class="picker-swatch" [style.background]="accent(course.id)" aria-hidden="true"></span>
     }
-    <span class="picker-label">{{ 'chat.panel.course.label' | t }}</span>
-    <span class="picker-value">{{ selectedCourse()?.name }}</span>
+    <span class="picker-text">
+      <span class="picker-label">{{ 'chat.panel.course.label' | t }}</span>
+      <span class="picker-value">{{ selectedCourse()?.name }}</span>
+    </span>
     @if (otherUnread() > 0) {
       <generic-badge tone="neutral" size="sm">
         {{ 'chat.panel.course.otherUnread' | t: { count: otherUnread() } }}
       </generic-badge>
     }
-    <generic-icon name="chevron" [size]="16" />
+    <generic-icon class="picker-chevron" name="chevron" [size]="16" />
   </button>
 
   @if (isOpen()) {
@@ -45,6 +46,9 @@
           <span class="picker-option-name">{{ course.name }}</span>
           @if (course.unread > 0) {
             <generic-badge tone="primary" size="sm">{{ course.unread }}</generic-badge>
+          }
+          @if (course.id === selectedId()) {
+            <generic-icon class="picker-check" name="check" [size]="16" aria-hidden="true" />
           }
         </button>
       }

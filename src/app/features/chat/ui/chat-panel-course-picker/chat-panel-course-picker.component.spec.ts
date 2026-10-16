@@ -64,6 +64,17 @@ describe('ChatPanelCoursePickerComponent', () => {
     expect(trigger().textContent).toContain('Algoritmos II');
   });
 
+  it('keeps the visible text as the accessible name of the trigger', () => {
+    expect(trigger().hasAttribute('aria-label')).toBe(false);
+    expect(trigger().textContent).toContain('Algoritmos II');
+    expect(trigger().getAttribute('aria-haspopup')).toBe('listbox');
+    expect(trigger().hasAttribute('aria-expanded')).toBe(true);
+  });
+
+  it('points the chevron down by rotating the kit icon', () => {
+    expect(element.querySelector('generic-icon.picker-chevron')).not.toBeNull();
+  });
+
   it('opens the listbox on trigger click and reflects it in aria-expanded', () => {
     expect(element.querySelector('.picker-list')).toBeNull();
     expect(trigger().getAttribute('aria-expanded')).toBe('false');
@@ -95,6 +106,14 @@ describe('ChatPanelCoursePickerComponent', () => {
 
     expect(options()[0].getAttribute('aria-selected')).toBe('true');
     expect(options()[1].getAttribute('aria-selected')).toBe('false');
+  });
+
+  it('shows a check mark on the selected course only, so the choice is not only a colour', () => {
+    trigger().click();
+    fixture.detectChanges();
+
+    expect(options()[0].querySelector('.picker-check')).not.toBeNull();
+    expect(options()[1].querySelector('.picker-check')).toBeNull();
   });
 
   it('closes on Escape and returns focus to the trigger', () => {

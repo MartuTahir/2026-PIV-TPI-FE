@@ -3530,6 +3530,10 @@
         "message": "Revisá tu conexión e intentá de nuevo.",
         "retry": "Reintentar"
       },
+      "errors": {
+        "notEnabled": "Esa conversación todavía no está habilitada.",
+        "openFailed": "No se pudo abrir la conversación."
+      },
       "empty": {
         "individual": {
           "title": "No tenés conversaciones",
@@ -3542,6 +3546,19 @@
         "noCourses": {
           "title": "No estás inscripto en ningún curso",
           "description": "Cuando te sumes a un curso, vas a poder chatear con tu grupo."
+        }
+      },
+      "search": {
+        "label": "Buscar personas",
+        "placeholder": "Buscar por nombre o legajo",
+        "clear": "Limpiar búsqueda",
+        "existing": "Ya tenés un chat",
+        "new": "Iniciar chat",
+        "count": "Resultados: {{ count }}",
+        "readOnly": "Solo lectura",
+        "empty": {
+          "title": "Sin coincidencias",
+          "description": "Probá con otro nombre o legajo, o elegí otro curso."
         }
       }
     }

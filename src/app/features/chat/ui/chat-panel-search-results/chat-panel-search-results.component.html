@@ -1,0 +1,46 @@
+<div class="search-panel">
+  <p class="search-count" aria-live="polite">
+    @if (!loading()) {
+      {{ 'chat.panel.search.count' | t: { count: results().length } }}
+    }
+  </p>
+
+  @if (loading()) {
+    <generic-spinner [label]="'chat.panel.loading' | t" />
+  } @else {
+    @if (results().length === 0) {
+      <generic-empty-state
+        [title]="'chat.panel.search.empty.title' | t"
+        [description]="'chat.panel.search.empty.description' | t"
+      />
+    } @else {
+      <ul class="search-list" role="list">
+        @for (result of results(); track result.userId) {
+          <li class="search-row">
+            <button
+              genericButton
+              type="button"
+              variant="quiet"
+              class="search-item"
+              [disabled]="busy()"
+              (click)="personSelect.emit(result)"
+            >
+              <generic-avatar size="md" [name]="result.name" aria-hidden="true" />
+              <span class="search-body">
+                <span class="search-top">
+                  <span class="search-name">{{ result.name }}</span>
+                  @if (result.role === 'PROFESSOR') {
+                    <generic-badge tone="gold" size="sm">
+                      {{ 'chat.panel.role.professor' | t }}
+                    </generic-badge>
+                  }
+                </span>
+                <span class="search-hint">{{ hintKey(result) | t }}</span>
+              </span>
+            </button>
+          </li>
+        }
+      </ul>
+    }
+  }
+</div>

@@ -15,11 +15,13 @@ export class ChatPanelStateService {
   private readonly courseIdState = signal<string | null>(null);
   private readonly tabState = signal<ChatPanelTab>('individual');
   private readonly targetState = signal<ChatPanelTarget | null>(null);
+  private readonly queryState = signal('');
 
   readonly isOpen = this.isOpenState.asReadonly();
   readonly courseId = this.courseIdState.asReadonly();
   readonly tab = this.tabState.asReadonly();
   readonly target = this.targetState.asReadonly();
+  readonly query = this.queryState.asReadonly();
   readonly view = computed<ChatPanelView>(() =>
     this.targetState() === null ? 'list' : 'conversation',
   );
@@ -60,10 +62,16 @@ export class ChatPanelStateService {
     this.targetState.set(null);
   }
 
+  /** Stores the raw search text, spaces included; the consumers trim it. */
+  setQuery(query: string): void {
+    this.queryState.set(query);
+  }
+
   reset(): void {
     this.isOpenState.set(false);
     this.courseIdState.set(null);
     this.tabState.set('individual');
     this.targetState.set(null);
+    this.queryState.set('');
   }
 }

@@ -106,6 +106,13 @@ describe('ChatPanelListComponent', () => {
     );
   });
 
+  it('hides the avatar from assistive technology because the name is already read', () => {
+    const avatars = Array.from(element.querySelectorAll('.conv-item generic-avatar'));
+
+    expect(avatars.length).toBeGreaterThan(0);
+    expect(avatars.every(avatar => avatar.getAttribute('aria-hidden') === 'true')).toBe(true);
+  });
+
   it('emits the clicked row', () => {
     const emitted = vi.fn();
     fixture.componentInstance.rowSelect.subscribe(emitted);

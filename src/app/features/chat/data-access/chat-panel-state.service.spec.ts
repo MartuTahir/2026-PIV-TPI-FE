@@ -113,4 +113,23 @@ describe('ChatPanelStateService', () => {
     expect(service.target()).toBeNull();
     expect(service.view()).toBe('list');
   });
+
+  it('starts with an empty search query', () => {
+    expect(service.query()).toBe('');
+  });
+
+  it('keeps the raw search text, spaces included', () => {
+    service.setQuery('  matias ');
+
+    expect(service.query()).toBe('  matias ');
+  });
+
+  it('clears the search query on reset', () => {
+    service.open();
+    service.setQuery('ana');
+
+    service.reset();
+
+    expect(service.query()).toBe('');
+  });
 });
