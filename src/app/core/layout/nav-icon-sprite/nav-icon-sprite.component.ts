@@ -99,11 +99,6 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
         <path d="M9 8h6" />
         <path d="M17 16h6" />
       </symbol>
-      <symbol id="nav-key" viewBox="0 0 24 24">
-        <circle cx="7.5" cy="15.5" r="5.5" />
-        <path d="m21 2-9.6 9.6" />
-        <path d="m15.5 7.5 3 3L22 7l-3-3" />
-      </symbol>
       <symbol id="nav-more" viewBox="0 0 24 24">
         <circle cx="5" cy="12" r="1.5" />
         <circle cx="12" cy="12" r="1.5" />

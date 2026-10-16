@@ -171,14 +171,6 @@ describe('EntityEditorDialogComponent — zombie biome of a section', () => {
     fixture.detectChanges();
   }
 
-  function biomeSelect(): HTMLSelectElement {
-    const select = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('select'),
-    ).find(s => Array.from(s.options).some(o => o.value === 'meadow'));
-    if (!select) throw new Error('The biome select is not rendered');
-    return select;
-  }
-
   function saved(): EditorResult {
     let result: EditorResult | undefined;
     component.saveResult.subscribe(r => (result = r));
@@ -197,9 +189,9 @@ describe('EntityEditorDialogComponent — zombie biome of a section', () => {
   it('offers the zombie biome next to the others', async () => {
     await openSection();
 
-    const zombie = Array.from(biomeSelect().options).find(o => o.value === 'zombie');
+    const zombie = component.biomeOptions().find(o => o.value === 'zombie');
     expect(zombie).toBeDefined();
-    expect(zombie?.textContent).toContain('Zombie');
+    expect(zombie?.label).toContain('Zombie');
   });
 
   it('selects the zombie biome when the section already has it', async () => {
@@ -208,12 +200,10 @@ describe('EntityEditorDialogComponent — zombie biome of a section', () => {
     expect(component.biome()).toBe('zombie');
   });
 
-  it('picks the zombie biome from the select and saves it', async () => {
+  it('picks the zombie biome from the selector and saves it', async () => {
     await openSection();
-    const select = biomeSelect();
 
-    select.value = 'zombie';
-    select.dispatchEvent(new Event('change'));
+    component.biomeValue = 'zombie';
     fixture.detectChanges();
 
     expect(component.biome()).toBe('zombie');
@@ -222,13 +212,8 @@ describe('EntityEditorDialogComponent — zombie biome of a section', () => {
 
   it('falls back to meadow for an unknown value', async () => {
     await openSection();
-    const select = biomeSelect();
-    const unknown = document.createElement('option');
-    unknown.value = 'atlantis';
-    select.add(unknown);
 
-    select.value = 'atlantis';
-    select.dispatchEvent(new Event('change'));
+    component.biomeValue = 'atlantis';
 
     expect(component.biome()).toBe('meadow');
   });
@@ -385,14 +370,6 @@ describe('EntityEditorDialogComponent — cemetery biome of a section', () => {
     fixture.detectChanges();
   }
 
-  function biomeSelect(): HTMLSelectElement {
-    const select = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('select'),
-    ).find(s => Array.from(s.options).some(o => o.value === 'meadow'));
-    if (!select) throw new Error('The biome select is not rendered');
-    return select;
-  }
-
   function saved(): EditorResult {
     let result: EditorResult | undefined;
     component.saveResult.subscribe(r => (result = r));
@@ -411,9 +388,9 @@ describe('EntityEditorDialogComponent — cemetery biome of a section', () => {
   it('offers the cemetery biome next to the others', async () => {
     await openSection();
 
-    const cemetery = Array.from(biomeSelect().options).find(o => o.value === 'cemetery');
+    const cemetery = component.biomeOptions().find(o => o.value === 'cemetery');
     expect(cemetery).toBeDefined();
-    expect(cemetery?.textContent).toContain('Cementerio');
+    expect(cemetery?.label).toContain('Cementerio');
   });
 
   it('selects the cemetery biome when the section already has it', async () => {
@@ -422,12 +399,10 @@ describe('EntityEditorDialogComponent — cemetery biome of a section', () => {
     expect(component.biome()).toBe('cemetery');
   });
 
-  it('picks the cemetery biome from the select and saves it', async () => {
+  it('picks the cemetery biome from the selector and saves it', async () => {
     await openSection();
-    const select = biomeSelect();
 
-    select.value = 'cemetery';
-    select.dispatchEvent(new Event('change'));
+    component.biomeValue = 'cemetery';
     fixture.detectChanges();
 
     expect(component.biome()).toBe('cemetery');
@@ -449,14 +424,6 @@ describe('EntityEditorDialogComponent — pirate biome of a section', () => {
     fixture.detectChanges();
   }
 
-  function biomeSelect(): HTMLSelectElement {
-    const select = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('select'),
-    ).find(s => Array.from(s.options).some(o => o.value === 'meadow'));
-    if (!select) throw new Error('The biome select is not rendered');
-    return select;
-  }
-
   function saved(): EditorResult {
     let result: EditorResult | undefined;
     component.saveResult.subscribe(r => (result = r));
@@ -475,9 +442,9 @@ describe('EntityEditorDialogComponent — pirate biome of a section', () => {
   it('offers the pirate biome next to the others', async () => {
     await openSection();
 
-    const pirate = Array.from(biomeSelect().options).find(o => o.value === 'pirate');
+    const pirate = component.biomeOptions().find(o => o.value === 'pirate');
     expect(pirate).toBeDefined();
-    expect(pirate?.textContent).toContain('Isla pirata');
+    expect(pirate?.label).toContain('Isla pirata');
   });
 
   it('selects the pirate biome when the section already has it', async () => {
@@ -486,12 +453,10 @@ describe('EntityEditorDialogComponent — pirate biome of a section', () => {
     expect(component.biome()).toBe('pirate');
   });
 
-  it('picks the pirate biome from the select and saves it', async () => {
+  it('picks the pirate biome from the selector and saves it', async () => {
     await openSection();
-    const select = biomeSelect();
 
-    select.value = 'pirate';
-    select.dispatchEvent(new Event('change'));
+    component.biomeValue = 'pirate';
     fixture.detectChanges();
 
     expect(component.biome()).toBe('pirate');

@@ -59,7 +59,7 @@ describe('World3dService zombie biome teardown', () => {
       providers: [
         World3dService,
         { provide: AssetCacheService, useValue: assets },
-        { provide: AvatarModularService, useValue: {} },
+        { provide: AvatarModularService, useValue: { resetCaches: vi.fn() } },
         { provide: LoggerService, useValue: logger },
       ],
     });

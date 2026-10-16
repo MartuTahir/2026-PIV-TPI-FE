@@ -1,0 +1,14 @@
+:host {
+  display: block;
+}
+
+.enter-cell {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.lead {
+  margin-bottom: var(--space-3);
+  font-size: var(--fs-ui);
+  color: var(--text-muted);
+}

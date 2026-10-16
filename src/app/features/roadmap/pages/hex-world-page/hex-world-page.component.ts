@@ -25,6 +25,7 @@ import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { DEMO_STUDENT_ID } from '../../data-access/mocks/seed';
 import {
   defaultIconKeyOf,
+  prerequisiteModeOf,
   type Activity,
   type IconKey,
   type NodeDetail,
@@ -34,8 +35,10 @@ import {
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { ThemeService } from '../../data-access/theme/theme.service';
 import { isMaterialUrlExpired, openableUrlOf } from '../../domain/material-access';
+import { worldUnlockOf } from '../../domain/world-unlock';
+import { DIFFICULTY_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
 import { worldSectionOf } from '../../domain/world-gen/from-nodes';
-import { unitLockMessage, unitLockOf } from '../../domain/unlock-rules';
+import { sectionLockState, unitLockMessage, unitLockOf } from '../../domain/unlock-rules';
 import {
   ATTACHMENT_EMOJI,
   genSectionWorld,
@@ -56,9 +59,6 @@ import { ChallengeAttemptService } from '../../data-access/challenge-attempt/cha
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
-
-const LOREM =
-  'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.';
 
 /** G09 Market screen, lazily loaded under `marketplace` in app.routes.ts. */
 const MARKET_ROUTE = '/marketplace';
@@ -155,6 +155,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   readonly loading = signal(true);
   readonly pct = signal(0);
   readonly error = signal('');
+  /** True once the current world finished loading; a route/biome change after that rebuilds it. */
+  private readonly worldReady = signal(false);
+  /** Route + biome the drawn world was built from; a change to it triggers a rebuild. */
+  private appliedWorldKey = '';
   readonly near = signal<AttachmentMarker | null>(null);
   readonly nearTower = signal<ModulePlaced | null>(null);
   readonly nearMarket = signal<ModulePlaced | null>(null);
@@ -300,11 +304,31 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   protected readonly nodeDetail = rxResource({
     params: () => {
+      // Students only: the detail endpoint is gated by progress and 403s for a teacher preview.
       const nodeId = this.detailNodeId();
-      return nodeId ? { courseCohortId: this.aid(), nodeId } : undefined;
+      return this.isStudentSession() && nodeId ? { courseCohortId: this.aid(), nodeId } : undefined;
     },
     stream: ({ params }) => this.port.getNodeDetail(params.courseCohortId, params.nodeId),
   });
+
+  /**
+   * Read-only activity behind the annex the teacher is standing at, for the preview: a teacher
+   * cannot read the student-gated node detail, so the preview shows what the roadmap knows.
+   */
+  protected readonly annexActivity = computed(() => {
+    const annex = this.shownAnnex();
+    return annex ? this.activityOf(annex.attachmentId) : undefined;
+  });
+
+  /** Read-only activity behind the challenge the teacher previews (from the roadmap data). */
+  protected readonly challengeActivity = computed(() => {
+    const challenge = this.challenge();
+    return challenge ? this.activityOf(challenge.moduleId) : undefined;
+  });
+
+  /** Labels for the read-only challenge detail of the teacher preview. */
+  protected readonly NODE_TYPE_LABEL = NODE_TYPE_LABEL;
+  protected readonly DIFFICULTY_LABEL = DIFFICULTY_LABEL;
 
   protected readonly currentNodeDetail = computed((): NodeDetail | undefined =>
     this.nodeDetail.hasValue() ? this.nodeDetail.value() : undefined,
@@ -376,6 +400,15 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   /** `?node=<id>` from the unit's content list (T-05.4): the character goes to that chest. */
   readonly node = input<string>();
+  /**
+   * Route params and the `?biome=` preview, as reactive inputs (component input binding): changing
+   * any of them rebuilds the world instead of keeping the island that was first drawn. Without
+   * this, switching the biome of a unit left the old world (and avatar) in place.
+   */
+  readonly id = input<string>();
+  readonly sectionId = input<string>();
+  /** `?biome=` preview of another world (component input binding), without editing the section. */
+  readonly biome = input<string>();
   /** Whether the panel with the unit's content list is shown. */
   readonly contentsOpen = signal(true);
 
@@ -435,19 +468,42 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   /** HU-14: every node of the unit (not only content) with the student's status and block reason. */
   protected readonly unitEntries = computed(() => {
     const section = this.store.sectionById(this.activeUnitId());
-    return section ? unitNodeEntriesOf(section, this.store.progress(), this.unitNodes()) : [];
+    if (!section) return [];
+    // A teacher/gestor preview sees every node as available: nothing is locked for them.
+    if (!this.isStudentSession()) {
+      return section.activities.map(activity => ({
+        id: activity.id,
+        type: activity.type,
+        status: 'enabled' as const,
+        isMandatory: activity.isMandatory,
+        title: activity.name,
+      }));
+    }
+    return unitNodeEntriesOf(section, this.store.progress(), this.unitNodes());
   });
-  protected readonly unitLocked = computed(() => isUnitLocked(this.unitNodes()));
+  /** Every node of the unit only reveals it exists: the world is shown, but locked (HU-05 CA2). */
+  protected readonly unitLocked = computed(() => isUnitLocked(this.unitEntries()));
   /**
-   * Set when the unit waits for others (its rules): the biome is not shown, only which units to
-   * complete. Reaching it by URL ends here too, not only from the archipelago.
+   * Set when the unit waits for others (its rules or an entry prerequisite from another unit): the
+   * biome is not shown, only which units to complete. Reaching it by URL ends here too, not only
+   * from the archipelago. Derived on the front, so the lock works even when the backend reports no
+   * `unit_prerequisite_pending`.
    */
   protected readonly unitRulesLock = computed(() => {
     this.i18n.lang();
-    const lock = unitLockOf(this.store.sections(), this.store.progress(), this.activeUnitId());
-    if (!lock) return null;
-    const message = unitLockMessage(lock);
-    return this.i18n.t(message.key, message.params);
+    // A teacher/gestor preview never locks a unit: they are reviewing, not playing.
+    if (!this.isStudentSession()) return null;
+    const section = this.store.sectionById(this.activeUnitId());
+    const roadmap = this.store.roadmap();
+    const progress = this.store.progress();
+    if (!section || !roadmap || !progress) return null;
+    if (!sectionLockState(section, roadmap, progress).locked) return null;
+    const lock = unitLockOf(this.store.sections(), progress, section.id);
+    if (lock) {
+      const message = unitLockMessage(lock);
+      return this.i18n.t(message.key, message.params);
+    }
+    return this.i18n.t('worldsPage.unitLocked.generic');
   });
   protected readonly readingSummary = computed(() => readingSummaryOf(this.unitNodes()));
 
@@ -501,23 +557,23 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.i18n.lang();
     return this.i18n.t(this.view() === 'third' ? 'hexWorld.hintThird' : 'hexWorld.hintOther');
   });
-  readonly biome = signal<Biome>('meadow');
+  readonly currentBiome = signal<Biome>('meadow');
   readonly biomeEmoji = computed(() =>
-    this.biome() === 'desert'
+    this.currentBiome() === 'desert'
       ? '🏜️'
-      : this.biome() === 'snow'
+      : this.currentBiome() === 'snow'
         ? '❄️'
-        : this.biome() === 'lava'
+        : this.currentBiome() === 'lava'
           ? '🌋'
-          : this.biome() === 'space'
+          : this.currentBiome() === 'space'
             ? '🚀'
-            : this.biome() === 'japan'
+            : this.currentBiome() === 'japan'
               ? '⛩️'
-              : this.biome() === 'zombie'
+              : this.currentBiome() === 'zombie'
                 ? '🧟'
-                : this.biome() === 'cyberpunk'
+                : this.currentBiome() === 'cyberpunk'
                   ? '🌃'
-                  : this.biome() === 'cemetery'
+                  : this.currentBiome() === 'cemetery'
                     ? '🪦'
                     : '🌿',
   );
@@ -525,7 +581,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   // island loads, and a computed over the field would stay at 0 for good.
   readonly total = computed(() => this.layoutIds().chests.size);
   emoji = (t: AttachmentMarker['type']): string => ATTACHMENT_EMOJI[t];
-  textReading = (m: AttachmentMarker): string => m.description?.trim() || LOREM;
+  /** The reading text is the node's own description; a node with none shows only its material. */
+  textReading = (m: AttachmentMarker): string => m.description?.trim() ?? '';
 
   private layout: WorldLayout | null = null;
   private prevUnlocked = -1;
@@ -586,6 +643,14 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       this.checkNewClearSegment();
     });
 
+    // A route param or `?biome=` preview change (component input binding) rebuilds the world, so
+    // the island follows the new section/biome and the avatar keeps updating after the rebuild.
+    effect(() => {
+      const key = this.worldKey();
+      if (!this.worldReady() || key === this.appliedWorldKey) return;
+      untracked(() => this.rebuildWorld());
+    });
+
     // Listen to real-time events (removal or edition of the section)
     this.syncSub = this.syncChannel.events$.subscribe(msg => {
       if (msg.type === 'unit_deleted') {
@@ -604,9 +669,31 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     void this.initWorld();
   }
 
+  /** Tears the current world down and builds it again from the route inputs (param/biome change). */
+  private rebuildWorld(): void {
+    this.world3d.destroy();
+    this.worldReady.set(false);
+    this.loading.set(true);
+    this.error.set('');
+    void this.initWorld();
+  }
+
+  /** Route id/section/biome the world is drawn from, with the snapshot as fallback. */
+  private worldKey(): string {
+    const id = this.id() ?? this.route.snapshot.paramMap.get('id') ?? '';
+    const sectionId = this.sectionId() ?? this.route.snapshot.paramMap.get('sectionId') ?? '';
+    const biome = this.biome() ?? this.route.snapshot.queryParamMap.get('biome') ?? '';
+    return `${id}|${sectionId}|${biome}`;
+  }
+
   private async initWorld(): Promise<void> {
-    let id = this.route.snapshot.paramMap.get('id') ?? '';
-    let sectionId = this.route.snapshot.paramMap.get('sectionId') ?? '';
+    this.worldReady.set(false);
+    const inputId = this.id() ?? this.route.snapshot.paramMap.get('id') ?? '';
+    const inputSectionId = this.sectionId() ?? this.route.snapshot.paramMap.get('sectionId') ?? '';
+    const inputBiome = this.biome() ?? this.route.snapshot.queryParamMap.get('biome') ?? '';
+    this.appliedWorldKey = this.worldKey();
+    let id = inputId;
+    let sectionId = inputSectionId;
     if (!sectionId && id) {
       sectionId = id;
       id = '';
@@ -619,14 +706,17 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     id = found.courseCohortId;
     // The section's biome comes from the backend (chosen in the editor). `?biome=space` only
     // previews another world without editing the section (demos, trying a new biome).
-    const forcedBiome = this.route.snapshot.queryParamMap.get('biome');
+    const forcedBiome = inputBiome || null;
     const u = isWorldBiome(forcedBiome) ? { ...found.section, biome: forcedBiome } : found.section;
     this.aid.set(id);
     this.store.open(id);
+    // Coming back from a challenge attempt in this same tab reuses the store, which keeps its
+    // progress unless asked again; refresh it so the completed node's fog and towers update.
+    this.store.refreshProgress();
     this.activeUnitId.set(u.id);
     this.title.set(u.title);
     this.layout = genSectionWorld(u, id);
-    this.biome.set(this.layout.biome ?? 'meadow');
+    this.currentBiome.set(this.layout.biome ?? 'meadow');
     this.layoutIds.set({
       chests: new Set(this.layout.attachments.map(a => a.attachmentId)),
       towers: new Set(this.layout.modules.map(m => m.moduleId)),
@@ -669,14 +759,14 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
           onHitFogBarrier: () => this.showToast(this.i18n.t('hexWorld.toast.hitFog')),
           onNearNpc: near => this.nearNpc.set(near),
           isOpenGroup: key => this.isOpenGroup(key),
-          unlockedCount: () => this.unlockedCount(),
-          towerIds: () => this.towerIds(),
+          frontierTowerId: () => this.frontierTowerId(),
         },
         this.theme.environment(),
       )
       .then(() => {
         this.world3d.setEffectsEnabled(this.theme.effects());
         this.loading.set(false);
+        this.worldReady.set(true);
       })
       .catch(e => {
         this.error.set(e instanceof Error ? e.message : this.i18n.t('hexWorld.loadFailed'));
@@ -822,22 +912,57 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     return this.towerIds().every(id => this.moduleComplete(id));
   }
 
-  unlockedCount(): number {
-    const ids = this.towerIds();
-    let n = 0;
-    for (let i = 0; i < ids.length; i++) {
-      if (i === 0 || this.moduleComplete(ids[i - 1])) n++;
-      else break;
+  /**
+   * Stretches the fog reveals, from the teacher's prerequisite graph (HU-13) and the student's real
+   * progress, instead of the old "previous tower complete" array rule. `frontier` is the first
+   * stretch still under the fog, which is where the world anchors the wall.
+   */
+  private readonly worldUnlock = computed(() => {
+    const attachments = this.layout?.attachments ?? [];
+    const towerIds = this.towerIds();
+    // A teacher/gestor preview reveals the whole world: no fog, no blocked stretches.
+    if (!this.isStudentSession()) {
+      return { open: new Set(towerIds), frontier: null };
     }
-    return n;
+    const derived = worldUnlockOf({
+      towerIds,
+      connections: this.store.connections(),
+      completed: new Set([...this.visitedIds(), ...this.passedIds()]),
+      stretchOf: (nodeId: string): string | undefined => {
+        const chest = attachments.find(a => a.attachmentId === nodeId);
+        if (chest) return chest.moduleId;
+        return towerIds.includes(nodeId) ? nodeId : undefined;
+      },
+      isStretchComplete: id => this.moduleComplete(id),
+      modeOf: id => {
+        const activity = this.activityOf(id);
+        return activity ? prerequisiteModeOf(activity) : 'AND';
+      },
+    });
+    // The backend resolves each node's gate (prerequisites, mandatory content read and lives), so
+    // when it reports this unit's nodes the fog follows its status: a stretch is open when its node
+    // is not locked (a node without a row reads as locked), and the wall sits at the first locked
+    // one. The front's own derivation is the fallback for a world with no such progress data.
+    const rowById = new Map((this.store.progress()?.nodes ?? []).map(node => [node.nodeId, node]));
+    if (!towerIds.some(id => rowById.has(id))) return derived;
+    const open = new Set(towerIds.filter(id => (rowById.get(id)?.status ?? 'locked') !== 'locked'));
+    return { open, frontier: towerIds.find(id => !open.has(id)) ?? null };
+  });
+
+  /** Number of stretches the fog already revealed (its wall hides the rest). */
+  unlockedCount(): number {
+    return this.worldUnlock().open.size;
+  }
+
+  /** First stretch still under the fog, for the engine to anchor the wall; null = none hidden. */
+  frontierTowerId(): string | null {
+    return this.worldUnlock().frontier;
   }
 
   isOpenGroup(key: string): boolean {
     if (key === '__start') return true;
-    const ids = this.towerIds();
-    if (key === '__end') return ids.every(id => this.moduleComplete(id));
-    const i = ids.indexOf(key);
-    return i === 0 || (i > 0 && this.moduleComplete(ids[i - 1]));
+    if (key === '__end') return this.allComplete();
+    return this.worldUnlock().open.has(key);
   }
 
   /**
@@ -853,9 +978,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private goToNode(nodeId: string): void {
     const trip = this.world3d.goToNode(nodeId);
     if (trip === 'fogged') {
-      // The stretch opens when the last open challenge is complete (passed and its annexes read)
-      const ids = this.towerIds();
-      const blocking = ids[Math.max(0, this.unlockedCount() - 1)];
+      // The wall sits in front of the first stretch whose prerequisites are still pending.
+      const blocking = this.worldUnlock().frontier;
       const title = this.layout?.modules.find(m => m.moduleId === blocking)?.title;
       this.showToast(
         title
@@ -927,6 +1051,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   openChallenge(t: ModulePlaced, practice = false): void {
     this.audio.playClick();
+    // A teacher preview shows the challenge detail read-only, but never starts an attempt.
+    if (!this.isStudentSession()) {
+      this.challenge.set(t);
+      return;
+    }
     if (!practice && !this.canChallenge(t.moduleId)) {
       const holder = this.layout?.annexesByNpc ? this.holderOf(t.moduleId) : undefined;
       if (holder) {

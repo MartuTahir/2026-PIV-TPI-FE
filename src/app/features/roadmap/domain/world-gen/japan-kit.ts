@@ -13,7 +13,6 @@ const gltf = (name: string): string => `${JAPAN_DIR}/${name}.gltf`;
 export const JAPAN_KIT = {
   torii: glb('torii_gate'),
   pagoda: glb('pagoda'),
-  trainStation: glb('train_station'),
   vending: glb('vending_machine'),
   panda: glb('panda'),
   cityDistant: glb('city_distant'),
@@ -54,8 +53,7 @@ export interface JapanFit {
 
 export const JAPAN_FIT: Record<string, JapanFit> = {
   [JAPAN_KIT.torii]: { s: 3.2, lift: 0.22 },
-  [JAPAN_KIT.pagoda]: { s: 0.00024, lift: 0.05 },
-  [JAPAN_KIT.trainStation]: { s: 0.45, lift: 0.42 },
+  [JAPAN_KIT.pagoda]: { s: 0.00024, lift: 0.05, childOffset: { x: 20245, z: -5772 } },
   [JAPAN_KIT.tree]: { s: 0.4, lift: 0 },
   [JAPAN_KIT.lantern]: { s: 0.5, lift: 0 },
   [JAPAN_KIT.house]: { s: 0.3, lift: 0 },

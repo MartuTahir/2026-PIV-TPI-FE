@@ -78,6 +78,7 @@ import { RecentCourseCard } from '../../data-access/dashboard-home.models';
               [course]="course"
               [enterLabel]="'dashboard.recentCourses.continue' | t"
               (opened)="opened.emit($event)"
+              (openRoadmap)="openRoadmap.emit($event)"
             />
           }
         </div>
@@ -145,6 +146,8 @@ import { RecentCourseCard } from '../../data-access/dashboard-home.models';
 export class RecentCoursesComponent {
   readonly courses = input.required<readonly RecentCourseCard[]>();
   readonly opened = output<string>();
+  /** The student opens a course in Adventure Mode (the 3D roadmap). */
+  readonly openRoadmap = output<string>();
 
   protected readonly cards = computed<CourseCardData[]>(() =>
     this.courses().map(course => ({ ...course, id: course.cohortId })),

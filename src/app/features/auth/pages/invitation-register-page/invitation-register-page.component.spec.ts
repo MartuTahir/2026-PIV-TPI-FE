@@ -200,12 +200,10 @@ describe('InvitationRegisterPageComponent', () => {
   it('rejects a picture that is not JPG, PNG or WebP', () => {
     const { fixture, host } = setup();
     const handler = fixture.componentInstance as unknown as {
-      onPhotoSelected(event: Event): void;
+      onPhotoSelected(files: File[]): void;
     };
 
-    handler.onPhotoSelected({
-      target: { files: [new File(['x'], 'doc.pdf', { type: 'application/pdf' })], value: '' },
-    } as unknown as Event);
+    handler.onPhotoSelected([new File(['x'], 'doc.pdf', { type: 'application/pdf' })]);
     fixture.detectChanges();
 
     expect(service.uploadCalls).toBe(0);
@@ -215,14 +213,12 @@ describe('InvitationRegisterPageComponent', () => {
   it('rejects a picture heavier than 5 MB', () => {
     const { fixture, host } = setup();
     const handler = fixture.componentInstance as unknown as {
-      onPhotoSelected(event: Event): void;
+      onPhotoSelected(files: File[]): void;
     };
     const bigFile = new File(['x'], 'big.png', { type: 'image/png' });
     Object.defineProperty(bigFile, 'size', { value: 6 * 1024 * 1024 });
 
-    handler.onPhotoSelected({
-      target: { files: [bigFile], value: '' },
-    } as unknown as Event);
+    handler.onPhotoSelected([bigFile]);
     fixture.detectChanges();
 
     expect(service.uploadCalls).toBe(0);
@@ -232,15 +228,10 @@ describe('InvitationRegisterPageComponent', () => {
   it('uploads a valid picture and sends its storage key on registration', () => {
     const { fixture, host, form } = setup();
     const handler = fixture.componentInstance as unknown as {
-      onPhotoSelected(event: Event): void;
+      onPhotoSelected(files: File[]): void;
     };
 
-    handler.onPhotoSelected({
-      target: {
-        files: [new File(['x'], 'ana.png', { type: 'image/png' })],
-        value: '',
-      },
-    } as unknown as Event);
+    handler.onPhotoSelected([new File(['x'], 'ana.png', { type: 'image/png' })]);
     fixture.detectChanges();
 
     expect(service.uploadCalls).toBe(1);
