@@ -146,11 +146,15 @@ describe('ChatPanelListComponent', () => {
     expect(items()[1].classList.contains('conv-item-unread')).toBe(true);
   });
 
-  it('shows the spinner and no rows while loading', () => {
+  it('shows a polite loading skeleton and no rows while loading', () => {
     fixture.componentRef.setInput('status', 'loading');
     fixture.detectChanges();
 
-    expect(element.querySelector('generic-spinner')).not.toBeNull();
+    expect(element.querySelector('[role="status"]')?.textContent).toContain(
+      'Cargando conversaciones',
+    );
+    expect(element.querySelector('generic-skeleton')).not.toBeNull();
+    expect(element.querySelector('generic-spinner')).toBeNull();
     expect(items().length).toBe(0);
   });
 

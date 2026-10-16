@@ -5,7 +5,7 @@ import {
   GenericBadge,
   GenericButtonStyle,
   GenericEmptyState,
-  GenericSpinner,
+  GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
@@ -26,7 +26,7 @@ import type { PanelSearchResult } from '../../data-access/chat-panel.models';
     GenericBadge,
     GenericButtonStyle,
     GenericEmptyState,
-    GenericSpinner,
+    GenericSkeleton,
     TPipe,
   ],
   templateUrl: './chat-panel-search-results.component.html',
@@ -36,6 +36,9 @@ import type { PanelSearchResult } from '../../data-access/chat-panel.models';
 export class ChatPanelSearchResultsComponent {
   readonly results = input.required<readonly PanelSearchResult[]>();
   readonly loading = input(false);
+
+  /** Placeholder rows shown while the search loads. */
+  protected readonly skeletonRows: readonly number[] = [0, 1, 2];
   /** A room is being opened: the rows stay visible but cannot be selected again. */
   readonly busy = input(false);
 

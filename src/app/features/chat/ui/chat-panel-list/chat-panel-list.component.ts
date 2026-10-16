@@ -15,7 +15,7 @@ import {
   GenericCallout,
   GenericEmptyState,
   GenericIcon,
-  GenericSpinner,
+  GenericSkeleton,
   GenericTabs,
 } from '@2026-p4-fe/ui';
 import type { GenericTabItem } from '@2026-p4-fe/ui';
@@ -43,7 +43,7 @@ const ID_PREFIX = 'chat-panel';
     GenericCallout,
     GenericEmptyState,
     GenericIcon,
-    GenericSpinner,
+    GenericSkeleton,
     GenericTabs,
     TPipe,
   ],
@@ -58,6 +58,9 @@ export class ChatPanelListComponent {
   readonly individualUnread = input(0);
   readonly groupUnread = input(0);
   readonly status = input.required<'loading' | 'ready' | 'error'>();
+
+  /** Placeholder rows shown while the list loads. */
+  protected readonly skeletonRows: readonly number[] = [0, 1, 2];
 
   readonly tabChange = output<ChatPanelTab>();
   readonly rowSelect = output<PanelRow>();

@@ -78,6 +78,8 @@ describe('ChatPanelComponent', () => {
 
     expect(back).not.toBeNull();
     expect(back?.getAttribute('aria-label')).toBe('Volver a la lista');
+    expect(back?.querySelector('generic-icon')).not.toBeNull();
+    expect(back?.querySelector('svg path[d="M19 12H5"]')).toBeNull();
     expect(element.querySelector('.projected-tools')).toBeNull();
   });
 

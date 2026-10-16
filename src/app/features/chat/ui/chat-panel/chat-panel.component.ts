@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
-import { GenericIconButton } from '@2026-p4-fe/ui';
+import { GenericIcon, GenericIconButton } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { ChatPanelView } from '../../data-access/chat-panel.models';
@@ -13,7 +13,7 @@ import { ChatPanelView } from '../../data-access/chat-panel.models';
 @Component({
   selector: 'app-chat-panel',
   standalone: true,
-  imports: [GenericIconButton, TPipe],
+  imports: [GenericIcon, GenericIconButton, TPipe],
   templateUrl: './chat-panel.component.html',
   styleUrl: './chat-panel.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

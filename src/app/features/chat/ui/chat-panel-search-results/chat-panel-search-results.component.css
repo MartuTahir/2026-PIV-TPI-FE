@@ -104,3 +104,33 @@
     transition: none;
   }
 }
+
+.loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+}
+
+.skeleton-row generic-skeleton:last-child {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Said by screen readers only: the skeleton itself is decorative. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

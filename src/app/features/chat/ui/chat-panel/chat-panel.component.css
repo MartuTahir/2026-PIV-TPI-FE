@@ -35,3 +35,8 @@
   min-height: 0;
   overflow: hidden auto;
 }
+
+/* The kit chevron points right: turned half a circle it points back. */
+.panel-back-icon {
+  transform: rotate(180deg);
+}

@@ -131,15 +131,15 @@ describe('ChatPanelSearchResultsComponent', () => {
     expect(emitted).toHaveBeenCalledWith(RESULTS[1]);
   });
 
-  it('shows the spinner and no rows while the search loads', () => {
+  it('shows a polite loading skeleton and no rows while the search loads', () => {
     fixture.componentRef.setInput('loading', true);
     fixture.detectChanges();
 
-    const spinner = element.querySelector('generic-spinner');
-    expect(spinner).not.toBeNull();
-    expect(spinner?.querySelector('.tpi-spinner')?.getAttribute('aria-label')).toContain(
+    expect(element.querySelector('[role="status"]')?.textContent).toContain(
       'Cargando conversaciones',
     );
+    expect(element.querySelector('generic-skeleton')).not.toBeNull();
+    expect(element.querySelector('generic-spinner')).toBeNull();
     expect(rows()).toHaveLength(0);
   });
 

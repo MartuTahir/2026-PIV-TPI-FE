@@ -15,7 +15,15 @@
   [attr.aria-labelledby]="tabIdFor(tab())"
 >
   @if (status() === 'loading') {
-    <generic-spinner [label]="'chat.panel.loading' | t" />
+    <div class="loading" role="status">
+      <span class="visually-hidden">{{ 'chat.panel.loading' | t }}</span>
+      @for (row of skeletonRows; track row) {
+        <div class="skeleton-row" aria-hidden="true">
+          <generic-skeleton variant="avatar" />
+          <generic-skeleton variant="text" [lines]="2" />
+        </div>
+      }
+    </div>
   } @else if (status() === 'error') {
     <generic-callout tone="danger" [title]="'chat.panel.error.title' | t">
       <p class="list-error-message">{{ 'chat.panel.error.message' | t }}</p>

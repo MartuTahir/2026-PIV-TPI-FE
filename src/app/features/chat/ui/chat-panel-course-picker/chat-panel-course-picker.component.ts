@@ -22,6 +22,8 @@ import { PanelCourse } from '../../data-access/chat-panel.logic';
  * option per course (swatch, name and unread badge). It owns only the open/highlighted state;
  * the container feeds the courses and reacts to the selection.
  *
+ * TODO(ui-kit#116): replace with GenericSelect once it supports a badge per option.
+ *
  * The listbox follows the WAI-ARIA listbox pattern with roving `tabindex`: the highlighted
  * option is the only tab stop and the arrow keys move the highlight (and the focus).
  */
