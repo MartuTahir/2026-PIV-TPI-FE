@@ -1669,14 +1669,14 @@ export class CourseCohortFormModalComponent {
 
         if (!this.autoAssignedProfessor) {
           const user = this.authService?.currentUser();
-          if (
-            user &&
-            user.role?.toUpperCase().includes('PROFESSOR') &&
-            this.assignedProfessors().length === 0
-          ) {
-            this.addSelfAsProfessor();
+          if (user) {
+            const isProfessor =
+              user.role === 'teacher' || user.role?.toUpperCase().includes('PROFESSOR');
+            if (isProfessor && this.assignedProfessors().length === 0) {
+              this.addSelfAsProfessor();
+            }
+            this.autoAssignedProfessor = true;
           }
-          this.autoAssignedProfessor = true;
         }
       }
     });

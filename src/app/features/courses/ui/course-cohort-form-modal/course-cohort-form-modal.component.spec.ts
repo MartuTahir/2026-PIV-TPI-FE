@@ -337,13 +337,13 @@ describe('CourseCohortFormModalComponent', () => {
     expect(clonePayload?.payload.gitOrganization).toBe('utn-frc-piv-2026-cloned');
   });
 
-  it('auto-assigns the logged-in user when opening as a professor for a new cohort', () => {
+  it('auto-assigns the logged-in user when opening as a professor (role teacher) for a new cohort', () => {
     authMock.currentUser.set({
       id: 'prof-user-1',
       email: 'prof@utn.edu.ar',
       firstName: 'Juan',
       lastName: 'Pérez',
-      role: 'PROFESSOR',
+      role: 'teacher',
     });
 
     const profFixture = TestBed.createComponent(CourseCohortFormModalComponent);
@@ -366,5 +366,31 @@ describe('CourseCohortFormModalComponent', () => {
 
     expect(submittedPayload?.professorId).toBe('prof-user-1');
     expect(submittedPayload?.professorIds).toEqual(['prof-user-1']);
+  });
+
+  it('auto-assigns teacher after initial null user loads', () => {
+    authMock.currentUser.set(null);
+
+    const delayedFixture = TestBed.createComponent(CourseCohortFormModalComponent);
+    delayedFixture.componentRef.setInput('courseBases', MOCK_COURSE_BASES);
+    delayedFixture.componentRef.setInput('professors', MOCK_PROFESSORS);
+    delayedFixture.detectChanges();
+
+    const delayedComp = delayedFixture.componentInstance;
+    expect(delayedComp.assignedProfessors().length).toBe(0);
+
+    // Later the user session finishes loading
+    authMock.currentUser.set({
+      id: 'prof-user-delayed',
+      email: 'delayed@utn.edu.ar',
+      firstName: 'María',
+      lastName: 'Gómez',
+      role: 'teacher',
+    });
+    delayedFixture.detectChanges();
+
+    expect(delayedComp.assignedProfessors().length).toBe(1);
+    expect(delayedComp.assignedProfessors()[0].id).toBe('prof-user-delayed');
+    expect(delayedComp.assignedProfessors()[0].name).toBe('María Gómez');
   });
 });
