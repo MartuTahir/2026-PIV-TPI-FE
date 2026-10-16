@@ -309,6 +309,8 @@ export type NodeBlockReason =
   | 'origin_unavailable'
   // The Motor archived the node's challenge (HT-32, T-32.1).
   | 'challenge_unavailable'
+  // The unit is not open for any group of the student (HU-44 CA3, T-33.2).
+  | 'group_restricted'
   | 'unknown';
 
 export interface NodeProgress {

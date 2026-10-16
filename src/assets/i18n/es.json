@@ -10635,6 +10635,7 @@
       "node_unavailable": "Este nodo no está disponible",
       "course_archived": "El curso está archivado",
       "not_enrolled": "No estás inscripto en este curso",
+      "group_restricted": "Esta unidad no está habilitada para tu comisión",
       "unknown": "No disponible por ahora",
       "unit_prerequisite_pending": "Te falta completar una unidad anterior",
       "origin_unavailable": "No pudimos verificar si podés entrar: un servicio no responde. Probá en unos minutos",
