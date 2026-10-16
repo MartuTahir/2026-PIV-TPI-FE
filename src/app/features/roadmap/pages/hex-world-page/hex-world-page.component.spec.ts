@@ -1552,7 +1552,12 @@ describe('PlayComponent', () => {
   describe('mandatory-reading pill (HU-19, T-19.2)', () => {
     async function openSectionWithReadingProgress(
       progress: { mandatoryTotal: number; readCount: number; complete: boolean } | undefined,
-    ): Promise<ComponentFixture<HexWorldPageComponent>> {
+      studentId: string | null = 'student-1',
+      toastSpy?: ReturnType<typeof vi.fn>,
+    ): Promise<{
+      fixture: ComponentFixture<HexWorldPageComponent>;
+      adapter: InMemoryRoadmapAdapter;
+    }> {
       const adapter = new InMemoryRoadmapAdapter();
       vi.spyOn(adapter, 'getSectionReadingProgress').mockReturnValue(
         progress
@@ -1566,6 +1571,16 @@ describe('PlayComponent', () => {
           provideRouter([]),
           { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
           { provide: RoadmapDataPort, useValue: adapter },
+          ...(toastSpy
+            ? [{ provide: ToastService, useValue: { info: vi.fn(), error: toastSpy } }]
+            : []),
+          {
+            provide: AuthService,
+            useValue: {
+              currentUser: signal(studentId ? { id: studentId, role: 'student' } : null),
+              roles: computed(() => (studentId ? 'student' : undefined)),
+            },
+          },
           {
             provide: ActivatedRoute,
             useValue: {
@@ -1604,7 +1619,7 @@ describe('PlayComponent', () => {
       fixture.detectChanges();
       await settle();
       fixture.detectChanges();
-      return fixture;
+      return { fixture, adapter };
     }
 
     function pillOf(fixture: ComponentFixture<HexWorldPageComponent>): HTMLElement | null {
@@ -1612,7 +1627,7 @@ describe('PlayComponent', () => {
     }
 
     it('shows «X de Y» when the unit has mandatory readings (CA1)', async () => {
-      const fixture = await openSectionWithReadingProgress({
+      const { fixture } = await openSectionWithReadingProgress({
         mandatoryTotal: 5,
         readCount: 3,
         complete: false,
@@ -1622,7 +1637,7 @@ describe('PlayComponent', () => {
     });
 
     it('shows «sin lecturas obligatorias» when the unit has none (CA3)', async () => {
-      const fixture = await openSectionWithReadingProgress({
+      const { fixture } = await openSectionWithReadingProgress({
         mandatoryTotal: 0,
         readCount: 0,
         complete: true,
@@ -1632,9 +1647,46 @@ describe('PlayComponent', () => {
     });
 
     it('hides the pill when the request fails (e.g. student.not-enrolled)', async () => {
-      const fixture = await openSectionWithReadingProgress(undefined);
+      const { fixture } = await openSectionWithReadingProgress(undefined);
 
       expect(pillOf(fixture)).toBeNull();
+    });
+
+    it('calls getSectionReadingProgress with the logged-in student id for student-alpha (T-14.1)', async () => {
+      const { adapter } = await openSectionWithReadingProgress(
+        { mandatoryTotal: 2, readCount: 1, complete: false },
+        'student-alpha',
+      );
+      expect(adapter.getSectionReadingProgress).toHaveBeenCalledWith(
+        'student-alpha',
+        COURSE_SEED_ID,
+        'u1',
+      );
+    });
+
+    it('calls getSectionReadingProgress with the logged-in student id for student-beta (T-14.1)', async () => {
+      const { adapter } = await openSectionWithReadingProgress(
+        { mandatoryTotal: 2, readCount: 1, complete: false },
+        'student-beta',
+      );
+      expect(adapter.getSectionReadingProgress).toHaveBeenCalledWith(
+        'student-beta',
+        COURSE_SEED_ID,
+        'u1',
+      );
+    });
+
+    it('does not call getSectionReadingProgress and announces error when there is no session (T-14.1)', async () => {
+      const toastErrorSpy = vi.fn();
+      const { adapter, fixture } = await openSectionWithReadingProgress(
+        { mandatoryTotal: 2, readCount: 1, complete: false },
+        null,
+        toastErrorSpy,
+      );
+
+      expect(adapter.getSectionReadingProgress).not.toHaveBeenCalled();
+      expect(pillOf(fixture)).toBeNull();
+      expect(toastErrorSpy).toHaveBeenCalledWith(expect.stringContaining('Iniciá sesión'));
     });
   });
 

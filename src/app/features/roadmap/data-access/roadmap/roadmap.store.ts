@@ -21,7 +21,6 @@ import {
   sortOrderOf,
 } from './roadmap.models';
 import { prerequisitesOf } from '../../domain/unlock-rules';
-import { COURSE_SEED_ID, DEMO_STUDENT_ID } from '../mocks/seed';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
 import { SyncChannelService } from './sync-channel.service';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -133,16 +132,16 @@ export class RoadmapStore {
   private readonly syncChannel = inject(SyncChannelService, { optional: true });
   private readonly auth = inject(AuthService);
 
-  /** Real id of the logged-in student, with a fallback to the demo student in mock mode. */
-  private get studentId(): string {
-    return this.auth.currentUser()?.id ?? DEMO_STUDENT_ID;
+  /** Real id of the logged-in student, or undefined if no session is active. */
+  private get studentId(): string | undefined {
+    return this.auth.currentUser()?.id;
   }
 
-  // Course whose roadmap is open. Starts at the seed course id, but its roadmap/sections are not
+  // Course whose roadmap is open. Starts at null, and its roadmap/sections are not
   // loaded until something calls `open()` — see `_hasOpened` below.
-  private readonly _courseCohortId = signal(COURSE_SEED_ID);
+  private readonly _courseCohortId = signal<string | null>(null);
   readonly courseCohortId = this._courseCohortId.asReadonly();
-  // Gates `progress` so it does not fetch for the default course id before a screen calls
+  // Gates `progress` so it does not fetch before a screen calls
   // `open()` with the real courseCohortId of its route.
   private readonly _hasOpened = signal(false);
   private readonly _roadmap = signal<Roadmap | null>(null);
@@ -182,7 +181,7 @@ export class RoadmapStore {
   readonly progress = toSignal(
     toObservable(this.progressQuery).pipe(
       switchMap(({ courseCohortId, studentId, opened }) =>
-        !opened
+        !opened || !studentId || !courseCohortId
           ? of(undefined)
           : this.port.getProgress(studentId, courseCohortId).pipe(
               // A course with no progress yet (or, against the real backend, a
@@ -201,7 +200,7 @@ export class RoadmapStore {
   readonly level = toSignal(
     toObservable(this.progressQuery).pipe(
       switchMap(({ courseCohortId, opened }) =>
-        !opened
+        !opened || !courseCohortId
           ? of(undefined)
           : this.port.getMyLevel(courseCohortId).pipe(catchError(() => of(undefined))),
       ),
@@ -242,22 +241,38 @@ export class RoadmapStore {
     onOk: (progress: Progress) => void = noop,
     onError: () => void = noop,
   ): void {
-    this.port
-      .registerProgress(this.studentId, this.courseCohortId(), earnedXp, nodeId, lives)
-      .subscribe({
-        next: progress => {
-          this._progressTick.update(n => n + 1);
-          onOk(progress);
-        },
-        error: () => {
-          this.feedback.error(this.i18n.t('roadmapStore.progressFailed'));
-          onError();
-        },
-      });
+    const studentId = this.studentId;
+    if (!studentId) {
+      this.feedback.error(this.i18n.t('roadmapStore.sessionRequired'));
+      onError();
+      return;
+    }
+    const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) {
+      onError();
+      return;
+    }
+    this.port.registerProgress(studentId, courseCohortId, earnedXp, nodeId, lives).subscribe({
+      next: progress => {
+        this._progressTick.update(n => n + 1);
+        onOk(progress);
+      },
+      error: () => {
+        this.feedback.error(this.i18n.t('roadmapStore.progressFailed'));
+        onError();
+      },
+    });
   }
 
   markContentRead(nodeId: string, onOk: () => void = noop): void {
-    this.port.markContentRead(this.studentId, this.courseCohortId(), nodeId).subscribe({
+    const studentId = this.studentId;
+    if (!studentId) {
+      this.feedback.error(this.i18n.t('roadmapStore.sessionRequired'));
+      return;
+    }
+    const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) return;
+    this.port.markContentRead(studentId, courseCohortId, nodeId).subscribe({
       next: () => {
         this._progressTick.update(n => n + 1);
         this.feedback.ok(this.i18n.t('roadmapStore.readingOk'));
@@ -315,6 +330,7 @@ export class RoadmapStore {
   syncSections(options: { quiet?: boolean } = {}): void {
     if (this._sectionSync().status === 'syncing') return;
     const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) return;
     this._sectionSync.set({ status: 'syncing' });
     this.port.syncSections(courseCohortId).subscribe({
       next: roadmap => {
@@ -349,6 +365,7 @@ export class RoadmapStore {
    */
   loadMaterials(): void {
     const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) return;
     const sections = this.sections().map(section => ({ id: section.id, name: section.name }));
     this._materialsStatus.set('loading');
     this.port.listSectionMaterials(courseCohortId, sections).subscribe({
@@ -385,6 +402,7 @@ export class RoadmapStore {
    */
   reload(): void {
     const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) return;
     this.port.getRoadmap(courseCohortId).subscribe({
       next: r => {
         if (this.courseCohortId() !== courseCohortId) return;
@@ -403,7 +421,9 @@ export class RoadmapStore {
 
   /** Builds the open course's roadmap from the standard template (init-mvp) and reloads it. */
   initFromTemplate(): void {
-    this.port.initFromTemplate(this.courseCohortId()).subscribe({
+    const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) return;
+    this.port.initFromTemplate(courseCohortId).subscribe({
       next: () => {
         this.reload();
         this.feedback.ok(this.i18n.t('roadmapStore.templateOk'));
@@ -423,8 +443,10 @@ export class RoadmapStore {
    * The created section goes to `onOk`, so the caller can chain its unit rules.
    */
   addSection(dto: NewSection, position = '__end', onOk: (section: Section) => void = noop): void {
+    const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) return;
     const sortOrder = this.sectionSortOrder(this.sections(), position);
-    this.port.addSection(this.courseCohortId(), dto, sortOrder).subscribe({
+    this.port.addSection(courseCohortId, dto, sortOrder).subscribe({
       next: created => {
         this.reload();
         this.feedback.ok(this.i18n.t('roadmapStore.sectionAdded'));
@@ -447,7 +469,9 @@ export class RoadmapStore {
   }
 
   editSection(sectionId: string, dto: NewSection, onOk: () => void = noop): void {
-    this.port.updateSection(this.courseCohortId(), sectionId, dto).subscribe({
+    const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) return;
+    this.port.updateSection(courseCohortId, sectionId, dto).subscribe({
       next: () => {
         this.reload();
         this.feedback.ok(this.i18n.t('roadmapStore.sectionSaved'));
@@ -459,7 +483,9 @@ export class RoadmapStore {
   }
 
   removeSection(sectionId: string): void {
-    this.port.removeSection(this.courseCohortId(), sectionId).subscribe({
+    const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) return;
+    this.port.removeSection(courseCohortId, sectionId).subscribe({
       next: () => {
         this.reload();
         this.feedback.ok(this.i18n.t('roadmapStore.sectionRemoved'));
@@ -470,7 +496,9 @@ export class RoadmapStore {
   }
 
   moveSection(sectionId: string, direction: 'up' | 'down'): void {
-    this.port.moveSection(this.courseCohortId(), sectionId, direction).subscribe({
+    const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) return;
+    this.port.moveSection(courseCohortId, sectionId, direction).subscribe({
       next: () => {
         this.reload();
         this.feedback.ok(this.i18n.t('roadmapStore.orderSaved'));
@@ -496,7 +524,9 @@ export class RoadmapStore {
   }
 
   addActivity(sectionId: string, dto: NewActivity, onOk: () => void = noop): void {
-    this.port.addActivity(this.courseCohortId(), sectionId, dto).subscribe({
+    const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) return;
+    this.port.addActivity(courseCohortId, sectionId, dto).subscribe({
       next: () => {
         this.reload();
         this.feedback.ok(this.i18n.t('roadmapStore.nodeAdded'));
@@ -544,6 +574,8 @@ export class RoadmapStore {
     onOk: () => void = noop,
     onError: () => void = noop,
   ): void {
+    const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) return;
     const activities = this.sectionById(sectionId)?.activities ?? [];
     const total = activities.length;
     // Insert by the neighbors' own order (`sort_order` may have gaps after a delete), not by index.
@@ -577,14 +609,12 @@ export class RoadmapStore {
     // The backend inserts at `sort_order` and shifts the following nodes, so one request is enough
     // (no step-by-step moves) and the position is exactly the one the teacher picked.
     this.port
-      .addActivity(this.courseCohortId(), sectionId, dto, targetOrder)
+      .addActivity(courseCohortId, sectionId, dto, targetOrder)
       .pipe(
         switchMap(created => {
           const rules: Observable<unknown>[] = [];
           if (previousId) {
-            rules.push(
-              this.port.updateRules(this.courseCohortId(), created.id, 'AND', [previousId]),
-            );
+            rules.push(this.port.updateRules(courseCohortId, created.id, 'AND', [previousId]));
           }
           if (nextId) {
             const nextPrereqs =
@@ -592,9 +622,7 @@ export class RoadmapStore {
                 ? nextCurrentPrereqs.map(id => (id === previousId ? created.id : id))
                 : [created.id, ...nextCurrentPrereqs];
             rules.push(
-              this.port.updateRules(this.courseCohortId(), nextId, nextMode, [
-                ...new Set(nextPrereqs),
-              ]),
+              this.port.updateRules(courseCohortId, nextId, nextMode, [...new Set(nextPrereqs)]),
             );
           }
           return rules.length
@@ -631,7 +659,9 @@ export class RoadmapStore {
     dto: NewActivity,
     onOk: () => void = noop,
   ): void {
-    this.port.updateActivity(this.courseCohortId(), sectionId, activityId, dto).subscribe({
+    const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) return;
+    this.port.updateActivity(courseCohortId, sectionId, activityId, dto).subscribe({
       next: () => {
         this.reload();
         this.feedback.ok(this.i18n.t('roadmapStore.nodeSaved'));
@@ -650,7 +680,9 @@ export class RoadmapStore {
   }
 
   removeActivity(sectionId: string, activityId: string): void {
-    this.port.removeActivity(this.courseCohortId(), sectionId, activityId).subscribe({
+    const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) return;
+    this.port.removeActivity(courseCohortId, sectionId, activityId).subscribe({
       next: () => {
         this.reload();
         this.feedback.ok(this.i18n.t('roadmapStore.nodeRemoved'));
@@ -683,9 +715,10 @@ export class RoadmapStore {
     const activities = this.sectionById(sectionId)?.activities ?? [];
     const from = activities.findIndex(activity => activity.id === activityId);
     const to = activities.findIndex(activity => activity.id === targetActivityId);
-    if (from < 0 || to < 0 || from === to) return;
+    const courseCohortId = this.courseCohortId();
+    if (from < 0 || to < 0 || from === to || !courseCohortId) return;
     this.port
-      .reorderActivity(this.courseCohortId(), sectionId, activityId, targetActivityId, before)
+      .reorderActivity(courseCohortId, sectionId, activityId, targetActivityId, before)
       .subscribe({
         next: () => {
           this.reload();
@@ -708,7 +741,9 @@ export class RoadmapStore {
     y: number,
     onOk: () => void = noop,
   ): void {
-    this.port.moveNode(this.courseCohortId(), sectionId, activityId, x, y).subscribe({
+    const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) return;
+    this.port.moveNode(courseCohortId, sectionId, activityId, x, y).subscribe({
       next: () => {
         this.reload();
         this.feedback.ok(this.i18n.t('roadmapStore.positionSaved'));
@@ -720,7 +755,9 @@ export class RoadmapStore {
   }
 
   addConnection(nodeOriginId: string, nodeDestinationId: string): void {
-    this.port.addConnection(this.courseCohortId(), nodeOriginId, nodeDestinationId).subscribe({
+    const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) return;
+    this.port.addConnection(courseCohortId, nodeOriginId, nodeDestinationId).subscribe({
       next: () => {
         this.reload();
         this.feedback.ok(this.i18n.t('roadmapStore.connectionAdded'));
@@ -731,7 +768,9 @@ export class RoadmapStore {
   }
 
   removeConnection(connectionId: string): void {
-    this.port.removeConnection(this.courseCohortId(), connectionId).subscribe({
+    const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) return;
+    this.port.removeConnection(courseCohortId, connectionId).subscribe({
       next: () => {
         this.reload();
         this.feedback.ok(this.i18n.t('roadmapStore.connectionRemoved'));
@@ -752,7 +791,9 @@ export class RoadmapStore {
     onOk: () => void = noop,
     onError: (err: unknown) => void = noop,
   ): void {
-    this.port.updateRules(this.courseCohortId(), nodeId, mode, prerequisiteNodeIds).subscribe({
+    const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) return;
+    this.port.updateRules(courseCohortId, nodeId, mode, prerequisiteNodeIds).subscribe({
       next: () => {
         this.reload();
         this.feedback.ok(this.i18n.t('roadmapStore.rulesSaved'));
@@ -776,8 +817,10 @@ export class RoadmapStore {
     onOk: () => void = noop,
     onError: (err: unknown) => void = noop,
   ): void {
+    const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) return;
     this.port
-      .updateSectionRules(this.courseCohortId(), sectionId, mode, prerequisiteSectionIds)
+      .updateSectionRules(courseCohortId, sectionId, mode, prerequisiteSectionIds)
       .subscribe({
         next: () => {
           this.reload();
@@ -800,7 +843,9 @@ export class RoadmapStore {
     onOk: () => void = noop,
     onError: (err: unknown) => void = noop,
   ): void {
-    this.port.updateAvailability(this.courseCohortId(), nodeId, available).subscribe({
+    const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) return;
+    this.port.updateAvailability(courseCohortId, nodeId, available).subscribe({
       next: () => {
         this.reload();
         this.feedback.ok(this.i18n.t('roadmapStore.availabilitySaved'));
