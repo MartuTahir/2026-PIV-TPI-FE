@@ -39,7 +39,7 @@ export interface CourseChannelMessage {
       [class.message--me]="message().from === 'me'"
       [class.message--professor]="isTeacher()"
       [class.message--blocked]="isBlocked()"
-      [style.--course-accent]="message().courseAccent || '#f59e0b'"
+      [style.--course-tint]="message().courseAccent || null"
     >
       <div class="message__meta">
         <span class="message__name">{{ heading() }}</span>
@@ -76,6 +76,7 @@ export interface CourseChannelMessage {
     }
 
     .message {
+      --course-accent: var(--course-tint, var(--accent-gold));
       display: grid;
       gap: 0.35rem;
       max-width: min(36rem, 85%);
@@ -93,6 +94,11 @@ export interface CourseChannelMessage {
       background: var(--accent-primary);
       box-shadow: 0 8px 18px color-mix(in srgb, var(--accent-primary) 35%, transparent);
       color: var(--bg-app, #fff);
+    }
+
+    /* Color blind mode drops the per-course tint for the default accent. */
+    :host-context([data-vision='colorblind']) .message {
+      --course-accent: var(--accent-gold);
     }
 
     .message--professor {

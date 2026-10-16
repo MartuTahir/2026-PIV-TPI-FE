@@ -346,6 +346,11 @@ import { StudentCourse } from '../../../courses/data-access/student-courses.mode
       border-radius: 50%;
       flex-shrink: 0;
     }
+
+    /* Color blind mode ignores the professor's course color. */
+    :host-context([data-vision='colorblind']) .color-mark {
+      display: none;
+    }
     .card-badges {
       display: flex;
       flex-wrap: wrap;

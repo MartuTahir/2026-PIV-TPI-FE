@@ -42,7 +42,7 @@ export interface SectionCardAction {
       class="section-card"
       [class.compact]="section().settings.presentation.displayStyle === 'COMPACT'"
       [class.banner]="section().settings.presentation.displayStyle === 'BANNER'"
-      [style.--section-accent]="section().settings.presentation.accentColor"
+      [style.--section-custom-accent]="section().settings.presentation.accentColor"
     >
       @if (studentView() && isLocked(section())) {
         <div
@@ -421,13 +421,17 @@ export interface SectionCardAction {
       border: 0;
     }
     .section-card {
-      --section-accent: var(--tpi-secondary);
+      --section-accent: var(--section-custom-accent, var(--tpi-secondary));
       position: relative;
       border: 1px solid var(--tpi-border);
       border-left: 5px solid var(--section-accent);
       border-radius: 9px;
       background: var(--tpi-bg);
       overflow: visible;
+    }
+    /* Color blind mode ignores the professor's accent and keeps the default one. */
+    :host-context([data-vision='colorblind']) .section-card {
+      --section-accent: var(--tpi-secondary);
     }
     .section-card:focus-within {
       z-index: 10;

@@ -42,6 +42,19 @@
   border-color: color-mix(in srgb, var(--cohort-color) 40%, var(--border-subtle));
 }
 
+/* Color blind mode ignores the professor's color: the card keeps the default look and the
+   status accent, whose tones the ui-kit remaps under data-vision. */
+:host-context([data-vision='colorblind']) .has-color {
+  --tile-accent: var(--border-subtle);
+
+  background: var(--bg-surface);
+  border-color: var(--border-subtle);
+}
+
+:host-context([data-vision='colorblind']) .has-color.status-active {
+  --tile-accent: var(--accent-success-fill);
+}
+
 .tile-card:hover {
   box-shadow: var(--shadow-card);
 }
@@ -94,6 +107,11 @@
   height: 0.75rem;
   margin-right: 0.4rem;
   border-radius: 50%;
+}
+
+/* The color mark is the professor's color too. */
+:host-context([data-vision='colorblind']) .color-mark {
+  display: none;
 }
 
 .status-badge-container {
