@@ -1155,6 +1155,7 @@
       "legajo": "File {{ number }}",
       "experience": "Experience",
       "sober": "Sober",
+      "colorblind": "Color blind mode",
       "customizePalette": "Customize palette in My Profile →",
       "themeToLight": "Switch to light theme",
       "themeToDark": "Switch to dark theme",
@@ -1501,6 +1502,9 @@
       "lead": "Choose the visual modes of the platform. They are saved in this browser.",
       "style": "Experience style",
       "theme": "Visual theme",
+      "vision": "Visual accessibility",
+      "colorblind": "Color blind mode",
+      "colorblindHint": "Swaps the green and red of states for colors that stay distinct with any type of color blindness.",
       "palettes": "Recommended palettes",
       "preview": "Preview of key zones:",
       "zoneButton": "Button",
@@ -2556,6 +2560,8 @@
       "blockedBannerTitle": "Delivery notice",
       "blockedNotice": "Your message was not sent because it breaks the community rules. If you think this was a mistake, request an appeal.",
       "statusSending": "Sending…",
+      "statusPendingReview": "Under moderation review",
+      "pendingReviewTooltip": "Your message is being reviewed by the moderation system.",
       "statusDelivered": "Delivered",
       "statusBlocked": "Undelivered",
       "statusFailed": "Delivery error",
@@ -4012,6 +4018,10 @@
     "footnote": "Orders rejected at creation for lack of stock are not recorded, so they do not appear in this list."
   },
   "ranking": {
+    "panel": {
+      "noCourseTitle": "No course specified",
+      "noCourseDescription": "A course is required to view the ranking."
+    },
     "tiebreak": {
       "badges": "Tie broken by badges",
       "lostLives": "Tie broken by lost lives",
@@ -4564,8 +4574,9 @@
         "loading": "Loading your courses...",
         "errorTitle": "Couldn't load your courses",
         "errorBody": "We couldn't fetch your courses. Check that the backend is running.",
-        "enterArcade": "Enter the World",
-        "enterFormal": "Continue course"
+        "enterArcade": "Enter the course",
+        "enterFormal": "Continue course",
+        "enterWorld": "Enter the world"
       },
       "title": "My Courses",
       "subtitle": "View and manage the subjects and courses you are associated with according to your permissions.",
@@ -4598,7 +4609,9 @@
         "cards": "Cards",
         "cardsTitle": "Card view with cover",
         "list": "Rows",
-        "listTitle": "Compact row view"
+        "listTitle": "Compact row view",
+        "threeD": "3D",
+        "threeDTitle": "3D Pier Harbor View"
       },
       "loadingBoard": "Loading your subjects and courses...",
       "boardErrorTitle": "Couldn't load the courses",
@@ -4639,6 +4652,8 @@
       "copy": "Copy",
       "viewCourseAria": "View course {{ name }}",
       "viewCourse": "View course",
+      "roadmap": "Adventure Mode",
+      "roadmapAria": "Open {{ name }} in Adventure Mode (3D Roadmap)",
       "readOnly": "Read only",
       "periodAria": "Course period",
       "period": "Period",
@@ -5245,6 +5260,10 @@
       "loadingOrder": "Loading the order...",
       "emptyTitle": "No sections yet",
       "emptyDescription": "Create the first section to organize this course's content.",
+      "completionStatusPending": "You marked “{{ title }}” as pending.",
+      "completionStatusCompleted": "You marked “{{ title }}” as completed.",
+      "completionChangedError": "The content changed or is no longer available. We refreshed the sections.",
+      "completionUpdateError": "We couldn't update completion. Try again.",
       "restrictions": {
         "deletedGroup": "deleted group",
         "group": "Locked for anyone not in the group {{ name }}.",
@@ -5280,6 +5299,9 @@
       "restrictionsHeading": "Access restrictions",
       "restrictionsIcon": "Restrictions",
       "locked": "Locked",
+      "lockedContent": "Locked content",
+      "lockedPrerequisites": "Complete these first: {{ titles }}.",
+      "lockedUnavailable": "This content is not available yet.",
       "activities": "{{ count }} activities",
       "format": "{{ style }} format",
       "styles": {
@@ -5291,6 +5313,11 @@
       "separatePage": "Separate page",
       "progressVisible": "Progress visible",
       "completionVisible": "Completion visible",
+      "completion": {
+        "completed": "Completed",
+        "mark": "Mark as completed",
+        "updating": "Updating completion…"
+      },
       "subsectionsAria": "Subsections of {{ title }}",
       "subsections": "Subsections",
       "subsectionActions": "Actions for subsection {{ title }}",
@@ -5307,7 +5334,8 @@
       "openErrorTitle": "Couldn't open the file",
       "popupBlocked": "The browser blocked the new tab. Allow pop-ups and try again.",
       "opening": "Opening file...",
-      "accessError": "We couldn't generate access to the file. Try again in a few seconds."
+      "accessError": "We couldn't generate access to the file. Try again in a few seconds.",
+      "removeError": "The material could not be removed. Try again."
     },
     "sectionDetail": {
       "navAria": "Section navigation",
@@ -5322,6 +5350,7 @@
       "unavailableTitle": "Section unavailable",
       "unavailableBody": "The requested section wasn't found.",
       "createSubsectionError": "Couldn't create the subsection. Try again.",
+      "lockedContentBody": "Locked content: complete the requirements to unlock it.",
       "breadcrumbSection": "Section"
     },
     "sectionsPage": {
@@ -6048,6 +6077,270 @@
       "coinOther": "coins",
       "chat": "Chat",
       "chatAria": "Course chat: {{ name }}"
+    },
+    "harbor": {
+      "title": "Archipelago harbor",
+      "subtitle": "Pick a section to see its materials or enter the course.",
+      "editAvatar": "Edit character",
+      "close": "Close",
+      "ready": "Done",
+      "todAria": "Time of day at the harbor",
+      "day": "Day",
+      "sunset": "Sunset",
+      "night": "Night",
+      "back": "Back to My Courses",
+      "backToCourses": "Back to My Courses",
+      "loading": "Loading harbor...",
+      "sidebar": {
+        "aria": "Course contents",
+        "badge": "Exploration Base",
+        "title": "My Courses",
+        "subtitle": "Pick an expedition to set sail with your ship and explore its islands.",
+        "footer": "Archipelago Harbor · Pier 1",
+        "loading": "Loading courses...",
+        "loadErrorTitle": "We could not load the courses",
+        "loadErrorBody": "Please try again.",
+        "retry": "Retry",
+        "emptyTitle": "No active expeditions",
+        "emptyDescription": "There are no courses yet. When you enroll in one, it will appear here.",
+        "coursesCount": "{{ count }} courses",
+        "coursesCountOne": "1 course",
+        "enterCourse": "Enter course",
+        "enterRoadmap": "Enter Roadmap",
+        "chat": "Chat",
+        "islandsOne": "1 island",
+        "islandsMany": "{{ count }} islands",
+        "noDescription": "Learning expedition without a description.",
+        "openCourse": "View course",
+        "openRoadmap": "Set sail",
+        "expandDrawer": "View courses",
+        "collapseDrawer": "Hide courses"
+      },
+      "hud": {
+        "title": "Customize",
+        "liveView": "3D Harbor · Live view",
+        "ready": "Done",
+        "readyAria": "Save changes and return to the harbor",
+        "closeAria": "Close the editor and return to the harbor",
+        "sectionsAria": "Body sections",
+        "prevOptions": "Previous options",
+        "nextOptions": "Next options",
+        "category": {
+          "head": "Head",
+          "body": "Body",
+          "back": "Back",
+          "hands": "Hands",
+          "pet": "Pet"
+        },
+        "categoryHint": {
+          "head": "Face, hair, beard and accessories",
+          "body": "Armor, class, pants and boots",
+          "back": "Backpack, cape and guitar",
+          "hands": "Weapons, peripherals and hand accessories",
+          "pet": "Flying and ground companions"
+        },
+        "subtab": {
+          "headStyle": "Face / Class",
+          "hairStyle": "Hair",
+          "beardStyle": "Beard",
+          "headItem": "Head accessory",
+          "characterClass": "Archetype",
+          "topStyle": "Torso / Armor",
+          "pantsStyle": "Pants",
+          "shoesStyle": "Footwear",
+          "backItem": "Back",
+          "rightHandItem": "Right hand",
+          "leftHandItem": "Left hand",
+          "pet": "Pet / Companion"
+        },
+        "torso": {
+          "hooded": "Hooded torso",
+          "knight": "Top A (Knight)",
+          "barbarian": "Top B (Barbarian)",
+          "mage": "Top C (Mage)",
+          "ranger": "Top D (Ranger)",
+          "rogue": "Top E (Rogue)",
+          "skeletonWarrior": "Top F (Skeleton Warrior)",
+          "skeletonMage": "Top G (Skeleton Mage)",
+          "skeletonRogue": "Top H (Skeleton Rogue)",
+          "skeletonMinion": "Top I (Skeleton Minion)",
+          "mannequin": "Top J (Mannequin)"
+        },
+        "pants": {
+          "hooded": "Hooded pants",
+          "knight": "Pants A (Knight)",
+          "barbarian": "Pants B (Barbarian)",
+          "mage": "Pants C (Mage)",
+          "ranger": "Pants D (Ranger)",
+          "rogue": "Pants E (Rogue)",
+          "skeletonWarrior": "Pants F (Skeleton Warrior)",
+          "skeletonMage": "Pants G (Skeleton Mage)",
+          "skeletonRogue": "Pants H (Skeleton Rogue)",
+          "skeletonMinion": "Pants I (Skeleton Minion)",
+          "mannequin": "Pants J (Mannequin)"
+        },
+        "shoes": {
+          "sneakers": "Urban sneakers",
+          "knight": "Shoes A (Knight)",
+          "barbarian": "Shoes B (Barbarian)",
+          "mage": "Shoes C (Mage)",
+          "ranger": "Shoes D (Ranger)",
+          "rogue": "Shoes E (Rogue)",
+          "skeletonWarrior": "Shoes F (Skeleton Warrior)",
+          "skeletonMage": "Shoes G (Skeleton Mage)",
+          "skeletonRogue": "Shoes H (Skeleton Rogue)",
+          "skeletonMinion": "Shoes I (Skeleton Minion)",
+          "mannequin": "Shoes J (Mannequin)"
+        },
+        "hair": {
+          "default": "Original / Default",
+          "mage": "Mage (long)",
+          "ranger": "Ranger (wavy)",
+          "knight": "Knight (short)",
+          "rogue": "Rogue (messy)",
+          "none": "None (shaved)"
+        },
+        "beard": {
+          "none": "None",
+          "long": "Long beard",
+          "short": "Short beard",
+          "mask": "Face mask"
+        },
+        "back": {
+          "none": "None",
+          "cape": "Cape",
+          "backpack": "Backpack",
+          "keyboardBack": "Gamer keyboard",
+          "giantUsb": "Giant USB",
+          "guitar": "Guitar",
+          "shieldBadge": "Emblem shield",
+          "shieldBadgeColor": "Emblem shield color",
+          "shieldRound": "Round shield",
+          "shieldRoundBarbarian": "Barbarian shield",
+          "shieldRoundColor": "Round shield color",
+          "shieldSpikes": "Spiked shield",
+          "shieldSpikesColor": "Spiked shield color",
+          "shieldSquare": "Square shield",
+          "shieldSquareColor": "Square shield color",
+          "skeletonShieldLargeA": "Large shield A",
+          "skeletonShieldLargeB": "Large shield B",
+          "skeletonShieldSmallA": "Small shield A",
+          "skeletonShieldSmallB": "Small shield B"
+        },
+        "headItem": {
+          "none": "None",
+          "headphones": "Gamer headphones",
+          "propellerHat": "Propeller hat",
+          "saiyanScouter": "Saiyan scouter",
+          "gamerGlasses": "Gamer glasses",
+          "bearHat": "Bear hat",
+          "helmet": "Helmet",
+          "skelHelmet": "Skeleton helmet",
+          "skelMageHat": "Skeleton mage hat",
+          "skelHood": "Skeleton hood",
+          "starOrbit": "Star orbit",
+          "flowerAntennae": "Flower antennae"
+        },
+        "pet": {
+          "none": "None",
+          "ovni": "UFO",
+          "drone": "Drone",
+          "owl": "Owl",
+          "bat": "Bat",
+          "ghost": "Ghost",
+          "demon": "Imp",
+          "alpaking": "Flying alien",
+          "dragon": "Dragon",
+          "chicken": "Chicken",
+          "fox": "Fox",
+          "robot": "Robot",
+          "alien": "Alien",
+          "cactoro": "Cactoro",
+          "demonWalk": "Walking demon",
+          "ninja": "Ninja",
+          "penguin": "Penguin",
+          "robotV2": "Robot V2",
+          "snowman": "Snowman",
+          "yeti": "Yeti",
+          "zombie": "Zombie"
+        },
+        "hand": {
+          "none": "None",
+          "mouseGamer": "Gamer mouse",
+          "rubberDuck": "Rubber duck",
+          "mateArgentino": "Mate cup",
+          "energyCan": "Energy can",
+          "pokeball": "Pokeball",
+          "keyboardGamer": "Gamer keyboard"
+        },
+        "weapon": {
+          "sword1h": "1H sword",
+          "sword2h": "2H sword",
+          "axe1h": "1H axe",
+          "axe2h": "2H axe",
+          "dagger": "Dagger",
+          "staff": "Staff",
+          "wand": "Wand",
+          "bow": "Bow",
+          "crossbow": "Crossbow",
+          "skeletonBlade": "Skeleton blade",
+          "skeletonAxe": "Skeleton axe",
+          "skeletonStaff": "Skeleton staff",
+          "skeletonCrossbow": "Skeleton crossbow",
+          "mugFull": "Full mug",
+          "mugEmpty": "Empty mug",
+          "smokebomb": "Smoke bomb",
+          "puzzlecube": "Puzzle cube"
+        },
+        "color": {
+          "original": "Original",
+          "black": "Black",
+          "brown": "Brown",
+          "blond": "Blond",
+          "redhead": "Redhead",
+          "gray": "Gray",
+          "white": "White",
+          "red": "Red",
+          "blue": "Blue",
+          "green": "Green",
+          "yellow": "Yellow",
+          "purple": "Purple",
+          "orange": "Orange"
+        },
+        "guitar": {
+          "variantA": "Pink (variant A)",
+          "variantB": "Blue (variant B)"
+        },
+        "archetype": {
+          "knight": "Archetype A (Knight)",
+          "barbarian": "Archetype B (Barbarian)",
+          "mage": "Archetype C (Mage)",
+          "ranger": "Archetype D (Ranger)",
+          "rogue": "Archetype E (Rogue)",
+          "skeletonWarrior": "Archetype F (Skeleton Warrior)",
+          "skeletonMage": "Archetype G (Skeleton Mage)",
+          "skeletonRogue": "Archetype H (Skeleton Rogue)",
+          "skeletonMinion": "Archetype I (Skeleton Minion)",
+          "mannequin": "Archetype J (Mannequin)"
+        },
+        "head": {
+          "knight": "Head A (Knight)",
+          "barbarian": "Head B (Barbarian)",
+          "mage": "Head C (Mage)",
+          "ranger": "Head D (Ranger)",
+          "rogue": "Head E (Rogue)",
+          "skeletonWarrior": "Head F (Skeleton Warrior)",
+          "skeletonMage": "Head G (Skeleton Mage)",
+          "skeletonRogue": "Head H (Skeleton Rogue)",
+          "skeletonMinion": "Head I (Skeleton Minion)",
+          "mannequin": "Head J (Mannequin)"
+        }
+      },
+      "backToCourse": "Back to course",
+      "sceneAria": "Interactive 3D harbor stage",
+      "errorTitle": "Couldn't start 3D harbor",
+      "errorInit": "Your browser or device does not support 3D WebGL acceleration.",
+      "retry": "Retry"
     }
   },
   "attemptLaunch": {
@@ -7154,6 +7447,7 @@
     }
   },
   "hexWorld": {
+    "sessionRequired": "Sign in to record your reading.",
     "notFound": "World not found",
     "loadFailed": "Could not load the world",
     "backToClasses": "← Back to My courses",
@@ -7203,11 +7497,13 @@
     "contentLoading": "Loading content",
     "contentErrorTitle": "The content could not be loaded",
     "contentNotYours": "This content does not belong to your course.",
+    "previewNotice": "Teacher preview: you can see the details, but not solve them.",
     "reread": "Read again 🔁",
     "read": "Read 📖",
     "alreadyRead": "✅ Already read",
     "backTo": "← Back to {{ name }}",
     "challengeBtn": "Challenge ⚔️",
+    "viewDetail": "View detail",
     "challengeLockedBtn": "🔒 Challenge ⚔️",
     "whereIs": "Where are they? 👀",
     "readChests": "📦 Read the chests {{ done }}/{{ total }} first",
@@ -7349,11 +7645,39 @@
     "title": "🧩 Node assistant",
     "subtitle": "Unit, type, detail and review before saving",
     "step": {
-      "section": "1. Unit",
-      "type": "2. Type",
-      "detail": "3. Detail",
-      "review": "4. Review"
+      "kind": "1. What to create",
+      "section": "2. Unit",
+      "type": "3. Type",
+      "detail": "4. Detail",
+      "review": "5. Review",
+      "sectionForm": "2. Unit"
     },
+    "kindQuestion": "What do you want to create?",
+    "kindLabel": "Create",
+    "kind": {
+      "node": "🧩 A node",
+      "section": "🗂️ A unit"
+    },
+    "kindDesc": {
+      "node": "A content or challenge inside a unit.",
+      "section": "A new roadmap unit, with its biome."
+    },
+    "next": "Next →",
+    "sectionFormTitle": "Unit data",
+    "sectionName": "Unit name",
+    "sectionNamePlaceholder": "Visible name (3 to 80 characters)…",
+    "sectionDescription": "Unit description",
+    "sectionDescriptionPlaceholder": "Unit description or goals…",
+    "sectionPosition": "Order in the course",
+    "sectionPositionStart": "At the start of the course",
+    "sectionPositionAfter": "After {{ name }}",
+    "sectionPositionEnd": "At the end of the course",
+    "sectionRules": "Prerequisites",
+    "sectionRulesHint": "Units the student must complete before starting this one.",
+    "sectionBiome": "Biome",
+    "sectionXp": "Unit XP",
+    "createSection": "✓ Create unit",
+    "back": "← Back",
     "type": {
       "theory": "📄 Reading",
       "theoretical-challenge": "✏️ Theoretical challenge",
@@ -7405,7 +7729,7 @@
     "reviewType": "Type",
     "reviewName": "Name",
     "reviewDescription": "Description",
-    "reviewUrl": "Link",
+    "reviewMaterial": "Material",
     "reviewMandatory": "Mandatory",
     "yes": "Yes",
     "no": "No",
@@ -7415,7 +7739,11 @@
     "missingTitle": "Something is missing",
     "missingBody": "Go back to the detail: the name (3 to 80) and the challenge are required.",
     "backDetail": "← Detail",
-    "create": "✓ Create node"
+    "create": "✓ Create node",
+    "position": "Position in the unit",
+    "positionStart": "At the start",
+    "positionAfter": "After “{{ name }}”",
+    "positionEnd": "At the end"
   },
   "courseMap": {
     "expandAll": "Expand all",
@@ -7445,7 +7773,10 @@
     "untitled": "(untitled)",
     "newNode": "New node",
     "editNode": "Edit node",
-    "unitInCourses": "Units are managed in Subjects: from here only their nodes are edited."
+    "unitInCourses": "Units are managed in Subjects: from here only their nodes are edited.",
+    "legendUnits": "Unit → node (containment)",
+    "legendPrereq": "Prerequisite between nodes",
+    "legendNode": "Node"
   },
   "entityEditor": {
     "defaultHeading": "Edit",
@@ -7535,11 +7866,13 @@
     "rulesAria": "Rules of the node {{ name }}",
     "removeAria": "Remove the node {{ name }}",
     "removePendingAria": "{{ name }} is not a node yet: there is nothing to remove",
+    "removeResourceAria": "Remove the material {{ name }}",
     "noNodeYet": "Reading not set up",
     "newChallengeHeading": "New challenge",
     "biome": "Unit biome",
     "unitRules": "🔒 Unit rules",
-    "unitRulesAria": "Rules of the unit {{ name }}"
+    "unitRulesAria": "Rules of the unit {{ name }}",
+    "dragHint": "Drag a node to change its order in the unit."
   },
   "islandCard": {
     "complete": "✅ Completed",
@@ -7584,10 +7917,12 @@
     "unitLocked": {
       "one": "To enter, complete the unit: {{ name }}",
       "all": "To enter, complete the units: {{ names }}",
-      "any": "To enter, complete any of these units: {{ names }}"
+      "any": "To enter, complete any of these units: {{ names }}",
+      "generic": "This unit is still locked: complete the previous unit to enter."
     }
   },
   "roadmapStore": {
+    "sessionRequired": "Sign in to record your progress.",
     "syncArchived": "The subject is archived: its units are no longer synced with Subjects.",
     "syncNothing": "There is nothing to sync: syncing with Subjects is not enabled, or the subject has no units in Subjects yet.",
     "syncForbidden": "Only the teacher in charge of the subject can sync its units.",
@@ -7734,6 +8069,7 @@
     "emptyBody": "Once you are assigned courses in Courses, they will show up here."
   },
   "attemptGate": {
+    "sessionRequired": "Sign in to start the challenge.",
     "prerequisite_pending": "You still need to complete a previous node",
     "content_not_read": "You still need to read the mandatory material of the unit",
     "no_lives": "You have no lives left",
@@ -8183,6 +8519,53 @@
     "hintParchment": "Ctrl + Enter seals the answer · Escape goes back",
     "sealBlank": "Write something before sealing",
     "sealed": "Answer sealed"
+  },
+  "rubricAuthoring": {
+    "tabs": {
+      "label": "Authoring sections",
+      "content": "Content",
+      "rubric": "Rubric"
+    },
+    "title": "Evaluation rubric",
+    "intro": "Define how much each area weighs in the automatic grading the system computes for each submission. The weight is relative: adjust the importance of each one and the system splits the grade proportionally.",
+    "loading": "Loading the rubric…",
+    "loadError": "The rubric could not be loaded",
+    "loadErrorDescription": "A temporary problem occurred. Check your connection and try again.",
+    "retry": "Retry",
+    "preset": {
+      "label": "Evaluation profile",
+      "placeholder": "Choose a profile",
+      "option": "{{ name }} (v{{ version }})",
+      "custom": "Custom",
+      "customBase": "Based on: {{ name }}. Adjust the weights below."
+    },
+    "dimensions": {
+      "correctness": "Correctness",
+      "performance": "Performance",
+      "complexity": "Complexity",
+      "style": "Style"
+    },
+    "weights": {
+      "legend": "Relative weight per area"
+    },
+    "threshold": {
+      "label": "Correctness threshold"
+    },
+    "save": "Save rubric",
+    "saving": "Saving…",
+    "saved": "Rubric saved. It applies to new attempts.",
+    "saveError": "The rubric could not be saved. Check the values and try again.",
+    "conflict": "The rubric changed while you were editing it. We loaded the current version: review it and save again.",
+    "dimensionHints": {
+      "correctness": "How much it matters that the solution passes the tests.",
+      "performance": "How much efficiency (time and memory) matters.",
+      "complexity": "How much avoiding tangled or over-nested code matters.",
+      "style": "How much readability and good practices matter."
+    },
+    "split": {
+      "title": "Split the system applies (adds up to 100%)",
+      "allZero": "Raise at least one weight above 0 to be able to save."
+    }
   },
   "practicalAuthoringV2": {
     "setupRequired": "Complete the challenge setup first.",

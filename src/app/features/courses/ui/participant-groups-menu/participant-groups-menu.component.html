@@ -1,0 +1,31 @@
+<div class="inline-dropdown-menu multi-group-menu" role="menu" [ngStyle]="menuStyle()">
+  <div class="menu-header-hint">
+    {{ 'courses.participantsTable.cohortGroups' | t }}
+  </div>
+  @if (groups().length === 0) {
+    <div class="menu-empty-hint">
+      {{ 'courses.participantsTable.noGroups' | t }}
+    </div>
+  } @else {
+    @for (grp of groups(); track grp.id) {
+      <button
+        genericButton
+        variant="quiet"
+        type="button"
+        class="dropdown-menu-item checkbox-item"
+        role="menuitemcheckbox"
+        [attr.aria-checked]="isMember(grp.id)"
+        (click)="groupToggle.emit(grp)"
+      >
+        <span class="checkbox-label">
+          <span class="custom-checkbox-indicator" [class.checked]="isMember(grp.id)">
+            @if (isMember(grp.id)) {
+              ✓
+            }
+          </span>
+          {{ grp.name }}
+        </span>
+      </button>
+    }
+  }
+</div>

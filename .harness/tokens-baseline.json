@@ -129,44 +129,29 @@
     "font-size": 1,
     "color": 2
   },
+  "src/app/features/auth/pages/account-pending-page/account-pending-page.component.css": {
+    "font-size": 1
+  },
   "src/app/features/auth/pages/activate-page/activate-page.component.css": {
-    "font-size": 2,
-    "color": 2
+    "font-size": 1
   },
   "src/app/features/auth/pages/invitation-page/invitation-page.component.css": {
-    "font-size": 2,
-    "color": 3
+    "font-size": 1
   },
-  "src/app/features/auth/pages/invitation-register-page/invitation-register-page.component.css": {
-    "font-size": 4,
-    "color": 7
-  },
-  "src/app/features/auth/pages/register-page/register-page.component.css": {
-    "color": 12,
-    "font-size": 5
+  "src/app/features/auth/pages/register-confirmation-page/register-confirmation-page.component.css": {
+    "font-size": 1
   },
   "src/app/features/auth/pages/resend-activation-page/resend-activation-page.component.css": {
-    "font-size": 3,
-    "color": 4
+    "font-size": 1
   },
   "src/app/features/auth/ui/auth-mascot/auth-mascot.css": {
     "color": 6
   },
-  "src/app/features/auth/ui/auth-shell/auth-shell.css": {
-    "color": 4
-  },
   "src/app/features/auth/ui/auth-stage/auth-stage.css": {
-    "color": 5
-  },
-  "src/app/features/auth/ui/password-strength/password-strength.css": {
-    "color": 6,
-    "font-size": 1
-  },
-  "src/app/features/challenges/pages/challenge-create-page/challenge-create-page.component.css": {
-    "font-size": 1
+    "color": 2
   },
   "src/app/features/challenges/pages/challenge-list-page/challenge-list-page.component.css": {
-    "font-size": 3
+    "font-size": 2
   },
   "src/app/features/challenges/pages/my-attempts-page/my-attempts-page.component.css": {
     "font-size": 1
@@ -313,24 +298,8 @@
   "src/app/features/onboarding/pages/github-link-page/github-link-page.component.css": {
     "font-size": 2
   },
-  "src/app/features/profile/pages/active-sessions-page/active-sessions-page.component.css": {
-    "font-size": 4
-  },
-  "src/app/features/profile/pages/public-profile-page/public-profile-page.component.css": {
-    "font-size": 2,
-    "color": 1
-  },
-  "src/app/features/profile/pages/whitelist-request-page/whitelist-request-page.component.css": {
-    "font-size": 1,
-    "color": 1
-  },
   "src/app/features/profile/ui/accent-picker/accent-picker.component.css": {
-    "font-size": 5,
-    "color": 11
-  },
-  "src/app/features/profile/ui/profile-details-card/profile-details-card.component.css": {
-    "color": 10,
-    "font-size": 9
+    "color": 10
   },
   "src/app/features/ranking/pages/ranking-page/ranking-page.component.css": {
     "font-size": 6
@@ -339,12 +308,10 @@
     "font-size": 2
   },
   "src/app/features/roadmap/pages/course-map-page/course-map-page.component.css": {
-    "font-size": 10,
-    "color": 1
+    "font-size": 10
   },
   "src/app/features/roadmap/pages/hex-world-page/hex-world-page.component.css": {
-    "color": 28,
-    "font-size": 19
+    "font-size": 18
   },
   "src/app/features/roadmap/pages/my-inventory-page/my-inventory-page.component.css": {
     "font-size": 1
@@ -354,9 +321,6 @@
   },
   "src/app/features/roadmap/pages/teacher-home-page/teacher-home-page.component.css": {
     "font-size": 2
-  },
-  "src/app/features/roadmap/ui/entity-editor-dialog/entity-editor-dialog.component.css": {
-    "font-size": 4
   },
   "src/app/features/roadmap/ui/roadmap-theme/roadmap-theme.component.css": {
     "font-size": 3

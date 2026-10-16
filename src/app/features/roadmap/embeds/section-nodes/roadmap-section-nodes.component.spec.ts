@@ -136,7 +136,8 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     const component = fixture.componentInstance;
 
     expect(() => buttonByText(fixture, '+ Nodo')).toThrow();
-    expect(buttonByText(fixture, 'Asistente')).toBeDefined();
+    // The assistant button moved out of the units (sections workspace of the course).
+    expect(() => buttonByText(fixture, 'Asistente')).toThrow();
 
     component.addChallenge();
     fixture.detectChanges();
@@ -283,14 +284,20 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     const component = fixture.componentInstance;
     const before = section.activities.length;
 
-    buttonByText(fixture, 'Asistente').click();
+    component.openWizard(section.id);
     fixture.detectChanges();
     expect(component.wizardSectionId()).toBe(section.id);
     expect(document.body.textContent).toContain('Asistente de nodo');
 
     component.onWizardSave({
       sectionId: section.id,
-      node: { name: 'Lectura del asistente', type: 'theory', isMandatory: true, allowedRetries: 1 },
+      node: {
+        name: 'Lectura del asistente',
+        type: 'theory',
+        isMandatory: true,
+        allowedRetries: 1,
+      },
+      position: '__end',
     });
     fixture.detectChanges();
 
@@ -298,6 +305,72 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(saved?.length).toBe(before + 1);
     expect(saved?.at(-1)?.name).toBe('Lectura del asistente');
     expect(component.wizardSectionId()).toBeNull();
+  });
+
+  it('saves the assistant node only once when the action fires twice', () => {
+    const { fixture, section } = unitWhere(() => true);
+    const component = fixture.componentInstance;
+    const add = vi.spyOn(store(), 'addActivityAt').mockImplementation(() => undefined);
+    const node = {
+      name: 'Nodo único',
+      type: 'theory',
+      isMandatory: true,
+      allowedRetries: 1,
+    } as const;
+
+    component.onWizardSave({ sectionId: section.id, node, position: '__end' });
+    component.onWizardSave({ sectionId: section.id, node, position: '__end' });
+
+    expect(add).toHaveBeenCalledTimes(1);
+    expect(component.wizardSaving()).toBe(true);
+  });
+
+  it('reorders a node by dragging it before another one', () => {
+    const { fixture, section } = unitWhere(() => true);
+    const component = fixture.componentInstance;
+    const nodeRows = component.rows().filter(r => r.kind === 'node');
+    const dragging = nodeRows[nodeRows.length - 1];
+    const target = nodeRows[0];
+    if (dragging.kind !== 'node' || target.kind !== 'node') throw new Error('no node rows');
+
+    component.onRowDragStart({ preventDefault: () => undefined } as unknown as DragEvent, dragging);
+    component.onRowDrop(section.id, target);
+    fixture.detectChanges();
+
+    const after = store().sectionById(section.id)?.activities ?? [];
+    expect(after[0].id).toBe(dragging.node.id);
+  });
+
+  it('drops a material between two challenges, creating its reading node there', () => {
+    const { fixture, section } = unitWhere(() => true);
+    const component = fixture.componentInstance;
+    const nodeRows = component.rows().filter(r => r.kind === 'node');
+    const secondChallenge = nodeRows[1];
+    if (secondChallenge?.kind !== 'node') throw new Error('need two node rows');
+
+    // A material of the section that is not a node yet.
+    const material = {
+      id: 'mat-x',
+      title: 'Material nuevo',
+      kind: 'FILE' as const,
+      icon: 'pdf' as const,
+      detail: 'Archivo · 1 KB',
+      url: null,
+    };
+    const resourceRow = { kind: 'resource' as const, resource: material };
+
+    component.onRowDragStart(
+      { preventDefault: () => undefined } as unknown as DragEvent,
+      resourceRow,
+    );
+    component.onRowDrop(section.id, secondChallenge);
+    fixture.detectChanges();
+
+    const after = store().sectionById(section.id)?.activities ?? [];
+    const created = after.find(a => a.contentId === 'mat-x');
+    expect(created).toBeDefined();
+    // It lands before the second node it was dropped onto.
+    expect(after[1].id).toBe(created?.id);
   });
 
   it('saves the rules assistant and closes it', () => {
@@ -528,7 +601,8 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       );
 
       expect(labels.some(l => l.includes('Editar'))).toBe(true);
-      expect(labels.some(l => l.includes('Reglas'))).toBe(true);
+      // Rules are edited inside the node dialog now: no separate button on the row.
+      expect(labels.some(l => l.includes('Reglas'))).toBe(false);
       expect(labels).toContain('✕');
       expect(row.querySelector<HTMLButtonElement>('[aria-label="Subir nodo"]')?.disabled).toBe(
         true,

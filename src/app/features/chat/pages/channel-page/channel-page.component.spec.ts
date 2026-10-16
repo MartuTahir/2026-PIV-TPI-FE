@@ -80,11 +80,13 @@ class MockChatChannelStateService {
   readonly messages = signal<readonly LocalChatMessage[]>([]);
   readonly blockedMessages = signal<readonly LocalChatMessage[]>([]);
   readonly pendingCount = signal(0);
+  readonly pendingReviewCount = signal(0);
   readonly connectionStatus = signal('DISCONNECTED');
 
   initializeChannel = vi.fn();
   seedDelivered = vi.fn();
   sendMessage = vi.fn();
+  markPendingReview = vi.fn();
   retryMessage = vi.fn();
   editMessage = vi.fn();
   discardMessage = vi.fn();
@@ -233,6 +235,28 @@ describe('ChannelPageComponent (HU 4/4 & RF-CHT-12 UI Verification)', () => {
 
       expect(component.chatStatus()).toContain('Enviando…');
       expect(component.chatMessages()[0]?.text).toContain('(Enviando…)');
+    });
+
+    it('displays pending moderation review indicator and clock when a message is in PENDING_REVIEW (F1)', () => {
+      const pendingReviewMessage: LocalChatMessage = {
+        id: 'client-pending-review-1',
+        clientMessageId: 'client-pending-review-1',
+        channelId: 'room-1',
+        authorId: 'author-uuid-1',
+        text: 'Mensaje en revisión diferida',
+        status: 'PENDING_REVIEW',
+        moderationStatus: 'PENDING_REVIEW',
+        isPendingLocal: true,
+        from: 'me',
+        createdAt: '2026-10-08T12:00:00Z',
+      };
+
+      channelStateMock.messages.set([pendingReviewMessage]);
+      channelStateMock.pendingReviewCount.set(1);
+      fixture.detectChanges();
+
+      expect(component.chatStatus()).toContain('En revisión de moderación');
+      expect(component.chatMessages()[0]?.text).toContain('🕒 (En revisión de moderación)');
     });
   });
 

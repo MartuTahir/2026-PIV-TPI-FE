@@ -114,6 +114,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
             [enterLabel]="enterLabel()"
             (opened)="openStudentCourse($event)"
             (chatOpened)="openCourseChat($event)"
+            (openRoadmap)="onOpenRoadmapId($event)"
             (homeClicked)="onHomeClicked()"
           />
         }
@@ -251,6 +252,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
                   [currentUser]="currentUser()"
                   [view]="view()"
                   (viewCohort)="onViewCohort($event)"
+                  (openRoadmap)="onOpenRoadmap($event)"
                 />
               }
             </div>
@@ -262,6 +264,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
                   [currentUser]="currentUser()"
                   [view]="view()"
                   (viewCohort)="onViewCohort($event)"
+                  (openRoadmap)="onOpenRoadmap($event)"
                 />
               }
             </div>
@@ -621,6 +624,16 @@ export class CourseListPageComponent {
   /** Student card action: opens the course overview page for the cohort. */
   openStudentCourse(cohortId: string): void {
     void this.router.navigate(['/courses', cohortId]);
+  }
+
+  /** Opens the course in Adventure Mode (the 3D roadmap) straight from its card. */
+  onOpenRoadmap(cohort: CourseCohortItem): void {
+    this.onOpenRoadmapId(cohort.id);
+  }
+
+  /** Same, for the student card, which already emits the cohort id. */
+  onOpenRoadmapId(cohortId: string): void {
+    void this.router.navigate(['/roadmap/play', cohortId]);
   }
 
   /** Opens the people of this course the student can talk to. */

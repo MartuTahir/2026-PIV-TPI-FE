@@ -11,7 +11,6 @@ import { I18nPort } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import { StartAttemptResponse } from '../../../challenges/types/challenge-response';
-import { DEMO_STUDENT_ID } from '../mocks/seed';
 import {
   AttemptKind,
   attemptKindOf,
@@ -73,7 +72,11 @@ export class ChallengeAttemptService {
   /** Opens (or resumes) the Motor attempt of a node, pre-checked by the gate. */
   open(command: OpenAttemptCommand): void {
     if (this._opening()) return;
-    const studentId = this.auth.currentUser()?.id ?? DEMO_STUDENT_ID;
+    const studentId = this.auth.currentUser()?.id;
+    if (!studentId) {
+      this.toast.error(this.i18n.t('attemptGate.sessionRequired'));
+      return;
+    }
     this._opening.set(true);
     this.evaluateGate(studentId, command.courseId, command.nodeId)
       .pipe(
