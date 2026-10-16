@@ -155,6 +155,15 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
 
         <div class="row-action">
           <generic-button
+            variant="gold"
+            size="sm"
+            [attr.aria-label]="'courses.card.roadmapAria' | t: { name: displayName() }"
+            (click)="openRoadmap.emit(cohort())"
+          >
+            <generic-icon name="star" [size]="14" />
+            {{ 'courses.card.roadmap' | t }}
+          </generic-button>
+          <generic-button
             variant="primary"
             size="sm"
             [attr.aria-label]="'courses.card.viewCourseAria' | t: { name: displayName() }"
@@ -278,21 +287,33 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
             </div>
           }
           <div class="actions">
-            @if (!canMutate()) {
-              <span class="read-only-indicator">{{ 'courses.card.readOnly' | t }}</span>
-            }
             <generic-button
-              variant="primary"
+              class="action-roadmap"
+              variant="gold"
               size="sm"
-              [attr.aria-label]="'courses.card.viewCourseAria' | t: { name: displayName() }"
-              (click)="onViewCohort()"
+              [attr.aria-label]="'courses.card.roadmapAria' | t: { name: displayName() }"
+              (click)="openRoadmap.emit(cohort())"
             >
-              {{ 'courses.card.viewCourse' | t }}
-              <svg class="arrow-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M5 12h14" />
-                <path d="m12 5 7 7-7 7" />
-              </svg>
+              <generic-icon name="star" [size]="14" />
+              {{ 'courses.card.roadmap' | t }}
             </generic-button>
+            <div class="actions-end">
+              @if (!canMutate()) {
+                <span class="read-only-indicator">{{ 'courses.card.readOnly' | t }}</span>
+              }
+              <generic-button
+                variant="primary"
+                size="sm"
+                [attr.aria-label]="'courses.card.viewCourseAria' | t: { name: displayName() }"
+                (click)="onViewCohort()"
+              >
+                {{ 'courses.card.viewCourse' | t }}
+                <svg class="arrow-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M5 12h14" />
+                  <path d="m12 5 7 7-7 7" />
+                </svg>
+              </generic-button>
+            </div>
           </div>
         </footer>
       </article>
@@ -602,7 +623,14 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       justify-content: space-between;
     }
 
-    .tile-foot .actions generic-button {
+    .tile-foot .actions .action-roadmap {
+      margin-right: auto;
+    }
+
+    .actions-end {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
       margin-left: auto;
     }
 
@@ -703,6 +731,8 @@ export class CohortCardComponent {
   readonly manageCohort = output<CourseCohortItem>();
   readonly cloneCohort = output<CourseCohortItem>();
   readonly deleteCohort = output<CourseCohortItem>();
+  /** The student/teacher opens this course in Adventure Mode (the 3D roadmap). */
+  readonly openRoadmap = output<CourseCohortItem>();
 
   readonly copySuccess = signal(false);
 

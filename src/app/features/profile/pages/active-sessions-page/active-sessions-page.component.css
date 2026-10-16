@@ -12,18 +12,18 @@
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 1.5rem;
-  margin-bottom: 1.5rem;
+  gap: var(--space-5);
+  margin-bottom: var(--space-5);
 }
 
 generic-back-link {
   display: block;
-  margin-bottom: 0.75rem;
+  margin-bottom: var(--space-3);
 }
 
 .lead {
   max-width: 42rem;
-  margin: 0.4rem 0 0;
+  margin: var(--space-2) 0 0;
   color: var(--tpi-text-secondary);
 }
 
@@ -35,7 +35,7 @@ generic-back-link {
 
 .sessions-list {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -44,37 +44,37 @@ generic-back-link {
 .session-card {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
 .session-heading {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
 .session-heading h2 {
-  margin: 0 0 0.5rem;
+  margin: 0 0 var(--space-2);
   color: var(--tpi-text);
-  font-size: 1.05rem;
+  font-size: var(--fs-title-3);
 }
 
 .session-details {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
+  gap: var(--space-4);
   margin: 0;
-  padding: 1rem;
+  padding: var(--space-4);
   border: 1px solid var(--tpi-border);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-card);
   background: color-mix(in srgb, var(--tpi-surface) 50%, var(--tpi-bg));
 }
 
 .session-details dt {
-  margin-bottom: 0.25rem;
+  margin-bottom: var(--space-1);
   color: var(--tpi-text-secondary);
-  font-size: 0.75rem;
+  font-size: var(--fs-micro);
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
@@ -82,7 +82,7 @@ generic-back-link {
 .session-details dd {
   margin: 0;
   color: var(--tpi-text);
-  font-size: 0.875rem;
+  font-size: var(--fs-ui);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -90,13 +90,13 @@ generic-back-link {
 .current-hint {
   margin: 0;
   color: var(--tpi-text-secondary);
-  font-size: 0.875rem;
+  font-size: var(--fs-ui);
 }
 
 .confirm-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 @media (width <= 640px) {

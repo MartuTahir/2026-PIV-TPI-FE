@@ -9,6 +9,7 @@ import { CONTENT_LINK_FAILED, NewActivity, Roadmap } from './roadmap.models';
 import { COURSE_SEED_ID } from '../mocks/seed';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { SyncChannelService } from './sync-channel.service';
 
 const OTHER_COURSE = '22222222-2222-2222-2222-222222222222';
 
@@ -204,6 +205,106 @@ describe('RoadmapStore', () => {
       expect(store.sectionById(section.id)?.activities.length).toBe(before + 1);
       expect(error).toHaveBeenCalled();
       expect(closed).toBe(true);
+    });
+  });
+
+  describe('addActivityAt() (choose the position of a new node)', () => {
+    const reading: NewActivity = {
+      name: 'Lectura nueva',
+      type: 'theory',
+      isMandatory: true,
+      allowedRetries: 1,
+    };
+
+    it('inserts at the start and makes the old first node require it', () => {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      const oldFirst = section.activities[0];
+
+      store.addActivityAt(section.id, reading, '__start');
+
+      const after = store.sectionById(section.id)?.activities ?? [];
+      const created = after[0];
+      expect(created.name).toBe('Lectura nueva');
+      expect(
+        store
+          .connections()
+          .filter(c => c.nodeDestinationId === oldFirst.id)
+          .map(c => c.nodeOriginId),
+      ).toEqual([created.id]);
+      // A node with nothing before it opens from the start.
+      expect(store.connections().some(c => c.nodeDestinationId === created.id)).toBe(false);
+    });
+
+    it('inserts after a chosen node in the middle and chains both sides', () => {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      const target = section.activities[0];
+      const following = section.activities[1];
+
+      store.addActivityAt(section.id, reading, target.id);
+
+      const after = store.sectionById(section.id)?.activities ?? [];
+      const created = after[1];
+      expect(created.name).toBe('Lectura nueva');
+      expect(
+        store
+          .connections()
+          .filter(c => c.nodeDestinationId === created.id)
+          .map(c => c.nodeOriginId),
+      ).toEqual([target.id]);
+      expect(
+        store
+          .connections()
+          .filter(c => c.nodeDestinationId === following.id)
+          .map(c => c.nodeOriginId),
+      ).toEqual([created.id]);
+    });
+
+    it('preserves other prerequisites and OR mode of the following node when inserting in the middle', () => {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      const target = section.activities[0];
+      const following = section.activities[1];
+      const otherSection = store.sections()[1];
+      const extraPrereq = otherSection.activities[0];
+
+      // Give the following node multiple prerequisites with OR mode
+      store.updateRules(following.id, 'OR', [target.id, extraPrereq.id]);
+
+      store.addActivityAt(section.id, reading, target.id);
+
+      const after = store.sectionById(section.id)?.activities ?? [];
+      const created = after[1];
+      const updatedFollowing = after[2];
+
+      expect(created.name).toBe('Lectura nueva');
+      expect(updatedFollowing.id).toBe(following.id);
+      expect(updatedFollowing.prerequisiteMode).toBe('OR');
+      expect(
+        store
+          .connections()
+          .filter(c => c.nodeDestinationId === updatedFollowing.id)
+          .map(c => c.nodeOriginId),
+      ).toEqual([created.id, extraPrereq.id]);
+    });
+
+    it('appends at the end with the previous node as prerequisite', () => {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      const last = section.activities.at(-1);
+      if (!last) throw new Error('The seed unit has no nodes');
+
+      store.addActivityAt(section.id, reading, '__end');
+
+      const created = store.sectionById(section.id)?.activities.at(-1);
+      expect(created?.name).toBe('Lectura nueva');
+      expect(
+        store
+          .connections()
+          .filter(c => c.nodeDestinationId === created?.id)
+          .map(c => c.nodeOriginId),
+      ).toEqual([last.id]);
     });
   });
 
@@ -695,6 +796,38 @@ describe('RoadmapStore', () => {
 
     expect(readSpy).not.toHaveBeenCalled();
     expect(feedbackErrorSpy).toHaveBeenCalledWith(expect.stringContaining('Iniciá sesión'));
+  });
+
+  it('refreshProgress() re-reads the student progress without reopening the course', () => {
+    // The in-memory getMyLevel reads progress itself; keep it out of the getProgress calls.
+    vi.spyOn(port, 'getMyLevel').mockReturnValue(throwError(() => new Error('not under test')));
+    const getProgress = vi.spyOn(port, 'getProgress').mockReturnValue(
+      of({
+        studentId: 'stu',
+        courseCohortId: OTHER_COURSE,
+        xpTotal: 0,
+        currentLives: 3,
+        nodes: [],
+      }),
+    );
+    store.open(OTHER_COURSE);
+    TestBed.tick();
+    const afterOpen = getProgress.mock.calls.length;
+
+    store.refreshProgress();
+    TestBed.tick();
+
+    expect(getProgress.mock.calls.length).toBe(afterOpen + 1);
+  });
+
+  it('a roadmap_updated broadcast reloads the graph and refreshes progress', () => {
+    const reload = vi.spyOn(store, 'reload');
+    const refresh = vi.spyOn(store, 'refreshProgress');
+
+    TestBed.inject(SyncChannelService).broadcast({ type: 'roadmap_updated' });
+
+    expect(reload).toHaveBeenCalled();
+    expect(refresh).toHaveBeenCalled();
   });
 
   describe('materials of Courses (T-04.3)', () => {

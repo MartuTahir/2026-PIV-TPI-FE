@@ -3,6 +3,7 @@ import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { catchError, forkJoin, map, of, switchMap, type Observable } from 'rxjs';
 import { RoadmapDataPort } from './roadmap-data.port';
 import {
+  Activity,
   CONTENT_LINK_FAILED,
   CourseOverview,
   CourseSummary,
@@ -10,13 +11,16 @@ import {
   NewActivity,
   NewSection,
   PrerequisiteMode,
+  prerequisiteModeOf,
   Progress,
   RetiredUnit,
   Roadmap,
   Section,
   SectionMaterials,
   SectionSyncState,
+  sortOrderOf,
 } from './roadmap.models';
+import { prerequisitesOf } from '../../domain/unlock-rules';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
 import { SyncChannelService } from './sync-channel.service';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -225,6 +229,7 @@ export class RoadmapStore {
     this.syncChannel?.events$.subscribe(msg => {
       if (msg.type === 'roadmap_updated') {
         this.reload();
+        this.refreshProgress();
       }
     });
   }
@@ -276,6 +281,15 @@ export class RoadmapStore {
       error: err =>
         this.feedback.error(this.message(err, this.i18n.t('roadmapStore.readingFailed'))),
     });
+  }
+
+  /**
+   * Re-reads the student's progress (XP, level and completed nodes) without reopening the course.
+   * A challenge approved in another screen broadcasts `roadmap_updated`; the checks and the map
+   * then show the newly completed node without a manual reload.
+   */
+  refreshProgress(): void {
+    this._progressTick.update(n => n + 1);
   }
 
   /**
@@ -424,18 +438,34 @@ export class RoadmapStore {
    * confirmed. That way an error leaves the form open with what the teacher typed, instead
    * of discarding it (05 §6: "do not lose the user's change in the form/canvas").
    */
-  addSection(dto: NewSection, onOk: () => void = noop): void {
+  /**
+   * Creates a unit (section) at `position` (`__start`, the id of the unit to follow, or `__end`).
+   * The created section goes to `onOk`, so the caller can chain its unit rules.
+   */
+  addSection(dto: NewSection, position = '__end', onOk: (section: Section) => void = noop): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
-    this.port.addSection(courseCohortId, dto).subscribe({
-      next: () => {
+    const sortOrder = this.sectionSortOrder(this.sections(), position);
+    this.port.addSection(courseCohortId, dto, sortOrder).subscribe({
+      next: created => {
         this.reload();
         this.feedback.ok(this.i18n.t('roadmapStore.sectionAdded'));
-        onOk();
+        onOk(created);
       },
       error: err =>
         this.feedback.error(this.message(err, this.i18n.t('roadmapStore.sectionAddFailed'))),
     });
+  }
+
+  /** `sort_order` a new unit lands at, from the chosen position (`sort_order` may have gaps). */
+  private sectionSortOrder(sections: Section[], position: string): number {
+    const lastOrder = (): number =>
+      sections.length ? (sections[sections.length - 1].order ?? sections.length) + 1 : 1;
+    if (position === '__start') return sections.length ? (sections[0].order ?? 1) : 1;
+    if (position === '__end') return lastOrder();
+    const after = sections.findIndex(section => section.id === position);
+    if (after < 0) return lastOrder();
+    return (sections[after].order ?? after + 1) + 1;
   }
 
   editSection(sectionId: string, dto: NewSection, onOk: () => void = noop): void {
@@ -517,25 +547,91 @@ export class RoadmapStore {
 
   /**
    * Adds a node at the end of its unit, requiring the node that was last until now: nodes unlock
-   * in the order of the unit unless the teacher sets other rules. The first node of a unit
-   * requires nothing. If the rule cannot be saved the node stays (it is shown and the form
-   * closes) and the teacher is told, so saving again does not duplicate it.
+   * in the order of the unit unless the teacher sets other rules.
    */
-  addActivityAfterPrevious(sectionId: string, dto: NewActivity, onOk: () => void = noop): void {
+  addActivityAfterPrevious(
+    sectionId: string,
+    dto: NewActivity,
+    onOk: () => void = noop,
+    onError: () => void = noop,
+  ): void {
+    this.addActivityAt(sectionId, dto, '__end', onOk, onError);
+  }
+
+  /**
+   * Adds a node to a position of its unit and keeps the linear order: `position` is `__start`,
+   * `__end` or the id of the node it goes after. The new node requires the node before it and the
+   * node that now follows requires the new one (preserving its prerequisite mode and any other
+   * prerequisites, replacing the previous node), so the unit still unlocks in order unless the
+   * teacher sets other rules. The node is appended first and then moved to its index. If a rule
+   * cannot be saved the node stays (it is shown and the form closes) and the teacher is told, so
+   * saving again does not duplicate it.
+   */
+  addActivityAt(
+    sectionId: string,
+    dto: NewActivity,
+    position: string,
+    onOk: () => void = noop,
+    onError: () => void = noop,
+  ): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
-    const previous = this.sectionById(sectionId)?.activities.at(-1);
+    const activities = this.sectionById(sectionId)?.activities ?? [];
+    const total = activities.length;
+    // Insert by the neighbors' own order (`sort_order` may have gaps after a delete), not by index.
+    let targetOrder: number;
+    let previousId: string | undefined;
+    let nextId: string | undefined;
+    let nextActivity: Activity | undefined;
+    if (position === '__start') {
+      targetOrder = total ? sortOrderOf(activities[0], 0) : 1;
+      nextId = activities[0]?.id;
+      nextActivity = activities[0];
+    } else if (position === '__end') {
+      targetOrder = total ? sortOrderOf(activities[total - 1], total - 1) + 1 : 1;
+      previousId = activities[total - 1]?.id;
+    } else {
+      const after = activities.findIndex(activity => activity.id === position);
+      if (after < 0) {
+        targetOrder = total ? sortOrderOf(activities[total - 1], total - 1) + 1 : 1;
+        previousId = activities[total - 1]?.id;
+      } else {
+        targetOrder = sortOrderOf(activities[after], after) + 1;
+        previousId = activities[after].id;
+        nextId = activities[after + 1]?.id;
+        nextActivity = activities[after + 1];
+      }
+    }
+
+    const nextMode = nextActivity ? prerequisiteModeOf(nextActivity) : 'AND';
+    const nextCurrentPrereqs = nextId ? prerequisitesOf(this.connections(), nextId) : [];
+
+    // The backend inserts at `sort_order` and shifts the following nodes, so one request is enough
+    // (no step-by-step moves) and the position is exactly the one the teacher picked.
     this.port
-      .addActivity(courseCohortId, sectionId, dto)
+      .addActivity(courseCohortId, sectionId, dto, targetOrder)
       .pipe(
-        switchMap(created =>
-          previous
-            ? this.port.updateRules(courseCohortId, created.id, 'AND', [previous.id]).pipe(
+        switchMap(created => {
+          const rules: Observable<unknown>[] = [];
+          if (previousId) {
+            rules.push(this.port.updateRules(courseCohortId, created.id, 'AND', [previousId]));
+          }
+          if (nextId) {
+            const nextPrereqs =
+              previousId && nextCurrentPrereqs.includes(previousId)
+                ? nextCurrentPrereqs.map(id => (id === previousId ? created.id : id))
+                : [created.id, ...nextCurrentPrereqs];
+            rules.push(
+              this.port.updateRules(courseCohortId, nextId, nextMode, [...new Set(nextPrereqs)]),
+            );
+          }
+          return rules.length
+            ? forkJoin(rules).pipe(
                 map(() => true),
                 catchError(() => of(false)),
               )
-            : of(true),
-        ),
+            : of(true);
+        }),
       )
       .subscribe({
         next: chained => {
@@ -552,6 +648,7 @@ export class RoadmapStore {
             return;
           }
           this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeAddFailed')));
+          onError();
         },
       });
   }
@@ -596,16 +693,40 @@ export class RoadmapStore {
   }
 
   moveActivity(sectionId: string, activityId: string, direction: 'up' | 'down'): void {
+    // One step is the same as dropping the node next to its neighbor.
+    const activities = this.sectionById(sectionId)?.activities ?? [];
+    const from = activities.findIndex(activity => activity.id === activityId);
+    const neighbor = from < 0 ? undefined : activities[direction === 'up' ? from - 1 : from + 1];
+    if (!neighbor) return;
+    this.moveActivityTo(sectionId, activityId, neighbor.id, direction === 'up');
+  }
+
+  /**
+   * Moves a node next to another one of its unit, before or after it, in one request. The backend
+   * shifts the siblings; the target's own order is used, so it works even when `sort_order` has
+   * gaps after a delete.
+   */
+  moveActivityTo(
+    sectionId: string,
+    activityId: string,
+    targetActivityId: string,
+    before: boolean,
+  ): void {
+    const activities = this.sectionById(sectionId)?.activities ?? [];
+    const from = activities.findIndex(activity => activity.id === activityId);
+    const to = activities.findIndex(activity => activity.id === targetActivityId);
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
-    this.port.moveActivity(courseCohortId, sectionId, activityId, direction).subscribe({
-      next: () => {
-        this.reload();
-        this.feedback.ok(this.i18n.t('roadmapStore.orderSaved'));
-      },
-      error: err =>
-        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeMoveFailed'))),
-    });
+    if (from < 0 || to < 0 || from === to || !courseCohortId) return;
+    this.port
+      .reorderActivity(courseCohortId, sectionId, activityId, targetActivityId, before)
+      .subscribe({
+        next: () => {
+          this.reload();
+          this.feedback.ok(this.i18n.t('roadmapStore.orderSaved'));
+        },
+        error: err =>
+          this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeMoveFailed'))),
+      });
   }
 
   /**

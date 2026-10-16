@@ -2556,6 +2556,8 @@
       "blockedBannerTitle": "Delivery notice",
       "blockedNotice": "Your message was not sent because it breaks the community rules. If you think this was a mistake, request an appeal.",
       "statusSending": "Sending…",
+      "statusPendingReview": "Under moderation review",
+      "pendingReviewTooltip": "Your message is being reviewed by the moderation system.",
       "statusDelivered": "Delivered",
       "statusBlocked": "Undelivered",
       "statusFailed": "Delivery error",
@@ -4639,6 +4641,8 @@
       "copy": "Copy",
       "viewCourseAria": "View course {{ name }}",
       "viewCourse": "View course",
+      "roadmap": "Adventure Mode",
+      "roadmapAria": "Open {{ name }} in Adventure Mode (3D Roadmap)",
       "readOnly": "Read only",
       "periodAria": "Course period",
       "period": "Period",
@@ -5305,7 +5309,8 @@
       "openErrorTitle": "Couldn't open the file",
       "popupBlocked": "The browser blocked the new tab. Allow pop-ups and try again.",
       "opening": "Opening file...",
-      "accessError": "We couldn't generate access to the file. Try again in a few seconds."
+      "accessError": "We couldn't generate access to the file. Try again in a few seconds.",
+      "removeError": "The material could not be removed. Try again."
     },
     "sectionDetail": {
       "navAria": "Section navigation",
@@ -7202,11 +7207,13 @@
     "contentLoading": "Loading content",
     "contentErrorTitle": "The content could not be loaded",
     "contentNotYours": "This content does not belong to your course.",
+    "previewNotice": "Teacher preview: you can see the details, but not solve them.",
     "reread": "Read again 🔁",
     "read": "Read 📖",
     "alreadyRead": "✅ Already read",
     "backTo": "← Back to {{ name }}",
     "challengeBtn": "Challenge ⚔️",
+    "viewDetail": "View detail",
     "challengeLockedBtn": "🔒 Challenge ⚔️",
     "whereIs": "Where are they? 👀",
     "readChests": "📦 Read the chests {{ done }}/{{ total }} first",
@@ -7348,11 +7355,39 @@
     "title": "🧩 Node assistant",
     "subtitle": "Unit, type, detail and review before saving",
     "step": {
-      "section": "1. Unit",
-      "type": "2. Type",
-      "detail": "3. Detail",
-      "review": "4. Review"
+      "kind": "1. What to create",
+      "section": "2. Unit",
+      "type": "3. Type",
+      "detail": "4. Detail",
+      "review": "5. Review",
+      "sectionForm": "2. Unit"
     },
+    "kindQuestion": "What do you want to create?",
+    "kindLabel": "Create",
+    "kind": {
+      "node": "🧩 A node",
+      "section": "🗂️ A unit"
+    },
+    "kindDesc": {
+      "node": "A content or challenge inside a unit.",
+      "section": "A new roadmap unit, with its biome."
+    },
+    "next": "Next →",
+    "sectionFormTitle": "Unit data",
+    "sectionName": "Unit name",
+    "sectionNamePlaceholder": "Visible name (3 to 80 characters)…",
+    "sectionDescription": "Unit description",
+    "sectionDescriptionPlaceholder": "Unit description or goals…",
+    "sectionPosition": "Order in the course",
+    "sectionPositionStart": "At the start of the course",
+    "sectionPositionAfter": "After {{ name }}",
+    "sectionPositionEnd": "At the end of the course",
+    "sectionRules": "Prerequisites",
+    "sectionRulesHint": "Units the student must complete before starting this one.",
+    "sectionBiome": "Biome",
+    "sectionXp": "Unit XP",
+    "createSection": "✓ Create unit",
+    "back": "← Back",
     "type": {
       "theory": "📄 Reading",
       "theoretical-challenge": "✏️ Theoretical challenge",
@@ -7404,7 +7439,7 @@
     "reviewType": "Type",
     "reviewName": "Name",
     "reviewDescription": "Description",
-    "reviewUrl": "Link",
+    "reviewMaterial": "Material",
     "reviewMandatory": "Mandatory",
     "yes": "Yes",
     "no": "No",
@@ -7414,7 +7449,11 @@
     "missingTitle": "Something is missing",
     "missingBody": "Go back to the detail: the name (3 to 80) and the challenge are required.",
     "backDetail": "← Detail",
-    "create": "✓ Create node"
+    "create": "✓ Create node",
+    "position": "Position in the unit",
+    "positionStart": "At the start",
+    "positionAfter": "After “{{ name }}”",
+    "positionEnd": "At the end"
   },
   "courseMap": {
     "expandAll": "Expand all",
@@ -7444,7 +7483,10 @@
     "untitled": "(untitled)",
     "newNode": "New node",
     "editNode": "Edit node",
-    "unitInCourses": "Units are managed in Subjects: from here only their nodes are edited."
+    "unitInCourses": "Units are managed in Subjects: from here only their nodes are edited.",
+    "legendUnits": "Unit → node (containment)",
+    "legendPrereq": "Prerequisite between nodes",
+    "legendNode": "Node"
   },
   "entityEditor": {
     "defaultHeading": "Edit",
@@ -7534,11 +7576,13 @@
     "rulesAria": "Rules of the node {{ name }}",
     "removeAria": "Remove the node {{ name }}",
     "removePendingAria": "{{ name }} is not a node yet: there is nothing to remove",
+    "removeResourceAria": "Remove the material {{ name }}",
     "noNodeYet": "Reading not set up",
     "newChallengeHeading": "New challenge",
     "biome": "Unit biome",
     "unitRules": "🔒 Unit rules",
-    "unitRulesAria": "Rules of the unit {{ name }}"
+    "unitRulesAria": "Rules of the unit {{ name }}",
+    "dragHint": "Drag a node to change its order in the unit."
   },
   "islandCard": {
     "complete": "✅ Completed",
@@ -7583,7 +7627,8 @@
     "unitLocked": {
       "one": "To enter, complete the unit: {{ name }}",
       "all": "To enter, complete the units: {{ names }}",
-      "any": "To enter, complete any of these units: {{ names }}"
+      "any": "To enter, complete any of these units: {{ names }}",
+      "generic": "This unit is still locked: complete the previous unit to enter."
     }
   },
   "roadmapStore": {
