@@ -43,6 +43,14 @@ describe('CourseBaseFormModalComponent', () => {
     expect(component.longDescriptionError()).not.toBe('');
   });
 
+  it('warns as soon as a description reaches its limit, before submitting', () => {
+    component.shortDescription.set('a'.repeat(150));
+    component.longDescription.set('a'.repeat(1499));
+
+    expect(component.shortDescriptionError()).toBe('El límite de caracteres es de 150.');
+    expect(component.longDescriptionError()).toBe('');
+  });
+
   it('accepts descriptions of exactly 150 and 1500 characters', () => {
     let emitted = false;
     component.submitted.subscribe(() => (emitted = true));

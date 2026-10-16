@@ -355,6 +355,24 @@ describe('CohortSettingsFormComponent', () => {
     expect(counters.some(counter => counter.includes('/1500'))).toBe(true);
   });
 
+  it('warns as soon as a description reaches its limit', () => {
+    render();
+    component.shortDescription.set('a'.repeat(150));
+    component.longDescription.set('a'.repeat(1500));
+
+    expect(component.shortDescriptionError()).toBe('El límite de caracteres es de 150.');
+    expect(component.longDescriptionError()).toBe('El límite de caracteres es de 1500.');
+  });
+
+  it('does not save a description over its limit', () => {
+    render({ settings: { ...savedSettings, longDescription: 'a'.repeat(1600) } });
+
+    submit();
+
+    expect(emitted).toEqual([]);
+    expect(component.longDescriptionError()).toBe('El límite de caracteres es de 1500.');
+  });
+
   it('lets the long description be emptied without bringing the short one back', () => {
     render();
     component.longDescription.set('');

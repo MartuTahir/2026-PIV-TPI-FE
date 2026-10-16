@@ -9,6 +9,14 @@ export const SHORT_DESCRIPTION_MAX_LENGTH = 150;
 /** Maximum length of the long description, shared by Course Bases and cohorts. */
 export const LONG_DESCRIPTION_MAX_LENGTH = 1500;
 
+/**
+ * True once a text reaches its limit. The kit textarea stops typing there, so reaching it is the
+ * only signal that the user tried to write more.
+ */
+export function isAtCharLimit(value: string, max: number): boolean {
+  return value.length >= max;
+}
+
 /** Maximum length accepted by the backend for the classroom. */
 export const CLASSROOM_MAX_LENGTH = 200;
 

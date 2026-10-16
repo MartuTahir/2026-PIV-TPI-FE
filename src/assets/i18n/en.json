@@ -4550,7 +4550,8 @@
       "home": "Home",
       "breadcrumb": "Breadcrumb",
       "yes": "Yes",
-      "no": "No"
+      "no": "No",
+      "charLimit": "The character limit is {{ max }}."
     },
     "status": {
       "ACTIVE": "Active",
@@ -4743,9 +4744,7 @@
       "errors": {
         "shortNameLength": "The short name can have up to 50 characters.",
         "nameRequired": "The name is required.",
-        "nameLength": "The name can have up to 200 characters.",
-        "shortDescriptionLength": "The short description can have up to 150 characters.",
-        "longDescriptionLength": "The long description can have up to 1500 characters."
+        "nameLength": "The name can have up to 200 characters."
       }
     },
     "options": {
@@ -4826,6 +4825,8 @@
       "courseNameHint": "If you leave it empty, {{ name }} is used.",
       "description": "Short description (optional)",
       "descriptionPlaceholder": "For example: course details, requirements or modality.",
+      "longDescription": "Long description (optional)",
+      "longDescriptionPlaceholder": "For example: goals, contents and how it is assessed.",
       "color": "Color",
       "aiLabel": "AI usage",
       "aiSwitch": "Use AI in this course",

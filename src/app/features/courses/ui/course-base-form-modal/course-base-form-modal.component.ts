@@ -18,6 +18,7 @@ import {
 
 import { CreateCourseBaseRequest } from '../../data-access/course-base.models';
 import {
+  isAtCharLimit,
   LONG_DESCRIPTION_MAX_LENGTH,
   SHORT_DESCRIPTION_MAX_LENGTH,
 } from '../../data-access/cohort-settings.models';
@@ -164,23 +165,14 @@ export class CourseBaseFormModalComponent {
     return name.length <= 200 ? '' : this.i18n.t('courses.baseForm.errors.nameLength');
   });
 
-  readonly shortDescriptionError = computed(() => {
-    if (!this.hasSubmitted()) return '';
-    this.i18n.lang();
-    return this.shortDescription().trim().length <= this.shortDescriptionMaxLength
-      ? ''
-      : this.i18n.t('courses.baseForm.errors.shortDescriptionLength');
-  });
+  /** Shown live as soon as a description reaches its limit. */
+  readonly shortDescriptionError = computed(() =>
+    this.charLimitError(this.shortDescription(), this.shortDescriptionMaxLength),
+  );
 
-  readonly longDescriptionError = computed(() => {
-    if (
-      !this.hasSubmitted() ||
-      this.longDescription().trim().length <= this.longDescriptionMaxLength
-    )
-      return '';
-    this.i18n.lang();
-    return this.i18n.t('courses.baseForm.errors.longDescriptionLength');
-  });
+  readonly longDescriptionError = computed(() =>
+    this.charLimitError(this.longDescription(), this.longDescriptionMaxLength),
+  );
 
   submit(event: SubmitEvent): void {
     event.preventDefault();
@@ -188,8 +180,8 @@ export class CourseBaseFormModalComponent {
     if (
       this.shortNameError() ||
       this.nameError() ||
-      this.shortDescriptionError() ||
-      this.longDescriptionError()
+      this.shortDescription().trim().length > this.shortDescriptionMaxLength ||
+      this.longDescription().trim().length > this.longDescriptionMaxLength
     )
       return;
 
@@ -204,5 +196,11 @@ export class CourseBaseFormModalComponent {
       ...(shortDesc ? { shortDescription: shortDesc } : {}),
       ...(longDesc ? { longDescription: longDesc } : {}),
     });
+  }
+
+  private charLimitError(value: string, max: number): string {
+    if (!isAtCharLimit(value, max)) return '';
+    this.i18n.lang();
+    return this.i18n.t('courses.common.charLimit', { max });
   }
 }

@@ -514,10 +514,7 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
         font-size: 0.875rem;
         line-height: 1.45;
         color: var(--tpi-text-secondary);
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
+        overflow-wrap: anywhere;
       }
 
       .tile-period,

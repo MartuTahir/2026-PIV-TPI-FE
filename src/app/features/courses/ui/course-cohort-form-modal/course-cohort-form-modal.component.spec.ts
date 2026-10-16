@@ -246,6 +246,85 @@ describe('CourseCohortFormModalComponent', () => {
     expect(component.cohortName()).toBe('PROG4-INTENSIVO');
   });
 
+  describe('descriptions', () => {
+    const englishBase: CourseBaseResponse = {
+      id: 'course-base-3',
+      institutionId: 'institution-1',
+      name: 'Inglés',
+      shortDescription: 'Inglés técnico',
+      longDescription: 'Lectura de textos técnicos',
+      createdAt: '2026-09-20T00:00:00Z',
+    };
+    const frenchBase: CourseBaseResponse = {
+      ...englishBase,
+      id: 'course-base-4',
+      name: 'Francés',
+      shortDescription: 'Francés inicial',
+      longDescription: 'Comprensión oral',
+    };
+
+    function chooseBase(base: CourseBaseResponse): void {
+      const others = [englishBase, frenchBase].filter(other => other.id !== base.id);
+      fixture.componentRef.setInput('courseBases', [...MOCK_COURSE_BASES, ...others, base]);
+      component.selectCourseBase(base);
+      fixture.detectChanges();
+    }
+
+    it('starts with the descriptions of the chosen course base', () => {
+      chooseBase(englishBase);
+
+      expect(component.description()).toBe('Inglés técnico');
+      expect(component.longDescription()).toBe('Lectura de textos técnicos');
+    });
+
+    it('replaces untouched descriptions when the course base changes and keeps edited ones', () => {
+      chooseBase(englishBase);
+      component.longDescription.set('Mi propia descripción larga');
+      chooseBase(frenchBase);
+
+      expect(component.description()).toBe('Francés inicial');
+      expect(component.longDescription()).toBe('Mi propia descripción larga');
+    });
+
+    it('warns when a description reaches its limit', () => {
+      component.description.set('a'.repeat(149));
+      expect(component.shortDescriptionError()).toBe('');
+
+      component.description.set('a'.repeat(150));
+      component.longDescription.set('a'.repeat(1500));
+
+      expect(component.shortDescriptionError()).toBe('El límite de caracteres es de 150.');
+      expect(component.longDescriptionError()).toBe('El límite de caracteres es de 1500.');
+    });
+
+    it('does not submit a description over its limit and goes back to the first step', () => {
+      let emitted = false;
+      component.submitted.subscribe(() => (emitted = true));
+      chooseBase({ ...englishBase, longDescription: 'a'.repeat(1600) });
+      component.startDate.set('2027-04-01');
+      component.endDate.set('2027-07-31');
+      component.currentStep.set(2);
+
+      component.submit(new Event('submit') as SubmitEvent);
+
+      expect(emitted).toBe(false);
+      expect(component.currentStep()).toBe(0);
+    });
+
+    it('sends the long description', () => {
+      let payload: CreateCourseCohortRequest | undefined;
+      component.submitted.subscribe(value => (payload = value));
+      chooseBase(englishBase);
+      component.startDate.set('2027-04-01');
+      component.endDate.set('2027-07-31');
+
+      component.submit(new Event('submit') as SubmitEvent);
+
+      expect(payload?.settings?.['shortDescription']).toBe('Inglés técnico');
+      expect(payload?.settings?.['longDescription']).toBe('Lectura de textos técnicos');
+    });
+  });
+
   it('sends the description as the short description', () => {
     let payload: CreateCourseCohortRequest | undefined;
     component.submitted.subscribe(value => (payload = value));

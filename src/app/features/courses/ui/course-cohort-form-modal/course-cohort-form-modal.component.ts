@@ -35,6 +35,8 @@ import {
   COHORT_COLOR_OPTIONS,
   COHORT_VISIBILITY_OPTIONS,
   cohortDisplayName,
+  isAtCharLimit,
+  LONG_DESCRIPTION_MAX_LENGTH,
   readCohortSettings,
   SHORT_DESCRIPTION_MAX_LENGTH,
 } from '../../data-access/cohort-settings.models';
@@ -417,16 +419,30 @@ function cohortYear(startDate: string): number {
                 [(value)]="displayName"
               />
 
-              <!-- Descripción -->
-              <generic-textarea
-                [label]="'courses.cohortForm.description' | t"
-                [placeholder]="'courses.cohortForm.descriptionPlaceholder' | t"
-                [maxLength]="shortDescriptionMaxLength"
-                [showCount]="true"
-                [rows]="3"
-                [disabled]="submitting()"
-                [(value)]="description"
-              />
+              <!-- Descripciones -->
+              <div class="descriptions">
+                <generic-textarea
+                  [label]="'courses.cohortForm.description' | t"
+                  [placeholder]="'courses.cohortForm.descriptionPlaceholder' | t"
+                  [maxLength]="shortDescriptionMaxLength"
+                  [showCount]="true"
+                  [rows]="3"
+                  [error]="shortDescriptionError()"
+                  [disabled]="submitting()"
+                  [(value)]="description"
+                />
+
+                <generic-textarea
+                  [label]="'courses.cohortForm.longDescription' | t"
+                  [placeholder]="'courses.cohortForm.longDescriptionPlaceholder' | t"
+                  [maxLength]="longDescriptionMaxLength"
+                  [showCount]="true"
+                  [rows]="4"
+                  [error]="longDescriptionError()"
+                  [disabled]="submitting()"
+                  [(value)]="longDescription"
+                />
+              </div>
 
               <!-- Color, uso de IA y Visibilidad -->
               <div class="grid-3">
@@ -1040,6 +1056,10 @@ function cohortYear(startDate: string): number {
     .step-content {
       min-height: 17rem;
     }
+    .descriptions {
+      display: grid;
+      gap: 0.4rem;
+    }
     .grid-2,
     .grid-3,
     .modality-pills {
@@ -1377,7 +1397,27 @@ export class CourseCohortFormModalComponent {
   readonly displayName = signal('');
   /** Short description of the course, also kept in the legacy `description` key. */
   readonly description = signal('');
+  readonly longDescription = signal('');
   readonly shortDescriptionMaxLength = SHORT_DESCRIPTION_MAX_LENGTH;
+  readonly longDescriptionMaxLength = LONG_DESCRIPTION_MAX_LENGTH;
+  /** Last descriptions copied from the selected course base, to tell them apart from user edits. */
+  private lastBaseDescriptions = { short: '', long: '' };
+
+  /** Shown live as soon as a description reaches its limit. */
+  readonly shortDescriptionError = computed(() =>
+    this.charLimitError(this.description(), SHORT_DESCRIPTION_MAX_LENGTH),
+  );
+
+  readonly longDescriptionError = computed(() =>
+    this.charLimitError(this.longDescription(), LONG_DESCRIPTION_MAX_LENGTH),
+  );
+
+  /** A description over its limit (e.g. an older course base one) cannot be sent. */
+  private readonly descriptionsOverLimit = computed(
+    () =>
+      this.description().trim().length > SHORT_DESCRIPTION_MAX_LENGTH ||
+      this.longDescription().trim().length > LONG_DESCRIPTION_MAX_LENGTH,
+  );
   readonly color = signal('');
   readonly tags = signal('');
   readonly visibility = signal<'PUBLIC' | 'PRIVATE'>('PRIVATE');
@@ -1517,6 +1557,12 @@ export class CourseCohortFormModalComponent {
     this.i18n.lang();
     return this.i18n.t('courses.list.errors.duplicateCourseName');
   });
+
+  private charLimitError(value: string, max: number): string {
+    if (!isAtCharLimit(value, max)) return '';
+    this.i18n.lang();
+    return this.i18n.t('courses.common.charLimit', { max });
+  }
 
   private submittedName(): string {
     return this.creationMode() === 'CLONE'
@@ -1685,6 +1731,21 @@ export class CourseCohortFormModalComponent {
       });
     });
 
+    // A new course inherits the descriptions of its course base; a field the user edited is kept.
+    effect(() => {
+      const base = this.selectedCourseBase();
+      untracked(() => {
+        if (this.creationMode() !== 'NEW' || this.initialCohort()) return;
+        const next = { short: base?.shortDescription ?? '', long: base?.longDescription ?? '' };
+        if (this.description() === this.lastBaseDescriptions.short)
+          this.description.set(next.short);
+        if (this.longDescription() === this.lastBaseDescriptions.long) {
+          this.longDescription.set(next.long);
+        }
+        this.lastBaseDescriptions = next;
+      });
+    });
+
     // A taken name is fixed on the first step, so go back there to show the field error.
     effect(() => {
       if (this.nameConflict()) {
@@ -1714,6 +1775,7 @@ export class CourseCohortFormModalComponent {
         const s = readCohortSettings(cohort.settings);
         this.displayName.set(s.displayName);
         this.description.set(s.shortDescription);
+        this.longDescription.set(s.longDescription);
         this.color.set(s.color);
         if (s.modality) this.modality.set(s.modality);
         this.startTime.set(s.startTime);
@@ -1924,7 +1986,7 @@ export class CourseCohortFormModalComponent {
     if (this.creationMode() === 'CLONE') {
       return Boolean(this.selectedOriginCohortId() && this.cohortName().trim());
     }
-    return Boolean(this.courseBaseId());
+    return Boolean(this.courseBaseId()) && !this.descriptionsOverLimit();
   }
 
   private isStep1Valid(): boolean {
@@ -2030,7 +2092,7 @@ export class CourseCohortFormModalComponent {
       return;
     }
 
-    if (!this.courseBaseId()) {
+    if (!this.courseBaseId() || this.descriptionsOverLimit()) {
       this.currentStep.set(0);
       return;
     }
@@ -2054,6 +2116,7 @@ export class CourseCohortFormModalComponent {
     const startT = this.startTime().trim() || undefined;
     const endT = this.endTime().trim() || undefined;
     const descVal = this.description().trim() || undefined;
+    const longDescVal = this.longDescription().trim() || undefined;
     const colorVal = this.color() || undefined;
     const visVal = this.visibility() || undefined;
     const enteredDisplayName = this.displayName().trim();
@@ -2076,6 +2139,7 @@ export class CourseCohortFormModalComponent {
       modality: this.modality(),
       ...(dispNameVal ? { displayName: dispNameVal } : {}),
       ...(descVal ? { description: descVal, shortDescription: descVal } : {}),
+      ...(longDescVal ? { longDescription: longDescVal } : {}),
       ...(colorVal ? { color: colorVal } : {}),
       ...(visVal ? { visibility: visVal } : {}),
       ...(tagsList.length > 0 ? { tags: tagsList } : {}),

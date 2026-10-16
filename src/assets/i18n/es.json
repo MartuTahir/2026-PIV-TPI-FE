@@ -4550,7 +4550,8 @@
       "home": "Inicio",
       "breadcrumb": "Miga de pan",
       "yes": "Sí",
-      "no": "No"
+      "no": "No",
+      "charLimit": "El límite de caracteres es de {{ max }}."
     },
     "status": {
       "ACTIVE": "Activa",
@@ -4743,9 +4744,7 @@
       "errors": {
         "shortNameLength": "El nombre corto puede tener hasta 50 caracteres.",
         "nameRequired": "El nombre es obligatorio.",
-        "nameLength": "El nombre puede tener hasta 200 caracteres.",
-        "shortDescriptionLength": "La descripción corta puede tener hasta 150 caracteres.",
-        "longDescriptionLength": "La descripción larga puede tener hasta 1500 caracteres."
+        "nameLength": "El nombre puede tener hasta 200 caracteres."
       }
     },
     "options": {
@@ -4826,6 +4825,8 @@
       "courseNameHint": "Si lo dejás vacío, se usa {{ name }}.",
       "description": "Descripción corta (opcional)",
       "descriptionPlaceholder": "Por ejemplo: detalles de cursada, requisitos o modalidad.",
+      "longDescription": "Descripción larga (opcional)",
+      "longDescriptionPlaceholder": "Por ejemplo: objetivos, contenidos y forma de evaluación.",
       "color": "Color",
       "aiLabel": "Uso de IA",
       "aiSwitch": "Usar IA en este curso",
