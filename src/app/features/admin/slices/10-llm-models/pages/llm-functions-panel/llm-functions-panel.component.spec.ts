@@ -1,8 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
+import { AuthService } from '../../../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import {
@@ -12,6 +14,7 @@ import {
 import {
   GLOBAL_SCOPE,
   LlmScope,
+  MINE_SCOPE,
   ProviderCard,
 } from '../../../09-llm-providers/data-access/llm-provider.models';
 import {
@@ -37,6 +40,7 @@ describe('LlmFunctionsPanelComponent', () => {
     scope: LlmScope = GLOBAL_SCOPE,
     cards: readonly ProviderCard[] = [GROQ_CARD, ANTHROPIC_CARD],
     course: { assignments?: CourseAssignment[]; deployments?: CourseDeployment[] } = {},
+    keysScope: LlmScope | null = null,
   ): HTMLElement {
     resources = {
       cards: fakeResource<readonly ProviderCard[]>(cards),
@@ -80,6 +84,7 @@ describe('LlmFunctionsPanelComponent', () => {
       dropEvaluatorCandidate: vi.fn(() => of(undefined)),
       saveForCourse: vi.fn(() => of({})),
       resetForCourse: vi.fn(() => of({})),
+      applyCourseSetup: vi.fn(() => of({ credentialId: 'k1', model: {}, functions: [] })),
     };
     toast = { success: vi.fn(), error: vi.fn() };
     TestBed.configureTestingModule({
@@ -89,11 +94,13 @@ describe('LlmFunctionsPanelComponent', () => {
         { provide: LlmProvidersService, useValue: providers },
         { provide: FunctionModelsService, useValue: models },
         { provide: ToastService, useValue: toast },
+        { provide: AuthService, useValue: { currentUser: signal({ id: 'me' }) } },
       ],
     });
     fixture = TestBed.createComponent(LlmFunctionsPanelComponent);
     panel = fixture.componentInstance;
     fixture.componentRef.setInput('scope', scope);
+    fixture.componentRef.setInput('keysScope', keysScope);
     fixture.detectChanges();
     TestBed.tick();
     return fixture.nativeElement as HTMLElement;
@@ -236,6 +243,7 @@ describe('LlmFunctionsPanelComponent', () => {
       source: 'COURSE',
       pending: false,
       currentLabel: 'Anthropic del curso · claude-haiku-5-5',
+      assignedLabel: '',
     });
     expect(panel.overridesOf('TUTOR')).toBe(0);
 
@@ -251,6 +259,94 @@ describe('LlmFunctionsPanelComponent', () => {
       status: 'error',
       message: 'Lo prueba la administración',
     });
+  });
+
+  it('withMyKeys_usarEnEsteCursoAppliesKeyModelAndFunctionsInOneStep', () => {
+    const myKey = { ...GROQ_CARD, id: 'k1', displayName: 'Groq personal' };
+    render(COURSE, [myKey], {}, MINE_SCOPE);
+
+    expect(providers['cardsResource']).toHaveBeenCalled();
+    expect(panel.canSetup()).toBe(true);
+    expect(panel.setupKeys()).toEqual([{ id: 'k1', displayName: 'Groq personal' }]);
+    expect(panel.setupModels().every(model => model.credentialId === 'k1')).toBe(true);
+
+    panel.openSetup();
+    panel.applySetup({
+      credentialId: 'k1',
+      modelId: 'llama-3.3-70b-versatile',
+      kind: 'chat',
+      functions: ['TUTOR', 'EVALUATOR'],
+    });
+
+    expect(models['applyCourseSetup']).toHaveBeenCalledWith('c1', {
+      credentialId: 'k1',
+      modelId: 'llama-3.3-70b-versatile',
+      kind: 'chat',
+      functions: ['TUTOR', 'EVALUATOR'],
+    });
+    expect(panel.setupOpen()).toBe(false);
+    expect(toast.success).toHaveBeenCalledWith(
+      'Listo: el curso usa llama-3.3-70b-versatile',
+      'Para Tutor, Evaluador. El evaluador queda pendiente de calibración.',
+    );
+  });
+
+  it('aRejectedSetupKeepsTheDrawerOpenWithTheReason', () => {
+    render(COURSE, [GROQ_CARD], {}, MINE_SCOPE);
+    models['applyCourseSetup'].mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 422,
+            error: { detail: 'El modelo usa la key de otro docente' },
+          }),
+      ),
+    );
+
+    panel.openSetup();
+    panel.applySetup({ credentialId: 'p1', modelId: 'm', kind: 'chat', functions: ['TUTOR'] });
+
+    expect(panel.setupOpen()).toBe(true);
+    expect(panel.setupBusy()).toBe(false);
+    expect(panel.setupError()).toBe('El modelo usa la key de otro docente');
+  });
+
+  it('addingAKeyFromTheSetupGoesToMisClaves', () => {
+    render(COURSE, [], {}, MINE_SCOPE);
+    let asked = 0;
+    panel.addKey.subscribe(() => asked++);
+
+    panel.openSetup();
+    panel.goToKeys();
+
+    expect(panel.setupOpen()).toBe(false);
+    expect(asked).toBe(1);
+  });
+
+  it('withoutMyKeysThereIsNoSetup', () => {
+    render(COURSE, []);
+
+    expect(panel.canSetup()).toBe(false);
+  });
+
+  it('aCourseFunctionSaysWhoAssignedItAndWhen', () => {
+    const assignment = (fn: CourseAssignment['function'], by: string): CourseAssignment => ({
+      function: fn,
+      source: 'COURSE',
+      principalModelDeploymentId: 'd1',
+      backups: [],
+      activationState: 'ACTIVE',
+      assignedByUserId: by,
+      assignedAt: '2026-10-16T12:00:00Z',
+    });
+    render(COURSE, [], {
+      assignments: [assignment('TUTOR', 'me'), assignment('MODERATOR', 'other-teacher')],
+    });
+
+    expect(panel.courseState('TUTOR')?.assignedLabel).toBe('Asignado por vos el 16/10/2026');
+    expect(panel.courseState('MODERATOR')?.assignedLabel).toBe(
+      'Asignado por otro docente el 16/10/2026',
+    );
   });
 
   it('aCourseEvaluatorWaitsForItsCalibration', () => {

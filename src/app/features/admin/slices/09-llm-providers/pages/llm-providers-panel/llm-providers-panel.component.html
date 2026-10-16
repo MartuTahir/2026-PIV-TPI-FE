@@ -2,10 +2,10 @@
   <div class="head">
     <div class="intro">
       <h2 class="title" [id]="'providers-title-' + scope().kind">
-        {{ (isCourse() ? 'admin.llm.providers.courseTitle' : 'admin.llm.providers.title') | t }}
+        {{ copy().title | t }}
       </h2>
       <p class="lede">
-        {{ (isCourse() ? 'admin.llm.providers.courseLede' : 'admin.llm.providers.lede') | t }}
+        {{ copy().lede | t }}
       </p>
     </div>
     <generic-button
@@ -38,11 +38,7 @@
     </span>
   </div>
 
-  @if (isCourse()) {
-    <p class="note">{{ 'admin.llm.providers.courseBudget' | t }}</p>
-  } @else {
-    <p class="note">{{ 'admin.llm.providers.globalNote' | t }}</p>
-  }
+  <p class="note">{{ copy().note | t }}</p>
 
   <div class="toolbar">
     <generic-view-toggle
@@ -71,14 +67,7 @@
       </generic-button>
     </generic-empty-state>
   } @else if (total() === 0) {
-    <generic-empty-state
-      [title]="
-        (isCourse() ? 'admin.llm.providers.emptyCourseTitle' : 'admin.llm.providers.emptyTitle') | t
-      "
-      [description]="
-        (isCourse() ? 'admin.llm.providers.emptyCourse' : 'admin.llm.providers.empty') | t
-      "
-    />
+    <generic-empty-state [title]="copy().emptyTitle | t" [description]="copy().empty | t" />
   } @else {
     <ul class="list" [class.cards]="mode() === 'cards'" role="list">
       @for (card of visible(); track card.id) {

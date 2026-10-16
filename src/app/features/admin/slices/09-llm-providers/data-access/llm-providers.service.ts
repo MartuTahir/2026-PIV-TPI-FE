@@ -19,6 +19,9 @@ import {
 /** Platform-wide providers API. */
 export const LLM_ADMIN_BASE = '/llm/admin';
 
+/** The calling teacher's own keys ("Mis claves"). */
+export const LLM_MINE_BASE = '/llm/me';
+
 /** A list response of llm-service: `{ items: [...] }`. */
 interface Page<T> {
   readonly items: readonly T[];
@@ -33,7 +36,8 @@ const KEEP_KEYS = { context: skipCaseConversion() };
 
 /**
  * llm-service providers API, through the Gateway (`/api/llm/...`). The same calls serve the
- * platform (`/llm/admin/...`) and a course (`/llm/courses/{courseId}/...`), ADR-027.
+ * platform (`/llm/admin/...`), a course (`/llm/courses/{courseId}/...`) and the calling teacher's
+ * own keys (`/llm/me/...`), ADR-027.
  */
 @Injectable({ providedIn: 'root' })
 export class LlmProvidersService {
@@ -44,9 +48,14 @@ export class LlmProvidersService {
    * @returns base path of the scope's providers API
    */
   static basePath(scope: LlmScope): string {
-    return scope.kind === 'global'
-      ? LLM_ADMIN_BASE
-      : `/llm/courses/${encodeURIComponent(scope.courseId)}`;
+    switch (scope.kind) {
+      case 'global':
+        return LLM_ADMIN_BASE;
+      case 'mine':
+        return LLM_MINE_BASE;
+      default:
+        return `/llm/courses/${encodeURIComponent(scope.courseId)}`;
+    }
   }
 
   /**

@@ -36,6 +36,8 @@ export interface CourseFunctionState {
   readonly pending: boolean;
   /** What the course uses today, readable ("Groq · llama-3.3-70b-versatile"). */
   readonly currentLabel: string;
+  /** Who assigned it and when ("Asignado por vos el 16/10/2026"), or empty when GLOBAL. */
+  readonly assignedLabel?: string;
 }
 
 /** The platform evaluator: the one in use and the candidate waiting for calibration. */
@@ -62,7 +64,7 @@ export class LlmFunctionCardComponent {
   private readonly i18n = inject(I18nPort);
 
   readonly spec = input.required<FunctionSpec>();
-  readonly scopeKind = input<'global' | 'course'>('global');
+  readonly scopeKind = input<'global' | 'course' | 'mine'>('global');
   /** Every model of the scope; the card keeps the ones of its kind. */
   readonly choices = input<readonly ModelChoice[]>([]);
   /** Providers that already hold 3 registered models: their unregistered models are disabled. */

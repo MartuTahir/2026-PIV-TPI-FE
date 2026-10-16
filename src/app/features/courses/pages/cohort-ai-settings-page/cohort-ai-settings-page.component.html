@@ -6,8 +6,8 @@
   </header>
 
   @if (scope(); as courseScope) {
-    <app-llm-providers-panel [scope]="courseScope" (goToModels)="focusFunctions()" />
-    <app-llm-functions-panel [scope]="courseScope" />
+    <app-llm-providers-panel [scope]="mine" (goToModels)="focusFunctions()" />
+    <app-llm-functions-panel [scope]="courseScope" [keysScope]="mine" (addKey)="focusKeys()" />
   } @else {
     <div class="loading" role="status" [attr.aria-label]="'courses.aiSettings.loading' | t">
       <generic-skeleton variant="card" />

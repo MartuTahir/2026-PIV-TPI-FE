@@ -130,6 +130,28 @@ describe('FunctionModelsService', () => {
     });
     put.flush({});
 
+    service
+      .applyCourseSetup('c 1', {
+        credentialId: 'k1',
+        modelId: 'gpt-oss-120b',
+        kind: 'chat',
+        functions: ['TUTOR', 'MODERATOR'],
+      })
+      .subscribe();
+    const setup = http.expectOne('/api/llm/courses/c%201/ai-setup');
+    expect(setup.request.method).toBe('POST');
+    expect(setup.request.body).toEqual({
+      credential_id: 'k1',
+      model_id: 'gpt-oss-120b',
+      kind: 'chat',
+      functions: ['tutor', 'moderator'],
+    });
+    setup.flush({
+      credential_id: 'k1',
+      model: { id: 'd9', model_id: 'gpt-oss-120b', kind: 'chat' },
+      functions: [],
+    });
+
     service.resetForCourse('c 1', 'MODERATOR').subscribe();
     expect(
       http.expectOne('/api/llm/courses/c%201/model-assignments/moderator').request.method,

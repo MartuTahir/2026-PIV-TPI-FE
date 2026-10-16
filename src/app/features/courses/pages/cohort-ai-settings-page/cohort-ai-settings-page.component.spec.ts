@@ -1,8 +1,9 @@
 import { signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 
+import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
@@ -19,6 +20,7 @@ describe('CohortAiSettingsPageComponent', () => {
   const single = (): FakeResource<undefined> => fakeResource(undefined);
   let cohort: ReturnType<typeof signal<{ id: string } | null>>;
   let cardsResource: ReturnType<typeof vi.fn>;
+  let fixture: ComponentFixture<CohortAiSettingsPageComponent>;
 
   function render(): HTMLElement {
     cohort = signal<{ id: string } | null>(null);
@@ -51,14 +53,15 @@ describe('CohortAiSettingsPageComponent', () => {
           },
         },
         { provide: ToastService, useValue: {} },
+        { provide: AuthService, useValue: { currentUser: signal({ id: 'me' }) } },
       ],
     });
-    const fixture = TestBed.createComponent(CohortAiSettingsPageComponent);
+    fixture = TestBed.createComponent(CohortAiSettingsPageComponent);
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('waitsForTheCourse_thenShowsItsKeysAndModelsWithTheCourseScope', () => {
+  it('waitsForTheCourse_thenShowsMyKeysAndTheModelsOfTheCourse', () => {
     const host = render();
     expect(host.querySelector('app-llm-providers-panel')).toBeNull();
 
@@ -66,10 +69,26 @@ describe('CohortAiSettingsPageComponent', () => {
     TestBed.tick();
 
     expect(host.textContent).toContain('IA del curso');
+    expect(host.textContent).toContain('Mis claves');
     expect(host.querySelector('app-llm-providers-panel')).not.toBeNull();
     expect(host.querySelector('app-llm-functions-panel')).not.toBeNull();
-    const scope = (cardsResource.mock.calls[0][0] as () => unknown)();
-    expect(scope).toEqual({ kind: 'course', courseId: 'c1' });
+    // Each teacher manages only their keys ("Mis claves"); the functions are the course's.
+    const scopes = cardsResource.mock.calls.map(call => (call[0] as () => unknown)());
+    expect(scopes).toEqual([{ kind: 'mine' }, { kind: 'mine' }]);
+  });
+
+  it('addingAKeyFromTheSetupMovesFocusToMisClaves', () => {
+    const host = render();
+    cohort.set({ id: 'c1' });
+    TestBed.tick();
+    const title = host.querySelector<HTMLElement>('#providers-title-mine');
+    expect(title).not.toBeNull();
+    title!.scrollIntoView = (): void => undefined;
+
+    fixture.componentInstance.focusKeys();
+
+    expect(document.activeElement).toBe(title);
+    expect(title!.getAttribute('tabindex')).toBe('-1');
   });
 
   it('showsSkeletonsWhileLoading_andLinksBackToTheCourseSettings', () => {

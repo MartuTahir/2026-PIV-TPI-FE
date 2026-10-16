@@ -14,6 +14,7 @@ import {
 import {
   ConnectionTest,
   GLOBAL_SCOPE,
+  MINE_SCOPE,
   LlmScope,
   NewProvider,
   ProviderCard,
@@ -101,6 +102,16 @@ describe('LlmProvidersPanelComponent', () => {
       'El consumo con estas claves también descuenta del presupuesto de IA del curso.',
     );
     expect(text).toContain('Este curso usa las claves de la plataforma');
+  });
+
+  it('myKeysExplainTheyWorkInEveryCourseITeach', () => {
+    const host = render(MINE_SCOPE, []);
+    const text = host.textContent ?? '';
+
+    expect(text).toContain('Mis claves');
+    expect(text).toContain('cualquier curso donde seas docente');
+    expect(text).toContain('Todavía no cargaste claves');
+    expect(host.querySelector('#providers-title-mine')).not.toBeNull();
   });
 
   it('withTheVaultDownAddingIsBlocked', () => {

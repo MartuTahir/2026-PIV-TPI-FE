@@ -177,6 +177,25 @@ export interface CourseAssignment {
   readonly principalModelDeploymentId: string | null;
   readonly backups: readonly BackupEntry[];
   readonly activationState: 'ACTIVE' | 'PENDING_CALIBRATION';
+  /** Who changed it last in the course; the last assignment wins. Absent when GLOBAL. */
+  readonly assignedByUserId?: string | null;
+  /** When (ISO-8601). */
+  readonly assignedAt?: string | null;
+}
+
+/** "Usar en este curso": one of my keys, a model of it and the functions that use it. */
+export interface CourseSetup {
+  readonly credentialId: string;
+  readonly modelId: string;
+  readonly kind: ModelKind | null;
+  readonly functions: readonly LlmFunction[];
+}
+
+/** What `POST /llm/courses/{id}/ai-setup` answers. */
+export interface CourseSetupResult {
+  readonly credentialId: string;
+  readonly model: { readonly id: string; readonly modelId: string; readonly kind: ModelKind };
+  readonly functions: readonly CourseAssignment[];
 }
 
 /** A course that overrides a function (`GET /llm/admin/course-model-overrides`). */
@@ -193,6 +212,14 @@ export interface CourseDeployment {
   readonly provider: string;
   readonly modelId: string;
   readonly state: string;
+  /** `chat` or `embedding`, so Embeddings only offers embedding models (OpenAPI 3.14.0). */
+  readonly kind?: ModelKind;
+  /** Name of the key the model comes from ("Groq A"). */
+  readonly credentialName?: string;
+  /** `GLOBAL` (platform), `COURSE` (legacy course key) or `USER` (one of my keys). */
+  readonly credentialScope?: 'GLOBAL' | 'COURSE' | 'USER';
+  /** The key is the caller's own. */
+  readonly mine?: boolean;
 }
 
 /**
@@ -218,9 +245,9 @@ export function courseChoicesOf(
     .map(deployment => ({
       ref: `platform|${deployment.id}`,
       credentialId: `platform:${deployment.provider}`,
-      providerName: deployment.provider,
+      providerName: deployment.credentialName ?? deployment.provider,
       modelId: deployment.modelId,
-      kind: null,
+      kind: deployment.kind ?? null,
       deploymentId: deployment.id,
       origin: 'platform' as const,
     }));

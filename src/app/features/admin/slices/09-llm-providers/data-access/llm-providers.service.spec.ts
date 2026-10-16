@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 
-import { GLOBAL_SCOPE, LlmScope, ProviderCard } from './llm-provider.models';
+import { GLOBAL_SCOPE, MINE_SCOPE, LlmScope, ProviderCard } from './llm-provider.models';
 import { LlmProvidersService } from './llm-providers.service';
 
 const COURSE: LlmScope = { kind: 'course', courseId: 'c 1' };
@@ -55,6 +55,8 @@ describe('LlmProvidersService', () => {
   it('basePath_separatesThePlatformFromEachCourse', () => {
     expect(LlmProvidersService.basePath(GLOBAL_SCOPE)).toBe('/llm/admin');
     expect(LlmProvidersService.basePath(COURSE)).toBe('/llm/courses/c%201');
+    // "Mis claves": the teacher's own keys, usable in every course they teach.
+    expect(LlmProvidersService.basePath(MINE_SCOPE)).toBe('/llm/me');
   });
 
   it('cardsResource_readsTheItemsOfTheScopeAndCamelCasesThem', async () => {

@@ -68,6 +68,42 @@ function savedView(): ViewMode {
  * provider and the add / edit / rotate / test / remove flows. The Backoffice page uses it with
  * the platform scope and the course settings with the course scope (ADR-027). Default view: cards.
  */
+/** Translation keys of the panel texts that change with the scope. */
+const PANEL_COPY: Readonly<
+  Record<
+    LlmScope['kind'],
+    {
+      readonly title: string;
+      readonly lede: string;
+      readonly note: string;
+      readonly emptyTitle: string;
+      readonly empty: string;
+    }
+  >
+> = {
+  global: {
+    title: 'admin.llm.providers.title',
+    lede: 'admin.llm.providers.lede',
+    note: 'admin.llm.providers.globalNote',
+    emptyTitle: 'admin.llm.providers.emptyTitle',
+    empty: 'admin.llm.providers.empty',
+  },
+  course: {
+    title: 'admin.llm.providers.courseTitle',
+    lede: 'admin.llm.providers.courseLede',
+    note: 'admin.llm.providers.courseBudget',
+    emptyTitle: 'admin.llm.providers.emptyCourseTitle',
+    empty: 'admin.llm.providers.emptyCourse',
+  },
+  mine: {
+    title: 'admin.llm.providers.mineTitle',
+    lede: 'admin.llm.providers.mineLede',
+    note: 'admin.llm.providers.mineNote',
+    emptyTitle: 'admin.llm.providers.emptyMineTitle',
+    empty: 'admin.llm.providers.emptyMine',
+  },
+};
+
 @Component({
   selector: 'app-llm-providers-panel',
   imports: [
@@ -109,6 +145,8 @@ export class LlmProvidersPanelComponent {
   readonly tests = signal<Readonly<Record<string, ProviderTestState>>>({});
 
   readonly isCourse = computed(() => this.scope().kind === 'course');
+  /** Copy of the panel for each scope: platform, course keys or the teacher's own keys. */
+  readonly copy = computed(() => PANEL_COPY[this.scope().kind]);
   readonly vaultDown = computed(() => this.status.value()?.reachable === false);
   readonly total = computed(() => this.cards.value().length);
   readonly visible = computed(() =>

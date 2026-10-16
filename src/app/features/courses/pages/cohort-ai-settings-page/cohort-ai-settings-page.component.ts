@@ -4,15 +4,18 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { GenericBackLink, GenericSkeleton } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
-import { LlmScope } from '../../../admin/slices/09-llm-providers/data-access/llm-provider.models';
+import {
+  LlmScope,
+  MINE_SCOPE,
+} from '../../../admin/slices/09-llm-providers/data-access/llm-provider.models';
 import { LlmProvidersPanelComponent } from '../../../admin/slices/09-llm-providers/pages/llm-providers-panel/llm-providers-panel.component';
 import { LlmFunctionsPanelComponent } from '../../../admin/slices/10-llm-models/pages/llm-functions-panel/llm-functions-panel.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 
 /**
- * Curso → Configuración → IA del curso (teacher of the course or ADMIN): the course's own LLM
- * keys and which model each AI function uses in it. Same panels as the Backoffice, with the
- * course scope (ADR-027).
+ * Curso → Configuración → IA del curso (teacher of the course): the teacher's own keys ("Mis
+ * claves", usable in every course they teach) and which model each AI function uses in this
+ * course. Same panels as the Backoffice (ADR-027 and its 16/10 amendment).
  */
 @Component({
   selector: 'app-cohort-ai-settings-page',
@@ -31,6 +34,9 @@ export class CohortAiSettingsPageComponent {
   private readonly facade = inject(CohortContextFacade);
   private readonly document = inject(DOCUMENT);
 
+  /** The teacher's own keys: each teacher manages only theirs. */
+  readonly mine = MINE_SCOPE;
+
   readonly scope = computed<LlmScope | null>(() => {
     const id = this.facade.cohort()?.id;
     return id ? { kind: 'course', courseId: id } : null;
@@ -44,8 +50,21 @@ export class CohortAiSettingsPageComponent {
 
   /** Removing a key in use: the functions are on this same page. */
   focusFunctions(): void {
-    this.document
-      .getElementById('functions-title-course')
-      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    this.focus('functions-title-course');
+  }
+
+  /** "Cargar una clave nueva" from "Usar en este curso": "Mis claves" is on this same page. */
+  focusKeys(): void {
+    this.focus('providers-title-mine');
+  }
+
+  private focus(id: string): void {
+    const target = this.document.getElementById(id);
+    if (!target) {
+      return;
+    }
+    target.setAttribute('tabindex', '-1');
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    target.focus({ preventScroll: true });
   }
 }

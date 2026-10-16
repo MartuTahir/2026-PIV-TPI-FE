@@ -10,11 +10,13 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { formatDate } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { concatMap, from, map, Observable, of, switchMap, toArray } from 'rxjs';
 
 import { GenericButton, GenericEmptyState, GenericSkeleton } from '@2026-p4-fe/ui';
 
+import { AuthService } from '../../../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import {
@@ -29,6 +31,7 @@ import {
   choicesOf,
   courseChoicesOf,
   CourseAssignment,
+  CourseSetup,
   EMPTY_DRAFT,
   FunctionDraft,
   FUNCTIONS,
@@ -38,6 +41,10 @@ import {
   ModelChoice,
 } from '../../data-access/function-models.models';
 import { FunctionModelsService } from '../../data-access/function-models.service';
+import {
+  LlmCourseSetupDrawerComponent,
+  SetupKey,
+} from '../../ui/llm-course-setup-drawer/llm-course-setup-drawer.component';
 import {
   CourseFunctionState,
   EvaluatorState,
@@ -51,7 +58,14 @@ import {
  */
 @Component({
   selector: 'app-llm-functions-panel',
-  imports: [GenericButton, GenericEmptyState, GenericSkeleton, LlmFunctionCardComponent, TPipe],
+  imports: [
+    GenericButton,
+    GenericEmptyState,
+    GenericSkeleton,
+    LlmCourseSetupDrawerComponent,
+    LlmFunctionCardComponent,
+    TPipe,
+  ],
   templateUrl: './llm-functions-panel.component.html',
   styleUrl: './llm-functions-panel.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -62,10 +76,18 @@ export class LlmFunctionsPanelComponent {
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly auth = inject(AuthService);
 
   readonly scope = input.required<LlmScope>();
+  /**
+   * Where the keys whose models can be picked live. In a course, the teacher's own keys
+   * ("Mis claves"); by default, the panel's own scope.
+   */
+  readonly keysScope = input<LlmScope | null>(null);
   /** "Ir a Calibración" from the platform evaluator candidate. */
   readonly goToCalibration = output<void>();
+  /** "Cargar una clave nueva" from "Usar en este curso": the keys live in another panel. */
+  readonly addKey = output<void>();
 
   readonly functions: readonly FunctionSpec[] = FUNCTIONS;
 
@@ -75,7 +97,8 @@ export class LlmFunctionsPanelComponent {
   });
   readonly isCourse = computed(() => this.scope().kind === 'course');
   private readonly isGlobal = (): boolean => this.scope().kind === 'global';
-  readonly cards = this.providers.cardsResource(() => this.scope());
+  private readonly keys = computed<LlmScope>(() => this.keysScope() ?? this.scope());
+  readonly cards = this.providers.cardsResource(() => this.keys());
 
   // Platform
   readonly tutor = this.models.tutorResource(this.isGlobal);
@@ -93,12 +116,25 @@ export class LlmFunctionsPanelComponent {
   readonly discovered = signal<Readonly<Record<string, readonly DiscoveredModel[]>>>({});
   readonly tests = signal<Readonly<Record<string, ProviderTestState>>>({});
   readonly busy = signal<Partial<Record<LlmFunction, boolean>>>({});
+  readonly setupOpen = signal(false);
+  readonly setupBusy = signal(false);
+  readonly setupError = signal<string | null>(null);
   private readonly asked = new Set<string>();
 
   readonly choices = computed<ModelChoice[]>(() =>
     this.isCourse()
       ? courseChoicesOf(this.cards.value(), this.discovered(), this.courseDeployments.value())
       : choicesOf(this.cards.value(), this.discovered(), 'platform'),
+  );
+
+  /** "Usar en este curso" needs the teacher's own keys: only in a course with "Mis claves". */
+  readonly canSetup = computed(() => this.isCourse() && this.keysScope()?.kind === 'mine');
+  readonly setupKeys = computed<SetupKey[]>(() =>
+    this.cards.value().map(card => ({ id: card.id, displayName: card.displayName })),
+  );
+  /** The models of my keys, registered or only offered by the provider. */
+  readonly setupModels = computed(() =>
+    this.choices().filter(choice => choice.origin === 'course'),
   );
 
   readonly fullProviders = computed(() =>
@@ -131,7 +167,7 @@ export class LlmFunctionsPanelComponent {
 
   constructor() {
     effect(() => {
-      const scope = this.scope();
+      const scope = this.keys();
       for (const card of this.cards.value()) {
         untracked(() => this.discover(scope, card.id));
       }
@@ -194,6 +230,7 @@ export class LlmFunctionsPanelComponent {
       source: assignment?.source ?? 'GLOBAL',
       pending: assignment?.activationState === 'PENDING_CALIBRATION',
       currentLabel: choice ? `${choice.providerName} · ${choice.modelId}` : '',
+      assignedLabel: assignment?.source === 'COURSE' ? this.assignedLabelOf(assignment) : '',
     };
   }
 
@@ -224,7 +261,7 @@ export class LlmFunctionsPanelComponent {
     }
     this.tests.update(current => ({ ...current, [ref]: { status: 'running' } }));
     this.providers
-      .testExisting(this.scope(), choice.credentialId)
+      .testExisting(this.keys(), choice.credentialId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: result => {
@@ -319,6 +356,65 @@ export class LlmFunctionsPanelComponent {
       });
   }
 
+  openSetup(): void {
+    this.setupError.set(null);
+    this.setupOpen.set(true);
+  }
+
+  closeSetup(): void {
+    if (!this.setupBusy()) {
+      this.setupOpen.set(false);
+    }
+  }
+
+  goToKeys(): void {
+    this.setupOpen.set(false);
+    this.addKey.emit();
+  }
+
+  /** @param setup my key, the model and the functions, applied all or nothing */
+  applySetup(setup: CourseSetup): void {
+    const courseId = this.courseId();
+    if (!courseId) {
+      return;
+    }
+    this.setupBusy.set(true);
+    this.setupError.set(null);
+    this.models
+      .applyCourseSetup(courseId, setup)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.setupBusy.set(false);
+          this.setupOpen.set(false);
+          this.toast.success(
+            this.i18n.t('admin.llm.setup.done', { model: setup.modelId }),
+            this.i18n.t(
+              setup.functions.includes('EVALUATOR')
+                ? 'admin.llm.setup.doneEvaluator'
+                : 'admin.llm.setup.doneBody',
+              { functions: setup.functions.map(fn => this.nameOf(fn)).join(', ') },
+            ),
+          );
+          this.cards.reload();
+          this.courseAssignments.reload();
+          this.courseDeployments.reload();
+        },
+        error: (failure: unknown) => {
+          this.setupBusy.set(false);
+          const problem = toProviderProblem(failure);
+          this.setupError.set(
+            problem.detail ??
+              this.i18n.t(
+                problem.status === 0 || problem.status >= 500
+                  ? 'admin.llm.common.unavailable'
+                  : 'admin.llm.common.unexpected',
+              ),
+          );
+        },
+      });
+  }
+
   /** Retry after the screen failed to load. */
   retry(): void {
     this.cards.reload();
@@ -329,7 +425,7 @@ export class LlmFunctionsPanelComponent {
   }
 
   private discover(scope: LlmScope, credentialId: string): void {
-    const key = `${scope.kind === 'course' ? scope.courseId : 'global'}:${credentialId}`;
+    const key = `${scope.kind === 'course' ? scope.courseId : scope.kind}:${credentialId}`;
     if (this.asked.has(key)) {
       return;
     }
@@ -343,6 +439,19 @@ export class LlmFunctionsPanelComponent {
         // A provider that does not answer only offers its registered models.
         error: () => undefined,
       });
+  }
+
+  // Gana la última asignación: se muestra quién la hizo y cuándo (decisión del 16/10).
+  private assignedLabelOf(assignment: CourseAssignment): string {
+    if (!assignment.assignedAt) {
+      return '';
+    }
+    const when = formatDate(assignment.assignedAt, 'dd/MM/yyyy', this.i18n.locale());
+    const mine = assignment.assignedByUserId === this.auth.currentUser()?.id;
+    return this.i18n.t(
+      mine ? 'admin.llm.functions.assignedByMe' : 'admin.llm.functions.assignedByOther',
+      { date: when },
+    );
   }
 
   private assignmentOf(fn: LlmFunction): CourseAssignment | undefined {
@@ -368,12 +477,7 @@ export class LlmFunctionsPanelComponent {
           return of(choice.deploymentId);
         }
         return this.providers
-          .registerModel(
-            this.scope(),
-            choice.credentialId,
-            choice.modelId,
-            choice.kind ?? undefined,
-          )
+          .registerModel(this.keys(), choice.credentialId, choice.modelId, choice.kind ?? undefined)
           .pipe(map(model => model.id));
       }),
       toArray(),

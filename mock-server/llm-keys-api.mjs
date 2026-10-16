@@ -5,7 +5,8 @@
  * with the Tutor, Moderator, Evaluator and Embeddings assigned.
  *
  * Platform routes live under `/api/llm/admin/**` and `/api/llm/model-assignments/**`; course
- * routes under `/api/llm/courses/:courseId/**`. State is in memory and resets on restart.
+ * routes under `/api/llm/courses/:courseId/**`; the teacher's own keys ("Mis claves") under
+ * `/api/llm/me/**`. State is in memory and resets on restart.
  *
  * Rules the mock reproduces:
  * - a key that starts with `bad` is rejected by the "provider" (422, nothing stored);
@@ -16,6 +17,9 @@
  */
 import { randomUUID } from 'node:crypto';
 
+/** Marker of the mock teacher's own keys and the user id it answers as their author. */
+const MINE = 'me';
+const MOCK_TEACHER = 'mock-teacher';
 const MAX_MODELS = 3;
 
 const PROTOCOLS = [
@@ -201,7 +205,9 @@ export function registerLlmKeysMock(app, { requireSession }) {
       ...extra,
     });
 
-  const courseOf = req => req.params.courseId ?? null;
+  // "Mis claves" are stored with the `me` marker: the mock has a single teacher.
+  const courseOf = req =>
+    req.params.courseId ?? (req.originalUrl.startsWith('/api/llm/me/') ? MINE : null);
   const inScope = req => state.credentials.filter(c => c.course === courseOf(req));
   const find = req => inScope(req).find(c => c.id === req.params.id);
   const allDeployments = () =>
@@ -308,7 +314,7 @@ export function registerLlmKeysMock(app, { requireSession }) {
     return false;
   }
 
-  const scopes = ['/api/llm/admin', '/api/llm/courses/:courseId'];
+  const scopes = ['/api/llm/admin', '/api/llm/courses/:courseId', '/api/llm/me'];
   for (const base of scopes) {
     app.get(
       `${base}/providers`,
@@ -582,6 +588,8 @@ export function registerLlmKeysMock(app, { requireSession }) {
       principal_model_deployment_id: a.principal,
       backups: a.backups.map((id, i) => ({ model_deployment_id: id, priority: i + 1 })),
       activation_state: own?.activation_state ?? 'ACTIVE',
+      assigned_by_user_id: own ? MOCK_TEACHER : null,
+      assigned_at: own?.assigned_at ?? null,
     };
   };
   app.get(
@@ -589,13 +597,28 @@ export function registerLlmKeysMock(app, { requireSession }) {
     route((req, res) =>
       send(res, 200, {
         items: allDeployments()
-          .filter(d => d.credential.course === null || d.credential.course === req.params.courseId)
+          .filter(
+            d =>
+              d.credential.course === null ||
+              d.credential.course === MINE ||
+              d.credential.course === req.params.courseId,
+          )
           .map(d => ({
             id: d.id,
             provider: d.credential.provider_key,
             model_id: d.model_id,
             model_version: null,
             state: 'ENABLED',
+            kind: d.kind ?? 'chat',
+            credential_id: d.credential.id,
+            credential_name: d.credential.display_name,
+            credential_scope:
+              d.credential.course === null
+                ? 'GLOBAL'
+                : d.credential.course === MINE
+                  ? 'USER'
+                  : 'COURSE',
+            mine: d.credential.course === MINE,
           })),
       }),
     ),
@@ -617,8 +640,50 @@ export function registerLlmKeysMock(app, { requireSession }) {
         principal: req.body.principal_model_deployment_id,
         backups,
         activation_state: fn === 'EVALUATOR' ? 'PENDING_CALIBRATION' : 'ACTIVE',
+        assigned_at: new Date().toISOString(),
       };
       return send(res, 200, courseView(req.params.courseId, fn));
+    }),
+  );
+  // "Usar en este curso": one of my keys, its model and the functions, all or nothing.
+  app.post(
+    '/api/llm/courses/:courseId/ai-setup',
+    route((req, res) => {
+      const credential = state.credentials.find(
+        c => c.course === MINE && c.id === req.body.credential_id,
+      );
+      if (!credential) return problem(res, 404, 'not_found', 'El proveedor no existe.');
+      const functions = (req.body.functions ?? []).map(fn => fn.toUpperCase());
+      if (!functions.length)
+        return problem(res, 422, 'validation_error', 'Elegí al menos una función');
+      let model = credential.models.find(m => m.model_id === req.body.model_id);
+      const kind = model?.kind ?? req.body.kind ?? 'chat';
+      const wrongKind = functions.some(fn => (fn === 'EMBEDDING') !== (kind === 'embedding'));
+      if (wrongKind)
+        return problem(
+          res,
+          422,
+          'validation_error',
+          'Embeddings solo admite modelos de embeddings',
+        );
+      if (!model) {
+        model = { id: randomUUID(), model_id: req.body.model_id, kind };
+        credential.models.push(model);
+      }
+      const assignedAt = new Date().toISOString();
+      for (const fn of functions) {
+        courseState(req.params.courseId)[fn] = {
+          principal: model.id,
+          backups: [],
+          activation_state: fn === 'EVALUATOR' ? 'PENDING_CALIBRATION' : 'ACTIVE',
+          assigned_at: assignedAt,
+        };
+      }
+      return send(res, 200, {
+        credential_id: credential.id,
+        model,
+        functions: functions.map(fn => courseView(req.params.courseId, fn)),
+      });
     }),
   );
   app.delete(

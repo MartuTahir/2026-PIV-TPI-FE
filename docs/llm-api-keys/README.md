@@ -150,6 +150,24 @@ Es una sección nueva dentro de `cohort-settings-page`. Si crece mucho, pasa a u
 - **Evaluador:** al personalizarlo queda "Pendiente de calibración del curso" hasta que pase la
   calibración. Hasta entonces se sigue usando el que estaba.
 
+### 3.4 "Mis claves" y "Usar en este curso" (decisiones del 16/10, OpenAPI 3.14.0)
+
+Cambia 3.3: las claves ya no son del curso sino **del docente que las cargó**.
+
+- **"Mis claves"** reemplaza a "Claves del curso" en la IA del curso. Usa el mismo panel de 3.1 con
+  el alcance `mine` (`/llm/me/**`). Cada docente ve y administra solo las suyas, y las usa en
+  cualquier curso donde sea docente activo. Rotar una clave la cambia en todos los cursos.
+- **"Usar una clave en este curso"** (botón primario de "Modelos del curso") abre un drawer con la
+  clave (solo las mías), el modelo (los registrados y los que ofrece el proveedor) y las funciones
+  (Embeddings solo con un modelo de embeddings). Se aplica todo junto con
+  `POST /llm/courses/{courseId}/ai-setup`; si algo falla no cambia nada y el drawer dice por qué.
+  "Cargar una clave nueva" lleva el foco a "Mis claves".
+- Los selectores de cada función muestran mis claves primero y después los modelos de la
+  plataforma, nombrados por su clave ("Groq A"), con el `kind` que trae `model-deployments`.
+- Cada función personalizada dice **quién la asignó y cuándo** ("Asignado por vos el 16/10/2026"
+  o "por otro docente"): gana la última asignación.
+- Mientras un evaluador nuevo espera su calibración, el curso sigue con el anterior.
+
 ## 4. Errores que la UI tiene que contemplar
 
 | HTTP                           | Quién       | Cuándo                                                           | Qué muestra el front                                      |

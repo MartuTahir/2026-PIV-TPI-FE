@@ -55,6 +55,21 @@ describe('LlmFunctionCardComponent', () => {
     expect(card.status().text).toBe('Activo');
   });
 
+  it('aCourseFunctionSaysWhoAssignedItAndWhen', () => {
+    const host = render('MODERATOR', {
+      scopeKind: 'course',
+      saved: { principal: null, backups: [] },
+      course: {
+        source: 'COURSE',
+        pending: false,
+        currentLabel: 'Groq personal · openai/gpt-oss-120b',
+        assignedLabel: 'Asignado por vos el 16/10/2026',
+      },
+    });
+
+    expect(text(host)).toContain('Asignado por vos el 16/10/2026');
+  });
+
   it('embeddingsOnlyOffersEmbeddingModelsAndWarnsAboutReindexing', () => {
     const host = render('EMBEDDING', { saved: { principal: null, backups: [] } });
 

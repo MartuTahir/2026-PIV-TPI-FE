@@ -8,6 +8,8 @@ import {
   CourseAssignment,
   CourseDeployment,
   CourseOverride,
+  CourseSetup,
+  CourseSetupResult,
   EvaluatorDeployment,
   LlmFunction,
   SingleAssignment,
@@ -228,6 +230,23 @@ export class FunctionModelsService {
         })),
       },
     );
+  }
+
+  /**
+   * "Usar en este curso" (HU 10109): one of my keys, the model and the functions in one request,
+   * all or nothing. The evaluator stays pending until its calibration.
+   *
+   * @param courseId the course
+   * @param setup my key, the model and the functions that use it
+   * @returns how each function stays
+   */
+  applyCourseSetup(courseId: string, setup: CourseSetup): Observable<CourseSetupResult> {
+    return this.http.post<CourseSetupResult>(`${coursePath(courseId)}/ai-setup`, {
+      credentialId: setup.credentialId,
+      modelId: setup.modelId,
+      kind: setup.kind,
+      functions: setup.functions.map(fn => fn.toLowerCase()),
+    });
   }
 
   /**

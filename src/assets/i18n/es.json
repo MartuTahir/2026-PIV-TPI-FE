@@ -4127,7 +4127,12 @@
           "rotatedBody": "Las funciones siguen con los mismos modelos.",
           "removed": "{{ name }} quitado",
           "removedBody": "Se borró su clave del vault."
-        }
+        },
+        "mineTitle": "Mis claves",
+        "mineLede": "Tus claves de API. Las usás en cualquier curso donde seas docente, y solo vos las ves y las administrás.",
+        "mineNote": "Si rotás una clave, cambia en todos los cursos que la usan. El consumo con tus claves descuenta del presupuesto de IA de cada curso.",
+        "emptyMineTitle": "Todavía no cargaste claves",
+        "emptyMine": "Cargá una clave tuya si querés que el proveedor le cobre a tu cuenta en los cursos donde la uses."
       },
       "functions": {
         "title": "Modelos por función",
@@ -4209,6 +4214,45 @@
           "coursePendingBody": "Queda pendiente de la calibración del curso.",
           "candidateDropped": "Candidato descartado",
           "reset": "{{ name }} vuelve a la configuración global"
+        },
+        "assignedByMe": "Asignado por vos el {{ date }}",
+        "assignedByOther": "Asignado por otro docente el {{ date }}"
+      },
+      "setup": {
+        "open": "Usar una clave en este curso",
+        "openHint": "Elegí una de tus claves, el modelo y las funciones en un solo paso.",
+        "title": "Usar en este curso",
+        "subtitle": "Una de tus claves, el modelo y las funciones que lo usan",
+        "noKeysTitle": "Todavía no cargaste claves",
+        "noKeysBody": "Cargá una clave en Mis claves y volvé a este paso.",
+        "key": "Clave",
+        "keyPlaceholder": "Elegí una de tus claves",
+        "keyHint": "Solo aparecen tus claves. La clave de otro docente no se puede usar acá.",
+        "addKey": "Cargar una clave nueva",
+        "model": "Modelo",
+        "modelPlaceholder": "Elegí un modelo",
+        "modelHint": "Los que ya registraste y los que ofrece el proveedor con esa clave.",
+        "noModels": "Esta clave todavía no tiene modelos. Probá la conexión en Mis claves.",
+        "functions": "Funciones que lo usan",
+        "uses": {
+          "TUTOR": "Responde las consultas de los alumnos.",
+          "MODERATOR": "Revisa los mensajes antes de que lleguen al tutor.",
+          "EVALUATOR": "Evalúa los intentos; queda pendiente hasta calibrarlo.",
+          "EMBEDDING": "Indexa el material del curso para buscar en él."
+        },
+        "evaluatorTitle": "El evaluador necesita calibración",
+        "evaluatorBody": "Queda pendiente hasta que pase la calibración del curso. Mientras tanto sigue el evaluador que tenía el curso.",
+        "failedTitle": "No se aplicó nada",
+        "allOrNothing": "Se aplica todo junto: si algo falla, no cambia nada.",
+        "apply": "Usar en este curso",
+        "applying": "Aplicando…",
+        "done": "Listo: el curso usa {{ model }}",
+        "doneBody": "Para {{ functions }}.",
+        "doneEvaluator": "Para {{ functions }}. El evaluador queda pendiente de calibración.",
+        "errors": {
+          "key": "Elegí una de tus claves.",
+          "model": "Elegí un modelo de esa clave.",
+          "functions": "Elegí al menos una función."
         }
       }
     },

@@ -59,6 +59,24 @@ describe('function models', () => {
     ).toBe(false);
   });
 
+  it('courseChoicesOf_namesThePlatformModelsByTheirKeyAndKnowsTheirKind', () => {
+    const choices = courseChoicesOf([], {}, [
+      {
+        id: 'd7',
+        provider: 'openai-compatible',
+        modelId: 'nomic-embed-text',
+        state: 'ENABLED',
+        kind: 'embedding',
+        credentialName: 'Groq B',
+        credentialScope: 'GLOBAL',
+        mine: false,
+      },
+    ]);
+
+    expect(choices[0].providerName).toBe('Groq B');
+    expect(choices[0].kind).toBe('embedding');
+  });
+
   it('courseChoicesOf_putsTheCourseKeysFirstAndThePlatformModelsAfter', () => {
     const courseCard = { ...ANTHROPIC_CARD, id: 'c1', displayName: 'Anthropic del curso' };
     const choices = courseChoicesOf([courseCard], {}, [

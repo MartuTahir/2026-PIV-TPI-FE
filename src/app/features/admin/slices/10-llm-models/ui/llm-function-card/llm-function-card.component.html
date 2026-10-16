@@ -23,6 +23,9 @@
         }
         <span class="mono">{{ state.currentLabel || ('admin.llm.functions.none' | t) }}</span>
       </div>
+      @if (state.assignedLabel) {
+        <p class="muted assigned">{{ state.assignedLabel }}</p>
+      }
       @if (state.pending) {
         <generic-callout tone="warning" [title]="'admin.llm.functions.pendingCalibration' | t">
           {{ 'admin.llm.functions.pendingCalibrationBody' | t }}

@@ -4127,7 +4127,12 @@
           "rotatedBody": "The functions keep the same models.",
           "removed": "{{ name }} removed",
           "removedBody": "Its key was deleted from the vault."
-        }
+        },
+        "mineTitle": "My keys",
+        "mineLede": "Your API keys. You use them in any course you teach, and only you see and manage them.",
+        "mineNote": "Rotating a key changes it in every course that uses it. Usage with your keys counts against each course's AI budget.",
+        "emptyMineTitle": "You have not added keys yet",
+        "emptyMine": "Add a key of yours if you want the provider to bill your account in the courses where you use it."
       },
       "functions": {
         "title": "Models by function",
@@ -4209,6 +4214,45 @@
           "coursePendingBody": "It is pending the course calibration.",
           "candidateDropped": "Candidate dropped",
           "reset": "{{ name }} is back to the platform settings"
+        },
+        "assignedByMe": "Assigned by you on {{ date }}",
+        "assignedByOther": "Assigned by another teacher on {{ date }}"
+      },
+      "setup": {
+        "open": "Use a key in this course",
+        "openHint": "Pick one of your keys, the model and the functions in one step.",
+        "title": "Use in this course",
+        "subtitle": "One of your keys, the model and the functions that use it",
+        "noKeysTitle": "You have not added keys yet",
+        "noKeysBody": "Add a key in My keys and come back to this step.",
+        "key": "Key",
+        "keyPlaceholder": "Pick one of your keys",
+        "keyHint": "Only your keys show up. Another teacher's key cannot be used here.",
+        "addKey": "Add a new key",
+        "model": "Model",
+        "modelPlaceholder": "Pick a model",
+        "modelHint": "The ones you registered and the ones the provider offers with that key.",
+        "noModels": "This key has no models yet. Test the connection in My keys.",
+        "functions": "Functions that use it",
+        "uses": {
+          "TUTOR": "Answers the students' questions.",
+          "MODERATOR": "Reviews messages before they reach the tutor.",
+          "EVALUATOR": "Grades attempts; it stays pending until it is calibrated.",
+          "EMBEDDING": "Indexes the course material to search it."
+        },
+        "evaluatorTitle": "The evaluator needs calibration",
+        "evaluatorBody": "It stays pending until it passes the course calibration. Meanwhile the course keeps its previous evaluator.",
+        "failedTitle": "Nothing was applied",
+        "allOrNothing": "Everything is applied together: if something fails, nothing changes.",
+        "apply": "Use in this course",
+        "applying": "Applying…",
+        "done": "Done: the course uses {{ model }}",
+        "doneBody": "For {{ functions }}.",
+        "doneEvaluator": "For {{ functions }}. The evaluator stays pending calibration.",
+        "errors": {
+          "key": "Pick one of your keys.",
+          "model": "Pick a model of that key.",
+          "functions": "Pick at least one function."
         }
       }
     },

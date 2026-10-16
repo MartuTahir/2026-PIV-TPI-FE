@@ -1,14 +1,20 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
 /**
- * Where an LLM provider key lives: the whole platform (ADMIN) or one course (its active teacher
- * or an ADMIN). Same screens and the same API shapes for both (ADR-027).
+ * Where an LLM provider key lives: the whole platform (ADMIN), one course (legacy course keys),
+ * or the calling teacher ("Mis claves", usable in every course they teach). Same screens and the
+ * same API shapes for all three (ADR-027 and its 16/10 amendment).
  */
 export type LlmScope =
-  { readonly kind: 'global' } | { readonly kind: 'course'; readonly courseId: string };
+  | { readonly kind: 'global' }
+  | { readonly kind: 'course'; readonly courseId: string }
+  | { readonly kind: 'mine' };
 
 /** Platform-wide scope. */
 export const GLOBAL_SCOPE: LlmScope = { kind: 'global' };
+
+/** The calling teacher's own keys ("Mis claves"). */
+export const MINE_SCOPE: LlmScope = { kind: 'mine' };
 
 /** A field an installed protocol asks for when adding a provider (`GET /llm/admin/providers`). */
 export interface CredentialField {
