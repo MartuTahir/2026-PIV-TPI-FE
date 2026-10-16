@@ -146,6 +146,13 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
                 >
                   {{ 'courses.general.roadmapMap' | t }}
                 </generic-button>
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [routerLink]="['/roadmap/badges', cohortId()]"
+                >
+                  {{ 'courses.general.roadmapBadges' | t }}
+                </generic-button>
                 <generic-button variant="primary" size="sm" (click)="openCreateSection()">
                   {{ 'courses.general.newSection' | t }}
                 </generic-button>

@@ -217,26 +217,8 @@
   "src/app/features/ranking/pages/ranking-page/ranking-page.component.html": {
     "table": 2
   },
-  "src/app/features/ranking/ui/ranking-panel/ranking-panel.component.ts": {
-    "button": 4
-  },
-  "src/app/features/ranking/ui/ranking-status/ranking-status.component.ts": {
-    "button": 1
-  },
-  "src/app/features/ranking/ui/staff-ranking-table/staff-ranking-table.component.ts": {
-    "table": 1
-  },
-  "src/app/features/roadmap/pages/badges-catalog-page/badges-catalog-page.component.ts": {
-    "input": 2,
-    "button": 1,
-    "select": 3
-  },
   "src/app/features/roadmap/pages/course-map-page/course-map-page.component.html": {
     "button": 1
-  },
-  "src/app/features/roadmap/ui/avatar-panel/avatar-panel.component.ts": {
-    "button": 3,
-    "select": 2
   },
   "src/app/features/roadmap/ui/entity-editor-dialog/entity-editor-dialog.component.html": {
     "input": 1,
