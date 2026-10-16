@@ -15,6 +15,8 @@ import { HttpRankingAdapter } from './http-ranking.adapter';
 const COURSE = 'cccccccc-0000-0000-0000-000000000001';
 const ME = '11111111-2222-3333-4444-555555555555';
 const URL = `${environment.apiUrl}/roadmap/courses/${COURSE}/ranking`;
+const ENROLLMENTS_URL = `${environment.apiUrl}/course/course-cohorts/${COURSE}/enrollments?page=0&size=100`;
+const STUDENTS_URL = `${environment.apiUrl}/course/course-cohorts/${COURSE}/participants?role=STUDENT&page=0&size=100`;
 
 /** A row exactly as tpi-roadmap serialises it: snake_case, nulls of the row omitted. */
 function wireRow(position: number, identity: Record<string, string>): Record<string, unknown> {
@@ -76,8 +78,22 @@ describe('HttpRankingAdapter', () => {
     const request = http.expectOne(URL);
     expect(request.request.method).toBe('GET');
     request.flush(envelope({ role: 'STAFF', rows: [], cutoffs: null, total_enrolled: 0 }));
+    http.expectOne(STUDENTS_URL).flush({ content: [] });
+    http.expectOne(ENROLLMENTS_URL).flush({ content: [], total_pages: 1 });
 
     expect(await pending).toEqual({ role: 'TEACHER', rows: [], cutoffs: null, totalEnrolled: 0 });
+  });
+
+  it('reads the current lives of a student from their progress', async () => {
+    const pending = firstValueFrom(adapter.getCurrentLives(COURSE, ME));
+
+    const request = http.expectOne(
+      `${environment.apiUrl}/roadmap/courses/${COURSE}/students/${ME}/progress`,
+    );
+    expect(request.request.method).toBe('GET');
+    request.flush(envelope({ student_id: ME, current_lives: 2, xp_total: 120, nodes: [] }));
+
+    expect(await pending).toBe(2);
   });
 
   it('maps the snake_case student view of the wire, with the own row identified', async () => {
@@ -117,6 +133,54 @@ describe('HttpRankingAdapter', () => {
     });
   });
 
+  it('names the staff rows from Courses, the file number from the enrolment and the photo from Users', async () => {
+    const pending = firstValueFrom(adapter.getRanking(COURSE));
+
+    http.expectOne(URL).flush(
+      envelope({
+        role: 'STAFF',
+        rows: [wireRow(1, { student_id: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee' })],
+        cutoffs: null,
+        total_enrolled: 1,
+      }),
+    );
+    const students = http.expectOne(STUDENTS_URL);
+    expect(students.request.method).toBe('GET');
+    students.flush({
+      content: [
+        {
+          user_id: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
+          first_name: 'Lucía',
+          last_name: 'Pérez',
+        },
+      ],
+    });
+    // The file number comes from the enrolment, by the same student id the ranking sends.
+    http.expectOne(ENROLLMENTS_URL).flush({
+      content: [{ student_id: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', student_number: '51234' }],
+      total_pages: 1,
+    });
+    // The Users profile brings the photo.
+    const profile = http.expectOne(req =>
+      req.url.endsWith('/users/profile/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'),
+    );
+    profile.flush({
+      id: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
+      first_names: 'Lucía',
+      last_names: 'Pérez',
+      legajo: null,
+      avatar_url: 'https://cdn.example/lucia.png',
+    });
+    const view = (await pending) as StaffRankingView;
+
+    expect(view.rows[0]).toMatchObject({
+      name: 'Lucía',
+      lastName: 'Pérez',
+      fileNumber: '51234',
+      photoUrl: 'https://cdn.example/lucia.png',
+    });
+  });
+
   it('maps the staff view with its cutoff positions', async () => {
     const pending = firstValueFrom(adapter.getRanking(COURSE));
 
@@ -128,6 +192,12 @@ describe('HttpRankingAdapter', () => {
         total_enrolled: 10,
       }),
     );
+    // Courses down: the table still shows, with the short id in place of the name.
+    http.expectOne(STUDENTS_URL).flush(null, { status: 503, statusText: 'Unavailable' });
+    http.expectOne(ENROLLMENTS_URL).flush(null, { status: 403, statusText: 'Forbidden' });
+    http
+      .expectOne(req => req.url.includes('/users/profile/'))
+      .flush(null, { status: 404, statusText: 'Not Found' });
     const view = (await pending) as StaffRankingView;
 
     expect(view.role).toBe('TEACHER');

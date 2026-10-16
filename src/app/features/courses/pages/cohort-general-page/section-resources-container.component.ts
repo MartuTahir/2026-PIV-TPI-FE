@@ -1,4 +1,5 @@
 import { DOCUMENT } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -6,6 +7,7 @@ import {
   effect,
   inject,
   input,
+  output,
   signal,
   untracked,
   viewChild,
@@ -19,6 +21,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import { CourseContent } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
+import { SectionsService } from '../../data-access/sections.service';
 import {
   contentDetails,
   contentIconName,
@@ -80,7 +83,13 @@ import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store
         [contents]="contents()"
         [isLoading]="contentsResource.isLoading()"
         [openingContentId]="openingContentId()"
+        [showCompletion]="showCompletion()"
+        [completionLabel]="completionLabel()"
+        [completionDescription]="completionDescription()"
+        [completionChecked]="completionChecked()"
+        [completionDisabled]="completionDisabled()"
         (openFileRequested)="openFile($event)"
+        (completionRequested)="completionRequested.emit()"
       />
     }
   `,
@@ -105,10 +114,17 @@ import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store
 export class SectionResourcesContainerComponent {
   private readonly document = inject(DOCUMENT);
   private readonly contentService = inject(CourseContentService);
+  private readonly sectionsService = inject(SectionsService, { optional: true });
   private readonly i18n = inject(I18nPort);
 
   readonly courseCohortId = input.required<string>();
   readonly courseSectionId = input.required<string>();
+  readonly showCompletion = input(false);
+  readonly completionLabel = input('');
+  readonly completionDescription = input('');
+  readonly completionChecked = input(false);
+  readonly completionDisabled = input(false);
+  readonly completionRequested = output<void>();
 
   /** Attempts service: the same entry the 3D world uses, so the student opens the challenge here. */
   private readonly attempts = inject(ChallengeAttemptService);
@@ -116,15 +132,6 @@ export class SectionResourcesContainerComponent {
   readonly opening = this.attempts.opening;
   /** Roadmap unit store, provided on the courses route; absent on pages that only read resources. */
   private readonly store = inject(RoadmapStore, { optional: true });
-
-  constructor() {
-    // Read-only viewers have no course status widget opening the store: open it here so the
-    // student sees the unit's challenges too. A no-op when the page already opened this course.
-    effect(() => {
-      const id = this.courseCohortId();
-      untracked(() => this.store?.ensureOpen(id));
-    });
-  }
 
   /** Roadmap unit the section maps to, matched by name (same rule as the editor's node list). */
   private readonly unit = computed(() => this.store?.unitOfCourseSection(this.sectionTitle()));
@@ -204,6 +211,22 @@ export class SectionResourcesContainerComponent {
   }
   readonly openingContentId = signal<string | null>(null);
   readonly fileOpenError = signal('');
+
+  constructor() {
+    // Read-only viewers have no course status widget opening the store: open it here so the
+    // student sees the unit's challenges too. A no-op when the page already opened this course.
+    effect(() => {
+      const id = this.courseCohortId();
+      untracked(() => this.store?.ensureOpen(id));
+    });
+
+    effect(() => {
+      const error = this.contentsResource.error();
+      if (error instanceof HttpErrorResponse && [403, 404].includes(error.status)) {
+        this.sectionsService?.invalidateListingCache();
+      }
+    });
+  }
 
   openFile(content: CourseContent): void {
     if (content.type !== 'FILE' || this.openingContentId()) return;

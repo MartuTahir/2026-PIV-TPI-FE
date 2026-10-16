@@ -16,6 +16,7 @@ import {
   writeAuthoringDraft,
 } from '../../data-access/authoring-draft.store';
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
+import { RubricAuthoringService } from '../../data-access/rubric-authoring.service';
 import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { PRACTICAL_CHALLENGES_ROUTES } from '../../practical-challenges.routes';
@@ -47,6 +48,13 @@ describe('TemplateAuthoringV2PageComponent', () => {
         of({ commitSha: 'sha-1', branch: 'main', timestamp: '' }),
     ),
   };
+  // The rubric tab container reads its own service; the page spec only checks it mounts.
+  const rubricApi = {
+    profiles: resource(),
+    rubric: resource(),
+    select: vi.fn(),
+    reload: vi.fn(),
+  };
   let fixture: ComponentFixture<TemplateAuthoringV2PageComponent>;
   let storage: MemoryDraftStorage;
   const render = (files: { path: string; content: string }[]): void => {
@@ -67,6 +75,22 @@ describe('TemplateAuthoringV2PageComponent', () => {
     repositoryUrl: '',
     versionCommitSha: '',
   };
+  let originalScrollIntoView: PropertyDescriptor | undefined;
+  let originalMatchMedia: PropertyDescriptor | undefined;
+
+  /** Puts a global back exactly as it was so later specs in the same worker see the real one. */
+  function restoreProperty(target: object, key: string, original?: PropertyDescriptor): void {
+    if (original) {
+      Object.defineProperty(target, key, original);
+    } else {
+      Reflect.deleteProperty(target, key);
+    }
+  }
+
+  afterEach(() => {
+    restoreProperty(HTMLElement.prototype, 'scrollIntoView', originalScrollIntoView);
+    restoreProperty(window, 'matchMedia', originalMatchMedia);
+  });
 
   beforeEach(() => {
     toast.info.mockClear();
@@ -75,16 +99,25 @@ describe('TemplateAuthoringV2PageComponent', () => {
     api.contentStatus = resource();
     api.syncTemplate.mockClear();
     storage = new MemoryDraftStorage();
+    originalScrollIntoView = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      'scrollIntoView',
+    );
+    originalMatchMedia = Object.getOwnPropertyDescriptor(window, 'matchMedia');
     Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
       configurable: true,
+      writable: true,
       value: vi.fn(),
     });
     Object.defineProperty(window, 'matchMedia', {
       configurable: true,
+      writable: true,
       value: vi.fn(() => ({
         matches: false,
         addEventListener: vi.fn(),
         removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
       })),
     });
     TestBed.configureTestingModule({
@@ -92,6 +125,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       providers: [
         { provide: ToastService, useValue: toast },
         { provide: ChallengeAuthoringService, useValue: api },
+        { provide: RubricAuthoringService, useValue: rubricApi },
         { provide: DRAFT_STORAGE, useValue: storage },
         provideRouter([]),
         provideSpanishI18n(),
@@ -540,6 +574,54 @@ describe('TemplateAuthoringV2PageComponent', () => {
     fixture.componentInstance.dismissContextMenu();
     expect(document.activeElement).toBe(host.querySelector('.explorer'));
   });
+  it('keeps the content panel mounted but hidden, and hides the save actions, on the rubric tab', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    const host = fixture.nativeElement as HTMLElement;
+    const actions = host.querySelector<HTMLElement>('.challenge-actions')!;
+    const contentPanel = host.querySelector<HTMLElement>('.tab-panel:not(.rubric-panel)')!;
+    const editor = fixture.debugElement.query(By.directive(MonacoEditorComponent));
+    expect(actions.hidden).toBe(false);
+    expect(contentPanel.hidden).toBe(false);
+    expect(host.querySelector('app-rubric-authoring-tab')).toBeNull();
+
+    fixture.componentInstance.selectTab('rubric');
+    fixture.detectChanges();
+
+    expect(actions.hidden).toBe(true);
+    expect(contentPanel.hidden).toBe(true);
+    expect(host.querySelector('app-rubric-authoring-tab')).not.toBeNull();
+    expect(fixture.debugElement.query(By.directive(MonacoEditorComponent))).toBe(editor);
+  });
+
+  it('restores the same workspace, with its edits, when going back to the content tab', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    const host = fixture.nativeElement as HTMLElement;
+    fixture.componentInstance.editContent('class Main { int answer = 42; }');
+    fixture.componentInstance.selectTab('rubric');
+    fixture.detectChanges();
+
+    fixture.componentInstance.selectTab('content');
+    fixture.detectChanges();
+
+    expect(host.querySelector<HTMLElement>('.challenge-actions')!.hidden).toBe(false);
+    expect(host.querySelector('app-rubric-authoring-tab')).toBeNull();
+    expect(fixture.componentInstance.isDirty()).toBe(true);
+    expect(fixture.componentInstance.draftFiles()[0].content).toBe(
+      'class Main { int answer = 42; }',
+    );
+  });
+
+  it('ignores unknown tab ids', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+
+    fixture.componentInstance.selectTab('unknown');
+
+    expect(fixture.componentInstance.activeTab()).toBe('content');
+  });
+
   it('infers directories from folder context and always creates at root from toolbar actions', () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     render([{ path: 'main/java/.gitkeep', content: '' }]);

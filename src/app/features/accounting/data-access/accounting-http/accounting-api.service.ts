@@ -9,6 +9,8 @@ import {
   BackendAccountState,
   BackendActiveCoinHolds,
   BackendCoinsMovement,
+  BackendEquipSelection,
+  BackendEquipSelectionRequest,
   BackendEquipSummary,
   BackendHistoryPage,
   BackendInventory,
@@ -73,6 +75,21 @@ export class AccountingApiService {
   /** Own item instances in a course, in any state. */
   getMyItems(courseId: string): Observable<BackendInventory> {
     return this.http.get<BackendInventory>(ACCOUNTING_ENDPOINTS.myItems(courseId));
+  }
+
+  /**
+   * Replaces the own equipment selection in a course. `itemInstanceIds` is the complete
+   * selection: what is listed ends up EQUIPPED and what is equipped and not listed is
+   * unequipped, so repeating the same call changes nothing.
+   */
+  replaceMyEquipment(
+    courseId: string,
+    itemInstanceIds: readonly string[],
+  ): Observable<BackendEquipSelection> {
+    return this.http.put<BackendEquipSelection, BackendEquipSelectionRequest>(
+      ACCOUNTING_ENDPOINTS.myEquippedItems(courseId),
+      { itemInstanceIds: [...itemInstanceIds] },
+    );
   }
 
   /** Signal-based query of the own balance and lives in a course. */

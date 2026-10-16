@@ -11,19 +11,12 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import {
-  AppearanceName,
-  AppearanceService,
-  GenericIconButton,
-  GenericSegmented,
-  GenericSegmentedOption,
-  ThemeService,
-} from '@2026-p4-fe/ui';
+import { GenericIconButton, ThemeService } from '@2026-p4-fe/ui';
 
-import { I18nPort, TPipe } from '../../i18n';
+import { TPipe } from '../../i18n';
 import { Role } from '../../models/auth.model';
 import { NotificationBellComponent } from '../../../features/notifications/ui/notification-bell/notification-bell.component';
-import { LanguageSwitcherComponent } from '../language-switcher/language-switcher.component';
+import { AccountPreferencesComponent } from '../account-preferences/account-preferences.component';
 import { CHAT_ITEM, ROLES_WITH_CHAT } from '../navigation/navigation';
 
 /** Who is signed in, as the topbar shows it. */
@@ -46,8 +39,7 @@ export interface TopbarUser {
   imports: [
     RouterLink,
     GenericIconButton,
-    GenericSegmented,
-    LanguageSwitcherComponent,
+    AccountPreferencesComponent,
     NotificationBellComponent,
     TPipe,
   ],
@@ -61,8 +53,6 @@ export interface TopbarUser {
 })
 export class TopbarComponent {
   private readonly themeService = inject(ThemeService);
-  private readonly appearanceService = inject(AppearanceService);
-  private readonly i18n = inject(I18nPort);
 
   readonly user = input<TopbarUser | null>(null);
   readonly homePath = input('/dashboard');
@@ -81,7 +71,6 @@ export class TopbarComponent {
 
   protected readonly menuOpen = signal(false);
   protected readonly theme = this.themeService.theme;
-  protected readonly appearance = this.appearanceService.appearance;
 
   protected readonly fullName = computed(() => {
     const user = this.user();
@@ -117,14 +106,6 @@ export class TopbarComponent {
 
   protected readonly roleKey = computed(() => `navbar.roles.${this.user()?.role ?? 'STUDENT'}`);
 
-  protected readonly appearanceOptions = computed<GenericSegmentedOption[]>(() => {
-    this.i18n.lang();
-    return [
-      { value: 'arcade', label: this.i18n.t('auth.stage.arcade') },
-      { value: 'sober', label: this.i18n.t('navbar.account.sober') },
-    ];
-  });
-
   protected toggleMenu(): void {
     this.menuOpen.update(open => !open);
   }
@@ -142,10 +123,6 @@ export class TopbarComponent {
 
   protected toggleTheme(): void {
     this.themeService.set(this.theme() === 'dark' ? 'light' : 'dark');
-  }
-
-  protected setAppearance(appearance: string): void {
-    this.appearanceService.set(appearance as AppearanceName);
   }
 
   /** Falls back to the initials, and asks once for a fresh url in case this one expired. */

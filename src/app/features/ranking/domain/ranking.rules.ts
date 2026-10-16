@@ -4,10 +4,6 @@
 
 import { RankingRow, Zone } from '../data-access/ranking.models';
 
-/** Help text for the percentile (P / Pctl) wherever the ranking shows it. */
-export const PERCENTILE_HELP =
-  'Percentil: P92 significa que tenés un XP igual o mayor que el 92% del curso, contándote a vos. Con 10 o más inscriptos se activan las zonas: P90 o más es candidato a promoción (además requiere 0 vidas perdidas y 100% de lo obligatorio) y P10 o menos es riesgo (si tenés obligatorios pendientes).';
-
 /** RF-RNK-09: the P90/P10 percentiles are only activated with 10 or more enrolled. */
 const MIN_ENROLLED_PERCENTILES = 10;
 
@@ -72,4 +68,52 @@ export function isCandidatePromotion(row: PromotionData): boolean {
  */
 export function inRiskRegularity(row: RiskData): boolean {
   return row.zone === 'p10' && row.mandatoryPassedPct < 100;
+}
+
+/** XP between a row and the position right above it (the next one to reach). */
+export type PositionGap =
+  | { kind: 'top' }
+  | { kind: 'tied'; position: number }
+  | { kind: 'behind'; position: number; xp: number };
+
+/**
+ * How far a row is from the position above it, read from the same list the ranking shows.
+ * `top` for the first place; `tied` when the row above has the same XP (the tiebreak decides).
+ * Null when the row above is not in the list (it cannot happen with a full cohort).
+ */
+export function positionGap(
+  row: Pick<RankingRow, 'position' | 'xpTotal'>,
+  rows: readonly Pick<RankingRow, 'position' | 'xpTotal'>[],
+): PositionGap | null {
+  if (row.position <= 1) return { kind: 'top' };
+  const above = rows.find(r => r.position === row.position - 1);
+  if (!above) return null;
+  const xp = above.xpTotal - row.xpTotal;
+  return xp <= 0
+    ? { kind: 'tied', position: above.position }
+    : { kind: 'behind', position: above.position, xp };
+}
+
+/** One condition of the promotion (RF-RNK-05): met, not met, or unknown (no data). */
+export type CheckState = 'ok' | 'pending' | 'unknown';
+
+export interface PromotionChecklist {
+  /** In the P90 zone; `unknown` while the zones are off (fewer than 10 enrolled, RF-RNK-09). */
+  zone: CheckState;
+  /** Never lost a life; `unknown` when the source did not bring lost lives. */
+  lostLives: CheckState;
+  /** 100 % of the mandatory items passed. */
+  mandatory: CheckState;
+}
+
+/**
+ * The three conditions of {@link isCandidatePromotion}, one by one, so the student sees which
+ * ones they already meet and which are missing instead of a bare percentile.
+ */
+export function promotionChecklist(row: PromotionData, totalEnrolled: number): PromotionChecklist {
+  return {
+    zone: !activeCutoffs(totalEnrolled) ? 'unknown' : row.zone === 'p90' ? 'ok' : 'pending',
+    lostLives: row.lostLives === null ? 'unknown' : row.lostLives === 0 ? 'ok' : 'pending',
+    mandatory: row.mandatoryPassedPct >= 100 ? 'ok' : 'pending',
+  };
 }
