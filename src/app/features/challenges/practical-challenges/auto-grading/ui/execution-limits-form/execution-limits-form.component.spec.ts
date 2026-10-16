@@ -122,9 +122,9 @@ describe('ExecutionLimitsFormComponent', () => {
       fixture.detectChanges();
 
       const host = fixture.nativeElement as HTMLElement;
-      const imageContainer = host.querySelector('.execution-limits-form-image-value');
-      expect(imageContainer).not.toBeNull();
-      expect(imageContainer?.textContent?.trim()).toBe('ghcr.io/example/java21-runner@sha256:1234');
+      const codeBlock = host.querySelector('generic-code-block');
+      expect(codeBlock).not.toBeNull();
+      expect(codeBlock?.textContent).toContain('ghcr.io/example/java21-runner@sha256:1234');
     });
 
     it('renders the placeholder when image is null', () => {
@@ -132,20 +132,16 @@ describe('ExecutionLimitsFormComponent', () => {
       fixture.detectChanges();
 
       const host = fixture.nativeElement as HTMLElement;
-      const imageContainer = host.querySelector('.execution-limits-form-image-value');
-      expect(imageContainer).not.toBeNull();
-      expect(imageContainer?.textContent?.trim()).toBe('—');
+      expect(host.querySelector('generic-code-block')).toBeNull();
+      expect(host.querySelector('generic-text')?.textContent?.trim()).toBe('—');
     });
 
-    it('associates the translated label with the image value', () => {
+    it('shows the translated label of the image', () => {
       fixture.detectChanges();
 
       const host = fixture.nativeElement as HTMLElement;
       const label = host.querySelector('#profile-image-label');
       expect(label?.textContent?.trim()).toBe('Imagen base');
-
-      const imageContainer = host.querySelector('.execution-limits-form-image-value');
-      expect(imageContainer?.getAttribute('aria-labelledby')).toBe('profile-image-label');
     });
   });
 
@@ -267,16 +263,13 @@ describe('ExecutionLimitsFormComponent', () => {
   });
 
   describe('T8: accessibility and keyboard navigation', () => {
-    it('ensures read-only image container has correct ARIA attributes and is keyboard focusable', () => {
+    it('shows the image with the kit code block instead of a hand-made read-only control', () => {
       fixture.componentRef.setInput('image', 'ghcr.io/example/java21-runner@sha256:1234');
       fixture.detectChanges();
 
       const host = fixture.nativeElement as HTMLElement;
-      const imageContainer = host.querySelector('.execution-limits-form-image-value');
-      expect(imageContainer?.getAttribute('role')).toBe('textbox');
-      expect(imageContainer?.getAttribute('aria-readonly')).toBe('true');
-      expect(imageContainer?.getAttribute('tabindex')).toBe('0');
-      expect(imageContainer?.getAttribute('aria-labelledby')).toBe('profile-image-label');
+      expect(host.querySelector('generic-code-block')).not.toBeNull();
+      expect(host.querySelector('[role="textbox"]')).toBeNull();
     });
 
     it('provides accessible labels for segmented controls', () => {

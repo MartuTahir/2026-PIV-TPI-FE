@@ -8,23 +8,15 @@
     (valueChange)="onProfileChange($event)"
   />
 
-  <div class="execution-limits-form-image-group">
+  <div class="execution-limits-form-field">
     <span class="execution-limits-form-label" id="profile-image-label">
       {{ 'autoGrading.image' | t }}
     </span>
-    <div
-      class="execution-limits-form-image-value"
-      role="textbox"
-      aria-readonly="true"
-      aria-labelledby="profile-image-label"
-      tabindex="0"
-    >
-      @if (image()) {
-        <code>{{ image() }}</code>
-      } @else {
-        <span class="execution-limits-form-image-placeholder">—</span>
-      }
-    </div>
+    @if (image(); as profileImage) {
+      <generic-code-block [code]="profileImage" />
+    } @else {
+      <generic-text [muted]="true">—</generic-text>
+    }
   </div>
 
   @if (timeoutSegmentOptions().length > 0) {
