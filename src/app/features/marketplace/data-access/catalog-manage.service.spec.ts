@@ -251,7 +251,6 @@ describe('CatalogManageService · resources through caseConverterInterceptor', (
         limited_stock: true,
         active: true,
         publication_expires_at: '2026-10-11T18:30:00',
-        item_validity_days: 30,
         configuration: {
           charges: 2,
           applicable_challenges: 'ALL',
@@ -275,7 +274,6 @@ describe('CatalogManageService · resources through caseConverterInterceptor', (
       limitedStock: true,
       active: true,
       publicationExpiresAt: '2026-10-11T18:30:00',
-      itemValidityDays: 30,
       configuration: { charges: 2, applicableChallenges: 'ALL', effectSummary: 'Absorbs 2 hits' },
       updatedAt: '2026-10-04T10:00:00',
     });

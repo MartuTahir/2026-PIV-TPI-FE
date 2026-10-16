@@ -148,6 +148,15 @@ describe('ChallengeMarketplacePageComponent', () => {
     fixture.detectChanges();
   }
 
+  it('keeps the author helper on its own row without an empty loading row', async () => {
+    await respond();
+
+    expect(root.querySelector('.data > .note')?.textContent).toContain('El autor se muestra');
+    expect(root.querySelector('.toolbar .note')).toBeNull();
+    expect(root.querySelector('.refresh-status')).toBeNull();
+    expect(root.querySelector<HTMLElement>('.copy-status')?.hidden).toBe(true);
+  });
+
   describe('loading the catalog', () => {
     it('requests the first page with the page size and no filters', () => {
       const params = request().request.params;

@@ -74,12 +74,17 @@
     "createSubtitle": "Set the academic and configuration parameters for the statement.",
     "editTitle": "Challenge editing",
     "editSubtitle": "Review the details and save your challenge changes.",
+    "viewTitle": "Challenge details",
+    "viewSubtitle": "Review this challenge without changing it.",
+    "viewNoticeTitle": "Read only",
+    "viewNotice": "The challenge details cannot be changed from this view.",
     "editError": "We couldn't save the challenge changes",
     "definition": "Challenge information",
     "settings": "Settings",
     "basicInformation": "Basic information",
     "optionalDetails": "Description and deadline",
     "backToCatalog": "Back to catalog",
+    "backToCourse": "Back to course",
     "backToList": "Back to list",
     "close": "Close",
     "cancel": "Cancel",
@@ -113,6 +118,7 @@
       "description": "Description (optional)",
       "descriptionPlaceholder": "Short description or initial instructions",
       "type": "Type",
+      "typeLockedHint": "Modality set by the course section",
       "difficulty": "Difficulty",
       "retries": "Allowed retries",
       "threshold": "Passing score (0 to {{ maximum }})",
@@ -121,6 +127,8 @@
       "deadline": "Submission deadline",
       "deadlineDate": "Deadline date",
       "deadlineTime": "Deadline time",
+      "noDate": "No date",
+      "noTime": "No time",
       "deadlineTimeHint": "Optional · defaults to 23:59",
       "deadlineHint": "Required: the latest date and time to complete the challenge.",
       "deadlineDateHint": "Required: the last day to complete the challenge.",
@@ -205,6 +213,7 @@
       "summaryResults": "instant results",
       "resetModalTitle": "Switch back to standard configuration?",
       "resetModalMessage": "Custom options will be discarded and course defaults will be applied.",
+      "resetModalCancel": "Cancel",
       "resetModalConfirm": "Reset to standard"
     }
   },
@@ -2853,8 +2862,6 @@
       "stockAvailableOf": "{{ available }} of {{ total }} available",
       "stockAvailable": "{{ available }} available",
       "sold": "{{ n }} sold",
-      "validityOne": "Expires after 1 day",
-      "validityMany": "Expires after {{ days }} days",
       "status": {
         "ACTIVE": "Active",
         "INACTIVE": "Paused",
@@ -2945,9 +2952,6 @@
       "unitsLabel": "Units for sale",
       "noLimit": "No limit",
       "optional": "Optional",
-      "validityLabel": "Validity after purchase (days)",
-      "noExpiry": "Does not expire",
-      "validityLocked": "It cannot be changed after publishing.",
       "publicationDaysLabel": "Publication visible for (days)",
       "noEndDate": "No end date",
       "activeLabel": "Publish it as active",
@@ -3016,7 +3020,6 @@
         "stockDigitsOnly": "The stock accepts digits only, up to {{ digits }} digits (max {{ max }}).",
         "stockMaxDigits": "The stock accepts up to {{ digits }} digits (max {{ max }}).",
         "stockPasteRejected": "Paste rejected: the stock accepts digits only, up to {{ digits }} digits (max {{ max }}).",
-        "validityInvalid": "The validity must be a whole, positive number of days.",
         "publicationInvalid": "The duration must be a whole, positive number of days.",
         "publicationMax": "The duration can be up to {{ max }} days.",
         "chargesRequired": "The charges are required.",
@@ -3503,6 +3506,64 @@
       "openError": "Could not open the support conversation.",
       "bannerLabel": "Official Support / Administration message",
       "bannerMessage": "This message comes from the platform administration."
+    },
+    "panel": {
+      "title": "Chat",
+      "back": "Back to the list",
+      "course": {
+        "label": "Course",
+        "aria": "Choose a course",
+        "otherUnread": "+{{ count }} in others"
+      },
+      "tabs": {
+        "aria": "Chat type",
+        "individual": "Direct",
+        "group": "Groups"
+      },
+      "groupRoom": "Group room",
+      "members": "{{ count }} members",
+      "unreadAria": "{{ count }} unread",
+      "role": {
+        "professor": "Teacher"
+      },
+      "unknownPerson": "Person",
+      "loading": "Loading conversations…",
+      "error": {
+        "title": "We could not load your chats",
+        "message": "Check your connection and try again.",
+        "retry": "Retry"
+      },
+      "errors": {
+        "notEnabled": "That conversation is not enabled yet.",
+        "openFailed": "The conversation could not be opened."
+      },
+      "empty": {
+        "individual": {
+          "title": "No conversations yet",
+          "description": "When a teacher or classmate messages you, it will show up here."
+        },
+        "group": {
+          "title": "No group room yet",
+          "description": "The course room will appear here once it is available."
+        },
+        "noCourses": {
+          "title": "You are not enrolled in any course",
+          "description": "Once you join a course, you will be able to chat with your group."
+        }
+      },
+      "search": {
+        "label": "Search people",
+        "placeholder": "Search by name or legajo",
+        "clear": "Clear search",
+        "existing": "You already have a chat",
+        "new": "Start a chat",
+        "count": "Results: {{ count }}",
+        "readOnly": "Read only",
+        "empty": {
+          "title": "No matches",
+          "description": "Try another name or legajo, or pick a different course."
+        }
+      }
     }
   },
   "theoretical": {
@@ -8440,6 +8501,13 @@
     "backToClasses": "← Back to My courses",
     "backTitle": "Back to My courses",
     "myClasses": "← My courses",
+    "backToWorlds": "◀ Worlds",
+
+    "progressTitle": "Visited nodes: {{ visited }} of {{ total }} · Mandatory readings: {{ reading }}",
+    "settings": "⚙️ Settings",
+    "settingsCamera": "🎥 Camera: {{ mode }}",
+    "settingsAvatar": "🧍 Character: {{ name }}",
+    "controlsHelp": "World controls",
     "worlds": "Worlds",
     "readingTitle": "Mandatory reading progress of the unit",
     "listToggleTitle": "Show or hide the list of nodes of the unit",
@@ -8905,7 +8973,7 @@
       "one": "To enter, complete the unit: {{ name }}",
       "all": "To enter, complete the units: {{ names }}",
       "any": "To enter, complete any of these units: {{ names }}",
-      "generic": "This unit is still locked: complete the previous unit to enter."
+      "generic": "This unit is still locked: first complete what its nodes require in other units."
     }
   },
   "roadmapStore": {
