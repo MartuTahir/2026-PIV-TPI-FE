@@ -1,10 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { AuthMascot } from './auth-mascot';
+import { MascotComponent } from './mascot.component';
 
-describe('AuthMascot', () => {
-  let fixture: ComponentFixture<AuthMascot>;
+describe('MascotComponent', () => {
+  let fixture: ComponentFixture<MascotComponent>;
   let host: HTMLElement;
 
   const pupils = (): SVGGElement => host.querySelector('.m-pupil-g')!;
@@ -26,7 +26,7 @@ describe('AuthMascot', () => {
   }
 
   function create(): void {
-    fixture = TestBed.createComponent(AuthMascot);
+    fixture = TestBed.createComponent(MascotComponent);
     host = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
     // The body is centered on the origin, so pointer coordinates are offsets from its center.

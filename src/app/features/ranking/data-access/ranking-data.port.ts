@@ -16,4 +16,11 @@ export abstract class RankingDataPort {
    * their row and anonymous cutoffs) or `StaffRankingView` for PROFESOR (all identified).
    */
   abstract getRanking(courseCohortId: string): Observable<RankingView>;
+
+  /**
+   * Current lives of one identified student (the own row, or any row for staff). The ranking
+   * endpoint does not bring lives, so the detail asks for them when it opens. Null when the
+   * source has no value.
+   */
+  abstract getCurrentLives(courseCohortId: string, studentId: string): Observable<number | null>;
 }
