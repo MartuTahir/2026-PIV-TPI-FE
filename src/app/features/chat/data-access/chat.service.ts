@@ -121,6 +121,17 @@ export class ChatService {
     return this.http.post<ChatMessageDto, ChatMessageDto>(`${CHAT_API}/messages`, payload);
   }
 
+  /**
+   * Marks a channel as read for the signed-in person (`POST /api/notifications/chat/channels/{id}/read`).
+   * The answer carries the badge that remains, which the caller refreshes with {@link unreadBreakdown}.
+   */
+  markRead(channelId: string): Observable<unknown> {
+    return this.http.post<unknown, Record<string, never>>(
+      `${CHAT_API}/channels/${channelId}/read`,
+      {},
+    );
+  }
+
   /** Submits a student appeal for a persisted blocked message. */
   submitAppeal(messageId: string, appealReason: string): Observable<ChatAppealSubmissionResponse> {
     const payload: ChatAppealSubmissionRequest = { appealReason };

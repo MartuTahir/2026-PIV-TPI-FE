@@ -146,6 +146,16 @@ describe('ChatService', () => {
     expect(result).toEqual({ total: 3, channels: [{ channelId: 'channel-1', count: 3 }] });
   });
 
+  it('marks a channel as read with POST /chat/channels/{channelId}/read and an empty body', () => {
+    let completed = false;
+
+    service.markRead('channel-7').subscribe({ complete: () => (completed = true) });
+
+    expect(httpStub.postEndpoint).toBe('/notifications/chat/channels/channel-7/read');
+    expect(httpStub.postBody).toEqual({});
+    expect(completed).toBe(true);
+  });
+
   it('queries GET /chat/courses/{courseId}/channel for the group room', () => {
     let result: CourseChannel | undefined;
     httpStub.getResult = {
