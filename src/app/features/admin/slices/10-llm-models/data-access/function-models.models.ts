@@ -212,7 +212,7 @@ export interface CourseDeployment {
   readonly provider: string;
   readonly modelId: string;
   readonly state: string;
-  /** `chat` or `embedding`, so Embeddings only offers embedding models (OpenAPI 3.14.0). */
+  /** `chat` or `embedding`, so Embeddings only offers embedding models (OpenAPI 3.15.0). */
   readonly kind?: ModelKind;
   /** Name of the key the model comes from ("Groq A"). */
   readonly credentialName?: string;

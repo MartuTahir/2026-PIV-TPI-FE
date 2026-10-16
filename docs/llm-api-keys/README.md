@@ -150,7 +150,7 @@ Es una sección nueva dentro de `cohort-settings-page`. Si crece mucho, pasa a u
 - **Evaluador:** al personalizarlo queda "Pendiente de calibración del curso" hasta que pase la
   calibración. Hasta entonces se sigue usando el que estaba.
 
-### 3.4 "Mis claves" y "Usar en este curso" (decisiones del 16/10, OpenAPI 3.14.0)
+### 3.4 "Mis claves" y "Usar en este curso" (decisiones del 16/10, OpenAPI 3.15.0)
 
 Cambia 3.3: las claves ya no son del curso sino **del docente que las cargó**.
 
