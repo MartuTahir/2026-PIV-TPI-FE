@@ -137,6 +137,22 @@ describe('RubricEditorComponent', () => {
     });
   });
 
+  it('keeps the custom sliders when the professor previews a preset and comes back', () => {
+    render();
+    fixture.componentInstance.chooseProfile('custom');
+    setWeights({ correctness: 100, performance: 0, complexity: 35, style: 5 });
+
+    fixture.componentInstance.chooseProfile('advanced@1');
+    fixture.componentInstance.chooseProfile('custom');
+
+    expect(fixture.componentInstance.displayedWeights()).toEqual({
+      correctness: 100,
+      performance: 0,
+      complexity: 35,
+      style: 5,
+    });
+  });
+
   it('rescales the stored weights for display when the rubric is reopened', () => {
     render({
       ...introductory,

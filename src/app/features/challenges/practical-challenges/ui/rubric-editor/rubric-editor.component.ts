@@ -34,6 +34,8 @@ interface RubricDraft {
   readonly mode: RubricMode;
   /** Relative slider positions, not yet normalized. */
   readonly weights: RubricWeights;
+  /** Sliders the professor left in custom mode, kept while a preset is previewed. */
+  readonly customWeights: RubricWeights | null;
 }
 
 const presetKeyOf = (
@@ -149,6 +151,7 @@ export class RubricEditorComponent {
       presetKey: presetKeyOf(rubric),
       mode: rubric.mode,
       weights: rescaleRubricWeightsForDisplay(rubric.weights),
+      customWeights: null,
     }),
   });
 
@@ -205,10 +208,18 @@ export class RubricEditorComponent {
 
   chooseProfile(key: string): void {
     this.draft.update(draft => {
-      if (key !== CUSTOM_PROFILE_KEY) return { ...draft, mode: 'preset', presetKey: key };
+      if (key !== CUSTOM_PROFILE_KEY) {
+        // Leaving custom keeps the sliders so coming back does not lose the edits.
+        const customWeights = draft.mode === 'custom' ? draft.weights : draft.customWeights;
+        return { ...draft, mode: 'preset', presetKey: key, customWeights };
+      }
       if (draft.mode === 'custom') return draft;
-      // The last real preset is the base the backend asks for; its weights are the starting point.
-      return { ...draft, mode: 'custom', weights: this.seedWeights(draft.presetKey) };
+      // Back in custom: the edited sliders, or the last real preset (the base the backend asks for).
+      return {
+        ...draft,
+        mode: 'custom',
+        weights: draft.customWeights ?? this.seedWeights(draft.presetKey),
+      };
     });
   }
 

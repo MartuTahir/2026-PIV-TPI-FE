@@ -43,6 +43,7 @@ let nextSliderId = 0;
         [attr.aria-valuenow]="value()"
         [attr.aria-valuetext]="value() + '%'"
         [attr.aria-disabled]="disabled()"
+        [attr.aria-readonly]="disabled() ? 'true' : null"
         [class.track-dragging]="dragging()"
         (pointerdown)="onPointerDown($event)"
         (pointermove)="onPointerMove($event)"

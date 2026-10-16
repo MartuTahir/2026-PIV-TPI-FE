@@ -69,4 +69,16 @@ describe('RubricWeightSliderComponent', () => {
     expect(readOnly.emitted).toEqual([]);
     expect(readOnly.root.querySelector('[role="slider"]')?.getAttribute('tabindex')).toBeNull();
   });
+
+  it('announces the read-only state with aria-readonly only while locked', () => {
+    const editable = create(25);
+    const locked = create(25, true);
+
+    const editableTrack = editable.root.querySelector('[role="slider"]');
+    const lockedTrack = locked.root.querySelector('[role="slider"]');
+
+    expect(editableTrack?.getAttribute('aria-readonly')).toBeNull();
+    expect(lockedTrack?.getAttribute('aria-readonly')).toBe('true');
+    expect(lockedTrack?.getAttribute('aria-disabled')).toBe('true');
+  });
 });
