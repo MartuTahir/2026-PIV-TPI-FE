@@ -144,7 +144,7 @@ describe('ChallengeCreatePageComponent', () => {
   });
 
   describe('editing an existing challenge', () => {
-    function loadChallenge(dueDate = FUTURE_DATE + 'T23:59:45'): void {
+    function loadChallenge(dueDate: string | null = FUTURE_DATE + 'T23:59:45'): void {
       const challenge = { ...mockCreatedChallenge, dueDate, opensAt: '2099-01-01T10:00:00' };
       vi.spyOn(component, 'navigationChallenge').mockReturnValue(challenge);
       serviceStub.catalog.value.set(challenge);
@@ -156,7 +156,7 @@ describe('ChallengeCreatePageComponent', () => {
 
     it('presents the view route as read-only without changing edit permissions', () => {
       serviceStub.opening.value.set({ opensAt: null });
-      loadChallenge();
+      loadChallenge(null);
       fixture.componentRef.setInput('readOnly', true);
       fixture.detectChanges();
 
@@ -168,6 +168,29 @@ describe('ChallengeCreatePageComponent', () => {
       expect(root.textContent).toContain('Los datos de este desafío no se pueden modificar');
       expect(component.fieldsDisabled()).toBe(true);
       expect(root.querySelector('.page-actions generic-button[variant="primary"]')).toBeNull();
+      const settingsForm = fixture.debugElement.query(By.directive(ChallengeSettingsFormComponent))
+        .componentInstance as ChallengeSettingsFormComponent;
+      expect(settingsForm.isOpen('window')).toBe(false);
+      expect(root.querySelector('.advanced-header button')?.hasAttribute('disabled')).toBe(false);
+      const emptyDates = [...root.querySelectorAll<HTMLInputElement>('input[type="text"]')].filter(
+        input => input.value === 'Sin fecha',
+      );
+      const emptyTimes = [...root.querySelectorAll<HTMLInputElement>('input[type="text"]')].filter(
+        input => input.value === 'Sin hora',
+      );
+      expect(emptyDates.length).toBe(2);
+      expect(emptyTimes.length).toBe(2);
+      expect(emptyDates.every(input => input.disabled)).toBe(true);
+      expect(emptyTimes.every(input => input.disabled)).toBe(true);
+
+      component.toggleAllSections();
+      fixture.detectChanges();
+      expect(settingsForm.allOpen()).toBe(true);
+      const helpNames = [...root.querySelectorAll('app-field-help button')].map(button =>
+        button.getAttribute('aria-label'),
+      );
+      expect(helpNames.length).toBe(24);
+      expect(helpNames.every(name => name?.startsWith('Ayuda sobre: '))).toBe(true);
       expect(serviceStub.updateChallenge).not.toHaveBeenCalled();
     });
 

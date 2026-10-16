@@ -595,6 +595,14 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   }
 
   constructor() {
+    // The shared settings form starts with its first disclosure open for authoring.
+    // A view starts folded, but its disclosures remain available for inspection.
+    effect(() => {
+      if (this.isReadOnly()) {
+        this.settingsForm()?.collapseAll();
+      }
+    });
+
     // The entry URL fixes the modality; a reused page follows it and restores the
     // fallback once the URL no longer carries one, unless the user chose another.
     effect(() => {

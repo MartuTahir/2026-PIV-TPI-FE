@@ -25,18 +25,6 @@
   color: var(--tpi-text-secondary);
 }
 
-/* Fill the viewport below the topbar: the form centers in the free space and the actions stay bottom-right. */
-@media (width > 820px) {
-  .create-page {
-    min-height: calc(100dvh - 7.5rem);
-  }
-
-  .create-challenge-form {
-    flex: 1;
-    align-content: center;
-  }
-}
-
 .create-challenge-form,
 .form-section {
   display: grid;

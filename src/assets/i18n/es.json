@@ -127,6 +127,8 @@
       "deadline": "Fecha límite de entrega",
       "deadlineDate": "Fecha límite",
       "deadlineTime": "Hora límite",
+      "noDate": "Sin fecha",
+      "noTime": "Sin hora",
       "deadlineTimeHint": "Opcional · por defecto 23:59",
       "deadlineHint": "Obligatoria: fecha y hora máxima para completar el desafío.",
       "deadlineDateHint": "Obligatoria: último día para completar el desafío.",

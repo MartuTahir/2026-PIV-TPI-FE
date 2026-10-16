@@ -138,36 +138,48 @@
 
         <div class="deadline-inputs opens-inputs">
           <generic-input
-            type="date"
+            [type]="isReadOnly() && !opensDate() ? 'text' : 'date'"
             [label]="'challengeForm.fields.opensDate' | t"
             [hint]="'challengeForm.fields.opensDateHint' | t"
-            [(value)]="opensDate"
+            [value]="
+              isReadOnly() && !opensDate() ? ('challengeForm.fields.noDate' | t) : opensDate()
+            "
+            (valueChange)="opensDate.set($event)"
             [error]="opensAtError()"
             [disabled]="fieldsDisabled()"
           />
           <generic-input
-            type="time"
+            [type]="isReadOnly() && !opensTime() ? 'text' : 'time'"
             [label]="'challengeForm.fields.opensTime' | t"
             [hint]="'challengeForm.fields.opensTimeHint' | t"
-            [(value)]="opensTime"
+            [value]="
+              isReadOnly() && !opensTime() ? ('challengeForm.fields.noTime' | t) : opensTime()
+            "
+            (valueChange)="opensTime.set($event)"
             [disabled]="fieldsDisabled() || !opensDate()"
           />
         </div>
         <div class="deadline-inputs">
           <generic-input
-            type="date"
+            [type]="isReadOnly() && !deadlineDate() ? 'text' : 'date'"
             [label]="'challengeForm.fields.deadlineDate' | t"
             [hint]="'challengeForm.fields.deadlineDateHint' | t"
             [required]="true"
-            [(value)]="deadlineDate"
+            [value]="
+              isReadOnly() && !deadlineDate() ? ('challengeForm.fields.noDate' | t) : deadlineDate()
+            "
+            (valueChange)="deadlineDate.set($event)"
             [error]="deadlineError()"
             [disabled]="fieldsDisabled()"
           />
           <generic-input
-            type="time"
+            [type]="isReadOnly() && !deadlineTime() ? 'text' : 'time'"
             [label]="'challengeForm.fields.deadlineTime' | t"
             [hint]="'challengeForm.fields.deadlineTimeHint' | t"
-            [(value)]="deadlineTime"
+            [value]="
+              isReadOnly() && !deadlineTime() ? ('challengeForm.fields.noTime' | t) : deadlineTime()
+            "
+            (valueChange)="deadlineTime.set($event)"
             [disabled]="fieldsDisabled() || !deadlineDate()"
           />
         </div>
@@ -219,7 +231,7 @@
             variant="link"
             size="sm"
             type="button"
-            [disabled]="fieldsDisabled()"
+            [disabled]="submitting()"
             (click)="toggleAllSections()"
           >
             {{

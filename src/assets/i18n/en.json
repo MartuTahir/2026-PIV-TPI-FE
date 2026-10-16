@@ -127,6 +127,8 @@
       "deadline": "Submission deadline",
       "deadlineDate": "Deadline date",
       "deadlineTime": "Deadline time",
+      "noDate": "No date",
+      "noTime": "No time",
       "deadlineTimeHint": "Optional · defaults to 23:59",
       "deadlineHint": "Required: the latest date and time to complete the challenge.",
       "deadlineDateHint": "Required: the last day to complete the challenge.",
