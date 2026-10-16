@@ -53,6 +53,21 @@ export const API = {
   googleLink: `${API_BASE}/api/users/me/google-link`,
   resendActivation: `${API_BASE}/api/users/public/registration/resend-activation`,
   terms: `${API_BASE}/api/users/public/legal/terms`,
+  termsVersion: (versionCode: string) =>
+    `${API_BASE}/api/users/public/legal/terms/${encodeURIComponent(versionCode)}`,
+  termsHistory: `${API_BASE}/api/users/public/legal/terms/history`,
+  myTermsHistory: `${API_BASE}/api/users/me/terms/history`,
+  acceptTerms: `${API_BASE}/api/users/me/terms/accept`,
+  dismissTermsNotice: `${API_BASE}/api/users/me/terms/dismiss-notice`,
+  revokeTerms: `${API_BASE}/api/users/me/terms/revoke`,
+  adminTermsVersions: `${API_BASE}/api/users/admin/legal/terms-versions`,
+  adminTermsVersion: (id: string) =>
+    `${API_BASE}/api/users/admin/legal/terms-versions/${encodeURIComponent(id)}`,
+  adminTermsVersionSchedule: (id: string) =>
+    `${API_BASE}/api/users/admin/legal/terms-versions/${encodeURIComponent(id)}/schedule`,
+  adminTermsVersionCancel: (id: string) =>
+    `${API_BASE}/api/users/admin/legal/terms-versions/${encodeURIComponent(id)}/cancel`,
+  adminLegalSettings: `${API_BASE}/api/users/admin/legal/settings`,
   // Public cohort invitation flow. The invitation token travels in the URL
   // fragment (`/invitation#token=...`), never as a query parameter.
   invitationPeek: `${API_BASE}/api/users/public/invitations/peek`,
