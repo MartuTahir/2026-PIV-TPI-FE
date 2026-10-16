@@ -2930,6 +2930,11 @@
         "forwardOnly": "This quiz is forward only: each answer is fixed once you move on to the next one.",
         "backToRoadmap": "Back to roadmap"
       },
+      "modeChoice": {
+        "title": "How do you want to see the quiz?",
+        "hint": "You can switch views while you answer.",
+        "start": "Start"
+      },
       "modeSwitch": {
         "label": "Play in classic mode",
         "hint": "You can go back to the arcade whenever you want."
@@ -8836,9 +8841,9 @@
     "legend": "Play mode",
     "classicLocked": "A classic quiz cannot become arcade.",
     "classicLabel": "Classic",
-    "classicDescription": "All the questions on a single page, as until now.",
+    "classicDescription": "All the questions on a single page.",
     "arcadeLabel": "Arcade",
-    "arcadeDescription": "A 2D walkway: the student's pet walks and the characters ask the questions.",
+    "arcadeDescription": "A 2D walkway: your pet walks and the characters ask you the questions.",
     "sampleQuestion": "{{ n }}. Which protocol is connection-oriented?"
   },
   "typewriter": {

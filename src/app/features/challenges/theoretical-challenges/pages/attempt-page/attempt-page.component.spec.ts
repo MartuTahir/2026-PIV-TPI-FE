@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
-import { of, Subject, throwError } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideFakeI18n, spanishSubset } from '../../../../../core/i18n/i18n-testing';
@@ -77,7 +77,20 @@ describe('AttemptPageComponent', () => {
   const pageText = (): string =>
     (fixture.nativeElement as HTMLElement).textContent?.replace(/\s+/g, ' ') ?? '';
 
-  const render = (): AttemptPageComponent => {
+  /**
+   * Opens the attempt. By default the student already picked the view the mocked content
+   * declares (the arcade for `ARCADE`, else the classic one), so the specs of each view start on
+   * it; `pick: false` stops on the picker that the student sees first.
+   */
+  const render = (pick = true): AttemptPageComponent => {
+    if (pick) {
+      (service.view(ATTEMPT) as Observable<{ presentationMode?: string }>).subscribe(content => {
+        sessionStorage.setItem(
+          `tc.attempt-mode.${ATTEMPT}`,
+          content.presentationMode === 'ARCADE' ? 'ARCADE' : 'CLASSIC',
+        );
+      });
+    }
     fixture = TestBed.createComponent(AttemptPageComponent);
     fixture.componentRef.setInput('attemptId', ATTEMPT);
     fixture.detectChanges();
@@ -86,6 +99,7 @@ describe('AttemptPageComponent', () => {
   };
 
   beforeEach(() => {
+    sessionStorage.clear();
     vi.useFakeTimers();
     Object.values(service).forEach(mock => mock.mockReset());
     service.view.mockReturnValue(of(view));
@@ -107,17 +121,76 @@ describe('AttemptPageComponent', () => {
     vi.restoreAllMocks();
   });
 
-  describe('with the arcade turned off, as the app ships', () => {
+  describe('the student picks the view when the attempt opens (HU74)', () => {
+    const picker = (): HTMLElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('app-presentation-mode-picker');
+
+    it('asks first, whatever the content declares, and shows no question yet', () => {
+      service.view.mockReturnValue(of({ ...view, presentationMode: 'ARCADE' as const }));
+      const page = render(false);
+
+      expect(page.needsModeChoice()).toBe(true);
+      expect(picker()).not.toBeNull();
+      expect((fixture.nativeElement as HTMLElement).querySelector('app-toggle-switch')).toBeNull();
+      expect(page.arcade()).toBe(false);
+    });
+
+    it('starts in the classic view by default', () => {
+      const page = render(false);
+
+      page.chooseMode(page.pendingMode());
+      fixture.detectChanges();
+
+      expect(page.needsModeChoice()).toBe(false);
+      expect(page.arcade()).toBe(false);
+      expect(picker()).toBeNull();
+      expect(sessionStorage.getItem(`tc.attempt-mode.${ATTEMPT}`)).toBe('CLASSIC');
+    });
+
+    it('starts in the arcade when the student picks it, and can switch while answering', () => {
+      const page = render(false);
+
+      page.pendingMode.set('ARCADE');
+      page.chooseMode(page.pendingMode());
+      fixture.detectChanges();
+
+      expect(page.arcade()).toBe(true);
+      expect(sessionStorage.getItem(`tc.attempt-mode.${ATTEMPT}`)).toBe('ARCADE');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-toggle-switch'),
+      ).not.toBeNull();
+    });
+
+    it('does not ask again after a reload: the pick is remembered', () => {
+      sessionStorage.setItem(`tc.attempt-mode.${ATTEMPT}`, 'ARCADE');
+      const page = render(false);
+
+      expect(page.needsModeChoice()).toBe(false);
+      expect(page.arcade()).toBe(true);
+    });
+
+    it('does not ask once the attempt was submitted', () => {
+      service.result.mockReturnValue(
+        of({ ...open, status: 'UNDER_REVIEW', submitted: true, correction: 'DEFERRED', items: [] }),
+      );
+      const page = render(false);
+
+      expect(page.needsModeChoice()).toBe(false);
+    });
+  });
+
+  describe('with the arcade turned off', () => {
     beforeAll(() => (arcadeEnabled = false));
     afterAll(() => (arcadeEnabled = true));
 
-    it('shows an arcade content in the classic view, without the switch to the arcade', () => {
+    it('offers no choice: the classic view, without the picker nor the switch', () => {
       service.view.mockReturnValue(of({ ...view, presentationMode: 'ARCADE' as const }));
-      const page = render();
+      const page = render(false);
 
-      expect(page.arcadeContent()).toBe(false);
+      expect(page.needsModeChoice()).toBe(false);
       expect(page.arcade()).toBe(false);
       const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('app-presentation-mode-picker')).toBeNull();
       expect(host.querySelector('app-arcade-walkway')).toBeNull();
       expect(host.querySelector('app-toggle-switch')).toBeNull();
     });
@@ -630,6 +703,7 @@ describe('AttemptPageComponent', () => {
 
   it("lets a test attempt go through every pet, and never offers the scene's character", async () => {
     const fixture = TestBed.createComponent(AttemptPageComponent);
+    sessionStorage.setItem('tc.attempt-mode.dev-arcade-castle', 'ARCADE');
     fixture.componentRef.setInput('attemptId', 'dev-arcade-castle');
     fixture.detectChanges();
     TestBed.tick();
@@ -657,6 +731,7 @@ describe('AttemptPageComponent', () => {
 
   it('lets a test attempt go through every scene, with its characters', async () => {
     const fixture = TestBed.createComponent(AttemptPageComponent);
+    sessionStorage.setItem('tc.attempt-mode.dev-arcade-castle', 'ARCADE');
     fixture.componentRef.setInput('attemptId', 'dev-arcade-castle');
     fixture.detectChanges();
     TestBed.tick();
@@ -696,6 +771,7 @@ describe('AttemptPageComponent', () => {
     walkway: ArcadeWalkwayComponent;
   }> => {
     const fixture = TestBed.createComponent(AttemptPageComponent);
+    sessionStorage.setItem('tc.attempt-mode.dev-arcade-castle', 'ARCADE');
     fixture.componentRef.setInput('attemptId', 'dev-arcade-castle');
     fixture.detectChanges();
     TestBed.tick();
@@ -750,6 +826,7 @@ describe('AttemptPageComponent', () => {
 
   it('plays the castle test attempt in the arcade mode and starts it over (HU74)', async () => {
     const fixture = TestBed.createComponent(AttemptPageComponent);
+    sessionStorage.setItem('tc.attempt-mode.dev-arcade-castle', 'ARCADE');
     fixture.componentRef.setInput('attemptId', 'dev-arcade-castle');
     fixture.detectChanges();
     TestBed.tick();
@@ -1477,13 +1554,13 @@ describe('AttemptPageComponent', () => {
       expect(host().querySelector('app-arcade-walkway')).toBeNull();
       expect(savedMode()).toBe('CLASSIC');
 
-      page = render();
+      page = render(false);
       expect(page.arcade()).toBe(false);
       expect(modeSwitch()?.getAttribute('aria-checked')).toBe('true');
 
       toggleMode();
       expect(page.arcade()).toBe(true);
-      expect(savedMode()).toBeNull();
+      expect(savedMode()).toBe('ARCADE');
     });
 
     it('saves the pending answers before switching, and keeps them in both modes', () => {
@@ -1528,18 +1605,20 @@ describe('AttemptPageComponent', () => {
       expect(modeSwitch()?.getAttribute('aria-checked')).toBe('true');
     });
 
-    it('never offers the arcade to a classic content: no switch to turn it on (H6)', () => {
+    it('offers the switch whatever the content declares: the view is the student picks (HU74)', () => {
       service.view.mockReturnValue(of(view));
       const page = render();
 
-      expect(modeSwitch()).toBeNull();
-      expect(page.arcadeContent()).toBe(false);
+      expect(modeSwitch()).not.toBeNull();
       expect(page.arcade()).toBe(false);
+
+      toggleMode();
+      expect(page.arcade()).toBe(true);
     });
 
-    it('offers no switch for a classic content, nor once the attempt was submitted', () => {
+    it('offers no switch before the student picks, nor once the attempt was submitted', () => {
       service.view.mockReturnValue(of(view));
-      render();
+      render(false);
       expect(modeSwitch()).toBeNull();
 
       service.view.mockReturnValue(of(arcadeView));

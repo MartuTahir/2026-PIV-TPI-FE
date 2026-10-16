@@ -2930,6 +2930,11 @@
         "forwardOnly": "Este cuestionario es de solo avanzar: cada respuesta queda fija al pasar a la siguiente.",
         "backToRoadmap": "Volver al roadmap"
       },
+      "modeChoice": {
+        "title": "¿Cómo querés ver el cuestionario?",
+        "hint": "Podés cambiar de vista mientras respondés.",
+        "start": "Empezar"
+      },
       "modeSwitch": {
         "label": "Jugar en modo clásico",
         "hint": "Podés volver al arcade cuando quieras."
@@ -8836,9 +8841,9 @@
     "legend": "Modo de juego",
     "classicLocked": "Un cuestionario clásico no puede pasar a arcade.",
     "classicLabel": "Clásico",
-    "classicDescription": "Todas las preguntas en una sola página, como hasta ahora.",
+    "classicDescription": "Todas las preguntas en una sola página.",
     "arcadeLabel": "Arcade",
-    "arcadeDescription": "Una pasarela 2D: la mascota del alumno camina y los personajes le hacen las preguntas.",
+    "arcadeDescription": "Una pasarela 2D: tu mascota camina y los personajes te hacen las preguntas.",
     "sampleQuestion": "{{ n }}. ¿Qué protocolo es orientado a conexión?"
   },
   "typewriter": {

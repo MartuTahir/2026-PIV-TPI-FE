@@ -6,7 +6,7 @@ import { StudentQuestion } from '../../data-access/student-attempt.models';
 import { TPipe } from '../../../../../core/i18n';
 import { ArcadeWalkwayComponent } from '../arcade-walkway/arcade-walkway.component';
 
-/** One choice of the picker, with what it promises to the professor. */
+/** One choice of the picker, with what it promises to the student. */
 interface ModeOption {
   mode: PresentationMode;
   labelKey: string;
@@ -40,8 +40,8 @@ const MODE_OPTIONS: readonly ModeOption[] = [
 ];
 
 /**
- * "Modo de juego" (HU74 CA1, CA2): the professor chooses how the student sees
- * the quiz, with a small preview of each mode. The scene of the arcade modes
+ * "Modo de juego" (HU74 CA1, CA2): the student chooses how to see the quiz when
+ * the attempt opens, with a small preview of each mode. The scene of the arcade modes
  * is not chosen: it is the one of the roadmap world the challenge is in.
  *
  * The previews are built with the real walkway, at half size and inert, so

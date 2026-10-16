@@ -69,9 +69,11 @@ import {
 } from '../../data-access/roadmap-world';
 import { PET_KINDS, StudentPetService } from '../../data-access/student-pet';
 import { petArt } from '../../ui/arcade-walkway/pet-art';
+import { PresentationModePickerComponent } from '../../ui/presentation-mode-picker/presentation-mode-picker.component';
 import { ToggleSwitchComponent } from '../../ui/toggle-switch/toggle-switch.component';
 import { ArcadeWalkwayComponent } from '../../ui/arcade-walkway/arcade-walkway.component';
 import { ARCADE_SCENES, sceneArt } from '../../ui/arcade-walkway/arcade-scenes';
+import { PresentationMode } from '../../data-access/content-catalog.models';
 import { ARCADE_ENABLED } from '../../data-access/presentation-features';
 import { QuestionOutcome } from '../../ui/arcade-walkway/question-outcome';
 import { AttemptResultComponent } from '../../ui/attempt-result/attempt-result.component';
@@ -115,34 +117,35 @@ type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'error';
 const messageOf = (error: unknown, fallback: string): string =>
   challengeErrorMessage(error, fallback);
 
-/** The mode the student switched to inside the attempt: CLASSIC, or null for the content's own (HU74). */
-type ModeOverride = 'CLASSIC' | null;
+/** The view the student picked for this attempt, or null while they have not (HU74). */
+type ChosenMode = PresentationMode | null;
 
 /** The session key where the student's mode for one attempt is kept. */
 const modeKey = (attemptId: string): string => `tc.attempt-mode.${attemptId}`;
 
 /**
- * Reads the mode the student chose in this attempt. Without storage (private window, blocked
- * site data) it is null: the content's own mode.
+ * Reads the view the student picked in this attempt. Without storage (private window, blocked
+ * site data) it is null and the student is asked again.
  * @param attemptId the attempt
- * @returns `CLASSIC` when the student left the arcade in this attempt, else null
+ * @returns the picked view, or null when there is none
  */
-const storedMode = (attemptId: string): ModeOverride => {
+const storedMode = (attemptId: string): ChosenMode => {
   try {
-    return sessionStorage.getItem(modeKey(attemptId)) === 'CLASSIC' ? 'CLASSIC' : null;
+    const stored = sessionStorage.getItem(modeKey(attemptId));
+    return stored === 'CLASSIC' || stored === 'ARCADE' ? stored : null;
   } catch {
-    // Sin storage el modo queda solo en memoria: al recargar vuelve el del contenido.
+    // Sin storage la elección queda solo en memoria: al recargar se vuelve a preguntar.
     return null;
   }
 };
 
 /**
- * Keeps the mode the student chose in this attempt, so a reload stays on it. Without storage
+ * Keeps the view the student picked in this attempt, so a reload stays on it. Without storage
  * the choice only lasts while the page is open.
  * @param attemptId the attempt
- * @param mode      `CLASSIC`, or null to forget it
+ * @param mode      the picked view, or null to forget it
  */
-const storeMode = (attemptId: string, mode: ModeOverride): void => {
+const storeMode = (attemptId: string, mode: ChosenMode): void => {
   try {
     if (mode) {
       sessionStorage.setItem(modeKey(attemptId), mode);
@@ -167,6 +170,7 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
   selector: 'app-attempt-page',
   imports: [
     ArcadeWalkwayComponent,
+    PresentationModePickerComponent,
     AttemptResultComponent,
     AttemptResultDialogComponent,
     AttemptQuestionNavComponent,
@@ -207,7 +211,7 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
             {{ 'theoretical.attempt.header.backToRoadmap' | t }}
           </generic-button>
         }
-        @if (arcadeContent() && !submitted()) {
+        @if (canSwitchMode()) {
           <!-- HU74: the student can leave the arcade for the classic view, and come back, while answering. -->
           <app-toggle-switch
             class="mode-switch"
@@ -252,6 +256,22 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
         <generic-callout tone="red" [title]="'theoretical.attempt.loadErrorTitle' | t">
           <p>{{ message }}</p>
         </generic-callout>
+      } @else if (needsModeChoice()) {
+        <!-- HU74: the student picks the view when the attempt opens; the professor does not. -->
+        <section class="mode-choice" aria-labelledby="mode-choice-title">
+          <h2 id="mode-choice-title">{{ 'theoretical.attempt.modeChoice.title' | t }}</h2>
+          <p class="mode-choice-hint">{{ 'theoretical.attempt.modeChoice.hint' | t }}</p>
+          <app-presentation-mode-picker
+            [value]="pendingMode()"
+            [world]="worlds.world()"
+            (valueChange)="pendingMode.set($event)"
+          />
+          <div class="mode-choice-actions">
+            <generic-button variant="primary" (click)="chooseMode(pendingMode())">
+              {{ 'theoretical.attempt.modeChoice.start' | t }}
+            </generic-button>
+          </div>
+        </section>
       } @else {
         @if (arcade()) {
           <!-- HU74: the walkway's door asks to confirm itself, so "Sí" submits right away.
@@ -389,6 +409,24 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
   `,
   styles: [
     `
+      .mode-choice {
+        display: grid;
+        gap: 1rem;
+        max-width: 52rem;
+        margin: 0 auto;
+        padding: 1.5rem 1rem;
+      }
+
+      .mode-choice h2,
+      .mode-choice-hint {
+        margin: 0;
+      }
+
+      .mode-choice-actions {
+        display: flex;
+        justify-content: flex-end;
+      }
+
       :host {
         display: block;
         padding: 1.5rem;
@@ -597,8 +635,11 @@ export class AttemptPageComponent {
    */
   readonly committed = signal<ReadonlySet<number>>(new Set());
 
-  /** The mode the student switched to in this attempt; null keeps the content's own (HU74). */
-  readonly modeOverride = signal<ModeOverride>(null);
+  /** The view the student picked when the attempt opened; null until they do (HU74). */
+  readonly chosenMode = signal<ChosenMode>(null);
+
+  /** The card selected in the picker, before the student starts. */
+  readonly pendingMode = signal<PresentationMode>('CLASSIC');
 
   /** Whether this is a local test attempt, graded in the front. */
   readonly dev = computed(() => isDevAttempt(this.attemptId()));
@@ -658,14 +699,29 @@ export class AttemptPageComponent {
    */
   readonly walkwayOutcomes = computed(() => (this.delivery() === 'idle' ? this.outcomes() : null));
 
-  /** Whether the professor chose the arcade mode for this content (HU74). */
+  /** Whether the arcade view is offered at all (HU74). */
   private readonly arcadeEnabled = inject(ARCADE_ENABLED);
-  readonly arcadeContent = computed(
-    () => this.arcadeEnabled && this.view()?.presentationMode === 'ARCADE',
+
+  /**
+   * Whether the student still has to pick how to play: the view is the student's to choose, so
+   * the attempt opens on the picker, once, and the questions come after (HU74).
+   */
+  readonly needsModeChoice = computed(
+    () =>
+      this.arcadeEnabled &&
+      !this.loading() &&
+      this.view() !== null &&
+      !this.submitted() &&
+      this.chosenMode() === null,
   );
 
-  /** Whether the walkway is shown: the content's arcade mode, unless the student left it (HU74). */
-  readonly arcade = computed(() => this.arcadeContent() && this.modeOverride() !== 'CLASSIC');
+  /** Whether the student can switch views while answering: after the first pick (HU74). */
+  readonly canSwitchMode = computed(
+    () => this.arcadeEnabled && this.chosenMode() !== null && !this.submitted(),
+  );
+
+  /** Whether the walkway is shown: the student picked the arcade view (HU74). */
+  readonly arcade = computed(() => this.arcadeEnabled && this.chosenMode() === 'ARCADE');
 
   /** Whether the answers are fixed once the student moves past them (HU74). */
   readonly forward = computed(() => this.view()?.navigation === 'FORWARD_ONLY');
@@ -975,15 +1031,23 @@ export class AttemptPageComponent {
       .pipe(
         takeUntil(this.attemptChanged),
         finalize(() => {
-          if (epoch === this.attemptEpoch) this.setMode(mode === 'CLASSIC' ? 'CLASSIC' : null);
+          if (epoch === this.attemptEpoch) this.setMode(mode);
         }),
       )
       .subscribe({ error: (error: unknown) => this.failSave(error) });
   }
 
-  private setMode(override: ModeOverride): void {
-    this.modeOverride.set(override);
-    storeMode(this.attemptId(), override);
+  /**
+   * The student picked a view in the picker that opens the attempt.
+   * @param mode the picked view
+   */
+  chooseMode(mode: PresentationMode): void {
+    this.setMode(mode);
+  }
+
+  private setMode(mode: ChosenMode): void {
+    this.chosenMode.set(mode);
+    storeMode(this.attemptId(), mode);
   }
 
   /** Who plays a test attempt: the pet's name. */
@@ -1188,7 +1252,8 @@ export class AttemptPageComponent {
     this.freeStep.set(0);
     this.loadError.set(null);
     this.saveError.set(null);
-    this.modeOverride.set(storedMode(attemptId));
+    this.chosenMode.set(storedMode(attemptId));
+    this.pendingMode.set('CLASSIC');
     if (isDevAttempt(attemptId)) {
       this.loadDevAttempt(attemptId);
       return;
@@ -1258,7 +1323,10 @@ export class AttemptPageComponent {
   private showDevAttempt(data: DevAttemptsData, attemptId: string): void {
     this.answers.set({});
     this.committed.set(new Set());
-    this.view.set(data.devContent(attemptId));
+    const content = data.devContent(attemptId);
+    this.view.set(content);
+    // The test attempts of the arcade open with the arcade card selected, to save a click.
+    this.pendingMode.set(content.presentationMode === 'ARCADE' ? 'ARCADE' : 'CLASSIC');
     this.worlds.use(data.devWorld(attemptId) ?? DEFAULT_WORLD);
     this.result.set(data.devOpenResult(attemptId));
     this.saveState.set('idle');
