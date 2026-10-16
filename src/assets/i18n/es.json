@@ -2033,6 +2033,7 @@
       "expiredDetail": "La reserva de monedas expiró. No se te cobró nada, intentá de nuevo.",
       "cancelledLabel": "Cancelada",
       "cancelledTitle": "La compra fue cancelada",
+      "cancelledByStudentDetail": "Cancelaste la compra. Las monedas reservadas vuelven a tu saldo.",
       "notCharged": "La compra no se completó y no se descontaron monedas.",
       "refunded": "No se pudo entregar el ítem. Te devolvimos las monedas.",
       "cancelledDetail": "La compra no se pudo completar. Podés intentar de nuevo.",

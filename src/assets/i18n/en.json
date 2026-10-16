@@ -2033,6 +2033,7 @@
       "expiredDetail": "The coin reservation expired. You were not charged; try again.",
       "cancelledLabel": "Cancelled",
       "cancelledTitle": "The purchase was cancelled",
+      "cancelledByStudentDetail": "You cancelled the purchase. The reserved coins are returned to your balance.",
       "notCharged": "The purchase was not completed and no coins were deducted.",
       "refunded": "The item could not be delivered. Your coins were refunded.",
       "cancelledDetail": "The purchase could not be completed. You can try again.",

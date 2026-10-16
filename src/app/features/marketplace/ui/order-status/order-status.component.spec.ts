@@ -110,6 +110,17 @@ describe('OrderStatusComponent', () => {
     expect(calloutTone()).toBe('danger');
   });
 
+  it('shows a cancelled purchase when cancelled by the student', () => {
+    show({ ...BASE_EVENT, status: 'CANCELLED', reason: 'CANCELLED_BY_STUDENT' });
+
+    expect(host.querySelector('generic-badge')?.textContent).toContain('Cancelada');
+    expect(text()).toContain('La compra fue cancelada');
+    expect(text()).toContain('Cancelaste la compra. Las monedas reservadas vuelven a tu saldo.');
+    expect(badgeTone()).toBe('danger');
+    expect(calloutTone()).toBe('danger');
+    expect(spinner()).toBeNull();
+  });
+
   it('shows a cancelled purchase when hold was not settled and coins were not deducted', () => {
     show({ ...BASE_EVENT, status: 'CANCELLED', reason: 'HOLD_NOT_SETTLED' });
 
@@ -302,6 +313,29 @@ describe('describeOrderStatus', () => {
   it('marks final statuses as not busy', () => {
     expect(describeOrderStatus(CONFIRMED).busy).toBe(false);
     expect(describeOrderStatus(failed()).busy).toBe(false);
+  });
+
+  it('describes CANCELLED with CANCELLED_BY_STUDENT with its dedicated view', () => {
+    const byStudent = describeOrderStatus({
+      ...BASE_EVENT,
+      status: 'CANCELLED',
+      reason: 'CANCELLED_BY_STUDENT',
+    });
+    expect(byStudent.label).toBe('Cancelada');
+    expect(byStudent.title).toBe('La compra fue cancelada');
+    expect(byStudent.detail).toBe(
+      'Cancelaste la compra. Las monedas reservadas vuelven a tu saldo.',
+    );
+    expect(byStudent.badgeTone).toBe('danger');
+    expect(byStudent.calloutTone).toBe('danger');
+    expect(byStudent.busy).toBe(false);
+
+    const byMessageOnly = describeOrderStatus({
+      ...BASE_EVENT,
+      status: 'CANCELLED',
+      message: 'CANCELLED_BY_STUDENT',
+    });
+    expect(byMessageOnly.detail).toBe('La compra no se pudo completar. Podés intentar de nuevo.');
   });
 
   it('describes CANCELLED with HOLD_NOT_SETTLED indicating no coins were deducted', () => {

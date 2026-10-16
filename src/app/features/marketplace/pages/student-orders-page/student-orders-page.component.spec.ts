@@ -150,7 +150,7 @@ describe('StudentOrdersPageComponent', () => {
         () =>
           new HttpErrorResponse({
             status: 409,
-            error: { code: 'ORDER_NOT_CANCELLABLE' },
+            error: { error: 'ORDER_NOT_CANCELLABLE' },
           }),
       ),
     );

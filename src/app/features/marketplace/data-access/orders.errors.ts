@@ -161,36 +161,31 @@ export const CANCEL_ERROR_KEYS = {
   GENERIC: 'marketplace.errors.cancel.GENERIC',
 } as const;
 
-export const CANCEL_MARKET_SLUGS = {
-  ORDER_NOT_CANCELLABLE: 'ORDER_NOT_CANCELLABLE',
-  ORDER_NOT_CANCELLABLE_KEBAB: 'order-not-cancellable',
-} as const;
+export const ORDER_NOT_CANCELLABLE_SLUG = 'order-not-cancellable';
+export const ORDER_NOT_CANCELLABLE_ERROR = 'ORDER_NOT_CANCELLABLE';
+
+/** problem+json body fields read here; `error` is tpi-market's `ErrorApi.error` extension to `ProblemDetails`. */
+interface MarketCancelProblemBody {
+  status?: number;
+  error?: string;
+}
 
 /**
  * True when the order cancellation was rejected because the order is past the cancellation window.
+ * tpi-market answers 409 with type slug `order-not-cancellable` and `ErrorApi.error = 'ORDER_NOT_CANCELLABLE'`.
  */
 export function isOrderNotCancellableError(error: unknown): boolean {
   if (error instanceof ApiError) {
     const slug: string | null = error.slug;
-    const problem = error.problem as unknown as Record<string, unknown>;
-    return (
-      slug === CANCEL_MARKET_SLUGS.ORDER_NOT_CANCELLABLE ||
-      slug === CANCEL_MARKET_SLUGS.ORDER_NOT_CANCELLABLE_KEBAB ||
-      problem['code'] === 'ORDER_NOT_CANCELLABLE' ||
-      problem['code'] === 'order-not-cancellable'
-    );
+    const problem: MarketCancelProblemBody = error.problem;
+    return slug === ORDER_NOT_CANCELLABLE_SLUG || problem.error === ORDER_NOT_CANCELLABLE_ERROR;
   }
   if (error instanceof HttpErrorResponse) {
     const body =
       typeof error.error === 'object' && error.error !== null
-        ? (error.error as Record<string, unknown>)
+        ? (error.error as MarketCancelProblemBody)
         : undefined;
-    return (
-      body?.['code'] === 'ORDER_NOT_CANCELLABLE' ||
-      body?.['code'] === 'order-not-cancellable' ||
-      body?.['slug'] === 'ORDER_NOT_CANCELLABLE' ||
-      body?.['slug'] === 'order-not-cancellable'
-    );
+    return body?.error === ORDER_NOT_CANCELLABLE_ERROR;
   }
   return false;
 }

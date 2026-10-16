@@ -229,22 +229,35 @@ describe('isOrderNotCancellableError', () => {
     expect(isOrderNotCancellableError(apiError('order-not-cancellable', 409))).toBe(true);
   });
 
-  it('returns true when ApiError problem has code ORDER_NOT_CANCELLABLE', () => {
-    const error = apiError('edit-conflict', 409);
-    (error.problem as unknown as Record<string, unknown>)['code'] = 'ORDER_NOT_CANCELLABLE';
+  it('returns true when ApiError problem has error ORDER_NOT_CANCELLABLE', () => {
+    const problem: ProblemDetails & { error: string } = {
+      type: 'https://tpi.utn.frc/errors/edit-conflict',
+      title: 'Conflict',
+      status: 409,
+      detail: '',
+      instance: '/api/market/orders/42/cancel',
+      requestId: 'request-1',
+      error: 'ORDER_NOT_CANCELLABLE',
+    };
+    const error = new ApiError(problem, problemTypeSlug(problem));
     expect(isOrderNotCancellableError(error)).toBe(true);
   });
 
-  it('returns true for 409 HttpErrorResponse with code ORDER_NOT_CANCELLABLE in body', () => {
+  it('returns true for 409 HttpErrorResponse with error ORDER_NOT_CANCELLABLE in body', () => {
     const error = new HttpErrorResponse({
       status: 409,
-      error: { code: 'ORDER_NOT_CANCELLABLE' },
+      error: { error: 'ORDER_NOT_CANCELLABLE' },
     });
     expect(isOrderNotCancellableError(error)).toBe(true);
   });
 
-  it('returns false for other errors or slugs', () => {
+  it('returns false for other errors, slugs, or guessed code fields', () => {
     expect(isOrderNotCancellableError(apiError('catalog-offer-inactive', 409))).toBe(false);
+    expect(
+      isOrderNotCancellableError(
+        new HttpErrorResponse({ status: 409, error: { code: 'ORDER_NOT_CANCELLABLE' } }),
+      ),
+    ).toBe(false);
     expect(isOrderNotCancellableError(httpError(500))).toBe(false);
     expect(isOrderNotCancellableError(new Error('boom'))).toBe(false);
     expect(isOrderNotCancellableError(null)).toBe(false);

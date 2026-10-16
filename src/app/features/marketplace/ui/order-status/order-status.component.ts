@@ -68,6 +68,15 @@ const EXPIRED_VIEW: OrderStatusView = {
   busy: false,
 };
 
+const CANCELLED_BY_STUDENT_VIEW: OrderStatusView = {
+  badgeTone: 'danger',
+  calloutTone: 'danger',
+  label: 'Cancelada',
+  title: 'La compra fue cancelada',
+  detail: 'Cancelaste la compra. Las monedas reservadas vuelven a tu saldo.',
+  busy: false,
+};
+
 const CANCELLED_HOLD_NOT_SETTLED_VIEW: OrderStatusView = {
   badgeTone: 'danger',
   calloutTone: 'danger',
@@ -122,6 +131,8 @@ const STATUS_TEXT_KEYS: Record<string, string> = {
     'marketplace.orderStatus.expiredDetail',
   Cancelada: 'marketplace.orderStatus.cancelledLabel',
   'La compra fue cancelada': 'marketplace.orderStatus.cancelledTitle',
+  'Cancelaste la compra. Las monedas reservadas vuelven a tu saldo.':
+    'marketplace.orderStatus.cancelledByStudentDetail',
   'La compra no se completó y no se descontaron monedas.': 'marketplace.orderStatus.notCharged',
   'No se pudo entregar el ítem. Te devolvimos las monedas.': 'marketplace.orderStatus.refunded',
   'La compra no se pudo completar. Podés intentar de nuevo.':
@@ -168,13 +179,15 @@ export function describeOrderStatus(event: OrderStatusEvent): OrderStatusView {
     return EXPIRED_VIEW;
   }
   if (event.status === 'CANCELLED') {
+    if (event.reason === 'CANCELLED_BY_STUDENT') {
+      return CANCELLED_BY_STUDENT_VIEW;
+    }
+
     const isHoldNotSettled =
       event.reason === 'HOLD_NOT_SETTLED' ||
-      event.reason === 'CANCELLED_BY_STUDENT' ||
       (event.message != null &&
         (event.message.includes('no se descontaron monedas') ||
-          event.message.includes('HOLD_NOT_SETTLED') ||
-          event.message.includes('CANCELLED_BY_STUDENT')));
+          event.message.includes('HOLD_NOT_SETTLED')));
     if (isHoldNotSettled) {
       return CANCELLED_HOLD_NOT_SETTLED_VIEW;
     }
