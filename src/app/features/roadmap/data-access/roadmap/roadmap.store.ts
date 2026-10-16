@@ -26,6 +26,7 @@ import { combinedRuleOf, replaceElement, ruleLeaves } from '../../domain/rule-tr
 import { prerequisitesOf } from '../../domain/unlock-rules';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
 import { SyncChannelService } from './sync-channel.service';
+import { RoadmapSelection } from './roadmap-selection';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort } from '../../../../core/i18n';
 import { LoggerService } from '../../../../core/logger/logger.service';
@@ -178,6 +179,7 @@ export class RoadmapStore {
   private readonly syncChannel = inject(SyncChannelService, { optional: true });
   private readonly auth = inject(AuthService);
   private readonly logger = inject(LoggerService);
+  private readonly selection = inject(RoadmapSelection, { optional: true });
 
   /** Real id of the logged-in student, or undefined if no session is active. */
   private get studentId(): string | undefined {
@@ -188,6 +190,9 @@ export class RoadmapStore {
   // loaded until something calls `open()` — see `_hasOpened` below.
   private readonly _courseCohortId = signal<string | null>(null);
   readonly courseCohortId = this._courseCohortId.asReadonly();
+  // Non-primary roadmap the teacher map opened (`?roadmap=<id>`, T-57.3); null is the primary one.
+  private readonly _roadmapId = signal<string | null>(null);
+  readonly roadmapId = this._roadmapId.asReadonly();
   // Gates `progress` so it does not fetch before a screen calls
   // `open()` with the real courseCohortId of its route.
   private readonly _hasOpened = signal(false);
@@ -341,12 +346,16 @@ export class RoadmapStore {
 
   /**
    * Opens the roadmap of another course-cohort; every later read and mutation targets it.
+   * `roadmapId` opens one of its non-primary roadmaps instead (T-57.3); without it, the primary.
    * The previous course's roadmap is cleared right away, so a screen never shows it under the
    * new course while loading, nor if the new course has no roadmap yet.
    */
-  open(courseCohortId: string): void {
+  open(courseCohortId: string, roadmapId: string | null = null): void {
     this._hasOpened.set(true);
     this._courseCohortId.set(courseCohortId);
+    this._roadmapId.set(roadmapId);
+    // Always overwritten, so a roadmap picked before never leaks into another course or page.
+    this.selection?.select(courseCohortId, roadmapId);
     this._roadmap.set(null);
     this._roadmapMissing.set(false);
     this._roadmapStatus.set('loading');
@@ -378,6 +387,9 @@ export class RoadmapStore {
     if (this._sectionSync().status === 'syncing') return;
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
+    // The sync mirrors Courses into the primary roadmap and answers it: it would replace a
+    // non-primary roadmap open on the map (T-57.3).
+    if (this._roadmapId()) return;
     this._sectionSync.set({ status: 'syncing' });
     this.port.syncSections(courseCohortId).subscribe({
       next: roadmap => {
@@ -458,15 +470,18 @@ export class RoadmapStore {
   reload(): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
+    const roadmapId = this._roadmapId();
+    const stale = (): boolean =>
+      this.courseCohortId() !== courseCohortId || this._roadmapId() !== roadmapId;
     this.port.getRoadmap(courseCohortId).subscribe({
       next: r => {
-        if (this.courseCohortId() !== courseCohortId) return;
+        if (stale()) return;
         this._roadmap.set(r);
         this._roadmapMissing.set(false);
         this._roadmapStatus.set('ready');
       },
       error: (err: unknown) => {
-        if (this.courseCohortId() !== courseCohortId) return;
+        if (stale()) return;
         this._roadmap.set(null);
         this._roadmapMissing.set(isNotFound(err));
         this._roadmapStatus.set(isNotFound(err) ? 'missing' : 'error');

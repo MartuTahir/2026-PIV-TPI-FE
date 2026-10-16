@@ -10871,7 +10871,119 @@
     "understood": "Got it",
     "editInCourse": "↗ Edit the nodes in the subject",
     "tabNodes": "Nodes view",
-    "tabGuide": "Guide character"
+    "tabGuide": "Guide character",
+    "tabRoadmaps": "Roadmaps",
+    "otherRoadmap": {
+      "title": "You are editing a roadmap that is not the primary one",
+      "body": "Changes to units and nodes go to this roadmap. Units are not synced with Courses: that only happens on the primary one.",
+      "back": "Back to roadmaps"
+    }
+  },
+  "courseRoadmaps": {
+    "title": "Course roadmaps",
+    "lead": "The primary roadmap is the one students see by default. You can add other roadmaps, choose how their XP counts and archive the ones you no longer use.",
+    "retry": "Retry",
+    "cancel": "Cancel",
+    "close": "Close",
+    "save": "Save changes",
+    "saving": "Saving…",
+    "loading": "Loading the course roadmaps…",
+    "caption": "Course roadmaps",
+    "primary": "Primary",
+    "readOnly": {
+      "title": "Archived course: read-only",
+      "body": "The course is archived in Courses, so its roadmaps cannot be changed. You can still open the map of each one."
+    },
+    "multiple": {
+      "label": "Allow several roadmaps",
+      "hint": "Turning it off does not delete the existing ones: it only stops new ones from being created.",
+      "errorTitle": "The course setting could not be read",
+      "errorBody": "Try again in a moment.",
+      "needed": "To create another roadmap, turn on “Allow several roadmaps”."
+    },
+    "actions": {
+      "create": "New roadmap",
+      "createFirst": "Create the first roadmap",
+      "openMap": "Open map",
+      "openMapOf": "Open map of {{ name }}",
+      "edit": "Edit",
+      "editOf": "Edit {{ name }}",
+      "makePrimary": "Make primary",
+      "makePrimaryOf": "Make primary {{ name }}",
+      "archive": "Archive",
+      "archiveOf": "Archive {{ name }}"
+    },
+    "view": {
+      "group": "Roadmaps view",
+      "cards": "Cards",
+      "cardsTitle": "Show as cards",
+      "list": "List",
+      "listTitle": "Show as a list"
+    },
+    "create": {
+      "title": "New roadmap",
+      "submit": "Create roadmap",
+      "saving": "Creating…"
+    },
+    "fields": {
+      "name": "Name",
+      "nameHint": "Required, up to {{ max }} characters. It must be unique in the course.",
+      "scope": "XP mode",
+      "scopeNote": "The change applies from now on: XP students already earned stays where it was."
+    },
+    "empty": {
+      "title": "This course has no roadmaps yet",
+      "body": "Create the first one: it will be the primary roadmap of the course.",
+      "readOnly": "The course is archived, so roadmaps cannot be created."
+    },
+    "loadError": {
+      "title": "The roadmaps could not be loaded"
+    },
+    "edit": {
+      "title": "Edit roadmap"
+    },
+    "archive": {
+      "title": "Archive “{{ name }}”?",
+      "body": "It stops showing in the course and in this list, along with its units and nodes. Students keep their progress and XP.",
+      "noUndo": "This cannot be undone.",
+      "confirm": "Archive",
+      "saving": "Archiving…"
+    },
+    "columns": {
+      "name": "Name",
+      "primary": "Primary",
+      "xp": "XP mode",
+      "actions": "Actions"
+    },
+    "scope": {
+      "COURSE": "Adds to the course",
+      "ROADMAP": "Own XP"
+    },
+    "scopeHint": {
+      "COURSE": "XP earned in this roadmap adds to the course total.",
+      "ROADMAP": "XP builds up separately, only for this roadmap."
+    },
+    "feedback": {
+      "multipleOn": "The course now allows several roadmaps.",
+      "multipleOff": "The course no longer allows new roadmaps. The existing ones stay as they are.",
+      "created": "“{{ name }}” was created.",
+      "saved": "“{{ name }}” was saved.",
+      "primary": "“{{ name }}” is now the primary roadmap.",
+      "archived": "“{{ name }}” was archived. Students keep their progress."
+    },
+    "errors": {
+      "multipleNotAllowed": "This course does not allow several roadmaps. Turn on “Allow several roadmaps” and try again.",
+      "nameTaken": "There is already a roadmap with that name in the course. Pick another one.",
+      "nameRequired": "Type a name for the roadmap.",
+      "nameTooLong": "The name can have up to {{ max }} characters.",
+      "primaryArchive": "The primary roadmap cannot be archived. First make another one primary.",
+      "primaryUnset": "The primary roadmap changes by making another one primary.",
+      "courseArchived": "The course is archived: its roadmaps are read-only.",
+      "notOwner": "Only the professor in charge of the course can manage its roadmaps.",
+      "notFound": "That roadmap no longer exists or was archived. The list was refreshed.",
+      "conflict": "Another change to the course roadmaps happened at the same time. Check the list and try again.",
+      "unknown": "The change could not be completed. Try again in a moment."
+    }
   },
   "courseBuilder": {
     "unavailable": "Not available",

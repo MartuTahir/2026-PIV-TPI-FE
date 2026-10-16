@@ -10871,7 +10871,119 @@
     "understood": "Entendido",
     "editInCourse": "↗ Editar los nodos en la materia",
     "tabNodes": "Vista de nodos",
-    "tabGuide": "Personaje guía"
+    "tabGuide": "Personaje guía",
+    "tabRoadmaps": "Roadmaps",
+    "otherRoadmap": {
+      "title": "Estás editando un roadmap que no es el principal",
+      "body": "Los cambios de unidades y nodos van a este roadmap. Las unidades no se sincronizan con Materias: eso solo pasa en el principal.",
+      "back": "Volver a los roadmaps"
+    }
+  },
+  "courseRoadmaps": {
+    "title": "Roadmaps del curso",
+    "lead": "El principal es el que ven los alumnos por defecto. Podés sumar otros roadmaps, elegir cómo cuentan su XP y archivar los que ya no uses.",
+    "retry": "Reintentar",
+    "cancel": "Cancelar",
+    "close": "Cerrar",
+    "save": "Guardar cambios",
+    "saving": "Guardando…",
+    "loading": "Cargando los roadmaps del curso…",
+    "caption": "Roadmaps del curso",
+    "primary": "Principal",
+    "readOnly": {
+      "title": "Curso archivado: solo lectura",
+      "body": "El curso está archivado en Materias, así que sus roadmaps no se pueden cambiar. Igual podés abrir el mapa de cada uno."
+    },
+    "multiple": {
+      "label": "Permitir varios roadmaps",
+      "hint": "Apagarlo no borra los que ya existen: solo impide crear otros.",
+      "errorTitle": "No se pudo leer el ajuste del curso",
+      "errorBody": "Probá de nuevo en un momento.",
+      "needed": "Para crear otro roadmap, activá «Permitir varios roadmaps»."
+    },
+    "actions": {
+      "create": "Nuevo roadmap",
+      "createFirst": "Crear el primer roadmap",
+      "openMap": "Abrir mapa",
+      "openMapOf": "Abrir mapa de {{ name }}",
+      "edit": "Editar",
+      "editOf": "Editar {{ name }}",
+      "makePrimary": "Hacer principal",
+      "makePrimaryOf": "Hacer principal {{ name }}",
+      "archive": "Archivar",
+      "archiveOf": "Archivar {{ name }}"
+    },
+    "view": {
+      "group": "Vista de los roadmaps",
+      "cards": "Tarjetas",
+      "cardsTitle": "Ver como tarjetas",
+      "list": "Lista",
+      "listTitle": "Ver como lista"
+    },
+    "create": {
+      "title": "Nuevo roadmap",
+      "submit": "Crear roadmap",
+      "saving": "Creando…"
+    },
+    "fields": {
+      "name": "Nombre",
+      "nameHint": "Obligatorio, hasta {{ max }} caracteres. No puede repetirse en el curso.",
+      "scope": "Modo de XP",
+      "scopeNote": "El cambio rige desde ahora: el XP que los alumnos ya ganaron queda donde estaba."
+    },
+    "empty": {
+      "title": "Este curso todavía no tiene roadmaps",
+      "body": "Creá el primero: va a ser el principal del curso.",
+      "readOnly": "El curso está archivado, así que no se pueden crear roadmaps."
+    },
+    "loadError": {
+      "title": "No se pudieron cargar los roadmaps"
+    },
+    "edit": {
+      "title": "Editar roadmap"
+    },
+    "archive": {
+      "title": "¿Archivar «{{ name }}»?",
+      "body": "Deja de verse en el curso y en este listado, junto con sus unidades y nodos. El progreso y el XP de los alumnos se conservan.",
+      "noUndo": "No se puede deshacer.",
+      "confirm": "Archivar",
+      "saving": "Archivando…"
+    },
+    "columns": {
+      "name": "Nombre",
+      "primary": "Principal",
+      "xp": "Modo de XP",
+      "actions": "Acciones"
+    },
+    "scope": {
+      "COURSE": "Suma al curso",
+      "ROADMAP": "XP propio"
+    },
+    "scopeHint": {
+      "COURSE": "El XP que se gana en este roadmap suma al total del curso.",
+      "ROADMAP": "El XP se acumula aparte, solo para este roadmap."
+    },
+    "feedback": {
+      "multipleOn": "Ahora el curso admite varios roadmaps.",
+      "multipleOff": "El curso ya no admite crear más roadmaps. Los que existen siguen igual.",
+      "created": "Se creó «{{ name }}».",
+      "saved": "Se guardó «{{ name }}».",
+      "primary": "«{{ name }}» es ahora el roadmap principal.",
+      "archived": "Se archivó «{{ name }}». El progreso de los alumnos se conserva."
+    },
+    "errors": {
+      "multipleNotAllowed": "Este curso no admite varios roadmaps. Activá «Permitir varios roadmaps» y probá de nuevo.",
+      "nameTaken": "Ya hay un roadmap con ese nombre en el curso. Elegí otro.",
+      "nameRequired": "Escribí un nombre para el roadmap.",
+      "nameTooLong": "El nombre puede tener hasta {{ max }} caracteres.",
+      "primaryArchive": "El roadmap principal no se puede archivar. Primero elegí otro como principal.",
+      "primaryUnset": "El principal se cambia eligiendo otro roadmap como principal.",
+      "courseArchived": "El curso está archivado: sus roadmaps son de solo lectura.",
+      "notOwner": "Solo el profesor a cargo del curso puede gestionar sus roadmaps.",
+      "notFound": "Ese roadmap ya no existe o fue archivado. Actualizamos la lista.",
+      "conflict": "Otro cambio en los roadmaps del curso se hizo al mismo tiempo. Revisá la lista y probá de nuevo.",
+      "unknown": "No se pudo completar el cambio. Probá de nuevo en un momento."
+    }
   },
   "courseBuilder": {
     "unavailable": "No disponible",
