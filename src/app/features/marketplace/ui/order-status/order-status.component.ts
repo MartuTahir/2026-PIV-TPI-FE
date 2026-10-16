@@ -170,9 +170,11 @@ export function describeOrderStatus(event: OrderStatusEvent): OrderStatusView {
   if (event.status === 'CANCELLED') {
     const isHoldNotSettled =
       event.reason === 'HOLD_NOT_SETTLED' ||
+      event.reason === 'CANCELLED_BY_STUDENT' ||
       (event.message != null &&
         (event.message.includes('no se descontaron monedas') ||
-          event.message.includes('HOLD_NOT_SETTLED')));
+          event.message.includes('HOLD_NOT_SETTLED') ||
+          event.message.includes('CANCELLED_BY_STUDENT')));
     if (isHoldNotSettled) {
       return CANCELLED_HOLD_NOT_SETTLED_VIEW;
     }

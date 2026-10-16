@@ -36,6 +36,7 @@ import { ApiError } from '../../../../core/models/problem-details.model';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { courseBalance } from '../../data-access/course-balance';
 import { parseEnrollmentError } from '../../data-access/enrollment-notice.models';
+import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import {
   MarketplaceOffer,
   isMarketplaceOfferAvailable,
@@ -43,25 +44,31 @@ import {
 } from '../../data-access/marketplace.models';
 import { MarketplaceService } from '../../data-access/marketplace.service';
 import {
+  cancelOrderErrorMessage,
   purchaseErrorMessage,
   purchaseFailureDetails,
   shouldReuseIdempotencyKey,
 } from '../../data-access/orders.errors';
 import { CreateOrderResponse } from '../../data-access/orders.models';
 import { OrderTrackingService } from '../../data-access/order-tracking.service';
-import { isFinalOrderStatus, OrderStatus } from '../../data-access/order-status.models';
+import {
+  isCancellableOrderStatus,
+  isFinalOrderStatus,
+  OrderStatus,
+} from '../../data-access/order-status.models';
 import { OrderStatusComponent } from '../../ui/order-status/order-status.component';
 import { marketProblemOf } from '../../data-access/market-api-error';
 import { PurchaseIntentRegistry } from '../../data-access/purchase-intent';
 import { OrdersService } from '../../data-access/orders.service';
+import { toOrderStatusEvent } from '../../data-access/student-orders.models';
 import { CatalogOfferComponent } from '../../ui/catalog-offer/catalog-offer.component';
 import { toShopOffer } from '../../ui/catalog-offer/shop-offer-view';
 import { CourseEnrollmentNoticeComponent } from '../../ui/course-enrollment-notice';
 import { OfferDetailModalComponent } from '../../ui/offer-detail-modal/offer-detail-modal.component';
 import { OfferPurchaseComponent } from '../../ui/offer-purchase/offer-purchase.component';
+import { CancelOrderComponent } from '../../ui/cancel-order/cancel-order.component';
 import { CourseMarketHeaderComponent } from '../../ui/course-market-header';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
-import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { DevGodModePanelComponent } from '../dev-god-mode-panel/dev-god-mode-panel.component';
 
 /**
@@ -162,6 +169,7 @@ export function normalizeCatalogSearch(value: string): string {
     OfferDetailModalComponent,
     OfferPurchaseComponent,
     OrderStatusComponent,
+    CancelOrderComponent,
     CourseMarketHeaderComponent,
     CourseClosedNoticeComponent,
     DevGodModePanelComponent,
@@ -178,7 +186,20 @@ export function normalizeCatalogSearch(value: string): string {
         />
       }
 
-      <app-order-status [event]="tracking.event()" />
+      <div class="order-tracking-bar">
+        <app-order-status [event]="tracking.event()" />
+        @if (tracking.event(); as ev) {
+          @if (isCancellableOrderStatus(ev.status) || cancelNotice()) {
+            <app-cancel-order
+              [orderId]="ev.orderId"
+              [cancellable]="isCancellableOrderStatus(ev.status)"
+              [cancelling]="isCancellingOrder()"
+              [notice]="cancelNotice()"
+              (cancelConfirmed)="onCancelOrder($event)"
+            />
+          }
+        }
+      </div>
       @if (tracking.interrupted()) {
         <div role="status" aria-live="polite">
           <p>{{ 'marketplace.purchases.trackingInterrupted' | t }}</p>
@@ -522,11 +543,17 @@ export class CatalogPageComponent {
     return offer ? { offer, view: this.purchaseViewFor(offer) } : null;
   });
 
+  readonly isCancellingOrder = signal(false);
+  readonly cancelNotice = signal<string | null>(null);
+  protected readonly isCancellableOrderStatus = isCancellableOrderStatus;
+
   constructor() {
     effect(() => {
       this.courseId();
       this.activeRequest = null;
       this.tracking.reset();
+      this.isCancellingOrder.set(false);
+      this.cancelNotice.set(null);
     });
     effect(() => {
       const event = this.tracking.event();
@@ -628,6 +655,28 @@ export class CatalogPageComponent {
 
   clearActionError(): void {
     this.actionError.set(null);
+  }
+
+  onCancelOrder(orderId: string | number): void {
+    if (this.isCancellingOrder()) return;
+    this.isCancellingOrder.set(true);
+    this.cancelNotice.set(null);
+    this.orders
+      .cancelOrder(orderId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: cancelledOrder => {
+          this.isCancellingOrder.set(false);
+          this.cancelNotice.set(null);
+          this.tracking.start(toOrderStatusEvent(cancelledOrder, this.courseId() ?? ''));
+          this.catalog.reload();
+          this.accounting.reload();
+        },
+        error: (error: unknown) => {
+          this.isCancellingOrder.set(false);
+          this.cancelNotice.set(cancelOrderErrorMessage(this.i18n, error));
+        },
+      });
   }
 
   /**

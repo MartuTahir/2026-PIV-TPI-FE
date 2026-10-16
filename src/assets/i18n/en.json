@@ -2010,6 +2010,14 @@
       "checkStatus": "Check status",
       "validationErrors": "Validation errors"
     },
+    "cancelOrder": {
+      "button": "Cancel purchase",
+      "cancelling": "Cancelling…",
+      "confirmTitle": "Cancel purchase?",
+      "confirmBody": "Are you sure you want to cancel this in-progress purchase? If you cancel it, no coins will be deducted.",
+      "confirmButton": "Yes, cancel",
+      "keepOrder": "Keep purchase"
+    },
     "orderStatus": {
       "processingLabel": "Processing",
       "processingTitle": "Purchase processing",
@@ -2279,6 +2287,10 @@
       "perExamAttemptsMany": "By exam ({{ n }} attempts)"
     },
     "errors": {
+      "cancel": {
+        "NOT_CANCELLABLE": "This purchase can no longer be cancelled: it is being confirmed",
+        "GENERIC": "Could not cancel the purchase. Please try again."
+      },
       "purchase": {
         "CONNECTION": "We could not reach the market. Try again in a few seconds.",
         "GENERIC": "We could not process the purchase.",

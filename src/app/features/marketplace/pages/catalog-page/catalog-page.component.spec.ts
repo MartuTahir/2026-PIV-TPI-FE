@@ -3,7 +3,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
-import { Observable, Subject, TimeoutError, of } from 'rxjs';
+import { Observable, Subject, TimeoutError, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -29,6 +29,7 @@ import { OrderTrackingService } from '../../data-access/order-tracking.service';
 
 import { OrderStatusEvent } from '../../data-access/order-status.models';
 import { OrdersService } from '../../data-access/orders.service';
+import { StudentOrderDetail } from '../../data-access/student-orders.models';
 import {
   CatalogPageComponent,
   catalogErrorMessage,
@@ -216,7 +217,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
           provide: MarketplaceService,
           useValue: fakeMarketplaceService,
         },
-        { provide: OrdersService, useValue: { createOrder: vi.fn() } },
+        { provide: OrdersService, useValue: { createOrder: vi.fn(), cancelOrder: vi.fn() } },
         { provide: CourseMarketContextService, useValue: courseMarketContextStub },
         {
           provide: AccountingService,
@@ -823,7 +824,7 @@ describe('CatalogPageComponent · without a course (unreachable through routing)
         provideSpanishI18n(),
         provideRouter([]),
         { provide: MarketplaceService, useValue: fakeMarketplaceService },
-        { provide: OrdersService, useValue: { createOrder: vi.fn() } },
+        { provide: OrdersService, useValue: { createOrder: vi.fn(), cancelOrder: vi.fn() } },
         { provide: CourseMarketContextService, useValue: courseMarketContextStub },
         { provide: AccountingService, useValue: ACCOUNTING_STUB },
       ],
@@ -927,6 +928,19 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
   class OrdersServiceStub {
     createOrder = vi.fn<(request: CreateOrderRequest) => Observable<CreateOrderResponse>>(() =>
       of(ACCEPTED_ORDER),
+    );
+    cancelOrder = vi.fn<(orderId: string | number) => Observable<StudentOrderDetail>>(() =>
+      of({
+        orderId: 'order-1',
+        courseId: 'course-1',
+        offerId: 1,
+        customName: 'Escudo Rúnico',
+        coinPrice: 100,
+        status: 'CANCELLED',
+        cancellationReason: 'CANCELLED_BY_STUDENT',
+        createdAt: '2026-09-27T10:00:00Z',
+        updatedAt: '2026-09-27T10:00:00Z',
+      }),
     );
   }
 
@@ -1476,5 +1490,66 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     expect(confirmButton()?.disabled).toBe(true);
     expect(dialog()?.querySelector('generic-spinner')).not.toBeNull();
     expect(orders.createOrder).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows cancel button when tracking an in-progress cancellable order', () => {
+    trackingStub.start({
+      orderId: 'order-1',
+      courseId: 'course-1',
+      offerId: 1,
+      status: 'PROCESSING',
+      createdAt: '2026-09-27T10:00:00Z',
+    });
+    fixture.detectChanges();
+
+    const cancelComponent = host.querySelector('app-cancel-order');
+    expect(cancelComponent).not.toBeNull();
+    expect(cancelComponent?.textContent).toContain('Cancelar compra');
+  });
+
+  it('cancels the order, updates tracking to CANCELLED and reloads catalog and balance on success', () => {
+    trackingStub.start({
+      orderId: 'order-1',
+      courseId: 'course-1',
+      offerId: 1,
+      status: 'PROCESSING',
+      createdAt: '2026-09-27T10:00:00Z',
+    });
+    fixture.detectChanges();
+
+    fixture.componentInstance.onCancelOrder('order-1');
+    fixture.detectChanges();
+
+    expect(orders.cancelOrder).toHaveBeenCalledWith('order-1');
+    expect(ACCOUNTING_STUB.userAccounting.reload).toHaveBeenCalled();
+    expect(trackingStub.event()?.status).toBe('CANCELLED');
+    expect(trackingStub.event()?.reason).toBe('CANCELLED_BY_STUDENT');
+  });
+
+  it('displays cancel notice on 409 ORDER_NOT_CANCELLABLE while continuing tracking', () => {
+    trackingStub.start({
+      orderId: 'order-1',
+      courseId: 'course-1',
+      offerId: 1,
+      status: 'PROCESSING',
+      createdAt: '2026-09-27T10:00:00Z',
+    });
+    fixture.detectChanges();
+
+    orders.cancelOrder.mockReturnValueOnce(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 409,
+            error: { code: 'ORDER_NOT_CANCELLABLE' },
+          }),
+      ),
+    );
+
+    fixture.componentInstance.onCancelOrder('order-1');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.cancelNotice()).toContain('Ya no se puede cancelar');
+    expect(trackingStub.event()?.status).toBe('PROCESSING');
   });
 });
