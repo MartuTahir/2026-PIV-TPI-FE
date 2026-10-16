@@ -57,6 +57,7 @@ import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store
         [sectionTitle]="sectionTitle()"
         [resources]="resources()"
         (openResource)="openFileById($event)"
+        (removeResource)="removeResource($event)"
       />
     } @else {
       @if (challengeNodes().length) {
@@ -189,6 +190,14 @@ export class SectionResourcesContainerComponent {
   }
 
   /** Opens a file the roadmap nodes list points at by its content id. */
+  /** Deletes a material of the section listed as a pending node (a Courses content). */
+  removeResource(contentId: string): void {
+    this.contentService.deleteContent(contentId).subscribe({
+      next: () => this.contentsResource.reload(),
+      error: () => this.fileOpenError.set(this.i18n.t('courses.resources.removeError')),
+    });
+  }
+
   openFileById(contentId: string): void {
     const content = this.contents().find(item => item.id === contentId);
     if (content) this.openFile(content);

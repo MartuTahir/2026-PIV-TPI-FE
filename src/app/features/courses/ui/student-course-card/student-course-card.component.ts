@@ -186,6 +186,17 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
 
         <div class="row-action">
           <generic-button
+            class="action-roadmap"
+            variant="gold"
+            size="sm"
+            type="button"
+            [ariaLabel]="'courses.card.roadmapAria' | t: { name: course().name }"
+            (click)="openRoadmap.emit(course().id)"
+          >
+            <generic-icon name="star" [size]="14" />
+            {{ 'courses.card.roadmap' | t }}
+          </generic-button>
+          <generic-button
             variant="primary"
             size="sm"
             type="button"
@@ -362,6 +373,17 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
 
         <footer class="tile-foot grid-foot">
           <generic-button
+            class="action-roadmap"
+            variant="gold"
+            size="sm"
+            type="button"
+            [ariaLabel]="'courses.card.roadmapAria' | t: { name: course().name }"
+            (click)="openRoadmap.emit(course().id)"
+          >
+            <generic-icon name="star" [size]="14" />
+            {{ 'courses.card.roadmap' | t }}
+          </generic-button>
+          <generic-button
             variant="primary"
             size="sm"
             type="button"
@@ -502,10 +524,9 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
 
       .tile-body {
         display: flex;
-        flex: 1;
+        flex: 1 1 auto;
         flex-direction: column;
         gap: 0.6rem;
-        min-height: 0;
       }
 
       .course-description,
@@ -589,6 +610,15 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
         margin-top: auto;
       }
 
+      .tile-foot .action-roadmap {
+        margin-right: auto;
+      }
+
+      .tile-foot generic-button,
+      .row-action generic-button {
+        min-width: 0;
+      }
+
       .arrow-icon {
         width: 1rem;
         height: 1rem;
@@ -613,9 +643,8 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
       }
 
       .grid-card .gamification-hud {
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
         row-gap: 0.6rem;
-        margin-top: auto;
       }
 
       .row-card .gamification-hud {
@@ -871,7 +900,9 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
       .row-action {
         display: flex;
         align-items: center;
+        flex-wrap: wrap;
         gap: 0.5rem;
+        min-width: 0;
       }
 
       @media (max-width: 48rem) {
@@ -893,6 +924,8 @@ export class StudentCourseCardComponent {
   readonly enterLabel = input.required<string>();
   readonly opened = output<string>();
   readonly chatOpened = output<string>();
+  /** The student opens this course in Adventure Mode (the 3D roadmap). */
+  readonly openRoadmap = output<string>();
 
   private readonly i18n = inject(I18nPort);
 
