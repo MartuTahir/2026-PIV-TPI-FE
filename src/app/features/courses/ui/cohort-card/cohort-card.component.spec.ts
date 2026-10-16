@@ -338,7 +338,7 @@ describe('CohortCardComponent', () => {
         });
         fixture.detectChanges();
 
-        expect(compiled.querySelectorAll('.avatar-stack .tutor-avatar').length).toBe(3);
+        expect(compiled.querySelectorAll('.avatar-stack .avatar').length).toBe(3);
         expect(compiled.querySelector('.team-summary')?.textContent).toBe('Ana, Beto +2');
         expect(compiled.querySelector('.tile-team')?.getAttribute('title')).toBe(
           'Ana, Beto, Carla, Dani',
