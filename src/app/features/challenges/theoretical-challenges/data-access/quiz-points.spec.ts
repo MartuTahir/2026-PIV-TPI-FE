@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { QuizPointsEntry, convertPointsScale, rebalancePoints, toCents } from './quiz-points';
+import { QuizPointsEntry, rebalancePoints, toCents } from './quiz-points';
 
 const auto = (pointsInput = ''): QuizPointsEntry => ({ pointsInput, locked: false });
 const fixed = (pointsInput: string): QuizPointsEntry => ({ pointsInput, locked: true });
@@ -36,13 +36,5 @@ describe('quiz points', () => {
   it('leaves everything as it is when every question is fixed', () => {
     const entries = [fixed('60'), fixed('30')];
     expect(rebalancePoints(entries, 10000)).toEqual(entries);
-  });
-
-  it('moves fixed values to the new scale keeping their weight and refills the rest', () => {
-    expect(points(convertPointsScale([fixed('40'), auto(), auto()], 100, 10))).toEqual([
-      '4,00',
-      '3,00',
-      '3,00',
-    ]);
   });
 });

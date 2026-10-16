@@ -1,4 +1,4 @@
-import { GradeScale, convertScaleCents, formatCents } from './grade-scale';
+import { formatCents } from './grade-scale';
 
 /**
  * Points of one question of a quiz being composed: what the professor sees in its field and
@@ -59,27 +59,4 @@ export function rebalancePoints<T extends QuizPointsEntry>(
     if (leftover > 0) leftover--;
     return { ...entry, pointsInput: formatCents(cents) };
   });
-}
-
-/**
- * Moves the fixed values to another scale, keeping their weight, and refills the rest.
- * @param entries the questions, in order
- * @param from the scale the values are written in
- * @param to the new scale
- * @returns the entries in the new scale
- */
-export function convertPointsScale<T extends QuizPointsEntry>(
-  entries: readonly T[],
-  from: GradeScale,
-  to: GradeScale,
-): T[] {
-  const converted = entries.map(entry =>
-    entry.locked && POINTS_PATTERN.test(entry.pointsInput.trim())
-      ? {
-          ...entry,
-          pointsInput: formatCents(convertScaleCents(toCents(entry.pointsInput), from, to)),
-        }
-      : entry,
-  );
-  return rebalancePoints(converted, to * 100);
 }

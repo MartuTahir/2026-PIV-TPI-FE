@@ -43,6 +43,17 @@
   @if (submitError(); as message) {
     <p class="submit-error" role="alert">{{ message }}</p>
   }
+  @if (blockedReason(); as reason) {
+    <p class="blocked-reason" aria-live="polite">
+      @if (blockedPosition(); as position) {
+        <generic-button variant="quiet" size="sm" (click)="jump.emit(position)">
+          {{ reason }}
+        </generic-button>
+      } @else {
+        {{ reason }}
+      }
+    </p>
+  }
   <div class="footer-actions">
     <generic-button variant="primary" [disabled]="!canSave()" (click)="review.emit()">
       {{ 'myQuiz.composer.review.go' | t }}

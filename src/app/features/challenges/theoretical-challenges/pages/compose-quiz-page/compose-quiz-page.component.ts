@@ -70,16 +70,10 @@ import {
   GradeScale,
   formatCents,
   fullScoreCents,
-  gradeScaleOf,
   toScaleCents,
   toStoredCents,
 } from '../../data-access/grade-scale';
-import {
-  POINTS_PATTERN,
-  convertPointsScale,
-  rebalancePoints,
-  toCents,
-} from '../../data-access/quiz-points';
+import { POINTS_PATTERN, rebalancePoints, toCents } from '../../data-access/quiz-points';
 import { statementText } from '../../data-access/statement-code';
 import {
   BANK_PAGE_SIZE,
@@ -305,8 +299,13 @@ export class ComposeQuizPageComponent {
       const item =
         selection.request ??
         (selection.kind === 'bank' ? this.previewOf(selection.item.itemVersionId) : undefined);
+      const failed =
+        item === undefined &&
+        selection.kind === 'bank' &&
+        (this.previewErrors()[selection.item.itemVersionId] ?? false);
       details.set(selection.key, {
-        loading: item === undefined,
+        loading: item === undefined && !failed,
+        error: failed,
         statement: item?.statement ?? '',
         type: this.typeOf(selection),
         payload: item?.payload,
@@ -327,6 +326,12 @@ export class ComposeQuizPageComponent {
     });
     const selection = this.selected().find(candidate => candidate.key === key);
     if (open && selection?.kind === 'bank' && !selection.request) this.loadPreview(selection.item);
+  }
+
+  /** Tries again to load a bank question whose detail failed, from the review or the editor. */
+  retryPreview(key: string | null | undefined): void {
+    const selection = this.selected().find(candidate => candidate.key === key);
+    if (selection?.kind === 'bank' && !selection.request) this.loadPreview(selection.item);
   }
 
   /** The name of the step before the current one, for the back button; null on the first. */
@@ -536,7 +541,13 @@ export class ComposeQuizPageComponent {
     if (list.length === 0) {
       return { text: this.i18n.t('myQuiz.validation.noQuestions'), position: null };
     }
+    const firstFixed = list.findIndex(selection => selection.locked) + 1 || 1;
     for (const kind of ['empty', 'invalid', 'notPositive'] as const) {
+      // What is fixed already passing the full score is the cause; the automatic rows at zero
+      // are only its effect, so the overshoot is said first.
+      if (kind === 'notPositive' && this.totalCents() > this.fullScore()) {
+        return this.pointsOverProblem(firstFixed);
+      }
       const positions = list.flatMap((selection, index) =>
         pointsProblem(selection.pointsInput) === kind ? [index + 1] : [],
       );
@@ -552,7 +563,6 @@ export class ComposeQuizPageComponent {
         };
       }
     }
-    const firstFixed = list.findIndex(selection => selection.locked) + 1 || 1;
     if (this.totalCents() < this.fullScore()) {
       return {
         text: this.i18n.t('myQuiz.validation.pointsMissing', {
@@ -562,31 +572,22 @@ export class ComposeQuizPageComponent {
         position: firstFixed,
       };
     }
-    if (this.totalCents() > this.fullScore()) {
-      return {
-        text: this.i18n.t('myQuiz.validation.pointsOver', {
-          amount: formatCents(this.totalCents() - this.fullScore()),
-          total: this.fullScoreLabel(),
-        }),
-        position: firstFixed,
-      };
-    }
+    if (this.totalCents() > this.fullScore()) return this.pointsOverProblem(firstFixed);
     return null;
   });
 
-  readonly canSave = computed(() => this.problem() === null);
-
-  /** What the footer says: the problem to fix, or that the quiz is ready. */
-  readonly statusText = computed(() => {
-    this.i18n.lang();
-    return (
-      this.problem()?.text ??
-      this.i18n.t('myQuiz.composer.ready', {
-        count: this.selected().length,
+  /** The problem of the points passing the full score, pointing at the first fixed question. */
+  private pointsOverProblem(position: number): { text: string; position: number } {
+    return {
+      text: this.i18n.t('myQuiz.validation.pointsOver', {
+        amount: formatCents(this.totalCents() - this.fullScore()),
         total: this.fullScoreLabel(),
-      })
-    );
-  });
+      }),
+      position,
+    };
+  }
+
+  readonly canSave = computed(() => this.problem() === null);
 
   readonly editorTitle = computed(() => {
     this.i18n.lang();
@@ -624,6 +625,16 @@ export class ComposeQuizPageComponent {
     return selection.kind === 'bank'
       ? (this.previewOf(selection.item.itemVersionId) ?? null)
       : null;
+  });
+
+  /** Whether the bank question the editor opened failed to load, so it can be retried. */
+  readonly editorLoadFailed = computed(() => {
+    const state = this.editor();
+    if (!state?.type || state.key === null || this.editorItem() !== null) return false;
+    const selection = this.selected().find(candidate => candidate.key === state.key);
+    return (
+      selection?.kind === 'bank' && (this.previewErrors()[selection.item.itemVersionId] ?? false)
+    );
   });
 
   /** Whether the editor can show the form: a new question has a type, an existing one is loaded. */
@@ -784,14 +795,6 @@ export class ComposeQuizPageComponent {
       [next[index], next[other]] = [next[other], next[index]];
     }
     this.selected.set(next);
-  }
-
-  onGradeScaleChange(value: string): void {
-    const previous = this.gradeScale();
-    const next = gradeScaleOf(Number(value));
-    if (next === previous) return;
-    this.gradeScale.set(next);
-    this.selected.update(list => convertPointsScale(list, previous, next));
   }
 
   pointsFieldError(raw: string): string {
@@ -1220,6 +1223,10 @@ export class ComposeQuizPageComponent {
     this.submitting.set(false);
     this.submitError.set(null);
     this.gradeScale.set(DEFAULT_GRADE_SCALE);
+    this.navigation.set('FREE');
+    this.presentationMode.set('CLASSIC');
+    this.openDetails.set(new Set());
+    this.bankOpen.set(false);
     this.previewItems.set(new Map());
     this.previewLoading.set(new Set());
     this.previewErrors.set({});

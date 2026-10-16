@@ -392,6 +392,25 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.selected().length).toBe(1);
     });
 
+    it('lets the review and the editor try again when a bank question fails to load', async () => {
+      await start();
+      getItem.mockReturnValue(throwError(() => new Error('offline')));
+      page.addItem(firstQuestion);
+
+      page.toggleDetail('bank-10');
+      expect(page.reviewDetails().get('bank-10')).toMatchObject({ loading: false, error: true });
+
+      page.editQuestion('bank-10');
+      expect(page.editorLoadFailed()).toBe(true);
+      expect(page.editorReady()).toBe(false);
+
+      getItem.mockReturnValue(of(firstDetail));
+      page.retryPreview('bank-10');
+      expect(page.reviewDetails().get('bank-10')).toMatchObject({ loading: false, error: false });
+      expect(page.editorLoadFailed()).toBe(false);
+      expect(page.editorReady()).toBe(true);
+    });
+
     it('summarizes a chosen question with code by its text alone', async () => {
       await start([{ ...firstQuestion, statement: '¿Qué imprime?\n```js\nconsole.log(1)\n```' }]);
 
@@ -471,6 +490,33 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.stepperSteps()[2].locked).toBe(true);
     });
 
+    it('says the score passes the total before asking for points on the automatic rows', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      page.addItem(secondQuestion);
+      page.setSelectionPoints('bank-10', '120');
+      fixture.detectChanges();
+
+      expect(points()).toEqual(['120', '0,00']);
+      expect(page.problem()?.text).toContain('supera el total');
+      expect(page.problem()?.position).toBe(1);
+    });
+
+    it('tells the footer why the quiz cannot be saved and where to look', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      page.addItem(secondQuestion);
+      page.setSelectionPoints('bank-10', '40');
+      page.setSelectionPoints('bank-20', '40');
+      fixture.detectChanges();
+
+      const reason = element.querySelector('.page-footer .blocked-reason');
+      expect(reason?.textContent).toContain('Faltan');
+      const jump = vi.spyOn(page, 'jumpToQuestion');
+      reason?.querySelector('button')!.click();
+      expect(jump).toHaveBeenCalledWith(1);
+    });
+
     it('flags an invalid score on its own row', async () => {
       await start();
       page.addItem(firstQuestion);
@@ -479,28 +525,6 @@ describe('ComposeQuizPageComponent', () => {
 
       expect(page.questionRows()[0].pointsError).toBe('No válido');
       expect(page.problem()?.position).toBe(1);
-    });
-
-    it('changes the grade scale without changing the stored scoring contract', async () => {
-      await start();
-      page.addItem(firstQuestion);
-      page.addItem(secondQuestion);
-
-      page.onGradeScaleChange('10');
-      expect(points()).toEqual(['5,00', '5,00']);
-      page.save();
-
-      expect(compose).toHaveBeenCalledWith(
-        challengeId,
-        [
-          { itemVersionId: 10, order: 1, points: 50 },
-          { itemVersionId: 20, order: 2, points: 50 },
-        ],
-        10,
-        'CLASSIC',
-        'FREE',
-        'WALKWAY',
-      );
     });
   });
 
@@ -961,6 +985,26 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.step()).toBe('mode');
       expect(element.querySelector('.page-title .back-button')).toBeNull();
       expect(navigate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('changing the challenge', () => {
+    it('starts the next challenge from a clean composition', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      page.onNavigationChange('FORWARD_ONLY');
+      page.openDetails.set(new Set(['bank-10']));
+      page.bankOpen.set(false);
+
+      fixture.componentRef.setInput('challengeId', '22222222-2222-4222-8222-222222222222');
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(page.selected()).toEqual([]);
+      expect(page.navigation()).toBe('FREE');
+      expect(page.presentationMode()).toBe('CLASSIC');
+      expect(page.openDetails().size).toBe(0);
+      expect(page.bankOpen()).toBe(false);
     });
   });
 

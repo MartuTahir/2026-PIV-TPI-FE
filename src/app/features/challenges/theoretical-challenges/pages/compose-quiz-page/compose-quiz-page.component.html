@@ -174,10 +174,13 @@
       [navigation]="navigation()"
       [navigationHint]="navigationHint()"
       [canSave]="canSave()"
+      [blockedReason]="problem()?.text ?? null"
+      [blockedPosition]="problem()?.position ?? null"
       [submitError]="submitError()"
       (split)="splitPointsEvenly()"
       (navigationChange)="onNavigationChange($event)"
       (review)="goToStep(2)"
+      (jump)="jumpToQuestion($event)"
     />
   } @else {
     <!-- Step 3: everything the student gets, at a glance, and the only save. -->
@@ -194,6 +197,7 @@
       [submitting]="submitting()"
       [submitError]="submitError()"
       (toggleDetail)="toggleDetail($event)"
+      (retryDetail)="retryPreview($event)"
       (back)="goToStep(1)"
       (save)="save()"
     />
@@ -272,7 +276,14 @@
         }
       }
       @if (state.type && !editorReady()) {
-        <generic-spinner [label]="'myQuiz.preview.loading' | t" />
+        @if (editorLoadFailed()) {
+          <generic-callout tone="danger" [title]="'myQuiz.preview.error' | t" />
+          <generic-button variant="ghost" size="sm" (click)="retryPreview(state.key)">
+            {{ 'myQuiz.preview.retry' | t }}
+          </generic-button>
+        } @else {
+          <generic-spinner [label]="'myQuiz.preview.loading' | t" />
+        }
       }
       @for (session of editorSessions(); track session.session) {
         <app-theory-item-form

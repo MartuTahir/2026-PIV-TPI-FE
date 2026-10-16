@@ -1998,7 +1998,8 @@
       "title": "Vista previa",
       "summary": "Cómo verá esta pregunta el estudiante",
       "loading": "Cargando vista previa…",
-      "error": "No pudimos cargar la vista previa."
+      "error": "No pudimos cargar la vista previa.",
+      "retry": "Reintentar"
     },
     "score": {
       "title": "Puntaje total",

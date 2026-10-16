@@ -44,10 +44,16 @@ export class QuizScoreFooterComponent {
   readonly navigation = input.required<string>();
   readonly navigationHint = input('');
   readonly canSave = input(false);
+  /** Why the quiz cannot be saved yet; null when it can. */
+  readonly blockedReason = input<string | null>(null);
+  /** The question the reason talks about, to jump to it; null when it is about the whole quiz. */
+  readonly blockedPosition = input<number | null>(null);
   readonly submitError = input<string | null>(null);
 
   readonly split = output<void>();
   readonly navigationChange = output<string>();
   /** "Revisar y guardar": on to the review. */
   readonly review = output<void>();
+  /** Takes the professor to the question that blocks the save. */
+  readonly jump = output<number>();
 }

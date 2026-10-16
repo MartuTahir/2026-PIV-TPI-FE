@@ -75,6 +75,8 @@ export interface McGrading {
 /** The detail of a question in the review. */
 export interface ReviewDetail {
   loading: boolean;
+  /** The question failed to load, so the detail offers to try again. */
+  error: boolean;
   statement: string;
   type: TheoryItemType;
   payload: unknown;
