@@ -191,7 +191,7 @@ import {
               <div class="content-actions">
                 <generic-dropdown
                   [label]="'courses.contentActions.add' | t"
-                  [items]="contentActionItems(true)"
+                  [items]="contentActionItems(currentDepth() < 5)"
                   (itemSelect)="handleContentAction(current, $event)"
                 />
               </div>
@@ -372,6 +372,20 @@ export class CohortSectionDetailPageComponent {
       .filter(section => section.parentSectionId === parentId)
       .sort((left, right) => left.orderIndex - right.orderIndex);
   });
+  readonly currentDepth = computed(() => {
+    const s = this.section();
+    if (!s) return 1;
+    let depth = 1;
+    let current: SectionResponse | undefined = s;
+    const all = this.sectionsResource.value()?.content ?? [];
+    const byId = new Map(all.map(item => [item.id, item]));
+    while (current?.parentSectionId) {
+      depth++;
+      current = byId.get(current.parentSectionId);
+      if (!current || depth > 10) break;
+    }
+    return depth;
+  });
   readonly isCreateSubsectionOpen = signal(false);
   readonly isCreatingSubsection = signal(false);
   readonly subsectionCreateError = signal('');
@@ -410,13 +424,13 @@ export class CohortSectionDetailPageComponent {
       this.openResourceUpload(section);
       return;
     }
-    if (item.id === 'add-subsection' && !section.parentSectionId) {
+    if (item.id === 'add-subsection' && this.currentDepth() < 5) {
       this.openCreateSubsection();
     }
   }
 
   openCreateSubsection(): void {
-    if (!this.canWrite() || !this.section()) return;
+    if (!this.canWrite() || !this.section() || this.currentDepth() >= 5) return;
     this.subsectionCreateError.set('');
     this.isCreateSubsectionOpen.set(true);
   }
