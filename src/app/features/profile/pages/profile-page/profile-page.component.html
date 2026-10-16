@@ -166,6 +166,11 @@
                 </div>
               </div>
 
+              @if (colorblind()) {
+                <generic-callout tone="info">
+                  {{ 'profile.appearance.accentColorblindNote' | t }}
+                </generic-callout>
+              }
               <app-accent-picker
                 [value]="accent()"
                 [theme]="theme()"
