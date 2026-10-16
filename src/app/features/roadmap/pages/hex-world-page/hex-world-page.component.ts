@@ -123,6 +123,10 @@ const HINT_MS = 8000;
   selector: 'app-hex-world-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: true,
+  host: {
+    '[attr.data-shell-mode]': "'fullbleed'",
+    '[attr.data-shell-fullbleed]': "''",
+  },
   imports: [
     RouterLink,
     TPipe,

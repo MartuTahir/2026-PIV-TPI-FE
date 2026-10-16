@@ -50,6 +50,10 @@ function supportsWebgl(): boolean {
 @Component({
   selector: 'app-worlds-page',
   standalone: true,
+  host: {
+    '[attr.data-shell-mode]': "'fullbleed'",
+    '[attr.data-shell-fullbleed]': "''",
+  },
   imports: [
     RouterLink,
     IslandHoverCardComponent,
@@ -151,13 +155,18 @@ function supportsWebgl(): boolean {
   styles: `
     :host {
       display: block;
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
     }
 
     .worlds {
       position: relative;
       display: flex;
       flex-direction: column;
-      height: calc(100vh - var(--roadmap-navbar-h));
+      width: 100%;
+      height: 100%;
       overflow: hidden;
       background: var(--tpi-bg);
       color: var(--tpi-text);
@@ -215,7 +224,10 @@ function supportsWebgl(): boolean {
       align-items: center;
       justify-content: center;
       gap: 0.75rem;
-      min-height: calc(100vh - var(--roadmap-navbar-h));
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      flex: 1;
       font-family: var(--font-ui);
       color: var(--text-secondary);
     }
