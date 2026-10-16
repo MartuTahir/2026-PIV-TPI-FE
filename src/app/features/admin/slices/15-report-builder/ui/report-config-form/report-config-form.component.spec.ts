@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 
 import {
   MetricAvailability,
@@ -6,7 +7,6 @@ import {
   ReportMetric,
   ReportMetricInfo,
 } from '../../../../data-access/reports.models';
-import { todayIsoDate } from '../../../../utils/date-range.util';
 import {
   TEMPLATE_NAME_REQUIRED_MESSAGE,
   TemplateSaveRequest,
@@ -18,7 +18,6 @@ import {
   ReportConfigFormComponent,
   UNKNOWN_AVAILABILITY_REASON,
   metricUnavailableReason,
-  weekAgoIsoDate,
 } from './report-config-form.component';
 
 const CATALOG: ReportMetricInfo[] = [
@@ -151,17 +150,26 @@ describe('ReportConfigFormComponent', () => {
 
   it('period_withoutPreset_defaultsToTheLastSevenDays', () => {
     // GIVEN / WHEN: freshly rendered form without a template preset (or with blank preset dates)
-    const now = new Date();
+    const fixedNow = new Date(2026, 9, 15, 12, 0, 0);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(fixedNow);
+    try {
+      const fixedFixture = TestBed.createComponent(ReportConfigFormComponent);
+      fixedFixture.componentRef.setInput('metrics', CATALOG);
+      fixedFixture.detectChanges();
+      const fixedComponent = fixedFixture.componentInstance;
 
-    // THEN: the range covers [today - 7 days, today] and satisfies period validation
-    expect(component.from()).toBe(weekAgoIsoDate(now));
-    expect(component.to()).toBe(todayIsoDate(now));
-    expect(weekAgoIsoDate(new Date(2026, 2, 3))).toBe('2026-02-24');
+      // THEN: the range covers [today - 7 days, today] and satisfies period validation
+      expect(fixedComponent.from()).toBe('2026-10-08');
+      expect(fixedComponent.to()).toBe('2026-10-15');
 
-    // AND WHEN: a preset carries empty date strings
-    fixture.componentRef.setInput('preset', { ...PRESET, from: '', to: '' });
-    expect(component.from()).toBe(weekAgoIsoDate(now));
-    expect(component.to()).toBe(todayIsoDate(now));
+      // AND WHEN: a preset carries empty date strings
+      fixedFixture.componentRef.setInput('preset', { ...PRESET, from: '', to: '' });
+      expect(fixedComponent.from()).toBe('2026-10-08');
+      expect(fixedComponent.to()).toBe('2026-10-15');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('submit_withoutMetrics_showsNoMetricsErrorWithDefaultPeriod', () => {

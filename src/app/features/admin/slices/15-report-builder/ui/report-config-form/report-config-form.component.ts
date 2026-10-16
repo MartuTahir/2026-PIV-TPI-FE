@@ -44,7 +44,7 @@ import {
   validateReportConfig,
 } from '../../data-access/report-config.validation';
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
-import { todayIsoDate } from '../../../../utils/date-range.util';
+import { todayIsoDate, weekAgoIsoDate } from '../../../../utils/date-range.util';
 
 /** Message shown when a non-ADMIN leaves the course empty (only ADMIN reads the whole platform). */
 export const COURSE_REQUIRED_MESSAGE = 'Indicá el curso del reporte.';
@@ -483,11 +483,6 @@ export class ReportConfigFormComponent {
     }
     return this.errors().length > 0;
   }
-}
-
-/** Local `yyyy-MM-dd` of 7 days before `now`, used as the default start of the report period. */
-export function weekAgoIsoDate(now: Date = new Date()): string {
-  return todayIsoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7));
 }
 
 /** Adds or removes a value keeping the list free of duplicates. */

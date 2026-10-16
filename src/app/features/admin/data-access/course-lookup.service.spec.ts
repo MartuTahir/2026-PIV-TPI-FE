@@ -129,6 +129,14 @@ describe('CourseLookupService', () => {
     controller.expectNone(wireUrl(''));
     controller.expectNone(wireUrl('   '));
   });
+
+  it('trims whitespace around ids when requesting and labeling', () => {
+    service.request([`  ${COURSE_ID}  `]);
+    controller.expectOne(wireUrl(COURSE_ID)).flush({ course_base_name: 'Programación IV' });
+
+    expect(service.label(`  ${COURSE_ID}  `)).toBe('Programación IV');
+    expect(service.label(COURSE_ID)).toBe('Programación IV');
+  });
 });
 
 describe('shortCourseId', () => {

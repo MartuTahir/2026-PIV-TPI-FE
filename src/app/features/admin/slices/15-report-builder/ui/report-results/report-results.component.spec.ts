@@ -295,4 +295,41 @@ describe('ReportResultsComponent', () => {
       MISSING_VALUE,
     ]);
   });
+
+  it('rows_groupedByCourse_sentinelAll_showsTodosLosCursos', async () => {
+    // GIVEN / WHEN: the backend returns 'ALL' for a platform-wide course dimension
+    await render(
+      response({
+        groupBy: ['COURSE'],
+        metrics: ['ACTIVE_STUDENTS'],
+        rows: [
+          { dimensions: { COURSE: 'ALL' }, values: { ACTIVE_STUDENTS: 50 } },
+          { dimensions: { COURSE: ' all ' }, values: { ACTIVE_STUDENTS: 25 } },
+        ],
+      }),
+    );
+
+    // THEN: 'ALL' (case-insensitive and trimmed) resolves to 'Todos los cursos'
+    expect(component.rows().map(row => row['COURSE'])).toEqual([
+      'Todos los cursos',
+      'Todos los cursos',
+    ]);
+  });
+
+  it('rows_groupedByCourse_trimsWhitespaceBeforeResolvingName', async () => {
+    // GIVEN
+    const courseId = '0776184b-9e91-4a76-b1b3-759eb057f97a';
+    await render(
+      response({
+        groupBy: ['COURSE'],
+        metrics: ['ACTIVE_STUDENTS'],
+        rows: [{ dimensions: { COURSE: `  ${courseId}  ` }, values: { ACTIVE_STUDENTS: 10 } }],
+      }),
+    );
+    fixture.componentRef.setInput('courseNames', new Map([[courseId, 'Programación IV']]));
+    fixture.detectChanges();
+
+    // THEN: whitespace is sanitized and the name resolves correctly
+    expect(component.rows()[0]['COURSE']).toBe('Programación IV');
+  });
 });

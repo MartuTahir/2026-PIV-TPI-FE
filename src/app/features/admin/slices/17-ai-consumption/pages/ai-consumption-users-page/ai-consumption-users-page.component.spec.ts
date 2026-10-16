@@ -18,6 +18,7 @@ import {
   MOCK_USERS_PAGE,
   COURSE_UUID,
 } from '../../data-access/ai-consumption-users.fixture';
+import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { AiConsumptionUsersPageComponent, isUuid } from './ai-consumption-users-page.component';
 
 /** The resource the page reads. */
@@ -53,7 +54,10 @@ describe('AiConsumptionUsersPageComponent', () => {
   let toast: ReturnType<typeof vi.fn>;
   let usersResourceSpy: ReturnType<typeof vi.fn>;
 
-  async function render(data: UsersConsumption): Promise<void> {
+  async function render(
+    data: UsersConsumption,
+    options?: { realCourseLookup?: boolean },
+  ): Promise<void> {
     valueSignal = signal<UsersConsumption | undefined>(data);
     errorSignal = signal<unknown>(undefined);
     loadingSignal = signal(false);
@@ -64,7 +68,7 @@ describe('AiConsumptionUsersPageComponent', () => {
       hasValue: () => true,
       reload: () => reloaded++,
     }));
-    await TestBed.configureTestingModule({
+    const moduleDef = TestBed.configureTestingModule({
       imports: [AiConsumptionUsersPageComponent],
       providers: [
         provideHttpClient(),
@@ -76,7 +80,24 @@ describe('AiConsumptionUsersPageComponent', () => {
         },
         { provide: ToastService, useValue: { success: toast } },
       ],
-    }).compileComponents();
+    });
+    if (!options?.realCourseLookup) {
+      moduleDef.overrideComponent(AiConsumptionUsersPageComponent, {
+        set: {
+          providers: [
+            {
+              provide: CourseLookupService,
+              useValue: {
+                names: signal(new Map<string, string>()),
+                request: vi.fn(),
+                label: vi.fn((id: string) => id),
+              },
+            },
+          ],
+        },
+      });
+    }
+    await moduleDef.compileComponents();
     fixture = TestBed.createComponent(AiConsumptionUsersPageComponent);
     component = fixture.componentInstance;
     http = TestBed.inject(HttpTestingController);
@@ -90,7 +111,6 @@ describe('AiConsumptionUsersPageComponent', () => {
   });
 
   afterEach(() => {
-    http.match(request => request.url.startsWith('/api/course/course-cohorts/'));
     http.verify();
   });
 
@@ -383,7 +403,7 @@ describe('AiConsumptionUsersPageComponent', () => {
 
   it('resolves the course names of the pool cards, table and budget drawer from T02', async () => {
     // GIVEN / WHEN: the page loads with a course pool and a user in that course
-    await render(answer());
+    await render(answer(), { realCourseLookup: true });
     http
       .expectOne(`/api/course/course-cohorts/${COURSE_UUID}`)
       .flush({ courseBaseName: 'Programación IV' });

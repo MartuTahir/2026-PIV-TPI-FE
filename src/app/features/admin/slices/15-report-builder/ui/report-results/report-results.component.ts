@@ -120,7 +120,7 @@ export class ReportResultsComponent {
  * panel ("Riesgo alto"), a course shows its resolved name (or short id until
  * resolved), and any other dimension its raw value (week, challenge).
  */
-function dimensionCell(
+export function dimensionCell(
   dimension: ReportDimension,
   value: string | undefined,
   courseNames: ReadonlyMap<string, string>,
@@ -128,11 +128,15 @@ function dimensionCell(
   if (value === undefined || value.trim() === '') {
     return MISSING_VALUE;
   }
-  if (dimension === 'RISK_LEVEL' && value in RISK_LEVEL_LABELS) {
-    return RISK_LEVEL_LABELS[value as RiskLevel];
+  const trimmed = value.trim();
+  if (dimension === 'RISK_LEVEL' && trimmed in RISK_LEVEL_LABELS) {
+    return RISK_LEVEL_LABELS[trimmed as RiskLevel];
   }
   if (dimension === 'COURSE') {
-    return courseNames.get(value) ?? shortCourseId(value);
+    if (trimmed.toUpperCase() === 'ALL') {
+      return 'Todos los cursos';
+    }
+    return courseNames.get(trimmed) ?? shortCourseId(trimmed);
   }
-  return value;
+  return trimmed;
 }
