@@ -392,7 +392,13 @@ describe('AccountingPageComponent', () => {
         equipAnswer: of({
           equipped: [],
           unequipped: [],
-          rejected: [{ itemInstanceId: 'i-1', reason: 'ITEM_NOT_AVAILABLE' }],
+          rejected: [
+            {
+              itemInstanceId: 'i-1',
+              reason: 'ITEM_NOT_AVAILABLE',
+              code: 'ACCOUNTING_ITEM_NOT_AVAILABLE',
+            },
+          ],
         }),
       });
       rejected.harness.fixture.debugElement
@@ -401,7 +407,27 @@ describe('AccountingPageComponent', () => {
       rejected.harness.detectChanges();
 
       expect(rejected.host.querySelector('[role="alert"]')?.textContent).toContain(
-        'no se pudieron equipar',
+        'reservados para un desafío',
+      );
+    });
+
+    it('says the account is busy when the save meets another operation', async () => {
+      const { host, harness } = await open('/accounting/inventory', {
+        equipAnswer: throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 503,
+              error: { code: 'ACCOUNTING_ACCOUNT_BUSY', params: { retryAfterSeconds: 1 } },
+            }),
+        ),
+      });
+      harness.fixture.debugElement
+        .query(By.css('app-economy-inventory'))
+        .triggerEventHandler('selectionChange', []);
+      harness.detectChanges();
+
+      expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+        'ocupada con otra operación',
       );
     });
 
@@ -500,12 +526,21 @@ describe('AccountingPageComponent', () => {
       expect(summary.reload).toHaveBeenCalledTimes(1);
     });
 
-    it('says the account does not exist yet on a 404 ACCOUNT_NOT_FOUND', async () => {
-      const { host, accounting } = await open('/accounting', {
+    it('says the account does not exist yet on a 404 ACCOUNT_NOT_FOUND, without a retry', async () => {
+      const { host } = await open('/accounting', {
         accounting: { error: true, failure: apiError(404, 'ACCOUNT_NOT_FOUND') },
       });
 
       expect(host.textContent).toContain('Todavía no tenés cuenta en este curso');
+      expect(button(host, 'Reintentar')).toBeFalsy();
+    });
+
+    it('offers a retry while the account is being created', async () => {
+      const { host, accounting } = await open('/accounting', {
+        accounting: { error: true, failure: apiError(404, 'ACCOUNT_NOT_YET_PROVISIONED') },
+      });
+
+      expect(host.textContent).toContain('Tu cuenta se está creando');
       button(host, 'Reintentar')?.click();
       expect(accounting.reload).toHaveBeenCalledTimes(1);
     });

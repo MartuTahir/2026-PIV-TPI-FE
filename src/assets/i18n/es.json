@@ -4463,21 +4463,42 @@
       "noCoursesDescription": "Cuando te matricules en un curso vas a ver acá su economía."
     },
     "errors": {
-      "no-account": {
-        "title": "Todavía no tenés cuenta en este curso",
-        "description": "Se crea cuando Cursos confirma tu matrícula. Probá de nuevo en un rato."
+      "session-expired": {
+        "title": "Tu sesión venció",
+        "description": "Volvé a iniciar sesión para ver tu economía."
       },
       "forbidden": {
         "title": "No podés ver esta economía",
         "description": "Esta sección es solo para los alumnos del curso."
       },
+      "no-account": {
+        "title": "Todavía no tenés cuenta en este curso",
+        "description": "Verificá que estés inscripto en el curso: la cuenta se crea con la matrícula."
+      },
+      "provisioning": {
+        "title": "Tu cuenta se está creando",
+        "description": "Ya estás inscripto y tu cuenta está en camino. Probá de nuevo en unos segundos."
+      },
+      "inactive": {
+        "title": "Tu cuenta de este curso está dada de baja",
+        "description": "Conservás lo que tenías, pero no podés operar mientras no te vuelvas a inscribir."
+      },
+      "busy": {
+        "title": "Hay otra operación en curso",
+        "description": "Tu cuenta está ocupada con otra operación. Probá de nuevo en unos segundos.",
+        "wait": "Tu cuenta está ocupada con otra operación. Probá de nuevo en {{ seconds }} segundos."
+      },
       "unavailable": {
         "title": "El servicio no está disponible",
         "description": "No pudimos comunicarnos con el servidor. Volvé a intentarlo en unos segundos."
       },
+      "client-error": {
+        "title": "No pudimos cargar tu economía",
+        "description": "Hubo un problema con el pedido. Si se repite, reportalo con el código de referencia."
+      },
       "unknown": {
         "title": "No pudimos cargar tu economía",
-        "description": "Ocurrió un error inesperado. Volvé a intentarlo en unos segundos."
+        "description": "Ocurrió un error inesperado. Volvé a intentarlo y, si se repite, reportalo con el código de referencia."
       },
       "retry": "Reintentar",
       "reference": "Código de referencia:"
@@ -4546,7 +4567,14 @@
       "notEquippable": "Este ítem todavía no tiene una fila en la mochila.",
       "saving": "Guardando tu equipamiento...",
       "saveFailed": "No pudimos guardar tu equipamiento. Volvimos a cargar el que tenés.",
-      "saveRejected": "Algunos ítems no se pudieron equipar porque ya no están disponibles.",
+      "saveRejected": "Algunos ítems no se pudieron equipar.",
+      "saveBusy": "Tu cuenta está ocupada con otra operación. Probá guardar de nuevo en unos segundos.",
+      "saveInactive": "Tu cuenta de este curso está dada de baja: no podés cambiar tu equipamiento.",
+      "rejected": {
+        "ACCOUNTING_ITEM_NOT_AVAILABLE": "Algunos ítems no se pudieron equipar porque están reservados para un desafío o ya se usaron.",
+        "ACCOUNTING_ITEM_NOT_OWNED": "Algunos ítems no son de tu cuenta y no se equiparon.",
+        "ACCOUNTING_ITEM_PURCHASE_NOT_CONFIRMED": "Algunos ítems todavía no se pueden equipar porque su compra no terminó de confirmarse."
+      },
       "page": "{{ page }} / {{ total }}",
       "previousPage": "Página anterior de {{ scope }}",
       "nextPage": "Página siguiente de {{ scope }}"
