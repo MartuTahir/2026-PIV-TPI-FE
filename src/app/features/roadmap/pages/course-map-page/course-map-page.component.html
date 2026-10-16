@@ -84,12 +84,12 @@
               class="map-node-hit"
             >
               <title>{{ n.label }} · {{ kindLabel[n.kind] | t }}</title>
-              <circle [attr.r]="n.r" [attr.fill]="n.color" stroke="#ffffff" stroke-width="2.5" />
+              <circle [attr.r]="n.r" [style.fill]="n.color" stroke="#ffffff" stroke-width="2.5" />
               @if (n.visited) {
                 <circle
                   [attr.r]="n.r + 4"
                   fill="none"
-                  stroke="#22c55e"
+                  class="visited-ring"
                   stroke-width="2"
                   stroke-dasharray="4 3"
                 />

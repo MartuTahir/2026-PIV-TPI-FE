@@ -94,6 +94,10 @@
   cursor: pointer;
 }
 
+.visited-ring {
+  stroke: var(--accent-success-fill);
+}
+
 .map-node-label {
   fill: var(--text-primary);
   font-weight: 700;
