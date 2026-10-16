@@ -111,7 +111,10 @@ export class HelpHintComponent {
     return mascot && petSpec(mascot.kind) ? mascot.kind : null;
   });
 
-  /** Distance between the button and the pop: wider when the mascot stands in between. */
+  /**
+   * Distance between the button and the pop: wider when the mascot stands in between. The
+   * library uses the same distance when it flips the pop to the other side of the button.
+   */
   protected readonly gap = computed(() =>
     this.pet() !== null && this.wide() ? MASCOT_GAP : DEFAULT_GAP,
   );
@@ -123,11 +126,18 @@ export class HelpHintComponent {
   protected readonly isLast = computed(() => this.index() === this.total() - 1);
 
   constructor() {
-    // Opening the pop puts the mascot on stage. With no pet, nothing runs.
+    // The mascot stands beside the open pop while there is a pet and room for it. It goes back
+    // when the help closes or the window gets too narrow, and it never enters twice in a row.
+    // With no pet, nothing runs.
     effect(() => {
       const pet = this.pet();
-      if (!this.open() || !this.root() || pet === null || !this.wide()) return;
+      const wanted = this.open() && !!this.root() && pet !== null && this.wide();
       untracked(() => {
+        if (!wanted || pet === null) {
+          this.takeMascotDown();
+          return;
+        }
+        if (this.mascotShown || this.closing) return;
         this.mascotShown = true;
         void this.stage
           .show({ kind: pet, area: () => this.stageArea(), origin: () => this.buttonRect() })
@@ -303,13 +313,22 @@ export class HelpHintComponent {
     return this.root()?.nativeElement.closest<HTMLElement>('[role="dialog"]') ?? null;
   }
 
-  /** The free column left of the pop, or `null` when it would fall outside the screen. */
+  /**
+   * The free column between the button and the pop, on whichever side the pop opened (right, or
+   * left when it does not fit). `null` when the pop opened above or below, or when the column
+   * would fall outside the screen: then there is no mascot, and nothing is drawn across the pop.
+   */
   private stageArea(): StageArea | null {
-    const rect = this.panelElement()?.getBoundingClientRect();
-    if (!rect) return null;
-    const left = rect.left - MASCOT_COLUMN;
-    if (left < 0) return null;
-    return { left, top: rect.top, width: MASCOT_COLUMN, height: rect.height };
+    const pop = this.panelElement()?.getBoundingClientRect();
+    const button = this.buttonRect();
+    if (!pop || !button) return null;
+    let left: number;
+    if (pop.left >= button.right) left = pop.left - MASCOT_COLUMN;
+    else if (pop.right <= button.left) left = pop.right;
+    else return null;
+    const screen = this.document.defaultView?.innerWidth ?? Number.POSITIVE_INFINITY;
+    if (left < 0 || left + MASCOT_COLUMN > screen) return null;
+    return { left, top: pop.top, width: MASCOT_COLUMN, height: pop.height };
   }
 
   private buttonRect(): DOMRect | null {

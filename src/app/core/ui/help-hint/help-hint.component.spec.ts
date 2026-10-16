@@ -398,6 +398,69 @@ describe('HelpHintComponent', () => {
       expect(seconds).toBeLessThanOrEqual(2.4);
     });
 
+    describe('where it stands', () => {
+      const rect = (left: number, width: number): DOMRect =>
+        ({ left, right: left + width, top: 200, width, height: 180, bottom: 380 }) as DOMRect;
+
+      async function areaWith(button: DOMRect, pop: DOMRect): Promise<unknown> {
+        create({ role: 'student', mascot: { kind: 'fox' } });
+        await open();
+        vi.spyOn(trigger()!, 'getBoundingClientRect').mockReturnValue(button);
+        vi.spyOn(panel()!, 'getBoundingClientRect').mockReturnValue(pop);
+        return stage.show.mock.calls[0][0].area();
+      }
+
+      it('stands between the button and the pop when the pop opens to the right', async () => {
+        expect(await areaWith(rect(100, 24), rect(244, 360))).toEqual({
+          left: 132,
+          top: 200,
+          width: 112,
+          height: 180,
+        });
+      });
+
+      it('stands between them too when the pop flips to the left of the button', async () => {
+        expect(await areaWith(rect(700, 24), rect(220, 360))).toEqual({
+          left: 580,
+          top: 200,
+          width: 112,
+          height: 180,
+        });
+      });
+
+      it('has no place when the pop opens above or below the button', async () => {
+        expect(await areaWith(rect(300, 24), rect(200, 360))).toBeNull();
+      });
+
+      it('has no place when the column would fall outside the screen', async () => {
+        expect(await areaWith(rect(0, 24), rect(100, 360))).toBeNull();
+      });
+    });
+
+    it('takes it down when the window gets too narrow and brings it back once when wide', async () => {
+      const original = window.innerWidth;
+      const resizeTo = async (width: number): Promise<void> => {
+        Object.defineProperty(window, 'innerWidth', { value: width, configurable: true });
+        window.dispatchEvent(new Event('resize'));
+        await settle();
+      };
+      create({ role: 'student', mascot: { kind: 'fox' } });
+      try {
+        await open();
+        expect(stage.show).toHaveBeenCalledTimes(1);
+
+        await resizeTo(400);
+        expect(stage.hide).toHaveBeenCalledTimes(1);
+
+        await resizeTo(1024);
+        expect(stage.show).toHaveBeenCalledTimes(2);
+        await resizeTo(1100);
+        expect(stage.show).toHaveBeenCalledTimes(2);
+      } finally {
+        Object.defineProperty(window, 'innerWidth', { value: original, configurable: true });
+      }
+    });
+
     it('never shows it to a role that is not a student', async () => {
       create({ role: 'teacher', mascot: { kind: 'fox' } });
 
