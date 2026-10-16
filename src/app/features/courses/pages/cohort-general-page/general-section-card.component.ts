@@ -15,6 +15,7 @@ import {
   SectionBlockedBy,
   SectionDisplayStyle,
   SectionResponse,
+  VisibilityConfig,
   visibilityConfig,
 } from '../../data-access/section.models';
 import { contentActionItems as buildContentActionItems } from '../../ui/section-content-actions/section-content-actions';
@@ -93,52 +94,10 @@ export interface SectionCardAction {
             <svg class="section-chevron" viewBox="0 0 24 24" aria-hidden="true">
               <path d="m6 9 6 6 6-6" />
             </svg>
-          </summary>
-
-          <div class="section-expanded">
-            <div class="section-body">
-              @if (section().settings.content.html) {
-                @if (section().settings.content.format === 'HTML') {
-                  <div
-                    class="section-content rich-content"
-                    [innerHTML]="section().settings.content.html"
-                  ></div>
-                } @else {
-                  <p class="section-content plain-text">
-                    {{ section().settings.content.html }}
-                  </p>
-                }
-              }
-              <app-section-resources-container
-                #rootResources
-                [courseCohortId]="section().courseCohortId"
-                [courseSectionId]="section().id"
-                [editNodes]="canWrite()"
-                [sectionTitle]="section().title"
-              />
-              <div class="section-meta">
-                @if (section().settings.presentation.showActivityCount) {
-                  <span>
-                    {{
-                      'courses.sectionCard.activities' | t: { count: section().activeActivityCount }
-                    }}
-                  </span>
-                }
-                <span>
-                  {{
-                    'courses.sectionCard.format'
-                      | t: { style: displayStyleLabel(section().settings.presentation.displayStyle) }
-                  }}
-                </span>
-              </span>
-              <span class="section-description">
-                {{ section().description || ('courses.sectionCard.noDescription' | t) }}
-              </span>
-              <p class="locked-message">
-                {{ lockedMessage(section()) }}
-              </p>
-            </div>
           </div>
+          <p class="locked-message">
+            {{ lockedMessage(section()) }}
+          </p>
           @if (subsections().length > 0) {
             <section
               class="locked-subsections"
@@ -759,7 +718,7 @@ export class GeneralSectionCardComponent {
     return this.restrictionsOf(section)[0] ?? this.i18n.t('courses.sectionCard.lockedUnavailable');
   }
 
-  visibilityConfig(section: SectionResponse) {
+  visibilityConfig(section: SectionResponse): VisibilityConfig {
     return visibilityConfig(section.isVisible);
   }
 

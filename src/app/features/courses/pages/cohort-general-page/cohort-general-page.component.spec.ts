@@ -1,4 +1,5 @@
 import { HttpResourceRef } from '@angular/common/http';
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -502,7 +503,7 @@ describe('CohortGeneralPageComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const menu = menuSlot as HTMLElement;
+    const menu = TestBed.inject(OverlayContainer).getContainerElement();
     const menuItems = menu.querySelectorAll('[role="menuitem"]');
     expect(disclosure?.open).toBe(false);
     expect(menuItems.length).toBe(4);
