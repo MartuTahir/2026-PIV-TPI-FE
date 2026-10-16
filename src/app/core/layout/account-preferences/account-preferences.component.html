@@ -11,6 +11,11 @@
       (valueChange)="setAppearance($event)"
     />
   </div>
+  <generic-switch
+    [label]="'navbar.account.colorblind' | t"
+    [checked]="colorblind()"
+    (checkedChange)="setColorblind($event)"
+  />
   <div class="pref-row">
     <span class="pref-label" aria-hidden="true">{{ 'navbar.language' | t }}</span>
     <app-language-switcher />

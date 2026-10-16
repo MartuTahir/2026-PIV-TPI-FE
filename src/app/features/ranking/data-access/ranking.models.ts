@@ -27,6 +27,11 @@ export interface RankingRow {
   fileNumber: string;
   /** Same pixel-art sprite as the rest of the platform (HUD, map, "My character"). */
   avatar: AvatarConfig;
+  /**
+   * Profile photo of the student (Users, `avatarUrl`). Only identified rows carry it: anonymous
+   * rows never show a face (RF-RNK-03). Null or absent shows the initials instead.
+   */
+  photoUrl?: string | null;
   xpTotal: number;
   /**
    * CURRENT NODE of the student within the course's progress map (not `floor(xp/n)`):

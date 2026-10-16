@@ -1070,7 +1070,7 @@
       },
       "bar": "CATÁLOGO DE INSIGNIAS",
       "total": "{{ n }} en total",
-      "back": "◀ Volver al editor",
+      "back": "◀ Volver al curso",
       "newTitle": "Nueva insignia",
       "name": "Nombre",
       "icon": "Ícono",
@@ -1155,6 +1155,7 @@
       "legajo": "Leg. {{ number }}",
       "experience": "Experiencia",
       "sober": "Sobrio",
+      "colorblind": "Modo daltonismo",
       "customizePalette": "Personalizar paleta en Mi Perfil →",
       "themeToLight": "Cambiar a tema claro",
       "themeToDark": "Cambiar a tema oscuro",
@@ -1517,6 +1518,9 @@
       "lead": "Elegí los modos visuales de la plataforma. Se guardan en este navegador.",
       "style": "Estilo de experiencia",
       "theme": "Tema visual",
+      "vision": "Accesibilidad visual",
+      "colorblind": "Modo daltonismo",
+      "colorblindHint": "Cambia el verde y el rojo de los estados por colores que se distinguen con cualquier tipo de daltonismo.",
       "palettes": "Paletas recomendadas",
       "preview": "Previsualización de zonas clave:",
       "zoneButton": "Botón",
@@ -4107,7 +4111,6 @@
     },
     "page": {
       "title": "Ranking",
-      "lead": "Posición por XP dentro de la cohorte. La zona de riesgo depende de los obligatorios pendientes, no solo del XP.",
       "loading": "Cargando el ranking...",
       "errorTitle": "No pudimos traer el ranking",
       "errorBody": "Probá de nuevo en unos minutos.",
@@ -4117,15 +4120,21 @@
         "regular": "Tu posición en la cohorte",
         "risk": "Estás en zona de riesgo"
       },
-      "meSummary": "Percentil P{{ percentile }} · {{ xp }} XP · Nivel {{ level }}",
+      "meXp": "{{ xp }} XP",
+      "meLevel": "Nivel {{ level }}",
+      "meBar": "Avance hacia el próximo puesto",
+      "meBarValue": "{{ xp }} de {{ target }} XP",
       "goToMe": "Ir a mi posición",
       "col": {
         "staffStudent": "Alumno",
         "student": "Estudiante",
-        "percentile": "Percentil",
         "level": "Nivel",
         "xp": "XP",
-        "state": "Estado"
+        "state": "Estado",
+        "badges": "Insignias",
+        "fileNumber": "Legajo",
+        "mandatory": "Obligatorios",
+        "lostLives": "Vidas perdidas"
       },
       "zone": {
         "promo": "Candidatos a promoción",
@@ -4139,7 +4148,63 @@
       },
       "you": "Vos",
       "noun": "posiciones",
-      "foot": "Percentil: P92 significa que tu XP supera al 92% de la cohorte. Candidatos a promoción: P90, sin vidas perdidas y con el 100% de los obligatorios aprobados."
+      "zonesOff": "Este curso tiene menos de 10 inscriptos: todavía no hay zonas de promoción ni de riesgo, el ranking solo ordena por XP.",
+      "howPromo": {
+        "summary": "¿Cómo se calcula la promoción?",
+        "intro": "Un estudiante es candidato a promoción si cumple las tres condiciones:",
+        "zone": "Estar entre el 10 % con más XP del curso (zona P90).",
+        "lives": "No haber perdido ninguna vida.",
+        "mandatory": "Tener aprobados todos los ejercicios obligatorios.",
+        "risk": "Quien queda en el 10 % con menos XP (zona P10) y tiene obligatorios pendientes está en riesgo de regularidad.",
+        "min": "Las zonas se activan cuando el curso tiene 10 o más inscriptos. Con menos, el ranking solo ordena por XP."
+      },
+      "gap": {
+        "behind": "Te faltan {{ xp }} XP para el puesto {{ position }}",
+        "tied": "Empatás en XP con el puesto {{ position }}: lo define el desempate",
+        "top": "Estás en el primer puesto"
+      }
+    },
+    "detail": {
+      "title": "Detalle del ranking",
+      "fileNumber": "Legajo {{ n }}",
+      "position": "Puesto",
+      "level": "Nivel actual",
+      "xp": "XP total",
+      "xpHint": "{{ pct }}% del nivel actual",
+      "lives": "Vidas",
+      "closing": "Cierre del curso",
+      "badges": "Insignias",
+      "lostLives": "Vidas perdidas",
+      "exercises": "Ejercicios",
+      "mandatory": "Obligatorios",
+      "candidate": "Candidato a promoción",
+      "risk": "Riesgo de regularidad",
+      "regular": "Regular",
+      "noZones": "Sin zonas todavía",
+      "earned": "Obtenida",
+      "locked": "Bloqueada",
+      "badge": "Insignia",
+      "open": "Ver detalle de {{ name }}",
+      "openMine": "Ver mi detalle",
+      "close": "Cerrar detalle",
+      "nextPosition": "Próximo puesto",
+      "gap": {
+        "behind": "A {{ xp }} XP del puesto {{ position }}",
+        "tied": "Empatado en XP con el puesto {{ position }}",
+        "top": "Primer puesto"
+      },
+      "checklist": {
+        "title": "Condiciones de promoción",
+        "zone": "Estar en la zona de promoción (P90)",
+        "zoneOff": "Las zonas se activan con 10 o más inscriptos",
+        "lostLives": "No perder vidas",
+        "lostLivesValue": "{{ n }} perdidas",
+        "mandatory": "Aprobar todos los obligatorios",
+        "mandatoryValue": "{{ pct }} % aprobado",
+        "ok": "Cumplido",
+        "pending": "Pendiente",
+        "unknown": "Sin dato"
+      }
     }
   },
   "invitation": {
@@ -5321,6 +5386,10 @@
       "loadingOrder": "Cargando el orden...",
       "emptyTitle": "Todavía no hay secciones",
       "emptyDescription": "Creá la primera sección para organizar el contenido de esta cohorte.",
+      "completionStatusPending": "Marcaste “{{ title }}” como pendiente.",
+      "completionStatusCompleted": "Marcaste “{{ title }}” como completada.",
+      "completionChangedError": "El contenido cambió o ya no está disponible. Actualizamos las secciones.",
+      "completionUpdateError": "No pudimos actualizar la completitud. Intentá nuevamente.",
       "restrictions": {
         "deletedGroup": "grupo eliminado",
         "group": "Bloqueada para quienes no pertenezcan al grupo {{ name }}.",
@@ -5346,6 +5415,7 @@
       "loadOrderError": "No se pudieron cargar las secciones para ordenar.",
       "saveOrderError": "No se pudo guardar el orden. Se restauró el anterior.",
       "roadmapMap": "🗺️ Ver mapa del roadmap",
+      "roadmapBadges": "🏅 Insignias del curso",
       "staffActions": "Acciones de gestión",
       "manageMarketplace": "Gestionar vitrina"
     },
@@ -5356,6 +5426,9 @@
       "restrictionsHeading": "Restricciones de acceso",
       "restrictionsIcon": "Restricciones",
       "locked": "Bloqueada",
+      "lockedContent": "Contenido bloqueado",
+      "lockedPrerequisites": "Completá primero: {{ titles }}.",
+      "lockedUnavailable": "Este contenido todavía no está disponible.",
       "activities": "{{ count }} actividades",
       "format": "Formato {{ style }}",
       "styles": {
@@ -5367,6 +5440,11 @@
       "separatePage": "Página separada",
       "progressVisible": "Progreso visible",
       "completionVisible": "Finalización visible",
+      "completion": {
+        "completed": "Completada",
+        "mark": "Marcar como completada",
+        "updating": "Actualizando completitud…"
+      },
       "subsectionsAria": "Subsecciones de {{ title }}",
       "subsections": "Subsecciones",
       "subsectionActions": "Acciones de la subsección {{ title }}",
@@ -5399,6 +5477,7 @@
       "unavailableTitle": "Sección no disponible",
       "unavailableBody": "No se encontró la sección solicitada.",
       "createSubsectionError": "No se pudo crear la subsección. Intentá nuevamente.",
+      "lockedContentBody": "Contenido bloqueado: cumplí los requisitos para desbloquearlo.",
       "breadcrumbSection": "Sección"
     },
     "sectionsPage": {
@@ -8567,6 +8646,53 @@
     "hintParchment": "Ctrl + Enter sella la respuesta · Escape vuelve",
     "sealBlank": "Escribí algo antes de sellar",
     "sealed": "Respuesta sellada"
+  },
+  "rubricAuthoring": {
+    "tabs": {
+      "label": "Secciones de la autoría",
+      "content": "Contenido",
+      "rubric": "Rúbrica"
+    },
+    "title": "Rúbrica de evaluación",
+    "intro": "Definí cuánto pesa cada área en la corrección automática que el sistema calcula para cada entrega. El peso es relativo: ajustá la importancia de cada una y el sistema reparte la nota en proporción.",
+    "loading": "Cargando la rúbrica…",
+    "loadError": "No se pudo cargar la rúbrica",
+    "loadErrorDescription": "Ocurrió un problema temporal. Revisá tu conexión y volvé a intentar.",
+    "retry": "Reintentar",
+    "preset": {
+      "label": "Perfil de evaluación",
+      "placeholder": "Elegí un perfil",
+      "option": "{{ name }} (v{{ version }})",
+      "custom": "Personalizada",
+      "customBase": "Parte de: {{ name }}. Ajustá los pesos abajo."
+    },
+    "dimensions": {
+      "correctness": "Corrección",
+      "performance": "Rendimiento",
+      "complexity": "Complejidad",
+      "style": "Estilo"
+    },
+    "weights": {
+      "legend": "Peso relativo por área"
+    },
+    "threshold": {
+      "label": "Umbral de corrección"
+    },
+    "save": "Guardar rúbrica",
+    "saving": "Guardando…",
+    "saved": "Rúbrica guardada. Aplica a los intentos nuevos.",
+    "saveError": "No se pudo guardar la rúbrica. Revisá los datos y volvé a intentar.",
+    "conflict": "La rúbrica cambió mientras la editabas. Cargamos la versión actual: revisala y volvé a guardar.",
+    "dimensionHints": {
+      "correctness": "Qué tanto pesa que la solución pase las pruebas.",
+      "performance": "Qué tanto pesa la eficiencia (tiempo y memoria).",
+      "complexity": "Qué tanto pesa evitar código enredado o anidado de más.",
+      "style": "Qué tanto pesa la legibilidad y las buenas prácticas."
+    },
+    "split": {
+      "title": "Reparto que aplica el sistema (suma 100%)",
+      "allZero": "Subí al menos un peso por encima de 0 para poder guardar."
+    }
   },
   "practicalAuthoringV2": {
     "setupRequired": "Primero debés completar la configuración del desafío.",

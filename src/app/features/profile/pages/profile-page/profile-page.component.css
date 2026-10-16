@@ -59,6 +59,11 @@
   gap: var(--space-1);
 }
 
+/* The color blind switch carries a hint, so it takes the whole row of the box. */
+.mode.vision {
+  grid-column: 1 / -1;
+}
+
 .mode-label {
   font-size: var(--fs-micro);
   font-weight: 700;
