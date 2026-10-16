@@ -579,6 +579,63 @@ describe('AttemptPageComponent', () => {
     expect(broadcast).toHaveBeenCalledWith({ type: 'roadmap_updated' });
   });
 
+  it('submits when the time is up even if the last save arrives after the deadline (HU102 CA2)', () => {
+    service.saveDraft.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 409,
+            error: {
+              code: 'THEORY_ATTEMPT_DEADLINE_PASSED',
+              detail: 'el plazo del intento ya paso',
+            },
+          }),
+      ),
+    );
+    service.submit.mockReturnValue(
+      of({ ...open, status: 'NO_ANSWERS', submitted: true, correction: 'IMMEDIATE' }),
+    );
+    const page = render();
+
+    page.answer(7, { value: true });
+    page.timeUp();
+
+    expect(service.saveDraft).toHaveBeenCalledTimes(1);
+    expect(service.submit).toHaveBeenCalledWith(ATTEMPT);
+    expect(page.submitted()).toBe(true);
+    expect(page.submitError()).toBeNull();
+  });
+
+  it('does not submit when the save fails for another reason', () => {
+    service.saveDraft.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    const page = render();
+
+    page.answer(7, { value: true });
+    page.timeUp();
+
+    expect(service.submit).not.toHaveBeenCalled();
+    expect(page.saveState()).toBe('error');
+  });
+
+  it('does not submit when the save gets a 409 that is not the deadline', () => {
+    service.saveDraft.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 409,
+            error: { code: 'THEORY_ATTEMPT_FORWARD_ONLY', detail: 'la respuesta ya estaba fijada' },
+          }),
+      ),
+    );
+    const page = render();
+
+    page.answer(7, { value: true });
+    page.timeUp();
+
+    expect(service.submit).not.toHaveBeenCalled();
+    expect(page.saveState()).toBe('error');
+  });
+
   describe('once the deadline passed (DEADLINE_PASSED)', () => {
     beforeEach(() => {
       service.result.mockReturnValue(of({ ...open, status: 'DEADLINE_PASSED' }));

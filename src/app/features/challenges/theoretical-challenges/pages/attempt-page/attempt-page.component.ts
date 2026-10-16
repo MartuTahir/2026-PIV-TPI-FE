@@ -19,6 +19,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import {
   Observable,
   Subject,
+  catchError,
   defer,
   finalize,
   forkJoin,
@@ -28,6 +29,7 @@ import {
   switchMap,
   takeUntil,
   tap,
+  throwError,
 } from 'rxjs';
 
 import {
@@ -59,6 +61,7 @@ import {
   DraftSaved,
   StudentAnswer,
   StudentContent,
+  isDeadlinePassed,
 } from '../../data-access/student-attempt.models';
 import { readPreferredMode, storePreferredMode } from '../../data-access/preferred-mode';
 import { StudentAttemptService } from '../../data-access/student-attempt.service';
@@ -1143,7 +1146,17 @@ export class AttemptPageComponent {
         ? of(devData.gradeDevAttempt(attemptId, this.answers()))
         : this.attempts.submit(attemptId),
     );
-    const saved$ = canSave ? this.flush(true) : of(null);
+    // HU102: a save that arrives after the deadline is rejected, but the delivery still goes:
+    // what was saved before the deadline is what counts.
+    const saved$ = canSave
+      ? this.flush(true).pipe(
+          catchError((error: unknown) => {
+            if (!isDeadlinePassed(error)) return throwError(() => error);
+            this.saveState.set('idle');
+            return of(null);
+          }),
+        )
+      : of(null);
 
     // Not cancelled when the page is destroyed: aborting the request could lose the student's
     // delivery, and the callbacks only write signals of a component that is gone.
