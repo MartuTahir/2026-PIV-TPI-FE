@@ -37,9 +37,11 @@ import {
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericEmptyState,
   GenericIconButton,
   GenericSpinner,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 interface N {
@@ -139,6 +141,8 @@ function linesFor(s: string, untitled: string): string[] {
   selector: 'app-course-map-page',
   standalone: true,
   imports: [
+    GenericTitle,
+    GenericButtonStyle,
     RouterLink,
     EntityEditorDialogComponent,
     RulesWizardComponent,

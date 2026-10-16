@@ -1,12 +1,12 @@
 <div class="rm-page">
   <div class="rm-bar">
-    <generic-button variant="ghost" size="sm" [routerLink]="courseLink()">
+    <a genericButton variant="ghost" size="sm" [routerLink]="courseLink()">
       {{ 'courseEditor.backToCourse' | t }}
-    </generic-button>
+    </a>
   </div>
 
   <header class="editor-head">
-    <h1 class="editor-title title-font">
+    <generic-title [level]="1" class="editor-title">
       🗺️
       @if (courseName() === undefined) {
         <!-- The name comes from Courses: a placeholder until it arrives, never a fallback. -->
@@ -14,7 +14,7 @@
       } @else {
         {{ courseName() || ('courseEditor.newCourse' | t) }}
       }
-    </h1>
+    </generic-title>
     @if (store.roadmap()) {
       <div class="editor-counts">
         <generic-badge tone="primary">

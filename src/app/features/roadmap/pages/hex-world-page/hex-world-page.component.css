@@ -167,9 +167,8 @@
 }
 
 .hud-title {
+  display: block;
   margin-top: var(--space-1);
-  font-weight: 700;
-  color: var(--accent-primary-fill);
 }
 
 .hud-panel-contents .hud-title {

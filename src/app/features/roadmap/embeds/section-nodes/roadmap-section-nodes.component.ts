@@ -24,6 +24,7 @@ import {
   type GenericIconName,
   GenericSelect,
   type GenericSelectOption,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -124,6 +125,7 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
     GenericButton,
     GenericIcon,
     GenericSelect,
+    GenericTitle,
     TPipe,
   ],
   template: `
@@ -154,7 +156,9 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
         </div>
       }
 
-      <h4>{{ 'roadmapNodes.heading' | t }}</h4>
+      <generic-title [level]="3" class="nodes-heading">
+        {{ 'roadmapNodes.heading' | t }}
+      </generic-title>
       @if (un && rows().length > 1) {
         <p class="drag-hint">{{ 'roadmapNodes.dragHint' | t }}</p>
       }
@@ -232,7 +236,7 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
                 {{ 'courseBuilder.edit' | t }}
               </generic-button>
               <generic-button
-                variant="secondary"
+                variant="danger"
                 size="sm"
                 [disabled]="node ? !un : false"
                 [ariaLabel]="
@@ -332,7 +336,8 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
     .nodes {
       margin-top: var(--space-4);
     }
-    h4 {
+    .nodes-heading {
+      display: block;
       margin: 0 0 0.6rem;
       color: var(--tpi-text);
       font-size: var(--fs-ui);
