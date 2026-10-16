@@ -76,12 +76,16 @@
       />
     }
     @case ('key') {
-      <generic-text size="sm">{{ 'profile.totp.keyLead' | t }}</generic-text>
       @if (setup()?.otpauthUri; as link) {
+        <generic-text size="sm">{{ 'profile.totp.keyLeadScan' | t }}</generic-text>
         <div class="qr">
-          <generic-qr-code [value]="link" [label]="'profile.totp.qrLabel' | t" size="lg" />
+          <generic-qr-code [value]="link" [label]="'profile.totp.qrLabel' | t" size="lg">
+            <generic-text size="sm">{{ 'profile.totp.qrUnavailable' | t }}</generic-text>
+          </generic-qr-code>
         </div>
         <generic-text size="sm">{{ 'profile.totp.keyManual' | t }}</generic-text>
+      } @else {
+        <generic-text size="sm">{{ 'profile.totp.keyLead' | t }}</generic-text>
       }
       <generic-code-block [code]="setup()?.secret ?? ''" />
       <generic-text size="sm">{{ 'profile.totp.keyHelp' | t }}</generic-text>
