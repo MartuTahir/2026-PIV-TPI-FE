@@ -17,8 +17,13 @@
       [photoAccept]="photoAccept"
       [photoBusy]="photoBusy()"
       [photoError]="photoError()"
+      [bannerAccept]="bannerAccept"
+      [bannerBusy]="bannerBusy()"
+      [bannerError]="bannerError()"
       (photoSelected)="changePhoto($event)"
       (photoRemove)="removePhoto()"
+      (bannerSelected)="changeBanner($event)"
+      (bannerRemove)="removeBanner()"
     >
       @if (profileDetails(); as details) {
         <app-profile-bio
@@ -32,6 +37,14 @@
         />
       }
     </app-profile-identity>
+
+    @if (bannerDraft(); as draft) {
+      <app-banner-crop-dialog
+        [source]="draft"
+        (applied)="applyBanner($event)"
+        (cancelled)="cancelBannerAdjust()"
+      />
+    }
 
     <generic-tabs class="tabs" [tabs]="tabs()" [(activeId)]="activeTab" />
 

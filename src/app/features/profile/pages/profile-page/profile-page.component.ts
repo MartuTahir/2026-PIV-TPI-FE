@@ -56,6 +56,8 @@ import {
 import {
   AVATAR_CONTENT_TYPES,
   AVATAR_MAX_BYTES,
+  BANNER_CONTENT_TYPES,
+  BANNER_MAX_BYTES,
   ProfileService,
   StudentEnrollment,
 } from '../../data-access/profile.service';
@@ -66,6 +68,7 @@ import {
 import { AccentPickerComponent } from '../../ui/accent-picker/accent-picker.component';
 import { GoogleAccountPanelComponent } from '../../ui/google-account-card/google-account-panel.component';
 import { LinkedProvidersComponent } from '../../ui/linked-providers/linked-providers.component';
+import { BannerCropDialogComponent } from '../../ui/banner-crop-dialog/banner-crop-dialog.component';
 import { ProfileBioComponent } from '../../ui/profile-bio/profile-bio.component';
 import { AccessHistoryPanelComponent } from '../access-history-panel/access-history-panel.component';
 import { ProfileStudentsPanelComponent } from '../profile-students-panel/profile-students-panel.component';
@@ -82,6 +85,13 @@ const PHOTO_ERROR_KEYS: Record<string, string> = {
   'invalid-avatar': 'profile.photo.errors.invalid',
   'avatar-not-uploaded': 'profile.photo.errors.failed',
   'storage-unavailable': 'profile.photo.errors.unavailable',
+};
+
+const BANNER_ERROR_KEYS: Record<string, string> = {
+  'invalid-banner': 'profile.banner.errors.invalid',
+  'banner-not-uploaded': 'profile.banner.errors.failed',
+  'banner-conflict': 'profile.banner.errors.conflict',
+  'storage-unavailable': 'profile.banner.errors.unavailable',
 };
 
 /** i18n keys of the extended profile errors the backend can explain. */
@@ -126,6 +136,7 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     ProfileStudentsPanelComponent,
     ProfileDetailsCardComponent,
     ProfileIdentityComponent,
+    BannerCropDialogComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './profile-page.component.html',
@@ -174,6 +185,11 @@ export class ProfilePageComponent {
   protected readonly photoAccept = AVATAR_CONTENT_TYPES.join(',');
   protected readonly photoBusy = signal(false);
   protected readonly photoError = signal<string | null>(null);
+  protected readonly bannerAccept = BANNER_CONTENT_TYPES.join(',');
+  protected readonly bannerBusy = signal(false);
+  protected readonly bannerError = signal<string | null>(null);
+  /** Image picked for the banner, waiting for the user to choose which part to show. */
+  protected readonly bannerDraft = signal<File | null>(null);
 
   protected readonly termsOpen = signal(false);
   /** Terms text: `undefined` until loaded, `null` if the request failed. */
@@ -403,6 +419,59 @@ export class ProfilePageComponent {
       'profile.photo.removed',
       'profile.photo.errors.removeFailed',
     );
+  }
+
+  protected changeBanner(file: File): void {
+    if (this.bannerBusy()) return;
+    if (!BANNER_CONTENT_TYPES.includes(file.type)) {
+      this.bannerError.set(this.i18n.t('profile.banner.errors.type'));
+      return;
+    }
+    if (file.size > BANNER_MAX_BYTES) {
+      this.bannerError.set(this.i18n.t('profile.banner.errors.size'));
+      return;
+    }
+    this.bannerError.set(null);
+    this.bannerDraft.set(file);
+  }
+
+  /** Uploads the banner the user adjusted in the crop dialog. */
+  protected applyBanner(file: File): void {
+    this.bannerDraft.set(null);
+    this.runBanner(
+      this.profileService.uploadBanner(file),
+      'profile.banner.updated',
+      'profile.banner.errors.failed',
+    );
+  }
+
+  protected cancelBannerAdjust(): void {
+    this.bannerDraft.set(null);
+  }
+
+  protected removeBanner(): void {
+    if (this.bannerBusy()) return;
+    this.runBanner(
+      this.profileService.deleteBanner().pipe(switchMap(() => this.profileService.me())),
+      'profile.banner.removed',
+      'profile.banner.errors.removeFailed',
+    );
+  }
+
+  private runBanner(request: Observable<MeResponse>, doneKey: string, fallbackKey: string): void {
+    this.bannerBusy.set(true);
+    this.bannerError.set(null);
+    request.subscribe({
+      next: me => {
+        this.bannerBusy.set(false);
+        this.me.set(me);
+        this.toast.success(this.i18n.t(doneKey));
+      },
+      error: (error: unknown) => {
+        this.bannerBusy.set(false);
+        this.bannerError.set(this.errorMessage(error, BANNER_ERROR_KEYS, fallbackKey));
+      },
+    });
   }
 
   private runPhoto(request: Observable<MeResponse>, doneKey: string, fallbackKey: string): void {

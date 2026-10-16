@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 
 import {
   GenericAvatar,
@@ -38,10 +38,42 @@ interface IdentityFact {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <generic-card padding="none">
+      <div class="banner" [class.fallback]="!me().bannerUrl || bannerImageError()">
+        @if (me().bannerUrl && !bannerImageError()) {
+          <img [src]="me().bannerUrl" alt="" (error)="markBannerUnavailable()" />
+        }
+        <div class="banner-actions">
+          <generic-import-button
+            variant="quiet"
+            size="sm"
+            [accept]="bannerAccept()"
+            [disabled]="bannerBusy()"
+            [label]="(bannerBusy() ? 'profile.banner.uploading' : 'profile.banner.change') | t"
+            (filesSelected)="selectBanner($event[0])"
+          />
+          @if (me().bannerUrl) {
+            <generic-button
+              variant="quiet"
+              size="sm"
+              [destructive]="true"
+              [disabled]="bannerBusy()"
+              (click)="removeBanner()"
+            >
+              {{ 'profile.banner.remove' | t }}
+            </generic-button>
+          }
+        </div>
+      </div>
+
+      @if (bannerError(); as message) {
+        <div class="banner-status">
+          <p class="banner-error" role="alert">{{ message }}</p>
+        </div>
+      }
+
       <section class="identity" aria-labelledby="profile-name">
         <div class="photo-col">
-          <!-- TODO(ui-kit): the mock's avatar is 112px; GenericAvatar stops at xl (72px). -->
-          <generic-avatar [name]="fullName()" [src]="me().avatarUrl ?? undefined" size="xl" />
+          <generic-avatar [name]="fullName()" [src]="me().avatarUrl ?? undefined" size="2xl" />
           <generic-import-button
             variant="quiet"
             size="sm"
@@ -122,13 +154,35 @@ export class ProfileIdentityComponent {
   readonly photoBusy = input(false);
   /** Message about the last failed photo change. */
   readonly photoError = input<string | null>(null);
+  readonly bannerAccept = input('image/*');
+  readonly bannerBusy = input(false);
+  readonly bannerError = input<string | null>(null);
 
   /** The image the user picked; the container validates and uploads it. */
   readonly photoSelected = output<File>();
   readonly photoRemove = output<void>();
+  readonly bannerSelected = output<File>();
+  readonly bannerRemove = output<void>();
+
+  protected readonly bannerImageError = signal(false);
 
   protected readonly fullName = computed(() => `${this.me().firstNames} ${this.me().lastNames}`);
   protected readonly isActive = computed(() => this.me().accountStatus === 'ACTIVE');
+
+  protected markBannerUnavailable(): void {
+    this.bannerImageError.set(true);
+  }
+
+  protected selectBanner(file: File | undefined): void {
+    if (!file) return;
+    this.bannerImageError.set(false);
+    this.bannerSelected.emit(file);
+  }
+
+  protected removeBanner(): void {
+    this.bannerImageError.set(false);
+    this.bannerRemove.emit();
+  }
 
   protected readonly facts = computed<IdentityFact[]>(() => {
     const me = this.me();

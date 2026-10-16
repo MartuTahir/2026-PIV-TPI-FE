@@ -39,6 +39,8 @@ describe('ProfileIdentityComponent', () => {
           'navbar.roles.STUDENT': 'Alumno',
           'navbar.roles.PROFESSOR': 'Profesor',
           'profile.photo.remove': 'Quitar foto',
+          'profile.banner.change': 'Cambiar banner',
+          'profile.banner.remove': 'Quitar banner',
         }),
       ],
     });
@@ -96,5 +98,31 @@ describe('ProfileIdentityComponent', () => {
 
     const alert = (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]');
     expect(alert?.textContent).toContain('Elegí una imagen JPG, PNG o WebP.');
+  });
+
+  it('shows, replaces and removes the banner', () => {
+    render({ bannerUrl: 'https://cdn.test/banner.webp' });
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector<HTMLImageElement>('.banner img')?.src).toContain('banner.webp');
+
+    let removed = 0;
+    fixture.componentInstance.bannerRemove.subscribe(() => removed++);
+    const remove = Array.from(element.querySelectorAll('button')).find(button =>
+      button.textContent?.includes('Quitar banner'),
+    );
+    remove?.click();
+    expect(removed).toBe(1);
+  });
+
+  it('uses the banner fallback and announces upload errors', () => {
+    fixture.componentRef.setInput('bannerError', 'El banner no es válido.');
+    render({ bannerUrl: null });
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('.banner.fallback')).not.toBeNull();
+    expect(element.querySelector('.banner-error[role="alert"]')?.textContent).toContain(
+      'El banner no es válido.',
+    );
   });
 });
