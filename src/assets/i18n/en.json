@@ -2556,6 +2556,8 @@
       "blockedBannerTitle": "Delivery notice",
       "blockedNotice": "Your message was not sent because it breaks the community rules. If you think this was a mistake, request an appeal.",
       "statusSending": "Sending…",
+      "statusPendingReview": "Under moderation review",
+      "pendingReviewTooltip": "Your message is being reviewed by the moderation system.",
       "statusDelivered": "Delivered",
       "statusBlocked": "Undelivered",
       "statusFailed": "Delivery error",
