@@ -1,4 +1,5 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
@@ -43,6 +44,7 @@ function answer(overrides: Partial<UsersConsumption> = {}): UsersConsumption {
 describe('AiConsumptionUsersPageComponent', () => {
   let fixture: ComponentFixture<AiConsumptionUsersPageComponent>;
   let component: AiConsumptionUsersPageComponent;
+  let http: HttpTestingController;
   let valueSignal: ReturnType<typeof signal<UsersConsumption | undefined>>;
   let errorSignal: ReturnType<typeof signal<unknown>>;
   let loadingSignal: ReturnType<typeof signal<boolean>>;
@@ -65,6 +67,8 @@ describe('AiConsumptionUsersPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [AiConsumptionUsersPageComponent],
       providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
         provideSpanishI18n(),
         {
           provide: AiConsumptionService,
@@ -75,6 +79,7 @@ describe('AiConsumptionUsersPageComponent', () => {
     }).compileComponents();
     fixture = TestBed.createComponent(AiConsumptionUsersPageComponent);
     component = fixture.componentInstance;
+    http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
   }
 
@@ -82,6 +87,11 @@ describe('AiConsumptionUsersPageComponent', () => {
     reloaded = 0;
     setBudget = vi.fn(() => of(MOCK_SET_BUDGET));
     toast = vi.fn();
+  });
+
+  afterEach(() => {
+    http.match(request => request.url.startsWith('/api/course/course-cohorts/'));
+    http.verify();
   });
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
@@ -369,6 +379,24 @@ describe('AiConsumptionUsersPageComponent', () => {
 
     // THEN: nothing happens, the drawer of the in-flight course is not replaced
     expect(component.budgetOpen()).toBe(false);
+  });
+
+  it('resolves the course names of the pool cards, table and budget drawer from T02', async () => {
+    // GIVEN / WHEN: the page loads with a course pool and a user in that course
+    await render(answer());
+    http
+      .expectOne(`/api/course/course-cohorts/${COURSE_UUID}`)
+      .flush({ courseBaseName: 'Programación IV' });
+    component.openBudget(COURSE_UUID);
+    fixture.detectChanges();
+
+    // THEN: the pool card, the users table and the drawer display the resolved course name, and no duplicate lookup is sent
+    expect(host().querySelector('.pool-course')?.textContent?.trim()).toBe('Programación IV');
+    expect(text()).toContain('Programación IV');
+    expect(host().querySelector('.read-only-course .value')?.textContent?.trim()).toBe(
+      'Programación IV',
+    );
+    http.verify();
   });
 });
 

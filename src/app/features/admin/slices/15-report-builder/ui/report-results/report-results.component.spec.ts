@@ -108,7 +108,8 @@ describe('ReportResultsComponent', () => {
     // THEN: one callout with the unicode cut-off and the human duration of the late source
     expect(text()).toContain('Datos posiblemente desactualizados');
     expect(text()).toContain('15 minutos');
-    expect(text()).toContain('hace 2 h');
+    expect(text()).toContain('Desafíos (hace 2 h)');
+    expect(text()).not.toContain('T03');
   });
 
   it('render_noSourcePublishedYet_saysSo', async () => {
@@ -265,6 +266,32 @@ describe('ReportResultsComponent', () => {
     expect(component.rows().map(row => row['RISK_LEVEL'])).toEqual([
       'Riesgo alto',
       'UNKNOWN',
+      MISSING_VALUE,
+    ]);
+  });
+
+  it('rows_groupedByCourse_showTheCourseNameOrShortId', async () => {
+    // GIVEN / WHEN
+    const c1 = '0776184b-9e91-4a76-b1b3-759eb057f97a';
+    const c2 = '34f19b88-1065-4f46-813c-74cf47113115';
+    await render(
+      response({
+        groupBy: ['COURSE'],
+        metrics: ['ACTIVE_STUDENTS'],
+        rows: [
+          { dimensions: { COURSE: c1 }, values: { ACTIVE_STUDENTS: 18 } },
+          { dimensions: { COURSE: c2 }, values: { ACTIVE_STUDENTS: 9 } },
+          { dimensions: {}, values: { ACTIVE_STUDENTS: 2 } },
+        ],
+      }),
+    );
+    fixture.componentRef.setInput('courseNames', new Map([[c1, 'Programación IV']]));
+    fixture.detectChanges();
+
+    // THEN: resolved courses show their name, unresolved ones show their short id, missing ones show MISSING_VALUE
+    expect(component.rows().map(row => row['COURSE'])).toEqual([
+      'Programación IV',
+      '34f19b88…',
       MISSING_VALUE,
     ]);
   });

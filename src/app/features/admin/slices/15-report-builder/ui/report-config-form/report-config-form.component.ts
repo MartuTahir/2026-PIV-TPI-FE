@@ -194,9 +194,15 @@ export class ReportConfigFormComponent {
   ]);
   readonly groupBy = linkedSignal<ReportDimension[]>(() => [...(this.preset()?.groupBy ?? [])]);
   readonly riskLevels = linkedSignal<RiskLevel[]>(() => [...(this.preset()?.riskLevels ?? [])]);
-  /** `date` inputs: `yyyy-MM-dd`, so text order is chronological. */
-  readonly from = linkedSignal(() => this.preset()?.from ?? '');
-  readonly to = linkedSignal(() => this.preset()?.to ?? '');
+  /** `date` inputs: `yyyy-MM-dd`, so text order is chronological. Default to the last 7 days. */
+  readonly from = linkedSignal(() => {
+    const value = this.preset()?.from;
+    return value && value.trim() !== '' ? value : weekAgoIsoDate();
+  });
+  readonly to = linkedSignal(() => {
+    const value = this.preset()?.to;
+    return value && value.trim() !== '' ? value : todayIsoDate();
+  });
 
   /** Local today (`yyyy-MM-dd`): caps the pickers; refreshed when a date field takes focus. */
   readonly today = signal(todayIsoDate());
@@ -477,6 +483,11 @@ export class ReportConfigFormComponent {
     }
     return this.errors().length > 0;
   }
+}
+
+/** Local `yyyy-MM-dd` of 7 days before `now`, used as the default start of the report period. */
+export function weekAgoIsoDate(now: Date = new Date()): string {
+  return todayIsoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7));
 }
 
 /** Adds or removes a value keeping the list free of duplicates. */

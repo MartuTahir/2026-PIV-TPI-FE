@@ -136,6 +136,8 @@ describe('ReportBuilderPageComponent', () => {
     fixture.detectChanges();
   }
 
+  afterEach(() => TestBed.inject(HttpTestingController).verify());
+
   const text = (): string => {
     fixture.detectChanges();
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
@@ -818,5 +820,28 @@ describe('ReportBuilderPageComponent flows over real HTTP', () => {
     expect(text()).toContain('Access denied: insufficient permissions');
     expect(text()).not.toContain('Plantilla «');
     http.expectNone(TEMPLATES_URL);
+  });
+
+  it('run_groupedByCourse_resolvesTheCourseNameFromT02', async () => {
+    // GIVEN
+    const courseId = '0776184b-9e91-4a76-b1b3-759eb057f97a';
+    await render();
+
+    // WHEN: a run grouped by COURSE returns a course UUID
+    component.onConfigSubmitted({ ...CONFIG, groupBy: ['COURSE'] });
+    await settle();
+    http.expectOne(RUN_URL).flush({
+      ...RESPONSE,
+      groupBy: ['COURSE'],
+      rows: [{ dimensions: { COURSE: courseId }, values: { APPROVAL_RATE: 88 } }],
+    });
+    await settle();
+
+    // THEN: CourseLookupService queries T02 and the table renders the resolved name
+    http
+      .expectOne(`/api/course/course-cohorts/${courseId}`)
+      .flush({ courseBaseName: 'Programación IV' });
+    await settle();
+    expect(text()).toContain('Programación IV');
   });
 });

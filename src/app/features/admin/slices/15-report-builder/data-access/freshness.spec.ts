@@ -112,7 +112,7 @@ describe('delayedSourcesSentence', () => {
       source({ sourceTeam: 'T05', status: 'NO_EVENTS', minutesSinceLastEvent: null }),
     ]);
 
-    expect(sentence).toBe('Fuentes atrasadas: T03 (hace 2 h), T05 (sin eventos).');
+    expect(sentence).toBe('Fuentes atrasadas: Desafíos (hace 2 h), Prácticos (sin eventos).');
   });
 
   it('returns empty when there are no late sources', () => {
@@ -162,8 +162,8 @@ describe('buildFreshnessNotice', () => {
     expect(notice?.title).toBe(STALE_TITLE);
     expect(notice?.paragraphs[0]).toContain('01/10/2026');
     expect(notice?.paragraphs[1]).toBe('Alguna fuente superó los 15 minutos sin novedades.');
-    expect(notice?.paragraphs[2]).toContain('T03 (hace 2 h)');
-    expect(notice?.paragraphs[2]).toContain('T05 (sin eventos)');
+    expect(notice?.paragraphs[2]).toContain('Desafíos (hace 2 h)');
+    expect(notice?.paragraphs[2]).toContain('Prácticos (sin eventos)');
   });
 
   it('says no source published when stale and there is no cut-off instant', () => {

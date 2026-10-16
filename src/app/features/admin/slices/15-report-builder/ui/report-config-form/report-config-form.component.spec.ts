@@ -6,6 +6,7 @@ import {
   ReportMetric,
   ReportMetricInfo,
 } from '../../../../data-access/reports.models';
+import { todayIsoDate } from '../../../../utils/date-range.util';
 import {
   TEMPLATE_NAME_REQUIRED_MESSAGE,
   TemplateSaveRequest,
@@ -17,6 +18,7 @@ import {
   ReportConfigFormComponent,
   UNKNOWN_AVAILABILITY_REASON,
   metricUnavailableReason,
+  weekAgoIsoDate,
 } from './report-config-form.component';
 
 const CATALOG: ReportMetricInfo[] = [
@@ -147,8 +149,37 @@ describe('ReportConfigFormComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')).toBeNull();
   });
 
+  it('period_withoutPreset_defaultsToTheLastSevenDays', () => {
+    // GIVEN / WHEN: freshly rendered form without a template preset (or with blank preset dates)
+    const now = new Date();
+
+    // THEN: the range covers [today - 7 days, today] and satisfies period validation
+    expect(component.from()).toBe(weekAgoIsoDate(now));
+    expect(component.to()).toBe(todayIsoDate(now));
+    expect(weekAgoIsoDate(new Date(2026, 2, 3))).toBe('2026-02-24');
+
+    // AND WHEN: a preset carries empty date strings
+    fixture.componentRef.setInput('preset', { ...PRESET, from: '', to: '' });
+    expect(component.from()).toBe(weekAgoIsoDate(now));
+    expect(component.to()).toBe(todayIsoDate(now));
+  });
+
+  it('submit_withoutMetrics_showsNoMetricsErrorWithDefaultPeriod', () => {
+    // GIVEN / WHEN: the period already defaults to the last 7 days, only metrics are missing
+    component.submit();
+
+    // THEN
+    expect(emitted).toEqual([]);
+    expect(component.visibleErrors()).toEqual([REPORT_CONFIG_ERROR_MESSAGES.NO_METRICS]);
+    expect(renderedText()).toContain(REPORT_CONFIG_ERROR_MESSAGES.NO_METRICS);
+  });
+
   it('submit_emptyDefinition_showsEveryErrorAndEmitsNothing', () => {
-    // GIVEN / WHEN
+    // GIVEN: the user also clears the default period
+    component.from.set('');
+    component.to.set('');
+
+    // WHEN
     component.submit();
 
     // THEN
