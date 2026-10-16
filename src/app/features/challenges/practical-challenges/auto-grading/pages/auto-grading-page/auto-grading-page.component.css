@@ -1,0 +1,7 @@
+:host {
+  display: block;
+}
+
+.auto-grading-page {
+  padding: var(--space-5);
+}

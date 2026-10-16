@@ -9828,5 +9828,8 @@
       "move": "No pudimos procesar tu movimiento. Probá de nuevo.",
       "reset": "No pudimos reiniciar el nivel. Probá de nuevo."
     }
+  },
+  "autoGrading": {
+    "title": "Corrección automática"
   }
 }

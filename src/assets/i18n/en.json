@@ -9828,5 +9828,8 @@
       "move": "We could not process your move. Please try again.",
       "reset": "We could not restart the level. Please try again."
     }
+  },
+  "autoGrading": {
+    "title": "Automatic grading"
   }
 }
