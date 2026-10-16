@@ -1,9 +1,9 @@
 import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { Router } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 
-import { Observable, of, throwError } from 'rxjs';
+import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { RequestOptions } from '../../../../core/http';
@@ -117,11 +117,13 @@ describe('ChallengeCreatePageComponent', () => {
   let component: ChallengeCreatePageComponent;
   let fixture: ComponentFixture<ChallengeCreatePageComponent>;
   const navigate = vi.fn<Router['navigate']>().mockResolvedValue(true);
+  const navigateByUrl = vi.fn<Router['navigateByUrl']>().mockResolvedValue(true);
   let serviceStub: ChallengesServiceStub;
 
   beforeEach(async () => {
     serviceStub = new ChallengesServiceStub();
     navigate.mockClear();
+    navigateByUrl.mockClear();
     vi.spyOn(window, 'scrollTo').mockImplementation((): void => {
       // No-op for tests: jsdom does not implement window.scrollTo
     });
@@ -131,7 +133,7 @@ describe('ChallengeCreatePageComponent', () => {
       providers: [
         provideFakeAuthoringParameters(),
         { provide: ChallengesService, useValue: serviceStub },
-        { provide: Router, useValue: { navigate } },
+        { provide: Router, useValue: { navigate, navigateByUrl } },
         provideSpanishI18n(),
       ],
     }).compileComponents();
@@ -987,5 +989,299 @@ describe('ChallengeCreatePageComponent', () => {
     expect(component.showResetModal()).toBe(false);
     expect(component.isAdvancedMode()).toBe(false);
     expect(switchChecked()).toBe(false);
+  });
+
+  describe('course authoring context', () => {
+    const COHORT_ID = '550e8400-e29b-41d4-a716-446655440000';
+    const SECTION_ID = '6ba7b810-9dad-41d1-80b4-00c04fd430c8';
+    const COURSE_RETURN_URL = '/courses/12/sections/34?tab=students#challenges';
+
+    /** Rebuilds the page with the query string (and optional challenge id) of the entry. */
+    async function openWithContext(
+      queryParams: Record<string, string>,
+      challengeId?: string,
+    ): Promise<{ setQuery: (params: Record<string, string>) => void }> {
+      TestBed.resetTestingModule();
+      serviceStub = new ChallengesServiceStub();
+      navigate.mockClear();
+      navigateByUrl.mockClear();
+      const queryParamMap = new BehaviorSubject(convertToParamMap(queryParams));
+      await TestBed.configureTestingModule({
+        imports: [ChallengeCreatePageComponent],
+        providers: [
+          provideFakeAuthoringParameters(),
+          { provide: ChallengesService, useValue: serviceStub },
+          { provide: Router, useValue: { navigate, navigateByUrl } },
+          provideSpanishI18n(),
+          {
+            provide: ActivatedRoute,
+            useValue: {
+              snapshot: {
+                paramMap: convertToParamMap(challengeId ? { challengeId } : {}),
+                queryParamMap: queryParamMap.value,
+                data: {},
+              },
+              queryParamMap: queryParamMap.asObservable(),
+            },
+          },
+        ],
+      }).compileComponents();
+      fixture = TestBed.createComponent(ChallengeCreatePageComponent);
+      fixture.detectChanges();
+      component = fixture.componentInstance;
+      return {
+        setQuery: (params: Record<string, string>): void => {
+          queryParamMap.next(convertToParamMap(params));
+        },
+      };
+    }
+
+    it('preselects and locks the modality requested by the course section', async () => {
+      await openWithContext({
+        origin: 'course',
+        type: 'THEORETICAL',
+        courseCohortId: COHORT_ID,
+        sectionId: SECTION_ID,
+        returnUrl: COURSE_RETURN_URL,
+      });
+
+      expect(component.type()).toBe('THEORETICAL');
+      expect(component.isTypeLocked()).toBe(true);
+      const typeSelect = (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>(
+        'generic-select select',
+      );
+      expect(typeSelect?.disabled).toBe(true);
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+        'Modalidad fijada desde la sección del curso',
+      );
+    });
+
+    it('labels the first breadcrumb as the way back to the course when a return path exists', async () => {
+      await openWithContext({
+        origin: 'course',
+        type: 'THEORETICAL',
+        returnUrl: COURSE_RETURN_URL,
+      });
+
+      const crumb = (fixture.nativeElement as HTMLElement).querySelector('.crumb');
+      expect(crumb?.textContent?.trim()).toBe('Volver al curso');
+    });
+
+    it('keeps the catalog breadcrumb when the entry carries no return path', async () => {
+      await openWithContext({ origin: 'course', type: 'THEORETICAL' });
+
+      const crumb = (fixture.nativeElement as HTMLElement).querySelector('.crumb');
+      expect(crumb?.textContent?.trim()).toBe('Catálogo de desafíos');
+    });
+
+    it('follows a new requested modality when the reused create page gets a new context', async () => {
+      const route = await openWithContext({});
+      component.type.set('THEORETICAL');
+      fixture.detectChanges();
+      expect(component.isTypeLocked()).toBe(false);
+
+      route.setQuery({ origin: 'course', type: 'PRACTICAL', returnUrl: COURSE_RETURN_URL });
+      fixture.detectChanges();
+
+      expect(component.type()).toBe('PRACTICAL');
+      expect(component.isTypeLocked()).toBe(true);
+      const typeSelect = (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>(
+        'generic-select select',
+      );
+      expect(typeSelect?.disabled).toBe(true);
+    });
+
+    it('keeps the standalone selection when the query update carries no modality', async () => {
+      const route = await openWithContext({});
+      component.type.set('THEORETICAL');
+      fixture.detectChanges();
+
+      route.setQuery({ origin: 'course', returnUrl: COURSE_RETURN_URL });
+      fixture.detectChanges();
+
+      expect(component.type()).toBe('THEORETICAL');
+      expect(component.isTypeLocked()).toBe(false);
+    });
+
+    it('drops the URL-fixed modality when a query update removes it', async () => {
+      const route = await openWithContext({
+        origin: 'course',
+        type: 'THEORETICAL',
+        returnUrl: COURSE_RETURN_URL,
+      });
+      expect(component.type()).toBe('THEORETICAL');
+
+      route.setQuery({ origin: 'course', returnUrl: COURSE_RETURN_URL });
+      fixture.detectChanges();
+
+      expect(component.type()).toBe('PRACTICAL');
+      expect(component.isTypeLocked()).toBe(false);
+      expect(component.hasUnsavedChanges()).toBe(false);
+    });
+
+    it('keeps the requested modality in the payload although the select is disabled', async () => {
+      await openWithContext({
+        origin: 'course',
+        type: 'THEORETICAL',
+        returnUrl: COURSE_RETURN_URL,
+      });
+      fillRequired();
+
+      component.onSubmit();
+
+      expect(serviceStub.lastPayload?.type).toBe('THEORETICAL');
+    });
+
+    it('does not treat the modality chosen by the URL as an unsaved change', async () => {
+      await openWithContext({
+        origin: 'course',
+        type: 'THEORETICAL',
+        returnUrl: COURSE_RETURN_URL,
+      });
+
+      expect(component.hasUnsavedChanges()).toBe(false);
+
+      component.title.set('Borrador');
+
+      expect(component.hasUnsavedChanges()).toBe(true);
+    });
+
+    it('resets back to the modality in the URL, not the standard one', async () => {
+      await openWithContext({
+        origin: 'course',
+        type: 'THEORETICAL',
+        returnUrl: COURSE_RETURN_URL,
+      });
+      component.title.set('Borrador');
+      component.type.set('PRACTICAL');
+
+      component.requestCancel();
+      expect(component.pendingNavigation()).toEqual({ cancel: true });
+      component.confirmLeave();
+      await fixture.whenStable();
+
+      expect(navigateByUrl).toHaveBeenCalledWith(COURSE_RETURN_URL);
+      expect(component.type()).toBe('THEORETICAL');
+      expect(component.title()).toBe('');
+    });
+
+    it('sends Cancel straight to the course return URL when the form is clean', async () => {
+      await openWithContext({
+        origin: 'course',
+        type: 'THEORETICAL',
+        returnUrl: COURSE_RETURN_URL,
+      });
+
+      component.requestCancel();
+
+      expect(navigateByUrl).toHaveBeenCalledWith(COURSE_RETURN_URL);
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('resumes Cancel to the course return URL after confirming a draft', async () => {
+      await openWithContext({
+        origin: 'course',
+        type: 'THEORETICAL',
+        returnUrl: COURSE_RETURN_URL,
+      });
+      component.title.set('Borrador');
+
+      component.requestCancel();
+      expect(navigateByUrl).not.toHaveBeenCalled();
+
+      component.confirmLeave();
+      await fixture.whenStable();
+
+      expect(navigateByUrl).toHaveBeenCalledWith(COURSE_RETURN_URL);
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('falls back to the catalog when the entry return URL is unsafe', async () => {
+      await openWithContext({ origin: 'course', returnUrl: 'https://evil.example/steal' });
+      component.title.set('Borrador');
+
+      component.requestCancel();
+      component.confirmLeave();
+      await fixture.whenStable();
+
+      expect(navigateByUrl).not.toHaveBeenCalled();
+      expect(navigate).toHaveBeenCalledWith(['/challenges']);
+    });
+
+    it('propagates the context to the practical setup screen without the modality', async () => {
+      await openWithContext({
+        origin: 'course',
+        type: 'PRACTICAL',
+        courseCohortId: COHORT_ID,
+        sectionId: SECTION_ID,
+        returnUrl: COURSE_RETURN_URL,
+      });
+      fillRequired();
+
+      component.onSubmit();
+
+      expect(navigate).toHaveBeenCalledWith(
+        ['/challenges', 'practical', 'setup', mockCreatedChallenge.id],
+        {
+          queryParams: {
+            origin: 'course',
+            courseCohortId: COHORT_ID,
+            sectionId: SECTION_ID,
+            returnUrl: COURSE_RETURN_URL,
+          },
+        },
+      );
+      const context = navigate.mock.calls.at(-1)?.[1]?.queryParams as Record<string, unknown>;
+      expect(Object.keys(context)).not.toContain('type');
+    });
+
+    it('propagates the context to the theoretical authoring screen', async () => {
+      await openWithContext({
+        origin: 'course',
+        type: 'THEORETICAL',
+        courseCohortId: COHORT_ID,
+        sectionId: SECTION_ID,
+        returnUrl: COURSE_RETURN_URL,
+      });
+      serviceStub.result = { ...mockCreatedChallenge, type: 'THEORETICAL' };
+      fillRequired();
+
+      component.onSubmit();
+      await fixture.whenStable();
+
+      expect(navigate).toHaveBeenCalledWith(
+        ['/challenges', 'theoretical', 'authoring', mockCreatedChallenge.id],
+        {
+          queryParams: {
+            origin: 'course',
+            courseCohortId: COHORT_ID,
+            sectionId: SECTION_ID,
+            returnUrl: COURSE_RETURN_URL,
+          },
+        },
+      );
+    });
+
+    it('keeps the modality of the edited challenge over the one in the URL', async () => {
+      await openWithContext(
+        { origin: 'course', type: 'THEORETICAL', returnUrl: COURSE_RETURN_URL },
+        mockCreatedChallenge.id,
+      );
+
+      const challenge = {
+        ...mockCreatedChallenge,
+        dueDate: FUTURE_DATE + 'T23:59:45',
+        opensAt: null,
+      };
+      serviceStub.catalog.value.set(challenge);
+      serviceStub.versions.value.set([
+        { ...challenge, versionNumber: 1, changedFields: [], createdBy: challenge.authorId },
+      ]);
+      serviceStub.opening.value.set({ opensAt: null });
+      fixture.detectChanges();
+
+      expect(component.type()).toBe('PRACTICAL');
+      expect(component.isTypeLocked()).toBe(false);
+    });
   });
 });

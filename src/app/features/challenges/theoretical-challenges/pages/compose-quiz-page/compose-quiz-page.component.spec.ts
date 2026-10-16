@@ -3,8 +3,15 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter, Router, RouterStateSnapshot } from '@angular/router';
-import { EMPTY, of, Subject, throwError } from 'rxjs';
+import {
+  ActivatedRoute,
+  convertToParamMap,
+  ParamMap,
+  provideRouter,
+  Router,
+  RouterStateSnapshot,
+} from '@angular/router';
+import { BehaviorSubject, EMPTY, of, Subject, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
@@ -60,8 +67,10 @@ describe('ComposeQuizPageComponent', () => {
   let getItem: ReturnType<typeof vi.fn>;
   let createItem: ReturnType<typeof vi.fn>;
   let updateItem: ReturnType<typeof vi.fn>;
+  const params = new BehaviorSubject<ParamMap>(convertToParamMap({}));
 
   beforeEach(async () => {
+    params.next(convertToParamMap({}));
     compose = vi
       .fn()
       .mockReturnValue(of({ contentId: 'content-1', totalPoints: 100, correction: 'IMMEDIATE' }));
@@ -80,6 +89,13 @@ describe('ComposeQuizPageComponent', () => {
         provideSpanishI18n(),
         { provide: ContentCatalogService, useValue: { compose, reload } },
         { provide: TheoryBankService, useValue: { getItem, createItem, updateItem } },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: { queryParamMap: params.getValue() },
+            queryParamMap: params.asObservable(),
+          },
+        },
       ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
@@ -603,6 +619,152 @@ describe('ComposeQuizPageComponent', () => {
 
     expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/quizzes']);
     expect(page.canLeave('/challenges/theoretical/quizzes')).toBe(true);
+  });
+
+  describe('authoring return context', () => {
+    const courseReturnUrl = '/courses/cohort-1/challenges';
+
+    /** Sends the query params a course entry carries and lets the page read them. */
+    const openWithContext = (values: Record<string, string>): void => {
+      params.next(convertToParamMap(values));
+      fixture.detectChanges();
+      TestBed.tick();
+    };
+
+    it('keeps Back on the challenges hub when the entry has no context', () => {
+      start();
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+      page.requestBack();
+
+      expect(navigate).toHaveBeenCalledWith(['/challenges']);
+      expect(navigateByUrl).not.toHaveBeenCalled();
+    });
+
+    it('takes Back to the course return URL when the entry carries one', () => {
+      openWithContext({
+        origin: 'course',
+        courseCohortId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        sectionId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+        returnUrl: courseReturnUrl,
+      });
+      start();
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+      page.requestBack();
+
+      expect(navigateByUrl).toHaveBeenCalledWith(courseReturnUrl);
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('names the back action after the course when the entry carries a return URL', () => {
+      start();
+      const backLabel = (): string | null =>
+        element.querySelector<HTMLElement>('.back-button')?.getAttribute('aria-label') ?? null;
+
+      expect(backLabel()).toBe('Catálogo de desafíos');
+
+      openWithContext({ returnUrl: courseReturnUrl });
+
+      expect(backLabel()).toBe('Volver al curso');
+    });
+
+    it('asks before leaving a composition and resumes to the course return URL on confirm', () => {
+      openWithContext({ returnUrl: courseReturnUrl });
+      start();
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+      page.addItem(firstQuestion);
+
+      page.requestBack();
+      expect(page.pendingNavigation()).toEqual({ kind: 'back' });
+      expect(navigateByUrl).not.toHaveBeenCalled();
+
+      page.cancelNavigation();
+      expect(page.pendingNavigation()).toBeNull();
+      expect(navigateByUrl).not.toHaveBeenCalled();
+
+      page.requestBack();
+      page.confirmNavigation();
+      expect(navigateByUrl).toHaveBeenCalledWith(courseReturnUrl);
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('returns to the course return URL only after the composition is saved', () => {
+      openWithContext({ returnUrl: courseReturnUrl });
+      start();
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+      page.addItem(firstQuestion);
+      page.setPoints(0, '100');
+
+      page.save();
+
+      expect(compose).toHaveBeenCalled();
+      expect(navigateByUrl).toHaveBeenCalledWith(courseReturnUrl);
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('keeps the professor on the page when the save fails, despite the return context', () => {
+      openWithContext({ returnUrl: courseReturnUrl });
+      start();
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+      page.addItem(firstQuestion);
+      page.setPoints(0, '100');
+      compose.mockReturnValue(throwError(() => new Error('offline')));
+
+      page.save();
+
+      expect(page.submitError()).toBeTruthy();
+      expect(navigate).not.toHaveBeenCalled();
+      expect(navigateByUrl).not.toHaveBeenCalled();
+    });
+
+    it('follows query updates and falls back to the hub for unsafe return URLs', () => {
+      openWithContext({ returnUrl: courseReturnUrl });
+      start();
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+      openWithContext({ returnUrl: '/courses/cohort-2/challenges' });
+      page.requestBack();
+      expect(navigateByUrl).toHaveBeenCalledWith('/courses/cohort-2/challenges');
+      expect(navigate).not.toHaveBeenCalled();
+
+      navigateByUrl.mockClear();
+      openWithContext({ returnUrl: 'https://evil.example/steal' });
+      page.requestBack();
+      expect(navigateByUrl).not.toHaveBeenCalled();
+      expect(navigate).toHaveBeenCalledWith(['/challenges']);
+
+      navigateByUrl.mockClear();
+      navigate.mockClear();
+      openWithContext({ returnUrl: '//evil.example/steal' });
+      page.requestBack();
+      expect(navigateByUrl).not.toHaveBeenCalled();
+      expect(navigate).toHaveBeenCalledWith(['/challenges']);
+    });
+
+    it('keeps Create and Edit on the question editor routes with a return context', () => {
+      openWithContext({ returnUrl: courseReturnUrl });
+      start();
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+      page.createQuestion();
+
+      expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/questions/new']);
+      expect(navigateByUrl).not.toHaveBeenCalled();
+
+      navigate.mockClear();
+      page.editQuestion(firstQuestion);
+
+      expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/questions', 1, 'edit']);
+      expect(navigateByUrl).not.toHaveBeenCalled();
+    });
   });
 
   it('keeps a draft the bank rejected and never creates the saved ones twice on retry', () => {

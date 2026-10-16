@@ -22,9 +22,9 @@ import {
   viewChild,
   viewChildren,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import {
   catchError,
   concatMap,
@@ -50,6 +50,7 @@ import {
 
 import { HttpGenericService } from '../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { readChallengeAuthoringContext } from '../../../utils/challenge-authoring-context.util';
 import {
   ComposeQuestionRequest,
   LevelKind,
@@ -201,6 +202,7 @@ export class ComposeQuizPageComponent {
   private readonly contentCatalog = inject(ContentCatalogService);
   private readonly bankService = inject(TheoryBankService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly destroyRef = inject(DestroyRef);
@@ -215,6 +217,14 @@ export class ComposeQuizPageComponent {
 
   /** Engine challenge UUID bound by `/authoring/:challengeId`. */
   readonly challengeId = input<string>();
+  /** Query string of the authoring entry, which carries the course context the page returns to. */
+  private readonly queryParams = toSignal(this.route.queryParamMap, {
+    initialValue: this.route.snapshot.queryParamMap,
+  });
+  /** Safe URL a course entry returns to; missing or unsafe values keep the standalone targets. */
+  readonly authoringReturnUrl = computed(
+    () => readChallengeAuthoringContext(this.queryParams()).returnUrl,
+  );
   readonly selected = signal<QuizSelection[]>([]);
   readonly inlineCreatorOpen = signal(false);
   readonly pendingDraftType = signal<TheoryItemType | ''>('');
@@ -1043,9 +1053,14 @@ export class ComposeQuizPageComponent {
         next: () => {
           this.submitting.set(false);
           this.contentCatalog.reload();
-          // Only the composition that was saved may take the professor to the list.
+          // Only the composition that was saved may leave the page.
           if (this.challengeId()?.trim() !== id) return;
-          this.leaveWith(this.router.navigate(['/challenges/theoretical/quizzes']));
+          const returnUrl = this.authoringReturnUrl();
+          this.leaveWith(
+            returnUrl
+              ? this.router.navigateByUrl(returnUrl)
+              : this.router.navigate(['/challenges/theoretical/quizzes']),
+          );
         },
         error: (error: unknown) => {
           this.submitting.set(false);
@@ -1120,8 +1135,13 @@ export class ComposeQuizPageComponent {
 
   private navigateTo(target: Exclude<PendingNavigation, null>): Promise<boolean> {
     switch (target.kind) {
-      case 'back':
-        return this.router.navigate(['/challenges']);
+      case 'back': {
+        // A course entry returns where it came from; standalone authoring keeps its hub.
+        const returnUrl = this.authoringReturnUrl();
+        return returnUrl
+          ? this.router.navigateByUrl(returnUrl)
+          : this.router.navigate(['/challenges']);
+      }
       case 'create':
         return this.router.navigate(['/challenges/theoretical/questions/new']);
       case 'edit':
