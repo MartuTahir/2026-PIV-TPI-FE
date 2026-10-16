@@ -1,4 +1,15 @@
 {
+  "common": {
+    "pagination": {
+      "showing": "Mostrando",
+      "of": "de",
+      "pageSize": "Por página",
+      "nav": "Navegación de páginas",
+      "previous": "Página anterior",
+      "next": "Página siguiente",
+      "page": "Página"
+    }
+  },
   "myAttempts": {
     "title": "Mis intentos",
     "noun": "intentos",
@@ -739,6 +750,7 @@
   },
   "studentAttempts": {
     "title": "Intentos por alumno",
+    "noun": "intentos",
     "backToCatalog": "Volver al catálogo",
     "courseLabel": "Curso",
     "challengeIdLabel": "ID del desafío",
@@ -783,15 +795,33 @@
       "statusLabel": "Filtrar por estado",
       "allStatuses": "Todos los estados"
     },
-    "statuses": {
-      "PROVISIONING": "Preparando",
+    "filterStatuses": {
+      "ALL": "Todos los estados",
+      "PASSED": "Aprobado",
+      "NOT_PASSED": "No aprobado",
+      "AWAITING_CORRECTION": "Esperando corrección",
       "STARTED": "En curso",
-      "SUBMITTED": "Enviado",
-      "EVALUATING": "Evaluando",
-      "COMPLETED": "Completado",
-      "PENDING_MANUAL": "Corrección manual pendiente",
-      "FAILED": "Fallido",
       "CLOSED": "Cerrado"
+    },
+    "closureReasons": {
+      "CANCELLED": "Anulado",
+      "EXPIRED": "Vencido",
+      "TIMEOUT": "Tiempo agotado",
+      "ABANDONED": "Abandonado"
+    },
+    "statuses": {
+      "PROVISIONING": "En curso",
+      "STARTED": "En curso",
+      "SUBMITTED": "Esperando corrección",
+      "EVALUATING": "Esperando corrección",
+      "COMPLETED": "Aprobado",
+      "PENDING_MANUAL": "Esperando corrección",
+      "FAILED": "Cerrado",
+      "CLOSED": "Cerrado",
+      "PASSED": "Aprobado",
+      "NOT_PASSED": "No aprobado",
+      "AWAITING_CORRECTION": "Esperando corrección",
+      "CLOSED_WITHOUT_RESULT": "Cerrado"
     },
     "verdicts": {
       "PASSED": "Aprobado",
@@ -800,8 +830,10 @@
       "CLOSED_EXTRAORDINARY": "Cierre extraordinario"
     },
     "dates": {
-      "started": "Inicio",
-      "finished": "Fin"
+      "opened": "Apertura",
+      "submitted": "Entrega",
+      "started": "Apertura",
+      "finished": "Entrega"
     },
     "columns": {
       "student": "Alumno",

@@ -16,7 +16,7 @@
       @if (isLoadingTitle()) {
         <generic-skeleton variant="title" class="title-skeleton" />
       } @else {
-        <generic-title id="attempts-page-title" size="lg" [level]="1">
+        <generic-title id="attempts-page-title" [level]="1">
           {{ challengeTitle() }}
         </generic-title>
       }
@@ -24,34 +24,43 @@
       <div class="header-meta">
         <span class="meta-item">
           <strong>{{ 'studentAttempts.courseLabel' | t }}:</strong>
-          @if (isInitialLoading()) {
+          @if (isLoadingCourseMeta()) {
             <generic-skeleton variant="text" class="course-skeleton" />
-          } @else if (assignedCourses().length > 1) {
-            <generic-select
-              id="course-filter-select"
-              [value]="selectedCourseId()"
-              [options]="courseOptions()"
-              [placeholder]="'studentAttempts.selectCoursePlaceholder' | t"
-              [attr.aria-label]="'studentAttempts.courseLabel' | t"
-              (valueChange)="onCourseChange($event)"
-            />
-          } @else if (assignedCourses().length === 1) {
+          } @else if (selectedCourseId()) {
             <span>{{ courseName() }}</span>
-          } @else {
+          } @else if (assignedCourses().length === 0) {
             <span class="no-courses-label">{{ 'studentAttempts.noCoursesAssigned' | t }}</span>
+          } @else {
+            <span class="no-courses-label">
+              {{ 'studentAttempts.selectCoursePromptTitle' | t }}
+            </span>
           }
         </span>
       </div>
     </div>
   </div>
 
-  @if (selectedCourseId()) {
+  @if (assignedCourses().length > 0) {
     <div class="toolbar" role="search" [attr.aria-label]="'studentAttempts.filtersLabel' | t">
       <div class="search-box">
         <generic-search-field
           [value]="searchQuery()"
           [placeholder]="'studentAttempts.searchPlaceholder' | t"
           (valueChange)="onSearchChange($event)"
+        />
+      </div>
+
+      <div class="course-box">
+        <label for="course-filter-select" class="visually-hidden">
+          {{ 'studentAttempts.courseLabel' | t }}
+        </label>
+        <generic-select
+          id="course-filter-select"
+          [value]="selectedCourseId()"
+          [options]="courseOptions()"
+          [placeholder]="'studentAttempts.selectCoursePlaceholder' | t"
+          [attr.aria-label]="'studentAttempts.courseLabel' | t"
+          (valueChange)="onCourseChange($event)"
         />
       </div>
 
@@ -94,12 +103,8 @@
         <p>{{ error }}</p>
       </generic-callout>
     </div>
-  } @else if (isInitialLoading() || isLoadingTable()) {
-    <div class="loading-container" aria-busy="true">
-      @for (row of [1, 2, 3, 4, 5]; track row) {
-        <generic-skeleton variant="text" [lines]="2" />
-      }
-    </div>
+  } @else if (isLoadingAssignedCourses()) {
+    <!-- Assigned courses are loading: table stays clean without flashing attempt skeletons -->
   } @else if (assignedCourses().length === 0) {
     <div class="empty-container">
       <generic-empty-state
@@ -114,6 +119,12 @@
         [description]="'studentAttempts.selectCoursePromptDescription' | t"
       />
     </div>
+  } @else if (isInitialLoading() || isLoadingTable()) {
+    <div class="loading-container" aria-busy="true">
+      @for (row of [1, 2, 3, 4, 5]; track row) {
+        <generic-skeleton variant="text" [lines]="2" />
+      }
+    </div>
   } @else if (enrichedAttempts().length === 0) {
     <div class="empty-container">
       <generic-empty-state
@@ -123,6 +134,7 @@
     </div>
   } @else {
     <div
+      #tableRegion
       class="table-container"
       role="region"
       [attr.aria-label]="'studentAttempts.tableAriaLabel' | t"
@@ -132,7 +144,7 @@
         [columns]="columns()"
         [rows]="tableRows()"
         [searchable]="false"
-        [pageSize]="enrichedAttempts().length || 1"
+        [pageSize]="paginatedAttempts().length || 1"
       >
         <ng-template genericTableCell="student" let-row>
           @let item = rowFor(row);
@@ -161,7 +173,8 @@
           <div class="status-cell">
             <generic-badge
               [tone]="statusTone(item)"
-              [appearance]="isExtraordinaryClosure(item) ? 'outline' : 'soft'"
+              [appearance]="statusAppearance(item)"
+              [attr.title]="closureReasonTooltip(item)"
               size="sm"
             >
               {{ statusLabel(item) }}
@@ -182,21 +195,6 @@
           </span>
         </ng-template>
 
-        <ng-template genericTableCell="verdict" let-row>
-          @let item = rowFor(row);
-          @if (item.verdict && !isExtraordinaryClosure(item)) {
-            <generic-badge [tone]="verdictTone(item)" size="sm">
-              {{ verdictLabel(item) }}
-            </generic-badge>
-          } @else if (isExtraordinaryClosure(item)) {
-            <generic-badge tone="neutral" appearance="outline" size="sm">
-              {{ verdictLabel(item) }}
-            </generic-badge>
-          } @else {
-            <span class="empty-dash" aria-hidden="true">—</span>
-          }
-        </ng-template>
-
         <ng-template genericTableCell="duration" let-row>
           @let item = rowFor(row);
           <span class="duration-text">{{ formatDuration(item.durationMinutes) }}</span>
@@ -206,20 +204,38 @@
           @let item = rowFor(row);
           <div class="dates-cell">
             <span class="date-line">
-              <span class="date-label">{{ 'studentAttempts.dates.started' | t }}:</span>
-              <time [attr.datetime]="item.startedAt">{{ formatDate(item.startedAt) }}</time>
+              <span class="date-label">{{ 'studentAttempts.dates.opened' | t }}:</span>
+              <time [attr.datetime]="item.startedAt || null">{{ formatDate(item.startedAt) }}</time>
             </span>
-            @if (item.completedAt || item.submittedAt) {
+            @if (item.submittedAt) {
               <span class="date-line">
-                <span class="date-label">{{ 'studentAttempts.dates.finished' | t }}:</span>
-                <time [attr.datetime]="item.completedAt ?? item.submittedAt">
-                  {{ formatDate(item.completedAt ?? item.submittedAt) }}
-                </time>
+                <span class="date-label">{{ 'studentAttempts.dates.submitted' | t }}:</span>
+                <time [attr.datetime]="item.submittedAt">{{ formatDate(item.submittedAt) }}</time>
               </span>
             }
           </div>
         </ng-template>
       </generic-table>
     </div>
+
+    @if (totalAttempts() > pageSize()) {
+      <div class="pagination">
+        <generic-pagination
+          [page]="page()"
+          [pageSize]="pageSize()"
+          [pageSizeOptions]="[]"
+          [total]="totalAttempts()"
+          [noun]="'studentAttempts.noun' | t"
+          [showingLabel]="'common.pagination.showing' | t"
+          [ofLabel]="'common.pagination.of' | t"
+          [pageSizeLabel]="'common.pagination.pageSize' | t"
+          [navLabel]="'common.pagination.nav' | t"
+          [previousLabel]="'common.pagination.previous' | t"
+          [nextLabel]="'common.pagination.next' | t"
+          [pageLabel]="'common.pagination.page' | t"
+          (pageChange)="onPageChange($event)"
+        />
+      </div>
+    }
   }
 </section>

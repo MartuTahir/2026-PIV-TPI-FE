@@ -1,4 +1,15 @@
 {
+  "common": {
+    "pagination": {
+      "showing": "Showing",
+      "of": "of",
+      "pageSize": "Per page",
+      "nav": "Pagination",
+      "previous": "Previous page",
+      "next": "Next page",
+      "page": "Page"
+    }
+  },
   "myAttempts": {
     "title": "My attempts",
     "noun": "attempts",
@@ -739,6 +750,7 @@
   },
   "studentAttempts": {
     "title": "Student Attempts",
+    "noun": "attempts",
     "backToCatalog": "Back to catalog",
     "courseLabel": "Course",
     "challengeIdLabel": "Challenge ID",
@@ -783,15 +795,33 @@
       "statusLabel": "Filter by status",
       "allStatuses": "All statuses"
     },
-    "statuses": {
-      "PROVISIONING": "Provisioning",
+    "filterStatuses": {
+      "ALL": "All statuses",
+      "PASSED": "Passed",
+      "NOT_PASSED": "Not passed",
+      "AWAITING_CORRECTION": "Awaiting review",
       "STARTED": "In progress",
-      "SUBMITTED": "Submitted",
-      "EVALUATING": "Evaluating",
-      "COMPLETED": "Completed",
-      "PENDING_MANUAL": "Pending manual grading",
-      "FAILED": "Failed",
       "CLOSED": "Closed"
+    },
+    "closureReasons": {
+      "CANCELLED": "Cancelled",
+      "EXPIRED": "Expired",
+      "TIMEOUT": "Timed out",
+      "ABANDONED": "Abandoned"
+    },
+    "statuses": {
+      "PROVISIONING": "In progress",
+      "STARTED": "In progress",
+      "SUBMITTED": "Awaiting review",
+      "EVALUATING": "Awaiting review",
+      "COMPLETED": "Passed",
+      "PENDING_MANUAL": "Awaiting review",
+      "FAILED": "Closed",
+      "CLOSED": "Closed",
+      "PASSED": "Passed",
+      "NOT_PASSED": "Not passed",
+      "AWAITING_CORRECTION": "Awaiting review",
+      "CLOSED_WITHOUT_RESULT": "Closed"
     },
     "verdicts": {
       "PASSED": "Passed",
@@ -800,8 +830,10 @@
       "CLOSED_EXTRAORDINARY": "Extraordinary closure"
     },
     "dates": {
-      "started": "Started",
-      "finished": "Finished"
+      "opened": "Opened",
+      "submitted": "Submitted",
+      "started": "Opened",
+      "finished": "Submitted"
     },
     "columns": {
       "student": "Student",

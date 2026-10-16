@@ -2,10 +2,12 @@ import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   computed,
   effect,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -15,6 +17,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericEmptyState,
+  GenericPagination,
   GenericSearchField,
   GenericSelect,
   GenericSelectOption,
@@ -31,13 +34,15 @@ import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { ChallengesService } from '../../data-access/challenges.service';
 import {
-  AttemptStatus,
   ChallengeCourseAssignment,
   CourseAttempt,
   EnrichedCourseAttempt,
   StudentInfo,
 } from '../../data-access/student-attempts.models';
 import { StudentAttemptsService } from '../../data-access/student-attempts.service';
+
+export type AttemptFilterOption =
+  'ALL' | 'PASSED' | 'NOT_PASSED' | 'AWAITING_CORRECTION' | 'STARTED' | 'CLOSED';
 
 @Component({
   selector: 'app-challenge-student-attempts-page',
@@ -48,6 +53,7 @@ import { StudentAttemptsService } from '../../data-access/student-attempts.servi
     GenericBadge,
     GenericCallout,
     GenericEmptyState,
+    GenericPagination,
     GenericSearchField,
     GenericSelect,
     GenericSkeleton,
@@ -81,7 +87,7 @@ export class ChallengeStudentAttemptsPageComponent {
 
   readonly courseId = computed(() => this.selectedCourseId());
 
-  readonly statusFilter = signal<AttemptStatus | 'ALL'>('ALL');
+  readonly statusFilter = signal<AttemptFilterOption>('ALL');
   readonly searchQuery = signal<string>('');
 
   readonly studentsMap = signal<Map<string, StudentInfo>>(new Map());
@@ -95,7 +101,6 @@ export class ChallengeStudentAttemptsPageComponent {
   readonly attemptsResource = this.attemptsService.getAttemptsResource(
     this.courseId,
     this.challengeId,
-    this.statusFilter,
   );
 
   readonly isLoadingTable = computed(
@@ -129,14 +134,12 @@ export class ChallengeStudentAttemptsPageComponent {
     if (this.errorMessage() != null) {
       return false;
     }
-    if (this.isLoadingAssignedCourses()) {
-      return true;
+    // Unified initial loading only applies when exactly one course is available
+    if (this.assignedCourses().length !== 1 || !this.selectedCourseId()) {
+      return false;
     }
     const versionsLoading =
       this.versionsResource.isLoading() && this.versionsResource.value() === undefined;
-    if (!this.selectedCourseId()) {
-      return versionsLoading;
-    }
     const courseLoading = this.isLoadingCourse();
     const attemptsLoading =
       this.attemptsResource.isLoading() && this.attemptsResource.value() === undefined;
@@ -145,7 +148,33 @@ export class ChallengeStudentAttemptsPageComponent {
     return versionsLoading || courseLoading || attemptsLoading || studentsLoading;
   });
 
-  readonly isLoadingTitle = computed(() => this.isInitialLoading());
+  readonly isLoadingCourseMeta = computed(() => {
+    if (this.errorMessage() != null) {
+      return false;
+    }
+    return (
+      this.isLoadingAssignedCourses() ||
+      (this.assignedCourses().length === 1 && this.isInitialLoading())
+    );
+  });
+
+  readonly isLoadingTitle = computed(() => {
+    if (this.errorMessage() != null) {
+      return false;
+    }
+    const versionsLoading =
+      this.versionsResource.isLoading() && this.versionsResource.value() === undefined;
+    if (versionsLoading) {
+      return true;
+    }
+    if (this.isLoadingAssignedCourses()) {
+      return true;
+    }
+    if (this.assignedCourses().length === 1 && this.selectedCourseId()) {
+      return this.isInitialLoading();
+    }
+    return false;
+  });
 
   readonly challengeTitle = computed(() => {
     const versions = this.versionsResource.value();
@@ -162,20 +191,46 @@ export class ChallengeStudentAttemptsPageComponent {
   readonly statusOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     return [
-      { value: 'ALL', label: this.i18n.t('studentAttempts.filters.allStatuses') },
-      { value: 'STARTED', label: this.i18n.t('studentAttempts.statuses.STARTED') },
-      { value: 'SUBMITTED', label: this.i18n.t('studentAttempts.statuses.SUBMITTED') },
-      { value: 'COMPLETED', label: this.i18n.t('studentAttempts.statuses.COMPLETED') },
-      { value: 'PENDING_MANUAL', label: this.i18n.t('studentAttempts.statuses.PENDING_MANUAL') },
-      { value: 'FAILED', label: this.i18n.t('studentAttempts.statuses.FAILED') },
+      { value: 'ALL', label: this.i18n.t('studentAttempts.filterStatuses.ALL') },
+      { value: 'PASSED', label: this.i18n.t('studentAttempts.filterStatuses.PASSED') },
+      { value: 'NOT_PASSED', label: this.i18n.t('studentAttempts.filterStatuses.NOT_PASSED') },
+      {
+        value: 'AWAITING_CORRECTION',
+        label: this.i18n.t('studentAttempts.filterStatuses.AWAITING_CORRECTION'),
+      },
+      { value: 'STARTED', label: this.i18n.t('studentAttempts.filterStatuses.STARTED') },
+      { value: 'CLOSED', label: this.i18n.t('studentAttempts.filterStatuses.CLOSED') },
     ];
   });
+
+  resolveAttemptFilterCategory(attempt: CourseAttempt): AttemptFilterOption {
+    if (attempt.closureReason != null || attempt.status === 'FAILED') {
+      return 'CLOSED';
+    }
+    if (attempt.status === 'COMPLETED') {
+      if (attempt.verdict === 'PASSED') return 'PASSED';
+      if (attempt.verdict === 'FAILED') return 'NOT_PASSED';
+      return 'PASSED';
+    }
+    if (
+      attempt.status === 'SUBMITTED' ||
+      attempt.status === 'EVALUATING' ||
+      attempt.status === 'PENDING_MANUAL'
+    ) {
+      return 'AWAITING_CORRECTION';
+    }
+    if (attempt.status === 'STARTED' || attempt.status === 'PROVISIONING') {
+      return 'STARTED';
+    }
+    return 'ALL';
+  }
 
   readonly enrichedAttempts = computed<EnrichedCourseAttempt[]>(() => {
     this.i18n.lang();
     const attempts = this.attemptsResource.value() ?? [];
     const map = this.studentsMap();
     const query = this.searchQuery().trim().toLowerCase();
+    const filter = this.statusFilter();
 
     return attempts
       .map(attempt => {
@@ -196,6 +251,9 @@ export class ChallengeStudentAttemptsPageComponent {
         };
       })
       .filter(item => {
+        if (filter !== 'ALL' && this.resolveAttemptFilterCategory(item) !== filter) {
+          return false;
+        }
         if (!query) return true;
         return (
           item.studentName.toLowerCase().includes(query) ||
@@ -216,15 +274,31 @@ export class ChallengeStudentAttemptsPageComponent {
       },
       { key: 'status', header: this.i18n.t('studentAttempts.columns.status') },
       { key: 'score', header: this.i18n.t('studentAttempts.columns.score'), align: 'center' },
-      { key: 'verdict', header: this.i18n.t('studentAttempts.columns.verdict'), align: 'center' },
       { key: 'duration', header: this.i18n.t('studentAttempts.columns.duration'), align: 'center' },
       { key: 'dates', header: this.i18n.t('studentAttempts.columns.dates') },
     ];
   });
 
+  readonly page = signal(0);
+  readonly pageSize = signal(5);
+  readonly totalAttempts = computed(() => this.enrichedAttempts().length);
+
+  readonly paginatedAttempts = computed<EnrichedCourseAttempt[]>(() => {
+    const all = this.enrichedAttempts();
+    const size = this.pageSize();
+    let currentPage = this.page();
+    if (currentPage * size >= all.length && all.length > 0) {
+      currentPage = 0;
+    }
+    const start = currentPage * size;
+    return all.slice(start, start + size);
+  });
+
   readonly tableRows = computed<GenericTableRow[]>(() =>
-    this.enrichedAttempts().map(item => ({ id: item.attemptId })),
+    this.paginatedAttempts().map(item => ({ id: item.attemptId })),
   );
+
+  readonly tableRegion = viewChild<ElementRef<HTMLElement>>('tableRegion');
 
   private readonly rowMap = computed(
     () => new Map(this.enrichedAttempts().map(item => [item.attemptId, item])),
@@ -335,6 +409,7 @@ export class ChallengeStudentAttemptsPageComponent {
 
   onCourseChange(courseId: string): void {
     this.selectedCourseId.set(courseId);
+    this.page.set(0);
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { courseId: courseId || null },
@@ -344,11 +419,18 @@ export class ChallengeStudentAttemptsPageComponent {
   }
 
   onStatusChange(status: string): void {
-    this.statusFilter.set(status as AttemptStatus | 'ALL');
+    this.statusFilter.set(status as AttemptFilterOption);
+    this.page.set(0);
   }
 
   onSearchChange(query: string): void {
     this.searchQuery.set(query);
+    this.page.set(0);
+  }
+
+  onPageChange(newPage: number): void {
+    this.page.set(newPage);
+    this.tableRegion()?.nativeElement.focus();
   }
 
   formatUnknownStudent(studentId: string): string {
@@ -392,62 +474,47 @@ export class ChallengeStudentAttemptsPageComponent {
   statusTone(
     attempt: CourseAttempt,
   ): 'primary' | 'secondary' | 'success' | 'danger' | 'gold' | 'neutral' {
-    if (this.isExtraordinaryClosure(attempt)) {
-      return 'danger';
-    }
-    switch (attempt.status) {
-      case 'PROVISIONING':
-        return 'secondary';
-      case 'STARTED':
-        return 'primary';
-      case 'SUBMITTED':
-      case 'EVALUATING':
-      case 'PENDING_MANUAL':
-        return 'gold';
-      case 'COMPLETED':
-        return attempt.verdict === 'PASSED'
-          ? 'success'
-          : attempt.verdict === 'FAILED'
-            ? 'danger'
-            : 'neutral';
-      case 'FAILED':
+    const category = this.resolveAttemptFilterCategory(attempt);
+    switch (category) {
+      case 'PASSED':
+        return 'success';
+      case 'NOT_PASSED':
         return 'danger';
+      case 'AWAITING_CORRECTION':
+        return 'gold';
+      case 'STARTED':
+        return attempt.status === 'PROVISIONING' ? 'secondary' : 'primary';
+      case 'CLOSED':
       default:
         return 'neutral';
     }
+  }
+
+  statusAppearance(attempt: CourseAttempt): 'soft' | 'outline' {
+    return this.resolveAttemptFilterCategory(attempt) === 'CLOSED' ? 'outline' : 'soft';
   }
 
   statusLabel(attempt: CourseAttempt): string {
-    if (attempt.closureReason != null) {
-      return `${this.i18n.t('studentAttempts.statuses.CLOSED')}: ${attempt.closureReason}`;
-    }
-    return this.i18n.t('studentAttempts.statuses.' + attempt.status);
-  }
-
-  verdictTone(attempt: CourseAttempt): 'success' | 'danger' | 'gold' | 'neutral' {
-    if (!attempt.verdict || this.isExtraordinaryClosure(attempt)) {
-      return 'neutral';
-    }
-    switch (attempt.verdict) {
+    const category = this.resolveAttemptFilterCategory(attempt);
+    switch (category) {
       case 'PASSED':
-        return 'success';
-      case 'FAILED':
-        return 'danger';
-      case 'PENDING':
-        return 'gold';
+        return this.i18n.t('studentAttempts.filterStatuses.PASSED');
+      case 'NOT_PASSED':
+        return this.i18n.t('studentAttempts.filterStatuses.NOT_PASSED');
+      case 'AWAITING_CORRECTION':
+        return this.i18n.t('studentAttempts.filterStatuses.AWAITING_CORRECTION');
+      case 'STARTED':
+        return this.i18n.t('studentAttempts.filterStatuses.STARTED');
+      case 'CLOSED':
       default:
-        return 'neutral';
+        return this.i18n.t('studentAttempts.filterStatuses.CLOSED');
     }
   }
 
-  verdictLabel(attempt: CourseAttempt): string {
-    if (this.isExtraordinaryClosure(attempt)) {
-      return this.i18n.t('studentAttempts.verdicts.CLOSED_EXTRAORDINARY');
-    }
-    if (!attempt.verdict) {
-      return '—';
-    }
-    return this.i18n.t('studentAttempts.verdicts.' + attempt.verdict);
+  closureReasonTooltip(attempt: CourseAttempt): string | null {
+    if (!attempt.closureReason) return null;
+    const reasonKey = `studentAttempts.closureReasons.${attempt.closureReason}`;
+    return this.i18n.has(reasonKey) ? this.i18n.t(reasonKey) : attempt.closureReason;
   }
 
   formatDuration(durationMinutes: number | null): string {

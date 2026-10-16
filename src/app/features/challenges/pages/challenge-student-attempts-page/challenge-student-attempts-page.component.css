@@ -25,8 +25,14 @@
   gap: 8px;
 }
 
+.header-main generic-title,
+:host ::ng-deep .header-main .tpi-t-title,
+:host ::ng-deep .header-main .tpi-t-title[data-level='1'] {
+  font-size: var(--fs-title-1);
+}
+
 .title-skeleton {
-  width: 320px;
+  width: 420px;
   max-width: 100%;
   display: block;
 }
@@ -44,10 +50,6 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-}
-
-.meta-item generic-select {
-  min-width: 260px;
 }
 
 .course-skeleton {
@@ -83,13 +85,19 @@
 }
 
 .search-box {
-  flex: 1 1 300px;
-  max-width: 450px;
+  flex: 1 1 280px;
+  max-width: 400px;
+}
+
+.course-box {
+  flex: 1 1 260px;
+  min-width: 220px;
+  max-width: 360px;
 }
 
 .filter-box {
-  flex: 0 1 250px;
-  min-width: 200px;
+  flex: 0 1 220px;
+  min-width: 180px;
 }
 
 .visually-hidden {
@@ -196,4 +204,10 @@
 .date-label {
   color: var(--tpi-text-secondary);
   font-size: var(--fs-xs);
+}
+
+.pagination {
+  display: flex;
+  justify-content: center;
+  padding-block: 16px;
 }

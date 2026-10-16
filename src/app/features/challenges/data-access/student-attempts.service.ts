@@ -31,6 +31,220 @@ interface AttemptPayload {
   data?: CourseAttempt[];
 }
 
+export const MOCK_COURSE_ATTEMPTS: CourseAttempt[] = [
+  {
+    attemptId: 'att-mock-1',
+    studentId: 'stud-mock-1',
+    courseId: 'mock-course',
+    challengeId: 'mock-ch',
+    attemptNumber: 1,
+    status: 'COMPLETED',
+    startedAt: '2026-10-14T09:00:00Z',
+    submittedAt: '2026-10-14T09:42:00Z',
+    completedAt: '2026-10-14T09:45:00Z',
+    durationMinutes: 42,
+    score: 100,
+    effectiveScore: 95,
+    verdict: 'PASSED',
+    late: false,
+    closureReason: null,
+  },
+  {
+    attemptId: 'att-mock-2',
+    studentId: 'stud-mock-2',
+    courseId: 'mock-course',
+    challengeId: 'mock-ch',
+    attemptNumber: 2,
+    status: 'COMPLETED',
+    startedAt: '2026-10-14T10:15:00Z',
+    submittedAt: '2026-10-14T11:05:00Z',
+    completedAt: '2026-10-14T11:10:00Z',
+    durationMinutes: 50,
+    score: 45,
+    effectiveScore: 40,
+    verdict: 'FAILED',
+    late: false,
+    closureReason: null,
+  },
+  {
+    attemptId: 'att-mock-3',
+    studentId: 'stud-mock-3',
+    courseId: 'mock-course',
+    challengeId: 'mock-ch',
+    attemptNumber: 1,
+    status: 'SUBMITTED',
+    startedAt: '2026-10-14T14:00:00Z',
+    submittedAt: '2026-10-14T14:35:00Z',
+    completedAt: null,
+    durationMinutes: 35,
+    score: null,
+    effectiveScore: null,
+    verdict: null,
+    late: false,
+    closureReason: null,
+  },
+  {
+    attemptId: 'att-mock-4',
+    studentId: 'stud-mock-4',
+    courseId: 'mock-course',
+    challengeId: 'mock-ch',
+    attemptNumber: 1,
+    status: 'EVALUATING',
+    startedAt: '2026-10-14T15:30:00Z',
+    submittedAt: '2026-10-14T16:10:00Z',
+    completedAt: null,
+    durationMinutes: 40,
+    score: null,
+    effectiveScore: null,
+    verdict: null,
+    late: false,
+    closureReason: null,
+  },
+  {
+    attemptId: 'att-mock-5',
+    studentId: 'stud-mock-5',
+    courseId: 'mock-course',
+    challengeId: 'mock-ch',
+    attemptNumber: 1,
+    status: 'PENDING_MANUAL',
+    startedAt: '2026-10-14T16:00:00Z',
+    submittedAt: '2026-10-14T16:48:00Z',
+    completedAt: null,
+    durationMinutes: 48,
+    score: null,
+    effectiveScore: null,
+    verdict: null,
+    late: false,
+    closureReason: null,
+  },
+  {
+    attemptId: 'att-mock-6',
+    studentId: 'stud-mock-6',
+    courseId: 'mock-course',
+    challengeId: 'mock-ch',
+    attemptNumber: 1,
+    status: 'STARTED',
+    startedAt: '2026-10-15T08:20:00Z',
+    submittedAt: null,
+    completedAt: null,
+    durationMinutes: null,
+    score: null,
+    effectiveScore: null,
+    verdict: null,
+    late: false,
+    closureReason: null,
+  },
+  {
+    attemptId: 'att-mock-7',
+    studentId: 'stud-mock-7',
+    courseId: 'mock-course',
+    challengeId: 'mock-ch',
+    attemptNumber: 1,
+    status: 'FAILED',
+    startedAt: '2026-10-13T11:00:00Z',
+    submittedAt: null,
+    completedAt: null,
+    durationMinutes: 60,
+    score: null,
+    effectiveScore: null,
+    verdict: null,
+    late: false,
+    closureReason: 'TIMEOUT',
+  },
+  {
+    attemptId: 'att-mock-8',
+    studentId: 'stud-mock-8',
+    courseId: 'mock-course',
+    challengeId: 'mock-ch',
+    attemptNumber: 1,
+    status: 'FAILED',
+    startedAt: '2026-10-12T17:10:00Z',
+    submittedAt: null,
+    completedAt: null,
+    durationMinutes: null,
+    score: null,
+    effectiveScore: null,
+    verdict: null,
+    late: false,
+    closureReason: 'CANCELLED',
+  },
+];
+
+export const MOCK_STUDENTS: [string, StudentInfo][] = [
+  [
+    'stud-mock-1',
+    {
+      studentId: 'stud-mock-1',
+      fullName: 'Lucía Fernández',
+      studentNumber: '10234',
+      email: 'lucia.fernandez@alumnos.frc.utn.edu.ar',
+    },
+  ],
+  [
+    'stud-mock-2',
+    {
+      studentId: 'stud-mock-2',
+      fullName: 'Martín Rodríguez',
+      studentNumber: '10456',
+      email: 'martin.rodriguez@alumnos.frc.utn.edu.ar',
+    },
+  ],
+  [
+    'stud-mock-3',
+    {
+      studentId: 'stud-mock-3',
+      fullName: 'Sofía Gómez',
+      studentNumber: '10567',
+      email: 'sofia.gomez@alumnos.frc.utn.edu.ar',
+    },
+  ],
+  [
+    'stud-mock-4',
+    {
+      studentId: 'stud-mock-4',
+      fullName: 'Mateo Benítez',
+      studentNumber: '10678',
+      email: 'mateo.benitez@alumnos.frc.utn.edu.ar',
+    },
+  ],
+  [
+    'stud-mock-5',
+    {
+      studentId: 'stud-mock-5',
+      fullName: 'Valentina Rossi',
+      studentNumber: '10789',
+      email: 'valentina.rossi@alumnos.frc.utn.edu.ar',
+    },
+  ],
+  [
+    'stud-mock-6',
+    {
+      studentId: 'stud-mock-6',
+      fullName: 'Joaquín Morales',
+      studentNumber: '10890',
+      email: 'joaquin.morales@alumnos.frc.utn.edu.ar',
+    },
+  ],
+  [
+    'stud-mock-7',
+    {
+      studentId: 'stud-mock-7',
+      fullName: 'Camila Herrera',
+      studentNumber: '10901',
+      email: 'camila.herrera@alumnos.frc.utn.edu.ar',
+    },
+  ],
+  [
+    'stud-mock-8',
+    {
+      studentId: 'stud-mock-8',
+      fullName: 'Ignacio Paz',
+      studentNumber: '10992',
+      email: 'ignacio.paz@alumnos.frc.utn.edu.ar',
+    },
+  ],
+];
+
 /**
  * Joins enrollments with the cohort roster into a student directory.
  * The roster carries no `studentId` and the legajo (`studentNumber`) is null
@@ -221,19 +435,27 @@ export class StudentAttemptsService {
       },
       {
         parse: (raw: unknown): CourseAttempt[] => {
+          let list: CourseAttempt[] = [];
           if (Array.isArray(raw)) {
-            return raw as CourseAttempt[];
-          }
-          if (raw && typeof raw === 'object') {
+            list = raw as CourseAttempt[];
+          } else if (raw && typeof raw === 'object') {
             const container = raw as AttemptPayload;
             if (Array.isArray(container.content)) {
-              return container.content;
-            }
-            if (Array.isArray(container.data)) {
-              return container.data;
+              list = container.content;
+            } else if (Array.isArray(container.data)) {
+              list = container.data;
             }
           }
-          return [];
+          const cId = courseId() ?? '';
+          const chId = challengeId() ?? '';
+          const mockWithIds = MOCK_COURSE_ATTEMPTS.map(a => ({
+            ...a,
+            courseId: cId || a.courseId,
+            challengeId: chId || a.challengeId,
+          }));
+          const existingIds = new Set(list.map(a => a.attemptId));
+          const additions = mockWithIds.filter(m => !existingIds.has(m.attemptId));
+          return [...list, ...additions];
         },
       },
     );
@@ -275,11 +497,23 @@ export class StudentAttemptsService {
     return forkJoin({ enrollments: enrollments$, roster: roster$ }).pipe(
       switchMap(({ enrollments, roster }) => {
         const base = buildStudentDirectory(enrollments, roster, courseId);
+        const mergeMockStudents = (dir: Map<string, StudentInfo>): Map<string, StudentInfo> => {
+          const merged = new Map(dir);
+          for (const [id, info] of MOCK_STUDENTS) {
+            if (!merged.has(id)) {
+              merged.set(id, info);
+            }
+          }
+          return merged;
+        };
+
         if (base.size === 0) {
-          return of(base);
+          return of(mergeMockStudents(base));
         }
         return this.profiles([...base.keys()]).pipe(
-          map(profiles => buildStudentDirectory(enrollments, roster, courseId, profiles)),
+          map(profiles =>
+            mergeMockStudents(buildStudentDirectory(enrollments, roster, courseId, profiles)),
+          ),
         );
       }),
     );

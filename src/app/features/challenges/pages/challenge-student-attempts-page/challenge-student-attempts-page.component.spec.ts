@@ -316,7 +316,10 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
 
     expect(component.isExtraordinaryClosure(timeoutAttempt)).toBe(true);
     expect(component.displayScore(timeoutAttempt)).toBe('—');
-    expect(component.statusLabel(timeoutAttempt)).toContain('TIMEOUT');
+    expect(component.statusLabel(timeoutAttempt)).toBe('Cerrado');
+    expect(component.closureReasonTooltip(timeoutAttempt)).toBe('Tiempo agotado');
+    expect(component.statusTone(timeoutAttempt)).toBe('neutral');
+    expect(component.statusAppearance(timeoutAttempt)).toBe('outline');
   });
 
   it('displays dash for in-progress attempts', () => {
@@ -423,14 +426,123 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     expect(titleSkeleton).not.toBeNull();
   });
 
-  it('filters out transient engine statuses (PROVISIONING, EVALUATING) from the combobox', () => {
+  it('provides clear, unified status options in the filter combobox', () => {
     const values = component.statusOptions().map(opt => opt.value);
-    expect(values).toContain('ALL');
-    expect(values).toContain('STARTED');
-    expect(values).toContain('SUBMITTED');
-    expect(values).toContain('COMPLETED');
-    expect(values).not.toContain('PROVISIONING');
-    expect(values).not.toContain('EVALUATING');
+    expect(values).toEqual([
+      'ALL',
+      'PASSED',
+      'NOT_PASSED',
+      'AWAITING_CORRECTION',
+      'STARTED',
+      'CLOSED',
+    ]);
+  });
+
+  it('filters attempts by resolved status in the enrichedAttempts signal', () => {
+    mockAttempts.set([
+      {
+        attemptId: 'att-1',
+        studentId: 'stud-1',
+        courseId: 'course-1',
+        challengeId: 'challenge-1',
+        attemptNumber: 1,
+        status: 'COMPLETED',
+        startedAt: '2026-10-10T10:00:00Z',
+        submittedAt: '2026-10-10T10:30:00Z',
+        completedAt: '2026-10-10T10:35:00Z',
+        durationMinutes: 35,
+        score: 100,
+        effectiveScore: 90,
+        verdict: 'PASSED',
+        late: false,
+        closureReason: null,
+      },
+      {
+        attemptId: 'att-2',
+        studentId: 'stud-1',
+        courseId: 'course-1',
+        challengeId: 'challenge-1',
+        attemptNumber: 2,
+        status: 'STARTED',
+        startedAt: '2026-10-10T11:00:00Z',
+        submittedAt: null,
+        completedAt: null,
+        durationMinutes: null,
+        score: null,
+        effectiveScore: null,
+        verdict: null,
+        late: false,
+        closureReason: null,
+      },
+      {
+        attemptId: 'att-3',
+        studentId: 'stud-1',
+        courseId: 'course-1',
+        challengeId: 'challenge-1',
+        attemptNumber: 3,
+        status: 'FAILED',
+        startedAt: '2026-10-10T12:00:00Z',
+        submittedAt: null,
+        completedAt: null,
+        durationMinutes: null,
+        score: null,
+        effectiveScore: null,
+        verdict: null,
+        late: false,
+        closureReason: 'CANCELLED',
+      },
+    ]);
+    fixture.detectChanges();
+
+    component.onStatusChange('PASSED');
+    expect(component.enrichedAttempts().length).toBe(1);
+    expect(component.enrichedAttempts()[0].attemptId).toBe('att-1');
+
+    component.onStatusChange('STARTED');
+    expect(component.enrichedAttempts().length).toBe(1);
+    expect(component.enrichedAttempts()[0].attemptId).toBe('att-2');
+
+    component.onStatusChange('CLOSED');
+    expect(component.enrichedAttempts().length).toBe(1);
+    expect(component.enrichedAttempts()[0].attemptId).toBe('att-3');
+
+    component.onStatusChange('ALL');
+    expect(component.enrichedAttempts().length).toBe(3);
+  });
+
+  it('does NOT contain a separate verdict column', () => {
+    const keys = component.columns().map(c => c.key);
+    expect(keys).toContain('status');
+    expect(keys).not.toContain('verdict');
+  });
+
+  it('renders Apertura (startedAt) and Entrega (submittedAt) in the dates column without evaluation date', () => {
+    mockAttempts.set([
+      {
+        attemptId: 'att-dates',
+        studentId: 'stud-1',
+        courseId: 'course-1',
+        challengeId: 'challenge-1',
+        attemptNumber: 1,
+        status: 'COMPLETED',
+        startedAt: '2026-10-10T10:00:00Z',
+        submittedAt: '2026-10-10T10:30:00Z',
+        completedAt: '2026-10-10T10:45:00Z',
+        durationMinutes: 30,
+        score: 100,
+        effectiveScore: 100,
+        verdict: 'PASSED',
+        late: false,
+        closureReason: null,
+      },
+    ]);
+    fixture.detectChanges();
+
+    const datesCell = (fixture.nativeElement as HTMLElement).querySelector('.dates-cell');
+    expect(datesCell).not.toBeNull();
+    const text = datesCell?.textContent ?? '';
+    expect(text).toContain('Apertura:');
+    expect(text).toContain('Entrega:');
   });
 
   it('keeps title and course skeletons visible until attempts and students have also loaded (unified reveal)', () => {
@@ -520,6 +632,44 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
       '.empty-container generic-empty-state',
     );
     expect(emptyPrompt).not.toBeNull();
+    expect(
+      (multiFixture.nativeElement as HTMLElement).querySelector('.loading-container'),
+    ).toBeNull();
+  });
+
+  it('does NOT render table skeletons on entry when multiple courses exist and none is selected', () => {
+    assignedCourses$ = of([
+      { courseId: 'course-1', courseName: 'Curso A' },
+      { courseId: 'course-2', courseName: 'Curso B' },
+    ]);
+    paramMap$.next(convertToParamMap({ challengeId: 'challenge-1' }));
+    queryParamMap$.next(convertToParamMap({}));
+    const testFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
+    testFixture.detectChanges();
+
+    expect(testFixture.componentInstance.isInitialLoading()).toBe(false);
+    expect(
+      (testFixture.nativeElement as HTMLElement).querySelector('.loading-container'),
+    ).toBeNull();
+    expect(
+      (testFixture.nativeElement as HTMLElement).querySelector('.empty-container'),
+    ).not.toBeNull();
+  });
+
+  it('renders table skeletons on entry when exactly one course is available and attempts are loading', () => {
+    assignedCourses$ = of([{ courseId: 'course-1', courseName: 'Curso Unico' }]);
+    paramMap$.next(convertToParamMap({ challengeId: 'challenge-1' }));
+    mockAttemptsLoading.set(true);
+    mockAttempts.set(undefined);
+    const testFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
+    testFixture.detectChanges();
+
+    expect(testFixture.componentInstance.assignedCourses().length).toBe(1);
+    expect(testFixture.componentInstance.selectedCourseId()).toBe('course-1');
+    expect(testFixture.componentInstance.isInitialLoading()).toBe(true);
+    expect(
+      (testFixture.nativeElement as HTMLElement).querySelector('.loading-container'),
+    ).not.toBeNull();
   });
 
   it('updates selectedCourseId and navigates when onCourseChange is called', () => {
@@ -555,5 +705,58 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
       '.empty-container generic-empty-state',
     );
     expect(emptyContainer).not.toBeNull();
+  });
+
+  it('slices attempts into pages of at most 5 items and renders pagination when total > 5', () => {
+    const attempts: CourseAttempt[] = Array.from({ length: 8 }, (_, i) => ({
+      attemptId: `att-${i + 1}`,
+      studentId: `stud-${i + 1}`,
+      courseId: 'course-1',
+      challengeId: 'challenge-1',
+      attemptNumber: 1,
+      status: 'COMPLETED',
+      startedAt: '2026-10-10T10:00:00Z',
+      submittedAt: '2026-10-10T10:30:00Z',
+      completedAt: '2026-10-10T10:35:00Z',
+      durationMinutes: 30,
+      score: 100,
+      effectiveScore: 100,
+      verdict: 'PASSED',
+      late: false,
+      closureReason: null,
+    }));
+    mockAttempts.set(attempts);
+    fixture.detectChanges();
+
+    expect(component.pageSize()).toBe(5);
+    expect(component.totalAttempts()).toBe(8);
+    expect(component.paginatedAttempts().length).toBe(5);
+    expect(component.tableRows().length).toBe(5);
+
+    const pagerEl = (fixture.nativeElement as HTMLElement).querySelector('.pagination');
+    expect(pagerEl).not.toBeNull();
+
+    // Switch to page 1 (second page)
+    component.onPageChange(1);
+    fixture.detectChanges();
+
+    expect(component.page()).toBe(1);
+    expect(component.paginatedAttempts().length).toBe(3);
+    expect(component.tableRows().length).toBe(3);
+  });
+
+  it('resets page to 0 when search query or status filter changes', () => {
+    component.page.set(2);
+
+    component.onSearchChange('carlos');
+    expect(component.page()).toBe(0);
+
+    component.page.set(2);
+    component.onStatusChange('PASSED');
+    expect(component.page()).toBe(0);
+
+    component.page.set(2);
+    component.onCourseChange('course-2');
+    expect(component.page()).toBe(0);
   });
 });
