@@ -2466,7 +2466,7 @@
         "noCohortsDescription": "You do not have any course to manage yet.",
         "toMyCourses": "Go to my courses",
         "regionEnter": "Courses to enter the market",
-        "regionManage": "Cohorts available to manage",
+        "regionManage": "Courses available to manage",
         "paginationNav": "Pagination of",
         "pageLabel": "Page",
         "paginationAria": "Pagination of {{ noun }}",
