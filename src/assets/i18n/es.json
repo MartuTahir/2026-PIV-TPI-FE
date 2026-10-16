@@ -9693,5 +9693,83 @@
     "deleteWarning": "Esta acción no se puede deshacer.",
     "cancelDelete": "Cancelar eliminación",
     "deleted": "Elemento eliminado: {{ path }}. Pendiente de guardar."
+  },
+  "sokoban": {
+    "routeTitle": "Depósito — Bloques de Código",
+    "title": "Depósito — Bloques de Código",
+    "loading": "Cargando el depósito…",
+    "notConfigured": {
+      "title": "Este desafío todavía no está listo",
+      "description": "El profesor aún no armó el nivel. Volvé a intentarlo más tarde."
+    },
+    "loadError": {
+      "title": "No se pudo cargar el juego",
+      "description": "Revisá tu conexión y volvé a intentar.",
+      "retry": "Reintentar"
+    },
+    "board": {
+      "label": "Tablero del depósito",
+      "description": "Tablero de {{ cols }} columnas por {{ rows }} filas. Jugás con las flechas del teclado. Estás en la fila {{ playerRow }}, columna {{ playerCol }}, mirando hacia {{ direction }}. La caja está en la fila {{ boxRow }}, columna {{ boxCol }}. La meta está en la fila {{ goalRow }}, columna {{ goalCol }}. Bloques de código resueltos: {{ resolved }} de {{ total }}.",
+      "playerAt": "Estás en la fila {{ row }}, columna {{ col }}."
+    },
+    "directions": {
+      "up": "arriba",
+      "down": "abajo",
+      "left": "la izquierda",
+      "right": "la derecha"
+    },
+    "panel": {
+      "reset": "Reiniciar",
+      "progress": "Progreso",
+      "blocksTitle": "Bloques de código",
+      "progressValue": "{{ resolved }} de {{ total }} resueltos",
+      "pending": "Pendiente",
+      "solved": "Resuelto",
+      "score": "Puntaje",
+      "scoreNote": "Informativo: no cuenta para la nota."
+    },
+    "gate": {
+      "subtitle": "Resolvé el código para poder pisar este bloque.",
+      "close": "Cerrar",
+      "editorLabel": "Editor de código del bloque {{ topic }}",
+      "editorHint": "Ctrl+Enter envía el código. Tab inserta una tabulación; con Ctrl+M, Tab mueve el foco fuera del editor.",
+      "missingTitle": "Todavía te falta:",
+      "failureTitle": "No se pudo enviar",
+      "failure": "No pudimos revisar tu código. Probá de nuevo.",
+      "tooLong": "El código es demasiado largo. Acortalo y volvé a enviarlo.",
+      "cancel": "Cancelar",
+      "submit": "Enviar",
+      "submitting": "Enviando…"
+    },
+    "resetConfirm": {
+      "title": "¿Reiniciar el nivel?",
+      "body": "Vos y la caja vuelven al inicio y los bloques resueltos se bloquean de nuevo. No se puede deshacer.",
+      "confirm": "Sí, reiniciar",
+      "cancel": "Seguir jugando",
+      "close": "Cerrar"
+    },
+    "victory": {
+      "title": "¡Nivel completado!",
+      "message": "Llevaste la caja a la meta.",
+      "blocks": "Bloques",
+      "score": "Puntaje",
+      "again": "Jugar de nuevo"
+    },
+    "log": {
+      "started": "Partida iniciada. Empujá la caja hasta la meta.",
+      "resumed": "Retomaste tu partida: {{ resolved }} de {{ total }} bloques resueltos.",
+      "wall": "Hay una pared.",
+      "boxStuck": "No podés empujar la caja hacia ahí.",
+      "blocked": "Bloque de {{ topic }}: resolvé el código para pasar.",
+      "gateOk": "Bloque de {{ topic }} resuelto.",
+      "gateFail": "El código del bloque de {{ topic }} está incompleto: seguís donde estabas.",
+      "win": "¡Caja en la meta! Nivel completado.",
+      "reset": "Reiniciaste el nivel.",
+      "mismatch": "El servidor te ubicó en otra posición, así que sincronizamos tu partida."
+    },
+    "errors": {
+      "move": "No pudimos procesar tu movimiento. Probá de nuevo.",
+      "reset": "No pudimos reiniciar el nivel. Probá de nuevo."
+    }
   }
 }
