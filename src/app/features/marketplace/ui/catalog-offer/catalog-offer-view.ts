@@ -39,8 +39,9 @@ export interface CatalogOfferView<Price extends number | null = number> {
   readonly paused: boolean;
   readonly stock: { readonly text: string; readonly urgent: boolean };
   readonly sold: string;
-  readonly validity: string | null;
-  /** Stock, sold and validity as the kit's offer card takes them. */
+  /** Publication expiry line ("Disponible hasta ..."): the shop card sets it, the management catalog leaves it null. */
+  readonly publicationExpiry: string | null;
+  /** Stock, sold and publication expiry as the kit's offer card takes them. */
   readonly facts: GenericOfferFact[];
 }
 
@@ -91,15 +92,6 @@ function stockOf(
       };
 }
 
-function validityOf(i18n: I18nPort, days: number | undefined): string | null {
-  if (!days) {
-    return null;
-  }
-  return days === 1
-    ? i18n.t('marketplace.shop.validityOne')
-    : i18n.t('marketplace.shop.validityMany', { days });
-}
-
 /**
  * Resolves a manage offer, at the given publication state, into what the catalog draws.
  * @param i18n translation port, read in the active language
@@ -114,7 +106,6 @@ export function toCatalogOfferView<Price extends number | null>(
 ): CatalogOfferView<Price> {
   const stock = stockOf(i18n, offer);
   const sold = i18n.t('marketplace.shop.sold', { n: offer.unitsSold });
-  const validity = validityOf(i18n, offer.itemValidityDays);
   return {
     id: offer.id,
     name: offer.customName,
@@ -129,7 +120,7 @@ export function toCatalogOfferView<Price extends number | null>(
     paused: state !== 'ACTIVE',
     stock,
     sold,
-    validity,
-    facts: [stock, sold, ...(validity ? [validity] : [])],
+    publicationExpiry: null,
+    facts: [stock, sold],
   };
 }
