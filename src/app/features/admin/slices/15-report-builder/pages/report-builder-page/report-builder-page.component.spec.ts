@@ -24,7 +24,9 @@ import {
   ReportRunResponse,
   ReportTemplate,
 } from '../../../../data-access/reports.models';
+import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { ReportBuilderService } from '../../data-access/report-builder.service';
+import { vi } from 'vitest';
 import { ReportConfigFormComponent } from '../../ui/report-config-form/report-config-form.component';
 import {
   RUN_FAILED_MESSAGE,
@@ -115,7 +117,7 @@ describe('ReportBuilderPageComponent', () => {
   let component: ReportBuilderPageComponent;
   let service: ReportBuilderServiceStub;
 
-  async function render(isAdmin: boolean): Promise<void> {
+  async function render(isAdmin = true): Promise<void> {
     service = new ReportBuilderServiceStub();
     await TestBed.configureTestingModule({
       imports: [ReportBuilderPageComponent],
@@ -130,7 +132,22 @@ describe('ReportBuilderPageComponent', () => {
           },
         },
       ],
-    }).compileComponents();
+    })
+      .overrideComponent(ReportBuilderPageComponent, {
+        set: {
+          providers: [
+            {
+              provide: CourseLookupService,
+              useValue: {
+                names: signal(new Map<string, string>()),
+                request: vi.fn(),
+                label: vi.fn((id: string) => id),
+              },
+            },
+          ],
+        },
+      })
+      .compileComponents();
     fixture = TestBed.createComponent(ReportBuilderPageComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();

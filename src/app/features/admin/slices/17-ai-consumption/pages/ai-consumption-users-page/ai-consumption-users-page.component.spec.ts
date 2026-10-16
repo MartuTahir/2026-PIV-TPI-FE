@@ -111,7 +111,7 @@ describe('AiConsumptionUsersPageComponent', () => {
   });
 
   afterEach(() => {
-    http.verify();
+    http?.verify();
   });
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
@@ -416,7 +416,6 @@ describe('AiConsumptionUsersPageComponent', () => {
     expect(host().querySelector('.read-only-course .value')?.textContent?.trim()).toBe(
       'Programación IV',
     );
-    http.verify();
   });
 });
 

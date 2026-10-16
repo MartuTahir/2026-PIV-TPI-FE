@@ -122,10 +122,10 @@ export class ReportResultsComponent {
  */
 export function dimensionCell(
   dimension: ReportDimension,
-  value: string | undefined,
+  value: string | null | undefined,
   courseNames: ReadonlyMap<string, string>,
 ): string {
-  if (value === undefined || value.trim() === '') {
+  if (value == null || value.trim() === '') {
     return MISSING_VALUE;
   }
   const trimmed = value.trim();

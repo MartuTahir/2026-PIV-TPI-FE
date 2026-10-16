@@ -30,6 +30,9 @@ export const courseCohortEndpoint = (id: string): string =>
  * Empty when it has neither.
  */
 function nameOf(cohort: CohortNameResponse): string {
+  if (!cohort) {
+    return '';
+  }
   return cohortDisplayName({
     courseBaseName: cohort.courseBaseName ?? '',
     settings: cohort.settings,
@@ -37,8 +40,8 @@ function nameOf(cohort: CohortNameResponse): string {
 }
 
 /**
- * Whether T02 (Cursos) gave a final answer for the course: it is not readable by this caller (403)
- * or there is no such cohort (404). Anything else (5xx, network) may pass, so it is asked again.
+ * Whether T02 (Cursos) gave a final answer for the course: any 4xx client error (400, 403, 404).
+ * Transient client errors (408 Request Timeout, 429 Too Many Requests) and 5xx/network may pass, so it is asked again.
  */
 function isFinalAnswer(error: unknown): boolean {
   const status =
@@ -47,7 +50,10 @@ function isFinalAnswer(error: unknown): boolean {
       : error instanceof HttpErrorResponse
         ? error.status
         : undefined;
-  return status === 403 || status === 404;
+  if (status === undefined || status === 408 || status === 429) {
+    return false;
+  }
+  return status >= 400 && status < 500;
 }
 
 /**
@@ -116,8 +122,8 @@ export class CourseLookupService {
    */
   request(ids: Iterable<string>): void {
     for (const rawId of ids) {
-      const id = rawId.trim();
-      if (id !== '' && !this.asked.has(id)) {
+      const id = rawId?.trim() ?? '';
+      if (id !== '' && id.toUpperCase() !== 'ALL' && !this.asked.has(id)) {
         this.asked.add(id);
         this.queue.next(id);
       }
@@ -129,7 +135,13 @@ export class CourseLookupService {
    * (and for good when the name cannot be read). Reads a signal, so a computed re-runs on arrival.
    */
   label(id: string): string {
-    const trimmed = id.trim();
+    const trimmed = id?.trim() ?? '';
+    if (trimmed === '') {
+      return '';
+    }
+    if (trimmed.toUpperCase() === 'ALL') {
+      return 'Todos los cursos';
+    }
     return this.resolvedNames().get(trimmed) ?? shortCourseId(trimmed);
   }
 }

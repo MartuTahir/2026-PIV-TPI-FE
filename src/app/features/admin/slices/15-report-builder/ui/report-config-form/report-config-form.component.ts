@@ -333,7 +333,9 @@ export class ReportConfigFormComponent {
   }));
 
   /** Every rule of the report definition the current choices break. */
-  readonly configErrors = computed<ReportConfigError[]>(() => validateReportConfig(this.config()));
+  readonly configErrors = computed<ReportConfigError[]>(() =>
+    validateReportConfig(this.config(), this.today()),
+  );
 
   /** Every rule the current definition breaks, as messages for the user. */
   readonly errors = computed<string[]>(() => {
@@ -393,7 +395,7 @@ export class ReportConfigFormComponent {
     if (value === '') {
       return '';
     }
-    if (value > todayIsoDate()) {
+    if (value > this.today()) {
       return FUTURE_DATE_MESSAGE;
     }
     if (other === '') {

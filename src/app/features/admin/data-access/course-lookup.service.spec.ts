@@ -2,6 +2,8 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
+import { vi } from 'vitest';
+
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import {
@@ -101,7 +103,7 @@ describe('CourseLookupService', () => {
     controller.expectNone(wireUrl(COURSE_ID));
   });
 
-  for (const status of [403, 404]) {
+  for (const status of [400, 403, 404]) {
     it(`does not ask again for a course T02 answered with ${status}`, () => {
       service.request([COURSE_ID]);
       controller.expectOne(wireUrl(COURSE_ID)).flush(null, { status, statusText: 'Final answer' });
@@ -111,7 +113,7 @@ describe('CourseLookupService', () => {
     });
   }
 
-  for (const status of [500, 503, 0]) {
+  for (const status of [500, 503, 408, 429, 0]) {
     it(`asks again after a transient failure (${status}), so the name can arrive`, () => {
       service.request([COURSE_ID]);
       controller.expectOne(wireUrl(COURSE_ID)).flush(null, { status, statusText: 'Transient' });
@@ -123,11 +125,40 @@ describe('CourseLookupService', () => {
     });
   }
 
+  it('asks again after a timeout, treating it as a retryable error', () => {
+    vi.useFakeTimers();
+    try {
+      service.request([COURSE_ID]);
+      const req = controller.expectOne(wireUrl(COURSE_ID));
+
+      vi.advanceTimersByTime(5000);
+      expect(req.cancelled).toBe(true);
+      expect(service.label(COURSE_ID)).toBe('0776184b…');
+
+      service.request([COURSE_ID]);
+      controller.expectOne(wireUrl(COURSE_ID)).flush({ course_base_name: 'Redes' });
+      expect(service.label(COURSE_ID)).toBe('Redes');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('handles the ALL sentinel: labels as Todos los cursos and skips requesting it', () => {
+    expect(service.label('ALL')).toBe('Todos los cursos');
+    expect(service.label(' all ')).toBe('Todos los cursos');
+
+    service.request(['ALL', ' all ']);
+    controller.expectNone(wireUrl('ALL'));
+    controller.expectNone(wireUrl('all'));
+  });
+
   it('skips blank ids, spaces included', () => {
     service.request(['', '   ']);
 
     controller.expectNone(wireUrl(''));
     controller.expectNone(wireUrl('   '));
+    expect(service.label('')).toBe('');
+    expect(service.label('   ')).toBe('');
   });
 
   it('trims whitespace around ids when requesting and labeling', () => {
