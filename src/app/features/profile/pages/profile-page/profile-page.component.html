@@ -153,6 +153,17 @@
                   <span class="mode-label">{{ 'navbar.language' | t }}</span>
                   <app-language-switcher />
                 </div>
+                <div class="mode vision">
+                  <span class="mode-label" aria-hidden="true">
+                    {{ 'profile.appearance.vision' | t }}
+                  </span>
+                  <generic-switch
+                    [label]="'profile.appearance.colorblind' | t"
+                    [hint]="'profile.appearance.colorblindHint' | t"
+                    [checked]="colorblind()"
+                    (checkedChange)="setColorblind($event)"
+                  />
+                </div>
               </div>
 
               <app-accent-picker

@@ -75,6 +75,22 @@ describe('TemplateAuthoringV2PageComponent', () => {
     repositoryUrl: '',
     versionCommitSha: '',
   };
+  let originalScrollIntoView: PropertyDescriptor | undefined;
+  let originalMatchMedia: PropertyDescriptor | undefined;
+
+  /** Puts a global back exactly as it was so later specs in the same worker see the real one. */
+  function restoreProperty(target: object, key: string, original?: PropertyDescriptor): void {
+    if (original) {
+      Object.defineProperty(target, key, original);
+    } else {
+      Reflect.deleteProperty(target, key);
+    }
+  }
+
+  afterEach(() => {
+    restoreProperty(HTMLElement.prototype, 'scrollIntoView', originalScrollIntoView);
+    restoreProperty(window, 'matchMedia', originalMatchMedia);
+  });
 
   beforeEach(() => {
     toast.info.mockClear();
@@ -83,16 +99,25 @@ describe('TemplateAuthoringV2PageComponent', () => {
     api.contentStatus = resource();
     api.syncTemplate.mockClear();
     storage = new MemoryDraftStorage();
+    originalScrollIntoView = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      'scrollIntoView',
+    );
+    originalMatchMedia = Object.getOwnPropertyDescriptor(window, 'matchMedia');
     Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
       configurable: true,
+      writable: true,
       value: vi.fn(),
     });
     Object.defineProperty(window, 'matchMedia', {
       configurable: true,
+      writable: true,
       value: vi.fn(() => ({
         matches: false,
         addEventListener: vi.fn(),
         removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
       })),
     });
     TestBed.configureTestingModule({
