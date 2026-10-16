@@ -318,19 +318,22 @@ describe('TemplateAuthoringV2PageComponent', () => {
     ]);
   });
 
-  it('sends the back link to the safe return URL, or to the catalog standalone', () => {
+  it('uses matching back destinations and labels for course and standalone entries', async () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     render([{ path: 'Main.java', content: 'class Main {}' }]);
+    await fixture.whenStable();
     const back = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
       '.challenge-heading a',
     );
 
     expect(back?.getAttribute('href')).toBe('/challenges');
+    expect(back?.textContent?.trim()).toBe('Regresar');
 
     params.next(convertToParamMap({ returnUrl: '/courses/12/sections/34?tab=alumnos' }));
-    fixture.detectChanges();
+    await fixture.whenStable();
 
     expect(back?.getAttribute('href')).toBe('/courses/12/sections/34?tab=alumnos');
+    expect(back?.textContent?.trim()).toBe('Volver al curso');
   });
 
   it('selects the provided Main.java path or the first sorted file without changing its identity', () => {
@@ -403,17 +406,21 @@ describe('TemplateAuthoringV2PageComponent', () => {
     );
   });
 
-  it('returns to the authoring return URL after a successful save', () => {
+  it('stays in the editor after successive saves when a return URL is present', () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     params.next(convertToParamMap({ returnUrl: RETURN_URL }));
     render([{ path: 'Main.java', content: 'class Main {}' }]);
     const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
 
-    fixture.componentInstance.editContent('class Main { int x; }');
-    fixture.componentInstance.save();
+    for (const content of ['class Main { int x; }', 'class Main { int x; int y; }']) {
+      fixture.componentInstance.editContent(content);
+      fixture.componentInstance.save();
 
-    expect(api.syncTemplate).toHaveBeenCalled();
-    expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL);
+      expect(api.syncTemplate).toHaveBeenCalledWith([{ path: 'Main.java', content }], []);
+      expect(fixture.componentInstance.isDirty()).toBe(false);
+      expect(fixture.componentInstance.saveError()).toBe('');
+      expect(navigateByUrl).not.toHaveBeenCalled();
+    }
   });
 
   it('does not return on a failed save', () => {

@@ -95,7 +95,7 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
           <div class="challenge-heading">
             <a genericButton variant="ghost" size="sm" [routerLink]="backTarget()">
               <i class="codicon codicon-arrow-left" aria-hidden="true"></i>
-              {{ 'practicalAuthoringV2.backToChallenges' | t }}
+              {{ backLabelKey() | t }}
             </a>
             <h1>{{ challengeTitle() }}</h1>
           </div>
@@ -387,6 +387,11 @@ export class TemplateAuthoringV2PageComponent {
     const returnUrl = this.authoringContext().returnUrl;
     return returnUrl ? this.router.parseUrl(returnUrl) : ['/challenges'];
   });
+  readonly backLabelKey = computed(() =>
+    this.authoringContext().returnUrl
+      ? 'challengeForm.backToCourse'
+      : 'practicalAuthoringV2.backToChallenges',
+  );
   private readonly creationForm = viewChild<ElementRef<HTMLElement>>('creationForm');
   private readonly explorer = viewChild<ElementRef<HTMLElement>>('explorer');
   private readonly editorLayout = viewChild<ElementRef<HTMLElement>>('editorLayout');
@@ -639,10 +644,6 @@ export class TemplateAuthoringV2PageComponent {
           this.service.contentStatus.reload();
           this.saveMessage.set(this.i18n.t('practicalAuthoringV2.saved'));
           this.saving.set(false);
-          const returnUrl = this.authoringContext().returnUrl;
-          if (returnUrl && !this.isDirty()) {
-            void this.router.navigateByUrl(returnUrl).catch(() => undefined);
-          }
         },
         error: () => {
           const error = this.i18n.t('practicalAuthoringV2.saveError');
