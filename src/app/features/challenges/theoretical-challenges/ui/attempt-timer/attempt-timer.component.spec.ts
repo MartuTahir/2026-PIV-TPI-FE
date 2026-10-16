@@ -111,4 +111,29 @@ describe('AttemptTimerComponent', () => {
 
     expect(expired).not.toHaveBeenCalled();
   });
+
+  it('does not say the time is up for an attempt that is opened already past its deadline', () => {
+    const expired = vi.fn();
+    timer.expired.subscribe(expired);
+    fixture.componentRef.setInput('closesAt', minutesFromNow(-5));
+    fixture.detectChanges();
+
+    tick(5_000);
+
+    expect(element.textContent).toContain('0:00');
+    expect(expired).not.toHaveBeenCalled();
+  });
+
+  it('only ticks while there is a deadline to count down to', () => {
+    fixture.detectChanges();
+    expect(vi.getTimerCount()).toBe(0);
+
+    fixture.componentRef.setInput('closesAt', minutesFromNow(10));
+    fixture.detectChanges();
+    expect(vi.getTimerCount()).toBe(1);
+
+    fixture.componentRef.setInput('stopped', true);
+    fixture.detectChanges();
+    expect(vi.getTimerCount()).toBe(0);
+  });
 });

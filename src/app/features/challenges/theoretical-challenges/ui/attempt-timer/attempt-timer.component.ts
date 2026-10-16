@@ -1,10 +1,8 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
   computed,
   effect,
-  inject,
   input,
   output,
   signal,
@@ -237,16 +235,35 @@ export class AttemptTimerComponent {
     return remaining <= TIMER_WARNING_MS ? 'five' : null;
   });
 
+  /** Whether there is a deadline to count down to. */
+  private readonly hasDeadline = computed(() => this.remaining() !== null);
+
   /** The deadline `expired` was already emitted for, so it is emitted once. */
   private expiredFor: string | null = null;
 
-  constructor() {
-    const interval = setInterval(() => this.now.set(Date.now()), 1000);
-    inject(DestroyRef).onDestroy(() => clearInterval(interval));
+  /** The deadline that still had time left while this timer was open. */
+  private runningFor: string | null = null;
 
+  constructor() {
+    // The clock only ticks while there is a deadline to count down to and the attempt is open.
+    effect(onCleanup => {
+      if (!this.hasDeadline() || this.stopped()) return;
+      untracked(() => this.now.set(Date.now()));
+      const interval = setInterval(() => this.now.set(Date.now()), 1000);
+      onCleanup(() => clearInterval(interval));
+    });
+
+    // Time is up only when it ran out while the page was open: an attempt that is opened already
+    // past its deadline is not submitted behind the student's back.
     effect(() => {
       const closesAt = this.closesAt();
-      if (this.remaining() === 0 && !this.stopped() && closesAt !== this.expiredFor) {
+      const remaining = this.remaining();
+      if (remaining === null || this.stopped()) return;
+      if (remaining > 0) {
+        this.runningFor = closesAt;
+        return;
+      }
+      if (closesAt === this.runningFor && closesAt !== this.expiredFor) {
         this.expiredFor = closesAt;
         untracked(() => this.expired.emit());
       }
