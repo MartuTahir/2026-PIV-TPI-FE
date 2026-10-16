@@ -3947,6 +3947,7 @@
       "cohortsError": "No pudimos cargar tus cursos",
       "connectionHint": "Revisá tu conexión y probá de nuevo.",
       "retry": "Reintentar",
+      "retryRequest": "Volver a pedir con los mismos datos",
       "cohortsEmpty": "No tenés cursos para generar preguntas",
       "cohortsHint": "El generador está disponible en los cursos donde sos profesor a cargo, no de solo lectura.",
       "course": "Curso",

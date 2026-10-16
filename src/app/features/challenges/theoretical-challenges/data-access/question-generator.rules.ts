@@ -242,6 +242,19 @@ export const failureMessage = (
   }
 };
 
+/** Failures that the same request would hit again: the professor has to change it instead. */
+const NON_RETRYABLE_FAILURES: readonly string[] = ['INSUFFICIENT_MATERIAL', 'INVALID_REQUEST'];
+
+/**
+ * Whether retrying a `FAILED` request with the same parameters makes sense
+ * (HU92 CA4). A model failure may pass on a new request; missing material or
+ * an invalid request would fail again, so the professor changes the request.
+ * @param failureCode why the request failed, when the service said it
+ * @returns true when the page offers to retry
+ */
+export const isRetryableFailure = (failureCode: string | undefined): boolean =>
+  !NON_RETRYABLE_FAILURES.includes(failureCode ?? '');
+
 /**
  * Says a wait in words.
  * @param seconds the wait in seconds

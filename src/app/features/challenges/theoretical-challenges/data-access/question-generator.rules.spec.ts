@@ -11,6 +11,7 @@ import {
   describeGeneratorError as describeGeneratorErrorRule,
   failureMessage as failureMessageRule,
   formatWait as formatWaitRule,
+  isRetryableFailure,
   nextPollDelay,
   toGenerationPayload,
   validateGenerationForm as validateGenerationFormRule,
@@ -168,6 +169,29 @@ describe('failureMessage (HU85 CA6)', () => {
       'No se pudieron generar las preguntas. Probá de nuevo con un pedido nuevo.',
     );
   });
+});
+
+describe('isRetryableFailure (HU92 CA4)', () => {
+  it.each(['GENERATION_FAILED', 'ATTEMPTS_EXHAUSTED'])(
+    'offers to retry %s, because the same request may succeed next time',
+    code => {
+      expect(isRetryableFailure(code)).toBe(true);
+    },
+  );
+
+  it.each(['INSUFFICIENT_MATERIAL', 'INVALID_REQUEST'])(
+    'does not offer to retry %s, because the same request would fail again',
+    code => {
+      expect(isRetryableFailure(code)).toBe(false);
+    },
+  );
+
+  it.each([undefined, 'SOMETHING_NEW'])(
+    'offers to retry an unknown or missing code, as the generic message suggests',
+    code => {
+      expect(isRetryableFailure(code)).toBe(true);
+    },
+  );
 });
 
 describe('formatWait', () => {

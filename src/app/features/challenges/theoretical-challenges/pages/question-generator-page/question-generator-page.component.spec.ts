@@ -319,4 +319,79 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
       'req-1',
     ]);
   });
+
+  describe('retrying a failed request (HU92 CA4)', () => {
+    const RETRY_LABEL = 'Volver a pedir con los mismos datos';
+
+    const retryButton = (
+      fixture: ComponentFixture<QuestionGeneratorPageComponent>,
+    ): HTMLButtonElement | undefined =>
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'),
+      ).find(button => button.textContent?.includes(RETRY_LABEL));
+
+    const failFollowed = (
+      fixture: ComponentFixture<QuestionGeneratorPageComponent>,
+      failureCode: string,
+    ): void => {
+      followed.value.set(request({ status: 'FAILED', failureCode }));
+      fixture.detectChanges();
+    };
+
+    it('scenario 3 - sends the same parameters as a new request and follows it', () => {
+      createRequest
+        .mockReturnValueOnce(of(request({ id: 'req-1' })))
+        .mockReturnValueOnce(of(request({ id: 'req-2' })));
+      requests.value.set({ items: [request({ id: 'req-1' })] });
+      const fixture = render();
+      fillAndSubmit(fixture, validForm({ totalQuestions: 5 }));
+      failFollowed(fixture, 'GENERATION_FAILED');
+
+      retryButton(fixture)?.click();
+      fixture.detectChanges();
+
+      expect(createRequest).toHaveBeenCalledTimes(2);
+      const [first, second] = createRequest.mock.calls as [string, unknown, string][];
+      expect(second[1]).toEqual(first[1]);
+      expect(second[2]).not.toBe(first[2]);
+      const list = fixture.debugElement.query(By.directive(GenerationRequestListComponent))
+        .componentInstance as GenerationRequestListComponent;
+      expect(list.followedId()).toBe('req-2');
+    });
+
+    it('retries with the parameters of the failed request, not the ones edited afterwards', () => {
+      createRequest
+        .mockReturnValueOnce(of(request({ id: 'req-1' })))
+        .mockReturnValueOnce(of(request({ id: 'req-2' })));
+      const fixture = render();
+      fillAndSubmit(fixture, validForm({ totalQuestions: 5 }));
+      form(fixture).value.set(validForm({ totalQuestions: 20 }));
+      failFollowed(fixture, 'ATTEMPTS_EXHAUSTED');
+
+      retryButton(fixture)?.click();
+
+      const [first, second] = createRequest.mock.calls as [string, unknown, string][];
+      expect(second[1]).toEqual(first[1]);
+    });
+
+    it('does not offer to retry when the same request would fail again', () => {
+      const fixture = render();
+      fillAndSubmit(fixture);
+      failFollowed(fixture, 'INSUFFICIENT_MATERIAL');
+
+      expect(retryButton(fixture)).toBeUndefined();
+      expect(text(fixture)).toContain('más documentos o más páginas');
+    });
+
+    it('does not offer to retry a request whose parameters this visit does not know', () => {
+      requests.value.set({ items: [request({ id: 'old', status: 'FAILED' })] });
+      const fixture = render();
+      const list = fixture.debugElement.query(By.directive(GenerationRequestListComponent))
+        .componentInstance as GenerationRequestListComponent;
+      list.followed.emit(request({ id: 'old', status: 'FAILED' }));
+      failFollowed(fixture, 'GENERATION_FAILED');
+
+      expect(retryButton(fixture)).toBeUndefined();
+    });
+  });
 });

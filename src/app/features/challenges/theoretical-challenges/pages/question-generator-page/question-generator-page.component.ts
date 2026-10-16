@@ -28,6 +28,7 @@ import { TheoryTranslate } from '../../data-access/theory-translate';
 
 import {
   GenerationRequest,
+  GenerationRequestPayload,
   GenerationRequestStatus,
   isFinishedGeneration,
 } from '../../data-access/question-generator.models';
@@ -38,6 +39,7 @@ import {
   GeneratorErrorView,
   describeGeneratorError,
   failureMessage,
+  isRetryableFailure,
   nextPollDelay,
   toGenerationPayload,
   validateGenerationForm,
@@ -201,6 +203,16 @@ export const followedStatusMessage = (
               @if (request.status === 'READY') {
                 <generic-button action variant="primary" (click)="review(request)">
                   {{ 'theoretical.generator.review' | t }}
+                </generic-button>
+              }
+              @if (retryPayload()) {
+                <generic-button
+                  action
+                  variant="secondary"
+                  [disabled]="submitting()"
+                  (click)="retry()"
+                >
+                  {{ 'theoretical.generator.retryRequest' | t }}
                 </generic-button>
               }
             </generic-callout>
@@ -374,6 +386,21 @@ export class QuestionGeneratorPageComponent {
     return status === 'FAILED' ? 'danger' : 'info';
   });
 
+  /**
+   * What each request sent in this visit asked for. The service does not return
+   * the parameters of a request, so only these can be sent again (HU92 CA4).
+   */
+  private readonly sentPayloads = signal<ReadonlyMap<string, GenerationRequestPayload>>(new Map());
+
+  /** The parameters to send again when the followed request failed and retrying makes sense. */
+  protected readonly retryPayload = computed<GenerationRequestPayload | undefined>(() => {
+    const request = this.followed.value();
+    if (request?.status !== 'FAILED' || !isRetryableFailure(request.failureCode)) {
+      return undefined;
+    }
+    return this.sentPayloads().get(request.id);
+  });
+
   protected readonly materialErrorMessage = computed(
     () => describeGeneratorError(this.material.error(), this.t).message,
   );
@@ -462,26 +489,44 @@ export class QuestionGeneratorPageComponent {
     if (this.submission?.form !== form) {
       this.submission = { form, key: crypto.randomUUID() };
     }
+    this.dispatch(cohortId, toGenerationPayload(form), this.submission.key);
+  }
+
+  /**
+   * Sends the parameters of the failed request again as a new request: a new
+   * key, so the service creates another one and the failed one stays as it is
+   * (HU92 scenario 3).
+   */
+  protected retry(): void {
+    const cohortId = this.cohortId();
+    const payload = this.retryPayload();
+    if (!cohortId || !payload || this.submitting()) {
+      return;
+    }
+    this.dispatch(cohortId, payload, crypto.randomUUID());
+  }
+
+  /** Asks for the generation (E1) and follows the request it creates. */
+  private dispatch(cohortId: string, payload: GenerationRequestPayload, key: string): void {
     this.submitting.set(true);
     this.submitError.set(null);
-    this.generator
-      .createRequest(cohortId, toGenerationPayload(form), this.submission.key)
-      .subscribe({
-        next: request => {
-          this.submitting.set(false);
+    this.generator.createRequest(cohortId, payload, key).subscribe({
+      next: request => {
+        this.submitting.set(false);
+        this.submission = null;
+        this.attempted.set(false);
+        this.sentPayloads.update(sent => new Map(sent).set(request.id, payload));
+        this.follow(request);
+        this.requests.reload();
+      },
+      error: (error: unknown) => {
+        this.submitting.set(false);
+        this.submitError.set(describeGeneratorError(error, this.t));
+        // 422 idempotency_key_reused: the key went with another body, so the next try needs a new one.
+        if (error instanceof HttpErrorResponse && error.status === 422) {
           this.submission = null;
-          this.attempted.set(false);
-          this.follow(request);
-          this.requests.reload();
-        },
-        error: (error: unknown) => {
-          this.submitting.set(false);
-          this.submitError.set(describeGeneratorError(error, this.t));
-          // 422 idempotency_key_reused: the key went with another body, so the next try needs a new one.
-          if (error instanceof HttpErrorResponse && error.status === 422) {
-            this.submission = null;
-          }
-        },
-      });
+        }
+      },
+    });
   }
 }
