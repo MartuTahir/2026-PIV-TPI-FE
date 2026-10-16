@@ -5,6 +5,7 @@ import en from '../../../assets/i18n/en.json';
 import es from '../../../assets/i18n/es.json';
 import { I18nPort } from '../../core/i18n';
 import { FakeI18nPort } from '../../core/i18n/i18n-testing';
+import { ITEM_REJECTION_CODES } from './data-access/accounting-error';
 import type { AccountingLoadErrorKind } from './data-access/accounting-error';
 import type {
   BackendCoinMovementType,
@@ -31,9 +32,14 @@ const EN = flatten(en);
 
 /** Every code the backend sends that the feature names: each one needs its translation. */
 const ERROR_KINDS: AccountingLoadErrorKind[] = [
-  'no-account',
+  'session-expired',
   'forbidden',
+  'no-account',
+  'provisioning',
+  'inactive',
+  'busy',
   'unavailable',
+  'client-error',
   'unknown',
 ];
 const ITEM_STATUSES: BackendItemStatus[] = ['AVAILABLE', 'EQUIPPED', 'RESERVED', 'CONSUMED'];
@@ -65,6 +71,10 @@ const keysBuiltInCode = (): string[] => [
   ...LIFE_TYPES.map(type => `accounting.movements.kinds.lives.${type}`),
   ...PURCHASE_KINDS.map(kind => `accounting.purchases.kinds.${kind}`),
   ...RANGE_PROBLEMS.map(problem => `accounting.movements.range.${problem}`),
+  'accounting.errors.busy.wait',
+  ...ITEM_REJECTION_CODES.map(code => `accounting.inventory.rejected.${code}`),
+  'accounting.inventory.saveBusy',
+  'accounting.inventory.saveInactive',
 ];
 
 describe('accounting translations', () => {
