@@ -127,7 +127,7 @@ describe('toCatalogOfferView', () => {
     );
     expect(view.sold).toBe('0 vendidas');
     expect(view.facts).toEqual([{ text: '5 de 5 disponibles', urgent: false }, '0 vendidas']);
-    expect(view.validity).toBeNull();
+    expect(view.publicationExpiry).toBeNull();
   });
 
   it('falls back to an empty effect when the backend sent no summary', () => {

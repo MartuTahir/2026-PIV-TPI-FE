@@ -39,6 +39,13 @@ Taiga: US #9323 · Task #9330. Plan: `plan-vigencia-compra-cohorte.md` revision 
 
 ## Log
 
+- **L6 (2026-10-16)** — PR review follow-up (CHANGES_REQUESTED). Renamed `CatalogOfferView.validity` to
+  `publicationExpiry` (shop card and detail modal set it; the management catalog leaves it null) and fixed the stale
+  doc comments. Replaced tests that could never fail: the form specs now assert the absence of the
+  `itemValidityDays` key in the publish request instead of an i18n text whose key was deleted; the preview fixture no
+  longer carries an expiry text; a shop-mode spec asserts «Disponible hasta» is shown. Not done on purpose: showing the
+  publication expiry in the professor catalog and the preview. It never existed there (the catalog `validity` came only
+  from the item validity) and it belongs to Task #9331. Marketplace specs: 66 files, 973 tests passed.
 - **L5 (2026-10-16)** — Coordinator verification at `f8dad3ec`. `VITEST_MAX_WORKERS=4 npm run verify`: exit 0 (ESLint
   0 errors / 43 warnings, Stylelint and Prettier passed, overlay coverage, token and UI kit baselines reported
   below their frozen debt, commit-message check); tests 732 files passed, 9413 passed / 1 expected fail / 3 todo.

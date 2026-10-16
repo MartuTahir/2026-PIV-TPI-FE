@@ -39,8 +39,9 @@ export interface CatalogOfferView<Price extends number | null = number> {
   readonly paused: boolean;
   readonly stock: { readonly text: string; readonly urgent: boolean };
   readonly sold: string;
-  readonly validity: string | null;
-  /** Stock, sold and validity as the kit's offer card takes them. */
+  /** Publication expiry line ("Disponible hasta ..."): the shop card sets it, the management catalog leaves it null. */
+  readonly publicationExpiry: string | null;
+  /** Stock, sold and publication expiry as the kit's offer card takes them. */
   readonly facts: GenericOfferFact[];
 }
 
@@ -119,7 +120,7 @@ export function toCatalogOfferView<Price extends number | null>(
     paused: state !== 'ACTIVE',
     stock,
     sold,
-    validity: null,
+    publicationExpiry: null,
     facts: [stock, sold],
   };
 }

@@ -311,16 +311,15 @@ describe('OfferFormComponent', () => {
       fixture.detectChanges();
     });
 
-    it('does not render an item validity field for any template', () => {
+    it('does not carry an item validity key in the publish request', () => {
       component.onTemplateChange('tpl-shield-base');
       component.customName.set('Escudo');
       component.customDescription.set('Protege');
-      component.goToStep('pricing');
-      fixture.detectChanges();
 
-      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
-        'Vigencia después de la compra',
-      );
+      const request = component.buildPublishRequest();
+
+      expect('itemValidityDays' in request).toBe(false);
+      expect('item_validity_days' in request).toBe(false);
     });
   });
 
@@ -763,15 +762,22 @@ describe('OfferFormComponent', () => {
       expect((control('Precio en monedas') as HTMLInputElement).value).toBe('400');
     });
 
-    it('does not offer a validity for a LIFE template', () => {
+    it('emits a LIFE template publish payload without an item validity key', () => {
+      const payloads: Record<string, unknown>[] = [];
+      component.formSubmit.subscribe(p => payloads.push(p as unknown as Record<string, unknown>));
       pickType('tpl-life-potion');
       click('Siguiente');
       type('Nombre de la oferta', 'Vida');
       type('Descripción', 'Una vida');
       click('Siguiente');
 
-      expect(text()).not.toContain('Vigencia después de la compra');
       expect(text()).toContain('Unidades a la venta');
+      type('Unidades a la venta', '10');
+      click('Siguiente');
+      click('Publicar oferta');
+
+      expect(payloads.length).toBe(1);
+      expect('itemValidityDays' in (payloads[0] ?? {})).toBe(false);
     });
 
     it('titles the mechanics step after the type and shows the mock labels', () => {
@@ -880,6 +886,7 @@ describe('OfferFormComponent', () => {
       click('Siguiente');
       click('Publicar oferta');
 
+      expect('itemValidityDays' in (payloads[0] as object)).toBe(false);
       expect(payloads).toEqual([
         {
           templateId: 'tpl-shield-base',
