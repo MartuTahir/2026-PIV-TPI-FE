@@ -4175,6 +4175,10 @@
     "footnote": "Orders rejected at creation for lack of stock are not recorded, so they do not appear in this list."
   },
   "ranking": {
+    "panel": {
+      "noCourseTitle": "No course specified",
+      "noCourseDescription": "A course is required to view the ranking."
+    },
     "tiebreak": {
       "badges": "Tie broken by badges",
       "lostLives": "Tie broken by lost lives",
@@ -7325,6 +7329,7 @@
     }
   },
   "hexWorld": {
+    "sessionRequired": "Sign in to record your reading.",
     "notFound": "World not found",
     "loadFailed": "Could not load the world",
     "backToClasses": "← Back to My courses",
@@ -7799,6 +7804,7 @@
     }
   },
   "roadmapStore": {
+    "sessionRequired": "Sign in to record your progress.",
     "syncArchived": "The subject is archived: its units are no longer synced with Subjects.",
     "syncNothing": "There is nothing to sync: syncing with Subjects is not enabled, or the subject has no units in Subjects yet.",
     "syncForbidden": "Only the teacher in charge of the subject can sync its units.",
@@ -7945,6 +7951,7 @@
     "emptyBody": "Once you are assigned courses in Courses, they will show up here."
   },
   "attemptGate": {
+    "sessionRequired": "Sign in to start the challenge.",
     "prerequisite_pending": "You still need to complete a previous node",
     "content_not_read": "You still need to read the mandatory material of the unit",
     "no_lives": "You have no lives left",

@@ -4175,6 +4175,10 @@
     "footnote": "Los pedidos rechazados al crearse por falta de stock no se registran, así que no aparecen en esta lista."
   },
   "ranking": {
+    "panel": {
+      "noCourseTitle": "No se especificó un curso",
+      "noCourseDescription": "Es necesario indicar el curso para consultar el ranking."
+    },
     "tiebreak": {
       "badges": "Desempate por insignias",
       "lostLives": "Desempate por vidas perdidas",
@@ -7325,6 +7329,7 @@
     }
   },
   "hexWorld": {
+    "sessionRequired": "Iniciá sesión para registrar tu lectura.",
     "notFound": "Mundo no encontrado",
     "loadFailed": "No se pudo cargar el mundo",
     "backToClasses": "← Volver a Mis cursos",
@@ -7799,6 +7804,7 @@
     }
   },
   "roadmapStore": {
+    "sessionRequired": "Iniciá sesión para registrar tu progreso.",
     "syncArchived": "La materia está archivada: sus unidades ya no se sincronizan con Materias.",
     "syncNothing": "No hay nada para sincronizar: la sincronización con Materias no está habilitada, o la materia todavía no tiene unidades en Materias.",
     "syncForbidden": "Solo el profesor a cargo de la materia puede sincronizar sus unidades.",
@@ -7945,6 +7951,7 @@
     "emptyBody": "Cuando tengas cursos asignados en Cursos, van a aparecer acá."
   },
   "attemptGate": {
+    "sessionRequired": "Iniciá sesión para abrir el desafío.",
     "prerequisite_pending": "Te falta completar un nodo previo",
     "content_not_read": "Te falta leer el material obligatorio de la unidad",
     "no_lives": "No tenés vidas disponibles",
