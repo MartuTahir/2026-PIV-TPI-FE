@@ -799,6 +799,13 @@ describe('RoadmapStore', () => {
   });
 
   it('refreshProgress() re-reads the student progress without reopening the course', () => {
+    TestBed.inject(AuthService).currentUser.set({
+      email: '',
+      firstName: '',
+      lastName: '',
+      role: 'student',
+      id: 'stu',
+    });
     // The in-memory getMyLevel reads progress itself; keep it out of the getProgress calls.
     vi.spyOn(port, 'getMyLevel').mockReturnValue(throwError(() => new Error('not under test')));
     const getProgress = vi.spyOn(port, 'getProgress').mockReturnValue(

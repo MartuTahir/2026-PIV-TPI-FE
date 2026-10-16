@@ -2010,6 +2010,14 @@
       "checkStatus": "Consultar estado",
       "validationErrors": "Errores de validación"
     },
+    "cancelOrder": {
+      "button": "Cancelar compra",
+      "cancelling": "Cancelando…",
+      "confirmTitle": "¿Cancelar compra?",
+      "confirmBody": "¿Estás seguro de que querés cancelar esta compra en curso? Si la cancelás, no se descontarán monedas.",
+      "confirmButton": "Sí, cancelar",
+      "keepOrder": "Seguir con la compra"
+    },
     "orderStatus": {
       "processingLabel": "En proceso",
       "processingTitle": "Compra en proceso",
@@ -2025,6 +2033,7 @@
       "expiredDetail": "La reserva de monedas expiró. No se te cobró nada, intentá de nuevo.",
       "cancelledLabel": "Cancelada",
       "cancelledTitle": "La compra fue cancelada",
+      "cancelledByStudentDetail": "Cancelaste la compra. Las monedas reservadas vuelven a tu saldo.",
       "notCharged": "La compra no se completó y no se descontaron monedas.",
       "refunded": "No se pudo entregar el ítem. Te devolvimos las monedas.",
       "cancelledDetail": "La compra no se pudo completar. Podés intentar de nuevo.",
@@ -2284,6 +2293,10 @@
       "perExamAttemptsMany": "Por examen ({{ n }} intentos)"
     },
     "errors": {
+      "cancel": {
+        "NOT_CANCELLABLE": "Ya no se puede cancelar: la compra se está confirmando",
+        "GENERIC": "No se pudo cancelar la compra. Probá de nuevo."
+      },
       "purchase": {
         "CONNECTION": "No pudimos conectar con el mercado. Probá de nuevo en unos segundos.",
         "GENERIC": "No pudimos procesar la compra.",

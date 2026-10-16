@@ -32,3 +32,12 @@ h3 {
   margin: 0;
   font-size: var(--fs-h3);
 }
+
+.order-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
