@@ -39,6 +39,15 @@ Taiga: US #9323 · Task #9330. Plan: `plan-vigencia-compra-cohorte.md` revision 
 
 ## Log
 
+- **L5 (2026-10-16)** — Coordinator verification at `f8dad3ec`. `VITEST_MAX_WORKERS=4 npm run verify`: exit 0 (ESLint
+  0 errors / 43 warnings, Stylelint and Prettier passed, overlay coverage, token and UI kit baselines reported
+  below their frozen debt, commit-message check); tests 732 files passed, 9413 passed / 1 expected fail / 3 todo.
+  Backend untouched: `ItemValidityIgnoredAcceptanceTest` (4), `ItemValidityRemovedTest` (3), `SnakeCaseContractTest`
+  (5) and `StorefrontCatalogControllerTest` (8) passed on `tpi-market@ac05a77f`, 20 tests, 0 failures. RDD is on:
+  `gentle-ai review assess --base-ref origin/develop --committed-only --untracked-scope=exclude` returned medium
+  (`executable_change`), 13 paths, 200 lines, `review_due=false` (`under_budget`), so no native review is due for
+  this slice. Vault: DEC-029 on branch `feature/dec-029-items-sin-vencimiento`, local commit `afc36ff`, lint OK.
+  No push, PR, merge or deploy.
 - **L4 (2026-10-16)** — Coordinator acceptance of F1. Orca Run `run_1a2f4d3aba46`, task `task_edd5b8f12748`,
   dispatch `ctx_a473ee9a99ae`, agent codex, model requested/effective `null` (configured default; terminal showed
   GPT-5.6-Sol medium). The first prompt stayed unsent in the composer and the coordinator submitted it with Enter
@@ -47,7 +56,7 @@ Taiga: US #9323 · Task #9330. Plan: `plan-vigencia-compra-cohorte.md` revision 
   suite 9413 passed / 1 expected fail / 3 todo, residual scan with no hits. Diff reviewed: 12 files, +24 / −119; the
   `validity` field of the shared card view stays because the shop card and the detail modal use it for the
   publication expiry (S4). The worker's `npm run verify` stopped only on Prettier for this document, which it was not
-  allowed to edit; the coordinator formatted it and reruns the aggregate gate (see L5).
+  allowed to edit; the coordinator formatted it and reran the aggregate gate (see L5).
 - **L3 (2026-10-16)** — F1 dispatched to one Codex worker (concurrency 1), spec at the Run task `task_edd5b8f12748`.
 - **L2 (2026-10-16)** — Orca-managed worktree created from `origin/develop` `6809c8ac` (the frontend base moved
   from `adeaacb8`; the new base already carries the order-cancellation marketplace changes, so residual references
