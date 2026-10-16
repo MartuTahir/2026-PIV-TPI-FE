@@ -3577,7 +3577,14 @@
           "title": "Sin coincidencias",
           "description": "Probá con otro nombre o legajo, o elegí otro curso."
         }
-      }
+      },
+      "mutedIndicator": "Silenciado"
+    },
+    "mute": {
+      "switchLabel": "Silenciar chat",
+      "stateMuted": "Chat silenciado",
+      "stateActive": "Chat con avisos",
+      "error": "No se pudo cambiar el silencio del chat. Intentá de nuevo."
     }
   },
   "theoretical": {

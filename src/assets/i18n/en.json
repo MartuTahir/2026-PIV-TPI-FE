@@ -3577,7 +3577,14 @@
           "title": "No matches",
           "description": "Try another name or legajo, or pick a different course."
         }
-      }
+      },
+      "mutedIndicator": "Muted"
+    },
+    "mute": {
+      "switchLabel": "Mute chat",
+      "stateMuted": "Chat muted",
+      "stateActive": "Chat with alerts",
+      "error": "The chat mute setting could not be changed. Try again."
     }
   },
   "theoretical": {
