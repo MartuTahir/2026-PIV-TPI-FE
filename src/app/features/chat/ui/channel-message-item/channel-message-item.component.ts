@@ -18,7 +18,7 @@ export interface CourseChannelMessage {
   readonly authorName?: string | null;
   /** Accent of the course, applied to a teacher's bubble. */
   readonly courseAccent?: string | null;
-  readonly status: 'SENDING' | 'DELIVERED' | 'BLOCKED' | 'FAILED';
+  readonly status: 'SENDING' | 'PENDING_REVIEW' | 'DELIVERED' | 'BLOCKED' | 'FAILED';
   /** Neutral text from moderation. Absent uses the shared blocked notice. */
   readonly displayMessage?: string;
   readonly appealPending?: boolean;
