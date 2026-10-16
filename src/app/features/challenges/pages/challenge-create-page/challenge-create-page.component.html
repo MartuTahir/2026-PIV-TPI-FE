@@ -51,7 +51,7 @@
       </generic-callout>
     }
     @if (isReadOnly()) {
-      <generic-callout tone="info" [title]="'challengeForm.viewNoticeTitle' | t" role="status">
+      <generic-callout tone="info" [title]="'challengeForm.viewNoticeTitle' | t">
         <p>{{ 'challengeForm.viewNotice' | t }}</p>
       </generic-callout>
     }
@@ -140,7 +140,7 @@
           <generic-input
             [type]="isReadOnly() && !opensDate() ? 'text' : 'date'"
             [label]="'challengeForm.fields.opensDate' | t"
-            [hint]="'challengeForm.fields.opensDateHint' | t"
+            [hint]="isReadOnly() ? '' : ('challengeForm.fields.opensDateHint' | t)"
             [value]="
               isReadOnly() && !opensDate() ? ('challengeForm.fields.noDate' | t) : opensDate()
             "
@@ -151,7 +151,7 @@
           <generic-input
             [type]="isReadOnly() && !opensTime() ? 'text' : 'time'"
             [label]="'challengeForm.fields.opensTime' | t"
-            [hint]="'challengeForm.fields.opensTimeHint' | t"
+            [hint]="isReadOnly() ? '' : ('challengeForm.fields.opensTimeHint' | t)"
             [value]="
               isReadOnly() && !opensTime() ? ('challengeForm.fields.noTime' | t) : opensTime()
             "
@@ -163,8 +163,8 @@
           <generic-input
             [type]="isReadOnly() && !deadlineDate() ? 'text' : 'date'"
             [label]="'challengeForm.fields.deadlineDate' | t"
-            [hint]="'challengeForm.fields.deadlineDateHint' | t"
-            [required]="true"
+            [hint]="isReadOnly() ? '' : ('challengeForm.fields.deadlineDateHint' | t)"
+            [required]="!isReadOnly()"
             [value]="
               isReadOnly() && !deadlineDate() ? ('challengeForm.fields.noDate' | t) : deadlineDate()
             "
@@ -175,7 +175,7 @@
           <generic-input
             [type]="isReadOnly() && !deadlineTime() ? 'text' : 'time'"
             [label]="'challengeForm.fields.deadlineTime' | t"
-            [hint]="'challengeForm.fields.deadlineTimeHint' | t"
+            [hint]="isReadOnly() ? '' : ('challengeForm.fields.deadlineTimeHint' | t)"
             [value]="
               isReadOnly() && !deadlineTime() ? ('challengeForm.fields.noTime' | t) : deadlineTime()
             "
@@ -195,26 +195,28 @@
             <app-field-help class="field-help-slot" field="mandatory" />
           </div>
         </div>
-        <div class="advanced-toggle-block">
-          <generic-checkbox
-            [label]="'challengeForm.advancedSettings.switchLabel' | t"
-            [checked]="isAdvancedMode() && !showResetModal()"
-            (checkedChange)="toggleAdvancedMode($event)"
-            [disabled]="fieldsDisabled()"
-          />
+        @if (!isReadOnly()) {
+          <div class="advanced-toggle-block">
+            <generic-checkbox
+              [label]="'challengeForm.advancedSettings.switchLabel' | t"
+              [checked]="isAdvancedMode() && !showResetModal()"
+              (checkedChange)="toggleAdvancedMode($event)"
+              [disabled]="fieldsDisabled()"
+            />
 
-          @if (!isAdvancedMode()) {
-            <p class="standard-summary">
-              <span class="standard-summary-title">
-                {{ 'challengeForm.advancedSettings.standardSummaryTitle' | t }}
-              </span>
-              {{ 'challengeForm.advancedSettings.summaryGrading' | t }} ·
-              {{ 'challengeForm.advancedSettings.summaryWindow' | t }} ·
-              {{ 'challengeForm.advancedSettings.summaryLlm' | t }} ·
-              {{ 'challengeForm.advancedSettings.summaryResults' | t }}
-            </p>
-          }
-        </div>
+            @if (!isAdvancedMode()) {
+              <p class="standard-summary">
+                <span class="standard-summary-title">
+                  {{ 'challengeForm.advancedSettings.standardSummaryTitle' | t }}
+                </span>
+                {{ 'challengeForm.advancedSettings.summaryGrading' | t }} ·
+                {{ 'challengeForm.advancedSettings.summaryWindow' | t }} ·
+                {{ 'challengeForm.advancedSettings.summaryLlm' | t }} ·
+                {{ 'challengeForm.advancedSettings.summaryResults' | t }}
+              </p>
+            }
+          </div>
+        }
       </div>
     </section>
     @if (isAdvancedMode() || isReadOnly()) {

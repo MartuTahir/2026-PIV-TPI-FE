@@ -166,6 +166,15 @@ describe('ChallengeCreatePageComponent', () => {
         'Detalle de desafío',
       );
       expect(root.textContent).toContain('Los datos de este desafío no se pueden modificar');
+      expect(root.querySelector('.advanced-toggle-block, .standard-summary')).toBeNull();
+      expect(root.querySelector('.advanced-settings')).not.toBeNull();
+      expect(root.querySelector('generic-callout[tone="info"]')?.hasAttribute('role')).toBe(false);
+      expect(root.textContent).not.toContain('Obligatoria: último día');
+      expect(root.textContent).not.toContain('Opcional · por defecto');
+      const deadlineInput = [...root.querySelectorAll('generic-input')].find(input =>
+        input.textContent?.includes('Fecha límite'),
+      );
+      expect(deadlineInput?.querySelector('input')?.required).toBe(false);
       expect(component.fieldsDisabled()).toBe(true);
       expect(root.querySelector('.page-actions generic-button[variant="primary"]')).toBeNull();
       const settingsForm = fixture.debugElement.query(By.directive(ChallengeSettingsFormComponent))

@@ -47,7 +47,7 @@
     <p class="note">{{ 'challengeMarketplace.authorNote' | t }}</p>
     @if (resource.isLoading() && snapshot()) {
       <div class="refresh-status" aria-hidden="true">
-        <generic-spinner size="sm" [label]="'challengeMarketplace.loading' | t" />
+        <generic-spinner size="sm" />
       </div>
     }
 
