@@ -32,6 +32,17 @@
         }
       })();
     </script>
+    <!-- Color blind mode before the first paint, so the page does not flash the default palette.
+         VisionService reads the same key and keeps the attribute in sync afterwards. -->
+    <script>
+      (function () {
+        try {
+          if (localStorage.getItem('tpi-vision') === 'colorblind') {
+            document.documentElement.setAttribute('data-vision', 'colorblind');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <app-root></app-root>
