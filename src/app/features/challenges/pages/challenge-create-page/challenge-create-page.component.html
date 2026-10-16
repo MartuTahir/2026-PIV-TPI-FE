@@ -70,11 +70,12 @@
       <div class="form-grid">
         <generic-select
           [label]="'challengeForm.fields.type' | t"
+          [hint]="isTypeLocked() ? ('challengeForm.fields.typeLockedHint' | t) : ''"
           [required]="true"
           [options]="typeOptions()"
           [(value)]="type"
           [error]="typeError()"
-          [disabled]="fieldsDisabled() || isEditing()"
+          [disabled]="fieldsDisabled() || isEditing() || isTypeLocked()"
         />
         <div class="field-with-help">
           <generic-select

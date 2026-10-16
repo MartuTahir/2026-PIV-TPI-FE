@@ -14,7 +14,10 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
+
+import { EMPTY } from 'rxjs';
 
 import {
   GenericBreadcrumb,
@@ -74,6 +77,7 @@ import {
   toDateTimeLocal,
 } from '../../utils/challenge-authoring.util';
 import { revealAdvancedSettings, toggleAllSections } from '../../utils/advanced-settings.util';
+import { readChallengeAuthoringContext } from '../../utils/challenge-authoring-context.util';
 
 /** Routed creation form with optional settings kept separate from the basic definition. */
 @Component({
@@ -103,6 +107,8 @@ import { revealAdvancedSettings, toggleAllSections } from '../../utils/advanced-
 export class ChallengeCreatePageComponent implements LeaveConfirmable {
   private readonly activatedRoute = inject(ActivatedRoute, { optional: true });
   private readonly location = inject(Location, { optional: true });
+  /** Query params, kept live so a reused create page follows the entry context. */
+  private readonly queryParamMap = toSignal(this.activatedRoute?.queryParamMap ?? EMPTY);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -157,6 +163,21 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       this.catalogResource.value()?.status === 'ARCHIVED',
   );
   readonly fieldsDisabled = computed(() => this.submitting() || this.isReadOnly());
+  /** Course-section context carried by the entry URL, propagated to the next authoring screen. */
+  readonly authoringContext = computed(() =>
+    readChallengeAuthoringContext(this.queryParamMap() ?? null),
+  );
+  /** Modality the entry URL fixes, only when it carries a platform value. */
+  private readonly requestedType = computed<ChallengeType | null>(() => {
+    const raw = this.queryParamMap()?.get('type')?.trim();
+    return raw === 'PRACTICAL' || raw === 'THEORETICAL' ? raw : null;
+  });
+  /** Type the create form starts from, and the baseline a reset returns to. */
+  readonly initialType = computed<ChallengeType>(() => this.requestedType() ?? 'PRACTICAL');
+  /** Whether the course section already fixed the modality, so the select stays locked. */
+  readonly isTypeLocked = computed(() => !this.isEditing() && this.requestedType() !== null);
+  /** Last modality the entry URL fixed, to tell it apart from a manual selection. */
+  private urlFixedType: ChallengeType | null = null;
   readonly resolvedChallenge = computed(() => {
     const version = this.latestVersion();
     const id = this.activeChallengeId();
@@ -220,7 +241,12 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   readonly breadcrumbs = computed<GenericBreadcrumbItem[]>(() => {
     this.i18n.lang();
     return [
-      { id: 'catalog', label: this.i18n.t('challengeLibrary.catalog') },
+      {
+        id: 'catalog',
+        label: this.authoringContext().returnUrl
+          ? this.i18n.t('challengeForm.backToCourse')
+          : this.i18n.t('challengeLibrary.catalog'),
+      },
       { id: 'create', label: this.i18n.t(this.pageTitleKey()) },
     ];
   });
@@ -517,7 +543,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     return (
       this.title().trim() !== '' ||
       this.description().trim() !== '' ||
-      this.type() !== 'PRACTICAL' ||
+      this.type() !== this.initialType() ||
       this.difficulty() !== 'MEDIUM' ||
       !this.mandatory() ||
       this.retries().trim() !== '2' ||
@@ -565,6 +591,25 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   }
 
   constructor() {
+    // The entry URL fixes the modality; a reused page follows it and restores the
+    // fallback once the URL no longer carries one, unless the user chose another.
+    effect(() => {
+      if (this.isEditing()) return;
+      const requested = this.requestedType();
+      if (requested !== null) {
+        this.urlFixedType = requested;
+        if (this.type() !== requested) {
+          this.type.set(requested);
+        }
+        return;
+      }
+      const previouslyFixed = this.urlFixedType;
+      this.urlFixedType = null;
+      if (previouslyFixed !== null && this.type() === previouslyFixed) {
+        this.type.set(this.initialType());
+      }
+    });
+
     effect(() => {
       const id = this.activeChallengeId();
       const challenge = this.resolvedChallenge();
@@ -722,15 +767,11 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     this.challengesService.createChallenge(payload, options).subscribe({
       next: createdChallenge => {
         this.submitting.set(false);
-        const authoringPath = createdChallenge.type === 'PRACTICAL' ? 'practical' : 'theoretical';
         // The draft just became a challenge: let this one navigation through the guard.
         this.leaveConfirmed = true;
-        const screen = createdChallenge.type === 'PRACTICAL' ? 'setup' : 'authoring';
-        void this.router
-          .navigate(['/challenges', authoringPath, screen, createdChallenge.id])
-          .finally(() => {
-            this.leaveConfirmed = false;
-          });
+        void this.openAuthoring(createdChallenge).finally(() => {
+          this.leaveConfirmed = false;
+        });
       },
       error: (err: unknown) => {
         this.submitting.set(false);
@@ -747,6 +788,21 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
         }
       },
     });
+  }
+
+  /**
+   * Continues the created challenge on its authoring screen, carrying the course
+   * context in the query string so it can offer the way back.
+   */
+  private openAuthoring(createdChallenge: Challenge): Promise<boolean> {
+    const path =
+      createdChallenge.type === 'PRACTICAL'
+        ? ['/challenges', 'practical', 'setup', createdChallenge.id]
+        : ['/challenges', 'theoretical', 'authoring', createdChallenge.id];
+    const queryParams = this.authoringContext();
+    return Object.keys(queryParams).length > 0
+      ? this.router.navigate(path, { queryParams })
+      : this.router.navigate(path);
   }
 
   private saveExistingChallenge(id: string, sent: Record<ChallengeFormField, string>): void {
@@ -816,14 +872,23 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   }
 
   /**
-   * Cancels creation and returns to the catalog.
+   * Cancels creation and returns to where the author came from.
    */
   onCancel(): void {
     if (this.submitting()) {
       return;
     }
     this.resetForm();
-    void this.router.navigate(['/challenges']);
+    void this.leaveAuthoring();
+  }
+
+  /**
+   * Leaves for the course section that opened the page, or for the catalog when
+   * the entry carried no safe return path.
+   */
+  private leaveAuthoring(): Promise<boolean> {
+    const returnUrl = this.authoringContext().returnUrl;
+    return returnUrl ? this.router.navigateByUrl(returnUrl) : this.router.navigate(['/challenges']);
   }
 
   /**
@@ -875,9 +940,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     // The flag clears once the resumed navigation settles, so a second guard
     // run inside the same navigation still sees it, without leaking it open.
     this.leaveConfirmed = true;
-    const navigation = isCancel
-      ? this.router.navigate(['/challenges'])
-      : this.router.navigateByUrl(pending.url);
+    const navigation = isCancel ? this.leaveAuthoring() : this.router.navigateByUrl(pending.url);
     void navigation
       .then(departed => {
         if (departed && isCancel) {
@@ -907,7 +970,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     this.refused.set({});
     this.title.set('');
     this.description.set('');
-    this.type.set('PRACTICAL');
+    this.type.set(this.initialType());
     this.difficulty.set('MEDIUM');
     this.mandatory.set(true);
     this.retries.set('2');

@@ -5,8 +5,10 @@
         class="back-button"
         variant="ghost"
         size="sm"
-        [attr.aria-label]="'myQuiz.back' | t"
-        [title]="'myQuiz.back' | t"
+        [attr.aria-label]="
+          (authoringReturnUrl() ? 'challengeForm.backToCourse' : 'myQuiz.back') | t
+        "
+        [title]="(authoringReturnUrl() ? 'challengeForm.backToCourse' : 'myQuiz.back') | t"
         (click)="requestBack()"
       >
         <span class="back-arrow" aria-hidden="true">←</span>
