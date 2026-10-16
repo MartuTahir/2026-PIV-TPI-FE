@@ -2731,11 +2731,7 @@
       "total": "Assigned score",
       "questions": "Questions",
       "edit": "Edit",
-      "blockedTitle": "It cannot be saved yet",
-      "modes": {
-        "CLASSIC": "Classic",
-        "ARCADE": "Arcade"
-      }
+      "blockedTitle": "It cannot be saved yet"
     }
   },
   "marketplace": {
@@ -3596,7 +3592,7 @@
         "backToRoadmap": "Back to roadmap"
       },
       "modeChoice": {
-        "title": "How do you want to see the quiz?",
+        "title": "How would you like to view the challenge?",
         "hint": "You can switch views while you answer.",
         "start": "Start"
       },
@@ -9510,7 +9506,6 @@
   },
   "presentationMode": {
     "legend": "Play mode",
-    "classicLocked": "A classic quiz cannot become arcade.",
     "classicLabel": "Classic",
     "classicDescription": "All the questions on a single page.",
     "arcadeLabel": "Arcade",

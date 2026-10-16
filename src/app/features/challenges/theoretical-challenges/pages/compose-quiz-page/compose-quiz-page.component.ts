@@ -45,7 +45,6 @@ import {
   GenericModal,
   GenericOptionCard,
   GenericOptionCards,
-  GenericSelect,
   GenericSelectOption,
   GenericSpinner,
   GenericStep,
@@ -138,7 +137,7 @@ const COMPOSE_STEPS: readonly ComposeStep[] = ['mode', 'compose', 'review'];
 
 /**
  * What every composition saves as its presentation. The professor no longer picks the view: the
- * student chooses classic or arcade when the attempt opens (HU74).
+ * student chooses classic or arcade when the attempt opens (HU97).
  */
 const CLASSIC_PRESENTATION: PresentationMode = 'CLASSIC';
 
@@ -200,7 +199,6 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
     GenericIcon,
     GenericModal,
     GenericOptionCards,
-    GenericSelect,
     GenericSpinner,
     GenericStepper,
     GenericTitle,

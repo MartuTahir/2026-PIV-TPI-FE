@@ -206,7 +206,7 @@ describe('ComposeQuizPageComponent', () => {
       expect(compose).toHaveBeenCalled();
     });
 
-    it('always composes in the classic view: the student picks the view (HU74)', async () => {
+    it('always composes in the classic view: the student picks the view (HU97)', async () => {
       await start();
       page.addItem(firstQuestion);
       page.save();

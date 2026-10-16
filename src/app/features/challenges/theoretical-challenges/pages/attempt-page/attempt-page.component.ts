@@ -60,11 +60,12 @@ import {
   StudentAnswer,
   StudentContent,
 } from '../../data-access/student-attempt.models';
+import { readPreferredMode, storePreferredMode } from '../../data-access/preferred-mode';
 import { StudentAttemptService } from '../../data-access/student-attempt.service';
 import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
 import { ChallengeWorldService, DEFAULT_WORLD } from '../../data-access/roadmap-world';
 import { StudentPetService } from '../../data-access/student-pet';
-import { PresentationModePickerComponent } from '../../ui/presentation-mode-picker/presentation-mode-picker.component';
+import { ModeChoiceDialogComponent } from '../../ui/mode-choice-dialog/mode-choice-dialog.component';
 import { ToggleSwitchComponent } from '../../ui/toggle-switch/toggle-switch.component';
 import { ArcadeWalkwayComponent } from '../../ui/arcade-walkway/arcade-walkway.component';
 import { PresentationMode } from '../../data-access/content-catalog.models';
@@ -111,7 +112,7 @@ type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'error';
 const messageOf = (error: unknown, fallback: string): string =>
   challengeErrorMessage(error, fallback);
 
-/** The view the student picked for this attempt, or null while they have not (HU74). */
+/** The view the student picked for this attempt, or null while they have not (HU97). */
 type ChosenMode = PresentationMode | null;
 
 /** The session key where the student's mode for one attempt is kept. */
@@ -164,7 +165,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
   selector: 'app-attempt-page',
   imports: [
     ArcadeWalkwayComponent,
-    PresentationModePickerComponent,
+    ModeChoiceDialogComponent,
     AttemptResultComponent,
     AttemptResultDialogComponent,
     AttemptQuestionNavComponent,
@@ -182,9 +183,9 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
     TPipe,
     NgTemplateOutlet,
   ],
-  host: { '[class.arcade]': 'arcade()', '(window:resize)': 'fitScene()' },
+  host: { '[class.arcade]': 'arcade()' },
   template: `
-    <section class="attempt-page" [class.wide]="arcade()" [class.choosing]="needsModeChoice()">
+    <section class="attempt-page" [class.wide]="arcade()">
       @if (arcade()) {
         <!-- The arcade has no title bar, but the page keeps its heading for the outline and for readers. -->
         <h1 class="visually-hidden">{{ 'theoretical.attempt.header.title' | t }}</h1>
@@ -213,26 +214,24 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
 
       @if (!arcade()) {
         <header class="attempt-header">
-          @if (!arcade()) {
-            <div class="titles">
-              <generic-title [level]="1">
-                {{ 'theoretical.attempt.header.title' | t }}
-              </generic-title>
-              <generic-subtitle>{{ 'theoretical.attempt.header.subtitle' | t }}</generic-subtitle>
-              @if (forward()) {
-                <generic-subtitle>
-                  {{ 'theoretical.attempt.header.forwardOnly' | t }}
-                </generic-subtitle>
-              }
-            </div>
-          }
+          <div class="titles">
+            <generic-title [level]="1">
+              {{ 'theoretical.attempt.header.title' | t }}
+            </generic-title>
+            <generic-subtitle>{{ 'theoretical.attempt.header.subtitle' | t }}</generic-subtitle>
+            @if (forward()) {
+              <generic-subtitle>
+                {{ 'theoretical.attempt.header.forwardOnly' | t }}
+              </generic-subtitle>
+            }
+          </div>
           @if (roadmapLink) {
             <generic-button variant="ghost" size="sm" (click)="backToRoadmap()">
               {{ 'theoretical.attempt.header.backToRoadmap' | t }}
             </generic-button>
           }
-          @if (canSwitchMode() && !arcade()) {
-            <!-- HU74: the student can go to the arcade, and come back, while answering. In the arcade the
+          @if (canSwitchMode()) {
+            <!-- HU97: the student can go to the arcade, and come back, while answering. In the arcade the
                switch lives inside the scene. -->
             <app-toggle-switch
               class="mode-switch"
@@ -252,21 +251,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
           <p>{{ message }}</p>
         </generic-callout>
       } @else if (needsModeChoice()) {
-        <!-- HU74: the student picks the view when the attempt opens; the professor does not. -->
-        <section class="mode-choice" aria-labelledby="mode-choice-title">
-          <h2 id="mode-choice-title">{{ 'theoretical.attempt.modeChoice.title' | t }}</h2>
-          <p class="mode-choice-hint">{{ 'theoretical.attempt.modeChoice.hint' | t }}</p>
-          <app-presentation-mode-picker
-            [value]="pendingMode()"
-            [world]="worlds.world()"
-            (valueChange)="pendingMode.set($event)"
-          />
-          <div class="mode-choice-actions">
-            <generic-button variant="primary" (click)="chooseMode(pendingMode())">
-              {{ 'theoretical.attempt.modeChoice.start' | t }}
-            </generic-button>
-          </div>
-        </section>
+        <!-- The questions wait for the choice made in the modal below. -->
       } @else {
         @if (arcade()) {
           <!-- HU74: the walkway's door asks to confirm itself, so "Sí" submits right away.
@@ -398,6 +383,14 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         </footer>
       }
 
+      <!-- HU97: the student picks the view when the attempt opens; the professor does not. -->
+      <app-mode-choice-dialog
+        [open]="needsModeChoice()"
+        [(value)]="pendingMode"
+        [world]="worlds.world()"
+        (chosen)="chooseMode($event)"
+      />
+
       <!-- Delivery: confirm, on its way, done, and the result. The arcade uses the same ones. -->
       <app-submit-confirm-dialog
         [open]="delivery() === 'confirm'"
@@ -425,35 +418,6 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
   `,
   styles: [
     `
-      /* The choice takes the page: two big cards side by side, not a narrow column. */
-      .attempt-page.choosing {
-        max-width: 96rem;
-      }
-
-      .mode-choice {
-        display: grid;
-        gap: 1.5rem;
-        padding: 1.5rem 0;
-      }
-
-      .mode-choice h2 {
-        font-size: 2rem;
-      }
-
-      .mode-choice-hint {
-        font-size: 1.1rem;
-      }
-
-      .mode-choice h2,
-      .mode-choice-hint {
-        margin: 0;
-      }
-
-      .mode-choice-actions {
-        display: flex;
-        justify-content: flex-end;
-      }
-
       :host {
         display: block;
         padding: 1.5rem;
@@ -467,10 +431,15 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         /*
          * The content area of the shell is centered and capped at 1600px: on a wide screen the page
          * reaches both edges anyway, from the rail to the right edge, by taking the difference
-         * between its box and the space right of the 64px rail.
+         * between its box and the space right of the rail. The rail and the padding are the shell's
+         * own variables, so the page follows them if the shell changes.
          */
-        margin: -22px calc((100% - 100vw + 64px) / 2 - 32px) -32px;
+        margin: calc(-1 * var(--shell-pad-top, 22px))
+          calc((100% - 100vw + var(--shell-rail-width, 64px)) / 2 - var(--shell-pad-inline, 32px))
+          calc(-1 * var(--shell-pad-bottom, 32px));
         padding: 0;
+        /* The scene fills the window below the top bar, whose height the shell measures. */
+        --walk-height: calc(100dvh - var(--shell-header-height, 3.5rem));
         --walk-frame: 0px;
         --walk-chrome: 0px;
       }
@@ -488,7 +457,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
 
       @media (width <= 820px) {
         :host(.arcade) {
-          margin: -18px -16px 0;
+          margin: calc(-1 * var(--shell-pad-top, 18px)) calc(-1 * var(--shell-pad-inline, 16px)) 0;
         }
       }
 
@@ -668,13 +637,16 @@ export class AttemptPageComponent {
    */
   readonly committed = signal<ReadonlySet<number>>(new Set());
 
-  /** The question the player reached on the walkway, from 0: the classic view opens on it (HU74). */
+  /** The question the player reached on the walkway, from 0: the classic view opens on it (HU97). */
   readonly arcadeIndex = signal(0);
 
-  /** The view the student picked when the attempt opened; null until they do (HU74). */
+  /** The view the student picked when the attempt opened; null until they do (HU97). */
   readonly chosenMode = signal<ChosenMode>(null);
 
-  /** The card selected in the picker, before the student starts. */
+  /**
+   * The card selected in the modal, before the student starts: it begins on the last view the
+   * student used in any attempt, and on the classic one the first time (HU97).
+   */
   readonly pendingMode = signal<PresentationMode>('CLASSIC');
 
   /** Whether this is a local test attempt, graded in the front. */
@@ -694,7 +666,6 @@ export class AttemptPageComponent {
 
   private readonly detailBox = viewChild<ElementRef<HTMLElement>>('detail');
   private readonly injector = inject(Injector);
-  private readonly pageBox = inject<ElementRef<HTMLElement>>(ElementRef);
 
   private readonly destroyRef = inject(DestroyRef);
   private readonly i18n = inject(I18nPort);
@@ -736,12 +707,12 @@ export class AttemptPageComponent {
    */
   readonly walkwayOutcomes = computed(() => (this.delivery() === 'idle' ? this.outcomes() : null));
 
-  /** Whether the arcade view is offered at all (HU74). */
+  /** Whether the arcade view is offered at all (HU97). */
   private readonly arcadeEnabled = inject(ARCADE_ENABLED);
 
   /**
    * Whether the student still has to pick how to play: the view is the student's to choose, so
-   * the attempt opens on the picker, once, and the questions come after (HU74).
+   * the attempt opens on the picker, once, and the questions come after (HU97).
    */
   readonly needsModeChoice = computed(
     () =>
@@ -752,12 +723,12 @@ export class AttemptPageComponent {
       this.chosenMode() === null,
   );
 
-  /** Whether the student can switch views while answering: after the first pick (HU74). */
+  /** Whether the student can switch views while answering: after the first pick (HU97). */
   readonly canSwitchMode = computed(
     () => this.arcadeEnabled && this.chosenMode() !== null && !this.submitted(),
   );
 
-  /** Whether the walkway is shown: the student picked the arcade view (HU74). */
+  /** Whether the walkway is shown: the student picked the arcade view (HU97). */
   readonly arcade = computed(() => this.arcadeEnabled && this.chosenMode() === 'ARCADE');
 
   /** Whether the answers are fixed once the student moves past them (HU74). */
@@ -922,24 +893,6 @@ export class AttemptPageComponent {
       const attemptId = this.attemptId();
       untracked(() => this.load(attemptId));
     });
-    // The scene fills what is left of the screen below what comes before it (toolbar, top bar).
-    effect(() => {
-      this.arcade();
-      this.loading();
-      afterNextRender(() => this.fitScene(), { injector: this.injector });
-    });
-  }
-
-  /** Gives the arcade scene the height that is left of the window below its own top edge. */
-  fitScene(): void {
-    const page = this.pageBox.nativeElement;
-    const walkway = page.querySelector('app-arcade-walkway');
-    if (!walkway) {
-      page.style.removeProperty('--walk-height');
-      return;
-    }
-    const top = walkway.getBoundingClientRect().top + window.scrollY;
-    page.style.setProperty('--walk-height', `calc(100dvh - ${Math.ceil(top)}px)`);
   }
 
   /**
@@ -1074,7 +1027,7 @@ export class AttemptPageComponent {
   }
 
   /**
-   * Moves between the arcade and the list inside the attempt (HU74). The pending answers are
+   * Moves between the arcade and the list inside the attempt (HU97). The pending answers are
    * saved first; the answers stay the same in both modes.
    * @param mode the presentation to show
    */
@@ -1107,6 +1060,7 @@ export class AttemptPageComponent {
   private setMode(mode: ChosenMode): void {
     this.chosenMode.set(mode);
     storeMode(this.attemptId(), mode);
+    if (mode) storePreferredMode(mode);
   }
 
   /** Starts a test attempt over, with no answers. */
@@ -1279,7 +1233,7 @@ export class AttemptPageComponent {
     this.loadError.set(null);
     this.saveError.set(null);
     this.chosenMode.set(storedMode(attemptId));
-    this.pendingMode.set('CLASSIC');
+    this.pendingMode.set(readPreferredMode() ?? 'CLASSIC');
     if (isDevAttempt(attemptId)) {
       this.loadDevAttempt(attemptId);
       return;
@@ -1352,7 +1306,7 @@ export class AttemptPageComponent {
     const content = data.devContent(attemptId);
     this.view.set(content);
     // The test attempts of the arcade open with the arcade card selected, to save a click.
-    this.pendingMode.set(content.presentationMode === 'ARCADE' ? 'ARCADE' : 'CLASSIC');
+    if (content.presentationMode === 'ARCADE') this.pendingMode.set('ARCADE');
     this.worlds.use(data.devWorld(attemptId) ?? DEFAULT_WORLD);
     this.result.set(data.devOpenResult(attemptId));
     this.saveState.set('idle');

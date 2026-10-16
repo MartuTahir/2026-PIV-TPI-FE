@@ -2731,11 +2731,7 @@
       "total": "Puntaje asignado",
       "questions": "Preguntas",
       "edit": "Editar",
-      "blockedTitle": "Todavía no se puede guardar",
-      "modes": {
-        "CLASSIC": "Clásico",
-        "ARCADE": "Arcade"
-      }
+      "blockedTitle": "Todavía no se puede guardar"
     }
   },
   "marketplace": {
@@ -3596,8 +3592,8 @@
         "backToRoadmap": "Volver al roadmap"
       },
       "modeChoice": {
-        "title": "¿Cómo querés ver el cuestionario?",
-        "hint": "Podés cambiar de vista mientras respondés.",
+        "title": "¿Cómo desea ver el desafío?",
+        "hint": "Puede cambiar de vista mientras responde.",
         "start": "Empezar"
       },
       "modeSwitch": {
@@ -9510,11 +9506,10 @@
   },
   "presentationMode": {
     "legend": "Modo de juego",
-    "classicLocked": "Un cuestionario clásico no puede pasar a arcade.",
     "classicLabel": "Clásico",
     "classicDescription": "Todas las preguntas en una sola página.",
     "arcadeLabel": "Arcade",
-    "arcadeDescription": "Una pasarela 2D: tu mascota camina y los personajes te hacen las preguntas.",
+    "arcadeDescription": "Una pasarela 2D: su mascota camina y los personajes le hacen las preguntas.",
     "sampleQuestion": "{{ n }}. ¿Qué protocolo es orientado a conexión?"
   },
   "typewriter": {

@@ -9,7 +9,7 @@ import {
   untracked,
 } from '@angular/core';
 
-import { GenericBadge } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericIcon } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
 
@@ -48,7 +48,7 @@ export const formatRemaining = (ms: number): string => {
  */
 @Component({
   selector: 'app-attempt-timer',
-  imports: [TPipe, GenericBadge],
+  imports: [TPipe, GenericBadge, GenericIcon],
   host: { '[attr.data-tone]': 'tone()' },
   template: `
     <!-- The kit's outline badge: a bordered rectangle with no fill, like the other statuses. -->
@@ -59,10 +59,7 @@ export const formatRemaining = (ms: number): string => {
           role="timer"
           [attr.aria-label]="'theoretical.attempt.timer.aria' | t: { time: label() }"
         >
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="13" r="8" />
-            <path d="M12 9v4l2.5 2.5M10 2h4M12 2v3" />
-          </svg>
+          <generic-icon class="icon" name="clock" [size]="18" />
           <span class="caption" aria-hidden="true">
             {{ 'theoretical.attempt.timer.label' | t }}
           </span>
@@ -70,10 +67,7 @@ export const formatRemaining = (ms: number): string => {
         </span>
       } @else {
         <span class="timer">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="13" r="8" />
-            <path d="M12 9v4M10 2h4M12 2v3" />
-          </svg>
+          <generic-icon class="icon" name="clock" [size]="18" />
           <span class="caption">{{ 'theoretical.attempt.timer.noLimit' | t }}</span>
         </span>
       }
@@ -129,12 +123,7 @@ export const formatRemaining = (ms: number): string => {
 
       .icon {
         flex: none;
-        width: 1.1rem;
-        height: 1.1rem;
-        fill: none;
-        stroke: var(--timer-accent);
-        stroke-width: 2;
-        stroke-linecap: round;
+        color: var(--timer-accent);
       }
 
       .caption {

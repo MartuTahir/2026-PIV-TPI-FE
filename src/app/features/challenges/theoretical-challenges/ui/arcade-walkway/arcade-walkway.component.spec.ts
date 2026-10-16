@@ -2059,7 +2059,7 @@ describe('ArcadeWalkwayComponent', () => {
       expect(speedButton(host)?.disabled).toBe(true);
     });
   });
-  describe('switching views keeps the place (HU74)', () => {
+  describe('switching views keeps the place (HU97)', () => {
     it('takes the keys as soon as it shows, without a click on the scene', () => {
       const host = render();
 

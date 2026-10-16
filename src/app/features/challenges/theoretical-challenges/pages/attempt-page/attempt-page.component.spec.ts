@@ -98,6 +98,7 @@ describe('AttemptPageComponent', () => {
 
   beforeEach(() => {
     sessionStorage.clear();
+    localStorage.clear();
     vi.useFakeTimers();
     Object.values(service).forEach(mock => mock.mockReset());
     service.view.mockReturnValue(of(view));
@@ -119,7 +120,7 @@ describe('AttemptPageComponent', () => {
     vi.restoreAllMocks();
   });
 
-  describe('the student picks the view when the attempt opens (HU74)', () => {
+  describe('the student picks the view when the attempt opens (HU97)', () => {
     const picker = (): HTMLElement | null =>
       (fixture.nativeElement as HTMLElement).querySelector('app-presentation-mode-picker');
 
@@ -165,6 +166,43 @@ describe('AttemptPageComponent', () => {
 
       expect(page.needsModeChoice()).toBe(false);
       expect(page.arcade()).toBe(true);
+    });
+
+    it('remembers the last pick: the next attempt starts from it (HU97)', () => {
+      const first = render(false);
+      first.pendingMode.set('ARCADE');
+      first.chooseMode(first.pendingMode());
+      fixture.destroy();
+
+      expect(localStorage.getItem('tc.preferred-mode')).toBe('ARCADE');
+
+      // A different attempt: nothing is kept for it, so the modal asks again, on the last view used.
+      sessionStorage.clear();
+      const next = render(false);
+
+      expect(next.needsModeChoice()).toBe(true);
+      expect(next.pendingMode()).toBe('ARCADE');
+      expect(next.arcade()).toBe(false);
+    });
+
+    it('remembers a switch of views made while answering as the last pick (HU97)', () => {
+      const page = render(false);
+      page.chooseMode('CLASSIC');
+      fixture.detectChanges();
+
+      page.switchMode('ARCADE');
+
+      expect(localStorage.getItem('tc.preferred-mode')).toBe('ARCADE');
+    });
+
+    it('starts on the classic view when the browser keeps nothing (HU97)', () => {
+      vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+        throw new DOMException('blocked', 'SecurityError');
+      });
+      const page = render(false);
+
+      expect(page.needsModeChoice()).toBe(true);
+      expect(page.pendingMode()).toBe('CLASSIC');
     });
 
     it('does not ask once the attempt was submitted', () => {
@@ -1558,7 +1596,7 @@ describe('AttemptPageComponent', () => {
       );
     });
 
-    it('offers the switch whatever the content declares: the view is the student picks (HU74)', () => {
+    it('offers the switch whatever the content declares: the view is the student picks (HU97)', () => {
       service.view.mockReturnValue(of(view));
       const page = render();
 
@@ -1718,7 +1756,7 @@ describe('AttemptPageComponent', () => {
       expect(walkway().lockedQuestions()).toEqual(new Set([0]));
     });
 
-    it('keeps the question when the student switches views, both ways (HU74)', () => {
+    it('keeps the question when the student switches views, both ways (HU97)', () => {
       service.view.mockReturnValue(of({ ...arcadeView, navigation: 'FREE' as const }));
       const page = render();
       const walkway = (): ArcadeWalkwayComponent =>
@@ -1735,6 +1773,28 @@ describe('AttemptPageComponent', () => {
 
       expect(page.arcade()).toBe(true);
       expect(walkway().startIndex()).toBe(1);
+    });
+
+    it('in FORWARD_ONLY the classic view opens on the first question not fixed, and the arcade comes back to it', () => {
+      service.view.mockReturnValue(of({ ...arcadeView, navigation: 'FORWARD_ONLY' as const }));
+      const page = render();
+      const walkway = (): ArcadeWalkwayComponent =>
+        fixture.debugElement.query(By.directive(ArcadeWalkwayComponent))
+          .componentInstance as ArcadeWalkwayComponent;
+
+      page.answer(7, { value: true });
+      walkway().committed.emit(0);
+      toggleMode();
+
+      // The list cannot go back: goTo does nothing, and the question is the first one not fixed.
+      expect(page.arcade()).toBe(false);
+      expect(page.currentIndex()).toBe(1);
+
+      toggleMode();
+
+      expect(page.arcade()).toBe(true);
+      expect(walkway().startIndex()).toBe(1);
+      expect(page.isFixed(7)).toBe(true);
     });
 
     it('in FORWARD_ONLY fixes what the walkway locks, and ignores changes to it', () => {

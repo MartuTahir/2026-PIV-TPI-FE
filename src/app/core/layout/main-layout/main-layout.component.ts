@@ -90,6 +90,11 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
     `
       :host {
         --shell-header-height: 3.5rem;
+        /* Pages that run edge to edge (the arcade attempt) cancel these instead of repeating them. */
+        --shell-rail-width: 64px;
+        --shell-pad-top: 22px;
+        --shell-pad-inline: 32px;
+        --shell-pad-bottom: 32px;
         display: block;
         min-height: 100vh;
         background-color: var(--bg-app);
@@ -152,7 +157,7 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
         min-width: 0;
         max-width: 1600px;
         margin: 0 auto;
-        padding: 22px 32px 32px;
+        padding: var(--shell-pad-top) var(--shell-pad-inline) var(--shell-pad-bottom);
       }
 
       .content:focus {
@@ -182,8 +187,11 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
           display: block;
         }
 
-        .content {
-          padding: 18px 16px 84px;
+        :host {
+          --shell-rail-width: 0px;
+          --shell-pad-top: 18px;
+          --shell-pad-inline: 16px;
+          --shell-pad-bottom: 84px;
         }
       }
     `,
