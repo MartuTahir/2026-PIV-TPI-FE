@@ -137,6 +137,15 @@ describe('ChallengeContentPageComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/challenges/practical/edit', 'challenge-1']);
   });
 
+  it('keeps an imported inline challenge on this page, where its answer key editor lives', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+    setChallenge('challenge-1', 'course-1', undefined, ChallengeType.BugHunting);
+    fixture.detectChanges();
+
+    expect(serviceStub.select).toHaveBeenCalledWith('challenge-1');
+    expect(navigate).not.toHaveBeenCalledWith(['/challenges/practical/edit', 'challenge-1']);
+  });
+
   it('prefills the only teaching assignment but does not prepare it before confirmation', () => {
     teachingStub.enabled.set(true);
     fixture.componentRef.setInput('challengeId', 'challenge-1');
@@ -316,42 +325,81 @@ describe('ChallengeContentPageComponent', () => {
     expect(fixture.componentInstance.statement()).toBe('Consigna');
   });
 
-  it('saves the edited statement and reloads the derived content', () => {
+  it('edits the statement in the UI kit textarea, with no save button of its own', () => {
     seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
     fixture.detectChanges();
 
-    fixture.componentInstance.statement.set('Nueva consigna');
-    fixture.componentInstance.saveStatement();
+    const host = fixture.nativeElement as HTMLElement;
+    const field = host.querySelector<HTMLTextAreaElement>('generic-textarea textarea');
+    expect(field?.value).toBe('Consigna');
+    expect(field?.required).toBe(true);
+    expect(nativeText()).not.toContain('Guardar consigna');
+
+    field!.value = 'Nueva consigna';
+    field!.dispatchEvent(new Event('input'));
+
+    expect(fixture.componentInstance.statement()).toBe('Nueva consigna');
+  });
+
+  it('saves an edited statement with the content, before the files', () => {
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
+    fixture.detectChanges();
+
+    fixture.componentInstance.onStatementChange('Nueva consigna');
+    fixture.componentInstance.saveContent();
 
     expect(serviceStub.updateStatement).toHaveBeenCalledWith('Nueva consigna');
-    expect(fixture.componentInstance.statementSaved()).toBe(true);
+    expect(serviceStub.syncTemplate).toHaveBeenCalledTimes(1);
+    expect(serviceStub.updateStatement.mock.invocationCallOrder[0]).toBeLessThan(
+      serviceStub.syncTemplate.mock.invocationCallOrder[0],
+    );
     expect(serviceStub.challenge.reload).toHaveBeenCalled();
     expect(serviceStub.contentStatus.reload).toHaveBeenCalled();
+    expect(fixture.componentInstance.contentSaved()).toBe(true);
   });
 
-  it('does not save a statement that did not change', () => {
+  it('does not resend a statement that did not change', () => {
     seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
     fixture.detectChanges();
 
-    fixture.componentInstance.saveStatement();
+    fixture.componentInstance.saveContent();
 
     expect(serviceStub.updateStatement).not.toHaveBeenCalled();
+    expect(serviceStub.syncTemplate).toHaveBeenCalledTimes(1);
   });
 
-  it('collapses the consigna editor after a successful save and reopens it', () => {
+  it('stops the save with an inline error while the statement is empty', () => {
     seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
     fixture.detectChanges();
-    expect(fixture.componentInstance.statementOpen()).toBe(true);
 
-    fixture.componentInstance.statement.set('Nueva consigna');
-    fixture.componentInstance.saveStatement();
+    fixture.componentInstance.onStatementChange('   ');
+    fixture.componentInstance.saveContent();
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.statementOpen()).toBe(false);
-    expect(fixture.componentInstance.statementSaved()).toBe(true);
+    expect(serviceStub.updateStatement).not.toHaveBeenCalled();
+    expect(serviceStub.syncTemplate).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.savingContent()).toBe(false);
+    const field = (fixture.nativeElement as HTMLElement).querySelector('generic-textarea textarea');
+    expect(field?.getAttribute('aria-invalid')).toBe('true');
+    expect(nativeText()).toContain('Escribí la consigna antes de guardar');
 
-    fixture.componentInstance.toggleStatement();
-    expect(fixture.componentInstance.statementOpen()).toBe(true);
+    fixture.componentInstance.onStatementChange('Consigna nueva');
+    expect(fixture.componentInstance.statementError()).toBeUndefined();
+  });
+
+  it('keeps the files unsent and names the statement when saving it fails', () => {
+    serviceStub.updateStatement.mockReturnValue(
+      throwError(() => new ChallengeAuthoringWriteError(503, 'unavailable')),
+    );
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
+    fixture.detectChanges();
+
+    fixture.componentInstance.onStatementChange('Nueva consigna');
+    fixture.componentInstance.saveContent();
+
+    expect(serviceStub.syncTemplate).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.savingContent()).toBe(false);
+    expect(fixture.componentInstance.contentError()).toContain('guardar la consigna');
   });
 
   it('shows a small missing hint near the save button instead of a prominent banner', () => {
@@ -817,6 +865,122 @@ describe('ChallengeContentPageComponent', () => {
     expect(second.componentInstance.draft()).toEqual([
       { path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Local {}' },
     ]);
+  });
+
+  it('lists the types without a flow as coming soon and not selectable', () => {
+    fixture.detectChanges();
+
+    const options = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLOptionElement>('#type option'),
+    );
+    const refactoring = options.find(option => option.value === 'REFACTORING');
+    const bugHunting = options.find(option => option.value === 'BUG_HUNTING');
+    expect(refactoring?.disabled).toBe(true);
+    expect(refactoring?.textContent).toContain('próximamente');
+    expect(bugHunting?.disabled).toBe(false);
+    expect(bugHunting?.textContent).toContain('Encontrar el bug');
+  });
+
+  it('authors a bug hunting challenge with the answer key editor and saves a README with it', () => {
+    serviceStub.challenge.hasValue = (): boolean => true;
+    serviceStub.challenge.value = (): unknown => ({
+      ...readyChallenge,
+      type: ChallengeType.BugHunting,
+    });
+    serviceStub.templateFiles.hasValue = (): boolean => true;
+    serviceStub.templateFiles.value = (): unknown => [
+      { path: 'src/main/java/ar/edu/utn/Main.java', content: 'a\nb\nc\n' },
+    ];
+    setChallenge();
+    fixture.detectChanges();
+
+    expect(nativeText()).toContain('Código que lee el alumno');
+    expect(nativeText()).not.toContain('Agregar archivo');
+    expect(fixture.componentInstance.isInline()).toBe(true);
+    expect(fixture.componentInstance.inlineSource()).toBe('a\nb\nc\n');
+
+    fixture.componentInstance.onInlineKey({
+      type: ChallengeType.BugHunting,
+      scoringMode: 'ALL_OR_NOTHING',
+      answerMode: 'OPTIONS',
+      bugs: [{ id: 'bug-1', lines: { from: 2, to: 3 }, description: 'Wrong line' }],
+      blanks: [],
+    });
+    fixture.componentInstance.saveContent();
+
+    const [files] = serviceStub.syncTemplate.mock.calls[0] as [{ path: string; content: string }[]];
+    expect(files.map(file => file.path)).toEqual([
+      'src/main/java/ar/edu/utn/Main.java',
+      'tests/answer-key.yml',
+      'README.md',
+    ]);
+    expect((JSON.parse(files[1].content) as { bugs: unknown[] }).bugs).toEqual([
+      { id: 'bug-1', lines: { from: 2, to: 3 }, description: 'Wrong line' },
+    ]);
+    expect(files[2].content).toContain('# Suma');
+  });
+
+  it('keeps one blank per marker when the code of a code completion changes', () => {
+    serviceStub.challenge.hasValue = (): boolean => true;
+    serviceStub.challenge.value = (): unknown => ({
+      ...readyChallenge,
+      type: ChallengeType.CodeCompletion,
+    });
+    serviceStub.templateFiles.hasValue = (): boolean => true;
+    serviceStub.templateFiles.value = (): unknown => [];
+    setChallenge();
+    fixture.detectChanges();
+
+    fixture.componentInstance.onInlineSource('if (/*@blank id=cond@*/) {}');
+
+    expect(fixture.componentInstance.inlineKey().blanks.map(blank => blank.id)).toEqual(['cond']);
+    const key = fixture.componentInstance
+      .draft()
+      .find(file => file.path === 'tests/answer-key.yml');
+    const parsedKey = JSON.parse(key?.content ?? '{}') as { blanks: unknown[] };
+    expect(parsedKey.blanks.length).toBe(1);
+  });
+
+  it('keeps a new empty option in the editor while the saved key drops it', () => {
+    serviceStub.challenge.hasValue = (): boolean => true;
+    serviceStub.challenge.value = (): unknown => ({
+      ...readyChallenge,
+      type: ChallengeType.CodeCompletion,
+    });
+    serviceStub.templateFiles.hasValue = (): boolean => true;
+    serviceStub.templateFiles.value = (): unknown => [];
+    setChallenge();
+    fixture.detectChanges();
+    fixture.componentInstance.onInlineSource('System.out./*@blank id=blank-1@*/("Hola");');
+
+    fixture.componentInstance.onInlineKey({
+      ...fixture.componentInstance.inlineKey(),
+      blanks: [{ id: 'blank-1', options: ['println', '', ''], correct: 'println', accepted: [] }],
+    });
+
+    expect(fixture.componentInstance.inlineKey().blanks[0].options).toEqual(['println', '', '']);
+    const key = fixture.componentInstance
+      .draft()
+      .find(file => file.path === 'tests/answer-key.yml');
+    const parsedKey = JSON.parse(key?.content ?? '{}') as { blanks: { options: string[] }[] };
+    expect(parsedKey.blanks[0].options).toEqual(['println']);
+  });
+
+  it('does not edit an answer key written by hand in plain YAML', () => {
+    serviceStub.challenge.hasValue = (): boolean => true;
+    serviceStub.challenge.value = (): unknown => ({
+      ...readyChallenge,
+      type: ChallengeType.BugHunting,
+    });
+    serviceStub.templateFiles.hasValue = (): boolean => true;
+    serviceStub.templateFiles.value = (): unknown => [
+      { path: 'tests/answer-key.yml', content: 'schema_version: 1\ntype: BUG_HUNTING\n' },
+    ];
+    setChallenge();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.inlineKeyEditable()).toBe(false);
+    expect(nativeText()).toContain('La clave se editó a mano');
   });
 
   it('shows not-found when the challenge resource is in error', () => {

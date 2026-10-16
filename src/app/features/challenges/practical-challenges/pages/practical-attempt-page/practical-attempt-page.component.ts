@@ -1,0 +1,789 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  input,
+  linkedSignal,
+  signal,
+  untracked,
+} from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+
+import {
+  GenericButton,
+  GenericCallout,
+  GenericCountdownTimer,
+  GenericGradeBadge,
+  GenericInput,
+  GenericSelect,
+  GenericSelectOption,
+  GenericSpinner,
+  GenericStatusIcon,
+} from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../../core/i18n';
+
+import {
+  BUGS_ITEM,
+  EMPTY_ANSWER,
+  InlineAnswer,
+  InlineAttemptView,
+  InlineBlank,
+  InlineResult,
+  MAX_WRITTEN_ANSWER,
+  addRange,
+  linesOf,
+  rangeLabel,
+} from '../../data-access/inline-attempt.models';
+import { InlineAttemptService } from '../../data-access/inline-attempt.service';
+import { ChallengeType } from '../../data-access/practical-challenges.models';
+import { CodeLinePickerComponent } from '../../ui/code-line-picker/code-line-picker.component';
+import { AttemptLaunchPageComponent } from '../attempt-launch-page/attempt-launch-page.component';
+
+/** Delay between the last edit and its autosave, in milliseconds. */
+export const AUTOSAVE_DELAY_MS = 1500;
+
+/** Where the autosave of the answer stands. */
+type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'error' | 'conflict' | 'closed';
+
+/**
+ * Reads the problem type slug of a failed request (the last segment of the
+ * Problem Details `type`).
+ * @param error the rejection of a request
+ * @returns the slug, or undefined when the error carries none
+ */
+const problemSlug = (error: unknown): string | undefined => {
+  if (!(error instanceof HttpErrorResponse)) {
+    return undefined;
+  }
+  const body: unknown = error.error;
+  const type = typeof body === 'object' && body !== null && 'type' in body ? body.type : undefined;
+  return typeof type === 'string' ? type.split('/').pop() : undefined;
+};
+
+/** A blank placeholder of the code the student reads, as the backend renders it. */
+const BLANK_PLACEHOLDER = /\[\[(\d+)\]\]/g;
+
+/** Narrowest and widest written blank, in characters. */
+const MIN_BLANK_WIDTH = 10;
+const MAX_BLANK_WIDTH = 40;
+
+/** Characters an options blank keeps for the arrow of the select. */
+const SELECT_ARROW_WIDTH = 5;
+
+/** A piece of the code: plain text, or the place of a blank. */
+interface CodeSegment {
+  readonly text: string;
+  readonly blank?: InlineBlank;
+}
+
+/**
+ * Entry page of a practical attempt (`/challenges/practical/attempts/:attemptId`).
+ * An inline attempt (bug hunting or code completion) is solved right here, in
+ * the browser: the answer autosaves, the student submits it and sees the grade.
+ * Any other attempt is paired with the desktop app by the launch page, which
+ * this page renders when the backend says the attempt is not inline.
+ */
+@Component({
+  selector: 'app-practical-attempt-page',
+  imports: [
+    AttemptLaunchPageComponent,
+    CodeLinePickerComponent,
+    GenericButton,
+    GenericCallout,
+    GenericCountdownTimer,
+    GenericGradeBadge,
+    GenericInput,
+    GenericSelect,
+    GenericSpinner,
+    GenericStatusIcon,
+    TPipe,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    @if (notInline()) {
+      <app-attempt-launch-page [attemptId]="attemptId()" />
+    } @else if (viewResource.isLoading() && !view()) {
+      <generic-spinner [label]="'inlineAttempt.loading' | t" />
+    } @else if (viewResource.error()) {
+      <generic-callout tone="danger" [title]="'inlineAttempt.loadFailedTitle' | t">
+        <p>{{ 'inlineAttempt.loadFailedBody' | t }}</p>
+        <generic-button variant="ghost" size="sm" (click)="viewResource.reload()">
+          {{ 'inlineAttempt.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    } @else if (view(); as attempt) {
+      <section class="attempt" aria-labelledby="inline-title">
+        <header class="attempt__header">
+          <p class="attempt__kind">{{ 'inlineAttempt.kind.' + attempt.challengeType | t }}</p>
+          <h1 id="inline-title">{{ attempt.title }}</h1>
+          @if (showCountdown()) {
+            <div class="attempt__deadline">
+              <span>{{ 'inlineAttempt.timeLeft' | t }}</span>
+              <generic-countdown-timer [durationSeconds]="secondsLeft()" (expired)="onTimeUp()" />
+            </div>
+          }
+        </header>
+
+        @if (attempt.statement) {
+          <section class="card" aria-labelledby="statement-title">
+            <h2 id="statement-title">{{ 'inlineAttempt.statement' | t }}</h2>
+            <p class="attempt__statement">{{ attempt.statement }}</p>
+          </section>
+        }
+
+        @if (isBugHunting()) {
+          <section class="card" aria-labelledby="bugs-title">
+            <h2 id="bugs-title">{{ 'inlineAttempt.bugs.title' | t }}</h2>
+            <p class="hint">{{ 'inlineAttempt.bugs.hint' | t }}</p>
+            <app-code-line-picker
+              [lines]="lines()"
+              [ranges]="answer().bugRanges"
+              [pendingStart]="pendingStart()"
+              [readonly]="locked()"
+              [label]="'inlineAttempt.bugs.codeLabel' | t"
+              (pick)="pickLine($event)"
+            />
+            @if (pendingStart(); as start) {
+              <p class="hint" aria-live="polite">
+                {{ 'inlineAttempt.bugs.pending' | t: { line: start } }}
+                <generic-button variant="link" size="sm" (click)="cancelPending()">
+                  {{ 'inlineAttempt.bugs.cancelPending' | t }}
+                </generic-button>
+              </p>
+            }
+            <h3>{{ 'inlineAttempt.bugs.marked' | t }}</h3>
+            @if (answer().bugRanges.length === 0) {
+              <p class="hint">{{ 'inlineAttempt.bugs.none' | t }}</p>
+            } @else {
+              <ul class="ranges">
+                @for (range of answer().bugRanges; track range.from; let index = $index) {
+                  <li class="ranges__item">
+                    <span>
+                      {{
+                        'inlineAttempt.bugs.range' | t: { n: index + 1, lines: rangeText(range) }
+                      }}
+                    </span>
+                    @if (!locked()) {
+                      <generic-button variant="ghost" size="sm" (click)="removeRange(index)">
+                        {{ 'inlineAttempt.bugs.remove' | t }}
+                      </generic-button>
+                    }
+                  </li>
+                }
+              </ul>
+            }
+          </section>
+        } @else {
+          <section class="card" aria-labelledby="blanks-title">
+            <h2 id="blanks-title">{{ 'inlineAttempt.blanks.title' | t }}</h2>
+            <p class="hint">
+              {{
+                (writtenBlanks() ? 'inlineAttempt.blanks.hintWritten' : 'inlineAttempt.blanks.hint')
+                  | t
+              }}
+            </p>
+            <!-- Each blank is answered in its place in the code: the control takes the placeholder. -->
+            <pre
+              class="code-fill"
+            ><code>@for (segment of codeSegments(); track $index) {@if (segment.blank; as blank) {@if (blank.kind === 'FREE_TEXT') {<generic-input
+              class="code-fill__blank"
+              [style.width.ch]="blankWidth(blank.blankId)"
+              [label]="'inlineAttempt.blanks.label' | t: { n: blank.number }"
+              [placeholder]="'inlineAttempt.blanks.label' | t: { n: blank.number }"
+              [maxlength]="maxWrittenAnswer"
+              autocomplete="off"
+              [value]="answer().blanks[blank.blankId] ?? ''"
+              [disabled]="locked()"
+              (valueChange)="chooseBlank(blank.blankId, $event)"
+            />} @else {<generic-select
+              class="code-fill__blank code-fill__blank--select"
+              [style.width.ch]="selectWidth(blank)"
+              [label]="'inlineAttempt.blanks.label' | t: { n: blank.number }"
+              [placeholder]="'inlineAttempt.blanks.label' | t: { n: blank.number }"
+              [options]="optionsOf(blank.options)"
+              [value]="answer().blanks[blank.blankId] ?? ''"
+              [disabled]="locked()"
+              (valueChange)="chooseBlank(blank.blankId, $event)"
+            />}} @else {<span>{{ segment.text }}</span>}}</code></pre>
+          </section>
+        }
+
+        @if (result(); as graded) {
+          <section class="card" aria-labelledby="result-title" aria-live="polite">
+            <h2 id="result-title">{{ 'inlineAttempt.result.title' | t }}</h2>
+            @if (graded.quality !== null) {
+              <div class="result__grade">
+                <generic-grade-badge [score]="graded.quality" />
+                <span>{{ 'inlineAttempt.result.quality' | t: { quality: graded.quality } }}</span>
+              </div>
+            }
+            <ul class="result__items">
+              @for (item of graded.items; track item.itemId) {
+                <li class="result__item">
+                  <generic-status-icon [tone]="item.correct ? 'success' : 'danger'" [size]="20" />
+                  <span>{{ itemText(item.itemId, item.correct) }}</span>
+                </li>
+              }
+            </ul>
+          </section>
+        } @else if (frozen()) {
+          <generic-spinner [label]="'inlineAttempt.result.loading' | t" />
+        } @else {
+          <section class="card submit" aria-labelledby="submit-title">
+            <h2 id="submit-title" class="visually-hidden">
+              {{ 'inlineAttempt.submit.title' | t }}
+            </h2>
+            <p class="hint" role="status" aria-live="polite">{{ saveStatus() }}</p>
+            @if (saveState() === 'conflict') {
+              <generic-callout tone="warning" [title]="'inlineAttempt.conflictTitle' | t">
+                <p>{{ 'inlineAttempt.conflictBody' | t }}</p>
+                <generic-button variant="ghost" size="sm" (click)="reloadView()">
+                  {{ 'inlineAttempt.reload' | t }}
+                </generic-button>
+              </generic-callout>
+            }
+            @if (timeUp()) {
+              <generic-callout tone="warning" [title]="'inlineAttempt.timeUpTitle' | t">
+                <p>{{ 'inlineAttempt.timeUpBody' | t }}</p>
+              </generic-callout>
+            }
+            @if (submitError(); as message) {
+              <generic-callout tone="danger" [title]="'inlineAttempt.submit.failedTitle' | t">
+                <p>{{ message }}</p>
+              </generic-callout>
+            }
+            @if (confirmingSubmit()) {
+              <div class="submit__confirm" role="group" aria-labelledby="confirm-text">
+                <p id="confirm-text">{{ 'inlineAttempt.submit.confirm' | t }}</p>
+                <div class="submit__actions">
+                  <generic-button
+                    variant="ghost"
+                    size="md"
+                    [disabled]="submitting()"
+                    (click)="cancelSubmit()"
+                  >
+                    {{ 'inlineAttempt.submit.cancel' | t }}
+                  </generic-button>
+                  <generic-button
+                    variant="gold"
+                    size="md"
+                    [disabled]="submitting()"
+                    (click)="submit()"
+                  >
+                    {{
+                      (submitting()
+                        ? 'inlineAttempt.submit.submitting'
+                        : 'inlineAttempt.submit.confirmAction'
+                      ) | t
+                    }}
+                  </generic-button>
+                </div>
+              </div>
+            } @else {
+              <generic-button variant="gold" size="lg" [disabled]="locked()" (click)="askSubmit()">
+                {{ 'inlineAttempt.submit.action' | t }}
+              </generic-button>
+            }
+          </section>
+        }
+      </section>
+    }
+  `,
+  styles: `
+    .attempt {
+      display: grid;
+      gap: var(--space-5);
+      max-width: 72rem;
+      margin: 0 auto;
+      padding: var(--space-5) var(--space-4);
+    }
+    .attempt__header {
+      display: grid;
+      gap: var(--space-1);
+    }
+    .attempt__header h1 {
+      margin: 0;
+    }
+    .attempt__kind {
+      margin: 0;
+      color: var(--tpi-text-secondary);
+      font-size: var(--fs-ui);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .attempt__deadline {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      color: var(--tpi-text-secondary);
+    }
+    .attempt__statement {
+      margin: 0;
+      white-space: pre-wrap;
+    }
+    .card {
+      display: grid;
+      gap: var(--space-3);
+      padding: var(--space-5);
+      border: 1px solid var(--tpi-border);
+      border-radius: var(--radius-card);
+      background: var(--tpi-surface);
+    }
+    .card h2,
+    .card h3 {
+      margin: 0;
+    }
+    .hint {
+      margin: 0;
+      color: var(--tpi-text-secondary);
+    }
+    .ranges,
+    .result__items {
+      display: grid;
+      gap: var(--space-2);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .ranges__item,
+    .result__item {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+    }
+    .code-fill {
+      margin: 0;
+      padding: var(--space-4);
+      overflow-x: auto;
+      border: 1px solid var(--tpi-border);
+      border-radius: var(--radius-card);
+      background: var(--tpi-surface);
+      color: var(--tpi-text);
+      font-family: var(--font-mono);
+      font-size: var(--fs-ui);
+      line-height: 1.85;
+      white-space: pre;
+    }
+    .code-fill code {
+      font: inherit;
+    }
+    /* The kit field is composed inline: its label stays for screen readers only. */
+    .code-fill__blank {
+      display: inline-block;
+      vertical-align: middle;
+    }
+    .code-fill__blank ::ng-deep .tpi-field {
+      display: inline-flex;
+      gap: 0;
+    }
+    .code-fill__blank ::ng-deep label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+    .code-fill__blank ::ng-deep .tpi-messages {
+      display: none;
+    }
+    .code-fill__blank ::ng-deep .tpi-control {
+      min-height: 0;
+      height: 1.7em;
+      padding: 0 var(--space-1);
+      font-family: var(--font-mono);
+      font-size: inherit;
+    }
+    /* The kit select keeps the room of its arrow. */
+    .code-fill__blank--select ::ng-deep .tpi-control {
+      padding-right: var(--space-6);
+    }
+    .result__grade {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+    }
+    .submit {
+      justify-items: start;
+    }
+    .submit__confirm {
+      display: grid;
+      gap: var(--space-3);
+    }
+    .submit__confirm p {
+      margin: 0;
+    }
+    .submit__actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-3);
+    }
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  `,
+})
+export class PracticalAttemptPageComponent {
+  /** Attempt id from the route. */
+  readonly attemptId = input<string>();
+
+  private readonly api = inject(InlineAttemptService);
+  private readonly i18n = inject(I18nPort);
+
+  /** The inline attempt, as it travels. */
+  readonly viewResource = this.api.viewResource(() => this.attemptId());
+
+  /** Whether the backend answered that the attempt is solved in the desktop app. */
+  readonly notInline = computed(() => {
+    const error = this.viewResource.error();
+    return error !== undefined && problemSlug(error) === 'not-inline-attempt';
+  });
+
+  /** The inline attempt. */
+  readonly view = computed<InlineAttemptView | undefined>(() => {
+    const wire = this.viewResource.hasValue() ? this.viewResource.value() : undefined;
+    return wire ? this.api.toView(wire) : undefined;
+  });
+
+  /** The answer being edited; reset when the attempt is read again. */
+  readonly answer = linkedSignal<InlineAnswer>(() => this.view()?.answer ?? EMPTY_ANSWER);
+
+  /** Revision of the stored answer. */
+  readonly revision = linkedSignal(() => this.view()?.revision ?? 0);
+
+  /** Where the autosave stands. */
+  readonly saveState = linkedSignal<SaveState>(() => (this.view()?.savedAt ? 'saved' : 'idle'));
+
+  /** Line picked as the start of a bug range not closed yet. */
+  readonly pendingStart = signal<number | null>(null);
+
+  /** Whether the submit confirmation is shown. */
+  readonly confirmingSubmit = signal(false);
+
+  /** Whether the submit request is running. */
+  readonly submitting = signal(false);
+
+  /** Message of a failed submit. */
+  readonly submitError = signal<string | undefined>(undefined);
+
+  /** Whether the deadline passed while the page was open. */
+  readonly timeUp = signal(false);
+
+  /** Grade of the attempt, once it is frozen. */
+  readonly result = signal<InlineResult | undefined>(undefined);
+
+  readonly isBugHunting = computed(() => this.view()?.challengeType === ChallengeType.BugHunting);
+
+  readonly lines = computed(() => linesOf(this.view()?.source ?? ''));
+
+  /** Whether the attempt is frozen. */
+  readonly frozen = computed(
+    () => this.view()?.status === 'SUBMITTED' || this.result() !== undefined,
+  );
+
+  /** Longest answer a written blank accepts. */
+  readonly maxWrittenAnswer = MAX_WRITTEN_ANSWER;
+
+  /**
+   * The code split at its blank placeholders, so each written blank is an
+   * input in its place. A placeholder without its blank stays as text.
+   */
+  readonly codeSegments = computed<CodeSegment[]>(() => {
+    const view = this.view();
+    if (!view) {
+      return [];
+    }
+    const byNumber = new Map(view.blanks.map(blank => [blank.number, blank]));
+    const segments: CodeSegment[] = [];
+    let last = 0;
+    for (const match of view.source.matchAll(BLANK_PLACEHOLDER)) {
+      const blank = byNumber.get(Number(match[1]));
+      if (blank) {
+        segments.push({ text: view.source.slice(last, match.index) }, { text: '', blank });
+        last = match.index + match[0].length;
+      }
+    }
+    segments.push({ text: view.source.slice(last) });
+    return segments;
+  });
+
+  /** Whether the student writes the blanks instead of picking options. */
+  readonly writtenBlanks = computed(
+    () => this.view()?.blanks.some(blank => blank.kind === 'FREE_TEXT') ?? false,
+  );
+
+  /** Whether the answer can no longer change. */
+  readonly locked = computed(
+    () => this.frozen() || this.timeUp() || this.submitting() || this.saveState() === 'closed',
+  );
+
+  /** Seconds until the deadline, read when the attempt is loaded. */
+  readonly secondsLeft = computed(() => {
+    const deadline = this.view()?.deadline;
+    return deadline ? Math.max(0, Math.floor((Date.parse(deadline) - Date.now()) / 1000)) : 0;
+  });
+
+  readonly showCountdown = computed(() => !!this.view()?.deadline && !this.frozen());
+
+  /** Sentence of the autosave state, announced politely. */
+  readonly saveStatus = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(`inlineAttempt.save.${this.saveState()}`);
+  });
+
+  private saveTimer: ReturnType<typeof setTimeout> | undefined;
+  private saveInFlight = false;
+  private dirtyDuringSave = false;
+  private afterSave: (() => void) | undefined;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.saveTimer));
+    effect(() => {
+      const attempt = this.view();
+      if (attempt?.status === 'SUBMITTED' && untracked(this.result) === undefined) {
+        untracked(() => this.loadResult(attempt.attemptId));
+      }
+    });
+  }
+
+  /**
+   * Options of a blank for the select.
+   * @param options the options of the blank
+   * @returns the select options
+   */
+  optionsOf(options: readonly string[]): GenericSelectOption[] {
+    return options.map(option => ({ value: option, label: option }));
+  }
+
+  /**
+   * Readable lines of a range.
+   * @param range the range
+   * @returns its label
+   */
+  rangeText(range: { from: number; to: number }): string {
+    return rangeLabel(range);
+  }
+
+  /**
+   * Picks a line: the first pick opens a range, the second one closes it.
+   * @param line the picked line
+   */
+  pickLine(line: number): void {
+    const start = this.pendingStart();
+    if (start === null) {
+      this.pendingStart.set(line);
+      return;
+    }
+    this.pendingStart.set(null);
+    this.updateAnswer({
+      ...this.answer(),
+      bugRanges: addRange(this.answer().bugRanges, {
+        from: Math.min(start, line),
+        to: Math.max(start, line),
+      }),
+    });
+  }
+
+  cancelPending(): void {
+    this.pendingStart.set(null);
+  }
+
+  /**
+   * Removes a marked range.
+   * @param index position of the range
+   */
+  removeRange(index: number): void {
+    this.updateAnswer({
+      ...this.answer(),
+      bugRanges: this.answer().bugRanges.filter((_, position) => position !== index),
+    });
+  }
+
+  /**
+   * Width of a written blank: it grows with what the student types, so it
+   * never hints at the length of the answer.
+   * @param blankId the blank
+   * @returns the width in characters
+   */
+  blankWidth(blankId: string): number {
+    const typed = this.answer().blanks[blankId]?.length ?? 0;
+    return Math.min(MAX_BLANK_WIDTH, Math.max(MIN_BLANK_WIDTH, typed + 2));
+  }
+
+  /**
+   * Width of an options blank: room for its longest option, so every option
+   * reads whole and none stands out.
+   * @param blank the blank
+   * @returns the width in characters
+   */
+  selectWidth(blank: InlineBlank): number {
+    const longest = Math.max(0, ...blank.options.map(option => option.length));
+    return Math.min(MAX_BLANK_WIDTH, Math.max(MIN_BLANK_WIDTH, longest + SELECT_ARROW_WIDTH));
+  }
+
+  /**
+   * Picks the option of a blank, or writes its answer.
+   * @param blankId the blank
+   * @param option the option or the written answer, empty to clear it
+   */
+  chooseBlank(blankId: string, option: string): void {
+    const blanks = { ...this.answer().blanks };
+    if (option) {
+      blanks[blankId] = option;
+    } else {
+      delete blanks[blankId];
+    }
+    this.updateAnswer({ ...this.answer(), blanks });
+  }
+
+  askSubmit(): void {
+    this.submitError.set(undefined);
+    this.confirmingSubmit.set(true);
+  }
+
+  cancelSubmit(): void {
+    this.confirmingSubmit.set(false);
+  }
+
+  /** Submits the attempt, flushing a pending autosave first. */
+  submit(): void {
+    const id = this.attemptId();
+    if (!id) {
+      return;
+    }
+    this.submitting.set(true);
+    this.submitError.set(undefined);
+    const send = (): void => {
+      this.api.submit(id).subscribe({
+        next: graded => {
+          this.submitting.set(false);
+          this.confirmingSubmit.set(false);
+          this.result.set(graded);
+        },
+        error: (error: unknown) => {
+          this.submitting.set(false);
+          this.submitError.set(
+            this.i18n.t(
+              problemSlug(error) === 'attempt-conflict'
+                ? 'inlineAttempt.submit.alreadySubmitted'
+                : 'inlineAttempt.submit.failedBody',
+            ),
+          );
+          this.viewResource.reload();
+        },
+      });
+    };
+    if (this.saveTimer !== undefined || this.saveInFlight) {
+      this.afterSave = send;
+      this.flushSave();
+    } else {
+      send();
+    }
+  }
+
+  onTimeUp(): void {
+    this.timeUp.set(true);
+    this.pendingStart.set(null);
+  }
+
+  reloadView(): void {
+    this.viewResource.reload();
+  }
+
+  /**
+   * Text of a graded item.
+   * @param itemId `bugs` or a blank id
+   * @param correct whether it is correct
+   * @returns the sentence shown next to its icon
+   */
+  itemText(itemId: string, correct: boolean): string {
+    if (itemId === BUGS_ITEM) {
+      return this.i18n.t(
+        correct ? 'inlineAttempt.result.bugsFound' : 'inlineAttempt.result.bugsMissed',
+      );
+    }
+    const number = this.view()?.blanks.find(blank => blank.blankId === itemId)?.number ?? itemId;
+    return this.i18n.t(
+      correct ? 'inlineAttempt.result.blankRight' : 'inlineAttempt.result.blankWrong',
+      {
+        n: number,
+      },
+    );
+  }
+
+  private updateAnswer(answer: InlineAnswer): void {
+    if (this.locked()) {
+      return;
+    }
+    this.answer.set(answer);
+    this.saveState.set('pending');
+    clearTimeout(this.saveTimer);
+    this.saveTimer = setTimeout(() => this.flushSave(), AUTOSAVE_DELAY_MS);
+  }
+
+  private flushSave(): void {
+    clearTimeout(this.saveTimer);
+    this.saveTimer = undefined;
+    const id = this.attemptId();
+    if (!id) {
+      return;
+    }
+    if (this.saveInFlight) {
+      this.dirtyDuringSave = true;
+      return;
+    }
+    this.saveInFlight = true;
+    this.saveState.set('saving');
+    this.api.saveAnswer(id, this.revision(), this.answer()).subscribe({
+      next: saved => {
+        this.saveInFlight = false;
+        this.revision.set(saved.revision);
+        this.saveState.set('saved');
+        if (this.dirtyDuringSave) {
+          this.dirtyDuringSave = false;
+          this.flushSave();
+          return;
+        }
+        const next = this.afterSave;
+        this.afterSave = undefined;
+        next?.();
+      },
+      error: (error: unknown) => {
+        this.saveInFlight = false;
+        this.dirtyDuringSave = false;
+        const slug = problemSlug(error);
+        this.saveState.set(
+          slug === 'stale-answer'
+            ? 'conflict'
+            : slug === 'attempt-frozen' || slug === 'deadline-passed'
+              ? 'closed'
+              : 'error',
+        );
+        const next = this.afterSave;
+        this.afterSave = undefined;
+        if (next && slug !== 'stale-answer') {
+          next();
+        } else {
+          this.submitting.set(false);
+        }
+      },
+    });
+  }
+
+  private loadResult(attemptId: string): void {
+    this.api.result(attemptId).subscribe({
+      next: graded => this.result.set(graded),
+      error: () => this.submitError.set(this.i18n.t('inlineAttempt.result.failed')),
+    });
+  }
+}

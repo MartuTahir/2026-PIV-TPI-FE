@@ -54,6 +54,7 @@ import { AuthoringOpenFilesComponent } from '../../ui/authoring-open-files/autho
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
 import { DRAFT_STORAGE } from '../../data-access/workspace-draft.store';
 import { ChallengeAuthoringService } from '../../data-access/challenge-authoring.service';
+import { isInlineType } from '../../data-access/inline-attempt.models';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { RubricAuthoringTabComponent } from '../rubric-authoring-tab/rubric-authoring-tab.component';
 
@@ -609,6 +610,25 @@ export class TemplateAuthoringV2PageComponent {
       this.redirectedChallengeId = id;
       this.toast.info(this.i18n.t('practicalAuthoringV2.setupRequired'));
       void this.router.navigate(['/challenges/practical/setup', id]).catch(() => undefined);
+    });
+    // An inline challenge (bug hunting, code completion) is authored with its
+    // answer key editor, which lives on the setup page, not as loose files.
+    effect(() => {
+      const id = this.challengeId();
+      const challenge = this.service.challenge.hasValue()
+        ? this.service.challenge.value()
+        : undefined;
+      if (
+        challenge?.id !== id ||
+        !isInlineType(challenge.type) ||
+        this.redirectedChallengeId === id
+      ) {
+        return;
+      }
+      this.redirectedChallengeId = id;
+      void this.router
+        .navigate(['/challenges/practical/setup', id], { replaceUrl: true })
+        .catch(() => undefined);
     });
   }
 

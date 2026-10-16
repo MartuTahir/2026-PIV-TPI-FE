@@ -6994,11 +6994,10 @@
     "loadFailedTitle": "The challenge could not be loaded",
     "loadFailedBody": "A temporary problem occurred. Please try again.",
     "statement": "Statement",
-    "statementFailedTitle": "The statement could not be saved",
-    "statementSaved": "Statement saved.",
     "statementPlaceholder": "Write the statement the student will see.",
+    "statementHint": "It is saved with the rest of the content when you press \"Save content\".",
+    "statementRequired": "Write the statement before saving: it is the first thing the student reads.",
     "saving": "Saving...",
-    "saveStatement": "Save statement",
     "codeAndTests": "Starter code and tests",
     "projectTitle": "Maven project",
     "projectStructureAria": "Required project structure",
@@ -7047,7 +7046,7 @@
       "TIMED_HACKATHON": "Timed hackathon",
       "ARCHITECTURE_AND_MICROSERVICES_MODELING": "Architecture and microservices",
       "CODE_COMPLETION": "Code completion",
-      "BUG_HUNTING": "Bug hunting",
+      "BUG_HUNTING": "Find the bug",
       "VIRTUAL_PEER_CODE_REVIEW": "Peer code review"
     },
     "action": {
@@ -7075,8 +7074,11 @@
       "publicTest": "a public test",
       "privateTests": "the private tests",
       "publicTestsOptional": "the public tests (optional)",
-      "hiddenTests": "the required hidden private tests"
-    }
+      "hiddenTests": "the required hidden private tests",
+      "answerKey": "the answer key",
+      "answerKeyProblem": "the answer key ({{ problem }})"
+    },
+    "comingSoon": "(coming soon)"
   },
   "arcadeWalkway": {
     "true": "True",
@@ -8767,5 +8769,113 @@
     "deleteWarning": "This action cannot be undone.",
     "cancelDelete": "Cancel deletion",
     "deleted": "Item deleted: {{ path }}. Pending save."
+  },
+  "codeLines": {
+    "line": "Line {{ line }}",
+    "lineInRange": "Line {{ line }}, marked in bug {{ range }}",
+    "lineStart": "Line {{ line }}, start of the range",
+    "rangeTag": "Bug {{ range }}",
+    "startTag": "Start"
+  },
+  "inlineAuthoring": {
+    "codeTitle": "Code the student reads",
+    "codeHintBugs": "Write the code with its bugs. Then mark each bug in the same editor: click the number of its first line and then the last one; for a one-line bug, click it twice. With the keyboard: select the lines and press Alt+M.",
+    "markBug": "Mark as bug",
+    "codeHintBlanks": "Write the complete, correct code. Then select what the student has to complete and choose \"Mark as blank\" (or press Alt+M).",
+    "markBlank": "Mark as blank",
+    "removeBlank": "Remove blank",
+    "bugsTitle": "Bugs",
+    "noBugs": "No bug is marked yet.",
+    "bugDescription": "Bug {{ n }} (lines {{ lines }}): description",
+    "remove": "Remove",
+    "answerMode": "How the student answers",
+    "modeOptions": "Picks among options",
+    "modeWritten": "Writes the answer",
+    "scoringMode": "How it is graded",
+    "allOrNothing": "All or nothing: 100 when every blank is right, 0 otherwise",
+    "proportional": "Proportional to the right blanks",
+    "noBlanks": "There are no blanks yet: select a part of the code and choose \"Mark as blank\".",
+    "blankLegend": "Blank {{ n }}",
+    "option": "Option {{ n }}",
+    "addOption": "Add option",
+    "correct": "Correct option",
+    "writtenHint": "The written answer is compared with the correct one and the other accepted answers, ignoring extra spaces (i<n counts as i < n). Upper and lower case count.",
+    "expectedAnswer": "Correct answer",
+    "acceptedAnswer": "Other accepted answer {{ n }}",
+    "addAccepted": "Add another accepted answer",
+    "handWrittenTitle": "The answer key was edited by hand",
+    "handWrittenBody": "The answer key in the repository is not in the editor format. Edit it directly on the tests branch of the repository.",
+    "problems": {
+      "noBugs": "Mark at least one bug.",
+      "bugOutside": "A bug is outside the lines of the code.",
+      "noBlanks": "Add at least one blank to the code.",
+      "blankOptions": "Each blank needs at least 2 different options and a correct one.",
+      "blankAnswer": "Each blank needs its correct answer."
+    }
+  },
+  "inlineAttempt": {
+    "loading": "Loading the challenge…",
+    "loadFailedTitle": "The attempt could not be loaded",
+    "loadFailedBody": "Check your connection and try again.",
+    "retry": "Retry",
+    "kind": {
+      "BUG_HUNTING": "Find the bug",
+      "CODE_COMPLETION": "Code completion"
+    },
+    "timeLeft": "Time left:",
+    "statement": "Statement",
+    "bugs": {
+      "title": "Where is the bug?",
+      "hint": "Pick the number of the first line of the bug and then the last one. For a one-line bug, pick it twice. Mark each bug separately.",
+      "codeLabel": "Challenge code",
+      "pending": "A range starts at line {{ line }}: pick the last line of the bug.",
+      "cancelPending": "Cancel",
+      "marked": "Marked bugs",
+      "none": "No bug is marked yet.",
+      "range": "Bug {{ n }}: lines {{ lines }}",
+      "remove": "Remove"
+    },
+    "blanks": {
+      "title": "Complete the code",
+      "hint": "Pick the option of each blank straight in the code.",
+      "label": "Blank {{ n }}",
+      "choose": "Pick an option",
+      "hintWritten": "Write straight into each blank of the code."
+    },
+    "result": {
+      "title": "Result",
+      "quality": "Grade: {{ quality }} out of 100",
+      "bugsFound": "You found exactly the bugs.",
+      "bugsMissed": "The lines you marked do not match the bugs.",
+      "blankRight": "Blank {{ n }}: right",
+      "blankWrong": "Blank {{ n }}: wrong",
+      "loading": "Loading the result…",
+      "failed": "The result could not be loaded."
+    },
+    "submit": {
+      "title": "Submission",
+      "action": "Submit",
+      "confirm": "Submit your answer? You will not be able to change it afterwards.",
+      "cancel": "Keep editing",
+      "confirmAction": "Yes, submit",
+      "submitting": "Submitting…",
+      "failedTitle": "The submission failed",
+      "failedBody": "Try again in a few seconds.",
+      "alreadySubmitted": "This attempt was already submitted."
+    },
+    "save": {
+      "idle": "Your answer saves itself while you work.",
+      "pending": "Unsaved changes…",
+      "saving": "Saving…",
+      "saved": "Answer saved.",
+      "error": "It could not be saved. It will retry with your next change.",
+      "conflict": "Your answer changed in another tab.",
+      "closed": "The attempt no longer accepts changes."
+    },
+    "conflictTitle": "There is a newer version",
+    "conflictBody": "This answer was saved from another tab. Reload to continue with the latest version.",
+    "reload": "Reload",
+    "timeUpTitle": "Time is up",
+    "timeUpBody": "The last saved answer will be submitted."
   }
 }
