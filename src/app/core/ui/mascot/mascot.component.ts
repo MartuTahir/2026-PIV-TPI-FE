@@ -8,8 +8,8 @@ import {
   viewChild,
 } from '@angular/core';
 
-/** Mood of the auth mascot: idle, covering its eyes, happy or startled by an error. */
-export type AuthMascotMood = 'idle' | 'shy' | 'happy' | 'oops';
+/** Mood of the mascot: idle, covering its eyes, happy or startled by an error. */
+export type MascotMood = 'idle' | 'shy' | 'happy' | 'oops';
 
 /** Distance (px) at which the mascot looks fully towards the pointer. */
 const FULL_LOOK_DISTANCE = 260;
@@ -19,19 +19,20 @@ const EASING = 0.18;
 const FIELD_CHARS = 22;
 
 /**
- * Decorative robot shown above the auth card. Its eyes and head follow the pointer
- * (or the caret of the field being typed in) unless the user prefers reduced motion.
+ * Decorative robot that peeks over a card (the auth stage, the shop purchase dialog). Its eyes
+ * and head follow the pointer (or the caret of the field being typed in) unless the user
+ * prefers reduced motion. Shared by several features, so it lives in `core/ui`.
  */
 @Component({
-  selector: 'app-auth-mascot',
+  selector: 'app-mascot',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  templateUrl: './auth-mascot.html',
-  styleUrl: './auth-mascot.css',
+  templateUrl: './mascot.component.html',
+  styleUrl: './mascot.component.css',
   host: { '(window:pointermove)': 'onPointerMove($event)' },
 })
-export class AuthMascot {
-  readonly mood = input<AuthMascotMood>('idle');
+export class MascotComponent {
+  readonly mood = input<MascotMood>('idle');
   /** Shows the arms gripping the card edge while the card spins. */
   readonly hanging = input(false);
 
