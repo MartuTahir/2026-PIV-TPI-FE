@@ -3,10 +3,11 @@ import { CanActivateFn, Router } from '@angular/router';
 import { TokenStoreService } from '../services/token-store.service';
 
 /**
- * Client-side shortcut for the three backend gates (§2 of the handoff). The
- * token claims (est/pwd/onb) only reflect the state as of the last login, so
- * this only prevents an obviously-pointless navigation — the backend is what
- * actually enforces it on every call.
+ * Client-side shortcut for the backend gates (§2 of the handoff, + TERMS).
+ * The token claims (est/pwd/onb/termsReacceptanceRequired) only reflect the
+ * state as of the last login, so this only prevents an obviously-pointless
+ * navigation — the backend is what actually enforces it on every call (the
+ * interceptor redirects on a `terms-pending` 403 at any time, scenario 6).
  */
 export const gatesGuard: CanActivateFn = () => {
   const tokenStore = inject(TokenStoreService);
@@ -23,6 +24,9 @@ export const gatesGuard: CanActivateFn = () => {
   }
   if (tokenStore.onboardingPending()) {
     return router.createUrlTree(['/onboarding']);
+  }
+  if (tokenStore.termsReacceptanceRequired()) {
+    return router.createUrlTree(['/accept-terms']);
   }
   return true;
 };

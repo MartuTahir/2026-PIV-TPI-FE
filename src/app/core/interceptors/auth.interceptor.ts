@@ -162,6 +162,14 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         }
         return throwError(() => apiError);
 
+      case 'terms-pending':
+        // Scenario 6: the active version's enforcementDate crosses while the session is
+        // already open — the next request just starts failing, with no event to wait for.
+        if (router.url !== '/accept-terms') {
+          void router.navigateByUrl('/accept-terms');
+        }
+        return throwError(() => apiError);
+
       case 'service-unavailable': {
         if (currentReq.context.get(RETRIED_503)) {
           if (!currentReq.context.get(SKIP_ERROR_TOAST)) {

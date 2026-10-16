@@ -25,6 +25,7 @@ export type ErrorTypeSlug =
   | 'pending-account'
   | 'password-change-required'
   | 'onboarding-pending'
+  | 'terms-pending'
   | 'email-not-whitelisted'
   | 'access-denied'
   | 'invalid-audience'
@@ -104,6 +105,7 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'pending-account': 'Tu cuenta todavía está pendiente de aprobación.',
   'password-change-required': 'Tenés que cambiar tu contraseña antes de continuar.',
   'onboarding-pending': 'Completá tu perfil antes de continuar.',
+  'terms-pending': 'Tenés que aceptar los términos y condiciones vigentes antes de continuar.',
   'email-not-whitelisted': 'Tu email no está habilitado. Contactá a un administrador.',
   'access-denied': 'No tenés permisos para realizar esta acción.',
   'invalid-audience': 'No tenés acceso a esta sección.',

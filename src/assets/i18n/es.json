@@ -1196,6 +1196,15 @@
     }
   },
   "auth": {
+    "acceptTerms": {
+      "title": "Términos y condiciones",
+      "lead": "Para continuar, tenés que aceptar o rechazar los términos y condiciones vigentes.",
+      "accept": "Aceptar",
+      "reject": "No acepto",
+      "errors": {
+        "acceptFailed": "No pudimos registrar tu aceptación. Probá de nuevo en unos segundos."
+      }
+    },
     "register": {
       "termsRequired": "Tenés que aceptar los términos y condiciones.",
       "currentTermsLoadFailed": "No pudimos cargar los términos y condiciones vigentes. Recargá la página."

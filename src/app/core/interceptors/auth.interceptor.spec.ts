@@ -168,6 +168,57 @@ describe('authInterceptor', () => {
     });
   });
 
+  describe('403 terms-pending', () => {
+    it('navigates to /accept-terms at any time (scenario 6), and propagates the error', () => {
+      routerSpy.url = '/dashboard';
+      let errorResponse: unknown;
+
+      httpClient.get('/api/notifications/unread-count').subscribe({
+        next: () => fail('should have failed'),
+        error: err => {
+          errorResponse = err;
+        },
+      });
+
+      httpTestingController.expectOne('/api/notifications/unread-count').flush(
+        {
+          type: 'https://api.example.com/errors/terms-pending',
+          status: 403,
+          title: 'Terms Pending',
+        },
+        { status: 403, statusText: 'Forbidden' },
+      );
+
+      expect(routerSpy.navigateByUrl).toHaveBeenCalledExactlyOnceWith('/accept-terms');
+      expect(errorResponse).toBeInstanceOf(ApiError);
+      expect((errorResponse as ApiError).slug).toBe('terms-pending');
+    });
+
+    it('does not navigate again when already on /accept-terms', () => {
+      routerSpy.url = '/accept-terms';
+      let errorResponse: unknown;
+
+      httpClient.get('/api/users/me/terms/accept').subscribe({
+        next: () => fail('should have failed'),
+        error: err => {
+          errorResponse = err;
+        },
+      });
+
+      httpTestingController.expectOne('/api/users/me/terms/accept').flush(
+        {
+          type: 'https://api.example.com/errors/terms-pending',
+          status: 403,
+          title: 'Terms Pending',
+        },
+        { status: 403, statusText: 'Forbidden' },
+      );
+
+      expect(routerSpy.navigateByUrl).not.toHaveBeenCalled();
+      expect(errorResponse).toBeInstanceOf(ApiError);
+    });
+  });
+
   describe('toast messages', () => {
     it('shows the backend detail for a type outside the agreed list', () => {
       httpClient.get('/api/data').subscribe({ error: () => undefined });
