@@ -31,7 +31,7 @@ describe('AuthStage', () => {
   let controller: AuthStageController;
 
   const mood = (): string | null =>
-    host.querySelector('app-auth-mascot [data-mood]')?.getAttribute('data-mood') ?? null;
+    host.querySelector('app-mascot [data-mood]')?.getAttribute('data-mood') ?? null;
   const field = (id: string): HTMLInputElement =>
     id === 'password'
       ? host.querySelector<HTMLInputElement>('generic-input input')!
@@ -77,7 +77,7 @@ describe('AuthStage', () => {
     await create();
 
     expect(host.querySelector('section.card #email')).not.toBeNull();
-    expect(host.querySelector('app-auth-mascot')).not.toBeNull();
+    expect(host.querySelector('app-mascot')).not.toBeNull();
   });
 
   it('hides the mascot on the staff invitation', async () => {
@@ -95,7 +95,7 @@ describe('AuthStage', () => {
     fixture.detectChanges();
 
     expect(host.querySelector('section.card #email')).not.toBeNull();
-    expect(host.querySelector('app-auth-mascot')).toBeNull();
+    expect(host.querySelector('app-mascot')).toBeNull();
     expect(host.querySelector('.rig.plain')).not.toBeNull();
   });
 
@@ -191,9 +191,7 @@ describe('AuthStage', () => {
     fixture.detectChanges();
 
     expect(host.querySelector('.rig')?.classList).toContain('spin');
-    expect(host.querySelector('app-auth-mascot [data-pose]')?.getAttribute('data-pose')).toBe(
-      'hang',
-    );
+    expect(host.querySelector('app-mascot [data-pose]')?.getAttribute('data-pose')).toBe('hang');
   });
 
   it('focuses the first field of the new step once the spin ends', async () => {

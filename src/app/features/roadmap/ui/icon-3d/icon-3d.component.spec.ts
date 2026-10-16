@@ -1,7 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { Icon3dComponent } from './icon-3d.component';
-import { buildIconObject } from './icon-3d-geometries';
+import { buildIconObject, buildPlaceIconObject } from './icon-3d-geometries';
 import type { IconKey } from '../../data-access/roadmap/roadmap.models';
 
 const ICON_KEYS: IconKey[] = [
@@ -20,6 +21,23 @@ describe('buildIconObject (HU-43, T-43.3)', () => {
     for (const key of ICON_KEYS) {
       expect(buildIconObject(key)).toBeTruthy();
     }
+  });
+});
+
+describe('buildPlaceIconObject (market and library of the world)', () => {
+  it('builds a real 3D icon, made of meshes, for every place', () => {
+    for (const place of ['market', 'library'] as const) {
+      const icon = buildPlaceIconObject(place);
+      let meshes = 0;
+      icon.traverse(node => {
+        if (node instanceof THREE.Mesh) meshes++;
+      });
+      expect(meshes).toBeGreaterThan(2);
+    }
+  });
+
+  it('returns a fresh instance every call', () => {
+    expect(buildPlaceIconObject('market')).not.toBe(buildPlaceIconObject('market'));
   });
 });
 

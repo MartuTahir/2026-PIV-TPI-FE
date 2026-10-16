@@ -59,6 +59,11 @@
   gap: var(--space-1);
 }
 
+/* The color blind switch carries a hint, so it takes the whole row of the box. */
+.mode.vision {
+  grid-column: 1 / -1;
+}
+
 .mode-label {
   font-size: var(--fs-micro);
   font-weight: 700;
@@ -79,7 +84,8 @@ app-accent-picker {
 /* Cards in a row end at the same height: a grid host lets the surface inside fill it. */
 .security-row > generic-card,
 .security-row > app-google-account-panel,
-.security-row > app-secondary-email-panel {
+.security-row > app-secondary-email-panel,
+.security-row > app-totp-panel {
   display: grid;
 }
 

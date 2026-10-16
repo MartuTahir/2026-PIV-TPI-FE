@@ -108,4 +108,19 @@ describe('ShopInteriorComponent', () => {
     expect(fixture.componentInstance.opened).toBe(0);
     expect(shop3d.destroy).toHaveBeenCalled();
   });
+
+  it('takes the focus on open and gives it back to the previous element on close', () => {
+    const trigger = document.createElement('button');
+    document.body.appendChild(trigger);
+    trigger.focus();
+
+    fixture = TestBed.createComponent(ShopInteriorHost);
+    fixture.detectChanges();
+    const shop = (fixture.nativeElement as HTMLElement).querySelector('.shop');
+    expect(document.activeElement).toBe(shop);
+
+    fixture.destroy();
+    expect(document.activeElement).toBe(trigger);
+    trigger.remove();
+  });
 });
