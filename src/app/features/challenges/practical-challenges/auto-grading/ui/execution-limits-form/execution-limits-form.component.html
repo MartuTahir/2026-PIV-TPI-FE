@@ -1,0 +1,9 @@
+<form class="execution-limits-form" novalidate>
+  <generic-select
+    [formField]="executionForm.profileId"
+    [options]="profileOptions()"
+    [label]="'autoGrading.profile' | t"
+    [placeholder]="'autoGrading.profilePlaceholder' | t"
+    (valueChange)="onProfileChange($event)"
+  />
+</form>
