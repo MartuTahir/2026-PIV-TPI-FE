@@ -72,7 +72,9 @@
   "challengeForm": {
     "createTitle": "Crear desafío",
     "createSubtitle": "Definí los parámetros académicos y de configuración para la consigna.",
-    "editTitle": "Editar desafío",
+    "editTitle": "Edición de desafío",
+    "editSubtitle": "Revisá los datos y guardá los cambios del desafío.",
+    "editError": "No pudimos guardar los cambios del desafío",
     "definition": "Información del desafío",
     "settings": "Configuración",
     "basicInformation": "Datos básicos",
@@ -516,6 +518,7 @@
   "teacherCatalog": {
     "title": "Catálogo de desafíos",
     "subtitle": "Gestioná tus desafíos, consultá sus reglas y revisá su estado.",
+    "preview": "Vista previa",
     "view": {
       "label": "Vista del catálogo",
       "cards": "Grilla",
@@ -597,7 +600,7 @@
     "optional": "Optativo",
     "approval": "Umbral de aprobación",
     "retries": "Límite de reintentos",
-    "materialReference": "Referencia del material",
+    "materialReference": "Material asociado",
     "publish": "Publicar",
     "publishNamed": "Publicar {{ title }}",
     "publication": {
@@ -652,6 +655,7 @@
     "advanced": "Más filtros",
     "allDifficulties": "Todas las dificultades",
     "mandatoryOnly": "Solo obligatorios",
+    "editFullPage": "Agrandar",
     "noun": "desafíos",
     "rangeSummary": "Mostrando {{ from }}–{{ to }} de {{ total }} desafíos",
     "openFull": "Abrir completo",
@@ -2552,6 +2556,8 @@
       "blockedBannerTitle": "Aviso de entrega",
       "blockedNotice": "Tu mensaje no fue enviado porque incumple las normas. Si creés que fue un error, solicitá una apelación.",
       "statusSending": "Enviando…",
+      "statusPendingReview": "En revisión de moderación",
+      "pendingReviewTooltip": "Tu mensaje está siendo revisado por el sistema de moderación.",
       "statusDelivered": "Entregado",
       "statusBlocked": "No entregado",
       "statusFailed": "Error de envío",
@@ -4008,6 +4014,10 @@
     "footnote": "Los pedidos rechazados al crearse por falta de stock no se registran, así que no aparecen en esta lista."
   },
   "ranking": {
+    "panel": {
+      "noCourseTitle": "No se especificó un curso",
+      "noCourseDescription": "Es necesario indicar el curso para consultar el ranking."
+    },
     "tiebreak": {
       "badges": "Desempate por insignias",
       "lostLives": "Desempate por vidas perdidas",
@@ -4631,6 +4641,8 @@
       "copy": "Copiar",
       "viewCourseAria": "Ver curso {{ name }}",
       "viewCourse": "Ver curso",
+      "roadmap": "Modo Aventura",
+      "roadmapAria": "Abrir {{ name }} en Modo Aventura (Roadmap 3D)",
       "readOnly": "Solo lectura",
       "periodAria": "Período de cursada",
       "period": "Período",
@@ -4726,7 +4738,7 @@
       "shortName": "Nombre corto / Sigla (opcional)",
       "shortNamePlaceholder": "Ej: TPI-2026, PROG4",
       "name": "Nombre completo *",
-      "namePlaceholder": "Programación IV",
+      "namePlaceholder": "Ej.: Programación IV",
       "shortDescription": "Descripción corta (opcional)",
       "shortDescriptionPlaceholder": "Resumen para tarjetas y listados (máx. 255 caracteres)",
       "longDescription": "Descripción larga / detallada (opcional)",
@@ -4942,7 +4954,8 @@
         "conflict": "El usuario ya está asignado como profesor de este curso.",
         "notFound": "El curso no existe o no está activo.",
         "forbidden": "No tenés permisos de gestor para realizar esta asignación.",
-        "generic": "No se pudo asignar el profesor. Revisá que el backend esté activo."
+        "generic": "No se pudo asignar el profesor. Revisá que el backend esté activo.",
+        "partialFailure": "Se asignaron {{ successCount }} profesores, pero fallaron {{ failedCount }}: {{ names }}. Podés reintentar las asignaciones pendientes."
       }
     },
     "header": {
@@ -5296,7 +5309,8 @@
       "openErrorTitle": "No se pudo abrir el archivo",
       "popupBlocked": "El navegador bloqueó la nueva pestaña. Habilitá las ventanas emergentes e intentá nuevamente.",
       "opening": "Abriendo archivo...",
-      "accessError": "No pudimos generar el acceso al archivo. Volvé a intentarlo en unos segundos."
+      "accessError": "No pudimos generar el acceso al archivo. Volvé a intentarlo en unos segundos.",
+      "removeError": "No se pudo quitar el material. Intentá nuevamente."
     },
     "sectionDetail": {
       "navAria": "Navegación de secciones",
@@ -5451,7 +5465,7 @@
         "subsection": "No se pudo crear la subsección"
       },
       "title": "Título",
-      "titlePlaceholder": "Unidad 1",
+      "titlePlaceholder": "Ej.: Unidad 1",
       "description": "Descripción",
       "descriptionPlaceholder": "Descripción opcional de la sección",
       "visible": "Visible para estudiantes",
@@ -5939,6 +5953,8 @@
       "searchPlaceholder": "Buscar por nombre...",
       "empty": "No hay usuarios que coincidan con la búsqueda.",
       "selectedUser": "Usuario seleccionado: {{ name }}",
+      "selectedUsersCount": "Usuarios seleccionados: {{ count }}",
+      "selectedState": "Seleccionado",
       "role": "Rol a asignar",
       "assigning": "Asignando...",
       "columns": {
@@ -5960,7 +5976,8 @@
       "available": "Disponible",
       "selectUser": "Debés seleccionar un usuario.",
       "alreadyAssignedNamed": "{{ name }} ya es profesor de este curso.",
-      "alreadyAssigned": "El usuario ya es profesor de este curso."
+      "alreadyAssigned": "El usuario ya es profesor de este curso.",
+      "successMultiple": "Profesores asignados correctamente."
     },
     "staffList": {
       "title": "Equipo docente",
@@ -7140,6 +7157,7 @@
     }
   },
   "hexWorld": {
+    "sessionRequired": "Iniciá sesión para registrar tu lectura.",
     "notFound": "Mundo no encontrado",
     "loadFailed": "No se pudo cargar el mundo",
     "backToClasses": "← Volver a Mis cursos",
@@ -7189,11 +7207,13 @@
     "contentLoading": "Cargando contenido",
     "contentErrorTitle": "No se pudo cargar el contenido",
     "contentNotYours": "Este contenido no pertenece a tu curso.",
+    "previewNotice": "Vista previa del docente: podés ver los detalles, pero no resolverlos.",
     "reread": "Releer 🔁",
     "read": "Leer 📖",
     "alreadyRead": "✅ Ya leído",
     "backTo": "← Volver con {{ name }}",
     "challengeBtn": "Desafío ⚔️",
+    "viewDetail": "Ver detalle",
     "challengeLockedBtn": "🔒 Desafío ⚔️",
     "whereIs": "¿Dónde está? 👀",
     "readChests": "📦 Lee los cofres {{ done }}/{{ total }} primero",
@@ -7335,11 +7355,39 @@
     "title": "🧩 Asistente de nodo",
     "subtitle": "Unidad, tipo, detalle y revisión antes de guardar",
     "step": {
-      "section": "1. Unidad",
-      "type": "2. Tipo",
-      "detail": "3. Detalle",
-      "review": "4. Revisión"
+      "kind": "1. Qué crear",
+      "section": "2. Unidad",
+      "type": "3. Tipo",
+      "detail": "4. Detalle",
+      "review": "5. Revisión",
+      "sectionForm": "2. Unidad"
     },
+    "kindQuestion": "¿Qué querés crear?",
+    "kindLabel": "Crear",
+    "kind": {
+      "node": "🧩 Un nodo",
+      "section": "🗂️ Una unidad"
+    },
+    "kindDesc": {
+      "node": "Un contenido o desafío dentro de una unidad.",
+      "section": "Una unidad nueva del roadmap, con su bioma."
+    },
+    "next": "Siguiente →",
+    "sectionFormTitle": "Datos de la unidad",
+    "sectionName": "Nombre de la unidad",
+    "sectionNamePlaceholder": "Nombre visible (3 a 80 caracteres)…",
+    "sectionDescription": "Descripción de la unidad",
+    "sectionDescriptionPlaceholder": "Descripción u objetivos de la unidad…",
+    "sectionPosition": "Orden en el curso",
+    "sectionPositionStart": "Al inicio del curso",
+    "sectionPositionAfter": "Después de {{ name }}",
+    "sectionPositionEnd": "Al final del curso",
+    "sectionRules": "Prerrequisitos",
+    "sectionRulesHint": "Unidades que el alumno debe completar antes de empezar esta.",
+    "sectionBiome": "Bioma",
+    "sectionXp": "XP de la unidad",
+    "createSection": "✓ Crear unidad",
+    "back": "← Volver",
     "type": {
       "theory": "📄 Lectura",
       "theoretical-challenge": "✏️ Desafío teórico",
@@ -7391,7 +7439,7 @@
     "reviewType": "Tipo",
     "reviewName": "Nombre",
     "reviewDescription": "Descripción",
-    "reviewUrl": "Enlace",
+    "reviewMaterial": "Material",
     "reviewMandatory": "Obligatoria",
     "yes": "Sí",
     "no": "No",
@@ -7401,7 +7449,11 @@
     "missingTitle": "Falta algo",
     "missingBody": "Volvé al detalle: el nombre (3 a 80) y el desafío son obligatorios.",
     "backDetail": "← Detalle",
-    "create": "✓ Crear nodo"
+    "create": "✓ Crear nodo",
+    "position": "Ubicación en la unidad",
+    "positionStart": "Al inicio",
+    "positionAfter": "Después de «{{ name }}»",
+    "positionEnd": "Al final"
   },
   "courseMap": {
     "expandAll": "Expandir todo",
@@ -7431,7 +7483,10 @@
     "untitled": "(sin título)",
     "newNode": "Nuevo nodo",
     "editNode": "Editar nodo",
-    "unitInCourses": "Las unidades se gestionan en Materias: desde acá solo se editan sus nodos."
+    "unitInCourses": "Las unidades se gestionan en Materias: desde acá solo se editan sus nodos.",
+    "legendUnits": "Unidad → nodo (contención)",
+    "legendPrereq": "Prerequisito entre nodos",
+    "legendNode": "Nodo"
   },
   "entityEditor": {
     "defaultHeading": "Editar",
@@ -7521,11 +7576,13 @@
     "rulesAria": "Reglas del nodo {{ name }}",
     "removeAria": "Quitar el nodo {{ name }}",
     "removePendingAria": "{{ name }} todavía no es un nodo: no hay nada que quitar",
+    "removeResourceAria": "Quitar el material {{ name }}",
     "noNodeYet": "Lectura sin configurar",
     "newChallengeHeading": "Nuevo desafío",
     "biome": "Bioma de la unidad",
     "unitRules": "🔒 Reglas de la unidad",
-    "unitRulesAria": "Reglas de la unidad {{ name }}"
+    "unitRulesAria": "Reglas de la unidad {{ name }}",
+    "dragHint": "Arrastrá un nodo para cambiar su orden en la unidad."
   },
   "islandCard": {
     "complete": "✅ Completada",
@@ -7570,10 +7627,12 @@
     "unitLocked": {
       "one": "Para entrar completá la unidad: {{ name }}",
       "all": "Para entrar completá las unidades: {{ names }}",
-      "any": "Para entrar completá alguna de estas unidades: {{ names }}"
+      "any": "Para entrar completá alguna de estas unidades: {{ names }}",
+      "generic": "Esta unidad todavía está bloqueada: completá la unidad anterior para entrar."
     }
   },
   "roadmapStore": {
+    "sessionRequired": "Iniciá sesión para registrar tu progreso.",
     "syncArchived": "La materia está archivada: sus unidades ya no se sincronizan con Materias.",
     "syncNothing": "No hay nada para sincronizar: la sincronización con Materias no está habilitada, o la materia todavía no tiene unidades en Materias.",
     "syncForbidden": "Solo el profesor a cargo de la materia puede sincronizar sus unidades.",
@@ -7720,6 +7779,7 @@
     "emptyBody": "Cuando tengas cursos asignados en Cursos, van a aparecer acá."
   },
   "attemptGate": {
+    "sessionRequired": "Iniciá sesión para abrir el desafío.",
     "prerequisite_pending": "Te falta completar un nodo previo",
     "content_not_read": "Te falta leer el material obligatorio de la unidad",
     "no_lives": "No tenés vidas disponibles",

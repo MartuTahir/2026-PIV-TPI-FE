@@ -155,6 +155,15 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
 
         <div class="row-action">
           <generic-button
+            variant="gold"
+            size="sm"
+            [attr.aria-label]="'courses.card.roadmapAria' | t: { name: displayName() }"
+            (click)="openRoadmap.emit(cohort())"
+          >
+            <generic-icon name="star" [size]="14" />
+            {{ 'courses.card.roadmap' | t }}
+          </generic-button>
+          <generic-button
             variant="primary"
             size="sm"
             [attr.aria-label]="'courses.card.viewCourseAria' | t: { name: displayName() }"
@@ -278,21 +287,33 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
             </div>
           }
           <div class="actions">
-            @if (!canMutate()) {
-              <span class="read-only-indicator">{{ 'courses.card.readOnly' | t }}</span>
-            }
             <generic-button
-              variant="primary"
+              class="action-roadmap"
+              variant="gold"
               size="sm"
-              [attr.aria-label]="'courses.card.viewCourseAria' | t: { name: displayName() }"
-              (click)="onViewCohort()"
+              [attr.aria-label]="'courses.card.roadmapAria' | t: { name: displayName() }"
+              (click)="openRoadmap.emit(cohort())"
             >
-              {{ 'courses.card.viewCourse' | t }}
-              <svg class="arrow-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M5 12h14" />
-                <path d="m12 5 7 7-7 7" />
-              </svg>
+              <generic-icon name="star" [size]="14" />
+              {{ 'courses.card.roadmap' | t }}
             </generic-button>
+            <div class="actions-end">
+              @if (!canMutate()) {
+                <span class="read-only-indicator">{{ 'courses.card.readOnly' | t }}</span>
+              }
+              <generic-button
+                variant="primary"
+                size="sm"
+                [attr.aria-label]="'courses.card.viewCourseAria' | t: { name: displayName() }"
+                (click)="onViewCohort()"
+              >
+                {{ 'courses.card.viewCourse' | t }}
+                <svg class="arrow-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M5 12h14" />
+                  <path d="m12 5 7 7-7 7" />
+                </svg>
+              </generic-button>
+            </div>
           </div>
         </footer>
       </article>
@@ -301,6 +322,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
   styles: `
     :host {
       display: block;
+      height: 100%;
     }
 
     /* One layout for both appearances; the kit's tpi-card/tpi-studs classes carry the look
@@ -311,17 +333,17 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      height: auto;
+      height: 100%;
+      min-height: 20rem;
       min-width: 0;
       padding: 1.25rem;
       background: var(--bg-surface);
       border: 1px solid var(--border-subtle);
-      border-top: 6px solid var(--tile-accent);
+      border-top: 5px solid var(--tile-accent);
       border-radius: var(--radius-card);
     }
 
     .cohort-card:not(.cohort-card-row) {
-      aspect-ratio: 1;
       gap: 0.75rem;
     }
 
@@ -333,9 +355,15 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       --tile-accent: var(--accent-gold-fill);
     }
 
-    /* The configured cohort color is only an accent (top border, name mark), never a fill. */
+    /* The configured cohort color provides both an accent and a subtle gradient fill. */
     .has-color {
       --tile-accent: var(--cohort-color);
+      background: linear-gradient(
+        160deg,
+        color-mix(in srgb, var(--cohort-color) 16%, var(--bg-surface)) 0%,
+        color-mix(in srgb, var(--cohort-color) 4%, var(--bg-surface)) 100%
+      );
+      border-color: color-mix(in srgb, var(--cohort-color) 40%, var(--border-subtle));
     }
 
     .cohort-card:hover {
@@ -595,7 +623,14 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       justify-content: space-between;
     }
 
-    .tile-foot .actions generic-button {
+    .tile-foot .actions .action-roadmap {
+      margin-right: auto;
+    }
+
+    .actions-end {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
       margin-left: auto;
     }
 
@@ -696,6 +731,8 @@ export class CohortCardComponent {
   readonly manageCohort = output<CourseCohortItem>();
   readonly cloneCohort = output<CourseCohortItem>();
   readonly deleteCohort = output<CourseCohortItem>();
+  /** The student/teacher opens this course in Adventure Mode (the 3D roadmap). */
+  readonly openRoadmap = output<CourseCohortItem>();
 
   readonly copySuccess = signal(false);
 

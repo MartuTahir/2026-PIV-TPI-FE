@@ -14,7 +14,6 @@ import {
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { CURRENT_STUDENT_ID } from '../../data-access/mocks/ranking.seed';
 import { RankingRow, RankingAnonRow } from '../../data-access/ranking.models';
 import { inRiskRegularity, isCandidatePromotion } from '../../domain/ranking.rules';
 import { BadgesDataPort } from '../../../roadmap/data-access/badges/badges-data.port';
@@ -482,7 +481,7 @@ export class RankingDetailComponent {
     const user = this.auth.currentUser();
     // Staff would request badges with their own id and get 403 student.not-enrolled.
     if (user && user.role.toLowerCase() !== 'student') return false;
-    return f.studentId === CURRENT_STUDENT_ID || f.studentId === user?.id;
+    return f.studentId === user?.id;
   });
 
   private readonly badgesQuery = computed(() => {

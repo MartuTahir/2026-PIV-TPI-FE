@@ -47,6 +47,13 @@ import {
   SectionReorderListComponent,
 } from '../../ui/section-reorder-list/section-reorder-list.component';
 import { RoadmapCourseStatusComponent } from '../../../roadmap/embeds';
+import { ChallengePoolStore } from '../../../roadmap/data-access/challenge-pool/challenge-pool.store';
+import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
+import {
+  NodeCreationWizardComponent,
+  type NodeWizardResult,
+  type SectionWizardResult,
+} from '../../../roadmap/ui/node-creation-wizard/node-creation-wizard.component';
 import { GeneralSectionCardComponent } from './general-section-card.component';
 
 function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I18nPort): string {
@@ -78,6 +85,7 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
     GeneralSectionCardComponent,
     SectionReorderListComponent,
     RoadmapCourseStatusComponent,
+    NodeCreationWizardComponent,
     RouterLink,
     TPipe,
   ],
@@ -139,6 +147,9 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
                 </generic-button>
                 <generic-button variant="primary" size="sm" (click)="openCreateSection()">
                   {{ 'courses.general.newSection' | t }}
+                </generic-button>
+                <generic-button variant="secondary" size="sm" (click)="openAssistant()">
+                  {{ 'courseBuilder.wizard' | t }}
                 </generic-button>
               }
             </div>
@@ -238,6 +249,19 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
         [error]="sectionDeleteError()"
         (confirmed)="confirmSectionDelete()"
         (cancelled)="cancelSectionDelete()"
+      />
+    }
+    @if (assistantOpen()) {
+      <app-node-creation-wizard
+        [sections]="roadmapStore.sections()"
+        [challengePool]="challengePoolStore.catalog()"
+        [materialsOf]="materialsOf"
+        [saving]="assistantSaving()"
+        (cancelled)="closeAssistant()"
+        (retryChallengePool)="challengePoolStore.reload()"
+        (retryMaterials)="roadmapStore.loadMaterials()"
+        (completed)="onAssistantSave($event)"
+        (sectionCompleted)="onAssistantSectionSave($event)"
       />
     }
   `,
@@ -357,6 +381,15 @@ export class CohortGeneralPageComponent {
   private readonly restrictionsService = inject(SectionRestrictionsService);
   private readonly sectionsService = inject(SectionsService);
   private readonly i18n = inject(I18nPort);
+  protected readonly roadmapStore = inject(RoadmapStore);
+
+  /** Files and links of a unit, read from Courses: a reading node links to one of them. */
+  readonly materialsOf = (sectionId: string) => this.roadmapStore.materialChoicesOf(sectionId);
+  protected readonly challengePoolStore = inject(ChallengePoolStore);
+  /** Node assistant, opened from the sections workspace (outside the units). */
+  readonly assistantOpen = signal(false);
+  /** A node is being created from the assistant: a second click must not create it again. */
+  readonly assistantSaving = signal(false);
   readonly cohort = this.facade.cohort;
   readonly canWrite = this.facade.canWrite;
   readonly isStudent = this.facade.isStudent;
@@ -579,6 +612,44 @@ export class CohortGeneralPageComponent {
       this.isCreateSectionOpen.set(false);
       this.subsectionParent.set(null);
     }
+  }
+
+  /** Opens the node assistant from the sections workspace; the unit is chosen in its stepper. */
+  openAssistant(): void {
+    if (!this.canWrite()) return;
+    this.assistantOpen.set(true);
+  }
+
+  /** Closes the node assistant without saving. */
+  closeAssistant(): void {
+    this.assistantOpen.set(false);
+    this.assistantSaving.set(false);
+  }
+
+  /** Saves the assistant node once, in the unit chosen in the stepper; a second click is ignored. */
+  onAssistantSave(result: NodeWizardResult): void {
+    if (this.assistantSaving()) return;
+    this.assistantSaving.set(true);
+    this.roadmapStore.addActivityAt(
+      result.sectionId,
+      result.node,
+      result.position,
+      () => this.closeAssistant(),
+      () => this.assistantSaving.set(false),
+    );
+  }
+
+  /** Saves the unit (section) the assistant asked for, then its prerequisites; closes on success. */
+  onAssistantSectionSave(result: SectionWizardResult): void {
+    this.roadmapStore.addSection(result.section, result.position, created => {
+      if (result.ruleIds.length === 0) {
+        this.closeAssistant();
+        return;
+      }
+      this.roadmapStore.updateSectionRules(created.id, result.ruleMode, result.ruleIds, () =>
+        this.closeAssistant(),
+      );
+    });
   }
 
   createSection(value: SectionFormValue): void {

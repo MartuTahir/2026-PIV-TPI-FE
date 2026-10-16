@@ -19,6 +19,7 @@ import {
   readDraft,
   writeDraft,
 } from '../../data-access/workspace-draft.store';
+import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
 import { AttemptWorkspacePageComponent } from './attempt-workspace-page.component';
 
 describe('AttemptWorkspacePageComponent', () => {
@@ -513,6 +514,26 @@ describe('AttemptWorkspacePageComponent', () => {
       expect(serviceStub.files.reload).toHaveBeenCalled();
     });
 
+    it('tells the roadmap to refresh progress after a successful delivery', () => {
+      const savedFiles = [{ path: 'a.java', content: 'x' }];
+      makeReady(savedFiles);
+      fixture.detectChanges();
+      serviceStub.submit.mockReturnValue(
+        of({
+          attemptId: 'intento-1',
+          status: 'COMPLETED',
+          commitSha: 'sha-2',
+          branch: 'intento-1',
+          submissionDatetime: '2026-01-01T00:00:00Z',
+        }),
+      );
+      const broadcast = vi.spyOn(TestBed.inject(SyncChannelService), 'broadcast');
+
+      fixture.componentInstance.onSubmit(savedFiles);
+
+      expect(broadcast).toHaveBeenCalledWith({ type: 'roadmap_updated' });
+    });
+
     it('shows an already-submitted message on a 409 and does not evaluate', () => {
       const savedFiles = [{ path: 'a.java', content: 'x' }];
       makeReady(savedFiles);
@@ -715,6 +736,17 @@ describe('AttemptWorkspacePageComponent', () => {
       fixture.detectChanges();
 
       expect(nativeText()).toContain('Aprobado');
+    });
+
+    it('tells the roadmap to refresh progress when the evaluation passes', () => {
+      serviceStub.result.hasValue = (): boolean => true;
+      serviceStub.result.value = (): unknown => ({ status: 'COMPLETED', verdict: 'PASSED' });
+      makeSubmitted(files);
+      const broadcast = vi.spyOn(TestBed.inject(SyncChannelService), 'broadcast');
+
+      fixture.detectChanges();
+
+      expect(broadcast).toHaveBeenCalledWith({ type: 'roadmap_updated' });
     });
 
     it('shows the not-passed verdict when the evaluation completes', () => {

@@ -171,8 +171,8 @@ export const BIOME_BUILDINGS: Partial<Record<Biome, BiomeBuildings>> = {
     tower: {
       model: JAPAN_KIT.pagoda,
     },
-    castle: JAPAN_KIT.trainStation,
-    castleScale: 0.9,
+    castle: JAPAN_KIT.pagoda,
+    castleScale: 1.7,
     annexes: [...JAPAN_KIT.annexes],
   },
   // Walled crypt with its roof (the engine lifts it onto the walls) and tombs for the annexes
@@ -564,9 +564,6 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   const endR = curR;
   connect(curQ + 3, curR, endQ, endR, '__end');
   taken.add(key(endQ, endR));
-  if (japan) {
-    toriiGates.push({ q: castleDoor.q, r: castleDoor.r, targetQ: endQ, targetR: endR });
-  }
 
   // 5. Resolve road pieces and rotations through Auto-Tiling
   for (const [k, nbs] of roadEdges) {
@@ -781,7 +778,8 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     }
     for (const t of grown) for (const [dq, dr] of NB) wput(t.q + dq, t.r + dr);
     grown.forEach((t, gi) => {
-      if (grown.length < 5 || gi % 2 !== 0) return;
+      // gi 0 is the islet centre, where the mountain/rock sits: skip it so no tree lands inside it
+      if (gi === 0 || grown.length < 5 || gi % 2 !== 0) return;
       isletDecor.push({
         ...t,
         model: isletTreeModels[Math.floor(rand() * isletTreeModels.length)],
@@ -967,6 +965,8 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
                       ];
   blobTiles.forEach((t, i) => {
     if (i % 2 !== 0) return;
+    // A blob tile may already carry the main decoration (trees/rocks): never stack two props
+    if (decor.some(d => d.q === t.q && d.r === t.r)) return;
     decor.push({
       ...t,
       model: blobDecor[Math.floor(rand() * blobDecor.length)],

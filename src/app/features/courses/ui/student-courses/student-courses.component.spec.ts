@@ -114,9 +114,22 @@ describe('StudentCoursesComponent', () => {
     const opened: string[] = [];
     fixture.componentInstance.opened.subscribe(id => opened.push(id));
 
-    element().querySelector<HTMLElement>('app-student-course-card generic-button')!.click();
+    element()
+      .querySelector<HTMLElement>('app-student-course-card generic-button[variant="primary"]')!
+      .click();
 
     expect(opened).toEqual(['c-1']);
+  });
+
+  it('re-emits the Adventure Mode cohort id', () => {
+    const roadmap: string[] = [];
+    fixture.componentInstance.openRoadmap.subscribe(id => roadmap.push(id));
+
+    element()
+      .querySelector<HTMLElement>('app-student-course-card generic-button[variant="gold"]')!
+      .click();
+
+    expect(roadmap).toEqual(['c-1']);
   });
 
   it('ignores unknown toolbar values', () => {

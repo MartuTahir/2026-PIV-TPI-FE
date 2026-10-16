@@ -41,7 +41,7 @@
                     {{ p.email }}
                     @if (p.emailVerified) {
                       <span class="verified">
-                        <span aria-hidden="true">✓</span>
+                        <generic-icon name="check" [size]="12" />
                         {{ 'profile.identity.verified' | t }}
                       </span>
                     }
@@ -63,7 +63,7 @@
               @if (p.accountStatus) {
                 <generic-badge [tone]="isActive() ? 'success' : 'gold'" size="sm">
                   @if (isActive()) {
-                    <span aria-hidden="true">✓</span>
+                    <generic-icon name="check" [size]="12" />
                   }
                   {{ 'profile.status.' + p.accountStatus | t }}
                 </generic-badge>
@@ -95,7 +95,7 @@
         </p>
       } @else {
         <div class="admin-fields">
-          <generic-card tone="default" padding="md" class="profile-card">
+          <generic-card padding="md" class="profile-card">
             <header class="card-header">
               <generic-title [level]="3">Datos del perfil</generic-title>
               <p class="card-subtitle">Información de perfil del usuario.</p>
@@ -111,7 +111,7 @@
             </dl>
           </generic-card>
 
-          <generic-card tone="default" padding="md" class="profile-card">
+          <generic-card padding="md" class="profile-card">
             <header class="card-header">
               <generic-title [level]="3">{{ 'profile.activity.title' | t }}</generic-title>
               <p class="card-subtitle">Registro de actividad e inicios de sesión del usuario.</p>
@@ -132,7 +132,7 @@
       }
     </div>
   } @else {
-    <generic-card tone="default" padding="md" class="error-card">
+    <generic-card padding="md" class="error-card">
       <p>No encontramos este perfil.</p>
     </generic-card>
   }

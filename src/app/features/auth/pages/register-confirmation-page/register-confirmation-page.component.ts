@@ -37,37 +37,7 @@ import { AuthShell } from '../../ui/auth-shell/auth-shell';
       </p>
     </app-auth-shell>
   `,
-  styles: `
-    .notice {
-      text-align: center;
-    }
-    .notice-icon {
-      font-size: 3rem;
-      margin-bottom: 1rem;
-    }
-    .notice p {
-      color: var(--tpi-text-secondary, #666);
-      font-size: 0.875rem;
-    }
-    .hint {
-      margin-top: 0.75rem;
-      font-size: 0.75rem;
-    }
-    .submit {
-      width: 100%;
-      margin-top: 1.5rem;
-    }
-    .footer-line {
-      margin-top: 1rem;
-      text-align: center;
-      font-size: 0.75rem;
-      color: var(--tpi-text-secondary, #666);
-    }
-    .footer-line a {
-      font-weight: 600;
-      color: var(--tpi-primary, #0056b3);
-    }
-  `,
+  styleUrl: './register-confirmation-page.component.css',
 })
 export class RegisterConfirmationPageComponent {
   private readonly router = inject(Router);

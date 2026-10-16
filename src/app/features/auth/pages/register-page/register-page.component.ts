@@ -3,7 +3,14 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { catchError, of } from 'rxjs';
-import { GenericButton, GenericCheckbox, GenericInput } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericButtonStyle,
+  GenericCheckbox,
+  GenericInput,
+  GenericTabItem,
+  GenericTabs,
+} from '@2026-p4-fe/ui';
 import { AuthShell } from '../../ui/auth-shell/auth-shell';
 import { PasswordStrength } from '../../ui/password-strength/password-strength';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -26,7 +33,9 @@ const PASSWORD_VALIDATORS = [
     RouterLink,
     AuthShell,
     GenericButton,
+    GenericButtonStyle,
     GenericInput,
+    GenericTabs,
     GenericCheckbox,
     PasswordStrength,
   ],
@@ -39,6 +48,11 @@ export class RegisterPageComponent {
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
 
+  protected readonly roleTabItems: (GenericTabItem & { id: Tab })[] = [
+    { id: 'student', label: 'Estudiante' },
+    { id: 'professor', label: 'Profesor' },
+    { id: 'gestor', label: 'Gestor' },
+  ];
   protected readonly tab = signal<Tab>('student');
   protected readonly loading = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
@@ -73,6 +87,11 @@ export class RegisterPageComponent {
     password: ['', PASSWORD_VALIDATORS],
     acceptTerms: [false, Validators.requiredTrue],
   });
+
+  onTabChange(item: GenericTabItem): void {
+    const tab = this.roleTabItems.find(candidate => candidate.id === item.id);
+    if (tab) this.setTab(tab.id);
+  }
 
   setTab(tab: Tab): void {
     this.tab.set(tab);

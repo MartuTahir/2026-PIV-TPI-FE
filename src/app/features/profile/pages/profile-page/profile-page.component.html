@@ -96,9 +96,7 @@
                     size="sm"
                     (click)="navigate('/admin/whitelist')"
                   >
-                    <svg class="tpi-icon" aria-hidden="true" focusable="false">
-                      <use href="#nav-key" />
-                    </svg>
+                    <generic-icon name="key" [size]="16" />
                     {{ 'profile.admin.access' | t }}
                   </generic-button>
                 </div>
@@ -268,7 +266,7 @@
                 <div class="row">
                   <span class="who">
                     @if (me.termsVersion) {
-                      <span aria-hidden="true">✓</span>
+                      <generic-icon name="check" [size]="12" />
                       {{ 'profile.terms.accepted' | t: { version: me.termsVersion } }}
                     } @else {
                       {{ 'profile.terms.pending' | t }}

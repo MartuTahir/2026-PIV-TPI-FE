@@ -6,13 +6,40 @@
       (itemClick)="$event.id === 'catalog' && requestCancel()"
     />
     <div class="title-block">
-      <generic-title [level]="1">{{ 'challengeForm.createTitle' | t }}</generic-title>
-      <p class="page-subtitle">{{ 'challengeForm.createSubtitle' | t }}</p>
+      <generic-title [level]="1">{{ pageTitleKey() | t }}</generic-title>
+      <p class="page-subtitle">
+        {{ (isEditing() ? 'challengeForm.editSubtitle' : 'challengeForm.createSubtitle') | t }}
+      </p>
     </div>
   </header>
-  <form class="create-challenge-form" (submit)="$event.preventDefault(); onSubmit()" novalidate>
+  @if (isEditing() && !isFormInitialized()) {
+    @if (loadingFailed()) {
+      <generic-empty-state
+        [title]="'teacherCatalog.errorTitle' | t"
+        [description]="'teacherCatalog.errorDescription' | t"
+      >
+        <generic-button action variant="ghost" size="sm" (click)="reloadChallenge()">
+          {{ 'teacherCatalog.retry' | t }}
+        </generic-button>
+      </generic-empty-state>
+    } @else {
+      <div class="loading-state" role="status">
+        <generic-spinner [label]="'teacherCatalog.loading' | t" />
+      </div>
+    }
+  }
+  <form
+    class="create-challenge-form"
+    [hidden]="isEditing() && !isFormInitialized()"
+    (submit)="$event.preventDefault(); onSubmit()"
+    novalidate
+  >
     @if (errorMessage()) {
-      <generic-callout tone="danger" [title]="'challengeForm.createError' | t" role="alert">
+      <generic-callout
+        tone="danger"
+        [title]="(isEditing() ? 'challengeForm.editError' : 'challengeForm.createError') | t"
+        role="alert"
+      >
         <p>{{ errorMessage() }}</p>
       </generic-callout>
     }
@@ -27,7 +54,7 @@
         [maxlength]="100"
         [(value)]="title"
         [error]="titleError()"
-        [disabled]="submitting()"
+        [disabled]="fieldsDisabled()"
       />
       <generic-textarea
         [label]="'challengeForm.fields.description' | t"
@@ -37,7 +64,7 @@
         [rows]="3"
         [(value)]="description"
         [error]="descriptionError()"
-        [disabled]="submitting()"
+        [disabled]="fieldsDisabled()"
       />
 
       <div class="form-grid">
@@ -47,7 +74,7 @@
           [options]="typeOptions()"
           [(value)]="type"
           [error]="typeError()"
-          [disabled]="submitting()"
+          [disabled]="fieldsDisabled() || isEditing()"
         />
         <div class="field-with-help">
           <generic-select
@@ -56,7 +83,7 @@
             [options]="difficultyOptions()"
             [(value)]="difficulty"
             [error]="difficultyError()"
-            [disabled]="submitting()"
+            [disabled]="fieldsDisabled()"
           />
           <app-field-help class="field-help-slot" field="difficulty" />
         </div>
@@ -75,7 +102,7 @@
             [(value)]="retries"
             (input)="onRetriesInput($event)"
             [error]="retriesError()"
-            [disabled]="submitting()"
+            [disabled]="fieldsDisabled()"
           />
           <app-field-help class="field-help-slot" field="retries" />
         </div>
@@ -89,7 +116,7 @@
             [(value)]="approvalThreshold"
             (input)="onApprovalThresholdInput($event)"
             [error]="approvalThresholdError()"
-            [disabled]="submitting()"
+            [disabled]="fieldsDisabled()"
           />
           <app-field-help class="field-help-slot" field="approvalThreshold" />
         </div>
@@ -102,14 +129,14 @@
             [required]="true"
             [(value)]="deadlineDate"
             [error]="deadlineError()"
-            [disabled]="submitting()"
+            [disabled]="fieldsDisabled()"
           />
           <generic-input
             type="time"
             [label]="'challengeForm.fields.deadlineTime' | t"
             [hint]="'challengeForm.fields.deadlineTimeHint' | t"
             [(value)]="deadlineTime"
-            [disabled]="submitting() || !deadlineDate()"
+            [disabled]="fieldsDisabled() || !deadlineDate()"
           />
         </div>
         <div class="deadline-inputs opens-inputs">
@@ -119,14 +146,14 @@
             [hint]="'challengeForm.fields.opensDateHint' | t"
             [(value)]="opensDate"
             [error]="opensAtError()"
-            [disabled]="submitting()"
+            [disabled]="fieldsDisabled()"
           />
           <generic-input
             type="time"
             [label]="'challengeForm.fields.opensTime' | t"
             [hint]="'challengeForm.fields.opensTimeHint' | t"
             [(value)]="opensTime"
-            [disabled]="submitting() || !opensDate()"
+            [disabled]="fieldsDisabled() || !opensDate()"
           />
         </div>
         <div class="mandatory-check-cell">
@@ -136,7 +163,7 @@
               [description]="'challengeForm.fields.mandatoryHint' | t"
               [checked]="mandatory()"
               (checkedChange)="mandatory.set($event)"
-              [disabled]="submitting()"
+              [disabled]="fieldsDisabled()"
             />
             <app-field-help class="field-help-slot" field="mandatory" />
           </div>
@@ -148,7 +175,7 @@
           [label]="'challengeForm.advancedSettings.switchLabel' | t"
           [checked]="isAdvancedMode() && !showResetModal()"
           (checkedChange)="toggleAdvancedMode($event)"
-          [disabled]="submitting()"
+          [disabled]="fieldsDisabled()"
         />
 
         @if (!isAdvancedMode()) {
@@ -164,7 +191,7 @@
         }
       </div>
     </section>
-    @if (isAdvancedMode()) {
+    @if (isAdvancedMode() || isReadOnly()) {
       <section
         id="challenge-advanced-settings"
         class="form-section advanced-settings"
@@ -174,7 +201,13 @@
           <generic-title [level]="2">
             {{ 'challengeForm.advancedSettings.sectionsTitle' | t }}
           </generic-title>
-          <generic-button variant="link" size="sm" type="button" (click)="toggleAllSections()">
+          <generic-button
+            variant="link"
+            size="sm"
+            type="button"
+            [disabled]="fieldsDisabled()"
+            (click)="toggleAllSections()"
+          >
             {{
               (allSectionsOpen()
                 ? 'challengeForm.advancedSettings.collapseAll'
@@ -198,21 +231,35 @@
         <app-challenge-settings-form
           [(settings)]="settings"
           [context]="settingsContext()"
-          [disabled]="submitting()"
+          [disabled]="fieldsDisabled()"
         />
       </section>
     }
   </form>
   <footer class="page-actions">
-    @if (showCreateBlocked()) {
+    @if (openingDateUnavailable()) {
+      <p class="create-blocked" role="status">{{ 'challengeForm.saveBlockedOpening' | t }}</p>
+    }
+    @if (!isReadOnly() && showCreateBlocked()) {
       <p class="create-blocked" role="status">{{ createBlockedKey() | t }}</p>
     }
     <generic-button variant="ghost" [disabled]="submitting()" (click)="requestCancel()">
-      {{ 'challengeForm.cancel' | t }}
+      {{ (isReadOnly() ? 'challengeForm.backToCatalog' : 'challengeForm.cancel') | t }}
     </generic-button>
-    <generic-button variant="primary" [disabled]="submitting()" (click)="onSubmit()">
-      {{ (submitting() ? 'challengeForm.creating' : 'teacherCatalog.create') | t }}
-    </generic-button>
+    @if (!isReadOnly() && (!isEditing() || isFormInitialized())) {
+      <generic-button variant="primary" [disabled]="submitting()" (click)="onSubmit()">
+        {{
+          (submitting()
+            ? isEditing()
+              ? 'challengeForm.saving'
+              : 'challengeForm.creating'
+            : isEditing()
+              ? 'challengeForm.save'
+              : 'teacherCatalog.create'
+          ) | t
+        }}
+      </generic-button>
+    }
   </footer>
 
   @if (showResetModal()) {

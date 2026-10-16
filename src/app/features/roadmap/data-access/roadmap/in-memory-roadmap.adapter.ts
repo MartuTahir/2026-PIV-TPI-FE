@@ -21,6 +21,7 @@ import {
   SectionMaterials,
   SectionReadingProgress,
   StudentLevel,
+  sortOrderOf,
 } from './roadmap.models';
 import { levelFromCurve } from '../mocks/level-curve';
 import {
@@ -202,17 +203,29 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     return of(void 0);
   }
 
-  addActivity(courseCohortId: string, sectionId: string, dto: NewActivity): Observable<Activity> {
+  addActivity(
+    courseCohortId: string,
+    sectionId: string,
+    dto: NewActivity,
+    sortOrder?: number,
+  ): Observable<Activity> {
     const roadmap = this.roadmapOf(courseCohortId);
     const section = roadmap && this.section(roadmap, sectionId);
     if (!roadmap || !section)
       return throwError(() => new RoadmapApiError(`No existe la unidad ${sectionId}`, 404));
+    const orders = section.activities.map((a, i) => sortOrderOf(a, i));
+    const order = sortOrder ?? (orders.length ? Math.max(...orders) + 1 : 1);
+    const index = section.activities.findIndex((a, i) => sortOrderOf(a, i) >= order);
+    const at = index < 0 ? section.activities.length : index;
     const activity: Activity = {
       id: `${sectionId}-a${Date.now().toString(36)}`,
       ...this.normalize(dto),
-      ...positionDefault(section.activities.length),
+      ...positionDefault(at),
+      sortOrder: order,
     };
-    section.activities.push(activity);
+    section.activities.splice(at, 0, activity);
+    // Keep the mock's order contiguous, like a renumbered backend.
+    section.activities.forEach((a, i) => (a.sortOrder = i + 1));
     this.save(roadmap);
     return of(structuredClone(activity));
   }
@@ -301,6 +314,30 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
       };
     }
     return of(bySection);
+  }
+
+  reorderActivity(
+    courseCohortId: string,
+    sectionId: string,
+    activityId: string,
+    targetActivityId: string,
+    before: boolean,
+  ): Observable<void> {
+    const roadmap = this.roadmapOf(courseCohortId);
+    const section = roadmap && this.section(roadmap, sectionId);
+    if (!roadmap || !section) return of(void 0);
+    const from = section.activities.findIndex(a => a.id === activityId);
+    if (from < 0) return of(void 0);
+    const [activity] = section.activities.splice(from, 1);
+    const targetIndex = section.activities.findIndex(a => a.id === targetActivityId);
+    if (targetIndex < 0) {
+      section.activities.splice(from, 0, activity);
+      return of(void 0);
+    }
+    section.activities.splice(before ? targetIndex : targetIndex + 1, 0, activity);
+    section.activities.forEach((a, index) => (a.sortOrder = index + 1));
+    this.save(roadmap);
+    return of(void 0);
   }
 
   moveNode(
