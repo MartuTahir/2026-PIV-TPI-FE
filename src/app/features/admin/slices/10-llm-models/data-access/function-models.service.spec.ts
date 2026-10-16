@@ -130,16 +130,22 @@ describe('FunctionModelsService', () => {
     });
     put.flush({});
 
+    let applied: unknown;
     service
-      .applyCourseSetup('c 1', {
-        credentialId: 'k1',
-        modelId: 'gpt-oss-120b',
-        kind: 'chat',
-        functions: ['TUTOR', 'MODERATOR'],
-      })
-      .subscribe();
+      .applyCourseSetup(
+        'c 1',
+        {
+          credentialId: 'k1',
+          modelId: 'gpt-oss-120b',
+          kind: 'chat',
+          functions: ['TUTOR', 'MODERATOR'],
+        },
+        'attempt-1',
+      )
+      .subscribe(result => (applied = result));
     const setup = http.expectOne('/api/llm/courses/c%201/ai-setup');
     expect(setup.request.method).toBe('POST');
+    expect(setup.request.headers.get('Idempotency-Key')).toBe('attempt-1');
     expect(setup.request.body).toEqual({
       credential_id: 'k1',
       model_id: 'gpt-oss-120b',
@@ -149,6 +155,48 @@ describe('FunctionModelsService', () => {
     setup.flush({
       credential_id: 'k1',
       model: { id: 'd9', model_id: 'gpt-oss-120b', kind: 'chat' },
+      functions: [],
+    });
+    expect(applied).toEqual({
+      credentialId: 'k1',
+      model: { id: 'd9', modelId: 'gpt-oss-120b', kind: 'chat' },
+      functions: [],
+    });
+
+    // A new key travels as typed: baseUrl and apiKey keep their names.
+    service
+      .applyCourseSetup(
+        'c 1',
+        {
+          credentialId: null,
+          newCredential: {
+            providerKey: 'openai-compatible',
+            displayName: 'Groq personal',
+            configuration: { baseUrl: 'https://api.groq.com/openai/v1' },
+            secrets: { apiKey: 'gsk_test' },
+          },
+          modelId: 'gpt-oss-120b',
+          kind: 'chat',
+          functions: ['TUTOR'],
+        },
+        'attempt-2',
+      )
+      .subscribe();
+    const fresh = http.expectOne('/api/llm/courses/c%201/ai-setup');
+    expect(fresh.request.body).toEqual({
+      new_credential: {
+        provider_key: 'openai-compatible',
+        display_name: 'Groq personal',
+        configuration: { baseUrl: 'https://api.groq.com/openai/v1' },
+        secrets: { apiKey: 'gsk_test' },
+      },
+      model_id: 'gpt-oss-120b',
+      kind: 'chat',
+      functions: ['tutor'],
+    });
+    fresh.flush({
+      credential_id: 'k2',
+      model: { id: 'd1', model_id: 'm', kind: 'chat' },
       functions: [],
     });
 

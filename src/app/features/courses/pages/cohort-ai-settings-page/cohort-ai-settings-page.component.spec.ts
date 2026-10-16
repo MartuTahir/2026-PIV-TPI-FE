@@ -77,18 +77,16 @@ describe('CohortAiSettingsPageComponent', () => {
     expect(scopes).toEqual([{ kind: 'mine' }, { kind: 'mine' }]);
   });
 
-  it('addingAKeyFromTheSetupMovesFocusToMisClaves', () => {
-    const host = render();
+  it('applyingTheSetupReloadsMisClaves_soANewKeyShowsUpRightAway', () => {
+    render();
     cohort.set({ id: 'c1' });
     TestBed.tick();
-    const title = host.querySelector<HTMLElement>('#providers-title-mine');
-    expect(title).not.toBeNull();
-    title!.scrollIntoView = (): void => undefined;
+    // The first resource is the one of "Mis claves" (the providers panel comes first).
+    const keys = cardsResource.mock.results[0]?.value as FakeResource<readonly never[]>;
 
-    fixture.componentInstance.focusKeys();
+    fixture.componentInstance.reloadKeys();
 
-    expect(document.activeElement).toBe(title);
-    expect(title!.getAttribute('tabindex')).toBe('-1');
+    expect(keys.reload).toHaveBeenCalledTimes(1);
   });
 
   it('showsSkeletonsWhileLoading_andLinksBackToTheCourseSettings', () => {

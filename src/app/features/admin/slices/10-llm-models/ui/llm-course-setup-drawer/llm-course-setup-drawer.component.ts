@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  linkedSignal,
+  output,
+  signal,
+} from '@angular/core';
 
 import {
   GenericButton,
@@ -51,13 +59,15 @@ export class LlmCourseSetupDrawerComponent {
   readonly busy = input(false);
   /** What the service answered when it failed, already readable. */
   readonly error = input<string | null>(null);
+  /** The key to start with: the new one, right after it was typed. */
+  readonly preselect = input('');
 
   readonly submitted = output<CourseSetup>();
-  /** "Cargar una clave nueva": goes to "Mis claves". */
+  /** "Cargar una clave nueva": the panel opens the provider form on top. */
   readonly addKey = output<void>();
   readonly closed = output<void>();
 
-  readonly keyId = signal('');
+  readonly keyId = linkedSignal(() => this.preselect());
   readonly modelRef = signal('');
   readonly picked = signal<Readonly<Partial<Record<LlmFunction, boolean>>>>({ TUTOR: true });
   readonly tried = signal(false);

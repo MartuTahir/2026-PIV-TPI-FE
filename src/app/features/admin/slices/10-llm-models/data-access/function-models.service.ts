@@ -1,8 +1,10 @@
 import { HttpHeaders, HttpResourceRef } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { map, Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
+import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
+import { snakeToCamel, transformKeys } from '../../../../../core/utils/case-converter.util';
 import {
   BackupEntry,
   CourseAssignment,
@@ -233,20 +235,45 @@ export class FunctionModelsService {
   }
 
   /**
-   * "Usar en este curso" (HU 10109): one of my keys, the model and the functions in one request,
-   * all or nothing. The evaluator stays pending until its calibration.
+   * "Usar en este curso": the key (mine or a new one), the model and the functions, all or nothing.
+   * The body is sent as is: a new key carries `configuration` and `secrets` whose keys (`baseUrl`,
+   * `apiKey`) must not be converted to snake_case.
    *
    * @param courseId the course
-   * @param setup my key, the model and the functions that use it
-   * @returns how each function stays
+   * @param setup my key or a new one, the model and the functions
+   * @param idempotencyKey key of this attempt; a retry with the same one does not load the key twice
+   * @returns the key, the model and how each function stays
    */
-  applyCourseSetup(courseId: string, setup: CourseSetup): Observable<CourseSetupResult> {
-    return this.http.post<CourseSetupResult>(`${coursePath(courseId)}/ai-setup`, {
-      credentialId: setup.credentialId,
-      modelId: setup.modelId,
-      kind: setup.kind,
-      functions: setup.functions.map(fn => fn.toLowerCase()),
-    });
+  applyCourseSetup(
+    courseId: string,
+    setup: CourseSetup,
+    idempotencyKey: string,
+  ): Observable<CourseSetupResult> {
+    const key = setup.newCredential
+      ? {
+          new_credential: {
+            provider_key: setup.newCredential.providerKey,
+            display_name: setup.newCredential.displayName,
+            configuration: setup.newCredential.configuration,
+            secrets: setup.newCredential.secrets,
+          },
+        }
+      : { credential_id: setup.credentialId };
+    return this.http
+      .post<unknown>(
+        `${coursePath(courseId)}/ai-setup`,
+        {
+          ...key,
+          model_id: setup.modelId,
+          kind: setup.kind,
+          functions: setup.functions.map(fn => fn.toLowerCase()),
+        },
+        {
+          context: skipCaseConversion(),
+          headers: new HttpHeaders({ 'Idempotency-Key': idempotencyKey }),
+        },
+      )
+      .pipe(map(raw => transformKeys(raw, snakeToCamel) as CourseSetupResult));
   }
 
   /**

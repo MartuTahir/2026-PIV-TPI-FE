@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import { AuthService } from '../../../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
@@ -67,6 +67,13 @@ describe('LlmFunctionsPanelComponent', () => {
         }),
       ),
       registerModel: vi.fn(() => of({ id: 'd9', modelId: 'llama-3.1-8b-instant', kind: 'chat' })),
+      protocolsResource: vi.fn(() => fakeResource([])),
+      testNew: vi.fn(() =>
+        of({
+          latencyMs: 40,
+          models: [{ modelId: 'gpt-oss-120b', displayName: 'GPT OSS', kind: 'chat' }],
+        }),
+      ),
     };
     models = {
       tutorResource: vi.fn(() => resources['tutor']),
@@ -278,12 +285,16 @@ describe('LlmFunctionsPanelComponent', () => {
       functions: ['TUTOR', 'EVALUATOR'],
     });
 
-    expect(models['applyCourseSetup']).toHaveBeenCalledWith('c1', {
-      credentialId: 'k1',
-      modelId: 'llama-3.3-70b-versatile',
-      kind: 'chat',
-      functions: ['TUTOR', 'EVALUATOR'],
-    });
+    expect(models['applyCourseSetup']).toHaveBeenCalledWith(
+      'c1',
+      {
+        credentialId: 'k1',
+        modelId: 'llama-3.3-70b-versatile',
+        kind: 'chat',
+        functions: ['TUTOR', 'EVALUATOR'],
+      },
+      expect.any(String),
+    );
     expect(panel.setupOpen()).toBe(false);
     expect(toast.success).toHaveBeenCalledWith(
       'Listo: el curso usa llama-3.3-70b-versatile',
@@ -311,16 +322,130 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(panel.setupError()).toBe('El modelo usa la key de otro docente');
   });
 
-  it('addingAKeyFromTheSetupGoesToMisClaves', () => {
+  it('aNewKeyTypedInTheSetupIsSavedOnlyTogetherWithTheModelAndTheFunctions', () => {
     render(COURSE, [], {}, MINE_SCOPE);
-    let asked = 0;
-    panel.addKey.subscribe(() => asked++);
+    let applied = 0;
+    panel.applied.subscribe(() => applied++);
+    const typed = {
+      providerKey: 'openai-compatible',
+      displayName: 'Groq personal',
+      configuration: { baseUrl: 'https://api.groq.com/openai/v1' },
+      secrets: { apiKey: 'gsk_test' },
+    };
 
     panel.openSetup();
-    panel.goToKeys();
-
+    panel.openNewKey();
     expect(panel.setupOpen()).toBe(false);
-    expect(asked).toBe(1);
+    expect(panel.newKeyOpen()).toBe(true);
+
+    panel.useNewKey(typed);
+
+    // Tried to learn its models, but not saved: it waits in the setup, already picked.
+    expect(providers['testNew']).toHaveBeenCalledWith(MINE_SCOPE, typed);
+    expect(panel.newKeyOpen()).toBe(false);
+    expect(panel.setupOpen()).toBe(true);
+    expect(panel.setupPreselect()).toBe('new');
+    expect(panel.setupKeys()).toEqual([
+      { id: 'new', displayName: 'Groq personal (nueva, se guarda al aplicar)' },
+    ]);
+    expect(panel.setupModels().map(model => [model.credentialId, model.modelId])).toEqual([
+      ['new', 'gpt-oss-120b'],
+    ]);
+
+    panel.applySetup({
+      credentialId: 'new',
+      modelId: 'gpt-oss-120b',
+      kind: 'chat',
+      functions: ['TUTOR'],
+    });
+
+    expect(models['applyCourseSetup']).toHaveBeenCalledWith(
+      'c1',
+      {
+        credentialId: null,
+        newCredential: typed,
+        modelId: 'gpt-oss-120b',
+        kind: 'chat',
+        functions: ['TUTOR'],
+      },
+      expect.any(String),
+    );
+    expect(panel.pendingKey()).toBeNull();
+    expect(applied).toBe(1);
+  });
+
+  it('aRetryOfTheSameSetupKeepsItsIdempotencyKey_andAnotherSetupGetsANewOne', () => {
+    render(COURSE, [GROQ_CARD], {}, MINE_SCOPE);
+    models['applyCourseSetup'].mockReturnValueOnce(
+      throwError(() => new HttpErrorResponse({ status: 0 })),
+    );
+    const setup = {
+      credentialId: 'p1',
+      modelId: 'm',
+      kind: 'chat' as const,
+      functions: ['TUTOR' as const],
+    };
+
+    panel.openSetup();
+    panel.applySetup(setup);
+    panel.applySetup(setup);
+    panel.applySetup({ ...setup, functions: ['MODERATOR'] });
+
+    const keys = models['applyCourseSetup'].mock.calls.map((call: unknown[]) => call[2] as string);
+    expect(keys[0]).toBe(keys[1]);
+    expect(keys[2]).not.toBe(keys[1]);
+  });
+
+  it('aRejectedNewKeyStaysInTheProviderFormWithTheReason', () => {
+    render(COURSE, [], {}, MINE_SCOPE);
+    providers['testNew'].mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 422,
+            error: { detail: 'El proveedor respondió HTTP 401' },
+          }),
+      ),
+    );
+
+    panel.openSetup();
+    panel.openNewKey();
+    panel.useNewKey({
+      providerKey: 'openai-compatible',
+      displayName: 'Mala',
+      configuration: {},
+      secrets: {},
+    });
+
+    expect(panel.newKeyOpen()).toBe(true);
+    expect(panel.pendingKey()).toBeNull();
+    expect(panel.newKeyTest()).toEqual({ status: 'error', message: 'Rechazada por el proveedor' });
+    expect(panel.newKeyError()?.body).toContain('HTTP 401');
+  });
+
+  it('tooManyConnectionTestsSaysToWait_andClosingTheSetupDropsTheNewKey', () => {
+    render(COURSE, [], {}, MINE_SCOPE);
+    providers['testNew'].mockReturnValueOnce(
+      throwError(() => new HttpErrorResponse({ status: 429, error: { error: 'rate_limited' } })),
+    );
+
+    panel.openSetup();
+    panel.openNewKey();
+    panel.testNewKey({ providerKey: 'openai-compatible', configuration: {}, secrets: {} });
+    expect(panel.newKeyTest()).toEqual({
+      status: 'error',
+      message: 'Demasiadas pruebas, esperá un momento',
+    });
+
+    panel.useNewKey({ providerKey: 'fake', displayName: 'Fake', configuration: {}, secrets: {} });
+    expect(panel.pendingKey()).not.toBeNull();
+    panel.closeSetup();
+    expect(panel.pendingKey()).toBeNull();
+
+    panel.openSetup();
+    panel.openNewKey();
+    panel.closeNewKey();
+    expect(panel.setupOpen()).toBe(true);
   });
 
   it('withoutMyKeysThereIsNoSetup', () => {

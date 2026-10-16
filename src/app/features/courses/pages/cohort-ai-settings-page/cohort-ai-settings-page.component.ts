@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, viewChild } from '@angular/core';
 
 import { GenericBackLink, GenericSkeleton } from '@2026-p4-fe/ui';
 
@@ -36,6 +36,8 @@ export class CohortAiSettingsPageComponent {
 
   /** The teacher's own keys: each teacher manages only theirs. */
   readonly mine = MINE_SCOPE;
+  /** "Mis claves", to refresh it after "Usar en este curso". */
+  private readonly keys = viewChild<LlmProvidersPanelComponent>('keys');
 
   readonly scope = computed<LlmScope | null>(() => {
     const id = this.facade.cohort()?.id;
@@ -53,9 +55,9 @@ export class CohortAiSettingsPageComponent {
     this.focus('functions-title-course');
   }
 
-  /** "Cargar una clave nueva" from "Usar en este curso": "Mis claves" is on this same page. */
-  focusKeys(): void {
-    this.focus('providers-title-mine');
+  /** "Usar en este curso" can save a new key of mine: "Mis claves" shows it right away. */
+  reloadKeys(): void {
+    this.keys()?.cards.reload();
   }
 
   private focus(id: string): void {

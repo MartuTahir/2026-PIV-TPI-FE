@@ -1,4 +1,8 @@
-import { ModelKind, ProviderCard } from '../../09-llm-providers/data-access/llm-provider.models';
+import {
+  ModelKind,
+  NewProvider,
+  ProviderCard,
+} from '../../09-llm-providers/data-access/llm-provider.models';
 
 /** The AI functions an admin or a teacher assigns a model to (llm-service `ModelFunction`). */
 export type LlmFunction = 'TUTOR' | 'MODERATOR' | 'EVALUATOR' | 'EMBEDDING';
@@ -183,9 +187,15 @@ export interface CourseAssignment {
   readonly assignedAt?: string | null;
 }
 
-/** "Usar en este curso": one of my keys, a model of it and the functions that use it. */
+/**
+ * "Usar en este curso": one of my keys, or a new one typed in the setup, a model of it and the
+ * functions that use it. A new key is saved together with the rest, all or nothing.
+ */
 export interface CourseSetup {
-  readonly credentialId: string;
+  /** One of my keys; null when the key is new. */
+  readonly credentialId: string | null;
+  /** The key typed in the setup; it lives only until the setup is applied or closed. */
+  readonly newCredential?: NewProvider | null;
   readonly modelId: string;
   readonly kind: ModelKind | null;
   readonly functions: readonly LlmFunction[];

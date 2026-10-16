@@ -645,13 +645,43 @@ export function registerLlmKeysMock(app, { requireSession }) {
       return send(res, 200, courseView(req.params.courseId, fn));
     }),
   );
-  // "Usar en este curso": one of my keys, its model and the functions, all or nothing.
+  // "Usar en este curso": one of my keys (or a new one), its model and the functions, all or
+  // nothing. The same Idempotency-Key gets the first answer back.
+  const setupReplies = new Map();
   app.post(
     '/api/llm/courses/:courseId/ai-setup',
     route((req, res) => {
-      const credential = state.credentials.find(
+      const attempt = req.get('Idempotency-Key');
+      if (attempt && setupReplies.has(attempt)) return send(res, 200, setupReplies.get(attempt));
+      const fresh = req.body.new_credential;
+      if (fresh && req.body.credential_id)
+        return problem(
+          res,
+          422,
+          'validation_error',
+          'Elegí una de tus keys o cargá una nueva, no las dos',
+        );
+      let credential = state.credentials.find(
         c => c.course === MINE && c.id === req.body.credential_id,
       );
+      if (fresh) {
+        const configuration = camelMap(fresh.configuration);
+        const secrets = camelMap(fresh.secrets);
+        if (!tryConnection(res, fresh.provider_key, configuration, secrets)) return undefined;
+        credential = {
+          id: randomUUID(),
+          provider_key: fresh.provider_key,
+          display_name: fresh.display_name.trim(),
+          configuration,
+          mask: secrets.apiKey ? mask(secrets.apiKey) : 'No necesita clave',
+          secret: secrets.apiKey ?? null,
+          state: 'ACTIVE',
+          created_at: new Date().toISOString(),
+          rotated_at: null,
+          course: MINE,
+          models: [],
+        };
+      }
       if (!credential) return problem(res, 404, 'not_found', 'El proveedor no existe.');
       const functions = (req.body.functions ?? []).map(fn => fn.toUpperCase());
       if (!functions.length)
@@ -666,6 +696,7 @@ export function registerLlmKeysMock(app, { requireSession }) {
           'validation_error',
           'Embeddings solo admite modelos de embeddings',
         );
+      if (fresh) state.credentials.push(credential);
       if (!model) {
         model = { id: randomUUID(), model_id: req.body.model_id, kind };
         credential.models.push(model);
@@ -679,11 +710,13 @@ export function registerLlmKeysMock(app, { requireSession }) {
           assigned_at: assignedAt,
         };
       }
-      return send(res, 200, {
+      const reply = {
         credential_id: credential.id,
         model,
         functions: functions.map(fn => courseView(req.params.courseId, fn)),
-      });
+      };
+      if (attempt) setupReplies.set(attempt, reply);
+      return send(res, 200, reply);
     }),
   );
   app.delete(

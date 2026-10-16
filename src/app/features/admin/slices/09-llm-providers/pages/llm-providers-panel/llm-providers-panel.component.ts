@@ -477,6 +477,9 @@ export class LlmProvidersPanelComponent {
   }
 
   private shortReason(problem: ProviderProblem): string {
+    if (problem.status === 429) {
+      return this.i18n.t('admin.llm.providers.errors.rateLimitedShort');
+    }
     return problem.status === 422
       ? this.i18n.t('admin.llm.providers.errors.rejectedShort')
       : this.i18n.t('admin.llm.providers.errors.unreachableShort');

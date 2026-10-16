@@ -150,7 +150,7 @@ Es una sección nueva dentro de `cohort-settings-page`. Si crece mucho, pasa a u
 - **Evaluador:** al personalizarlo queda "Pendiente de calibración del curso" hasta que pase la
   calibración. Hasta entonces se sigue usando el que estaba.
 
-### 3.4 "Mis claves" y "Usar en este curso" (decisiones del 16/10, OpenAPI 3.15.0)
+### 3.4 "Mis claves" y "Usar en este curso" (decisiones del 16/10, OpenAPI 3.15.0 y 3.16.0)
 
 Cambia 3.3: las claves ya no son del curso sino **del docente que las cargó**.
 
@@ -161,7 +161,13 @@ Cambia 3.3: las claves ya no son del curso sino **del docente que las cargó**.
   clave (solo las mías), el modelo (los registrados y los que ofrece el proveedor) y las funciones
   (Embeddings solo con un modelo de embeddings). Se aplica todo junto con
   `POST /llm/courses/{courseId}/ai-setup`; si algo falla no cambia nada y el drawer dice por qué.
-  "Cargar una clave nueva" lleva el foco a "Mis claves".
+- **"Cargar una clave nueva"** abre, en lugar del drawer, el mismo formulario de alta de 3.1. Al
+  confirmar se prueba la clave para conocer sus modelos, pero **no se guarda**: vuelve al drawer ya
+  elegida ("Groq personal (nueva, se guarda al aplicar)") y viaja en el mismo `ai-setup`
+  (`new_credential`), todo o nada. Cerrar el drawer la descarta. Al aplicar, "Mis claves" se
+  recarga y la muestra.
+- Cada intento de "Usar en este curso" manda un `Idempotency-Key` (3.16.0): reintentar el mismo
+  pedido reusa la clave y el back devuelve la primera respuesta en lugar de cargar otra key.
 - Los selectores de cada función muestran mis claves primero y después los modelos de la
   plataforma, nombrados por su clave ("Groq A"), con el `kind` que trae `model-deployments`.
 - Cada función personalizada dice **quién la asignó y cuándo** ("Asignado por vos el 16/10/2026"
@@ -170,18 +176,19 @@ Cambia 3.3: las claves ya no son del curso sino **del docente que las cargó**.
 
 ## 4. Errores que la UI tiene que contemplar
 
-| HTTP                           | Quién       | Cuándo                                                           | Qué muestra el front                                      |
-| ------------------------------ | ----------- | ---------------------------------------------------------------- | --------------------------------------------------------- |
-| 401                            | Gateway     | JWT ausente o vencido                                            | El interceptor de sesión                                  |
-| 403                            | llm-service | No es ADMIN, o no es docente del curso                           | La página de acceso denegado que ya existe                |
-| 404                            | llm-service | El proveedor o el modelo ya no existe                            | Refrescar la lista y avisar con un toast                  |
-| 409 `credential_duplicated`    | llm-service | Nombre o URL repetidos en el mismo alcance                       | Error en el campo de `field` (`display_name` o `baseUrl`) |
-| 409 `credential_in_use`        | llm-service | Quitar un proveedor o un modelo en uso                           | Modal con `usages` y "Ir a Modelos LLM"                   |
-| 409 `model_limit`              | llm-service | El proveedor ya tiene 3 modelos                                  | Opción deshabilitada: "(límite de 3 del proveedor)"       |
-| 422                            | llm-service | El proveedor rechazó la key o la configuración (`provider_code`) | Error en el campo de la clave. No se guardó nada.         |
-| 429                            | Gateway     | Límite de tasa                                                   | Reintentar después de `Retry-After`                       |
-| 503 `secret_store_unavailable` | llm-service | El Vault no responde                                             | Aviso general y alta y rotación bloqueadas                |
-| 503 / 504                      | Gateway     | llm-service caído o lento                                        | Aviso genérico                                            |
+| HTTP                           | Quién       | Cuándo                                                           | Qué muestra el front                                        |
+| ------------------------------ | ----------- | ---------------------------------------------------------------- | ----------------------------------------------------------- |
+| 401                            | Gateway     | JWT ausente o vencido                                            | El interceptor de sesión                                    |
+| 429 `rate_limited`             | llm-service | Más de 10 "Probar conexión" del usuario en el último minuto      | "Demasiadas pruebas, esperá un momento" (con `Retry-After`) |
+| 403                            | llm-service | No es ADMIN, o no es docente del curso                           | La página de acceso denegado que ya existe                  |
+| 404                            | llm-service | El proveedor o el modelo ya no existe                            | Refrescar la lista y avisar con un toast                    |
+| 409 `credential_duplicated`    | llm-service | Nombre o URL repetidos en el mismo alcance                       | Error en el campo de `field` (`display_name` o `baseUrl`)   |
+| 409 `credential_in_use`        | llm-service | Quitar un proveedor o un modelo en uso                           | Modal con `usages` y "Ir a Modelos LLM"                     |
+| 409 `model_limit`              | llm-service | El proveedor ya tiene 3 modelos                                  | Opción deshabilitada: "(límite de 3 del proveedor)"         |
+| 422                            | llm-service | El proveedor rechazó la key o la configuración (`provider_code`) | Error en el campo de la clave. No se guardó nada.           |
+| 429                            | Gateway     | Límite de tasa                                                   | Reintentar después de `Retry-After`                         |
+| 503 `secret_store_unavailable` | llm-service | El Vault no responde                                             | Aviso general y alta y rotación bloqueadas                  |
+| 503 / 504                      | Gateway     | llm-service caído o lento                                        | Aviso genérico                                              |
 
 Todos son RFC 7807. El `detail` está pensado para el usuario. `type` y `request_id` no se muestran,
 se loguean.

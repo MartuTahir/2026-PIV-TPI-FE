@@ -24,7 +24,7 @@ describe('LlmModelsPageComponent', () => {
         provideSpanishI18n(),
         {
           provide: LlmProvidersService,
-          useValue: { cardsResource: resource, testExisting: vi.fn() },
+          useValue: { cardsResource: resource, protocolsResource: resource, testExisting: vi.fn() },
         },
         {
           provide: FunctionModelsService,
