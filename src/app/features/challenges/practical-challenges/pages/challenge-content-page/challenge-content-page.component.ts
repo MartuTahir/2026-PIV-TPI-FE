@@ -18,7 +18,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericEmptyState,
-  GenericSpinner,
+  GenericPageLoading,
   ThemeService,
 } from '@2026-p4-fe/ui';
 
@@ -353,7 +353,7 @@ const writeEditorHeight = (key: string, height: number): void => {
     GenericButton,
     GenericCallout,
     GenericEmptyState,
-    GenericSpinner,
+    GenericPageLoading,
     MonacoEditorComponent,
     TeachingDestinationPickerComponent,
     TPipe,
@@ -361,6 +361,12 @@ const writeEditorHeight = (key: string, height: number): void => {
   template: `
     <section class="content">
       <a routerLink="/challenges" class="content__back">{{ 'contentPage.back' | t }}</a>
+
+      <generic-page-loading
+        [loading]="pageLoading()"
+        [title]="(ensuring() ? 'contentPage.preparingRepository' : 'contentPage.preparing') | t"
+        [description]="ensuring() ? ('contentPage.preparingHint' | t) : ''"
+      />
 
       @if (needsCourse()) {
         <section class="card">
@@ -424,8 +430,8 @@ const writeEditorHeight = (key: string, height: number): void => {
             </generic-button>
           </form>
         </section>
-      } @else if (ensuring() || challenge.isLoading() || filesResource.isLoading()) {
-        <generic-spinner [label]="'contentPage.preparing' | t" />
+      } @else if (pageLoading()) {
+        <!-- The loading status stays mounted above so assistive technology can observe updates. -->
       } @else if (ensureError(); as message) {
         <generic-callout tone="red" [title]="'contentPage.prepareFailedTitle' | t">
           <p>{{ message }}</p>
@@ -1248,6 +1254,11 @@ export class ChallengeContentPageComponent implements OnDestroy {
    * challenge.
    */
   readonly ensuring = signal(false);
+  readonly pageLoading = computed(
+    () =>
+      !this.needsCourse() &&
+      (this.ensuring() || this.challenge.isLoading() || this.filesResource.isLoading()),
+  );
 
   /**
    * Message of the last Motor hand-off failure, or undefined once it succeeds.
