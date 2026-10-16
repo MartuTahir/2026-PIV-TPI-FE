@@ -73,6 +73,7 @@ import { ProfileCoursesPanelComponent } from '../../ui/profile-courses-panel/pro
 import { ProfileDetailsCardComponent } from '../../ui/profile-details-card/profile-details-card.component';
 import { ProfileIdentityComponent } from '../../ui/profile-identity/profile-identity.component';
 import { SecondaryEmailPanelComponent } from '../../ui/secondary-email-card/secondary-email-panel.component';
+import { TotpPanelComponent } from '../../ui/totp-card/totp-panel.component';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { VisionService } from '../../../../core/a11y/vision.service';
 
@@ -118,6 +119,7 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     LinkedProvidersComponent,
     GoogleAccountPanelComponent,
     SecondaryEmailPanelComponent,
+    TotpPanelComponent,
     ProfileBioComponent,
     ProfileCoursesPanelComponent,
     AccessHistoryPanelComponent,
