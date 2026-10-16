@@ -172,8 +172,17 @@ export class HelpHintComponent {
   /** Back, never past the first step. */
   protected previous(): void {
     if (this.isFirst()) return;
+    // "Anterior" is not drawn on the first step. Hand the focus to "Siguiente" before it goes:
+    // otherwise the focus falls to <body> and the keyboard stops working in the pop.
+    if (this.index() === 1) this.focusPrimary();
     this.index.update(value => value - 1);
     this.react();
+  }
+
+  /** Puts the focus on the main button of the pop (the last one of the navigation row). */
+  private focusPrimary(): void {
+    const buttons = this.panelElement()?.querySelectorAll<HTMLButtonElement>('.nav button');
+    buttons?.[buttons.length - 1]?.focus();
   }
 
   /** Always starts from the first step the next time it opens, and the mascot goes back. */

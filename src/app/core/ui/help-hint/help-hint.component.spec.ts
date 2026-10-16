@@ -168,6 +168,27 @@ describe('HelpHintComponent', () => {
     expect(stepText()).toBe('Primer paso.');
   });
 
+  it('keeps the focus inside the pop when it goes back to the first step', async () => {
+    create();
+    await open();
+    await clickButton('Siguiente');
+    const previous = Array.from(panel()!.querySelectorAll<HTMLButtonElement>('button')).find(
+      candidate => labelOf(candidate) === 'Anterior',
+    )!;
+    previous.focus();
+
+    previous.click();
+    await settle();
+
+    const focused = document.activeElement as HTMLButtonElement;
+    expect(panel()!.contains(focused)).toBe(true);
+    expect(labelOf(focused)).toBe('Siguiente');
+    // And the keyboard still works from there.
+    focused.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    await settle();
+    expect(stepText()).toBe('Segundo paso.');
+  });
+
   it('goes forward with Enter and the right arrow, and back with the left arrow', async () => {
     create();
     await open();
