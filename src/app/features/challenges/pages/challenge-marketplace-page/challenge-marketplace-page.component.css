@@ -85,6 +85,13 @@
   transition: opacity 0.15s ease-in-out;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .cards,
+  .table-scroll {
+    transition: none;
+  }
+}
+
 generic-title:focus-visible,
 .table-scroll:focus-visible {
   outline: 2px solid var(--tpi-primary);

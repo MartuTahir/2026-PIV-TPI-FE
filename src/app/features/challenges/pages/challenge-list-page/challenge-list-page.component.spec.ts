@@ -876,6 +876,56 @@ describe('ChallengeListPageComponent', () => {
       }
     });
 
+    it('resets snapshot and page immediately when the teacher clears a search', () => {
+      vi.useFakeTimers();
+      try {
+        const matches = Array.from({ length: 10 }, (_, index) => ({
+          ...createdChallenge,
+          id: 'match-' + index,
+          title: 'Search match ' + index,
+        }));
+        value.set({ content: matches, page: 0, size: 100, totalElements: 10, totalPages: 1 });
+
+        page.updateFilters({ search: 'Search' });
+        TestBed.tick();
+        vi.advanceTimersByTime(300);
+        TestBed.tick();
+
+        page.setPage(1);
+        expect(page.page()).toBe(1);
+
+        // Clearing the search resets page to 0 and invalidates snapshot
+        page.updateFilters({ search: '' });
+        TestBed.tick();
+        vi.advanceTimersByTime(300);
+        TestBed.tick();
+
+        expect(page.page()).toBe(0);
+        expect(readFilters().page).toBe(0);
+        expect(readFilters().size).toBe(5);
+        expect(page.snapshot()).toBeUndefined();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('allows changing page while loading', () => {
+      value.set({
+        content: [createdChallenge],
+        page: 0,
+        size: 5,
+        totalElements: 15,
+        totalPages: 3,
+      });
+      isLoading.set(true);
+
+      page.setPage(1);
+      expect(page.page()).toBe(1);
+
+      page.setPage(2);
+      expect(page.page()).toBe(2);
+    });
+
     it('filters matching titles in the loaded catalog', () => {
       const other = { ...createdChallenge, id: 'other', title: 'Unrelated', mandatory: false };
       value.set({
