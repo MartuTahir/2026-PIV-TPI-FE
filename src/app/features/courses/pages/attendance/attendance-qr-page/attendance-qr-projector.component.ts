@@ -12,12 +12,11 @@ import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 
 import { defer, expand, interval, retry, switchMap, timer } from 'rxjs';
 
-import { GenericCallout, GenericProgress } from '@2026-p4-fe/ui';
+import { GenericCallout, GenericProgress, GenericQrCode } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
 import { AttendanceQrToken } from '../../../data-access/attendance/attendance.models';
 import { AttendanceService } from '../../../data-access/attendance/attendance.service';
-import { AttendanceQrCodeComponent } from '../../../ui/attendance/attendance-qr-code/attendance-qr-code.component';
 
 /** Wait before asking again for a token that could not be fetched. */
 const RETRY_DELAY_MS = 2000;
@@ -32,13 +31,17 @@ const COUNTDOWN_TICK_MS = 200;
 @Component({
   selector: 'app-attendance-qr-projector',
   standalone: true,
-  imports: [AttendanceQrCodeComponent, GenericCallout, GenericProgress, TPipe],
+  imports: [GenericCallout, GenericProgress, GenericQrCode, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="projector">
       <div class="code-box">
         @if (scanUrl(); as url) {
-          <app-attendance-qr-code [value]="url" [alt]="'courses.attendance.qr.codeAlt' | t" />
+          <generic-qr-code
+            size="fill"
+            [value]="url"
+            [label]="'courses.attendance.qr.codeAlt' | t"
+          />
         }
         <generic-progress
           size="sm"
