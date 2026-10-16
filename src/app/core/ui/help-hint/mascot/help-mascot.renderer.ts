@@ -2,6 +2,7 @@ import type * as Three from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 import { resolveClipRoles } from './help-mascot.clips';
+import { MaterialFade } from './help-mascot.fade';
 import type { PetSpec } from './help-mascot.catalog';
 import type { ClipRequest, ClipRole, MascotPose } from './help-mascot.pose';
 
@@ -85,7 +86,7 @@ export async function createThreeRenderer(canvas: HTMLCanvasElement): Promise<Ma
   let idle: Three.AnimationAction | null = null;
   let running: { action: Three.AnimationAction; until: number } | null = null;
   let spinners: { node: Three.Object3D; speed: number }[] = [];
-  let fadeables: { material: Three.Material; base: number }[] = [];
+  const fade = new MaterialFade();
   let token = 0;
   let width = 1;
   let height = 1;
@@ -171,7 +172,7 @@ export async function createThreeRenderer(canvas: HTMLCanvasElement): Promise<Ma
     running = null;
     clipsByRole = {};
     spinners = [];
-    fadeables = [];
+    fade.reset();
   }
 
   return {
@@ -219,7 +220,7 @@ export async function createThreeRenderer(canvas: HTMLCanvasElement): Promise<Ma
         if (mesh.isMesh) {
           const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
           for (const material of materials) {
-            if (material.transparent) fadeables.push({ material, base: material.opacity });
+            fade.track(material);
           }
         }
       });
@@ -254,7 +255,7 @@ export async function createThreeRenderer(canvas: HTMLCanvasElement): Promise<Ma
 
       for (const spinner of spinners) spinner.node.rotation.y += delta * spinner.speed * pose.spin;
       mixer?.update(delta);
-      for (const item of fadeables) item.material.opacity = item.base * pose.fade;
+      fade.apply(pose.fade);
 
       pivot.position.set(pose.x, pose.y, 0);
       pivot.scale.set(
