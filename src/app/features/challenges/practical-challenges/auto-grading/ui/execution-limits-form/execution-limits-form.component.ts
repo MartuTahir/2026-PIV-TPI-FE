@@ -35,6 +35,7 @@ export interface ExecutionLimitsFormModel {
 export class ExecutionLimitsFormComponent {
   readonly profiles = input<readonly GradingProfile[]>([]);
   readonly selectedProfileId = input<string | null>(null);
+  readonly image = input<string | null>(null);
 
   readonly profileChange = output<string>();
 

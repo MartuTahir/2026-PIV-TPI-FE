@@ -5,3 +5,40 @@
   width: 100%;
   max-width: 40rem;
 }
+
+.execution-limits-form-image-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1, 0.25rem);
+}
+
+.execution-limits-form-label {
+  font-size: var(--fs-small);
+  font-weight: 500;
+  color: var(--tpi-text);
+}
+
+.execution-limits-form-image-value {
+  display: flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+  background-color: var(--tpi-surface);
+  color: var(--tpi-text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  word-break: break-all;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.execution-limits-form-image-value:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 1px;
+}
+
+.execution-limits-form-image-placeholder {
+  color: var(--tpi-text-secondary);
+}

@@ -49,6 +49,7 @@ describe('ExecutionLimitsFormComponent', () => {
         provideFakeI18n({
           'autoGrading.profile': 'Perfil de ejecución',
           'autoGrading.profilePlaceholder': 'Seleccionar un perfil',
+          'autoGrading.image': 'Imagen base',
         }),
       ],
     });
@@ -107,6 +108,39 @@ describe('ExecutionLimitsFormComponent', () => {
       }
 
       expect(emittedId).toBe('python3-pytest');
+    });
+  });
+
+  describe('T3: read-only image text', () => {
+    it('renders the image digest when an image is provided', () => {
+      fixture.componentRef.setInput('image', 'ghcr.io/example/java21-runner@sha256:1234');
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const imageContainer = host.querySelector('.execution-limits-form-image-value');
+      expect(imageContainer).not.toBeNull();
+      expect(imageContainer?.textContent?.trim()).toBe('ghcr.io/example/java21-runner@sha256:1234');
+    });
+
+    it('renders the placeholder when image is null', () => {
+      fixture.componentRef.setInput('image', null);
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const imageContainer = host.querySelector('.execution-limits-form-image-value');
+      expect(imageContainer).not.toBeNull();
+      expect(imageContainer?.textContent?.trim()).toBe('—');
+    });
+
+    it('associates the translated label with the image value', () => {
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const label = host.querySelector('#profile-image-label');
+      expect(label?.textContent?.trim()).toBe('Imagen base');
+
+      const imageContainer = host.querySelector('.execution-limits-form-image-value');
+      expect(imageContainer?.getAttribute('aria-labelledby')).toBe('profile-image-label');
     });
   });
 });

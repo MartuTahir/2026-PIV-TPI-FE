@@ -6,4 +6,23 @@
     [placeholder]="'autoGrading.profilePlaceholder' | t"
     (valueChange)="onProfileChange($event)"
   />
+
+  <div class="execution-limits-form-image-group">
+    <span class="execution-limits-form-label" id="profile-image-label">
+      {{ 'autoGrading.image' | t }}
+    </span>
+    <div
+      class="execution-limits-form-image-value"
+      role="textbox"
+      aria-readonly="true"
+      aria-labelledby="profile-image-label"
+      tabindex="0"
+    >
+      @if (image()) {
+        <code>{{ image() }}</code>
+      } @else {
+        <span class="execution-limits-form-image-placeholder">—</span>
+      }
+    </div>
+  </div>
 </form>
