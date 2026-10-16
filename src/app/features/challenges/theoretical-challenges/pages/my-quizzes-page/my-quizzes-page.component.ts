@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import {
   GenericButton,
   GenericCallout,
+  GenericCard,
   GenericEmptyState,
   GenericPagination,
   GenericSpinner,
@@ -33,6 +34,7 @@ const PAGE_SIZE = 20;
     TheoryNavComponent,
     GenericButton,
     GenericCallout,
+    GenericCard,
     GenericEmptyState,
     GenericPagination,
     GenericSpinner,
@@ -63,37 +65,39 @@ const PAGE_SIZE = 20;
           [description]="'myQuizzes.emptyDescription' | t"
         />
       } @else {
-        <div [attr.aria-busy]="resource.isLoading()">
-          <generic-table
-            [columns]="columns()"
-            [rows]="tableRows()"
-            [searchable]="false"
-            [pageSize]="tableRows().length"
-          >
-            <ng-template genericTableCell="title" let-value>
-              <strong>{{ rowFor(value).title }}</strong>
-            </ng-template>
-            <ng-template genericTableCell="difficulty" let-value>
-              {{ 'teacherCatalog.difficulties.' + rowFor(value).difficulty | t }}
-            </ng-template>
-            <ng-template genericTableCell="dueDate" let-value>
-              {{ dueDateLabel(rowFor(value)) }}
-            </ng-template>
-            <ng-template genericTableCell="status" let-value>
-              {{ 'teacherCatalog.statuses.' + rowFor(value).status | t }}
-            </ng-template>
-            <ng-template genericTableCell="actions" let-value>
-              @let item = rowFor(value);
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [ariaLabel]="'myQuizzes.openNamed' | t: { title: item.title }"
-                (click)="openChallenge(item)"
-              >
-                {{ 'myQuizzes.open' | t }}
-              </generic-button>
-            </ng-template>
-          </generic-table>
+        <div class="quizzes-table-container" [attr.aria-busy]="resource.isLoading()">
+          <generic-card padding="none">
+            <generic-table
+              [columns]="columns()"
+              [rows]="tableRows()"
+              [searchable]="false"
+              [pageSize]="tableRows().length"
+            >
+              <ng-template genericTableCell="title" let-value>
+                <strong>{{ rowFor(value).title }}</strong>
+              </ng-template>
+              <ng-template genericTableCell="difficulty" let-value>
+                {{ 'teacherCatalog.difficulties.' + rowFor(value).difficulty | t }}
+              </ng-template>
+              <ng-template genericTableCell="dueDate" let-value>
+                {{ dueDateLabel(rowFor(value)) }}
+              </ng-template>
+              <ng-template genericTableCell="status" let-value>
+                {{ 'teacherCatalog.statuses.' + rowFor(value).status | t }}
+              </ng-template>
+              <ng-template genericTableCell="actions" let-value>
+                @let item = rowFor(value);
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [ariaLabel]="'myQuizzes.openNamed' | t: { title: item.title }"
+                  (click)="openChallenge(item)"
+                >
+                  {{ 'myQuizzes.open' | t }}
+                </generic-button>
+              </ng-template>
+            </generic-table>
+          </generic-card>
           @if (totalElements() > pageSize) {
             <generic-pagination
               class="pager"
@@ -117,25 +121,30 @@ const PAGE_SIZE = 20;
     `
       :host {
         display: block;
-        padding: 1.5rem;
+        padding: var(--space-4) var(--space-6);
       }
 
       .quizzes-page {
         display: grid;
-        gap: 1.25rem;
+        gap: var(--space-3);
+      }
+
+      .quizzes-table-container {
+        display: grid;
+        gap: var(--space-3);
+        align-content: start;
       }
 
       .quizzes-header {
         display: flex;
         flex-wrap: wrap;
-        gap: 1rem;
-        align-items: flex-start;
+        gap: var(--space-4);
+        align-items: center;
         justify-content: space-between;
       }
 
       .pager {
         display: block;
-        margin-top: 1rem;
       }
     `,
   ],
@@ -174,10 +183,14 @@ export class MyQuizzesPageComponent {
 
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
-    return ['title', 'difficulty', 'dueDate', 'status', 'actions'].map(key => ({
-      key,
-      header: this.i18n.t('teacherCatalog.columns.' + key),
-    }));
+    const header = (key: string): string => this.i18n.t('teacherCatalog.columns.' + key);
+    return [
+      { key: 'title', header: header('title') },
+      { key: 'difficulty', header: header('difficulty'), width: '160px' },
+      { key: 'dueDate', header: header('dueDate'), width: '200px' },
+      { key: 'status', header: header('status'), width: '160px' },
+      { key: 'actions', header: header('actions'), align: 'right', width: '120px' },
+    ];
   });
 
   /**
