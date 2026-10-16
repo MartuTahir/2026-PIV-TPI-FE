@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { GenericButton } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import type { LocalMessageDeliveryStatus } from '../../data-access/chat.models';
 import { InstitutionalMessageBadgeComponent } from '../institutional-message-badge/institutional-message-badge.component';
 
 const SERVER_MESSAGE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -18,7 +19,7 @@ export interface CourseChannelMessage {
   readonly authorName?: string | null;
   /** Accent of the course, applied to a teacher's bubble. */
   readonly courseAccent?: string | null;
-  readonly status: 'SENDING' | 'DELIVERED' | 'BLOCKED' | 'FAILED';
+  readonly status: LocalMessageDeliveryStatus;
   /** Neutral text from moderation. Absent uses the shared blocked notice. */
   readonly displayMessage?: string;
   readonly appealPending?: boolean;

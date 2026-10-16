@@ -94,6 +94,20 @@ describe('ChannelMessageItemComponent', () => {
     expect(element.textContent).not.toContain('Enviando');
   });
 
+  it('accepts a message awaiting moderation without treating it as blocked', () => {
+    const element = render({
+      id: 'pending',
+      text: 'Awaiting moderation',
+      from: 'me',
+      authorRole: 'STUDENT',
+      status: 'PENDING_REVIEW',
+    });
+
+    expect(element.querySelector('.message__text')?.textContent).toBe('Awaiting moderation');
+    expect(element.querySelector('.message--blocked')).toBeNull();
+    expect(element.querySelector('generic-button')).toBeNull();
+  });
+
   it('shows the person name instead of the generic student label', () => {
     const element = render({
       id: '5',
