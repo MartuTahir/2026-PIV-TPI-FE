@@ -11,6 +11,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 
 import { A11yModule } from '@angular/cdk/a11y';
 
@@ -331,7 +332,14 @@ export class ShopInteriorComponent implements AfterViewInit, OnDestroy {
   readonly transitionOpaque = signal(true);
   readonly transitionPhase = signal<'entering' | 'leaving'>('entering');
 
+  private readonly document = inject(DOCUMENT);
+  /** Element that had the focus before the bazaar opened; it gets it back on close. */
+  private returnFocusTo: HTMLElement | null = null;
+
   ngAfterViewInit(): void {
+    const active = this.document.activeElement;
+    this.returnFocusTo =
+      active instanceof HTMLElement && active !== this.document.body ? active : null;
     this.shopBoxRef().nativeElement.focus();
     void this.initScene();
   }
@@ -393,6 +401,9 @@ export class ShopInteriorComponent implements AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.shop3d.destroy();
+    // The kit has no full-screen overlay to do it (GenericModal/GenericDrawer stop at xl), so the
+    // focus is returned here, as the app's focus directive does for the kit overlays.
+    if (this.returnFocusTo?.isConnected) this.returnFocusTo.focus();
   }
 }
 

@@ -308,7 +308,7 @@
     "color": 10
   },
   "src/app/features/ranking/pages/ranking-page/ranking-page.component.css": {
-    "font-size": 6
+    "font-size": 5
   },
   "src/app/features/roadmap/pages/course-editor-page/course-editor-page.component.css": {
     "font-size": 2

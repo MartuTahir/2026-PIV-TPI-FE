@@ -1070,7 +1070,7 @@
       },
       "bar": "BADGE CATALOG",
       "total": "{{ n }} in total",
-      "back": "◀ Back to the editor",
+      "back": "◀ Back to the course",
       "newTitle": "New badge",
       "name": "Name",
       "icon": "Icon",
@@ -1155,6 +1155,7 @@
       "legajo": "File {{ number }}",
       "experience": "Experience",
       "sober": "Sober",
+      "colorblind": "Color blind mode",
       "customizePalette": "Customize palette in My Profile →",
       "themeToLight": "Switch to light theme",
       "themeToDark": "Switch to dark theme",
@@ -1228,6 +1229,22 @@
       "done": {
         "title": "Welcome back!",
         "text": "Taking you to your dashboard."
+      },
+      "totp": {
+        "subtitle": "Open your authenticator app and enter the 6-digit code it shows.",
+        "code": "Code from your app",
+        "codeHint": "6 digits that change every 30 seconds.",
+        "changesIn": "The code in your app changes in",
+        "stepExpiresIn": "This step expires in",
+        "recoveryCode": "Recovery code",
+        "recoveryHint": "It looks like XXXXX-XXXXX and works only once.",
+        "useRecovery": "I don't have my phone, use a recovery code",
+        "useApp": "Use the code from my app",
+        "modeApp": "Enter the 6-digit code from your authenticator app.",
+        "modeRecovery": "Enter one of your recovery codes.",
+        "errors": {
+          "invalid": "That code doesn't match or was already used. Check that your phone's clock is set to automatic, wait for the next code, or try a recovery code."
+        }
       }
     },
     "staffInvitation": {
@@ -1501,6 +1518,9 @@
       "lead": "Choose the visual modes of the platform. They are saved in this browser.",
       "style": "Experience style",
       "theme": "Visual theme",
+      "vision": "Visual accessibility",
+      "colorblind": "Color blind mode",
+      "colorblindHint": "Swaps the green and red of states for colors that stay distinct with any type of color blindness.",
       "palettes": "Recommended palettes",
       "preview": "Preview of key zones:",
       "zoneButton": "Button",
@@ -1713,6 +1733,61 @@
         "instagram": "Enter an Instagram profile (instagram.com/username).",
         "invalid": "Check the data: a field is not valid.",
         "failed": "We could not save the changes. Try again."
+      }
+    },
+    "totp": {
+      "title": "Authenticator app",
+      "loading": "Loading…",
+      "on": "On",
+      "off": "Off",
+      "onHint": "When you sign in we ask for the 6-digit code from your app instead of mailing it.",
+      "offHint": "Use an app such as Google Authenticator to get your sign-in code without relying on e-mail.",
+      "codesLeft": "Recovery codes available: {{ count }}.",
+      "lowTitle": "You are running low on recovery codes",
+      "lowText": "Generate new codes before you run out.",
+      "enable": "Turn on",
+      "disable": "Turn off",
+      "regenerate": "Generate new codes",
+      "drawerTitle": "Authenticator app",
+      "close": "Close",
+      "cancel": "Cancel",
+      "next": "Next",
+      "confirm": "Confirm",
+      "done": "Done",
+      "reveal": "Show password",
+      "hide": "Hide password",
+      "passwordLead": "To start, confirm your password. Turning it on signs you out of your other sessions.",
+      "passwordLabel": "Password",
+      "keyLead": "In your authenticator app choose to add an account with a key and enter this one:",
+      "keyHelp": "Pick the time-based option (TOTP). Do not share this key with anyone.",
+      "keyAdded": "I added it",
+      "backToKey": "Show the key again",
+      "loadErrorTitle": "We could not load this section",
+      "loadErrorText": "We could not read the state of the authenticator app. Try again in a few seconds.",
+      "retry": "Try again",
+      "useRecovery": "I don't have my phone: use a recovery code",
+      "useApp": "Use the code from my app",
+      "recoveryLabel": "Recovery code",
+      "recoveryHint": "It looks like XXXXX-XXXXX and works only once.",
+      "codeLead": "Enter the 6-digit code the app shows.",
+      "regenerateLead": "Enter the 6-digit code from your app. The previous recovery codes stop working.",
+      "codeLabel": "6-digit code",
+      "codesTitle": "Save your recovery codes",
+      "codesText": "They let you sign in if you lose your phone. Each one works once and you will not be able to see them again.",
+      "codesSaved": "I saved my codes somewhere safe",
+      "disableTitle": "Turn off the app",
+      "disableText": "We will go back to e-mailing you the code. Confirm your password and a code from your app.",
+      "disabled": "The authenticator app is turned off.",
+      "errorTitle": "We could not continue",
+      "errors": {
+        "invalidCode": "That code doesn't match or was already used. Check that your phone's clock is set to automatic and wait for the next code.",
+        "invalidPassword": "The password is not correct.",
+        "tooManyAttempts": "Too many attempts. Wait a few minutes and try again.",
+        "alreadyActive": "The app is already turned on.",
+        "notActive": "The app is not turned on.",
+        "setupRequired": "You have to start the setup first.",
+        "setupConflict": "Something changed at the same time. Try again.",
+        "unknown": "We could not complete the action. Try again."
       }
     }
   },
@@ -4041,7 +4116,6 @@
     },
     "page": {
       "title": "Ranking",
-      "lead": "Position by XP within the cohort. The risk zone depends on the pending mandatory activities, not only on XP.",
       "loading": "Loading the ranking...",
       "errorTitle": "We couldn't load the ranking",
       "errorBody": "Try again in a few minutes.",
@@ -4051,15 +4125,21 @@
         "regular": "Your position in the cohort",
         "risk": "You are in the risk zone"
       },
-      "meSummary": "Percentile P{{ percentile }} · {{ xp }} XP · Level {{ level }}",
+      "meXp": "{{ xp }} XP",
+      "meLevel": "Level {{ level }}",
+      "meBar": "Progress to the next position",
+      "meBarValue": "{{ xp }} of {{ target }} XP",
       "goToMe": "Go to my position",
       "col": {
         "staffStudent": "Student",
         "student": "Student",
-        "percentile": "Percentile",
         "level": "Level",
         "xp": "XP",
-        "state": "Status"
+        "state": "Status",
+        "badges": "Badges",
+        "fileNumber": "File number",
+        "mandatory": "Mandatory",
+        "lostLives": "Lost lives"
       },
       "zone": {
         "promo": "Promotion candidates",
@@ -4073,7 +4153,63 @@
       },
       "you": "You",
       "noun": "positions",
-      "foot": "Percentile: P92 means your XP is above 92% of the cohort. Promotion candidates: P90, no lost lives and 100% of the mandatory activities passed."
+      "zonesOff": "This course has fewer than 10 students enrolled: there are no promotion or risk zones yet, the ranking only orders by XP.",
+      "howPromo": {
+        "summary": "How is promotion calculated?",
+        "intro": "A student is a promotion candidate when they meet all three conditions:",
+        "zone": "Be in the top 10 % of the course by XP (P90 zone).",
+        "lives": "Not have lost any life.",
+        "mandatory": "Have passed every mandatory exercise.",
+        "risk": "Whoever is in the bottom 10 % by XP (P10 zone) with mandatory exercises pending has their regularity at risk.",
+        "min": "Zones turn on when the course has 10 or more students enrolled. With fewer, the ranking only orders by XP."
+      },
+      "gap": {
+        "behind": "{{ xp }} XP to reach position {{ position }}",
+        "tied": "Tied on XP with position {{ position }}: the tiebreak decides",
+        "top": "You are in first place"
+      }
+    },
+    "detail": {
+      "title": "Ranking detail",
+      "fileNumber": "File number {{ n }}",
+      "position": "Position",
+      "level": "Current level",
+      "xp": "Total XP",
+      "xpHint": "{{ pct }}% of the current level",
+      "lives": "Lives",
+      "closing": "Course closing",
+      "badges": "Badges",
+      "lostLives": "Lost lives",
+      "exercises": "Exercises",
+      "mandatory": "Mandatory",
+      "candidate": "Promotion candidate",
+      "risk": "Regularity at risk",
+      "regular": "Regular",
+      "noZones": "No zones yet",
+      "earned": "Earned",
+      "locked": "Locked",
+      "badge": "Badge",
+      "open": "See the detail of {{ name }}",
+      "openMine": "See my detail",
+      "close": "Close detail",
+      "nextPosition": "Next position",
+      "gap": {
+        "behind": "{{ xp }} XP behind position {{ position }}",
+        "tied": "Tied on XP with position {{ position }}",
+        "top": "First place"
+      },
+      "checklist": {
+        "title": "Promotion conditions",
+        "zone": "Be in the promotion zone (P90)",
+        "zoneOff": "The zones turn on with 10 or more enrolled",
+        "lostLives": "Lose no lives",
+        "lostLivesValue": "{{ n }} lost",
+        "mandatory": "Pass every mandatory item",
+        "mandatoryValue": "{{ pct }} % passed",
+        "ok": "Met",
+        "pending": "Pending",
+        "unknown": "No data"
+      }
     }
   },
   "invitation": {
@@ -5255,6 +5391,10 @@
       "loadingOrder": "Loading the order...",
       "emptyTitle": "No sections yet",
       "emptyDescription": "Create the first section to organize this course's content.",
+      "completionStatusPending": "You marked “{{ title }}” as pending.",
+      "completionStatusCompleted": "You marked “{{ title }}” as completed.",
+      "completionChangedError": "The content changed or is no longer available. We refreshed the sections.",
+      "completionUpdateError": "We couldn't update completion. Try again.",
       "restrictions": {
         "deletedGroup": "deleted group",
         "group": "Locked for anyone not in the group {{ name }}.",
@@ -5280,6 +5420,7 @@
       "loadOrderError": "Couldn't load the sections to reorder.",
       "saveOrderError": "Couldn't save the order. The previous one was restored.",
       "roadmapMap": "🗺️ View roadmap map",
+      "roadmapBadges": "🏅 Course badges",
       "staffActions": "Management actions",
       "manageMarketplace": "Manage storefront"
     },
@@ -5290,6 +5431,9 @@
       "restrictionsHeading": "Access restrictions",
       "restrictionsIcon": "Restrictions",
       "locked": "Locked",
+      "lockedContent": "Locked content",
+      "lockedPrerequisites": "Complete these first: {{ titles }}.",
+      "lockedUnavailable": "This content is not available yet.",
       "activities": "{{ count }} activities",
       "format": "{{ style }} format",
       "styles": {
@@ -5301,6 +5445,11 @@
       "separatePage": "Separate page",
       "progressVisible": "Progress visible",
       "completionVisible": "Completion visible",
+      "completion": {
+        "completed": "Completed",
+        "mark": "Mark as completed",
+        "updating": "Updating completion…"
+      },
       "subsectionsAria": "Subsections of {{ title }}",
       "subsections": "Subsections",
       "subsectionActions": "Actions for subsection {{ title }}",
@@ -5333,6 +5482,7 @@
       "unavailableTitle": "Section unavailable",
       "unavailableBody": "The requested section wasn't found.",
       "createSubsectionError": "Couldn't create the subsection. Try again.",
+      "lockedContentBody": "Locked content: complete the requirements to unlock it.",
       "breadcrumbSection": "Section"
     },
     "sectionsPage": {
@@ -8501,6 +8651,53 @@
     "hintParchment": "Ctrl + Enter seals the answer · Escape goes back",
     "sealBlank": "Write something before sealing",
     "sealed": "Answer sealed"
+  },
+  "rubricAuthoring": {
+    "tabs": {
+      "label": "Authoring sections",
+      "content": "Content",
+      "rubric": "Rubric"
+    },
+    "title": "Evaluation rubric",
+    "intro": "Define how much each area weighs in the automatic grading the system computes for each submission. The weight is relative: adjust the importance of each one and the system splits the grade proportionally.",
+    "loading": "Loading the rubric…",
+    "loadError": "The rubric could not be loaded",
+    "loadErrorDescription": "A temporary problem occurred. Check your connection and try again.",
+    "retry": "Retry",
+    "preset": {
+      "label": "Evaluation profile",
+      "placeholder": "Choose a profile",
+      "option": "{{ name }} (v{{ version }})",
+      "custom": "Custom",
+      "customBase": "Based on: {{ name }}. Adjust the weights below."
+    },
+    "dimensions": {
+      "correctness": "Correctness",
+      "performance": "Performance",
+      "complexity": "Complexity",
+      "style": "Style"
+    },
+    "weights": {
+      "legend": "Relative weight per area"
+    },
+    "threshold": {
+      "label": "Correctness threshold"
+    },
+    "save": "Save rubric",
+    "saving": "Saving…",
+    "saved": "Rubric saved. It applies to new attempts.",
+    "saveError": "The rubric could not be saved. Check the values and try again.",
+    "conflict": "The rubric changed while you were editing it. We loaded the current version: review it and save again.",
+    "dimensionHints": {
+      "correctness": "How much it matters that the solution passes the tests.",
+      "performance": "How much efficiency (time and memory) matters.",
+      "complexity": "How much avoiding tangled or over-nested code matters.",
+      "style": "How much readability and good practices matter."
+    },
+    "split": {
+      "title": "Split the system applies (adds up to 100%)",
+      "allZero": "Raise at least one weight above 0 to be able to save."
+    }
   },
   "practicalAuthoringV2": {
     "setupRequired": "Complete the challenge setup first.",

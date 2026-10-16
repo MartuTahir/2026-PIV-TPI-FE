@@ -2,7 +2,7 @@ import { inject, Injectable, NgZone } from '@angular/core';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { AvatarModularService, type AvatarBuild } from './avatar-modular.service';
-import type { AvatarModularConfig } from './avatar-config';
+import { sanitizeModularConfig, type AvatarModularConfig } from './avatar-config';
 import { createCloudSky, type CloudSkyInstance } from './cloud-sky';
 import { createRopeTubeMesh, createRopeCollarMesh } from './rope-material';
 import { LoggerService } from '../../../core/logger/logger.service';
@@ -161,6 +161,7 @@ export class Harbor3dService {
   // Character and rotation
   private readonly AVATAR_TARGET_HEIGHT = 1.6;
   private readonly CANONICAL_BASE_HEIGHT = 0.5824;
+  private readonly FALLBACK_MODEL_HEIGHT = 1.82;
   private playerMesh: THREE.Object3D | null = null;
   private playerMixer: THREE.AnimationMixer | null = null;
   private customAvatarBuild: AvatarBuild | null = null;
@@ -181,13 +182,14 @@ export class Harbor3dService {
   private whaleMixer: THREE.AnimationMixer | null = null;
   private splashes: { mesh: THREE.Mesh; startTime: number; duration: number }[] = [];
 
-  // Smooth camera framing and transitions (wide view showing full dock, ship, island, and centered character)
-  private readonly camDefaultPos = new THREE.Vector3(-6.2, 4.9, 12.6);
-  private readonly camDefaultLook = new THREE.Vector3(-1.35, 1.0, 1.85);
+  // Smooth camera framing and transitions (view showing full dock extending to screen edge and closer character)
+  private readonly DEFAULT_CAM_FOV = 50;
+  private readonly camDefaultPos = new THREE.Vector3(-2.9, 3.0, 7.6);
+  private readonly camDefaultLook = new THREE.Vector3(-0.9, 1.3, 1.4);
   private targetCamPos = this.camDefaultPos.clone();
   private targetCamLook = this.camDefaultLook.clone();
   private curCamLook = this.camDefaultLook.clone();
-  private targetCamFov = 46;
+  private targetCamFov = this.DEFAULT_CAM_FOV;
   private sidebarWidth = 0;
 
   // Listeners and teardown
@@ -257,7 +259,7 @@ export class Harbor3dService {
 
     // 4. Camera
     const aspect = this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
-    this.camera = new THREE.PerspectiveCamera(46, aspect, 0.1, 250);
+    this.camera = new THREE.PerspectiveCamera(this.DEFAULT_CAM_FOV, aspect, 0.1, 250);
     this.camera.position.copy(this.camDefaultPos);
     this.camera.lookAt(this.camDefaultLook);
     this.updateCameraProjection();
@@ -429,7 +431,7 @@ export class Harbor3dService {
     } else {
       this.targetCamPos.copy(this.camDefaultPos);
       this.targetCamLook.copy(this.camDefaultLook);
-      this.targetCamFov = 46;
+      this.targetCamFov = this.DEFAULT_CAM_FOV;
       if (this.playerMesh) {
         this.playerMesh.rotation.y = this.basePlayerRotY;
       }
@@ -559,10 +561,8 @@ export class Harbor3dService {
   }
 
   async reloadPlayer(): Promise<void> {
-    const config = this.avatarModular.read();
-    if (config) {
-      await this.updateLiveAvatar(config);
-    }
+    const config = this.avatarModular.read() ?? sanitizeModularConfig(null);
+    await this.updateLiveAvatar(config);
   }
 
   // -------------------------------------------------------------
@@ -769,7 +769,7 @@ export class Harbor3dService {
     });
 
     const pierWidth = 2.8;
-    const pierLength = 7.6;
+    const pierLength = 13.0;
     const pierHeight = 0.54;
 
     const shadowAll = (obj: THREE.Object3D): void => {
@@ -783,12 +783,12 @@ export class Harbor3dService {
 
     for (const bx of [-1.2, 1.2]) {
       const beam = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.28, pierLength), darkWoodMat);
-      beam.position.set(bx - 1.2, pierHeight - 0.18, 1.6);
+      beam.position.set(bx - 1.2, pierHeight - 0.18, -1.8 + pierLength / 2);
       shadowAll(beam);
       this.pierGroup.add(beam);
     }
 
-    const numPlanks = 36;
+    const numPlanks = 62;
     const plankLength = pierWidth + 0.18;
     const plankWidth = pierLength / numPlanks - 0.015;
     for (let i = 0; i < numPlanks; i++) {
@@ -806,7 +806,7 @@ export class Harbor3dService {
       this.pierGroup.add(plank);
     }
 
-    const zCoords = [-1.6, 0.2, 2.0, 3.8, 5.2];
+    const zCoords = [-1.6, 0.2, 2.0, 3.8, 5.6, 7.4, 9.2, 11.0];
     const postHeight = 0.74; // Taller posts, matching the reference photo
     const collarY = pierHeight + 0.58; // Mooring rope tie height
 
@@ -1076,27 +1076,27 @@ export class Harbor3dService {
       const generalAnims = await this.getGeneralAnims();
       if (!this.running) return;
 
-      const savedConfig = this.avatarModular.read();
-      if (savedConfig) {
-        try {
-          this.customAvatarBuild = await this.avatarModular.buildAvatar(savedConfig);
-          this.currentAvatarConfig = structuredClone(savedConfig);
-          this.playerMesh = this.customAvatarBuild.group;
-          if (this.customAvatarBuild.groundPet) {
-            this.groundPet = this.customAvatarBuild.groundPet;
-            this.scene.add(this.groundPet);
-          }
-        } catch {
-          const gltf = await this.gltfLoader.loadAsync('assets/harbor/world/characters/Knight.glb');
-          this.playerMesh = gltf.scene;
+      const effectiveConfig = this.avatarModular.read() ?? sanitizeModularConfig(null);
+      try {
+        this.customAvatarBuild = await this.avatarModular.buildAvatar(effectiveConfig);
+        this.currentAvatarConfig = structuredClone(effectiveConfig);
+        this.playerMesh = this.customAvatarBuild.group;
+        if (this.customAvatarBuild.groundPet) {
+          this.groundPet = this.customAvatarBuild.groundPet;
+          this.scene.add(this.groundPet);
         }
-      } else {
+      } catch (buildErr) {
+        this.logger.warn('[Harbor3D] Modular build fallback', buildErr);
         const gltf = await this.gltfLoader.loadAsync('assets/harbor/world/characters/Knight.glb');
         this.playerMesh = gltf.scene;
       }
 
-      // Constant humanoid reference scale: prevents avatar from jumping or shrinking
-      const scaleFactor = this.AVATAR_TARGET_HEIGHT / this.CANONICAL_BASE_HEIGHT;
+      // Normalizes height to AVATAR_TARGET_HEIGHT (1.6m) regardless of whether
+      // it is a modular build (base scaled to 0.32) or a raw fallback model (scale 1.0)
+      const baseHeight = this.customAvatarBuild
+        ? this.CANONICAL_BASE_HEIGHT
+        : this.FALLBACK_MODEL_HEIGHT;
+      const scaleFactor = this.AVATAR_TARGET_HEIGHT / baseHeight;
       this.playerMesh.scale.setScalar(scaleFactor);
 
       if (this.groundPet) {

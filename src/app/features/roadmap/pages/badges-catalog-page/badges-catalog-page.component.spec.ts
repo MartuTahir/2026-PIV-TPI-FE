@@ -261,7 +261,13 @@ describe('BadgesCatalogPageComponent', () => {
     const nameInput =
       harness.routeNativeElement!.querySelector<HTMLInputElement>('input[name="nombre"]');
     expect(nameInput?.getAttribute('aria-invalid')).toBe('true');
-    expect(nameInput?.getAttribute('aria-describedby')).toBe('badge-form-error');
+    // The kit field links the input to its own error message, which repeats the rejection.
+    const describedBy = nameInput?.getAttribute('aria-describedby') ?? '';
+    const description = describedBy
+      .split(' ')
+      .map(id => document.getElementById(id)?.textContent ?? '')
+      .join(' ');
+    expect(description).toContain('Ya existe una insignia con este nombre en el curso.');
     expect(document.activeElement).toBe(nameInput);
   });
 
