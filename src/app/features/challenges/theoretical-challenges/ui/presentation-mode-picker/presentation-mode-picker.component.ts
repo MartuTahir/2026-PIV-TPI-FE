@@ -126,15 +126,15 @@ const MODE_OPTIONS: readonly ModeOption[] = [
 
       .mode-options {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-        gap: 0.75rem;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+        gap: 1.5rem;
       }
 
       .mode-option {
         position: relative;
         display: grid;
-        gap: 0.35rem;
-        padding: 0.6rem;
+        gap: 0.6rem;
+        padding: 1rem;
         border: 2px solid var(--color-line, #c4b396);
         border-radius: 0.5rem;
         background: var(--color-surface, #f7f1e4);
@@ -163,8 +163,9 @@ const MODE_OPTIONS: readonly ModeOption[] = [
         pointer-events: none;
       }
 
+      /* 16:9 like the real screen: the preview grows with the card. */
       .mini-screen {
-        height: 8.5rem;
+        aspect-ratio: 16 / 9;
         overflow: hidden;
         border-radius: 0.25rem;
         background: var(--color-surface-2, #eadfc8);
@@ -206,11 +207,12 @@ const MODE_OPTIONS: readonly ModeOption[] = [
       }
 
       .mode-label {
+        font-size: 1.35rem;
         font-weight: 600;
       }
 
       .mode-description {
-        font-size: 0.85rem;
+        font-size: 1rem;
         color: var(--color-ink-soft, #3a342c);
       }
     `,

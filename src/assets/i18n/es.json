@@ -2936,6 +2936,7 @@
         "start": "Empezar"
       },
       "modeSwitch": {
+        "arcadeLabel": "Jugar en modo arcade",
         "label": "Jugar en modo clásico",
         "hint": "Podés volver al arcade cuando quieras."
       },
@@ -3031,8 +3032,6 @@
         "pastDeadline": "El plazo venció: entregá cuando quieras."
       },
       "dev": {
-        "player": "Jugador: {{ name }} (cambiar)",
-        "world": "Escenario: {{ name }} (cambiar)",
         "restart": "Jugar de nuevo (dev)"
       },
       "walkway": {

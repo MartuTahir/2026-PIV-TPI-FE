@@ -412,6 +412,15 @@ export class ArcadeWalkwayComponent {
   /** The student confirmed at the door: the page submits. */
   readonly exit = output<void>();
 
+  /**
+   * The question the walkway opens at, from 0: the one the student was on in the other view, so
+   * switching views keeps the place. Read once, when the scene is laid out.
+   */
+  readonly startIndex = input(0);
+
+  /** The question the player has reached, from 0: the last character they walked up to. */
+  readonly current = output<number>();
+
   /** The scrolls picked up here for each order question, in order (see `collectedOf`). */
   private readonly collected = signal<Record<number, readonly string[]>>({});
 
@@ -780,6 +789,18 @@ export class ArcadeWalkwayComponent {
     nearbySpotAt(this.layout(), this.playerX(), this.grounded(), x => this.atPlayerLevel(x)),
   );
 
+  /** The last character the player walked up to, from 0: the question they are on. */
+  private readonly reachedQuestion = computed(() => {
+    const x = this.playerX();
+    let reached = 0;
+    this.questions().forEach((_question, i) => {
+      if (this.npcX(i) - TALK_RANGE <= x) {
+        reached = i;
+      }
+    });
+    return reached;
+  });
+
   /** The gap of the plank or hole the player stands at, to light it on the sign. */
   readonly nearbyGap = computed(() => {
     const near = this.nearbySpot();
@@ -1061,12 +1082,30 @@ export class ArcadeWalkwayComponent {
         untracked(() => this.startTour());
       }
     });
+    // Tells the page where the player is, so the classic view can open on the same question.
+    effect(() => {
+      const index = this.reachedQuestion();
+      untracked(() => this.current.emit(index));
+    });
     afterNextRender(() => {
       const element = this.scene()?.nativeElement;
-      if (!element || typeof ResizeObserver === 'undefined') {
+      if (!element) {
         return;
       }
-      this.measure(element.clientWidth, element.clientHeight);
+      if (typeof ResizeObserver !== 'undefined') {
+        this.measure(element.clientWidth, element.clientHeight);
+      }
+      const start = this.startIndex();
+      if (start > 0 && start < this.questions().length) {
+        this.placeOnGround(this.npcX(start) - TALK_RANGE / 2);
+      }
+      // The keys work as soon as the scene shows: nobody has to click it first.
+      if (this.interactive()) {
+        element.focus({ preventScroll: true });
+      }
+      if (typeof ResizeObserver === 'undefined') {
+        return;
+      }
       const observer = new ResizeObserver(([entry]) =>
         this.measure(entry.contentRect.width, entry.contentRect.height),
       );
@@ -1306,12 +1345,22 @@ export class ArcadeWalkwayComponent {
   }
 
   /**
+   * Whether a key came from the control the page puts over the scene.
+   * @param event the key
+   * @returns true when it is not the player's
+   */
+  private fromSceneCorner(event: KeyboardEvent): boolean {
+    return event.target instanceof Element && event.target.closest('.scene-corner') !== null;
+  }
+
+  /**
    * Walks, talks and closes the dialog from the keyboard. While a dialog is
    * open, every key belongs to the question except Escape.
    * @param event the key pressed on the scene
    */
   onKeyDown(event: KeyboardEvent): void {
-    if (!this.interactive()) {
+    // The keys of the page's own control over the scene (the view switch) are not the player's.
+    if (!this.interactive() || this.fromSceneCorner(event)) {
       return;
     }
     if (this.busy()) {
@@ -1421,6 +1470,9 @@ export class ArcadeWalkwayComponent {
    * @param event the key released
    */
   onKeyUp(event: KeyboardEvent): void {
+    if (this.fromSceneCorner(event)) {
+      return;
+    }
     const releasedLeft = LEFT_KEYS.has(event.key) && this.direction() === -1;
     const releasedRight = RIGHT_KEYS.has(event.key) && this.direction() === 1;
     if (releasedLeft || releasedRight) {
@@ -1900,6 +1952,8 @@ export class ArcadeWalkwayComponent {
     this.answerSpot(index, blankOf(this.stations()[index]?.spots[spotIndex ?? -1]), response);
     this.closeMachine();
     if (response !== undefined) {
+      // The answer is in: the machine and the character's sign go away, nothing is left to dismiss.
+      this.closeSign();
       this.showSentMark();
     }
   }

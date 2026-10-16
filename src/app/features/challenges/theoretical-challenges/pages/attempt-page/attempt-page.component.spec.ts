@@ -12,10 +12,8 @@ import { DEV_GATE } from '../../data-access/dev-attempts';
 import { ARCADE_ENABLED } from '../../data-access/presentation-features';
 import { ChallengeWorldService } from '../../data-access/roadmap-world';
 import { ArcadeWalkwayComponent } from '../../ui/arcade-walkway/arcade-walkway.component';
-import { ARCADE_SCENES } from '../../ui/arcade-walkway/arcade-scenes';
 import { AttemptResult } from '../../data-access/student-attempt.models';
 import { StudentAttemptService } from '../../data-access/student-attempt.service';
-import { PET_KINDS } from '../../data-access/student-pet';
 import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
 import {
   ARCADE_SENT_MS,
@@ -699,69 +697,6 @@ describe('AttemptPageComponent', () => {
     expect(page.dev()).toBe(false);
     expect(service.view).toHaveBeenCalledWith('dev');
     expect(page.view()?.contentId).toBe('c-1');
-  }, 15_000);
-
-  it("lets a test attempt go through every pet, and never offers the scene's character", async () => {
-    const fixture = TestBed.createComponent(AttemptPageComponent);
-    sessionStorage.setItem('tc.attempt-mode.dev-arcade-castle', 'ARCADE');
-    fixture.componentRef.setInput('attemptId', 'dev-arcade-castle');
-    fixture.detectChanges();
-    TestBed.tick();
-    await settleDevAttempts();
-    fixture.detectChanges();
-    fixture.detectChanges();
-    const page = fixture.componentInstance;
-    const host = fixture.nativeElement as HTMLElement;
-    const sprite = (): string =>
-      host.querySelector<HTMLElement>('.player .sprite')?.style.backgroundImage ?? '';
-
-    const seen: string[] = [];
-    for (const _kind of PET_KINDS) {
-      seen.push(sprite());
-      page.nextPet();
-      fixture.detectChanges();
-    }
-
-    // After the last pet comes the first again: the scene's own player is never one of them.
-    expect(seen.map(image => /(pets\/\w+|castle\/characters\/player)/.exec(image)?.[1])).toEqual(
-      PET_KINDS.map(kind => `pets/${kind.toLowerCase()}`),
-    );
-    expect(sprite()).toContain('pets/chicken');
-  }, 15_000);
-
-  it('lets a test attempt go through every scene, with its characters', async () => {
-    const fixture = TestBed.createComponent(AttemptPageComponent);
-    sessionStorage.setItem('tc.attempt-mode.dev-arcade-castle', 'ARCADE');
-    fixture.componentRef.setInput('attemptId', 'dev-arcade-castle');
-    fixture.detectChanges();
-    TestBed.tick();
-    await settleDevAttempts();
-    fixture.detectChanges();
-    fixture.detectChanges();
-    const page = fixture.componentInstance;
-    const host = fixture.nativeElement as HTMLElement;
-    const worlds = TestBed.inject(ChallengeWorldService);
-    const scenes = Object.keys(ARCADE_SCENES);
-    const firstCharacter = (): string =>
-      host.querySelector<HTMLElement>('.npc .sprite')?.style.backgroundImage ?? '';
-
-    const seen: string[] = [];
-    for (let i = 0; i <= scenes.length; i++) {
-      seen.push(worlds.world());
-      page.nextWorld();
-      fixture.detectChanges();
-    }
-
-    // Starts in the castle, visits every scene once and comes back to the castle.
-    expect(new Set(seen.slice(0, -1)).size).toBe(scenes.length);
-    expect(seen.at(-1)).toBe('MEDIEVAL');
-    // The characters that ask are the ones of the scene it moved to.
-    page.nextWorld();
-    fixture.detectChanges();
-    const folder = /arcade\/([\w-]+)\//.exec(
-      ARCADE_SCENES[worlds.world()]!.characters[0].idle.image,
-    )?.[1];
-    expect(firstCharacter()).toContain(`arcade/${folder}/characters/npc-1`);
   }, 15_000);
 
   /** Opens the castle test attempt in the arcade and answers one question. */
@@ -1556,7 +1491,9 @@ describe('AttemptPageComponent', () => {
 
       page = render(false);
       expect(page.arcade()).toBe(false);
-      expect(modeSwitch()?.getAttribute('aria-checked')).toBe('true');
+      expect(modeSwitch()?.getAttribute('aria-label')).toBe(
+        'theoretical.attempt.modeSwitch.arcadeLabel',
+      );
 
       toggleMode();
       expect(page.arcade()).toBe(true);
@@ -1602,7 +1539,9 @@ describe('AttemptPageComponent', () => {
 
       toggleMode();
       expect(page.arcade()).toBe(false);
-      expect(modeSwitch()?.getAttribute('aria-checked')).toBe('true');
+      expect(modeSwitch()?.getAttribute('aria-label')).toBe(
+        'theoretical.attempt.modeSwitch.arcadeLabel',
+      );
     });
 
     it('offers the switch whatever the content declares: the view is the student picks (HU74)', () => {
@@ -1763,6 +1702,25 @@ describe('AttemptPageComponent', () => {
 
       expect(page.arcade()).toBe(true);
       expect(walkway().lockedQuestions()).toEqual(new Set([0]));
+    });
+
+    it('keeps the question when the student switches views, both ways (HU74)', () => {
+      service.view.mockReturnValue(of({ ...arcadeView, navigation: 'FREE' as const }));
+      const page = render();
+      const walkway = (): ArcadeWalkwayComponent =>
+        fixture.debugElement.query(By.directive(ArcadeWalkwayComponent))
+          .componentInstance as ArcadeWalkwayComponent;
+
+      walkway().current.emit(1);
+      toggleMode();
+
+      expect(page.arcade()).toBe(false);
+      expect(page.currentIndex()).toBe(1);
+
+      toggleMode();
+
+      expect(page.arcade()).toBe(true);
+      expect(walkway().startIndex()).toBe(1);
     });
 
     it('in FORWARD_ONLY fixes what the walkway locks, and ignores changes to it', () => {

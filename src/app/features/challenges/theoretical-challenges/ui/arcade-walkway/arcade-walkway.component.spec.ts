@@ -2058,6 +2058,71 @@ describe('ArcadeWalkwayComponent', () => {
       expect(speedButton(host)?.disabled).toBe(true);
     });
   });
+  describe('switching views keeps the place (HU74)', () => {
+    it('takes the keys as soon as it shows, without a click on the scene', () => {
+      const host = render();
+
+      expect(document.activeElement).toBe(host.querySelector('.scene'));
+    });
+
+    it('opens in front of the character of the question it is told to start at', () => {
+      fixture = TestBed.createComponent(ArcadeWalkwayComponent);
+      fixture.componentRef.setInput('questions', questions);
+      fixture.componentRef.setInput('sceneOverride', FLAT_SCENE);
+      fixture.componentRef.setInput('startIndex', 2);
+      fixture.detectChanges();
+      walkway = fixture.componentInstance;
+
+      expect(walkway.playerX()).toBe(walkway.npcX(2) - TALK_RANGE / 2);
+    });
+
+    it('tells the page the last character the player walked up to', () => {
+      render();
+      const reached: number[] = [];
+      walkway.current.subscribe(index => reached.push(index));
+
+      standAt(1);
+      TestBed.tick();
+      standAt(2);
+      TestBed.tick();
+
+      expect(reached).toEqual([1, 2]);
+    });
+
+    it('ignores the keys that come from the control over the scene', () => {
+      const host = render();
+      const corner = host.querySelector('.scene-corner')!;
+      const button = document.createElement('button');
+      corner.appendChild(button);
+
+      const event = new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true });
+      button.dispatchEvent(event);
+
+      expect(walkway.direction()).toBe(0);
+    });
+  });
+
+  it('puts the question sign away when an answer leaves a machine (HU74)', () => {
+    const open: StudentQuestion = {
+      itemVersionId: 40,
+      statement: 'Explicá TCP',
+      type: 'OPEN_ANSWER',
+      points: 0,
+      payload: {},
+    };
+    render();
+    fixture.componentRef.setInput('questions', [open]);
+    fixture.detectChanges();
+    standAt(0);
+    walkway.signIndex.set(0);
+    walkway.machineIndex.set(0);
+    walkway.machineSpot.set(0);
+
+    walkway.confirmParchment('Es confiable');
+
+    expect(walkway.machineIndex()).toBeNull();
+    expect(walkway.signIndex()).toBeNull();
+  });
 });
 
 describe('ArcadeWalkwayComponent: answered questions (H2)', () => {

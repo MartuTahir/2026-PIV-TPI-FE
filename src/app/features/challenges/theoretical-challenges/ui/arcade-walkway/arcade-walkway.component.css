@@ -11,6 +11,7 @@
   container-type: size;
   width: 100%;
   aspect-ratio: 16 / 9;
+  height: var(--walk-height, auto);
   max-height: calc(100vh - var(--walk-chrome, 11rem));
   min-height: 18rem;
   overflow: hidden;
@@ -18,6 +19,17 @@
   border: var(--walk-frame, 4px) solid var(--walk-ink);
   outline: none;
   image-rendering: pixelated;
+}
+
+.scene-corner {
+  position: absolute;
+  top: 2cqh;
+  left: 2cqh;
+  z-index: 6;
+}
+
+.scene-corner:empty {
+  display: none;
 }
 
 .scene:focus-visible {

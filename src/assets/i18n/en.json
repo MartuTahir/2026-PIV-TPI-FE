@@ -2936,6 +2936,7 @@
         "start": "Start"
       },
       "modeSwitch": {
+        "arcadeLabel": "Play in arcade mode",
         "label": "Play in classic mode",
         "hint": "You can go back to the arcade whenever you want."
       },
@@ -3031,8 +3032,6 @@
         "pastDeadline": "The deadline has passed: hand in whenever you are ready."
       },
       "dev": {
-        "player": "Player: {{ name }} (change)",
-        "world": "World: {{ name }} (change)",
         "restart": "Play again (dev)"
       },
       "walkway": {

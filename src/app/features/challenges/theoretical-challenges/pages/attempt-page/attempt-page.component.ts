@@ -62,17 +62,11 @@ import {
 } from '../../data-access/student-attempt.models';
 import { StudentAttemptService } from '../../data-access/student-attempt.service';
 import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
-import {
-  ChallengeWorldService,
-  DEFAULT_WORLD,
-  RoadmapWorld,
-} from '../../data-access/roadmap-world';
-import { PET_KINDS, StudentPetService } from '../../data-access/student-pet';
-import { petArt } from '../../ui/arcade-walkway/pet-art';
+import { ChallengeWorldService, DEFAULT_WORLD } from '../../data-access/roadmap-world';
+import { StudentPetService } from '../../data-access/student-pet';
 import { PresentationModePickerComponent } from '../../ui/presentation-mode-picker/presentation-mode-picker.component';
 import { ToggleSwitchComponent } from '../../ui/toggle-switch/toggle-switch.component';
 import { ArcadeWalkwayComponent } from '../../ui/arcade-walkway/arcade-walkway.component';
-import { ARCADE_SCENES, sceneArt } from '../../ui/arcade-walkway/arcade-scenes';
 import { PresentationMode } from '../../data-access/content-catalog.models';
 import { ARCADE_ENABLED } from '../../data-access/presentation-features';
 import { QuestionOutcome } from '../../ui/arcade-walkway/question-outcome';
@@ -187,9 +181,9 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
     ToggleSwitchComponent,
     TPipe,
   ],
-  host: { '[class.arcade]': 'arcade()' },
+  host: { '[class.arcade]': 'arcade()', '(window:resize)': 'fitScene()' },
   template: `
-    <section class="attempt-page" [class.wide]="arcade()">
+    <section class="attempt-page" [class.wide]="arcade()" [class.choosing]="needsModeChoice()">
       @if (arcade()) {
         <!-- The arcade has no title bar, but the page keeps its heading for the outline and for readers. -->
         <h1 class="visually-hidden">{{ 'theoretical.attempt.header.title' | t }}</h1>
@@ -211,23 +205,15 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
             {{ 'theoretical.attempt.header.backToRoadmap' | t }}
           </generic-button>
         }
-        @if (canSwitchMode()) {
-          <!-- HU74: the student can leave the arcade for the classic view, and come back, while answering. -->
+        @if (canSwitchMode() && !arcade()) {
+          <!-- HU74: the student can go to the arcade, and come back, while answering. In the arcade the
+               switch lives inside the scene. -->
           <app-toggle-switch
             class="mode-switch"
-            [label]="'theoretical.attempt.modeSwitch.label' | t"
-            [checked]="!arcade()"
-            (checkedChange)="switchMode($event ? 'CLASSIC' : 'ARCADE')"
+            [label]="'theoretical.attempt.modeSwitch.arcadeLabel' | t"
+            [checked]="false"
+            (checkedChange)="switchMode($event ? 'ARCADE' : 'CLASSIC')"
           />
-        }
-        @if (dev() && arcade()) {
-          <!-- Development only: go through every pet and every scene, to compare them. -->
-          <generic-button variant="ghost" (click)="nextPet()">
-            {{ 'theoretical.attempt.dev.player' | t: { name: petLabel() } }}
-          </generic-button>
-          <generic-button variant="ghost" (click)="nextWorld()">
-            {{ 'theoretical.attempt.dev.world' | t: { name: worldLabel() } }}
-          </generic-button>
         }
         @if ((view() && !submitted()) || showSaveBadge()) {
           <!-- The time and the save status, together on the right. -->
@@ -289,11 +275,24 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               [gradeLabel]="gradeLabel()"
               [navigation]="view()?.navigation ?? 'FREE'"
               [lockedQuestions]="lockedQuestions()"
+              [startIndex]="currentIndex()"
+              (current)="arcadeIndex.set($event)"
               (answer)="answer($event.itemVersionId, $event.response)"
               (committed)="fixAt($event)"
               (exit)="submit()"
               (detail)="openResult()"
-            />
+            >
+              @if (canSwitchMode()) {
+                <!-- HU74: the way back to the classic view is a control of the scene itself. -->
+                <app-toggle-switch
+                  sceneCorner
+                  class="scene-switch"
+                  [label]="'theoretical.attempt.modeSwitch.label' | t"
+                  [checked]="false"
+                  (checkedChange)="switchMode($event ? 'CLASSIC' : 'ARCADE')"
+                />
+              }
+            </app-arcade-walkway>
           }
           <!-- The detail comes below the walkway once the student asks for it, or at once when there is no grade. -->
           @if (arcadeDetail(); as attempt) {
@@ -409,12 +408,23 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
   `,
   styles: [
     `
+      /* The choice takes the page: two big cards side by side, not a narrow column. */
+      .attempt-page.choosing {
+        max-width: 96rem;
+      }
+
       .mode-choice {
         display: grid;
-        gap: 1rem;
-        max-width: 52rem;
-        margin: 0 auto;
-        padding: 1.5rem 1rem;
+        gap: 1.5rem;
+        padding: 1.5rem 0;
+      }
+
+      .mode-choice h2 {
+        font-size: 2rem;
+      }
+
+      .mode-choice-hint {
+        font-size: 1.1rem;
       }
 
       .mode-choice h2,
@@ -437,10 +447,24 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
        * the page cancels the padding of the shell's content area and the scene loses its own frame.
        */
       :host(.arcade) {
-        margin: -22px -32px -32px;
+        /*
+         * The content area of the shell is centered and capped at 1600px: on a wide screen the page
+         * reaches both edges anyway, from the rail to the right edge, by taking the difference
+         * between its box and the space right of the 64px rail.
+         */
+        margin: -22px calc((100% - 100vw + 64px) / 2 - 32px) -32px;
         padding: 0;
         --walk-frame: 0px;
-        --walk-chrome: 8rem;
+        --walk-chrome: 0px;
+      }
+
+      /* The switch over the scene: a plate that reads on any backdrop. */
+      .scene-switch {
+        display: block;
+        padding: 0.35rem 0.6rem;
+        border-radius: 0.5rem;
+        background: color-mix(in srgb, var(--tpi-bg) 82%, transparent);
+        color: var(--tpi-text);
       }
 
       @media (width <= 820px) {
@@ -635,6 +659,9 @@ export class AttemptPageComponent {
    */
   readonly committed = signal<ReadonlySet<number>>(new Set());
 
+  /** The question the player reached on the walkway, from 0: the classic view opens on it (HU74). */
+  readonly arcadeIndex = signal(0);
+
   /** The view the student picked when the attempt opened; null until they do (HU74). */
   readonly chosenMode = signal<ChosenMode>(null);
 
@@ -658,6 +685,7 @@ export class AttemptPageComponent {
 
   private readonly detailBox = viewChild<ElementRef<HTMLElement>>('detail');
   private readonly injector = inject(Injector);
+  private readonly pageBox = inject<ElementRef<HTMLElement>>(ElementRef);
 
   private readonly destroyRef = inject(DestroyRef);
   private readonly i18n = inject(I18nPort);
@@ -885,6 +913,24 @@ export class AttemptPageComponent {
       const attemptId = this.attemptId();
       untracked(() => this.load(attemptId));
     });
+    // The scene fills what is left of the screen below what comes before it (toolbar, top bar).
+    effect(() => {
+      this.arcade();
+      this.loading();
+      afterNextRender(() => this.fitScene(), { injector: this.injector });
+    });
+  }
+
+  /** Gives the arcade scene the height that is left of the window below its own top edge. */
+  fitScene(): void {
+    const page = this.pageBox.nativeElement;
+    const walkway = page.querySelector('app-arcade-walkway');
+    if (!walkway) {
+      page.style.removeProperty('--walk-height');
+      return;
+    }
+    const top = walkway.getBoundingClientRect().top + window.scrollY;
+    page.style.setProperty('--walk-height', `calc(100dvh - ${Math.ceil(top)}px)`);
   }
 
   /**
@@ -1025,6 +1071,10 @@ export class AttemptPageComponent {
    */
   switchMode(mode: 'ARCADE' | 'CLASSIC'): void {
     if (!this.canAnswer()) return;
+    // The classic view opens on the question the player reached (the free navigation can go there).
+    if (mode === 'CLASSIC' && this.arcade()) {
+      this.goTo(this.arcadeIndex());
+    }
     const epoch = this.attemptEpoch;
     clearTimeout(this.timer);
     this.flush()
@@ -1048,39 +1098,6 @@ export class AttemptPageComponent {
   private setMode(mode: ChosenMode): void {
     this.chosenMode.set(mode);
     storeMode(this.attemptId(), mode);
-  }
-
-  /** Who plays a test attempt: the pet's name. */
-  protected readonly petLabel = computed(() => {
-    this.i18n.lang();
-    const pet = this.pets.pet();
-    return pet && petArt(pet) ? this.i18n.t(`arcadeAssets.pet.${pet.kind}`) : '';
-  });
-
-  /**
-   * Test attempts only: plays with the next pet, and after the last one with the first again.
-   * The scene's own character is not offered: the student always plays as a pet.
-   */
-  nextPet(): void {
-    const current = this.pets.pet();
-    const next = current ? (PET_KINDS.indexOf(current.kind) + 1) % PET_KINDS.length : 0;
-    this.pets.use({ kind: PET_KINDS[next] });
-  }
-
-  /** The name of the scene a test attempt is drawn in. */
-  protected readonly worldLabel = computed(() => {
-    this.i18n.lang();
-    return this.i18n.t(`arcadeAssets.scene.${sceneArt(this.worlds.world()).key}`);
-  });
-
-  /**
-   * Test attempts only: moves to the next world that has a scene, and after the last one back to
-   * the first. The scene's characters, which ask the questions, change with it.
-   */
-  nextWorld(): void {
-    const worlds = Object.keys(ARCADE_SCENES) as RoadmapWorld[];
-    const next = (worlds.indexOf(this.worlds.world()) + 1) % worlds.length;
-    this.worlds.use(worlds[next]);
   }
 
   /** Starts a test attempt over, with no answers. */

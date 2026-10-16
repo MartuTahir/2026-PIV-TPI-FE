@@ -18,6 +18,10 @@
   (keyup)="onKeyUp($event)"
   (blur)="direction.set(0); climb.set(0)"
 >
+  <!-- The page puts its own control here (the switch to the classic view), over the scene. -->
+  <div class="scene-corner">
+    <ng-content select="[sceneCorner]" />
+  </div>
   <!-- Parallax: the ground moves with the world, the trees slower the farther they are. -->
   @for (layer of art().layers; track layer.image) {
     <div
