@@ -508,6 +508,25 @@ describe('AttemptPageComponent', () => {
     expect(page.saveState()).toBe('error');
   });
 
+  it('does not submit when the save gets a 409 that is not the deadline', () => {
+    service.saveDraft.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 409,
+            error: { code: 'THEORY_ATTEMPT_FORWARD_ONLY', detail: 'la respuesta ya estaba fijada' },
+          }),
+      ),
+    );
+    const page = render();
+
+    page.answer(7, { value: true });
+    page.timeUp();
+
+    expect(service.submit).not.toHaveBeenCalled();
+    expect(page.saveState()).toBe('error');
+  });
+
   describe('once the deadline passed (DEADLINE_PASSED)', () => {
     beforeEach(() => {
       service.result.mockReturnValue(of({ ...open, status: 'DEADLINE_PASSED' }));
