@@ -14,7 +14,13 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter, map } from 'rxjs';
 
-import { GenericBadge, GenericIconButton, GenericPopover, ThemeService } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericIcon,
+  GenericIconButton,
+  GenericPopover,
+  ThemeService,
+} from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../i18n';
 import { Role } from '../../models/auth.model';
@@ -46,6 +52,7 @@ export interface TopbarUser {
     RouterLink,
     ChatPanelPageComponent,
     GenericBadge,
+    GenericIcon,
     GenericIconButton,
     GenericPopover,
     AccountPreferencesComponent,

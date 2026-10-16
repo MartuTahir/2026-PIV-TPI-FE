@@ -156,8 +156,8 @@ describe('TopbarComponent', () => {
     expect(document.documentElement.hasAttribute('data-vision')).toBe(false);
   });
 
-  it('puts the community chat next to the notifications for students and professors', () => {
-    const chatLink = (): Element | null => host().querySelector('.actions > a[href="/chat"]');
+  it('puts the chat panel trigger next to the notifications for students and professors', () => {
+    const chatLink = (): Element | null => host().querySelector('.actions > generic-popover');
     expect(chatLink()).not.toBeNull();
 
     fixture.componentRef.setInput('user', {
@@ -188,6 +188,13 @@ describe('TopbarComponent', () => {
       fixture.detectChanges();
 
       expect(polling.stop).toHaveBeenCalled();
+    });
+
+    it('draws the trigger with the kit chat icon and no hand-made svg', () => {
+      const trigger = chatTrigger()!;
+
+      expect(trigger.querySelector('generic-icon')).not.toBeNull();
+      expect(trigger.querySelector('svg use[href="#nav-chat"]')).toBeNull();
     });
 
     it('shows no badge when nothing is unread', () => {

@@ -16,11 +16,9 @@
         [open]="chatPanel.isOpen()"
         (openChange)="$event ? chatPanel.open() : chatPanel.close()"
       >
-        <svg popoverTrigger class="tpi-icon" aria-hidden="true" focusable="false">
-          <use href="#nav-chat" />
-        </svg>
+        <generic-icon popoverTrigger name="chat" [size]="18" />
         @if (unreadTotal() > 0) {
-          <generic-badge popoverTrigger class="chat-badge" tone="red" size="sm">
+          <generic-badge popoverTrigger class="chat-badge" tone="danger" size="sm">
             {{ unreadLabel() }}
           </generic-badge>
         }
