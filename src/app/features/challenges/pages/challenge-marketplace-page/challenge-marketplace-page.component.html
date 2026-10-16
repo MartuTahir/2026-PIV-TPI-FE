@@ -87,6 +87,12 @@
       }
     </div>
 
+    <div class="visually-hidden" role="status" aria-live="polite">
+      @if (resource.isLoading()) {
+        {{ 'challengeMarketplace.loading' | t }}
+      }
+    </div>
+
     @if (resource.isLoading() && !snapshot()) {
       <div
         class="loading"
@@ -110,7 +116,11 @@
     } @else if (snapshot(); as response) {
       @if (items().length) {
         @if (viewMode() === 'cards') {
-          <ul class="cards" [attr.aria-label]="'challengeMarketplace.listLabel' | t">
+          <ul
+            class="cards"
+            [inert]="resource.isLoading()"
+            [attr.aria-label]="'challengeMarketplace.listLabel' | t"
+          >
             @for (item of items(); track item.id) {
               <li>
                 <app-challenge-marketplace-card
@@ -130,6 +140,7 @@
             class="table-scroll"
             role="region"
             tabindex="0"
+            [inert]="resource.isLoading()"
             [attr.aria-label]="'challengeMarketplace.listLabel' | t"
           >
             <generic-table
@@ -224,6 +235,7 @@
       @if (response.totalElements > 0 && response.content.length > 0) {
         <div class="pagination">
           <generic-pagination
+            class="pager"
             [page]="response.page"
             (pageChange)="changePage($event)"
             [pageSize]="response.size"

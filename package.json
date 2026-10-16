@@ -48,6 +48,7 @@
     "@ngrx/signals": "^22.0.0",
     "@tinymce/tinymce-angular": "^9.1.1",
     "@vscode/codicons": "0.0.36",
+    "echarts": "^6.1.0",
     "monaco-editor": "^0.56.0",
     "ngx-monaco-tree": "20.1.0",
     "rxjs": "~7.8.0",
