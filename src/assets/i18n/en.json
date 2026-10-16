@@ -4012,6 +4012,10 @@
     "footnote": "Orders rejected at creation for lack of stock are not recorded, so they do not appear in this list."
   },
   "ranking": {
+    "panel": {
+      "noCourseTitle": "No course specified",
+      "noCourseDescription": "A course is required to view the ranking."
+    },
     "tiebreak": {
       "badges": "Tie broken by badges",
       "lostLives": "Tie broken by lost lives",

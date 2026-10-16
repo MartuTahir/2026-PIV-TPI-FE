@@ -1,12 +1,16 @@
-import { Component, computed, HostListener, inject, output, signal, input } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { Component, computed, HostListener, inject, input, output, signal } from '@angular/core';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { of, switchMap } from 'rxjs';
+
+import { GenericEmptyState } from '@2026-p4-fe/ui';
+
+import { TPipe } from '../../../../core/i18n';
 import { RankingDataPort } from '../../data-access/ranking-data.port';
-import { RankingRow, RankingAnonRow } from '../../data-access/ranking.models';
-import { COURSE_SEED_ID } from '../../../roadmap/data-access/mocks/seed';
-import { StudentRankingTableComponent } from '../student-ranking-table/student-ranking-table.component';
-import { StaffRankingTableComponent } from '../staff-ranking-table/staff-ranking-table.component';
+import { RankingAnonRow, RankingRow } from '../../data-access/ranking.models';
 import { RankingDetailComponent } from '../ranking-detail/ranking-detail.component';
 import { RankingThemeComponent } from '../ranking-theme/ranking-theme.component';
+import { StaffRankingTableComponent } from '../staff-ranking-table/staff-ranking-table.component';
+import { StudentRankingTableComponent } from '../student-ranking-table/student-ranking-table.component';
 
 /**
  * Arcade cabinet of the ranking (E8). Asks the `RankingDataPort` for the view and shows the one that
@@ -22,6 +26,8 @@ import { RankingThemeComponent } from '../ranking-theme/ranking-theme.component'
     StudentRankingTableComponent,
     StaffRankingTableComponent,
     RankingDetailComponent,
+    GenericEmptyState,
+    TPipe,
   ],
   host: { class: 'rk-scope' },
   template: `
@@ -61,7 +67,14 @@ import { RankingThemeComponent } from '../ranking-theme/ranking-theme.component'
         }
 
         <div class="rk-screen">
-          @if (loading()) {
+          @if (!courseId()) {
+            <generic-empty-state
+              role="alert"
+              aria-live="polite"
+              [title]="'ranking.panel.noCourseTitle' | t"
+              [description]="'ranking.panel.noCourseDescription' | t"
+            />
+          } @else if (loading()) {
             <p
               class="console-font rk-neon-success"
               style="text-align:center;font-size:1.4rem;letter-spacing:0.2em;padding:3rem 0"
@@ -356,13 +369,18 @@ import { RankingThemeComponent } from '../ranking-theme/ranking-theme.component'
 export class RankingPanelComponent {
   readonly closed = output<void>();
 
+  /** Course whose ranking is displayed. */
+  readonly courseId = input.required<string>();
+
   /** Draws the cabinet in the flow of the page (no backdrop, no close buttons) instead of as a modal. */
   readonly inline = input(false);
 
   private readonly data = inject(RankingDataPort);
 
-  protected readonly view = toSignal(this.data.getRanking(COURSE_SEED_ID));
-  protected readonly loading = computed(() => this.view() === undefined);
+  protected readonly view = toSignal(
+    toObservable(this.courseId).pipe(switchMap(id => (id ? this.data.getRanking(id) : of(null)))),
+  );
+  protected readonly loading = computed(() => !!this.courseId() && this.view() === undefined);
   protected readonly selection = signal<RankingRow | RankingAnonRow | null>(null);
 
   protected readonly viewStudentWithMe = computed(() => {

@@ -4012,6 +4012,10 @@
     "footnote": "Los pedidos rechazados al crearse por falta de stock no se registran, así que no aparecen en esta lista."
   },
   "ranking": {
+    "panel": {
+      "noCourseTitle": "No se especificó un curso",
+      "noCourseDescription": "Es necesario indicar el curso para consultar el ranking."
+    },
     "tiebreak": {
       "badges": "Desempate por insignias",
       "lostLives": "Desempate por vidas perdidas",

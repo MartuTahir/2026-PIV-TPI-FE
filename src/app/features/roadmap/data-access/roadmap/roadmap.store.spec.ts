@@ -34,6 +34,19 @@ describe('RoadmapStore', () => {
     localStorage.clear();
   });
 
+  it('starts with courseCohortId as null, and mutations do not call the port when no course is open', () => {
+    expect(store.courseCohortId()).toBeNull();
+
+    const addSectionSpy = vi.spyOn(port, 'addSection');
+    const getRoadmapSpy = vi.spyOn(port, 'getRoadmap');
+
+    store.reload();
+    expect(getRoadmapSpy).not.toHaveBeenCalled();
+
+    store.addSection({ name: 'Nueva', xpThreshold: 100 });
+    expect(addSectionSpy).not.toHaveBeenCalled();
+  });
+
   it('open(COURSE_SEED_ID) loads its roadmap, like any other course screen', () => {
     store.open(COURSE_SEED_ID);
 
@@ -625,6 +638,7 @@ describe('RoadmapStore', () => {
     const auth = TestBed.inject(AuthService);
     const user = { email: '', firstName: '', lastName: '', role: 'student' };
 
+    store.open(COURSE_SEED_ID);
     auth.currentUser.set({ ...user, id: 'student-a' });
     store.addProgress(50);
     expect(registerSpy).toHaveBeenLastCalledWith(
