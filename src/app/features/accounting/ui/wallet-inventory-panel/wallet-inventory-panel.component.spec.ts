@@ -1,9 +1,11 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
 import { COURSES_FIXTURE } from '../../data-access/accounting.fixtures';
 import type { CourseAccounting } from '../../data-access/accounting.models';
 import { WalletInventoryPanelComponent } from './wallet-inventory-panel.component';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 describe('WalletInventoryPanelComponent', () => {
@@ -23,12 +25,23 @@ describe('WalletInventoryPanelComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      providers: [provideSpanishI18n()],
+      providers: [
+        provideSpanishI18n(),
+        { provide: AuthService, useValue: { currentUser: signal({ role: 'student' }) } },
+      ],
       imports: [WalletInventoryPanelComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(WalletInventoryPanelComponent);
     host = fixture.nativeElement as HTMLElement;
     showCourse(first);
+  });
+
+  it('explains the item statuses from a help button beside the title, not inside it', () => {
+    const trigger = host.querySelector<HTMLButtonElement>('app-help-hint button[aria-haspopup]');
+
+    expect(trigger?.getAttribute('aria-label')).toBe('Ayuda: Ítems');
+    expect(host.querySelector('.title-row #wallet-inventory-title')).not.toBeNull();
+    expect(host.querySelector('h2 app-help-hint')).toBeNull();
   });
 
   it('shows the detail of the picked item', () => {

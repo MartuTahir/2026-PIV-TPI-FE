@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { vi } from 'vitest';
@@ -7,6 +8,7 @@ import { GenericSearchField } from '@2026-p4-fe/ui';
 import { COURSES_FIXTURE } from '../../data-access/accounting.fixtures';
 import type { AccountingItem, CourseAccounting } from '../../data-access/accounting.models';
 import { EconomyInventoryComponent } from './economy-inventory.component';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 describe('EconomyInventoryComponent', () => {
@@ -41,7 +43,10 @@ describe('EconomyInventoryComponent', () => {
   beforeEach(async () => {
     localStorage.clear();
     await TestBed.configureTestingModule({
-      providers: [provideSpanishI18n()],
+      providers: [
+        provideSpanishI18n(),
+        { provide: AuthService, useValue: { currentUser: signal({ role: 'student' }) } },
+      ],
       imports: [EconomyInventoryComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(EconomyInventoryComponent);
@@ -49,6 +54,14 @@ describe('EconomyInventoryComponent', () => {
     selection = vi.fn<(ids: string[]) => void>();
     fixture.componentInstance.selectionChange.subscribe(selection);
     show(course);
+  });
+
+  it('explains the item statuses from a help button beside the backpack title', () => {
+    const trigger = host.querySelector<HTMLButtonElement>('app-help-hint button[aria-haspopup]');
+
+    expect(trigger?.getAttribute('aria-label')).toBe('Ayuda: Ítems');
+    expect(host.querySelector('.title-row h2.title')).not.toBeNull();
+    expect(host.querySelector('h2 app-help-hint')).toBeNull();
   });
 
   it('names the backpack after the course and counts the slots in use', () => {
