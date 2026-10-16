@@ -78,74 +78,7 @@ import { TPipe } from '../../../../core/i18n';
       </div>
     }
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-
-    .bio-row {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-
-    .bio-body {
-      display: flex;
-      flex: 1 1 260px;
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 2px;
-      min-width: 0;
-    }
-
-    .bio-text,
-    .bio-empty {
-      margin: 0;
-      font-size: var(--fs-ui);
-      line-height: 1.5;
-      overflow-wrap: anywhere;
-      white-space: pre-line;
-    }
-
-    .bio-text {
-      color: var(--text-primary);
-    }
-
-    .bio-text.clamped {
-      display: -webkit-box;
-      overflow: hidden;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
-      line-clamp: 2;
-    }
-
-    .bio-empty {
-      color: var(--text-muted);
-    }
-
-    .bio-form {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    @media (width <= 700px) {
-      .bio-row,
-      .bio-body {
-        align-items: center;
-        justify-content: center;
-        text-align: center;
-      }
-    }
-
-    .bio-actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: 8px;
-    }
-  `,
+  styleUrl: './profile-bio.component.css',
 })
 export class ProfileBioComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);

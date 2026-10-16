@@ -83,7 +83,6 @@ export class CohortProfessorHeaderComponent {
 
   readonly back = output<void>();
   readonly regenerate = output<void>();
-  readonly openRoadmap = output<void>();
   readonly assignProfessors = output<void>();
   readonly manageVitrina = output<void>();
 

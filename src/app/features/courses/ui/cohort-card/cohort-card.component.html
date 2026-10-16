@@ -65,6 +65,15 @@
 
     <div class="row-action">
       <generic-button
+        variant="gold"
+        size="sm"
+        [attr.aria-label]="'courses.card.roadmapAria' | t: { name: displayName() }"
+        (click)="openRoadmap.emit(cohort())"
+      >
+        <generic-icon name="star" [size]="14" />
+        {{ 'courses.card.roadmap' | t }}
+      </generic-button>
+      <generic-button
         variant="primary"
         size="sm"
         [attr.aria-label]="'courses.card.viewCourseAria' | t: { name: displayName() }"
@@ -136,21 +145,7 @@
       </p>
 
       @if (tutorsList().length > 0) {
-        <div
-          class="tile-team"
-          [attr.aria-label]="'courses.card.teachingTeam' | t"
-          [title]="teamNames()"
-          role="group"
-        >
-          <span class="avatar-stack" aria-hidden="true">
-            @for (tutor of tutorsList().slice(0, 3); track tutor.id ?? tutor.email ?? tutor.name) {
-              <span class="tutor-avatar" [class.is-current-user]="tutor.isCurrentUser">
-                {{ tutorInitial(tutor.name) }}
-              </span>
-            }
-          </span>
-          <span class="team-summary">{{ teamSummary() }}</span>
-        </div>
+        <app-course-team-avatars [members]="tutorsList()" />
       } @else {
         <p class="tile-team">
           <generic-icon name="user" [size]="16" />
@@ -168,21 +163,33 @@
         <app-invitation-code-chip [code]="cohort().invitationCode!" layout="box" />
       }
       <div class="actions">
-        @if (!canMutate()) {
-          <span class="read-only-indicator">{{ 'courses.card.readOnly' | t }}</span>
-        }
         <generic-button
-          variant="primary"
+          class="action-roadmap"
+          variant="gold"
           size="sm"
-          [attr.aria-label]="'courses.card.viewCourseAria' | t: { name: displayName() }"
-          (click)="onViewCohort()"
+          [attr.aria-label]="'courses.card.roadmapAria' | t: { name: displayName() }"
+          (click)="openRoadmap.emit(cohort())"
         >
-          {{ 'courses.card.viewCourse' | t }}
-          <svg class="arrow-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M5 12h14" />
-            <path d="m12 5 7 7-7 7" />
-          </svg>
+          <generic-icon name="star" [size]="14" />
+          {{ 'courses.card.roadmap' | t }}
         </generic-button>
+        <div class="actions-end">
+          @if (!canMutate()) {
+            <span class="read-only-indicator">{{ 'courses.card.readOnly' | t }}</span>
+          }
+          <generic-button
+            variant="primary"
+            size="sm"
+            [attr.aria-label]="'courses.card.viewCourseAria' | t: { name: displayName() }"
+            (click)="onViewCohort()"
+          >
+            {{ 'courses.card.viewCourse' | t }}
+            <svg class="arrow-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" />
+            </svg>
+          </generic-button>
+        </div>
       </div>
     </footer>
   </article>

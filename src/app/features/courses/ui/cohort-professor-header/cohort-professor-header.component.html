@@ -34,18 +34,6 @@
           {{ 'courses.header.vitrina' | t }}
         </generic-button>
       }
-
-      <generic-button
-        variant="primary"
-        size="sm"
-        [attr.aria-label]="'courses.header.roadmapAria' | t"
-        (click)="openRoadmap.emit()"
-      >
-        <span class="back-button-content">
-          <generic-icon name="star" [size]="14" />
-          <span>{{ 'courses.header.roadmap' | t }}</span>
-        </span>
-      </generic-button>
     </div>
   </div>
 

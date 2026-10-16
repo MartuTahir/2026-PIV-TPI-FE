@@ -51,6 +51,17 @@
 
     <div class="row-action">
       <generic-button
+        class="action-roadmap"
+        variant="gold"
+        size="sm"
+        type="button"
+        [ariaLabel]="'courses.card.roadmapAria' | t: { name: course().name }"
+        (click)="openRoadmap.emit(course().id)"
+      >
+        <generic-icon name="star" [size]="14" />
+        {{ 'courses.card.roadmap' | t }}
+      </generic-button>
+      <generic-button
         variant="primary"
         size="sm"
         type="button"
@@ -127,19 +138,7 @@
       }
 
       @if (teamMembers().length > 0) {
-        <div class="tile-team" [title]="teamNames()">
-          <span class="avatar-stack" aria-hidden="true">
-            @for (prof of teamMembers().slice(0, 3); track $index) {
-              <span class="prof-avatar" [class.is-current-user]="isProfCurrentUser(prof)">
-                {{ profInitial(profLabel(prof)) }}
-              </span>
-            }
-          </span>
-          <span class="team-summary" aria-hidden="true">{{ teamSummary() }}</span>
-          <span class="visually-hidden">
-            {{ 'courses.card.teachingTeam' | t }}: {{ teamNames() }}
-          </span>
-        </div>
+        <app-course-team-avatars [members]="teamMembers()" />
       }
 
       @if (course().tags && course().tags!.length > 0) {
@@ -158,6 +157,17 @@
     />
 
     <footer class="tile-foot grid-foot">
+      <generic-button
+        class="action-roadmap"
+        variant="gold"
+        size="sm"
+        type="button"
+        [ariaLabel]="'courses.card.roadmapAria' | t: { name: course().name }"
+        (click)="openRoadmap.emit(course().id)"
+      >
+        <generic-icon name="star" [size]="14" />
+        {{ 'courses.card.roadmap' | t }}
+      </generic-button>
       <generic-button
         variant="primary"
         size="sm"

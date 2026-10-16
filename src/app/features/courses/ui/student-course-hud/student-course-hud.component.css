@@ -2,11 +2,6 @@
   display: block;
 }
 
-/* In the square card the HUD sits at the bottom of the body. */
-:host(.grid) {
-  margin-top: auto;
-}
-
 .gamification-hud {
   display: grid;
   gap: 0.5rem;
@@ -18,7 +13,7 @@
 }
 
 :host(.grid) .gamification-hud {
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
   row-gap: 0.6rem;
 }
 

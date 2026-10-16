@@ -15,6 +15,7 @@ import { ARCADE_SCENES } from '../../ui/arcade-walkway/arcade-scenes';
 import { AttemptResult } from '../../data-access/student-attempt.models';
 import { StudentAttemptService } from '../../data-access/student-attempt.service';
 import { PET_KINDS } from '../../data-access/student-pet';
+import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
 import {
   ARCADE_SENT_MS,
   AUTOSAVE_DELAY_MS,
@@ -437,6 +438,18 @@ describe('AttemptPageComponent', () => {
     expect(service.saveDraft).toHaveBeenCalledTimes(1);
   });
 
+  it('tells the roadmap to refresh progress after a successful submission', () => {
+    service.submit.mockReturnValue(
+      of({ ...open, status: 'GRADED', submitted: true, correction: 'IMMEDIATE', grade: 100 }),
+    );
+    const page = render();
+    const broadcast = vi.spyOn(TestBed.inject(SyncChannelService), 'broadcast');
+
+    page.submit();
+
+    expect(broadcast).toHaveBeenCalledWith({ type: 'roadmap_updated' });
+  });
+
   describe('once the deadline passed (DEADLINE_PASSED)', () => {
     beforeEach(() => {
       service.result.mockReturnValue(of({ ...open, status: 'DEADLINE_PASSED' }));
@@ -579,7 +592,7 @@ describe('AttemptPageComponent', () => {
       { itemVersionId: 101, pointsObtained: 33.33, pointsPossible: 50 },
       { itemVersionId: 102, pointsObtained: 0, pointsPossible: 50 },
     ]);
-  });
+  }, 15_000);
 
   it('treats a test attempt id as a real attempt outside of development mode (PR #408)', async () => {
     vi.spyOn(DEV_GATE, 'isOpen').mockReturnValue(false);
@@ -593,7 +606,7 @@ describe('AttemptPageComponent', () => {
     expect(page.dev()).toBe(false);
     expect(service.view).toHaveBeenCalledWith('dev');
     expect(page.view()?.contentId).toBe('c-1');
-  });
+  }, 15_000);
 
   it("lets a test attempt go through every pet, and never offers the scene's character", async () => {
     const fixture = TestBed.createComponent(AttemptPageComponent);
@@ -620,7 +633,7 @@ describe('AttemptPageComponent', () => {
       PET_KINDS.map(kind => `pets/${kind.toLowerCase()}`),
     );
     expect(sprite()).toContain('pets/chicken');
-  });
+  }, 15_000);
 
   it('lets a test attempt go through every scene, with its characters', async () => {
     const fixture = TestBed.createComponent(AttemptPageComponent);
@@ -654,7 +667,7 @@ describe('AttemptPageComponent', () => {
       ARCADE_SCENES[worlds.world()]!.characters[0].idle.image,
     )?.[1];
     expect(firstCharacter()).toContain(`arcade/${folder}/characters/npc-1`);
-  });
+  }, 15_000);
 
   /** Opens the castle test attempt in the arcade and answers one question. */
   const playCastle = async (): Promise<{

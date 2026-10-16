@@ -12,6 +12,7 @@ import {
 } from '../../data-access/cohort-tutors.util';
 import { CohortRole, CohortStatus, CourseCohortItem } from '../../data-access/course-cohort.models';
 import { CourseTagsComponent } from '../course-tags/course-tags.component';
+import { CourseTeamAvatarsComponent } from '../course-team-avatars/course-team-avatars.component';
 import { CourseTeamChipsComponent } from '../course-team-chips/course-team-chips.component';
 import { InvitationCodeChipComponent } from '../invitation-code-chip/invitation-code-chip.component';
 
@@ -52,6 +53,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
     GenericButton,
     GenericIcon,
     CourseTagsComponent,
+    CourseTeamAvatarsComponent,
     CourseTeamChipsComponent,
     InvitationCodeChipComponent,
     TPipe,
@@ -71,6 +73,8 @@ export class CohortCardComponent {
   readonly manageCohort = output<CourseCohortItem>();
   readonly cloneCohort = output<CourseCohortItem>();
   readonly deleteCohort = output<CourseCohortItem>();
+  /** The student/teacher opens this course in Adventure Mode (the 3D roadmap). */
+  readonly openRoadmap = output<CourseCohortItem>();
 
   readonly settings = computed(() => readCohortSettings(this.cohort().settings));
   readonly displayName = computed(() => cohortDisplayName(this.cohort()));
@@ -99,24 +103,6 @@ export class CohortCardComponent {
   readonly tutorsList = computed<CohortTutorInfo[]>(() =>
     extractTutorsList(this.cohort().settings, this.currentUser()),
   );
-
-  readonly teamNames = computed(() =>
-    this.tutorsList()
-      .map(tutor => tutor.name)
-      .join(', '),
-  );
-
-  /** "Ana, Beto +1": the first two names and how many more there are. */
-  readonly teamSummary = computed(() => {
-    const names = this.tutorsList().map(tutor => tutor.name);
-    const rest = names.length - 2;
-    return names.slice(0, 2).join(', ') + (rest > 0 ? ` +${rest}` : '');
-  });
-
-  tutorInitial(name: string): string {
-    const trimmed = name.trim();
-    return trimmed.length > 0 ? trimmed.charAt(0).toUpperCase() : 'T';
-  }
 
   readonly durationLabel = computed<string>(() => {
     this.i18n.lang();

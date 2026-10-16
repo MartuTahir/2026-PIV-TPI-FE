@@ -61,6 +61,7 @@ import {
   StudentContent,
 } from '../../data-access/student-attempt.models';
 import { StudentAttemptService } from '../../data-access/student-attempt.service';
+import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
 import {
   ChallengeWorldService,
   DEFAULT_WORLD,
@@ -461,6 +462,9 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
 })
 export class AttemptPageComponent {
   private readonly attempts = inject(StudentAttemptService);
+
+  /** Broadcasts a roadmap progress refresh once the attempt is delivered. */
+  private readonly syncChannel = inject(SyncChannelService);
 
   /** The student's pet, which plays them in the arcade modes (roadmap, spike). */
   protected readonly pets = inject(StudentPetService);
@@ -980,6 +984,11 @@ export class AttemptPageComponent {
           this.result.set(result);
           if (this.forward() && result.submitted) {
             this.committed.set(new Set((this.view()?.questions ?? []).map(q => q.itemVersionId)));
+          }
+          // A real delivery may complete its roadmap node: let the roadmap refresh its progress
+          // without a manual reload. A local test attempt grades in the front and completes nothing.
+          if (!devData) {
+            this.syncChannel.broadcast({ type: 'roadmap_updated' });
           }
           this.finishSending();
         },

@@ -57,7 +57,7 @@ describe('NpcDialogueComponent', () => {
     el.querySelector<HTMLButtonElement>('.npc-dialogue-body')!.click();
     fixture.detectChanges();
     el.querySelector<HTMLElement>('.npc-dialogue-options button')!.click();
-    el.querySelector<HTMLButtonElement>('.npc-dialogue-close')!.click();
+    el.querySelector<HTMLButtonElement>('.npc-dialogue-head generic-button button')!.click();
     expect(picked).toEqual(['answer-0', 'bye']);
   });
 });
