@@ -5907,6 +5907,319 @@
       "coinOther": "coins",
       "chat": "Chat",
       "chatAria": "Course chat: {{ name }}"
+    },
+    "attendance": {
+      "title": "Attendance",
+      "nav": {
+        "aria": "Attendance sections",
+        "take": "Take attendance",
+        "history": "History and alerts",
+        "settings": "Attendance settings"
+      },
+      "readOnly": {
+        "title": "Read only",
+        "role": "Your role in this course only allows viewing attendance.",
+        "archived": "The course is archived: attendance can only be viewed."
+      },
+      "loadError": {
+        "title": "We could not load the attendance settings",
+        "body": "Please try again in a few minutes."
+      },
+      "rule": {
+        "count": "Students are flagged from {{ count }} absences.",
+        "percent": "Students are flagged from {{ percent }} % of absences."
+      },
+      "colors": {
+        "GREEN": "Green",
+        "RED": "Red",
+        "AMBER": "Amber",
+        "ORANGE": "Orange",
+        "BLUE": "Blue",
+        "VIOLET": "Violet",
+        "GRAY": "Gray"
+      },
+      "errors": {
+        "generic": "We could not complete the action. Please try again.",
+        "forbidden": "You are not allowed to make this change.",
+        "conflict": "The course is archived or the change clashes with another one.",
+        "DUPLICATE_LETTER": "Another status already uses that letter. Pick another.",
+        "INVALID_LETTER": "The letter must be a single letter from A to Z.",
+        "LETTER_USED_AS_NEXT_KEY": "That letter is the key that moves to the next student. Pick another.",
+        "EMPTY_NAME": "The name cannot be empty.",
+        "NAME_TOO_LONG": "The name is too long (24 characters at most).",
+        "INVALID_VALUE": "The value must be between 0 and 1.",
+        "INVALID_COLOR": "Pick a color.",
+        "SYSTEM_STATUS_PROTECTED": "The Present and Absent statuses cannot be removed, deactivated or given another value.",
+        "MAX_STATUSES_REACHED": "A course can have up to 6 statuses.",
+        "STATUS_HAS_RECORDS": "That status already has records. Deactivate it instead of removing it.",
+        "STATUS_NOT_FOUND": "The status no longer exists.",
+        "STATUS_NOT_AVAILABLE": "The chosen status does not exist or is deactivated.",
+        "STUDENT_NOT_IN_ROSTER": "One of the students is no longer in the class list.",
+        "RESERVED_NEXT_KEY": "That key is reserved. Pick another.",
+        "NEXT_KEY_USED_BY_STATUS": "A status already uses that key. Pick another.",
+        "INVALID_NEXT_KEY": "That key cannot be used.",
+        "INVALID_THRESHOLD_COUNT": "The number of absences must be between 1 and 30.",
+        "INVALID_THRESHOLD_PERCENT": "The percentage of absences must be between 1 and 100.",
+        "FUTURE_CLASS_DATE": "The class date cannot be in the future.",
+        "LABEL_TOO_LONG": "The label is too long (30 characters at most).",
+        "TOKEN_EXPIRED": "The code expired. Scan the QR on the projector again.",
+        "TICKET_INVALID": "The scan expired. Scan the QR on the projector again.",
+        "CLASS_CLOSED": "The class is closed.",
+        "NOT_IN_ROSTER": "Your account is not enabled in this course.",
+        "NOT_A_QR_CLASS": "This class does not use a QR code.",
+        "ALERT_NOT_FOUND": "The alert no longer exists.",
+        "ALERT_ALREADY_RESOLVED": "That alert was already reviewed.",
+        "STUDENT_NOT_IN_ALERT": "That student is not part of the alert.",
+        "INVALID_QR_STEP": "The QR time must be between 3 and 30 seconds."
+      },
+      "start": {
+        "templateLabel": "Statuses of this course:",
+        "configure": "Configure",
+        "errorTitle": "We could not open the list",
+        "manual": {
+          "title": "Manual entry",
+          "body": "Mark each student with the keyboard or with checkboxes.",
+          "action": "Open list",
+          "opening": "Opening list…"
+        },
+        "qr": {
+          "title": "QR code",
+          "body": "Students scan a changing code and confirm from their phone.",
+          "action": "Start class with QR",
+          "opening": "Opening class…"
+        },
+        "existing": {
+          "title": "There is already a class today",
+          "body": "This course already has a class dated today. Do you want to continue with it or create another one?",
+          "labelField": "Label of the new class (optional)",
+          "labelHint": "For example, “Before the break” or “After the break”.",
+          "continue": "Use the existing one",
+          "createAnother": "Create class"
+        }
+      },
+      "manual": {
+        "tableAria": "Student list of the class",
+        "empty": "There are no enabled students in this course yet.",
+        "columns": {
+          "index": "No.",
+          "student": "Student",
+          "status": "Status",
+          "alerts": "Alerts"
+        },
+        "unmarked": "Unmarked",
+        "noName": "Student without a name",
+        "endOfList": "You reached the end of the list.",
+        "noClassTitle": "There is no open class",
+        "noClassBody": "Open a list from “Take attendance” to start marking.",
+        "backToStart": "Go to Take attendance",
+        "loadError": "We could not load the class.",
+        "counter": "{{ marked }} of {{ total }} students marked",
+        "modeLabel": "Entry mode",
+        "modeKeys": "Keyboard",
+        "modeChecks": "Checkboxes",
+        "legendAria": "Statuses and number of students with each one",
+        "hintKeys": "Click the status of a student and press the status letter. It moves to the next one by itself.",
+        "hintChecks": "Tick the status checkbox of each student. Ticking another one replaces the previous one.",
+        "pastClass": "Record changed: who changed it and when stays saved.",
+        "save": "Save attendance",
+        "saving": "Saving…",
+        "saved": "Attendance saved.",
+        "discard": "Discard and go back",
+        "nextKey": {
+          "label": "Key to move to the next student",
+          "change": "Next student: {{ key }} (change)",
+          "waiting": "Press the key you want to use…",
+          "reserved": "That key is reserved. Choose another one.",
+          "usedByStatus": "A status already uses that key. Choose another one."
+        },
+        "keys": {
+          "ArrowDown": "Down arrow",
+          "ArrowRight": "Right arrow",
+          "ArrowLeft": "Left arrow",
+          "Enter": "Enter",
+          "Space": "Space"
+        }
+      },
+      "history": {
+        "loadError": "We could not load the history.",
+        "stats": {
+          "classes": "Classes given",
+          "average": "Average attendance",
+          "flagged": "Students flagged"
+        },
+        "columns": {
+          "student": "Student",
+          "absences": "Absences",
+          "attendance": "Attendance"
+        },
+        "alerts": {
+          "title": "Absence alerts",
+          "emptyTitle": "Nobody reached the absence limit.",
+          "emptyBody": "When a student does, they will show up in this list.",
+          "show": "Show students",
+          "hide": "Hide students"
+        },
+        "matrix": {
+          "title": "Attendance by class",
+          "emptyTitle": "There are no classes to show yet.",
+          "emptyBody": "Open a list from “Take attendance” to start the history.",
+          "saved": "Change saved.",
+          "cellAria": "Status of {{ student }} in the class of {{ date }}: {{ status }}",
+          "hint": "Click a cell and press the letter of the status to change it; it moves to the cell below by itself. Use the arrows to move around the table. Letters:",
+          "hintReadOnly": "Your role only allows viewing attendance. Status letters:",
+          "filter": {
+            "from": "From",
+            "to": "To",
+            "thisWeek": "This week",
+            "invalidRange": "The “From” date cannot be later than “To”.",
+            "emptyTitle": "There are no classes in the chosen dates.",
+            "emptyBody": "Change the range or go back to “This week”."
+          }
+        }
+      },
+      "settings": {
+        "saved": "Changes saved. They apply to the whole course.",
+        "reset": "Restore defaults",
+        "suggestions": {
+          "late": "Arrived late",
+          "leftEarly": "Left early"
+        },
+        "statuses": {
+          "title": "Attendance statuses",
+          "help": "Present and Absent are always there. The value tells how much each status counts: 1 is full attendance and 0 is an absence.",
+          "empty": "There are no statuses yet.",
+          "color": "Color",
+          "name": "Name",
+          "letter": "Letter",
+          "value": "Value",
+          "valueFixed": "Fixed",
+          "active": "Active",
+          "remove": "Remove",
+          "removeHeader": "Remove status",
+          "add": "Add status",
+          "max": "You reached the maximum of {{ max }} statuses.",
+          "newName": "New status"
+        },
+        "errors": {
+          "emptyName": "The name cannot be empty.",
+          "invalidLetter": "The letter must be a single letter from A to Z.",
+          "duplicateLetter": "The letter {{ letter }} is already used by “{{ name }}”. Pick another.",
+          "invalidValue": "The value must be between 0 and 1."
+        },
+        "alerts": {
+          "title": "Suspicion alerts",
+          "help": "Choose the level of each alert and whether you want to see it. Alerts keep being recorded even if you hide them; this only changes which ones you see.",
+          "level": "Level",
+          "show": "Show"
+        },
+        "threshold": {
+          "title": "Absence alert",
+          "help": "A student shows up in the alerts when reaching this limit. Unmarked classes count as absences.",
+          "type": "How it is measured",
+          "typeCount": "Number of absences",
+          "typePercent": "Percentage of absences",
+          "count": "Absences (1 to 30)",
+          "percent": "Percentage of absences (1 to 100)",
+          "range": "Enter a whole number between {{ min }} and {{ max }}."
+        },
+        "confirmHigh": {
+          "title": "We recommend not turning off high alerts",
+          "body": "They are the most important ones: they warn when two students use the same device. If you hide them, the signal is still recorded but you will not see it.",
+          "confirm": "Turn off anyway"
+        },
+        "confirmAll": {
+          "title": "You will not receive alerts",
+          "body": "If you turn off this last option, you will not see any suspicion alert in your classes. Signals are still recorded and you can turn them back on whenever you want.",
+          "confirm": "Turn off all"
+        },
+        "qr": {
+          "title": "QR code",
+          "help": "How many seconds pass before the code shown in the classroom changes.",
+          "seconds": "Seconds until it changes (3 to 30)",
+          "range": "Enter a whole number between {{ min }} and {{ max }}.",
+          "warningTitle": "A code that lasts this long is easy to share",
+          "warningBody": "With 10 seconds or more, a student can pass the code to someone who is not in the classroom. A short time is recommended."
+        }
+      },
+      "qr": {
+        "codeAlt": "QR code to register attendance",
+        "countdown": "Time until the code changes",
+        "presentCaption": "present",
+        "ofTotal": "of {{ total }} students",
+        "loadErrorTitle": "We could not load the class",
+        "loadErrorBody": "It may no longer exist or you may not have access.",
+        "close": "Close class",
+        "reopen": "Reopen class",
+        "tabPanel": "Professor panel",
+        "tabProjector": "Projector view",
+        "live": "Live",
+        "closed": "Closed",
+        "projectorClosedTitle": "The class is closed.",
+        "projectorClosedBody": "Reopen it to show the code again.",
+        "stats": {
+          "present": "Present",
+          "alerts": "Unreviewed alerts",
+          "state": "Status"
+        },
+        "alerts": {
+          "title": "Alerts",
+          "show": "Show alerts",
+          "hide": "Hide alerts",
+          "levelFilter": "Level",
+          "networkFilter": "Network",
+          "all": "All",
+          "hidden": "There are {{ count }} alerts hidden by your settings. They are still being recorded.",
+          "emptyTitle": "There are no unreviewed alerts.",
+          "emptyBody": "If a student confirms with something odd, you will see it here.",
+          "confirmPresent": "Confirm present",
+          "setAbsent": "Set absent",
+          "setAbsentNamed": "Set {{ name }} absent",
+          "levels": {
+            "HIGH": "High",
+            "MEDIUM": "Medium",
+            "LOW": "Low"
+          },
+          "zones": {
+            "CAMPUS": "Classroom network",
+            "EXTERNAL": "Other network",
+            "UNKNOWN": "Unknown"
+          },
+          "types": {
+            "SHARED_DEVICE": "Shared device",
+            "OTHER_STUDENT_DEVICE": "Device of another student",
+            "POSSIBLE_INCOGNITO": "Possible incognito",
+            "NEW_DEVICE": "New device",
+            "NETWORK_CHANGED": "Network changed",
+            "EXTERNAL_NETWORK": "External network"
+          },
+          "typeHelp": {
+            "SHARED_DEVICE": "Two students confirmed attendance from the same device.",
+            "OTHER_STUDENT_DEVICE": "A student confirmed from a device another student already used.",
+            "POSSIBLE_INCOGNITO": "The student confirmed from a private browser window.",
+            "NEW_DEVICE": "The student confirmed from a device not used before.",
+            "NETWORK_CHANGED": "The student changed network between opening the code and confirming.",
+            "EXTERNAL_NETWORK": "The student confirmed from a network other than the campus one."
+          }
+        },
+        "roster": {
+          "title": "Students",
+          "hint": "Click the status of a student and press the letter to change it. Letters:"
+        },
+        "wifiNotice": "To register your attendance, use the university wifi."
+      },
+      "scan": {
+        "title": "Attendance",
+        "loginBody": "Sign in to confirm your attendance to this class.",
+        "login": "Sign in",
+        "account": "You are about to register the attendance of {{ name }}.",
+        "confirm": "Confirm attendance",
+        "confirming": "Confirming…",
+        "notYou": "Not {{ name }}? Sign out",
+        "registered": "Attendance registered",
+        "expired": "The code expired",
+        "expiredBody": "Scan the QR on the projector again.",
+        "errorTitle": "We could not register your attendance"
+      }
     }
   },
   "attemptLaunch": {

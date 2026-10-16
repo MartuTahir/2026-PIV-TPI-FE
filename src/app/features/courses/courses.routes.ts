@@ -107,13 +107,51 @@ export const COURSES_ROUTES: Routes = [
         path: 'attendance',
         canActivate: [cohortProfessorGuard],
         loadComponent: () =>
-          import('./pages/cohort-submodule-page/cohort-submodule-page.component').then(
-            m => m.CohortSubmodulePageComponent,
+          import('./pages/attendance/attendance-layout-page/attendance-layout-page.component').then(
+            m => m.AttendanceLayoutPageComponent,
           ),
         data: {
           title: 'courses.routes.attendance.title',
           description: 'courses.routes.attendance.description',
         },
+        children: [
+          {
+            path: '',
+            pathMatch: 'full',
+            loadComponent: () =>
+              import('./pages/attendance/attendance-start-page/attendance-start-page.component').then(
+                m => m.AttendanceStartPageComponent,
+              ),
+          },
+          {
+            path: 'manual',
+            loadComponent: () =>
+              import('./pages/attendance/attendance-manual-page/attendance-manual-page.component').then(
+                m => m.AttendanceManualPageComponent,
+              ),
+          },
+          {
+            path: 'qr/:classId',
+            loadComponent: () =>
+              import('./pages/attendance/attendance-qr-page/attendance-qr-page.component').then(
+                m => m.AttendanceQrPageComponent,
+              ),
+          },
+          {
+            path: 'history',
+            loadComponent: () =>
+              import('./pages/attendance/attendance-history-page/attendance-history-page.component').then(
+                m => m.AttendanceHistoryPageComponent,
+              ),
+          },
+          {
+            path: 'settings',
+            loadComponent: () =>
+              import('./pages/attendance/attendance-settings-page/attendance-settings-page.component').then(
+                m => m.AttendanceSettingsPageComponent,
+              ),
+          },
+        ],
       },
       {
         path: 'grades',

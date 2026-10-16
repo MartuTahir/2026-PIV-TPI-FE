@@ -27,6 +27,13 @@ export const routes: Routes = [
     loadChildren: () => import('./features/auth/auth.routes').then(m => m.AUTH_ROUTES),
   },
 
+  // ── Attendance scan: public on purpose, the student logs in from the page itself ──
+  {
+    path: 'attendance',
+    loadChildren: () =>
+      import('./features/courses/attendance-scan.routes').then(m => m.ATTENDANCE_SCAN_ROUTES),
+  },
+
   // ── Protected Routes (require authentication, rendered with the navbar) ─
   {
     path: '',
