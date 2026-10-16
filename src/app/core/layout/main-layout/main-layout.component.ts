@@ -125,6 +125,26 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
         }
       }
 
+      .shell:has([data-shell-mode='fullbleed'], [data-shell-fullbleed]) {
+        height: 100vh;
+        height: 100dvh;
+        overflow: hidden;
+      }
+
+      .shell:has([data-shell-mode='fullbleed'], [data-shell-fullbleed]) .shell-col {
+        height: 100%;
+        overflow: hidden;
+      }
+
+      .shell:has([data-shell-mode='fullbleed'], [data-shell-fullbleed]) .content {
+        max-width: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+
       .shell-panel-resize {
         display: none;
         position: fixed;
@@ -192,6 +212,10 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
           --shell-pad-top: 18px;
           --shell-pad-inline: 16px;
           --shell-pad-bottom: 84px;
+        }
+
+        .shell:has([data-shell-mode='fullbleed'], [data-shell-fullbleed]) .content {
+          padding: 0;
         }
       }
     `,
