@@ -3503,6 +3503,47 @@
       "openError": "No se pudo abrir la conversación de soporte.",
       "bannerLabel": "Mensaje oficial de Soporte / Administración",
       "bannerMessage": "Este mensaje proviene de la administración de la plataforma."
+    },
+    "panel": {
+      "title": "Chat",
+      "back": "Volver a la lista",
+      "course": {
+        "label": "Curso",
+        "aria": "Elegir curso",
+        "otherUnread": "+{{ count }} en otros"
+      },
+      "tabs": {
+        "aria": "Tipo de chat",
+        "individual": "Individuales",
+        "group": "Grupales"
+      },
+      "groupRoom": "Sala grupal",
+      "members": "{{ count }} miembros",
+      "unreadAria": "{{ count }} sin leer",
+      "role": {
+        "professor": "Docente"
+      },
+      "unknownPerson": "Persona",
+      "loading": "Cargando conversaciones…",
+      "error": {
+        "title": "No pudimos cargar tus chats",
+        "message": "Revisá tu conexión e intentá de nuevo.",
+        "retry": "Reintentar"
+      },
+      "empty": {
+        "individual": {
+          "title": "No tenés conversaciones",
+          "description": "Cuando un docente o compañero te escriba, la vas a ver acá."
+        },
+        "group": {
+          "title": "Todavía no hay sala grupal",
+          "description": "La sala del curso va a aparecer acá cuando esté disponible."
+        },
+        "noCourses": {
+          "title": "No estás inscripto en ningún curso",
+          "description": "Cuando te sumes a un curso, vas a poder chatear con tu grupo."
+        }
+      }
     }
   },
   "theoretical": {

@@ -9,6 +9,7 @@ import {
   ChannelMessagePage,
   ChatMessageDto,
   ChatRoom,
+  ChatUnreadBreakdown,
   Conversation,
   ConversationOffer,
   CourseChannel,
@@ -127,5 +128,21 @@ export class ChatService {
       `${CHAT_API}/messages/${messageId}/appeals`,
       payload,
     );
+  }
+
+  /**
+   * Per-channel unread counts for the signed-in person.
+   * `GET /api/notifications/chat/unread`.
+   */
+  unreadBreakdown(): Observable<ChatUnreadBreakdown> {
+    return this.http.get<ChatUnreadBreakdown>(`${CHAT_API}/unread`);
+  }
+
+  /**
+   * The single group channel of a course, fetched on demand.
+   * The backend hides a DRAFT channel from students.
+   */
+  fetchCourseChannel(courseId: string): Observable<CourseChannel> {
+    return this.http.get<CourseChannel>(`${CHAT_API}/courses/${courseId}/channel`);
   }
 }

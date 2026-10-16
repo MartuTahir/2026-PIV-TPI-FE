@@ -1,0 +1,30 @@
+<app-chat-panel [view]="state.view()" (back)="state.back()">
+  <app-chat-panel-course-picker
+    chatPanelTools
+    [courses]="data.courses()"
+    [selectedId]="state.courseId()"
+    [otherUnread]="otherUnread()"
+    (courseSelect)="selectCourse($event)"
+  />
+
+  @if (state.view() === 'list') {
+    @if (showsNoCourses()) {
+      <generic-empty-state
+        [title]="'chat.panel.empty.noCourses.title' | t"
+        [description]="'chat.panel.empty.noCourses.description' | t"
+      />
+    } @else {
+      <app-chat-panel-list
+        [tab]="state.tab()"
+        [individualRows]="individualRows()"
+        [groupRows]="groupRows()"
+        [individualUnread]="individualUnread()"
+        [groupUnread]="groupUnread()"
+        [status]="listStatus()"
+        (tabChange)="state.selectTab($event)"
+        (rowSelect)="state.openTarget($event.target)"
+        (retry)="reload()"
+      />
+    }
+  }
+</app-chat-panel>
