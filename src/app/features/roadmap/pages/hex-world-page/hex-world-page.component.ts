@@ -32,7 +32,7 @@ import {
   type Roadmap,
   type UnlockedNodeDetail,
 } from '../../data-access/roadmap/roadmap.models';
-import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import { RoadmapStore, groupChoicesOf } from '../../data-access/roadmap/roadmap.store';
 import { ThemeService } from '../../data-access/theme/theme.service';
 import { isMaterialUrlExpired, openableUrlOf } from '../../domain/material-access';
 import { worldUnlockOf, worldUnlockWithProgress } from '../../domain/world-unlock';
@@ -456,9 +456,14 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   protected readonly unitContent = rxResource({
     params: () =>
       this.aid() && this.activeUnitId()
-        ? { courseCohortId: this.aid(), sectionId: this.activeUnitId() }
+        ? {
+            courseCohortId: this.aid(),
+            sectionId: this.activeUnitId(),
+            groupId: this.store.selectedGroupId() ?? undefined,
+          }
         : undefined,
-    stream: ({ params }) => loadUnitContent(this.port, params.courseCohortId, params.sectionId),
+    stream: ({ params }) =>
+      loadUnitContent(this.port, params.courseCohortId, params.sectionId, params.groupId),
   });
 
   /**
@@ -1404,9 +1409,25 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       ...courses.map(c => c.courseCohortId).filter(c => c !== courseCohortId),
     ];
     const roadmaps: Roadmap[] = [];
+    let groupNeeded = false;
     for (const id of ids) {
-      const roadmap = await firstValueFrom(this.port.getRoadmap(id)).catch(() => null);
+      // The unit is read with the group the student chose in the archipelago (HU-44, T-33.1).
+      const groupId =
+        this.store.courseCohortId() === id
+          ? (this.store.selectedGroupId() ?? undefined)
+          : undefined;
+      const roadmap = await firstValueFrom(this.port.getRoadmap(id, groupId)).catch(
+        (err: unknown) => {
+          groupNeeded ||= id === courseCohortId && groupChoicesOf(err) !== null;
+          return null;
+        },
+      );
       if (roadmap) roadmaps.push(roadmap);
+    }
+    if (groupNeeded) {
+      // No group chosen yet (e.g. a link straight to the unit): pick it in the archipelago first.
+      void this.router.navigate(['/roadmap/play', courseCohortId], { replaceUrl: true });
+      return null;
     }
     const exact = roadmaps.find(r => r.sections.some(s => s.id === sectionId));
     if (exact) {

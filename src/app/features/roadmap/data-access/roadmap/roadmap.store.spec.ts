@@ -879,6 +879,18 @@ describe('RoadmapStore', () => {
       expect(store.progress()?.xpTotal).toBe(900);
     });
 
+    it('keeps the chosen group when the same course opens again, as the unit page does', () => {
+      vi.spyOn(port, 'getRoadmap').mockReturnValue(
+        throwError(() => ({ status: 400, availableGroups: GROUPS })),
+      );
+      store.open(OTHER_COURSE);
+      store.selectGroup('g-2');
+
+      store.open(OTHER_COURSE);
+
+      expect(store.selectedGroupId()).toBe('g-2');
+    });
+
     it('forgets the group when another course opens', () => {
       vi.spyOn(port, 'getRoadmap').mockReturnValue(
         throwError(() => ({ status: 400, availableGroups: GROUPS })),

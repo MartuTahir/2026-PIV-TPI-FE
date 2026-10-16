@@ -49,8 +49,12 @@ export function loadUnitContent(
   port: RoadmapDataPort,
   courseCohortId: string,
   sectionId: string,
+  // Group the student chose (HU-44, T-33.1): the units of the roadmap depend on it.
+  groupId?: string,
 ): Observable<UnitContent> {
-  return port.getRoadmap(courseCohortId).pipe(
+  return (
+    groupId ? port.getRoadmap(courseCohortId, groupId) : port.getRoadmap(courseCohortId)
+  ).pipe(
     switchMap(roadmap => {
       const section = roadmap.sections.find(({ id }) => id === sectionId);
       if (!section) {

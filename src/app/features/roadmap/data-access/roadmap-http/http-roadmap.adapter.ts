@@ -5,6 +5,7 @@ import { Observable, catchError, forkJoin, map, of, switchMap, throwError } from
 
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
 import { ApiResponse } from '../../../../core/models/api-response.model';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import {
   Activity,
   CONTENT_LINK_FAILED,
@@ -151,6 +152,11 @@ function problemBody(error: unknown):
       traceId?: unknown;
     } & Record<string, unknown>)
   | undefined {
+  // The global auth interceptor turns a problem+json error into `ApiError`, with the body in
+  // `problem`: read it there too, or the groups of a 400 never reach the store (T-33.1).
+  if (error instanceof ApiError) {
+    return error.problem as unknown as Record<string, unknown>;
+  }
   if (error instanceof HttpErrorResponse) {
     const body: unknown = error.error;
     if (typeof body === 'object' && body !== null) {
@@ -180,8 +186,13 @@ function toRoadmapApiError(
   error: unknown,
   forcedCode?: string,
 ): RoadmapApiError {
-  const status = error instanceof HttpErrorResponse ? error.status : 0;
   const body = problemBody(error);
+  const status =
+    error instanceof HttpErrorResponse
+      ? error.status
+      : typeof body?.['status'] === 'number'
+        ? body['status']
+        : 0;
   const rawType = typeof body?.type === 'string' ? body.type : '';
   const code = forcedCode ?? errorCode(rawType, body?.code);
   const detail = typeof body?.detail === 'string' ? body.detail : undefined;

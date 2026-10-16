@@ -56,7 +56,7 @@ function isNotFound(err: unknown): boolean {
  * `group.selection-required` lists them. Its problem+json has no `type` (see `isNotFound`), so the
  * 400 with a list of groups is what tells it apart. Null for any other error.
  */
-function groupChoicesOf(err: unknown): GroupOption[] | null {
+export function groupChoicesOf(err: unknown): GroupOption[] | null {
   if (typeof err !== 'object' || err === null) return null;
   const { availableGroups } = err as { availableGroups?: unknown };
   return statusOf(err) === 400 && Array.isArray(availableGroups)
@@ -375,8 +375,12 @@ export class RoadmapStore {
    */
   open(courseCohortId: string): void {
     this._hasOpened.set(true);
-    this._chosenGroupId.set(null);
-    this._groupSelection.set(null);
+    // The chosen group belongs to its course: reopening the same course (the unit page does it)
+    // keeps it, another course starts without one (T-33.1).
+    if (courseCohortId !== this._courseCohortId()) {
+      this._chosenGroupId.set(null);
+      this._groupSelection.set(null);
+    }
     this._courseCohortId.set(courseCohortId);
     this._roadmap.set(null);
     this._roadmapMissing.set(false);

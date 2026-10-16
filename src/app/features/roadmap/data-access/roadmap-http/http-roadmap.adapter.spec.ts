@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { HttpGenericService, RequestOptions } from '../../../../core/http/http-generic.service';
 import { ApiResponse } from '../../../../core/models/api-response.model';
+import { ApiError, type ProblemDetails } from '../../../../core/models/problem-details.model';
 import {
   BackendCourseMaterials,
   BackendNodeDetail,
@@ -1042,6 +1043,27 @@ describe('HttpRoadmapAdapter', () => {
       adapter.getRoadmap('c-1').subscribe(roadmap => (selection = roadmap.groupSelection));
 
       expect(selection).toEqual({ availableGroups: GROUPS, selectedGroupId: 'g-1' });
+    });
+
+    it('reads the groups also when the global interceptor already turned the 400 into ApiError', () => {
+      httpService.getHandler = (): Observable<unknown> =>
+        throwError(
+          () =>
+            new ApiError(
+              {
+                type: 'about:blank',
+                title: 'Bad Request',
+                status: 400,
+                availableGroups: GROUPS,
+              } as unknown as ProblemDetails,
+              null,
+            ),
+        );
+      let error: unknown;
+
+      adapter.getRoadmap('c-1').subscribe({ error: (err: unknown) => (error = err) });
+
+      expect(error).toMatchObject({ status: 400, availableGroups: GROUPS });
     });
 
     it('reads the groups to pick from in the 400 that asks the student to choose', () => {
