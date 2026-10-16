@@ -287,7 +287,7 @@ export class AccountingPageComponent {
     this.savingEquipment.set(true);
     this.equipmentError.set(null);
     this.api
-      .replaceMyEquippedItems(courseId, itemInstanceIds)
+      .replaceMyEquipment(courseId, itemInstanceIds)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: result => {

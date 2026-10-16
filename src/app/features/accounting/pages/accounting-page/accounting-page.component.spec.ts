@@ -14,7 +14,7 @@ import { AccountingApiService } from '../../data-access/accounting-http/accounti
 import type { AccountingHistoryQuery } from '../../data-access/accounting-http/accounting-api.service';
 import type {
   BackendCoinsMovement,
-  BackendEquipSelectionResponse,
+  BackendEquipSelection,
   BackendHistoryPage,
   BackendLivesMovement,
 } from '../../data-access/accounting-http/backend-accounting.dto';
@@ -86,7 +86,7 @@ interface Options {
   coinsState?: State;
   courses?: CourseAccounting[];
   /** Answer of the equipment save; it succeeds with nothing rejected when unset. */
-  equipAnswer?: Observable<BackendEquipSelectionResponse>;
+  equipAnswer?: Observable<BackendEquipSelection>;
 }
 
 /** Queries the page asked the movements ledgers for, read lazily like the resources do. */
@@ -189,7 +189,7 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
             asked.lives = query;
             return lives;
           },
-          replaceMyEquippedItems: equip,
+          replaceMyEquipment: equip,
         },
       },
     ],

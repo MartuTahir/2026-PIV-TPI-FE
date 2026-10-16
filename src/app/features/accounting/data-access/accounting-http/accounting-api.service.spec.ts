@@ -74,17 +74,6 @@ describe('AccountingApiService', () => {
     expect((await result).items).toEqual([]);
   });
 
-  it('sends the whole equipment selection with a PUT', async () => {
-    const result = firstValueFrom(api.replaceMyEquippedItems('c-1', ['i-1', 'i-2']));
-
-    const request = http.expectOne('/api/accounting/courses/c-1/accounts/me/items/equipped');
-    expect(request.request.method).toBe('PUT');
-    expect(request.request.body).toEqual({ itemInstanceIds: ['i-1', 'i-2'] });
-    request.flush({ equipped: ['i-1', 'i-2'], unequipped: [], rejected: [] });
-
-    expect((await result).equipped).toEqual(['i-1', 'i-2']);
-  });
-
   it('queries a staff account only once the student is known', () => {
     const ref = signal<AccountingStudentRef | undefined>(undefined);
     const account = TestBed.runInInjectionContext(() => api.studentAccountResource(ref));

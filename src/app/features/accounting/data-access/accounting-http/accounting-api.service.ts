@@ -9,8 +9,8 @@ import {
   BackendAccountState,
   BackendActiveCoinHolds,
   BackendCoinsMovement,
+  BackendEquipSelection,
   BackendEquipSelectionRequest,
-  BackendEquipSelectionResponse,
   BackendEquipSummary,
   BackendHistoryPage,
   BackendInventory,
@@ -78,16 +78,17 @@ export class AccountingApiService {
   }
 
   /**
-   * Replaces the own equipped items of a course: the ids are the whole selection, so the ones
-   * left out are unequipped and an empty list unequips everything.
+   * Replaces the own equipment selection in a course. `itemInstanceIds` is the complete
+   * selection: what is listed ends up EQUIPPED and what is equipped and not listed is
+   * unequipped, so repeating the same call changes nothing.
    */
-  replaceMyEquippedItems(
+  replaceMyEquipment(
     courseId: string,
-    itemInstanceIds: string[],
-  ): Observable<BackendEquipSelectionResponse> {
-    return this.http.put<BackendEquipSelectionResponse, BackendEquipSelectionRequest>(
+    itemInstanceIds: readonly string[],
+  ): Observable<BackendEquipSelection> {
+    return this.http.put<BackendEquipSelection, BackendEquipSelectionRequest>(
       ACCOUNTING_ENDPOINTS.myEquippedItems(courseId),
-      { itemInstanceIds },
+      { itemInstanceIds: [...itemInstanceIds] },
     );
   }
 
