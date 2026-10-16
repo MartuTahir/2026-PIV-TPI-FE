@@ -56,13 +56,15 @@ function toGateReason(raw: string | null | undefined): GateReason | null {
  * Single way in which the roadmap opens a Motor challenge. It unifies what used to be the
  * `HexWorldPageComponent.startChallengeAttempt` flow so every entry point (HU-48 T7) shares it:
  *
- * 1. asks the gate whether the student can start the node, showing its `reason` when blocked;
+ * 1. asks the gate, with the student's session (HU-48), whether the student can start the node,
+ *    showing its `reason` when blocked and never calling the Motor then;
  * 2. only when eligible, creates the attempt on the Motor with the snake_case body the backend
  *    expects (`{ course_id, node_id, attempt_type }`, `attempt_type` derived from the node's
  *    lives policy: by the gate when it answers, by the command's `livesPolicy` when it cannot be
  *    consulted) and moves to the attempt route in the same tab.
  *
- * The student comes from the existing session (`AuthService`), never from a parameter.
+ * The student comes from the existing session (`AuthService`), never from a parameter; the gate
+ * reads it from the token.
  */
 @Injectable({ providedIn: 'root' })
 export class ChallengeAttemptService {
@@ -85,7 +87,7 @@ export class ChallengeAttemptService {
       return;
     }
     this._opening.set(true);
-    this.evaluateGate(studentId, command.courseId, command.nodeId)
+    this.evaluateGate(command.courseId, command.nodeId)
       .pipe(
         switchMap(eligibility => {
           if (eligibility && !eligibility.eligible) {
@@ -150,21 +152,18 @@ export class ChallengeAttemptService {
   }
 
   /**
-   * Consults the gate. The endpoint is service-to-service, so a student session can get 401/403
-   * (or the service can be down): the pre-check is an optimisation, never a hard block, because the
-   * Motor re-evaluates the gate when the attempt is created. On such a failure it returns `null`
-   * and the attempt is requested anyway, typed from the node's lives policy instead of the gate.
+   * Asks the gate with the student's own session (HU-48, T-31.6): the student pre-check endpoint
+   * answers with the same `GateService`, reasons and order as the Motor's gate, for the student of
+   * the token only. The pre-check is never a hard block: the Motor re-evaluates the gate when the
+   * attempt is created, so if the pre-check cannot be consulted (network, a backend without the
+   * endpoint) it returns `null` and the attempt is requested anyway, typed from the node's lives
+   * policy. Its failures are silent: the Motor's answer is the one the student sees.
    */
-  private evaluateGate(
-    studentId: string,
-    courseId: string,
-    nodeId: string,
-  ): Observable<ChallengeEligibility | null> {
+  private evaluateGate(courseId: string, nodeId: string): Observable<ChallengeEligibility | null> {
     return this.http
-      .get<ApiResponse<GateDecision>>(
-        `/roadmap/courses/${courseId}/students/${studentId}/nodes/${nodeId}/eligibility`,
-        { context: new HttpContext().set(SILENT_AUTH_CHECK, true) },
-      )
+      .get<ApiResponse<GateDecision>>(`/roadmap/courses/${courseId}/nodes/${nodeId}/eligibility`, {
+        context: new HttpContext().set(SILENT_AUTH_CHECK, true).set(SKIP_ERROR_TOAST, true),
+      })
       .pipe(
         map(response => ({
           eligible: response.data.eligible,

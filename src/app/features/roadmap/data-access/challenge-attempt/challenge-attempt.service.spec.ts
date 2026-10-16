@@ -63,7 +63,8 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     httpTesting.verify();
   });
 
-  const gateUrl = '/api/roadmap/courses/c-1/students/stu-1/nodes/n-1/eligibility';
+  // HU-48, T-31.6: the student pre-check, with no student id in the path (it comes from the token).
+  const gateUrl = '/api/roadmap/courses/c-1/nodes/n-1/eligibility';
 
   it('asks the gate first and creates the attempt with the gate attempt_type in snake_case', () => {
     service.open(command);
@@ -122,6 +123,87 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     expect(navigate).not.toHaveBeenCalled();
     expect(toastInfo).toHaveBeenCalledWith(expect.stringContaining('vidas'));
     expect(service.opening()).toBe(false);
+  });
+
+  it('HU-48 CA1: shows «contenido no leído» and never calls the Motor', () => {
+    service.open(command);
+
+    httpTesting.expectOne(gateUrl).flush({
+      data: {
+        eligible: false,
+        reason: 'content_not_read',
+        challenge_id: 'chal-1',
+        attempt_type: 'NORMAL',
+      },
+      success: true,
+      timestamp: '2026-10-16T00:00:00Z',
+    });
+
+    httpTesting.expectNone('/api/engine-challenge/challenges/chal-1/intentos');
+    expect(toastInfo).toHaveBeenCalledWith(
+      expect.stringContaining('Te falta leer el material obligatorio'),
+    );
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('HU-48 CA2: asks with the student session, without the student id in the path', () => {
+    service.open(command);
+
+    const gate = httpTesting.expectOne(gateUrl);
+    expect(gate.request.method).toBe('GET');
+    expect(gate.request.url).not.toContain('stu-1');
+    gate.flush({
+      data: { eligible: true, reason: null, challenge_id: 'chal-1', attempt_type: 'NORMAL' },
+      success: true,
+      timestamp: '2026-10-16T00:00:00Z',
+    });
+
+    const attempt = httpTesting.expectOne('/api/engine-challenge/challenges/chal-1/intentos');
+    expect(attempt.request.body).toEqual({
+      course_id: 'c-1',
+      node_id: 'n-1',
+      attempt_type: 'NORMAL',
+    });
+    attempt.flush({ attempt_id: 'att-7', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
+    expect(navigate).toHaveBeenCalledWith(['/challenges/practical/attempts', 'att-7'], {
+      queryParams: { desafioId: 'chal-1', alumnoId: 'stu-1', courseId: 'c-1', sectionId: 's-1' },
+    });
+  });
+
+  it('HU-48 CA3: a recovery node the gate enables opens with attempt_type LIVES', () => {
+    service.open({ ...command, livesPolicy: 'RECOVERY' });
+
+    httpTesting.expectOne(gateUrl).flush({
+      data: { eligible: true, reason: null, challenge_id: 'chal-1', attempt_type: 'LIVES' },
+      success: true,
+      timestamp: '2026-10-16T00:00:00Z',
+    });
+
+    const attempt = httpTesting.expectOne('/api/engine-challenge/challenges/chal-1/intentos');
+    expect(attempt.request.body).toEqual({
+      course_id: 'c-1',
+      node_id: 'n-1',
+      attempt_type: 'LIVES',
+    });
+    attempt.flush({ attempt_id: 'att-8', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
+    expect(navigate).toHaveBeenCalled();
+  });
+
+  it('a pre-check it cannot consult shows no global error before the Motor decides', () => {
+    service.open(command);
+
+    httpTesting
+      .expectOne(gateUrl)
+      .flush(
+        { type: '/errors/route-not-found', title: 'Not Found', status: 404 },
+        { status: 404, statusText: 'Not Found' },
+      );
+
+    expect(toastError).not.toHaveBeenCalled();
+    httpTesting
+      .expectOne('/api/engine-challenge/challenges/chal-1/intentos')
+      .flush({ attempt_id: 'att-9', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
+    expect(navigate).toHaveBeenCalled();
   });
 
   it('skips a gate it cannot evaluate and lets the Motor decide, keeping the node challenge', () => {
@@ -251,9 +333,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     currentUserSignal.set({ id: 'stu-alpha' });
     service.open(command);
 
-    const gateAlpha = httpTesting.expectOne(
-      '/api/roadmap/courses/c-1/students/stu-alpha/nodes/n-1/eligibility',
-    );
+    const gateAlpha = httpTesting.expectOne(gateUrl);
     gateAlpha.flush({
       data: { eligible: true, reason: null, challenge_id: 'chal-1', attempt_type: 'NORMAL' },
       success: true,
@@ -275,9 +355,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     currentUserSignal.set({ id: 'stu-beta' });
     service.open(command);
 
-    const gateBeta = httpTesting.expectOne(
-      '/api/roadmap/courses/c-1/students/stu-beta/nodes/n-1/eligibility',
-    );
+    const gateBeta = httpTesting.expectOne(gateUrl);
     gateBeta.flush({
       data: { eligible: true, reason: null, challenge_id: 'chal-1', attempt_type: 'NORMAL' },
       success: true,

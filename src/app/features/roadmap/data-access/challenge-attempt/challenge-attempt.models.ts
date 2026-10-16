@@ -36,8 +36,9 @@ export type GateReason =
   | 'unknown';
 
 /**
- * Decision of the gate `GET /roadmap/courses/{courseId}/students/{studentId}/nodes/{nodeId}/eligibility`
- * (`data` of the platform envelope). `reason` is null only when `eligible` is true.
+ * Decision of the gate, as the student pre-check answers it
+ * (`GET /roadmap/courses/{courseId}/nodes/{nodeId}/eligibility`, `data` of the platform envelope).
+ * `reason` is null only when `eligible` is true.
  */
 export interface ChallengeEligibility {
   eligible: boolean;
