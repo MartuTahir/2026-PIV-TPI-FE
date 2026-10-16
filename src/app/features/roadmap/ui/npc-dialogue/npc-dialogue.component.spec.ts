@@ -57,7 +57,30 @@ describe('NpcDialogueComponent', () => {
     el.querySelector<HTMLButtonElement>('.npc-dialogue-body')!.click();
     fixture.detectChanges();
     el.querySelector<HTMLElement>('.npc-dialogue-options button')!.click();
-    el.querySelector<HTMLButtonElement>('.npc-dialogue-head generic-button button')!.click();
+    el.querySelector<HTMLButtonElement>('button[aria-label="Esc ✕"]')!.click();
     expect(picked).toEqual(['answer-0', 'bye']);
+  });
+
+  it('is a modal dialog in a kit card, named after the speaker', () => {
+    const { el } = render();
+    const dialog = el.querySelector('[role="dialog"]');
+    expect(dialog?.getAttribute('aria-modal')).toBe('true');
+    expect(dialog?.querySelector('generic-card')).toBeTruthy();
+    const titleId = dialog?.getAttribute('aria-labelledby') ?? '';
+    expect(document.getElementById(titleId)?.textContent?.trim()).toBe('Charla con Zorg');
+  });
+
+  it('takes the focus when it opens and gives it back when it closes', async () => {
+    const trigger = document.createElement('button');
+    document.body.appendChild(trigger);
+    trigger.focus();
+
+    const { fixture, el } = render();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(el.querySelector('[role="dialog"]'));
+
+    fixture.destroy();
+    expect(document.activeElement).toBe(trigger);
+    trigger.remove();
   });
 });

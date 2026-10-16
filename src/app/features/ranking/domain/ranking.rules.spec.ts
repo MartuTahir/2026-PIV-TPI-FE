@@ -5,6 +5,8 @@ import {
   activeCutoffs,
   inRiskRegularity,
   isCandidatePromotion,
+  positionGap,
+  promotionChecklist,
   sortCohort,
   percentileOf,
   zoneOf,
@@ -124,5 +126,59 @@ describe('promotion candidate / regularity risk', () => {
     expect(inRiskRegularity(row({ zone: 'p10', mandatoryPassedPct: 70 }))).toBe(true);
     expect(inRiskRegularity(row({ zone: 'p10', mandatoryPassedPct: 100 }))).toBe(false);
     expect(inRiskRegularity(row({ zone: 'none', mandatoryPassedPct: 40 }))).toBe(false);
+  });
+});
+
+describe('positionGap (XP to the position above)', () => {
+  const rows = [
+    { position: 1, xpTotal: 900 },
+    { position: 2, xpTotal: 700 },
+    { position: 3, xpTotal: 700 },
+  ];
+
+  it('says the first place has nobody above', () => {
+    expect(positionGap(rows[0], rows)).toEqual({ kind: 'top' });
+  });
+
+  it('gives the XP missing to reach the position above', () => {
+    expect(positionGap(rows[1], rows)).toEqual({ kind: 'behind', position: 1, xp: 200 });
+  });
+
+  it('marks a tie on XP with the position above', () => {
+    expect(positionGap(rows[2], rows)).toEqual({ kind: 'tied', position: 2 });
+  });
+
+  it('returns null when the row above is not in the list', () => {
+    expect(positionGap({ position: 5, xpTotal: 10 }, rows)).toBeNull();
+  });
+});
+
+describe('promotionChecklist (RF-RNK-05 one condition at a time)', () => {
+  it('meets every condition of a promotion candidate', () => {
+    expect(promotionChecklist({ zone: 'p90', lostLives: 0, mandatoryPassedPct: 100 }, 24)).toEqual({
+      zone: 'ok',
+      lostLives: 'ok',
+      mandatory: 'ok',
+    });
+  });
+
+  it('shows what is missing', () => {
+    expect(promotionChecklist({ zone: 'none', lostLives: 2, mandatoryPassedPct: 80 }, 24)).toEqual({
+      zone: 'pending',
+      lostLives: 'pending',
+      mandatory: 'pending',
+    });
+  });
+
+  it('leaves the zone unknown while the cohort has fewer than 10 enrolled', () => {
+    expect(
+      promotionChecklist({ zone: 'none', lostLives: 0, mandatoryPassedPct: 100 }, 7).zone,
+    ).toBe('unknown');
+  });
+
+  it('leaves lost lives unknown when the source did not bring them', () => {
+    expect(
+      promotionChecklist({ zone: 'p90', lostLives: null, mandatoryPassedPct: 100 }, 24).lostLives,
+    ).toBe('unknown');
   });
 });

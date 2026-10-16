@@ -1070,7 +1070,7 @@
       },
       "bar": "CATÁLOGO DE INSIGNIAS",
       "total": "{{ n }} en total",
-      "back": "◀ Volver al editor",
+      "back": "◀ Volver al curso",
       "newTitle": "Nueva insignia",
       "name": "Nombre",
       "icon": "Ícono",
@@ -4036,7 +4036,6 @@
     },
     "page": {
       "title": "Ranking",
-      "lead": "Posición por XP dentro de la cohorte. La zona de riesgo depende de los obligatorios pendientes, no solo del XP.",
       "loading": "Cargando el ranking...",
       "errorTitle": "No pudimos traer el ranking",
       "errorBody": "Probá de nuevo en unos minutos.",
@@ -4046,15 +4045,21 @@
         "regular": "Tu posición en la cohorte",
         "risk": "Estás en zona de riesgo"
       },
-      "meSummary": "Percentil P{{ percentile }} · {{ xp }} XP · Nivel {{ level }}",
+      "meXp": "{{ xp }} XP",
+      "meLevel": "Nivel {{ level }}",
+      "meBar": "Avance hacia el próximo puesto",
+      "meBarValue": "{{ xp }} de {{ target }} XP",
       "goToMe": "Ir a mi posición",
       "col": {
         "staffStudent": "Alumno",
         "student": "Estudiante",
-        "percentile": "Percentil",
         "level": "Nivel",
         "xp": "XP",
-        "state": "Estado"
+        "state": "Estado",
+        "badges": "Insignias",
+        "fileNumber": "Legajo",
+        "mandatory": "Obligatorios",
+        "lostLives": "Vidas perdidas"
       },
       "zone": {
         "promo": "Candidatos a promoción",
@@ -4068,7 +4073,63 @@
       },
       "you": "Vos",
       "noun": "posiciones",
-      "foot": "Percentil: P92 significa que tu XP supera al 92% de la cohorte. Candidatos a promoción: P90, sin vidas perdidas y con el 100% de los obligatorios aprobados."
+      "zonesOff": "Este curso tiene menos de 10 inscriptos: todavía no hay zonas de promoción ni de riesgo, el ranking solo ordena por XP.",
+      "howPromo": {
+        "summary": "¿Cómo se calcula la promoción?",
+        "intro": "Un estudiante es candidato a promoción si cumple las tres condiciones:",
+        "zone": "Estar entre el 10 % con más XP del curso (zona P90).",
+        "lives": "No haber perdido ninguna vida.",
+        "mandatory": "Tener aprobados todos los ejercicios obligatorios.",
+        "risk": "Quien queda en el 10 % con menos XP (zona P10) y tiene obligatorios pendientes está en riesgo de regularidad.",
+        "min": "Las zonas se activan cuando el curso tiene 10 o más inscriptos. Con menos, el ranking solo ordena por XP."
+      },
+      "gap": {
+        "behind": "Te faltan {{ xp }} XP para el puesto {{ position }}",
+        "tied": "Empatás en XP con el puesto {{ position }}: lo define el desempate",
+        "top": "Estás en el primer puesto"
+      }
+    },
+    "detail": {
+      "title": "Detalle del ranking",
+      "fileNumber": "Legajo {{ n }}",
+      "position": "Puesto",
+      "level": "Nivel actual",
+      "xp": "XP total",
+      "xpHint": "{{ pct }}% del nivel actual",
+      "lives": "Vidas",
+      "closing": "Cierre del curso",
+      "badges": "Insignias",
+      "lostLives": "Vidas perdidas",
+      "exercises": "Ejercicios",
+      "mandatory": "Obligatorios",
+      "candidate": "Candidato a promoción",
+      "risk": "Riesgo de regularidad",
+      "regular": "Regular",
+      "noZones": "Sin zonas todavía",
+      "earned": "Obtenida",
+      "locked": "Bloqueada",
+      "badge": "Insignia",
+      "open": "Ver detalle de {{ name }}",
+      "openMine": "Ver mi detalle",
+      "close": "Cerrar detalle",
+      "nextPosition": "Próximo puesto",
+      "gap": {
+        "behind": "A {{ xp }} XP del puesto {{ position }}",
+        "tied": "Empatado en XP con el puesto {{ position }}",
+        "top": "Primer puesto"
+      },
+      "checklist": {
+        "title": "Condiciones de promoción",
+        "zone": "Estar en la zona de promoción (P90)",
+        "zoneOff": "Las zonas se activan con 10 o más inscriptos",
+        "lostLives": "No perder vidas",
+        "lostLivesValue": "{{ n }} perdidas",
+        "mandatory": "Aprobar todos los obligatorios",
+        "mandatoryValue": "{{ pct }} % aprobado",
+        "ok": "Cumplido",
+        "pending": "Pendiente",
+        "unknown": "Sin dato"
+      }
     }
   },
   "invitation": {
@@ -5275,6 +5336,7 @@
       "loadOrderError": "No se pudieron cargar las secciones para ordenar.",
       "saveOrderError": "No se pudo guardar el orden. Se restauró el anterior.",
       "roadmapMap": "🗺️ Ver mapa del roadmap",
+      "roadmapBadges": "🏅 Insignias del curso",
       "staffActions": "Acciones de gestión",
       "manageMarketplace": "Gestionar vitrina"
     },

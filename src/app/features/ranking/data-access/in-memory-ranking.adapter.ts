@@ -28,6 +28,11 @@ export class InMemoryRankingAdapter extends RankingDataPort {
   // `RoadmapDataPort` (the same data that feeds the HUD and the map).
   private readonly roadmapPort = inject(RoadmapDataPort);
 
+  /** Lives of the fixture row of that student; null when the student is not in the cohort. */
+  getCurrentLives(_courseCohortId: string, studentId: string): Observable<number | null> {
+    return of(cohortMock().find(row => row.studentId === studentId)?.lives ?? null);
+  }
+
   getRanking(_courseCohortId: string): Observable<RankingView> {
     return combineLatest({
       progress: this.roadmapPort.getProgress(CURRENT_STUDENT_ID, COURSE_SEED_ID),
