@@ -341,8 +341,8 @@ export function normalizeCatalogSearch(value: string): string {
     <app-offer-detail-modal
       [offer]="selectedOffer()"
       [balance]="balance()"
-      [outcome]="selectedPurchase()?.view?.outcome ?? null"
-      [failed]="!!selectedPurchase()?.view?.errorMessage"
+      [outcome]="selectedPurchase()?.view.outcome ?? null"
+      [failed]="!!selectedPurchase()?.view.errorMessage"
       [(open)]="isDetailOpen"
     >
       @if (selectedPurchase(); as selected) {

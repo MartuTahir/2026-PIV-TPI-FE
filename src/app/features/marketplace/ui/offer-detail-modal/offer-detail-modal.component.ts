@@ -60,8 +60,7 @@ const OUTCOME_TONE: Record<PurchaseOutcomeKind, GenericStatusTone> = {
             <app-mascot [mood]="mood()" />
             <generic-card padding="md">
               @if (outcome(); as result) {
-                <!-- Visual only: the live region above announces the result once. -->
-                <div class="result" [class]="'tone-' + result.kind" aria-hidden="true">
+                <div class="result" [class]="'tone-' + result.kind">
                   <generic-status-icon [tone]="outcomeTone()" [size]="44" />
                   <h3 class="tpi-offer-name">{{ current.offer.name }}</h3>
                   <p>{{ result.detail }}</p>
