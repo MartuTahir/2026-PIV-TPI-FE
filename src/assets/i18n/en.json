@@ -2731,11 +2731,7 @@
       "total": "Assigned score",
       "questions": "Questions",
       "edit": "Edit",
-      "blockedTitle": "It cannot be saved yet",
-      "modes": {
-        "CLASSIC": "Classic",
-        "ARCADE": "Arcade"
-      }
+      "blockedTitle": "It cannot be saved yet"
     }
   },
   "marketplace": {
@@ -3595,7 +3591,13 @@
         "forwardOnly": "This quiz is forward only: each answer is fixed once you move on to the next one.",
         "backToRoadmap": "Back to roadmap"
       },
+      "modeChoice": {
+        "title": "How would you like to view the challenge?",
+        "hint": "You can switch views while you answer.",
+        "start": "Start"
+      },
       "modeSwitch": {
+        "arcadeLabel": "Play in arcade mode",
         "label": "Play in classic mode",
         "hint": "You can go back to the arcade whenever you want."
       },
@@ -3691,8 +3693,6 @@
         "pastDeadline": "The deadline has passed: hand in whenever you are ready."
       },
       "dev": {
-        "player": "Player: {{ name }} (change)",
-        "world": "World: {{ name }} (change)",
         "restart": "Play again (dev)"
       },
       "walkway": {
@@ -9509,11 +9509,10 @@
   },
   "presentationMode": {
     "legend": "Play mode",
-    "classicLocked": "A classic quiz cannot become arcade.",
     "classicLabel": "Classic",
-    "classicDescription": "All the questions on a single page, as until now.",
+    "classicDescription": "All the questions on a single page.",
     "arcadeLabel": "Arcade",
-    "arcadeDescription": "A 2D walkway: the student's pet walks and the characters ask the questions.",
+    "arcadeDescription": "A 2D walkway: your pet walks and the characters ask you the questions.",
     "sampleQuestion": "{{ n }}. Which protocol is connection-oriented?"
   },
   "typewriter": {
