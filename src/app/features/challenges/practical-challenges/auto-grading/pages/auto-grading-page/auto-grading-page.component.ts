@@ -1,24 +1,44 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
 
-import { GenericTitle } from '@2026-p4-fe/ui';
+import { GenericButton, GenericEmptyState, GenericSpinner, GenericTitle } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { LeaveConfirmable } from '../../../../data-access/unsaved-changes.guard';
+import { AutoGradingStore } from '../../data-access/auto-grading.store';
+import { ExecutionLimitsFormComponent } from '../../ui/execution-limits-form/execution-limits-form.component';
 
 /**
- * Empty container for the "Corrección automática" step of practical challenge authoring (HU-8.1-T7).
+ * Container page for the "Ejecución y límites" step of practical challenge authoring (HU-8.1).
  *
- * Implements `LeaveConfirmable` so navigations away from the step can be confirmed once
- * the form and store are wired (HU-8.1-T8/T9). For now, it returns `true` (no unsaved work).
+ * Coordinates loading and error states from `AutoGradingStore` and passes domain data
+ * down to the presentational `ExecutionLimitsFormComponent`.
  */
 @Component({
   selector: 'app-auto-grading-page',
-  imports: [GenericTitle, TPipe],
+  standalone: true,
+  imports: [
+    GenericButton,
+    GenericEmptyState,
+    GenericSpinner,
+    GenericTitle,
+    ExecutionLimitsFormComponent,
+    TPipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './auto-grading-page.component.html',
   styleUrl: './auto-grading-page.component.css',
 })
-export class AutoGradingPageComponent implements LeaveConfirmable {
+export class AutoGradingPageComponent implements OnInit, LeaveConfirmable {
+  readonly store = inject(AutoGradingStore);
+
+  ngOnInit(): void {
+    this.store.loadProfiles();
+  }
+
+  /**
+   * Returns true because there is no save contract (PUT grading-config) closed with G05 yet;
+   * once saving is introduced, unsaved changes tracking will be wired here.
+   */
   canLeave(_targetUrl?: string): boolean {
     return true;
   }

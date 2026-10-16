@@ -1,7 +1,13 @@
-:host {
-  display: block;
+.auto-grading-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  width: 100%;
 }
 
-.auto-grading-page {
-  padding: var(--space-5);
+.auto-grading-page-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 0;
 }

@@ -1,35 +1,168 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
+import { GradingProfile } from '../../data-access/auto-grading.models';
+import { AutoGradingProfilesStatus, AutoGradingStore } from '../../data-access/auto-grading.store';
 import { AutoGradingPageComponent } from './auto-grading-page.component';
+
+const SAMPLE_PROFILE: GradingProfile = {
+  id: 'java21-junit',
+  displayName: 'Java 21 + JUnit 5',
+  image: 'ghcr.io/example/java21-runner@sha256:1234',
+  desktopToolchainImage: null,
+  cardTypes: [],
+  limits: {
+    defaultTimeoutSec: 120,
+    maxTimeoutSec: 120,
+    timeoutOptionsSec: [30, 60, 120],
+    defaultMemoryMb: 1024,
+    maxMemoryMb: 1024,
+    memoryOptionsMb: [256, 512, 1024],
+  },
+};
 
 describe('AutoGradingPageComponent', () => {
   let fixture: ComponentFixture<AutoGradingPageComponent>;
+  let component: AutoGradingPageComponent;
+
+  const profilesSignal = signal<GradingProfile[]>([]);
+  const statusSignal = signal<AutoGradingProfilesStatus>('idle');
+  const selectedProfileIdSignal = signal<string | null>(null);
+  const imageSignal = signal<string | null>(null);
+  const timeoutSecSignal = signal<number | null>(null);
+  const memoryMbSignal = signal<number | null>(null);
+  const timeoutOptionsSignal = signal<number[]>([]);
+  const memoryOptionsSignal = signal<number[]>([]);
+  const limitsAreValidSignal = signal<boolean>(true);
+
+  const loadProfilesMock = vi.fn();
+  const selectProfileMock = vi.fn();
+  const setTimeoutSecMock = vi.fn();
+  const setMemoryMbMock = vi.fn();
+
+  const storeMock = {
+    profiles: profilesSignal,
+    profilesStatus: statusSignal,
+    selectedProfileId: selectedProfileIdSignal,
+    imageOfSelectedProfile: imageSignal,
+    timeoutSec: timeoutSecSignal,
+    memoryMb: memoryMbSignal,
+    timeoutOptions: timeoutOptionsSignal,
+    memoryOptions: memoryOptionsSignal,
+    limitsAreValid: limitsAreValidSignal,
+    loadProfiles: loadProfilesMock,
+    selectProfile: selectProfileMock,
+    setTimeoutSec: setTimeoutSecMock,
+    setMemoryMb: setMemoryMbMock,
+  };
 
   beforeEach(() => {
+    vi.clearAllMocks();
+    profilesSignal.set([]);
+    statusSignal.set('idle');
+    selectedProfileIdSignal.set(null);
+    imageSignal.set(null);
+    timeoutSecSignal.set(null);
+    memoryMbSignal.set(null);
+    timeoutOptionsSignal.set([]);
+    memoryOptionsSignal.set([]);
+    limitsAreValidSignal.set(true);
+
     TestBed.configureTestingModule({
       imports: [AutoGradingPageComponent],
       providers: [
+        { provide: AutoGradingStore, useValue: storeMock },
         provideFakeI18n({
           'autoGrading.title': 'Corrección automática',
+          'autoGrading.loading': 'Cargando perfiles...',
+          'autoGrading.errorTitle': 'Error al cargar perfiles',
+          'autoGrading.errorDescription': 'No se pudo conectar con el servicio.',
+          'autoGrading.retry': 'Reintentar',
+          'autoGrading.emptyTitle': 'No hay perfiles disponibles',
+          'autoGrading.emptyDescription': 'No se encontraron perfiles.',
         }),
       ],
     });
+
     fixture = TestBed.createComponent(AutoGradingPageComponent);
-    fixture.detectChanges();
+    component = fixture.componentInstance;
   });
 
   it('renders the translated title', () => {
-    // GenericTitle renders its text inside an element with role="heading" (not a native h1).
-    const heading = (fixture.nativeElement as HTMLElement).querySelector(
-      'generic-title [role="heading"]',
-    );
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const heading = host.querySelector('generic-title [role="heading"]');
     expect(heading).not.toBeNull();
     expect(heading?.textContent?.trim()).toBe('Corrección automática');
   });
 
   it('allows leaving the page immediately (canLeave returns true)', () => {
-    expect(fixture.componentInstance.canLeave('/challenges')).toBe(true);
+    expect(component.canLeave('/challenges')).toBe(true);
+  });
+
+  it('calls loadProfiles on initialization', () => {
+    fixture.detectChanges();
+    expect(loadProfilesMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders GenericSpinner when status is loading', () => {
+    statusSignal.set('loading');
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const spinner = host.querySelector('generic-spinner');
+    expect(spinner).not.toBeNull();
+    expect(host.querySelector('app-execution-limits-form')).toBeNull();
+    expect(host.querySelector('generic-empty-state')).toBeNull();
+  });
+
+  it('renders GenericEmptyState with retry button when status is error', () => {
+    statusSignal.set('error');
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const emptyState = host.querySelector('generic-empty-state');
+    expect(emptyState).not.toBeNull();
+    expect(emptyState?.textContent).toContain('Error al cargar perfiles');
+
+    const retryButton = host.querySelector<HTMLButtonElement>('generic-empty-state button');
+    expect(retryButton).not.toBeNull();
+    retryButton?.click();
+
+    // 1 call from ngOnInit, 1 from retry button
+    expect(loadProfilesMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('renders GenericEmptyState without retry when status is loaded and profiles is empty', () => {
+    statusSignal.set('loaded');
+    profilesSignal.set([]);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const emptyState = host.querySelector('generic-empty-state');
+    expect(emptyState).not.toBeNull();
+    expect(emptyState?.textContent).toContain('No hay perfiles disponibles');
+    expect(host.querySelector('app-execution-limits-form')).toBeNull();
+    expect(host.querySelector('generic-empty-state button')).toBeNull();
+  });
+
+  it('renders ExecutionLimitsFormComponent when status is loaded with profiles', () => {
+    statusSignal.set('loaded');
+    profilesSignal.set([SAMPLE_PROFILE]);
+    selectedProfileIdSignal.set('java21-junit');
+    timeoutSecSignal.set(120);
+    memoryMbSignal.set(1024);
+    timeoutOptionsSignal.set([30, 60, 120]);
+    memoryOptionsSignal.set([256, 512, 1024]);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('generic-spinner')).toBeNull();
+    expect(host.querySelector('generic-empty-state')).toBeNull();
+
+    const formEl = host.querySelector('app-execution-limits-form');
+    expect(formEl).not.toBeNull();
   });
 });

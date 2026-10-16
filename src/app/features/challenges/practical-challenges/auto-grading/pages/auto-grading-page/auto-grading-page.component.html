@@ -1,3 +1,42 @@
 <section class="auto-grading-page">
   <generic-title [level]="1">{{ 'autoGrading.title' | t }}</generic-title>
+
+  @switch (store.profilesStatus()) {
+    @case ('loading') {
+      <div class="auto-grading-page-state" role="status" aria-live="polite">
+        <generic-spinner size="lg" [label]="'autoGrading.loading' | t" />
+      </div>
+    }
+    @case ('error') {
+      <generic-empty-state
+        [title]="'autoGrading.errorTitle' | t"
+        [description]="'autoGrading.errorDescription' | t"
+      >
+        <generic-button action variant="secondary" size="sm" (click)="store.loadProfiles()">
+          {{ 'autoGrading.retry' | t }}
+        </generic-button>
+      </generic-empty-state>
+    }
+    @case ('loaded') {
+      @if (store.profiles().length === 0) {
+        <generic-empty-state
+          [title]="'autoGrading.emptyTitle' | t"
+          [description]="'autoGrading.emptyDescription' | t"
+        />
+      } @else {
+        <app-execution-limits-form
+          [profiles]="store.profiles()"
+          [selectedProfileId]="store.selectedProfileId()"
+          [image]="store.imageOfSelectedProfile()"
+          [timeoutSec]="store.timeoutSec()"
+          [memoryMb]="store.memoryMb()"
+          [timeoutOptions]="store.timeoutOptions()"
+          [memoryOptions]="store.memoryOptions()"
+          (profileChange)="store.selectProfile($event)"
+          (timeoutChange)="store.setTimeoutSec($event)"
+          (memoryChange)="store.setMemoryMb($event)"
+        />
+      }
+    }
+  }
 </section>
