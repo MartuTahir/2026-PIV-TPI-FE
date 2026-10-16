@@ -236,12 +236,10 @@ describe('GeneralSectionCardComponent', () => {
     expect(host().querySelector('.section-restrictions')).toBeNull();
   });
 
-  it('labels the display style of the section', () => {
-    const component = fixture.componentInstance;
+  it('does not render obsolete section-meta captions', () => {
+    fixture.detectChanges();
 
-    expect(component.displayStyleLabel('BANNER')).toBe('banner');
-    expect(component.displayStyleLabel('COMPACT')).toBe('compacto');
-    expect(component.displayStyleLabel('CARD')).toBe('tarjeta');
+    expect(host().querySelector('.section-meta')).toBeNull();
   });
 
   it('emits the picked entry together with the section it belongs to', () => {
@@ -263,5 +261,21 @@ describe('GeneralSectionCardComponent', () => {
       { section: SECTION, item },
       { section: SUBSECTION, item },
     ]);
+  });
+
+  it('preserves user collapsed state when section input is updated', () => {
+    fixture.detectChanges();
+    fixture.componentInstance.setSectionExpanded({
+      currentTarget: { open: false },
+    } as unknown as Event);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.sectionExpanded()).toBe(false);
+
+    // Simulate backend reload with a new object reference after reordering
+    fixture.componentRef.setInput('section', { ...SECTION, orderIndex: 3 });
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.sectionExpanded()).toBe(false);
   });
 });
