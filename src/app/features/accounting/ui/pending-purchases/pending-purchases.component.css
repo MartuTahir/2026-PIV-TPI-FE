@@ -5,29 +5,32 @@
 .purchases {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
-  padding: 1.25rem 1.5rem;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
   background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-card);
 }
 
 .head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 1rem;
+  gap: var(--space-2) var(--space-4);
 }
 
 .title {
   margin: 0;
   color: var(--text-primary);
-  font-family: var(--font-retro);
-  font-size: 1rem;
+  font-family: var(--font-display);
+  font-size: var(--fs-ui);
 }
 
 .total {
   color: var(--accent-gold);
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .list {
@@ -39,22 +42,23 @@
 .row {
   display: flex;
   align-items: center;
-  gap: 1rem;
-  padding: 0.625rem 0;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
 }
 
 .row + .row {
-  border-block-start: 1px solid var(--border-subtle);
+  border-block-start: 1px solid color-mix(in srgb, var(--border-subtle) 55%, transparent);
 }
 
 .icon {
   display: grid;
-  place-items: center;
   flex: none;
+  place-items: center;
   width: 2.25rem;
   height: 2.25rem;
-  background: var(--bg-surface-alt);
-  border: 1px solid var(--border-subtle);
+  background: color-mix(in srgb, var(--accent-gold-fill) 16%, transparent);
+  border: var(--border-width) solid color-mix(in srgb, var(--accent-gold-fill) 45%, transparent);
+  border-radius: var(--radius-control);
 }
 
 .main {
@@ -72,6 +76,7 @@
 
 .name {
   color: var(--text-primary);
+  font-size: var(--fs-ui);
   font-weight: 600;
 }
 
@@ -79,11 +84,12 @@
 .muted,
 .hint {
   color: var(--text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--fs-micro);
 }
 
 .amount {
   color: var(--accent-gold);
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }

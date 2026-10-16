@@ -86,12 +86,6 @@
   align-self: center;
 }
 
-.page-hint {
-  margin: 0;
-  font-size: 0.8125rem;
-  color: var(--tpi-text-secondary);
-}
-
 .results-count {
   margin: 0;
   font-size: 0.8125rem;
@@ -111,11 +105,29 @@
   align-self: flex-start;
   min-height: calc(5 * 5.3rem + 3.25rem);
   min-width: 0;
+  transition: opacity 0.15s ease-in-out;
 }
 
-/* Programmatic focus target (page changes, publish removal): no visible outline needed. */
-.table-area:focus {
+@media (prefers-reduced-motion: reduce) {
+  .table-area {
+    transition: none;
+  }
+}
+
+/* Programmatic focus target (page changes, publish removal). A pointer click on it stays
+   quiet; a keyboard user keeps a visible ring so they can see where focus moved. */
+.table-area:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+.table-area:focus:not(:focus-visible) {
   outline: none;
+}
+
+[role='tabpanel'][aria-busy='true'] .table-area {
+  opacity: 0.6;
+  pointer-events: none;
 }
 
 /* The open row is signalled by the trigger itself (underline plus expanded state),
@@ -130,6 +142,19 @@
   align-self: flex-start;
   height: var(--table-height, auto);
   min-height: 20rem;
+}
+
+.side-panel-area.drawer-content {
+  flex: 1 1 auto;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  max-width: 100%;
+}
+
+.side-panel-area.is-quick-edit {
+  flex-basis: clamp(34rem, 46vw, 52rem);
+  width: clamp(34rem, 46vw, 52rem);
 }
 
 /* Motion only when the user did not ask to reduce it. */
@@ -159,36 +184,26 @@
   }
 }
 
-/* Summary left, page numbers centred (same as the backoffice lists). Sticks to the bottom of
-   the viewport so the pager is reachable without scrolling. */
+/* Summary left, page numbers centred across the whole row: the kit's own pager already lays the
+   summary in the first column and the controls in the second. Sticks to the bottom of the
+   viewport so the pager is reachable without scrolling. */
 .pager-row {
   position: sticky;
   inset-block-end: 0;
   z-index: 5;
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: 1rem;
+  display: block;
+  width: 100%;
   margin-top: 0.75rem;
   padding-block: 0.75rem;
   background: var(--tpi-bg);
 }
 
-.pager-summary {
-  margin: 0;
-  font-size: 0.875rem;
-  color: var(--tpi-text-secondary);
-  font-variant-numeric: tabular-nums;
-}
-
-.pager-summary b {
-  color: var(--tpi-text);
-}
-
+/* The pagination host declares `container-type: inline-size`, so its intrinsic inline size is
+   zero: it needs an explicit full width to give the inline container query the row's width and
+   lay the page buttons out horizontally instead of stacking them. */
 .pager {
-  grid-column: 2;
-  justify-self: center;
   display: block;
+  width: 100%;
 }
 
 .loading {
@@ -216,15 +231,6 @@
 @media (width <= 40rem) {
   .filter-select {
     flex-basis: 100%;
-  }
-
-  .pager-row {
-    grid-template-columns: minmax(0, 1fr);
-    justify-items: center;
-  }
-
-  .pager {
-    grid-column: auto;
   }
 }
 

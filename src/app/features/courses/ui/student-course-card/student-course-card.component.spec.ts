@@ -54,7 +54,7 @@ describe('StudentCourseCardComponent', () => {
     expect(element().querySelector('.row-card')).not.toBeNull();
     expect(element().querySelector('.grid-card')).toBeNull();
     expect(element().querySelector('[role="button"]')).toBeNull();
-    expect(element().querySelectorAll('button').length).toBe(2);
+    expect(element().querySelectorAll('button').length).toBe(3);
   });
 
   for (const appearance of ['arcade', 'sober'] as const) {
@@ -111,7 +111,7 @@ describe('StudentCourseCardComponent', () => {
     });
     fixture.detectChanges();
 
-    expect(element().querySelectorAll('.avatar-stack .prof-avatar').length).toBe(1);
+    expect(element().querySelectorAll('.avatar-stack .avatar').length).toBe(1);
     expect(element().querySelector('.team-summary')?.textContent?.trim()).toBe('Ana');
   });
 

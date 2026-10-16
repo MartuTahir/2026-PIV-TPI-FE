@@ -35,7 +35,7 @@
     "prepare": "husky"
   },
   "dependencies": {
-    "@2026-p4-fe/ui": "^0.8.0",
+    "@2026-p4-fe/ui": "^0.9.0",
     "@angular/animations": "^22.0.0",
     "@angular/cdk": "^22.0.0",
     "@angular/common": "^22.0.0",
@@ -47,7 +47,10 @@
     "@jsverse/transloco": "^8.4.0",
     "@ngrx/signals": "^22.0.0",
     "@tinymce/tinymce-angular": "^9.1.1",
+    "@vscode/codicons": "0.0.36",
+    "echarts": "^6.1.0",
     "monaco-editor": "^0.56.0",
+    "ngx-monaco-tree": "20.1.0",
     "rxjs": "~7.8.0",
     "three": "0.186.0",
     "tinymce": "^8.9.2",

@@ -3,6 +3,7 @@ import { Observable, timeout } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { CreateOrderRequest, CreateOrderResponse } from './orders.models';
+import { StudentOrderDetail } from './student-orders.models';
 
 /**
  * Longest wait for tpi-market to accept a purchase (`202`). tpi-market answers only
@@ -31,6 +32,16 @@ export class OrdersService {
         `/api/market/courses/${encodeURIComponent(courseId)}/orders`,
         { offerId, idempotencyKey },
       )
+      .pipe(timeout(PURCHASE_REQUEST_TIMEOUT_MS));
+  }
+
+  /**
+   * Cancels an in-progress purchase order (US-9734).
+   * Calls `POST /api/market/orders/{orderId}/cancel` without body.
+   */
+  cancelOrder(orderId: string | number): Observable<StudentOrderDetail> {
+    return this.httpService
+      .post<StudentOrderDetail>(`/api/market/orders/${encodeURIComponent(orderId)}/cancel`, {})
       .pipe(timeout(PURCHASE_REQUEST_TIMEOUT_MS));
   }
 }

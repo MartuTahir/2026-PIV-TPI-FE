@@ -5,6 +5,12 @@ import {
   ChallengeSettings,
   resolveChallengeSettings,
   unknownItemEffects,
+  changedSettings,
+  EMPTY_SETTINGS_CONTEXT,
+  allowsSingleAttempt,
+  hasCustomRetryOptions,
+  withoutRetryOptions,
+  SettingsContext,
 } from './challenge-settings';
 
 describe('resolveChallengeSettings', () => {
@@ -33,5 +39,98 @@ describe('unknownItemEffects', () => {
       unknownItemEffects(['SHIELD', 'XP_MULTIPLIER', 'PROTECT_LIFE', 'BOOST_COINS', 'DOUBLE']),
     ).toEqual(['PROTECT_LIFE', 'DOUBLE']);
     expect(unknownItemEffects([])).toEqual([]);
+  });
+});
+
+describe('changedSettings', () => {
+  it('reports nothing for the engine defaults', () => {
+    expect(changedSettings({ ...CHALLENGE_SETTINGS_DEFAULTS })).toEqual([]);
+  });
+
+  it('reports each field that differs, and only those', () => {
+    const changed = changedSettings({
+      ...CHALLENGE_SETTINGS_DEFAULTS,
+      coins: 10,
+      llmAllowed: false,
+      gradingMode: 'MANUAL',
+    });
+
+    expect(changed.sort()).toEqual(['coins', 'gradingMode', 'llmAllowed']);
+  });
+
+  it('treats a field set back to its default value as unchanged', () => {
+    const edited = { ...CHALLENGE_SETTINGS_DEFAULTS, maxScore: 200 };
+    expect(changedSettings(edited)).toEqual(['maxScore']);
+
+    expect(changedSettings({ ...edited, maxScore: CHALLENGE_SETTINGS_DEFAULTS.maxScore })).toEqual(
+      [],
+    );
+  });
+
+  it('reports a null that replaces a value and a value that replaces a null', () => {
+    expect(changedSettings({ ...CHALLENGE_SETTINGS_DEFAULTS, timeLimitMinutes: 30 })).toEqual([
+      'timeLimitMinutes',
+    ]);
+    expect(
+      changedSettings({ ...CHALLENGE_SETTINGS_DEFAULTS, qualityVariationEnabled: false }),
+    ).toEqual(['qualityVariationEnabled']);
+  });
+
+  it('reports a non-empty effect list and ignores an empty one', () => {
+    expect(changedSettings({ ...CHALLENGE_SETTINGS_DEFAULTS, allowedItemEffects: [] })).toEqual([]);
+    expect(
+      changedSettings({ ...CHALLENGE_SETTINGS_DEFAULTS, allowedItemEffects: ['SHIELD'] }),
+    ).toEqual(['allowedItemEffects']);
+  });
+});
+
+describe('options that need a second attempt', () => {
+  const context = (retries: number | null): SettingsContext => ({
+    ...EMPTY_SETTINGS_CONTEXT,
+    retries,
+  });
+
+  it('only retries 0 allow a single attempt', () => {
+    expect(allowsSingleAttempt(context(0))).toBe(true);
+    expect(allowsSingleAttempt(context(1))).toBe(false);
+    expect(allowsSingleAttempt(context(null))).toBe(false);
+  });
+
+  it('detects each retry-only option that is not on its standard', () => {
+    expect(hasCustomRetryOptions({ ...CHALLENGE_SETTINGS_DEFAULTS })).toBe(false);
+    expect(hasCustomRetryOptions({ ...CHALLENGE_SETTINGS_DEFAULTS, cooldownMinutes: 5 })).toBe(
+      true,
+    );
+    expect(hasCustomRetryOptions({ ...CHALLENGE_SETTINGS_DEFAULTS, retryPenaltyPercent: 5 })).toBe(
+      true,
+    );
+    expect(hasCustomRetryOptions({ ...CHALLENGE_SETTINGS_DEFAULTS, countedAttempt: 'LAST' })).toBe(
+      true,
+    );
+  });
+
+  it('ignores options that do not depend on retries', () => {
+    expect(hasCustomRetryOptions({ ...CHALLENGE_SETTINGS_DEFAULTS, maxScore: 500, coins: 3 })).toBe(
+      false,
+    );
+  });
+
+  it('puts only those options back on standard and returns a new object', () => {
+    const edited = {
+      ...CHALLENGE_SETTINGS_DEFAULTS,
+      cooldownMinutes: 30,
+      retryPenaltyPercent: 20,
+      countedAttempt: 'LAST' as const,
+      maxScore: 200,
+    };
+
+    const result = withoutRetryOptions(edited);
+
+    expect(result).not.toBe(edited);
+    expect(result.cooldownMinutes).toBe(0);
+    expect(result.retryPenaltyPercent).toBe(0);
+    expect(result.countedAttempt).toBe('BEST');
+    expect(result.maxScore).toBe(200);
+    expect(edited.cooldownMinutes).toBe(30);
   });
 });

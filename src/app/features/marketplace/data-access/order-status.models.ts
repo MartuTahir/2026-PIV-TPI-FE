@@ -55,7 +55,28 @@ export function isOrderStatusEvent(value: unknown): value is OrderStatusEvent {
   );
 }
 
+/**
+ * Cancellable order statuses while the purchase saga is still before the commit point (US-9734).
+ * `ITEM_PROVISIONED` and any final status cannot be cancelled.
+ */
+export const CANCELLABLE_ORDER_STATUSES = [
+  'PROCESSING',
+  'CREATED',
+  'HOLD_REQUESTED',
+  'HOLD_GRANTED',
+  'ITEM_PROVISION_REQUESTED',
+] as const;
+
+export type CancellableOrderStatus = (typeof CANCELLABLE_ORDER_STATUSES)[number];
+
 /** An order stops being "in progress" once it is confirmed, rejected, cancelled, expired or settled without credit. */
 export function isFinalOrderStatus(status: OrderStatus): boolean {
   return (FINAL_ORDER_STATUSES as readonly string[]).includes(status);
+}
+
+/**
+ * An order can be cancelled while it is in an in-progress status before item provisioning (US-9734).
+ */
+export function isCancellableOrderStatus(status: OrderStatus): boolean {
+  return (CANCELLABLE_ORDER_STATUSES as readonly string[]).includes(status);
 }

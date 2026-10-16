@@ -18,7 +18,7 @@ const VIEW: CatalogOfferView = {
   paused: false,
   stock: { text: '8 de 10 disponibles', urgent: false },
   sold: '2 vendidas',
-  validity: 'Vence a los 7 días',
+  publicationExpiry: null,
   facts: [],
 };
 
@@ -41,17 +41,16 @@ describe('OfferPreviewComponent', () => {
     expect(text()).toContain('Así la ve el alumno');
     expect(text()).toContain('Elegí un tipo de ítem para ver la tarjeta.');
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-offer-card')).toBeNull();
-    expect((fixture.nativeElement as HTMLElement).querySelector('svg')).not.toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-icon')).not.toBeNull();
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-item-icon')).toBeNull();
   });
 
-  it('draws the student card: stock and validity, never the professor facts', () => {
+  it('draws the student card with stock, never professor facts', () => {
     fixture.componentRef.setInput('offer', VIEW);
     fixture.detectChanges();
 
     expect(text()).toContain('Escudo Rúnico');
     expect(text()).toContain('8 de 10 disponibles');
-    expect(text()).toContain('Vence a los 7 días');
     expect(text()).not.toContain('2 vendidas');
     expect(text()).not.toContain('Activa');
   });

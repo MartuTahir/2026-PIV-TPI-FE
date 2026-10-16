@@ -22,7 +22,12 @@ import { SyncChannelService } from '../../data-access/roadmap/sync-channel.servi
 import type { Biome, Section } from '../../domain/world-gen/world-types';
 import { VisitService } from '../../data-access/roadmap/visit.service';
 import { worldSectionOf } from '../../domain/world-gen/from-nodes';
-import { unitLockMessage, unitLockOf } from '../../domain/unlock-rules';
+import {
+  sectionLockState,
+  unitLockMessage,
+  unitLockOf,
+  unitLockReasonKey,
+} from '../../domain/unlock-rules';
 import { IslandDockCardComponent } from '../../ui/island-card/island-dock-card.component';
 import { IslandHoverCardComponent } from '../../ui/island-card/island-hover-card.component';
 import { Archipelago3dService, type ArchipelagoSection } from '../../engine/archipelago-3d.service';
@@ -154,8 +159,8 @@ function supportsWebgl(): boolean {
       flex-direction: column;
       height: calc(100vh - var(--roadmap-navbar-h));
       overflow: hidden;
-      background: #071326;
-      color: #fff;
+      background: var(--tpi-bg);
+      color: var(--tpi-text);
       user-select: none;
     }
 
@@ -168,9 +173,9 @@ function supportsWebgl(): boolean {
       justify-content: space-between;
       gap: 0.75rem;
       padding: 0.625rem 1rem;
-      background: rgb(10 25 47 / 0.9);
+      background: color-mix(in srgb, var(--tpi-surface) 90%, transparent);
       backdrop-filter: blur(12px);
-      border-bottom: 1px solid rgb(255 255 255 / 0.1);
+      border-bottom: 1px solid color-mix(in srgb, var(--tpi-text) 10%, transparent);
     }
 
     .worlds-heading {
@@ -185,13 +190,13 @@ function supportsWebgl(): boolean {
       font-family: var(--font-ui);
       font-size: 0.875rem;
       line-height: 1;
-      color: #d1d5db;
+      color: var(--tpi-text-secondary);
       text-decoration: none;
     }
 
     .worlds-back:hover {
-      color: #fff;
-      background: rgb(255 255 255 / 0.1);
+      color: var(--tpi-text);
+      background: color-mix(in srgb, var(--tpi-text) 10%, transparent);
     }
 
     .worlds-title {
@@ -246,11 +251,11 @@ function supportsWebgl(): boolean {
       z-index: 10;
       padding: 0.25rem 0.625rem;
       border-radius: 0.5rem;
-      background: rgb(0 0 0 / 0.6);
+      background: color-mix(in srgb, var(--tpi-bg) 60%, transparent);
       backdrop-filter: blur(4px);
       font-family: var(--font-ui);
       font-size: 0.75rem;
-      color: rgb(255 255 255 / 0.8);
+      color: color-mix(in srgb, var(--tpi-text) 80%, transparent);
       pointer-events: none;
     }
 
@@ -263,10 +268,10 @@ function supportsWebgl(): boolean {
       align-items: center;
       gap: 0.5rem;
       padding: 0.5rem 1rem;
-      border: 1px solid rgb(255 255 255 / 0.2);
+      border: 1px solid color-mix(in srgb, var(--tpi-text) 20%, transparent);
       border-radius: 0.75rem;
       background: var(--accent-primary-fill);
-      box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.5);
+      box-shadow: var(--shadow-card);
       backdrop-filter: blur(4px);
       font-size: 0.75rem;
       font-weight: 700;
@@ -520,13 +525,25 @@ export class WorldsPageComponent implements OnDestroy {
     }
   }
 
-  /** What the student has to complete before entering the unit, or null when it is open. */
+  /**
+   * What the student has to complete before entering the unit, or null when it is open. The lock is
+   * derived on the front (graph + progress + the unit's rules), so an island with no accessible node
+   * cannot be sailed to either, not only from a direct link.
+   */
   protected lockMessage(sectionId: string): string | null {
     this.i18n.lang();
-    const lock = unitLockOf(this.store.sections(), this.store.progress(), sectionId);
-    if (!lock) return null;
-    const message = unitLockMessage(lock);
-    return this.i18n.t(message.key, message.params);
+    const section = this.store.sectionById(sectionId);
+    const roadmap = this.store.roadmap();
+    const progress = this.store.progress();
+    if (!section || !roadmap || !progress) return null;
+    const state = sectionLockState(section, roadmap, progress);
+    if (!state.locked) return null;
+    const lock = unitLockOf(this.store.sections(), progress, sectionId);
+    if (lock) {
+      const message = unitLockMessage(lock);
+      return this.i18n.t(message.key, message.params);
+    }
+    return this.i18n.t(unitLockReasonKey(state.reason));
   }
 
   private section(id: string): Section | undefined {

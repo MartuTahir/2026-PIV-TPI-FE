@@ -152,3 +152,50 @@ export function purchaseFailureDetails(error: unknown): PurchaseFailureDetails {
   }
   return {};
 }
+
+/**
+ * Dictionary keys of messages when canceling an in-progress purchase (US-9734).
+ */
+export const CANCEL_ERROR_KEYS = {
+  NOT_CANCELLABLE: 'marketplace.errors.cancel.NOT_CANCELLABLE',
+  GENERIC: 'marketplace.errors.cancel.GENERIC',
+} as const;
+
+export const ORDER_NOT_CANCELLABLE_SLUG = 'order-not-cancellable';
+export const ORDER_NOT_CANCELLABLE_ERROR = 'ORDER_NOT_CANCELLABLE';
+
+/** problem+json body fields read here; `error` is tpi-market's `ErrorApi.error` extension to `ProblemDetails`. */
+interface MarketCancelProblemBody {
+  status?: number;
+  error?: string;
+}
+
+/**
+ * True when the order cancellation was rejected because the order is past the cancellation window.
+ * tpi-market answers 409 with type slug `order-not-cancellable` and `ErrorApi.error = 'ORDER_NOT_CANCELLABLE'`.
+ */
+export function isOrderNotCancellableError(error: unknown): boolean {
+  if (error instanceof ApiError) {
+    const slug: string | null = error.slug;
+    const problem: MarketCancelProblemBody = error.problem;
+    return slug === ORDER_NOT_CANCELLABLE_SLUG || problem.error === ORDER_NOT_CANCELLABLE_ERROR;
+  }
+  if (error instanceof HttpErrorResponse) {
+    const body =
+      typeof error.error === 'object' && error.error !== null
+        ? (error.error as MarketCancelProblemBody)
+        : undefined;
+    return body?.error === ORDER_NOT_CANCELLABLE_ERROR;
+  }
+  return false;
+}
+
+/**
+ * Translates a failed order cancellation into a student-facing message (US-9734).
+ */
+export function cancelOrderErrorMessage(i18n: I18nPort, error: unknown): string {
+  if (isOrderNotCancellableError(error)) {
+    return i18n.t(CANCEL_ERROR_KEYS.NOT_CANCELLABLE);
+  }
+  return i18n.t(CANCEL_ERROR_KEYS.GENERIC);
+}

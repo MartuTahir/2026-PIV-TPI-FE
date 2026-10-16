@@ -17,6 +17,7 @@ import { COURSE_SEED_ID, roadmapSeed } from '../../data-access/mocks/seed';
 import type { NodeDetail, NodeMaterial } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
+import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { InventoryDataPort } from '../../data-access/inventory/inventory-data.port';
 import { InventoryApiError } from '../../data-access/inventory/inventory-error';
 import type { InventoryView } from '../../data-access/inventory/inventory.models';
@@ -91,6 +92,13 @@ describe('PlayComponent', () => {
         { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
         {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({ id: 'student-1', role: 'student' }),
+            roles: computed(() => 'student'),
+          },
+        },
+        {
           provide: ActivatedRoute,
           useValue: {
             snapshot: {
@@ -119,6 +127,58 @@ describe('PlayComponent', () => {
     expect(comp.missing()).toBe(false);
     expect(comp.title()).toContain('Fundamentos');
     expect(mockWorld3d.init).toHaveBeenCalled();
+  });
+
+  it('refreshes progress when the world opens, so returning from an attempt updates the island', async () => {
+    const mockWorld3d = {
+      init: vi.fn().mockResolvedValue(undefined),
+      applyTheme: vi.fn(),
+      setEffectsEnabled: vi.fn(),
+      refreshVisibility: vi.fn(),
+      destroy: vi.fn(),
+      dispose: vi.fn(),
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [HexWorldPageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
+        { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({ id: 'student-1', role: 'student' }),
+            roles: computed(() => 'student'),
+          },
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: { get: (): string | null => null },
+              paramMap: {
+                get: (key: string): string | null =>
+                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
+              },
+            },
+          },
+        },
+      ],
+    })
+      .overrideComponent(HexWorldPageComponent, {
+        set: {
+          providers: [{ provide: World3dService, useValue: mockWorld3d }],
+        },
+      })
+      .compileComponents();
+
+    const refresh = vi.spyOn(TestBed.inject(RoadmapStore), 'refreshProgress');
+    const fixture = TestBed.createComponent(HexWorldPageComponent);
+    fixture.detectChanges();
+    await settle();
+
+    expect(refresh).toHaveBeenCalled();
   });
 
   it('forces the biome from ?biome= (preview while the backend does not store it, D4)', async () => {
@@ -165,7 +225,7 @@ describe('PlayComponent', () => {
     await settle();
 
     const comp = fixture.componentInstance;
-    expect(comp.biome()).toBe('space');
+    expect(comp.currentBiome()).toBe('space');
     expect(comp.biomeEmoji()).toBe('🚀');
     expect(mockWorld3d.init).toHaveBeenCalledWith(
       expect.anything(),
@@ -174,6 +234,63 @@ describe('PlayComponent', () => {
       expect.anything(),
       expect.anything(),
     );
+  });
+
+  it('rebuilds the world when the biome input changes (component input binding)', async () => {
+    const mockWorld3d = {
+      init: vi.fn().mockResolvedValue(undefined),
+      applyTheme: vi.fn(),
+      setEffectsEnabled: vi.fn(),
+      refreshVisibility: vi.fn(),
+      destroy: vi.fn(),
+      dispose: vi.fn(),
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [HexWorldPageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
+        { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({ id: 'student-1', role: 'student' }),
+            roles: computed(() => 'student'),
+          },
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: { get: (): string | null => null },
+              paramMap: {
+                get: (key: string): string | null =>
+                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
+              },
+            },
+          },
+        },
+      ],
+    })
+      .overrideComponent(HexWorldPageComponent, {
+        set: { providers: [{ provide: World3dService, useValue: mockWorld3d }] },
+      })
+      .compileComponents();
+
+    const fixture = TestBed.createComponent(HexWorldPageComponent);
+    fixture.detectChanges();
+    await settle();
+    expect(mockWorld3d.init).toHaveBeenCalledTimes(1);
+
+    // A new biome (e.g. the teacher changed it, or `?biome=` preview) rebuilds the island once.
+    fixture.componentRef.setInput('biome', 'lava');
+    fixture.detectChanges();
+    await settle();
+
+    expect(mockWorld3d.destroy).toHaveBeenCalledTimes(1);
+    expect(mockWorld3d.init).toHaveBeenCalledTimes(2);
+    expect(fixture.componentInstance.currentBiome()).toBe('lava');
   });
 
   it('space: a keeper hands its annex, brings the student back after reading, then opens the challenge', async () => {
@@ -276,7 +393,7 @@ describe('PlayComponent', () => {
     pick('Introducción de la unidad');
     expect(el.querySelector('app-npc-dialogue')).toBeNull();
     // The annex panel (like a chest's) shows, with a way back to the character
-    const back = [...el.querySelectorAll<HTMLElement>('.hud-linkbtn')].find(b =>
+    const back = [...el.querySelectorAll<HTMLElement>('generic-button')].find(b =>
       b.textContent?.includes('Volver con Zorg'),
     );
     expect(back).toBeDefined();
@@ -323,6 +440,13 @@ describe('PlayComponent', () => {
         provideRouter([]),
         { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({ id: 'student-1', role: 'student' }),
+            roles: computed(() => 'student'),
+          },
+        },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -372,6 +496,13 @@ describe('PlayComponent', () => {
         provideRouter([]),
         { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({ id: 'student-1', role: 'student' }),
+            roles: computed(() => 'student'),
+          },
+        },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -426,6 +557,13 @@ describe('PlayComponent', () => {
         { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
         {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({ id: 'student-1', role: 'student' }),
+            roles: computed(() => 'student'),
+          },
+        },
+        {
           provide: ActivatedRoute,
           useValue: {
             snapshot: {
@@ -474,6 +612,13 @@ describe('PlayComponent', () => {
         { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
         {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({ id: 'student-1', role: 'student' }),
+            roles: computed(() => 'student'),
+          },
+        },
+        {
           provide: ActivatedRoute,
           useValue: {
             snapshot: {
@@ -500,24 +645,34 @@ describe('PlayComponent', () => {
     const comp = fixture.componentInstance;
     expect(comp.theme.effects()).toBe(true);
 
+    // The effects switch lives in the HUD's Settings menu.
     const html = fixture.nativeElement as HTMLElement;
-    const fxBtn = [...html.querySelectorAll('button')].find(b => b.textContent?.includes('FX:'));
-    expect(fxBtn).toBeTruthy();
-    expect(fxBtn?.textContent).toContain('FX: ON');
+    const openSettings = (): void => {
+      [...html.querySelectorAll('button')].find(b => b.textContent?.includes('Ajustes'))?.click();
+      fixture.detectChanges();
+    };
+    const fxItem = (): HTMLElement | undefined =>
+      [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(i =>
+        i.textContent?.includes('FX:'),
+      );
+    openSettings();
+    expect(fxItem()?.textContent).toContain('FX: ON');
 
-    fxBtn?.click();
+    fxItem()?.click();
     fixture.detectChanges();
 
     expect(comp.theme.effects()).toBe(false);
-    expect(fxBtn?.textContent).toContain('FX: OFF');
+    openSettings();
+    expect(fxItem()?.textContent).toContain('FX: OFF');
     expect(mockWorld3d.setEffectsEnabled).toHaveBeenCalledWith(false);
 
     // Reactivate
-    fxBtn?.click();
+    fxItem()?.click();
     fixture.detectChanges();
 
     expect(comp.theme.effects()).toBe(true);
-    expect(fxBtn?.textContent).toContain('FX: ON');
+    openSettings();
+    expect(fxItem()?.textContent).toContain('FX: ON');
     expect(mockWorld3d.setEffectsEnabled).toHaveBeenCalledWith(true);
   });
 
@@ -525,6 +680,7 @@ describe('PlayComponent', () => {
     async function openSection(
       sectionId: string,
       adapter: Type<RoadmapDataPort> = InMemoryRoadmapAdapter,
+      role = 'student',
     ): Promise<ComponentFixture<HexWorldPageComponent>> {
       await TestBed.configureTestingModule({
         imports: [HexWorldPageComponent],
@@ -532,6 +688,13 @@ describe('PlayComponent', () => {
           provideRouter([]),
           { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
           { provide: RoadmapDataPort, useClass: adapter },
+          {
+            provide: AuthService,
+            useValue: {
+              currentUser: signal({ id: 'student-1', role }),
+              roles: computed(() => role),
+            },
+          },
           {
             provide: ActivatedRoute,
             useValue: {
@@ -612,12 +775,26 @@ describe('PlayComponent', () => {
       expect(html.textContent).toContain('Leer');
     });
 
-    it('only says the chest exists when its unit is locked: no title, no reading', async () => {
+    it('shows a read-only preview for a teacher, without reading or solving', async () => {
+      const fixture = await openSection('u1', InMemoryRoadmapAdapter, 'teacher');
+
+      const html = await walkUpTo(fixture, chestOf('u1-a1', 'u1'));
+
+      expect(html.textContent).toContain('Vista previa del docente');
+      expect(html.textContent).not.toContain('Leer');
+    });
+
+    it('never shows a chest of a locked unit: the island is blocked instead', async () => {
       const fixture = await openSection('u2');
 
-      const html = await walkUpTo(fixture, chestOf('u2-a1', 'u2'));
+      fixture.componentInstance.near.set(chestOf('u2-a1', 'u2'));
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
 
-      expect(html.textContent).toContain('Este contenido existe, pero está bloqueado.');
+      const html = fixture.nativeElement as HTMLElement;
+      expect(html.querySelector('generic-empty-state')).toBeTruthy();
+      expect(html.textContent).toContain('Esta unidad todavía está bloqueada');
       expect(html.textContent).not.toContain('Introducción de la unidad');
       expect(html.textContent).not.toContain('Leer');
     });
@@ -855,6 +1032,13 @@ describe('PlayComponent', () => {
           { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
           { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
           {
+            provide: AuthService,
+            useValue: {
+              currentUser: signal({ id: 'student-1', role: 'student' }),
+              roles: computed(() => 'student'),
+            },
+          },
+          {
             provide: ActivatedRoute,
             useValue: {
               snapshot: {
@@ -915,15 +1099,14 @@ describe('PlayComponent', () => {
       );
     });
 
-    it('warns that a locked unit is locked and never lists the titles (CA2)', async () => {
+    it('blocks a locked unit and never lists its content panel (CA2)', async () => {
       const fixture = await openSection('u2');
 
-      const panel = panelOf(fixture);
-
-      expect(panel?.textContent).toContain('Esta unidad está bloqueada');
-      expect(panel?.textContent).toContain('Contenido 1 · bloqueado');
-      expect(panel?.textContent).not.toContain('Introducción de la unidad');
-      expect(panel?.querySelector('a')).toBeNull();
+      const html = fixture.nativeElement as HTMLElement;
+      expect(html.querySelector('generic-empty-state')).toBeTruthy();
+      expect(html.textContent).toContain('Esta unidad todavía está bloqueada');
+      expect(panelOf(fixture)).toBeNull();
+      expect(html.textContent).not.toContain('Introducción de la unidad');
     });
 
     it('lists every node of the unit, not only the content ones (HU-14)', async () => {
@@ -934,17 +1117,34 @@ describe('PlayComponent', () => {
       expect(items.length).toBe(seedUnitSize);
     });
 
-    it('says why every locked node of a locked unit is locked (HU-14)', async () => {
-      const fixture = await openSection('u2');
+    it('says why each locked node of the unit is locked (HU-14)', async () => {
+      const fixture = await openSection('u1');
 
       const panel = panelOf(fixture);
-      const locked = [...(panel?.querySelectorAll('li') ?? [])];
+      const locked = [...(panel?.querySelectorAll('li') ?? [])].filter(item =>
+        item.textContent?.includes('Bloqueado'),
+      );
 
-      expect(locked.length).toBe(seedUnitSize);
+      expect(locked.length).toBeGreaterThan(0);
       for (const item of locked) {
         expect(item.textContent).toContain('Bloqueado');
         expect(item.textContent).toContain('Motivo: ');
       }
+    });
+
+    it('blocks a unit whose own rules are not met, reaching it by URL too', async () => {
+      // The backend never reports `unit_prerequisite_pending`: the lock is derived on the front.
+      const rule = roadmapSeed();
+      rule.sections[1].prerequisiteSectionIds = [rule.sections[0].id];
+      localStorage.setItem('roadmap-mock-v3', JSON.stringify(rule));
+
+      const fixture = await openSection('u2');
+      const page = html(fixture);
+
+      expect(page.querySelector('generic-empty-state')).toBeTruthy();
+      expect(page.textContent).toContain('Esta unidad todavía está bloqueada');
+      expect(page.textContent).toContain('Fundamentos');
+      expect(panelOf(fixture)).toBeNull();
     });
 
     it('takes the character to the node in the link (a content goes to its chest)', async () => {
@@ -1059,6 +1259,13 @@ describe('PlayComponent', () => {
           provideRouter([]),
           { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
           { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+          {
+            provide: AuthService,
+            useValue: {
+              currentUser: signal({ id: 'student-1', role: 'student' }),
+              roles: computed(() => 'student'),
+            },
+          },
           {
             provide: ActivatedRoute,
             useValue: {
@@ -1355,7 +1562,12 @@ describe('PlayComponent', () => {
   describe('mandatory-reading pill (HU-19, T-19.2)', () => {
     async function openSectionWithReadingProgress(
       progress: { mandatoryTotal: number; readCount: number; complete: boolean } | undefined,
-    ): Promise<ComponentFixture<HexWorldPageComponent>> {
+      studentId: string | null = 'student-1',
+      toastSpy?: ReturnType<typeof vi.fn>,
+    ): Promise<{
+      fixture: ComponentFixture<HexWorldPageComponent>;
+      adapter: InMemoryRoadmapAdapter;
+    }> {
       const adapter = new InMemoryRoadmapAdapter();
       vi.spyOn(adapter, 'getSectionReadingProgress').mockReturnValue(
         progress
@@ -1369,6 +1581,16 @@ describe('PlayComponent', () => {
           provideRouter([]),
           { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
           { provide: RoadmapDataPort, useValue: adapter },
+          ...(toastSpy
+            ? [{ provide: ToastService, useValue: { info: vi.fn(), error: toastSpy } }]
+            : []),
+          {
+            provide: AuthService,
+            useValue: {
+              currentUser: signal(studentId ? { id: studentId, role: 'student' } : null),
+              roles: computed(() => (studentId ? 'student' : undefined)),
+            },
+          },
           {
             provide: ActivatedRoute,
             useValue: {
@@ -1407,7 +1629,7 @@ describe('PlayComponent', () => {
       fixture.detectChanges();
       await settle();
       fixture.detectChanges();
-      return fixture;
+      return { fixture, adapter };
     }
 
     function pillOf(fixture: ComponentFixture<HexWorldPageComponent>): HTMLElement | null {
@@ -1415,7 +1637,7 @@ describe('PlayComponent', () => {
     }
 
     it('shows «X de Y» when the unit has mandatory readings (CA1)', async () => {
-      const fixture = await openSectionWithReadingProgress({
+      const { fixture } = await openSectionWithReadingProgress({
         mandatoryTotal: 5,
         readCount: 3,
         complete: false,
@@ -1425,7 +1647,7 @@ describe('PlayComponent', () => {
     });
 
     it('shows «sin lecturas obligatorias» when the unit has none (CA3)', async () => {
-      const fixture = await openSectionWithReadingProgress({
+      const { fixture } = await openSectionWithReadingProgress({
         mandatoryTotal: 0,
         readCount: 0,
         complete: true,
@@ -1435,9 +1657,46 @@ describe('PlayComponent', () => {
     });
 
     it('hides the pill when the request fails (e.g. student.not-enrolled)', async () => {
-      const fixture = await openSectionWithReadingProgress(undefined);
+      const { fixture } = await openSectionWithReadingProgress(undefined);
 
       expect(pillOf(fixture)).toBeNull();
+    });
+
+    it('calls getSectionReadingProgress with the logged-in student id for student-alpha (T-14.1)', async () => {
+      const { adapter } = await openSectionWithReadingProgress(
+        { mandatoryTotal: 2, readCount: 1, complete: false },
+        'student-alpha',
+      );
+      expect(adapter.getSectionReadingProgress).toHaveBeenCalledWith(
+        'student-alpha',
+        COURSE_SEED_ID,
+        'u1',
+      );
+    });
+
+    it('calls getSectionReadingProgress with the logged-in student id for student-beta (T-14.1)', async () => {
+      const { adapter } = await openSectionWithReadingProgress(
+        { mandatoryTotal: 2, readCount: 1, complete: false },
+        'student-beta',
+      );
+      expect(adapter.getSectionReadingProgress).toHaveBeenCalledWith(
+        'student-beta',
+        COURSE_SEED_ID,
+        'u1',
+      );
+    });
+
+    it('does not call getSectionReadingProgress and announces error when there is no session (T-14.1)', async () => {
+      const toastErrorSpy = vi.fn();
+      const { adapter, fixture } = await openSectionWithReadingProgress(
+        { mandatoryTotal: 2, readCount: 1, complete: false },
+        null,
+        toastErrorSpy,
+      );
+
+      expect(adapter.getSectionReadingProgress).not.toHaveBeenCalled();
+      expect(pillOf(fixture)).toBeNull();
+      expect(toastErrorSpy).toHaveBeenCalledWith(expect.stringContaining('Iniciá sesión'));
     });
   });
 
@@ -1469,6 +1728,13 @@ describe('PlayComponent', () => {
           provideRouter([]),
           { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
           { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+          {
+            provide: AuthService,
+            useValue: {
+              currentUser: signal({ id: 'student-1', role: 'student' }),
+              roles: computed(() => 'student'),
+            },
+          },
           {
             provide: ActivatedRoute,
             useValue: {

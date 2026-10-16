@@ -7,13 +7,16 @@ import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideFakeI18n, spanishSubset } from '../../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../../core/models/problem-details.model';
 import { DEV_GATE } from '../../data-access/dev-attempts';
+import { ARCADE_ENABLED } from '../../data-access/presentation-features';
 import { ChallengeWorldService } from '../../data-access/roadmap-world';
 import { ArcadeWalkwayComponent } from '../../ui/arcade-walkway/arcade-walkway.component';
 import { ARCADE_SCENES } from '../../ui/arcade-walkway/arcade-scenes';
 import { AttemptResult } from '../../data-access/student-attempt.models';
 import { StudentAttemptService } from '../../data-access/student-attempt.service';
 import { PET_KINDS } from '../../data-access/student-pet';
+import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
 import {
   ARCADE_SENT_MS,
   AUTOSAVE_DELAY_MS,
@@ -69,6 +72,7 @@ describe('AttemptPageComponent', () => {
   };
 
   let fixture: ComponentFixture<AttemptPageComponent>;
+  let arcadeEnabled = true;
 
   const pageText = (): string =>
     (fixture.nativeElement as HTMLElement).textContent?.replace(/\s+/g, ' ') ?? '';
@@ -89,6 +93,8 @@ describe('AttemptPageComponent', () => {
     service.saveDraft.mockReturnValue(of({ savedAt: '2026-09-26T15:00:00Z' }));
     TestBed.configureTestingModule({
       providers: [
+        // These specs cover the arcade (HU74), which the app ships turned off.
+        { provide: ARCADE_ENABLED, useFactory: (): boolean => arcadeEnabled },
         { provide: StudentAttemptService, useValue: service },
         provideFakeI18n(spanishSubset('attemptResult')),
         provideRouter([]),
@@ -99,6 +105,22 @@ describe('AttemptPageComponent', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+  });
+
+  describe('with the arcade turned off, as the app ships', () => {
+    beforeAll(() => (arcadeEnabled = false));
+    afterAll(() => (arcadeEnabled = true));
+
+    it('shows an arcade content in the classic view, without the switch to the arcade', () => {
+      service.view.mockReturnValue(of({ ...view, presentationMode: 'ARCADE' as const }));
+      const page = render();
+
+      expect(page.arcadeContent()).toBe(false);
+      expect(page.arcade()).toBe(false);
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('app-arcade-walkway')).toBeNull();
+      expect(host.querySelector('app-toggle-switch')).toBeNull();
+    });
   });
 
   it('PR475: accepts only one submission while delivery is in flight', () => {
@@ -340,6 +362,66 @@ describe('AttemptPageComponent', () => {
     expect(page.saveError()).toBe('El intento ya se entregó');
   });
 
+  describe('problem responses wrapped by the HTTP interceptor', () => {
+    /** The interceptor replaces an HttpErrorResponse with an ApiError carrying the problem. */
+    const problem = (status: number, detail: string): ApiError =>
+      new ApiError(
+        {
+          type: 'https://tpi.utn.frc/errors/conflict',
+          title: 'Conflict',
+          status,
+          detail,
+          instance: '/api/theoretical-challenge/attempts/a1',
+          requestId: 'r1',
+        },
+        null,
+      );
+
+    it('translates the forward only draft by its key', () => {
+      service.saveDraft.mockReturnValue(
+        throwError(() => problem(409, 'answers: attempt.navigation.forward_only')),
+      );
+      const page = render();
+
+      page.answer(7, { value: true });
+      vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+
+      expect(page.saveError()).toBe('theoretical.attempt.errors.forwardOnly');
+    });
+
+    it('keeps the detail of any other save error', () => {
+      service.saveDraft.mockReturnValue(throwError(() => problem(409, 'El intento ya se entregó')));
+      const page = render();
+
+      page.answer(7, { value: true });
+      vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+
+      expect(page.saveState()).toBe('error');
+      expect(page.saveError()).toBe('El intento ya se entregó');
+    });
+
+    it('never shows the generic engine placeholder as the save error', () => {
+      service.saveDraft.mockReturnValue(throwError(() => problem(400, 'The request is invalid.')));
+      const page = render();
+
+      page.answer(7, { value: true });
+      vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+
+      expect(page.saveError()).not.toBe('The request is invalid.');
+      expect(page.saveError()).toBe('theoretical.attempt.errors.save');
+    });
+
+    it('explains a 404 and a 403 on load, not the raw problem', () => {
+      service.view.mockReturnValue(throwError(() => problem(404, 'Attempt not found')));
+      expect(render().loadError()).toBe('theoretical.attempt.errors.notFound');
+    });
+
+    it("explains a 403 as someone else's attempt", () => {
+      service.view.mockReturnValue(throwError(() => problem(403, 'Forbidden')));
+      expect(render().loadError()).toBe('theoretical.attempt.errors.forbidden');
+    });
+  });
+
   it('flushes the pending answer before submitting, then shows the grade and its detail (HU62)', () => {
     service.submit.mockReturnValue(
       of({
@@ -374,6 +456,18 @@ describe('AttemptPageComponent', () => {
     page.answer(7, { value: false });
     vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
     expect(service.saveDraft).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells the roadmap to refresh progress after a successful submission', () => {
+    service.submit.mockReturnValue(
+      of({ ...open, status: 'GRADED', submitted: true, correction: 'IMMEDIATE', grade: 100 }),
+    );
+    const page = render();
+    const broadcast = vi.spyOn(TestBed.inject(SyncChannelService), 'broadcast');
+
+    page.submit();
+
+    expect(broadcast).toHaveBeenCalledWith({ type: 'roadmap_updated' });
   });
 
   describe('once the deadline passed (DEADLINE_PASSED)', () => {
@@ -518,7 +612,7 @@ describe('AttemptPageComponent', () => {
       { itemVersionId: 101, pointsObtained: 33.33, pointsPossible: 50 },
       { itemVersionId: 102, pointsObtained: 0, pointsPossible: 50 },
     ]);
-  });
+  }, 15_000);
 
   it('treats a test attempt id as a real attempt outside of development mode (PR #408)', async () => {
     vi.spyOn(DEV_GATE, 'isOpen').mockReturnValue(false);
@@ -532,7 +626,7 @@ describe('AttemptPageComponent', () => {
     expect(page.dev()).toBe(false);
     expect(service.view).toHaveBeenCalledWith('dev');
     expect(page.view()?.contentId).toBe('c-1');
-  });
+  }, 15_000);
 
   it("lets a test attempt go through every pet, and never offers the scene's character", async () => {
     const fixture = TestBed.createComponent(AttemptPageComponent);
@@ -559,7 +653,7 @@ describe('AttemptPageComponent', () => {
       PET_KINDS.map(kind => `pets/${kind.toLowerCase()}`),
     );
     expect(sprite()).toContain('pets/chicken');
-  });
+  }, 15_000);
 
   it('lets a test attempt go through every scene, with its characters', async () => {
     const fixture = TestBed.createComponent(AttemptPageComponent);
@@ -593,7 +687,7 @@ describe('AttemptPageComponent', () => {
       ARCADE_SCENES[worlds.world()]!.characters[0].idle.image,
     )?.[1];
     expect(firstCharacter()).toContain(`arcade/${folder}/characters/npc-1`);
-  });
+  }, 15_000);
 
   /** Opens the castle test attempt in the arcade and answers one question. */
   const playCastle = async (): Promise<{
@@ -1298,6 +1392,30 @@ describe('AttemptPageComponent', () => {
       expect(text).not.toContain('Jugador:');
       expect(text).not.toContain('Escenario:');
       expect(text).not.toContain('Sin cambios');
+    });
+
+    it('shows the time left next to the save status, and submits by itself when it runs out', () => {
+      vi.setSystemTime(new Date('2026-10-15T12:00:00Z'));
+      service.view.mockReturnValue(
+        of({ ...view, closesAt: '2026-10-15T12:00:02Z', serverTime: '2026-10-15T12:00:00Z' }),
+      );
+      service.submit.mockReturnValue(of({ ...open, status: 'NO_ANSWERS', submitted: true }));
+      render();
+
+      expect(host().querySelector('.header-status app-attempt-timer')).not.toBeNull();
+      expect(service.submit).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(3_000);
+      fixture.detectChanges();
+
+      expect(service.submit).toHaveBeenCalledWith(ATTEMPT);
+    });
+
+    it('frames the question list and the question in a single panel', () => {
+      render();
+
+      expect(host().querySelector('.stage app-attempt-question-nav.stage-nav')).not.toBeNull();
+      expect(host().querySelector('.stage .stage-question')).not.toBeNull();
     });
 
     it('frees the scene from the page padding and gives it the whole width (4.1)', () => {

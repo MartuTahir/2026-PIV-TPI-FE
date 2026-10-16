@@ -9,7 +9,14 @@ import {
 } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
 
-import { GenericButton } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericButtonStyle,
+  GenericSelect,
+  type GenericSelectOption,
+  type GenericTabItem,
+  GenericTabs,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
@@ -208,7 +215,7 @@ const GROUPS: readonly Group[] = [
 @Component({
   selector: 'app-avatar-panel',
   standalone: true,
-  imports: [GenericButton, TPipe],
+  imports: [GenericButton, GenericButtonStyle, GenericSelect, GenericTabs, TPipe],
   template: `
     <div class="panel-grid">
       <aside class="stage" [attr.aria-label]="'avatarPanel.previewAria' | t">
@@ -223,59 +230,49 @@ const GROUPS: readonly Group[] = [
       </aside>
 
       <section class="controls" [attr.aria-label]="'avatarPanel.controls' | t">
-        <div class="tabs" role="tablist" [attr.aria-label]="'avatarPanel.zone' | t">
-          @for (group of groups; track group.id) {
-            <button
-              type="button"
-              role="tab"
-              class="tab"
-              [id]="'avatar-tab-' + group.id"
-              [attr.aria-selected]="tab() === group.id"
-              [attr.aria-controls]="'avatar-panel-' + group.id"
-              [tabindex]="tab() === group.id ? 0 : -1"
-              (click)="tab.set(group.id)"
-            >
-              {{ group.label | t }}
-            </button>
-          }
-        </div>
+        <generic-tabs
+          #zoneTabs
+          idPrefix="avatar-zone"
+          align="center"
+          [tabs]="tabItems()"
+          [activeId]="tab()"
+          (activeIdChange)="tab.set($event)"
+        />
 
         @for (group of groups; track group.id) {
           <div
             role="tabpanel"
             class="group"
-            [id]="'avatar-panel-' + group.id"
-            [attr.aria-labelledby]="'avatar-tab-' + group.id"
+            [id]="zoneTabs.panelId(group.id)"
+            [attr.aria-labelledby]="zoneTabs.tabId(group.id)"
             [hidden]="tab() !== group.id"
           >
             <div class="group-rows">
               @for (row of group.rows; track row.field) {
                 <div class="row field">
-                  <span class="row-label" [id]="'avatar-' + row.field">{{ row.label | t }}</span>
                   <div class="stepper">
                     <button
                       type="button"
-                      class="step"
+                      genericButton
+                      variant="ghost"
+                      [iconOnly]="true"
                       [attr.aria-label]="'avatarPanel.previous' | t: { label: row.label | t }"
                       (click)="step(row, -1)"
                     >
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg>
                     </button>
-                    <select
-                      class="field-input"
-                      [attr.aria-labelledby]="'avatar-' + row.field"
+                    <generic-select
+                      class="row-select"
+                      [label]="row.label | t"
+                      [options]="selectOptions(row.options)"
                       [value]="current(row.field)"
-                      (change)="change(row, val($event))"
-                    >
-                      @for (o of row.options; track o.value) {
-                        <option [value]="o.value" [selected]="o.value === current(row.field)">
-                          {{ optionLabel(o) }}
-                        </option>
-                      }
-                    </select>
+                      (valueChange)="change(row, $event)"
+                    />
                     <button
                       type="button"
-                      class="step"
+                      genericButton
+                      variant="ghost"
+                      [iconOnly]="true"
                       [attr.aria-label]="'avatarPanel.next' | t: { label: row.label | t }"
                       (click)="step(row, 1)"
                     >
@@ -285,24 +282,18 @@ const GROUPS: readonly Group[] = [
 
                   @for (extra of row.extras ?? []; track extra.field) {
                     @if (!extra.when || extra.when(config())) {
-                      <label class="extra">
-                        <span class="sr-only">{{ extra.label | t }}</span>
+                      <div class="extra">
                         @if (isHex(current(extra.field))) {
                           <span class="dot" [style.background]="current(extra.field)"></span>
                         }
-                        <select
-                          class="field-input"
-                          [title]="extra.label | t"
+                        <generic-select
+                          class="row-select"
+                          [label]="extra.label | t"
+                          [options]="selectOptions(extraOptions(extra))"
                           [value]="current(extra.field)"
-                          (change)="setField(extra.field, val($event))"
-                        >
-                          @for (o of extraOptions(extra); track o.value) {
-                            <option [value]="o.value" [selected]="o.value === current(extra.field)">
-                              {{ optionLabel(o) }}
-                            </option>
-                          }
-                        </select>
-                      </label>
+                          (valueChange)="setField(extra.field, $event)"
+                        />
+                      </div>
                     }
                   }
                 </div>
@@ -350,7 +341,7 @@ const GROUPS: readonly Group[] = [
       min-height: 24rem;
       border: 0;
       border-radius: var(--radius-control, 8px);
-      background: #161328;
+      background: var(--tpi-surface);
     }
 
     .stage-note {
@@ -373,76 +364,26 @@ const GROUPS: readonly Group[] = [
       display: none;
     }
 
-    .tabs {
-      display: flex;
-      justify-content: center;
-      gap: 0.25rem;
-      border-bottom: 1px solid var(--border-subtle);
-    }
-
-    .tab {
-      padding: 0.625rem 1rem;
-      border: 0;
-      border-bottom: 2px solid transparent;
-      background: none;
-      font: inherit;
-      color: var(--text-muted);
-      cursor: pointer;
-    }
-
-    .tab:hover {
-      color: var(--text-primary);
-    }
-
-    .tab[aria-selected='true'] {
-      color: var(--text-primary);
-      font-weight: 700;
-      border-bottom-color: var(--accent-primary);
-    }
-
     .group-rows {
       display: grid;
     }
 
     .row {
       display: grid;
-      grid-template-columns: 8rem minmax(0, 1fr) 11rem;
+      grid-template-columns: minmax(0, 1fr) 11rem;
       gap: 0.5rem 1rem;
-      align-items: center;
+      align-items: end;
       padding: 0.875rem 0;
       border-bottom: 1px solid var(--border-subtle);
     }
 
-    .row-label {
-      font-size: var(--fs-small);
-      color: var(--text-secondary);
-    }
-
     .stepper {
       display: flex;
-      align-items: center;
+      align-items: flex-end;
       gap: 0.375rem;
     }
 
-    .step {
-      display: grid;
-      flex: none;
-      place-items: center;
-      width: 2.5rem;
-      height: 2.5rem;
-      padding: 0;
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-control, 6px);
-      background: transparent;
-      color: var(--text-primary);
-      cursor: pointer;
-    }
-
-    .step:hover {
-      border-color: var(--accent-primary);
-    }
-
-    .step svg {
+    .stepper svg {
       width: 1rem;
       height: 1rem;
       fill: none;
@@ -452,19 +393,14 @@ const GROUPS: readonly Group[] = [
       stroke-linejoin: round;
     }
 
-    .field-input {
+    .row-select {
       flex: 1;
-      width: 100%;
       min-width: 0;
-      height: 2.5rem;
-      padding: 0 0.625rem;
-      border-radius: var(--radius-control, 6px);
-      font-size: 0.875rem;
     }
 
     .extra {
       display: flex;
-      align-items: center;
+      align-items: flex-end;
       gap: 0.5rem;
     }
 
@@ -482,16 +418,6 @@ const GROUPS: readonly Group[] = [
       height: 1.25rem;
       border: 1px solid var(--border-subtle);
       border-radius: 50%;
-    }
-
-    .sr-only {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      margin: -1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
     }
 
     @media (width <= 40rem) {
@@ -534,8 +460,15 @@ export class AvatarPanelComponent implements OnDestroy {
     return avatarOptionLabel(this.i18n, option);
   }
 
-  protected val(e: Event): string {
-    return (e.target as HTMLSelectElement | HTMLInputElement | null)?.value ?? '';
+  /** Body zones as kit tabs, translated. */
+  protected readonly tabItems = computed<GenericTabItem[]>(() => {
+    this.i18n.lang();
+    return GROUPS.map(group => ({ id: group.id, label: this.i18n.t(group.label) }));
+  });
+
+  /** Options of a row or extra as kit select options, translated. */
+  protected selectOptions(options: readonly AvatarOption[]): GenericSelectOption[] {
+    return options.map(o => ({ value: o.value, label: this.optionLabel(o) }));
   }
 
   protected current(field: ConfigField): string {

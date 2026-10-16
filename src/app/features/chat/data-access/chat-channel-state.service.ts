@@ -54,6 +54,11 @@ export class ChatChannelStateService {
     () => this.messages().filter(msg => msg.status === 'SENDING').length,
   );
 
+  /** Count of messages currently held under asynchronous moderation review (`PENDING_REVIEW`). */
+  readonly pendingReviewCount = computed(
+    () => this.messages().filter(msg => msg.status === 'PENDING_REVIEW').length,
+  );
+
   /** Internal RxJS subscription to the private `/user/queue/chat-feedback` queue. */
   private feedbackSubscription: Subscription | null = null;
   /** Internal subscription to the public channel broadcast. */
@@ -192,6 +197,8 @@ export class ChatChannelStateService {
             ...msg,
             id: feedback.messageId,
             status: 'BLOCKED',
+            moderationStatus: 'BLOCKED',
+            isPendingLocal: false,
             displayMessage: feedback.displayMessage,
             blockedAt: feedback.timestamp,
           };
@@ -204,6 +211,33 @@ export class ChatChannelStateService {
       this.latestBlockedFeedback.set(feedback);
     }
 
+    return updated;
+  }
+
+  /**
+   * Marks a message as held under asynchronous moderation review (F1).
+   *
+   * @param correlationId clientMessageId or server messageId.
+   */
+  markPendingReview(correlationId: string): boolean {
+    let updated = false;
+    this.messages.update(list =>
+      list.map(msg => {
+        if (
+          (msg.clientMessageId === correlationId || msg.id === correlationId) &&
+          msg.status === 'SENDING'
+        ) {
+          updated = true;
+          return {
+            ...msg,
+            status: 'PENDING_REVIEW',
+            moderationStatus: 'PENDING_REVIEW',
+            isPendingLocal: true,
+          };
+        }
+        return msg;
+      }),
+    );
     return updated;
   }
 
@@ -346,7 +380,7 @@ export class ChatChannelStateService {
 
     const pending = this.messages().find(
       message =>
-        message.status === 'SENDING' &&
+        (message.status === 'SENDING' || message.status === 'PENDING_REVIEW') &&
         message.authorId === broadcast.authorId &&
         message.text === broadcast.body,
     );
@@ -354,7 +388,13 @@ export class ChatChannelStateService {
       this.messages.update(list =>
         list.map(message =>
           message.clientMessageId === pending.clientMessageId
-            ? { ...message, id: broadcast.messageId, status: 'DELIVERED' }
+            ? {
+                ...message,
+                id: broadcast.messageId,
+                status: 'DELIVERED',
+                moderationStatus: 'ALLOWED',
+                isPendingLocal: false,
+              }
             : message,
         ),
       );

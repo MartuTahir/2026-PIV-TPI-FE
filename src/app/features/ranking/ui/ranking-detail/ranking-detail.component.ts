@@ -1,33 +1,37 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 
 import { catchError, combineLatest, map, of, startWith, switchMap } from 'rxjs';
 
 import {
-  GenericAchievementBadge,
+  type GenericAchievementBadge,
+  GenericAvatar,
+  GenericBadge,
   GenericBadgeShowcase,
   GenericButton,
   GenericEmptyState,
-  GenericTooltip,
+  GenericStat,
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { CURRENT_STUDENT_ID } from '../../data-access/mocks/ranking.seed';
 import { RankingRow, RankingAnonRow } from '../../data-access/ranking.models';
-import { inRiskRegularity, isCandidatePromotion } from '../../domain/ranking.rules';
+import {
+  activeCutoffs,
+  type CheckState,
+  inRiskRegularity,
+  isCandidatePromotion,
+  type PositionGap,
+  promotionChecklist,
+} from '../../domain/ranking.rules';
 import { BadgesDataPort } from '../../../roadmap/data-access/badges/badges-data.port';
 import {
   CRITERIA_WITH_VALUE,
   StudentBadge,
 } from '../../../roadmap/data-access/badges/badges.models';
-import { AvatarSpriteComponent } from '../../../roadmap/ui/avatar-sprite/avatar-sprite.component';
 import { insigniaArtOf } from '../../../roadmap/ui/badge-icons/insignia-art';
-import { LivesComponent } from '../../../roadmap/ui/lives/lives.component';
-import { StreakComponent } from '../../../roadmap/ui/streak/streak.component';
-import { xpBarMaskTransform } from './xp-bar';
-import { PERCENTILE_HELP } from '../../domain/ranking.rules';
+import { xpLevelPct } from './xp-bar';
 
 type DetailRow = RankingRow | RankingAnonRow;
 
@@ -36,168 +40,149 @@ function isIdentified(f: DetailRow): f is RankingRow {
 }
 
 /**
- * Detail of a ranking row (RF-RNK-07), videogame HUD style. Visibility
- * is already resolved in the data:
+ * Detail of a ranking row (RF-RNK-07), built with the UI kit (stats, badges and the badge
+ * showcase). Visibility is already resolved in the data:
  *  - identified row (`name` present) → the adapter sent it because it is the student's own
- *    row or because the role is PROFESOR → identity and audit are shown.
- *  - anonymous row → only stats (XP, node, percentile, badges, lives, coins).
+ *    row or because the role is PROFESOR → identity and course closing are shown.
+ *  - anonymous row → only stats (level, XP, badges, next position); lives only come for
+ *    identified rows, read by the page from the student's progress.
  * This component does not decide anything about privacy again: it renders what it received.
  */
 @Component({
   selector: 'app-ranking-detail',
   imports: [
-    GenericTooltip,
+    GenericBadge,
     GenericBadgeShowcase,
     GenericButton,
     GenericEmptyState,
-    StreakComponent,
-    LivesComponent,
-    AvatarSpriteComponent,
+    GenericStat,
+    GenericAvatar,
     TPipe,
   ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="rk-hud">
-      <!-- Profile: hexagonal shield + identity -->
-      <div style="display:flex;align-items:center;gap:1rem">
-        <span class="rk-shield">
-          <app-avatar-sprite label="" [config]="row().avatar" [height]="108" />
+    <div class="rk-detail">
+      <header class="rk-detail-head">
+        <span class="rk-detail-avatar">
+          <!-- Profile photo (Users); anonymous rows have none, so the kit shows initials. -->
+          <generic-avatar size="xl" [src]="row().photoUrl ?? undefined" [name]="displayName()" />
         </span>
-        <div style="min-width:0">
+        <div class="rk-detail-who">
           @if (identified(); as f) {
-            <div
-              class="console-font"
-              style="font-size:1.6rem;line-height:1.2;letter-spacing:0.04em;text-transform:uppercase;color:var(--rk-ink)"
-            >
-              {{ f.name }} {{ f.lastName }}
-            </div>
+            <h3 class="rk-detail-name">{{ f.name }} {{ f.lastName }}</h3>
             @if (f.fileNumber) {
-              <div class="console-font rk-neon-primary" style="font-size:1rem">
-                Legajo {{ f.fileNumber }}
-              </div>
+              <p class="rk-detail-file">
+                {{ 'ranking.detail.fileNumber' | t: { n: f.fileNumber } }}
+              </p>
             }
           } @else {
-            <div
-              class="console-font"
-              style="font-size:1.6rem;letter-spacing:0.04em;text-transform:uppercase;color:var(--rk-ink)"
-            >
-              {{ anon().pseudonym }}
-            </div>
+            <h3 class="rk-detail-name">{{ anon().pseudonym }}</h3>
           }
-          <div class="rk-plate">
-            <span class="rk-plate__k">PUESTO</span>
-            <span class="rk-plate__v tabular">{{ pad(row().position) }} / {{ total() }}</span>
-          </div>
+          <p class="rk-detail-position">
+            {{ 'ranking.detail.position' | t }}
+            <strong class="tabular">{{ pad(row().position) }}</strong>
+            / {{ total() }}
+          </p>
         </div>
-      </div>
+      </header>
 
-      <!-- HUD: LEVEL · XP · PERCENTILE -->
-      <div style="display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:0.5rem">
-        <div class="rk-stat" style="align-items:center;justify-content:center;text-align:center">
-          <span class="rk-stat__label">NIVEL ACTUAL</span>
-          <span class="rk-stat__value rk-neon-primary">{{ level() }}</span>
-        </div>
-        <div class="rk-stat">
-          <div style="display:flex;justify-content:space-between;align-items:baseline">
-            <span class="rk-stat__label">XP TOTAL</span>
-            <span class="title-font tabular" style="font-size:0.7rem">{{ row().xpTotal }}</span>
-          </div>
-          <span class="rk-xpbar" aria-hidden="true">
-            <span class="rk-xpbar__mask" [style.transform]="xpMaskTransform()"></span>
-          </span>
-        </div>
-        <div class="rk-stat" style="align-items:center;justify-content:center;text-align:center">
-          <generic-tooltip #pctlTip [text]="percentileHelp" position="bottom">
-            <span
-              class="rk-stat__label"
-              tabindex="0"
-              [attr.aria-describedby]="pctlTip.visible() ? pctlTip.tooltipId : null"
-            >
-              PERCENTIL
-            </span>
-          </generic-tooltip>
-          <span class="rk-stat__value rk-neon-accent">P{{ row().percentile }}</span>
-        </div>
-      </div>
-
-      <!-- Inventory: coins + lives + streak -->
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:0.6rem">
-        <div class="rk-stat" style="flex-direction:row;align-items:center;gap:0.6rem">
-          <span class="rk-coin" aria-hidden="true"></span>
-          <span class="rk-stat__label">MONEDAS</span>
-          <span class="title-font tabular" style="margin-left:auto;font-size:0.8rem">
-            {{ row().coins ?? '—' }}
-          </span>
-        </div>
-        <div class="rk-stat" style="flex-direction:row;align-items:center;gap:0.6rem">
-          <span class="rk-stat__label">VIDAS</span>
-          <span style="margin-left:auto">
-            @let lives = row().lives;
-            @if (lives !== null) {
-              <app-lives [current]="lives" [size]="20" />
-            } @else {
-              <span class="dim-50 tabular" style="font-size:0.7rem">—</span>
-            }
-          </span>
-        </div>
-        <div class="rk-stat" style="flex-direction:row;align-items:center;gap:0.6rem">
-          <span class="rk-stat__label">RACHA</span>
-          <span style="margin-left:auto"><app-streak /></span>
-        </div>
+      <div class="rk-detail-grid">
+        <generic-stat [label]="'ranking.detail.level' | t" [value]="level()" />
+        <generic-stat
+          [label]="'ranking.detail.xp' | t"
+          [value]="row().xpTotal"
+          [bar]="xpPct()"
+          [hint]="'ranking.detail.xpHint' | t: { pct: xpPct() }"
+        />
+        <generic-stat [label]="'ranking.detail.badges' | t" [value]="row().badges" />
+        <generic-stat [label]="'ranking.detail.nextPosition' | t" [value]="gapText()" />
+        <generic-stat
+          [label]="'ranking.detail.lives' | t"
+          [value]="row().lives ?? '—'"
+          [of]="row().lives === null ? '' : '/ ' + maxLives"
+        />
       </div>
 
       @if (identified(); as f) {
-        <!-- Audit / closing — only with an identified row (the student's own row or staff role) -->
-        <div class="rk-audit">
-          <span class="rk-stat__label">CIERRE DEL CURSO</span>
-          <div class="rk-audit__grid">
-            <div class="rk-stat">
-              <span class="rk-stat__label">INSIGNIAS</span>
-              <span class="rk-stat__value tabular">
-                @if (isMe()) {
-                  @if (noCourse() || hasBadgesError()) {
-                    —
-                  } @else {
-                    {{ earnedBadges().length }}
-                  }
-                } @else {
-                  —
-                }
-              </span>
-            </div>
-            <div class="rk-stat">
-              <span class="rk-stat__label">VIDAS PERD.</span>
-              <span class="rk-stat__value tabular">{{ f.lostLives ?? '—' }}</span>
-            </div>
-            <div class="rk-stat">
-              <span class="rk-stat__label">EJERCICIOS</span>
-              <span class="rk-stat__value tabular">{{ f.completedExercises }}</span>
-            </div>
-            <div class="rk-stat">
-              <span class="rk-stat__label">OBLIGATORIOS</span>
-              <span class="rk-stat__value tabular">{{ f.mandatoryPassedPct }}%</span>
-            </div>
-          </div>
+        <!-- Course closing — only with an identified row (the student's own row or staff role) -->
+        <section class="rk-detail-closing" aria-labelledby="rk-detail-closing-title">
+          <h4 id="rk-detail-closing-title" class="rk-detail-section">
+            {{ 'ranking.detail.closing' | t }}
+          </h4>
           <div>
-            @if (candidate()) {
-              <span class="rk-mark rk-mark--promo">CANDIDATO A PROMOCIÓN</span>
+            @if (!zonesActive()) {
+              <generic-badge tone="neutral">{{ 'ranking.detail.noZones' | t }}</generic-badge>
+            } @else if (candidate()) {
+              <generic-badge tone="success">{{ 'ranking.detail.candidate' | t }}</generic-badge>
             } @else if (isAtRisk()) {
-              <span class="rk-mark rk-mark--risk">RIESGO DE REGULARIDAD</span>
+              <generic-badge tone="danger">{{ 'ranking.detail.risk' | t }}</generic-badge>
             } @else {
-              <span class="rk-mark rk-mark--none">REGULAR</span>
+              <generic-badge tone="neutral">{{ 'ranking.detail.regular' | t }}</generic-badge>
             }
           </div>
 
-          <!-- Badges (HU-22). TODO(ui-kit#59): GenericBadgeShowcase read-only mode and translatable labels -->
-          @if (isMe()) {
+          <!-- What is missing for the promotion, condition by condition (RF-RNK-05). -->
+          @if (checklist(); as c) {
+            <h5 id="rk-detail-checklist-title" class="rk-detail-label">
+              {{ 'ranking.detail.checklist.title' | t }}
+            </h5>
+            <ul class="rk-detail-checklist" aria-labelledby="rk-detail-checklist-title">
+              <li>
+                <generic-badge size="sm" [tone]="toneOf(c.zone)">
+                  {{ stateLabel(c.zone) }}
+                </generic-badge>
+                <span class="rk-detail-check-text">
+                  {{ 'ranking.detail.checklist.zone' | t }}
+                  @if (c.zone === 'unknown') {
+                    <small>{{ 'ranking.detail.checklist.zoneOff' | t }}</small>
+                  }
+                </span>
+              </li>
+              <li>
+                <generic-badge size="sm" [tone]="toneOf(c.lostLives)">
+                  {{ stateLabel(c.lostLives) }}
+                </generic-badge>
+                <span class="rk-detail-check-text">
+                  {{ 'ranking.detail.checklist.lostLives' | t }}
+                  @if (f.lostLives !== null) {
+                    <small>
+                      {{ 'ranking.detail.checklist.lostLivesValue' | t: { n: f.lostLives } }}
+                    </small>
+                  }
+                </span>
+              </li>
+              <li>
+                <generic-badge size="sm" [tone]="toneOf(c.mandatory)">
+                  {{ stateLabel(c.mandatory) }}
+                </generic-badge>
+                <span class="rk-detail-check-text">
+                  {{ 'ranking.detail.checklist.mandatory' | t }}
+                  <small>
+                    {{
+                      'ranking.detail.checklist.mandatoryValue' | t: { pct: f.mandatoryPassedPct }
+                    }}
+                  </small>
+                </span>
+              </li>
+            </ul>
+          }
+
+          <div class="rk-detail-grid">
+            <generic-stat [label]="'ranking.detail.exercises' | t" [value]="f.completedExercises" />
+          </div>
+
+          <!-- Badges (HU-22): the kit showcase in read-only mode, with translated chips. Own row, or
+               any row for staff (the backend lets the course professor read every student). -->
+          @if (canSeeBadges()) {
             @if (noCourse()) {
-              <section class="rk-badges" aria-labelledby="rk-badges-no-course">
-                <span id="rk-badges-no-course" class="rk-stat__label">
+              <section class="rk-detail-badges" aria-labelledby="rk-badges-no-course">
+                <span id="rk-badges-no-course" class="rk-detail-label">
                   {{ 'badges.mine.openFromCourse' | t }}
                 </span>
               </section>
             } @else if (hasBadgesError()) {
-              <section class="rk-badges" aria-labelledby="rk-badges-earned">
-                <span id="rk-badges-earned" class="rk-stat__label">
+              <section class="rk-detail-badges" aria-labelledby="rk-badges-earned">
+                <span id="rk-badges-earned" class="rk-detail-label">
                   {{ 'badges.mine.earned' | t }}
                 </span>
                 <generic-empty-state
@@ -210,12 +195,18 @@ function isIdentified(f: DetailRow): f is RankingRow {
                 </generic-empty-state>
               </section>
             } @else {
-              <section class="rk-badges" aria-labelledby="rk-badges-earned">
-                <span id="rk-badges-earned" class="rk-stat__label">
+              <section class="rk-detail-badges" aria-labelledby="rk-badges-earned">
+                <span id="rk-badges-earned" class="rk-detail-label">
                   {{ 'badges.mine.earned' | t }}
                 </span>
                 @if (earnedShowcase().length > 0) {
-                  <generic-badge-showcase [badges]="earnedShowcase()" />
+                  <generic-badge-showcase
+                    [badges]="earnedShowcase()"
+                    [interactive]="false"
+                    [earnedLabel]="'ranking.detail.earned' | t"
+                    [lockedLabel]="'ranking.detail.locked' | t"
+                    [badgeLabel]="'ranking.detail.badge' | t"
+                  />
                 } @else {
                   <generic-empty-state
                     [title]="'badges.mine.emptyTitle' | t"
@@ -225,229 +216,147 @@ function isIdentified(f: DetailRow): f is RankingRow {
               </section>
 
               @if (pendingShowcase().length > 0) {
-                <section class="rk-badges" aria-labelledby="rk-badges-pending">
-                  <span id="rk-badges-pending" class="rk-stat__label">
+                <section class="rk-detail-badges" aria-labelledby="rk-badges-pending">
+                  <span id="rk-badges-pending" class="rk-detail-label">
                     {{ 'badges.mine.pending' | t }}
                   </span>
-                  <generic-badge-showcase [badges]="pendingShowcase()" />
+                  <generic-badge-showcase
+                    [badges]="pendingShowcase()"
+                    [interactive]="false"
+                    [earnedLabel]="'ranking.detail.earned' | t"
+                    [lockedLabel]="'ranking.detail.locked' | t"
+                    [badgeLabel]="'ranking.detail.badge' | t"
+                  />
                 </section>
               }
             }
           } @else {
-            <section class="rk-badges" aria-labelledby="rk-badges-other">
-              <span id="rk-badges-other" class="rk-stat__label">
+            <section class="rk-detail-badges" aria-labelledby="rk-badges-other">
+              <span id="rk-badges-other" class="rk-detail-label">
                 {{ 'badges.mine.otherStudentsUnavailable' | t }}
               </span>
             </section>
           }
-        </div>
+        </section>
       }
     </div>
   `,
   styles: `
-    .dim-50 {
-      opacity: 0.5;
-    }
-
-    .rk-neon-primary {
-      color: var(--rk-cyan);
-      text-shadow:
-        0 0 4px var(--rk-cyan),
-        0 0 14px rgba(139, 92, 246, 0.4);
-    }
-    .rk-neon-accent {
-      color: var(--rk-magenta);
-      text-shadow:
-        0 0 4px var(--rk-magenta),
-        0 0 14px rgba(244, 63, 94, 0.4);
-    }
-
-    .rk-xpbar {
+    :host {
       display: block;
-      width: 100%;
-      height: 6px;
-      background: repeating-linear-gradient(90deg, #075063 0 3px, var(--rk-cyan) 3px 6px);
-      border: 1px solid var(--rk-bg3);
-      overflow: hidden;
-    }
-    /* A full-width cover slides right to reveal the track. This keeps the stripes anchored and
-       at their real size while progress remains a transform-only animation. */
-    .rk-xpbar__mask {
-      display: block;
-      width: 100%;
-      height: 100%;
-      background: var(--rk-bg);
-      transition: transform 0.3s ease;
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .rk-xpbar__mask {
-        transition: none;
-      }
     }
 
-    .rk-hud {
+    .rk-detail {
       display: flex;
       flex-direction: column;
-      gap: 0.85rem;
-      padding: 1rem;
-      border: 2px solid var(--rk-cyan);
-      border-radius: 4px;
-      background: var(--rk-bg2);
-      box-shadow:
-        0 0 20px rgba(0, 229, 255, 0.22),
-        inset 0 0 30px rgba(0, 0, 0, 0.3);
-      font-family: var(--font-console);
+      gap: 1rem;
     }
 
-    .rk-shield {
+    .rk-detail-head {
       display: flex;
-      align-items: flex-start;
-      justify-content: center;
-      overflow: hidden;
-      width: 76px;
-      height: 76px;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    /* The kit renders avatar images pixelated (made for the pixel sprite): photos look jagged. */
+    .rk-detail-avatar ::ng-deep generic-avatar .img {
+      image-rendering: auto;
+    }
+
+    /* The kit avatar sizes itself (xl = 72px): the box only keeps it centred and unshrunk. */
+    .rk-detail-avatar {
+      display: flex;
       flex-shrink: 0;
-      border-radius: 50%;
-      background: var(--rk-bg);
-      border: 2px solid var(--rk-cyan);
-      padding: 3px;
-      box-shadow: 0 0 14px rgba(0, 229, 255, 0.35);
+      align-items: center;
+      justify-content: center;
     }
 
-    .rk-plate {
-      display: flex;
-      flex-direction: column;
-      gap: 0.15rem;
-      margin-top: 0.45rem;
-    }
-    .rk-plate__k {
-      font-family: var(--font-title);
-      font-size: 0.42rem;
-      letter-spacing: 0.14em;
-      color: var(--rk-cyan);
-    }
-    .rk-plate__v {
-      font-family: var(--font-title);
-      font-size: 0.85rem;
-      line-height: 1;
-      color: var(--rk-ink);
-    }
-    .rk-stat {
-      display: flex;
-      flex-direction: column;
-      gap: 0.1rem;
-      padding: 0.7rem 0.8rem;
-      border: 2px solid var(--rk-bg3);
-      background: var(--rk-bg);
-    }
-    .rk-stat__label {
-      font-family: var(--font-title);
-      font-size: 0.44rem;
-      letter-spacing: 0.12em;
-      color: var(--rk-cyan);
-    }
-    .rk-stat__value {
-      font-family: var(--font-title);
-      font-size: 1.2rem;
-      line-height: 1.2;
-      color: var(--rk-ink);
+    .rk-detail-who {
+      min-width: 0;
     }
 
-    .rk-audit {
-      border-top: 2px solid var(--rk-bg3);
-      padding-top: 0.85rem;
-      display: flex;
-      flex-direction: column;
-      gap: 0.6rem;
+    .rk-detail-name {
+      margin: 0;
+      font-size: var(--fs-h3);
+      line-height: 1.25;
+      overflow-wrap: anywhere;
     }
-    .rk-audit__grid {
+
+    .rk-detail-file,
+    .rk-detail-position {
+      margin: 0.25rem 0 0;
+      font-size: var(--fs-small);
+      color: var(--text-muted);
+    }
+
+    .rk-detail-position strong {
+      color: var(--text-primary);
+    }
+
+    .rk-detail-grid {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
       gap: 0.5rem;
     }
-    .rk-audit__grid .rk-stat {
-      align-items: center;
-      text-align: center;
-    }
-    .rk-mark {
-      display: inline-block;
-      font-family: var(--font-console);
-      font-size: 1rem;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-      padding: 0.3rem 0.6rem;
-      border: 2px solid currentColor;
-      border-radius: 3px;
-      line-height: 1.1;
-    }
-    .rk-mark--promo {
-      color: var(--rk-promo);
-      text-shadow: 0 0 6px rgba(16, 185, 129, 0.6);
-    }
-    .rk-mark--risk {
-      color: var(--rk-risk);
-      text-shadow: 0 0 6px rgba(239, 68, 68, 0.6);
-    }
-    .rk-mark--none {
-      color: var(--rk-ink);
-      opacity: 0.45;
+
+    .rk-detail-label {
+      font-size: var(--fs-small);
+      color: var(--text-muted);
     }
 
-    .rk-coin {
-      position: relative;
-      width: 18px;
-      height: 18px;
-      flex-shrink: 0;
-      background: var(--rk-yellow);
-      clip-path: polygon(
-        33% 0,
-        67% 0,
-        67% 11%,
-        89% 11%,
-        89% 33%,
-        100% 33%,
-        100% 67%,
-        89% 67%,
-        89% 89%,
-        67% 89%,
-        67% 100%,
-        33% 100%,
-        33% 89%,
-        11% 89%,
-        11% 67%,
-        0 67%,
-        0 33%,
-        11% 33%,
-        11% 11%,
-        33% 11%
-      );
-      box-shadow: 0 0 6px rgba(255, 214, 10, 0.7);
-    }
-
-    .rk-coin::before {
-      content: '';
-      position: absolute;
-      left: 39%;
-      top: 17%;
-      width: 22%;
-      height: 66%;
-      background: #b9840c;
-    }
-
-    .rk-badges {
+    .rk-detail-closing {
       display: flex;
       flex-direction: column;
-      gap: 0.6rem;
-      margin-top: 0.4rem;
+      gap: 0.75rem;
+      padding-top: 1rem;
+      border-top: var(--border-width) solid var(--border-subtle);
+    }
+
+    .rk-detail-section {
+      margin: 0;
+      font-size: var(--fs-body);
+    }
+
+    .rk-detail-checklist {
+      display: grid;
+      gap: 0.5rem;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .rk-detail-checklist li {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.5rem;
+    }
+
+    .rk-detail-check-text {
+      display: grid;
+    }
+
+    .rk-detail-check-text small {
+      font-size: var(--fs-small);
+      color: var(--text-muted);
+    }
+
+    .rk-detail-badges {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
     }
   `,
 })
 export class RankingDetailComponent {
-  protected readonly percentileHelp = PERCENTILE_HELP;
-
   readonly row = input.required<DetailRow>();
 
   readonly total = input<number>(0);
+
+  /** PAR-12: a student has at most 3 lives. */
+  protected readonly maxLives = 3;
+
+  /** Distance to the position above, measured by the page over the whole list. */
+  readonly gap = input<PositionGap | null>(null);
 
   private readonly badgesData = inject(BadgesDataPort);
   private readonly auth = inject(AuthService);
@@ -458,6 +367,12 @@ export class RankingDetailComponent {
     return isIdentified(f) ? f : null;
   });
   protected readonly anon = computed(() => this.row() as RankingAnonRow);
+
+  /** Name the avatar falls back to (its initials): the student's, or the pseudonym. */
+  protected readonly displayName = computed(() => {
+    const f = this.identified();
+    return f ? `${f.name} ${f.lastName}` : this.anon().pseudonym;
+  });
   private readonly route = inject(ActivatedRoute, { optional: true });
 
   private readonly paramMap = this.route?.paramMap
@@ -482,16 +397,28 @@ export class RankingDetailComponent {
     const user = this.auth.currentUser();
     // Staff would request badges with their own id and get 403 student.not-enrolled.
     if (user && user.role.toLowerCase() !== 'student') return false;
-    return f.studentId === CURRENT_STUDENT_ID || f.studentId === user?.id;
+    return f.studentId === user?.id;
   });
+
+  /** Staff session: the backend lets the course professor read the badges of every student. */
+  private readonly isStaff = computed(() => {
+    const role = this.auth.currentUser()?.role;
+    return !!role && role.toLowerCase() !== 'student';
+  });
+
+  /** Badges show on the own row, and on any row the staff opens. */
+  protected readonly canSeeBadges = computed(
+    () => !!this.identified() && (this.isMe() || this.isStaff()),
+  );
 
   private readonly badgesQuery = computed(() => {
     const courseId = this.courseCohortId();
     const f = this.identified();
-    if (!courseId || !f || !this.isMe()) {
+    if (!courseId || !f || !this.canSeeBadges()) {
       return null;
     }
-    const studentId = this.auth.currentUser()?.id ?? f.studentId;
+    // Own row: the session id (the fixture id may differ). Staff: the id of the row they opened.
+    const studentId = this.isMe() ? (this.auth.currentUser()?.id ?? f.studentId) : f.studentId;
     return { courseId, studentId };
   });
 
@@ -561,8 +488,37 @@ export class RankingDetailComponent {
     );
   });
 
-  /** Slides the cover right to reveal the XP earned in the current level. */
-  protected readonly xpMaskTransform = computed(() => xpBarMaskTransform(this.row().xpTotal));
+  /** Share of the current level already earned (0..100), for the XP stat bar. */
+  protected readonly xpPct = computed(() => xpLevelPct(this.row().xpTotal));
+
+  /** Next position in words: first place, tied, or the XP still missing. */
+  protected readonly gapText = computed(() => {
+    const gap = this.gap();
+    this.i18n.lang();
+    if (!gap) return '—';
+    if (gap.kind === 'top') return this.i18n.t('ranking.detail.gap.top');
+    if (gap.kind === 'tied')
+      return this.i18n.t('ranking.detail.gap.tied', { position: gap.position });
+    return this.i18n.t('ranking.detail.gap.behind', { xp: gap.xp, position: gap.position });
+  });
+
+  /** Promotion conditions of an identified row (own or staff), one by one. */
+  protected readonly checklist = computed(() => {
+    const f = this.identified();
+    return f ? promotionChecklist(f, this.total()) : null;
+  });
+
+  protected toneOf(state: CheckState): 'success' | 'gold' | 'neutral' {
+    return state === 'ok' ? 'success' : state === 'pending' ? 'gold' : 'neutral';
+  }
+
+  protected stateLabel(state: CheckState): string {
+    this.i18n.lang();
+    return this.i18n.t(`ranking.detail.checklist.${state}`);
+  }
+
+  /** RF-RNK-09: below 10 enrolled there are no zones, so no row is candidate, regular or at risk. */
+  protected readonly zonesActive = computed(() => activeCutoffs(this.total()));
 
   protected readonly candidate = computed(() => {
     const f = this.identified();

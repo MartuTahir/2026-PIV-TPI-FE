@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { RouterLink, provideRouter } from '@angular/router';
 
-import { GenericBadge, GenericButton, GenericProgress } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButtonStyle, GenericProgress } from '@2026-p4-fe/ui';
 import { vi } from 'vitest';
 
 import { CohortRole, CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
@@ -25,8 +25,8 @@ function cohort(overrides: Partial<CourseCohortItem> = {}): CourseCohortItem {
 describe('VitrinaCardComponent', () => {
   function buttonVariant(): string | undefined {
     return fixture.debugElement
-      .query(By.directive(GenericButton))
-      ?.injector.get(GenericButton)
+      .query(By.directive(GenericButtonStyle))
+      ?.injector.get(GenericButtonStyle)
       .variant();
   }
 
@@ -104,7 +104,7 @@ describe('VitrinaCardComponent', () => {
     });
 
     expect(el.querySelector('.vit-stock')?.textContent).toContain('Todavía no publicaste ofertas');
-    expect(el.querySelector('.vit-cta generic-button')?.textContent).toContain('Armar vitrina');
+    expect(el.querySelector('.vit-cta a')?.textContent).toContain('Armar vitrina');
     expect(buttonVariant()).toBe('primary');
   });
 
@@ -121,7 +121,7 @@ describe('VitrinaCardComponent', () => {
     expect(el.querySelector('.vit-stock')?.textContent).toContain('3 ofertas activas');
     expect(el.querySelector('.vit-stock')?.textContent).toContain('2 pausadas');
     expect(el.querySelector('.vit-stock')?.textContent).toContain('Actualizada hoy');
-    expect(el.querySelector('.vit-cta generic-button')?.textContent).toContain('Gestionar vitrina');
+    expect(el.querySelector('.vit-cta a')?.textContent).toContain('Gestionar vitrina');
     expect(buttonVariant()).toBe('secondary');
   });
 
@@ -173,16 +173,14 @@ describe('VitrinaCardComponent', () => {
       cohort({ status: 'ARCHIVED' }),
     ]) {
       const el = render(item);
-      const cta = el.querySelector('.vit-cta generic-button');
+      const cta = el.querySelector('.vit-cta a');
 
       expect(el.querySelector('.vit-tags')?.textContent).toContain('Solo lectura');
       expect(cta?.textContent).toContain('Ver vitrina');
       expect(cta?.textContent).not.toContain('Gestionar');
       expect(buttonVariant()).toBe('ghost');
-      expect(cta?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
-      const link = fixture.debugElement
-        .query(By.css('.vit-cta generic-button'))
-        .injector.get(RouterLink);
+      expect(cta?.querySelector('generic-icon')).not.toBeNull();
+      const link = fixture.debugElement.query(By.css('.vit-cta a')).injector.get(RouterLink);
       expect(link.urlTree?.toString()).toBe('/marketplace/manage/c-1');
       expect(el.querySelector('.vit-name a')?.getAttribute('href')).toBe('/marketplace/manage/c-1');
     }
