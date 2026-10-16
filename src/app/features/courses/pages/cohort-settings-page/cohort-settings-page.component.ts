@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   linkedSignal,
   signal,
@@ -35,12 +36,18 @@ import {
   cohortDisplayName,
   readCohortSettings,
 } from '../../data-access/cohort-settings.models';
+import {
+  CohortParametersConfiguration,
+  CohortParametersPatchRequest,
+  CourseParameterKey,
+} from '../../data-access/cohort-parameters.models';
 import { CourseBaseResponse } from '../../data-access/course-base.models';
 import { CloneCourseCohortRequest, CourseCohortItem } from '../../data-access/course-cohort.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { CohortArchiveCardComponent } from '../../ui/cohort-archive-card/cohort-archive-card.component';
 import { ExternalGroupsPanelComponent } from '../../../notifications/ui/external-groups-panel/external-groups-panel.component';
 import { CohortSettingsFormComponent } from '../../ui/cohort-settings-form/cohort-settings-form.component';
+import { CohortParametersEditorComponent } from '../../ui/cohort-parameters-editor/cohort-parameters-editor.component';
 import {
   CourseCohortFormModalComponent,
   ProfessorOption,
@@ -134,6 +141,7 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
     ExternalGroupsPanelComponent,
     OverlayFocusDirective,
     CohortSettingsFormComponent,
+    CohortParametersEditorComponent,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -245,6 +253,16 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
               [readOnly]="readOnlyReason() !== ''"
               [submitting]="isSaving()"
               (saved)="save($event)"
+            />
+            <app-cohort-parameters-editor
+              [configuration]="parametersConfiguration()"
+              [loading]="parametersResource.isLoading()"
+              [error]="parametersError()"
+              [readOnly]="readOnlyReason() !== ''"
+              [saving]="isSavingParameters()"
+              (saveRequested)="saveParameters($event)"
+              (restoreRequested)="restoreParameter($event)"
+              (retryRequested)="parametersResource.reload()"
             />
             <app-external-groups-panel
               [courseId]="current.id"
@@ -620,6 +638,15 @@ export class CohortSettingsPageComponent {
   readonly saveSuccess = signal(false);
   readonly saveError = signal('');
 
+  readonly parametersResource = this.service.getCohortParametersResource(() => this.cohort()?.id);
+  readonly parametersConfiguration = signal<CohortParametersConfiguration | undefined>(undefined);
+  readonly isSavingParameters = signal(false);
+  readonly parametersMutationError = signal<string | null>(null);
+  readonly parametersError = computed(
+    () =>
+      this.parametersMutationError() ?? this.parameterErrorMessage(this.parametersResource.error()),
+  );
+
   readonly isConfirmationOpen = signal(false);
   readonly isActivating = signal(false);
   readonly errorMessage = signal('');
@@ -719,6 +746,15 @@ export class CohortSettingsPageComponent {
     }
     return '';
   });
+
+  constructor() {
+    effect(() => {
+      const configuration = this.parametersResource.value();
+      if (configuration) {
+        this.parametersConfiguration.set(configuration);
+      }
+    });
+  }
 
   openConfirmation(): void {
     if (this.activationDisabled()) return;
@@ -921,5 +957,68 @@ export class CohortSettingsPageComponent {
           this.saveError.set(this.i18n.t(configurationErrorKey(error)));
         },
       });
+  }
+
+  saveParameters(payload: CohortParametersPatchRequest): void {
+    const cohortId = this.cohort()?.id;
+    const revision = this.parametersConfiguration()?.revision;
+    if (!cohortId || revision === undefined || this.readOnlyReason() || this.isSavingParameters())
+      return;
+
+    this.isSavingParameters.set(true);
+    this.parametersMutationError.set(null);
+    this.service
+      .patchCohortParameters(cohortId, revision, payload)
+      .pipe(finalize(() => this.isSavingParameters.set(false)))
+      .subscribe({
+        next: configuration => {
+          this.parametersConfiguration.set(configuration);
+          this.parametersResource.reload();
+        },
+        error: (error: HttpErrorResponse) => {
+          this.parametersMutationError.set(this.parameterMutationErrorMessage(error));
+          if (error.status === 409 || error.status === 428) this.parametersResource.reload();
+        },
+      });
+  }
+
+  restoreParameter(key: CourseParameterKey): void {
+    const cohortId = this.cohort()?.id;
+    const revision = this.parametersConfiguration()?.revision;
+    if (!cohortId || revision === undefined || this.readOnlyReason() || this.isSavingParameters())
+      return;
+
+    this.isSavingParameters.set(true);
+    this.parametersMutationError.set(null);
+    this.service
+      .restoreCohortParameter(cohortId, key, revision)
+      .pipe(finalize(() => this.isSavingParameters.set(false)))
+      .subscribe({
+        next: configuration => {
+          this.parametersConfiguration.set(configuration);
+          this.parametersResource.reload();
+        },
+        error: (error: HttpErrorResponse) => {
+          this.parametersMutationError.set(this.parameterMutationErrorMessage(error));
+          if (error.status === 409 || error.status === 428) this.parametersResource.reload();
+        },
+      });
+  }
+
+  private parameterErrorMessage(error: unknown): string | null {
+    if (!error) return null;
+    const status = error instanceof HttpErrorResponse ? error.status : 0;
+    if (status === 503) return this.i18n.t('courses.parameters.errors.unavailable');
+    if (status === 403) return this.i18n.t('courses.parameters.errors.forbidden');
+    return this.i18n.t('courses.parameters.errors.generic');
+  }
+
+  private parameterMutationErrorMessage(error: HttpErrorResponse): string {
+    if (error.status === 400) return this.i18n.t('courses.parameters.errors.invalid');
+    if (error.status === 403) return this.i18n.t('courses.parameters.errors.forbidden');
+    if (error.status === 409) return this.i18n.t('courses.parameters.errors.conflict');
+    if (error.status === 428) return this.i18n.t('courses.parameters.errors.revisionRequired');
+    if (error.status === 503) return this.i18n.t('courses.parameters.errors.unavailable');
+    return this.i18n.t('courses.parameters.errors.generic');
   }
 }

@@ -2554,6 +2554,100 @@
       "publishSubtitle": "Sumá una oferta nueva a la vitrina de {{ name }}.",
       "publishFailedTitle": "No pudimos publicar la oferta",
       "readOnlyTitle": "Solo lectura",
+      "parameters": {
+        "title": "Par\u00e1metros de la cohorte",
+        "subtitle": "Consult\u00e1 los valores efectivos recibidos desde Courses y ajust\u00e1 solo los overrides de esta cohorte.",
+        "revision": "Revisi\u00f3n {{ revision }}",
+        "loading": "Cargando par\u00e1metros...",
+        "errorTitle": "No pudimos cargar los par\u00e1metros",
+        "retry": "Reintentar",
+        "listLabel": "Par\u00e1metros configurables de la cohorte",
+        "default": "Default global",
+        "overridden": "Personalizado",
+        "edit": "Editar",
+        "editorHint": "El cambio se aplica solo a esta cohorte.",
+        "currentValue": "Valor efectivo actual",
+        "newValue": "Nuevo valor",
+        "booleanLabel": "Valor habilitado",
+        "jsonValue": "Nuevo valor estructurado",
+        "jsonHint": "Us\u00e1 JSON v\u00e1lido. El backend valida el contenido antes de guardarlo.",
+        "selectHint": "Eleg\u00ed un par\u00e1metro para revisar o modificar su valor.",
+        "save": "Guardar cambio",
+        "saving": "Guardando...",
+        "restore": "Restaurar default",
+        "invalidTitle": "Revis\u00e1 el valor",
+        "invalidJson": "El valor debe ser un JSON v\u00e1lido.",
+        "errors": {
+          "generic": "No pudimos guardar los par\u00e1metros. Prob\u00e1 de nuevo.",
+          "invalid": "El backend rechaz\u00f3 uno de los valores. Revis\u00e1 el formato e intent\u00e1 de nuevo.",
+          "forbidden": "No ten\u00e9s permisos para modificar los par\u00e1metros de esta cohorte.",
+          "conflict": "La configuraci\u00f3n cambi\u00f3 mientras la editabas. Actualizamos los valores; revis\u00e1 tus cambios y guard\u00e1 de nuevo.",
+          "revisionRequired": "La configuraci\u00f3n necesita una lectura actualizada. Recargamos los valores; revis\u00e1 y reintent\u00e1.",
+          "unavailable": "Los defaults globales no est\u00e1n disponibles en este momento. Reintent\u00e1 en unos minutos."
+        },
+        "fields": {
+          "easy": "F\u00e1cil",
+          "medium": "Medio",
+          "hard": "Dif\u00edcil",
+          "low": "Baja",
+          "high": "Alta",
+          "mandatory": "Obligatorio",
+          "optional": "Opcional",
+          "level_1": "Nivel 1",
+          "level_2": "Nivel 2",
+          "level_3": "Nivel 3",
+          "level_4": "Nivel 4",
+          "level_5": "Nivel 5",
+          "initial_lives": "Vidas iniciales",
+          "max_lives": "Vidas m\u00e1ximas"
+        },
+        "items": {
+          "PAR01": {
+            "name": "XP base por dificultad",
+            "description": "Valores globales de experiencia para cada dificultad."
+          },
+          "PAR02": {
+            "name": "XP por complejidad",
+            "description": "Experiencia otorgada seg\u00fan la complejidad de la actividad."
+          },
+          "PAR03": {
+            "name": "Monedas por desaf\u00edo",
+            "description": "Monedas otorgadas por completar un desaf\u00edo obligatorio u opcional."
+          },
+          "PAR04": {
+            "name": "Variaci\u00f3n por calidad",
+            "description": "Margen de variaci\u00f3n aplicado por calidad."
+          },
+          "PAR05": {
+            "name": "Ajuste por IA",
+            "description": "Ajuste aplicado por la evaluaci\u00f3n asistida por IA."
+          },
+          "PAR08": {
+            "name": "Valor de experiencia",
+            "description": "Valor de experiencia utilizado por Courses."
+          },
+          "PAR09": {
+            "name": "Curva de niveles",
+            "description": "Experiencia necesaria para cada nivel."
+          },
+          "PAR12": {
+            "name": "Vidas iniciales y m\u00e1ximo",
+            "description": "Cantidad inicial y l\u00edmite de vidas del alumno."
+          },
+          "PAR13": {
+            "name": "Intentos m\u00e1ximos",
+            "description": "Cantidad m\u00e1xima de intentos permitidos."
+          },
+          "PAR19": {
+            "name": "Porcentaje de aprobaci\u00f3n",
+            "description": "Porcentaje requerido para aprobar."
+          },
+          "PAR20": {
+            "name": "Tiempo de resoluci\u00f3n",
+            "description": "Tiempo permitido para resolver una actividad."
+          }
+        }
+      },
       "readOnlyPublish": "Sos profesor de solo lectura de esta cohorte: solo el titular puede publicar ofertas.",
       "cohortFailedTitle": "No pudimos cargar la cohorte",
       "cohortFailedPublish": "Sin eso no sabemos si podés publicar ofertas acá.",
@@ -4922,6 +5016,94 @@
     }
   },
   "courses": {
+    "parameters": {
+      "title": "Par\u00e1metros de la cohorte",
+      "subtitle": "Valores efectivos de Courses y overrides de esta cohorte.",
+      "revision": "Revisi\u00f3n {{ revision }}",
+      "loading": "Cargando par\u00e1metros...",
+      "errorTitle": "No pudimos cargar los par\u00e1metros",
+      "retry": "Reintentar",
+      "listLabel": "Par\u00e1metros configurables",
+      "default": "Default global",
+      "overridden": "Personalizado",
+      "edit": "Editar",
+      "editorHint": "El cambio se aplica solo a esta cohorte.",
+      "currentValue": "Valor efectivo actual",
+      "newValue": "Nuevo valor",
+      "booleanLabel": "Valor habilitado",
+      "jsonValue": "Nuevo valor estructurado",
+      "jsonHint": "Us\u00e1 JSON v\u00e1lido.",
+      "selectHint": "Eleg\u00ed un par\u00e1metro para editarlo.",
+      "save": "Guardar cambio",
+      "saving": "Guardando...",
+      "restore": "Restaurar default",
+      "invalidTitle": "Revis\u00e1 el valor",
+      "invalidJson": "El valor debe ser un JSON v\u00e1lido.",
+      "errors": {
+        "generic": "No pudimos guardar los par\u00e1metros. Prob\u00e1 de nuevo.",
+        "invalid": "El backend rechaz\u00f3 uno de los valores.",
+        "forbidden": "No ten\u00e9s permisos para modificar estos par\u00e1metros.",
+        "conflict": "La configuraci\u00f3n cambi\u00f3. Revis\u00e1 los valores y guard\u00e1 de nuevo.",
+        "revisionRequired": "Recargamos la configuraci\u00f3n. Revis\u00e1 y reintent\u00e1.",
+        "unavailable": "Los defaults globales no est\u00e1n disponibles. Reintent\u00e1 m\u00e1s tarde."
+      },
+      "fields": {
+        "easy": "F\u00e1cil",
+        "medium": "Medio",
+        "hard": "Dif\u00edcil",
+        "low": "Baja",
+        "high": "Alta",
+        "mandatory": "Obligatorio",
+        "optional": "Opcional",
+        "level_1": "Nivel 1",
+        "level_2": "Nivel 2",
+        "level_3": "Nivel 3",
+        "level_4": "Nivel 4",
+        "level_5": "Nivel 5",
+        "initial_lives": "Vidas iniciales",
+        "max_lives": "Vidas m\u00e1ximas"
+      },
+      "items": {
+        "PAR01": {
+          "name": "XP base por dificultad",
+          "description": "Experiencia para cada dificultad."
+        },
+        "PAR02": {
+          "name": "XP por complejidad",
+          "description": "Experiencia seg\u00fan complejidad."
+        },
+        "PAR03": {
+          "name": "Monedas por desaf\u00edo",
+          "description": "Monedas por completar un desaf\u00edo."
+        },
+        "PAR04": {
+          "name": "Variaci\u00f3n por calidad",
+          "description": "Margen de variaci\u00f3n por calidad."
+        },
+        "PAR05": {
+          "name": "Ajuste por IA",
+          "description": "Ajuste de la evaluaci\u00f3n asistida."
+        },
+        "PAR08": { "name": "Valor de experiencia", "description": "Valor usado por Courses." },
+        "PAR09": { "name": "Curva de niveles", "description": "Experiencia necesaria por nivel." },
+        "PAR12": {
+          "name": "Vidas iniciales y m\u00e1ximo",
+          "description": "Cantidad inicial y l\u00edmite de vidas."
+        },
+        "PAR13": {
+          "name": "Intentos m\u00e1ximos",
+          "description": "Cantidad m\u00e1xima de intentos."
+        },
+        "PAR19": {
+          "name": "Porcentaje de aprobaci\u00f3n",
+          "description": "Porcentaje requerido para aprobar."
+        },
+        "PAR20": {
+          "name": "Tiempo de resoluci\u00f3n",
+          "description": "Tiempo permitido para resolver."
+        }
+      }
+    },
     "common": {
       "retry": "Reintentar",
       "loading": "Cargando...",
@@ -9021,5 +9203,90 @@
     "deleteWarning": "Esta acción no se puede deshacer.",
     "cancelDelete": "Cancelar eliminación",
     "deleted": "Elemento eliminado: {{ path }}. Pendiente de guardar."
+  },
+  "coursesParameters": {
+    "title": "Par\u00e1metros de la cohorte",
+    "subtitle": "Valores efectivos de Courses y overrides de esta cohorte.",
+    "revision": "Revisi\u00f3n {{ revision }}",
+    "loading": "Cargando par\u00e1metros...",
+    "errorTitle": "No pudimos cargar los par\u00e1metros",
+    "retry": "Reintentar",
+    "listLabel": "Par\u00e1metros configurables",
+    "default": "Default global",
+    "overridden": "Personalizado",
+    "edit": "Editar",
+    "editorHint": "El cambio se aplica solo a esta cohorte.",
+    "currentValue": "Valor efectivo actual",
+    "newValue": "Nuevo valor",
+    "booleanLabel": "Valor habilitado",
+    "jsonValue": "Nuevo valor estructurado",
+    "jsonHint": "Us\u00e1 JSON v\u00e1lido.",
+    "selectHint": "Eleg\u00ed un par\u00e1metro para editarlo.",
+    "save": "Guardar cambio",
+    "saving": "Guardando...",
+    "restore": "Restaurar default",
+    "invalidTitle": "Revis\u00e1 el valor",
+    "invalidJson": "El valor debe ser un JSON v\u00e1lido.",
+    "errors": {
+      "generic": "No pudimos guardar los par\u00e1metros. Prob\u00e1 de nuevo.",
+      "invalid": "El backend rechaz\u00f3 uno de los valores.",
+      "forbidden": "No ten\u00e9s permisos para modificar estos par\u00e1metros.",
+      "conflict": "La configuraci\u00f3n cambi\u00f3. Revis\u00e1 los valores y guard\u00e1 de nuevo.",
+      "revisionRequired": "Recargamos la configuraci\u00f3n. Revis\u00e1 y reintent\u00e1.",
+      "unavailable": "Los defaults globales no est\u00e1n disponibles. Reintent\u00e1 m\u00e1s tarde."
+    },
+    "fields": {
+      "easy": "F\u00e1cil",
+      "medium": "Medio",
+      "hard": "Dif\u00edcil",
+      "low": "Baja",
+      "high": "Alta",
+      "mandatory": "Obligatorio",
+      "optional": "Opcional",
+      "level_1": "Nivel 1",
+      "level_2": "Nivel 2",
+      "level_3": "Nivel 3",
+      "level_4": "Nivel 4",
+      "level_5": "Nivel 5",
+      "initial_lives": "Vidas iniciales",
+      "max_lives": "Vidas m\u00e1ximas"
+    },
+    "items": {
+      "PAR01": {
+        "name": "XP base por dificultad",
+        "description": "Experiencia para cada dificultad."
+      },
+      "PAR02": {
+        "name": "XP por complejidad",
+        "description": "Experiencia seg\u00fan complejidad."
+      },
+      "PAR03": {
+        "name": "Monedas por desaf\u00edo",
+        "description": "Monedas por completar un desaf\u00edo."
+      },
+      "PAR04": {
+        "name": "Variaci\u00f3n por calidad",
+        "description": "Margen de variaci\u00f3n por calidad."
+      },
+      "PAR05": { "name": "Ajuste por IA", "description": "Ajuste de la evaluaci\u00f3n asistida." },
+      "PAR08": { "name": "Valor de experiencia", "description": "Valor usado por Courses." },
+      "PAR09": { "name": "Curva de niveles", "description": "Experiencia necesaria por nivel." },
+      "PAR12": {
+        "name": "Vidas iniciales y m\u00e1ximo",
+        "description": "Cantidad inicial y l\u00edmite de vidas."
+      },
+      "PAR13": {
+        "name": "Intentos m\u00e1ximos",
+        "description": "Cantidad m\u00e1xima de intentos."
+      },
+      "PAR19": {
+        "name": "Porcentaje de aprobaci\u00f3n",
+        "description": "Porcentaje requerido para aprobar."
+      },
+      "PAR20": {
+        "name": "Tiempo de resoluci\u00f3n",
+        "description": "Tiempo permitido para resolver."
+      }
+    }
   }
 }
