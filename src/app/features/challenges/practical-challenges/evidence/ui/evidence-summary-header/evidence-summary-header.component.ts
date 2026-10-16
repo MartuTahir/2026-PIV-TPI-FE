@@ -282,14 +282,14 @@ const SESSION_STATE_TONES: Readonly<
 
       .summary__eyebrow {
         font-family: var(--tpi-font-mono, 'IBM Plex Mono', monospace);
-        font-size: 0.75rem;
+        font-size: var(--fs-micro);
         letter-spacing: 0.02em;
       }
 
       generic-title {
         display: block;
         margin-block: 0.25rem;
-        font-size: clamp(1.5rem, 2.5vw, 2rem);
+        font-size: var(--fs-h1);
         font-weight: 700;
         letter-spacing: -0.01em;
         line-height: 1.15;
@@ -329,7 +329,7 @@ const SESSION_STATE_TONES: Readonly<
 
       .summary__label {
         color: var(--tpi-text-secondary);
-        font-size: 0.75rem;
+        font-size: var(--fs-micro);
         font-weight: 600;
         letter-spacing: 0.08em;
         line-height: 1;
@@ -338,7 +338,7 @@ const SESSION_STATE_TONES: Readonly<
 
       .summary__title {
         margin: 0 0 0.875rem;
-        font-size: 0.75rem;
+        font-size: var(--fs-micro);
         font-weight: 600;
         text-transform: uppercase;
         letter-spacing: 0.08em;
@@ -413,7 +413,7 @@ const SESSION_STATE_TONES: Readonly<
 
       .summary__session-id {
         overflow-wrap: anywhere;
-        font-size: 0.8125rem;
+        font-size: var(--fs-small);
         font-weight: 700;
       }
 
@@ -425,7 +425,7 @@ const SESSION_STATE_TONES: Readonly<
         margin: 0;
         color: var(--tpi-text-secondary);
         font-family: var(--tpi-font-mono, monospace);
-        font-size: 0.75rem;
+        font-size: var(--fs-micro);
       }
 
       .summary__session-sep {
@@ -479,7 +479,7 @@ const SESSION_STATE_TONES: Readonly<
 
       .summary__capturer-name {
         font-family: var(--tpi-font-mono, monospace);
-        font-size: 0.8125rem;
+        font-size: var(--fs-small);
         font-weight: 500;
         overflow-wrap: anywhere;
       }
@@ -487,7 +487,7 @@ const SESSION_STATE_TONES: Readonly<
       .summary__capturer-reason {
         grid-column: 2 / 4;
         color: var(--tpi-text-secondary);
-        font-size: 0.8125rem;
+        font-size: var(--fs-small);
         line-height: 1.45;
       }
 

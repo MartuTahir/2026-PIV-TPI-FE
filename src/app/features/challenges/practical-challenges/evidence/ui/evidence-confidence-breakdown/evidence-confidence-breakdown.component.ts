@@ -146,7 +146,7 @@ const CONFIDENCE_LABEL_KEYS: Readonly<Record<ConfidenceLabel, string>> = {
         display: flex;
         align-items: center;
         gap: 0.5rem;
-        font-size: 1.75rem;
+        font-size: var(--fs-h1);
         font-weight: 700;
         line-height: 1;
         font-variant-numeric: tabular-nums;
@@ -171,19 +171,19 @@ const CONFIDENCE_LABEL_KEYS: Readonly<Record<ConfidenceLabel, string>> = {
 
       .summary__ckey-t {
         font-weight: 600;
-        font-size: 0.8125rem;
+        font-size: var(--fs-small);
       }
 
       .summary__ckey-d {
         color: var(--tpi-text-secondary);
-        font-size: 0.75rem;
+        font-size: var(--fs-micro);
         line-height: 1.45;
       }
 
       .summary__hint {
         margin: 0.75rem 0 0;
         color: var(--tpi-text-secondary);
-        font-size: 0.75rem;
+        font-size: var(--fs-micro);
       }
 
       @media (width <= 48rem) {

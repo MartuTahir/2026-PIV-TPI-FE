@@ -342,7 +342,7 @@ const PREFETCH_THRESHOLD_ROWS = 10;
       .timeline__section-title {
         margin: 0;
         color: var(--tpi-text-secondary);
-        font-size: 0.75rem;
+        font-size: var(--fs-micro);
         font-weight: 600;
         letter-spacing: 0.08em;
         text-transform: uppercase;
@@ -380,7 +380,7 @@ const PREFETCH_THRESHOLD_ROWS = 10;
 
       .timeline__count {
         color: var(--tpi-text-secondary);
-        font-size: 0.8125rem;
+        font-size: var(--fs-small);
       }
 
       .timeline__viewport {
@@ -526,7 +526,7 @@ const PREFETCH_THRESHOLD_ROWS = 10;
       .timeline__meta {
         display: flex;
         gap: 0.5rem;
-        font-size: 0.75rem;
+        font-size: var(--fs-micro);
         color: var(--tpi-text-secondary);
       }
 
@@ -558,7 +558,7 @@ const PREFETCH_THRESHOLD_ROWS = 10;
       .timeline__skew,
       .timeline__flag,
       .timeline__payload {
-        font-size: 0.75rem;
+        font-size: var(--fs-micro);
         color: var(--tpi-text-secondary);
         min-width: 0;
         overflow: hidden;
@@ -582,7 +582,7 @@ const PREFETCH_THRESHOLD_ROWS = 10;
       .timeline__end {
         margin: 0;
         color: var(--tpi-text-secondary);
-        font-size: 0.8125rem;
+        font-size: var(--fs-small);
       }
     `,
   ],

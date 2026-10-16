@@ -163,7 +163,7 @@ export interface TimelineChartDot {
         left: 0;
         transform: translateX(-50%);
         font-family: var(--tpi-font-mono, monospace);
-        font-size: 0.6875rem;
+        font-size: var(--fs-micro);
         font-weight: 400;
         color: var(--tpi-text-secondary);
         white-space: nowrap;
@@ -189,7 +189,7 @@ export interface TimelineChartDot {
         background: var(--bg-surface-alt);
         color: var(--tpi-text-secondary);
         font-family: var(--tpi-font-mono, monospace);
-        font-size: 0.6875rem;
+        font-size: var(--fs-micro);
         line-height: 1.5rem;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -210,7 +210,7 @@ export interface TimelineChartDot {
         color: var(--tpi-primary);
         container-type: inline-size;
         font-family: var(--tpi-font-mono, monospace);
-        font-size: 0.6875rem;
+        font-size: var(--fs-micro);
         font-weight: 600;
         line-height: 1.625rem;
         text-align: center;
@@ -295,7 +295,7 @@ export interface TimelineChartDot {
 
       .timeline__dot-seq {
         font-family: var(--tpi-font-mono, monospace);
-        font-size: 0.6875rem;
+        font-size: var(--fs-micro);
         font-style: normal;
         color: var(--tpi-text-secondary);
       }

@@ -43,7 +43,7 @@ import { TPipe } from '../../../../../../core/i18n/t.pipe';
         justify-content: space-between;
         gap: 0.5rem 1rem;
         color: var(--tpi-text-secondary);
-        font-size: 0.75rem;
+        font-size: var(--fs-micro);
       }
 
       .timeline__legend span {
