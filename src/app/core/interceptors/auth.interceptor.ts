@@ -63,6 +63,13 @@ const INLINE_HANDLED = new Set([
   'invalid-avatar',
   'avatar-not-uploaded',
   'storage-unavailable',
+  // Authenticator app: the profile card shows these inside its drawer or modal.
+  // `invalid-password` is a 400 on purpose (not a 401), so it never closes the session.
+  'invalid-password',
+  'totp-already-active',
+  'totp-not-active',
+  'totp-setup-required',
+  'totp-setup-conflict',
 ]);
 
 const RETRIED_503 = new HttpContextToken<boolean>(() => false);

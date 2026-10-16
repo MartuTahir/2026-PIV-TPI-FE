@@ -165,7 +165,7 @@ describe('ProfilePageComponent (extended profile)', () => {
     expect(root.textContent).toContain('Proveedores vinculados');
   });
 
-  it('never mentions a second factor section (the backend does not expose one)', () => {
+  it('shows no second factor section in the account tab, which lives in the security tab', () => {
     const root = setUp();
 
     expect(root.textContent).not.toContain('Segundo factor');

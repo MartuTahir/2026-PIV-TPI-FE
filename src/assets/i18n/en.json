@@ -1668,7 +1668,7 @@
       },
       "bar": "BADGE CATALOG",
       "total": "{{ n }} in total",
-      "back": "◀ Back to the editor",
+      "back": "◀ Back to the course",
       "newTitle": "New badge",
       "name": "Name",
       "icon": "Icon",
@@ -1758,6 +1758,7 @@
       "legajo": "File {{ number }}",
       "experience": "Experience",
       "sober": "Sober",
+      "colorblind": "Color blind mode",
       "customizePalette": "Customize palette in My Profile →",
       "themeToLight": "Switch to light theme",
       "themeToDark": "Switch to dark theme",
@@ -1831,6 +1832,22 @@
       "done": {
         "title": "Welcome back!",
         "text": "Taking you to your dashboard."
+      },
+      "totp": {
+        "subtitle": "Open your authenticator app and enter the 6-digit code it shows.",
+        "code": "Code from your app",
+        "codeHint": "6 digits that change every 30 seconds.",
+        "changesIn": "The code in your app changes in",
+        "stepExpiresIn": "This step expires in",
+        "recoveryCode": "Recovery code",
+        "recoveryHint": "It looks like XXXXX-XXXXX and works only once.",
+        "useRecovery": "I don't have my phone, use a recovery code",
+        "useApp": "Use the code from my app",
+        "modeApp": "Enter the 6-digit code from your authenticator app.",
+        "modeRecovery": "Enter one of your recovery codes.",
+        "errors": {
+          "invalid": "That code doesn't match or was already used. Check that your phone's clock is set to automatic, wait for the next code, or try a recovery code."
+        }
       }
     },
     "staffInvitation": {
@@ -2104,6 +2121,9 @@
       "lead": "Choose the visual modes of the platform. They are saved in this browser.",
       "style": "Experience style",
       "theme": "Visual theme",
+      "vision": "Visual accessibility",
+      "colorblind": "Color blind mode",
+      "colorblindHint": "Swaps the green and red of states for colors that stay distinct with any type of color blindness.",
       "palettes": "Recommended palettes",
       "preview": "Preview of key zones:",
       "zoneButton": "Button",
@@ -2317,6 +2337,61 @@
         "invalid": "Check the data: a field is not valid.",
         "failed": "We could not save the changes. Try again."
       }
+    },
+    "totp": {
+      "title": "Authenticator app",
+      "loading": "Loading…",
+      "on": "On",
+      "off": "Off",
+      "onHint": "When you sign in we ask for the 6-digit code from your app instead of mailing it.",
+      "offHint": "Use an app such as Google Authenticator to get your sign-in code without relying on e-mail.",
+      "codesLeft": "Recovery codes available: {{ count }}.",
+      "lowTitle": "You are running low on recovery codes",
+      "lowText": "Generate new codes before you run out.",
+      "enable": "Turn on",
+      "disable": "Turn off",
+      "regenerate": "Generate new codes",
+      "drawerTitle": "Authenticator app",
+      "close": "Close",
+      "cancel": "Cancel",
+      "next": "Next",
+      "confirm": "Confirm",
+      "done": "Done",
+      "reveal": "Show password",
+      "hide": "Hide password",
+      "passwordLead": "To start, confirm your password. Turning it on signs you out of your other sessions.",
+      "passwordLabel": "Password",
+      "keyLead": "In your authenticator app choose to add an account with a key and enter this one:",
+      "keyHelp": "Pick the time-based option (TOTP). Do not share this key with anyone.",
+      "keyAdded": "I added it",
+      "backToKey": "Show the key again",
+      "loadErrorTitle": "We could not load this section",
+      "loadErrorText": "We could not read the state of the authenticator app. Try again in a few seconds.",
+      "retry": "Try again",
+      "useRecovery": "I don't have my phone: use a recovery code",
+      "useApp": "Use the code from my app",
+      "recoveryLabel": "Recovery code",
+      "recoveryHint": "It looks like XXXXX-XXXXX and works only once.",
+      "codeLead": "Enter the 6-digit code the app shows.",
+      "regenerateLead": "Enter the 6-digit code from your app. The previous recovery codes stop working.",
+      "codeLabel": "6-digit code",
+      "codesTitle": "Save your recovery codes",
+      "codesText": "They let you sign in if you lose your phone. Each one works once and you will not be able to see them again.",
+      "codesSaved": "I saved my codes somewhere safe",
+      "disableTitle": "Turn off the app",
+      "disableText": "We will go back to e-mailing you the code. Confirm your password and a code from your app.",
+      "disabled": "The authenticator app is turned off.",
+      "errorTitle": "We could not continue",
+      "errors": {
+        "invalidCode": "That code doesn't match or was already used. Check that your phone's clock is set to automatic and wait for the next code.",
+        "invalidPassword": "The password is not correct.",
+        "tooManyAttempts": "Too many attempts. Wait a few minutes and try again.",
+        "alreadyActive": "The app is already turned on.",
+        "notActive": "The app is not turned on.",
+        "setupRequired": "You have to start the setup first.",
+        "setupConflict": "Something changed at the same time. Try again.",
+        "unknown": "We could not complete the action. Try again."
+      }
     }
   },
   "levelHud": {
@@ -2326,6 +2401,144 @@
     "missingOne": "1 XP left to level {{ next }}"
   },
   "myQuiz": {
+    "composer": {
+      "settingsLabel": "Quiz settings",
+      "presentation": "Presentation",
+      "scaleLabel": "Grade scale",
+      "scaleOption": "0 to {{ scale }}",
+      "scoreLabel": "Score assigned out of {{ total }}",
+      "scoreValue": "{{ sum }} / {{ total }}",
+      "quizHint": "Drag to reorder. Scores split themselves; type one and it stays fixed.",
+      "splitEvenly": "Split evenly",
+      "newQuestion": "New question",
+      "moveQuestion": "Move question {{ position }}",
+      "moveHint": "Drag, or use the up and down arrows",
+      "goToQuestion": "Go to question {{ position }}",
+      "ready": "Ready to save: {{ count }} questions add up to {{ total }}.",
+      "save": "Save quiz",
+      "saving": "Saving…",
+      "newTitle": "New question",
+      "editTitle": "Edit question",
+      "newSubtitle": "It is added to the quiz and reaches your bank when you save the quiz.",
+      "editBankSubtitle": "Changes are saved to your bank as a new version when you save the quiz.",
+      "closeEditor": "Close the editor",
+      "chooseType": "Question type",
+      "typeHints": {
+        "MULTIPLE_CHOICE": "Picks among several options.",
+        "MATCHING": "Pairs each element with its match.",
+        "ORDERING": "Puts the elements in order.",
+        "SHORT_ANSWER": "Writes a word or short phrase.",
+        "MISSING_WORD": "Fills the gaps of a text.",
+        "OPEN_ANSWER": "Writes freely; you grade it by hand.",
+        "CLOZE": "Several answers inside a text.",
+        "TRUE_FALSE": "Picks true or false.",
+        "NUMERIC": "Answers a number, within a margin.",
+        "RANDOM_MATCHING": "Built from your short answers.",
+        "CALCULATED": "Drawn values and a formula.",
+        "CALCULATED_SIMPLE": "One variable and a simple formula.",
+        "CALCULATED_MULTIPLE_CHOICE": "Picks the result of a formula.",
+        "DRAG_AND_DROP_MARKERS": "Drags markers into place.",
+        "DRAG_AND_DROP_IMAGE": "Drags markers onto an image."
+      },
+      "typeSoon": "Coming soon",
+      "editorProblems": "Before going on, this is missing:",
+      "cancelEdit": "Cancel",
+      "addToQuiz": "Add to quiz",
+      "keepChanges": "Save changes",
+      "pendingBankWrite": "Saved to the bank",
+      "lockPoints": "Fix the score of question {{ position }}",
+      "unlockPoints": "Return question {{ position }} to the automatic split",
+      "fixed": "Fixed",
+      "automatic": "Auto",
+      "editQuestion": "Edit question {{ position }}",
+      "removeQuestion": "Remove question {{ position }}",
+      "bankTitle": "Question bank",
+      "bankToggle": "Question bank",
+      "closeBank": "Close the bank",
+      "closeBankBack": "Back to the quiz",
+      "toolsLabel": "List tools",
+      "bankEmptyDescription": "You have no saved questions yet. Create the first one here.",
+      "clearFilters": "Clear filters",
+      "selectQuestion": "Mark to add: {{ statement }}",
+      "addOne": "Add to quiz",
+      "addCheckedNone": "Mark questions to add several",
+      "addChecked": "Add {{ count }} marked",
+      "questionsNoun": "questions",
+      "pagination": {
+        "showing": "Showing",
+        "of": "of",
+        "pageSize": "Per page",
+        "nav": "Bank pagination",
+        "previous": "Previous page",
+        "next": "Next page",
+        "page": "Page"
+      },
+      "showPreview": "View",
+      "hidePreview": "Hide",
+      "pointsLabel": "Score",
+      "arcadeHelp": {
+        "trigger": "What is the arcade mode?",
+        "title": "Arcade mode",
+        "description": "The student walks through a game scene and each question shows up as a character or an object along the way. The questions and the grade are the same as in the classic mode, and the student can switch to the classic mode at any time.",
+        "imageAlt": "Capture of the arcade mode: a pixel art scene with the student character, a frog asking a question and chests along the way."
+      },
+      "typeChosen": "Type:",
+      "changeType": "Change type",
+      "view": {
+        "label": "Questions view",
+        "cards": "Cards",
+        "cardsTitle": "Show the questions as compact cards",
+        "list": "Lines",
+        "listTitle": "Show one question per line"
+      },
+      "shuffle": "Shuffle questions",
+      "shuffleTitle": "Put the questions in a random order; each keeps its points",
+      "gameMode": {
+        "title": "Game mode",
+        "hint": "Choose how this quiz is played. Then you build its questions.",
+        "continue": "Continue",
+        "soon": "Coming soon",
+        "STANDARD": {
+          "title": "Classic",
+          "description": "The questions one after another, with their points. The student answers and gets a grade."
+        },
+        "WIZARD": {
+          "title": "Wizard",
+          "description": "A duel against the wizard: every answer is a spell."
+        }
+      },
+      "splitEvenlyTitle": "Splits the total evenly again and drops the fixed scores",
+      "splitEvenlyHelp": "What does “Split evenly” do?",
+      "automaticHint": "Automatic score: it splits itself. Click to fix it",
+      "fixedHint": "Fixed score. Click to return it to the automatic split",
+      "steps": {
+        "label": "Steps to create the quiz",
+        "mode": "Game mode",
+        "compose": "Questions",
+        "review": "Review and save"
+      },
+      "review": {
+        "go": "Review and save",
+        "title": "Review",
+        "hint": "This is how the quiz looks. If everything is right, save it.",
+        "mode": "Game mode",
+        "questions": "Questions",
+        "total": "Total score",
+        "back": "Back to the questions",
+        "detail": "Detail",
+        "hideDetail": "Hide",
+        "detailOf": "Show the detail of question {{ position }}",
+        "columns": {
+          "statement": "Statement",
+          "type": "Type",
+          "points": "Score"
+        },
+        "penalty": "When wrong",
+        "penaltyYes": "Subtracts what the question is worth",
+        "penaltyNo": "Worth 0"
+      },
+      "previousStep": "Back to the previous step"
+    },
     "back": "Challenge catalog",
     "title": "My quiz",
     "information": {
@@ -2388,7 +2601,8 @@
       "title": "Preview",
       "summary": "How the student will see this question",
       "loading": "Loading preview…",
-      "error": "We couldn't load the preview."
+      "error": "We couldn't load the preview.",
+      "retry": "Try again"
     },
     "score": {
       "title": "Total score",
@@ -2445,7 +2659,9 @@
       "CLOZE": "Nested answers (Cloze)",
       "CALCULATED": "Calculated",
       "CALCULATED_SIMPLE": "Simple calculated",
-      "CALCULATED_MULTIPLE_CHOICE": "Calculated multiple choice"
+      "CALCULATED_MULTIPLE_CHOICE": "Calculated multiple choice",
+      "DRAG_AND_DROP_MARKERS": "Drag markers",
+      "DRAG_AND_DROP_IMAGE": "Drag onto an image"
     },
     "pointsErrors": {
       "empty": "Required",
@@ -2538,6 +2754,14 @@
       "checkStatus": "Check status",
       "validationErrors": "Validation errors"
     },
+    "cancelOrder": {
+      "button": "Cancel purchase",
+      "cancelling": "Cancelling…",
+      "confirmTitle": "Cancel purchase?",
+      "confirmBody": "Are you sure you want to cancel this in-progress purchase? If you cancel it, no coins will be deducted.",
+      "confirmButton": "Yes, cancel",
+      "keepOrder": "Keep purchase"
+    },
     "orderStatus": {
       "processingLabel": "Processing",
       "processingTitle": "Purchase processing",
@@ -2553,6 +2777,7 @@
       "expiredDetail": "The coin reservation expired. You were not charged; try again.",
       "cancelledLabel": "Cancelled",
       "cancelledTitle": "The purchase was cancelled",
+      "cancelledByStudentDetail": "You cancelled the purchase. The reserved coins are returned to your balance.",
       "notCharged": "The purchase was not completed and no coins were deducted.",
       "refunded": "The item could not be delivered. Your coins were refunded.",
       "cancelledDetail": "The purchase could not be completed. You can try again.",
@@ -2652,6 +2877,11 @@
       "purchaseFailedTitle": "We could not complete the purchase",
       "cancel": "Cancel",
       "processing": "Processing the purchase, please wait a moment.",
+      "purchaseSuccessTitle": "Purchase successful!",
+      "purchaseSuccessDetail": "{{ name }} is now in your inventory.",
+      "done": "Done",
+      "keyEnter": "Enter",
+      "keyEscape": "Esc",
       "noDescription": "This reward has no additional description.",
       "effect": "Effect",
       "noEffect": "No additional detail.",
@@ -2807,6 +3037,10 @@
       "perExamAttemptsMany": "By exam ({{ n }} attempts)"
     },
     "errors": {
+      "cancel": {
+        "NOT_CANCELLABLE": "This purchase can no longer be cancelled: it is being confirmed",
+        "GENERIC": "Could not cancel the purchase. Please try again."
+      },
       "purchase": {
         "CONNECTION": "We could not reach the market. Try again in a few seconds.",
         "GENERIC": "We could not process the purchase.",
@@ -3272,6 +3506,19 @@
   },
   "theoretical": {
     "attempt": {
+      "nav": {
+        "label": "Quiz questions",
+        "title": "Questions",
+        "progress": "{{ answered }} of {{ total }} answered",
+        "legendCurrent": "Current",
+        "legendAnswered": "Answered",
+        "legendPending": "Not answered",
+        "current": "Question {{ position }}, the one on screen",
+        "answered": "Question {{ position }}, answered",
+        "pending": "Question {{ position }}, not answered",
+        "fixed": "Question {{ position }}, answer fixed",
+        "sequentialHint": "You move in order with “Continue”."
+      },
       "errors": {
         "forwardOnly": "This quiz is forward only: an answer that is already fixed cannot be changed or cleared.",
         "save": "The draft could not be saved.",
@@ -3371,6 +3618,15 @@
         "failed": "Could not save",
         "idle": "No changes",
         "saved": "Saved {{ time }}"
+      },
+      "timer": {
+        "label": "Time left",
+        "noLimit": "No time limit",
+        "aria": "Time left: {{ time }}",
+        "fiveMinutes": "5 minutes left to submit.",
+        "oneMinute": "1 minute left to submit.",
+        "expired": "Time is up: your saved answers are submitted automatically.",
+        "pastDeadline": "The deadline has passed: hand in whenever you are ready."
       },
       "dev": {
         "player": "Player: {{ name }} (change)",
@@ -4639,7 +4895,6 @@
     },
     "page": {
       "title": "Ranking",
-      "lead": "Position by XP within the cohort. The risk zone depends on the pending mandatory activities, not only on XP.",
       "loading": "Loading the ranking...",
       "errorTitle": "We couldn't load the ranking",
       "errorBody": "Try again in a few minutes.",
@@ -4649,15 +4904,21 @@
         "regular": "Your position in the cohort",
         "risk": "You are in the risk zone"
       },
-      "meSummary": "Percentile P{{ percentile }} · {{ xp }} XP · Level {{ level }}",
+      "meXp": "{{ xp }} XP",
+      "meLevel": "Level {{ level }}",
+      "meBar": "Progress to the next position",
+      "meBarValue": "{{ xp }} of {{ target }} XP",
       "goToMe": "Go to my position",
       "col": {
         "staffStudent": "Student",
         "student": "Student",
-        "percentile": "Percentile",
         "level": "Level",
         "xp": "XP",
-        "state": "Status"
+        "state": "Status",
+        "badges": "Badges",
+        "fileNumber": "File number",
+        "mandatory": "Mandatory",
+        "lostLives": "Lost lives"
       },
       "zone": {
         "promo": "Promotion candidates",
@@ -4671,7 +4932,63 @@
       },
       "you": "You",
       "noun": "positions",
-      "foot": "Percentile: P92 means your XP is above 92% of the cohort. Promotion candidates: P90, no lost lives and 100% of the mandatory activities passed."
+      "zonesOff": "This course has fewer than 10 students enrolled: there are no promotion or risk zones yet, the ranking only orders by XP.",
+      "howPromo": {
+        "summary": "How is promotion calculated?",
+        "intro": "A student is a promotion candidate when they meet all three conditions:",
+        "zone": "Be in the top 10 % of the course by XP (P90 zone).",
+        "lives": "Not have lost any life.",
+        "mandatory": "Have passed every mandatory exercise.",
+        "risk": "Whoever is in the bottom 10 % by XP (P10 zone) with mandatory exercises pending has their regularity at risk.",
+        "min": "Zones turn on when the course has 10 or more students enrolled. With fewer, the ranking only orders by XP."
+      },
+      "gap": {
+        "behind": "{{ xp }} XP to reach position {{ position }}",
+        "tied": "Tied on XP with position {{ position }}: the tiebreak decides",
+        "top": "You are in first place"
+      }
+    },
+    "detail": {
+      "title": "Ranking detail",
+      "fileNumber": "File number {{ n }}",
+      "position": "Position",
+      "level": "Current level",
+      "xp": "Total XP",
+      "xpHint": "{{ pct }}% of the current level",
+      "lives": "Lives",
+      "closing": "Course closing",
+      "badges": "Badges",
+      "lostLives": "Lost lives",
+      "exercises": "Exercises",
+      "mandatory": "Mandatory",
+      "candidate": "Promotion candidate",
+      "risk": "Regularity at risk",
+      "regular": "Regular",
+      "noZones": "No zones yet",
+      "earned": "Earned",
+      "locked": "Locked",
+      "badge": "Badge",
+      "open": "See the detail of {{ name }}",
+      "openMine": "See my detail",
+      "close": "Close detail",
+      "nextPosition": "Next position",
+      "gap": {
+        "behind": "{{ xp }} XP behind position {{ position }}",
+        "tied": "Tied on XP with position {{ position }}",
+        "top": "First place"
+      },
+      "checklist": {
+        "title": "Promotion conditions",
+        "zone": "Be in the promotion zone (P90)",
+        "zoneOff": "The zones turn on with 10 or more enrolled",
+        "lostLives": "Lose no lives",
+        "lostLivesValue": "{{ n }} lost",
+        "mandatory": "Pass every mandatory item",
+        "mandatoryValue": "{{ pct }} % passed",
+        "ok": "Met",
+        "pending": "Pending",
+        "unknown": "No data"
+      }
     }
   },
   "invitation": {
@@ -4905,27 +5222,49 @@
       "inventorySubtitle": "Your items in each course: equipped, in use by a challenge in progress and available.",
       "wallet": "Wallet",
       "inventory": "Inventory",
+      "course": "Course",
       "loadingCourses": "Loading your courses...",
       "loadingEconomy": "Loading your economy...",
       "noCoursesTitle": "No courses",
       "noCoursesDescription": "Once you enroll in a course, its economy shows up here."
     },
     "errors": {
-      "no-account": {
-        "title": "You have no account in this course yet",
-        "description": "It is created once Courses confirms your enrollment. Try again in a while."
+      "session-expired": {
+        "title": "Your session expired",
+        "description": "Sign in again to see your economy."
       },
       "forbidden": {
         "title": "You cannot see this economy",
         "description": "This section is only for the students of the course."
       },
+      "no-account": {
+        "title": "You have no account in this course yet",
+        "description": "Check that you are enrolled in the course: the account is created with the enrollment."
+      },
+      "provisioning": {
+        "title": "Your account is being created",
+        "description": "You are enrolled and your account is on its way. Try again in a few seconds."
+      },
+      "inactive": {
+        "title": "Your account in this course is closed",
+        "description": "You keep what you had, but you cannot operate until you enroll again."
+      },
+      "busy": {
+        "title": "Another operation is in progress",
+        "description": "Your account is busy with another operation. Try again in a few seconds.",
+        "wait": "Your account is busy with another operation. Try again in {{ seconds }} seconds."
+      },
       "unavailable": {
         "title": "The service is not available",
         "description": "We could not reach the server. Try again in a few seconds."
       },
+      "client-error": {
+        "title": "We could not load your economy",
+        "description": "Something went wrong with the request. If it happens again, report it with the reference code."
+      },
       "unknown": {
         "title": "We could not load your economy",
-        "description": "Something unexpected happened. Try again in a few seconds."
+        "description": "Something unexpected happened. Try again and, if it happens again, report it with the reference code."
       },
       "retry": "Retry",
       "reference": "Reference code:"
@@ -4944,7 +5283,7 @@
         "description": "Only in theoretical challenges"
       },
       "NO_EXAMS": {
-        "label": "No exams",
+        "label": "Accessories",
         "description": "Not used in any challenge yet"
       },
       "OTHER": {
@@ -4963,30 +5302,51 @@
       "lives": "Lives",
       "coins": "Coins",
       "xp": "XP",
-      "filterMovements": "Filter movements",
+      "filterMovements": "See movements",
+      "clearFilter": "Clear filter",
+      "coinsHint": "Ready to spend in the Market",
       "xpBar": "Level XP",
       "xpUnavailable": "XP not available right now.",
       "levelProgress": "Level {{ level }} · {{ missing }} XP to level {{ next }}",
       "levelMax": "Level {{ level }} · top level"
     },
     "inventory": {
+      "uses": "{{ left }} of {{ max }} uses",
       "backpackOf": "{{ course }} backpack",
-      "equippedOne": "{{ count }} item equipped",
-      "equippedOther": "{{ count }} items equipped",
-      "nothingEquipped": "You have not equipped any item in this course yet.",
       "reservedTitle": "In use by a challenge",
       "reservedHint": "They stay reserved until the challenge ends.",
-      "readOnly": "Equipping and unequipping items from here is not available yet.",
       "search": "Search an item",
-      "noAvailable": "You have no available items in this course."
-    },
-    "carousel": {
-      "previous": "Previous {{ section }}",
-      "next": "Next {{ section }}",
-      "empty": "No available items"
+      "noAvailable": "You have no available items in this course.",
+      "emptySlot": "No items equipped in {{ scope }}",
+      "searchIn": "Search in {{ scope }}",
+      "noMatch": "No item matches \"{{ query }}\".",
+      "poolEmpty": "No available items",
+      "slotsUsed": "{{ count }} of {{ total }} slots used · 3 per row",
+      "rowHint": "{{ scope }} or any-challenge items",
+      "slotWith": "{{ item }} in {{ scope }}",
+      "remove": "Remove",
+      "equip": "Equip",
+      "dragHint": "Drag an item to a free slot of its row, or tap it and use Equip. To take it out, drag it back to its group or use Remove.",
+      "freeUnits": "{{ count }} free",
+      "inBackpack": "In the backpack",
+      "noFreeSlot": "There is no free slot this item fits in.",
+      "notEquippable": "This item has no row in the backpack yet.",
+      "saving": "Saving your equipment...",
+      "saveFailed": "We could not save your equipment. We reloaded the one you have.",
+      "saveRejected": "Some items could not be equipped.",
+      "saveBusy": "Your account is busy with another operation. Try saving again in a few seconds.",
+      "saveInactive": "Your account in this course is closed: you cannot change your equipment.",
+      "rejected": {
+        "ACCOUNTING_ITEM_NOT_AVAILABLE": "Some items could not be equipped because they are reserved for a challenge or already used.",
+        "ACCOUNTING_ITEM_NOT_OWNED": "Some items are not from your account and were not equipped.",
+        "ACCOUNTING_ITEM_PURCHASE_NOT_CONFIRMED": "Some items cannot be equipped yet because their purchase is not confirmed."
+      },
+      "page": "{{ page }} / {{ total }}",
+      "previousPage": "Previous page of {{ scope }}",
+      "nextPage": "Next page of {{ scope }}"
     },
     "slot": {
-      "empty": "Empty slot",
+      "units": "units",
       "uses": "{{ charges }} uses"
     },
     "backpack": {
@@ -5003,6 +5363,7 @@
       "noAvailable": "You have no available items in this course.",
       "legend": "Legend",
       "detailHint": "Tap an item to see what it does and which challenges it applies to.",
+      "owned": "You own {{ count }}",
       "market": "Market",
       "viewInventory": "View inventory"
     },
@@ -5017,6 +5378,19 @@
     },
     "movements": {
       "title": "Movements",
+      "countOne": "1 movement",
+      "countOther": "{{ count }} movements",
+      "clearSearch": "Clear search",
+      "clearFilters": "Clear filters",
+      "more": "More info",
+      "detail": {
+        "kind": "Type",
+        "date": "Date and time",
+        "amount": "Change",
+        "origin": "Origin",
+        "reversal": "Reverts an earlier movement",
+        "id": "Operation ID"
+      },
       "resource": "Resource",
       "resources": {
         "all": "All",
@@ -5051,6 +5425,9 @@
       "yesterday": "Yesterday",
       "pagination": {
         "noun": "movements",
+        "showing": "Showing",
+        "of": "of",
+        "pageSize": "Per page",
         "nav": "Pagination of",
         "previous": "Previous page",
         "next": "Next page",
@@ -5853,6 +6230,10 @@
       "loadingOrder": "Loading the order...",
       "emptyTitle": "No sections yet",
       "emptyDescription": "Create the first section to organize this course's content.",
+      "completionStatusPending": "You marked “{{ title }}” as pending.",
+      "completionStatusCompleted": "You marked “{{ title }}” as completed.",
+      "completionChangedError": "The content changed or is no longer available. We refreshed the sections.",
+      "completionUpdateError": "We couldn't update completion. Try again.",
       "restrictions": {
         "deletedGroup": "deleted group",
         "group": "Locked for anyone not in the group {{ name }}.",
@@ -5878,6 +6259,7 @@
       "loadOrderError": "Couldn't load the sections to reorder.",
       "saveOrderError": "Couldn't save the order. The previous one was restored.",
       "roadmapMap": "🗺️ View roadmap map",
+      "roadmapBadges": "🏅 Course badges",
       "staffActions": "Management actions",
       "manageMarketplace": "Manage storefront"
     },
@@ -5888,6 +6270,9 @@
       "restrictionsHeading": "Access restrictions",
       "restrictionsIcon": "Restrictions",
       "locked": "Locked",
+      "lockedContent": "Locked content",
+      "lockedPrerequisites": "Complete these first: {{ titles }}.",
+      "lockedUnavailable": "This content is not available yet.",
       "activities": "{{ count }} activities",
       "format": "{{ style }} format",
       "styles": {
@@ -5899,6 +6284,11 @@
       "separatePage": "Separate page",
       "progressVisible": "Progress visible",
       "completionVisible": "Completion visible",
+      "completion": {
+        "completed": "Completed",
+        "mark": "Mark as completed",
+        "updating": "Updating completion…"
+      },
       "subsectionsAria": "Subsections of {{ title }}",
       "subsections": "Subsections",
       "subsectionActions": "Actions for subsection {{ title }}",
@@ -5931,6 +6321,7 @@
       "unavailableTitle": "Section unavailable",
       "unavailableBody": "The requested section wasn't found.",
       "createSubsectionError": "Couldn't create the subsection. Try again.",
+      "lockedContentBody": "Locked content: complete the requirements to unlock it.",
       "breadcrumbSection": "Section"
     },
     "sectionsPage": {
@@ -7227,7 +7618,7 @@
     "false": "False",
     "trueShort": "T",
     "falseShort": "F",
-    "penaltyLabel": "If the answer is wrong, it subtracts the question's value",
+    "penaltyLabel": "A wrong answer subtracts what the question is worth (e.g. worth 2 points → −2)",
     "unansweredZero": "Unanswered is always worth 0.",
     "statement": "Statement",
     "statementPlaceholder": "Write the detailed prompt here...",
@@ -7340,23 +7731,23 @@
     "mode": {
       "SINGLE": {
         "label": "One correct",
-        "help": "The student picks a single option. If it is the correct one, it earns the question's value.",
-        "penalty": "If they pick a wrong one, it subtracts the question's value"
+        "help": "The student picks one option: the correct one earns what the question is worth; otherwise, 0 (or minus its worth, with the checkbox).",
+        "penalty": "Picking a wrong option subtracts what the question is worth (e.g. worth 2 points → −2)"
       },
       "WEIGHTED": {
         "label": "Weights per option",
-        "help": "The student ticks several. The weights of what they tick are added: the correct ones add up to 100 % and the wrong ones can subtract as much as you want.",
-        "penalty": "Allow the question to subtract up to its value (floor −100 %)"
+        "help": "The student marks several and the weights of what is marked add up: the correct ones add up to 100 % and the wrong ones can subtract, without the question going below 0. Typing the weight of a correct one fixes it and the others share the rest.",
+        "penalty": "Allow it to subtract up to what the question is worth (e.g. worth 2 points → down to −2)"
       },
       "ALL_OR_NOTHING": {
         "label": "All or nothing",
-        "help": "Earns its value only if they tick exactly the correct ones. If any is missing, 0.",
-        "penalty": "If they tick a wrong one, it subtracts the question's value"
+        "help": "It only scores when exactly every correct answer is picked. E.g. with 3 correct: 2 right → 0; all 3 → full score; a wrong one → 0 (or minus its worth, with the checkbox).",
+        "penalty": "Marking a wrong option subtracts what the question is worth (e.g. worth 2 points → −2)"
       },
       "PARTIAL_WRONG_CANCELS": {
         "label": "Partial, a wrong one cancels",
-        "help": "Each correct one ticked earns its share. If they tick a wrong one, the question is cancelled.",
-        "penalty": "If they tick a wrong one, it subtracts the question's value"
+        "help": "Each correct answer picked earns its share. E.g. with 3 correct: 2 right → 2/3 of the score; a wrong one → 0 (or minus its worth, with the checkbox).",
+        "penalty": "Marking a wrong option subtracts what the question is worth (e.g. worth 2 points → −2)"
       }
     },
     "clozeType": {
@@ -7427,7 +7818,18 @@
     "rank": "#{{ n }}",
     "toggleCorrect": "Toggle as correct option",
     "correctMarked": "Correct",
-    "markCorrectShort": "Mark correct"
+    "markCorrectShort": "Mark correct",
+    "kind": {
+      "SINGLE": "One correct",
+      "MULTIPLE": "Several correct",
+      "WEIGHTED": "Weights per option (advanced)"
+    },
+    "partialLabel": "Give a partial score for each right answer",
+    "partialDescription": "When off, it only scores if exactly every correct answer is picked. Either way, a wrong answer cancels the question.",
+    "weightAuto": "Auto",
+    "weightFixed": "Fixed",
+    "lockWeight": "Fix the weight of option {{ n }}",
+    "unlockWeight": "Return option {{ n }} to the automatic split"
   },
   "contentPage": {
     "back": "← Back to the catalog",
@@ -8858,7 +9260,9 @@
       "CLOZE": "Nested answers (Cloze)",
       "CALCULATED": "Calculated",
       "CALCULATED_SIMPLE": "Simple calculated",
-      "CALCULATED_MULTIPLE_CHOICE": "Calculated multiple choice"
+      "CALCULATED_MULTIPLE_CHOICE": "Calculated multiple choice",
+      "DRAG_AND_DROP_MARKERS": "Drag markers",
+      "DRAG_AND_DROP_IMAGE": "Drag onto an image"
     },
     "unexpected": "An unexpected error occurred while processing the request",
     "serverValidation": "Validation error on the server"
