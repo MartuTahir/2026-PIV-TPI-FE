@@ -92,7 +92,9 @@
     "button": 4
   },
   "src/app/features/challenges/practical-challenges/pages/challenge-content-page/challenge-content-page.component.ts": {
-    "select": 3
+    "input": 3,
+    "select": 3,
+    "button": 3
   },
   "src/app/features/challenges/practical-challenges/ui/resolution-space/resolution-space.component.ts": {
     "button": 1
