@@ -52,14 +52,17 @@
   min-width: 0;
 }
 
-.status-tabs {
-  display: block;
+.status-tabs-viewport {
   width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  padding-block: var(--space-2);
 }
 
-/* The kit left-aligns its tablist; the catalog centers the status tabs. */
-.status-tabs ::ng-deep .tpi-tabs {
-  justify-content: center;
+.status-tabs {
+  display: block;
+  width: max-content;
+  margin-inline: auto;
 }
 
 .filters-trigger {

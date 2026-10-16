@@ -17,13 +17,15 @@
     </div>
   </header>
 
-  <generic-tabs
-    class="status-tabs"
-    idPrefix="challenge-catalog-status"
-    [tabs]="statusOptions()"
-    [activeId]="activeFilters().status"
-    (tabChange)="setStatus($event.id)"
-  />
+  <div class="status-tabs-viewport">
+    <generic-tabs
+      class="status-tabs"
+      idPrefix="challenge-catalog-status"
+      [tabs]="statusOptions()"
+      [activeId]="activeFilters().status"
+      (tabChange)="setStatus($event.id)"
+    />
+  </div>
 
   <div class="filter-bar" role="search">
     <generic-search-field
