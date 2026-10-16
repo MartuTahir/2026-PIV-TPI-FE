@@ -71,6 +71,9 @@ export const formatRemaining = (ms: number): string => {
         <span class="caption">{{ 'theoretical.attempt.timer.noLimit' | t }}</span>
       </div>
     }
+    @if (pastDeadline()) {
+      <p class="past-deadline" role="status">{{ 'theoretical.attempt.timer.pastDeadline' | t }}</p>
+    }
     <!-- Only the thresholds are announced: reading every second aloud would drown the quiz. -->
     <span class="visually-hidden" aria-live="polite">
       @switch (announcement()) {
@@ -82,6 +85,9 @@ export const formatRemaining = (ms: number): string => {
         }
         @case ('expired') {
           {{ 'theoretical.attempt.timer.expired' | t }}
+        }
+        @case ('pastDeadline') {
+          {{ 'theoretical.attempt.timer.pastDeadline' | t }}
         }
       }
     </span>
@@ -160,6 +166,12 @@ export const formatRemaining = (ms: number): string => {
         }
       }
 
+      .past-deadline {
+        margin: 0;
+        color: var(--tpi-danger);
+        font-size: var(--fs-small);
+      }
+
       .visually-hidden {
         position: absolute;
         width: 1px;
@@ -227,13 +239,21 @@ export class AttemptTimerComponent {
   });
 
   /** What screen readers hear: only once each threshold is crossed. */
-  readonly announcement = computed<'five' | 'one' | 'expired' | null>(() => {
+  readonly announcement = computed<'five' | 'one' | 'expired' | 'pastDeadline' | null>(() => {
     const remaining = this.remaining();
     if (remaining === null || this.stopped()) return null;
-    if (remaining === 0) return 'expired';
+    if (remaining === 0) return this.pastDeadline() ? 'pastDeadline' : 'expired';
     if (remaining <= TIMER_DANGER_MS) return 'one';
     return remaining <= TIMER_WARNING_MS ? 'five' : null;
   });
+
+  /**
+   * Whether the attempt was opened already past its deadline: nothing is submitted for the
+   * student, so the timer says it is up to them to hand in.
+   */
+  readonly pastDeadline = computed(
+    () => this.remaining() === 0 && !this.stopped() && this.closesAt() !== this.runningFor(),
+  );
 
   /** Whether there is a deadline to count down to. */
   private readonly hasDeadline = computed(() => this.remaining() !== null);
@@ -242,7 +262,7 @@ export class AttemptTimerComponent {
   private expiredFor: string | null = null;
 
   /** The deadline that still had time left while this timer was open. */
-  private runningFor: string | null = null;
+  private readonly runningFor = signal<string | null>(null);
 
   constructor() {
     // The clock only ticks while there is a deadline to count down to and the attempt is open.
@@ -260,10 +280,10 @@ export class AttemptTimerComponent {
       const remaining = this.remaining();
       if (remaining === null || this.stopped()) return;
       if (remaining > 0) {
-        this.runningFor = closesAt;
+        untracked(() => this.runningFor.set(closesAt));
         return;
       }
-      if (closesAt === this.runningFor && closesAt !== this.expiredFor) {
+      if (closesAt === untracked(this.runningFor) && closesAt !== this.expiredFor) {
         this.expiredFor = closesAt;
         untracked(() => this.expired.emit());
       }

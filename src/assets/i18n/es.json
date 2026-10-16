@@ -3022,7 +3022,8 @@
         "aria": "Tiempo restante: {{ time }}",
         "fiveMinutes": "Quedan 5 minutos para entregar.",
         "oneMinute": "Queda 1 minuto para entregar.",
-        "expired": "Se terminó el tiempo: tus respuestas guardadas se entregan solas."
+        "expired": "Se terminó el tiempo: tus respuestas guardadas se entregan solas.",
+        "pastDeadline": "El plazo venció: entregá cuando quieras."
       },
       "dev": {
         "player": "Jugador: {{ name }} (cambiar)",

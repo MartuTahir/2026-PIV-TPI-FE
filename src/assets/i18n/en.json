@@ -3022,7 +3022,8 @@
         "aria": "Time left: {{ time }}",
         "fiveMinutes": "5 minutes left to submit.",
         "oneMinute": "1 minute left to submit.",
-        "expired": "Time is up: your saved answers are submitted automatically."
+        "expired": "Time is up: your saved answers are submitted automatically.",
+        "pastDeadline": "The deadline has passed: hand in whenever you are ready."
       },
       "dev": {
         "player": "Player: {{ name }} (change)",

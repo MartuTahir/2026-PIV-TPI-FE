@@ -124,6 +124,30 @@ describe('AttemptTimerComponent', () => {
     expect(expired).not.toHaveBeenCalled();
   });
 
+  it('tells the student to hand in by hand, not that answers are sent, when opened past the deadline', () => {
+    fixture.componentRef.setInput('closesAt', minutesFromNow(-5));
+    fixture.detectChanges();
+
+    expect(timer.pastDeadline()).toBe(true);
+    expect(timer.announcement()).toBe('pastDeadline');
+    expect(element.querySelector('.past-deadline')?.textContent).toContain(
+      'entregá cuando quieras',
+    );
+    expect(element.querySelector('[aria-live]')?.textContent).not.toContain('se entregan solas');
+  });
+
+  it('announces the automatic submit, and no notice, when the time runs out while open', () => {
+    fixture.componentRef.setInput('closesAt', minutesFromNow(0.05));
+    fixture.detectChanges();
+    tick(3_000);
+    tick(3_000);
+
+    expect(timer.pastDeadline()).toBe(false);
+    expect(timer.announcement()).toBe('expired');
+    expect(element.querySelector('.past-deadline')).toBeNull();
+    expect(element.querySelector('[aria-live]')?.textContent).toContain('se entregan solas');
+  });
+
   it('only ticks while there is a deadline to count down to', () => {
     fixture.detectChanges();
     expect(vi.getTimerCount()).toBe(0);
