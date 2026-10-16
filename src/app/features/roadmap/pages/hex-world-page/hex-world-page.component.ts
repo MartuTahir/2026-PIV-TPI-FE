@@ -34,10 +34,16 @@ import {
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { ThemeService } from '../../data-access/theme/theme.service';
 import { isMaterialUrlExpired, openableUrlOf } from '../../domain/material-access';
-import { worldUnlockOf } from '../../domain/world-unlock';
+import { worldUnlockOf, worldUnlockWithProgress } from '../../domain/world-unlock';
 import { DIFFICULTY_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
 import { worldSectionOf } from '../../domain/world-gen/from-nodes';
-import { sectionLockState, unitLockMessage, unitLockOf } from '../../domain/unlock-rules';
+import {
+  prerequisitesOf,
+  sectionLockState,
+  unitLockMessage,
+  unitLockOf,
+  unitLockReasonKey,
+} from '../../domain/unlock-rules';
 import {
   ATTACHMENT_EMOJI,
   genSectionWorld,
@@ -482,6 +488,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   });
   /** Every node of the unit only reveals it exists: the world is shown, but locked (HU-05 CA2). */
   protected readonly unitLocked = computed(() => isUnitLocked(this.unitEntries()));
+  /** Every node locked for lack of lives: the unit says so instead of "it will unlock later". */
+  protected readonly unitOutOfLives = computed(
+    () =>
+      this.unitLocked() &&
+      this.unitEntries().every(entry => 'blockReason' in entry && entry.blockReason === 'no_lives'),
+  );
   /**
    * Set when the unit waits for others (its rules or an entry prerequisite from another unit): the
    * biome is not shown, only which units to complete. Reaching it by URL ends here too, not only
@@ -496,13 +508,14 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const roadmap = this.store.roadmap();
     const progress = this.store.progress();
     if (!section || !roadmap || !progress) return null;
-    if (!sectionLockState(section, roadmap, progress).locked) return null;
+    const state = sectionLockState(section, roadmap, progress);
+    if (!state.locked) return null;
     const lock = unitLockOf(this.store.sections(), progress, section.id);
     if (lock) {
       const message = unitLockMessage(lock);
       return this.i18n.t(message.key, message.params);
     }
-    return this.i18n.t('worldsPage.unitLocked.generic');
+    return this.i18n.t(unitLockReasonKey(state.reason));
   });
   protected readonly readingSummary = computed(() => readingSummaryOf(this.unitNodes()));
 
@@ -941,15 +954,30 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         return activity ? prerequisiteModeOf(activity) : 'AND';
       },
     });
-    // The backend resolves each node's gate (prerequisites, mandatory content read and lives), so
-    // when it reports this unit's nodes the fog follows its status: a stretch is open when its node
-    // is not locked (a node without a row reads as locked), and the wall sits at the first locked
-    // one. The front's own derivation is the fallback for a world with no such progress data.
+    // When the backend reported this unit's nodes the fog follows their status, without trapping
+    // the student (see `worldUnlockWithProgress`); the derivation alone is the fallback.
     const rowById = new Map((this.store.progress()?.nodes ?? []).map(node => [node.nodeId, node]));
     if (!towerIds.some(id => rowById.has(id))) return derived;
-    const open = new Set(towerIds.filter(id => (rowById.get(id)?.status ?? 'locked') !== 'locked'));
-    return { open, frontier: towerIds.find(id => !open.has(id)) ?? null };
+    return worldUnlockWithProgress(towerIds, rowById, derived);
   });
+
+  /**
+   * Name of the first node the fogged stretch still waits for, outside the stretch itself; undefined
+   * when there is none to name (the generic "previous challenge" message is shown then).
+   */
+  private fogBlockerTitle(frontier: string | null): string | undefined {
+    if (!frontier) return undefined;
+    const attachments = this.layout?.attachments ?? [];
+    const own = new Set([
+      frontier,
+      ...attachments.filter(a => a.moduleId === frontier).map(a => a.attachmentId),
+    ]);
+    const done = new Set([...this.visitedIds(), ...this.passedIds()]);
+    const pending = prerequisitesOf(this.store.connections(), frontier).find(
+      id => !own.has(id) && !done.has(id),
+    );
+    return pending ? this.activityOf(pending)?.name : undefined;
+  }
 
   /** Number of stretches the fog already revealed (its wall hides the rest). */
   unlockedCount(): number {
@@ -980,9 +1008,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private goToNode(nodeId: string): void {
     const trip = this.world3d.goToNode(nodeId);
     if (trip === 'fogged') {
-      // The wall sits in front of the first stretch whose prerequisites are still pending.
-      const blocking = this.worldUnlock().frontier;
-      const title = this.layout?.modules.find(m => m.moduleId === blocking)?.title;
+      // The wall sits in front of the first stretch whose prerequisites are still pending; the
+      // message names what to complete first, outside that stretch, not the fogged stretch itself.
+      const title = this.fogBlockerTitle(this.worldUnlock().frontier);
       this.showToast(
         title
           ? this.i18n.t('hexWorld.toast.fogBlockedBy', { title })

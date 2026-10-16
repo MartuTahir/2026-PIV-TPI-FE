@@ -144,7 +144,10 @@
         } @else if (unitContent.hasValue()) {
           @if (unitLocked()) {
             <generic-callout tone="gold" [title]="'hexWorld.lockedTitle' | t">
-              {{ 'hexWorld.lockedBody' | t }}
+              {{
+                (unitOutOfLives() ? 'roadmapLabels.blockReason.no_lives' : 'hexWorld.lockedBody')
+                  | t
+              }}
             </generic-callout>
           } @else if (readingSummary().available > 0) {
             <p class="hud-text">
