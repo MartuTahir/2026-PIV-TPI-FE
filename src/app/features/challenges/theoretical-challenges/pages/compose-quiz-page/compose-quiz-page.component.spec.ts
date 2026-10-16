@@ -219,7 +219,7 @@ describe('ComposeQuizPageComponent', () => {
       expect(compose).toHaveBeenCalledWith(
         challengeId,
         [{ itemVersionId: 10, order: 1, points: 100 }],
-        100,
+
         'CLASSIC',
         'FREE',
         'WALKWAY',
@@ -727,7 +727,7 @@ describe('ComposeQuizPageComponent', () => {
       expect(compose).toHaveBeenCalledWith(
         challengeId,
         [{ itemVersionId: 11, order: 1, points: 100 }],
-        100,
+
         'CLASSIC',
         'FREE',
         'WALKWAY',
@@ -748,7 +748,7 @@ describe('ComposeQuizPageComponent', () => {
       expect(compose).toHaveBeenCalledWith(
         challengeId,
         [{ itemVersionId: 10, order: 1, points: 100 }],
-        100,
+
         'CLASSIC',
         'FREE',
         'WALKWAY',
@@ -780,7 +780,7 @@ describe('ComposeQuizPageComponent', () => {
           { itemVersionId: 10, order: 1, points: 50 },
           { itemVersionId: 20, order: 2, points: 50 },
         ],
-        100,
+
         'CLASSIC',
         'FREE',
         'WALKWAY',
@@ -806,7 +806,7 @@ describe('ComposeQuizPageComponent', () => {
           { itemVersionId: 10, order: 1, points: 50 },
           { itemVersionId: 70, order: 2, points: 50 },
         ],
-        100,
+
         'CLASSIC',
         'FREE',
         'WALKWAY',
@@ -850,7 +850,7 @@ describe('ComposeQuizPageComponent', () => {
           { itemVersionId: 70, order: 1, points: 50 },
           { itemVersionId: 80, order: 2, points: 50 },
         ],
-        100,
+
         'CLASSIC',
         'FREE',
         'WALKWAY',
@@ -1029,7 +1029,7 @@ describe('ComposeQuizPageComponent', () => {
       expect(compose).toHaveBeenCalledWith(
         challengeId,
         [{ itemVersionId: 10, order: 1, points: 100 }],
-        100,
+
         'ARCADE',
         'FREE',
         'WALKWAY',
@@ -1046,7 +1046,7 @@ describe('ComposeQuizPageComponent', () => {
       expect(compose).toHaveBeenCalledWith(
         challengeId,
         [{ itemVersionId: 10, order: 1, points: 100 }],
-        100,
+
         'CLASSIC',
         'FORWARD_ONLY',
         'WALKWAY',

@@ -251,10 +251,10 @@ export class ComposeQuizPageComponent {
   readonly submitting = signal(false);
   readonly submitError = signal<string | null>(null);
   /**
-   * The scale the professor reads the points in. It belongs to the engine challenge (0-10 or
-   * 0-100) and is not picked here; until it is read from the engine it stays at 100.
+   * The scale the professor reads the points in. The composer works on 100: it neither lets the
+   * professor pick a scale nor sends one, so the backend keeps 100 (HU71).
    */
-  readonly gradeScale = signal<GradeScale>(DEFAULT_GRADE_SCALE);
+  readonly gradeScale = computed<GradeScale>(() => DEFAULT_GRADE_SCALE);
   readonly previewItems = signal<ReadonlyMap<number, TheoryItem>>(new Map());
   readonly previewLoading = signal<ReadonlySet<number>>(new Set());
   readonly previewErrors = signal<PreviewErrorMap>({});
@@ -1027,7 +1027,6 @@ export class ComposeQuizPageComponent {
           return this.contentCatalog.compose(
             id,
             this.composeRequest(selections, gradeScale, savedByKey),
-            gradeScale,
             this.presentationMode(),
             this.navigation(),
             this.levelKind(),
@@ -1222,7 +1221,6 @@ export class ComposeQuizPageComponent {
     this.selected.set([]);
     this.submitting.set(false);
     this.submitError.set(null);
-    this.gradeScale.set(DEFAULT_GRADE_SCALE);
     this.navigation.set('FREE');
     this.presentationMode.set('CLASSIC');
     this.openDetails.set(new Set());
