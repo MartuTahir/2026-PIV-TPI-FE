@@ -9,6 +9,7 @@ import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
+import type { ExternalGroupView } from '../../../notifications/data-access/external-groups.model';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import { CohortGroup } from '../../data-access/cohort-groups.models';
@@ -165,17 +166,16 @@ class CohortGroupsServiceStub {
 }
 
 class ExternalGroupsServiceStub {
-  watch(): {
-    isLoading: ReturnType<typeof signal<boolean>>;
-    error: ReturnType<typeof signal<unknown>>;
-    value: ReturnType<typeof signal<undefined>>;
-  } {
-    return {
-      isLoading: signal(false),
-      error: signal<unknown>(null),
-      value: signal(undefined),
-    };
-  }
+  watch = vi.fn<() => HttpResourceRef<ExternalGroupView | undefined>>(
+    () =>
+      ({
+        isLoading: signal(false),
+        error: signal<unknown>(null),
+        value: signal(undefined),
+        status: signal('resolved'),
+        reload: vi.fn(),
+      }) as unknown as HttpResourceRef<ExternalGroupView | undefined>,
+  );
 
   save = vi.fn(() => of(undefined));
   createBindCode = vi.fn(() => of({ deepLink: '', expiresAt: '' }));
@@ -240,9 +240,10 @@ describe('CohortGeneralPageComponent', () => {
     fixture.detectChanges();
   });
 
-  it('renders general workspace header', () => {
+  it('renders general workspace actions without redundant title', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('Contenido del curso');
+    expect(compiled.textContent).toContain('Nueva sección');
+    expect(compiled.textContent).not.toContain('Contenido del curso');
   });
 
   describe('archived cohort write guards (US-06, CA6)', () => {
@@ -284,25 +285,21 @@ describe('CohortGeneralPageComponent', () => {
       expect(sectionsService.deleteSection).not.toHaveBeenCalled();
     });
 
-    it('ignores the reorder handlers', () => {
+    it('ignores the drag and drop reorder handlers', () => {
       const component = fixture.componentInstance;
 
-      component.enterReorder();
-      component.onReorder({
-        orderedIds: [sectionsService.section.id],
-        movedId: sectionsService.section.id,
-        message: 'Orden actualizado.',
-      });
+      component.onSectionDrop({
+        previousIndex: 0,
+        currentIndex: 1,
+      } as unknown as Parameters<typeof component.onSectionDrop>[0]);
 
-      expect(component.isReorderMode()).toBe(false);
-      expect(sectionsService.getAllActiveSections).not.toHaveBeenCalled();
       expect(sectionsService.reorderSections).not.toHaveBeenCalled();
     });
   });
 
-  it('renders the integrated section workspace with backend section data', () => {
+  it('renders the integrated section list with backend section data', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    const hostEl = compiled.querySelector('.sections-workspace');
+    const hostEl = compiled.querySelector('.section-list');
     expect(hostEl).toBeTruthy();
     expect(compiled.querySelector('.section-card')).toBeTruthy();
     expect(compiled.textContent).toContain('Unidad 1');
@@ -600,6 +597,84 @@ describe('CohortGeneralPageComponent', () => {
       ['/courses', 'cohort-200', 'general', 'sections', 'subsection-1', 'settings'],
       { queryParams: { tab: 'resources' } },
     );
+  });
+
+  it('reorders sections via drag and drop', () => {
+    const section2: SectionResponse = {
+      ...sectionsService.section,
+      id: 'section-2',
+      title: 'Unidad 2',
+      orderIndex: 1,
+    };
+    sectionsService.sectionItems.set([sectionsService.section, section2]);
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance;
+    component.onSectionDrop({
+      previousIndex: 0,
+      currentIndex: 1,
+    } as unknown as Parameters<typeof component.onSectionDrop>[0]);
+
+    expect(sectionsService.reorderSections).toHaveBeenCalledWith('cohort-200', [
+      'section-2',
+      sectionsService.section.id,
+    ]);
+  });
+
+  it('renders the assistant wizard as a floating action button for writers', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const fab = compiled.querySelector('.assistant-fab');
+    expect(fab).toBeTruthy();
+    expect(compiled.querySelector('.assistant-fab-container')).toBeTruthy();
+  });
+
+  it('renders course links including general links from cohort settings and join URLs', () => {
+    facade.setMembership({
+      courseCohortId: mockCohort.id,
+      role: 'STUDENT',
+      canRead: true,
+      canWrite: false,
+    });
+    facade.setCohort({
+      ...mockCohort,
+      settings: {
+        generalLinks: [
+          {
+            id: 'link-1',
+            name: 'Drive de la cátedra',
+            description: 'Apuntes y presentaciones',
+            url: 'https://drive.google.com/test',
+          },
+        ],
+      },
+    });
+    const externalGroupsService = TestBed.inject(
+      ExternalGroupsService,
+    ) as unknown as ExternalGroupsServiceStub;
+    const viewSignal = signal({
+      telegram_ready: true,
+      telegram_join_url: 'https://t.me/joinchat/test',
+      discord_ready: true,
+      discord_join_url: 'https://discord.gg/test',
+    });
+    vi.spyOn(externalGroupsService, 'watch').mockReturnValue({
+      isLoading: signal(false),
+      error: signal(null),
+      value: viewSignal,
+      status: signal('resolved'),
+      reload: vi.fn(),
+    } as unknown as HttpResourceRef<ExternalGroupView | undefined>);
+
+    fixture.destroy();
+    fixture = TestBed.createComponent(CohortGeneralPageComponent);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.course-links-card')).toBeTruthy();
+    expect(compiled.textContent).toContain('Drive de la cátedra');
+    expect(compiled.textContent).toContain('Apuntes y presentaciones');
+    expect(compiled.textContent).toContain('Grupo oficial de Telegram');
+    expect(compiled.textContent).toContain('Servidor oficial de Discord');
   });
 
   it('does not display professor assignment actions on the general page', () => {
