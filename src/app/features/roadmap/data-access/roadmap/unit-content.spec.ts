@@ -2,7 +2,14 @@ import { firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { InMemoryRoadmapAdapter } from './in-memory-roadmap.adapter';
-import type { Activity, NodeDetail, Progress, Roadmap, Section } from './roadmap.models';
+import type {
+  Activity,
+  NodeDetail,
+  NodeStatus,
+  Progress,
+  Roadmap,
+  Section,
+} from './roadmap.models';
 import {
   contentNodeIdsOf,
   isUnitLocked,
@@ -10,6 +17,7 @@ import {
   readingSummaryOf,
   UnitNotFoundError,
   unitNodeEntriesOf,
+  type UnitNodeEntry,
 } from './unit-content';
 import { COURSE_SEED_ID, DEMO_STUDENT_ID } from '../mocks/seed';
 
@@ -43,7 +51,9 @@ describe('unit content (HU-05, T-05.4)', () => {
     const [first] = unit.nodes;
     expect(first.status).toBe('unlocked');
     expect(first.status === 'unlocked' && first.readByMe).toBe(false);
-    expect(isUnitLocked(unit.nodes)).toBe(false);
+
+    const progress = await firstValueFrom(adapter.getProgress(DEMO_STUDENT_ID, COURSE_SEED_ID));
+    expect(isUnitLocked(unitNodeEntriesOf(section, progress, unit.nodes))).toBe(false);
   });
 
   it('lists a node as read once the student marked it', async () => {
@@ -65,7 +75,11 @@ describe('unit content (HU-05, T-05.4)', () => {
     expect(unit.nodes.length).toBeGreaterThan(0);
     expect(unit.nodes.every(n => n.status === 'locked')).toBe(true);
     expect(unit.nodes.some(n => 'title' in n)).toBe(false);
-    expect(isUnitLocked(unit.nodes)).toBe(true);
+
+    const progress = await firstValueFrom(adapter.getProgress(DEMO_STUDENT_ID, COURSE_SEED_ID));
+    const entries = unitNodeEntriesOf(section, progress, unit.nodes);
+    expect(entries.every(entry => entry.status === 'locked')).toBe(true);
+    expect(isUnitLocked(entries)).toBe(true);
   });
 
   it('fails with 404 when the unit is not in the roadmap', async () => {
@@ -99,7 +113,30 @@ describe('unit content (HU-05, T-05.4)', () => {
     ];
 
     expect(readingSummaryOf(nodes)).toEqual({ read: 1, available: 2 });
-    expect(isUnitLocked(nodes)).toBe(false);
+  });
+});
+
+describe('isUnitLocked (every node of the unit, not only content)', () => {
+  const entry = (id: string, status: NodeStatus): UnitNodeEntry => ({
+    id,
+    type: 'practical-challenge',
+    status,
+    isMandatory: true,
+  });
+
+  it('is not locked while a single node can be entered', () => {
+    expect(isUnitLocked([entry('a', 'locked'), entry('b', 'enabled')])).toBe(false);
+  });
+
+  it('is locked when every node is locked', () => {
+    expect(isUnitLocked([entry('a', 'locked'), entry('b', 'locked')])).toBe(true);
+  });
+
+  it('also locks a unit with no content nodes, which the old check missed', () => {
+    expect(isUnitLocked([entry('q-1', 'locked')])).toBe(true);
+  });
+
+  it('is not locked when the unit has no nodes', () => {
     expect(isUnitLocked([])).toBe(false);
   });
 });

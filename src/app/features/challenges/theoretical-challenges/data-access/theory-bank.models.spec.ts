@@ -1,4 +1,5 @@
 import { spanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { HttpErrorResponse } from '@angular/common/http';
 
 import { describe, expect, it } from 'vitest';
@@ -185,6 +186,34 @@ describe('parseBackendError', () => {
       parseBackendError(i18n, badRequest('payload: item.payload.unknown')).fieldErrors,
     ).toEqual({
       payload: 'item.payload.unknown',
+    });
+  });
+
+  describe('wrapped ApiError', () => {
+    const wrapped = (detail: string): ApiError =>
+      new ApiError(
+        {
+          type: 'https://errors.example/validation',
+          title: 'Validation',
+          status: 400,
+          detail,
+          instance: '/x',
+          requestId: 'r1',
+        },
+        null,
+      );
+
+    it('falls back to the translated server validation text for a generic placeholder', () => {
+      expect(parseBackendError(i18n, wrapped('The request is invalid.'))).toEqual({
+        fieldErrors: {},
+        generalError: i18n.t('theoryBank.serverValidation'),
+      });
+    });
+
+    it('keeps a meaningful problem detail', () => {
+      expect(parseBackendError(i18n, wrapped('statement: item.statement.required'))).toEqual({
+        fieldErrors: { statement: 'El enunciado no puede estar vacío' },
+      });
     });
   });
 

@@ -1,0 +1,261 @@
+:host {
+  display: block;
+  height: 100%;
+}
+
+/* One layout for both appearances; the kit's tpi-card/tpi-studs classes carry the look
+   (studs and hard shadow only in arcade). */
+.cohort-card {
+  --tile-accent: var(--border-subtle);
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 100%;
+  min-height: 20rem;
+  min-width: 0;
+  padding: 1.25rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-top: 5px solid var(--tile-accent);
+  border-radius: var(--radius-card);
+}
+
+.cohort-card:not(.cohort-card-row) {
+  gap: 0.75rem;
+}
+
+.status-active {
+  --tile-accent: var(--accent-success-fill);
+}
+
+.status-draft {
+  --tile-accent: var(--accent-gold-fill);
+}
+
+/* The configured cohort color provides both an accent and a subtle gradient fill. */
+.has-color {
+  --tile-accent: var(--cohort-color);
+
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--cohort-color) 16%, var(--bg-surface)) 0%,
+    color-mix(in srgb, var(--cohort-color) 4%, var(--bg-surface)) 100%
+  );
+  border-color: color-mix(in srgb, var(--cohort-color) 40%, var(--border-subtle));
+}
+
+.cohort-card:hover {
+  transform: translateY(-2px);
+}
+
+:root:not([data-appearance='sober']) .cohort-card:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 5px 5px 0 var(--tpi-text);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cohort-card {
+    transition:
+      transform 120ms cubic-bezier(0.25, 1, 0.5, 1),
+      box-shadow 120ms cubic-bezier(0.25, 1, 0.5, 1);
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.course-name {
+  margin: 0;
+  font-size: var(--fs-h2);
+  font-weight: 700;
+}
+
+.color-mark {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-right: 0.4rem;
+  border-radius: 50%;
+}
+
+.course-base-name {
+  margin: 0.15rem 0 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.course-description {
+  margin: 0;
+  font-size: var(--fs-ui);
+  line-height: 1.45;
+  color: var(--tpi-text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.badge-content {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.duration-hint {
+  font-size: var(--fs-micro);
+  color: var(--accent-secondary);
+  font-weight: 600;
+}
+
+.prof-text {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.read-only-indicator {
+  font-size: var(--fs-micro);
+  color: var(--tpi-text-secondary);
+  font-style: italic;
+}
+
+.tile-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.tile-head .header-main {
+  min-width: 0;
+}
+
+.tile-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-height: 0;
+}
+
+.tile-period,
+.tile-team {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  margin: 0;
+  font-size: var(--fs-small);
+}
+
+.tile-period generic-icon {
+  color: var(--tpi-text-secondary);
+}
+
+.tile-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-top: auto;
+}
+
+.tile-foot .actions {
+  justify-content: space-between;
+}
+
+.tile-foot .actions .action-roadmap {
+  margin-right: auto;
+}
+
+.actions-end {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+.arrow-icon {
+  width: 1rem;
+  height: 1rem;
+  margin-left: 0.35rem;
+  vertical-align: -0.15em;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Row / List layout */
+.cohort-card-row {
+  display: grid;
+  border-top-width: 4px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1.25rem;
+  padding: 1rem 1.25rem;
+  height: auto;
+}
+
+.row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.row-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.row-title-group {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.row-meta {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+}
+
+.row-action {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-shrink: 0;
+}
+
+.period-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+@media (width <= 48rem) {
+  .cohort-card-row {
+    grid-template-columns: 1fr;
+  }
+
+  .row-action {
+    justify-content: flex-end;
+  }
+}

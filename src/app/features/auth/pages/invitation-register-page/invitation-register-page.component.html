@@ -86,31 +86,22 @@
           [name]="form.controls.firstNames.value + ' ' + form.controls.lastNames.value"
           [src]="photoPreview() ?? undefined"
           size="lg"
-          ring="cyan"
+          ring="primary"
         />
         <div class="photo-actions">
-          <input
-            #photoInput
-            class="photo-input"
-            type="file"
+          <generic-import-button
             accept="image/jpeg,image/png,image/webp"
-            [attr.aria-label]="'invitation.register.choosePhoto' | t"
-            (change)="onPhotoSelected($event)"
-          />
-          <generic-button
-            type="button"
             variant="ghost"
             size="sm"
             [disabled]="uploadingPhoto()"
-            (click)="photoInput.click()"
-          >
-            {{
+            [label]="
               (uploadingPhoto()
                 ? 'invitation.register.uploadingPhoto'
                 : 'invitation.register.choosePhoto'
               ) | t
-            }}
-          </generic-button>
+            "
+            (filesSelected)="onPhotoSelected($event)"
+          />
           @if (avatarKey()) {
             <generic-button type="button" variant="ghost" size="sm" (click)="removePhoto()">
               {{ 'invitation.register.removePhoto' | t }}
@@ -135,7 +126,14 @@
           : ''
       "
     />
-    <button type="button" class="terms-link" (click)="showTerms.set(!showTerms())">
+    <button
+      type="button"
+      genericButton
+      variant="link"
+      size="sm"
+      class="terms-link"
+      (click)="showTerms.set(!showTerms())"
+    >
       {{ 'invitation.register.viewTerms' | t }}
       @if (terms(); as currentTerms) {
         {{ 'invitation.register.termsVersion' | t: { version: currentTerms.version } }}

@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
-import { catchError, finalize, forkJoin, map, of } from 'rxjs';
+import { Observable, catchError, finalize, forkJoin, map, of } from 'rxjs';
 
 import {
   GenericButton,
@@ -31,6 +31,7 @@ import {
 import {
   CreateSectionRequest,
   SECTIONS_PAGE_SIZE,
+  SectionBlockedBy,
   SectionResponse,
   UpdateSectionRequest,
 } from '../../data-access/section.models';
@@ -47,6 +48,13 @@ import {
   SectionReorderListComponent,
 } from '../../ui/section-reorder-list/section-reorder-list.component';
 import { RoadmapCourseStatusComponent } from '../../../roadmap/embeds';
+import { ChallengePoolStore } from '../../../roadmap/data-access/challenge-pool/challenge-pool.store';
+import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
+import {
+  NodeCreationWizardComponent,
+  type NodeWizardResult,
+  type SectionWizardResult,
+} from '../../../roadmap/ui/node-creation-wizard/node-creation-wizard.component';
 import { GeneralSectionCardComponent } from './general-section-card.component';
 
 function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I18nPort): string {
@@ -78,6 +86,7 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
     GeneralSectionCardComponent,
     SectionReorderListComponent,
     RoadmapCourseStatusComponent,
+    NodeCreationWizardComponent,
     RouterLink,
     TPipe,
   ],
@@ -140,6 +149,9 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
                 <generic-button variant="primary" size="sm" (click)="openCreateSection()">
                   {{ 'courses.general.newSection' | t }}
                 </generic-button>
+                <generic-button variant="secondary" size="sm" (click)="openAssistant()">
+                  {{ 'courseBuilder.wizard' | t }}
+                </generic-button>
               }
             </div>
           }
@@ -159,7 +171,7 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
         }
         <p class="sr-only" role="status" aria-live="polite">{{ sectionStatus() }}</p>
 
-        @if (sectionsResource.isLoading()) {
+        @if (sectionsResource.isLoading() && allSections().length === 0) {
           <div class="loading-state">
             <generic-spinner [label]="'courses.general.loading' | t" />
           </div>
@@ -211,9 +223,14 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
                 [position]="position"
                 [subsections]="subsectionsFor(section.id)"
                 [canWrite]="canWrite()"
+                [studentView]="isStudent()"
+                [completingSectionId]="completingSectionId()"
+                [blockedBy]="blockedByById()"
+                [completionEligibleSectionIds]="completionEligibleSectionIds()"
                 [restrictions]="restrictionSummariesById()"
                 [mutatingId]="mutatingSectionId()"
                 (action)="handleSectionAction($event.section, $event.item)"
+                (completionRequested)="toggleSectionCompletion($event)"
               />
             }
           </div>
@@ -238,6 +255,19 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
         [error]="sectionDeleteError()"
         (confirmed)="confirmSectionDelete()"
         (cancelled)="cancelSectionDelete()"
+      />
+    }
+    @if (assistantOpen()) {
+      <app-node-creation-wizard
+        [sections]="roadmapStore.sections()"
+        [challengePool]="challengePoolStore.catalog()"
+        [materialsOf]="materialsOf"
+        [saving]="assistantSaving()"
+        (cancelled)="closeAssistant()"
+        (retryChallengePool)="challengePoolStore.reload()"
+        (retryMaterials)="roadmapStore.loadMaterials()"
+        (completed)="onAssistantSave($event)"
+        (sectionCompleted)="onAssistantSectionSave($event)"
       />
     }
   `,
@@ -357,6 +387,15 @@ export class CohortGeneralPageComponent {
   private readonly restrictionsService = inject(SectionRestrictionsService);
   private readonly sectionsService = inject(SectionsService);
   private readonly i18n = inject(I18nPort);
+  protected readonly roadmapStore = inject(RoadmapStore);
+
+  /** Files and links of a unit, read from Courses: a reading node links to one of them. */
+  readonly materialsOf = (sectionId: string) => this.roadmapStore.materialChoicesOf(sectionId);
+  protected readonly challengePoolStore = inject(ChallengePoolStore);
+  /** Node assistant, opened from the sections workspace (outside the units). */
+  readonly assistantOpen = signal(false);
+  /** A node is being created from the assistant: a second click must not create it again. */
+  readonly assistantSaving = signal(false);
   readonly cohort = this.facade.cohort;
   readonly canWrite = this.facade.canWrite;
   readonly isStudent = this.facade.isStudent;
@@ -365,7 +404,7 @@ export class CohortGeneralPageComponent {
   /** Identifier of the active cohort, derived from the shared cohort context. */
   readonly cohortId = computed(() => this.cohort()?.id);
 
-  /** Restriction summaries are visible only to the teaching staff, never students. */
+  /** Restriction summaries are visible only to the teaching staff. */
   readonly canViewRestrictions = computed(() => {
     const role = this.facade.membership()?.role ?? this.cohort()?.professorRole;
     return role === 'GESTOR' || role === 'PROFESSOR' || role === 'PROFESSOR_READ_ONLY';
@@ -377,10 +416,23 @@ export class CohortGeneralPageComponent {
     () => 0,
     () => this.sectionPageSize,
   );
+  /** Keeps the visible tree mounted while a silent list refresh is in flight. */
+  private readonly lastLoadedSections = signal<SectionResponse[]>([]);
   readonly allSections = computed<SectionResponse[]>(() => {
     if (this.sectionsResource.error()) return [];
-    return this.sectionsResource.value()?.content ?? [];
+    return this.sectionsResource.value()?.content ?? this.lastLoadedSections();
   });
+  readonly blockedByById = computed<Record<string, readonly SectionBlockedBy[]>>(() =>
+    Object.fromEntries(this.allSections().map(section => [section.id, section.blockedBy ?? []])),
+  );
+  readonly completionEligibleSectionIds = computed<ReadonlySet<string>>(
+    () =>
+      new Set(
+        this.allSections()
+          .filter(section => section.isCompletionPrerequisite === true)
+          .map(section => section.id),
+      ),
+  );
   readonly sections = computed<SectionResponse[]>(() =>
     this.allSections()
       .filter(section => !section.parentSectionId)
@@ -415,6 +467,8 @@ export class CohortGeneralPageComponent {
   readonly sectionCreateError = signal('');
   readonly subsectionParent = signal<SectionResponse | null>(null);
   readonly mutatingSectionId = signal<string | null>(null);
+  /** A student completion mutation currently in flight. */
+  readonly completingSectionId = signal<string | null>(null);
   readonly deleteSectionTarget = signal<SectionResponse | null>(null);
   readonly isDeletingSection = signal(false);
   readonly sectionDeleteError = signal('');
@@ -427,8 +481,14 @@ export class CohortGeneralPageComponent {
   constructor() {
     effect(() => {
       this.cohortId();
+      this.lastLoadedSections.set([]);
       this.isReorderMode.set(false);
       this.orderedSections.set([]);
+    });
+
+    effect(() => {
+      const page = this.sectionsResource.value();
+      if (page) this.lastLoadedSections.set(page.content);
     });
 
     effect(() => {
@@ -560,6 +620,56 @@ export class CohortGeneralPageComponent {
     }
   }
 
+  /** Persists a student completion toggle, then reloads the entire access tree from the backend. */
+  toggleSectionCompletion(section: SectionResponse): void {
+    if (
+      !this.isStudent() ||
+      section.accessState === 'LOCKED' ||
+      section.isCompletionPrerequisite !== true ||
+      this.completingSectionId() !== null
+    ) {
+      return;
+    }
+
+    this.completingSectionId.set(section.id);
+    this.sectionActionError.set('');
+    const request: Observable<unknown> = section.isCompleted
+      ? this.sectionsService.uncompleteSection(section.id)
+      : this.sectionsService.completeSection(section.id);
+
+    request.pipe(finalize(() => this.completingSectionId.set(null))).subscribe({
+      next: () => {
+        this.sectionStatus.set(
+          this.i18n.t(
+            section.isCompleted
+              ? 'courses.general.completionStatusPending'
+              : 'courses.general.completionStatusCompleted',
+            { title: section.title },
+          ),
+        );
+        this.refreshSectionsAfterCompletion();
+      },
+      error: (error: HttpErrorResponse) => {
+        if (error.status === 401) {
+          return;
+        }
+        this.sectionActionError.set(
+          error.status === 403 || error.status === 404
+            ? this.i18n.t('courses.general.completionChangedError')
+            : this.i18n.t('courses.general.completionUpdateError'),
+        );
+        if (error.status === 403 || error.status === 404) {
+          this.refreshSectionsAfterCompletion();
+        }
+      },
+    });
+  }
+
+  private refreshSectionsAfterCompletion(): void {
+    this.sectionsService.invalidateListingCache();
+    this.sectionsResource.reload();
+  }
+
   openCreateSection(): void {
     if (!this.canWrite()) return;
     this.sectionCreateError.set('');
@@ -579,6 +689,44 @@ export class CohortGeneralPageComponent {
       this.isCreateSectionOpen.set(false);
       this.subsectionParent.set(null);
     }
+  }
+
+  /** Opens the node assistant from the sections workspace; the unit is chosen in its stepper. */
+  openAssistant(): void {
+    if (!this.canWrite()) return;
+    this.assistantOpen.set(true);
+  }
+
+  /** Closes the node assistant without saving. */
+  closeAssistant(): void {
+    this.assistantOpen.set(false);
+    this.assistantSaving.set(false);
+  }
+
+  /** Saves the assistant node once, in the unit chosen in the stepper; a second click is ignored. */
+  onAssistantSave(result: NodeWizardResult): void {
+    if (this.assistantSaving()) return;
+    this.assistantSaving.set(true);
+    this.roadmapStore.addActivityAt(
+      result.sectionId,
+      result.node,
+      result.position,
+      () => this.closeAssistant(),
+      () => this.assistantSaving.set(false),
+    );
+  }
+
+  /** Saves the unit (section) the assistant asked for, then its prerequisites; closes on success. */
+  onAssistantSectionSave(result: SectionWizardResult): void {
+    this.roadmapStore.addSection(result.section, result.position, created => {
+      if (result.ruleIds.length === 0) {
+        this.closeAssistant();
+        return;
+      }
+      this.roadmapStore.updateSectionRules(created.id, result.ruleMode, result.ruleIds, () =>
+        this.closeAssistant(),
+      );
+    });
   }
 
   createSection(value: SectionFormValue): void {

@@ -1,8 +1,18 @@
 import { HttpParams, HttpResourceRef } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import {
+  Injectable,
+  Signal,
+  WritableSignal,
+  computed,
+  effect,
+  inject,
+  linkedSignal,
+} from '@angular/core';
+
 import { Observable } from 'rxjs';
 
 import { HttpGenericService, RequestOptions } from '../../../core/http';
+import { inlineErrors } from './challenge-error-message';
 import {
   Challenge,
   ChallengeCatalog,
@@ -14,8 +24,18 @@ import {
   StartAttemptRequest,
   StartAttemptResponse,
   UpdateChallengeRequest,
+  ChallengeOpening,
+  ChallengeOpeningMode,
   UpdateChallengeStatusRequest,
 } from '../types/challenge-response';
+
+interface ChallengeCatalogResource {
+  readonly value: WritableSignal<ChallengeResponse | undefined>;
+  readonly isLoading: Signal<boolean>;
+  readonly error: Signal<unknown>;
+  hasValue(): boolean;
+  reload(): boolean;
+}
 
 /**
  * Data-access service for the Challenges feature (Tema 03 - Motor de Desafíos).
@@ -26,22 +46,71 @@ export class ChallengesService {
   private readonly httpService = inject(HttpGenericService);
   private readonly endpoint = '/engine-challenge/challenges';
 
-  /**
-   * Creates a reactive httpResource ref that re-fetches whenever signals in filtersFn change.
-   *
-   * @param filtersFn Optional callback returning active signal-based filters.
-   */
+  /** Creates a paginated httpResource that tracks the supplied filters. */
   getChallengesResource(
     filtersFn?: () => ChallengeQueryFilters | undefined,
   ): HttpResourceRef<ChallengeResponse | undefined> {
-    return this.httpService.resource<ChallengeResponse>(() => {
-      const filters = filtersFn ? filtersFn() : undefined;
-      const params = this.buildHttpParams(filters);
-      return {
-        url: this.endpoint,
-        params,
-      };
+    return this.httpService.resource<ChallengeResponse>(() => ({
+      url: this.endpoint,
+      params: this.buildHttpParams(filtersFn?.()),
+    }));
+  }
+
+  /** Loads all matching pages only when the catalog explicitly requests local title search. */
+  getCatalogResource(
+    filtersFn: () => ChallengeQueryFilters,
+    loadAllFn: () => boolean,
+  ): ChallengeCatalogResource {
+    const loadAll = computed(loadAllFn);
+    const query = computed(() => ({ filters: filtersFn(), loadAll: loadAll() }));
+    const pages = linkedSignal({
+      source: query,
+      computation: () => ({ nextPage: 0, responses: [] as ChallengeResponse[] }),
     });
+    const nextPage = computed(() => pages().nextPage);
+    const resource = this.getChallengesResource(() => {
+      const { filters, loadAll } = query();
+      return loadAll ? { ...filters, page: nextPage() } : filters;
+    });
+
+    effect(() => {
+      if (!query().loadAll || resource.isLoading() || resource.error()) return;
+      const response = resource.value();
+      const current = pages();
+      if (!response || current.responses.some(page => page.page === response.page)) return;
+      pages.set({
+        nextPage: Math.min(response.page + 1, Math.max(0, response.totalPages - 1)),
+        responses: [...current.responses, response],
+      });
+    });
+
+    const isLoading = computed(() => {
+      if (resource.error()) return false;
+      if (resource.isLoading()) return true;
+      return (
+        query().loadAll && pages().responses.length < Math.max(1, resource.value()?.totalPages ?? 1)
+      );
+    });
+    const value = linkedSignal(() => {
+      if (resource.error() || isLoading()) return undefined;
+      if (!query().loadAll) return resource.value();
+      const responses = pages().responses;
+      const last = responses.at(-1);
+      return last
+        ? { ...last, content: responses.flatMap(page => page.content), page: 0 }
+        : undefined;
+    });
+
+    return {
+      value,
+      isLoading,
+      error: resource.error,
+      hasValue: (): boolean => value() !== undefined,
+      reload: (): boolean => {
+        pages.set({ nextPage: 0, responses: [] });
+        return resource.reload();
+      },
+    };
   }
 
   /**
@@ -65,6 +134,21 @@ export class ChallengesService {
     return this.httpService.resource<ChallengeCatalog>(() => {
       const id = idFn();
       return id ? `${this.endpoint}/${id}` : undefined;
+    });
+  }
+
+  /**
+   * Reads the opening date of a challenge, which the catalog lookup does not carry. The edit sends
+   * it back (a PUT replaces it), so the edit page waits for it.
+   *
+   * @param idFn Resolves the challenge UUID, or undefined while there is none.
+   */
+  getChallengeOpeningResource(
+    idFn: () => string | undefined,
+  ): HttpResourceRef<ChallengeOpening | undefined> {
+    return this.httpService.resource<ChallengeOpening>(() => {
+      const id = idFn();
+      return id ? { url: `${this.endpoint}/${id}/opening`, context: inlineErrors() } : undefined;
     });
   }
 
@@ -143,9 +227,15 @@ export class ChallengesService {
    *
    * @param id The challenge UUID.
    * @param status The new status (e.g. 'ARCHIVED').
+   * @param opening When publishing a challenge with a future opening date: `NOW` opens it right
+   *   away (the engine default), `SCHEDULED` keeps it closed until that date.
    */
-  updateChallengeStatus(id: string, status: ChallengeStatus): Observable<Challenge> {
-    const payload: UpdateChallengeStatusRequest = { status };
+  updateChallengeStatus(
+    id: string,
+    status: ChallengeStatus,
+    opening?: ChallengeOpeningMode,
+  ): Observable<Challenge> {
+    const payload: UpdateChallengeStatusRequest = opening ? { status, opening } : { status };
     return this.httpService.patch<Challenge>(`${this.endpoint}/${id}/estado`, payload);
   }
 
@@ -175,6 +265,16 @@ export class ChallengesService {
     }
     if (filters.includeArchived !== undefined) {
       params = params.set('includeArchived', filters.includeArchived);
+    }
+    const search = filters.search?.trim();
+    if (search) {
+      params = params.set('search', search);
+    }
+    if (filters.mandatoryOnly) {
+      params = params.set('mandatoryOnly', true);
+    }
+    if (filters.hasContent !== undefined) {
+      params = params.set('hasContent', filters.hasContent);
     }
 
     return params;

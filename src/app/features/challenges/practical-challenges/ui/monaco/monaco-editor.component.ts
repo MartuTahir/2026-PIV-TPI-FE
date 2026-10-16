@@ -120,8 +120,9 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
   });
 
   private readonly languageSync = effect(() => {
+    const language = this.language();
     if (this.model) {
-      monaco.editor.setModelLanguage(this.model, this.language());
+      monaco.editor.setModelLanguage(this.model, language);
     }
   });
 
@@ -133,7 +134,8 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
   });
 
   private readonly readOnlySync = effect(() => {
-    this.editor?.updateOptions({ readOnly: this.readOnly() });
+    const readOnly = this.readOnly();
+    this.editor?.updateOptions({ readOnly });
   });
 
   ngAfterViewInit(): void {
