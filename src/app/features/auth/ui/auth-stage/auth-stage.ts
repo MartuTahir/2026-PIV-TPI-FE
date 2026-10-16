@@ -25,7 +25,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { AuthMascot, AuthMascotMood } from '../auth-mascot/auth-mascot';
+import { MascotComponent, MascotMood } from '../../../../core/ui/mascot/mascot.component';
 import { AuthStageController } from './auth-stage.controller';
 
 /**
@@ -36,7 +36,7 @@ import { AuthStageController } from './auth-stage.controller';
 @Component({
   selector: 'app-auth-stage',
   standalone: true,
-  imports: [RouterOutlet, GenericSegmented, AuthMascot, TPipe],
+  imports: [RouterOutlet, GenericSegmented, MascotComponent, TPipe],
   providers: [AuthStageController],
   host: { '(mousedown)': 'onMouseDown($event)', '(click)': 'onClick($event)' },
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -62,7 +62,7 @@ export class AuthStage {
     () => !this.url().split(/[?#]/)[0].endsWith('/staff-invitation'),
   );
 
-  private readonly mascot = viewChild(AuthMascot);
+  private readonly mascot = viewChild(MascotComponent);
   private readonly card = viewChild.required<ElementRef<HTMLElement>>('card');
 
   /** True while a revealed password (or its show/hide button) has the focus. */
@@ -72,7 +72,7 @@ export class AuthStage {
   protected readonly theme = this.themeService.theme;
   protected readonly appearance = this.appearanceService.appearance;
 
-  protected readonly mood = computed<AuthMascotMood>(() => {
+  protected readonly mood = computed<MascotMood>(() => {
     const reaction = this.controller.reaction();
     if (reaction !== 'none') return reaction;
     return this.coveringEyes() ? 'shy' : 'idle';

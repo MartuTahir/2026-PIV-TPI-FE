@@ -5,6 +5,9 @@
   "src/app/core/layout/topbar/topbar.component.css": {
     "color": 1
   },
+  "src/app/core/ui/mascot/mascot.component.css": {
+    "color": 6
+  },
   "src/app/features/accounting/ui/accounting-backpack/accounting-backpack.component.css": {
     "font-size": 1
   },
@@ -146,6 +149,9 @@
   },
   "src/app/features/auth/ui/auth-mascot/auth-mascot.css": {
     "color": 6
+  },
+  "src/app/features/auth/ui/auth-shell/auth-shell.css": {
+    "color": 4
   },
   "src/app/features/auth/ui/auth-stage/auth-stage.css": {
     "color": 2

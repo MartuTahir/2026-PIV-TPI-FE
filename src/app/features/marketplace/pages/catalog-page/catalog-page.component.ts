@@ -52,10 +52,13 @@ import {
 import { CreateOrderResponse } from '../../data-access/orders.models';
 import { OrderTrackingService } from '../../data-access/order-tracking.service';
 import {
+import {
   isCancellableOrderStatus,
   isFinalOrderStatus,
   OrderStatus,
+  OrderStatusEvent,
 } from '../../data-access/order-status.models';
+import { describePurchaseOutcome, PurchaseOutcome } from '../../data-access/purchase-outcome';
 import { OrderStatusComponent } from '../../ui/order-status/order-status.component';
 import { marketProblemOf } from '../../data-access/market-api-error';
 import { PurchaseIntentRegistry } from '../../data-access/purchase-intent';
@@ -79,7 +82,7 @@ import { DevGodModePanelComponent } from '../dev-god-mode-panel/dev-god-mode-pan
 export type PurchaseState =
   | { readonly status: 'idle' }
   | { readonly status: 'processing'; readonly offerId: number }
-  | { readonly status: 'completed'; readonly offerId: number }
+  | { readonly status: 'completed'; readonly offerId: number; readonly event: OrderStatusEvent }
   | {
       readonly status: 'failed';
       readonly offerId: number;
@@ -97,6 +100,8 @@ export interface PurchaseView {
   readonly processing: boolean;
   readonly disabled: boolean;
   readonly errorMessage: string | null;
+  /** How the finished order ended, while the dialog shows its result step. */
+  readonly outcome: PurchaseOutcome | null;
 }
 
 const ALL_TYPES = 'ALL';
@@ -135,8 +140,8 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
 export function normalizeCatalogSearch(value: string): string {
   return value
     .normalize('NFD')
-    .replace(/ñ/gi, match => (match.startsWith('N') ? 'Ñ' : 'ñ'))
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/nÌƒ/gi, match => (match.startsWith('N') ? 'Ã‘' : 'Ã±'))
+    .replace(/[Ì€-Í¯]/g, '')
     .trim()
     .toLocaleLowerCase('es-AR');
 }
@@ -352,7 +357,13 @@ export function normalizeCatalogSearch(value: string): string {
       }
     </section>
 
-    <app-offer-detail-modal [offer]="selectedOffer()" [balance]="balance()" [(open)]="isDetailOpen">
+    <app-offer-detail-modal
+      [offer]="selectedOffer()"
+      [balance]="balance()"
+      [outcome]="selectedPurchase()?.view.outcome ?? null"
+      [failed]="!!selectedPurchase()?.view.errorMessage"
+      [(open)]="isDetailOpen"
+    >
       @if (selectedPurchase(); as selected) {
         <div footer>
           <app-offer-purchase
@@ -360,7 +371,9 @@ export function normalizeCatalogSearch(value: string): string {
             [disabled]="selected.view.disabled"
             [errorMessage]="selected.view.errorMessage"
             [price]="selected.offer.coinPrice"
+            [outcome]="selected.view.outcome"
             (cancelled)="isDetailOpen.set(false)"
+            (done)="isDetailOpen.set(false)"
             (purchase)="purchase(selected.offer)"
           />
           @if (purchaseProblem(); as problem) {
@@ -536,11 +549,17 @@ export class CatalogPageComponent {
   /**
    * Offer open in the modal with its purchase view, or `null`. Derived here so the
    * modal's `@if` keeps the `[footer]` wrapper as its only root node, which
-   * content projection into the `[footer]` slot requires (NG8011).
+   * content projection into the `[footer]` slot requires (NG8011). It is `null` while
+   * the modal is closed, so the purchase actions (and their `Enter` shortcut, which
+   * listens on the document) only exist while the dialog is open.
    */
   readonly selectedPurchase = computed(() => {
     const offer = this.selectedOffer();
-    return offer ? { offer, view: this.purchaseViewFor(offer) } : null;
+    if (!offer || !this.isDetailOpen()) {
+      return null;
+    }
+    this.i18n.lang();
+    return { offer, view: this.purchaseViewFor(offer) };
   });
 
   readonly isCancellingOrder = signal(false);
@@ -558,6 +577,9 @@ export class CatalogPageComponent {
     effect(() => {
       const event = this.tracking.event();
       const state = this.purchaseState();
+      if (event && !isCancellableOrderStatus(event.status)) {
+        this.cancelNotice.set(null);
+      }
       if (
         event &&
         state.status === 'accepted' &&
@@ -565,8 +587,8 @@ export class CatalogPageComponent {
         event.courseId === this.courseId() &&
         isFinalOrderStatus(event.status)
       ) {
-        this.purchaseState.set({ status: 'completed', offerId: state.offerId });
-        this.isDetailOpen.set(false);
+        // The dialog stays open and turns into its result step (success or why it failed).
+        this.purchaseState.set({ status: 'completed', offerId: state.offerId, event });
         this.catalog.reload();
         if (event.status === 'CONFIRMED' || event.status === 'SETTLED_UNCREDITED') {
           this.accounting.reload();
@@ -581,7 +603,7 @@ export class CatalogPageComponent {
   }
 
   openPurchaseDialog(offer: MarketplaceOffer): void {
-    this.dismissFailureOfOtherOffer(offer);
+    this.dismissFinishedPurchase(offer);
     this.selectedOffer.set(offer);
     this.isDetailOpen.set(true);
   }
@@ -596,6 +618,10 @@ export class CatalogPageComponent {
       disabled:
         this.courseClosed() || !isMarketplaceOfferAvailable(offer) || (running && !isThisOffer),
       errorMessage: state.status === 'failed' && isThisOffer ? state.message : null,
+      outcome:
+        state.status === 'completed' && isThisOffer
+          ? describePurchaseOutcome(this.i18n, state.event, offer.name)
+          : null,
     };
   }
 
@@ -659,6 +685,10 @@ export class CatalogPageComponent {
 
   onCancelOrder(orderId: string | number): void {
     if (this.isCancellingOrder()) return;
+    const requestCourseId = this.courseId();
+    const trackedOrderId = this.tracking.event()?.orderId;
+    if (!requestCourseId || trackedOrderId !== String(orderId)) return;
+
     this.isCancellingOrder.set(true);
     this.cancelNotice.set(null);
     this.orders
@@ -666,13 +696,25 @@ export class CatalogPageComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: cancelledOrder => {
+          if (
+            this.courseId() !== requestCourseId ||
+            this.tracking.event()?.orderId !== String(orderId)
+          ) {
+            return;
+          }
           this.isCancellingOrder.set(false);
           this.cancelNotice.set(null);
-          this.tracking.start(toOrderStatusEvent(cancelledOrder, this.courseId() ?? ''));
+          this.tracking.start(toOrderStatusEvent(cancelledOrder, requestCourseId));
           this.catalog.reload();
           this.accounting.reload();
         },
         error: (error: unknown) => {
+          if (
+            this.courseId() !== requestCourseId ||
+            this.tracking.event()?.orderId !== String(orderId)
+          ) {
+            return;
+          }
           this.isCancellingOrder.set(false);
           this.cancelNotice.set(cancelOrderErrorMessage(this.i18n, error));
         },
@@ -682,11 +724,12 @@ export class CatalogPageComponent {
   /**
    * Side effect of opening an offer: a failed purchase of a DIFFERENT offer is
    * dismissed, so its message never follows the student around. Reopening the
-   * same offer keeps the failure visible next to its retry.
+   * same offer keeps the failure visible next to its retry. A finished order is
+   * always dismissed: its result step was already shown, so the dialog starts over.
    */
-  private dismissFailureOfOtherOffer(offer: MarketplaceOffer): void {
+  private dismissFinishedPurchase(offer: MarketplaceOffer): void {
     const state = this.purchaseState();
-    if (state.status === 'failed' && state.offerId !== offer.id) {
+    if (state.status === 'completed' || (state.status === 'failed' && state.offerId !== offer.id)) {
       this.purchaseState.set({ status: 'idle' });
     }
   }

@@ -8,7 +8,8 @@ import { GenericBadge, GenericCallout } from '@2026-p4-fe/ui';
 import { provideFakeI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 import { OrderStatusEvent } from '../../data-access/order-status.models';
-import { OrderStatusComponent, describeOrderStatus } from './order-status.component';
+import { describeOrderStatus } from '../../data-access/order-status.text';
+import { OrderStatusComponent } from './order-status.component';
 
 const BASE_EVENT = {
   orderId: '42',
