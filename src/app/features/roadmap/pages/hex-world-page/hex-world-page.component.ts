@@ -2,14 +2,15 @@ import {
   AfterViewInit,
   ChangeDetectionStrategy,
   Component,
+  computed,
+  DestroyRef,
+  effect,
   ElementRef,
   HostListener,
-  OnDestroy,
-  computed,
-  effect,
   inject,
   input,
   linkedSignal,
+  OnDestroy,
   signal,
   untracked,
   viewChild,
@@ -105,7 +106,18 @@ import {
   unitNodeEntriesOf,
 } from '../../data-access/roadmap/unit-content';
 
-import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericDropdown,
+  GenericEmptyState,
+  type GenericMenuItem,
+  GenericPopover,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
+
+/** How long the controls line stays on screen after entering the unit. */
+const HINT_MS = 8000;
 
 @Component({
   selector: 'app-hex-world-page',
@@ -118,6 +130,8 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
     ShopInteriorComponent,
     NpcDialogueComponent,
     GenericButton,
+    GenericDropdown,
+    GenericPopover,
     GenericSpinner,
     GenericCallout,
     GenericEmptyState,
@@ -567,6 +581,43 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   readonly avatarName = signal('');
   /** Camera view: free (orbital), third (behind) or first (eyes). */
   readonly view = signal<View>('free');
+  /** Settings that are set once and need no room in the bar: camera, effects, the character. */
+  protected readonly settingsItems = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    const camera = this.i18n.t(
+      this.view() === 'third'
+        ? 'hexWorld.camThird'
+        : this.view() === 'first'
+          ? 'hexWorld.camFirst'
+          : 'hexWorld.camFree',
+    );
+    const effects = this.i18n.t(this.theme.effects() ? 'hexWorld.fxOn' : 'hexWorld.fxOff');
+    const items: GenericMenuItem[] = [
+      { id: 'camera', label: this.i18n.t('hexWorld.settingsCamera', { mode: camera }) },
+      { id: 'effects', label: `✨ ${effects}` },
+    ];
+    if (this.avatarName()) {
+      items.push({
+        id: 'avatar',
+        label: this.i18n.t('hexWorld.settingsAvatar', { name: this.avatarName() }),
+        disabled: true,
+      });
+    }
+    return items;
+  });
+
+  protected onSetting(item: GenericMenuItem): void {
+    if (item.id === 'camera') this.toggleView();
+    if (item.id === 'effects') this.toggleEffects();
+  }
+
+  /** The controls line shows for a few seconds on arrival, then only behind the HUD's "?". */
+  protected readonly hintVisible = signal(true);
+  private readonly hintTimer = setTimeout(() => this.hintVisible.set(false), HINT_MS);
+  private readonly clearHintTimer = inject(DestroyRef).onDestroy(() =>
+    clearTimeout(this.hintTimer),
+  );
+
   /** Movement help according to the view (in 3rd person A/D turn, they do not strafe). */
   readonly hint = computed(() => {
     this.i18n.lang();

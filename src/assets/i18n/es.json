@@ -7598,6 +7598,13 @@
     "backToClasses": "← Volver a Mis cursos",
     "backTitle": "Volver a Mis cursos",
     "myClasses": "← Mis cursos",
+    "backToWorlds": "◀ Mundos",
+
+    "progressTitle": "Nodos visitados: {{ visited }} de {{ total }} · Lecturas obligatorias: {{ reading }}",
+    "settings": "⚙️ Ajustes",
+    "settingsCamera": "🎥 Cámara: {{ mode }}",
+    "settingsAvatar": "🧍 Personaje: {{ name }}",
+    "controlsHelp": "Controles del mundo",
     "worlds": "Mundos",
     "readingTitle": "Avance de lectura obligatoria de la unidad",
     "listToggleTitle": "Mostrar u ocultar la lista de nodos de la unidad",

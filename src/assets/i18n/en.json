@@ -7598,6 +7598,13 @@
     "backToClasses": "← Back to My courses",
     "backTitle": "Back to My courses",
     "myClasses": "← My courses",
+    "backToWorlds": "◀ Worlds",
+
+    "progressTitle": "Visited nodes: {{ visited }} of {{ total }} · Mandatory readings: {{ reading }}",
+    "settings": "⚙️ Settings",
+    "settingsCamera": "🎥 Camera: {{ mode }}",
+    "settingsAvatar": "🧍 Character: {{ name }}",
+    "controlsHelp": "World controls",
     "worlds": "Worlds",
     "readingTitle": "Mandatory reading progress of the unit",
     "listToggleTitle": "Show or hide the list of nodes of the unit",
