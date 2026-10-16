@@ -69,7 +69,6 @@ import { StudentRankingTableComponent } from '../student-ranking-table/student-r
         <div class="rk-screen">
           @if (!courseId()) {
             <generic-empty-state
-              role="alert"
               aria-live="polite"
               [title]="'ranking.panel.noCourseTitle' | t"
               [description]="'ranking.panel.noCourseDescription' | t"

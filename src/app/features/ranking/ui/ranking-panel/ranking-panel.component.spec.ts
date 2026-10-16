@@ -107,9 +107,10 @@ describe('RankingPanelComponent', () => {
     expect(rankingPortMock.getRanking).not.toHaveBeenCalled();
 
     const root = fixture.nativeElement as HTMLElement;
-    const emptyState = root.querySelector('generic-empty-state[role="alert"]');
+    const emptyState = root.querySelector('generic-empty-state');
     expect(emptyState).toBeTruthy();
     expect(emptyState?.getAttribute('aria-live')).toBe('polite');
+    expect(emptyState?.getAttribute('role')).toBeNull();
     expect(root.textContent).toContain('No se especificó un curso');
     expect(root.textContent).toContain('Es necesario indicar el curso');
   });
