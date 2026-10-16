@@ -1,12 +1,13 @@
 import { ApplicationRef, signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { BehaviorSubject, Observable, of, Subject, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { BadgesDataPort } from '../../../roadmap/data-access/badges/badges-data.port';
 import { RankingDataPort } from '../../data-access/ranking-data.port';
@@ -56,6 +57,47 @@ function create(view: StaffRankingView | null): HTMLElement {
       {
         provide: RankingDataPort,
         useValue: { getRanking: (): Observable<StaffRankingView | null> => of(view) },
+      },
+    ],
+  });
+  const fixture = TestBed.createComponent(RankingPageComponent);
+  fixture.detectChanges();
+  return fixture.nativeElement as HTMLElement;
+}
+
+function staffOf(n: number): StaffRankingView {
+  return {
+    role: 'TEACHER',
+    rows: Array.from({ length: n }, (_, i) => row(i + 1)),
+    cutoffs: null,
+    totalEnrolled: n,
+  };
+}
+
+/** A problem+json answer as the auth interceptor hands it over: an `ApiError`. */
+function problem(status: number): ApiError {
+  const body = {
+    type: 'about:blank',
+    title: 'Error',
+    status,
+    detail: 'Raw backend detail',
+    instance: '/api/roadmap/courses/c-1/ranking',
+    requestId: 'r-1',
+  };
+  return new ApiError(body, null);
+}
+
+/** The page after the ranking request failed with `error`. */
+function fail(error: unknown): HTMLElement {
+  TestBed.configureTestingModule({
+    imports: [RankingPageComponent],
+    providers: [
+      provideRouter([]),
+      provideSpanishI18n(),
+      IN_COURSE,
+      {
+        provide: RankingDataPort,
+        useValue: { getRanking: (): Observable<never> => throwError(() => error) },
       },
     ],
   });
@@ -348,10 +390,64 @@ describe('RankingPageComponent', () => {
     expect(el.querySelectorAll('tbody tr:not(.zone)')).toHaveLength(3);
   });
 
-  it('shows the error state when the fetch fails', () => {
-    const el = create(null);
+  it.each([
+    ['403', problem(403), 'No tenés acceso a este ranking', false],
+    ['404', problem(404), 'No encontramos este curso', false],
+    ['503', problem(503), 'El ranking no está disponible ahora', true],
+    ['network failure', new HttpErrorResponse({ status: 0 }), 'No pudimos traer el ranking', true],
+  ])(
+    'explains a %s and offers to retry only when it may pass (T-45.7)',
+    (_, error, title, retry) => {
+      const el = fail(error);
+      const state = el.querySelector('generic-empty-state');
 
-    expect(el.textContent).toContain('No pudimos traer el ranking');
+      expect(state?.textContent).toContain(title);
+      expect(state?.querySelector('generic-button') !== null).toBe(retry);
+      expect(el.textContent).not.toContain('Raw backend detail');
+    },
+  );
+
+  it('shows no data notice for a fresh ranking', () => {
+    const el = create({
+      ...staffOf(1),
+      dataStatus: 'FRESH',
+      generatedAt: new Date().toISOString(),
+    });
+
+    expect(el.querySelector('generic-callout.data-notice')).toBeNull();
+  });
+
+  it('warns that some data is missing when the ranking is degraded', () => {
+    const el = create({ ...staffOf(1), dataStatus: 'DEGRADED' });
+
+    expect(el.querySelector('generic-callout.data-notice')?.textContent).toContain(
+      'Faltan algunos datos',
+    );
+  });
+
+  it('tells the time of a stale ranking built today', () => {
+    const built = new Date();
+    const el = create({ ...staffOf(1), dataStatus: 'STALE', generatedAt: built.toISOString() });
+    const time = new Intl.DateTimeFormat('es-AR', { hour: '2-digit', minute: '2-digit' });
+
+    expect(el.querySelector('generic-callout.data-notice')?.textContent).toContain(
+      `Se muestran los datos de las ${time.format(built)}`,
+    );
+  });
+
+  it('tells the date and time of a stale ranking built another day', () => {
+    const built = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
+    const el = create({ ...staffOf(1), dataStatus: 'STALE', generatedAt: built.toISOString() });
+    const date = new Intl.DateTimeFormat('es-AR', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    });
+    const time = new Intl.DateTimeFormat('es-AR', { hour: '2-digit', minute: '2-digit' });
+
+    expect(el.querySelector('generic-callout.data-notice')?.textContent).toContain(
+      `Se muestran los datos del ${date.format(built)} a las ${time.format(built)}`,
+    );
   });
 
   it('groups rows by zone so each header shows once', () => {

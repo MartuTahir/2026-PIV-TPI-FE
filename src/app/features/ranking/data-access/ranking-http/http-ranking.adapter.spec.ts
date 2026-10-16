@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { environment } from '../../../../../environments/environment';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { StaffRankingView, StudentRankingView } from '../ranking.models';
 import { HttpRankingAdapter } from './http-ranking.adapter';
@@ -211,5 +212,36 @@ describe('HttpRankingAdapter', () => {
     http.expectOne(URL).flush({ title: 'Forbidden' }, { status: 403, statusText: 'Forbidden' });
 
     await expect(pending).rejects.toMatchObject({ status: 403 });
+  });
+
+  it('asks for the ranking without the global error toast: the page explains it (T-45.7)', () => {
+    adapter.getRanking(COURSE).subscribe({ error: () => undefined });
+
+    const request = http.expectOne(URL);
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush(null, { status: 503, statusText: 'Unavailable' });
+  });
+
+  it('maps data_status and generated_at of the wire', async () => {
+    const pending = firstValueFrom(adapter.getRanking(COURSE));
+
+    http.expectOne(URL).flush(
+      envelope({
+        role: 'STUDENT',
+        me: null,
+        top3: [],
+        bottom3: [],
+        cutoffs: null,
+        list: [],
+        total_enrolled: 0,
+        data_status: 'DEGRADED',
+        generated_at: '2026-10-16T12:00:00Z',
+      }),
+    );
+
+    expect(await pending).toMatchObject({
+      dataStatus: 'DEGRADED',
+      generatedAt: '2026-10-16T12:00:00Z',
+    });
   });
 });
