@@ -705,7 +705,7 @@ const devDeadline = (attemptId: string, now: Date): string => {
     }
     sessionStorage.setItem(devDeadlineKey(attemptId), fresh);
   } catch {
-    // Sin storage el plazo vuelve a empezar en cada carga.
+    // Without storage the deadline restarts on every load.
   }
   return fresh;
 };
@@ -718,7 +718,7 @@ export const resetDevDeadline = (attemptId: string): void => {
   try {
     sessionStorage.removeItem(devDeadlineKey(attemptId));
   } catch {
-    // Sin storage no hay nada guardado.
+    // Without storage there is nothing saved.
   }
 };
 

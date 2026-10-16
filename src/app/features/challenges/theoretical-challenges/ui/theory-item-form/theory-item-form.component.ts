@@ -378,16 +378,17 @@ const isValidWeight = (weight: number): boolean =>
   Number.isInteger(weight) && weight >= -100 && weight <= 100;
 
 /**
- * Splits 100 evenly among some positions of a list, the first ones taking
+ * Splits a pool (100 by default) evenly among some positions of a list, the first ones taking
  * what is left over: three get 34, 33 and 33.
  * @param weights   the current weights, one per option
- * @param positions the zero-based positions that share the 100
+ * @param positions the zero-based positions that share the pool
+ * @param pool      what is shared, in percent
  * @returns the weights with those positions replaced
  */
-const splitHundred = (weights: number[], positions: number[]): number[] => {
+const splitHundred = (weights: number[], positions: number[], pool = 100): number[] => {
   const next = [...weights];
-  const base = Math.floor(100 / positions.length);
-  const remainder = 100 - base * positions.length;
+  const base = Math.floor(pool / positions.length);
+  const remainder = pool - base * positions.length;
   positions.forEach((index, position) => {
     next[index] = base + (position < remainder ? 1 : 0);
   });
@@ -411,13 +412,7 @@ export const rebalanceWeights = (weights: number[], locked: readonly number[]): 
     .reduce((sum, index) => sum + weights[index], 0);
   const pool = 100 - fixed;
   if (pool < automatic.length) return [...weights];
-  const next = [...weights];
-  const base = Math.floor(pool / automatic.length);
-  const remainder = pool - base * automatic.length;
-  automatic.forEach((index, position) => {
-    next[index] = base + (position < remainder ? 1 : 0);
-  });
-  return next;
+  return splitHundred(weights, automatic, pool);
 };
 
 /**
