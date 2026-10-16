@@ -181,13 +181,13 @@ export class Harbor3dService {
   private whaleMixer: THREE.AnimationMixer | null = null;
   private splashes: { mesh: THREE.Mesh; startTime: number; duration: number }[] = [];
 
-  // Smooth camera framing and transitions (wide view showing full dock, ship, island, and centered character)
-  private readonly camDefaultPos = new THREE.Vector3(-6.2, 4.9, 12.6);
-  private readonly camDefaultLook = new THREE.Vector3(-1.35, 1.0, 1.85);
+  // Smooth camera framing and transitions (view showing full dock extending to screen edge and closer character)
+  private readonly camDefaultPos = new THREE.Vector3(-2.9, 3.0, 7.6);
+  private readonly camDefaultLook = new THREE.Vector3(-0.9, 1.3, 1.4);
   private targetCamPos = this.camDefaultPos.clone();
   private targetCamLook = this.camDefaultLook.clone();
   private curCamLook = this.camDefaultLook.clone();
-  private targetCamFov = 46;
+  private targetCamFov = 50;
   private sidebarWidth = 0;
 
   // Listeners and teardown
@@ -257,7 +257,7 @@ export class Harbor3dService {
 
     // 4. Camera
     const aspect = this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
-    this.camera = new THREE.PerspectiveCamera(46, aspect, 0.1, 250);
+    this.camera = new THREE.PerspectiveCamera(50, aspect, 0.1, 250);
     this.camera.position.copy(this.camDefaultPos);
     this.camera.lookAt(this.camDefaultLook);
     this.updateCameraProjection();
@@ -429,7 +429,7 @@ export class Harbor3dService {
     } else {
       this.targetCamPos.copy(this.camDefaultPos);
       this.targetCamLook.copy(this.camDefaultLook);
-      this.targetCamFov = 46;
+      this.targetCamFov = 50;
       if (this.playerMesh) {
         this.playerMesh.rotation.y = this.basePlayerRotY;
       }
@@ -769,7 +769,7 @@ export class Harbor3dService {
     });
 
     const pierWidth = 2.8;
-    const pierLength = 7.6;
+    const pierLength = 13.0;
     const pierHeight = 0.54;
 
     const shadowAll = (obj: THREE.Object3D): void => {
@@ -783,12 +783,12 @@ export class Harbor3dService {
 
     for (const bx of [-1.2, 1.2]) {
       const beam = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.28, pierLength), darkWoodMat);
-      beam.position.set(bx - 1.2, pierHeight - 0.18, 1.6);
+      beam.position.set(bx - 1.2, pierHeight - 0.18, -1.8 + pierLength / 2);
       shadowAll(beam);
       this.pierGroup.add(beam);
     }
 
-    const numPlanks = 36;
+    const numPlanks = 62;
     const plankLength = pierWidth + 0.18;
     const plankWidth = pierLength / numPlanks - 0.015;
     for (let i = 0; i < numPlanks; i++) {
@@ -806,7 +806,7 @@ export class Harbor3dService {
       this.pierGroup.add(plank);
     }
 
-    const zCoords = [-1.6, 0.2, 2.0, 3.8, 5.2];
+    const zCoords = [-1.6, 0.2, 2.0, 3.8, 5.6, 7.4, 9.2, 11.0];
     const postHeight = 0.74; // Taller posts, matching the reference photo
     const collarY = pierHeight + 0.58; // Mooring rope tie height
 
