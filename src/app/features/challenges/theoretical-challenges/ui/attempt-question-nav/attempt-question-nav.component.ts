@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
+import { GenericButtonStyle } from '@2026-p4-fe/ui';
+
 import { TPipe } from '../../../../../core/i18n';
 
 /** One question of the side grid: its number and where the student stands on it. */
@@ -16,7 +18,7 @@ export interface AttemptNavItem {
  */
 @Component({
   selector: 'app-attempt-question-nav',
-  imports: [TPipe],
+  imports: [GenericButtonStyle, TPipe],
   template: `
     <nav class="question-nav" [attr.aria-label]="'theoretical.attempt.nav.label' | t">
       <div class="nav-head">
@@ -35,6 +37,9 @@ export interface AttemptNavItem {
           <li>
             @if (free()) {
               <button
+                genericButton
+                variant="quiet"
+                size="sm"
                 type="button"
                 class="cell"
                 [class.is-current]="$index === current()"

@@ -38,6 +38,7 @@ import {
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericDrawer,
   GenericEmptyState,
@@ -196,6 +197,7 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
     CdkDragHandle,
     CdkDropList,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericDrawer,
     GenericEmptyState,

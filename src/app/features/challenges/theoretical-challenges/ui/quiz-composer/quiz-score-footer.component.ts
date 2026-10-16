@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericProgress,
   GenericSelect,
   GenericSelectOption,
@@ -17,7 +18,14 @@ import { TPipe } from '../../../../../core/i18n';
  */
 @Component({
   selector: 'app-quiz-score-footer',
-  imports: [GenericButton, GenericProgress, GenericSelect, GenericTooltip, TPipe],
+  imports: [
+    GenericButton,
+    GenericButtonStyle,
+    GenericProgress,
+    GenericSelect,
+    GenericTooltip,
+    TPipe,
+  ],
   templateUrl: './quiz-score-footer.component.html',
   styleUrl: './quiz-score-footer.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
