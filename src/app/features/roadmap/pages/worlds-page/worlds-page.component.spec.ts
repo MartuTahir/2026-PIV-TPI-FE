@@ -21,6 +21,7 @@ interface WorldsInternals {
   hoveredId: WritableSignal<string | null>;
   hoverPos: WritableSignal<{ x: number; y: number }>;
   complete(sectionId: string): boolean;
+  lockMessage(sectionId: string): string | null;
 }
 
 /** Callbacks the page hands to the 3D engine on `init`. */
@@ -181,11 +182,15 @@ describe('WorldsComponent (island map)', () => {
     const comp = fixture.componentInstance as unknown as WorldsInternals;
     const callbacks = mock3d.init.mock.calls[0][2] as EngineCallbacks;
 
+    // The first unit is the one the seed leaves open; later ones come locked by the backend.
+    const open = comp.store.sections()[0];
+    // Move the boat to a locked island first, so landing back on the open one is a real change.
     callbacks.onSelect(comp.store.sections()[1].id);
+    callbacks.onSelect(open.id);
     fixture.detectChanges();
 
-    expect(mock3d.sailToward).toHaveBeenCalledWith(comp.store.sections()[1].id);
-    expect(text(fixture)).toContain(comp.store.sections()[1].name);
+    expect(mock3d.sailToward).toHaveBeenCalledWith(open.id);
+    expect(text(fixture)).toContain(open.name);
     expect(text(fixture)).toContain('ENTRAR A LA ISLA');
   });
 
@@ -272,6 +277,22 @@ describe('WorldsComponent (island map)', () => {
 
     localStorage.setItem(key, JSON.stringify({ v: chests, p: towers }));
     expect(comp.complete(section.id)).toBe(true);
+  });
+
+  it('locks an island whose unit rules are not met, derived on the front (no backend reason)', async () => {
+    const fixture = await create({
+      beforeCreate: () => {
+        // The backend never reports `unit_prerequisite_pending`: the lock is derived from the rules.
+        TestBed.inject(RoadmapDataPort)
+          .updateSectionRules(COURSE_SEED_ID, 'u2', 'AND', ['u1'])
+          .subscribe();
+      },
+    });
+    TestBed.tick();
+    const comp = fixture.componentInstance as unknown as WorldsInternals;
+
+    expect(comp.lockMessage('u1')).toBeNull();
+    expect(comp.lockMessage('u2')).toContain('Fundamentos');
   });
 
   it('rebuilds the 3D islands only when the progress changes what they show', async () => {

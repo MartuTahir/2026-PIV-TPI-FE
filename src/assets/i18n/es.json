@@ -4639,6 +4639,8 @@
       "copy": "Copiar",
       "viewCourseAria": "Ver curso {{ name }}",
       "viewCourse": "Ver curso",
+      "roadmap": "Modo Aventura",
+      "roadmapAria": "Abrir {{ name }} en Modo Aventura (Roadmap 3D)",
       "readOnly": "Solo lectura",
       "periodAria": "Período de cursada",
       "period": "Período",
@@ -5305,7 +5307,8 @@
       "openErrorTitle": "No se pudo abrir el archivo",
       "popupBlocked": "El navegador bloqueó la nueva pestaña. Habilitá las ventanas emergentes e intentá nuevamente.",
       "opening": "Abriendo archivo...",
-      "accessError": "No pudimos generar el acceso al archivo. Volvé a intentarlo en unos segundos."
+      "accessError": "No pudimos generar el acceso al archivo. Volvé a intentarlo en unos segundos.",
+      "removeError": "No se pudo quitar el material. Intentá nuevamente."
     },
     "sectionDetail": {
       "navAria": "Navegación de secciones",
@@ -7201,11 +7204,13 @@
     "contentLoading": "Cargando contenido",
     "contentErrorTitle": "No se pudo cargar el contenido",
     "contentNotYours": "Este contenido no pertenece a tu curso.",
+    "previewNotice": "Vista previa del docente: podés ver los detalles, pero no resolverlos.",
     "reread": "Releer 🔁",
     "read": "Leer 📖",
     "alreadyRead": "✅ Ya leído",
     "backTo": "← Volver con {{ name }}",
     "challengeBtn": "Desafío ⚔️",
+    "viewDetail": "Ver detalle",
     "challengeLockedBtn": "🔒 Desafío ⚔️",
     "whereIs": "¿Dónde está? 👀",
     "readChests": "📦 Lee los cofres {{ done }}/{{ total }} primero",
@@ -7347,11 +7352,39 @@
     "title": "🧩 Asistente de nodo",
     "subtitle": "Unidad, tipo, detalle y revisión antes de guardar",
     "step": {
-      "section": "1. Unidad",
-      "type": "2. Tipo",
-      "detail": "3. Detalle",
-      "review": "4. Revisión"
+      "kind": "1. Qué crear",
+      "section": "2. Unidad",
+      "type": "3. Tipo",
+      "detail": "4. Detalle",
+      "review": "5. Revisión",
+      "sectionForm": "2. Unidad"
     },
+    "kindQuestion": "¿Qué querés crear?",
+    "kindLabel": "Crear",
+    "kind": {
+      "node": "🧩 Un nodo",
+      "section": "🗂️ Una unidad"
+    },
+    "kindDesc": {
+      "node": "Un contenido o desafío dentro de una unidad.",
+      "section": "Una unidad nueva del roadmap, con su bioma."
+    },
+    "next": "Siguiente →",
+    "sectionFormTitle": "Datos de la unidad",
+    "sectionName": "Nombre de la unidad",
+    "sectionNamePlaceholder": "Nombre visible (3 a 80 caracteres)…",
+    "sectionDescription": "Descripción de la unidad",
+    "sectionDescriptionPlaceholder": "Descripción u objetivos de la unidad…",
+    "sectionPosition": "Orden en el curso",
+    "sectionPositionStart": "Al inicio del curso",
+    "sectionPositionAfter": "Después de {{ name }}",
+    "sectionPositionEnd": "Al final del curso",
+    "sectionRules": "Prerrequisitos",
+    "sectionRulesHint": "Unidades que el alumno debe completar antes de empezar esta.",
+    "sectionBiome": "Bioma",
+    "sectionXp": "XP de la unidad",
+    "createSection": "✓ Crear unidad",
+    "back": "← Volver",
     "type": {
       "theory": "📄 Lectura",
       "theoretical-challenge": "✏️ Desafío teórico",
@@ -7403,7 +7436,7 @@
     "reviewType": "Tipo",
     "reviewName": "Nombre",
     "reviewDescription": "Descripción",
-    "reviewUrl": "Enlace",
+    "reviewMaterial": "Material",
     "reviewMandatory": "Obligatoria",
     "yes": "Sí",
     "no": "No",
@@ -7413,7 +7446,11 @@
     "missingTitle": "Falta algo",
     "missingBody": "Volvé al detalle: el nombre (3 a 80) y el desafío son obligatorios.",
     "backDetail": "← Detalle",
-    "create": "✓ Crear nodo"
+    "create": "✓ Crear nodo",
+    "position": "Ubicación en la unidad",
+    "positionStart": "Al inicio",
+    "positionAfter": "Después de «{{ name }}»",
+    "positionEnd": "Al final"
   },
   "courseMap": {
     "expandAll": "Expandir todo",
@@ -7443,7 +7480,10 @@
     "untitled": "(sin título)",
     "newNode": "Nuevo nodo",
     "editNode": "Editar nodo",
-    "unitInCourses": "Las unidades se gestionan en Materias: desde acá solo se editan sus nodos."
+    "unitInCourses": "Las unidades se gestionan en Materias: desde acá solo se editan sus nodos.",
+    "legendUnits": "Unidad → nodo (contención)",
+    "legendPrereq": "Prerequisito entre nodos",
+    "legendNode": "Nodo"
   },
   "entityEditor": {
     "defaultHeading": "Editar",
@@ -7533,11 +7573,13 @@
     "rulesAria": "Reglas del nodo {{ name }}",
     "removeAria": "Quitar el nodo {{ name }}",
     "removePendingAria": "{{ name }} todavía no es un nodo: no hay nada que quitar",
+    "removeResourceAria": "Quitar el material {{ name }}",
     "noNodeYet": "Lectura sin configurar",
     "newChallengeHeading": "Nuevo desafío",
     "biome": "Bioma de la unidad",
     "unitRules": "🔒 Reglas de la unidad",
-    "unitRulesAria": "Reglas de la unidad {{ name }}"
+    "unitRulesAria": "Reglas de la unidad {{ name }}",
+    "dragHint": "Arrastrá un nodo para cambiar su orden en la unidad."
   },
   "islandCard": {
     "complete": "✅ Completada",
@@ -7582,7 +7624,8 @@
     "unitLocked": {
       "one": "Para entrar completá la unidad: {{ name }}",
       "all": "Para entrar completá las unidades: {{ names }}",
-      "any": "Para entrar completá alguna de estas unidades: {{ names }}"
+      "any": "Para entrar completá alguna de estas unidades: {{ names }}",
+      "generic": "Esta unidad todavía está bloqueada: completá la unidad anterior para entrar."
     }
   },
   "roadmapStore": {

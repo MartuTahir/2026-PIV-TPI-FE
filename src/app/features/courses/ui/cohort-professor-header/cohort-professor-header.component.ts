@@ -93,18 +93,6 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
               {{ 'courses.header.vitrina' | t }}
             </generic-button>
           }
-
-          <generic-button
-            variant="primary"
-            size="sm"
-            [attr.aria-label]="'courses.header.roadmapAria' | t"
-            (click)="openRoadmap.emit()"
-          >
-            <span class="back-button-content">
-              <generic-icon name="star" [size]="14" />
-              <span>{{ 'courses.header.roadmap' | t }}</span>
-            </span>
-          </generic-button>
         </div>
       </div>
 
@@ -741,7 +729,6 @@ export class CohortProfessorHeaderComponent {
 
   readonly back = output<void>();
   readonly regenerate = output<void>();
-  readonly openRoadmap = output<void>();
   readonly assignProfessors = output<void>();
   readonly manageVitrina = output<void>();
 

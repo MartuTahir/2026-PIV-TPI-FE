@@ -350,7 +350,7 @@ const GROUPS: readonly Group[] = [
       min-height: 24rem;
       border: 0;
       border-radius: var(--radius-control, 8px);
-      background: #161328;
+      background: var(--tpi-surface);
     }
 
     .stage-note {

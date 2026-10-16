@@ -129,6 +129,7 @@ export function backendNodeToActivity(node: BackendNodeResponse): Activity {
     resourceType: node.resourceType,
     positionX: node.positionX ?? 0,
     positionY: node.positionY ?? 0,
+    sortOrder: node.sortOrder,
     prerequisiteMode: node.prerequisiteMode ?? 'AND',
     livesPolicy: node.livesPolicy,
     available: node.available ?? true,

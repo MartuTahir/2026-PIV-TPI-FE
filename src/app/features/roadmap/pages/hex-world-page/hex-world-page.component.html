@@ -1,27 +1,22 @@
 @if (missing()) {
   <generic-empty-state [title]="'hexWorld.notFound' | t">
-    <generic-button action variant="cyan" size="sm" routerLink="/courses">
+    <generic-button action variant="primary" size="sm" routerLink="/courses">
       {{ 'hexWorld.backToClasses' | t }}
     </generic-button>
   </generic-empty-state>
 } @else if (unitRulesLock(); as lockText) {
   <generic-empty-state [title]="'hexWorld.unitLockedTitle' | t" [description]="'🔒 ' + lockText">
-    <generic-button action variant="cyan" size="sm" [routerLink]="['/roadmap/play', aid()]">
+    <generic-button action variant="primary" size="sm" [routerLink]="['/roadmap/play', aid()]">
       {{ 'hexWorld.backToArchipelago' | t }}
     </generic-button>
   </generic-empty-state>
 } @else {
-  <div
-    class="hex rm-dark"
-    data-theme="dark"
-    [class.bg-[#1a110b]]="theme.environment() === 'tabletop'"
-    [class.bg-[#0f0b1a]]="theme.environment() === 'arcade'"
-  >
+  <div class="hex rm-dark" data-theme="dark">
     <canvas #cv class="hex-canvas"></canvas>
 
     <div class="hex-hud">
       <generic-button
-        variant="green"
+        variant="success"
         size="sm"
         routerLink="/courses"
         [title]="'hexWorld.backTitle' | t"
@@ -207,9 +202,11 @@
       <aside class="hud-panel hud-panel-reading" aria-live="polite">
         <p class="hud-icon">{{ emoji(reading()!.type) }}</p>
         <h2 class="hud-title title-font">{{ reading()!.title }}</h2>
-        <div class="hud-reading">
-          {{ textReading(reading()!) }}
-        </div>
+        @if (textReading(reading()!)) {
+          <div class="hud-reading">
+            {{ textReading(reading()!) }}
+          </div>
+        }
         @if (unlockedNodeDetail(); as d) {
           <app-material-access
             [material]="d.material"
@@ -238,22 +235,38 @@
         <h2 class="hud-title title-font">
           {{ 'hexWorld.challengeTitle' | t: { title: challenge()!.title } }}
         </h2>
-        @if (question(); as q) {
-          <p class="hud-question">{{ q.text }}</p>
-          <div class="hud-options">
-            @for (o of q.options; track o) {
-              <generic-button variant="cyan" size="sm" class="hud-answer" (click)="answer(o)">
-                {{ o }}
-              </generic-button>
+        @if (isStudentSession()) {
+          @if (question(); as q) {
+            <p class="hud-question">{{ q.text }}</p>
+            <div class="hud-options">
+              @for (o of q.options; track o) {
+                <generic-button variant="cyan" size="sm" class="hud-answer" (click)="answer(o)">
+                  {{ o }}
+                </generic-button>
+              }
+            </div>
+            @if (wrongMsg()) {
+              <p class="hud-wrong ui-font">{{ wrongMsg() }} {{ 'hexWorld.tryAgain' | t }}</p>
             }
-          </div>
-          @if (wrongMsg()) {
-            <p class="hud-wrong ui-font">{{ wrongMsg() }} {{ 'hexWorld.tryAgain' | t }}</p>
           }
+        } @else {
+          <!-- Teacher preview: the challenge as the roadmap knows it, read-only. -->
+          @if (challengeActivity(); as a) {
+            @if (a.description) {
+              <p class="hud-text">{{ a.description }}</p>
+            }
+            <p class="hud-hint">
+              {{ NODE_TYPE_LABEL[a.type] | t }}
+              @if (a.difficulty) {
+                · {{ DIFFICULTY_LABEL[a.difficulty] | t }}
+              }
+            </p>
+          }
+          <p class="hud-hint">{{ 'hexWorld.previewNotice' | t }}</p>
         }
-        <button (click)="challenge.set(null)" class="hud-linkbtn ui-font">
+        <generic-button variant="link" size="sm" (click)="challenge.set(null)">
           {{ 'hexWorld.keepExploring' | t }}
-        </button>
+        </generic-button>
       </aside>
     } @else if (shownAnnex(); as annex) {
       <aside class="hud-panel" aria-live="polite">
@@ -261,8 +274,14 @@
         @if (isContentNode(annex.attachmentId)) {
           <!-- HU-05: a content chest shows the node detail from the backend, which applies
              the unlock rule. A locked one only says it exists: no title and no reading. -->
-          <!-- A reload keeps the value: the detail stays (and so does the focus) while the material URL is renewed. -->
-          @if (nodeDetail.isLoading() && !nodeDetail.hasValue()) {
+          <!-- A teacher preview reads nothing: it shows the roadmap data read-only. -->
+          @if (!isStudentSession()) {
+            @if (annexActivity(); as a) {
+              <h2 class="hud-title title-font">{{ a.name }}</h2>
+              <p class="hud-text">{{ a.description }}</p>
+            }
+            <p class="hud-hint">{{ 'hexWorld.previewNotice' | t }}</p>
+          } @else if (nodeDetail.isLoading() && !nodeDetail.hasValue()) {
             <generic-spinner size="sm" [label]="'hexWorld.contentLoading' | t" />
           } @else if (nodeDetail.error()) {
             <generic-callout tone="red" [title]="'hexWorld.contentErrorTitle' | t">
@@ -288,7 +307,9 @@
           }
         } @else {
           <h2 class="hud-title title-font">{{ annex.title }}</h2>
-          @if (isVisited(annex.attachmentId)) {
+          @if (!isStudentSession()) {
+            <p class="hud-hint">{{ 'hexWorld.previewNotice' | t }}</p>
+          } @else if (isVisited(annex.attachmentId)) {
             <p class="hud-ok">{{ 'hexWorld.alreadyRead' | t }}</p>
             <generic-button variant="gold" size="sm" class="hud-btn" (click)="startReading(annex)">
               {{ 'hexWorld.reread' | t }}
@@ -301,9 +322,9 @@
         }
         @if (handedAnnex(); as handed) {
           <!-- Space: a character handed this annex; reading it brings the student back to them -->
-          <button type="button" class="hud-linkbtn ui-font" (click)="backToTalk()">
+          <generic-button variant="link" size="sm" (click)="backToTalk()">
             {{ 'hexWorld.backTo' | t: { name: handed.from.character.name | t } }}
-          </button>
+          </generic-button>
         }
       </aside>
     } @else if (nearTower()) {
@@ -317,7 +338,17 @@
         </p>
         <h2 class="hud-title title-font">{{ nearTower()!.title }}</h2>
         @if (!towerPassed(nearTower()!.moduleId)) {
-          @if (canChallenge(nearTower()!.moduleId)) {
+          @if (!isStudentSession()) {
+            <generic-button
+              variant="cyan"
+              size="sm"
+              class="hud-btn"
+              (click)="openChallenge(nearTower()!)"
+            >
+              {{ 'hexWorld.viewDetail' | t }}
+            </generic-button>
+            <p class="hud-hint">{{ 'hexWorld.previewNotice' | t }}</p>
+          } @else if (canChallenge(nearTower()!.moduleId)) {
             <generic-button
               variant="cyan"
               size="sm"
@@ -332,9 +363,9 @@
             </generic-button>
             @if (towerHint(); as hint) {
               <p class="hud-hint">{{ hint }}</p>
-              <button type="button" class="hud-linkbtn ui-font" (click)="showHolder()">
+              <generic-button variant="link" size="sm" (click)="showHolder()">
                 {{ 'hexWorld.whereIs' | t }}
-              </button>
+              </generic-button>
             } @else {
               <p class="hud-hint">
                 {{
@@ -377,7 +408,11 @@
     }
 
     @if (inShop()) {
-      <app-shop-interior (openMarket)="goToMarket()" (closed)="closeShop()" />
+      <app-shop-interior
+        [biome]="currentBiome()"
+        (openMarket)="goToMarket()"
+        (closed)="closeShop()"
+      />
     }
 
     @if (loading()) {

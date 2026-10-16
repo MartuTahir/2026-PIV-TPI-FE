@@ -543,6 +543,18 @@ describe('HttpRoadmapAdapter', () => {
     expect(httpService.lastBody).toEqual({ sortOrder: 1 });
   });
 
+  it('reorders a node before/after another by their own sortOrder', () => {
+    // n-1 is sortOrder 1 and n-2 is 2: dropping n-2 before n-1 targets order 1.
+    adapter.reorderActivity('c-1', 's-1', 'n-2', 'n-1', true).subscribe();
+    expect(httpService.lastEndpoint).toBe('/roadmap/nodes/n-2');
+    expect(httpService.lastBody).toEqual({ sortOrder: 1 });
+
+    // Dropping n-1 after n-2 targets order 2.
+    adapter.reorderActivity('c-1', 's-1', 'n-1', 'n-2', false).subscribe();
+    expect(httpService.lastEndpoint).toBe('/roadmap/nodes/n-1');
+    expect(httpService.lastBody).toEqual({ sortOrder: 2 });
+  });
+
   it('rejects moving the first activity up without calling the backend', () => {
     let failure: RoadmapApiError | undefined;
     adapter.moveActivity('c-1', 's-1', 'n-1', 'up').subscribe({
