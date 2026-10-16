@@ -86,22 +86,6 @@ export interface OpenConversationRequest {
   readonly reason?: string | null;
 }
 
-/** Spanish label for a room kind. */
-export function conversationKindLabel(kind: ConversationKind): string {
-  switch (kind) {
-    case 'STUDENT_PAIR':
-      return 'Compañeros';
-    case 'STUDENT_TEACHER':
-      return 'Alumno y docente';
-    case 'STAFF':
-      return 'Equipo docente';
-    case 'ADMIN_DIRECT':
-      return 'Administración';
-    case 'GROUP':
-      return 'Sala grupal';
-  }
-}
-
 /** One stored line from `GET /api/notifications/chat/channels/{channelId}/messages`. */
 export interface ChannelMessage {
   readonly id: string;

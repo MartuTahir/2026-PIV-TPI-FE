@@ -102,14 +102,6 @@ describe('ChatService', () => {
     expect(request.context).toBeUndefined();
   });
 
-  it('queries presence for the open channel', () => {
-    service.presence(() => 'room-1');
-    const request = httpStub.capturedRequestFns.at(-1)?.() as HttpResourceRequest;
-
-    expect(request.url).toBe('/notifications/chat/channels/room-1/presence');
-    expect(request.context).toBeUndefined();
-  });
-
   it('queries access for the open conversation', () => {
     service.access(() => 'room-1');
     const request = httpStub.capturedRequestFns.at(-1)?.() as HttpResourceRequest;

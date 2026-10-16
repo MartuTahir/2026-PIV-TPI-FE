@@ -3376,37 +3376,14 @@
   },
   "chat": {
     "channel": {
-      "backToRooms": "Volver a salas",
-      "historyNotice": "Se muestra la última página del historial y los mensajes de esta sesión.",
-      "loadingRoom": "Cargando sala",
-      "errorTitle": "Error",
-      "loadError": "No se pudo cargar la sala.",
-      "retry": "Reintentar",
-      "missingChannelTitle": "Sala no indicada",
-      "missingChannelDescription": "Volvé al listado y elegí una sala.",
-      "placeholder": "Escribí un mensaje…",
       "send": "Enviar",
-      "editingTitle": "Editando mensaje no entregado",
-      "cancelEdit": "Cancelar edición",
       "saveAndResend": "Guardar y reenviar",
-      "unauthenticated": "Iniciá sesión para enviar mensajes.",
       "genericSendError": "No se pudo enviar el mensaje.",
-      "blockedBannerTitle": "Aviso de entrega",
       "blockedNotice": "Tu mensaje no fue enviado porque incumple las normas. Si creés que fue un error, solicitá una apelación.",
-      "statusSending": "Enviando…",
-      "statusPendingReview": "En revisión de moderación",
       "pendingReviewTooltip": "Tu mensaje está siendo revisado por el sistema de moderación.",
       "statusDelivered": "Entregado",
-      "statusBlocked": "No entregado",
       "statusFailed": "Error de envío",
-      "actionRetry": "Reintentar",
-      "actionEdit": "Editar",
-      "actionAppeal": "Solicitar apelación",
-      "actionDiscard": "Descartar",
-      "actionRetryAria": "Reintentar envío de mensaje no entregado",
-      "actionEditAria": "Editar mensaje no entregado",
-      "actionAppealAria": "Pedir revisión docente del mensaje no entregado",
-      "actionDiscardAria": "Descartar mensaje no entregado"
+      "actionAppeal": "Solicitar apelación"
     },
     "appeal": {
       "title": "Pedir revisión",
@@ -3420,7 +3397,6 @@
       "submit": "Enviar revisión",
       "submitting": "Enviando...",
       "pendingLabel": "En revisión por el profesor",
-      "pendingAria": "Solicitud de revisión enviada, en revisión por el profesor",
       "successToast": "Tu solicitud de apelación fue enviada al profesor a cargo",
       "errorTitle": "No se pudo pedir la revisión",
       "errorTooShort": "Escribí al menos 10 caracteres.",
@@ -3500,9 +3476,7 @@
       "reasonPlaceholder": "Ej.: verificar un incidente con tu entrega",
       "reasonHint": "Hasta 100 caracteres. Obligatorio para abrir el soporte.",
       "openSupport": "Abrir soporte",
-      "openError": "No se pudo abrir la conversación de soporte.",
-      "bannerLabel": "Mensaje oficial de Soporte / Administración",
-      "bannerMessage": "Este mensaje proviene de la administración de la plataforma."
+      "openError": "No se pudo abrir la conversación de soporte."
     },
     "panel": {
       "title": "Chat",

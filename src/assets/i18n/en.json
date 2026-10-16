@@ -3376,37 +3376,14 @@
   },
   "chat": {
     "channel": {
-      "backToRooms": "Back to rooms",
-      "historyNotice": "The latest history page and the messages from this session are shown.",
-      "loadingRoom": "Loading room",
-      "errorTitle": "Error",
-      "loadError": "Could not load the room.",
-      "retry": "Retry",
-      "missingChannelTitle": "No room specified",
-      "missingChannelDescription": "Go back to the list and select a room.",
-      "placeholder": "Type a message…",
       "send": "Send",
-      "editingTitle": "Editing undelivered message",
-      "cancelEdit": "Cancel edit",
       "saveAndResend": "Save and resend",
-      "unauthenticated": "Sign in to send messages.",
       "genericSendError": "Could not send message.",
-      "blockedBannerTitle": "Delivery notice",
       "blockedNotice": "Your message was not sent because it breaks the community rules. If you think this was a mistake, request an appeal.",
-      "statusSending": "Sending…",
-      "statusPendingReview": "Under moderation review",
       "pendingReviewTooltip": "Your message is being reviewed by the moderation system.",
       "statusDelivered": "Delivered",
-      "statusBlocked": "Undelivered",
       "statusFailed": "Delivery error",
-      "actionRetry": "Retry",
-      "actionEdit": "Edit",
-      "actionAppeal": "Request an appeal",
-      "actionDiscard": "Discard",
-      "actionRetryAria": "Retry sending undelivered message",
-      "actionEditAria": "Edit undelivered message",
-      "actionAppealAria": "Request teacher review for the undelivered message",
-      "actionDiscardAria": "Discard undelivered message"
+      "actionAppeal": "Request an appeal"
     },
     "appeal": {
       "title": "Request review",
@@ -3420,7 +3397,6 @@
       "submit": "Send review",
       "submitting": "Sending...",
       "pendingLabel": "Under teacher review",
-      "pendingAria": "Review request sent, under teacher review",
       "successToast": "Your appeal request was sent to the teacher in charge",
       "errorTitle": "Could not request review",
       "errorTooShort": "Write at least 10 characters.",
@@ -3500,9 +3476,7 @@
       "reasonPlaceholder": "E.g.: verify an incident with your submission",
       "reasonHint": "Up to 100 characters. Required to open the support chat.",
       "openSupport": "Open support",
-      "openError": "Could not open the support conversation.",
-      "bannerLabel": "Official Support / Administration message",
-      "bannerMessage": "This message comes from the platform administration."
+      "openError": "Could not open the support conversation."
     },
     "panel": {
       "title": "Chat",
