@@ -122,6 +122,23 @@
           <app-field-help class="field-help-slot" field="approvalThreshold" />
         </div>
 
+        <div class="deadline-inputs opens-inputs">
+          <generic-input
+            type="date"
+            [label]="'challengeForm.fields.opensDate' | t"
+            [hint]="'challengeForm.fields.opensDateHint' | t"
+            [(value)]="opensDate"
+            [error]="opensAtError()"
+            [disabled]="fieldsDisabled()"
+          />
+          <generic-input
+            type="time"
+            [label]="'challengeForm.fields.opensTime' | t"
+            [hint]="'challengeForm.fields.opensTimeHint' | t"
+            [(value)]="opensTime"
+            [disabled]="fieldsDisabled() || !opensDate()"
+          />
+        </div>
         <div class="deadline-inputs">
           <generic-input
             type="date"
@@ -138,23 +155,6 @@
             [hint]="'challengeForm.fields.deadlineTimeHint' | t"
             [(value)]="deadlineTime"
             [disabled]="fieldsDisabled() || !deadlineDate()"
-          />
-        </div>
-        <div class="deadline-inputs opens-inputs">
-          <generic-input
-            type="date"
-            [label]="'challengeForm.fields.opensDate' | t"
-            [hint]="'challengeForm.fields.opensDateHint' | t"
-            [(value)]="opensDate"
-            [error]="opensAtError()"
-            [disabled]="fieldsDisabled()"
-          />
-          <generic-input
-            type="time"
-            [label]="'challengeForm.fields.opensTime' | t"
-            [hint]="'challengeForm.fields.opensTimeHint' | t"
-            [(value)]="opensTime"
-            [disabled]="fieldsDisabled() || !opensDate()"
           />
         </div>
         <div class="mandatory-check-cell">

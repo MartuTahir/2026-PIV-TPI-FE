@@ -207,6 +207,7 @@
       "summaryResults": "resultados inmediatos",
       "resetModalTitle": "¿Volver a la configuración estándar?",
       "resetModalMessage": "Se descartarán las opciones personalizadas y se aplicarán los valores predeterminados de la cátedra.",
+      "resetModalCancel": "Cancelar",
       "resetModalConfirm": "Restablecer a estándar"
     }
   },

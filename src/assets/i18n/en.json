@@ -207,6 +207,7 @@
       "summaryResults": "instant results",
       "resetModalTitle": "Switch back to standard configuration?",
       "resetModalMessage": "Custom options will be discarded and course defaults will be applied.",
+      "resetModalCancel": "Cancel",
       "resetModalConfirm": "Reset to standard"
     }
   },
