@@ -222,6 +222,26 @@ describe('ChallengeListPageComponent', () => {
     expect(input.getAttribute('placeholder')).toBe('Escribí el título del desafío');
   });
 
+  it('keeps all status tabs inside the page-owned scroll viewport', async () => {
+    const fixture = TestBed.createComponent(ChallengeListPageComponent);
+    await fixture.whenStable();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const viewport = root.querySelector('.status-tabs-viewport');
+    expect(viewport?.querySelector('generic-tabs')).not.toBeNull();
+    expect(viewport?.querySelectorAll('[role="tab"]').length).toBe(4);
+    expect(viewport?.querySelector('[role="tablist"]')).not.toBeNull();
+  });
+
+  it('shows the catalog subtitle in the same heading block as the title', async () => {
+    const fixture = TestBed.createComponent(ChallengeListPageComponent);
+    await fixture.whenStable();
+
+    const heading = (fixture.nativeElement as HTMLElement).querySelector('.page-heading');
+    expect(heading?.textContent).toContain('Catálogo de desafíos');
+    expect(heading?.querySelector('.intro')?.textContent).toContain('Gestioná tus desafíos');
+  });
+
   it('keeps the visible page size on the pager while a title search aggregates the wider catalog', () => {
     const matches = Array.from({ length: 8 }, (_, index) => ({
       ...createdChallenge,
