@@ -1,5 +1,7 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseBaseResponse } from '../../data-access/course-base.models';
 import {
@@ -11,6 +13,16 @@ import {
   CourseCohortFormModalComponent,
   ProfessorOption,
 } from './course-cohort-form-modal.component';
+
+class MockAuthService {
+  readonly currentUser = signal<{
+    id: string;
+    email: string;
+    firstName: string;
+    lastName: string;
+    role: string;
+  } | null>(null);
+}
 
 const MOCK_COURSE_BASES: CourseBaseResponse[] = [
   {
@@ -46,10 +58,12 @@ const MOCK_PROFESSORS: ProfessorOption[] = [
 describe('CourseCohortFormModalComponent', () => {
   let component: CourseCohortFormModalComponent;
   let fixture: ComponentFixture<CourseCohortFormModalComponent>;
+  let authMock: MockAuthService;
 
   beforeEach(async () => {
+    authMock = new MockAuthService();
     await TestBed.configureTestingModule({
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), { provide: AuthService, useValue: authMock }],
       imports: [CourseCohortFormModalComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(CourseCohortFormModalComponent);
@@ -321,5 +335,36 @@ describe('CourseCohortFormModalComponent', () => {
 
     expect(clonePayload?.payload.organization).toBe('utn-frc-piv-2026-cloned');
     expect(clonePayload?.payload.gitOrganization).toBe('utn-frc-piv-2026-cloned');
+  });
+
+  it('auto-assigns the logged-in user when opening as a professor for a new cohort', () => {
+    authMock.currentUser.set({
+      id: 'prof-user-1',
+      email: 'prof@utn.edu.ar',
+      firstName: 'Juan',
+      lastName: 'Pérez',
+      role: 'PROFESSOR',
+    });
+
+    const profFixture = TestBed.createComponent(CourseCohortFormModalComponent);
+    profFixture.componentRef.setInput('courseBases', MOCK_COURSE_BASES);
+    profFixture.componentRef.setInput('professors', MOCK_PROFESSORS);
+    profFixture.detectChanges();
+
+    const profComp = profFixture.componentInstance;
+    expect(profComp.assignedProfessors().length).toBe(1);
+    expect(profComp.assignedProfessors()[0].id).toBe('prof-user-1');
+    expect(profComp.assignedProfessors()[0].name).toBe('Juan Pérez');
+    expect(profComp.canAddSelf()).toBe(false);
+
+    let submittedPayload: CreateCourseCohortRequest | undefined;
+    profComp.submitted.subscribe(p => (submittedPayload = p));
+    profComp.selectCourseBase(MOCK_COURSE_BASES[0]);
+    profComp.startDate.set('2027-04-01');
+    profComp.endDate.set('2027-07-31');
+    profComp.submit(new Event('submit') as SubmitEvent);
+
+    expect(submittedPayload?.professorId).toBe('prof-user-1');
+    expect(submittedPayload?.professorIds).toEqual(['prof-user-1']);
   });
 });
