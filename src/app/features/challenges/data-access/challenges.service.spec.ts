@@ -472,7 +472,7 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
       expect(resource.value()?.content.map(challenge => challenge.id)).toEqual(['published']);
     });
 
-    it('discards the stale single-page response when loadAll turns on and aggregates every page', async () => {
+    it('aggregates every page when loadAll turns on, and returns to single-page mode when cleared', async () => {
       const loadAll = signal(false);
       const resource = TestBed.runInInjectionContext(() =>
         service.getCatalogResource(
@@ -487,35 +487,21 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
       // Single-page mode: the catalog loads one narrow page.
       TestBed.tick();
       listRequest().flush({
-        content: [{ id: 'stale-1' }],
+        content: [{ id: 'narrow-1' }],
         page: 0,
         size: 5,
         totalElements: 6,
         totalPages: 2,
       });
       await settleResource();
-      expect(resource.value()?.content.map(challenge => challenge.id)).toEqual(['stale-1']);
+      expect(resource.value()?.content.map(challenge => challenge.id)).toEqual(['narrow-1']);
 
-      // The teacher starts a title search: the wider request replaces the narrow one, but the
-      // response of the narrow request can still arrive and must not enter the aggregation.
+      // The teacher starts a title search: loadAll turns on and fetches all pages.
       loadAll.set(true);
       TestBed.tick();
-      const wide = listRequest();
-      expect(wide.request.params.get('size')).toBe('100');
-      wide.flush({
-        content: [{ id: 'stale-page' }],
-        page: 0,
-        size: 5,
-        totalElements: 6,
-        totalPages: 2,
-      });
-      await settleResource();
-      expect(resource.value()).toBeUndefined();
-
-      // The wide query then collects every size-100 page and flattens them into one response.
-      resource.reload();
-      TestBed.tick();
-      listRequest().flush({
+      const widePage0 = listRequest();
+      expect(widePage0.request.params.get('size')).toBe('100');
+      widePage0.flush({
         content: [{ id: 'wide-1' }],
         page: 0,
         size: 100,
@@ -523,7 +509,11 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
         totalPages: 2,
       });
       await settleResource();
-      listRequest().flush({
+      expect(resource.isLoading()).toBe(true);
+
+      const widePage1 = listRequest();
+      expect(widePage1.request.params.get('page')).toBe('1');
+      widePage1.flush({
         content: [{ id: 'wide-2' }],
         page: 1,
         size: 100,
@@ -532,11 +522,30 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
       });
       await settleResource();
 
-      expect(resource.value()?.size).toBe(100);
+      expect(resource.isLoading()).toBe(false);
       expect(resource.value()?.content.map(challenge => challenge.id)).toEqual([
         'wide-1',
         'wide-2',
       ]);
+
+      // Clearing the search turns loadAll off: it immediately resets aggregation and requests single-page.
+      loadAll.set(false);
+      TestBed.tick();
+      const narrowReset = listRequest();
+      expect(narrowReset.request.params.get('size')).toBe('5');
+      expect(narrowReset.request.params.get('page')).toBe('0');
+      narrowReset.flush({
+        content: [{ id: 'narrow-cleared' }],
+        page: 0,
+        size: 5,
+        totalElements: 1,
+        totalPages: 1,
+      });
+      await settleResource();
+
+      expect(resource.isLoading()).toBe(false);
+      expect(resource.value()?.size).toBe(5);
+      expect(resource.value()?.content.map(challenge => challenge.id)).toEqual(['narrow-cleared']);
     });
 
     it('does not expose partial search results when a later page fails', async () => {

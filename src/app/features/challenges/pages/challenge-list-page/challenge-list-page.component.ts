@@ -7,6 +7,7 @@ import {
   effect,
   ElementRef,
   inject,
+  linkedSignal,
   signal,
   untracked,
   viewChild,
@@ -204,12 +205,48 @@ export class ChallengeListPageComponent {
   readonly publishingChallengeId = signal<string | null>(null);
   readonly publishFeedback = signal<{ tone: 'success' | 'danger'; message: string } | null>(null);
 
+  /** Filter criteria that determine result composition. Page is intentionally excluded so page changes don't discard snapshot. */
+  readonly filterCriteria = computed(
+    () => {
+      const { status, type, difficulty, mandatoryOnly } = this.activeFilters();
+      return {
+        search: this.appliedSearch(),
+        status,
+        type,
+        difficulty,
+        mandatoryOnly,
+        material: this.material(),
+      };
+    },
+    {
+      equal: (a, b) =>
+        a.search === b.search &&
+        a.status === b.status &&
+        a.type === b.type &&
+        a.difficulty === b.difficulty &&
+        a.mandatoryOnly === b.mandatoryOnly &&
+        a.material === b.material,
+    },
+  );
+
+  /** Page number, automatically reset to 0 whenever any search or filter criterion changes. */
+  readonly page = linkedSignal({
+    source: this.filterCriteria,
+    computation: () => 0,
+  });
+
+  /** Last successful catalog page snapshot, kept mounted during page navigation. Resets on filter changes. */
+  readonly snapshot = linkedSignal({
+    source: this.filterCriteria,
+    computation: (): ChallengeResponse | undefined => undefined,
+  });
+
   private readonly serverFilters = computed(
     () => {
-      const { page, size, status, type, difficulty, mandatoryOnly } = this.activeFilters();
+      const { size, status, type, difficulty, mandatoryOnly } = this.activeFilters();
       const isSearching = this.appliedSearch().length > 0;
       return {
-        page: isSearching ? 0 : page,
+        page: isSearching ? 0 : this.page(),
         size: isSearching ? CATALOG_SEARCH_SIZE : size,
         status,
         type,
@@ -237,15 +274,19 @@ export class ChallengeListPageComponent {
     () => this.appliedSearch().length > 0,
   );
   readonly isSearchLoading = computed(
-    () =>
-      this.appliedSearch().length > 0 &&
-      this.itemsResource.isLoading() &&
-      this.itemsResource.value()?.size !== CATALOG_SEARCH_SIZE,
+    () => this.appliedSearch().length > 0 && this.itemsResource.isLoading(),
   );
-  /** Last successful catalog page snapshot, kept mounted during page navigation. */
-  readonly snapshot = signal<ChallengeResponse | undefined>(undefined);
 
   constructor() {
+    effect(() => {
+      const p = this.page();
+      untracked(() => {
+        if (this.activeFilters().page !== p) {
+          this.activeFilters.update(c => ({ ...c, page: p }));
+        }
+      });
+    });
+
     effect(() => {
       const current = this.itemsResource.value();
       if (current && !this.itemsResource.error()) {
@@ -258,28 +299,11 @@ export class ChallengeListPageComponent {
         return;
       }
       const current = this.itemsResource.value();
-      const page = this.activeFilters().page;
+      const page = this.page();
       const totalPages = this.paginationInfo().totalPages;
       if (current && totalPages > 0 && page >= totalPages) {
         this.setPage(totalPages - 1);
       }
-    });
-
-    // A settled title search restarts the catalog on its first page. The reset waits for the
-    // debounce to apply instead of firing with the keystroke: resetting the page while the text
-    // is still settling would send a single-page request that the wider search request then
-    // replaces. The page read stays untracked so navigating pages does not re-trigger the reset,
-    // and only a real change of the applied text resets the page (not the effect's first run).
-    let settledSearch: string | null = null;
-    effect(() => {
-      const search = this.appliedSearch();
-      untracked(() => {
-        const searchChanged = settledSearch !== null && settledSearch !== search;
-        settledSearch = search;
-        if (searchChanged && this.activeFilters().page !== 0) {
-          this.activeFilters.update(current => ({ ...current, page: 0 }));
-        }
-      });
     });
 
     // The side panel is as tall as the table itself. Sinks whenever tableArea renders.
@@ -414,70 +438,54 @@ export class ChallengeListPageComponent {
   setStatus(status: string): void {
     if (!['ALL', 'DRAFT', 'PUBLISHED', 'ARCHIVED'].includes(status)) return;
     this.clearSelection();
-    this.snapshot.set(undefined);
     this.activeFilters.update(current => ({
       ...current,
       status: status as ChallengeFilters['status'],
-      page: 0,
     }));
   }
 
   setType(type: string): void {
     if (!['ALL', 'PRACTICAL', 'THEORETICAL'].includes(type)) return;
     this.clearSelection();
-    this.snapshot.set(undefined);
     this.activeFilters.update(current => ({
       ...current,
       type: type as ChallengeFilters['type'],
-      page: 0,
     }));
   }
 
   setDifficulty(difficulty: string): void {
     if (!['ALL', 'BASIC', 'MEDIUM', 'ADVANCED'].includes(difficulty)) return;
     this.clearSelection();
-    this.snapshot.set(undefined);
     this.activeFilters.update(current => ({
       ...current,
       difficulty: difficulty as ChallengeFilters['difficulty'],
-      page: 0,
     }));
   }
 
   setMaterial(material: string): void {
     if (this.material() === material) return;
     this.clearSelection();
-    this.snapshot.set(undefined);
     this.material.set(material);
-    this.activeFilters.update(current => ({ ...current, page: 0 }));
   }
 
   setPage(page: number): void {
-    if (this.itemsResource.isLoading()) return;
     if (Number.isInteger(page) && page >= 0 && page < this.paginationInfo().totalPages) {
       this.clearSelection();
+      this.page.set(page);
       this.activeFilters.update(current => ({ ...current, page }));
       this.focusCatalogTop();
     }
   }
 
-  /**
-   * Any criterion change restarts from the first page, so results never strand on an empty page.
-   * A typed title search is the exception: its page reset is deferred until the debounce applies,
-   * so the pause does not fire an intermediate single-page request the wider search request
-   * then replaces (see the applied-search effect).
-   */
   updateFilters(partial: Partial<ChallengeFilters>): void {
     this.clearSelection();
-    const onlySearchChanged =
-      partial.search !== undefined && Object.keys(partial).every(key => key === 'search');
-    if (!onlySearchChanged) {
-      this.snapshot.set(undefined);
+    if (partial.page !== undefined) {
+      this.page.set(partial.page);
     }
     this.activeFilters.update(current => ({
       ...current,
       ...partial,
-      page: partial.page ?? (onlySearchChanged ? current.page : 0),
+      page: partial.page ?? this.page(),
     }));
   }
 
@@ -502,7 +510,6 @@ export class ChallengeListPageComponent {
 
   resetFilters(): void {
     this.clearSelection();
-    this.snapshot.set(undefined);
     this.activeFilters.set({ ...DEFAULT_CHALLENGE_FILTERS, size: CATALOG_PAGE_SIZE });
     this.material.set('ALL');
   }
@@ -639,7 +646,8 @@ export class ChallengeListPageComponent {
               const targetPage = Math.floor(
                 (page * CATALOG_RESTORE_PAGE_SIZE + index) / filters.size,
               );
-              if (targetPage !== this.activeFilters().page) {
+              if (targetPage !== this.page()) {
+                this.page.set(targetPage);
                 this.activeFilters.update(current => ({ ...current, page: targetPage }));
               } else if (!this.currentChallenges().some(item => item.id === challengeId)) {
                 // The row belongs to this page but is not in the loaded list (it changed since): stop looking.
@@ -775,8 +783,17 @@ export class ChallengeListPageComponent {
   readonly currentChallenges = computed<Challenge[]>(() => {
     const challenges = this.matchingChallenges();
     if (!this.appliedSearch()) return challenges;
-    const { page, size } = this.activeFilters();
+    const page = this.page();
+    const size = this.activeFilters().size;
     return challenges.slice(page * size, (page + 1) * size);
+  });
+
+  /** Active page size, matching the active server request or local search view. */
+  readonly pageSize = computed(() => {
+    const response = this.itemsResource.value() ?? this.snapshot();
+    return this.appliedSearch()
+      ? this.activeFilters().size
+      : (response?.size ?? this.activeFilters().size);
   });
 
   /** Server pagination normally; local result pagination while title search is active. */
@@ -787,7 +804,7 @@ export class ChallengeListPageComponent {
     if (this.appliedSearch()) {
       const totalElements = this.matchingChallenges().length;
       return {
-        page: this.activeFilters().page,
+        page: this.page(),
         totalElements,
         totalPages: Math.ceil(totalElements / this.activeFilters().size),
       };
@@ -805,10 +822,7 @@ export class ChallengeListPageComponent {
   /** Range behind the pager for either server pages or locally filtered titles. */
   readonly resultSummary = computed(() => {
     const info = this.paginationInfo();
-    const response = this.itemsResource.value() ?? this.snapshot();
-    const size = this.appliedSearch()
-      ? this.activeFilters().size
-      : (response?.size ?? this.activeFilters().size);
+    const size = this.pageSize();
     const count = this.currentChallenges().length;
     return { from: info.page * size + 1, to: info.page * size + count, total: info.totalElements };
   });
@@ -882,12 +896,12 @@ export class ChallengeListPageComponent {
     const archivedChallengeLeavesCurrentTab =
       filters.status === 'DRAFT' || filters.status === 'PUBLISHED';
     const shouldStepBack =
-      archivedChallengeLeavesCurrentTab &&
-      this.currentChallenges().length === 1 &&
-      filters.page > 0;
+      archivedChallengeLeavesCurrentTab && this.currentChallenges().length === 1 && this.page() > 0;
 
     if (shouldStepBack) {
-      this.activeFilters.update(current => ({ ...current, page: current.page - 1 }));
+      const prev = this.page() - 1;
+      this.page.set(prev);
+      this.activeFilters.update(current => ({ ...current, page: prev }));
       return;
     }
 

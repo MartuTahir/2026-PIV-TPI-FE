@@ -108,6 +108,12 @@
   transition: opacity 0.15s ease-in-out;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .table-area {
+    transition: none;
+  }
+}
+
 /* Programmatic focus target (page changes, publish removal). A pointer click on it stays
    quiet; a keyboard user keeps a visible ring so they can see where focus moved. */
 .table-area:focus-visible {
