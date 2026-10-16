@@ -265,4 +265,35 @@ describe('ExecutionLimitsFormComponent', () => {
       expect(errorEl?.textContent).toContain('Debe seleccionar un perfil');
     });
   });
+
+  describe('T8: accessibility and keyboard navigation', () => {
+    it('ensures read-only image container has correct ARIA attributes and is keyboard focusable', () => {
+      fixture.componentRef.setInput('image', 'ghcr.io/example/java21-runner@sha256:1234');
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const imageContainer = host.querySelector('.execution-limits-form-image-value');
+      expect(imageContainer?.getAttribute('role')).toBe('textbox');
+      expect(imageContainer?.getAttribute('aria-readonly')).toBe('true');
+      expect(imageContainer?.getAttribute('tabindex')).toBe('0');
+      expect(imageContainer?.getAttribute('aria-labelledby')).toBe('profile-image-label');
+    });
+
+    it('provides accessible labels for segmented controls', () => {
+      fixture.componentRef.setInput('timeoutOptions', [30, 60]);
+      fixture.componentRef.setInput('memoryOptions', [256, 512]);
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const timeoutSegmented = host.querySelector(
+        'generic-segmented[data-testid="timeout-segmented"]',
+      );
+      const memorySegmented = host.querySelector(
+        'generic-segmented[data-testid="memory-segmented"]',
+      );
+
+      expect(timeoutSegmented?.getAttribute('aria-labelledby')).toBe('timeout-limits-label');
+      expect(memorySegmented?.getAttribute('aria-labelledby')).toBe('memory-limits-label');
+    });
+  });
 });

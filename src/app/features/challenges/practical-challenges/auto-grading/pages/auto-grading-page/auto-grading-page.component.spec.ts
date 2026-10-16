@@ -114,6 +114,9 @@ describe('AutoGradingPageComponent', () => {
     const host = fixture.nativeElement as HTMLElement;
     const spinner = host.querySelector('generic-spinner');
     expect(spinner).not.toBeNull();
+    const stateContainer = host.querySelector('.auto-grading-page-state');
+    expect(stateContainer?.getAttribute('role')).toBe('status');
+    expect(stateContainer?.getAttribute('aria-live')).toBe('polite');
     expect(host.querySelector('app-execution-limits-form')).toBeNull();
     expect(host.querySelector('generic-empty-state')).toBeNull();
   });

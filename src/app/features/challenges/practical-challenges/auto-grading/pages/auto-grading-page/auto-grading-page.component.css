@@ -1,7 +1,7 @@
 .auto-grading-page {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: var(--space-4);
   width: 100%;
 }
 
@@ -9,5 +9,5 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 2rem 0;
+  padding: var(--space-6) 0;
 }

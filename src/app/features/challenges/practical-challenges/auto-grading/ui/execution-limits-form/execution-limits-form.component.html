@@ -34,6 +34,7 @@
       </span>
       <generic-segmented
         data-testid="timeout-segmented"
+        [attr.aria-labelledby]="'timeout-limits-label'"
         [formField]="executionForm.timeoutSec"
         [label]="'autoGrading.timeout' | t"
         [options]="timeoutSegmentOptions()"
@@ -49,6 +50,7 @@
       </span>
       <generic-segmented
         data-testid="memory-segmented"
+        [attr.aria-labelledby]="'memory-limits-label'"
         [formField]="executionForm.memoryMb"
         [label]="'autoGrading.memory' | t"
         [options]="memorySegmentOptions()"
