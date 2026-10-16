@@ -374,6 +374,98 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
       expect(second[1]).toEqual(first[1]);
     });
 
+    it('reuses the key when a retry is clicked again after a network error', () => {
+      createRequest
+        .mockReturnValueOnce(of(request({ id: 'req-1' })))
+        .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })))
+        .mockReturnValueOnce(of(request({ id: 'req-2' })));
+      const fixture = render();
+      fillAndSubmit(fixture);
+      failFollowed(fixture, 'GENERATION_FAILED');
+
+      retryButton(fixture)?.click();
+      fixture.detectChanges();
+      retryButton(fixture)?.click();
+
+      expect(createRequest).toHaveBeenCalledTimes(3);
+      expect(createRequest.mock.calls[2][2]).toBe(createRequest.mock.calls[1][2]);
+    });
+
+    it('uses a new key for the next retry after a 422 idempotency_key_reused', () => {
+      createRequest
+        .mockReturnValueOnce(of(request({ id: 'req-1' })))
+        .mockReturnValueOnce(
+          throwError(
+            () =>
+              new HttpErrorResponse({ status: 422, error: { error: 'idempotency_key_reused' } }),
+          ),
+        )
+        .mockReturnValueOnce(of(request({ id: 'req-2' })));
+      const fixture = render();
+      fillAndSubmit(fixture);
+      failFollowed(fixture, 'GENERATION_FAILED');
+
+      retryButton(fixture)?.click();
+      fixture.detectChanges();
+      retryButton(fixture)?.click();
+
+      expect(createRequest).toHaveBeenCalledTimes(3);
+      expect(createRequest.mock.calls[2][2]).not.toBe(createRequest.mock.calls[1][2]);
+    });
+
+    it('does not send the retry twice while the first one is in flight', () => {
+      createRequest
+        .mockReturnValueOnce(of(request({ id: 'req-1' })))
+        .mockReturnValueOnce(new Subject<GenerationRequest>());
+      const fixture = render();
+      fillAndSubmit(fixture);
+      failFollowed(fixture, 'GENERATION_FAILED');
+
+      retryButton(fixture)?.click();
+      retryButton(fixture)?.click();
+
+      expect(createRequest).toHaveBeenCalledTimes(2);
+    });
+
+    it('shows why a retry failed and keeps the retry available', () => {
+      createRequest.mockReturnValueOnce(of(request({ id: 'req-1' }))).mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 429,
+              error: { error: 'quota_exceeded', retryAfter: 600 },
+            }),
+        ),
+      );
+      const fixture = render();
+      fillAndSubmit(fixture);
+      failFollowed(fixture, 'GENERATION_FAILED');
+
+      retryButton(fixture)?.click();
+      fixture.detectChanges();
+
+      expect(text(fixture)).toContain('Podés volver a pedir en 10 min.');
+      expect(retryButton(fixture)?.disabled).toBe(false);
+    });
+
+    it('announces the status of the new request once the retry is accepted', () => {
+      createRequest
+        .mockReturnValueOnce(of(request({ id: 'req-1' })))
+        .mockReturnValueOnce(of(request({ id: 'req-2' })));
+      const fixture = render();
+      fillAndSubmit(fixture);
+      failFollowed(fixture, 'GENERATION_FAILED');
+
+      retryButton(fixture)?.click();
+      followed.value.set(request({ id: 'req-2', status: 'PENDING' }));
+      fixture.detectChanges();
+
+      const liveRegion = (fixture.nativeElement as HTMLElement).querySelector(
+        '[aria-labelledby="followed-heading"] p[aria-live="polite"]',
+      );
+      expect(liveRegion?.textContent).toContain('Tu pedido está en cola');
+    });
+
     it('does not offer to retry when the same request would fail again', () => {
       const fixture = render();
       fillAndSubmit(fixture);

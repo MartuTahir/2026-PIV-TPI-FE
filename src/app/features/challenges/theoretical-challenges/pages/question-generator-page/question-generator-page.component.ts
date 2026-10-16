@@ -411,6 +411,13 @@ export class QuestionGeneratorPageComponent {
    */
   private submission: { form: GenerationFormValue; key: string } | null = null;
 
+  /**
+   * The key of the retry being sent, per failed request. Like `submission`, it is
+   * reused while the same retry is clicked again, so a lost answer never creates
+   * a second request.
+   */
+  private retryAttempt: { requestId: string; key: string } | null = null;
+
   /** When the professor started following the current request, for the poll rhythm. */
   private followStartedAt = 0;
 
@@ -493,17 +500,22 @@ export class QuestionGeneratorPageComponent {
   }
 
   /**
-   * Sends the parameters of the failed request again as a new request: a new
+   * Sends the parameters of the failed request again as a new request: its own
    * key, so the service creates another one and the failed one stays as it is
-   * (HU92 scenario 3).
+   * (HU92 scenario 3). The key stays the same until the retry succeeds or the
+   * service rejects it, so clicking again after a lost answer is safe.
    */
   protected retry(): void {
     const cohortId = this.cohortId();
+    const failedId = this.followed.value()?.id;
     const payload = this.retryPayload();
-    if (!cohortId || !payload || this.submitting()) {
+    if (!cohortId || !failedId || !payload || this.submitting()) {
       return;
     }
-    this.dispatch(cohortId, payload, crypto.randomUUID());
+    if (this.retryAttempt?.requestId !== failedId) {
+      this.retryAttempt = { requestId: failedId, key: crypto.randomUUID() };
+    }
+    this.dispatch(cohortId, payload, this.retryAttempt.key);
   }
 
   /** Asks for the generation (E1) and follows the request it creates. */
@@ -514,6 +526,7 @@ export class QuestionGeneratorPageComponent {
       next: request => {
         this.submitting.set(false);
         this.submission = null;
+        this.retryAttempt = null;
         this.attempted.set(false);
         this.sentPayloads.update(sent => new Map(sent).set(request.id, payload));
         this.follow(request);
@@ -525,6 +538,7 @@ export class QuestionGeneratorPageComponent {
         // 422 idempotency_key_reused: the key went with another body, so the next try needs a new one.
         if (error instanceof HttpErrorResponse && error.status === 422) {
           this.submission = null;
+          this.retryAttempt = null;
         }
       },
     });
