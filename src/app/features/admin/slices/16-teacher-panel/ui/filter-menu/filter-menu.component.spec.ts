@@ -1,3 +1,4 @@
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { GenericMenuItem } from '@2026-p4-fe/ui';
@@ -39,8 +40,13 @@ describe('TeacherPanelFilterMenuComponent', () => {
     return button;
   };
 
+  // The kit renders the open menu in a CDK overlay, outside the component.
   const menuItems = (): HTMLButtonElement[] =>
-    Array.from(element().querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
+    Array.from(
+      TestBed.inject(OverlayContainer)
+        .getContainerElement()
+        .querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
+    );
 
   function openMenu(): void {
     trigger().click();

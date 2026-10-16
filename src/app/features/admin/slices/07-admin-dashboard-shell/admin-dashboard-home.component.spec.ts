@@ -184,6 +184,61 @@ describe('AdminDashboardHomeComponent', () => {
       expect(fixture.componentInstance.selectedCourse()).toBe('C-1');
     });
 
+    it('names each course by what T02 (Cursos) answers, in the picker, the risk hint and the satisfaction rows', async () => {
+      create('all');
+      await settle({
+        ...HEALTHY,
+        '/course/course-cohorts/C-1': { courseBaseName: 'Programación IV' },
+        '/course/course-cohorts/C-2': { courseBaseName: 'Redes' },
+      });
+
+      expect(fixture.componentInstance.courseOptions().map(option => option.label)).toEqual([
+        'Curso Programación IV',
+        'Curso Redes',
+      ]);
+      expect(fixture.componentInstance.selectedCourseName()).toBe('Programación IV');
+      expect(statTexts()[1]).toContain('Programación IV');
+      expect(text()).toContain('Redes');
+    });
+
+    it('lists the courses by their name, not by their id', async () => {
+      create('all');
+      await settle({
+        ...HEALTHY,
+        '/course/course-cohorts/C-1': { courseBaseName: 'Zeta' },
+        '/course/course-cohorts/C-2': { courseBaseName: 'Alfa' },
+      });
+
+      expect(fixture.componentInstance.courseOptions().map(option => option.label)).toEqual([
+        'Curso Alfa',
+        'Curso Zeta',
+      ]);
+    });
+
+    it('does not ask T02 (Cursos) for the platform, nor offers it as a course', async () => {
+      create('all');
+      await settle({
+        ...HEALTHY,
+        [ALERTS]: [alert('a1', 'C-1'), alert('a2', 'ALL')],
+      });
+
+      expect(fixture.componentInstance.courseOptions().map(option => option.value)).toEqual([
+        'C-1',
+        'C-2',
+      ]);
+    });
+
+    it('keeps the id of a course whose name T02 (Cursos) does not give', async () => {
+      create('all');
+      await settle();
+
+      expect(fixture.componentInstance.courseOptions().map(option => option.label)).toEqual([
+        'Curso C-1',
+        'Curso C-2',
+      ]);
+      expect(fixture.componentInstance.selectedCourseName()).toBe('C-1');
+    });
+
     it('reads the panel of another course when the admin picks it', async () => {
       create('all');
       await settle();
@@ -205,7 +260,7 @@ describe('AdminDashboardHomeComponent', () => {
       const rows = Array.from(host().querySelectorAll('app-attention-queue .row'));
       expect(rows.length).toBe(5);
       expect(rows[0].textContent).toContain('Tasa de reprobación fuera del umbral');
-      expect(rows[rows.length - 1].textContent).toContain('T03 no envía eventos');
+      expect(rows[rows.length - 1].textContent).toContain('Desafíos no envía eventos');
     });
 
     it('says everything is fine when nothing needs attention', async () => {

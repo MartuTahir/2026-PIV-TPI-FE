@@ -7,8 +7,9 @@ import {
   ChallengeVersion,
   UpdateChallengeRequest,
 } from '../../types/challenge-response';
-import { TeachingOptions } from '../../practical-challenges/data-access/teaching-options.models';
+import { TeachingOptions } from '../../data-access/teaching-options.models';
 import { ChallengeSidePanelComponent } from './challenge-side-panel.component';
+import { provideFakeAuthoringParameters } from '../../data-access/authoring-parameters.testing';
 
 const mockChallenge: Challenge = {
   id: 'challenge-1',
@@ -64,7 +65,7 @@ describe('ChallengeSidePanelComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [ChallengeSidePanelComponent],
-      providers: [provideSpanishI18n(), provideRouter([])],
+      providers: [provideFakeAuthoringParameters(), provideSpanishI18n(), provideRouter([])],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ChallengeSidePanelComponent);
@@ -119,7 +120,7 @@ describe('ChallengeSidePanelComponent', () => {
     component.openFull.subscribe(item => (opened = item.id));
 
     const button = [...element.querySelectorAll('generic-button')].find(
-      el => el.textContent?.trim() === 'Abrir completo',
+      el => el.textContent?.trim() === 'Agrandar',
     )!;
     button.querySelector('button')!.click();
 
@@ -141,7 +142,7 @@ describe('ChallengeSidePanelComponent', () => {
     fixture.componentRef.setInput('currentUserId', 'someone-else');
     await fixture.whenStable();
 
-    expect(element.textContent).toContain('Abrir completo');
+    expect(element.textContent).toContain('Agrandar');
     expect(element.textContent).not.toContain('Editar');
   });
 
@@ -496,7 +497,7 @@ describe('ChallengeSidePanelComponent', () => {
       await showTrackingEntry({ loading: true });
 
       expect(element.querySelector('generic-spinner')).not.toBeNull();
-      expect(element.querySelector('generic-select')).toBeNull();
+      expect(element.querySelector('.tracking-section generic-select')).toBeNull();
     });
   });
 });

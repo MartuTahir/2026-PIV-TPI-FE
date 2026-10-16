@@ -102,54 +102,13 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
         <generic-button variant="ghost" size="sm" (click)="cancelDeactivation()">
           {{ 'marketplace.misc.statusToggle.cancel' | t }}
         </generic-button>
-        <generic-button variant="magenta" size="sm" (click)="confirmDeactivation()">
+        <generic-button variant="secondary" size="sm" (click)="confirmDeactivation()">
           {{ 'marketplace.misc.statusToggle.confirm' | t }}
         </generic-button>
       </div>
     </generic-modal>
   `,
-  styles: [
-    `
-      :host {
-        position: relative;
-        display: inline-block;
-      }
-
-      .offer-status {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.75rem;
-      }
-
-      .expired-hint {
-        font-size: 0.8rem;
-        color: var(--tpi-text-secondary);
-      }
-
-      .confirm-actions {
-        display: flex;
-        justify-content: flex-end;
-        gap: 0.5rem;
-      }
-
-      .error {
-        margin: 0.5rem 0 0;
-        color: var(--tpi-danger, #b42318);
-      }
-
-      .visually-hidden {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        padding: 0;
-        margin: -1px;
-        overflow: hidden;
-        clip: rect(0, 0, 0, 0);
-        white-space: nowrap;
-        border: 0;
-      }
-    `,
-  ],
+  styleUrl: './offer-status-toggle.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OfferStatusToggleComponent {

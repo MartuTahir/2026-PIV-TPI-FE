@@ -31,3 +31,8 @@ docker-compose.yml
 .impeccable/
 graphify-out/
 .skill-hub/
+.harness/bypass.log
+.harness/status.log
+
+# ui-review reports are generated per run
+docs/skills/ui-review/reports/

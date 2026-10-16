@@ -117,6 +117,7 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
             [enterLabel]="enterLabel()"
             (opened)="opened.emit($event)"
             (chatOpened)="chatOpened.emit($event)"
+            (openRoadmap)="openRoadmap.emit($event)"
           />
         }
       </div>
@@ -129,6 +130,7 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
             [enterLabel]="enterLabel()"
             (opened)="opened.emit($event)"
             (chatOpened)="chatOpened.emit($event)"
+            (openRoadmap)="openRoadmap.emit($event)"
           />
         }
       </div>
@@ -205,6 +207,8 @@ export class StudentCoursesComponent {
   readonly enterLabel = input.required<string>();
   readonly opened = output<string>();
   readonly chatOpened = output<string>();
+  /** The student opens a course in Adventure Mode (the 3D roadmap). */
+  readonly openRoadmap = output<string>();
   readonly homeClicked = output<void>();
 
   readonly tab = signal<StudentCourseTab>('active');

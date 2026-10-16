@@ -72,7 +72,9 @@
   "challengeForm": {
     "createTitle": "Create challenge",
     "createSubtitle": "Set the academic and configuration parameters for the statement.",
-    "editTitle": "Edit challenge",
+    "editTitle": "Challenge editing",
+    "editSubtitle": "Review the details and save your challenge changes.",
+    "editError": "We couldn't save the challenge changes",
     "definition": "Challenge information",
     "settings": "Settings",
     "basicInformation": "Basic information",
@@ -96,7 +98,15 @@
     "published": "Challenge published",
     "publishing": "Publishing...",
     "publishDescription": "Publish the saved definition without notifying students. Save your changes first so you do not publish an older version.",
+    "publishNow": "Publish and open now",
+    "publishKeepOpening": "Publish and keep the opening on {{ date }}",
+    "publishScheduledHint": "This challenge has a scheduled opening. Choose whether it opens now or only on that date.",
+    "saveBlockedOpening": "We could not read the opening date: reload the page so you can save without losing it.",
+    "publishBlockedUnsaved": "You have unsaved changes: save them to be able to publish.",
     "fields": {
+      "retriesHint": "Suggested: 2. With 0 there is a single attempt.",
+      "retriesSingleHint": "A single attempt: no wait or penalty to configure.",
+      "thresholdHint": "Suggested: 70.",
       "title": "Challenge title",
       "titlePlaceholder": "E.g. Introduction to algorithms",
       "titleHint": "Maximum 100 characters.",
@@ -107,23 +117,31 @@
       "retries": "Allowed retries",
       "threshold": "Passing score (0 to {{ maximum }})",
       "mandatory": "Required challenge",
-      "mandatoryHint": "Students must complete it to advance.",
+      "mandatoryHint": "Students must complete it to advance. It also sets the standard coins.",
       "deadline": "Submission deadline",
       "deadlineDate": "Deadline date",
       "deadlineTime": "Deadline time",
       "deadlineTimeHint": "Optional · defaults to 23:59",
       "deadlineHint": "Required: the latest date and time to complete the challenge.",
-      "deadlineDateHint": "Required: the last day to complete the challenge."
+      "deadlineDateHint": "Required: the last day to complete the challenge.",
+      "opensDate": "Opening date",
+      "opensDateHint": "Optional: nobody can start the challenge before then.",
+      "opensTime": "Opening time",
+      "opensTimeHint": "Optional · defaults to 00:00",
+      "opensAt": "Opening date",
+      "opensAtHint": "Optional: before this date students cannot start the challenge. Empty, it opens when published."
     },
     "validation": {
       "deadlineRequired": "Enter the challenge's submission deadline.",
       "deadlinePast": "Choose a deadline later than now.",
+      "opensAfterDeadline": "The opening must be before the deadline.",
       "titleRequired": "Enter a challenge title.",
       "titleTooLong": "The title cannot exceed 100 characters.",
       "descriptionTooLong": "The description cannot exceed 500 characters.",
       "typeRequired": "Select a valid challenge type.",
       "difficultyRequired": "Select a valid difficulty.",
       "retriesRequired": "Enter the number of retries.",
+      "retriesAboveMax": "The highest retries allowed is {{ max }} (set by Backoffice, PAR-13).",
       "retriesInvalid": "Retries must be a whole number greater than or equal to 0.",
       "thresholdRequired": "Enter the passing score.",
       "thresholdInvalid": "The passing score must be a whole number between 0 and {{ maximum }}."
@@ -153,8 +171,15 @@
     "saveSuccess": "Changes saved successfully.",
     "saveBlocked": "To save, set the deadline and fix the highlighted fields.",
     "createBlocked": "To create the challenge, fill in the title and the deadline and fix the highlighted fields.",
-    "saveBlockedSettings": "To save, fix the highlighted fields in the settings tabs.",
+    "saveBlockedSettings": "To save, fix the highlighted fields in the advanced settings.",
     "createBlockedSettings": "To create the challenge, fix the highlighted fields in the advanced settings.",
+    "unsavedLeave": {
+      "title": "Leave without saving the changes?",
+      "description": "The changes you entered will be lost.",
+      "warning": "They have not been saved yet.",
+      "stay": "Keep editing",
+      "confirm": "Leave without saving"
+    },
     "publishSuccess": "Challenge published successfully.",
     "delete": {
       "title": "Delete challenge",
@@ -166,6 +191,12 @@
       "error": "Could not delete challenge"
     },
     "advancedSettings": {
+      "optionalNote": "Everything is optional: if you change nothing, the standard values apply.",
+      "customizedCount": "Customized values: {{ count }}",
+      "allStandard": "Everything on standard values",
+      "sectionsTitle": "Advanced settings",
+      "expandAll": "Expand all",
+      "collapseAll": "Collapse all",
       "switchLabel": "Advanced configuration",
       "standardSummaryTitle": "Standard:",
       "summaryGrading": "100 pts",
@@ -487,6 +518,7 @@
   "teacherCatalog": {
     "title": "Challenge catalog",
     "subtitle": "Manage your challenges, review their rules and check their status.",
+    "preview": "Preview",
     "view": {
       "label": "Catalog view",
       "cards": "Grid",
@@ -568,7 +600,7 @@
     "optional": "Optional",
     "approval": "Passing threshold",
     "retries": "Retry limit",
-    "materialReference": "Material reference",
+    "materialReference": "Linked material",
     "publish": "Publish",
     "publishNamed": "Publish {{ title }}",
     "publication": {
@@ -613,7 +645,7 @@
     "published": "Published",
     "drafts": "Drafts",
     "archived": "Archived",
-    "search": "Search by title or description on this page",
+    "search": "Search by title or description",
     "clear": "Clear search",
     "type": "Type",
     "allTypes": "All types",
@@ -623,8 +655,7 @@
     "advanced": "More filters",
     "allDifficulties": "All difficulties",
     "mandatoryOnly": "Required only",
-    "pageHint": "Search, material and requirement filters apply to the loaded page. Type, difficulty and status are queried on the server.",
-    "results": "{{ count }} results on this page",
+    "editFullPage": "Expand",
     "noun": "challenges",
     "rangeSummary": "Showing {{ from }}–{{ to }} of {{ total }} challenges",
     "openFull": "Open full page",
@@ -715,10 +746,9 @@
     "breadcrumb": "Library",
     "navigation": "Breadcrumb",
     "description": "Explore challenges published by teachers and inspect their available information.",
-    "search": "Filter this page by title",
+    "search": "Search by title",
     "searchPlaceholder": "Enter a title",
-    "clearSearch": "Clear filter",
-    "searchScope": "This filter searches titles on the current page only. It clears when you change pages.",
+    "clearSearch": "Clear search",
     "metadataNote": "Author names, topics and clone counts are not available yet.",
     "loading": "Loading library…",
     "pageResults": "{{ count }} challenges visible on this page.",
@@ -735,8 +765,8 @@
     "previewFor": "Preview of {{ title }}",
     "empty": "No published challenges on this page",
     "emptyDetail": "Check again later or return to the first page.",
-    "noMatches": "No matches on this page",
-    "noMatchesDetail": "Other pages may contain matches. Try another title, clear the filter or change pages; the filter will clear.",
+    "noMatches": "No matches",
+    "noMatchesDetail": "Try another title or clear the search.",
     "firstPage": "Return to the first page",
     "noun": "challenges",
     "showing": "Showing",
@@ -850,7 +880,83 @@
       "RESULTS_VISIBILITY": "result visibility"
     }
   },
+  "challengeHelp": {
+    "ariaLabel": "Help about: {{ field }}",
+    "names": {
+      "approvalThreshold": "Approval threshold"
+    },
+    "live": {
+      "retries": "Today in Backoffice (PAR-13): at most {{ max }} retries.",
+      "xp": "Today in Backoffice (PAR-01), base XP: easy {{ easy }} · medium {{ medium }} · hard {{ hard }}.",
+      "quality": "Today in Backoffice (PAR-04): variation of up to {{ percent }} %.",
+      "ai": "Today in Backoffice (PAR-05): bonus or penalty of {{ percent }} %.",
+      "llm": "Today in Backoffice (PAR-02), XP by complexity: low {{ low }} · medium {{ medium }} · high {{ high }}."
+    },
+    "retries": "What it does: how many more times a student may try after the first attempt (total attempts = 1 + retries). When: 0 for a single chance. Watch out: with 0 there is no wait or penalty to set; Backoffice sets the ceiling.",
+    "approvalThreshold": "What it does: minimum score to pass, within the scale you set under Grading. Watch out: by default it has to be exceeded: with a threshold of 70, a 70 fails unless you tick \"Inclusive threshold\".",
+    "difficulty": "What it does: labels the difficulty and sets the base experience a student gets on approval. Watch out: changing it changes the challenge base XP.",
+    "mandatory": "What it does: tells whether students must complete it to advance. Watch out: it also sets the standard coins, higher when mandatory.",
+    "timeLimitMinutes": "What it does: limits how long each attempt may last once opened (1 to 10080 min, up to 7 days). When: timed tests. Empty = no limit. Watch out: a short time cuts the student off mid-way and the action below applies.",
+    "onTimeLimit": "What it does: decides what happens when time runs out: Submit (what exists is sent), Close (the attempt is closed as expired) or Mark as late (stays open, flagged). When: only with a time limit. Watch out: Close prevents continuing; Mark as late does not cut the student off.",
+    "cooldownMinutes": "What it does: minimum time a student waits between one attempt and the next (0 to 10080 min). When: so they review before retrying. Watch out: a high value holds back whoever wants to retry; it does not apply without retries.",
+    "latePolicy": "What it does: what happens to a delivery after the due date: Accept (flagged as late), Accept with penalty (a percentage is deducted) or Reject. When: Reject for strict deadlines. Watch out: Reject leaves the student unable to submit after the deadline.",
+    "latePenaltyPercent": "What it does: percentage deducted from the score of a late delivery (1 to 100). When: only with \"Accept with penalty\", where it is required. Watch out: a high value amounts to rejecting.",
+    "gradingMode": "What it does: sets who grades: Automatic (the system corrector), Manual (a teacher) or Mixed (combines both). When: Manual for open-ended tasks. Watch out: with Manual or Mixed attempts wait for a teacher and the student has no result until then.",
+    "maxScore": "What it does: highest possible score of the scale (1 to 1000). When: keep 100 unless you use another scale. Watch out: the approval score cannot exceed it; if you lower it, review the threshold.",
+    "thresholdInclusive": "What it does: decides whether a score equal to the approval score passes. When: tick it if getting exactly the minimum should pass. Watch out: by default it does NOT pass: with a threshold of 70, a 70 fails and more than 70 is needed.",
+    "scoreRounding": "What it does: how the score is rounded before deciding approval: Standard (nearest integer), Round down or No rounding. When: Round down for a strict criterion. Watch out: with Round down, 69.9 becomes 69 and may fail.",
+    "countedAttempt": "What it does: which attempt sets the result when there are several: Best (highest score), Last (most recent) or First passed. When: Last to evaluate the final state. Watch out: with Last, a worse attempt lowers the grade. It does not apply with a single attempt.",
+    "retryPenaltyPercent": "What it does: discount (0 to 100 %) applied to the score for each retry. When: to discourage trial and error. Watch out: it has no effect with a single attempt.",
+    "coins": "What it does: coins the student receives on approval (0 to 100000). When: to reward more demanding challenges. Empty = standard amount, which depends on the challenge being mandatory or optional. Watch out: high amounts unbalance the course economy.",
+    "xpMultiplier": "What it does: multiplies the challenge base experience, from 0.00 to 10.00. When: for example 1.5 for an especially demanding one. Empty = base XP unchanged. Watch out: high values speed up levelling; with 0 the challenge gives no experience.",
+    "qualityVariationEnabled": "What it does: applies the quality and resolution-time variation to the reward. When: active to reward good, fast work. Watch out: turning it off gives everyone the base reward, regardless of quality or time.",
+    "aiAdjustmentEnabled": "What it does: applies the AI-use bonus or penalty to the reward. When: turn it on if AI use should have consequences. Watch out: turning it off ignores how AI was used.",
+    "itemsAllowed": "What it does: lets students use inventory items in this challenge. When: turn it off in assessments where you want no help. Watch out: turning it off clears the allowed effects and the maximum per attempt.",
+    "allowedItemEffects": "What it does: limits which item effects apply: Shield (absorbs a failure), XP booster (×1.5) and Coin booster (×2). When: allow only those that do not distort the assessment. Watch out: with none ticked, ALL are allowed.",
+    "maxItemsPerAttempt": "What it does: how many items a student may reserve per attempt (0 to 3). When: to bound the impact of items. Empty = no cap of its own. Watch out: 0 amounts to not allowing items.",
+    "llmAllowed": "What it does: lets the challenge have a variant generated with a language model (LLM). When: for adapted practice. Watch out: the variant depends on the AI service and its experience is computed by complexity.",
+    "resultsVisibility": "What it does: when students see their score and verdict: On correction (as soon as it is corrected) or After the due date. When: After the due date prevents results from circulating before everyone submits. Watch out: with it, nobody sees a score until the deadline passes."
+  },
   "challengeSettings": {
+    "singleAttempt": {
+      "cooldown": "With 0 retries there is a single attempt: nothing to wait between attempts.",
+      "retryPenalty": "With 0 retries there is nothing to penalize.",
+      "countedAttempt": "With a single attempt, that one counts."
+    },
+    "standard": "Standard: {{ value }}",
+    "state": {
+      "on": "on",
+      "off": "off"
+    },
+    "resetSection": "Reset to standard values",
+    "placeholders": {
+      "timeLimitMinutes": "No limit",
+      "cooldownMinutes": "0 (no wait)",
+      "latePenaltyPercent": "1 to 100",
+      "maxScore": "100",
+      "retryPenaltyPercent": "0 (no penalty)",
+      "coinsMandatory": "Standard for a mandatory challenge",
+      "coinsOptional": "Standard for an optional challenge",
+      "xpMultiplier": "Standard (PAR-01)",
+      "maxItemsPerAttempt": "No limit"
+    },
+    "summary": {
+      "singleAttempt": "Single attempt",
+      "modified": "Modified",
+      "timeLimit": "{{ minutes }} min",
+      "noTimeLimit": "No time limit",
+      "maxScore": "Max. {{ max }} pts",
+      "coins": "{{ coins }} coins",
+      "coinsDefault": "Standard coins",
+      "xp": "XP ×{{ xp }}",
+      "xpDefault": "Standard XP",
+      "itemsOff": "No items",
+      "itemsAll": "Every effect",
+      "effects": "{{ count }} effects allowed",
+      "llmOn": "AI allowed",
+      "llmOff": "No AI",
+      "errors": "Review fields ({{ count }})"
+    },
     "window": {
       "title": "Time and submissions",
       "timeLimitMinutes": "Time limit (minutes)",
@@ -858,6 +964,7 @@
       "cooldownMinutes": "Wait between attempts (minutes)",
       "latePolicy": "Late submissions",
       "latePenaltyPercent": "Late penalty (%)",
+      "latePenaltyRequiredHint": "Required with this policy.",
       "latePenaltyRequired": "Set the penalty for this policy.",
       "opensAt": "Attempts open at",
       "closesAt": "Attempts close at",
@@ -870,6 +977,7 @@
       "effectsTooMany": "Up to {{ maximum }} effects are allowed."
     },
     "grading": {
+      "maxScoreMinimum": "It has to be at least the approval threshold ({{ threshold }}).",
       "title": "Grading",
       "gradingMode": "Who grades",
       "maxScore": "Score scale",
@@ -899,7 +1007,7 @@
       }
     },
     "lives": {
-      "title": "Variants",
+      "title": "AI use",
       "llmAllowed": "Admits an LLM variant",
       "lifeAtStakePolicy": "Life at stake on normal attempts",
       "recoveryAllowed": "Can serve as a recovery challenge"
@@ -1991,11 +2099,15 @@
       "generalSub": "The name and the description appear in the shop exactly as you write them.",
       "nameLabel": "Offer name",
       "namePlaceholder": "For example: Lab runic shield",
+      "nameLimitReached": "You reached the {{ max }}-character maximum. You cannot type any more.",
       "descriptionLabel": "Description",
       "descriptionPlaceholder": "Say what this item does when a student buys it",
       "pricingTitle": "Price and availability",
       "pricingSub": "Leave empty whatever you do not want to limit.",
       "priceLabel": "Price in coins",
+      "priceHelp": "Between 1 and 999,999 coins. Enter the value without periods or commas",
+      "priceMaxReached": "You reached the maximum of 999,999 coins",
+      "pricePending": "Price pending",
       "unitsLabel": "Units for sale",
       "noLimit": "No limit",
       "optional": "Optional",
@@ -2056,10 +2168,13 @@
       "error": {
         "template": "Choose a base template to continue.",
         "nameRequired": "The name is required.",
-        "nameTooLong": "The name can have up to 150 characters.",
+        "nameTooLong": "The name can have up to {{ max }} characters.",
         "descriptionRequired": "The description is required.",
         "descriptionTooLong": "The description can have up to 500 characters.",
         "priceRequired": "The price is required.",
+        "priceRange": "Enter a whole number between 1 and 999,999 coins, with up to 6 digits and no periods, commas or spaces.",
+        "priceSpecialCharacters": "Special characters are not allowed",
+        "priceOverLimit": "999,999 max",
         "priceInvalid": "The price must be a positive whole number.",
         "stockInvalid": "The stock must be a positive whole number.",
         "stockBelowSold": "The stock cannot be lower than the {{ sold }} units already sold.",
@@ -2227,7 +2342,8 @@
       "offerNotFoundTitle": "We could not find the offer",
       "offerNotFoundDescription": "There is no offer with id {{ id }} in the course catalog.",
       "saveFallback": "We could not save the changes.",
-      "saved": "You saved the changes to \"{{ name }}\"."
+      "saved": "You saved the changes to \"{{ name }}\".",
+      "searchLabel": "Search offers"
     },
     "misc": {
       "list": {
@@ -2258,6 +2374,8 @@
         "toMyCourses": "Go to my courses",
         "regionEnter": "Courses to enter the market",
         "regionManage": "Cohorts available to manage",
+        "paginationNav": "Pagination of",
+        "pageLabel": "Page",
         "paginationAria": "Pagination of {{ noun }}",
         "pageInfo": "Page {{ page }} of {{ pages }} ({{ total }} {{ noun }})",
         "previousAria": "Previous page",
@@ -2402,6 +2520,20 @@
       "templatePicker": {
         "aria": "Item type"
       }
+    },
+    "devGodMode": {
+      "region": "God mode (development only)",
+      "title": "God mode",
+      "close": "Close",
+      "balance": "Balance:",
+      "refresh": "Refresh",
+      "amount": "Amount",
+      "amountPlaceholder": "E.g. 250",
+      "credit": "Add",
+      "setBalance": "Set balance",
+      "loading": "Loading…",
+      "unlimited": "Unlimited",
+      "updateFailed": "We couldn't update the balance."
     }
   },
   "chat": {
@@ -2424,6 +2556,8 @@
       "blockedBannerTitle": "Delivery notice",
       "blockedNotice": "Your message was not sent because it breaks the community rules. If you think this was a mistake, request an appeal.",
       "statusSending": "Sending…",
+      "statusPendingReview": "Under moderation review",
+      "pendingReviewTooltip": "Your message is being reviewed by the moderation system.",
       "statusDelivered": "Delivered",
       "statusBlocked": "Undelivered",
       "statusFailed": "Delivery error",
@@ -3880,6 +4014,10 @@
     "footnote": "Orders rejected at creation for lack of stock are not recorded, so they do not appear in this list."
   },
   "ranking": {
+    "panel": {
+      "noCourseTitle": "No course specified",
+      "noCourseDescription": "A course is required to view the ranking."
+    },
     "tiebreak": {
       "badges": "Tie broken by badges",
       "lostLives": "Tie broken by lost lives",
@@ -4506,6 +4644,8 @@
       "copy": "Copy",
       "viewCourseAria": "View course {{ name }}",
       "viewCourse": "View course",
+      "roadmap": "Adventure Mode",
+      "roadmapAria": "Open {{ name }} in Adventure Mode (3D Roadmap)",
       "readOnly": "Read only",
       "periodAria": "Course period",
       "period": "Period",
@@ -4601,7 +4741,7 @@
       "shortName": "Short name / Code (optional)",
       "shortNamePlaceholder": "E.g.: TPI-2026, PROG4",
       "name": "Full name *",
-      "namePlaceholder": "Programming IV",
+      "namePlaceholder": "E.g.: Programming IV",
       "shortDescription": "Short description (optional)",
       "shortDescriptionPlaceholder": "Summary for cards and lists (max. 255 characters)",
       "longDescription": "Long / detailed description (optional)",
@@ -4817,7 +4957,8 @@
         "conflict": "The user is already assigned as a professor of this course.",
         "notFound": "The course doesn't exist or isn't active.",
         "forbidden": "You don't have manager permissions to make this assignment.",
-        "generic": "Couldn't assign the professor. Check that the backend is running."
+        "generic": "Couldn't assign the professor. Check that the backend is running.",
+        "partialFailure": "Assigned {{ successCount }} professors, but {{ failedCount }} failed: {{ names }}. You can retry the pending assignments."
       }
     },
     "header": {
@@ -5171,7 +5312,8 @@
       "openErrorTitle": "Couldn't open the file",
       "popupBlocked": "The browser blocked the new tab. Allow pop-ups and try again.",
       "opening": "Opening file...",
-      "accessError": "We couldn't generate access to the file. Try again in a few seconds."
+      "accessError": "We couldn't generate access to the file. Try again in a few seconds.",
+      "removeError": "The material could not be removed. Try again."
     },
     "sectionDetail": {
       "navAria": "Section navigation",
@@ -5326,7 +5468,7 @@
         "subsection": "Couldn't create the subsection"
       },
       "title": "Title",
-      "titlePlaceholder": "Unit 1",
+      "titlePlaceholder": "E.g.: Unit 1",
       "description": "Description",
       "descriptionPlaceholder": "Optional section description",
       "visible": "Visible to students",
@@ -5814,6 +5956,8 @@
       "searchPlaceholder": "Search by name...",
       "empty": "No users match the search.",
       "selectedUser": "Selected user: {{ name }}",
+      "selectedUsersCount": "Selected users: {{ count }}",
+      "selectedState": "Selected",
       "role": "Role to assign",
       "assigning": "Assigning...",
       "columns": {
@@ -5835,7 +5979,8 @@
       "available": "Available",
       "selectUser": "You must pick a user.",
       "alreadyAssignedNamed": "{{ name }} is already a professor of this course.",
-      "alreadyAssigned": "The user is already a professor of this course."
+      "alreadyAssigned": "The user is already a professor of this course.",
+      "successMultiple": "Professors successfully assigned."
     },
     "staffList": {
       "title": "Teaching team",
@@ -6705,10 +6850,14 @@
     "saving": "Saving...",
     "saveStatement": "Save statement",
     "codeAndTests": "Starter code and tests",
+    "projectTitle": "Maven project",
+    "projectStructureAria": "Required project structure",
+    "projectStructure": "README.md\npom.xml\nsrc/main/java/ar/edu/utn/Main.java\nsrc/test/java/ar/edu/utn/visible/ (optional)\n{{ privateTestsPath }}/ (private · required)",
     "noFilesTitle": "There are no files yet",
-    "noFilesDescription": "Add the starter code and at least one test.",
+    "noFilesDescription": "The project requires README.md, pom.xml, Main.java and hidden private tests. Public tests are optional.",
     "fileGroups": "Template file groups",
     "tabCode": "Code",
+    "tabProject": "Project",
     "tabTests": "Tests",
     "groupFiles": "Files of the group",
     "unsavedAria": "{{ name }}. Has unsaved changes.",
@@ -6723,9 +6872,18 @@
     "saveContent": "Save content",
     "saveAndReturn": "Save content and return to the catalog",
     "addFileTitle": "Add file",
+    "addProjectFileTitle": "Add file to the project",
+    "fileKind": "File type",
+    "kindReadme": "README.md — instructions",
+    "kindPom": "pom.xml — Maven configuration",
+    "kindMain": "src/main/java/ar/edu/utn/Main.java",
     "kindStarter": "Starter (starter code)",
     "kindPublicTest": "Public test",
-    "kindPrivateTest": "Private test",
+    "kindPrivateTest": "Hidden private test (required)",
+    "testFileNameAria": "Test file name",
+    "filePath": "File path:",
+    "privateTestHint": "private: it is not shared with students and is required",
+    "publicTestHint": "it is shared with students and is optional",
     "willBeCreatedAt": "It will be created at",
     "testsInJava": "— tests are written in Java.",
     "useExample": "Use example",
@@ -6761,8 +6919,13 @@
       "prefix": "Still to complete: {{ pieces }}.",
       "statement": "the statement",
       "starter": "the starter code",
+      "main": "the Main starter code",
+      "pom": "the Maven configuration (pom.xml)",
+      "readme": "README.md",
       "publicTest": "a public test",
-      "privateTests": "the private tests"
+      "privateTests": "the private tests",
+      "publicTestsOptional": "the public tests (optional)",
+      "hiddenTests": "the required hidden private tests"
     }
   },
   "arcadeWalkway": {
@@ -7261,6 +7424,7 @@
     }
   },
   "hexWorld": {
+    "sessionRequired": "Sign in to record your reading.",
     "notFound": "World not found",
     "loadFailed": "Could not load the world",
     "backToClasses": "← Back to My courses",
@@ -7310,11 +7474,13 @@
     "contentLoading": "Loading content",
     "contentErrorTitle": "The content could not be loaded",
     "contentNotYours": "This content does not belong to your course.",
+    "previewNotice": "Teacher preview: you can see the details, but not solve them.",
     "reread": "Read again 🔁",
     "read": "Read 📖",
     "alreadyRead": "✅ Already read",
     "backTo": "← Back to {{ name }}",
     "challengeBtn": "Challenge ⚔️",
+    "viewDetail": "View detail",
     "challengeLockedBtn": "🔒 Challenge ⚔️",
     "whereIs": "Where are they? 👀",
     "readChests": "📦 Read the chests {{ done }}/{{ total }} first",
@@ -7456,11 +7622,39 @@
     "title": "🧩 Node assistant",
     "subtitle": "Unit, type, detail and review before saving",
     "step": {
-      "section": "1. Unit",
-      "type": "2. Type",
-      "detail": "3. Detail",
-      "review": "4. Review"
+      "kind": "1. What to create",
+      "section": "2. Unit",
+      "type": "3. Type",
+      "detail": "4. Detail",
+      "review": "5. Review",
+      "sectionForm": "2. Unit"
     },
+    "kindQuestion": "What do you want to create?",
+    "kindLabel": "Create",
+    "kind": {
+      "node": "🧩 A node",
+      "section": "🗂️ A unit"
+    },
+    "kindDesc": {
+      "node": "A content or challenge inside a unit.",
+      "section": "A new roadmap unit, with its biome."
+    },
+    "next": "Next →",
+    "sectionFormTitle": "Unit data",
+    "sectionName": "Unit name",
+    "sectionNamePlaceholder": "Visible name (3 to 80 characters)…",
+    "sectionDescription": "Unit description",
+    "sectionDescriptionPlaceholder": "Unit description or goals…",
+    "sectionPosition": "Order in the course",
+    "sectionPositionStart": "At the start of the course",
+    "sectionPositionAfter": "After {{ name }}",
+    "sectionPositionEnd": "At the end of the course",
+    "sectionRules": "Prerequisites",
+    "sectionRulesHint": "Units the student must complete before starting this one.",
+    "sectionBiome": "Biome",
+    "sectionXp": "Unit XP",
+    "createSection": "✓ Create unit",
+    "back": "← Back",
     "type": {
       "theory": "📄 Reading",
       "theoretical-challenge": "✏️ Theoretical challenge",
@@ -7512,7 +7706,7 @@
     "reviewType": "Type",
     "reviewName": "Name",
     "reviewDescription": "Description",
-    "reviewUrl": "Link",
+    "reviewMaterial": "Material",
     "reviewMandatory": "Mandatory",
     "yes": "Yes",
     "no": "No",
@@ -7522,7 +7716,11 @@
     "missingTitle": "Something is missing",
     "missingBody": "Go back to the detail: the name (3 to 80) and the challenge are required.",
     "backDetail": "← Detail",
-    "create": "✓ Create node"
+    "create": "✓ Create node",
+    "position": "Position in the unit",
+    "positionStart": "At the start",
+    "positionAfter": "After “{{ name }}”",
+    "positionEnd": "At the end"
   },
   "courseMap": {
     "expandAll": "Expand all",
@@ -7552,7 +7750,10 @@
     "untitled": "(untitled)",
     "newNode": "New node",
     "editNode": "Edit node",
-    "unitInCourses": "Units are managed in Subjects: from here only their nodes are edited."
+    "unitInCourses": "Units are managed in Subjects: from here only their nodes are edited.",
+    "legendUnits": "Unit → node (containment)",
+    "legendPrereq": "Prerequisite between nodes",
+    "legendNode": "Node"
   },
   "entityEditor": {
     "defaultHeading": "Edit",
@@ -7642,11 +7843,13 @@
     "rulesAria": "Rules of the node {{ name }}",
     "removeAria": "Remove the node {{ name }}",
     "removePendingAria": "{{ name }} is not a node yet: there is nothing to remove",
+    "removeResourceAria": "Remove the material {{ name }}",
     "noNodeYet": "Reading not set up",
     "newChallengeHeading": "New challenge",
     "biome": "Unit biome",
     "unitRules": "🔒 Unit rules",
-    "unitRulesAria": "Rules of the unit {{ name }}"
+    "unitRulesAria": "Rules of the unit {{ name }}",
+    "dragHint": "Drag a node to change its order in the unit."
   },
   "islandCard": {
     "complete": "✅ Completed",
@@ -7691,10 +7894,12 @@
     "unitLocked": {
       "one": "To enter, complete the unit: {{ name }}",
       "all": "To enter, complete the units: {{ names }}",
-      "any": "To enter, complete any of these units: {{ names }}"
+      "any": "To enter, complete any of these units: {{ names }}",
+      "generic": "This unit is still locked: complete the previous unit to enter."
     }
   },
   "roadmapStore": {
+    "sessionRequired": "Sign in to record your progress.",
     "syncArchived": "The subject is archived: its units are no longer synced with Subjects.",
     "syncNothing": "There is nothing to sync: syncing with Subjects is not enabled, or the subject has no units in Subjects yet.",
     "syncForbidden": "Only the teacher in charge of the subject can sync its units.",
@@ -7841,6 +8046,7 @@
     "emptyBody": "Once you are assigned courses in Courses, they will show up here."
   },
   "attemptGate": {
+    "sessionRequired": "Sign in to start the challenge.",
     "prerequisite_pending": "You still need to complete a previous node",
     "content_not_read": "You still need to read the mandatory material of the unit",
     "no_lives": "You have no lives left",
@@ -8290,5 +8496,79 @@
     "hintParchment": "Ctrl + Enter seals the answer · Escape goes back",
     "sealBlank": "Write something before sealing",
     "sealed": "Answer sealed"
+  },
+  "practicalAuthoringV2": {
+    "setupRequired": "Complete the challenge setup first.",
+    "unsaved": "Unsaved changes",
+    "pendingChange": "{{ count }} change pending save.",
+    "pendingChanges": "{{ count }} changes pending save.",
+    "unchanged": "No changes",
+    "backToChallenges": "Back",
+    "cancel": "Cancel",
+    "saving": "Saving…",
+    "save": "Save changes",
+    "loading": "Loading template files…",
+    "loadError": "Could not load files",
+    "loadErrorDescription": "A temporary problem occurred. Check your connection and try again.",
+    "retry": "Retry",
+    "workspace": "File editor",
+    "explorer": "File explorer",
+    "explorerTitle": "Explorer",
+    "noFiles": "The template has no files yet",
+    "projectFiles": "Template files",
+    "tests": "TESTS",
+    "publicDescription": "Visible to students",
+    "publicTests": "Public tests",
+    "privateDescription": "Private · teachers only",
+    "privateTests": "Private tests",
+    "codeEditor": "Code editor",
+    "modified": "Modified",
+    "discarded": "Changes discarded",
+    "saved": "Changes saved",
+    "saveError": "Could not save changes",
+    "saveErrorTitle": "Could not save changes",
+    "draftOutdated": "The template changed on the server. We discarded the local draft to avoid losing files.",
+    "newFile": "Create file",
+    "newFolder": "Create folder",
+    "fromTemplate": "Create from template",
+    "create": "Create",
+    "openFiles": "Open files",
+    "closeFile": "Close {{ path }}",
+    "filePath": "File path",
+    "folderPath": "Folder path",
+    "pathHint": "E.g.: Helper.java. Created in the indicated directory.",
+    "templateLabel": "Template",
+    "folders": "Folders",
+    "invalidPath": "Enter a valid name without slashes or paths.",
+    "invalidFolderPath": "Enter a valid folder path.",
+    "pathExists": "This path already exists or conflicts with a file.",
+    "invalidTemplatePath": "Use a valid Java class name and the .java extension.",
+    "fileCreated": "File created: {{ path }}. Pending save.",
+    "folderCreated": "Folder created: {{ path }}. Pending save.",
+    "templates": {
+      "java": "Java class",
+      "public-test": "Public test",
+      "private-test": "Private test",
+      "readme": "Markdown README"
+    },
+    "fileName": "File name",
+    "folderName": "Folder path",
+    "createIn": "Create in {{ directory }}",
+    "contextActions": "Explorer actions",
+    "resizeExplorer": "Resize file explorer",
+    "collapseExplorer": "Collapse file explorer",
+    "expandExplorer": "Expand file explorer",
+    "rename": "Rename",
+    "renameFileName": "New file name",
+    "renameFolderName": "New folder name",
+    "renameHint": "Enter only the new name.",
+    "renamed": "Item renamed: {{ path }}. Pending save.",
+    "delete": "Delete",
+    "deleteTitle": "Delete item?",
+    "deleteFileConfirmation": "Are you sure you want to delete the file “{{ path }}”?",
+    "deleteFolderConfirmation": "Are you sure you want to delete the folder “{{ path }}” and all its contents?",
+    "deleteWarning": "This action cannot be undone.",
+    "cancelDelete": "Cancel deletion",
+    "deleted": "Item deleted: {{ path }}. Pending save."
   }
 }

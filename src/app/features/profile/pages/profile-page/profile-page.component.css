@@ -11,7 +11,7 @@
 .profile {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--space-3);
   width: 100%;
 }
 
@@ -19,7 +19,7 @@
 .tabs {
   display: block;
   width: 100%;
-  margin: 8px 0 4px;
+  margin: var(--space-2) 0 var(--space-1);
 }
 
 /*
@@ -33,7 +33,7 @@
 .pane {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .row.end {
@@ -44,9 +44,9 @@
 .modes {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  gap: 12px 20px;
+  gap: var(--space-3) var(--space-4);
   max-width: 920px;
-  padding: 12px 16px;
+  padding: var(--space-3) var(--space-4);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-control);
   background: var(--bg-surface-alt);
@@ -56,7 +56,7 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 6px;
+  gap: var(--space-1);
 }
 
 .mode-label {
@@ -66,14 +66,14 @@
 }
 
 app-accent-picker {
-  margin-top: 14px;
+  margin-top: var(--space-3);
 }
 
 /* Security: cards sit side by side in rows that wrap as the width shrinks. */
 .security-row {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 /* Cards in a row end at the same height: a grid host lets the surface inside fill it. */
@@ -103,7 +103,7 @@ app-accent-picker {
 }
 
 .terms-version {
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
   font-size: var(--fs-small);
   font-weight: 600;
   color: var(--text-muted);

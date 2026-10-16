@@ -1,3 +1,4 @@
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { AuditExportFormat, MAX_EXPORT_ROWS } from '../../data-access/admin-audit.models';
@@ -20,10 +21,19 @@ describe('AdminAuditExportComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  /** Entries of the open kit menu, which renders in a CDK overlay outside the component. */
+  function menuItems(): HTMLButtonElement[] {
+    return Array.from(
+      TestBed.inject(OverlayContainer)
+        .getContainerElement()
+        .querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
+    );
+  }
+
   function pickFormat(label: string): void {
     host().querySelector<HTMLButtonElement>('generic-dropdown button')?.click();
     fixture.detectChanges();
-    Array.from(host().querySelectorAll<HTMLButtonElement>('generic-dropdown [role="menuitem"]'))
+    menuItems()
       .find(item => item.textContent?.trim() === label)
       ?.click();
     fixture.detectChanges();

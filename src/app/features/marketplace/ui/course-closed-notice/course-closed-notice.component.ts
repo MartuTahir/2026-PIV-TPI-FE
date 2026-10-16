@@ -17,16 +17,16 @@ export type CourseClosedAudience = 'student' | 'professor';
   imports: [GenericCallout, TPipe],
   template: `
     <div role="status">
-      <generic-callout tone="gold" [title]="'marketplace.errors.closedNotice.title' | t">
+      <generic-callout
+        tone="warning"
+        [live]="false"
+        [title]="'marketplace.errors.closedNotice.title' | t"
+      >
         <p>{{ message() }}</p>
       </generic-callout>
     </div>
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-  `,
+  styleUrl: './course-closed-notice.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CourseClosedNoticeComponent {

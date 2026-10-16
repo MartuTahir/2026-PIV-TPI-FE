@@ -42,16 +42,9 @@ import {
 import { MyAttemptsService } from '../../data-access/my-attempts.service';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
+import { persistViewMode, readPersistedViewMode } from '../../utils/persisted-view-mode.util';
 
 const VIEW_KEY = 'tpi.view.challenges.myAttempts';
-
-function savedView(): ViewMode {
-  try {
-    return localStorage.getItem(VIEW_KEY) === 'cards' ? 'cards' : 'list';
-  } catch {
-    return 'list';
-  }
-}
 
 /** Own history across challenges. Defaults to list for comparing dates, statuses and grades. */
 @Component({
@@ -88,7 +81,7 @@ export class MyAttemptsPageComponent {
   private readonly heading = viewChild.required<unknown, ElementRef<HTMLElement>>('heading', {
     read: ElementRef,
   });
-  readonly mode = signal<ViewMode>(savedView());
+  readonly mode = signal<ViewMode>(readPersistedViewMode(VIEW_KEY, 'list'));
   readonly query = computed<MyAttemptsQuery>(() => {
     const params = this.params();
     const status = params.get('status') ?? '';
@@ -239,10 +232,6 @@ export class MyAttemptsPageComponent {
 
   setMode(mode: ViewMode): void {
     this.mode.set(mode);
-    try {
-      localStorage.setItem(VIEW_KEY, mode);
-    } catch {
-      // View persistence is optional when browser storage is unavailable.
-    }
+    persistViewMode(VIEW_KEY, mode);
   }
 }
