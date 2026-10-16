@@ -1,4 +1,3 @@
-import { MechanicKey } from '../arcade-walkway/mechanic-labels';
 import {
   TheoryItem,
   TheoryItemBase,
@@ -109,5 +108,4 @@ export interface QuizQuestionRow {
   locked: boolean;
   /** Created or edited here: saving it writes to the bank. */
   pendingBankWrite: boolean;
-  mechanic: MechanicKey | null;
 }

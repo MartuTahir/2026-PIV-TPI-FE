@@ -2372,7 +2372,11 @@
       "passwordLead": "To start, confirm your password. Turning it on signs you out of your other sessions.",
       "passwordLabel": "Password",
       "keyLead": "In your authenticator app choose to add an account with a key and enter this one:",
+      "keyLeadScan": "Scan this code with your authenticator app:",
       "keyHelp": "Pick the time-based option (TOTP). Do not share this key with anyone.",
+      "keyManual": "Cannot scan it? Add an account with a key and enter this one:",
+      "qrLabel": "Add your account to your authenticator app",
+      "qrUnavailable": "We could not draw the code. Use the key below.",
       "keyAdded": "I added it",
       "backToKey": "Show the key again",
       "loadErrorTitle": "We could not load this section",
@@ -2731,11 +2735,7 @@
       "total": "Assigned score",
       "questions": "Questions",
       "edit": "Edit",
-      "blockedTitle": "It cannot be saved yet",
-      "modes": {
-        "CLASSIC": "Classic",
-        "ARCADE": "Arcade"
-      }
+      "blockedTitle": "It cannot be saved yet"
     }
   },
   "marketplace": {
@@ -3595,7 +3595,13 @@
         "forwardOnly": "This quiz is forward only: each answer is fixed once you move on to the next one.",
         "backToRoadmap": "Back to roadmap"
       },
+      "modeChoice": {
+        "title": "How would you like to view the challenge?",
+        "hint": "You can switch views while you answer.",
+        "start": "Start"
+      },
       "modeSwitch": {
+        "arcadeLabel": "Play in arcade mode",
         "label": "Play in classic mode",
         "hint": "You can go back to the arcade whenever you want."
       },
@@ -3691,8 +3697,6 @@
         "pastDeadline": "The deadline has passed: hand in whenever you are ready."
       },
       "dev": {
-        "player": "Player: {{ name }} (change)",
-        "world": "World: {{ name }} (change)",
         "restart": "Play again (dev)"
       },
       "walkway": {
@@ -8646,7 +8650,8 @@
       "course_archived": "The course is archived",
       "not_enrolled": "You are not enrolled in this course",
       "unknown": "Not available for now",
-      "unit_prerequisite_pending": "You still have to complete an earlier unit"
+      "unit_prerequisite_pending": "You still have to complete an earlier unit",
+      "origin_unavailable": "We could not check whether you can enter: a service is not responding. Try again in a few minutes"
     },
     "material": {
       "FILE": "File",
@@ -9130,7 +9135,9 @@
     "unknown": "Not available for now",
     "openFailed": "⚠️ The attempt could not be opened. Try again.",
     "blocked": "🔒 {{ reason }}",
-    "unit_prerequisite_pending": "You still have to complete an earlier unit"
+    "unit_prerequisite_pending": "You still have to complete an earlier unit",
+    "date_restricted": "This challenge is not open on this date yet",
+    "origin_unavailable": "We could not check whether you can enter: a service is not responding. Try again in a few minutes"
   },
   "avatarEditor": {
     "toCourses": "My courses",
@@ -9506,11 +9513,10 @@
   },
   "presentationMode": {
     "legend": "Play mode",
-    "classicLocked": "A classic quiz cannot become arcade.",
     "classicLabel": "Classic",
-    "classicDescription": "All the questions on a single page, as until now.",
+    "classicDescription": "All the questions on a single page.",
     "arcadeLabel": "Arcade",
-    "arcadeDescription": "A 2D walkway: the student's pet walks and the characters ask the questions.",
+    "arcadeDescription": "A 2D walkway: your pet walks and the characters ask you the questions.",
     "sampleQuestion": "{{ n }}. Which protocol is connection-oriented?"
   },
   "typewriter": {
