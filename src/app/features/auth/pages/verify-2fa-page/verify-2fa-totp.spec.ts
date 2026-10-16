@@ -230,6 +230,50 @@ describe('Verify2faPageComponent with an authenticator app', () => {
     });
   });
 
+  it('changes the 30 s counter in the same instant as the code of the phone, not up to a second after', () => {
+    // 2026-01-01T00:00:10.400Z: the code changes again at :30.000, in 19.6 s.
+    vi.setSystemTime(new Date('2026-01-01T00:00:10.400Z'));
+    create();
+    expect(host.textContent).toContain('0:20');
+
+    vi.advanceTimersByTime(599);
+    fixture.detectChanges();
+    expect(host.textContent).toContain('0:20');
+
+    vi.advanceTimersByTime(1);
+    fixture.detectChanges();
+    expect(host.textContent).toContain('0:19');
+
+    // 19.6 s after the start the code in the phone changes; the counter starts over with it.
+    vi.advanceTimersByTime(19_000);
+    fixture.detectChanges();
+    expect(host.textContent).toContain('0:30');
+  });
+
+  it('announces nothing when the page opens, only when the person changes the way of answering', () => {
+    create();
+    expect(host.querySelector('[role="status"]')?.textContent?.trim()).toBe('');
+
+    page().toggleRecovery();
+    fixture.detectChanges();
+
+    expect(host.querySelector('[role="status"]')?.textContent).toContain('códigos de recuperación');
+  });
+
+  it('shows a recovery code typed with spaces without them, in the field itself', () => {
+    create();
+    page().toggleRecovery();
+    fixture.detectChanges();
+    const input = host.querySelector<HTMLInputElement>('input')!;
+
+    input.value = 'abcde fgh ';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    expect(page().recoveryCode()).toBe('ABCDEFGH');
+    expect(input.value).toBe('ABCDEFGH');
+  });
+
   it('tidies what is typed: no spaces, in capitals', () => {
     create();
     page().toggleRecovery();

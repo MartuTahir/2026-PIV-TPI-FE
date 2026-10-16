@@ -17,6 +17,7 @@ import { AlternateCodeRequest } from '../../../../core/models/auth.model';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { LoginFlowState } from '../../../../core/services/login-flow-state.service';
+import { RECOVERY_CODE, tidyRecoveryCode } from '../../../../core/utils/recovery-code';
 import { ToastService } from '../../../../core/services/toast.service';
 import { AuthCardHead } from '../../ui/auth-card-head/auth-card-head';
 import { AuthStageController } from '../../ui/auth-stage/auth-stage.controller';
@@ -30,8 +31,6 @@ const EXPIRY_WARNING_SECONDS = 60;
 const DONE_MS = 1200;
 /** How long the mascot looks startled after a wrong code. */
 const OOPS_MS = 700;
-/** A recovery code: ten letters or digits, with an optional hyphen in the middle. */
-const RECOVERY_CODE = /^[A-Za-z0-9]{5}-?[A-Za-z0-9]{5}$/;
 
 /** Verification-code step of the login flow. */
 @Component({
@@ -78,6 +77,7 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
   protected readonly cycleLeft = signal(this.untilNextAppCode());
 
   private intervalId?: ReturnType<typeof setInterval>;
+  private alignTimer?: ReturnType<typeof setTimeout>;
   private doneTimer?: ReturnType<typeof setTimeout>;
 
   ngOnInit(): void {
@@ -138,22 +138,34 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    clearTimeout(this.alignTimer);
     clearInterval(this.intervalId);
     clearTimeout(this.doneTimer);
   }
 
   private startCountdown(): void {
+    clearTimeout(this.alignTimer);
     clearInterval(this.intervalId);
     this.cycleLeft.set(this.untilNextAppCode());
-    this.intervalId = setInterval(() => {
-      this.cycleLeft.set(this.untilNextAppCode());
-      this.secondsLeft.update(seconds => Math.max(seconds - 1, 0));
-      if (this.secondsLeft() === 0) {
-        clearInterval(this.intervalId);
-        this.intervalId = undefined;
-        this.errorMessage.set(this.i18n.t('auth.verify.errors.expired'));
-      }
-    }, 1000);
+    // The first tick waits for the next second of the clock, so the 30 s counter changes at
+    // the same instant as the code in the phone and not up to a second after it.
+    this.alignTimer = setTimeout(
+      () => {
+        this.tick();
+        if (this.secondsLeft() > 0) this.intervalId = setInterval(() => this.tick(), 1000);
+      },
+      1000 - (Date.now() % 1000),
+    );
+  }
+
+  private tick(): void {
+    this.cycleLeft.set(this.untilNextAppCode());
+    this.secondsLeft.update(seconds => Math.max(seconds - 1, 0));
+    if (this.secondsLeft() === 0) {
+      clearInterval(this.intervalId);
+      this.intervalId = undefined;
+      this.errorMessage.set(this.i18n.t('auth.verify.errors.expired'));
+    }
   }
 
   /** The app shows its own code, which changes every 30 s: that is the clock that matters. */
@@ -190,11 +202,12 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
 
   /** Keeps what the person typed, without spaces and in capitals, as the codes are printed. */
   updateRecovery(value: string): void {
-    this.recoveryCode.set(value.replace(/\s/g, '').toUpperCase());
+    this.recoveryCode.set(tidyRecoveryCode(value));
   }
 
   /** Switches between the code of the app and a recovery code, and drops the last error. */
   toggleRecovery(): void {
+    this.modeToggled.set(true);
     this.recoveryMode.update(on => !on);
     this.errorMessage.set(null);
   }
@@ -204,9 +217,12 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
     return this.recoveryMode() ? RECOVERY_CODE.test(this.recoveryCode()) : this.code().length === 6;
   });
 
-  /** What a screen reader hears when the way of answering changes. */
+  /** The person changed the way of answering, so there is something to announce. */
+  private readonly modeToggled = signal(false);
+
+  /** What a screen reader hears when the way of answering changes, and not when the page opens. */
   protected readonly modeAnnouncement = computed(() => {
-    if (!this.usesApp()) return '';
+    if (!this.usesApp() || !this.modeToggled()) return '';
     return this.recoveryMode() ? 'auth.verify.totp.modeRecovery' : 'auth.verify.totp.modeApp';
   });
 
