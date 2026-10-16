@@ -41,6 +41,11 @@ The skill **researches and suggests; it never decides what a definition says.**
   that feeds it. A technical state that never appears on screen is left out. Real case: the wallet
   showed the _available_ balance while the document spoke of the _total_, and the definition had to
   follow the screen. Another: a `Consumed` item status the student never sees was removed.
+- **Check every place where a word is used.** The same label can mean different things in
+  different lists: in the wallet history, "Challenge" is coins earned for passing in the coins list
+  but a life lost in the lives list, and "Market · Purchase" is coins spent or lives bought. A
+  definition that is true for one of them and false for the other gets caught in review: list every
+  variant of each label (search its translation key and its enum values) before suggesting a text.
 - **Only concepts the feature owns.** If the data comes from another service (XP in Accounting
   comes from Roadmap), there is no help from this feature; ask its owner.
 - **The same text for every role.** `audience` exists on `HelpTopic` but use it only when a concept
@@ -169,7 +174,7 @@ topic without a source does not compile.
 
 - [ ] The person reviewed every definition, one by one, in both languages.
 - [ ] Every topic has a source; nothing inferred is published as a fact.
-- [ ] Every definition matches what the screen shows.
+- [ ] Every definition matches what the screen shows, in every list where its words appear.
 - [ ] 1-3 steps; step 1 is the definition.
 - [ ] The button sits beside the heading; spacing with `--space-*`.
 - [ ] Specs for the topics and for each screen; `check:fast` and the changed specs pass.
