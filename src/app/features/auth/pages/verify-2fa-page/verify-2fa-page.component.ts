@@ -22,6 +22,10 @@ import { AuthCardHead } from '../../ui/auth-card-head/auth-card-head';
 import { AuthStageController } from '../../ui/auth-stage/auth-stage.controller';
 
 const CHALLENGE_TTL_SECONDS = 5 * 60;
+/** How long a code of an authenticator app lasts: the RFC 6238 step, the same for every app. */
+const APP_CODE_SECONDS = 30;
+/** With this much of the verification left, an app user is told when it expires too. */
+const EXPIRY_WARNING_SECONDS = 60;
 /** How long the success step stays on screen before entering the app (matches the CSS). */
 const DONE_MS = 1200;
 /** How long the mascot looks startled after a wrong code. */
@@ -70,6 +74,8 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
   protected readonly done = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly secondsLeft = signal(CHALLENGE_TTL_SECONDS);
+  /** Seconds until the code of the app changes. It follows the clock, as the app does. */
+  protected readonly cycleLeft = signal(this.untilNextAppCode());
 
   private intervalId?: ReturnType<typeof setInterval>;
   private doneTimer?: ReturnType<typeof setTimeout>;
@@ -138,7 +144,9 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
 
   private startCountdown(): void {
     clearInterval(this.intervalId);
+    this.cycleLeft.set(this.untilNextAppCode());
     this.intervalId = setInterval(() => {
+      this.cycleLeft.set(this.untilNextAppCode());
       this.secondsLeft.update(seconds => Math.max(seconds - 1, 0));
       if (this.secondsLeft() === 0) {
         clearInterval(this.intervalId);
@@ -146,6 +154,23 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
         this.errorMessage.set(this.i18n.t('auth.verify.errors.expired'));
       }
     }, 1000);
+  }
+
+  /** The app shows its own code, which changes every 30 s: that is the clock that matters. */
+  protected readonly showCycle = computed(() => this.usesApp() && !this.recoveryMode());
+  /**
+   * The e-mail code expires, so its clock is always there. A code of the app or a recovery
+   * code does not: only this step does, so it is mentioned once it is close.
+   */
+  protected readonly showExpiry = computed(
+    () => !this.usesApp() || this.secondsLeft() <= EXPIRY_WARNING_SECONDS,
+  );
+  protected readonly formattedCycle = computed(
+    () => `0:${this.cycleLeft().toString().padStart(2, '0')}`,
+  );
+
+  private untilNextAppCode(): number {
+    return APP_CODE_SECONDS - (Math.floor(Date.now() / 1000) % APP_CODE_SECONDS);
   }
 
   protected readonly formattedCountdown = computed(() => {

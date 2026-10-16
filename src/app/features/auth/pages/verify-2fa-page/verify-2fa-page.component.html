@@ -9,7 +9,9 @@
   </div>
 } @else {
   <app-auth-card-head titleId="verification-title" [title]="'auth.verify.title' | t">
-    @if (usesApp()) {
+    @if (usesApp() && recoveryMode()) {
+      {{ 'auth.verify.totp.modeRecovery' | t }}
+    } @else if (usesApp()) {
       {{ 'auth.verify.totp.subtitle' | t }}
     } @else {
       {{ 'auth.verify.subtitle' | t: { email: maskedEmail() } }}
@@ -47,10 +49,18 @@
       }
     </p>
 
-    <p class="countdown">
-      {{ 'auth.verify.expiresIn' | t }}
-      <strong>{{ formattedCountdown() }}</strong>
-    </p>
+    @if (showCycle()) {
+      <p class="countdown">
+        {{ 'auth.verify.totp.changesIn' | t }}
+        <strong>{{ formattedCycle() }}</strong>
+      </p>
+    }
+    @if (showExpiry()) {
+      <p class="countdown">
+        {{ (usesApp() ? 'auth.verify.totp.stepExpiresIn' : 'auth.verify.expiresIn') | t }}
+        <strong>{{ formattedCountdown() }}</strong>
+      </p>
+    }
 
     @if (errorMessage(); as message) {
       <generic-callout tone="danger">{{ message }}</generic-callout>

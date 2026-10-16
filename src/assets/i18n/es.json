@@ -1233,6 +1233,8 @@
         "subtitle": "Abrí tu app de autenticación e ingresá el código de 6 dígitos que muestra.",
         "code": "Código de tu app",
         "codeHint": "Son 6 números y cambian cada 30 segundos.",
+        "changesIn": "El código de tu app cambia en",
+        "stepExpiresIn": "Esta verificación vence en",
         "recoveryCode": "Código de recuperación",
         "recoveryHint": "Tiene el formato XXXXX-XXXXX y sirve una sola vez.",
         "useRecovery": "No tengo mi celular, usar un código de recuperación",

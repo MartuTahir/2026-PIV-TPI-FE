@@ -1233,6 +1233,8 @@
         "subtitle": "Open your authenticator app and enter the 6-digit code it shows.",
         "code": "Code from your app",
         "codeHint": "6 digits that change every 30 seconds.",
+        "changesIn": "The code in your app changes in",
+        "stepExpiresIn": "This step expires in",
         "recoveryCode": "Recovery code",
         "recoveryHint": "It looks like XXXXX-XXXXX and works only once.",
         "useRecovery": "I don't have my phone, use a recovery code",

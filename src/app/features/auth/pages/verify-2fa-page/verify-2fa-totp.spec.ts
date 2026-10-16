@@ -141,6 +141,95 @@ describe('Verify2faPageComponent with an authenticator app', () => {
     expect(host.querySelector('[role="status"]')?.textContent).toContain('6 dígitos');
   });
 
+  it('stops talking about the six digits of the app once a recovery code is asked for', () => {
+    create();
+    expect(host.querySelector('app-auth-card-head')?.textContent).toContain('Abrí tu app');
+
+    page().toggleRecovery();
+    fixture.detectChanges();
+
+    const head = host.querySelector('app-auth-card-head')?.textContent ?? '';
+    expect(head).toContain('códigos de recuperación');
+    expect(head).not.toContain('Abrí tu app');
+  });
+
+  describe('the clock that is shown', () => {
+    // 2026-01-01T00:00:00Z is a multiple of 30 s of the epoch, so the code of the app
+    // changes at :00 and :30 and ten seconds in there are twenty left.
+    const TEN_SECONDS_IN = new Date('2026-01-01T00:00:10Z');
+
+    it('counts the 30 s of the code of the app, in step with the clock, and starts over', () => {
+      vi.setSystemTime(TEN_SECONDS_IN);
+      create();
+      expect(host.textContent).toContain('El código de tu app cambia en');
+      expect(host.textContent).toContain('0:20');
+
+      vi.advanceTimersByTime(19_000);
+      fixture.detectChanges();
+      expect(host.textContent).toContain('0:01');
+
+      vi.advanceTimersByTime(1_000);
+      fixture.detectChanges();
+      expect(host.textContent).toContain('0:30');
+
+      vi.advanceTimersByTime(1_000);
+      fixture.detectChanges();
+      expect(host.textContent).toContain('0:29');
+    });
+
+    it('does not show the five minutes of the verification while there is plenty left', () => {
+      vi.setSystemTime(TEN_SECONDS_IN);
+      create();
+
+      expect(host.textContent).not.toContain('vence en');
+    });
+
+    it('also says when the verification expires once a minute or less is left', () => {
+      vi.setSystemTime(TEN_SECONDS_IN);
+      create();
+
+      vi.advanceTimersByTime(240_000);
+      fixture.detectChanges();
+
+      expect(host.textContent).toContain('El código de tu app cambia en');
+      expect(host.textContent).toContain('Esta verificación vence en');
+      expect(host.textContent).toContain('1:00');
+    });
+
+    it('keeps the five minutes for a code that arrives by e-mail', () => {
+      vi.setSystemTime(TEN_SECONDS_IN);
+      create('EMAIL');
+
+      expect(host.textContent).toContain('vence en');
+      expect(host.textContent).toContain('5:00');
+      expect(host.textContent).not.toContain('cambia en');
+    });
+
+    it('shows no clock for a recovery code, which neither changes nor expires', () => {
+      vi.setSystemTime(TEN_SECONDS_IN);
+      create();
+
+      page().toggleRecovery();
+      fixture.detectChanges();
+
+      expect(host.textContent).not.toContain('cambia en');
+      expect(host.textContent).not.toContain('vence en');
+    });
+
+    it('says that the step, not the recovery code, expires once it is close', () => {
+      vi.setSystemTime(TEN_SECONDS_IN);
+      create();
+      page().toggleRecovery();
+
+      vi.advanceTimersByTime(250_000);
+      fixture.detectChanges();
+
+      expect(host.textContent).toContain('Esta verificación vence en');
+      expect(host.textContent).not.toContain('El código vence en');
+      expect(host.textContent).not.toContain('cambia en');
+    });
+  });
+
   it('tidies what is typed: no spaces, in capitals', () => {
     create();
     page().toggleRecovery();
