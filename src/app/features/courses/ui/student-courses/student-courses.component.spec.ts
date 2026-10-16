@@ -1,6 +1,8 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
+
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -114,9 +116,30 @@ describe('StudentCoursesComponent', () => {
     const opened: string[] = [];
     fixture.componentInstance.opened.subscribe(id => opened.push(id));
 
-    element().querySelector<HTMLElement>('app-student-course-card generic-button')!.click();
+    element()
+      .querySelector<HTMLElement>('app-student-course-card generic-button[variant="primary"]')!
+      .click();
 
     expect(opened).toEqual(['c-1']);
+  });
+
+  it('navigates to /harbor when 3D view is selected', () => {
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigate');
+
+    fixture.componentInstance.onViewChange('3d');
+
+    expect(navigateSpy).toHaveBeenCalledWith(['/harbor']);
+    
+  it('re-emits the Adventure Mode cohort id', () => {
+    const roadmap: string[] = [];
+    fixture.componentInstance.openRoadmap.subscribe(id => roadmap.push(id));
+
+    element()
+      .querySelector<HTMLElement>('app-student-course-card generic-button[variant="gold"]')!
+      .click();
+
+    expect(roadmap).toEqual(['c-1']);
   });
 
   it('ignores unknown toolbar values', () => {

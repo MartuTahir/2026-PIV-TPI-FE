@@ -75,22 +75,7 @@ function formatDate(isoDate: string): string {
       }
     </generic-disclosure>
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-
-    .enter-cell {
-      display: flex;
-      justify-content: flex-end;
-    }
-
-    .lead {
-      margin-bottom: 12px;
-      font-size: var(--fs-ui);
-      color: var(--text-muted);
-    }
-  `,
+  styleUrl: './profile-courses-panel.component.css',
 })
 export class ProfileCoursesPanelComponent {
   private readonly i18n = inject(I18nPort);

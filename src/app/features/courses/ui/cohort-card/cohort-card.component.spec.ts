@@ -128,7 +128,7 @@ describe('CohortCardComponent', () => {
 
       const buttons = Array.from(compiled.querySelectorAll('.actions generic-button'));
       const buttonLabels = buttons.map(b => b.textContent?.trim());
-      expect(buttonLabels).toEqual(['Ver curso']);
+      expect(buttonLabels).toEqual(['Modo Aventura', 'Ver curso']);
       expect(compiled.querySelector('.read-only-indicator')).toBeFalsy();
     });
 
@@ -142,7 +142,7 @@ describe('CohortCardComponent', () => {
 
       const buttons = Array.from(compiled.querySelectorAll('.actions generic-button'));
       const buttonLabels = buttons.map(b => b.textContent?.trim());
-      expect(buttonLabels).toEqual(['Ver curso']);
+      expect(buttonLabels).toEqual(['Modo Aventura', 'Ver curso']);
     });
 
     it('shows gestor titular and only "Ver curso" action for GESTOR role', () => {
@@ -160,7 +160,7 @@ describe('CohortCardComponent', () => {
 
       const buttons = Array.from(compiled.querySelectorAll('.actions generic-button'));
       const buttonLabels = buttons.map(b => b.textContent?.trim());
-      expect(buttonLabels).toEqual(['Ver curso']);
+      expect(buttonLabels).toEqual(['Modo Aventura', 'Ver curso']);
       expect(compiled.querySelector('.read-only-indicator')).toBeFalsy();
     });
 
@@ -172,7 +172,7 @@ describe('CohortCardComponent', () => {
 
       const buttons = Array.from(compiled.querySelectorAll('.actions generic-button'));
       const buttonLabels = buttons.map(b => b.textContent?.trim());
-      expect(buttonLabels).toEqual(['Ver curso']);
+      expect(buttonLabels).toEqual(['Modo Aventura', 'Ver curso']);
 
       const readOnlyIndicator = compiled.querySelector('.read-only-indicator');
       expect(readOnlyIndicator).toBeTruthy();
@@ -198,6 +198,21 @@ describe('CohortCardComponent', () => {
       component.viewCohort.subscribe(c => (emittedCohort = c));
 
       component.onViewCohort();
+      expect(emittedCohort).toEqual(mockCohortActive);
+    });
+
+    it('emits openRoadmap when clicking the "Modo Aventura" button', () => {
+      fixture.componentRef.setInput('cohort', mockCohortActive);
+      fixture.detectChanges();
+
+      let emittedCohort: CourseCohortItem | undefined;
+      component.openRoadmap.subscribe(c => (emittedCohort = c));
+
+      const buttons = Array.from(compiled.querySelectorAll<HTMLElement>('generic-button'));
+      const roadmapButton = buttons.find(btn => btn.textContent?.includes('Modo Aventura'));
+      expect(roadmapButton).toBeTruthy();
+      roadmapButton?.click();
+
       expect(emittedCohort).toEqual(mockCohortActive);
     });
 
@@ -393,9 +408,11 @@ describe('CohortCardComponent', () => {
       const rowCard = compiled.querySelector('.cohort-card.cohort-card-row');
       expect(rowCard).toBeTruthy();
       expect(compiled.querySelector('.row-main')).toBeTruthy();
-      expect(compiled.querySelector('.row-action generic-button')?.textContent).toContain(
-        'Ver curso',
+      const rowActions = Array.from(compiled.querySelectorAll('.row-action generic-button')).map(
+        b => b.textContent?.trim(),
       );
+      expect(rowActions).toContain('Ver curso');
+      expect(rowActions).toContain('Modo Aventura');
     });
   });
 });

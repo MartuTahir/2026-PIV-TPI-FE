@@ -186,6 +186,17 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
 
         <div class="row-action">
           <generic-button
+            class="action-roadmap"
+            variant="gold"
+            size="sm"
+            type="button"
+            [ariaLabel]="'courses.card.roadmapAria' | t: { name: course().name }"
+            (click)="openRoadmap.emit(course().id)"
+          >
+            <generic-icon name="star" [size]="14" />
+            {{ 'courses.card.roadmap' | t }}
+          </generic-button>
+          <generic-button
             variant="primary"
             size="sm"
             type="button"
@@ -362,6 +373,17 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
 
         <footer class="tile-foot grid-foot">
           <generic-button
+            class="action-roadmap"
+            variant="gold"
+            size="sm"
+            type="button"
+            [ariaLabel]="'courses.card.roadmapAria' | t: { name: course().name }"
+            (click)="openRoadmap.emit(course().id)"
+          >
+            <generic-icon name="star" [size]="14" />
+            {{ 'courses.card.roadmap' | t }}
+          </generic-button>
+          <generic-button
             variant="primary"
             size="sm"
             type="button"
@@ -391,6 +413,7 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
     `
       :host {
         display: block;
+        height: 100%;
       }
 
       /* One layout for both appearances; the kit's tpi-card/tpi-studs classes carry the look
@@ -401,17 +424,17 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
         display: flex;
         flex-direction: column;
         justify-content: space-between;
-        height: auto;
+        height: 100%;
+        min-height: 20rem;
         min-width: 0;
         padding: 1.25rem;
         background: var(--bg-surface);
         border: 1px solid var(--border-subtle);
-        border-top: 6px solid var(--tile-accent);
+        border-top: 5px solid var(--tile-accent);
         border-radius: var(--radius-card);
       }
 
       .grid-card {
-        aspect-ratio: 1;
         gap: 0.75rem;
       }
 
@@ -419,9 +442,15 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
         --tile-accent: var(--accent-success-fill);
       }
 
-      /* The course color is only an accent (top border, name mark), never a tinted fill. */
+      /* The course color provides both an accent and a subtle gradient fill. */
       .has-color {
         --tile-accent: var(--cohort-color);
+        background: linear-gradient(
+          160deg,
+          color-mix(in srgb, var(--cohort-color) 16%, var(--bg-surface)) 0%,
+          color-mix(in srgb, var(--cohort-color) 4%, var(--bg-surface)) 100%
+        );
+        border-color: color-mix(in srgb, var(--cohort-color) 40%, var(--border-subtle));
       }
 
       .tile-card:hover {
@@ -495,10 +524,9 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
 
       .tile-body {
         display: flex;
-        flex: 1;
+        flex: 1 1 auto;
         flex-direction: column;
         gap: 0.6rem;
-        min-height: 0;
       }
 
       .course-description,
@@ -582,6 +610,15 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
         margin-top: auto;
       }
 
+      .tile-foot .action-roadmap {
+        margin-right: auto;
+      }
+
+      .tile-foot generic-button,
+      .row-action generic-button {
+        min-width: 0;
+      }
+
       .arrow-icon {
         width: 1rem;
         height: 1rem;
@@ -606,9 +643,8 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
       }
 
       .grid-card .gamification-hud {
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
         row-gap: 0.6rem;
-        margin-top: auto;
       }
 
       .row-card .gamification-hud {
@@ -864,7 +900,9 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
       .row-action {
         display: flex;
         align-items: center;
+        flex-wrap: wrap;
         gap: 0.5rem;
+        min-width: 0;
       }
 
       @media (max-width: 48rem) {
@@ -886,6 +924,8 @@ export class StudentCourseCardComponent {
   readonly enterLabel = input.required<string>();
   readonly opened = output<string>();
   readonly chatOpened = output<string>();
+  /** The student opens this course in Adventure Mode (the 3D roadmap). */
+  readonly openRoadmap = output<string>();
 
   private readonly i18n = inject(I18nPort);
 

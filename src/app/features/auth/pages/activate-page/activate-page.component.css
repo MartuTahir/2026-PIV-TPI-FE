@@ -4,19 +4,19 @@
 
 .notice-icon {
   font-size: 3rem;
-  margin-bottom: 1rem;
+  margin-bottom: var(--space-4);
 }
 
 .notice p {
-  color: var(--tpi-text-secondary, #666);
-  font-size: 0.875rem;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-ui);
 }
 
 .notice-error {
-  color: var(--tpi-danger, #b42318);
+  color: var(--tpi-danger);
 }
 
 .submit {
   width: 100%;
-  margin-top: 1.5rem;
+  margin-top: var(--space-5);
 }

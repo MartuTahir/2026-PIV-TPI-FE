@@ -74,7 +74,11 @@ import { RecentCoursesComponent } from '../../ui/recent-courses/recent-courses.c
             </generic-button>
           </generic-callout>
         } @else {
-          <app-recent-courses [courses]="recentCourses()" (opened)="openCourse($event)" />
+          <app-recent-courses
+            [courses]="recentCourses()"
+            (opened)="openCourse($event)"
+            (openRoadmap)="openRoadmap($event)"
+          />
         }
 
         <app-home-timeline [activities]="timeline" />
@@ -150,5 +154,10 @@ export class DashboardPageComponent {
 
   openCourse(cohortId: string): void {
     void this.router.navigate(['/courses', cohortId, 'general']);
+  }
+
+  /** Opens the course in Adventure Mode (the 3D roadmap) straight from its card. */
+  openRoadmap(cohortId: string): void {
+    void this.router.navigate(['/roadmap/play', cohortId]);
   }
 }

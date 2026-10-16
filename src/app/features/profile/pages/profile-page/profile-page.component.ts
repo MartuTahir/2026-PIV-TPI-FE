@@ -37,6 +37,7 @@ import {
   GenericTabs,
   ThemeName,
   ThemeService,
+  GenericIcon,
 } from '@2026-p4-fe/ui';
 
 import { AccentService } from '../../../../core/accent/accent.service';
@@ -97,6 +98,7 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
   selector: 'app-profile-page',
   standalone: true,
   imports: [
+    GenericIcon,
     OverlayFocusDirective,
     GenericBadge,
     GenericBreadcrumb,
