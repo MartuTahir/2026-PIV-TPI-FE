@@ -4036,14 +4036,14 @@
     },
     "page": {
       "title": "Ranking",
-      "lead": "Position by XP within the cohort. The risk zone depends on the pending mandatory activities, not only on XP.",
+      "lead": "Position by XP within the course. The risk zone depends on the pending mandatory activities, not only on XP.",
       "loading": "Loading the ranking...",
       "errorTitle": "We couldn't load the ranking",
       "errorBody": "Try again in a few minutes.",
       "retry": "Retry",
       "meTitle": {
         "promo": "You are among the promotion candidates",
-        "regular": "Your position in the cohort",
+        "regular": "Your position in the course",
         "risk": "You are in the risk zone"
       },
       "meSummary": "Percentile P{{ percentile }} · {{ xp }} XP · Level {{ level }}",
@@ -4068,7 +4068,7 @@
       },
       "you": "You",
       "noun": "positions",
-      "foot": "Percentile: P92 means your XP is above 92% of the cohort. Promotion candidates: P90, no lost lives and 100% of the mandatory activities passed."
+      "foot": "Percentile: P92 means your XP is above 92% of the course. Promotion candidates: P90, no lost lives and 100% of the mandatory activities passed."
     }
   },
   "invitation": {

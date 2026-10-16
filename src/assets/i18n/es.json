@@ -4036,14 +4036,14 @@
     },
     "page": {
       "title": "Ranking",
-      "lead": "Posición por XP dentro de la cohorte. La zona de riesgo depende de los obligatorios pendientes, no solo del XP.",
+      "lead": "Posición por XP dentro del curso. La zona de riesgo depende de los obligatorios pendientes, no solo del XP.",
       "loading": "Cargando el ranking...",
       "errorTitle": "No pudimos traer el ranking",
       "errorBody": "Probá de nuevo en unos minutos.",
       "retry": "Reintentar",
       "meTitle": {
         "promo": "Estás entre los candidatos a promoción",
-        "regular": "Tu posición en la cohorte",
+        "regular": "Tu posición en el curso",
         "risk": "Estás en zona de riesgo"
       },
       "meSummary": "Percentil P{{ percentile }} · {{ xp }} XP · Nivel {{ level }}",
@@ -4068,7 +4068,7 @@
       },
       "you": "Vos",
       "noun": "posiciones",
-      "foot": "Percentil: P92 significa que tu XP supera al 92% de la cohorte. Candidatos a promoción: P90, sin vidas perdidas y con el 100% de los obligatorios aprobados."
+      "foot": "Percentil: P92 significa que tu XP supera al 92% del curso. Candidatos a promoción: P90, sin vidas perdidas y con el 100% de los obligatorios aprobados."
     }
   },
   "invitation": {
