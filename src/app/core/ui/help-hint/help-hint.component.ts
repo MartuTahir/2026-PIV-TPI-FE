@@ -86,6 +86,8 @@ export class HelpHintComponent {
   private mascotShown = false;
   /** The pop is fading out and the mascot flying back: it closes when that finishes. */
   private closing = false;
+  /** Counts the closings: a fade-out that ends late must not close a help opened again meanwhile. */
+  private closeRun = 0;
 
   private readonly role = computed<string | null>(() => this.auth.currentUser()?.role ?? null);
 
@@ -187,6 +189,8 @@ export class HelpHintComponent {
 
   /** Always starts from the first step the next time it opens, and the mascot goes back. */
   protected onClosed(): void {
+    this.closeRun++;
+    this.closing = false;
     this.index.set(0);
     this.takeMascotDown();
   }
@@ -208,7 +212,9 @@ export class HelpHintComponent {
     }
     this.closing = true;
     this.takeMascotDown();
+    const run = ++this.closeRun;
     const finish = (): void => {
+      if (run !== this.closeRun) return;
       this.closing = false;
       this.open.set(false);
     };

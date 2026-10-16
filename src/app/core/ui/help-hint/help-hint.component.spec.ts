@@ -240,6 +240,27 @@ describe('HelpHintComponent', () => {
     expect(stepText()).toBe('Primer paso.');
   });
 
+  it('does not close a help opened again while the old one was still fading out', async () => {
+    const finishers: (() => void)[] = [];
+    const animate = vi.fn(() => ({
+      finished: new Promise<void>(resolve => finishers.push(resolve)),
+    }));
+    create();
+    await open();
+    Object.defineProperty(panel()!, 'animate', { value: animate, configurable: true });
+
+    await press('Escape'); // starts the fade-out of the first opening
+    trigger()!.click(); // the button closes it for good...
+    await settle();
+    await open(); // ...and the student opens it again
+    finishers[0](); // the old fade-out ends late
+    await settle();
+
+    expect(animate).toHaveBeenCalledTimes(1);
+    expect(panel()).not.toBeNull();
+    expect(trigger()!.getAttribute('aria-expanded')).toBe('true');
+  });
+
   it('closes with the close button', async () => {
     create();
     await open();
