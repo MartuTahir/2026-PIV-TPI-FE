@@ -240,6 +240,26 @@ describe('CourseAccountingService', () => {
       await settle();
       expect(course.value()?.coins).toBe(70);
     });
+
+    it('rereads only the inventory after an equipment change, keeping the course', async () => {
+      await enrolled([enrollment('c-1', 'MSI')]);
+      const course = openCourse('c-1');
+      await settle();
+      http.expectOne(ACCOUNT_URL).flush(ACCOUNT);
+      http.expectOne(ITEMS_URL).flush(INVENTORY);
+      http.expectOne(XP_URL).flush(XP);
+      await settle();
+
+      course.reloadItems();
+      await settle();
+
+      expect(course.value()).toBeDefined();
+      http.expectNone(ACCOUNT_URL);
+      http.expectNone(XP_URL);
+      http.expectOne(ITEMS_URL).flush(INVENTORY);
+      await settle();
+      expect(course.value()?.coins).toBe(70);
+    });
   });
 
   describe('equipSummary', () => {

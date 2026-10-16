@@ -1,11 +1,19 @@
 import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import { distinctUntilChanged, skip } from 'rxjs';
 
-import { GenericBadge, GenericButton, GenericCallout, GenericEmptyState } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericButtonStyle,
+  GenericCallout,
+  GenericEmptyState,
+  GenericInput,
+  GenericSelect,
+  type GenericSelectOption,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
@@ -51,12 +59,14 @@ function createErrorKey(err: unknown): string {
   selector: 'app-badges-catalog-page',
   imports: [
     PixelIconComponent,
-    FormsModule,
     RouterLink,
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
+    GenericInput,
+    GenericSelect,
     TPipe,
   ],
   template: `
@@ -69,7 +79,11 @@ function createErrorKey(err: unknown): string {
           </span>
         }
       </div>
-      <generic-button variant="ghost" size="sm" routerLink="/roadmap/teacher">
+      <generic-button
+        variant="ghost"
+        size="sm"
+        [routerLink]="['/courses', courseCohortId(), 'general']"
+      >
         {{ 'badges.catalog.back' | t }}
       </generic-button>
     </div>
@@ -90,19 +104,16 @@ function createErrorKey(err: unknown): string {
               </generic-callout>
             }
 
-            <label class="field field-md">
-              <span class="field-label ui-font">{{ 'badges.catalog.name' | t }}</span>
-              <input
-                #nameInput
-                class="field-input"
-                name="nombre"
-                required
-                [attr.aria-invalid]="nameRejected() || null"
-                [attr.aria-describedby]="nameRejected() ? 'badge-form-error' : null"
-                [ngModel]="name()"
-                (ngModelChange)="name.set($event)"
-              />
-            </label>
+            <generic-input
+              #nameInput
+              class="field field-md"
+              name="nombre"
+              [required]="true"
+              [label]="'badges.catalog.name' | t"
+              [error]="nameRejected() ? (errorKey()! | t) : ''"
+              [value]="name()"
+              (valueChange)="name.set($event)"
+            />
 
             <div>
               <span class="field-label field-label-block ui-font">
@@ -112,9 +123,11 @@ function createErrorKey(err: unknown): string {
                 @for (code of genericIcons; track code) {
                   <button
                     type="button"
+                    genericButton
                     class="icon-option"
-                    [class.icon-option-on]="iconSel() === code"
+                    [variant]="iconSel() === code ? 'primary' : 'ghost'"
                     [attr.aria-pressed]="iconSel() === code"
+                    [attr.aria-label]="code"
                     [attr.title]="code"
                     (click)="iconSel.set(code)"
                   >
@@ -133,73 +146,48 @@ function createErrorKey(err: unknown): string {
               </div>
             </div>
 
-            <label class="field field-sm">
-              <span class="field-label ui-font">{{ 'badges.catalog.type' | t }}</span>
-              <select
-                class="field-input"
-                name="tipo"
-                [ngModel]="type()"
-                (ngModelChange)="changeType($event)"
-              >
-                <option value="CROSS_CUTTING">{{ 'badges.catalog.typeCross' | t }}</option>
-                <option value="PER_NODE">{{ 'badges.catalog.typePerNode' | t }}</option>
-              </select>
-            </label>
+            <generic-select
+              class="field field-sm"
+              [label]="'badges.catalog.type' | t"
+              [options]="typeOptions()"
+              [value]="type()"
+              (valueChange)="changeType(toBadgeType($event))"
+            />
 
             @if (type() === 'CROSS_CUTTING') {
               <div class="field-row">
-                <label class="field field-wide">
-                  <span class="field-label ui-font">{{ 'badges.catalog.criterion' | t }}</span>
-                  <select
-                    class="field-input"
-                    name="criterio"
-                    [ngModel]="criterion()"
-                    (ngModelChange)="changeCriterion($event)"
-                  >
-                    <option [ngValue]="null" disabled>
-                      {{ 'badges.catalog.pickCriterion' | t }}
-                    </option>
-                    @for (c of criteria; track c) {
-                      <option [value]="c">{{ criterionLabel(c) }}</option>
-                    }
-                  </select>
-                </label>
+                <generic-select
+                  class="field field-wide"
+                  [label]="'badges.catalog.criterion' | t"
+                  [placeholder]="'badges.catalog.pickCriterion' | t"
+                  [options]="criterionOptions()"
+                  [value]="criterion() ?? ''"
+                  (valueChange)="changeCriterion(toCriterion($event))"
+                />
 
                 @if (needsValue()) {
-                  <label class="field">
-                    <span class="field-label ui-font">{{ 'badges.catalog.value' | t }}</span>
-                    <input
-                      class="field-input field-input-number tabular"
-                      type="number"
-                      min="1"
-                      name="valor"
-                      [ngModel]="valueCriterion()"
-                      (ngModelChange)="valueCriterion.set($event)"
-                    />
-                  </label>
+                  <generic-input
+                    class="field field-input-number tabular"
+                    type="number"
+                    name="valor"
+                    [min]="1"
+                    [label]="'badges.catalog.value' | t"
+                    [value]="valueCriterion()?.toString() ?? ''"
+                    (valueChange)="valueCriterion.set(toPositiveNumber($event))"
+                  />
                 }
               </div>
             }
 
             @if (showNode()) {
-              <label class="field field-md">
-                <span class="field-label ui-font">{{ 'badges.catalog.node' | t }}</span>
-                <select
-                  class="field-input"
-                  name="nodo"
-                  [ngModel]="nodeId()"
-                  (ngModelChange)="nodeId.set($event)"
-                >
-                  <option [ngValue]="null" disabled>{{ 'badges.catalog.pickNode' | t }}</option>
-                  @for (u of store.sections(); track u.id) {
-                    <optgroup [label]="u.name">
-                      @for (a of u.activities; track a.id) {
-                        <option [value]="a.id">{{ a.name }}</option>
-                      }
-                    </optgroup>
-                  }
-                </select>
-              </label>
+              <generic-select
+                class="field field-md"
+                [label]="'badges.catalog.node' | t"
+                [placeholder]="'badges.catalog.pickNode' | t"
+                [options]="nodeOptions()"
+                [value]="nodeId() ?? ''"
+                (valueChange)="nodeId.set($event || null)"
+              />
             }
 
             <div class="form-actions">
@@ -327,11 +315,6 @@ function createErrorKey(err: unknown): string {
       display: block;
       margin-bottom: 0.5rem;
     }
-    .field-input {
-      padding: 0.375rem 0.625rem;
-      border-radius: 0.25rem;
-      font-size: 0.875rem;
-    }
     .field-input-number {
       width: 7rem;
     }
@@ -348,14 +331,6 @@ function createErrorKey(err: unknown): string {
     }
     .icon-option {
       position: relative;
-      padding: 0.5rem;
-      border: 2px solid var(--border-subtle);
-      border-radius: 0.25rem;
-      background: var(--bg-surface);
-      cursor: pointer;
-    }
-    .icon-option-on {
-      border-color: var(--accent-primary-fill);
     }
     .icon-option-flag {
       position: absolute;
@@ -492,7 +467,10 @@ export class BadgesCatalogPageComponent {
   protected readonly errorKey = signal<string | null>(null);
   /** The backend rejected the name (409): the Nombre field is marked invalid and linked to the error. */
   protected readonly nameRejected = computed(() => this.errorKey() === DUPLICATE_NAME_KEY);
-  private readonly nameInput = viewChild<ElementRef<HTMLInputElement>>('nameInput');
+  /** Host of the Nombre field; its native input gets the focus when the name is rejected. */
+  private readonly nameInput = viewChild<string, ElementRef<HTMLElement>>('nameInput', {
+    read: ElementRef,
+  });
   protected readonly name = signal('');
   protected readonly iconSel = signal<string | null>(null);
   protected readonly type = signal<BadgeType>('CROSS_CUTTING');
@@ -502,6 +480,27 @@ export class BadgesCatalogPageComponent {
 
   protected readonly genericIcons = Object.keys(GENERIC_ICONS);
   protected readonly criteria = Object.keys(CRITERION_LABEL) as BadgeCriterion[];
+
+  /** Options of the badge type selector, translated. */
+  protected readonly typeOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'CROSS_CUTTING', label: this.i18n.t('badges.catalog.typeCross') },
+      { value: 'PER_NODE', label: this.i18n.t('badges.catalog.typePerNode') },
+    ];
+  });
+
+  /** Options of the criterion selector, translated. */
+  protected readonly criterionOptions = computed<GenericSelectOption[]>(() =>
+    this.criteria.map(c => ({ value: c, label: this.criterionLabel(c) })),
+  );
+
+  /** Nodes of every section; the section name prefixes each one because the kit select has no groups. */
+  protected readonly nodeOptions = computed<GenericSelectOption[]>(() =>
+    this.store
+      .sections()
+      .flatMap(u => u.activities.map(a => ({ value: a.id, label: `${u.name} · ${a.name}` }))),
+  );
 
   protected readonly needsValue = computed(() => {
     const c = this.criterion();
@@ -551,7 +550,7 @@ export class BadgesCatalogPageComponent {
         this.saving.set(false);
         this.errorKey.set(createErrorKey(err));
         // Move focus to the field the error is about, so keyboard users can fix it right away.
-        if (this.nameRejected()) this.nameInput()?.nativeElement.focus();
+        if (this.nameRejected()) this.nameInput()?.nativeElement.querySelector('input')?.focus();
       },
     });
   }
@@ -564,7 +563,21 @@ export class BadgesCatalogPageComponent {
     this.errorKey.set(null);
   }
 
-  protected changeCriterion(c: BadgeCriterion): void {
+  protected toBadgeType(value: string): BadgeType {
+    return value === 'PER_NODE' ? 'PER_NODE' : 'CROSS_CUTTING';
+  }
+
+  protected toCriterion(value: string): BadgeCriterion | null {
+    return this.criteria.find(c => c === value) ?? null;
+  }
+
+  /** The value field only accepts positive numbers; anything else counts as empty. */
+  protected toPositiveNumber(value: string): number | null {
+    const n = Number(value);
+    return value.trim() !== '' && Number.isFinite(n) && n > 0 ? n : null;
+  }
+
+  protected changeCriterion(c: BadgeCriterion | null): void {
     this.criterion.set(c);
     this.valueCriterion.set(null);
     this.nodeId.set(null);

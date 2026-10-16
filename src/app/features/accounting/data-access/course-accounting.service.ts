@@ -33,6 +33,11 @@ export interface CourseAccountingRef {
   /** Error of the account or inventory request, the ones the course cannot do without. */
   readonly error: Signal<unknown>;
   reload(): void;
+  /**
+   * Rereads only the inventory, the part an equipment change touches. The course keeps its
+   * value meanwhile, so the screen is not replaced by a spinner.
+   */
+  reloadItems(): void;
 }
 
 /** Equipment summary of one course, read with `httpResource`. */
@@ -107,6 +112,9 @@ export class CourseAccountingService {
         account.reload();
         items.reload();
         xp.reload();
+      },
+      reloadItems: (): void => {
+        items.reload();
       },
     };
   }

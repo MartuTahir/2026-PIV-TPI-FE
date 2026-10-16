@@ -1,12 +1,13 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   computed,
   inject,
   linkedSignal,
   signal,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import {
@@ -18,9 +19,16 @@ import {
 } from '@2026-p4-fe/ui';
 import type { GenericTabItem } from '@2026-p4-fe/ui';
 
-import { map } from 'rxjs';
+import { finalize, map } from 'rxjs';
 
 import { AccountingApiService } from '../../data-access/accounting-http/accounting-api.service';
+import {
+  MAX_EQUIPPED_INSTANCES,
+  isEquipped,
+  oneUnitOf,
+  selectionWith,
+  selectionWithout,
+} from '../../data-access/accounting-stock';
 import {
   CUSTOM_PERIOD,
   customWindow,
@@ -33,13 +41,17 @@ import type {
   MovementResource,
   MovementResourceFilter,
 } from '../../data-access/accounting-movements';
-import type { BackendHistoryPage } from '../../data-access/accounting-http/backend-accounting.dto';
+import type {
+  BackendEquipSelection,
+  BackendHistoryPage,
+} from '../../data-access/accounting-http/backend-accounting.dto';
 import { toAccountingLoadError } from '../../data-access/accounting-error';
-import type { CourseRef } from '../../data-access/accounting.models';
+import type { AccountingItem, CourseRef } from '../../data-access/accounting.models';
 import { CourseAccountingService } from '../../data-access/course-accounting.service';
 import { AccountingLoadErrorComponent } from '../../ui/accounting-load-error/accounting-load-error.component';
 import { EconomyBreadcrumbComponent } from '../../../../core/layout/economy-breadcrumb/economy-breadcrumb.component';
 import { EconomyInventoryComponent } from '../../ui/economy-inventory/economy-inventory.component';
+import type { EquipmentFeedback } from '../../ui/economy-inventory/economy-inventory.component';
 import { EconomyNavComponent } from '../../../../core/layout/economy-nav/economy-nav.component';
 import { PendingPurchasesComponent } from '../../ui/pending-purchases/pending-purchases.component';
 import { EquipSummaryComponent } from '../../ui/equip-summary/equip-summary.component';
@@ -63,7 +75,7 @@ function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
 /**
  * Container page: economy of the current user. A course switcher drives the
  * lives / coins / XP strip, the wallet (movements + compact inventory) and the
- * full inventory with drag and drop. "Mercado" leads to the market of the course.
+ * full inventory, where the student equips items. "Mercado" leads to the market of the course.
  */
 @Component({
   selector: 'app-accounting-page',
@@ -94,6 +106,7 @@ export class AccountingPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
+  private readonly destroyRef = inject(DestroyRef);
 
   /** Enrollments of the student in Course: the list of courses the page offers. */
   protected readonly enrollments = this.data.enrollments;
@@ -168,6 +181,21 @@ export class AccountingPageComponent {
   protected readonly resourceFilter = linkedSignal<string | undefined, MovementResourceFilter>({
     source: this.courseId,
     computation: () => 'all',
+  });
+
+  /** An equipment selection is being saved; the inventory disables its controls meanwhile. */
+  protected readonly equipSaving = signal(false);
+  /**
+   * The inventory stays disabled until the reload after a save ends too: the next request
+   * replaces the whole selection, so it must start from what Accounting answered last.
+   */
+  protected readonly equipBusy = computed(
+    () => this.equipSaving() || this.accounting.isLoading() || this.equipSummary.isLoading(),
+  );
+  /** Outcome of the last equipment change; cleared whenever the course changes. */
+  protected readonly equipFeedback = linkedSignal<string | undefined, EquipmentFeedback | null>({
+    source: this.courseId,
+    computation: () => null,
   });
 
   protected readonly courseTabs = computed<GenericTabItem[]>(() =>
@@ -262,6 +290,100 @@ export class AccountingPageComponent {
     if (this.isInventory()) {
       this.equipSummary.reload();
     }
+  }
+
+  /** Equips one unit of `item`: Accounting gets the complete selection with that unit added. */
+  protected equipItem(item: AccountingItem): void {
+    const unit = oneUnitOf(item);
+    const course = this.course();
+    if (!unit || !course) return;
+    const selection = selectionWith(course.equippedItems, unit);
+    if (selection.length > MAX_EQUIPPED_INSTANCES) {
+      this.equipFeedback.set({
+        tone: 'warning',
+        text: this.i18n.t('accounting.inventory.equipLimit', { max: MAX_EQUIPPED_INSTANCES }),
+      });
+      return;
+    }
+    this.saveEquipment(selection, item, unit, 'equip');
+  }
+
+  /** Unequips one unit of `item`: Accounting gets the complete selection without it. */
+  protected unequipItem(item: AccountingItem): void {
+    const unit = oneUnitOf(item);
+    const course = this.course();
+    if (!unit || !course || !isEquipped(course.equippedItems, item)) return;
+    this.saveEquipment(selectionWithout(course.equippedItems, unit), item, unit, 'unequip');
+  }
+
+  /**
+   * Saves a selection and refreshes the inventory and its summary, which carry the new state.
+   * One request at a time: the inventory is disabled until this one and its reload end. An
+   * answer for a course the student already left is dropped, so it never shows on another one.
+   */
+  private saveEquipment(
+    selection: string[],
+    item: AccountingItem,
+    unit: string,
+    action: 'equip' | 'unequip',
+  ): void {
+    const courseId = this.courseId();
+    if (!courseId || this.equipBusy()) return;
+    this.equipSaving.set(true);
+    this.equipFeedback.set(null);
+    this.api
+      .replaceMyEquipment(courseId, selection)
+      .pipe(
+        finalize(() => this.equipSaving.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: result => {
+          if (this.courseId() !== courseId) return;
+          this.equipFeedback.set(this.equipOutcome(result, item, unit, action));
+          this.accounting.reloadItems();
+          this.equipSummary.reload();
+        },
+        error: (error: unknown) => {
+          if (this.courseId() !== courseId) return;
+          this.equipFeedback.set(this.equipFailure(error));
+        },
+      });
+  }
+
+  /** What to tell the student once Accounting answered: done, or why the unit was rejected. */
+  private equipOutcome(
+    result: BackendEquipSelection,
+    item: AccountingItem,
+    unit: string,
+    action: 'equip' | 'unequip',
+  ): EquipmentFeedback {
+    const name = item.name;
+    const rejection = result.rejected.find(rejected => rejected.itemInstanceId === unit);
+    if (rejection) {
+      const key =
+        rejection.reason === 'ITEM_NOT_OWNED_BY_STUDENT'
+          ? 'accounting.inventory.rejectedNotOwned'
+          : 'accounting.inventory.rejectedNotAvailable';
+      return { tone: 'warning', text: this.i18n.t(key, { name }) };
+    }
+    const key =
+      action === 'equip'
+        ? 'accounting.inventory.equippedDone'
+        : 'accounting.inventory.unequippedDone';
+    return { tone: 'success', text: this.i18n.t(key, { name }) };
+  }
+
+  /** A failed save, explained without the backend message; the request id helps support find it. */
+  private equipFailure(error: unknown): EquipmentFeedback {
+    const failure = toAccountingLoadError(error);
+    if (failure.code === 'ACCOUNT_INACTIVE') {
+      return { tone: 'danger', text: this.i18n.t('accounting.inventory.accountInactive') };
+    }
+    const text = failure.requestId
+      ? this.i18n.t('accounting.inventory.saveErrorWithId', { requestId: failure.requestId })
+      : this.i18n.t('accounting.inventory.saveError');
+    return { tone: 'danger', text };
   }
 
   protected filterBy(resource: MovementResource): void {

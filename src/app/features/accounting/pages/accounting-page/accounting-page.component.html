@@ -44,7 +44,13 @@
           [error]="equipSummaryError()"
           (retry)="equipSummary.reload()"
         />
-        <app-economy-inventory [course]="loaded" />
+        <app-economy-inventory
+          [course]="loaded"
+          [saving]="equipBusy()"
+          [feedback]="equipFeedback()"
+          (equip)="equipItem($event)"
+          (unequip)="unequipItem($event)"
+        />
       } @else {
         <app-economy-stats [course]="loaded" (filter)="filterBy($event)" />
         <app-pending-purchases

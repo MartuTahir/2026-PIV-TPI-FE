@@ -1,3 +1,4 @@
+import type { CdkDragDrop } from '@angular/cdk/drag-drop';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { AccountingItem, ITEM_SCOPE_SECTIONS } from '../../data-access/accounting.models';
@@ -91,6 +92,65 @@ describe('AvailableItemsCarouselComponent', () => {
     render([]);
 
     expect(host.querySelector('.empty')?.textContent).toContain('Sin ítems disponibles');
-    expect(host.querySelector('.carousel')).toBeNull();
+    expect(host.querySelector('.track')).toBeNull();
+  });
+
+  it('keeps the drop zone when empty, so an equipped item can be dropped back', () => {
+    render([]);
+
+    expect(host.querySelector('.carousel.cdk-drop-list')).not.toBeNull();
+  });
+
+  it('makes every item draggable and gives it a labelled equip button', () => {
+    render(items(2));
+
+    expect(host.querySelectorAll('.item.cdk-drag').length).toBe(2);
+    const button = host.querySelector('.item generic-button button');
+    expect(button?.getAttribute('aria-label')).toBe('Equipar Item 0');
+    expect(button?.textContent?.trim()).toBe('Equipar');
+  });
+
+  it('emits equip for the item of the clicked button', () => {
+    const list = items(2);
+    render(list);
+    const equipped: AccountingItem[] = [];
+    component.equip.subscribe(item => equipped.push(item));
+
+    host.querySelectorAll<HTMLButtonElement>('.item generic-button button')[1].click();
+
+    expect(equipped).toEqual([list[1]]);
+  });
+
+  it('does not equip while a selection is being saved', () => {
+    render(items(1));
+    fixture.componentRef.setInput('saving', true);
+    fixture.detectChanges();
+    const equipped: AccountingItem[] = [];
+    component.equip.subscribe(item => equipped.push(item));
+
+    component.requestEquip(items(1)[0]);
+
+    expect(equipped).toEqual([]);
+    expect(host.querySelector('.item.cdk-drag-disabled')).not.toBeNull();
+  });
+
+  it('reports an item dropped from the backpack as returned, and ignores its own drops', () => {
+    render(items(1));
+    const returned: AccountingItem[] = [];
+    component.returned.subscribe(item => returned.push(item));
+    const [item] = items(1);
+    const drop = (sameList: boolean): CdkDragDrop<unknown, unknown, AccountingItem> => {
+      const container = {};
+      return {
+        container,
+        previousContainer: sameList ? container : {},
+        item: { data: item },
+      } as unknown as CdkDragDrop<unknown, unknown, AccountingItem>;
+    };
+
+    component.onDrop(drop(true));
+    component.onDrop(drop(false));
+
+    expect(returned).toEqual([item]);
   });
 });

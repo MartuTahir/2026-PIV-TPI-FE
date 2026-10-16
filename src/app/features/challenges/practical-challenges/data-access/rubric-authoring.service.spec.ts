@@ -1,0 +1,161 @@
+import { TestBed } from '@angular/core/testing';
+import { HttpResourceRequest } from '@angular/common/http';
+
+import { Observable, firstValueFrom, of, throwError } from 'rxjs';
+
+import { HttpGenericService, RequestOptions } from '../../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
+
+import {
+  RubricAuthoringService,
+  RubricWriteError,
+  challengeRubricEndpoint,
+  evaluationProfilesEndpoint,
+} from './rubric-authoring.service';
+import { EvaluationRubricRequest, EvaluationRubricResponse } from './rubric-authoring.models';
+import { WriteHttpResponseError } from './write-http-error';
+
+describe('RubricAuthoringService', () => {
+  interface CapturedPut {
+    path: string;
+    body: unknown;
+    options?: RequestOptions;
+  }
+
+  const resourceCallbacks: (() => string | HttpResourceRequest | undefined)[] = [];
+  let putResult$: Observable<unknown>;
+  let lastPut: CapturedPut | undefined;
+
+  const httpStub = {
+    resource: (urlOrRequestFn: () => string | HttpResourceRequest | undefined): object => {
+      resourceCallbacks.push(urlOrRequestFn);
+      return { reload: (): void => undefined };
+    },
+    put: (path: string, body: unknown, options?: RequestOptions): Observable<unknown> => {
+      lastPut = { path, body, options };
+      return putResult$;
+    },
+  };
+
+  const stored: EvaluationRubricResponse = {
+    mode: 'custom',
+    evaluationProfileId: 'profile-1',
+    profileName: 'Introductory',
+    profileVersion: 1,
+    presetName: 'introductory',
+    presetVersion: 1,
+    language: 'java',
+    correctnessThreshold: 60,
+    weights: { correctness: 60, performance: 20, complexity: 10, style: 10 },
+  };
+  const request: EvaluationRubricRequest = {
+    mode: 'custom',
+    presetName: 'introductory',
+    presetVersion: 1,
+    weights: stored.weights,
+  };
+
+  const problem = (status: number): ApiError => {
+    const body: ProblemDetails = {
+      type: 'about:blank',
+      title: 'Conflict',
+      status,
+      detail: 'The rubric changed',
+      instance: '',
+      requestId: 'req-1',
+    };
+    return new ApiError(body, null);
+  };
+
+  beforeEach(() => {
+    resourceCallbacks.length = 0;
+    putResult$ = of(stored);
+    lastPut = undefined;
+    TestBed.configureTestingModule({
+      providers: [{ provide: HttpGenericService, useValue: httpStub }],
+    });
+  });
+
+  it('builds the rubric endpoints on the practical-challenge path', () => {
+    expect(evaluationProfilesEndpoint()).toBe('/practical-challenge/evaluation-profiles');
+    expect(challengeRubricEndpoint('challenge-1')).toBe(
+      '/practical-challenge/challenges/challenge-1/evaluation-rubric',
+    );
+  });
+
+  it('keeps both reads disabled until a challenge is selected', () => {
+    const service = TestBed.inject(RubricAuthoringService);
+    const [profiles, rubric] = resourceCallbacks;
+
+    expect(profiles()).toBeUndefined();
+    expect(rubric()).toBeUndefined();
+
+    service.select('challenge-1');
+
+    const profilesRequest = profiles();
+    const rubricRequest = rubric();
+    if (
+      !profilesRequest ||
+      typeof profilesRequest === 'string' ||
+      !rubricRequest ||
+      typeof rubricRequest === 'string'
+    ) {
+      throw new Error('Expected requests with an HTTP context');
+    }
+    expect(profilesRequest.url).toBe('/practical-challenge/evaluation-profiles');
+    expect(rubricRequest.url).toBe('/practical-challenge/challenges/challenge-1/evaluation-rubric');
+    expect(profilesRequest.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(rubricRequest.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+
+    service.select(undefined);
+    expect(profiles()).toBeUndefined();
+    expect(rubric()).toBeUndefined();
+  });
+
+  describe('save', () => {
+    it('puts the request to the challenge rubric endpoint and returns the stored rubric', async () => {
+      const service = TestBed.inject(RubricAuthoringService);
+      service.select('challenge-1');
+
+      const saved = await firstValueFrom(service.save(request));
+
+      expect(saved).toEqual(stored);
+      expect(lastPut?.path).toBe('/practical-challenge/challenges/challenge-1/evaluation-rubric');
+      // No opt-out of the case converter: the interceptor maps this body to the snake wire.
+      expect(lastPut?.body).toEqual(request);
+      expect(lastPut?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
+
+    it('fails without a selected challenge', async () => {
+      const service = TestBed.inject(RubricAuthoringService);
+
+      const failure = await firstValueFrom(service.save(request)).catch((error: unknown) => error);
+
+      expect(failure).toBeInstanceOf(Error);
+      expect((failure as Error).message).toContain('No challenge selected');
+      expect(lastPut).toBeUndefined();
+    });
+
+    it('surfaces a 409 conflict with its status', async () => {
+      const service = TestBed.inject(RubricAuthoringService);
+      service.select('challenge-1');
+      putResult$ = throwError(() => problem(409));
+
+      const failure = await firstValueFrom(service.save(request)).catch((error: unknown) => error);
+
+      expect(failure).toBeInstanceOf(RubricWriteError);
+      expect((failure as RubricWriteError).status).toBe(409);
+    });
+
+    it('rejects an empty response body', async () => {
+      const service = TestBed.inject(RubricAuthoringService);
+      service.select('challenge-1');
+      putResult$ = of(null);
+
+      const failure = await firstValueFrom(service.save(request)).catch((error: unknown) => error);
+
+      expect(failure).toBeInstanceOf(WriteHttpResponseError);
+    });
+  });
+});

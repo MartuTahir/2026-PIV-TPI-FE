@@ -21,12 +21,18 @@ export interface LoginRequest {
   password: string;
 }
 
+/** How the second step of the login is answered. */
+export type SecondFactorMethod = 'EMAIL' | 'TOTP';
+
 export interface LoginChallengeResponse {
   challengeId: string;
   message: string;
-  maskedEmail: string;
-  channel: 'INSTITUTIONAL' | 'SECONDARY';
+  /** Where the code was mailed, masked. Null with an authenticator app: nothing is mailed. */
+  maskedEmail: string | null;
+  channel: 'INSTITUTIONAL' | 'SECONDARY' | null;
   alternateAvailable: boolean;
+  /** Absent in answers from a backend that predates TOTP, which means e-mail. */
+  secondFactor?: SecondFactorMethod;
 }
 
 export interface AlternateCodeRequest {

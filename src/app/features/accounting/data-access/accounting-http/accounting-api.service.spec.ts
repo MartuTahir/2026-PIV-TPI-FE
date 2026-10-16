@@ -1,9 +1,11 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { firstValueFrom } from 'rxjs';
+
+import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 
 import {
   AccountingApiService,
@@ -19,6 +21,9 @@ describe('ACCOUNTING_ENDPOINTS', () => {
     expect(ACCOUNTING_ENDPOINTS.myItems('c 1')).toBe('/accounting/courses/c%201/accounts/me/items');
     expect(ACCOUNTING_ENDPOINTS.studentEquipSummary('c-1', 's-1')).toBe(
       '/accounting/courses/c-1/accounts/s-1/equip-summary',
+    );
+    expect(ACCOUNTING_ENDPOINTS.myEquippedItems('c-1')).toBe(
+      '/accounting/courses/c-1/accounts/me/items/equipped',
     );
   });
 });
@@ -126,5 +131,50 @@ describe('AccountingApiService', () => {
     TestBed.tick();
 
     expect(holds.value()).toEqual({ activeHolds: [] });
+  });
+});
+
+describe('AccountingApiService equipment selection on the wire', () => {
+  let api: AccountingApiService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    api = TestBed.inject(AccountingApiService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('puts the complete selection in snake_case and reads the answer in camelCase', async () => {
+    const result = firstValueFrom(api.replaceMyEquipment('c-1', ['i-1', 'i-2']));
+
+    const req = http.expectOne('/api/accounting/courses/c-1/accounts/me/items/equipped');
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({ item_instance_ids: ['i-1', 'i-2'] });
+    req.flush({
+      equipped: ['i-1'],
+      unequipped: [],
+      rejected: [{ item_instance_id: 'i-2', reason: 'ITEM_NOT_AVAILABLE' }],
+    });
+
+    expect(await result).toEqual({
+      equipped: ['i-1'],
+      unequipped: [],
+      rejected: [{ itemInstanceId: 'i-2', reason: 'ITEM_NOT_AVAILABLE' }],
+    });
+  });
+
+  it('sends an empty selection to unequip everything', () => {
+    api.replaceMyEquipment('c-1', []).subscribe();
+
+    const req = http.expectOne('/api/accounting/courses/c-1/accounts/me/items/equipped');
+    expect(req.request.body).toEqual({ item_instance_ids: [] });
+    req.flush({ equipped: [], unequipped: ['i-1'], rejected: [] });
   });
 });
