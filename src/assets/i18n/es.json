@@ -1798,6 +1798,144 @@
     "missingOne": "Falta 1 XP para el nivel {{ next }}"
   },
   "myQuiz": {
+    "composer": {
+      "settingsLabel": "Configuración del cuestionario",
+      "presentation": "Presentación",
+      "scaleLabel": "Escala de la nota",
+      "scaleOption": "0 a {{ scale }}",
+      "scoreLabel": "Puntaje asignado sobre {{ total }}",
+      "scoreValue": "{{ sum }} / {{ total }}",
+      "quizHint": "Arrastrá para ordenar. Los puntajes se reparten solos; si escribís uno, queda fijo.",
+      "splitEvenly": "Repartir parejo",
+      "newQuestion": "Nueva pregunta",
+      "moveQuestion": "Mover la pregunta {{ position }}",
+      "moveHint": "Arrastrá, o usá las flechas arriba y abajo",
+      "goToQuestion": "Ir a la pregunta {{ position }}",
+      "ready": "Listo para guardar: {{ count }} preguntas suman {{ total }}.",
+      "save": "Guardar cuestionario",
+      "saving": "Guardando…",
+      "newTitle": "Nueva pregunta",
+      "editTitle": "Editar pregunta",
+      "newSubtitle": "Se agrega al cuestionario y llega a tu banco cuando guardes el cuestionario.",
+      "editBankSubtitle": "Los cambios se guardan en tu banco como una versión nueva cuando guardes el cuestionario.",
+      "closeEditor": "Cerrar el editor",
+      "chooseType": "Tipo de pregunta",
+      "typeHints": {
+        "MULTIPLE_CHOICE": "Elige entre varias opciones.",
+        "MATCHING": "Une cada elemento con su par.",
+        "ORDERING": "Pone los elementos en orden.",
+        "SHORT_ANSWER": "Escribe una palabra o frase corta.",
+        "MISSING_WORD": "Completa los huecos de un texto.",
+        "OPEN_ANSWER": "Desarrolla; la corregís a mano.",
+        "CLOZE": "Varias respuestas dentro de un texto.",
+        "TRUE_FALSE": "Elige verdadero o falso.",
+        "NUMERIC": "Responde un número, con margen de error.",
+        "RANDOM_MATCHING": "Se arma sola con tus respuestas cortas.",
+        "CALCULATED": "Valores sorteados y una fórmula.",
+        "CALCULATED_SIMPLE": "Una variable y una fórmula simple.",
+        "CALCULATED_MULTIPLE_CHOICE": "Elige el resultado de una fórmula.",
+        "DRAG_AND_DROP_MARKERS": "Arrastra marcadores a su lugar.",
+        "DRAG_AND_DROP_IMAGE": "Arrastra marcadores sobre una imagen."
+      },
+      "typeSoon": "Próximamente",
+      "editorProblems": "Antes de seguir, falta:",
+      "cancelEdit": "Cancelar",
+      "addToQuiz": "Agregar al cuestionario",
+      "keepChanges": "Guardar cambios",
+      "pendingBankWrite": "Se guarda en el banco",
+      "lockPoints": "Fijar el puntaje de la pregunta {{ position }}",
+      "unlockPoints": "Devolver la pregunta {{ position }} al reparto automático",
+      "fixed": "Fijo",
+      "automatic": "Auto",
+      "editQuestion": "Editar la pregunta {{ position }}",
+      "removeQuestion": "Quitar la pregunta {{ position }}",
+      "bankTitle": "Banco de preguntas",
+      "bankToggle": "Banco de preguntas",
+      "closeBank": "Cerrar el banco",
+      "closeBankBack": "Volver al cuestionario",
+      "toolsLabel": "Herramientas de la lista",
+      "bankEmptyDescription": "Todavía no tenés preguntas guardadas. Creá la primera desde acá.",
+      "clearFilters": "Limpiar filtros",
+      "selectQuestion": "Marcar para agregar: {{ statement }}",
+      "addOne": "Agregar al cuestionario",
+      "addCheckedNone": "Marcá preguntas para agregar varias",
+      "addChecked": "Agregar {{ count }} marcadas",
+      "questionsNoun": "preguntas",
+      "pagination": {
+        "showing": "Mostrando",
+        "of": "de",
+        "pageSize": "Por página",
+        "nav": "Paginación del banco",
+        "previous": "Página anterior",
+        "next": "Página siguiente",
+        "page": "Página"
+      },
+      "showPreview": "Ver",
+      "hidePreview": "Ocultar",
+      "pointsLabel": "Puntaje",
+      "arcadeHelp": {
+        "trigger": "¿Qué es el modo arcade?",
+        "title": "Modo arcade",
+        "description": "El alumno recorre un escenario de juego y cada pregunta aparece como un personaje u objeto del camino. Las preguntas y la nota son las mismas que en el modo clásico, y el alumno puede pasarse al clásico cuando quiera.",
+        "imageAlt": "Captura del modo arcade: un escenario pixelado con el personaje del alumno, un sapo con una pregunta y cofres en el camino."
+      },
+      "typeChosen": "Tipo:",
+      "changeType": "Cambiar tipo",
+      "view": {
+        "label": "Vista de las preguntas",
+        "cards": "Tarjetas",
+        "cardsTitle": "Ver las preguntas como tarjetas compactas",
+        "list": "Líneas",
+        "listTitle": "Ver una pregunta por línea"
+      },
+      "shuffle": "Mezclar preguntas",
+      "shuffleTitle": "Ordenar las preguntas al azar; cada una conserva su puntaje",
+      "gameMode": {
+        "title": "Modo de juego",
+        "hint": "Elegí cómo se juega este cuestionario. Después armás las preguntas.",
+        "continue": "Continuar",
+        "soon": "Próximamente",
+        "STANDARD": {
+          "title": "Clásico",
+          "description": "Las preguntas una tras otra, con su puntaje. El alumno responde y recibe su nota."
+        },
+        "WIZARD": {
+          "title": "Mago",
+          "description": "Un duelo contra el mago: cada respuesta es un hechizo."
+        }
+      },
+      "splitEvenlyTitle": "Vuelve a repartir el total en partes iguales y quita los puntajes fijos",
+      "splitEvenlyHelp": "¿Qué hace «Repartir parejo»?",
+      "automaticHint": "Puntaje automático: se reparte solo. Tocá para fijarlo",
+      "fixedHint": "Puntaje fijo. Tocá para devolverlo al reparto automático",
+      "steps": {
+        "label": "Pasos para crear el cuestionario",
+        "mode": "Modo de juego",
+        "compose": "Preguntas",
+        "review": "Revisión y guardado"
+      },
+      "review": {
+        "go": "Revisar y guardar",
+        "title": "Revisión",
+        "hint": "Así queda el cuestionario. Si está todo bien, guardalo.",
+        "mode": "Modo de juego",
+        "questions": "Preguntas",
+        "total": "Puntaje total",
+        "back": "Volver a las preguntas",
+        "detail": "Detalle",
+        "hideDetail": "Ocultar",
+        "detailOf": "Ver el detalle de la pregunta {{ position }}",
+        "columns": {
+          "statement": "Enunciado",
+          "type": "Tipo",
+          "points": "Puntaje"
+        },
+        "penalty": "Si se equivoca",
+        "penaltyYes": "Resta lo que vale la pregunta",
+        "penaltyNo": "Vale 0"
+      },
+      "previousStep": "Volver al paso anterior"
+    },
     "back": "Catálogo de desafíos",
     "title": "Mi cuestionario",
     "information": {
@@ -1860,7 +1998,8 @@
       "title": "Vista previa",
       "summary": "Cómo verá esta pregunta el estudiante",
       "loading": "Cargando vista previa…",
-      "error": "No pudimos cargar la vista previa."
+      "error": "No pudimos cargar la vista previa.",
+      "retry": "Reintentar"
     },
     "score": {
       "title": "Puntaje total",
@@ -1917,7 +2056,9 @@
       "CLOZE": "Respuestas anidadas (Cloze)",
       "CALCULATED": "Calculada",
       "CALCULATED_SIMPLE": "Calculada simple",
-      "CALCULATED_MULTIPLE_CHOICE": "Calculada de opción múltiple"
+      "CALCULATED_MULTIPLE_CHOICE": "Calculada de opción múltiple",
+      "DRAG_AND_DROP_MARKERS": "Arrastrar marcadores",
+      "DRAG_AND_DROP_IMAGE": "Arrastrar sobre una imagen"
     },
     "pointsErrors": {
       "empty": "Falta",
@@ -2762,6 +2903,19 @@
   },
   "theoretical": {
     "attempt": {
+      "nav": {
+        "label": "Preguntas del cuestionario",
+        "title": "Preguntas",
+        "progress": "{{ answered }} de {{ total }} respondidas",
+        "legendCurrent": "Actual",
+        "legendAnswered": "Respondida",
+        "legendPending": "Sin responder",
+        "current": "Pregunta {{ position }}, la que estás viendo",
+        "answered": "Pregunta {{ position }}, respondida",
+        "pending": "Pregunta {{ position }}, sin responder",
+        "fixed": "Pregunta {{ position }}, respuesta fijada",
+        "sequentialHint": "Se avanza en orden con «Continuar»."
+      },
       "errors": {
         "forwardOnly": "Este cuestionario es de solo avanzar: una respuesta ya fijada no se puede cambiar ni borrar.",
         "save": "No se pudo guardar el borrador.",
@@ -2861,6 +3015,15 @@
         "failed": "No se pudo guardar",
         "idle": "Sin cambios",
         "saved": "Guardado {{ time }}"
+      },
+      "timer": {
+        "label": "Tiempo restante",
+        "noLimit": "Sin límite de tiempo",
+        "aria": "Tiempo restante: {{ time }}",
+        "fiveMinutes": "Quedan 5 minutos para entregar.",
+        "oneMinute": "Queda 1 minuto para entregar.",
+        "expired": "Se terminó el tiempo: tus respuestas guardadas se entregan solas.",
+        "pastDeadline": "El plazo venció: entregá cuando quieras."
       },
       "dev": {
         "player": "Jugador: {{ name }} (cambiar)",
@@ -6852,7 +7015,7 @@
     "false": "Falso",
     "trueShort": "V",
     "falseShort": "F",
-    "penaltyLabel": "Si responde mal, resta lo que vale la pregunta",
+    "penaltyLabel": "Si responde mal, resta lo que vale la pregunta (ej.: vale 2 puntos → −2)",
     "unansweredZero": "Sin responder siempre vale 0.",
     "statement": "Enunciado",
     "statementPlaceholder": "Escriba aquí la consigna detallada...",
@@ -6965,23 +7128,23 @@
     "mode": {
       "SINGLE": {
         "label": "Una correcta",
-        "help": "El alumno elige una sola opción. Si es la correcta, suma lo que vale la pregunta.",
-        "penalty": "Si elige una incorrecta, resta lo que vale la pregunta"
+        "help": "El alumno elige una sola opción: si es la correcta suma lo que vale la pregunta; si no, 0 (o resta lo que vale, si marcás la casilla).",
+        "penalty": "Si elige una incorrecta, resta lo que vale la pregunta (ej.: vale 2 puntos → −2)"
       },
       "WEIGHTED": {
         "label": "Pesos por opción",
-        "help": "El alumno marca varias. Se suman los pesos de lo que marca: las correctas suman 100 % y las incorrectas pueden restar lo que quieras.",
-        "penalty": "Permitir que la pregunta reste hasta lo que vale (piso −100 %)"
+        "help": "El alumno marca varias y se suman los pesos de lo que marca: las correctas suman 100 % y las incorrectas pueden descontar, sin que la pregunta baje de 0. Si escribís el peso de una correcta queda fijo y las demás se reparten el resto.",
+        "penalty": "Permitir que reste hasta lo que vale la pregunta (ej.: vale 2 puntos → hasta −2)"
       },
       "ALL_OR_NOTHING": {
         "label": "Todo o nada",
-        "help": "Suma lo que vale solo si marca exactamente las correctas. Si le falta alguna, 0.",
-        "penalty": "Si marca una incorrecta, resta lo que vale la pregunta"
+        "help": "Solo suma si marca exactamente todas las correctas. Ej. con 3 correctas: marca 2 bien → 0; marca las 3 → todo; marca una incorrecta → 0 (o resta lo que vale, si marcás la casilla).",
+        "penalty": "Si marca una incorrecta, resta lo que vale la pregunta (ej.: vale 2 puntos → −2)"
       },
       "PARTIAL_WRONG_CANCELS": {
         "label": "Parcial, una incorrecta anula",
-        "help": "Cada correcta marcada suma su parte. Si marca una incorrecta, se anula la pregunta.",
-        "penalty": "Si marca una incorrecta, resta lo que vale la pregunta"
+        "help": "Cada correcta marcada suma su parte. Ej. con 3 correctas: marca 2 bien → 2/3 del puntaje; marca una incorrecta → 0 (o resta lo que vale, si marcás la casilla).",
+        "penalty": "Si marca una incorrecta, resta lo que vale la pregunta (ej.: vale 2 puntos → −2)"
       }
     },
     "clozeType": {
@@ -7052,7 +7215,18 @@
     "rank": "{{ n }}º",
     "toggleCorrect": "Alternar como opción correcta",
     "correctMarked": "Correcta",
-    "markCorrectShort": "Marcar correcta"
+    "markCorrectShort": "Marcar correcta",
+    "kind": {
+      "SINGLE": "Una correcta",
+      "MULTIPLE": "Varias correctas",
+      "WEIGHTED": "Pesos por opción (avanzado)"
+    },
+    "partialLabel": "Dar puntaje parcial por cada acierto",
+    "partialDescription": "Si la apagás, solo suma si marca exactamente todas las correctas. En los dos casos, una incorrecta anula la pregunta.",
+    "weightAuto": "Auto",
+    "weightFixed": "Fijo",
+    "lockWeight": "Fijar el peso de la opción {{ n }}",
+    "unlockWeight": "Devolver la opción {{ n }} al reparto automático"
   },
   "contentPage": {
     "back": "← Volver al catálogo",
@@ -8483,7 +8657,9 @@
       "CLOZE": "Respuestas anidadas (Cloze)",
       "CALCULATED": "Calculada",
       "CALCULATED_SIMPLE": "Calculada simple",
-      "CALCULATED_MULTIPLE_CHOICE": "Calculada de opción múltiple"
+      "CALCULATED_MULTIPLE_CHOICE": "Calculada de opción múltiple",
+      "DRAG_AND_DROP_MARKERS": "Arrastrar marcadores",
+      "DRAG_AND_DROP_IMAGE": "Arrastrar sobre una imagen"
     },
     "unexpected": "Ocurrió un error inesperado al procesar la solicitud",
     "serverValidation": "Error de validación en el servidor"
