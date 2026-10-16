@@ -4921,7 +4921,7 @@
       "HYBRID": "Híbrida"
     },
     "baseForm": {
-      "title": "Crear materia",
+      "title": "Crear curso base",
       "subtitle": "Definí la información común para los futuros cursos.",
       "errorTitle": "No se pudo crear el curso",
       "shortName": "Nombre corto / Sigla (opcional)",
@@ -4933,7 +4933,7 @@
       "longDescription": "Descripción larga / detallada (opcional)",
       "longDescriptionPlaceholder": "Objetivos, temario, metodología y requisitos...",
       "creating": "Creando...",
-      "submit": "Crear materia",
+      "submit": "Crear curso base",
       "errors": {
         "shortNameLength": "El nombre corto puede tener hasta 50 caracteres.",
         "nameRequired": "El nombre es obligatorio.",
@@ -5054,13 +5054,13 @@
       "summary": {
         "name": "Nombre:",
         "inheritsFrom": "Hereda de:",
-        "courseBase": "Materia:",
+        "courseBase": "Curso base:",
         "inherits": "Hereda:",
         "github": "GitHub:",
         "mode": "Modo:",
         "clonedFrom": "Clonada desde {{ name }}",
         "commission": "Comisión:",
-        "courseBaseTitle": "Materia:",
+        "courseBaseTitle": "Curso Base:",
         "notSelected": "No seleccionado",
         "commissionName": "Comisión / Nombre:",
         "professors": "Docentes:",
@@ -5415,7 +5415,7 @@
     },
     "sectionErrors": {
       "forbidden": "No tenés permisos para modificar esta sección.",
-      "notFound": "La sección ya no existe o no está activo.",
+      "notFound": "La sección ya no existe o no está activa.",
       "conflict": "La sección fue modificada por otra persona. Cerrá el editor, recargá e intentá nuevamente.",
       "missingVersion": "Falta la versión de la sección. Recargá e intentá nuevamente."
     },

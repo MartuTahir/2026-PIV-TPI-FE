@@ -806,7 +806,7 @@ export interface ProfessorOption {
               }
             </div>
 
-            <!-- Resumen de cohorte a crear -->
+            <!-- Resumen del curso a crear -->
             <div class="card-box">
               <h3 class="summary-title">{{ 'courses.cohortForm.summaryTitle' | t }}</h3>
               <div class="grid-gap">
