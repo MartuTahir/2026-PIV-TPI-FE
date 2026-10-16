@@ -1070,7 +1070,7 @@
       },
       "bar": "BADGE CATALOG",
       "total": "{{ n }} in total",
-      "back": "◀ Back to the editor",
+      "back": "◀ Back to the course",
       "newTitle": "New badge",
       "name": "Name",
       "icon": "Icon",
@@ -1155,6 +1155,7 @@
       "legajo": "File {{ number }}",
       "experience": "Experience",
       "sober": "Sober",
+      "colorblind": "Color blind mode",
       "customizePalette": "Customize palette in My Profile →",
       "themeToLight": "Switch to light theme",
       "themeToDark": "Switch to dark theme",
@@ -1501,6 +1502,9 @@
       "lead": "Choose the visual modes of the platform. They are saved in this browser.",
       "style": "Experience style",
       "theme": "Visual theme",
+      "vision": "Visual accessibility",
+      "colorblind": "Color blind mode",
+      "colorblindHint": "Swaps the green and red of states for colors that stay distinct with any type of color blindness.",
       "palettes": "Recommended palettes",
       "preview": "Preview of key zones:",
       "zoneButton": "Button",
@@ -4036,7 +4040,6 @@
     },
     "page": {
       "title": "Ranking",
-      "lead": "Position by XP within the cohort. The risk zone depends on the pending mandatory activities, not only on XP.",
       "loading": "Loading the ranking...",
       "errorTitle": "We couldn't load the ranking",
       "errorBody": "Try again in a few minutes.",
@@ -4046,15 +4049,21 @@
         "regular": "Your position in the cohort",
         "risk": "You are in the risk zone"
       },
-      "meSummary": "Percentile P{{ percentile }} · {{ xp }} XP · Level {{ level }}",
+      "meXp": "{{ xp }} XP",
+      "meLevel": "Level {{ level }}",
+      "meBar": "Progress to the next position",
+      "meBarValue": "{{ xp }} of {{ target }} XP",
       "goToMe": "Go to my position",
       "col": {
         "staffStudent": "Student",
         "student": "Student",
-        "percentile": "Percentile",
         "level": "Level",
         "xp": "XP",
-        "state": "Status"
+        "state": "Status",
+        "badges": "Badges",
+        "fileNumber": "File number",
+        "mandatory": "Mandatory",
+        "lostLives": "Lost lives"
       },
       "zone": {
         "promo": "Promotion candidates",
@@ -4068,7 +4077,63 @@
       },
       "you": "You",
       "noun": "positions",
-      "foot": "Percentile: P92 means your XP is above 92% of the cohort. Promotion candidates: P90, no lost lives and 100% of the mandatory activities passed."
+      "zonesOff": "This course has fewer than 10 students enrolled: there are no promotion or risk zones yet, the ranking only orders by XP.",
+      "howPromo": {
+        "summary": "How is promotion calculated?",
+        "intro": "A student is a promotion candidate when they meet all three conditions:",
+        "zone": "Be in the top 10 % of the course by XP (P90 zone).",
+        "lives": "Not have lost any life.",
+        "mandatory": "Have passed every mandatory exercise.",
+        "risk": "Whoever is in the bottom 10 % by XP (P10 zone) with mandatory exercises pending has their regularity at risk.",
+        "min": "Zones turn on when the course has 10 or more students enrolled. With fewer, the ranking only orders by XP."
+      },
+      "gap": {
+        "behind": "{{ xp }} XP to reach position {{ position }}",
+        "tied": "Tied on XP with position {{ position }}: the tiebreak decides",
+        "top": "You are in first place"
+      }
+    },
+    "detail": {
+      "title": "Ranking detail",
+      "fileNumber": "File number {{ n }}",
+      "position": "Position",
+      "level": "Current level",
+      "xp": "Total XP",
+      "xpHint": "{{ pct }}% of the current level",
+      "lives": "Lives",
+      "closing": "Course closing",
+      "badges": "Badges",
+      "lostLives": "Lost lives",
+      "exercises": "Exercises",
+      "mandatory": "Mandatory",
+      "candidate": "Promotion candidate",
+      "risk": "Regularity at risk",
+      "regular": "Regular",
+      "noZones": "No zones yet",
+      "earned": "Earned",
+      "locked": "Locked",
+      "badge": "Badge",
+      "open": "See the detail of {{ name }}",
+      "openMine": "See my detail",
+      "close": "Close detail",
+      "nextPosition": "Next position",
+      "gap": {
+        "behind": "{{ xp }} XP behind position {{ position }}",
+        "tied": "Tied on XP with position {{ position }}",
+        "top": "First place"
+      },
+      "checklist": {
+        "title": "Promotion conditions",
+        "zone": "Be in the promotion zone (P90)",
+        "zoneOff": "The zones turn on with 10 or more enrolled",
+        "lostLives": "Lose no lives",
+        "lostLivesValue": "{{ n }} lost",
+        "mandatory": "Pass every mandatory item",
+        "mandatoryValue": "{{ pct }} % passed",
+        "ok": "Met",
+        "pending": "Pending",
+        "unknown": "No data"
+      }
     }
   },
   "invitation": {
@@ -5250,6 +5315,10 @@
       "loadingOrder": "Loading the order...",
       "emptyTitle": "No sections yet",
       "emptyDescription": "Create the first section to organize this course's content.",
+      "completionStatusPending": "You marked “{{ title }}” as pending.",
+      "completionStatusCompleted": "You marked “{{ title }}” as completed.",
+      "completionChangedError": "The content changed or is no longer available. We refreshed the sections.",
+      "completionUpdateError": "We couldn't update completion. Try again.",
       "restrictions": {
         "deletedGroup": "deleted group",
         "group": "Locked for anyone not in the group {{ name }}.",
@@ -5275,6 +5344,7 @@
       "loadOrderError": "Couldn't load the sections to reorder.",
       "saveOrderError": "Couldn't save the order. The previous one was restored.",
       "roadmapMap": "🗺️ View roadmap map",
+      "roadmapBadges": "🏅 Course badges",
       "staffActions": "Management actions",
       "manageMarketplace": "Manage storefront"
     },
@@ -5285,6 +5355,9 @@
       "restrictionsHeading": "Access restrictions",
       "restrictionsIcon": "Restrictions",
       "locked": "Locked",
+      "lockedContent": "Locked content",
+      "lockedPrerequisites": "Complete these first: {{ titles }}.",
+      "lockedUnavailable": "This content is not available yet.",
       "activities": "{{ count }} activities",
       "format": "{{ style }} format",
       "styles": {
@@ -5296,6 +5369,11 @@
       "separatePage": "Separate page",
       "progressVisible": "Progress visible",
       "completionVisible": "Completion visible",
+      "completion": {
+        "completed": "Completed",
+        "mark": "Mark as completed",
+        "updating": "Updating completion…"
+      },
       "subsectionsAria": "Subsections of {{ title }}",
       "subsections": "Subsections",
       "subsectionActions": "Actions for subsection {{ title }}",
@@ -5328,6 +5406,7 @@
       "unavailableTitle": "Section unavailable",
       "unavailableBody": "The requested section wasn't found.",
       "createSubsectionError": "Couldn't create the subsection. Try again.",
+      "lockedContentBody": "Locked content: complete the requirements to unlock it.",
       "breadcrumbSection": "Section"
     },
     "sectionsPage": {

@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { Router } from '@angular/router';
 
 import { finalize } from 'rxjs';
@@ -129,10 +138,16 @@ import {
                 ('courses.sectionCard.noDescription' | t)
               "
             ></div>
-            <app-section-resources-container
-              [courseCohortId]="current.courseCohortId"
-              [courseSectionId]="current.id"
-            />
+            @if (canWrite() || current.accessState !== 'LOCKED') {
+              <app-section-resources-container
+                [courseCohortId]="current.courseCohortId"
+                [courseSectionId]="current.id"
+              />
+            } @else {
+              <p class="locked-message">
+                {{ 'courses.sectionDetail.lockedContentBody' | t }}
+              </p>
+            }
             @if (subsections().length > 0) {
               <section class="subsections" aria-labelledby="subsections-title">
                 <h2 id="subsections-title">{{ 'courses.sectionCard.subsections' | t }}</h2>
@@ -150,10 +165,16 @@ import {
                           [innerHTML]="subsection.description"
                         ></div>
                       }
-                      <app-section-resources-container
-                        [courseCohortId]="subsection.courseCohortId"
-                        [courseSectionId]="subsection.id"
-                      />
+                      @if (canWrite() || subsection.accessState !== 'LOCKED') {
+                        <app-section-resources-container
+                          [courseCohortId]="subsection.courseCohortId"
+                          [courseSectionId]="subsection.id"
+                        />
+                      } @else {
+                        <p class="locked-message">
+                          {{ 'courses.sectionDetail.lockedContentBody' | t }}
+                        </p>
+                      }
                       @if (canWrite()) {
                         <generic-dropdown
                           [label]="'courses.sectionDetail.addResource' | t"
@@ -288,6 +309,11 @@ import {
       line-height: 1.6;
     }
 
+    .locked-message {
+      margin: 0;
+      color: var(--tpi-text-secondary);
+    }
+
     .section-description {
       padding: 0.5rem 0 1rem;
       border-bottom: 1px solid var(--border-subtle);
@@ -316,16 +342,28 @@ export class CohortSectionDetailPageComponent {
   readonly sectionId = input<string>();
   readonly canWrite = this.facade.canWrite;
 
-  private readonly resource = this.service.getSectionById(() => this.sectionId());
+  private readonly resource = this.service.getSectionById(() =>
+    this.facade.canWrite() ? this.sectionId() : undefined,
+  );
   private readonly sectionsResource = this.service.listCohortSections(
-    () => this.section()?.courseCohortId,
+    () => this.facade.cohort()?.id ?? this.section()?.courseCohortId,
     () => 0,
     () => 50,
   );
 
-  readonly section = this.resource.value;
-  readonly isLoading = this.resource.isLoading;
-  readonly error = this.resource.error;
+  readonly section = computed(() => {
+    if (this.resource.error()) return undefined;
+    if (this.facade.canWrite()) return this.resource.value();
+    return (this.sectionsResource.value()?.content ?? []).find(
+      item => item.id === this.sectionId(),
+    );
+  });
+  readonly isLoading = computed(() =>
+    this.facade.canWrite() ? this.resource.isLoading() : this.sectionsResource.isLoading(),
+  );
+  readonly error = computed(() =>
+    this.facade.canWrite() ? this.resource.error() : this.sectionsResource.error(),
+  );
   readonly visibility = computed(() => visibilityConfig(this.section()?.isVisible ?? false));
   readonly subsections = computed<readonly SectionResponse[]>(() => {
     const parentId = this.section()?.id;
@@ -338,6 +376,15 @@ export class CohortSectionDetailPageComponent {
   readonly isCreatingSubsection = signal(false);
   readonly subsectionCreateError = signal('');
   readonly collapsedSubsections = signal<ReadonlySet<string>>(new Set());
+
+  constructor() {
+    effect(() => {
+      const error = this.resource.error();
+      if (error instanceof HttpErrorResponse && (error.status === 403 || error.status === 404)) {
+        this.sectionsResource.reload();
+      }
+    });
+  }
 
   isSubsectionOpen(subsectionId: string): boolean {
     return !this.collapsedSubsections().has(subsectionId);
