@@ -1,239 +1,416 @@
-import { CdkDrag, CdkDragDrop, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
+  untracked,
 } from '@angular/core';
-
-import { GenericBadge, GenericButton, GenericCallout, GenericInput } from '@2026-p4-fe/ui';
-
-import { I18nPort, TPipe } from '../../../../core/i18n';
+import { CdkDrag, CdkDragDrop, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
 
 import {
-  countUnits,
-  filterByName,
-  groupByScope,
-  isEquipped,
-} from '../../data-access/accounting-stock';
+  GenericBadge,
+  GenericButton,
+  GenericIcon,
+  GenericItemIcon,
+  GenericItemSlot,
+  GenericSearchField,
+} from '@2026-p4-fe/ui';
+import type { ItemSlotState } from '@2026-p4-fe/ui';
+
+import { filterByName } from '../../data-access/accounting-stock';
 import { ITEM_SCOPE_SECTIONS } from '../../data-access/accounting.models';
 import type {
   AccountingItem,
   CourseAccounting,
   ItemScope,
+  ItemScopeSection,
 } from '../../data-access/accounting.models';
+import { loadRowPreferences, saveRowPreferences } from '../../data-access/bag-row-preferences';
+import {
+  BAG_ROWS,
+  SLOTS_PER_ROW,
+  buildLayout,
+  canEquipIn,
+  firstFreeSlot,
+  isEquippable,
+  layoutPreferences,
+  layoutSelection,
+  placeUnit,
+  removeUnit,
+  slotOf,
+  unitIds,
+} from '../../data-access/equip-layout';
+import type { BagLayout, BagRow, BagSlot } from '../../data-access/equip-layout';
 import { AccountingBackpackComponent } from '../accounting-backpack/accounting-backpack.component';
 import { AccountingItemSlotComponent } from '../accounting-item-slot/accounting-item-slot.component';
-import { AvailableItemsCarouselComponent } from '../available-items-carousel/available-items-carousel.component';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 
-/** Outcome of the last equipment change, as the page words it. */
-export interface EquipmentFeedback {
-  tone: 'success' | 'warning' | 'danger';
-  text: string;
+/** Items shown at once in each group of available items; the arrows page the rest. */
+export const POOL_PAGE_SIZE = 10;
+
+/** One item of the stock: its units and how many of them are not in the backpack. */
+interface StockEntry {
+  item: AccountingItem;
+  units: string[];
+  free: string[];
 }
 
+/** What the student is dragging: a free unit of the stock or the unit of a slot. */
+type DragData =
+  | { from: 'pool'; itemId: string; scope: ItemScope }
+  | { from: 'slot'; instanceId: string; scope: ItemScope };
+
+/** What the student picked to read about it and equip or remove it. */
+type Picked = { from: 'pool'; itemId: string } | { from: 'slot'; instanceId: string };
+
 /**
- * Inventory screen of one course: the backpack with the equipped items by scope and the ones
- * a challenge in progress reserved on the left and, on the right, a search plus the available
- * items by scope.
- *
- * The student equips one unit at a time. Keyboard first: "Equipar" on an available item and
- * "Quitar" on an equipped one; dragging an item into the backpack, or out of it into the
- * available items, does the same through the CDK (one `cdkDropListGroup` joins the backpack and
- * every carousel). This component only reports the request: the page saves it and shows the
- * outcome through `feedback`. Reserved items cannot be moved.
+ * Inventory screen of one course. On the left, the backpack: a row per kind of challenge with
+ * three slots each, one unit of an item per slot; general items fit in any row. On the right,
+ * the picked item with its "Equipar" or "Quitar" action, and the available items by scope, each
+ * group with its own search and pages. Items move by dragging them between the stock and the
+ * slots, by picking one and pressing a free slot, or with the action of the picked item. Every
+ * change is the whole selection the page sends to Accounting.
  */
 @Component({
   selector: 'app-economy-inventory',
   imports: [
-    CdkDropListGroup,
-    CdkDropList,
-    CdkDrag,
     TPipe,
+    CdkDrag,
+    CdkDropList,
+    CdkDropListGroup,
     GenericBadge,
     GenericButton,
-    GenericCallout,
-    GenericInput,
+    GenericIcon,
+    GenericItemIcon,
+    GenericItemSlot,
+    GenericSearchField,
     AccountingBackpackComponent,
     AccountingItemSlotComponent,
-    AvailableItemsCarouselComponent,
   ],
-  template: `
-    <div class="inventory" cdkDropListGroup>
-      <section class="backpack" [attr.aria-label]="backpackLabel()">
-        <header class="backpack-head">
-          <app-accounting-backpack [backpack]="course().backpack" [label]="backpackLabel()" />
-          <div>
-            <h2 class="title">{{ backpackLabel() }}</h2>
-            <p class="meta">
-              {{ equippedCount() }}
-              {{ equippedLabel() }}
-            </p>
-          </div>
-        </header>
-
-        <div
-          class="zone"
-          cdkDropList
-          cdkDropListSortingDisabled
-          [cdkDropListDisabled]="saving()"
-          [attr.aria-busy]="saving()"
-          (cdkDropListDropped)="onBackpackDrop($event)"
-        >
-          @for (group of equippedByScope(); track group.section.scope) {
-            <div class="equipped">
-              <generic-badge
-                [tone]="group.section.tone"
-                [appearance]="group.section.appearance"
-                size="sm"
-              >
-                {{ group.section.labelKey | t }}
-              </generic-badge>
-              @if (group.section.unsupported) {
-                <p class="meta">{{ group.section.descriptionKey | t }}</p>
-              }
-              <div class="slots">
-                @for (item of group.items; track item.id) {
-                  <div class="slot" cdkDrag [cdkDragData]="item" [cdkDragDisabled]="saving()">
-                    <app-accounting-item-slot [item]="item" [quantity]="item.quantity" size="sm" />
-                    <generic-button
-                      variant="ghost"
-                      size="sm"
-                      [disabled]="saving()"
-                      [ariaLabel]="'accounting.inventory.unequipAria' | t: { name: item.name }"
-                      (click)="requestUnequip(item)"
-                    >
-                      {{ 'accounting.inventory.unequip' | t }}
-                    </generic-button>
-                  </div>
-                }
-              </div>
-            </div>
-          } @empty {
-            <p class="meta">{{ 'accounting.inventory.nothingEquipped' | t }}</p>
-          }
-        </div>
-
-        @if (course().reservedItems.length > 0) {
-          <div class="reserved" [attr.aria-label]="'accounting.inventory.reservedTitle' | t">
-            <p class="subhead">{{ 'accounting.inventory.reservedTitle' | t }}</p>
-            <p class="meta">{{ 'accounting.inventory.reservedHint' | t }}</p>
-            <div class="slots">
-              @for (item of course().reservedItems; track item.id) {
-                <app-accounting-item-slot [item]="item" [quantity]="item.quantity" size="sm" />
-              }
-            </div>
-          </div>
-        }
-
-        <div class="status" aria-live="polite">
-          @if (saving()) {
-            <p class="meta">{{ 'accounting.inventory.saving' | t }}</p>
-          } @else if (feedback(); as message) {
-            <generic-callout [tone]="message.tone" [live]="false">
-              {{ message.text }}
-            </generic-callout>
-          }
-        </div>
-
-        <p class="hint">{{ 'accounting.inventory.equipHint' | t }}</p>
-      </section>
-
-      <div class="catalog">
-        <generic-input
-          class="search"
-          [placeholder]="'accounting.inventory.search' | t"
-          [value]="query()"
-          (valueChange)="query.set($event)"
-        />
-        @if (course().unlockedItems.length === 0) {
-          <p class="meta">{{ 'accounting.inventory.noAvailable' | t }}</p>
-        }
-        <div class="groups">
-          @for (section of sections(); track section.scope) {
-            <app-available-items-carousel
-              [section]="section"
-              [items]="visibleByScope()[section.scope]"
-              [saving]="saving()"
-              (equip)="requestEquip($event)"
-              (returned)="requestUnequip($event)"
-            />
-          }
-        </div>
-      </div>
-    </div>
-  `,
+  templateUrl: './economy-inventory.component.html',
   styleUrl: './economy-inventory.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EconomyInventoryComponent {
   readonly course = input.required<CourseAccounting>();
-  /** A selection is being saved: every equip and unequip control is disabled. */
+  /** True while the page is saving the last selection. */
   readonly saving = input(false);
-  /** Outcome of the last change, announced in the backpack. */
-  readonly feedback = input<EquipmentFeedback | null>(null);
+  /** Key of the message about the last save, when it did not go through. */
+  readonly saveError = input<string | null>(null);
 
-  /** The student asked to equip one unit of an available item. */
-  readonly equip = output<AccountingItem>();
-  /** The student asked to unequip one unit of an equipped item. */
-  readonly unequip = output<AccountingItem>();
+  /** Emitted with every instance that must stay EQUIPPED after a change of the backpack. */
+  readonly selectionChange = output<string[]>();
 
   private readonly i18n = inject(I18nPort);
 
-  protected readonly query = signal('');
+  /** A computed so the resets below only follow the id, not every refresh of the course. */
+  private readonly courseId = computed(() => this.course().courseId);
 
-  protected readonly equippedByScope = computed(() => groupByScope(this.course().equippedItems));
-  protected readonly equippedCount = computed(() => countUnits(this.course().equippedItems));
+  /** Row the student put each unit in, kept by this browser for the course. */
+  private readonly preferences = linkedSignal(() => loadRowPreferences(this.courseId()));
+
+  /** The backpack: what Accounting reports as EQUIPPED, changed by the student until it saves. */
+  protected readonly layout = linkedSignal<readonly AccountingItem[], BagLayout>({
+    source: () => this.course().equippedItems,
+    computation: equipped => buildLayout(equipped, untracked(this.preferences)),
+  });
+
+  /** What the student picked; it resets when the student moves to another course. */
+  protected readonly picked = linkedSignal<string, Picked | null>({
+    source: this.courseId,
+    computation: () => null,
+  });
+
+  /** Scope of the item being dragged, so the slots can say whether it fits. */
+  protected readonly dragging = signal<ItemScope | null>(null);
+
+  /** Search text and page of each group of available items. */
+  protected readonly queries = signal<Partial<Record<ItemScope, string>>>({});
+  protected readonly pages = linkedSignal<string, Partial<Record<ItemScope, number>>>({
+    source: this.courseId,
+    computation: () => ({}),
+  });
 
   protected readonly backpackLabel = computed(() => {
     this.i18n.lang();
     return this.i18n.t('accounting.inventory.backpackOf', { course: this.course().courseName });
   });
-  protected readonly equippedLabel = computed(() => {
-    this.i18n.lang();
-    const count = this.equippedCount();
-    const key = count === 1 ? 'equippedOne' : 'equippedOther';
-    return this.i18n.t(`accounting.inventory.${key}`, { count });
+
+  /** Every item the student can move, by id: the available and the equipped units together. */
+  private readonly stock = computed(() => {
+    const placed = new Set(layoutSelection(this.layout()));
+    const { unlockedItems, equippedItems } = this.course();
+    const entries = new Map<string, StockEntry>();
+    for (const item of [...unlockedItems, ...equippedItems]) {
+      const entry = entries.get(item.id);
+      const units = unitIds(item);
+      if (entry) {
+        entry.units.push(...units);
+      } else {
+        entries.set(item.id, { item, units: [...units], free: [] });
+      }
+    }
+    for (const entry of entries.values()) {
+      entry.free = entry.units.filter(id => !placed.has(id));
+    }
+    return entries;
   });
 
-  /** Every scope with a carousel; the unknown one only when some item has it. */
+  /** Item of each unit, to draw the slots. */
+  private readonly unitItems = computed(() => {
+    const byUnit = new Map<string, AccountingItem>();
+    for (const entry of this.stock().values()) {
+      for (const id of entry.units) byUnit.set(id, entry.item);
+    }
+    return byUnit;
+  });
+
+  protected readonly placedCount = computed(() => layoutSelection(this.layout()).length);
+  protected readonly capacity = BAG_ROWS.length * SLOTS_PER_ROW;
+
+  protected readonly equippedLabel = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t('accounting.inventory.slotsUsed', {
+      count: this.placedCount(),
+      total: this.capacity,
+    });
+  });
+
+  /** Rows of the backpack with the item of each slot. */
+  protected readonly rows = computed(() => {
+    const layout = this.layout();
+    const items = this.unitItems();
+    return BAG_ROWS.map(row => ({
+      row,
+      section: this.sectionOfScope(row),
+      filled: layout[row].some(id => id !== null),
+      cells: layout[row].map(id => ({
+        id,
+        item: id === null ? null : (items.get(id) ?? null),
+      })),
+    }));
+  });
+
+  /** Every scope with a group; the unknown one only when some item has it. */
   protected readonly sections = computed(() =>
     ITEM_SCOPE_SECTIONS.filter(
       section =>
         section.scope !== 'OTHER' ||
-        this.course().unlockedItems.some(item => item.scope === 'OTHER'),
+        [...this.stock().values()].some(entry => entry.item.scope === 'OTHER'),
     ),
   );
 
-  /** Available items by scope, narrowed by the search text. */
-  protected readonly visibleByScope = computed(() => {
-    const matches = filterByName(this.course().unlockedItems, this.query());
-    return Object.fromEntries(
-      ITEM_SCOPE_SECTIONS.map(section => [
-        section.scope,
-        matches.filter(item => item.scope === section.scope),
-      ]),
-    ) as Record<ItemScope, AccountingItem[]>;
+  /** Free units by scope, narrowed by the search of each group, and the page shown. */
+  protected readonly groups = computed(() => {
+    const queries = this.queries();
+    const pages = this.pages();
+    const entries = [...this.stock().values()].filter(entry => entry.free.length > 0);
+    return this.sections().map(section => {
+      const ofScope = entries.filter(entry => entry.item.scope === section.scope);
+      const names = new Set(
+        filterByName(
+          ofScope.map(entry => entry.item),
+          queries[section.scope] ?? '',
+        ).map(item => item.id),
+      );
+      const matches = ofScope.filter(entry => names.has(entry.item.id));
+      const pageCount = Math.max(Math.ceil(matches.length / POOL_PAGE_SIZE), 1);
+      const page = Math.min(pages[section.scope] ?? 0, pageCount - 1);
+      return {
+        section,
+        units: ofScope.reduce((total, entry) => total + entry.free.length, 0),
+        query: queries[section.scope] ?? '',
+        page,
+        pageCount,
+        entries: matches.slice(page * POOL_PAGE_SIZE, (page + 1) * POOL_PAGE_SIZE),
+      };
+    });
   });
 
-  requestEquip(item: AccountingItem): void {
-    if (!this.saving()) this.equip.emit(item);
+  /** The picked item with what can be done with it, while it is still there. */
+  protected readonly selected = computed(() => {
+    const picked = this.picked();
+    if (!picked) return null;
+    if (picked.from === 'slot') {
+      const item = this.unitItems().get(picked.instanceId);
+      return item && slotOf(this.layout(), picked.instanceId)
+        ? { item, from: 'slot' as const, free: 0, slot: null }
+        : null;
+    }
+    const entry = this.stock().get(picked.itemId);
+    if (!entry || entry.free.length === 0) return null;
+    return {
+      item: entry.item,
+      from: 'pool' as const,
+      free: entry.free.length,
+      slot: firstFreeSlot(this.layout(), entry.item.scope),
+    };
+  });
+
+  /** Scope of the item that would go into a slot now: the dragged one or the picked one. */
+  private readonly incoming = computed<ItemScope | null>(() => {
+    const dragging = this.dragging();
+    if (dragging) return dragging;
+    const selected = this.selected();
+    return selected?.from === 'pool' ? selected.item.scope : null;
+  });
+
+  /** Whether the item being moved fits a slot, so the slot lights up or dims. */
+  protected slotState(row: BagRow): ItemSlotState {
+    const scope = this.incoming();
+    if (!scope) return 'empty';
+    return canEquipIn(scope, row) ? 'ready' : 'off';
   }
 
-  /**
-   * Only an equipped item can be unequipped: a carousel also reports an available item dragged
-   * from another carousel as `returned`, and that drop must not reach Accounting.
-   */
-  requestUnequip(item: AccountingItem): void {
-    if (!this.saving() && isEquipped(this.course().equippedItems, item)) this.unequip.emit(item);
+  protected isPicked(target: Picked): boolean {
+    const picked = this.picked();
+    if (picked?.from === 'pool' && target.from === 'pool') return picked.itemId === target.itemId;
+    if (picked?.from === 'slot' && target.from === 'slot') {
+      return picked.instanceId === target.instanceId;
+    }
+    return false;
   }
 
-  /** An available item dropped into the backpack; a drop inside the backpack means nothing. */
-  onBackpackDrop(event: CdkDragDrop<unknown, unknown, AccountingItem>): void {
-    if (event.previousContainer === event.container) return;
-    this.requestEquip(event.item.data);
+  protected pickFromPool(item: AccountingItem): void {
+    this.picked.set(
+      this.isPicked({ from: 'pool', itemId: item.id }) ? null : { from: 'pool', itemId: item.id },
+    );
+  }
+
+  protected pickFromSlot(instanceId: string): void {
+    this.picked.set(
+      this.isPicked({ from: 'slot', instanceId }) ? null : { from: 'slot', instanceId },
+    );
+  }
+
+  /** "Equipar": one free unit of the picked item goes to the first free slot it fits. */
+  protected equipPicked(): void {
+    const selected = this.selected();
+    if (selected?.from !== 'pool' || !selected.slot) return;
+    this.equipInto(selected.item.id, selected.slot);
+  }
+
+  /** A free slot pressed while an item of the stock is picked receives one unit of it. */
+  protected placePicked(row: BagRow, index: number): void {
+    const picked = this.picked();
+    if (picked?.from === 'pool') this.equipInto(picked.itemId, { row, index });
+  }
+
+  /** "Quitar" of the picked unit. */
+  protected removePicked(): void {
+    const picked = this.picked();
+    if (picked?.from === 'slot') this.remove(picked.instanceId);
+  }
+
+  /** "Quitar": the unit leaves its slot and goes back to the stock. */
+  protected remove(instanceId: string): void {
+    if (!slotOf(this.layout(), instanceId)) return;
+    if (this.isPicked({ from: 'slot', instanceId })) this.picked.set(null);
+    this.commit(removeUnit(this.layout(), instanceId));
+  }
+
+  protected dragStarted(scope: ItemScope): void {
+    this.dragging.set(scope);
+  }
+
+  protected dragEnded(): void {
+    this.dragging.set(null);
+  }
+
+  /** Only free slots of a row the dragged item fits take it. */
+  protected readonly canEnterSlot = (
+    drag: CdkDrag<DragData>,
+    drop: CdkDropList<BagSlot>,
+  ): boolean => {
+    const { row, index } = drop.data;
+    const current = this.layout()[row][index];
+    const data = drag.data;
+    return (
+      canEquipIn(data.scope, row) &&
+      (current === null || (data.from === 'slot' && current === data.instanceId))
+    );
+  };
+
+  /** The stock only takes units that come from a slot. */
+  protected readonly canEnterPool = (drag: CdkDrag<DragData>): boolean => drag.data.from === 'slot';
+
+  protected dropOnSlot(event: CdkDragDrop<BagSlot, unknown, DragData>): void {
+    const data = event.item.data;
+    const slot = event.container.data;
+    if (data.from === 'pool') {
+      this.equipInto(data.itemId, slot);
+      return;
+    }
+    const next = placeUnit(this.layout(), data.instanceId, data.scope, slot);
+    if (next) this.commit(next);
+  }
+
+  protected dropOnPool(event: CdkDragDrop<ItemScope, unknown, DragData>): void {
+    const data = event.item.data;
+    if (data.from === 'slot') this.remove(data.instanceId);
+  }
+
+  protected search(scope: ItemScope, query: string): void {
+    this.queries.update(queries => ({ ...queries, [scope]: query }));
+    this.pages.update(pages => ({ ...pages, [scope]: 0 }));
+  }
+
+  protected turnPage(scope: ItemScope, page: number): void {
+    this.pages.update(pages => ({ ...pages, [scope]: page }));
+  }
+
+  /** Uses left of a multi-use item, e.g. 3 of 3; `null` for an item used once. */
+  protected usesOf(item: AccountingItem): { left: number; max: number } | null {
+    return (item.maxCharges ?? 1) > 1 && item.remainingUses !== undefined
+      ? { left: item.remainingUses, max: item.maxCharges ?? 1 }
+      : null;
+  }
+
+  protected isEquippable(scope: ItemScope): boolean {
+    return isEquippable(scope);
+  }
+
+  /** How the scope of an item is named; an unknown scope reads as the last, "other" one. */
+  protected sectionOf(item: AccountingItem): ItemScopeSection {
+    return this.sectionOfScope(item.scope);
+  }
+
+  protected slotLabel(row: BagRow, item: AccountingItem | null): string {
+    this.i18n.lang();
+    const scope = this.i18n.t(this.sectionOfScope(row).labelKey);
+    return item
+      ? this.i18n.t('accounting.inventory.slotWith', { item: item.name, scope })
+      : this.i18n.t('accounting.inventory.emptySlot', { scope });
+  }
+
+  private sectionOfScope(scope: ItemScope): ItemScopeSection {
+    return (
+      ITEM_SCOPE_SECTIONS.find(section => section.scope === scope) ??
+      ITEM_SCOPE_SECTIONS[ITEM_SCOPE_SECTIONS.length - 1]
+    );
+  }
+
+  private equipInto(itemId: string, slot: BagSlot): void {
+    const entry = this.stock().get(itemId);
+    const unit = entry?.free[0];
+    if (!entry || !unit) return;
+    const next = placeUnit(this.layout(), unit, entry.item.scope, slot);
+    if (!next) return;
+    if (entry.free.length === 1 && this.isPicked({ from: 'pool', itemId })) {
+      this.picked.set({ from: 'slot', instanceId: unit });
+    }
+    this.commit(next);
+  }
+
+  private commit(next: BagLayout): void {
+    this.layout.set(next);
+    const preferences = { ...this.preferences(), ...layoutPreferences(next) };
+    this.preferences.set(preferences);
+    saveRowPreferences(this.courseId(), preferences);
+    this.selectionChange.emit(layoutSelection(next));
   }
 }
