@@ -46,7 +46,7 @@ export function generateRopeTextures(size = 512): RopeTextures {
   const diffData = diffImg.data;
   const bumpData = bumpImg.data;
 
-  // 3 hebras helicoidales entrelazadas (cabo clásico de 3 cordones náutico)
+  // 3 braided helical strands (classic 3-strand nautical rope)
   const STRANDS = 3;
   const PI2 = Math.PI * 2;
 
@@ -55,50 +55,50 @@ export function generateRopeTextures(size = 512): RopeTextures {
     for (let x = 0; x < size; x++) {
       const nx = x / size;
 
-      // Envoltura diagonal continua y seamless a 45 grados:
-      // (nx - ny) repetido periódicamente en [0, 1) garantiza continuidad matemática perfecta en bordes.
+      // Continuous seamless diagonal wrap at 45 degrees:
+      // (nx - ny) repeated periodically in [0, 1) guarantees exact seamless continuity at borders.
       let d = (nx - ny) % 1.0;
       if (d < 0) d += 1.0;
 
-      // Coordenada interna de la hebra [0, 1)
+      // Internal strand coordinate [0, 1)
       const strandCoord = (d * STRANDS) % 1.0;
 
-      // Perfil transversal de la hebra: convexo y redondeado con valles profundos
+      // Transverse strand profile: convex and rounded with deep valleys
       const sinH = Math.sin(Math.PI * strandCoord);
       const h = Math.pow(Math.max(0, sinH), 0.72);
 
-      // Microfibras y variación longitudinal a lo largo del cabo (dirección nx + ny)
+      // Micro-fibers and longitudinal variation along the rope (nx + ny direction)
       const along = (nx + ny) * 16.0;
       const acrossFiber = Math.sin(strandCoord * Math.PI * 16);
       const fiberVariation = Math.sin(along * Math.PI) * 0.05 + acrossFiber * 0.04;
 
-      // Sombras de bisel en la ranura (ambient occlusion procedural)
+      // Bevel groove shadows (procedural ambient occlusion)
       const bevel = (strandCoord - 0.5) * 0.12;
       const profile = Math.max(0, Math.min(1, h + fiberVariation - bevel));
 
-      // Paleta cromática seleccionada: Cáñamo náutico clásico tostado / miel con hendiduras oscuras
+      // ui-review: 3D procedural nautical hemp rope color gradient (domain 3D material data, not UI theme tokens)
       let r: number, g: number, b: number;
       if (profile < 0.28) {
-        // Hendidura profunda (#361e0c) a borde de hebra (#70431e)
+        // Deep groove (rgb 54, 30, 12) to strand edge (rgb 112, 67, 30)
         const t = profile / 0.28;
         r = 54 + (112 - 54) * t;
         g = 30 + (67 - 30) * t;
         b = 12 + (30 - 12) * t;
       } else if (profile < 0.78) {
-        // Flanco a lomo de la hebra (#70431e a #b07a3e)
+        // Strand flank to ridge (rgb 112, 67, 30 to rgb 176, 122, 62)
         const t = (profile - 0.28) / 0.5;
         r = 112 + (176 - 112) * t;
         g = 67 + (122 - 67) * t;
         b = 30 + (62 - 30) * t;
       } else {
-        // Lomo a cresta iluminada (#b07a3e a #c99553)
+        // Ridge to sunlit crest (rgb 176, 122, 62 to rgb 201, 149, 83)
         const t = (profile - 0.78) / 0.22;
         r = 176 + (201 - 176) * t;
         g = 122 + (149 - 122) * t;
         b = 62 + (83 - 62) * t;
       }
 
-      // Grano sutil de fibra que preserva la periodicidad (frecuencias enteras de PI2)
+      // Subtle fiber grain preserving periodicity (integer multiples of PI2)
       const grain =
         (Math.sin(nx * PI2 * 28 + ny * PI2 * 28) + Math.cos(nx * PI2 * 14 - ny * PI2 * 14)) * 3.5;
       r = Math.min(255, Math.max(0, Math.round(r + grain)));
@@ -111,7 +111,7 @@ export function generateRopeTextures(size = 512): RopeTextures {
       diffData[idx + 2] = b;
       diffData[idx + 3] = 255;
 
-      // Grayscale Bump Map para cálculo de normales con relieve físico pronunciado
+      // Grayscale bump map for normal computation with pronounced physical relief
       const bumpHeight = Math.min(255, Math.max(0, Math.round(profile * 240 + 15)));
       bumpData[idx] = bumpHeight;
       bumpData[idx + 1] = bumpHeight;
@@ -156,8 +156,8 @@ export function getCachedRopeTextures(): RopeTextures {
 }
 
 /**
- * Crea un `MeshStandardMaterial` configurado con las texturas de soga trenzada,
- * permitiendo configurar el número de repeticiones en U y V sin duplicar la memoria gráfica.
+ * Creates a `MeshStandardMaterial` configured with braided rope textures,
+ * allowing U and V repeat counts to be customized without duplicating GPU texture memory.
  */
 export function createRopeMaterial(options: RopeMaterialOptions = {}): THREE.MeshStandardMaterial {
   const textures = getCachedRopeTextures();
@@ -187,9 +187,9 @@ export function createRopeMaterial(options: RopeMaterialOptions = {}): THREE.Mes
 }
 
 /**
- * Crea una malla 3D de tramo de soga colgante a lo largo de una curva 3D,
- * con relieve geométrico helicoidal de 3 cordones trenzados (silueta ondulada con bultos reales)
- * y sombreado ambient-occluded de hendiduras oscuras en los vértices.
+ * Creates a 3D hanging rope segment mesh along a 3D curve,
+ * with 3-strand braided helical geometric relief (wavy silhouette with real lobes)
+ * and ambient-occluded dark groove vertex shading.
  */
 export function createRopeTubeMesh(
   curve: THREE.Curve<THREE.Vector3>,
@@ -227,7 +227,7 @@ export function createRopeTubeMesh(
 
       pos.setXYZ(idx, P.x + ux * radius * mod, P.y + uy * radius * mod, P.z + uz * radius * mod);
 
-      // Color de cáñamo tostado náutico con sombreado de hendidura en cada hebra
+      // Toasted nautical hemp vertex color with groove shading per strand
       const normLobe = (lobe + 1) / 2; // [0, 1]
       let r: number, g: number, b: number;
       if (normLobe < 0.35) {
@@ -255,7 +255,7 @@ export function createRopeTubeMesh(
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
 
-  // ~13 a 14 vueltas de trenzado por metro para proporción náutica realista
+  // ~13 to 14 braid turns per meter for realistic nautical proportions
   const repeatV = Math.max(16, Math.round(length * 13.5));
   const mat = createRopeMaterial({ repeatU: 1, repeatV, bumpScale: 0.065, vertexColors: true });
 
@@ -266,8 +266,8 @@ export function createRopeTubeMesh(
 }
 
 /**
- * Crea una malla 3D de collar / aro de soga náutica abrazando un poste o bita de amarre,
- * con relieve geométrico helicoidal de 3 cordones trenzados y sombreado de hendidura en los vértices.
+ * Creates a 3D nautical rope collar / ring mesh wrapping a mooring post or bollard,
+ * with 3-strand braided helical geometric relief and vertex groove shading.
  */
 export function createRopeCollarMesh(
   radius = 0.138,

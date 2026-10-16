@@ -10,7 +10,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import {
   GenericButton,
@@ -22,7 +22,15 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { CourseBalance } from '../../../accounting/data-access/accounting.models';
+import { AccountingService } from '../../../accounting/data-access/accounting.service';
+import { CohortFacade } from '../../../courses/data-access/cohort.facade';
+import {
+  StudentCourse,
+  toStudentCourse,
+} from '../../../courses/data-access/student-courses.models';
 import { sanitizeModularConfig, type AvatarModularConfig } from '../../data-access/avatar-config';
 import { AvatarModularService } from '../../data-access/avatar-modular.service';
 import {
@@ -50,7 +58,7 @@ function readInitialMoment(): AtmosphereMode {
 }
 
 /**
- * Harbor 3D World stage component with avatar HUD customization and course sidebar.
+ * Harbor 3D World stage container component with avatar HUD customization and course sidebar.
  */
 @Component({
   selector: 'app-harbor-page',
@@ -80,7 +88,7 @@ function readInitialMoment(): AtmosphereMode {
           variant="ghost"
           size="sm"
           [routerLink]="cohortId() ? ['/courses', cohortId()] : ['/courses']"
-          class="harbor-back-btn text-xs"
+          class="harbor-back-btn"
         >
           ← {{ (cohortId() ? 'courses.harbor.backToCourse' : 'courses.harbor.backToCourses') | t }}
         </generic-button>
@@ -98,7 +106,7 @@ function readInitialMoment(): AtmosphereMode {
         @if (loading3d()) {
           <div class="harbor-overlay" aria-live="polite">
             <generic-spinner size="lg" />
-            <span class="text-xs text-[var(--tpi-text-secondary)] font-medium">
+            <span class="harbor-overlay-label">
               {{ 'courses.harbor.loading' | t }}
             </span>
           </div>
@@ -106,9 +114,9 @@ function readInitialMoment(): AtmosphereMode {
 
         @if (error3d(); as err) {
           <div class="harbor-overlay">
-            <div class="max-w-md p-4">
+            <div class="harbor-error-box">
               <generic-callout tone="danger" [title]="'courses.harbor.errorTitle' | t">
-                <p class="text-xs mb-3">{{ err }}</p>
+                <p class="harbor-error-msg">{{ err }}</p>
                 <generic-button variant="primary" size="sm" (click)="retryInit()">
                   {{ 'courses.harbor.retry' | t }}
                 </generic-button>
@@ -163,8 +171,14 @@ function readInitialMoment(): AtmosphereMode {
 
           <div #sidebarDock class="harbor-sidebar-dock">
             <app-harbor-course-sidebar
+              [courses]="courses()"
               [cohortId]="cohortId() ?? ''"
+              [isLoading]="isLoadingCourses()"
+              [hasError]="coursesError()"
               [editorHidden]="editorMode()"
+              (courseOpened)="openCourse($event)"
+              (chatOpened)="openChat($event)"
+              (retryRequested)="reloadCourses()"
             />
           </div>
         }
@@ -221,6 +235,19 @@ function readInitialMoment(): AtmosphereMode {
       background: color-mix(in srgb, var(--tpi-bg) 80%, transparent);
       z-index: 30;
       backdrop-filter: blur(4px);
+    }
+    .harbor-overlay-label {
+      font-size: var(--fs-micro);
+      font-weight: 500;
+      color: var(--tpi-text-secondary);
+    }
+    .harbor-error-box {
+      max-width: 28rem;
+      padding: var(--tpi-space-4, 1rem);
+    }
+    .harbor-error-msg {
+      margin: 0 0 var(--tpi-space-3, 0.75rem);
+      font-size: var(--fs-micro);
     }
     .harbor-controls {
       position: absolute;
@@ -307,13 +334,51 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
   readonly cohortId = input<string | undefined>(undefined);
 
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly harbor3d = inject(Harbor3dService);
   private readonly avatars = inject(AvatarModularService);
+  private readonly facade = inject(CohortFacade);
+  private readonly accounting = inject(AccountingService);
+  private readonly auth = inject(AuthService);
   private readonly i18n = inject(I18nPort);
 
   private readonly skyCanvas = viewChild.required<ElementRef<HTMLCanvasElement>>('skyCanvas');
   private readonly sceneCanvas = viewChild.required<ElementRef<HTMLCanvasElement>>('sceneCanvas');
   private readonly sidebarDock = viewChild<ElementRef<HTMLElement>>('sidebarDock');
+
+  constructor() {
+    this.facade.pageSize.set(100);
+    this.facade.setTab('ALL');
+  }
+
+  /** True while student cohorts are loading. */
+  readonly isLoadingCourses = this.facade.isLoading;
+
+  /** True when loading student cohorts failed. */
+  readonly coursesError = computed(() => Boolean(this.facade.error()));
+
+  /** Enrolled student courses mapped from active/archived cohorts and accounting ledger. */
+  readonly courses = computed<StudentCourse[]>(() => {
+    const cohorts = this.facade.cohorts();
+    const accountingData = this.accounting.userAccounting.value();
+    const courseAccountingMap = new Map<string, CourseBalance>();
+    accountingData?.courses.forEach(c => {
+      courseAccountingMap.set(c.courseId, c);
+    });
+
+    const currentUser = this.auth.currentUser();
+
+    const mapped = cohorts
+      .filter(cohort => cohort.status === 'ACTIVE' || cohort.status === 'ARCHIVED')
+      .map(cohort => {
+        const acc = courseAccountingMap.get(cohort.id);
+        return toStudentCourse(cohort, acc, undefined, undefined, currentUser);
+      });
+
+    const activeId = this.cohortId();
+    if (!activeId) return mapped;
+    return [...mapped].sort((a, b) => (a.id === activeId ? -1 : b.id === activeId ? 1 : 0));
+  });
 
   /** 3D initialization loading state. */
   readonly loading3d = signal(true);
@@ -358,6 +423,18 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
       window.removeEventListener('resize', this.onWindowResize);
     }
     this.harbor3d.destroy();
+  }
+
+  protected reloadCourses(): void {
+    this.facade.reload();
+  }
+
+  protected openCourse(cohortId: string): void {
+    void this.router.navigate(['/courses', cohortId]);
+  }
+
+  protected openChat(cohortId: string): void {
+    void this.router.navigate(['/courses', cohortId, 'chat']);
   }
 
   protected retryInit(): void {

@@ -70,6 +70,7 @@ export interface AvatarBuild {
  * Orchestration port of the origin `avatar-preview.html``
  * (applyModularParts, applyCosmetics, attachItems, applyPet + pets).
  */
+/* ui-review: 3D avatar and pet procedural material colors (domain 3D scene data, not UI theme tokens) */
 @Injectable({ providedIn: 'root' })
 export class AvatarModularService {
   private readonly loader = new GLTFLoader();
@@ -77,20 +78,20 @@ export class AvatarModularService {
   private readonly classPromises = new Map<string, Promise<GLTF | null>>();
   private readonly mixed = new Map<string, THREE.Group | null>();
   private readonly mixedPromises = new Map<string, Promise<THREE.Group | null>>();
-  private readonly mascotas = new Map<string, THREE.Group | null>();
-  private readonly mascotaClips = new Map<string, THREE.AnimationClip[]>();
-  private readonly estrellas = new Map<string, THREE.Group | null>();
-  private readonly gorros = new Map<
+  private readonly petsCache = new Map<string, THREE.Group | null>();
+  private readonly petClips = new Map<string, THREE.AnimationClip[]>();
+  private readonly starsCache = new Map<string, THREE.Group | null>();
+  private readonly hatsCache = new Map<
     string,
     { hMesh?: THREE.SkinnedMesh; vMesh?: THREE.SkinnedMesh; bMesh?: THREE.SkinnedMesh }
   >();
 
-  /** Config saved by the city; `null` when the student has no character yet. */
+  /** Config saved by the avatar editor; `null` when the student has no character yet. */
   read(): AvatarModularConfig | null {
     return readModularConfig();
   }
 
-  /** Persists the panel config (same key the city writes). */
+  /** Persists the panel config (using the shared `MODULAR_CONFIG_KEY` contract). */
   save(config: AvatarModularConfig): AvatarModularConfig {
     const sanitized = sanitizeModularConfig(config);
     try {
@@ -187,18 +188,18 @@ export class AvatarModularService {
     return scene ? scene.clone(true) : null;
   };
 
-  /** GLB de mascota ajustado al targetSize del catálogo (cacheado, clonado por uso). */
+  /** Pet GLB fitted to the catalog `targetSize` (cached, cloned per use). */
   private async loadPet(id: string, robotVariant = 'A'): Promise<THREE.Group | null> {
     const def = PET_GLB[id];
     if (!def) return null;
     const key = id === 'robot' ? `${id}|${robotVariant}` : id;
-    const hit = this.mascotas.get(key);
-    // SkeletonUtils.clone: los GLB con esqueleto colapsan con clone() plano.
+    const hit = this.petsCache.get(key);
+    // SkeletonUtils.clone: skinned GLBs collapse with a flat clone().
     if (hit !== undefined) return hit ? (SkeletonUtils.clone(hit) as THREE.Group) : null;
     try {
       const gltf = await this.loader.loadAsync(BASE_PETS + def.file);
       const src = gltf.scene;
-      this.mejorarMaterialMascota(id, src, robotVariant);
+      this.enhancePetMaterial(id, src, robotVariant);
       const box = new THREE.Box3().setFromObject(src);
       const size = box.getSize(new THREE.Vector3());
       const maxDim = Math.max(size.x, size.y, size.z) || 1;
@@ -207,22 +208,25 @@ export class AvatarModularService {
       src.traverse(c => {
         if ((c as THREE.Mesh).isMesh) c.castShadow = true;
       });
-      // Recalcula con la escala aplicada: terrestres apoyan pies en y=0.
+      // Recomputes bounds with scale applied: ground pets rest their feet at y = 0.
       const fit = new THREE.Box3().setFromObject(src);
       if (def.type === 'ground') src.position.y -= fit.min.y;
       else src.position.sub(fit.getCenter(new THREE.Vector3()));
-      // Los clips se comparten por clave (los mixers son por clon, nunca se comparten).
-      this.mascotaClips.set(key, gltf.animations ?? []);
-      this.mascotas.set(key, src);
+      // Clips are shared by key (mixers are created per clone, never shared).
+      this.petClips.set(key, gltf.animations ?? []);
+      this.petsCache.set(key, src);
       return SkeletonUtils.clone(src) as THREE.Group;
     } catch {
-      this.mascotas.set(key, null);
+      this.petsCache.set(key, null);
       return null;
     }
   }
 
-  /** Recolor del mock (los GLB crudos vienen casi negros): fantasma espectral, diablillo, robot, toro, zorro. */
-  private mejorarMaterialMascota(id: string, obj: THREE.Object3D, robotVariant = 'A'): void {
+  /**
+   * Recolors raw pet GLB materials (raw GLBs ship nearly black): spectral ghost, imp, robot, bull, fox, etc.
+   * ui-review: 3D pet mesh material colors (in-game domain data, not UI theme tokens).
+   */
+  private enhancePetMaterial(id: string, obj: THREE.Object3D, robotVariant = 'A'): void {
     obj.traverse(c => {
       const mesh = c as THREE.Mesh;
       if (!mesh.isMesh || !mesh.material) return;
@@ -232,39 +236,39 @@ export class AvatarModularService {
       for (const m of mats) {
         if (!m || !('emissive' in m)) continue;
         const name = (m.name || '').toLowerCase();
-        const pintar = (color: number, emissive: number, intensity: number): void => {
+        const paint = (color: number, emissive: number, intensity: number): void => {
           m.color.setHex(color);
           m.emissive.setHex(emissive);
           m.emissiveIntensity = intensity;
         };
         if (id === 'ghost') {
           if (name.includes('secondary')) {
-            pintar(0x475569, 0x1e293b, 0.15);
+            paint(0x475569, 0x1e293b, 0.15);
             m.roughness = 0.55;
             m.metalness = 0.12;
             m.transparent = false;
             m.opacity = 1.0;
           } else {
-            pintar(0xe0f2fe, 0x38bdf8, 0.55);
+            paint(0xe0f2fe, 0x38bdf8, 0.55);
             m.transparent = true;
             m.opacity = 0.9;
             m.roughness = 0.15;
           }
         } else if (id === 'demon') {
-          if (name.includes('white')) pintar(0xfef08a, 0xfbbf24, 1.0);
+          if (name.includes('white')) paint(0xfef08a, 0xfbbf24, 1.0);
           else if (name.includes('black')) {
-            pintar(0x27272a, 0x450a0a, 0.2);
+            paint(0x27272a, 0x450a0a, 0.2);
             m.roughness = 0.4;
           } else {
-            pintar(0xef4444, 0x991b1b, 0.4);
+            paint(0xef4444, 0x991b1b, 0.4);
             m.roughness = 0.35;
           }
         } else if (id === 'robot') {
-          // Variante A azul / B roja (picker del panel y la ciudad).
+          // Variant A blue / Variant B red (matching HUD and city picker).
           const main = robotVariant === 'B' ? 0xef4444 : 0x3b82f6;
           const glow = robotVariant === 'B' ? 0x991b1b : 0x2563eb;
           if (name.includes('main')) {
-            pintar(main, glow, 0.5);
+            paint(main, glow, 0.5);
             m.metalness = 0.75;
             m.roughness = 0.25;
           } else if (name.includes('grey')) {
@@ -284,144 +288,144 @@ export class AvatarModularService {
           m.roughness = 0.65;
         } else if (id === 'yeti') {
           if (name.includes('secondary')) {
-            pintar(0x38bdf8, 0x0284c7, 0.2);
+            paint(0x38bdf8, 0x0284c7, 0.2);
             m.roughness = 0.55;
           } else if (name.includes('teeth') || name.includes('white')) {
-            pintar(0xffffff, 0xffffff, 0.35);
+            paint(0xffffff, 0xffffff, 0.35);
             m.roughness = 0.4;
           } else if (name.includes('tongue')) {
-            pintar(0xf472b6, 0x000000, 0);
+            paint(0xf472b6, 0x000000, 0);
             m.roughness = 0.5;
           } else if (name.includes('black')) {
-            pintar(0x1e293b, 0x000000, 0);
+            paint(0x1e293b, 0x000000, 0);
           } else {
-            pintar(0xf8fafc, 0xe2e8f0, 0.2);
+            paint(0xf8fafc, 0xe2e8f0, 0.2);
             m.roughness = 0.6;
           }
           m.metalness = 0;
         } else if (id === 'cactoro') {
           if (name.includes('secondary')) {
-            pintar(0xd97706, 0x92400e, 0.15);
+            paint(0xd97706, 0x92400e, 0.15);
             m.roughness = 0.7;
           } else if (name.includes('red')) {
-            pintar(0xef4444, 0xdc2626, 0.35);
+            paint(0xef4444, 0xdc2626, 0.35);
             m.roughness = 0.5;
           } else if (name.includes('white')) {
-            pintar(0xffffff, 0xffffff, 0.35);
+            paint(0xffffff, 0xffffff, 0.35);
           } else if (name.includes('black')) {
-            pintar(0x1e293b, 0x000000, 0);
+            paint(0x1e293b, 0x000000, 0);
           } else {
-            pintar(0x22c55e, 0x16a34a, 0.2);
+            paint(0x22c55e, 0x16a34a, 0.2);
             m.roughness = 0.6;
           }
           m.metalness = 0;
         } else if (id === 'alpaking') {
           if (name.includes('secondary')) {
-            pintar(0xf472b6, 0xdb2777, 0.2);
+            paint(0xf472b6, 0xdb2777, 0.2);
             m.roughness = 0.6;
           } else if (name.includes('wings')) {
-            pintar(0xa5f3fc, 0x38bdf8, 0.4);
+            paint(0xa5f3fc, 0x38bdf8, 0.4);
             m.roughness = 0.3;
           } else if (name.includes('white')) {
-            pintar(0xffffff, 0xffffff, 0.35);
+            paint(0xffffff, 0xffffff, 0.35);
           } else if (name.includes('black')) {
-            pintar(0x1e293b, 0x000000, 0);
+            paint(0x1e293b, 0x000000, 0);
           } else {
-            pintar(0xfef08a, 0xfde047, 0.25);
+            paint(0xfef08a, 0xfde047, 0.25);
             m.roughness = 0.55;
           }
           m.metalness = 0;
         } else if (id === 'dragon') {
           if (name.includes('secondary')) {
-            pintar(0xfde047, 0xeab308, 0.2);
+            paint(0xfde047, 0xeab308, 0.2);
             m.roughness = 0.6;
           } else if (name.includes('horn')) {
-            pintar(0xfef3c7, 0xfde047, 0.25);
+            paint(0xfef3c7, 0xfde047, 0.25);
             m.roughness = 0.4;
           } else if (name.includes('white')) {
-            pintar(0xffffff, 0xffffff, 0.35);
+            paint(0xffffff, 0xffffff, 0.35);
           } else if (name.includes('black')) {
-            pintar(0x1e293b, 0x000000, 0);
+            paint(0x1e293b, 0x000000, 0);
           } else {
-            pintar(0xf97316, 0xea580c, 0.25);
+            paint(0xf97316, 0xea580c, 0.25);
             m.roughness = 0.5;
           }
           m.metalness = 0;
         } else if (id === 'alien') {
           if (name.includes('secondary')) {
-            pintar(0x4ade80, 0x22c55e, 0.25);
+            paint(0x4ade80, 0x22c55e, 0.25);
             m.roughness = 0.55;
           } else if (name.includes('tongue')) {
-            pintar(0xf472b6, 0x000000, 0);
+            paint(0xf472b6, 0x000000, 0);
           } else if (name.includes('white')) {
-            pintar(0xffffff, 0xffffff, 0.35);
+            paint(0xffffff, 0xffffff, 0.35);
           } else if (name.includes('black')) {
-            pintar(0x1e293b, 0x000000, 0);
+            paint(0x1e293b, 0x000000, 0);
           } else {
-            pintar(0xa855f7, 0x9333ea, 0.25);
+            paint(0xa855f7, 0x9333ea, 0.25);
             m.roughness = 0.55;
           }
           m.metalness = 0;
         } else if (id === 'demon_walk') {
           if (name.includes('white')) {
-            pintar(0xfef08a, 0xfbbf24, 1.0);
+            paint(0xfef08a, 0xfbbf24, 1.0);
           } else if (name.includes('black')) {
-            pintar(0x27272a, 0x450a0a, 0.2);
+            paint(0x27272a, 0x450a0a, 0.2);
             m.roughness = 0.4;
           } else {
-            pintar(0xef4444, 0x991b1b, 0.4);
+            paint(0xef4444, 0x991b1b, 0.4);
             m.roughness = 0.35;
           }
           m.metalness = 0;
         } else if (id === 'ninja') {
           if (name.includes('secondary')) {
-            pintar(0xd97706, 0xb45309, 0.15);
+            paint(0xd97706, 0xb45309, 0.15);
             m.roughness = 0.6;
           } else if (name.includes('gold')) {
-            pintar(0xfbbf24, 0xd97706, 0.4);
+            paint(0xfbbf24, 0xd97706, 0.4);
             m.roughness = 0.3;
             m.metalness = 0.2;
           } else if (name.includes('white')) {
-            pintar(0xffffff, 0xffffff, 0.4);
+            paint(0xffffff, 0xffffff, 0.4);
           } else if (name.includes('black')) {
-            pintar(0x18181b, 0x000000, 0);
+            paint(0x18181b, 0x000000, 0);
           } else {
-            pintar(0x27272a, 0x09090b, 0.1);
+            paint(0x27272a, 0x09090b, 0.1);
             m.roughness = 0.5;
           }
         } else if (id === 'robot_v2') {
           if (name.includes('main2') || name.includes('edge')) {
-            pintar(0xf1f5f9, 0x94a3b8, 0.1);
+            paint(0xf1f5f9, 0x94a3b8, 0.1);
             m.metalness = 0.3;
           } else if (name.includes('dark')) {
-            pintar(0x334155, 0x0f172a, 0.1);
+            paint(0x334155, 0x0f172a, 0.1);
             m.metalness = 0.4;
           } else if (name.includes('eye')) {
-            pintar(0xef4444, 0xef4444, 1.5);
+            paint(0xef4444, 0xef4444, 1.5);
           } else {
-            pintar(0xf59e0b, 0xd97706, 0.35);
+            paint(0xf59e0b, 0xd97706, 0.35);
             m.metalness = 0.35;
             m.roughness = 0.3;
           }
         } else if (id === 'snowman') {
           if (name.includes('orange')) {
-            pintar(0xf97316, 0xea580c, 0.2);
+            paint(0xf97316, 0xea580c, 0.2);
           } else if (name.includes('brown')) {
-            pintar(0x92400e, 0x78350f, 0.1);
+            paint(0x92400e, 0x78350f, 0.1);
           } else if (name.includes('black')) {
-            pintar(0x1e293b, 0x000000, 0);
+            paint(0x1e293b, 0x000000, 0);
           } else {
-            pintar(0xffffff, 0xe0f2fe, 0.25);
+            paint(0xffffff, 0xe0f2fe, 0.25);
             m.roughness = 0.6;
           }
           m.metalness = 0;
         } else if (id === 'penguin') {
           if (name.includes('blue')) {
-            pintar(0x0284c7, 0x0369a1, 0.2);
+            paint(0x0284c7, 0x0369a1, 0.2);
           } else if (name.includes('beak')) {
-            pintar(0xfbbf24, 0xd97706, 0.2);
+            paint(0xfbbf24, 0xd97706, 0.2);
           } else if (name.includes('white')) {
-            pintar(0xffffff, 0xffffff, 0.25);
+            paint(0xffffff, 0xffffff, 0.25);
           }
           m.metalness = 0;
         } else if (id === 'zombie') {
@@ -434,41 +438,41 @@ export class AvatarModularService {
           m.roughness = 0.45;
         } else if (id === 'bat') {
           if (name.includes('eyes')) {
-            pintar(0xfef08a, 0xfacc15, 0.9);
+            paint(0xfef08a, 0xfacc15, 0.9);
             m.roughness = 0.2;
           } else if (name.includes('belly')) {
-            pintar(0xa5b4fc, 0x818cf8, 0.15);
+            paint(0xa5b4fc, 0x818cf8, 0.15);
             m.roughness = 0.6;
           } else if (name.includes('nose')) {
-            pintar(0xf472b6, 0xdb2777, 0.2);
+            paint(0xf472b6, 0xdb2777, 0.2);
             m.roughness = 0.5;
           } else if (name.includes('black')) {
-            pintar(0x1e1b4b, 0x000000, 0);
+            paint(0x1e1b4b, 0x000000, 0);
             m.roughness = 0.6;
           } else {
-            pintar(0x3730a3, 0x1e1b4b, 0.2);
+            paint(0x3730a3, 0x1e1b4b, 0.2);
             m.roughness = 0.6;
           }
           m.metalness = 0;
         } else if (id === 'bull') {
           if (name.includes('muzzle')) {
-            pintar(0xfde68a, 0xfde68a, 0.15);
+            paint(0xfde68a, 0xfde68a, 0.15);
             m.roughness = 0.6;
           } else if (name.includes('horns')) {
-            pintar(0xfef08a, 0xfef08a, 0.25);
+            paint(0xfef08a, 0xfef08a, 0.25);
             m.roughness = 0.4;
           } else if (name.includes('hooves') || name.includes('black')) {
-            pintar(0x1e293b, 0x000000, 0);
+            paint(0x1e293b, 0x000000, 0);
             m.roughness = 0.5;
           } else if (name.includes('white')) {
-            pintar(0xffffff, 0xffffff, 0.2);
+            paint(0xffffff, 0xffffff, 0.2);
           } else {
-            pintar(0x78350f, 0x451a03, 0.15);
+            paint(0x78350f, 0x451a03, 0.15);
             m.roughness = 0.65;
           }
           m.metalness = 0;
         } else {
-          if (name.includes('white')) pintar(0xffffff, 0xffffff, 0.35);
+          if (name.includes('white')) paint(0xffffff, 0xffffff, 0.35);
           if (m.metalness > 0.1) m.metalness = 0;
         }
         m.needsUpdate = true;
@@ -476,8 +480,8 @@ export class AvatarModularService {
     });
   }
 
-  /** Ojos de fuego del fantasma (port del mock): brasas + aura + PointLight + parpadeo. */
-  private agregarOjosFuego(model: THREE.Group, group: THREE.Group): void {
+  /** Ghost fire eyes (port of the mock): glowing embers + aura + PointLight + flicker. */
+  private addFireEyes(model: THREE.Group, group: THREE.Group): void {
     let headBone: THREE.Object3D | null = null;
     model.traverse(c => {
       if (c.name === 'Head') headBone = c;
@@ -495,7 +499,7 @@ export class AvatarModularService {
     });
     const eyeGroup = new THREE.Group();
     eyeGroup.name = 'ghost_fire_eyes';
-    const llamas: { core: THREE.Mesh; aura: THREE.Mesh }[] = [];
+    const flames: { core: THREE.Mesh; aura: THREE.Mesh }[] = [];
     for (const side of [-1, 1]) {
       const eyeHolder = new THREE.Group();
       eyeHolder.position.set(side * 0.00198, 0.00535, -0.0003);
@@ -505,7 +509,7 @@ export class AvatarModularService {
       const aura = new THREE.Mesh(new THREE.SphereGeometry(0.00115, 10, 8), auraMat);
       aura.scale.set(1.0, 1.45, 0.95);
       eyeHolder.add(aura);
-      llamas.push({ core, aura });
+      flames.push({ core, aura });
       eyeGroup.add(eyeHolder);
     }
     const fireLight = new THREE.PointLight(0x22c55e, 1.1, 0.8);
@@ -523,14 +527,14 @@ export class AvatarModularService {
       auraMat.opacity = 0.6 + Math.sin(time * 18.0) * 0.2;
       fireLight.intensity = 0.95 + Math.sin(time * 14.0) * 0.3;
       const sY = 1.0 + Math.sin(time * 19.0) * 0.16;
-      for (const l of llamas) {
-        l.core.scale.y = 1.35 * sY;
-        l.aura.scale.y = 1.45 * sY;
+      for (const f of flames) {
+        f.core.scale.y = 1.35 * sY;
+        f.aura.scale.y = 1.45 * sY;
       }
     };
   }
 
-  /** Placeholder con nombre pet_<id>: el GLB llega async y el tick ya funciona vacío. */
+  /** Placeholder named `pet_<id>`: the GLB loads asynchronously while the tick runs safely on an empty group. */
   private createGlbPet(id: string, robotVariant = 'A'): THREE.Group {
     const def = PET_GLB[id];
     const group = new THREE.Group();
@@ -542,12 +546,12 @@ export class AvatarModularService {
     void this.loadPet(id, robotVariant).then(model => {
       if (!model || group.children.length) return;
       group.add(model);
-      // Mixer por instancia (reglas del mock): ground walk/idle con fade, fly un loop.
-      const clips = this.mascotaClips.get(key) ?? [];
+      // Per-instance mixer (mock rules): ground walk/idle with cross-fade, flying single loop.
+      const clips = this.petClips.get(key) ?? [];
       if (clips.length) {
         const mixer = new THREE.AnimationMixer(model);
         group.userData['mixer'] = mixer;
-        const porNombre = (n: string | null): THREE.AnimationClip | null =>
+        const byName = (n: string | null): THREE.AnimationClip | null =>
           clips.find(c => c.name === n) ?? null;
         if (def.type === 'ground') {
           const sel = pickAnimationClip(
@@ -555,15 +559,15 @@ export class AvatarModularService {
             'ground',
           );
           if (sel && typeof sel !== 'string') {
-            const idleClip = sel.idle ? porNombre(sel.idle) : null;
-            const walkClip = sel.walk ? porNombre(sel.walk) : null;
+            const idleClip = sel.idle ? byName(sel.idle) : null;
+            const walkClip = sel.walk ? byName(sel.walk) : null;
             const idleAction = idleClip ? mixer.clipAction(idleClip) : null;
             const walkAction = walkClip ? mixer.clipAction(walkClip) : null;
             let current = idleAction;
             idleAction?.play();
             group.userData['setWalking'] = (isWalking: boolean): void => {
               if (idleAction && walkAction && idleAction === walkAction) {
-                // Crawler permanente en el suelo: reduce velocidad al detenerse sin levantarse nunca
+                // Permanent ground crawler: slows down when stopped without ever standing up.
                 idleAction.timeScale = isWalking ? 1.0 : 0.35;
                 return;
               }
@@ -580,43 +584,43 @@ export class AvatarModularService {
             clips.map(c => c.name),
             'flying',
           );
-          const clip = typeof fly === 'string' ? porNombre(fly) : null;
+          const clip = typeof fly === 'string' ? byName(fly) : null;
           if (clip) mixer.clipAction(clip).play();
         }
       }
       if (id === 'drone') {
-        const rotores: THREE.Object3D[] = [];
+        const rotors: THREE.Object3D[] = [];
         model.traverse(c => {
-          if (c.name && /rotor/i.test(c.name)) rotores.push(c);
+          if (c.name && /rotor/i.test(c.name)) rotors.push(c);
         });
         group.userData['updateAnim'] = (_t: number, delta: number): void => {
           const dt = delta || 0.016;
-          rotores.forEach((r, i) => {
+          rotors.forEach((r, i) => {
             r.rotation.y += (i % 2 === 0 ? 1 : -1) * dt * 35;
           });
         };
       }
-      if (id === 'ghost') this.agregarOjosFuego(model, group);
-      if (id === 'ovni') this.agregarAbduccionOvni(model, group);
+      if (id === 'ghost') this.addFireEyes(model, group);
+      if (id === 'ovni') this.addUfoAbduction(model, group);
     });
     return group;
   }
 
   /**
-   * Monta el rayo tractor verde translúcido y el toro abducido flotando debajo del platillo volador.
-   * Con desvanecimiento volumétrico suave (fade-out a 0% en la base sin corte rígido ni aro),
-   * modo aditivo de alta luminosidad, pulsación de luz, rotación suave y balanceo cósmico.
+   * Mounts the translucent green tractor beam and the abducted bull floating beneath the UFO saucer.
+   * Includes smooth volumetric vertical fade-out (fading to 0% at the base without a hard edge),
+   * high-luminosity additive blending, light pulsation, gentle spin, and cosmic sway.
    */
-  private agregarAbduccionOvni(model: THREE.Group, group: THREE.Group): void {
+  private addUfoAbduction(model: THREE.Group, group: THREE.Group): void {
     const beamGroup = new THREE.Group();
     beamGroup.name = 'ovni_tractor_beam';
 
-    // Shader para degradado vertical suave (desaparece gradualmente en el aire hacia la base)
-    const crearMaterialHaz = (colorHex: number, baseOpacidad: number): THREE.ShaderMaterial => {
+    // Shader for smooth vertical gradient (fades gradually into the air toward the base)
+    const createBeamMaterial = (colorHex: number, baseOpacity: number): THREE.ShaderMaterial => {
       return new THREE.ShaderMaterial({
         uniforms: {
           uColor: { value: new THREE.Color(colorHex) },
-          uOpacity: { value: baseOpacidad },
+          uOpacity: { value: baseOpacity },
         },
         vertexShader: `
           varying vec2 vUv;
@@ -630,8 +634,8 @@ export class AvatarModularService {
           uniform float uOpacity;
           varying vec2 vUv;
           void main() {
-            // vUv.y: 0.0 en la base inferior -> 1.0 en el emisor pegado al ovni.
-            // Transición suave: se desvanece a 0 antes de llegar al borde inferior.
+            // vUv.y: 0.0 at the lower base -> 1.0 at the emitter attached to the UFO.
+            // Smooth transition: fades to 0 before reaching the lower edge.
             float fade = smoothstep(0.0, 0.85, vUv.y);
             gl_FragColor = vec4(uColor, fade * uOpacity);
           }
@@ -643,28 +647,28 @@ export class AvatarModularService {
       });
     };
 
-    // Cono exterior de luz alienígena extendido suavemente envolviendo al toro (altura 0.28m)
+    // Outer cone of alien light gently enveloping the bull (height 0.28m)
     const beamGeom = new THREE.CylinderGeometry(0.045, 0.19, 0.28, 32, 1, true);
-    const beamMat = crearMaterialHaz(0x4ade80, 0.42);
+    const beamMat = createBeamMaterial(0x4ade80, 0.42);
     const beamMesh = new THREE.Mesh(beamGeom, beamMat);
     beamMesh.position.set(0, -0.18, 0);
     beamGroup.add(beamMesh);
 
-    // Núcleo brillante interior (altura 0.26m)
+    // Bright inner core (height 0.26m)
     const coreGeom = new THREE.CylinderGeometry(0.018, 0.1, 0.26, 20, 1, true);
-    const coreMat = crearMaterialHaz(0x86efac, 0.28);
+    const coreMat = createBeamMaterial(0x86efac, 0.28);
     const coreMesh = new THREE.Mesh(coreGeom, coreMat);
     coreMesh.position.set(0, -0.17, 0);
     beamGroup.add(coreMesh);
 
-    // Luz puntual del rayo centrada en el toro abducido
+    // Point light of the beam centered on the abducted bull
     const beamLight = new THREE.PointLight(0x4ade80, 0.85, 1.2);
     beamLight.position.set(0, -0.15, 0);
     beamGroup.add(beamLight);
 
     group.add(beamGroup);
 
-    // Toro suspendido en el haz tractor
+    // Bull suspended inside the tractor beam
     const bullHolder = new THREE.Group();
     bullHolder.name = 'abducted_bull';
     bullHolder.position.set(0, -0.15, 0);
@@ -672,11 +676,11 @@ export class AvatarModularService {
 
     void this.loader.loadAsync(BASE_PETS + 'bull.glb').then(bullGltf => {
       const bull = bullGltf.scene;
-      this.mejorarMaterialMascota('bull', bull);
+      this.enhancePetMaterial('bull', bull);
       const bBox = new THREE.Box3().setFromObject(bull);
       const bSize = bBox.getSize(new THREE.Vector3());
       const bMax = Math.max(bSize.x, bSize.y, bSize.z) || 1;
-      // Proporción cómica / miniatura más pequeña (0.11m)
+      // Miniature comedic proportion (0.11m)
       const targetBullSize = 0.11;
       bull.scale.setScalar(targetBullSize / bMax);
       bull.traverse(c => {
@@ -702,16 +706,16 @@ export class AvatarModularService {
     });
 
     group.userData['updateAnim'] = (time: number, dt: number): void => {
-      // Rotación suave del platillo
+      // Smooth saucer rotation
       model.rotation.y += dt * 2.2;
 
-      // Pulsación del rayo tractor
+      // Tractor beam pulsation
       const pulse = Math.sin(time * 3.5);
       beamMat.uniforms['uOpacity'].value = 0.42 + pulse * 0.1;
       coreMat.uniforms['uOpacity'].value = 0.28 + pulse * 0.06;
       beamLight.intensity = 0.85 + pulse * 0.25;
 
-      // Animación cómica del toro abducido (rotación lenta, balanceo y levitación)
+      // Comedic animation of the abducted bull (slow spin, sway, and levitation)
       bullHolder.rotation.y += dt * 0.85;
       bullHolder.rotation.z = Math.sin(time * 2.2) * 0.14;
       bullHolder.rotation.x = Math.sin(time * 1.7 + 0.8) * 0.09;
@@ -721,17 +725,17 @@ export class AvatarModularService {
   }
 
   private async loadStar(color: string): Promise<THREE.Group | null> {
-    const hit = this.estrellas.get(color);
+    const hit = this.starsCache.get(color);
     if (hit !== undefined) return hit;
     try {
       const gltf = await this.loader.loadAsync(BASE_STARS + 'star_' + color + '.gltf');
       gltf.scene.traverse(c => {
         if ((c as THREE.Mesh).isMesh) c.castShadow = true;
       });
-      this.estrellas.set(color, gltf.scene);
+      this.starsCache.set(color, gltf.scene);
       return gltf.scene;
     } catch {
-      this.estrellas.set(color, null);
+      this.starsCache.set(color, null);
       return null;
     }
   }
@@ -804,21 +808,21 @@ export class AvatarModularService {
     const found = this.getRigAndSkin(model);
     if (!found) return;
     const { rig: targetRig, skin: targetSkin } = found;
-    const mounter = createAvatarMounter(clase => this.loadClass(clase));
+    const mounter = createAvatarMounter(className => this.loadClass(className));
 
-    // 1. Limpiar piezas modulares anteriores
-    const quitarModulares = (padre: THREE.Object3D): void => {
-      const fuera: THREE.Object3D[] = [];
-      padre.children.forEach(c => {
-        if (c.name?.startsWith('modular_')) fuera.push(c);
+    // 1. Clean up previous modular parts
+    const removeModularParts = (parent: THREE.Object3D): void => {
+      const toRemove: THREE.Object3D[] = [];
+      parent.children.forEach(c => {
+        if (c.name?.startsWith('modular_')) toRemove.push(c);
       });
-      fuera.forEach(c => padre.remove(c));
+      toRemove.forEach(c => parent.remove(c));
     };
-    quitarModulares(targetRig);
+    removeModularParts(targetRig);
     const headBone = model.getObjectByName('head');
-    if (headBone) quitarModulares(headBone);
+    if (headBone) removeModularParts(headBone);
 
-    // 2. Ocultar mallas base originales de cabeza y piernas
+    // 2. Hide original base head and leg meshes
     model.traverse(c => {
       if ((c as THREE.Mesh).isMesh) {
         if (isHeadMesh(c.name)) c.visible = false;
@@ -826,7 +830,7 @@ export class AvatarModularService {
       }
     });
 
-    // 3. Cabeza modular, cabello y cosmético de cara
+    // 3. Modular head, hair, and face cosmetic
     const headClass = config.headStyle || config.characterClass || 'Knight';
     const beardType =
       config.beardStyle ??
@@ -899,7 +903,7 @@ export class AvatarModularService {
         if (origHead) {
           const remappedHead = remapSkinnedMesh(origHead, targetSkin.skeleton);
           remappedHead.name = 'modular_head';
-          // Cabeza del maniquí con ajuste proporcional (pivote en la base del cuello).
+          // Mannequin head proportional adjustment (pivoting at the base of the neck).
           const pos = remappedHead.geometry.attributes['position'] as THREE.BufferAttribute;
           const pivotY = 1.2414;
           const scale = 0.87;
@@ -983,7 +987,7 @@ export class AvatarModularService {
       await mounter.mountMask(targetRig, targetSkin, config.beardColor || '#ffffff');
     }
 
-    // 4. Pantalón modular
+    // 4. Modular pants
     const pantsClass = config.pantsStyle || config.characterClass || 'Knight';
     const pantsGltf = await this.getClass(pantsClass);
     if (pantsGltf) {
@@ -1003,7 +1007,7 @@ export class AvatarModularService {
       }
     }
 
-    // 5. Zapatos modulares
+    // 5. Modular shoes
     const isSneakers = config.shoesStyle === 'sneakers';
     const shoesClass = isSneakers
       ? 'Rogue'
@@ -1038,7 +1042,7 @@ export class AvatarModularService {
     if (!found) return null;
     const { skin: targetSkin } = found;
 
-    const escalarGeom = (
+    const scaleGeometry = (
       mesh: THREE.SkinnedMesh,
       s: number,
       originY: number,
@@ -1062,7 +1066,7 @@ export class AvatarModularService {
     };
 
     if (type === 'helmet') {
-      let hit = this.gorros.get('helmet');
+      let hit = this.hatsCache.get('helmet');
       if (!hit) {
         const gltf = await this.getClass('Knight');
         const hMesh = gltf?.scene.getObjectByName('Knight_Helmet') as THREE.SkinnedMesh | undefined;
@@ -1070,10 +1074,10 @@ export class AvatarModularService {
           THREE.SkinnedMesh | undefined;
         if (!hMesh || !vMesh) return null;
         hit = {
-          hMesh: escalarGeom(hMesh, 1.1, 1.68, 0.04),
-          vMesh: escalarGeom(vMesh, 1.1, 1.68, 0.04),
+          hMesh: scaleGeometry(hMesh, 1.1, 1.68, 0.04),
+          vMesh: scaleGeometry(vMesh, 1.1, 1.68, 0.04),
         };
-        this.gorros.set('helmet', hit);
+        this.hatsCache.set('helmet', hit);
       }
       const group = new THREE.Group();
       group.name = 'custom_shared_hat';
@@ -1081,14 +1085,14 @@ export class AvatarModularService {
       if (hit.vMesh) group.add(remapSkinnedMesh(hit.vMesh, targetSkin.skeleton));
       return group;
     }
-    let hit = this.gorros.get('bear_hat');
+    let hit = this.hatsCache.get('bear_hat');
     if (!hit) {
       const gltf = await this.getClass('Barbarian');
       const bMesh = gltf?.scene.getObjectByName('Barbarian_BearHat') as
         THREE.SkinnedMesh | undefined;
       if (!bMesh) return null;
-      hit = { bMesh: escalarGeom(bMesh, 1.15, 1.72, 0.05) };
-      this.gorros.set('bear_hat', hit);
+      hit = { bMesh: scaleGeometry(bMesh, 1.15, 1.72, 0.05) };
+      this.hatsCache.set('bear_hat', hit);
     }
     const group = new THREE.Group();
     group.name = 'custom_shared_hat';
@@ -1107,9 +1111,9 @@ export class AvatarModularService {
       if (oldShared) rig.remove(oldShared);
     }
 
-    // Visibilidad de mallas base: cabezas siempre ocultas; las capas base glTF
-    // se ocultan para dar paso a la capa universal procedural en el chest bone
-    // (casco y gorro de oso van por getSharedHat escalados).
+    // Base mesh visibility: heads are always hidden; glTF base capes are hidden
+    // to make way for the universal procedural cape on the chest bone
+    // (helmet and bear hat are mounted via getSharedHat with scaled geometry).
     model.traverse(child => {
       if ((child as THREE.Mesh).isMesh && !child.name.startsWith('modular_')) {
         if (child.name.includes('Cape') || child.name.includes('Cloak')) {
@@ -1122,7 +1126,7 @@ export class AvatarModularService {
 
     if (config.headItem === 'helmet' || config.headItem === 'bear_hat') {
       const requestedItem = config.headItem;
-      const esManiqui =
+      const isMannequin =
         config.headStyle === 'Mannequin' ||
         (!config.headStyle && config.characterClass === 'Mannequin');
       const sharedHat = await this.getSharedHat(requestedItem, model);
@@ -1131,13 +1135,13 @@ export class AvatarModularService {
         if (currentRig) {
           const old = currentRig.getObjectByName('custom_shared_hat');
           if (old) currentRig.remove(old);
-          if (esManiqui) sharedHat.scale.multiplyScalar(0.87);
+          if (isMannequin) sharedHat.scale.multiplyScalar(0.87);
           currentRig.add(sharedHat);
         }
       }
     }
 
-    const esManiqui = (c: AvatarModularConfig): boolean =>
+    const isMannequinConfig = (c: AvatarModularConfig): boolean =>
       c.headStyle === 'Mannequin' || (!c.headStyle && c.characterClass === 'Mannequin');
 
     const chestBone = model.getObjectByName('chest');
@@ -1173,7 +1177,7 @@ export class AvatarModularService {
           }
         }
       } else if (config.backItem === 'guitar') {
-        // Los gltf vienen cruzados (guitar_A es azul, guitar_B es rosa): se invierte el mapeo.
+        // The glTF variants are swapped in the pack (guitar_A is blue, guitar_B is pink): invert mapping.
         const gVar = config.guitarColor === 'B' ? 'A' : 'B';
         const gScene = await this.loadMixedGltf('guitar_' + gVar + '.gltf');
         if (gScene && config.backItem === 'guitar') {
@@ -1211,7 +1215,7 @@ export class AvatarModularService {
         headObj.position.set(0, 0, 0);
       } else if (config.headItem === 'propeller_hat') {
         headObj = createPropellerHat();
-        // +0.10 para compensar el aplasto vertical (pivota en el origen).
+        // +0.10 offset to compensate for vertical flattening (pivots at the origin).
         headObj.position.set(0, 0.4, 0);
       } else if (config.headItem === 'saiyan_scouter') {
         headObj = createSaiyanScouter();
@@ -1223,9 +1227,11 @@ export class AvatarModularService {
         config.headItem === 'star_orbit' ||
         /^star_orbit_(yellow|blue|green|red)$/.test(config.headItem || '')
       ) {
-        const legado = /^star_orbit_(yellow|blue|green|red)$/.exec(String(config.headItem || ''));
+        const legacyMatch = /^star_orbit_(yellow|blue|green|red)$/.exec(
+          String(config.headItem || ''),
+        );
         headObj = createStarOrbit(
-          legado ? legado[1] : config.starOrbitColor || 'yellow',
+          legacyMatch ? legacyMatch[1] : config.starOrbitColor || 'yellow',
           this.loadStarScene,
         );
         headObj.position.set(0, 0, 0);
@@ -1256,7 +1262,7 @@ export class AvatarModularService {
         }
       }
       if (headObj) {
-        if (esManiqui(config)) headObj.scale.multiplyScalar(0.87);
+        if (isMannequinConfig(config)) headObj.scale.multiplyScalar(0.87);
         headObj.name = 'custom_head_item';
         headBone.add(headObj);
         if (headObj.userData['updateRGB']) rgb.add(headObj);
@@ -1326,7 +1332,7 @@ export class AvatarModularService {
   }
 
   private findHandSlot(model: THREE.Group, side: 'r' | 'l'): THREE.Object3D | null {
-    // Three.js GLTFLoader sanitiza nombres con puntos: 'handslot.r' → 'handslotr'.
+    // Three.js GLTFLoader sanitizes dotted node names: 'handslot.r' -> 'handslotr'.
     const candidates =
       side === 'r'
         ? ['handslotr', 'handslot.r', 'handslot_r', 'handr', 'hand.r']
@@ -1377,30 +1383,30 @@ export class AvatarModularService {
     const petType = config.pet || 'none';
     if (petType === 'none') return { ground: null, tick: () => undefined };
 
-    let voladora: THREE.Group | null = null;
-    let terrestre: THREE.Group | null = null;
+    let flyingPet: THREE.Group | null = null;
+    let groundPet: THREE.Group | null = null;
     const glb = PET_GLB[petType];
     if (glb) {
       const pet = this.createGlbPet(petType, config.robotVariant || 'A');
-      if (glb.type === 'flying') voladora = pet;
+      if (glb.type === 'flying') flyingPet = pet;
       else {
-        terrestre = pet;
-        terrestre.userData['playerRef'] = playerGroup;
+        groundPet = pet;
+        groundPet.userData['playerRef'] = playerGroup;
       }
-    } else if (petType === 'owl') voladora = createFlyingOwl();
+    } else if (petType === 'owl') flyingPet = createFlyingOwl();
     else if (petType === 'chicken') {
-      terrestre = createGroundChicken(this.loadMixedScene, config.chickenVariant || 'A');
-      terrestre.userData['playerRef'] = playerGroup;
-      terrestre.userData['targetSize'] = 0.35;
+      groundPet = createGroundChicken(this.loadMixedScene, config.chickenVariant || 'A');
+      groundPet.userData['playerRef'] = playerGroup;
+      groundPet.userData['targetSize'] = 0.35;
     }
-    if (voladora) {
-      playerGroup.add(voladora);
-      if (voladora.userData['updateRGB']) rgb.add(voladora);
+    if (flyingPet) {
+      playerGroup.add(flyingPet);
+      if (flyingPet.userData['updateRGB']) rgb.add(flyingPet);
     }
 
-    // Radio/altura del catálogo (paridad mock); el resto de la dinámica se conserva.
+    // Radius/height from catalog (mock parity); remaining flight dynamics are preserved.
     const pv = FLIGHT_PROFILES;
-    const perfiles: Record<
+    const profiles: Record<
       string,
       {
         speed: number;
@@ -1488,15 +1494,15 @@ export class AvatarModularService {
       },
     };
 
-    // Punto auxiliar para pasar la órbita (marco de mundo) a local del jugador.
-    const aMundo = new THREE.Vector3();
+    // Helper vector to convert the world-space orbit position into player-local space.
+    const worldVec = new THREE.Vector3();
     const worldScale = new THREE.Vector3();
 
     const tick = (t: number, dt: number): void => {
-      if (voladora) {
-        const kind = (voladora.name || '').replace('pet_', '') || 'drone';
-        const p = perfiles[kind] ?? perfiles['drone'];
-        const ud = voladora.userData as Record<string, number>;
+      if (flyingPet) {
+        const kind = (flyingPet.name || '').replace('pet_', '') || 'drone';
+        const p = profiles[kind] ?? profiles['drone'];
+        const ud = flyingPet.userData as Record<string, number>;
         let slow = 1;
         try {
           if (
@@ -1508,9 +1514,9 @@ export class AvatarModularService {
           /* noop */
         }
 
-        // Altura de referencia estándar (Puerto 3D: 2.15m).
-        // Al escalar el avatar para el mapa (ej. ~1.125m) o tienda (~3.36m), la órbita
-        // escala proporcionalmente para mantener la misma posición relativa sobre la cabeza.
+        // Standard reference height (3D Harbor: 2.15m).
+        // When scaling the avatar for the map (e.g. ~1.125m) or shop (~3.36m), the orbit
+        // scales proportionally to preserve the same relative position above the head.
         playerGroup.getWorldScale(worldScale);
         const sY = worldScale.y || playerGroup.scale.y || 1;
         const refHeight = 2.15;
@@ -1524,9 +1530,9 @@ export class AvatarModularService {
 
         if (ud['orbitAngle'] === undefined) {
           ud['orbitAngle'] = 0;
-          const sueloY = playerGroup.position.y;
+          const groundY = playerGroup.position.y;
           ud['prevWX'] = playerGroup.position.x + pRadius;
-          ud['prevWY'] = sueloY + pHeight;
+          ud['prevWY'] = groundY + pHeight;
           ud['prevWZ'] = playerGroup.position.z;
           ud['smoothYaw'] = 0;
           ud['smoothRoll'] = 0;
@@ -1540,8 +1546,8 @@ export class AvatarModularService {
           pRadius + Math.sin(t * 0.7) * pWobble * 0.5 + Math.sin(t * 1.3 + 0.8) * pWobble * 0.3;
         if (p.erratic) r += (Math.sin(t * 2.1) * 0.05 + Math.sin(t * 3.7 + 2) * 0.03) * scaleRatio;
         r = Math.max(0.54 * scaleRatio, r);
-        // Marco de mundo: la órbita y el frente ignoran el giro del jugador para que
-        // doblar no la arrastre (efecto látigo). Vale para dron, búho, murciélago y fantasma.
+        // World frame: orbit and heading ignore player rotation so turning does not
+        // whip the flying pet around. Applies to drone, owl, bat, and ghost.
         const yawN = playerGroup.rotation.y;
         const wx = playerGroup.position.x + Math.cos(angle) * r;
         const wz = playerGroup.position.z + Math.sin(angle) * r * 0.92;
@@ -1550,10 +1556,10 @@ export class AvatarModularService {
           pHeight +
           Math.sin(t * p.bobFreq) * pBob +
           Math.sin(t * (p.bobFreq * 2.3) + 1) * pBob * 0.25;
-        aMundo.set(wx, wy, wz);
+        worldVec.set(wx, wy, wz);
         playerGroup.updateMatrixWorld();
-        playerGroup.worldToLocal(aMundo);
-        voladora.position.copy(aMundo);
+        playerGroup.worldToLocal(worldVec);
+        flyingPet.position.copy(worldVec);
         const vx = (wx - ud['prevWX']) / step;
         const vz = (wz - ud['prevWZ']) / step;
         const vy = (wy - ud['prevWY']) / step;
@@ -1572,22 +1578,22 @@ export class AvatarModularService {
         const targetPitch = THREE.MathUtils.clamp(-normVy * 0.35, -0.3, 0.3);
         ud['smoothRoll'] = (ud['smoothRoll'] || 0) + (targetRoll - (ud['smoothRoll'] || 0)) * k;
         ud['smoothPitch'] = (ud['smoothPitch'] || 0) + (targetPitch - (ud['smoothPitch'] || 0)) * k;
-        // El padre solo rota en Y: restar tu yaw deja el frente en marco de mundo.
-        voladora.rotation.set(ud['smoothPitch'], ud['smoothYaw'] - yawN, ud['smoothRoll'], 'YXZ');
-        (voladora.userData['mixer'] as THREE.AnimationMixer | undefined)?.update(step);
-        (voladora.userData['updateAnim'] as AnimTick | undefined)?.(t, step);
+        // Parent only rotates around Y: subtracting player yaw keeps the heading in world space.
+        flyingPet.rotation.set(ud['smoothPitch'], ud['smoothYaw'] - yawN, ud['smoothRoll'], 'YXZ');
+        (flyingPet.userData['mixer'] as THREE.AnimationMixer | undefined)?.update(step);
+        (flyingPet.userData['updateAnim'] as AnimTick | undefined)?.(t, step);
       }
-      if (terrestre) this.updateGroundPet(terrestre, t, dt, playerGroup, baseHeight);
+      if (groundPet) this.updateGroundPet(groundPet, t, dt, playerGroup, baseHeight);
     };
-    return { ground: terrestre, tick };
+    return { ground: groundPet, tick };
   }
 
   /**
-   * Mascota terrestre en espacio de mundo: sigue al jugador con seguimiento en
-   * flanco diagonal (estilo RPG companion) y deambula alrededor en reposo.
-   * Dispone de CollisionShapes 2D (XZ) circulares proporcionales a la escala del personaje
-   * y tamaño de la mascota; la física aparta a la mascota suavemente y la hace deslizarse
-   * tangencialmente por el borde exterior, garantizando que jamás atraviese al avatar.
+   * Ground pet in world space: follows the player on a diagonal rear flank
+   * (RPG companion style) and wanders around when idle.
+   * Uses circular 2D (XZ) collision shapes proportional to character scale and pet size;
+   * physics gently pushes the pet out and slides it tangentially along the outer boundary
+   * so it never clips through the avatar.
    */
   private updateGroundPet(
     obj: THREE.Group,
@@ -1600,11 +1606,11 @@ export class AvatarModularService {
     const dt = Math.min(delta, 0.1);
     const ppx = player.position.x;
     const ppz = player.position.z;
-    // Suelo = altura del jugador (puerto: deck 0.58; hexagonal/tienda: 0).
-    const sueloY = player.position.y;
+    // Ground = player Y elevation (harbor deck: 0.58; hex map / shop: 0).
+    const groundY = player.position.y;
     const yaw = player.rotation.y;
 
-    // Escala del personaje según el entorno (Puerto 2.15m vs Mapa Hexagonal ~1.125m)
+    // Character scale factor relative to environment (Harbor 2.15m vs Hex Map ~1.125m)
     const worldScale = new THREE.Vector3();
     player.getWorldScale(worldScale);
     const sY = worldScale.y || player.scale.y || 1;
@@ -1612,13 +1618,13 @@ export class AvatarModularService {
     const charH = baseHeight > 0 ? baseHeight * sY : refHeight;
     const scaleRatio = Math.max(0.2, charH / refHeight);
 
-    // CollisionShapes 2D en XZ
+    // 2D XZ collision shapes
     const rPlayer = 0.35 * scaleRatio;
     const targetSize = ud['targetSize']! || 0.4;
     const rPet = (targetSize / 2) * scaleRatio;
     const minSeparation = rPlayer + rPet + 0.05 * scaleRatio;
 
-    // Posicionamiento en flanco diagonal trasero (acompañante estilo RPG, ~32° a retaguardia lateral)
+    // Diagonal rear flank positioning (RPG companion style, ~32 deg behind lateral flank)
     const followDist = Math.max(minSeparation + 0.25 * scaleRatio, 0.85 * scaleRatio);
     const followAngle = yaw + 0.55;
     const vax = ppx - Math.sin(followAngle) * followDist;
@@ -1627,14 +1633,14 @@ export class AvatarModularService {
     if (ud['groundYaw'] === undefined) {
       ud['groundYaw'] = Math.PI;
       obj.rotation.y = Math.PI;
-      obj.position.set(vax + 0.2 * scaleRatio, sueloY, vaz + 0.1 * scaleRatio);
+      obj.position.set(vax + 0.2 * scaleRatio, groundY, vaz + 0.1 * scaleRatio);
       ud['groundHop'] = 0;
       ud['thinkAt'] = 0;
       ud['peckAt'] = time + 3 + Math.random() * 3;
       ud['peckUntil'] = 0;
     }
     if (Math.hypot(obj.position.x - ppx, obj.position.z - ppz) > 8 * scaleRatio) {
-      obj.position.set(vax, sueloY, vaz);
+      obj.position.set(vax, groundY, vaz);
       ud['tx'] = undefined;
     }
 
@@ -1699,13 +1705,13 @@ export class AvatarModularService {
       let moveX = (dx / (dist || 1)) * step;
       let moveZ = (dz / (dist || 1)) * step;
 
-      // Detección predictiva de colisión con el CollisionShape del jugador
+      // Predictive collision detection against player collision shape
       const nextX = obj.position.x + moveX;
       const nextZ = obj.position.z + moveZ;
       const nextDistToPlayer = Math.hypot(nextX - ppx, nextZ - ppz);
 
       if (nextDistToPlayer < minSeparation) {
-        // Normal desde el jugador hacia la mascota
+        // Normal pointing from player toward pet
         const curDistToPlayer = Math.hypot(obj.position.x - ppx, obj.position.z - ppz);
         const normX =
           curDistToPlayer > 0.001
@@ -1716,14 +1722,14 @@ export class AvatarModularService {
             ? (obj.position.z - ppz) / curDistToPlayer
             : Math.cos(yaw + Math.PI);
 
-        // Descomposición tangencial: deslizar por el borde exterior
+        // Tangential decomposition: slide along the outer boundary
         const dot = moveX * normX + moveZ * normZ;
         if (dot < 0) {
           moveX -= dot * normX;
           moveZ -= dot * normZ;
         }
 
-        // Si el avance tangencial se anula o es insignificante, desviar en el sentido que acerque más al destino
+        // If tangential motion cancels out or is negligible, steer toward the closer side
         if (Math.hypot(moveX, moveZ) < 0.001 * scaleRatio) {
           const dotT1 = dx * -normZ + dz * normX;
           const sign = dotT1 >= 0 ? 1 : -1;
@@ -1747,8 +1753,8 @@ export class AvatarModularService {
       ud['groundHop'] = (ud['groundHop']! ?? 0) + step * 22;
     }
 
-    // Resolución física estricta (Prioridad del Jugador):
-    // Si el jugador camina hacia la mascota o se superponen, apartar a la mascota fuera de minSeparation
+    // Strict physics resolution (Player priority):
+    // If the player walks into the pet or they overlap, push the pet outside minSeparation
     const finalDist = Math.hypot(obj.position.x - ppx, obj.position.z - ppz);
     if (finalDist < minSeparation) {
       const pNormX =
@@ -1761,7 +1767,7 @@ export class AvatarModularService {
 
     (ud['mixer'] as THREE.AnimationMixer | undefined)?.update(dt);
     (ud['setWalking'] as ((w: boolean) => void) | undefined)?.(advanced);
-    obj.position.y = sueloY;
+    obj.position.y = groundY;
     obj.rotation.z = 0;
 
     if (!advanced && time >= ud['peckAt']!) {

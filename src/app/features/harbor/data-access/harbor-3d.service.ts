@@ -29,6 +29,7 @@ export type AtmosphereMode = 'day' | 'sunset' | 'night';
 /** Avatar editor section receiving camera focus: head, body, back, hands, pet, or full view. */
 export type HudCategory = 'head' | 'body' | 'back' | 'hands' | 'pet' | 'general';
 
+/* ui-review: 3D scene atmosphere, lighting, and material colors (domain 3D data, not UI theme tokens) */
 const ATMOSPHERE_3D = {
   day: {
     fogColor: 0xbae6fd,
@@ -398,38 +399,26 @@ export class Harbor3dService {
   }
 
   focusCamera(category: HudCategory): void {
-    const part: 'cabeza' | 'cuerpo' | 'espalda' | 'manos' | 'mascota' | 'general' =
-      category === 'head'
-        ? 'cabeza'
-        : category === 'body'
-          ? 'cuerpo'
-          : category === 'back'
-            ? 'espalda'
-            : category === 'hands'
-              ? 'manos'
-              : category === 'pet'
-                ? 'mascota'
-                : 'general';
-    if (part === 'cabeza') {
+    if (category === 'head') {
       this.targetCamPos.set(-4.25, 2.25, 6.25);
       this.targetCamLook.set(-0.95, 1.85, 1.4);
       this.targetCamFov = 44;
-    } else if (part === 'cuerpo') {
+    } else if (category === 'body') {
       this.targetCamPos.set(-5.1, 2.15, 7.1);
       this.targetCamLook.set(-0.95, 1.4, 1.4);
       this.targetCamFov = 46;
-    } else if (part === 'espalda') {
+    } else if (category === 'back') {
       this.targetCamPos.set(-5.1, 2.15, 7.1);
       this.targetCamLook.set(-0.95, 1.4, 1.4);
       this.targetCamFov = 46;
       if (this.playerMesh) {
         this.playerMesh.rotation.y = this.basePlayerRotY + Math.PI;
       }
-    } else if (part === 'manos') {
+    } else if (category === 'hands') {
       this.targetCamPos.set(-4.65, 1.95, 6.55);
       this.targetCamLook.set(-0.95, 1.4, 1.4);
       this.targetCamFov = 45;
-    } else if (part === 'mascota') {
+    } else if (category === 'pet') {
       this.targetCamPos.set(-5.0, 2.1, 6.95);
       this.targetCamLook.set(-0.45, 1.4, 1.4);
       this.targetCamFov = 46;
@@ -1053,10 +1042,10 @@ export class Harbor3dService {
       );
       if (!this.running) return;
 
-      const configGuardada = this.avatarModular.read();
-      if (configGuardada) {
+      const savedConfig = this.avatarModular.read();
+      if (savedConfig) {
         try {
-          this.customAvatarBuild = await this.avatarModular.buildAvatar(configGuardada);
+          this.customAvatarBuild = await this.avatarModular.buildAvatar(savedConfig);
           this.playerMesh = this.customAvatarBuild.group;
           if (this.customAvatarBuild.groundPet) {
             this.groundPet = this.customAvatarBuild.groundPet;
@@ -1559,15 +1548,24 @@ export class Harbor3dService {
     });
     this.splashes = [];
 
+    const disposeMaterial = (mat: THREE.Material): void => {
+      for (const value of Object.values(mat)) {
+        if (value instanceof THREE.Texture) {
+          value.dispose();
+        }
+      }
+      mat.dispose();
+    };
+
     this.scene?.traverse(obj => {
       if (!(obj instanceof THREE.Mesh) && !(obj instanceof THREE.Line)) return;
       const geometry = obj.geometry as THREE.BufferGeometry;
       geometry.dispose();
       const material = obj.material as THREE.Material | THREE.Material[];
       if (Array.isArray(material)) {
-        material.forEach(m => m.dispose());
+        material.forEach(m => disposeMaterial(m));
       } else {
-        material.dispose();
+        disposeMaterial(material);
       }
     });
 

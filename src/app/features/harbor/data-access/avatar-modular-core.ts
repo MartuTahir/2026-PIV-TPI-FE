@@ -228,7 +228,7 @@ export function splitLegGeometry(
   return result;
 }
 
-/** Aplica tinte personalizado al calzado manteniendo la suela clara. */
+/** Applies a custom tint to footwear while keeping the sole light. */
 export function applyShoesTint(shoesMesh: THREE.SkinnedMesh, colorHex: string): void {
   if (!shoesMesh?.geometry || !colorHex) return;
   shoesMesh.material = (shoesMesh.material as THREE.Material).clone();

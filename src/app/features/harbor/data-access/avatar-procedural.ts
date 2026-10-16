@@ -13,9 +13,8 @@ export type AnimTick = (time: number, delta: number) => void;
 
 /** Lazy loading of a GLTF procedural accessory. */
 export type LoadSceneFn = (fileName: string) => Promise<THREE.Group | null>;
-/** Legacy alias for compatibility. */
-export type CargarEscena = LoadSceneFn;
 
+/* ui-review: 3D procedural accessory mesh material colors (in-game domain data, not UI theme tokens) */
 function hex(color: string, fb: number): number {
   const n = parseInt(color.replace('#', '0x'), 16);
   return Number.isNaN(n) ? fb : n;
@@ -25,7 +24,7 @@ function std(color: number, roughness = 0.5, metalness = 0): THREE.MeshStandardM
   return new THREE.MeshStandardMaterial({ color, roughness, metalness });
 }
 
-// — Espalda —
+// — Back items —
 
 export function createBackpack(color = '#2563eb'): THREE.Group {
   const group = new THREE.Group();
@@ -74,7 +73,7 @@ export function createCape(color = '#b91c1c'): THREE.Group {
   });
   const goldMat = std(0xf59e0b, 0.25, 0.85);
 
-  // 1. Malla procedural de la tela con caída y pliegues naturales
+  // 1. Procedural cloth mesh with natural drape and folds
   const widthTop = 0.44;
   const widthBottom = 0.64;
   const height = 0.9;
@@ -87,7 +86,7 @@ export function createCape(color = '#b91c1c'): THREE.Group {
   for (let i = 0; i < pos.count; i++) {
     const origX = pos.getX(i);
     const origY = pos.getY(i);
-    const v = 0.5 - origY; // 0 arriba, 1 en el borde inferior
+    const v = 0.5 - origY; // 0 at top edge, 1 at bottom hem
 
     const curW = widthTop + (widthBottom - widthTop) * v;
     const x = origX * curW;
@@ -106,7 +105,7 @@ export function createCape(color = '#b91c1c'): THREE.Group {
   cloth.receiveShadow = true;
   group.add(cloth);
 
-  // 2. Broches dorados en ambos hombros
+  // 2. Gold brooches on both shoulders
   for (const sx of [-0.2, 0.2]) {
     const brooch = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.03, 10), goldMat);
     brooch.rotation.x = Math.PI / 2;
@@ -119,7 +118,7 @@ export function createCape(color = '#b91c1c'): THREE.Group {
     group.add(jewel);
   }
 
-  // 3. Ribete/cordón superior dorado entre hombros
+  // 3. Upper gold trim / cord between shoulders
   const cord = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.022, 0.025), goldMat);
   cord.position.set(0, 0.01, 0.015);
   group.add(cord);
@@ -172,7 +171,7 @@ export function createGamerKeyboard(): THREE.Group {
   });
   const markerMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
 
-  // Marcador plano en forma de flecha sobre las teclas de dirección
+  // Flat arrow-shaped marker on directional keys
   const arrowShape = new THREE.Shape();
   arrowShape.moveTo(0, 0.007);
   arrowShape.lineTo(0.0055, -0.005);
@@ -202,10 +201,10 @@ export function createGamerKeyboard(): THREE.Group {
 
   for (let r = 0; r < numRows; r++) {
     for (let c = 0; c < numCols; c++) {
-      // Espacio para la barra espaciadora en fila 3
+      // Spacebar slot on row 3
       if (r === 3 && c >= 4 && c <= 7) continue;
 
-      // Espaciadores de esquina para aislar la flecha Arriba en T invertida estándar
+      // Corner spacers isolating the Up arrow in a standard inverted-T layout
       if (r === 2 && (c === 9 || c === 11)) continue;
 
       const isWASD = (r === 1 && c === 2) || (r === 2 && (c === 1 || c === 2 || c === 3));
@@ -216,7 +215,7 @@ export function createGamerKeyboard(): THREE.Group {
       kMesh.position.set(startX + c * (keyW + gap), startY - r * (keyH + gap), 0.032);
       kMesh.castShadow = true;
 
-      // Indicadores direccionales nítidos en WASD y en las flechas de dirección
+      // Crisp directional indicators on WASD and arrow keys
       if (r === 1 && c === 2) addMarker(kMesh, 'up');
       else if (r === 2 && c === 1) addMarker(kMesh, 'left');
       else if (r === 2 && c === 2) addMarker(kMesh, 'down');
@@ -261,10 +260,10 @@ export function createKeyboardBack(): THREE.Group {
   const group = new THREE.Group();
   group.name = 'keyboard_back';
 
-  // Sin arnés "X" base: el teclado se apoya directamente en la espalda
+  // Mounted directly against the back without an X-harness
   const kb = createGamerKeyboard();
   kb.scale.set(1.2, 1.2, 1.2);
-  // Orientación vertical ergonómica (teclas apuntando hacia arriba y hacia atrás)
+  // Ergonomic vertical orientation (keys facing upward and outward)
   kb.rotation.set(0, Math.PI, -Math.PI / 10);
   kb.position.set(0, 0, 0);
   group.add(kb);
@@ -279,9 +278,9 @@ export function createGiantUSB(): THREE.Group {
   const group = new THREE.Group();
   group.name = 'giant_usb';
 
-  // Sin arnés "X" base: el pendrive se apoya directamente en la espalda
+  // Mounted directly against the back without an X-harness
   const usbHolder = new THREE.Group();
-  // 40% más grande a pedido del usuario (escala 1.4x)
+  // Scaled to 1.4x for clear back-accessory proportions
   usbHolder.scale.set(1.4, 1.4, 1.4);
 
   const bodyMat = std(0x18181b, 0.35, 0.7);
@@ -321,7 +320,7 @@ export function createGiantUSB(): THREE.Group {
   return group;
 }
 
-// — Cabeza —
+// — Head items —
 
 export function createGamerHeadphones(): THREE.Group {
   const group = new THREE.Group();
@@ -456,7 +455,7 @@ export function createPropellerHat(): THREE.Group {
   return group;
 }
 
-export function createStarOrbit(color: string, cargar: CargarEscena): THREE.Group {
+export function createStarOrbit(color: string, loadScene: LoadSceneFn): THREE.Group {
   const group = new THREE.Group();
   group.name = 'star_orbit_' + color;
   const COUNT = 7;
@@ -482,7 +481,7 @@ export function createStarOrbit(color: string, cargar: CargarEscena): THREE.Grou
     }
   }) satisfies RgbTick;
 
-  cargar('star_' + color + '.gltf')
+  loadScene('star_' + color + '.gltf')
     .then(scene => {
       if (!scene) return;
       scene.traverse(c => {
@@ -499,7 +498,7 @@ export function createStarOrbit(color: string, cargar: CargarEscena): THREE.Grou
   return group;
 }
 
-export function createFlowerAntennae(cargar: CargarEscena): THREE.Group {
+export function createFlowerAntennae(loadScene: LoadSceneFn): THREE.Group {
   const group = new THREE.Group();
   group.name = 'flower_antennae';
   const files = ['flax_flower_A.gltf', 'flax_flower_B.gltf'];
@@ -512,7 +511,7 @@ export function createFlowerAntennae(cargar: CargarEscena): THREE.Group {
   }) satisfies RgbTick;
 
   files.forEach((file, i) => {
-    cargar(file)
+    loadScene(file)
       .then(scene => {
         if (!scene || group.children.length >= files.length) return;
         const f = scene.clone(true);
@@ -604,7 +603,7 @@ export function createGamerGlasses(): THREE.Group {
   return group;
 }
 
-// — Manos —
+// — Hand items —
 
 export function createGamingMouse(): THREE.Group {
   const group = new THREE.Group();
@@ -802,7 +801,7 @@ export function createPokeball(): THREE.Group {
   return group;
 }
 
-// — Mascotas procedurales: búho y murciélago (el resto es GLB, see pet-catalog.ts) —
+// — Procedural pets: owl and bat (remaining pets use GLB models, see pet-catalog.ts) —
 
 export function createFlyingOwl(): THREE.Group {
   const group = new THREE.Group();
@@ -1019,13 +1018,13 @@ export function createFlyingBat(): THREE.Group {
   return group;
 }
 
-/** Gallina terrestre en espacio de mundo (no hija del jugador): sigue con correa. */
-export function createGroundChicken(cargar: CargarEscena, variant = 'A'): THREE.Group {
+/** Ground chicken pet in world space (not child of the player): follows on a leash. */
+export function createGroundChicken(loadScene: LoadSceneFn, variant = 'A'): THREE.Group {
   const group = new THREE.Group();
   group.name = 'chicken_' + variant;
   group.userData['isGroundPet'] = true;
   const file = variant === 'B' ? 'chicken_plushie_B.gltf' : 'chicken_plushie_A.gltf';
-  cargar(file)
+  loadScene(file)
     .then(scene => {
       if (!scene || group.children.length) return;
       const c = scene.clone(true);

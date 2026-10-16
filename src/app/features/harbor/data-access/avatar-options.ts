@@ -194,6 +194,7 @@ export interface ColorSwatch {
   key: string;
 }
 
+/* ui-review: domain 3D avatar customization color swatches (in-game character data, not UI theme tokens) */
 export const HAIR_COLORS: ColorSwatch[] = [
   { hex: '#ffffff', key: 'courses.harbor.hud.color.original' },
   { hex: '#1E1726', key: 'courses.harbor.hud.color.black' },

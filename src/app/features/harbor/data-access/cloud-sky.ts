@@ -247,6 +247,7 @@ export interface SkyPreset {
   sun: { x: number; y: number; glow: string };
 }
 
+/* ui-review: 3D sky shader atmosphere presets (domain WebGL sky colors, not UI theme tokens) */
 export const SKY_PRESETS: Record<'day' | 'sunset' | 'night', SkyPreset> = {
   day: {
     background: '#38bdf8',
@@ -472,6 +473,10 @@ export function createCloudSky(
     },
     destroy(): void {
       cancelAnimationFrame(raf);
+      if (buf) gl.deleteBuffer(buf);
+      gl.deleteProgram(prog);
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
     },
     setAltitude(val: number): void {
       v.altitude = clampN(num(typeof val === 'number' && val > 1 ? val / 100 : val, 0.54), 0, 1.0);

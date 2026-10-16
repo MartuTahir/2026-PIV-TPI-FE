@@ -1,5 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
 
 import {
   GenericBadge,
@@ -14,17 +13,10 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
-import { AuthService } from '../../../../core/auth/auth.service';
-import { I18nPort, TPipe } from '../../../../core/i18n';
-import { CourseBalance } from '../../../accounting/data-access/accounting.models';
-import { AccountingService } from '../../../accounting/data-access/accounting.service';
-import { CohortFacade } from '../../../courses/data-access/cohort.facade';
-import {
-  StudentCourse,
-  toStudentCourse,
-} from '../../../courses/data-access/student-courses.models';
+import { TPipe } from '../../../../core/i18n';
+import { StudentCourse } from '../../../courses/data-access/student-courses.models';
 
-/** Right dock of the harbor: student enrolled courses cards with gamification HUD. */
+/** Right dock of the harbor: presentational student enrolled courses cards with gamification HUD. */
 @Component({
   selector: 'app-harbor-course-sidebar',
   standalone: true,
@@ -117,11 +109,11 @@ import {
           <div class="sidebar-state">
             <generic-spinner [label]="'courses.harbor.sidebar.loading' | t" />
           </div>
-        } @else if (error()) {
+        } @else if (hasError()) {
           <div class="sidebar-state">
             <generic-callout tone="danger" [title]="'courses.harbor.sidebar.loadErrorTitle' | t">
               <p>{{ 'courses.harbor.sidebar.loadErrorBody' | t }}</p>
-              <generic-button action variant="ghost" size="sm" (click)="reloadCourses()">
+              <generic-button action variant="ghost" size="sm" (click)="retryRequested.emit()">
                 {{ 'courses.harbor.sidebar.retry' | t }}
               </generic-button>
             </generic-callout>
@@ -165,7 +157,11 @@ import {
                         </generic-badge>
                         @if (course.modality) {
                           <generic-badge tone="primary" size="sm">
-                            {{ modalityLabel(course.modality) }}
+                            @if (modalityKey(course.modality); as key) {
+                              {{ key | t }}
+                            } @else {
+                              {{ course.modality }}
+                            }
                           </generic-badge>
                         }
                       </div>
@@ -213,10 +209,18 @@ import {
                     }
 
                     <div class="card-actions">
-                      <generic-button variant="primary" size="sm" (click)="openCourse(course.id)">
+                      <generic-button
+                        variant="primary"
+                        size="sm"
+                        (click)="courseOpened.emit(course.id)"
+                      >
                         {{ 'courses.harbor.sidebar.enterCourse' | t }}
                       </generic-button>
-                      <generic-button variant="secondary" size="sm" (click)="openChat(course.id)">
+                      <generic-button
+                        variant="secondary"
+                        size="sm"
+                        (click)="chatOpened.emit(course.id)"
+                      >
                         {{ 'courses.harbor.sidebar.chat' | t }}
                       </generic-button>
                     </div>
@@ -235,7 +239,7 @@ import {
   `,
   styles: `
     :host {
-      /* ui-kit#11: responsive bottom-drawer elevation shadow for mobile docked harbor sidebar */
+      /* ui-kit#11 / ui-review: responsive bottom-drawer elevation shadow for mobile docked harbor sidebar */
       --harbor-drawer-shadow: 0 -4px 20px rgb(0 0 0 / 25%);
     }
     .harbor-sidebar {
@@ -316,7 +320,7 @@ import {
     }
     .course-name {
       margin: 0;
-      font-size: var(--fs-body, 1rem);
+      font-size: var(--fs-body);
       font-weight: 600;
       color: var(--tpi-text);
       overflow: hidden;
@@ -338,7 +342,7 @@ import {
     }
     .course-desc {
       margin: 0;
-      font-size: var(--fs-small, 0.82rem);
+      font-size: var(--fs-small);
       color: var(--tpi-text-secondary);
       display: -webkit-box;
       -webkit-line-clamp: 2;
@@ -350,7 +354,7 @@ import {
       display: flex;
       align-items: center;
       gap: 0.35rem;
-      font-size: var(--fs-micro, 0.75rem);
+      font-size: var(--fs-micro);
       color: var(--tpi-text-secondary);
     }
     .gamification-mini-hud {
@@ -359,9 +363,9 @@ import {
       justify-content: space-between;
       gap: 0.5rem;
       padding: 0.35rem 0.6rem;
-      background: var(--tpi-bg-subtle, rgba(255, 255, 255, 0.04));
+      background: var(--tpi-bg-subtle);
       border: 1px solid var(--tpi-border);
-      border-radius: var(--radius-control, 6px);
+      border-radius: var(--radius-control);
     }
     .hud-stat {
       display: flex;
@@ -373,17 +377,17 @@ import {
       display: inline-flex;
       align-items: center;
       gap: 0.2rem;
-      font-size: var(--fs-micro, 0.7rem);
+      font-size: var(--fs-micro);
       color: var(--tpi-text-secondary);
     }
     .hud-stat-val {
-      font-size: var(--fs-small, 0.8rem);
+      font-size: var(--fs-small);
       font-weight: 600;
       color: var(--tpi-text);
       white-space: nowrap;
     }
     .gold-text {
-      color: var(--tpi-gold, #f59e0b);
+      color: var(--tpi-gold);
     }
     .card-actions {
       display: flex;
@@ -405,7 +409,7 @@ import {
       .harbor-sidebar {
         border-left: none;
         border-top: var(--border-width) solid var(--tpi-border);
-        border-radius: var(--tpi-radius-lg, 16px) var(--tpi-radius-lg, 16px) 0 0;
+        border-radius: var(--tpi-radius-lg) var(--tpi-radius-lg) 0 0;
         box-shadow: var(--harbor-drawer-shadow, var(--tpi-shadow-modal));
         max-height: 70dvh;
         transition:
@@ -443,7 +447,7 @@ import {
       .sidebar-mobile-handle:focus-visible {
         outline: 2px solid var(--tpi-primary);
         outline-offset: 2px;
-        border-radius: var(--radius-control, 6px);
+        border-radius: var(--radius-control);
       }
       .sidebar-handle-bar {
         display: block;
@@ -466,14 +470,14 @@ import {
         background: transparent;
         color: var(--tpi-text-secondary);
         cursor: pointer;
-        border-radius: var(--radius-control, 6px);
+        border-radius: var(--radius-control);
       }
       .sidebar-mobile-toggle:focus-visible {
         outline: 2px solid var(--tpi-primary);
         outline-offset: 2px;
       }
       .sidebar-toggle-chevron {
-        font-size: var(--fs-micro, 0.75rem);
+        font-size: var(--fs-micro);
         transition: transform 0.2s ease;
         display: inline-block;
       }
@@ -481,24 +485,36 @@ import {
         transform: rotate(180deg);
       }
       .sidebar-titles generic-title {
-        font-size: var(--fs-body, 1rem);
+        font-size: var(--fs-body);
       }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class HarborCourseSidebarComponent {
+  /** Student enrolled courses to render in the right dock. */
+  readonly courses = input<StudentCourse[]>([]);
+
   /** Optional cohort id to focus/highlight. */
   readonly cohortId = input<string | undefined>(undefined);
+
+  /** True while cohorts are loading. */
+  readonly isLoading = input(false);
+
+  /** True when loading cohorts failed. */
+  readonly hasError = input(false);
 
   /** True while the avatar editor owns the dock: the panel slides away. */
   readonly editorHidden = input(false);
 
-  private readonly router = inject(Router);
-  private readonly facade = inject(CohortFacade);
-  private readonly accounting = inject(AccountingService);
-  private readonly auth = inject(AuthService);
-  private readonly i18n = inject(I18nPort);
+  /** Emits the cohort id when the user clicks to enter a course. */
+  readonly courseOpened = output<string>();
+
+  /** Emits the cohort id when the user clicks to open a course chat. */
+  readonly chatOpened = output<string>();
+
+  /** Emits when the user requests to retry loading courses. */
+  readonly retryRequested = output<void>();
 
   /** Mobile bottom-drawer expanded state. Collapsed by default on mobile screens. */
   readonly mobileExpanded = signal(false);
@@ -508,58 +524,18 @@ export class HarborCourseSidebarComponent {
     this.mobileExpanded.update(expanded => !expanded);
   }
 
-  constructor() {
-    this.facade.pageSize.set(100);
-    this.facade.setTab('ALL');
-  }
-
-  readonly isLoading = this.facade.isLoading;
-  readonly error = this.facade.error;
-
-  /** Enrolled student courses mapped from active/archived cohorts and accounting ledger. */
-  readonly courses = computed<StudentCourse[]>(() => {
-    const cohorts = this.facade.cohorts();
-    const accountingData = this.accounting.userAccounting.value();
-    const courseAccountingMap = new Map<string, CourseBalance>();
-    accountingData?.courses.forEach(c => {
-      courseAccountingMap.set(c.courseId, c);
-    });
-
-    const currentUser = this.auth.currentUser();
-
-    const mapped = cohorts
-      .filter(cohort => cohort.status === 'ACTIVE' || cohort.status === 'ARCHIVED')
-      .map(cohort => {
-        const acc = courseAccountingMap.get(cohort.id);
-        return toStudentCourse(cohort, acc, undefined, undefined, currentUser);
-      });
-
-    const activeId = this.cohortId();
-    if (!activeId) return mapped;
-    return [...mapped].sort((a, b) => (a.id === activeId ? -1 : b.id === activeId ? 1 : 0));
-  });
-
-  reloadCourses(): void {
-    this.facade.reload();
-  }
-
-  modalityLabel(modality?: string): string {
-    if (!modality) return '';
-    const key = `courses.modality.${modality.toLowerCase()}`;
-    return this.i18n.has(key) ? this.i18n.t(key) : modality;
+  modalityKey(modality?: string): string | null {
+    if (!modality) return null;
+    const mod = modality.toUpperCase();
+    if (mod === 'VIRTUAL') return 'courses.modality.VIRTUAL';
+    if (mod === 'PRESENTIAL' || mod === 'PRESENCIAL') return 'courses.modality.PRESENTIAL';
+    if (mod === 'HYBRID' || mod === 'HIBRIDA' || mod === 'HÍBRIDA') {
+      return 'courses.modality.HYBRID';
+    }
+    return null;
   }
 
   formatCoins(coins?: number): string {
-    return new Intl.NumberFormat(this.i18n.locale()).format(coins ?? 0);
-  }
-
-  /** Opens the course overview page. */
-  openCourse(cohortId: string): void {
-    void this.router.navigate(['/courses', cohortId]);
-  }
-
-  /** Opens the course chat. */
-  openChat(cohortId: string): void {
-    void this.router.navigate(['/courses', cohortId, 'chat']);
+    return new Intl.NumberFormat().format(coins ?? 0);
   }
 }

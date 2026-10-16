@@ -1,16 +1,36 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter, RouterLink } from '@angular/router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GenericCallout } from '@2026-p4-fe/ui';
 
+import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { AccountingService } from '../../../accounting/data-access/accounting.service';
+import { CohortFacade } from '../../../courses/data-access/cohort.facade';
+import { CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
 import { sanitizeModularConfig, type AvatarModularConfig } from '../../data-access/avatar-config';
 import { AvatarModularService } from '../../data-access/avatar-modular.service';
 import { AtmosphereMode, Harbor3dService } from '../../data-access/harbor-3d.service';
 import { HarborAvatarHudComponent } from '../../ui/harbor-avatar-hud/harbor-avatar-hud.component';
 import { HarborPageComponent } from './harbor-page.component';
+
+class CohortFacadeStub {
+  readonly cohorts = signal<CourseCohortItem[]>([]);
+  readonly isLoading = signal(false);
+  readonly error = signal<unknown>(undefined);
+  readonly pageSize = signal(10);
+  setTab = vi.fn();
+  reload = vi.fn();
+}
+
+class AccountingServiceStub {
+  readonly userAccounting = {
+    value: signal({ courses: [] }),
+  };
+}
 
 interface Harbor3dMock {
   init: ReturnType<typeof vi.fn>;
@@ -66,6 +86,12 @@ async function createPage(
       provideRouter([]),
       { provide: Harbor3dService, useValue: harbor3d },
       { provide: AvatarModularService, useValue: avatars },
+      { provide: CohortFacade, useValue: new CohortFacadeStub() },
+      { provide: AccountingService, useValue: new AccountingServiceStub() },
+      {
+        provide: AuthService,
+        useValue: { currentUser: signal({ id: 'u-1', email: 'student@utn.edu.ar' }) },
+      },
       {
         provide: ActivatedRoute,
         useValue: {

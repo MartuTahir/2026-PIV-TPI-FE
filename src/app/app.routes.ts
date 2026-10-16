@@ -32,7 +32,7 @@ export const routes: Routes = [
   // commands the full viewport (100vw x 100dvh) without navbar clipping, sidebar
   // constraints, or parent scrollbar interference. It retains full security via
   // authGuard and gatesGuard; exit back to the platform is provided in-world via
-  // the accessible "Volver al curso" link.
+  // the accessible "Back to courses" link.
   {
     path: 'harbor',
     canActivate: [authGuard, gatesGuard],

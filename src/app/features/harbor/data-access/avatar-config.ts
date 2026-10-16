@@ -1,12 +1,16 @@
-/**
- * Modular 3D character config (created in the `mundo-3d/index.html` city builder).
- *
- * Same shape as `modular_character_config` in localStorage: the city writes it,
- * the hexagonal world only reads and mirrors it. Sanitizing replicates the
- * `index.html#loadSavedCharacterConfig` + `avatar-preview.html` config-reader migrations.
- */
+import { MODULAR_CONFIG_KEY } from '../../roadmap/engine/avatar-config';
 
-export const MODULAR_CONFIG_KEY = 'modular_character_config';
+/**
+ * Modular 3D character configuration shared across 3D views (`/harbor` and `/roadmap`).
+ *
+ * Shared `localStorage` contract (`MODULAR_CONFIG_KEY` = `'modular_character_config'`):
+ * - Imported and re-exported from `roadmap/engine/avatar-config` so both features share
+ *   a single canonical storage key constant without duplication.
+ * - Stores only non-sensitive visual character appearance ids and 3D mesh tint colors
+ *   (never authentication tokens, roles, or session state — compliant with AGENTS.md #10).
+ * - `sanitizeModularConfig` normalizes legacy editor payloads into valid current options.
+ */
+export { MODULAR_CONFIG_KEY };
 
 export const VALID_CLASSES = [
   'Knight',
@@ -51,6 +55,7 @@ export interface AvatarModularConfig {
 
 export type StoredModularConfig = Partial<Record<keyof AvatarModularConfig, unknown>>;
 
+/* ui-review: domain 3D avatar mesh tint colors (in-game character data, not UI theme tokens) */
 const DEFAULTS: AvatarModularConfig = {
   characterClass: 'Knight',
   headStyle: 'Knight',

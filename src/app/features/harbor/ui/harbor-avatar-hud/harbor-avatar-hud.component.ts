@@ -396,7 +396,7 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
   `,
   styles: `
     :host {
-      /* ui-kit#11: specialized in-game HUD palette floating above the 3D WebGL scene */
+      /* ui-kit#11 / ui-review: specialized in-game HUD palette floating above the 3D WebGL scene */
       --hud-glass: rgba(10, 15, 29, 0.65);
       --hud-glass-alt: rgba(15, 23, 42, 0.55);
       --hud-glass-card: rgba(15, 23, 42, 0.5);
@@ -411,10 +411,29 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
       --hud-accent-light: #fde68a;
       --hud-accent-glow: rgba(251, 191, 36, 0.35);
       --hud-accent-bg: rgba(245, 158, 11, 0.22);
+      --hud-accent-icon-bg: rgba(251, 191, 36, 0.25);
       --hud-accent-border: rgba(251, 191, 36, 0.4);
       --hud-text-secondary: #cbd5e1;
       --hud-text-muted: #94a3b8;
       --hud-text-bright: #f8fafc;
+      --hud-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+      --hud-shadow-sm: 0 6px 18px rgba(0, 0, 0, 0.25);
+      --hud-shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.45);
+      --hud-shadow-swatch: 0 2px 6px rgba(0, 0, 0, 0.3);
+      --hud-shadow-card-hover: 0 6px 14px rgba(0, 0, 0, 0.3);
+      --hud-drop-shadow: rgba(0, 0, 0, 0.5);
+      --hud-active-tab-gradient: linear-gradient(
+        135deg,
+        rgba(30, 41, 59, 0.85) 0%,
+        rgba(15, 23, 42, 0.85) 100%
+      );
+      --hud-selected-card-gradient: linear-gradient(
+        180deg,
+        rgba(245, 158, 11, 0.22) 0%,
+        rgba(15, 23, 42, 0.7) 100%
+      );
+      --hud-scrollbar-track: rgba(255, 255, 255, 0.04);
+      --hud-scrollbar-thumb: rgba(251, 191, 36, 0.3);
 
       position: absolute;
       inset: 0;
@@ -448,10 +467,10 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
       border: 1px solid var(--hud-accent-glow);
       border-radius: 14px;
       backdrop-filter: blur(14px);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+      box-shadow: var(--hud-shadow);
     }
     .hud-title-icon {
-      font-size: 1.25rem;
+      font-size: var(--fs-h3);
       line-height: 1;
       filter: drop-shadow(0 0 6px var(--hud-accent));
     }
@@ -461,14 +480,14 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
     }
     .hud-title-category {
       font-family: var(--font-arcade, var(--tpi-font-family));
-      font-size: 0.8rem;
+      font-size: var(--fs-small);
       font-weight: 800;
       letter-spacing: 0.08em;
       color: var(--hud-accent-light);
       text-transform: uppercase;
     }
     .hud-subtitle {
-      font-size: 0.68rem;
+      font-size: var(--fs-micro);
       color: var(--hud-text-muted);
     }
     .hud-top-actions {
@@ -499,11 +518,11 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
       border-radius: 999px;
       color: var(--hud-text-secondary);
       font-family: var(--font-arcade, var(--tpi-font-family));
-      font-size: 0.8rem;
+      font-size: var(--fs-small);
       font-weight: 700;
       letter-spacing: 0.02em;
       backdrop-filter: blur(14px);
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+      box-shadow: var(--hud-shadow-sm);
       cursor: pointer;
       transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
     }
@@ -514,8 +533,8 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
       align-items: center;
       justify-content: center;
       border-radius: 50%;
-      background: rgba(255, 255, 255, 0.08);
-      font-size: 1rem;
+      background: var(--hud-border-subtle);
+      font-size: var(--fs-body);
       line-height: 1;
       transition: transform 0.2s;
     }
@@ -529,14 +548,14 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
       transform: scale(1.15);
     }
     .hud-rail-tab.is-active {
-      background: linear-gradient(135deg, rgba(30, 41, 59, 0.85) 0%, rgba(15, 23, 42, 0.85) 100%);
+      background: var(--hud-active-tab-gradient);
       color: var(--hud-accent);
       border: 2px solid var(--hud-accent);
       box-shadow: 0 0 16px var(--hud-accent-glow);
       transform: translateX(8px);
     }
     .hud-rail-tab.is-active .hud-tab-icon {
-      background: rgba(251, 191, 36, 0.25);
+      background: var(--hud-accent-icon-bg);
       box-shadow: 0 0 10px var(--hud-accent-glow);
     }
     .hud-tray {
@@ -553,7 +572,7 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
       border-radius: 18px;
       padding: 0.75rem 1rem 0.85rem;
       backdrop-filter: blur(18px);
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+      box-shadow: var(--hud-shadow-lg);
       display: flex;
       flex-direction: column;
       gap: 0.65rem;
@@ -580,7 +599,7 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
       border: 1px solid var(--hud-border-subtle);
       background: var(--hud-chip-bg);
       color: var(--hud-text-muted);
-      font-size: 0.75rem;
+      font-size: var(--fs-micro);
       font-weight: 700;
       cursor: pointer;
       transition: all 0.15s;
@@ -593,7 +612,7 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
       background: var(--hud-accent-bg);
       border-color: var(--hud-accent);
       color: var(--hud-accent-light);
-      box-shadow: 0 0 10px rgba(251, 191, 36, 0.25);
+      box-shadow: 0 0 10px var(--hud-accent-icon-bg);
     }
     .hud-swatches {
       display: flex;
@@ -606,14 +625,14 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
       height: 1.4rem;
       border-radius: 50%;
       border: 2px solid var(--hud-border-swatch);
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+      box-shadow: var(--hud-shadow-swatch);
       cursor: pointer;
       transition: all 0.15s;
       padding: 0;
     }
     .hud-swatch:hover {
       transform: scale(1.18);
-      border-color: #fff;
+      border-color: var(--hud-text-bright);
     }
     .hud-swatch.is-active {
       transform: scale(1.22);
@@ -637,7 +656,7 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
       border: 1px solid var(--hud-border);
       border-radius: 12px;
       color: var(--hud-accent-light);
-      font-size: 1.6rem;
+      font-size: var(--fs-h2);
       font-weight: 300;
       line-height: 1;
       cursor: pointer;
@@ -647,9 +666,9 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
       z-index: 2;
     }
     .hud-carousel-arrow:hover {
-      background: rgba(245, 158, 11, 0.25);
+      background: var(--hud-accent-bg);
       border-color: var(--hud-accent);
-      color: #fff;
+      color: var(--hud-text-bright);
       transform: scale(1.05);
     }
     .hud-carousel-arrow:active {
@@ -669,11 +688,11 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
       height: 4px;
     }
     .hud-scroller::-webkit-scrollbar-track {
-      background: rgba(255, 255, 255, 0.04);
+      background: var(--hud-scrollbar-track);
       border-radius: 999px;
     }
     .hud-scroller::-webkit-scrollbar-thumb {
-      background: rgba(251, 191, 36, 0.3);
+      background: var(--hud-scrollbar-thumb);
       border-radius: 999px;
     }
     .hud-cards {
@@ -703,22 +722,22 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
       background: var(--hud-glass-hover);
       border-color: var(--hud-border-hover);
       transform: translateY(-2px);
-      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.3);
+      box-shadow: var(--hud-shadow-card-hover);
     }
     .hud-item-card.is-selected {
-      background: linear-gradient(180deg, rgba(245, 158, 11, 0.22) 0%, rgba(15, 23, 42, 0.7) 100%);
+      background: var(--hud-selected-card-gradient);
       border: 2px solid var(--hud-accent);
       box-shadow: 0 0 14px var(--hud-accent-glow);
       color: var(--hud-accent-light);
       transform: translateY(-2px);
     }
     .hud-item-icon {
-      font-size: 1.6rem;
+      font-size: var(--fs-h2);
       line-height: 1;
-      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5));
+      filter: drop-shadow(0 2px 4px var(--hud-drop-shadow));
     }
     .hud-item-label {
-      font-size: 0.72rem;
+      font-size: var(--fs-micro);
       font-weight: 700;
       line-height: 1.25;
       word-break: break-word;
@@ -816,6 +835,7 @@ export class HarborAvatarHudComponent {
     }
   });
 
+  /* ui-review: domain 3D avatar customization color swatches (in-game character data, not UI theme tokens) */
   protected readonly activeColorPalette = computed<PaletteDef | null>(() => {
     const sub = this.currentSubtab();
     const cfg = this.config();
