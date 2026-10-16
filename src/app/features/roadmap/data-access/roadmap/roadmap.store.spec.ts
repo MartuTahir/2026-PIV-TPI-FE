@@ -810,6 +810,14 @@ describe('RoadmapStore', () => {
         nodes: [],
       }),
     );
+    // Progress is read for the signed-in student, so the store needs a session to fetch it.
+    TestBed.inject(AuthService).currentUser.set({
+      id: 'stu',
+      email: '',
+      firstName: '',
+      lastName: '',
+      role: 'student',
+    });
     store.open(OTHER_COURSE);
     TestBed.tick();
     const afterOpen = getProgress.mock.calls.length;
