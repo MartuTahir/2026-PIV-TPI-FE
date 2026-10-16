@@ -350,9 +350,6 @@
   "src/app/features/roadmap/pages/teacher-home-page/teacher-home-page.component.css": {
     "font-size": 2
   },
-  "src/app/features/roadmap/ui/entity-editor-dialog/entity-editor-dialog.component.css": {
-    "font-size": 4
-  },
   "src/app/features/roadmap/ui/roadmap-theme/roadmap-theme.component.css": {
     "font-size": 3
   },

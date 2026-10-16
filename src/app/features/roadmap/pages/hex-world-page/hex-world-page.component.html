@@ -1,12 +1,12 @@
 @if (missing()) {
   <generic-empty-state [title]="'hexWorld.notFound' | t">
-    <generic-button action variant="cyan" size="sm" routerLink="/courses">
+    <generic-button action variant="primary" size="sm" routerLink="/courses">
       {{ 'hexWorld.backToClasses' | t }}
     </generic-button>
   </generic-empty-state>
 } @else if (unitRulesLock(); as lockText) {
   <generic-empty-state [title]="'hexWorld.unitLockedTitle' | t" [description]="'🔒 ' + lockText">
-    <generic-button action variant="cyan" size="sm" [routerLink]="['/roadmap/play', aid()]">
+    <generic-button action variant="primary" size="sm" [routerLink]="['/roadmap/play', aid()]">
       {{ 'hexWorld.backToArchipelago' | t }}
     </generic-button>
   </generic-empty-state>
@@ -16,7 +16,7 @@
 
     <div class="hex-hud">
       <generic-button
-        variant="green"
+        variant="success"
         size="sm"
         routerLink="/courses"
         [title]="'hexWorld.backTitle' | t"

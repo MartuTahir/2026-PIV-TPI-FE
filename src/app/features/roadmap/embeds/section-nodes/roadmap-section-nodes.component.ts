@@ -143,7 +143,7 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
           <div class="unit-rule">
             <span class="unit-rule-text">{{ unitRuleText() }}</span>
             <generic-button
-              variant="cyan"
+              variant="primary"
               size="sm"
               [ariaLabel]="'roadmapNodes.unitRulesAria' | t: { name: un.name }"
               (click)="openUnitRules()"
@@ -335,12 +335,12 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
     h4 {
       margin: 0 0 0.6rem;
       color: var(--tpi-text);
-      font-size: 0.9rem;
+      font-size: var(--fs-ui);
     }
     .drag-hint {
       margin: -0.35rem 0 0.6rem;
       color: var(--tpi-text-secondary);
-      font-size: 0.8125rem;
+      font-size: var(--fs-small);
     }
     .unit-head {
       display: flex;
@@ -361,12 +361,12 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
     }
     .unit-rule-text {
       color: var(--tpi-text-secondary);
-      font-size: 0.8125rem;
+      font-size: var(--fs-small);
     }
     .nodes-hint {
       margin: 0 0 0.6rem;
       color: var(--tpi-text-secondary);
-      font-size: 0.75rem;
+      font-size: var(--fs-micro);
     }
     ul {
       display: grid;
@@ -404,7 +404,7 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
     li.empty {
       display: block;
       color: var(--tpi-text-secondary);
-      font-size: 0.75rem;
+      font-size: var(--fs-micro);
     }
     .node-icon {
       display: grid;
@@ -432,7 +432,7 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
     }
     .node-details {
       color: var(--tpi-text-secondary);
-      font-size: 0.75rem;
+      font-size: var(--fs-micro);
     }
     .node-actions {
       display: flex;

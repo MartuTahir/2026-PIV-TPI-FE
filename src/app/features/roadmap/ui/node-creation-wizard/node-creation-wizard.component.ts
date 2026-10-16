@@ -1,4 +1,4 @@
-﻿import {
+import {
   Component,
   ChangeDetectionStrategy,
   computed,
@@ -175,7 +175,7 @@ const NAME_MAX = 80;
           <div class="actions">
             <span class="spacer"></span>
             <generic-button
-              variant="cyan"
+              variant="primary"
               (click)="goToStep(kind() === 'section' ? 'sectionForm' : 'section')"
             >
               {{ 'nodeWizard.next' | t }}
@@ -204,7 +204,7 @@ const NAME_MAX = 80;
           <div class="actions">
             <span class="spacer"></span>
             <generic-button
-              variant="cyan"
+              variant="primary"
               (click)="goToStep('type')"
               [disabled]="!canLeaveSection()"
             >
@@ -415,7 +415,7 @@ const NAME_MAX = 80;
             </generic-button>
             <span class="spacer"></span>
             <generic-button
-              variant="cyan"
+              variant="primary"
               (click)="goToStep('review')"
               [disabled]="!canLeaveDetail()"
             >
@@ -491,7 +491,7 @@ const NAME_MAX = 80;
             </generic-button>
             <span class="spacer"></span>
             <generic-button
-              variant="green"
+              variant="success"
               (click)="create()"
               [disabled]="!canCreate() || saving()"
             >
@@ -513,7 +513,7 @@ const NAME_MAX = 80;
     }
     .pane h3 {
       margin: 0;
-      font-size: 1rem;
+      font-size: var(--fs-lead);
     }
     .actions {
       display: flex;
@@ -534,12 +534,12 @@ const NAME_MAX = 80;
     }
     .rules-field legend {
       padding: 0 0.25rem;
-      font-size: 0.875rem;
+      font-size: var(--fs-small);
       font-weight: 600;
     }
     .field-hint {
       margin: 0;
-      font-size: 0.8125rem;
+      font-size: var(--fs-micro);
       color: var(--tpi-text-secondary);
     }
     .review {
@@ -550,7 +550,7 @@ const NAME_MAX = 80;
     .review div {
       display: flex;
       gap: 0.5rem;
-      font-size: 0.875rem;
+      font-size: var(--fs-small);
     }
     .review dt {
       min-width: 7rem;

@@ -148,7 +148,7 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
                 <generic-button variant="primary" size="sm" (click)="openCreateSection()">
                   {{ 'courses.general.newSection' | t }}
                 </generic-button>
-                <generic-button variant="cyan" size="sm" (click)="openAssistant()">
+                <generic-button variant="secondary" size="sm" (click)="openAssistant()">
                   {{ 'courseBuilder.wizard' | t }}
                 </generic-button>
               }
