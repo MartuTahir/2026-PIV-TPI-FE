@@ -1,7 +1,18 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, model } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  model,
+  signal,
+  untracked,
+} from '@angular/core';
 
 import {
+  GenericButton,
   GenericDisclosure,
   GenericInput,
   GenericSelect,
@@ -10,6 +21,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
+import { FieldHelpComponent } from '../field-help/field-help.component';
 import {
   CHALLENGE_ITEM_EFFECTS,
   CHALLENGE_SETTINGS_DEFAULTS,
@@ -21,8 +33,14 @@ import {
   ChallengeScoreRounding,
   ChallengeSettings,
   ChallengeTimeLimitAction,
+  EMPTY_SETTINGS_CONTEXT,
   MAX_ITEMS_PER_ATTEMPT,
+  SettingsContext,
+  allowsSingleAttempt,
+  changedSettings,
+  hasCustomRetryOptions,
   unknownItemEffects,
+  withoutRetryOptions,
 } from '../../types/challenge-settings';
 
 /** Integer options; an empty input falls back to the engine default where the field is required. */
@@ -65,6 +83,37 @@ const exceedsXpDecimals = (value: number): boolean =>
 const asText = (value: unknown): string =>
   typeof value === 'string' || typeof value === 'number' ? String(value) : '';
 
+/** Settings groups in display order, with the fields each one holds. */
+export const SETTINGS_SECTION_FIELDS = {
+  window: [
+    'latePolicy',
+    'latePenaltyPercent',
+    'timeLimitMinutes',
+    'onTimeLimit',
+    'cooldownMinutes',
+  ],
+  grading: [
+    'gradingMode',
+    'maxScore',
+    'thresholdInclusive',
+    'scoreRounding',
+    'countedAttempt',
+    'retryPenaltyPercent',
+  ],
+  rewards: ['coins', 'xpMultiplier', 'qualityVariationEnabled', 'aiAdjustmentEnabled'],
+  items: ['itemsAllowed', 'allowedItemEffects', 'maxItemsPerAttempt'],
+  lives: ['llmAllowed'],
+  visibility: ['resultsVisibility'],
+} as const satisfies Record<string, readonly (keyof ChallengeSettings)[]>;
+
+export type SettingsSectionId = keyof typeof SETTINGS_SECTION_FIELDS;
+
+const SETTINGS_SECTION_IDS = Object.keys(SETTINGS_SECTION_FIELDS) as SettingsSectionId[];
+
+/** Label of the option holding `value`, or an empty text when none does. */
+const optionLabel = (list: GenericSelectOption[], value: string | null): string =>
+  list.find(option => String(option.value) === String(value))?.label ?? '';
+
 /** Sequence for ids that must not repeat between form instances. */
 let nextFormId = 0;
 
@@ -87,6 +136,8 @@ const effectNames = (alias: ChallengeItemEffect): readonly string[] => {
     GenericInput,
     GenericSelect,
     GenericCheckbox,
+    GenericButton,
+    FieldHelpComponent,
   ],
   templateUrl: './challenge-settings-form.component.html',
   styleUrl: './challenge-settings-form.component.css',
@@ -97,7 +148,31 @@ export class ChallengeSettingsFormComponent {
 
   readonly settings = model<ChallengeSettings>({ ...CHALLENGE_SETTINGS_DEFAULTS });
   readonly disabled = input(false);
-  readonly activeSection = input<string | null>(null);
+  /** Values of the basic fields that some options below depend on. */
+  readonly context = input<SettingsContext>(EMPTY_SETTINGS_CONTEXT);
+
+  /** Retries 0 means one attempt: there is no wait, penalty or choice of attempt to configure. */
+  readonly singleAttempt = computed(() => allowsSingleAttempt(this.context()));
+  /** Whether the options that need a second attempt are locked. */
+  readonly isRetryOptionDisabled = computed(() => this.disabled() || this.singleAttempt());
+
+  constructor() {
+    // Only a change to "one attempt" puts those options back on their standard value: an edited
+    // challenge that already has them set keeps what it has until the retries are changed.
+    let wasSingle: boolean | null = null;
+    effect(() => {
+      const single = this.singleAttempt();
+      const becameSingle = wasSingle === false && single;
+      wasSingle = single;
+      if (becameSingle && !this.disabled()) {
+        untracked(() =>
+          this.settings.update(current =>
+            hasCustomRetryOptions(current) ? withoutRetryOptions(current) : current,
+          ),
+        );
+      }
+    });
+  }
 
   /** Effects the engine accepts, offered one checkbox each. */
   readonly itemEffects = CHALLENGE_ITEM_EFFECTS.map(effect => effect.alias);
@@ -225,6 +300,189 @@ export class ChallengeSettingsFormComponent {
   /** Whether any setting would be rejected on save. */
   readonly hasErrors = computed(() => Object.keys(this.errors()).length > 0);
 
+  /** Groups the professor has open; the first one starts open so the form is never a blank list. */
+  private readonly openSections = signal<ReadonlySet<SettingsSectionId>>(
+    new Set<SettingsSectionId>(['window']),
+  );
+
+  /** Whether every group is open, which decides the label of the expand/collapse control. */
+  readonly allOpen = computed(() => SETTINGS_SECTION_IDS.every(id => this.openSections().has(id)));
+
+  isOpen(id: SettingsSectionId): boolean {
+    return this.openSections().has(id);
+  }
+
+  setOpen(id: SettingsSectionId, open: boolean): void {
+    this.openSections.update(current => {
+      const next = new Set(current);
+      if (open) {
+        next.add(id);
+      } else {
+        next.delete(id);
+      }
+      return next;
+    });
+  }
+
+  expandAll(): void {
+    this.openSections.set(new Set(SETTINGS_SECTION_IDS));
+  }
+
+  collapseAll(): void {
+    this.openSections.set(new Set());
+  }
+
+  /** Groups that hold a value the engine would reject, in display order. */
+  readonly sectionsWithErrors = computed<SettingsSectionId[]>(() => {
+    const errors = this.errors();
+    return SETTINGS_SECTION_IDS.filter(id =>
+      SETTINGS_SECTION_FIELDS[id].some(field => field in errors),
+    );
+  });
+
+  /**
+   * Opens every group with an error, so none hides its invalid field, and returns the first
+   * one for the caller to move focus to. Null when nothing is wrong.
+   */
+  revealErrors(): SettingsSectionId | null {
+    const withErrors = this.sectionsWithErrors();
+    if (withErrors.length === 0) {
+      return null;
+    }
+    this.openSections.update(current => new Set([...current, ...withErrors]));
+    return withErrors[0];
+  }
+
+  /** One line per group, shown while it is closed; a group with errors says so instead. */
+  readonly summaries = computed<Record<SettingsSectionId, string>>(() => {
+    this.i18n.lang();
+    const settings = this.settings();
+    const options = this.options();
+    const errors = this.errors();
+    const t = (key: string, params?: I18nParams): string =>
+      this.i18n.t('challengeSettings.summary.' + key, params);
+    const labelOf = optionLabel;
+
+    const summaries: Record<SettingsSectionId, string> = {
+      window: [
+        labelOf(options.latePolicy, settings.latePolicy),
+        settings.timeLimitMinutes === null
+          ? t('noTimeLimit')
+          : t('timeLimit', { minutes: settings.timeLimitMinutes }),
+      ].join(' · '),
+      grading: [
+        labelOf(options.gradingMode, settings.gradingMode),
+        t('maxScore', { max: settings.maxScore }),
+        this.singleAttempt()
+          ? t('singleAttempt')
+          : labelOf(options.countedAttempt, settings.countedAttempt),
+      ].join(' · '),
+      rewards: [
+        settings.coins === null ? t('coinsDefault') : t('coins', { coins: settings.coins }),
+        settings.xpMultiplier === null ? t('xpDefault') : t('xp', { xp: settings.xpMultiplier }),
+      ].join(' · '),
+      items: !settings.itemsAllowed
+        ? t('itemsOff')
+        : settings.allowedItemEffects.length === 0
+          ? t('itemsAll')
+          : t('effects', { count: settings.allowedItemEffects.length }),
+      lives: settings.llmAllowed ? t('llmOn') : t('llmOff'),
+      visibility: labelOf(options.resultsVisibility, settings.resultsVisibility),
+    };
+
+    const changed = new Set<string>(changedSettings(settings));
+    for (const id of SETTINGS_SECTION_IDS) {
+      if (SETTINGS_SECTION_FIELDS[id].some(field => changed.has(field))) {
+        summaries[id] = summaries[id] + ' · ' + t('modified');
+      }
+    }
+
+    for (const id of SETTINGS_SECTION_IDS) {
+      const count = SETTINGS_SECTION_FIELDS[id].filter(field => field in errors).length;
+      if (count > 0) {
+        summaries[id] = t('errors', { count });
+      }
+    }
+    return summaries;
+  });
+
+  /** Why the options that need a second attempt are locked, shown instead of their standard. */
+  readonly singleAttemptHints = computed(() => {
+    this.i18n.lang();
+    const t = (key: string): string => this.i18n.t('challengeSettings.singleAttempt.' + key);
+    return {
+      cooldown: t('cooldown'),
+      retryPenalty: t('retryPenalty'),
+      countedAttempt: t('countedAttempt'),
+    };
+  });
+
+  /** The standard coin amount depends on whether the challenge is mandatory. */
+  readonly coinsPlaceholder = computed(() => {
+    this.i18n.lang();
+    const key = this.context().mandatory ? 'coinsMandatory' : 'coinsOptional';
+    return this.i18n.t('challengeSettings.placeholders.' + key);
+  });
+
+  /** The score scale cannot end below the approval threshold set in the basic fields. */
+  readonly maxScoreHint = computed(() => {
+    this.i18n.lang();
+    const threshold = this.context().approvalThreshold;
+    return threshold === null
+      ? ''
+      : this.i18n.t('challengeSettings.grading.maxScoreMinimum', { threshold });
+  });
+
+  /** Settings that differ from the engine defaults. */
+  private readonly changed = computed(() => new Set<string>(changedSettings(this.settings())));
+
+  /** Whether the group holds at least one value that is not the standard one. */
+  customizedIn(id: SettingsSectionId): boolean {
+    const changed = this.changed();
+    return SETTINGS_SECTION_FIELDS[id].some(field => changed.has(field));
+  }
+
+  /** Puts every value of the group back to the engine standard. */
+  resetSection(id: SettingsSectionId): void {
+    if (this.disabled()) {
+      return;
+    }
+    const standard: Record<string, unknown> = {};
+    for (const field of SETTINGS_SECTION_FIELDS[id]) {
+      const value = CHALLENGE_SETTINGS_DEFAULTS[field];
+      standard[field] = Array.isArray(value) ? [...value] : value;
+    }
+    this.settings.update(current => ({ ...current, ...standard }));
+  }
+
+  /**
+   * "Standard: X" for every control that has a default the engine applies when it is left alone.
+   * The values mirror `CHALLENGE_SETTINGS_DEFAULTS`, the same source the form already resets to.
+   */
+  readonly standards = computed(() => {
+    this.i18n.lang();
+    const options = this.options();
+    const defaults = CHALLENGE_SETTINGS_DEFAULTS;
+    const standard = (value: string): string =>
+      this.i18n.t('challengeSettings.standard', { value });
+    const state = (on: boolean): string =>
+      this.i18n.t(on ? 'challengeSettings.state.on' : 'challengeSettings.state.off');
+    return {
+      latePolicy: standard(optionLabel(options.latePolicy, defaults.latePolicy)),
+      gradingMode: standard(optionLabel(options.gradingMode, defaults.gradingMode)),
+      scoreRounding: standard(optionLabel(options.scoreRounding, defaults.scoreRounding)),
+      countedAttempt: standard(optionLabel(options.countedAttempt, defaults.countedAttempt)),
+      resultsVisibility: standard(
+        optionLabel(options.resultsVisibility, defaults.resultsVisibility),
+      ),
+      thresholdInclusive: standard(state(defaults.thresholdInclusive)),
+      qualityVariationEnabled: standard(state(defaults.qualityVariationEnabled)),
+      aiAdjustmentEnabled: standard(state(defaults.aiAdjustmentEnabled)),
+      itemsAllowed: standard(state(defaults.itemsAllowed)),
+      llmAllowed: standard(state(defaults.llmAllowed)),
+    };
+  });
+
   /** Penalty required by the policy, or out of the accepted range. */
   readonly latePenaltyError = computed(() => this.errors()['latePenaltyPercent'] ?? '');
 
@@ -273,6 +531,9 @@ export class ChallengeSettingsFormComponent {
           }
           return { ...current, maxItemsPerAttempt: parsed };
         case 'cooldownMinutes':
+          if (this.isRetryOptionDisabled()) {
+            return current;
+          }
           return {
             ...current,
             cooldownMinutes: parsed ?? CHALLENGE_SETTINGS_DEFAULTS.cooldownMinutes,
@@ -280,6 +541,9 @@ export class ChallengeSettingsFormComponent {
         case 'maxScore':
           return { ...current, maxScore: parsed ?? CHALLENGE_SETTINGS_DEFAULTS.maxScore };
         case 'retryPenaltyPercent':
+          if (this.isRetryOptionDisabled()) {
+            return current;
+          }
           return {
             ...current,
             retryPenaltyPercent: parsed ?? CHALLENGE_SETTINGS_DEFAULTS.retryPenaltyPercent,
@@ -359,6 +623,9 @@ export class ChallengeSettingsFormComponent {
   }
 
   setCountedAttempt(value: ChallengeCountedAttempt): void {
+    if (this.isRetryOptionDisabled()) {
+      return;
+    }
     this.settings.update(current => ({ ...current, countedAttempt: value }));
   }
 

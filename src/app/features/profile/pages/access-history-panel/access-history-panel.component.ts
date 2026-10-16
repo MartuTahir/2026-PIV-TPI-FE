@@ -118,56 +118,7 @@ const DEFAULT_PAGE_SIZE = 10;
       }
     </generic-disclosure>
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-
-    .toolbar {
-      display: flex;
-      justify-content: flex-end;
-      margin-bottom: 8px;
-    }
-
-    .lead {
-      margin-bottom: 12px;
-      font-size: var(--fs-ui);
-      color: var(--text-muted);
-    }
-
-    /* The rows of the previous page stay until the new one arrives; this says they are stale. */
-    .rows[aria-busy='true'] {
-      opacity: 0.7;
-    }
-
-    /*
-     * Summary on the left, page buttons in the middle of the row (the empty third column keeps
-     * them centred whatever the summary's width), a rem below the table.
-     * TODO: drop this once GenericPagination supports this alignment natively.
-     */
-    :host ::ng-deep generic-pagination .tpi-pager {
-      display: grid;
-      grid-template-columns: 1fr auto 1fr;
-      align-items: center;
-      gap: 12px 24px;
-      margin-top: 1rem;
-    }
-
-    :host ::ng-deep generic-pagination .tpi-pager-controls {
-      grid-column: 2;
-      justify-content: center;
-    }
-
-    @media (width <= 640px) {
-      :host ::ng-deep generic-pagination .tpi-pager {
-        grid-template-columns: 1fr;
-      }
-
-      :host ::ng-deep generic-pagination .tpi-pager-controls {
-        grid-column: 1;
-      }
-    }
-  `,
+  styleUrl: './access-history-panel.component.css',
 })
 export class AccessHistoryPanelComponent {
   private readonly i18n = inject(I18nPort);

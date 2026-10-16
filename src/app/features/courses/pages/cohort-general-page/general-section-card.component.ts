@@ -55,12 +55,81 @@ export interface SectionCardAction {
             <div class="section-summary-copy">
               <span class="section-heading">
                 <span class="section-title">{{ section().title }}</span>
-                <generic-badge tone="neutral" size="sm">
-                  <span class="badge-content">
-                    <generic-icon name="lock" [size]="14" />
-                    {{ 'courses.sectionCard.locked' | t }}
+                @if (section().accessState === 'LOCKED') {
+                  <generic-badge tone="neutral" size="sm">
+                    <span class="badge-content">
+                      <generic-icon name="lock" [size]="14" />
+                      {{ 'courses.sectionCard.locked' | t }}
+                    </span>
+                  </generic-badge>
+                }
+              </span>
+              <span
+                class="section-description"
+                [innerHTML]="section().description || ('courses.sectionCard.noDescription' | t)"
+              ></span>
+              @if (restrictionsOf(section()).length > 0) {
+                <section
+                  class="section-restrictions"
+                  [attr.aria-label]="
+                    'courses.sectionCard.restrictionsAria' | t: { title: section().title }
+                  "
+                >
+                  <span class="restriction-heading">
+                    <generic-icon name="lock" [size]="16" />
+                    {{ 'courses.sectionCard.restrictionsHeading' | t }}
                   </span>
-                </generic-badge>
+                  <ul>
+                    @for (summary of restrictionsOf(section()); track summary) {
+                      <li>
+                        <generic-icon name="lock" [size]="14" />
+                        <span>{{ summary }}</span>
+                      </li>
+                    }
+                  </ul>
+                </section>
+              }
+            </div>
+            <svg class="section-chevron" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </summary>
+
+          <div class="section-expanded">
+            <div class="section-body">
+              @if (section().settings.content.html) {
+                @if (section().settings.content.format === 'HTML') {
+                  <div
+                    class="section-content rich-content"
+                    [innerHTML]="section().settings.content.html"
+                  ></div>
+                } @else {
+                  <p class="section-content plain-text">
+                    {{ section().settings.content.html }}
+                  </p>
+                }
+              }
+              <app-section-resources-container
+                #rootResources
+                [courseCohortId]="section().courseCohortId"
+                [courseSectionId]="section().id"
+                [editNodes]="canWrite()"
+                [sectionTitle]="section().title"
+              />
+              <div class="section-meta">
+                @if (section().settings.presentation.showActivityCount) {
+                  <span>
+                    {{
+                      'courses.sectionCard.activities' | t: { count: section().activeActivityCount }
+                    }}
+                  </span>
+                }
+                <span>
+                  {{
+                    'courses.sectionCard.format'
+                      | t: { style: displayStyleLabel(section().settings.presentation.displayStyle) }
+                  }}
+                </span>
               </span>
               <span class="section-description">
                 {{ section().description || ('courses.sectionCard.noDescription' | t) }}
@@ -462,9 +531,16 @@ export interface SectionCardAction {
       min-width: 0;
     }
     .section-chevron {
-      color: var(--tpi-text-secondary);
-      font-size: 1.25rem;
-      line-height: 1;
+      width: 16px;
+      height: 16px;
+      fill: none;
+      stroke: var(--tpi-text-secondary);
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transition: transform 0.2s ease;
+      flex-shrink: 0;
+      margin-top: 0.35rem;
     }
     .section-disclosure[open] .section-chevron {
       transform: rotate(180deg);

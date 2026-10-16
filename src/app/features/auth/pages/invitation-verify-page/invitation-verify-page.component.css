@@ -1,0 +1,26 @@
+.resent {
+  margin: var(--space-4) 0 0;
+  color: var(--tpi-text-secondary);
+}
+
+.verification-code {
+  display: block;
+  margin: var(--space-5) 0 var(--space-4);
+}
+
+.alert {
+  margin: var(--space-4) 0;
+  padding: var(--space-3) var(--space-4);
+  color: var(--tpi-danger);
+  background: color-mix(in srgb, currentcolor 10%, transparent);
+  border-radius: var(--radius-card);
+}
+
+/* Side by side and centered; they wrap onto a new line when the card is too narrow. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+}
