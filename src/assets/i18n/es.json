@@ -5148,7 +5148,23 @@
       "join": "Ingresar a la cohorte",
       "submitFailed": "No pudimos ingresar a la cohorte. Probá de nuevo.",
       "sessionFailed": "Tu código se canjeó, pero no pudimos iniciar tu sesión. Probá de nuevo.",
-      "retrySession": "Reintentar el ingreso"
+      "retrySession": "Reintentar el ingreso",
+      "enrolling": {
+        "title": "Código aceptado",
+        "message": "Estamos matriculándote en {{ courseName }}.",
+        "messageNoCourse": "Estamos matriculándote en tu curso.",
+        "hint": "Esto suele tardar unos segundos.",
+        "spinnerLabel": "Matriculándote…",
+        "progressLabel": "Tiempo de espera de la matrícula",
+        "doneTitle": "¡Listo! Ya estás en {{ courseName }}",
+        "doneTitleNoCourse": "¡Listo! Ya estás matriculado.",
+        "doneHint": "Te llevamos al inicio…",
+        "timeoutTitle": "Tu código es válido",
+        "timeoutMessage": "Pero la matrícula todavía no se refleja. No tenés que volver a cargar el código.",
+        "retry": "Reintentar",
+        "goHome": "Ir al inicio",
+        "timeoutHint": "Si el problema sigue, avisale a tu profesor."
+      }
     }
   },
   "cohort": {

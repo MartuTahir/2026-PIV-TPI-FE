@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { Observable, of, throwError } from 'rxjs';
-import { describe, expect, it, vi } from 'vitest';
+import { Observable, of, Subject, throwError } from 'rxjs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
@@ -14,6 +14,10 @@ import {
 import { InvitationFlowState } from '../../data-access/invitation-flow-state.service';
 import { InvitationKind } from '../../data-access/invitation.models';
 import { InvitationService } from '../../data-access/invitation.service';
+import {
+  EnrollmentWaitOutcome,
+  EnrollmentWaitService,
+} from '../../data-access/enrollment-wait.service';
 import { InvitationRedeemPageComponent } from './invitation-redeem-page.component';
 
 class InvitationServiceStub {
@@ -36,6 +40,16 @@ class AuthServiceStub {
   }
 }
 
+class EnrollmentWaitServiceStub {
+  readonly waitSubjects: Subject<EnrollmentWaitOutcome>[] = [];
+
+  waitForEnrollment(): Observable<EnrollmentWaitOutcome> {
+    const subject = new Subject<EnrollmentWaitOutcome>();
+    this.waitSubjects.push(subject);
+    return subject.asObservable();
+  }
+}
+
 function apiError(slug: ErrorTypeSlug, status: number): ApiError {
   const problem: ProblemDetails = {
     type: `https://tpi.utn.edu.ar/errors/${slug}`,
@@ -51,7 +65,12 @@ function apiError(slug: ErrorTypeSlug, status: number): ApiError {
 describe('InvitationRedeemPageComponent', () => {
   let service: InvitationServiceStub;
   let authService: AuthServiceStub;
+  let enrollmentWaitService: EnrollmentWaitServiceStub;
   let authenticated: boolean;
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   function setup(
     kind: InvitationKind = 'NEW',
@@ -63,6 +82,7 @@ describe('InvitationRedeemPageComponent', () => {
   } {
     service = new InvitationServiceStub();
     authService = new AuthServiceStub();
+    enrollmentWaitService = new EnrollmentWaitServiceStub();
     authenticated = true;
     TestBed.configureTestingModule({
       imports: [InvitationRedeemPageComponent],
@@ -71,6 +91,7 @@ describe('InvitationRedeemPageComponent', () => {
         provideSpanishI18n(),
         { provide: AuthService, useValue: authService },
         { provide: InvitationService, useValue: service },
+        { provide: EnrollmentWaitService, useValue: enrollmentWaitService },
         { provide: TokenStoreService, useValue: { isAuthenticated: (): boolean => authenticated } },
       ],
     });
@@ -153,12 +174,68 @@ describe('InvitationRedeemPageComponent', () => {
     expect(router.navigateByUrl).toHaveBeenCalledWith('/onboarding');
   });
 
-  it('sends an existing account straight to the dashboard', () => {
-    const { fixture, router } = setup('EXISTING');
+  it('waits for an existing account enrollment after redeeming without navigating', () => {
+    vi.useFakeTimers();
+    const { fixture, host, router } = setup('EXISTING');
 
     submit(fixture, 'PIV-2026');
 
+    expect(enrollmentWaitService.waitSubjects).toHaveLength(1);
+    expect(host.textContent).toContain('Código aceptado');
+    expect(host.textContent).toContain('Estamos matriculándote en Programación IV.');
+    expect(host.querySelector('generic-input')).toBeNull();
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it('shows done after enrollment and navigates to the dashboard after a short pause', async () => {
+    vi.useFakeTimers();
+    const { fixture, host, router } = setup('EXISTING');
+
+    submit(fixture, 'PIV-2026');
+    enrollmentWaitService.waitSubjects[0].next('enrolled');
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('¡Listo! Ya estás en Programación IV');
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(799);
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(1);
     expect(router.navigateByUrl).toHaveBeenCalledWith('/dashboard');
+  });
+
+  it('shows a timeout message and lets the student retry the enrollment wait', () => {
+    vi.useFakeTimers();
+    const { fixture, host, router } = setup('EXISTING');
+
+    submit(fixture, 'PIV-2026');
+    enrollmentWaitService.waitSubjects[0].next('timeout');
+    fixture.detectChanges();
+
+    expect(host.querySelector('[role="alert"]')).not.toBeNull();
+    expect(host.textContent).toContain('Tu código es válido');
+    expect(host.textContent).toContain('No tenés que volver a cargar el código.');
+    expect(buttonByText(host, 'Reintentar')).toBeDefined();
+    expect(buttonByText(host, 'Ir al inicio')).toBeDefined();
+    expect(host.querySelector('generic-input')).toBeNull();
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+
+    buttonByText(host, 'Reintentar')?.click();
+    fixture.detectChanges();
+
+    expect(enrollmentWaitService.waitSubjects).toHaveLength(2);
+    expect(host.textContent).toContain('Estamos matriculándote en Programación IV.');
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it('continues new accounts to onboarding without checking the enrollment service', () => {
+    const { fixture, router } = setup('NEW');
+
+    submit(fixture, 'PIV-2026');
+
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/onboarding');
+    expect(enrollmentWaitService.waitSubjects).toHaveLength(0);
   });
 
   it('keeps the form usable when the course service is unavailable', () => {

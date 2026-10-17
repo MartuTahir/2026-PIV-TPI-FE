@@ -1,4 +1,4 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
 import { Observable } from 'rxjs';
@@ -40,8 +40,11 @@ export class CourseEnrollmentsApiService {
   private readonly http = inject(HttpGenericService);
 
   /** Active enrollments of the authenticated student, with the course name. */
-  getMyEnrollments(): Observable<BackendCourseEnrollment[]> {
-    return this.http.get<BackendCourseEnrollment[]>(MY_ENROLLMENTS_ENDPOINT);
+  getMyEnrollments(context?: HttpContext): Observable<BackendCourseEnrollment[]> {
+    return this.http.get<BackendCourseEnrollment[]>(
+      MY_ENROLLMENTS_ENDPOINT,
+      context ? { context } : undefined,
+    );
   }
 
   /**

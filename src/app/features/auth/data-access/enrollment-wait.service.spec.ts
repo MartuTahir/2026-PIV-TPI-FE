@@ -1,0 +1,171 @@
+import { TestBed } from '@angular/core/testing';
+
+import { Subject, of, throwError } from 'rxjs';
+import { vi } from 'vitest';
+
+import {
+  BackendCourseEnrollment,
+  CourseEnrollmentsApiService,
+} from '../../accounting/data-access/course-http/course-enrollments-api.service';
+import { EnrollmentWaitOutcome, EnrollmentWaitService } from './enrollment-wait.service';
+
+const ENROLLMENT: BackendCourseEnrollment = {
+  enrollmentId: 'enrollment-1',
+  cohortId: 'cohort-1',
+  courseBaseName: 'Metodología de Sistemas de Información',
+  courseBaseDescription: null,
+  cohortStatus: 'ACTIVE',
+  startDate: '2026-03-01',
+  endDate: '2026-07-31',
+  enrollmentStatus: 'VALIDATED',
+  enrolledDatetime: '2026-10-17T12:00:00.000Z',
+};
+
+describe('EnrollmentWaitService', () => {
+  let service: EnrollmentWaitService;
+  let getMyEnrollments: ReturnType<typeof vi.fn<CourseEnrollmentsApiService['getMyEnrollments']>>;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+
+    const api = {
+      getMyEnrollments: vi.fn<CourseEnrollmentsApiService['getMyEnrollments']>(),
+    };
+    getMyEnrollments = api.getMyEnrollments;
+
+    TestBed.configureTestingModule({
+      providers: [EnrollmentWaitService, { provide: CourseEnrollmentsApiService, useValue: api }],
+    });
+    service = TestBed.inject(EnrollmentWaitService);
+  });
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    vi.useRealTimers();
+  });
+
+  it('emits enrolled when the first immediate query finds an enrollment', () => {
+    getMyEnrollments.mockReturnValue(of([ENROLLMENT]));
+    const outcomes: EnrollmentWaitOutcome[] = [];
+    let completed = false;
+
+    service.waitForEnrollment().subscribe({
+      next: outcome => outcomes.push(outcome),
+      complete: () => (completed = true),
+    });
+
+    expect(getMyEnrollments).toHaveBeenCalledTimes(1);
+    expect(outcomes).toEqual(['enrolled']);
+    expect(completed).toBe(true);
+  });
+
+  it('emits enrolled when the third query finds an enrollment', async () => {
+    getMyEnrollments
+      .mockReturnValueOnce(of([]))
+      .mockReturnValueOnce(of([]))
+      .mockReturnValueOnce(of([ENROLLMENT]));
+    const outcomes: EnrollmentWaitOutcome[] = [];
+
+    service.waitForEnrollment().subscribe(outcome => outcomes.push(outcome));
+    expect(getMyEnrollments).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(3000);
+
+    expect(getMyEnrollments).toHaveBeenCalledTimes(3);
+    expect(outcomes).toEqual(['enrolled']);
+  });
+
+  it('emits timeout after the configured default duration', async () => {
+    getMyEnrollments.mockReturnValue(of([]));
+    const outcomes: EnrollmentWaitOutcome[] = [];
+    let completed = false;
+
+    service.waitForEnrollment().subscribe({
+      next: outcome => outcomes.push(outcome),
+      complete: () => (completed = true),
+    });
+    await vi.advanceTimersByTimeAsync(19_999);
+    expect(outcomes).toEqual([]);
+
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(outcomes).toEqual(['timeout']);
+    expect(completed).toBe(true);
+    const queryCountAtTimeout = getMyEnrollments.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(getMyEnrollments).toHaveBeenCalledTimes(queryCountAtTimeout);
+  });
+
+  it('continues polling after a transient query error', async () => {
+    getMyEnrollments
+      .mockReturnValueOnce(throwError(() => new Error('Temporary failure')))
+      .mockReturnValueOnce(of([ENROLLMENT]));
+    const outcomes: EnrollmentWaitOutcome[] = [];
+    let receivedError = false;
+
+    service.waitForEnrollment().subscribe({
+      next: outcome => outcomes.push(outcome),
+      error: () => (receivedError = true),
+    });
+    await vi.advanceTimersByTimeAsync(1500);
+
+    expect(getMyEnrollments).toHaveBeenCalledTimes(2);
+    expect(outcomes).toEqual(['enrolled']);
+    expect(receivedError).toBe(false);
+  });
+
+  it('does not start overlapping queries when one takes longer than the interval', async () => {
+    const firstRequest = new Subject<BackendCourseEnrollment[]>();
+    getMyEnrollments.mockReturnValueOnce(firstRequest).mockReturnValue(of([]));
+
+    service.waitForEnrollment().subscribe();
+    await vi.advanceTimersByTimeAsync(4500);
+    expect(getMyEnrollments).toHaveBeenCalledTimes(1);
+
+    firstRequest.next([]);
+    firstRequest.complete();
+    await vi.advanceTimersByTimeAsync(1500);
+
+    expect(getMyEnrollments).toHaveBeenCalledTimes(2);
+  });
+
+  it('stops polling and clears timers when unsubscribed', async () => {
+    getMyEnrollments.mockReturnValue(of([]));
+    const outcomes: EnrollmentWaitOutcome[] = [];
+    const subscription = service.waitForEnrollment().subscribe(outcome => outcomes.push(outcome));
+
+    expect(getMyEnrollments).toHaveBeenCalledTimes(1);
+    subscription.unsubscribe();
+    await vi.advanceTimersByTimeAsync(25_000);
+
+    expect(getMyEnrollments).toHaveBeenCalledTimes(1);
+    expect(outcomes).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('uses custom interval and timeout options', async () => {
+    getMyEnrollments.mockReturnValue(of([]));
+    const outcomes: EnrollmentWaitOutcome[] = [];
+
+    service
+      .waitForEnrollment({ intervalMs: 500, timeoutMs: 1300 })
+      .subscribe(outcome => outcomes.push(outcome));
+    await vi.advanceTimersByTimeAsync(499);
+    expect(getMyEnrollments).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(getMyEnrollments).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(301);
+
+    expect(outcomes).toEqual(['timeout']);
+    expect(getMyEnrollments).toHaveBeenCalledTimes(3);
+  });
+
+  it('starts a fresh wait for every subscription', () => {
+    getMyEnrollments.mockReturnValue(of([]));
+    const wait$ = service.waitForEnrollment();
+
+    wait$.subscribe();
+    wait$.subscribe();
+
+    expect(getMyEnrollments).toHaveBeenCalledTimes(2);
+  });
+});
