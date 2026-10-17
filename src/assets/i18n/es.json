@@ -3629,11 +3629,11 @@
         "current": "Pregunta {{ position }}, la que estás viendo",
         "answered": "Pregunta {{ position }}, respondida",
         "pending": "Pregunta {{ position }}, sin responder",
-        "fixed": "Pregunta {{ position }}, respuesta fijada",
-        "sequentialHint": "Se avanza en orden con «Continuar»."
+        "fixed": "Pregunta {{ position }}, respuesta fijada"
       },
       "errors": {
         "forwardOnly": "Este cuestionario es de solo avanzar: una respuesta ya fijada no se puede cambiar ni borrar.",
+        "deadlinePassed": "El tiempo del intento terminó: vale lo que guardaste antes del plazo.",
         "save": "No se pudo guardar el borrador.",
         "submit": "No se pudo entregar el intento.",
         "notFound": "Este intento no existe. Volvé a entrar desde el desafío.",
@@ -3642,7 +3642,6 @@
       },
       "header": {
         "title": "Desafío teórico",
-        "subtitle": "Respondé las preguntas.",
         "forwardOnly": "Este cuestionario es de solo avanzar: cada respuesta queda fija al pasar a la siguiente.",
         "backToRoadmap": "Volver al roadmap"
       },
@@ -3652,9 +3651,24 @@
         "start": "Empezar"
       },
       "modeSwitch": {
-        "arcadeLabel": "Jugar en modo arcade",
-        "label": "Jugar en modo clásico",
+        "label": "Modo de juego",
+        "classic": "Clásico",
+        "arcade": "Arcade",
+        "help": "¿Qué cambia entre Clásico y Arcade?",
+        "helpText": "Clásico muestra las preguntas en pantalla, de a una o en líneas. Arcade las convierte en un recorrido de juego. Tus respuestas, lo guardado y la nota son los mismos en los dos: podés cambiar cuando quieras.",
         "hint": "Podés volver al arcade cuando quieras."
+      },
+      "side": {
+        "label": "Preguntas",
+        "fold": "Ocultar las preguntas",
+        "unfold": "Mostrar las preguntas"
+      },
+      "layout": {
+        "label": "Cómo ver las preguntas",
+        "cards": "Tarjeta",
+        "cardsTitle": "Ver una pregunta por vez",
+        "list": "Líneas",
+        "listTitle": "Ver todas las preguntas, una debajo de otra"
       },
       "stepper": {
         "progress": "Pregunta {{ current }} de {{ total }}",
@@ -3739,6 +3753,7 @@
         "saved": "Guardado {{ time }}"
       },
       "timer": {
+        "toggle": "Mostrar u ocultar el tiempo restante",
         "label": "Tiempo restante",
         "noLimit": "Sin límite de tiempo",
         "aria": "Tiempo restante: {{ time }}",

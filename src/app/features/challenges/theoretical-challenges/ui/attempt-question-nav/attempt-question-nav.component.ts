@@ -80,9 +80,6 @@ export interface AttemptNavItem {
           {{ 'theoretical.attempt.nav.legendPending' | t }}
         </li>
       </ul>
-      @if (!free()) {
-        <p class="hint">{{ 'theoretical.attempt.nav.sequentialHint' | t }}</p>
-      }
     </nav>
   `,
   styles: `
@@ -220,12 +217,6 @@ export interface AttemptNavItem {
       border-color: var(--tpi-primary);
       background: var(--tpi-primary);
       color: var(--tpi-surface);
-    }
-
-    .hint {
-      margin: 0;
-      color: var(--tpi-text-secondary);
-      font-size: 0.8rem;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
