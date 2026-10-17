@@ -11,8 +11,8 @@ import { PresentationModePickerComponent } from '../presentation-mode-picker/pre
 /**
  * "¿Cómo desea ver el desafío?" (HU97 CA1): the modal that opens the attempt, where the student
  * chooses between the classic view and the arcade. It cannot be dismissed: the questions come
- * after the choice, which "Empezar" confirms. Focus starts on the chosen card and Tab stays
- * inside the modal.
+ * after the choice, which "Empezar" confirms; a student who came by mistake can leave to the
+ * roadmap instead. Focus starts on the chosen card and Tab stays inside the modal.
  */
 @Component({
   selector: 'app-mode-choice-dialog',
@@ -33,6 +33,11 @@ import { PresentationModePickerComponent } from '../presentation-mode-picker/pre
     >
       <app-presentation-mode-picker [(value)]="value" [world]="world()" />
       <div footer class="actions">
+        @if (canLeave()) {
+          <generic-button variant="ghost" (click)="left.emit()">
+            {{ 'theoretical.attempt.header.backToRoadmap' | t }}
+          </generic-button>
+        }
         <generic-button variant="primary" (click)="chosen.emit(value())">
           {{ 'theoretical.attempt.modeChoice.start' | t }}
         </generic-button>
@@ -52,6 +57,12 @@ export class ModeChoiceDialogComponent {
   /** The roadmap world of the challenge: the arcade preview is drawn with its scene. */
   readonly world = input<RoadmapWorld>(DEFAULT_WORLD);
 
+  /** Whether the student can leave to the roadmap without choosing: the attempt knows where from. */
+  readonly canLeave = input(false);
+
   /** The student confirmed the view with "Empezar". */
   readonly chosen = output<PresentationMode>();
+
+  /** The student left to the roadmap without choosing. */
+  readonly left = output<void>();
 }

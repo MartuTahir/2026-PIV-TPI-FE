@@ -47,6 +47,7 @@ const DIRECT_ROW: PanelRow = {
   isProfessor: false,
   memberCount: null,
   unread: 0,
+  muted: false,
 };
 
 const ANA: PanelSearchResult = {
@@ -608,6 +609,7 @@ describe('ChatPanelPageComponent', () => {
         pendingModerationKept: false,
       },
       memberIds: [],
+      muted: false,
     });
 
     it('waits for the data before resolving the target', async () => {

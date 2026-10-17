@@ -17,7 +17,13 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ChatChannelStateService } from '../../data-access/chat-channel-state.service';
 import { ChatStompService } from '../../data-access/chat-stomp.service';
-import { ChannelMessagePage, CourseChannel } from '../../data-access/chat.models';
+import { ToastService } from '../../../../core/services/toast.service';
+import {
+  ChannelMessagePage,
+  ChannelMuteState,
+  Conversation,
+  CourseChannel,
+} from '../../data-access/chat.models';
 import { ChatService } from '../../data-access/chat.service';
 import { CourseChannelPageComponent } from './course-channel-page.component';
 
@@ -47,6 +53,19 @@ class MockChatService {
   });
 
   readonly reload = vi.fn();
+
+  readonly conversationRows = signal<readonly Conversation[]>([]);
+  readonly conversations = { value: this.conversationRows.asReadonly() };
+  readonly mutedCalls: { channelId: string; muted: boolean }[] = [];
+  muteHandler: (channelId: string, muted: boolean) => Observable<ChannelMuteState> = (
+    channelId,
+    muted,
+  ): Observable<ChannelMuteState> => of({ channelId, muted });
+
+  setMuted(channelId: string, muted: boolean): Observable<ChannelMuteState> {
+    this.mutedCalls.push({ channelId, muted });
+    return this.muteHandler(channelId, muted);
+  }
 
   courseChannel(): HttpResourceRef<CourseChannel | undefined> {
     return {
@@ -83,6 +102,10 @@ class MockChatChannelStateService {
   sendMessage = vi.fn();
 }
 
+class MockToastService {
+  readonly error = vi.fn();
+}
+
 class MockChatStompService {
   readonly errors = new Subject<string>();
 
@@ -99,12 +122,14 @@ describe('CourseChannelPageComponent', () => {
   let chatService: MockChatService;
   let channelState: MockChatChannelStateService;
   let stomp: MockChatStompService;
+  let toast: MockToastService;
 
   beforeEach(async () => {
     TestBed.resetTestingModule();
     chatService = new MockChatService();
     channelState = new MockChatChannelStateService();
     stomp = new MockChatStompService();
+    toast = new MockToastService();
 
     await TestBed.configureTestingModule({
       imports: [CourseChannelPageComponent],
@@ -125,6 +150,7 @@ describe('CourseChannelPageComponent', () => {
         { provide: AuthService, useValue: new MockAuthService() },
         { provide: ChatChannelStateService, useValue: channelState },
         { provide: ChatStompService, useValue: stomp },
+        { provide: ToastService, useValue: toast },
       ],
     }).compileComponents();
 
@@ -137,6 +163,12 @@ describe('CourseChannelPageComponent', () => {
     TestBed.resetTestingModule();
     vi.restoreAllMocks();
   });
+
+  function muteSwitch(): HTMLInputElement | null {
+    return (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      'app-chat-mute-toggle input[role="switch"]',
+    );
+  }
 
   it('initializes the shared channel state with the resolved channel id', () => {
     expect(channelState.initializeChannel).toHaveBeenCalledWith('channel-1');
@@ -171,8 +203,61 @@ describe('CourseChannelPageComponent', () => {
     fixture.detectChanges();
 
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector<HTMLInputElement>('input')?.disabled).toBe(true);
+    expect(element.querySelector<HTMLInputElement>('.channel__composer input')?.disabled).toBe(
+      true,
+    );
     expect(element.textContent).toContain('Solo lectura');
+  });
+
+  it('shows the mute control with the stored state of the group channel', () => {
+    chatService.conversationRows.set([
+      {
+        id: 'channel-1',
+        kind: 'GROUP',
+        courseId: 'course-1',
+        access: 'OPEN',
+        canWrite: true,
+        archive: {
+          archiveEffect: 'NONE',
+          aiInteractionsPreserved: false,
+          pendingModerationKept: false,
+        },
+        memberIds: ['student-1'],
+        muted: true,
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(muteSwitch()?.checked).toBe(true);
+  });
+
+  it('silences the group channel and shows it without reloading the channel', () => {
+    muteSwitch()?.click();
+    fixture.detectChanges();
+
+    expect(chatService.mutedCalls).toEqual([{ channelId: 'channel-1', muted: true }]);
+    expect(muteSwitch()?.checked).toBe(true);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-chat-mute-toggle [role="status"]')
+        ?.textContent,
+    ).toContain('Chat silenciado');
+  });
+
+  it('tells the person when the change fails and puts the control back', () => {
+    const inFlight = new Subject<ChannelMuteState>();
+    chatService.muteHandler = (): Observable<ChannelMuteState> => inFlight.asObservable();
+
+    muteSwitch()?.click();
+    fixture.detectChanges();
+    expect(muteSwitch()?.checked).toBe(true);
+
+    inFlight.error(new Error('nope'));
+    fixture.detectChanges();
+
+    expect(toast.error).toHaveBeenCalledWith(
+      'No se pudo cambiar el silencio del chat. Intentá de nuevo.',
+    );
+    expect(muteSwitch()?.checked).toBe(false);
   });
 
   it('shows a send error for any other broker rejection', () => {

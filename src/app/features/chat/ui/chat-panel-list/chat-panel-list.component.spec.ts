@@ -22,6 +22,7 @@ const INDIVIDUAL_ROWS: readonly PanelRow[] = [
     isProfessor: false,
     memberCount: null,
     unread: 0,
+    muted: true,
   },
   {
     key: 'direct:2',
@@ -31,6 +32,7 @@ const INDIVIDUAL_ROWS: readonly PanelRow[] = [
     isProfessor: true,
     memberCount: null,
     unread: 3,
+    muted: false,
   },
 ];
 
@@ -43,6 +45,7 @@ const GROUP_ROWS: readonly PanelRow[] = [
     isProfessor: false,
     memberCount: 5,
     unread: 2,
+    muted: false,
   },
 ];
 
@@ -128,6 +131,14 @@ describe('ChatPanelListComponent', () => {
     expect(items()[0].querySelector('.conv-unread-text')).toBeNull();
   });
 
+  it('marks a silenced room with text, not with a colour or an icon alone', () => {
+    const indicator = items()[0].querySelector('.conv-muted');
+
+    expect(indicator).not.toBeNull();
+    expect(indicator?.textContent?.trim()).toBe('Silenciado');
+    expect(items()[1].querySelector('.conv-muted')).toBeNull();
+  });
+
   it('shows the professor badge only for a professor row', () => {
     expect(items()[1].textContent).toContain('Docente');
     expect(items()[0].textContent).not.toContain('Docente');
@@ -196,6 +207,7 @@ describe('ChatPanelListComponent', () => {
         isProfessor: false,
         memberCount: null,
         unread: 0,
+        muted: false,
       },
     ]);
     fixture.detectChanges();

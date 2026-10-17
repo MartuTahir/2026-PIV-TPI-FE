@@ -1,0 +1,127 @@
+<div class="bell">
+  <button
+    #bellButton
+    type="button"
+    class="bell-trigger tpi-icon-btn"
+    aria-haspopup="true"
+    [attr.aria-expanded]="isPanelOpen()"
+    [attr.aria-label]="triggerLabel()"
+    (click)="toggle()"
+  >
+    <generic-icon name="bell" [size]="18" />
+    @if (service.unreadCount() > 0) {
+      <generic-badge class="bell-badge" tone="red" size="sm">
+        {{ service.badgeLabel() }}
+      </generic-badge>
+    }
+  </button>
+
+  @if (service.isPanelOpen()) {
+    <button
+      type="button"
+      class="bell-backdrop"
+      [attr.aria-label]="'notifications.bell.close' | t"
+      (click)="service.closePanel()"
+    ></button>
+    <section
+      class="bell-panel"
+      role="dialog"
+      [attr.aria-label]="'notifications.bell.panelLabel' | t"
+      aria-live="polite"
+    >
+      <header class="bell-header">
+        <h2 class="bell-title">{{ 'notifications.title' | t }}</h2>
+        <generic-button
+          variant="ghost"
+          size="sm"
+          type="button"
+          [disabled]="service.unreadCount() === 0"
+          (click)="service.markAllAsRead()"
+        >
+          {{ 'notifications.markAllRead' | t }}
+        </generic-button>
+      </header>
+
+      <app-notification-filters
+        variant="compact"
+        [filters]="service.filters()"
+        [categories]="service.categories()"
+        (filtersChange)="applyFilters($event)"
+      />
+
+      @if (service.loadError(); as message) {
+        <p class="bell-error" role="alert">{{ message | t }}</p>
+      }
+
+      @if (service.isLoading() && service.notifications().length === 0) {
+        <generic-spinner [label]="'notifications.loading' | t" />
+      } @else if (service.notifications().length === 0) {
+        @if (isFiltered()) {
+          <generic-empty-state
+            [title]="'notifications.empty.filteredTitle' | t"
+            [description]="'notifications.empty.filteredDescription' | t"
+          />
+          <generic-button
+            class="bell-clear"
+            variant="ghost"
+            size="sm"
+            type="button"
+            (click)="clearFilters()"
+          >
+            {{ 'notifications.filters.clear' | t }}
+          </generic-button>
+        } @else {
+          <generic-empty-state
+            [title]="'notifications.empty.title' | t"
+            [description]="'notifications.empty.description' | t"
+          />
+        }
+      } @else {
+        <ul class="bell-list">
+          @for (item of service.notifications(); track item.id) {
+            <li>
+              <button
+                type="button"
+                class="bell-item"
+                [class.bell-item-unread]="!item.isRead"
+                (click)="openItem(item)"
+              >
+                @if (!item.isRead) {
+                  <span class="bell-dot" aria-hidden="true"></span>
+                  <span class="tpi-sr-only">{{ 'notifications.unread' | t }}</span>
+                }
+                <span class="bell-item-text">
+                  <strong class="bell-item-title">{{ itemTitle(item) }}</strong>
+                  <span class="bell-item-body">{{ item.body }}</span>
+                  <span class="bell-item-meta">
+                    @if (itemCategory(item); as category) {
+                      <span class="bell-item-category">{{ category }}</span>
+                    }
+                    <time [attr.datetime]="item.createdAt">{{ formatDate(item.createdAt) }}</time>
+                  </span>
+                </span>
+              </button>
+            </li>
+          }
+        </ul>
+        @if (service.hasMore()) {
+          <generic-button
+            variant="ghost"
+            size="sm"
+            type="button"
+            [disabled]="service.isLoading()"
+            (click)="loadMore()"
+          >
+            {{ 'notifications.loadMore' | t }}
+          </generic-button>
+        }
+      }
+
+      <footer class="bell-footer">
+        <generic-button variant="link" size="sm" type="button" (click)="openHistory()">
+          {{ 'notifications.bell.seeAll' | t }}
+        </generic-button>
+      </footer>
+    </section>
+  }
+</div>
