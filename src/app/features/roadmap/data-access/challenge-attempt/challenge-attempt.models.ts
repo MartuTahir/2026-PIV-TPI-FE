@@ -33,6 +33,8 @@ export type GateReason =
   | 'date_restricted'
   // Accounting or Courses did not answer and there is no fresh data (gate v1.4, HT-31 T-31.1).
   | 'origin_unavailable'
+  // The Motor archived the node's challenge (gate v1.5, HT-32 T-32.1).
+  | 'challenge_unavailable'
   | 'unknown';
 
 /**

@@ -44,6 +44,18 @@ export interface Conversation {
   readonly canWrite: boolean;
   readonly archive: ArchiveFlags;
   readonly memberIds: readonly string[];
+  /** Whether the signed-in person silenced the notices of this room (HU3/17). */
+  readonly muted: boolean;
+}
+
+/**
+ * Answer of `PUT /api/notifications/chat/channels/{channelId}/mute`.
+ * The case converter reads the `channel_id` wire key as camelCase. The call is
+ * idempotent: asking for the state a channel already has answers the same way.
+ */
+export interface ChannelMuteState {
+  readonly channelId: string;
+  readonly muted: boolean;
 }
 
 /** One person the caller already knows and offers to chat. */
@@ -84,22 +96,6 @@ export interface OpenConversationRequest {
   readonly peer: DirectoryPerson;
   readonly course: DirectoryCourse | null;
   readonly reason?: string | null;
-}
-
-/** Spanish label for a room kind. */
-export function conversationKindLabel(kind: ConversationKind): string {
-  switch (kind) {
-    case 'STUDENT_PAIR':
-      return 'Compañeros';
-    case 'STUDENT_TEACHER':
-      return 'Alumno y docente';
-    case 'STAFF':
-      return 'Equipo docente';
-    case 'ADMIN_DIRECT':
-      return 'Administración';
-    case 'GROUP':
-      return 'Sala grupal';
-  }
 }
 
 /** One stored line from `GET /api/notifications/chat/channels/{channelId}/messages`. */

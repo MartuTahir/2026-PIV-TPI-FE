@@ -178,10 +178,10 @@
 
         <div class="side-actions">
           @if (s.kind === 'node') {
-            <generic-button variant="cyan" size="sm" (click)="openEdit()">
+            <generic-button variant="primary" size="sm" (click)="openEdit()">
               {{ 'courseMap.edit' | t }}
             </generic-button>
-            <generic-button variant="magenta" size="sm" (click)="removeSelected()">
+            <generic-button variant="secondary" size="sm" (click)="removeSelected()">
               {{ 'courseMap.delete' | t }}
             </generic-button>
             <generic-button variant="ghost" size="sm" (click)="moveSelected(-1)">
@@ -190,7 +190,7 @@
             <generic-button variant="ghost" size="sm" (click)="moveSelected(1)">
               {{ 'courseMap.moveDown' | t }}
             </generic-button>
-            <generic-button variant="cyan" size="sm" class="wide" (click)="openRules(s.id)">
+            <generic-button variant="primary" size="sm" class="wide" (click)="openRules(s.id)">
               {{ 'courseBuilder.rules' | t }}
             </generic-button>
           }
@@ -290,7 +290,7 @@
   <generic-empty-state [title]="'courseMap.notFound' | t">
     <generic-button
       action
-      variant="cyan"
+      variant="primary"
       size="sm"
       [routerLink]="['/courses', store.courseCohortId(), 'general']"
     >

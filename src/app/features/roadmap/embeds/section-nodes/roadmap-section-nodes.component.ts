@@ -236,7 +236,7 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
                 {{ 'courseBuilder.edit' | t }}
               </generic-button>
               <generic-button
-                variant="magenta"
+                variant="secondary"
                 size="sm"
                 [disabled]="node ? !un : false"
                 [ariaLabel]="
@@ -336,7 +336,7 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
       display: block;
     }
     .nodes {
-      margin-top: 1rem;
+      margin-top: var(--space-4);
     }
     h4 {
       margin: 0 0 0.6rem;
@@ -353,7 +353,7 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
       flex-wrap: wrap;
       align-items: flex-end;
       gap: 0.75rem 1.25rem;
-      margin-bottom: 0.75rem;
+      margin-bottom: var(--space-3);
     }
     .biome-select {
       display: block;
@@ -363,7 +363,7 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 0.5rem;
+      gap: var(--space-2);
     }
     .unit-rule-text {
       color: var(--tpi-text-secondary);
@@ -376,7 +376,7 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
     }
     ul {
       display: grid;
-      gap: 0.5rem;
+      gap: var(--space-2);
       margin: 0;
       padding: 0;
       list-style: none;
@@ -385,7 +385,7 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
       display: grid;
       grid-template-columns: auto minmax(0, 1fr) auto;
       align-items: center;
-      gap: 0.75rem;
+      gap: var(--space-3);
       padding: 0.65rem 0.75rem;
       border: 1px solid var(--tpi-border);
       border-radius: 8px;
@@ -450,8 +450,8 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
     .add-actions {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.5rem;
-      margin-top: 0.75rem;
+      gap: var(--space-2);
+      margin-top: var(--space-3);
     }
     .sr-only {
       position: absolute;

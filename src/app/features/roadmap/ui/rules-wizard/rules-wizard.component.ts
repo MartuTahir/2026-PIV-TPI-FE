@@ -118,7 +118,7 @@ const MODE_OPTIONS: { value: PrerequisiteMode; label: string }[] = [
       } @else if (candidates().length === 0) {
         <!-- Nothing before it: no steps to go through. -->
         <div class="pane">
-          <generic-callout tone="neutral" [title]="key('firstTitle') | t">
+          <generic-callout tone="info" [title]="key('firstTitle') | t">
             {{ key('firstBody') | t }}
           </generic-callout>
           <div class="actions">
@@ -202,7 +202,7 @@ const MODE_OPTIONS: { value: PrerequisiteMode; label: string }[] = [
                 {{ 'rulesWizard.cancel' | t }}
               </generic-button>
               <span class="spacer"></span>
-              <generic-button variant="cyan" (click)="next()">
+              <generic-button variant="primary" (click)="next()">
                 {{ 'rulesWizard.next' | t }}
               </generic-button>
             </div>
@@ -240,7 +240,7 @@ const MODE_OPTIONS: { value: PrerequisiteMode; label: string }[] = [
                 {{ 'rulesWizard.back' | t }}
               </generic-button>
               <span class="spacer"></span>
-              <generic-button variant="cyan" (click)="next()">
+              <generic-button variant="primary" (click)="next()">
                 {{ 'rulesWizard.next' | t }}
               </generic-button>
             </div>
@@ -266,7 +266,7 @@ const MODE_OPTIONS: { value: PrerequisiteMode; label: string }[] = [
                 {{ 'rulesWizard.back' | t }}
               </generic-button>
               <span class="spacer"></span>
-              <generic-button variant="green" (click)="save()">
+              <generic-button variant="success" (click)="save()">
                 {{ 'rulesWizard.save' | t }}
               </generic-button>
             </div>
@@ -281,7 +281,7 @@ const MODE_OPTIONS: { value: PrerequisiteMode; label: string }[] = [
     }
     .pane {
       display: grid;
-      gap: 0.75rem;
+      gap: var(--space-3);
     }
     .pane h3 {
       margin: 0;
@@ -289,7 +289,7 @@ const MODE_OPTIONS: { value: PrerequisiteMode; label: string }[] = [
     }
     .candidates {
       display: grid;
-      gap: 0.25rem;
+      gap: var(--space-1);
       min-width: 0;
       margin: 0;
       padding: 0;
@@ -297,13 +297,13 @@ const MODE_OPTIONS: { value: PrerequisiteMode; label: string }[] = [
     }
     .candidates legend {
       padding: 0;
-      margin-bottom: 0.25rem;
+      margin-bottom: var(--space-1);
       font-weight: 600;
     }
     .group {
       display: grid;
-      gap: 0.5rem;
-      padding: 0.75rem;
+      gap: var(--space-2);
+      padding: var(--space-3);
       border: 1px solid var(--tpi-border);
       border-radius: 0.5rem;
       background: var(--tpi-surface);
@@ -312,7 +312,7 @@ const MODE_OPTIONS: { value: PrerequisiteMode; label: string }[] = [
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 0.5rem;
+      gap: var(--space-2);
     }
     .group-head h4 {
       margin: 0;
@@ -325,7 +325,7 @@ const MODE_OPTIONS: { value: PrerequisiteMode; label: string }[] = [
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 0.5rem;
+      gap: var(--space-2);
     }
     .hint {
       margin: 0;
@@ -357,7 +357,7 @@ const MODE_OPTIONS: { value: PrerequisiteMode; label: string }[] = [
     }
     .review div {
       display: flex;
-      gap: 0.5rem;
+      gap: var(--space-2);
       font-size: 0.875rem;
     }
     .review dt {
@@ -372,8 +372,8 @@ const MODE_OPTIONS: { value: PrerequisiteMode; label: string }[] = [
     .actions {
       display: flex;
       align-items: center;
-      gap: 0.5rem;
-      margin-top: 0.25rem;
+      gap: var(--space-2);
+      margin-top: var(--space-1);
     }
     .spacer {
       flex: 1;

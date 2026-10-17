@@ -91,6 +91,12 @@
   flex: none;
 }
 
+/* The silenced chip never shrinks: its text is the only cue a colour-blind reader gets. */
+.conv-muted {
+  flex: none;
+  white-space: nowrap;
+}
+
 .conv-members {
   flex: none;
   color: var(--text-muted);

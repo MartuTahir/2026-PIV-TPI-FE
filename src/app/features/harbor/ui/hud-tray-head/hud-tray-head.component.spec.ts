@@ -1,0 +1,67 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { describe, expect, it, vi, beforeEach } from 'vitest';
+
+import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { HudTrayHeadComponent } from './hud-tray-head.component';
+
+describe('HudTrayHeadComponent', () => {
+  let fixture: ComponentFixture<HudTrayHeadComponent>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [HudTrayHeadComponent],
+      providers: [provideFakeI18n()],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(HudTrayHeadComponent);
+    fixture.componentRef.setInput('subtabs', [
+      { key: 'headStyle', labelKey: 'Head' },
+      { key: 'hairStyle', labelKey: 'Hair' },
+    ]);
+    fixture.componentRef.setInput('current', 'headStyle');
+    fixture.componentRef.setInput('groupLabel', 'Head options');
+  });
+
+  it('renders one chip per subtab with pressed state', () => {
+    fixture.detectChanges();
+
+    const chips = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll('.hud-chip'),
+    ] as HTMLButtonElement[];
+    expect(chips.length).toBe(2);
+    expect(chips[0].getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('emits subtabSelected on chip click', () => {
+    fixture.detectChanges();
+
+    const selectedSpy = vi.fn();
+    fixture.componentInstance.subtabSelected.subscribe(selectedSpy);
+
+    const chips = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll('.hud-chip'),
+    ] as HTMLButtonElement[];
+    chips[1].click();
+    expect(selectedSpy).toHaveBeenCalledWith('hairStyle');
+  });
+
+  it('renders swatches and emits colorPicked with the palette property', () => {
+    fixture.componentRef.setInput('palette', {
+      prop: 'hairColor',
+      current: '#ffffff',
+      swatches: [{ hex: '#ffffff', key: 'White', val: '#ffffff' }],
+    });
+    fixture.detectChanges();
+
+    const pickedSpy = vi.fn();
+    fixture.componentInstance.colorPicked.subscribe(pickedSpy);
+
+    const swatches = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll('.hud-swatch'),
+    ] as HTMLButtonElement[];
+    expect(swatches.length).toBe(1);
+    swatches[0].click();
+    expect(pickedSpy).toHaveBeenCalledWith({ prop: 'hairColor', val: '#ffffff' });
+  });
+});
