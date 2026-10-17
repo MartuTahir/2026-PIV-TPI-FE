@@ -243,16 +243,6 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               </generic-button>
             }
           </div>
-          @if (canSwitchMode()) {
-            <!-- HU97: the student can go to the arcade, and come back, while answering. In the arcade the
-               switch lives inside the scene. -->
-            <app-toggle-switch
-              class="mode-switch"
-              [label]="'theoretical.attempt.modeSwitch.arcadeLabel' | t"
-              [checked]="false"
-              (checkedChange)="switchMode($event ? 'ARCADE' : 'CLASSIC')"
-            />
-          }
           <ng-container [ngTemplateOutlet]="status" />
         </header>
       }
@@ -374,6 +364,16 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                       [listLabel]="'theoretical.attempt.layout.list' | t"
                       [listTitle]="'theoretical.attempt.layout.listTitle' | t"
                       (modeChange)="setLayout($event)"
+                    />
+                  }
+                  @if (canSwitchMode()) {
+                    <!-- HU97: the student can go to the arcade, and come back, while answering. With the
+                       other view controls, not in the header; in the arcade it lives inside the scene. -->
+                    <app-toggle-switch
+                      class="mode-switch"
+                      [label]="'theoretical.attempt.modeSwitch.arcadeLabel' | t"
+                      [checked]="false"
+                      (checkedChange)="switchMode($event ? 'ARCADE' : 'CLASSIC')"
                     />
                   }
                 </div>

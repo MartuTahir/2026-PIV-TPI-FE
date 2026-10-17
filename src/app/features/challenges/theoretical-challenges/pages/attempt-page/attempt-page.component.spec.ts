@@ -1604,6 +1604,14 @@ describe('AttemptPageComponent', () => {
       expect(page.currentIndex()).toBe(2);
     });
 
+    it('puts the view controls in the side column, not in the header', () => {
+      render();
+
+      expect(host().querySelector('.stage-nav generic-view-toggle')).not.toBeNull();
+      expect(host().querySelector('.stage-nav app-toggle-switch')).not.toBeNull();
+      expect(host().querySelector('.attempt-header app-toggle-switch')).toBeNull();
+    });
+
     it('asks before delivering from the end of the list', () => {
       const page = render();
       pick('list');
