@@ -1,6 +1,5 @@
 <form class="execution-limits-form" novalidate>
   <generic-select
-    #profileSelect
     [formField]="executionForm.profileId"
     [options]="profileOptions()"
     [label]="'autoGrading.profile' | t"
@@ -24,7 +23,6 @@
     <div class="execution-limits-form-field">
       <span class="execution-limits-form-label">{{ 'autoGrading.timeout' | t }}</span>
       <generic-segmented
-        #timeoutSegmented
         data-testid="timeout-segmented"
         [formField]="executionForm.timeoutSec"
         [label]="'autoGrading.timeout' | t"
@@ -38,7 +36,6 @@
     <div class="execution-limits-form-field">
       <span class="execution-limits-form-label">{{ 'autoGrading.memory' | t }}</span>
       <generic-segmented
-        #memorySegmented
         data-testid="memory-segmented"
         [formField]="executionForm.memoryMb"
         [label]="'autoGrading.memory' | t"

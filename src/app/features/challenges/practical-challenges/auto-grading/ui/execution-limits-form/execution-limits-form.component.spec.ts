@@ -230,60 +230,49 @@ describe('ExecutionLimitsFormComponent', () => {
       expect(emittedMemory).toBe(1024);
     });
 
-    it('reverts displayed timeout to input value if parent rejects or keeps old value (point 7)', () => {
+    it('updates displayed timeout when timeoutSec input changes', () => {
       fixture.componentRef.setInput('timeoutOptions', [30, 60, 120]);
       fixture.componentRef.setInput('timeoutSec', 30);
+      fixture.detectChanges();
+
+      fixture.componentRef.setInput('timeoutSec', 60);
       fixture.detectChanges();
 
       const host = fixture.nativeElement as HTMLElement;
       const timeoutSegmented = host.querySelector(
         'generic-segmented[data-testid="timeout-segmented"]',
       );
-      const buttons = Array.from(timeoutSegmented?.querySelectorAll('button') ?? []);
-      const option120 = buttons.find(b => b.textContent?.trim() === '120 s');
-
-      option120?.click();
-      fixture.detectChanges();
-
       const selectedButton = timeoutSegmented?.querySelector('button[aria-pressed="true"]');
-      expect(selectedButton?.textContent?.trim()).toBe('30 s');
+      expect(selectedButton?.textContent?.trim()).toBe('60 s');
     });
 
-    it('reverts displayed memory to input value if parent keeps old value (point 7)', () => {
+    it('updates displayed memory when memoryMb input changes', () => {
       fixture.componentRef.setInput('memoryOptions', [256, 512, 1024]);
       fixture.componentRef.setInput('memoryMb', 256);
+      fixture.detectChanges();
+
+      fixture.componentRef.setInput('memoryMb', 512);
       fixture.detectChanges();
 
       const host = fixture.nativeElement as HTMLElement;
       const memorySegmented = host.querySelector(
         'generic-segmented[data-testid="memory-segmented"]',
       );
-      const buttons = Array.from(memorySegmented?.querySelectorAll('button') ?? []);
-      const option1024 = buttons.find(b => b.textContent?.trim() === '1024 MB');
-
-      option1024?.click();
-      fixture.detectChanges();
-
       const selectedButton = memorySegmented?.querySelector('button[aria-pressed="true"]');
-      expect(selectedButton?.textContent?.trim()).toBe('256 MB');
+      expect(selectedButton?.textContent?.trim()).toBe('512 MB');
     });
 
-    it('reverts displayed profile to input value if parent keeps old value (point 7)', () => {
+    it('updates displayed profile when selectedProfileId input changes', () => {
       fixture.componentRef.setInput('profiles', MOCK_PROFILES);
       fixture.componentRef.setInput('selectedProfileId', 'java21-junit');
       fixture.detectChanges();
 
+      fixture.componentRef.setInput('selectedProfileId', 'python3-pytest');
+      fixture.detectChanges();
+
       const host = fixture.nativeElement as HTMLElement;
       const selectEl = host.querySelector<HTMLSelectElement>('generic-select select');
-      expect(selectEl).not.toBeNull();
-
-      if (selectEl) {
-        selectEl.value = 'python3-pytest';
-        selectEl.dispatchEvent(new Event('change'));
-        fixture.detectChanges();
-      }
-
-      expect(selectEl?.value).toBe('java21-junit');
+      expect(selectEl?.value).toBe('python3-pytest');
     });
   });
 

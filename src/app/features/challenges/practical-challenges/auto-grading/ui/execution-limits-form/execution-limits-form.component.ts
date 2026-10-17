@@ -2,13 +2,10 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  effect,
   inject,
   input,
   linkedSignal,
   output,
-  signal,
-  viewChild,
 } from '@angular/core';
 import { disabled, form, FormField, required } from '@angular/forms/signals';
 
@@ -68,24 +65,14 @@ export class ExecutionLimitsFormComponent {
   readonly timeoutChange = output<number>();
   readonly memoryChange = output<number>();
 
-  readonly profileSelect = viewChild<GenericSelect>('profileSelect');
-  readonly timeoutSegmented = viewChild<GenericSegmented>('timeoutSegmented');
-  readonly memorySegmented = viewChild<GenericSegmented>('memorySegmented');
-
-  readonly interactionVersion = signal(0);
-  private isReverting = false;
-
   /**
    * Internal Signal Forms model kept in sync with external inputs via linkedSignal.
    */
-  readonly formModel = linkedSignal<ExecutionLimitsFormModel>(() => {
-    this.interactionVersion();
-    return {
-      profileId: this.selectedProfileId() ?? '',
-      timeoutSec: this.timeoutSec() !== null ? String(this.timeoutSec()) : '',
-      memoryMb: this.memoryMb() !== null ? String(this.memoryMb()) : '',
-    };
-  });
+  readonly formModel = linkedSignal<ExecutionLimitsFormModel>(() => ({
+    profileId: this.selectedProfileId() ?? '',
+    timeoutSec: this.timeoutSec() !== null ? String(this.timeoutSec()) : '',
+    memoryMb: this.memoryMb() !== null ? String(this.memoryMb()) : '',
+  }));
 
   /**
    * Signal Form schema with validation and disabled rules.
@@ -95,8 +82,6 @@ export class ExecutionLimitsFormComponent {
     disabled(path.timeoutSec, () => this.disabled());
     disabled(path.memoryMb, () => this.disabled());
     required(path.profileId);
-    required(path.timeoutSec);
-    required(path.memoryMb);
   });
 
   /**
@@ -143,56 +128,15 @@ export class ExecutionLimitsFormComponent {
     })),
   );
 
-  constructor() {
-    effect(() => {
-      if (this.interactionVersion() === 0) {
-        return;
-      }
-      const currentProfile = this.selectedProfileId() ?? '';
-      const currentTimeout = this.timeoutSec() !== null ? String(this.timeoutSec()) : '';
-      const currentMemory = this.memoryMb() !== null ? String(this.memoryMb()) : '';
-
-      this.isReverting = true;
-      try {
-        const timeoutSeg = this.timeoutSegmented();
-        if (timeoutSeg) {
-          timeoutSeg.value.set(currentTimeout);
-        }
-
-        const memSeg = this.memorySegmented();
-        if (memSeg) {
-          memSeg.value.set(currentMemory);
-        }
-
-        const select = this.profileSelect();
-        if (select) {
-          select.value.set(currentProfile);
-          const nativeSelect = (
-            select as unknown as { control?: () => { nativeElement: HTMLSelectElement } }
-          ).control?.()?.nativeElement;
-          if (nativeSelect && nativeSelect.value !== currentProfile) {
-            nativeSelect.value = currentProfile;
-          }
-        }
-      } finally {
-        this.isReverting = false;
-      }
-    });
-  }
-
   /**
    * Emits profile change when a new option is chosen.
    *
    * @param profileId selected profile id
    */
   onProfileChange(profileId: string): void {
-    if (this.isReverting) {
-      return;
-    }
     if (profileId) {
       this.profileChange.emit(profileId);
     }
-    this.interactionVersion.update(v => v + 1);
   }
 
   /**
@@ -201,14 +145,10 @@ export class ExecutionLimitsFormComponent {
    * @param value selected option string value
    */
   onTimeoutChange(value: string): void {
-    if (this.isReverting) {
-      return;
-    }
     const numericValue = Number(value);
     if (!Number.isNaN(numericValue)) {
       this.timeoutChange.emit(numericValue);
     }
-    this.interactionVersion.update(v => v + 1);
   }
 
   /**
@@ -217,13 +157,9 @@ export class ExecutionLimitsFormComponent {
    * @param value selected option string value
    */
   onMemoryChange(value: string): void {
-    if (this.isReverting) {
-      return;
-    }
     const numericValue = Number(value);
     if (!Number.isNaN(numericValue)) {
       this.memoryChange.emit(numericValue);
     }
-    this.interactionVersion.update(v => v + 1);
   }
 }
