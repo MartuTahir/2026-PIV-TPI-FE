@@ -2401,7 +2401,11 @@
       "passwordLead": "Para empezar, confirmá tu contraseña. Al activarla vamos a cerrar tus otras sesiones abiertas.",
       "passwordLabel": "Contraseña",
       "keyLead": "En tu app de autenticación elegí agregar una cuenta con una clave e ingresá esta:",
+      "keyLeadScan": "Escaneá este código con tu app de autenticación:",
       "keyHelp": "Elegí que sea por tiempo (TOTP). No compartas esta clave con nadie.",
+      "keyManual": "¿No podés escanearlo? Agregá una cuenta con una clave e ingresá esta:",
+      "qrLabel": "Agregá tu cuenta a la app de autenticación",
+      "qrUnavailable": "No pudimos dibujar el código. Usá la clave de abajo.",
       "keyAdded": "Ya la agregué",
       "backToKey": "Volver a ver la clave",
       "loadErrorTitle": "No pudimos cargar esta sección",
@@ -2760,11 +2764,7 @@
       "total": "Puntaje asignado",
       "questions": "Preguntas",
       "edit": "Editar",
-      "blockedTitle": "Todavía no se puede guardar",
-      "modes": {
-        "CLASSIC": "Clásico",
-        "ARCADE": "Arcade"
-      }
+      "blockedTitle": "Todavía no se puede guardar"
     }
   },
   "marketplace": {
@@ -3624,7 +3624,13 @@
         "forwardOnly": "Este cuestionario es de solo avanzar: cada respuesta queda fija al pasar a la siguiente.",
         "backToRoadmap": "Volver al roadmap"
       },
+      "modeChoice": {
+        "title": "¿Cómo desea ver el desafío?",
+        "hint": "Puede cambiar de vista mientras responde.",
+        "start": "Empezar"
+      },
       "modeSwitch": {
+        "arcadeLabel": "Jugar en modo arcade",
         "label": "Jugar en modo clásico",
         "hint": "Podés volver al arcade cuando quieras."
       },
@@ -3720,8 +3726,6 @@
         "pastDeadline": "El plazo venció: entregá cuando quieras."
       },
       "dev": {
-        "player": "Jugador: {{ name }} (cambiar)",
-        "world": "Escenario: {{ name }} (cambiar)",
         "restart": "Jugar de nuevo (dev)"
       },
       "walkway": {
@@ -8675,7 +8679,8 @@
       "course_archived": "El curso está archivado",
       "not_enrolled": "No estás inscripto en este curso",
       "unknown": "No disponible por ahora",
-      "unit_prerequisite_pending": "Te falta completar una unidad anterior"
+      "unit_prerequisite_pending": "Te falta completar una unidad anterior",
+      "origin_unavailable": "No pudimos verificar si podés entrar: un servicio no responde. Probá en unos minutos"
     },
     "material": {
       "FILE": "Archivo",
@@ -9159,7 +9164,9 @@
     "unknown": "No disponible por ahora",
     "openFailed": "⚠️ No se pudo abrir el intento. Intentá nuevamente.",
     "blocked": "🔒 {{ reason }}",
-    "unit_prerequisite_pending": "Te falta completar una unidad anterior"
+    "unit_prerequisite_pending": "Te falta completar una unidad anterior",
+    "date_restricted": "Este desafío todavía no está habilitado por fecha",
+    "origin_unavailable": "No pudimos verificar si podés entrar: un servicio no responde. Probá en unos minutos"
   },
   "avatarEditor": {
     "toCourses": "Mis cursos",
@@ -9535,11 +9542,10 @@
   },
   "presentationMode": {
     "legend": "Modo de juego",
-    "classicLocked": "Un cuestionario clásico no puede pasar a arcade.",
     "classicLabel": "Clásico",
-    "classicDescription": "Todas las preguntas en una sola página, como hasta ahora.",
+    "classicDescription": "Todas las preguntas en una sola página.",
     "arcadeLabel": "Arcade",
-    "arcadeDescription": "Una pasarela 2D: la mascota del alumno camina y los personajes le hacen las preguntas.",
+    "arcadeDescription": "Una pasarela 2D: su mascota camina y los personajes le hacen las preguntas.",
     "sampleQuestion": "{{ n }}. ¿Qué protocolo es orientado a conexión?"
   },
   "typewriter": {
