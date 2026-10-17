@@ -85,6 +85,22 @@
           </div>
 
           <div class="alert-footer">
+            @if (alert.notifiedAt) {
+              <generic-button variant="ghost" size="sm" class="notified-button" [disabled]="true">
+                Notificación enviada el {{ alert.notifiedAt | date: 'dd/MM/yyyy' }} a las
+                {{ alert.notifiedAt | date: 'HH:mm' }}
+              </generic-button>
+            } @else if (alert.status === 'ACTIVE') {
+              <generic-button
+                variant="primary"
+                size="sm"
+                class="notify-button"
+                (click)="notify.emit(alert)"
+              >
+                Notificar Alumnos
+              </generic-button>
+            }
+
             @if (alert.status === 'ACTIVE') {
               <generic-button variant="success" size="sm" (click)="resolve.emit(alert)">
                 Marcar como resuelta

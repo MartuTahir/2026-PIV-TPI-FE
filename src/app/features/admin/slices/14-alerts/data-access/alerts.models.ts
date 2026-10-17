@@ -62,6 +62,25 @@ export interface Alert {
   dispatchedNoticesCount?: number | null;
 }
 
+/**
+ * Request payload sent to notify affected students of an active alert (HU23 / S3-28 / S3-30).
+ */
+export interface AlertNotificationRequest {
+  studentIds?: string[];
+  reason?: string;
+}
+
+/**
+ * Affected student representation displayed in the accessible notification modal.
+ * Always displays the student's full name, never their raw technical UUID (HU23 / CA2).
+ */
+export interface AffectedStudentItem {
+  id: string;
+  name: string;
+  riskTone?: 'danger' | 'warning' | 'neutral';
+  riskLabel?: string;
+}
+
 /** Backend endpoints for alert thresholds and active alerts. */
 export const ALERT_THRESHOLDS_ENDPOINT = '/backoffice/reports/alert-thresholds';
 export const ALERTS_ENDPOINT = '/backoffice/reports/alerts';
