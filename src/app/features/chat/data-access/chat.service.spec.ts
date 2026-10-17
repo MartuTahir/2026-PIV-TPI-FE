@@ -21,6 +21,7 @@ try {
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import {
+  ChannelMuteState,
   ChatAppealSubmissionResponse,
   ChatMessageDto,
   ChatUnreadBreakdown,
@@ -43,6 +44,9 @@ class HttpGenericServiceStub {
     body: 'hola',
     blocked: false,
   };
+  putEndpoint = '';
+  putBody: unknown;
+  putResult: ChannelMuteState = { channelId: 'channel-7', muted: true };
 
   resource<T>(
     urlOrRequestFn: () => string | HttpResourceRequest | undefined,
@@ -61,6 +65,12 @@ class HttpGenericServiceStub {
     this.postBody = body;
     this.postOptions = options;
     return of(this.postResult as unknown as T);
+  }
+
+  put<T>(endpoint: string, body: unknown): Observable<T> {
+    this.putEndpoint = endpoint;
+    this.putBody = body;
+    return of(this.putResult as unknown as T);
   }
 }
 
@@ -102,14 +112,6 @@ describe('ChatService', () => {
     expect(request.context).toBeUndefined();
   });
 
-  it('queries presence for the open channel', () => {
-    service.presence(() => 'room-1');
-    const request = httpStub.capturedRequestFns.at(-1)?.() as HttpResourceRequest;
-
-    expect(request.url).toBe('/notifications/chat/channels/room-1/presence');
-    expect(request.context).toBeUndefined();
-  });
-
   it('queries access for the open conversation', () => {
     service.access(() => 'room-1');
     const request = httpStub.capturedRequestFns.at(-1)?.() as HttpResourceRequest;
@@ -144,6 +146,37 @@ describe('ChatService', () => {
 
     expect(httpStub.getEndpoint).toBe('/notifications/chat/unread');
     expect(result).toEqual({ total: 3, channels: [{ channelId: 'channel-1', count: 3 }] });
+  });
+
+  it('marks a channel as read with POST /chat/channels/{channelId}/read and an empty body', () => {
+    let completed = false;
+
+    service.markRead('channel-7').subscribe({ complete: () => (completed = true) });
+
+    expect(httpStub.postEndpoint).toBe('/notifications/chat/channels/channel-7/read');
+    expect(httpStub.postBody).toEqual({});
+    expect(completed).toBe(true);
+  });
+
+  it('mutes a channel with PUT /chat/channels/{channelId}/mute and only the flag in the body', () => {
+    let result: ChannelMuteState | undefined;
+
+    service.setMuted('channel-7', true).subscribe(state => {
+      result = state;
+    });
+
+    expect(httpStub.putEndpoint).toBe('/notifications/chat/channels/channel-7/mute');
+    expect(httpStub.putBody).toEqual({ muted: true });
+    expect(result).toEqual({ channelId: 'channel-7', muted: true });
+  });
+
+  it('asks for the alerts back through the same endpoint with a false flag', () => {
+    httpStub.putResult = { channelId: 'channel-7', muted: false };
+
+    service.setMuted('channel-7', false).subscribe();
+
+    expect(httpStub.putEndpoint).toBe('/notifications/chat/channels/channel-7/mute');
+    expect(httpStub.putBody).toEqual({ muted: false });
   });
 
   it('queries GET /chat/courses/{courseId}/channel for the group room', () => {
@@ -278,5 +311,29 @@ describe('ChatService wire contract', () => {
       body: 'hola',
       blocked: true,
     });
+  });
+
+  it('sends the mute flag alone and reads channel_id back as camelCase', () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    const service = TestBed.inject(ChatService);
+    const http = TestBed.inject(HttpTestingController);
+    let result: ChannelMuteState | undefined;
+
+    service.setMuted('channel-7', true).subscribe(state => {
+      result = state;
+    });
+
+    const request = http.expectOne('/api/notifications/chat/channels/channel-7/mute');
+    expect(request.request.method).toBe('PUT');
+    // The gateway header carries the identity, so the body holds nothing but the flag.
+    expect(request.request.body).toEqual({ muted: true });
+    request.flush({ channel_id: 'channel-7', muted: true });
+
+    expect(result).toEqual({ channelId: 'channel-7', muted: true });
   });
 });

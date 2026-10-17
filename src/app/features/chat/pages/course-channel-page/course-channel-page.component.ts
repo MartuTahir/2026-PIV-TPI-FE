@@ -16,7 +16,9 @@ import { GenericEmptyState } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ToastService } from '../../../../core/services/toast.service';
 import { ChatChannelStateService } from '../../data-access/chat-channel-state.service';
+import { ChatMuteService } from '../../data-access/chat-mute.service';
 import { ChatService } from '../../data-access/chat.service';
 import { ChatStompService } from '../../data-access/chat-stomp.service';
 import { CourseChannelStatus } from '../../data-access/chat.models';
@@ -61,9 +63,12 @@ const CHANNEL_ERROR_DESTINATION = '/user/queue/errors';
         [isLoading]="isLoading()"
         [loadError]="loadError()"
         [sendError]="sendError()"
+        [muted]="muted()"
+        [muteBusy]="muteBusy()"
         (send)="send($event)"
         (retry)="reload()"
         (appeal)="appeals.open($event.id)"
+        (mutedChange)="setMuted($event)"
       />
       <app-chat-appeal-dock #appeals />
     }
@@ -76,6 +81,8 @@ export class CourseChannelPageComponent {
   private readonly channelState = inject(ChatChannelStateService);
   private readonly stomp = inject(ChatStompService);
   private readonly i18n = inject(I18nPort);
+  private readonly mute = inject(ChatMuteService);
+  private readonly toast = inject(ToastService);
   private readonly people = inject(ChatPeopleDirectory);
   private readonly appealDock = viewChild(ChatAppealDockComponent);
   private readonly route = inject(ActivatedRoute, { optional: true });
@@ -105,6 +112,11 @@ export class CourseChannelPageComponent {
   readonly isDraftForStudent = computed(
     () => this.isStudent() && this.channel()?.status === 'DRAFT',
   );
+
+  /** Whether the person silenced this group channel (HU3/17). */
+  readonly muted = computed(() => this.mute.isMuted(this.channelId()));
+  /** True while a mute change of this channel is in flight. */
+  readonly muteBusy = computed(() => this.mute.isPending(this.channelId()));
 
   readonly isLoading = computed(
     () => this.courseChannelResource.isLoading() || this.historyResource.isLoading(),
@@ -166,6 +178,21 @@ export class CourseChannelPageComponent {
     }
     this.sendError.set(null);
     this.channelState.sendMessage(authorId, text);
+  }
+
+  /**
+   * Silences or unsilences the group channel. The control already shows the new state,
+   * so a failure only has to report itself: the service puts the previous state back.
+   */
+  setMuted(muted: boolean): void {
+    const channelId = this.channelId();
+    if (!channelId) {
+      return;
+    }
+    this.mute
+      .setMuted(channelId, muted)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({ error: () => this.toast.error(this.i18n.t('chat.mute.error')) });
   }
 
   reload(): void {

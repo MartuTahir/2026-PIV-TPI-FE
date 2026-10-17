@@ -1,17 +1,27 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
+import { spanishI18n } from '../../../core/i18n/i18n-testing';
 import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
 
 import {
   GOLDEN_SET_API_BASE,
   describeCalibrationError,
   flattenFreeObject,
+  isMissingProfile,
   keepWireCase,
 } from './calibration-facade';
 
 describe('GOLDEN_SET_API_BASE', () => {
-  it('is the base of the golden set facade of the Backoffice', () => {
-    expect(GOLDEN_SET_API_BASE).toBe('/backoffice/llm/golden-set');
+  it('is the institutional calibration of llm-service, through the Gateway', () => {
+    expect(GOLDEN_SET_API_BASE).toBe('/llm/admin/institutional-calibration');
+  });
+});
+
+describe('isMissingProfile', () => {
+  it('is true only for the 409 llm-service answers while there is no profile', () => {
+    expect(isMissingProfile(new HttpErrorResponse({ status: 409 }))).toBe(true);
+    expect(isMissingProfile(new HttpErrorResponse({ status: 500 }))).toBe(false);
+    expect(isMissingProfile(new Error('boom'))).toBe(false);
   });
 });
 
@@ -70,65 +80,60 @@ describe('flattenFreeObject', () => {
 });
 
 describe('describeCalibrationError', () => {
+  const i18n = spanishI18n();
+
   function http(status: number, body?: unknown): HttpErrorResponse {
     return new HttpErrorResponse({ status, error: body });
   }
 
-  it('treats a 503 as the expected state while T07 is not active, with the detail of the Backoffice', () => {
+  it('treats a 503 as an expected state, with the detail llm-service sent', () => {
     const notice = describeCalibrationError(
-      http(503, { message: 'The LLM service (T07) client is not configured' }),
+      http(503, { detail: 'No hay política de presupuesto para EVALUATOR' }),
+      i18n,
     );
 
     expect(notice.expected).toBe(true);
-    expect(notice.message).toBe('La integración con T07 no está activa o T07 no responde.');
-    expect(notice.detail).toBe('The LLM service (T07) client is not configured');
-  });
-
-  it('has no detail for a 503 that carries no message', () => {
-    expect(describeCalibrationError(http(503)).detail).toBeNull();
-    expect(describeCalibrationError(http(503, { message: '   ' })).detail).toBeNull();
-  });
-
-  it('says a 502 is not only the credentials: T07 may also have answered something unexpected', () => {
-    const notice = describeCalibrationError(
-      http(502, { message: 'T07 answered an unreadable profile' }),
+    expect(notice.message).toBe(
+      'La calibración no está disponible ahora: falta la política de presupuesto del evaluador o el proveedor no responde.',
     );
+    expect(notice.detail).toBe('No hay política de presupuesto para EVALUATOR');
+  });
 
-    expect(notice.expected).toBe(false);
-    expect(notice.message).toBe('T07 rechazó al Backoffice o respondió algo inesperado.');
-    expect(notice.detail).toBe('T07 answered an unreadable profile');
+  it('has no detail for a 503 that carries no text', () => {
+    expect(describeCalibrationError(http(503), i18n).detail).toBeNull();
+    expect(describeCalibrationError(http(503, { message: '   ' }), i18n).detail).toBeNull();
   });
 
   it('tells the ADMIN there is no connection when the request got no answer (status 0)', () => {
-    const notice = describeCalibrationError(http(0));
+    const notice = describeCalibrationError(http(0), i18n);
 
     expect(notice.expected).toBe(false);
     expect(notice.message).toBe(
-      'No hay conexión con el Backoffice. Revisá tu red e intentá de nuevo.',
+      'No hay conexión con el servidor. Revisá tu red e intentá de nuevo.',
     );
     expect(notice.detail).toBeNull();
   });
 
-  it('shows the message of the ErrorApi for any other failure', () => {
-    const notice = describeCalibrationError(http(500, { message: 'Algo falló en el servidor' }));
+  it('shows the detail of the RFC 7807 problem for any other failure', () => {
+    const notice = describeCalibrationError(
+      http(409, { detail: 'Seleccione un modelo candidato para calibrar', message: 'x' }),
+      i18n,
+    );
 
     expect(notice.expected).toBe(false);
-    expect(notice.message).toBe('Algo falló en el servidor');
+    expect(notice.message).toBe('Seleccione un modelo candidato para calibrar');
     expect(notice.detail).toBeNull();
   });
 
-  it('prefers the detail of a problem+json to its message', () => {
-    const notice = describeCalibrationError(http(400, { detail: 'Detalle', message: 'Mensaje' }));
-
-    expect(notice.message).toBe('Detalle');
-  });
-
-  it('falls back to the status when the failure carries no message', () => {
-    expect(describeCalibrationError(http(500)).message).toBe('La solicitud falló (500).');
+  it('falls back to the message, and then to the status', () => {
+    expect(describeCalibrationError(http(500, { message: 'Algo falló' }), i18n).message).toBe(
+      'Algo falló',
+    );
+    expect(describeCalibrationError(http(500), i18n).message).toBe('La solicitud falló (500).');
   });
 
   it('uses the message of a plain error and a neutral text for anything else', () => {
-    expect(describeCalibrationError(new Error('boom')).message).toBe('boom');
-    expect(describeCalibrationError('raro').message).toBe('La solicitud falló.');
+    expect(describeCalibrationError(new Error('boom'), i18n).message).toBe('boom');
+    expect(describeCalibrationError('raro', i18n).message).toBe('La solicitud falló.');
   });
 });
