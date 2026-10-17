@@ -229,6 +229,62 @@ describe('ExecutionLimitsFormComponent', () => {
 
       expect(emittedMemory).toBe(1024);
     });
+
+    it('reverts displayed timeout to input value if parent rejects or keeps old value (point 7)', () => {
+      fixture.componentRef.setInput('timeoutOptions', [30, 60, 120]);
+      fixture.componentRef.setInput('timeoutSec', 30);
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const timeoutSegmented = host.querySelector(
+        'generic-segmented[data-testid="timeout-segmented"]',
+      );
+      const buttons = Array.from(timeoutSegmented?.querySelectorAll('button') ?? []);
+      const option120 = buttons.find(b => b.textContent?.trim() === '120 s');
+
+      option120?.click();
+      fixture.detectChanges();
+
+      const selectedButton = timeoutSegmented?.querySelector('button[aria-pressed="true"]');
+      expect(selectedButton?.textContent?.trim()).toBe('30 s');
+    });
+
+    it('reverts displayed memory to input value if parent keeps old value (point 7)', () => {
+      fixture.componentRef.setInput('memoryOptions', [256, 512, 1024]);
+      fixture.componentRef.setInput('memoryMb', 256);
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const memorySegmented = host.querySelector(
+        'generic-segmented[data-testid="memory-segmented"]',
+      );
+      const buttons = Array.from(memorySegmented?.querySelectorAll('button') ?? []);
+      const option1024 = buttons.find(b => b.textContent?.trim() === '1024 MB');
+
+      option1024?.click();
+      fixture.detectChanges();
+
+      const selectedButton = memorySegmented?.querySelector('button[aria-pressed="true"]');
+      expect(selectedButton?.textContent?.trim()).toBe('256 MB');
+    });
+
+    it('reverts displayed profile to input value if parent keeps old value (point 7)', () => {
+      fixture.componentRef.setInput('profiles', MOCK_PROFILES);
+      fixture.componentRef.setInput('selectedProfileId', 'java21-junit');
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const selectEl = host.querySelector<HTMLSelectElement>('generic-select select');
+      expect(selectEl).not.toBeNull();
+
+      if (selectEl) {
+        selectEl.value = 'python3-pytest';
+        selectEl.dispatchEvent(new Event('change'));
+        fixture.detectChanges();
+      }
+
+      expect(selectEl?.value).toBe('java21-junit');
+    });
   });
 
   describe('T6: bridged disabled and error states', () => {
