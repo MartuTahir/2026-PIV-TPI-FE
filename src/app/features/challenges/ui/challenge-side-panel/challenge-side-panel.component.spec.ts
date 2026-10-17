@@ -351,7 +351,7 @@ describe('ChallengeSidePanelComponent', () => {
     expect(component.titleError()).not.toBe('');
   });
 
-  it('keeps Save disabled until the quick edit has a due date', async () => {
+  it('saves the quick edit without a due date and sends the entered one once it has', async () => {
     let payload: UpdateChallengeRequest | undefined;
     component.save.subscribe(value => (payload = value));
     fixture.componentRef.setInput('challenge', { ...mockChallenge, dueDate: null });
@@ -360,15 +360,15 @@ describe('ChallengeSidePanelComponent', () => {
     const save = (): HTMLButtonElement | null =>
       element.querySelector('#quick-edit-form .edit-actions button[type="submit"]');
 
-    expect(component.deadlineError()).toBe('Indicá la fecha límite de entrega del desafío.');
-    expect(save()?.disabled).toBe(true);
-    expect(element.querySelector('#quick-edit-form .save-blocked')).not.toBeNull();
+    // The quick edit no longer waits for a due date (G09-HU39).
+    expect(component.deadlineError()).toBe('');
+    expect(save()?.disabled).toBe(false);
+    expect(element.querySelector('#quick-edit-form .save-blocked')).toBeNull();
     component.submitEdit();
-    expect(payload).toBeUndefined();
+    expect(payload?.dueDate).toBeNull();
 
     component.deadline.set('2099-03-01T12:00');
     await fixture.whenStable();
-    expect(save()?.disabled).toBe(false);
     component.submitEdit();
     expect(payload?.dueDate).toBe('2099-03-01T12:00');
   });
