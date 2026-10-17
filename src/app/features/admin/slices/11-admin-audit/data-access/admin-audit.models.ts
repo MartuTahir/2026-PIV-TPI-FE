@@ -41,6 +41,7 @@ export interface AuditFilters {
   resource: string;
   actorId: string;
   eventType: string;
+  /** UI entity / topic grouping; optional for backward compatibility with dashboard widgets. */
   entity?: string;
   from: string;
   to: string;

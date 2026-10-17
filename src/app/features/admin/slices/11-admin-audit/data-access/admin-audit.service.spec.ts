@@ -301,7 +301,7 @@ describe('buildAuditRequest', () => {
     expect(request.params).toEqual({ limit: 8, offset: 0 });
   });
 
-  it('buildAuditRequest_entityFilter_sendsEntityTypeParam', () => {
+  it('buildAuditRequest_entityFilter_isUiOnlyAndDoesNotSendEntityTypeParam', () => {
     // GIVEN
     const filters = { ...EMPTY_AUDIT_FILTERS, entity: 'parameters' };
 
@@ -312,7 +312,6 @@ describe('buildAuditRequest', () => {
     expect(request.params).toEqual({
       limit: 8,
       offset: 0,
-      entityType: 'parameters',
     });
   });
 

@@ -24,7 +24,6 @@ import { GROUPED_EVENT_CATEGORIES } from '../../data-access/audit-event-types';
 
 /** i18n prefix of the filter texts. */
 const FILTER_KEYS = 'admin.backoffice.audit.filters';
-const AUDIT_KEYS = 'admin.backoffice.audit';
 
 /** i18n key of the message shown when the time range is inverted. */
 export const INVERTED_RANGE_KEY = `${FILTER_KEYS}.invertedRange`;
@@ -32,14 +31,20 @@ export const INVERTED_RANGE_KEY = `${FILTER_KEYS}.invertedRange`;
 /** i18n key shown when a custom range date is in the future: the history has nothing there yet. */
 export const FUTURE_DATE_KEY = `${FILTER_KEYS}.futureDate`;
 
-/** Entity / Theme options of the filter, by value and the i18n key of their name. */
-export const ENTITY_OPTIONS: { value: string; labelKey: string }[] = [
+/** Interface for entity / theme options in the filter bar. */
+export interface EntityOption {
+  value: string;
+  labelKey: string;
+}
+
+/** Entity / Theme options of the filter, derived from GROUPED_EVENT_CATEGORIES with an 'all' option. */
+export const ENTITY_OPTIONS: readonly EntityOption[] = [
   { value: 'all', labelKey: `${FILTER_KEYS}.allEntities` },
-  { value: 'parameters', labelKey: `${AUDIT_KEYS}.eventGroups.parameters` },
-  { value: 'security', labelKey: `${AUDIT_KEYS}.eventGroups.security` },
-  { value: 'credentials', labelKey: `${AUDIT_KEYS}.eventGroups.credentials` },
-  { value: 'system', labelKey: `${AUDIT_KEYS}.eventGroups.system` },
-];
+  ...GROUPED_EVENT_CATEGORIES.map(category => ({
+    value: category.groupKey,
+    labelKey: category.nameKey,
+  })),
+] as const;
 
 /** Periods of the date filter, by value and the i18n key of their name. */
 export const PERIOD_OPTIONS: { value: string; labelKey: string }[] = [

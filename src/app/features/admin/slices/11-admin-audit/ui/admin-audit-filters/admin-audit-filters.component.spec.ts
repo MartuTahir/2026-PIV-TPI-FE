@@ -32,8 +32,11 @@ describe('AdminAuditFiltersComponent', () => {
   }
 
   it('init_noValues_rendersToolbarControls', () => {
-    // GIVEN / WHEN
+    // GIVEN
     const element = fixture.nativeElement as HTMLElement;
+
+    // WHEN
+    fixture.detectChanges();
 
     // THEN
     expect(element.querySelector('generic-search-field')).not.toBeNull();
@@ -86,27 +89,58 @@ describe('AdminAuditFiltersComponent', () => {
     ]);
   });
 
-  it('eventMenu_toggleAndSelection_updatesTriggerLabel', () => {
+  it('eventMenu_toggleSingleEvent_updatesTriggerLabelToOneSelected', () => {
     // GIVEN
-    expect(component.eventTriggerLabel()).toBe('Todos los eventos');
+    component.selectedEvents.set([]);
 
     // WHEN
     component.toggleEvent('PARAMETER_CHANGED');
+
+    // THEN
     expect(component.eventTriggerLabel()).toBe('1 seleccionado');
+  });
 
+  it('eventMenu_toggleMultipleEvents_updatesTriggerLabelToCountSelected', () => {
+    // GIVEN
+    component.selectedEvents.set(['PARAMETER_CHANGED']);
+
+    // WHEN
     component.toggleEvent('ADMIN_ASSIGNED');
-    expect(component.eventTriggerLabel()).toBe('2 seleccionados');
 
+    // THEN
+    expect(component.eventTriggerLabel()).toBe('2 seleccionados');
+  });
+
+  it('eventMenu_clearSelectedEvents_resetsTriggerLabelToAllEvents', () => {
+    // GIVEN
+    component.selectedEvents.set(['PARAMETER_CHANGED', 'ADMIN_ASSIGNED']);
+
+    // WHEN
     component.clearSelectedEvents();
+
+    // THEN
     expect(component.eventTriggerLabel()).toBe('Todos los eventos');
   });
 
-  it('eventMenu_toggleAll_selectsAndDeselectsAll', () => {
-    // GIVEN / WHEN
-    component.toggleAllEvents();
-    expect(component.isAllEventsSelected()).toBe(true);
+  it('eventMenu_toggleAll_whenNoneSelected_selectsAllVisibleEvents', () => {
+    // GIVEN
+    component.selectedEvents.set([]);
 
+    // WHEN
     component.toggleAllEvents();
+
+    // THEN
+    expect(component.isAllEventsSelected()).toBe(true);
+  });
+
+  it('eventMenu_toggleAll_whenAllSelected_deselectsAllVisibleEvents', () => {
+    // GIVEN
+    component.toggleAllEvents();
+
+    // WHEN
+    component.toggleAllEvents();
+
+    // THEN
     expect(component.isAllEventsSelected()).toBe(false);
     expect(component.selectedEvents().length).toBe(0);
   });
@@ -163,8 +197,11 @@ describe('AdminAuditFiltersComponent', () => {
   });
 
   it('periodOptions_spanish_namesEveryPeriod', () => {
-    // GIVEN / WHEN
-    const labels = component.periodOptions().map(option => option.label);
+    // GIVEN
+    const comp = component;
+
+    // WHEN
+    const labels = comp.periodOptions().map(option => option.label);
 
     // THEN
     expect(labels).toEqual([
@@ -178,7 +215,7 @@ describe('AdminAuditFiltersComponent', () => {
   });
 
   it('rangeError_customPeriodWithAFutureDate_blocksApply', () => {
-    // GIVEN a range that ends far in the future
+    // GIVEN
     component.period.set('custom');
     component.customFrom.set('2026-09-27');
     component.customTo.set('2999-01-01');
@@ -209,21 +246,29 @@ describe('AdminAuditFiltersComponent', () => {
   });
 
   it('calculatePeriodBounds_variousOptions_returnsExpectedBounds', () => {
+    // GIVEN
     const fixedNow = new Date('2026-10-09T12:00:00');
-    expect(calculatePeriodBounds('any', '', '', fixedNow)).toEqual({ from: '', to: '' });
-    expect(calculatePeriodBounds('', '', '', fixedNow)).toEqual({ from: '', to: '' });
 
+    // WHEN
+    const anyBounds = calculatePeriodBounds('any', '', '', fixedNow);
+    const emptyBounds = calculatePeriodBounds('', '', '', fixedNow);
     const today = calculatePeriodBounds('today', '', '', fixedNow);
+    const custom = calculatePeriodBounds('custom', '2026-03-15', '2026-03-20', fixedNow);
+
+    // THEN
+    expect(anyBounds).toEqual({ from: '', to: '' });
+    expect(emptyBounds).toEqual({ from: '', to: '' });
     expect(today.from.startsWith('2026-10-09T00:00')).toBe(true);
     expect(today.to.startsWith('2026-10-09T23:59')).toBe(true);
-
-    const custom = calculatePeriodBounds('custom', '2026-03-15', '2026-03-20', fixedNow);
     expect(custom).toEqual({ from: '2026-03-15T00:00', to: '2026-03-20T23:59' });
   });
 
   it('entityOptions_spanish_namesEveryEntityOption', () => {
-    // GIVEN / WHEN
-    const labels = component.entityOptions().map(option => option.label);
+    // GIVEN
+    const comp = component;
+
+    // WHEN
+    const labels = comp.entityOptions().map(option => option.label);
 
     // THEN
     expect(labels).toEqual([
@@ -238,13 +283,13 @@ describe('AdminAuditFiltersComponent', () => {
   it('entity_selectParameters_filtersVisibleCategoriesAndEmitsEntityAndEvents', () => {
     // GIVEN
     component.setEntity('parameters');
+    component.period.set('any');
 
     // WHEN
-    expect(component.visibleCategories().map(c => c.groupKey)).toEqual(['parameters']);
-    component.period.set('any');
     component.apply();
 
     // THEN
+    expect(component.visibleCategories().map(c => c.groupKey)).toEqual(['parameters']);
     expect(emitted).toEqual([
       {
         resource: '',
@@ -264,7 +309,7 @@ describe('AdminAuditFiltersComponent', () => {
     // WHEN
     component.setEntity('parameters');
 
-    // THEN: only parameter events remain selected
+    // THEN
     expect(component.selectedEvents()).toEqual(['PARAMETER_CHANGED']);
   });
 
@@ -282,15 +327,24 @@ describe('AdminAuditFiltersComponent', () => {
       'CREDENTIAL_DISABLED',
     ]);
     expect(component.isAllEventsSelected()).toBe(true);
+  });
 
+  it('entity_toggleAll_whenAlreadyAllSelected_deselectsAllEvents', () => {
+    // GIVEN
+    component.setEntity('credentials');
     component.toggleAllEvents();
+
+    // WHEN
+    component.toggleAllEvents();
+
+    // THEN
     expect(component.selectedEvents()).toEqual([]);
     expect(component.isAllEventsSelected()).toBe(false);
   });
 
   it('hasFilters_whenOnlyEntityIsSelected_returnsTrue', () => {
     // GIVEN
-    expect(component.hasFilters()).toBe(false);
+    component.entity.set('all');
 
     // WHEN
     component.setEntity('security');

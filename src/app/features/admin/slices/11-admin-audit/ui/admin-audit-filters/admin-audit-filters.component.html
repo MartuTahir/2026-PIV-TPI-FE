@@ -69,7 +69,7 @@
             </button>
           </div>
 
-          <div class="popover-body">
+          <div class="popover-body" aria-live="polite">
             @for (category of visibleCategories(); track category.nameKey) {
               <div class="category-header">── {{ category.nameKey | t }} ──</div>
               @for (item of category.events; track item.value) {
