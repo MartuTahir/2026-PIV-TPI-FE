@@ -1,12 +1,10 @@
 import { OverlayContainer } from '@angular/cdk/overlay';
-import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { vi } from 'vitest';
 
 import { GenericPopover } from '@2026-p4-fe/ui';
 
-import { AuthService } from '../../auth/auth.service';
 import { provideFakeI18n } from '../../i18n/i18n-testing';
 import { HelpHintComponent } from './help-hint.component';
 import { HelpSources, HelpStepKeys, HelpTopic } from './help-hint.models';
@@ -42,19 +40,12 @@ const XP: HelpTopic = {
 
 describe('HelpHintComponent', () => {
   let fixture: ComponentFixture<HelpHintComponent>;
-  let user: WritableSignal<{ role: string } | null>;
 
   afterEach(() => vi.restoreAllMocks());
 
-  function create(options: { role?: string | null; topic?: HelpTopic } = {}): void {
-    const { role = 'student', topic = COINS } = options;
-    user = signal(role === null ? null : { role });
-    TestBed.configureTestingModule({
-      providers: [
-        provideFakeI18n(DICTIONARY),
-        { provide: AuthService, useValue: { currentUser: user } },
-      ],
-    });
+  function create(options: { topic?: HelpTopic } = {}): void {
+    const { topic = COINS } = options;
+    TestBed.configureTestingModule({ providers: [provideFakeI18n(DICTIONARY)] });
     fixture = TestBed.createComponent(HelpHintComponent);
     fixture.componentRef.setInput('topic', topic);
     fixture.detectChanges();
@@ -340,14 +331,13 @@ describe('HelpHintComponent', () => {
       expect(kinds(remove.mock.calls).sort()).toEqual(['keydown', 'keydown', 'pointerdown']);
     });
 
-    it('lets go when the help goes away while it is open (a change of role)', async () => {
-      create({ role: 'student', topic: { ...COINS, audience: ['student'] } });
+    it('lets go when the hint is destroyed while the help is open', async () => {
+      create();
       await open();
 
-      user.set({ role: 'teacher' });
-      await settle();
+      fixture.destroy();
+      await new Promise<void>(resolve => setTimeout(resolve, 0));
 
-      expect(trigger()).toBeNull();
       expect(panel()).toBeNull();
       // The Escape of the rest of the application is no longer swallowed.
       const reached = vi.fn();
@@ -401,24 +391,6 @@ describe('HelpHintComponent', () => {
     expect(stepText()).toBe('Un solo paso.');
     expect(panel()!.querySelectorAll('.dot').length).toBe(1);
     expect(buttonLabels()).toEqual(['Cerrar la ayuda', 'Entendido']);
-  });
-
-  it('renders nothing when the role is not in the audience', () => {
-    create({ role: 'student', topic: { ...COINS, audience: ['teacher', 'admin'] } });
-
-    expect(trigger()).toBeNull();
-  });
-
-  it('renders for a role that is in the audience', () => {
-    create({ role: 'teacher', topic: { ...COINS, audience: ['teacher'] } });
-
-    expect(trigger()).not.toBeNull();
-  });
-
-  it('shows the same help to every role when there is no audience', () => {
-    create({ role: 'admin' });
-
-    expect(trigger()).not.toBeNull();
   });
 
   it('only allows one to three steps and requires a source (compile-time rules)', () => {

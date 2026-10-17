@@ -1,10 +1,4 @@
 /**
- * Role as `AuthService.currentUser()` exposes it (legacy lower-case form of `Role`:
- * STUDENT → `student`, PROFESSOR → `teacher`, GESTOR → `gestor`, ADMIN → `admin`).
- */
-export type HelpAudience = 'student' | 'teacher' | 'gestor' | 'admin';
-
-/**
  * Translation keys of the steps of a help: from one to three, one sentence each.
  * More than that stops being a brief help (see G12-HU109).
  */
@@ -28,6 +22,4 @@ export interface HelpTopic {
   readonly stepKeys: HelpStepKeys;
   /** Evidence behind the text (required, see {@link HelpSources}). */
   readonly sources: HelpSources;
-  /** Roles that see this help. When omitted, every role sees it. */
-  readonly audience?: readonly HelpAudience[];
 }
