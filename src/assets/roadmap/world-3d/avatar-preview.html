@@ -126,6 +126,7 @@
                 if (config.showHelmet) config.headItem = 'helmet';
                 else if (config.showHat) config.headItem = 'bear_hat';
                 else config.headItem = 'headphones';
+              }
               if (['frog', 'dragonfly', 'salamander', 'dog', 'bull'].includes(config.pet)) {
                 config.pet = 'none';
               }
@@ -2554,7 +2555,11 @@
           parentGroup.add(group);
         }
 
-        const petUrl = '../../harbor/mascotas/' + def.file;
+        const petBase =
+          window.location.protocol === 'file:'
+            ? '../../harbor/mascotas/'
+            : '/assets/harbor/mascotas/';
+        const petUrl = petBase + def.file;
         loader.load(
           petUrl,
           gltf => {
