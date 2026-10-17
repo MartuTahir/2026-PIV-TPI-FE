@@ -278,10 +278,14 @@ export class AttendanceManualPageComponent {
     () => this.store.settings()?.nextStudentKey ?? DEFAULT_NEXT_STUDENT_KEY,
   );
 
-  protected readonly modeOptions = computed<GenericSegmentedOption[]>(() => [
-    { value: 'KEYS', label: this.i18n.t('courses.attendance.manual.modeKeys') },
-    { value: 'CHECKS', label: this.i18n.t('courses.attendance.manual.modeChecks') },
-  ]);
+  protected readonly modeOptions = computed<GenericSegmentedOption[]>(() => {
+    // `t()` does not track the language by itself, so read it to rebuild the labels on a change.
+    this.i18n.lang();
+    return [
+      { value: 'KEYS', label: this.i18n.t('courses.attendance.manual.modeKeys') },
+      { value: 'CHECKS', label: this.i18n.t('courses.attendance.manual.modeChecks') },
+    ];
+  });
 
   protected readonly startLink = computed(() => [
     '/courses',

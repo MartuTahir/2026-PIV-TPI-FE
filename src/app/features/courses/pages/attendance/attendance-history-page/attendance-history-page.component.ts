@@ -150,12 +150,14 @@ interface SelectedCell {
                 [description]="'courses.attendance.history.alerts.emptyBody' | t"
               />
             } @else {
-              <generic-table
-                [columns]="alertColumns()"
-                [rows]="flaggedRows()"
-                [searchable]="false"
-                [pageSize]="flaggedRows().length"
-              />
+              <div class="alerts">
+                <generic-table
+                  [columns]="alertColumns()"
+                  [rows]="flaggedRows()"
+                  [searchable]="false"
+                  [pageSize]="flaggedRows().length"
+                />
+              </div>
             }
           </section>
         }
@@ -318,10 +320,17 @@ interface SelectedCell {
       overflow: auto;
     }
 
-    :host ::ng-deep .matrix table.tpi-data thead th {
+    :host ::ng-deep .matrix table.tpi-data thead th,
+    :host ::ng-deep .alerts table.tpi-data thead th {
       position: sticky;
       top: 0;
       z-index: 2;
+    }
+
+    /* The alerts table has the same height as the matrix and scrolls inside its box. */
+    :host ::ng-deep .alerts .tpi-table-wrap {
+      max-height: 60vh;
+      overflow: auto;
     }
 
     :host ::ng-deep .matrix table.tpi-data th:first-child,
