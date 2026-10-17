@@ -38,6 +38,19 @@ const DRAFT: AdminTermsVersion = {
   enforcementDate: null,
 };
 
+const ACTIVE: AdminTermsVersion = {
+  id: 'a1',
+  versionCode: 'v1',
+  status: 'ACTIVE',
+  sections: {
+    ...emptySections(),
+    STUDENT: { es: 'Texto vigente para estudiantes' },
+  },
+  changeSummary: { es: 'Resumen vigente' },
+  effectiveFrom: '2026-01-01T00:00:00Z',
+  enforcementDate: null,
+};
+
 const SCHEDULED: AdminTermsVersion = {
   id: 's1',
   versionCode: 'v9',
@@ -138,6 +151,24 @@ describe('LegalTermsPageComponent', () => {
 
     expect(elementOf(fixture).querySelector('generic-textarea')).toBeTruthy();
     expect(textOf(fixture)).toContain('admin.legalTerms.errors.saveFailed');
+  });
+
+  it('pre-fills "new version" with the ACTIVE version text instead of starting blank', async () => {
+    const { fixture } = await createFixture([ACTIVE]);
+    findButton(fixture, 'admin.legalTerms.newDraft')?.click();
+    fixture.detectChanges();
+
+    interface EditingDraft {
+      id: string | null;
+      changeSummary: Record<string, string>;
+      sections: Record<string, Record<string, string>>;
+    }
+    const draft = (
+      fixture.componentInstance as unknown as { editing: () => EditingDraft | null }
+    ).editing();
+    expect(draft?.id).toBeNull();
+    expect(draft?.changeSummary['es']).toBe('Resumen vigente');
+    expect(draft?.sections['STUDENT']['es']).toBe('Texto vigente para estudiantes');
   });
 
   it('deletes a draft after confirming', async () => {

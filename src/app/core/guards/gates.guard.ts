@@ -22,11 +22,16 @@ export const gatesGuard: CanActivateFn = () => {
   if (tokenStore.mustChangePassword()) {
     return router.createUrlTree(['/change-password']);
   }
-  if (tokenStore.onboardingPending()) {
-    return router.createUrlTree(['/onboarding']);
-  }
+  // TERMS before ONBOARDING (DEC-T01: first acceptance is always blocking,
+  // with no exception) - nobody sees the welcome tour before deciding on
+  // the terms, bootstrap ADMIN included. PASSWORD stays first: it is a
+  // security concern, not a legal one, and the one-time bootstrap password
+  // must be changed before anything else regardless of terms state.
   if (tokenStore.termsReacceptanceRequired()) {
     return router.createUrlTree(['/accept-terms']);
+  }
+  if (tokenStore.onboardingPending()) {
+    return router.createUrlTree(['/onboarding']);
   }
   return true;
 };

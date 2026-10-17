@@ -5,6 +5,7 @@ import { GenericButton, GenericCallout, GenericTitle } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { LanguageSwitcherComponent } from '../../../../core/layout/language-switcher/language-switcher.component';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { TermsService } from '../../data-access/terms.service';
 import { TermsAcceptanceComponent } from '../../ui/terms-acceptance/terms-acceptance.component';
@@ -18,7 +19,14 @@ import { TermsAcceptanceComponent } from '../../ui/terms-acceptance/terms-accept
 @Component({
   selector: 'app-accept-terms-page',
   standalone: true,
-  imports: [GenericButton, GenericCallout, GenericTitle, TermsAcceptanceComponent, TPipe],
+  imports: [
+    GenericButton,
+    GenericCallout,
+    GenericTitle,
+    TermsAcceptanceComponent,
+    LanguageSwitcherComponent,
+    TPipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './accept-terms-page.component.html',
   styleUrl: './accept-terms-page.component.css',

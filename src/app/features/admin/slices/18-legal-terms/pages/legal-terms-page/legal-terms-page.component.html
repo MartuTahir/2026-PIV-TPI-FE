@@ -28,6 +28,15 @@
         <generic-button variant="primary" size="sm" (click)="startCreate()">
           {{ 'admin.legalTerms.newDraft' | t }}
         </generic-button>
+        <div class="locale-row">
+          <span class="field-label">{{ 'admin.legalTerms.viewLocale' | t }}</span>
+          <generic-segmented
+            [label]="'admin.legalTerms.locale' | t"
+            [options]="localeSegmentOptions()"
+            [value]="viewLocale()"
+            (valueChange)="setViewLocale($event)"
+          />
+        </div>
       </div>
 
       <h2>{{ 'admin.legalTerms.draftsTitle' | t }}</h2>
@@ -38,7 +47,7 @@
           @for (draft of drafts(); track draft.id) {
             <li class="version-row">
               <generic-badge tone="secondary" size="sm">{{ draft.status }}</generic-badge>
-              <span class="summary">{{ draft.changeSummary[fallbackLocale()] }}</span>
+              <span class="summary">{{ viewSummary(draft) }}</span>
               <div class="row-actions">
                 <generic-button variant="ghost" size="sm" (click)="startEdit(draft)">
                   {{ 'admin.legalTerms.edit' | t }}
@@ -69,7 +78,7 @@
             <li class="version-row">
               <generic-badge tone="secondary" size="sm">{{ version.status }}</generic-badge>
               <span class="version-code">{{ version.versionCode ?? version.id }}</span>
-              <span class="summary">{{ version.changeSummary[fallbackLocale()] }}</span>
+              <span class="summary">{{ viewSummary(version) }}</span>
               @if (version.status === 'SCHEDULED') {
                 <div class="row-actions">
                   <generic-button variant="ghost" size="sm" (click)="cancelSchedule(version)">

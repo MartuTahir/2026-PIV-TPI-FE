@@ -153,6 +153,17 @@ describe('gatesGuard', () => {
     expect(tree.toString()).toBe('/accept-terms');
   });
 
+  it('sends terms AND onboarding pending at once to /accept-terms, not /onboarding', () => {
+    // DEC-T01: first acceptance is always blocking, no exception - nobody
+    // sees the welcome tour before deciding on the terms, bootstrap ADMIN
+    // included (both pending at once is exactly that account's birth state).
+    setup(true, ['STUDENT'], { onboardingPending: true, termsReacceptanceRequired: true });
+    const tree = asUrlTree(
+      TestBed.runInInjectionContext(() => gatesGuard({} as never, {} as never)),
+    );
+    expect(tree.toString()).toBe('/accept-terms');
+  });
+
   it('lets an ACTIVE, gate-clear visitor through', () => {
     setup(true, ['STUDENT']);
     expect(TestBed.runInInjectionContext(() => gatesGuard({} as never, {} as never))).toBe(true);

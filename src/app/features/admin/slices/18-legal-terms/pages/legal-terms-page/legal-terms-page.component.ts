@@ -50,6 +50,11 @@ function draftFrom(version: AdminTermsVersion): Draft {
   };
 }
 
+/** A fresh draft (`id: null`) seeded with another version's text, for "new from active". */
+function draftCopyOf(version: AdminTermsVersion): Draft {
+  return { ...draftFrom(version), id: null };
+}
+
 /** Converts a `datetime-local` input value (admin's local time) to a UTC ISO instant. */
 function localInputToUtcIso(value: string): string | null {
   if (!value) return null;
@@ -110,6 +115,9 @@ export class LegalTermsPageComponent {
   protected readonly published = computed(() =>
     this.versions().filter(version => version.status !== 'DRAFT'),
   );
+  protected readonly activeVersion = computed(
+    () => this.versions().find(version => version.status === 'ACTIVE') ?? null,
+  );
 
   protected readonly settingsResource = this.adminTerms.settingsResource();
   protected readonly fallbackLocale = computed<LangCode>(
@@ -124,6 +132,8 @@ export class LegalTermsPageComponent {
     ADMIN: this.fallbackLocale(),
   });
   protected readonly summaryLocale = signal<LangCode>(this.fallbackLocale());
+  /** Locale the published/drafts lists display their summary in — independent of the app's own language. */
+  protected readonly viewLocale = signal<LangCode>(this.fallbackLocale());
   protected readonly saving = signal(false);
   protected readonly saveError = signal<string | null>(null);
 
@@ -190,6 +200,17 @@ export class LegalTermsPageComponent {
     this.summaryLocale.set(lang as LangCode);
   }
 
+  protected setViewLocale(lang: string): void {
+    this.viewLocale.set(lang as LangCode);
+  }
+
+  /** The list row's summary in `viewLocale()`, falling back to the fallback locale when missing. */
+  protected viewSummary(version: AdminTermsVersion): string {
+    return (
+      version.changeSummary[this.viewLocale()] ?? version.changeSummary[this.fallbackLocale()] ?? ''
+    );
+  }
+
   protected summaryValue(): string {
     return this.editing()?.changeSummary[this.summaryLocale()] ?? '';
   }
@@ -201,9 +222,16 @@ export class LegalTermsPageComponent {
     );
   }
 
+  /**
+   * Starts a new draft pre-filled with the ACTIVE version's text as a
+   * starting point, so an admin publishing an update only has to edit what
+   * changed instead of retyping every role in every locale from scratch.
+   * Falls back to a blank draft when there is no ACTIVE version yet.
+   */
   protected startCreate(): void {
     this.saveError.set(null);
-    this.editing.set(emptyDraft());
+    const active = this.activeVersion();
+    this.editing.set(active ? draftCopyOf(active) : emptyDraft());
   }
 
   protected startEdit(version: AdminTermsVersion): void {
