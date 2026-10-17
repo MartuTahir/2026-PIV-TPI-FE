@@ -37,6 +37,7 @@ describe('AutoGradingPageComponent', () => {
   const memoryOptionsSignal = signal<number[]>([]);
 
   const loadProfilesMock = vi.fn();
+  const applyGradingYamlMock = vi.fn();
   const selectProfileMock = vi.fn();
   const setTimeoutSecMock = vi.fn();
   const setMemoryMbMock = vi.fn();
@@ -52,6 +53,7 @@ describe('AutoGradingPageComponent', () => {
     timeoutOptions: timeoutOptionsSignal,
     memoryOptions: memoryOptionsSignal,
     loadProfiles: loadProfilesMock,
+    applyGradingYaml: applyGradingYamlMock,
     selectProfile: selectProfileMock,
     setTimeoutSec: setTimeoutSecMock,
     setMemoryMb: setMemoryMbMock,
@@ -254,6 +256,100 @@ describe('AutoGradingPageComponent', () => {
       fixture.destroy();
 
       expect(resetMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('gradingYaml integration', () => {
+    const SAMPLE_INITIAL_YAML = `schemaVersion: 1
+profile: java21-junit
+limits:
+  timeoutSec: 120
+  memoryMb: 1024
+suites:
+  - id: public
+    name: Public tests
+`;
+
+    it('passes gradingYaml input to the store on load', () => {
+      fixture.componentRef.setInput('gradingYaml', SAMPLE_INITIAL_YAML);
+      fixture.componentRef.setInput('challengeId', 'challenge-a');
+      fixture.detectChanges();
+
+      expect(applyGradingYamlMock).toHaveBeenCalledWith(SAMPLE_INITIAL_YAML);
+      expect(loadProfilesMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('emits patched gradingYaml on profile change while preserving other YAML contents', () => {
+      fixture.componentRef.setInput('gradingYaml', SAMPLE_INITIAL_YAML);
+      statusSignal.set('loaded');
+      profilesSignal.set([SAMPLE_PROFILE]);
+      selectedProfileIdSignal.set('java21-junit');
+      timeoutSecSignal.set(120);
+      memoryMbSignal.set(1024);
+      fixture.detectChanges();
+
+      const emitted: string[] = [];
+      component.gradingYamlChange.subscribe(val => emitted.push(val));
+
+      selectProfileMock.mockImplementation((id: string) => {
+        selectedProfileIdSignal.set(id);
+      });
+
+      component.onProfileChange('python3-pytest');
+
+      expect(selectProfileMock).toHaveBeenCalledWith('python3-pytest');
+      expect(emitted.length).toBe(1);
+      expect(emitted[0]).toContain('profile: python3-pytest');
+      expect(emitted[0]).toContain('suites:');
+      expect(emitted[0]).toContain('id: public');
+    });
+
+    it('emits patched gradingYaml on timeout change', () => {
+      fixture.componentRef.setInput('gradingYaml', SAMPLE_INITIAL_YAML);
+      statusSignal.set('loaded');
+      profilesSignal.set([SAMPLE_PROFILE]);
+      selectedProfileIdSignal.set('java21-junit');
+      timeoutSecSignal.set(120);
+      memoryMbSignal.set(1024);
+      fixture.detectChanges();
+
+      const emitted: string[] = [];
+      component.gradingYamlChange.subscribe(val => emitted.push(val));
+
+      setTimeoutSecMock.mockImplementation((sec: number) => {
+        timeoutSecSignal.set(sec);
+      });
+
+      component.onTimeoutChange(60);
+
+      expect(setTimeoutSecMock).toHaveBeenCalledWith(60);
+      expect(emitted.length).toBe(1);
+      expect(emitted[0]).toContain('timeoutSec: 60');
+      expect(emitted[0]).toContain('suites:');
+    });
+
+    it('emits patched gradingYaml on memory change', () => {
+      fixture.componentRef.setInput('gradingYaml', SAMPLE_INITIAL_YAML);
+      statusSignal.set('loaded');
+      profilesSignal.set([SAMPLE_PROFILE]);
+      selectedProfileIdSignal.set('java21-junit');
+      timeoutSecSignal.set(120);
+      memoryMbSignal.set(1024);
+      fixture.detectChanges();
+
+      const emitted: string[] = [];
+      component.gradingYamlChange.subscribe(val => emitted.push(val));
+
+      setMemoryMbMock.mockImplementation((mb: number) => {
+        memoryMbSignal.set(mb);
+      });
+
+      component.onMemoryChange(512);
+
+      expect(setMemoryMbMock).toHaveBeenCalledWith(512);
+      expect(emitted.length).toBe(1);
+      expect(emitted[0]).toContain('memoryMb: 512');
+      expect(emitted[0]).toContain('suites:');
     });
   });
 });

@@ -56,9 +56,9 @@
           [memoryMb]="store.memoryMb()"
           [timeoutOptions]="store.timeoutOptions()"
           [memoryOptions]="store.memoryOptions()"
-          (profileChange)="store.selectProfile($event)"
-          (timeoutChange)="store.setTimeoutSec($event)"
-          (memoryChange)="store.setMemoryMb($event)"
+          (profileChange)="onProfileChange($event)"
+          (timeoutChange)="onTimeoutChange($event)"
+          (memoryChange)="onMemoryChange($event)"
         />
       }
     }
