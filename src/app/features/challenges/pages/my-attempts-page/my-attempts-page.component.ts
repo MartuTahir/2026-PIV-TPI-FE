@@ -95,7 +95,7 @@ export class MyAttemptsPageComponent {
     const size = Number(params.get('size') ?? 12);
     return {
       page: Number.isSafeInteger(page) && page >= 0 ? page : 0,
-      size: [12, 24, 48].includes(size) ? size : 12,
+      size: [10, 12, 20].includes(size) ? size : 12,
       search: (params.get('search') ?? '').slice(0, 120),
       status: ATTEMPT_STATUSES.includes(status as AttemptStatus) ? (status as AttemptStatus) : '',
       type: type === 'THEORETICAL' || type === 'PRACTICAL' ? type : '',

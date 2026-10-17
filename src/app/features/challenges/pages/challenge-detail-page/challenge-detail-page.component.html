@@ -26,7 +26,7 @@
   </header>
 
   @if ((versionsResource.isLoading() || catalogResource.isLoading()) && !resolvedChallenge()) {
-    <generic-spinner [label]="'challengeForm.loading' | t" />
+    <generic-skeleton variant="card" />
   } @else if (!resolvedChallenge()) {
     <generic-empty-state
       [title]="'challengeForm.loadError' | t"
@@ -274,6 +274,7 @@
               </generic-button>
             </div>
           } @else {
+            <!-- ui-review: UI-035 publish-section and page-actions are separate action zones -->
             <generic-button
               type="button"
               variant="primary"

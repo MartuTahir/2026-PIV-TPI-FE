@@ -196,6 +196,7 @@
               {{ 'teacherCatalog.reset' | t }}
             </generic-button>
           } @else {
+            <!-- ui-review: UI-035 empty-state action is the only primary action visible when catalog is empty -->
             <generic-button action variant="primary" (click)="openCreatePage()">
               {{ 'teacherCatalog.create' | t }}
             </generic-button>

@@ -31,7 +31,7 @@ import {
   GenericSelect,
   GenericTextarea,
   GenericSelectOption,
-  GenericSpinner,
+  GenericSkeleton,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -98,7 +98,7 @@ import { readChallengeAuthoringContext } from '../../utils/challenge-authoring-c
     GenericCheckbox,
     GenericModal,
     GenericEmptyState,
-    GenericSpinner,
+    GenericSkeleton,
     OverlayFocusDirective,
     FieldHelpComponent,
     HelpHintComponent,

@@ -6,6 +6,7 @@ import {
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
+  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -22,7 +23,7 @@ export interface ChallengeHistoryRow {
 
 @Component({
   selector: 'app-challenge-history-table',
-  imports: [GenericBadge, GenericButton, GenericTable, GenericTableCell, TPipe],
+  imports: [GenericBadge, GenericButton, GenericTable, GenericTableCell, GenericTooltip, TPipe],
   template: `
     <section [attr.aria-label]="'challengeHistory.title' | t">
       <generic-table
@@ -30,6 +31,7 @@ export interface ChallengeHistoryRow {
         [rows]="rows()"
         [pageSize]="pageSize()"
         [searchable]="false"
+        [caption]="'challengeHistory.title' | t"
       >
         <ng-template genericTableCell="version" let-row>
           <generic-badge
@@ -46,7 +48,9 @@ export interface ChallengeHistoryRow {
           <span class="date">{{ row.date }}</span>
         </ng-template>
         <ng-template genericTableCell="author" let-row>
-          <span class="author" [title]="row.author">{{ row.author }}</span>
+          <generic-tooltip [text]="row.author">
+            <span class="author">{{ row.author }}</span>
+          </generic-tooltip>
         </ng-template>
         <ng-template genericTableCell="action" let-row>
           <generic-button
@@ -61,21 +65,7 @@ export interface ChallengeHistoryRow {
       </generic-table>
     </section>
   `,
-  styles: `
-    :host {
-      display: block;
-      min-width: 0;
-    }
-
-    .date {
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-    }
-
-    .author {
-      overflow-wrap: anywhere;
-    }
-  `,
+  styleUrl: './challenge-history-table.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChallengeHistoryTableComponent {

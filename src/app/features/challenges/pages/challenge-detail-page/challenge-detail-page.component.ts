@@ -25,7 +25,7 @@ import {
   GenericModal,
   GenericSelect,
   GenericSelectOption,
-  GenericSpinner,
+  GenericSkeleton,
   GenericCheckbox,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
@@ -91,7 +91,7 @@ import {
     GenericInput,
     GenericModal,
     GenericSelect,
-    GenericSpinner,
+    GenericSkeleton,
     GenericCheckbox,
     GenericTextarea,
     OverlayFocusDirective,

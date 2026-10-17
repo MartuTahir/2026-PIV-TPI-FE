@@ -1153,6 +1153,7 @@
     "xpValue": "{{ value }}× XP",
     "createdAt": "Created",
     "closeDetails": "Close details",
+    "minutesValue": "{{ count }} min",
     "details": "More information",
     "detailsTab": "Details",
     "sidePanelSection": "Side panel section",
