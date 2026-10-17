@@ -23,6 +23,8 @@ export interface AdminTermsVersion {
 
 /** Body of `POST`/`PATCH /admin/legal/terms-versions(/{id})`. */
 export interface AdminTermsVersionRequest {
+  /** Admin-chosen public identifier (e.g. "v2") — required on POST, ignored/absent on PATCH. */
+  versionCode?: string;
   sections: AdminTermsSections;
   changeSummary: LocalizedText;
 }

@@ -171,6 +171,42 @@ describe('LegalTermsPageComponent', () => {
     expect(draft?.sections['STUDENT']['es']).toBe('Texto vigente para estudiantes');
   });
 
+  it('sends version_code on create and blocks saving without one', async () => {
+    const { fixture, service } = await createFixture([]);
+    const instance = fixture.componentInstance as unknown as {
+      startCreate: () => void;
+      setVersionCode: (value: string) => void;
+      saveDraft: () => void;
+    };
+    instance.startCreate();
+    instance.saveDraft();
+    fixture.detectChanges();
+
+    // No version code yet: must not call create(), and must surface the hint instead.
+    expect(service.create).not.toHaveBeenCalled();
+    expect(textOf(fixture)).toContain('admin.legalTerms.errors.versionCodeRequired');
+
+    instance.setVersionCode('v2');
+    instance.saveDraft();
+
+    expect(service.create).toHaveBeenCalledWith(expect.objectContaining({ versionCode: 'v2' }));
+  });
+
+  it('resends the current fallback locale when saving settings (backend requires it)', async () => {
+    const { fixture, service } = await createFixture([]);
+    const instance = fixture.componentInstance as unknown as {
+      settingsMinDays: { set: (value: string) => void };
+      saveSettings: () => void;
+    };
+    instance.settingsMinDays.set('10');
+    instance.saveSettings();
+
+    expect(service.updateSettings).toHaveBeenCalledWith({
+      minDaysBetweenVersions: 10,
+      fallbackLocale: 'es',
+    });
+  });
+
   it('deletes a draft after confirming', async () => {
     const { fixture, service } = await createFixture([DRAFT]);
     findButton(fixture, 'admin.legalTerms.delete')?.click();

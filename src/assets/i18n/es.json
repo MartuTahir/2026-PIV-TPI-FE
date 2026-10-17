@@ -4227,6 +4227,8 @@
       "schedule": "Programar",
       "delete": "Eliminar borrador",
       "editDraft": "Editar borrador",
+      "versionCode": "Código de versión",
+      "versionCodeHint": "Identificador público, por ejemplo \"v2\". No se puede cambiar después de crear la versión.",
       "changeSummary": "Resumen de cambios",
       "locale": "Idioma",
       "viewLocale": "Ver en",
@@ -4248,7 +4250,8 @@
         "validation": "Revisá el contenido: falta algo en el idioma de resguardo (fallback).",
         "saveFailed": "No pudimos guardar el borrador. Probá de nuevo en unos segundos.",
         "scheduleFailed": "No pudimos programar la versión. Probá de nuevo en unos segundos.",
-        "settingsFailed": "No pudimos guardar la configuración. Probá de nuevo en unos segundos."
+        "settingsFailed": "No pudimos guardar la configuración. Probá de nuevo en unos segundos.",
+        "versionCodeRequired": "Ponele un código de versión antes de guardar (por ejemplo \"v2\")."
       }
     },
     "userCreate": {

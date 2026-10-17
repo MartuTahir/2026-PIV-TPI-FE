@@ -29,17 +29,20 @@ const ROLES: Role[] = ['STUDENT', 'PROFESSOR', 'GESTOR', 'ADMIN'];
 
 interface Draft {
   id: string | null;
+  /** Admin-chosen public identifier - required by the backend on create, empty until typed. */
+  versionCode: string;
   changeSummary: LocalizedText;
   sections: AdminTermsSections;
 }
 
 function emptyDraft(): Draft {
-  return { id: null, changeSummary: {}, sections: emptySections() };
+  return { id: null, versionCode: '', changeSummary: {}, sections: emptySections() };
 }
 
 function draftFrom(version: AdminTermsVersion): Draft {
   return {
     id: version.id,
+    versionCode: version.versionCode ?? '',
     changeSummary: { ...version.changeSummary },
     sections: {
       STUDENT: { ...version.sections.STUDENT },
@@ -50,9 +53,13 @@ function draftFrom(version: AdminTermsVersion): Draft {
   };
 }
 
-/** A fresh draft (`id: null`) seeded with another version's text, for "new from active". */
+/**
+ * A fresh draft (`id: null`) seeded with another version's text, for "new from active".
+ * The version code is NOT copied - it is the active version's own code, and a new
+ * version needs its own, distinct one (the backend rejects a duplicate).
+ */
 function draftCopyOf(version: AdminTermsVersion): Draft {
-  return { ...draftFrom(version), id: null };
+  return { ...draftFrom(version), id: null, versionCode: '' };
 }
 
 /** Converts a `datetime-local` input value (admin's local time) to a UTC ISO instant. */
@@ -222,6 +229,10 @@ export class LegalTermsPageComponent {
     );
   }
 
+  protected setVersionCode(value: string): void {
+    this.editing.update(draft => (draft ? { ...draft, versionCode: value } : draft));
+  }
+
   /**
    * Starts a new draft pre-filled with the ACTIVE version's text as a
    * starting point, so an admin publishing an update only has to edit what
@@ -246,12 +257,18 @@ export class LegalTermsPageComponent {
   protected saveDraft(): void {
     const draft = this.editing();
     if (!draft || this.saving()) return;
+    // Only create needs it: edit keeps the version's own code via the {id} in the URL,
+    // and the backend rejects it changing after the fact.
+    if (!draft.id && !draft.versionCode.trim()) {
+      this.saveError.set(this.i18n.t('admin.legalTerms.errors.versionCodeRequired'));
+      return;
+    }
     this.saving.set(true);
     this.saveError.set(null);
     const body = { sections: draft.sections, changeSummary: draft.changeSummary };
     const request = draft.id
       ? this.adminTerms.update(draft.id, body)
-      : this.adminTerms.create(body);
+      : this.adminTerms.create({ ...body, versionCode: draft.versionCode.trim() });
     request.subscribe({
       next: () => {
         this.saving.set(false);
@@ -337,15 +354,19 @@ export class LegalTermsPageComponent {
     if (!Number.isFinite(minDays) || minDays < 0 || this.settingsSaving()) return;
     this.settingsSaving.set(true);
     this.settingsError.set(null);
-    this.adminTerms.updateSettings({ minDaysBetweenVersions: minDays }).subscribe({
-      next: () => {
-        this.settingsSaving.set(false);
-        this.settingsResource.reload();
-      },
-      error: () => {
-        this.settingsSaving.set(false);
-        this.settingsError.set(this.i18n.t('admin.legalTerms.errors.settingsFailed'));
-      },
-    });
+    // The backend requires fallbackLocale on every PATCH (it is not optional server-side,
+    // even though this screen has no UI to change it yet) - resend the current one unchanged.
+    this.adminTerms
+      .updateSettings({ minDaysBetweenVersions: minDays, fallbackLocale: this.fallbackLocale() })
+      .subscribe({
+        next: () => {
+          this.settingsSaving.set(false);
+          this.settingsResource.reload();
+        },
+        error: () => {
+          this.settingsSaving.set(false);
+          this.settingsError.set(this.i18n.t('admin.legalTerms.errors.settingsFailed'));
+        },
+      });
   }
 }

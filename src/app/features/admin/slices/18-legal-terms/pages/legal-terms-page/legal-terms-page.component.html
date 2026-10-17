@@ -103,6 +103,17 @@
           </generic-callout>
         }
 
+        @if (!editing()?.id) {
+          <div class="field">
+            <generic-input
+              [label]="'admin.legalTerms.versionCode' | t"
+              [hint]="'admin.legalTerms.versionCodeHint' | t"
+              [value]="editing()?.versionCode ?? ''"
+              (valueChange)="setVersionCode($event)"
+            />
+          </div>
+        }
+
         <div class="field">
           <div class="locale-row">
             <span class="field-label">{{ 'admin.legalTerms.changeSummary' | t }}</span>

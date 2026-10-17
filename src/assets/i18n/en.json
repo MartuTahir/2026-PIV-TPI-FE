@@ -4227,6 +4227,8 @@
       "schedule": "Schedule",
       "delete": "Delete draft",
       "editDraft": "Edit draft",
+      "versionCode": "Version code",
+      "versionCodeHint": "Public identifier, e.g. \"v2\". Cannot be changed after the version is created.",
       "changeSummary": "Change summary",
       "locale": "Language",
       "viewLocale": "View in",
@@ -4248,7 +4250,8 @@
         "validation": "Check the content: something is missing in the fallback language.",
         "saveFailed": "We couldn't save the draft. Try again in a few seconds.",
         "scheduleFailed": "We couldn't schedule the version. Try again in a few seconds.",
-        "settingsFailed": "We couldn't save the settings. Try again in a few seconds."
+        "settingsFailed": "We couldn't save the settings. Try again in a few seconds.",
+        "versionCodeRequired": "Give it a version code before saving (e.g. \"v2\")."
       }
     },
     "userCreate": {
