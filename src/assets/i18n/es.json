@@ -9401,7 +9401,8 @@
       "not_enrolled": "No estás inscripto en este curso",
       "unknown": "No disponible por ahora",
       "unit_prerequisite_pending": "Te falta completar una unidad anterior",
-      "origin_unavailable": "No pudimos verificar si podés entrar: un servicio no responde. Probá en unos minutos"
+      "origin_unavailable": "No pudimos verificar si podés entrar: un servicio no responde. Probá en unos minutos",
+      "challenge_unavailable": "El desafío de este nodo ya no está disponible"
     },
     "material": {
       "FILE": "Archivo",
@@ -9893,7 +9894,8 @@
     "blocked": "🔒 {{ reason }}",
     "unit_prerequisite_pending": "Te falta completar una unidad anterior",
     "date_restricted": "Este desafío todavía no está habilitado por fecha",
-    "origin_unavailable": "No pudimos verificar si podés entrar: un servicio no responde. Probá en unos minutos"
+    "origin_unavailable": "No pudimos verificar si podés entrar: un servicio no responde. Probá en unos minutos",
+    "challenge_unavailable": "El desafío de este nodo ya no está disponible"
   },
   "avatarEditor": {
     "toCourses": "Mis cursos",

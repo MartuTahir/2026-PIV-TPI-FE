@@ -389,19 +389,25 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
   it.each([
     ['origin_unavailable', 'No pudimos verificar si podés entrar'],
     ['date_restricted', 'no está habilitado por fecha'],
-  ])('shows the %s gate reason in words instead of the generic one (HT-31)', (reason, text) => {
-    service.open(command);
+    ['challenge_unavailable', 'ya no está disponible'],
+  ])(
+    'shows the %s gate reason in words instead of the generic one (HT-31, HT-32)',
+    (reason, text) => {
+      service.open(command);
 
-    httpTesting.expectOne(gateUrl).flush({
-      data: { eligible: false, reason, challenge_id: 'chal-1', attempt_type: 'NORMAL' },
-      success: true,
-      timestamp: '2026-10-16T00:00:00Z',
-    });
+      httpTesting.expectOne(gateUrl).flush({
+        data: { eligible: false, reason, challenge_id: 'chal-1', attempt_type: 'NORMAL' },
+        success: true,
+        timestamp: '2026-10-16T00:00:00Z',
+      });
 
-    httpTesting.expectNone('/api/engine-challenge/challenges/chal-1/intentos');
-    expect(toastInfo).toHaveBeenCalledWith(expect.stringContaining(text));
-    expect(toastInfo).not.toHaveBeenCalledWith(expect.stringContaining('No disponible por ahora'));
-  });
+      httpTesting.expectNone('/api/engine-challenge/challenges/chal-1/intentos');
+      expect(toastInfo).toHaveBeenCalledWith(expect.stringContaining(text));
+      expect(toastInfo).not.toHaveBeenCalledWith(
+        expect.stringContaining('No disponible por ahora'),
+      );
+    },
+  );
 
   /** The student cannot read the gate (service only): the Motor's refusal brings the reason. */
   function skipTheGate(): void {
