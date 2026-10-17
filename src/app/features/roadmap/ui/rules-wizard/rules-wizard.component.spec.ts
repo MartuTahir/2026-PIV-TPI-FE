@@ -6,7 +6,6 @@ import type { PrerequisiteMode, RuleGroup } from '../../data-access/roadmap/road
 import type { RuleCandidate } from '../../domain/unlock-rules';
 import {
   describeRule,
-  describeRuleTree,
   type RulesChoice,
   type RulesKind,
   RulesWizardComponent,
@@ -464,27 +463,5 @@ describe('describeRule', () => {
   it('reads a unit rule with its own texts', () => {
     expect(describeRule([], 'AND', 'unit').key).toBe('rulesWizard.unit.open');
     expect(describeRule(['Unidad 1'], 'AND', 'unit').key).toBe('rulesWizard.unit.requiresOne');
-  });
-});
-
-describe('describeRuleTree', () => {
-  it('reads a rule with groups with the translated joiners', () => {
-    const translate = (key: string, params?: Record<string, string | number>): string =>
-      key === 'rulesWizard.node.requiresTree'
-        ? `Requires: ${params?.['rule']}`
-        : key.endsWith('and')
-          ? 'and'
-          : 'or';
-    const rule: RuleGroup = {
-      op: 'AND',
-      operands: [
-        { elementId: 'a' },
-        { op: 'OR', operands: [{ elementId: 'b' }, { elementId: 'c' }] },
-      ],
-    };
-
-    expect(describeRuleTree(rule, id => id.toUpperCase(), translate)).toBe(
-      'Requires: A and (B or C)',
-    );
   });
 });

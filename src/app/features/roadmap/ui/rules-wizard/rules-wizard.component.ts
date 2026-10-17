@@ -9,7 +9,6 @@ import {
   input,
   output,
   signal,
-  viewChild,
   viewChildren,
 } from '@angular/core';
 
@@ -23,19 +22,18 @@ import {
   GenericStepper,
 } from '@2026-p4-fe/ui';
 
-import { I18nPort, type I18nParams, TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import type { PrerequisiteMode, RuleGroup } from '../../data-access/roadmap/roadmap.models';
 import {
-  MAX_RULE_NESTING,
-  formatRule,
+  MAX_RULE_DEPTH,
+  describeRuleTree,
   isNestedRule,
   isRuleGroup,
   ruleDepth,
   ruleGroup,
   ruleLeaf,
   ruleLeaves,
-  validateRule,
 } from '../../domain/rule-tree';
 import type { RuleCandidate } from '../../domain/unlock-rules';
 
@@ -177,7 +175,7 @@ const MODE_OPTIONS: { value: PrerequisiteMode; label: string }[] = [
                 </section>
               }
               <div class="add-group">
-                <generic-button #addGroupButton variant="secondary" size="sm" (click)="addGroup()">
+                <generic-button variant="secondary" size="sm" (click)="addGroup()">
                   {{ 'rulesWizard.group.add' | t }}
                 </generic-button>
                 @if (groupDrafts().length === 0) {
@@ -401,9 +399,7 @@ export class RulesWizardComponent {
   readonly cancelled = output<void>();
 
   private readonly groupTitles = viewChildren<ElementRef<HTMLElement>>('groupTitle');
-  private readonly addGroupButton = viewChild<unknown, ElementRef<HTMLElement>>('addGroupButton', {
-    read: ElementRef,
-  });
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   private readonly picked = signal<string[] | null>(null);
   private readonly pickedMode = signal<PrerequisiteMode | null>(null);
@@ -412,7 +408,7 @@ export class RulesWizardComponent {
   /** A saved rule with more levels of groups than the editor offers: it is shown, never rewritten. */
   readonly unsupported = computed(() => {
     const saved = this.rule();
-    return !!saved && ruleDepth(saved) > 1 + MAX_RULE_NESTING;
+    return !!saved && ruleDepth(saved) > MAX_RULE_DEPTH;
   });
 
   /** Saved rule split in what the editor handles: the nodes of the root and its groups. */
@@ -601,7 +597,7 @@ export class RulesWizardComponent {
     this.pickedGroups.set(groups.filter(group => group.id !== id));
     this.announcement.set(this.i18n.t('rulesWizard.group.removed', { n: index + 1 }));
     afterNextRender(
-      () => this.addGroupButton()?.nativeElement.querySelector<HTMLElement>('button')?.focus(),
+      () => this.host.nativeElement.querySelector<HTMLElement>('.add-group button')?.focus(),
       { injector: this.injector },
     );
   }
@@ -649,20 +645,13 @@ export class RulesWizardComponent {
    * to the first group to fix, from whichever step the teacher was.
    */
   private canLeavePrerequisites(): boolean {
-    const empty = this.groupDrafts().filter(group => group.ids.length === 0);
-    const rule = this.currentRule();
-    const issues = validateRule(
-      ruleGroup(rule.op, [...rule.operands, ...empty.map(group => ruleGroup(group.op, []))]),
-    );
-    if (issues.length === 0) return true;
+    const first = this.emptyGroups()[0];
+    if (first === undefined) return true;
     this.activeStep.set('prerequisites');
     this.showIssues.set(true);
-    const first = this.emptyGroups()[0];
-    if (first !== undefined) {
-      afterNextRender(() => this.groupTitles()[first - 1]?.nativeElement.focus(), {
-        injector: this.injector,
-      });
-    }
+    afterNextRender(() => this.groupTitles()[first - 1]?.nativeElement.focus(), {
+      injector: this.injector,
+    });
     return false;
   }
 
@@ -675,22 +664,6 @@ export class RulesWizardComponent {
       (key, params) => this.i18n.t(key, params),
     );
   }
-}
-
-/**
- * A rule with groups in words, as the editor and the rows show it: `Requiere: A y (B o C)`.
- * `translate` is the caller's `I18nPort.t`; `nameOf` gives the name of a node.
- */
-export function describeRuleTree(
-  rule: RuleGroup,
-  nameOf: (id: string) => string,
-  translate: (key: string, params?: I18nParams) => string,
-): string {
-  const text = formatRule(rule, nameOf, {
-    AND: translate('rulesWizard.group.and'),
-    OR: translate('rulesWizard.group.or'),
-  });
-  return translate('rulesWizard.node.requiresTree', { rule: text });
 }
 
 /**

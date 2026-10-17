@@ -1,3 +1,4 @@
+import type { I18nParams } from '../../../core/i18n';
 import type {
   PrerequisiteMode,
   RuleGroup,
@@ -10,6 +11,9 @@ import type {
  * nesting). The backend accepts deeper trees, the editor does not offer them yet.
  */
 export const MAX_RULE_NESTING = 1;
+
+/** Levels of groups the editor handles: the root plus the nested ones (see {@link ruleDepth}). */
+export const MAX_RULE_DEPTH = 1 + MAX_RULE_NESTING;
 
 /** What is wrong with a rule tree; `path` points to the group (indexes of `operands` from the root). */
 export interface RuleIssue {
@@ -139,4 +143,20 @@ export function formatRule(
     return isRoot || node.operands.length < 2 ? text : `(${text})`;
   };
   return render(rule, true);
+}
+
+/**
+ * A rule with groups in words, as the editor and the rows show it: `Requiere: A y (B o C)`.
+ * `translate` is the caller's `I18nPort.t`; `nameOf` gives the name of a node.
+ */
+export function describeRuleTree(
+  rule: RuleGroup,
+  nameOf: (id: string) => string,
+  translate: (key: string, params?: I18nParams) => string,
+): string {
+  const text = formatRule(rule, nameOf, {
+    AND: translate('rulesWizard.group.and'),
+    OR: translate('rulesWizard.group.or'),
+  });
+  return translate('rulesWizard.node.requiresTree', { rule: text });
 }

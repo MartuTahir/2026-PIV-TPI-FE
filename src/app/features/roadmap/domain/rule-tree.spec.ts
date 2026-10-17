@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { RuleGroup } from '../data-access/roadmap/roadmap.models';
 import {
   asFlatRule,
+  describeRuleTree,
   combinedRuleOf,
   flatRule,
   formatRule,
@@ -226,5 +227,27 @@ describe('rule tree helpers: edge cases (HU-59)', () => {
 
     expect(formatRule(rule, labelOf, WORDS)).toBe('A o (B y C)');
     expect(formatRule(ruleLeaf('a'), labelOf, WORDS)).toBe('A');
+  });
+});
+
+describe('describeRuleTree', () => {
+  it('reads a rule with groups with the translated joiners', () => {
+    const translate = (key: string, params?: Record<string, string | number>): string =>
+      key === 'rulesWizard.node.requiresTree'
+        ? `Requires: ${params?.['rule']}`
+        : key.endsWith('and')
+          ? 'and'
+          : 'or';
+    const rule: RuleGroup = {
+      op: 'AND',
+      operands: [
+        { elementId: 'a' },
+        { op: 'OR', operands: [{ elementId: 'b' }, { elementId: 'c' }] },
+      ],
+    };
+
+    expect(describeRuleTree(rule, id => id.toUpperCase(), translate)).toBe(
+      'Requires: A and (B or C)',
+    );
   });
 });
