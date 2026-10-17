@@ -1,9 +1,9 @@
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { signal } from '@angular/core';
-import { Observable, of } from 'rxjs';
+import { Observable, map, of } from 'rxjs';
 
 import { CoursesService } from '../../../courses/data-access/courses.service';
 
@@ -225,6 +225,86 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
 
     expect(component.rulesNodeId()).toBe(a);
     expect(component.store.connections()).toEqual(before);
+  });
+
+  describe('node whose challenge the Motor archived (HU-01 CA8, T-32.2)', () => {
+    /** Marks a challenge node of the seed the way the backend does on CHALLENGE_ARCHIVED. */
+    async function createWithArchivedNode(): Promise<{
+      fixture: ComponentFixture<CourseMapPageComponent>;
+      nodeId: string;
+    }> {
+      const fixture = await create();
+      const store = TestBed.inject(RoadmapStore);
+      const target = store
+        .sections()
+        .flatMap(s => s.activities)
+        .find(a => a.type === 'practical-challenge');
+      if (!target) throw new Error('the seed has no practical node');
+      const port = TestBed.inject(RoadmapDataPort);
+      const original = port.getRoadmap.bind(port);
+      vi.spyOn(port, 'getRoadmap').mockImplementation(id =>
+        original(id).pipe(
+          map(roadmap => ({
+            ...roadmap,
+            sections: roadmap.sections.map(s => ({
+              ...s,
+              activities: s.activities.map(a =>
+                a.id === target.id ? { ...a, available: false, challengeUnavailable: true } : a,
+              ),
+            })),
+          })),
+        ),
+      );
+      store.reload();
+      fixture.detectChanges();
+      return { fixture, nodeId: target.id };
+    }
+
+    it('flags the selected node and says how to fix it', async () => {
+      const { fixture, nodeId } = await createWithArchivedNode();
+      const root = fixture.nativeElement as HTMLElement;
+
+      fixture.componentInstance.select(nodeId);
+      fixture.detectChanges();
+
+      expect(root.textContent).toContain('Desafío dado de baja');
+      expect(root.textContent).toContain('Editalo, elegí otro desafío y volvé a marcarlo');
+      expect(root.querySelector('.map-side')?.textContent).not.toContain('No disponible');
+    });
+
+    it('opens the editor with the real availability and turns the node on after a new challenge', async () => {
+      const { fixture, nodeId } = await createWithArchivedNode();
+      const component = fixture.componentInstance;
+      const availability = vi.spyOn(TestBed.inject(RoadmapDataPort), 'updateAvailability');
+
+      component.select(nodeId);
+      component.openEdit();
+      expect(component.dlg()?.available).toBe(false);
+      expect(component.dlg()?.challengeUnavailable).toBe(true);
+
+      component.onSave({
+        title: component.dlg()?.title ?? '',
+        description: '',
+        challengeId: 'challenge-new',
+        available: true,
+      });
+
+      expect(availability).toHaveBeenCalledWith(COURSE_SEED_ID, nodeId, true);
+      expect(component.dlg()).toBeNull();
+    });
+
+    it('does not touch the availability when the dialog leaves it as it was', async () => {
+      const { fixture, nodeId } = await createWithArchivedNode();
+      const component = fixture.componentInstance;
+      const availability = vi.spyOn(TestBed.inject(RoadmapDataPort), 'updateAvailability');
+
+      component.select(nodeId);
+      component.openEdit();
+      component.onSave({ title: 'Renombrado', description: '', available: false });
+
+      expect(availability).not.toHaveBeenCalled();
+      expect(component.dlg()).toBeNull();
+    });
   });
 
   it('offers no rules for a section', async () => {

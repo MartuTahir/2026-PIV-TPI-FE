@@ -118,6 +118,15 @@
       <fieldset class="editor-section">
         <legend>{{ 'entityEditor.sections.challengeSelection' | t }}</legend>
         <div class="field-full">
+          @if (archivedChallengeChosen()) {
+            <generic-callout
+              class="archived-notice"
+              tone="danger"
+              [title]="'entityEditor.challengeArchivedTitle' | t"
+            >
+              {{ 'entityEditor.challengeArchivedBody' | t }}
+            </generic-callout>
+          }
           @switch (challengePoolChoices().status) {
             @case ('loading') {
               <div aria-live="polite" role="status">
@@ -276,6 +285,11 @@
               [checked]="available()"
               (checkedChange)="available.set($event)"
             />
+            @if (reenableHint()) {
+              <p class="field-hint reenable-hint" role="status">
+                {{ 'entityEditor.reenableHint' | t }}
+              </p>
+            }
           </div>
         }
       </fieldset>
