@@ -721,5 +721,53 @@ limits:
 
       expect(store.selectedProfileId()).toBe('java21-junit');
     });
+
+    it('resets selection to profile defaults when gradingYaml changes to baseline text without a profile', () => {
+      fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+      store.loadProfiles();
+      expect(store.selectedProfileId()).toBe('java21-junit');
+      expect(store.timeoutSec()).toBe(120);
+
+      store.setTimeoutSec(30);
+      expect(store.timeoutSec()).toBe(30);
+
+      const BASELINE_WITHOUT_PROFILE = 'schemaVersion: 1\nsuites: []\n';
+      store.applyGradingYaml(BASELINE_WITHOUT_PROFILE);
+
+      expect(store.selectedProfileId()).toBe('java21-junit');
+      expect(store.timeoutSec()).toBe(120);
+      expect(store.memoryMb()).toBe(1024);
+    });
+
+    it('sets yamlInvalid to true when gradingYaml cannot be parsed and clears it when valid', () => {
+      fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+      store.loadProfiles();
+      expect(store.yamlInvalid()).toBe(false);
+
+      store.applyGradingYaml(': [invalid yaml syntax');
+      expect(store.yamlInvalid()).toBe(true);
+
+      store.applyGradingYaml('schemaVersion: 1\nprofile: java21-junit\n');
+      expect(store.yamlInvalid()).toBe(false);
+    });
+
+    it('sets yamlInvalid to true when gradingYaml root is not a mapping', () => {
+      fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+      store.loadProfiles();
+      expect(store.yamlInvalid()).toBe(false);
+
+      store.applyGradingYaml('- list item 1\n- list item 2\n');
+      expect(store.yamlInvalid()).toBe(true);
+    });
+
+    it('clears yamlInvalid on reset()', () => {
+      fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+      store.applyGradingYaml(': [invalid yaml syntax');
+      store.loadProfiles();
+      expect(store.yamlInvalid()).toBe(true);
+
+      store.reset();
+      expect(store.yamlInvalid()).toBe(false);
+    });
   });
 });
