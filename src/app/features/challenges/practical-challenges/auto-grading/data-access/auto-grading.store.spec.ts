@@ -217,11 +217,12 @@ describe('AutoGradingStore (without TestBed)', () => {
 
     store.loadProfiles();
 
+    // The resource is lazy: reading the status is what starts the request, as the page does.
+    expect(store.profilesStatus()).toBe('loaded');
     expect(fakeHttp.lastEndpoint).toBe(gradingProfilesEndpoint());
     expect(gradingProfilesEndpoint()).toBe(`${SANDBOX_API_PATH}/grading/profiles`);
     expect(fakeHttp.lastOptions?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
 
-    expect(store.profilesStatus()).toBe('loaded');
     expect(store.profiles().length).toBe(2);
     expect(store.selectedProfileId()).toBe('java21-junit');
     expect(store.timeoutSec()).toBe(120);

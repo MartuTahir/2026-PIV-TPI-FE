@@ -268,13 +268,11 @@ export const AutoGradingStore = signalStore(
   }),
   withMethods(store => ({
     loadProfiles(): void {
-      store._selection();
       if (!store._enabled()) {
         store._enabled.set(true);
       } else {
         store._profilesResource.reload();
       }
-      store._selection();
     },
 
     selectProfile(id: string): void {
