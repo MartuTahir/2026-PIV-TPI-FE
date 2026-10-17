@@ -10869,6 +10869,11 @@
   },
   "autoGrading": {
     "title": "Ejecución y límites",
+    "tab": "Ejecución y límites",
+    "missingFileTitle": "Configuración no disponible",
+    "missingFileDescription": "No se encontró el archivo tests/grading.yml en el borrador.",
+    "invalidYamlTitle": "Archivo YAML inválido",
+    "invalidYamlDescription": "El archivo tests/grading.yml contiene errores o no es un mapeo válido.",
     "loading": "Cargando perfiles...",
     "errorTitle": "Error al cargar perfiles",
     "errorDescription": "No se pudo conectar con el servicio.",

@@ -10869,6 +10869,11 @@
   },
   "autoGrading": {
     "title": "Execution and limits",
+    "tab": "Execution and limits",
+    "missingFileTitle": "Configuration not available",
+    "missingFileDescription": "The tests/grading.yml file was not found in the draft.",
+    "invalidYamlTitle": "Invalid YAML file",
+    "invalidYamlDescription": "The tests/grading.yml file contains errors or is not a valid mapping.",
     "loading": "Loading profiles...",
     "errorTitle": "Error loading profiles",
     "errorDescription": "Could not connect to the service.",
