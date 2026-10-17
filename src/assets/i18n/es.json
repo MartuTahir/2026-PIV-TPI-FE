@@ -7191,43 +7191,43 @@
           "pet": "Mascota / Compañero"
         },
         "torso": {
-          "hooded": "Torso encapuchado",
-          "knight": "Parte superior A (Caballero)",
-          "barbarian": "Parte superior B (Bárbaro)",
-          "mage": "Parte superior C (Mago)",
-          "ranger": "Parte superior D (Arquero)",
-          "rogue": "Parte superior E (Pícaro)",
-          "skeletonWarrior": "Parte superior F (Esqueleto guerrero)",
-          "skeletonMage": "Parte superior G (Esqueleto mago)",
-          "skeletonRogue": "Parte superior H (Esqueleto pícaro)",
-          "skeletonMinion": "Parte superior I (Esqueleto minion)",
-          "mannequin": "Parte superior J (Maniquí)"
+          "hooded": "Encapuchado",
+          "knight": "Caballero",
+          "barbarian": "Bárbaro",
+          "mage": "Mago",
+          "ranger": "Arquero",
+          "rogue": "Pícaro",
+          "skeletonWarrior": "Esqueleto guerrero",
+          "skeletonMage": "Esqueleto mago",
+          "skeletonRogue": "Esqueleto pícaro",
+          "skeletonMinion": "Esqueleto minion",
+          "mannequin": "Maniquí"
         },
         "pants": {
-          "hooded": "Pantalón encapuchado",
-          "knight": "Pantalón A (Caballero)",
-          "barbarian": "Pantalón B (Bárbaro)",
-          "mage": "Pantalón C (Mago)",
-          "ranger": "Pantalón D (Arquero)",
-          "rogue": "Pantalón E (Pícaro)",
-          "skeletonWarrior": "Pantalón F (Esqueleto guerrero)",
-          "skeletonMage": "Pantalón G (Esqueleto mago)",
-          "skeletonRogue": "Pantalón H (Esqueleto pícaro)",
-          "skeletonMinion": "Pantalón I (Esqueleto minion)",
-          "mannequin": "Pantalón J (Maniquí)"
+          "hooded": "Encapuchado",
+          "knight": "Caballero",
+          "barbarian": "Bárbaro",
+          "mage": "Mago",
+          "ranger": "Arquero",
+          "rogue": "Pícaro",
+          "skeletonWarrior": "Esqueleto guerrero",
+          "skeletonMage": "Esqueleto mago",
+          "skeletonRogue": "Esqueleto pícaro",
+          "skeletonMinion": "Esqueleto minion",
+          "mannequin": "Maniquí"
         },
         "shoes": {
           "sneakers": "Zapatillas urbanas",
-          "knight": "Zapatos A (Caballero)",
-          "barbarian": "Zapatos B (Bárbaro)",
-          "mage": "Zapatos C (Mago)",
-          "ranger": "Zapatos D (Arquero)",
-          "rogue": "Zapatos E (Pícaro)",
-          "skeletonWarrior": "Zapatos F (Esqueleto guerrero)",
-          "skeletonMage": "Zapatos G (Esqueleto mago)",
-          "skeletonRogue": "Zapatos H (Esqueleto pícaro)",
-          "skeletonMinion": "Zapatos I (Esqueleto minion)",
-          "mannequin": "Zapatos J (Maniquí)"
+          "knight": "Caballero",
+          "barbarian": "Bárbaro",
+          "mage": "Mago",
+          "ranger": "Arquero",
+          "rogue": "Pícaro",
+          "skeletonWarrior": "Esqueleto guerrero",
+          "skeletonMage": "Esqueleto mago",
+          "skeletonRogue": "Esqueleto pícaro",
+          "skeletonMinion": "Esqueleto minion",
+          "mannequin": "Maniquí"
         },
         "hair": {
           "default": "Original / Por defecto",
@@ -7349,28 +7349,28 @@
           "variantB": "Azul (variante B)"
         },
         "archetype": {
-          "knight": "Arquetipo A (Caballero)",
-          "barbarian": "Arquetipo B (Bárbaro)",
-          "mage": "Arquetipo C (Mago)",
-          "ranger": "Arquetipo D (Arquero)",
-          "rogue": "Arquetipo E (Pícaro)",
-          "skeletonWarrior": "Arquetipo F (Esqueleto guerrero)",
-          "skeletonMage": "Arquetipo G (Esqueleto mago)",
-          "skeletonRogue": "Arquetipo H (Esqueleto pícaro)",
-          "skeletonMinion": "Arquetipo I (Esqueleto minion)",
-          "mannequin": "Arquetipo J (Maniquí)"
+          "knight": "Caballero",
+          "barbarian": "Bárbaro",
+          "mage": "Mago",
+          "ranger": "Arquero",
+          "rogue": "Pícaro",
+          "skeletonWarrior": "Esqueleto guerrero",
+          "skeletonMage": "Esqueleto mago",
+          "skeletonRogue": "Esqueleto pícaro",
+          "skeletonMinion": "Esqueleto minion",
+          "mannequin": "Maniquí"
         },
         "head": {
-          "knight": "Cabeza A (Caballero)",
-          "barbarian": "Cabeza B (Bárbaro)",
-          "mage": "Cabeza C (Mago)",
-          "ranger": "Cabeza D (Arquero)",
-          "rogue": "Cabeza E (Pícaro)",
-          "skeletonWarrior": "Cabeza F (Esqueleto guerrero)",
-          "skeletonMage": "Cabeza G (Esqueleto mago)",
-          "skeletonRogue": "Cabeza H (Esqueleto pícaro)",
-          "skeletonMinion": "Cabeza I (Esqueleto minion)",
-          "mannequin": "Cabeza J (Maniquí)"
+          "knight": "Caballero",
+          "barbarian": "Bárbaro",
+          "mage": "Mago",
+          "ranger": "Arquero",
+          "rogue": "Pícaro",
+          "skeletonWarrior": "Esqueleto guerrero",
+          "skeletonMage": "Esqueleto mago",
+          "skeletonRogue": "Esqueleto pícaro",
+          "skeletonMinion": "Esqueleto minion",
+          "mannequin": "Maniquí"
         }
       },
       "backToCourse": "Volver al curso",
@@ -8255,14 +8255,14 @@
       "Skeleton_Minion": "Esqueleto Minion",
       "Mannequin": "Maniquí"
     },
-    "archetype": "Arquetipo {{ letter }} ({{ class }})",
-    "head": "Cabeza {{ letter }} ({{ class }})",
-    "torso": "Parte Superior {{ letter }} ({{ class }})",
-    "pants": "Pantalón {{ letter }} ({{ class }})",
-    "shoes": "Zapatos {{ letter }} ({{ class }})",
+    "archetype": "{{ class }}",
+    "head": "{{ class }}",
+    "torso": "{{ class }}",
+    "pants": "{{ class }}",
+    "shoes": "{{ class }}",
     "opt": {
       "PANTS_OPTIONS": {
-        "Rogue_Hooded": "Pantalón Encapuchado"
+        "Rogue_Hooded": "Encapuchado"
       },
       "HAIR_OPTIONS": {
         "default": "👤 Original / Por Defecto",
@@ -8357,7 +8357,7 @@
         "puzzlecube_complete_gltf": "🧩 Cubo Rubik"
       },
       "WITH_HOOD": {
-        "Rogue_Hooded": "Torso Encapuchado"
+        "Rogue_Hooded": "Encapuchado"
       }
     },
     "color": {
