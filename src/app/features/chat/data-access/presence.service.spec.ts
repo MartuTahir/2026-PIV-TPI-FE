@@ -263,6 +263,18 @@ describe('PresenceService', () => {
       expect(service.countOf('ch-1')).toEqual({ available: true, online: 3 });
     });
 
+    it('does not report a stale count when a channel is watched again', () => {
+      service.watchChannel('channel-view', 'ch-1');
+      controller
+        .expectOne('/api/notifications/chat/channels/ch-1/presence/count')
+        .flush({ available: true, online: 3 });
+      expect(service.countOf('ch-1')).toEqual({ available: true, online: 3 });
+
+      service.watchChannel('channel-view', null);
+
+      expect(service.countOf('ch-1')).toEqual({ available: false });
+    });
+
     it('ignores a repeated watch of the same channel', () => {
       service.watchChannel('channel-view', 'ch-1');
       controller
@@ -272,6 +284,71 @@ describe('PresenceService', () => {
       service.watchChannel('channel-view', 'ch-1');
 
       controller.expectNone('/api/notifications/chat/channels/ch-1/presence/count');
+    });
+
+    it('reports a person the next poll stops mentioning as UNKNOWN, not as stale', () => {
+      vi.useFakeTimers();
+      service.watchUsers('panel', ['u-1']);
+      presenceRequests(controller).forEach(request =>
+        request.flush([{ user_id: 'u-1', status: 'ONLINE' }]),
+      );
+      expect(service.statusOf('u-1')).toBe('ONLINE');
+
+      // A later round no longer mentions them: a permission that changed, or a
+      // presence store that could not answer for them.
+      vi.advanceTimersByTime(PRESENCE_REFRESH_MS);
+      presenceRequests(controller).forEach(request => request.flush([]));
+
+      expect(service.statusOf('u-1')).toBe('UNKNOWN');
+    });
+
+    it('drops the indicator when a later poll fails instead of keeping the old dot', () => {
+      vi.useFakeTimers();
+      service.watchUsers('panel', ['u-1']);
+      presenceRequests(controller).forEach(request =>
+        request.flush([{ user_id: 'u-1', status: 'ONLINE' }]),
+      );
+
+      vi.advanceTimersByTime(PRESENCE_REFRESH_MS);
+      presenceRequests(controller).forEach(request =>
+        request.flush({ detail: 'down' }, { status: 503, statusText: 'Service Unavailable' }),
+      );
+
+      expect(service.statusOf('u-1')).toBe('UNKNOWN');
+    });
+
+    it('keeps a person the next poll still reports', () => {
+      vi.useFakeTimers();
+      service.watchUsers('panel', ['u-1', 'u-2']);
+      presenceRequests(controller).forEach(request =>
+        request.flush([
+          { user_id: 'u-1', status: 'ONLINE' },
+          { user_id: 'u-2', status: 'OFFLINE' },
+        ]),
+      );
+
+      vi.advanceTimersByTime(PRESENCE_REFRESH_MS);
+      presenceRequests(controller).forEach(request =>
+        request.flush([
+          { user_id: 'u-1', status: 'OFFLINE' },
+          { user_id: 'u-2', status: 'OFFLINE' },
+        ]),
+      );
+
+      expect(service.statusOf('u-1')).toBe('OFFLINE');
+      expect(service.statusOf('u-2')).toBe('OFFLINE');
+    });
+
+    it('forgets a person who stops being watched', () => {
+      service.watchUsers('panel', ['u-1']);
+      presenceRequests(controller).forEach(request =>
+        request.flush([{ user_id: 'u-1', status: 'ONLINE' }]),
+      );
+
+      service.watchUsers('panel', ['u-2']);
+      presenceRequests(controller).forEach(request => request.flush([]));
+
+      expect(service.statusOf('u-1')).toBe('UNKNOWN');
     });
 
     it('stops polling the channel once it is cleared', () => {

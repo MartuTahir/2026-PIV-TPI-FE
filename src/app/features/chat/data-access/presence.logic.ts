@@ -96,6 +96,31 @@ export function mergePresence(
 }
 
 /**
+ * The presence state after one polled round, from the ids the round asked about
+ * and the entries that came back.
+ *
+ * The answer is authoritative for the ids it was asked about: someone asked
+ * about but not answered becomes `UNKNOWN`, so a round that stops mentioning
+ * them — a permission that changed, a presence store that could not be read —
+ * drops their indicator instead of leaving the previous one on screen. Merging
+ * over the old state instead would keep a stale dot for as long as the fault
+ * lasts, which is the exact failure the three-value response exists to prevent.
+ *
+ * Ids the round did not ask about are dropped, so the state never outlives what
+ * is being watched and someone watched again is unknown until they are read.
+ */
+export function presenceRound(
+  requestedIds: readonly string[],
+  loaded: ReadonlyMap<string, PresenceStatus>,
+): ReadonlyMap<string, PresenceStatus> {
+  const next = new Map<string, PresenceStatus>();
+  for (const userId of distinctUserIds(requestedIds)) {
+    next.set(userId, loaded.get(userId) ?? 'UNKNOWN');
+  }
+  return next;
+}
+
+/**
  * Presence of one person; `UNKNOWN` when nothing is known about them.
  * Every read of the presence map goes through here, so an absent entry can
  * never be mistaken for `OFFLINE`.

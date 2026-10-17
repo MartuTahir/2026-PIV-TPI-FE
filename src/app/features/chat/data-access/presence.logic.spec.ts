@@ -9,6 +9,7 @@ import {
   mergePresence,
   presenceBatches,
   presenceMap,
+  presenceRound,
   presenceStatusOf,
   statusFor,
 } from './presence.logic';
@@ -126,6 +127,56 @@ describe('presence.logic', () => {
       const current = new Map<string, PresenceStatus>([['a', 'ONLINE']]);
       mergePresence(current, new Map([['b', 'OFFLINE']]));
       expect(current.size).toBe(1);
+    });
+  });
+
+  describe('presenceRound', () => {
+    it('takes the status of everyone the round answered for', () => {
+      const round = presenceRound(
+        ['a', 'b'],
+        new Map<string, PresenceStatus>([
+          ['a', 'ONLINE'],
+          ['b', 'OFFLINE'],
+        ]),
+      );
+      expect(round.get('a')).toBe('ONLINE');
+      expect(round.get('b')).toBe('OFFLINE');
+    });
+
+    it('marks someone asked about but not answered for as UNKNOWN', () => {
+      const round = presenceRound(['a', 'b'], new Map<string, PresenceStatus>([['a', 'ONLINE']]));
+      expect(round.get('b')).toBe('UNKNOWN');
+    });
+
+    it('marks everyone as UNKNOWN when the round answered for nobody', () => {
+      const round = presenceRound(['a', 'b'], new Map());
+      expect(round.get('a')).toBe('UNKNOWN');
+      expect(round.get('b')).toBe('UNKNOWN');
+    });
+
+    it('is authoritative: it does not carry a previous status forward', () => {
+      // A round that stops mentioning someone must drop their indicator, not
+      // keep the dot of the round before it.
+      const first = presenceRound(['a'], new Map<string, PresenceStatus>([['a', 'ONLINE']]));
+      const second = presenceRound(['a'], new Map());
+      expect(first.get('a')).toBe('ONLINE');
+      expect(second.get('a')).toBe('UNKNOWN');
+    });
+
+    it('drops anyone the round did not ask about', () => {
+      const round = presenceRound(['a'], new Map<string, PresenceStatus>([['z', 'ONLINE']]));
+      expect(round.has('z')).toBe(false);
+      expect(round.size).toBe(1);
+    });
+
+    it('returns an empty state when nobody is asked about', () => {
+      expect(presenceRound([], new Map<string, PresenceStatus>([['a', 'ONLINE']])).size).toBe(0);
+    });
+
+    it('de-duplicates the ids it was asked about', () => {
+      expect(
+        presenceRound(['a', 'a'], new Map<string, PresenceStatus>([['a', 'ONLINE']])).size,
+      ).toBe(1);
     });
   });
 

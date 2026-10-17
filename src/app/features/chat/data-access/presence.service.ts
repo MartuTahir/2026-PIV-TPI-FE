@@ -10,6 +10,7 @@ import {
   mergePresence,
   presenceBatches,
   presenceMap,
+  presenceRound,
   statusFor,
 } from './presence.logic';
 import type {
@@ -169,6 +170,7 @@ export class PresenceService {
    * nothing is, so a closed panel does not keep polling in the background.
    */
   private syncPolling(): void {
+    this.forgetUnwatched();
     const watching = this.trackedUsers().length > 0 || this.trackedChannels().length > 0;
     if (!watching) {
       this.poll?.unsubscribe();
@@ -186,14 +188,46 @@ export class PresenceService {
       .subscribe(() => this.refresh());
   }
 
-  /** Loads the given people and merges them into the known presence. */
+  /**
+   * Reads the given people and replaces the presence state with the answer.
+   * The round is authoritative: anyone it asked about but did not answer for
+   * becomes unknown, rather than keeping the status of an earlier round.
+   */
   private loadUsers(userIds: readonly string[]): void {
     if (userIds.length === 0) {
+      this.presenceState.set(new Map());
       return;
     }
     this.presenceOf(userIds)
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(loaded => this.presenceState.update(current => mergePresence(current, loaded)));
+      .subscribe(loaded => this.presenceState.set(presenceRound(userIds, loaded)));
+  }
+
+  /**
+   * Drops what nobody watches any more, so a view opened again starts unknown
+   * instead of showing the figure of its previous visit for up to one round.
+   */
+  private forgetUnwatched(): void {
+    const users = new Set(this.trackedUsers());
+    this.presenceState.update(current => {
+      const next = new Map<string, PresenceStatus>();
+      for (const [userId, status] of current) {
+        if (users.has(userId)) {
+          next.set(userId, status);
+        }
+      }
+      return next;
+    });
+    const channels = new Set(this.trackedChannels());
+    this.countsState.update(current => {
+      const next = new Map<string, ChannelPresenceCount>();
+      for (const [channelId, count] of current) {
+        if (channels.has(channelId)) {
+          next.set(channelId, count);
+        }
+      }
+      return next;
+    });
   }
 
   /** Loads the online count of one channel. */
