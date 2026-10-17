@@ -4884,7 +4884,7 @@
       },
       "lives": {
         "title": "Vidas",
-        "step1": "Las vidas son las oportunidades que te quedan para jugar desafíos en este curso. El máximo lo configura el administrador.",
+        "step1": "Las vidas son las oportunidades que te quedan para jugar desafíos en este curso. El máximo depende de la configuración de la plataforma.",
         "step2": "Al empezar un desafío con una vida en juego, esa vida queda reservada hasta que termine.",
         "step3": "Si aprobás, la vida vuelve. Si desaprobás, la perdés, salvo que un escudo la proteja."
       },

@@ -4884,7 +4884,7 @@
       },
       "lives": {
         "title": "Lives",
-        "step1": "Lives are the chances you have left to play challenges in this course. The maximum is set by the administrator.",
+        "step1": "Lives are the chances you have left to play challenges in this course. The maximum depends on the platform settings.",
         "step2": "When you start a challenge with a life at stake, that life is reserved until it ends.",
         "step3": "If you pass, you get the life back. If you fail, you lose it, unless a shield protects it."
       },

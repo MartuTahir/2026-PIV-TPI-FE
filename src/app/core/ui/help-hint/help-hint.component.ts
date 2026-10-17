@@ -148,6 +148,11 @@ export class HelpHintComponent {
    * Closes the way the approved mock does: the pop fades out for 200 ms. Without motion (or
    * without a panel to animate) it closes at once.
    *
+   * While the help is open, its Escape listener runs in the capture phase of the document and
+   * stops the event (`stopImmediatePropagation`), so no other Escape listener of the page hears it,
+   * for instance a global shortcut. It lets go as soon as the help closes, and the Escape of another
+   * overlay (a select, a modal) is never taken (see `fromAnotherOverlay`).
+   *
    * TODO(ui-kit#140): replace this by the exit animation of `GenericPopover` when it has one.
    * Until then only Escape, the click outside, "Cerrar" and "Entendido" fade out; the other ways
    * of closing (Tab out, the "i" button, scroll) are closed at once by the library.
