@@ -54,9 +54,17 @@
             }
             <span class="conv-body">
               <span class="conv-name">{{ displayName(row) }}</span>
+              @if (!row.isGroup) {
+                <app-presence-dot [status]="presenceOf(row)" />
+              }
               @if (row.isProfessor) {
                 <generic-badge tone="gold" size="sm">
                   {{ 'chat.panel.role.professor' | t }}
+                </generic-badge>
+              }
+              @if (row.muted) {
+                <generic-badge tone="neutral" size="sm" class="conv-muted">
+                  {{ 'chat.panel.mutedIndicator' | t }}
                 </generic-badge>
               }
               @if (row.isGroup && row.memberCount !== null) {

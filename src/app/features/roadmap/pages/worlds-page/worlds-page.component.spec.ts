@@ -41,6 +41,8 @@ describe('WorldsComponent (island map)', () => {
     updateSections: vi.fn(),
     resize: vi.fn(),
     destroy: vi.fn(),
+    setAtmosphere: vi.fn(),
+    resetCameraZoom: vi.fn(),
   };
 
   beforeEach(() => {
@@ -323,5 +325,37 @@ describe('WorldsComponent (island map)', () => {
     comp.store.markContentRead(chestId);
     TestBed.tick();
     expect(mock3d.updateSections).toHaveBeenCalledTimes(1);
+  });
+
+  it('allows switching atmosphere lighting presets from the 3D diorama overlay', async () => {
+    const fixture = await create();
+    TestBed.tick();
+    const sunsetBtn = fixture.debugElement
+      .queryAll(By.css('.worlds-atmosphere-overlay button'))
+      .find(el => (el.nativeElement as HTMLElement).textContent?.includes('Ocaso'));
+    expect(sunsetBtn).toBeTruthy();
+    (sunsetBtn?.nativeElement as HTMLButtonElement | undefined)?.click();
+    fixture.detectChanges();
+    expect(mock3d.setAtmosphere).toHaveBeenCalledWith('sunset');
+
+    const nightBtn = fixture.debugElement
+      .queryAll(By.css('.worlds-atmosphere-overlay button'))
+      .find(el => (el.nativeElement as HTMLElement).textContent?.includes('Noche'));
+    expect(nightBtn).toBeTruthy();
+    (nightBtn?.nativeElement as HTMLButtonElement | undefined)?.click();
+    fixture.detectChanges();
+    expect(mock3d.setAtmosphere).toHaveBeenCalledWith('night');
+  });
+
+  it('allows resetting camera zoom from the diorama overlay', async () => {
+    const fixture = await create();
+    TestBed.tick();
+    const zoomBtn = fixture.debugElement
+      .queryAll(By.css('.worlds-atmosphere-overlay button'))
+      .find(el => (el.nativeElement as HTMLElement).textContent?.includes('100%'));
+    expect(zoomBtn).toBeTruthy();
+    (zoomBtn?.nativeElement as HTMLButtonElement | undefined)?.click();
+    fixture.detectChanges();
+    expect(mock3d.resetCameraZoom).toHaveBeenCalledTimes(1);
   });
 });

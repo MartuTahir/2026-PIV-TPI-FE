@@ -20,8 +20,8 @@ let nextSliderId = 0;
  * Relative weight selector of one rubric dimension: a single rounded bar. The
  * weight (0 to 100, in steps of 5) is chosen by clicking or dragging on the
  * bar; arrow keys move one step, Home and End jump to the ends. The name of
- * the dimension, its one-line description and the live value sit above the
- * bar.
+ * the dimension, an optional projected extra (an action or a summary), its
+ * one-line description and the live value sit above the bar.
  */
 @Component({
   selector: 'app-rubric-weight-slider',
@@ -29,6 +29,7 @@ let nextSliderId = 0;
     <div class="weight" [class.weight-disabled]="disabled()">
       <div class="weight-head">
         <span class="weight-label" [id]="labelId">{{ label() }}</span>
+        <span class="weight-extra"><ng-content /></span>
         <span class="weight-value">{{ value() }}%</span>
       </div>
       <p class="weight-description" [id]="descriptionId">{{ description() }}</p>

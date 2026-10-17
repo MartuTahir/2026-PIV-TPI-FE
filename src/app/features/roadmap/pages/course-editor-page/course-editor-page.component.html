@@ -17,13 +17,13 @@
     </h1>
     @if (store.roadmap()) {
       <div class="editor-counts">
-        <generic-badge tone="cyan">
+        <generic-badge tone="primary">
           {{ 'courseEditor.unitsBadge' | t: { n: counts().sections } }}
         </generic-badge>
-        <generic-badge tone="cyan">
+        <generic-badge tone="primary">
           {{ 'courseEditor.nodesBadge' | t: { n: counts().nodes } }}
         </generic-badge>
-        <generic-badge tone="cyan">
+        <generic-badge tone="primary">
           {{ 'courseEditor.prereqBadge' | t: { n: counts().prerequisites } }}
         </generic-badge>
       </div>
@@ -35,7 +35,42 @@
 
   <app-roadmap-course-status [courseCohortId]="courseCohortId()" />
 
-  <div class="editor-view">
+  <generic-tabs
+    class="editor-tabs"
+    idPrefix="course-editor"
+    [tabs]="tabs()"
+    [activeId]="activeTab()"
+    (activeIdChange)="selectTab($event)"
+  />
+
+  <!-- The map stays mounted while the guide tab is open, so it keeps its zoom and position -->
+  <section
+    class="editor-view"
+    role="tabpanel"
+    id="course-editor-panel-nodes"
+    aria-labelledby="course-editor-tab-nodes"
+    [hidden]="activeTab() !== 'nodes'"
+  >
     <router-outlet />
-  </div>
+  </section>
+
+  @if (activeTab() === 'guide') {
+    <section
+      class="editor-view"
+      role="tabpanel"
+      id="course-editor-panel-guide"
+      aria-labelledby="course-editor-tab-guide"
+    >
+      @if (mentor(); as saved) {
+        <app-mentor-editor
+          [mentor]="saved"
+          [saving]="mentorSaving()"
+          [error]="mentorError()"
+          (save)="saveMentor($event)"
+        />
+      } @else {
+        <generic-skeleton variant="card" />
+      }
+    </section>
+  }
 </div>

@@ -192,7 +192,7 @@ function createErrorKey(err: unknown): string {
 
             <div class="form-actions">
               <generic-button
-                variant="cyan"
+                variant="primary"
                 size="sm"
                 type="submit"
                 [disabled]="!formValid() || saving()"
@@ -206,7 +206,7 @@ function createErrorKey(err: unknown): string {
           </div>
         </form>
       } @else {
-        <generic-button variant="cyan" size="md" class="new-badge" (click)="showForm.set(true)">
+        <generic-button variant="primary" size="md" class="new-badge" (click)="showForm.set(true)">
           {{ 'badges.catalog.new' | t }}
         </generic-button>
       }
@@ -260,19 +260,19 @@ function createErrorKey(err: unknown): string {
   styles: `
     :host {
       display: block;
-      padding: 1.5rem;
+      padding: var(--space-5);
     }
     .catalog-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 1rem;
-      margin-bottom: 1.5rem;
+      gap: var(--space-4);
+      margin-bottom: var(--space-5);
     }
     .catalog-title-row {
       display: flex;
       align-items: baseline;
-      gap: 1rem;
+      gap: var(--space-4);
     }
     .catalog-count {
       font-size: 0.75rem;
@@ -280,7 +280,7 @@ function createErrorKey(err: unknown): string {
     }
     .catalog-form {
       display: block;
-      margin-bottom: 1.5rem;
+      margin-bottom: var(--space-5);
       padding: 1.25rem;
       border: 2px solid var(--accent-primary-fill);
       border-radius: 0.5rem;
@@ -289,7 +289,7 @@ function createErrorKey(err: unknown): string {
     .catalog-form-body {
       display: flex;
       flex-direction: column;
-      gap: 1rem;
+      gap: var(--space-4);
     }
     .catalog-form-title {
       font-size: 0.875rem;
@@ -297,7 +297,7 @@ function createErrorKey(err: unknown): string {
     .field {
       display: flex;
       flex-direction: column;
-      gap: 0.25rem;
+      gap: var(--space-1);
     }
     .field-md {
       max-width: 24rem;
@@ -313,7 +313,7 @@ function createErrorKey(err: unknown): string {
     }
     .field-label-block {
       display: block;
-      margin-bottom: 0.5rem;
+      margin-bottom: var(--space-2);
     }
     .field-input-number {
       width: 7rem;
@@ -322,12 +322,12 @@ function createErrorKey(err: unknown): string {
       display: flex;
       flex-wrap: wrap;
       align-items: flex-end;
-      gap: 0.75rem;
+      gap: var(--space-3);
     }
     .icon-options {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.5rem;
+      gap: var(--space-2);
     }
     .icon-option {
       position: relative;
@@ -339,7 +339,7 @@ function createErrorKey(err: unknown): string {
     }
     .form-actions {
       display: flex;
-      gap: 0.75rem;
+      gap: var(--space-3);
     }
     .dim {
       opacity: 0.6;
@@ -347,10 +347,10 @@ function createErrorKey(err: unknown): string {
     .catalog-grid {
       display: grid;
       grid-template-columns: 1fr;
-      gap: 1rem;
+      gap: var(--space-4);
     }
     .catalog-card {
-      padding: 1rem;
+      padding: var(--space-4);
       border: 2px solid var(--border-subtle);
       border-radius: 0.5rem;
       background: var(--bg-surface-alt);
@@ -358,12 +358,12 @@ function createErrorKey(err: unknown): string {
     .catalog-card-body {
       display: flex;
       flex-direction: column;
-      gap: 0.5rem;
+      gap: var(--space-2);
     }
     .catalog-card-head {
       display: flex;
       align-items: center;
-      gap: 0.75rem;
+      gap: var(--space-3);
     }
     .catalog-card-name {
       font-size: 0.75rem;
@@ -376,8 +376,8 @@ function createErrorKey(err: unknown): string {
     .catalog-tags {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.5rem;
-      margin-top: 0.25rem;
+      gap: var(--space-2);
+      margin-top: var(--space-1);
     }
     @media (min-width: 640px) {
       .catalog-grid {
@@ -392,7 +392,7 @@ function createErrorKey(err: unknown): string {
     .new-badge {
       display: flex;
       width: 100%;
-      margin-bottom: 1.5rem;
+      margin-bottom: var(--space-5);
     }
     .new-badge ::ng-deep .btn {
       flex: 1;

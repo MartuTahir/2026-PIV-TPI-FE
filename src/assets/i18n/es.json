@@ -1,4 +1,14 @@
 {
+  "core": {
+    "helpHint": {
+      "trigger": "Ayuda: {{ topic }}",
+      "close": "Cerrar la ayuda",
+      "previous": "Anterior",
+      "next": "Siguiente",
+      "done": "Entendido",
+      "step": "Paso {{ current }} de {{ total }}"
+    }
+  },
   "myAttempts": {
     "title": "Mis intentos",
     "noun": "intentos",
@@ -2236,6 +2246,35 @@
       "description": "Probá recargando la página en unos segundos."
     },
     "breadcrumb": "Miga de pan",
+    "banner": {
+      "change": "Cambiar banner",
+      "uploading": "Subiendo…",
+      "remove": "Quitar banner",
+      "adjust": {
+        "title": "Ajustar banner",
+        "subtitle": "Elegí qué parte de la imagen querés mostrar.",
+        "hint": "Arrastrá la imagen para moverla o usá las flechas del teclado.",
+        "zoom": "Zoom",
+        "zoomOut": "Alejar",
+        "zoomIn": "Acercar",
+        "zoomValue": "Zoom actual",
+        "frameLabel": "Vista previa del banner",
+        "cancel": "Cancelar",
+        "apply": "Guardar banner",
+        "applying": "Guardando…"
+      },
+      "updated": "Actualizamos tu banner.",
+      "removed": "Quitamos tu banner.",
+      "errors": {
+        "type": "Elegí una imagen JPG, PNG o WebP.",
+        "size": "La imagen pesa más de 5 MB. Elegí una más liviana.",
+        "invalid": "El archivo no es una imagen válida. Probá con otra.",
+        "conflict": "Tu banner cambió en otra sesión. Recargá el perfil e intentá de nuevo.",
+        "unavailable": "No pudimos guardar el banner ahora. Probá de nuevo en un rato.",
+        "failed": "No pudimos subir el banner. Probá de nuevo.",
+        "removeFailed": "No pudimos quitar el banner. Probá de nuevo."
+      }
+    },
     "photo": {
       "change": "Cambiar foto",
       "uploading": "Subiendo…",
@@ -2407,6 +2446,37 @@
         "unknown": "No pudimos completar la acción. Probá de nuevo."
       }
     }
+  },
+  "groupProgress": {
+    "title": "Avance por comisión",
+    "lead": "Elegí una comisión para ver cuánto avanzó cada uno de sus alumnos.",
+    "openFromCourse": "Avance por comisión",
+    "groupLabel": "Comisión",
+    "groupPlaceholder": "Elegí una comisión",
+    "pickGroup": "Todavía no elegiste una comisión.",
+    "loadingGroups": "Cargando las comisiones...",
+    "loadingProgress": "Cargando el avance...",
+    "groupsErrorTitle": "No pudimos traer las comisiones",
+    "progressErrorTitle": "No pudimos traer el avance de la comisión",
+    "retryHint": "Probá de nuevo en unos minutos.",
+    "retry": "Reintentar",
+    "noGroupsTitle": "Este curso no tiene comisiones",
+    "noGroupsDescription": "Las comisiones se crean desde la administración del curso.",
+    "emptyTitle": "Esta comisión no tiene alumnos",
+    "emptyDescription": "Cuando se asignen alumnos a la comisión, su avance va a aparecer acá.",
+    "summary": "{{ count }} alumnos en {{ group }}",
+    "tableLabel": "Avance de los alumnos de {{ group }}",
+    "unknownStudent": "Estudiante {{ id }}",
+    "nodes": "{{ completed }} de {{ total }} nodos",
+    "noNodes": "Sin nodos disponibles",
+    "columns": {
+      "student": "Alumno",
+      "xp": "XP",
+      "progress": "Avance"
+    },
+    "rankingNoteTitle": "El ranking es de toda la cohorte",
+    "rankingNote": "Esta vista filtra solo el avance. El ranking y la XP son los de la cohorte completa, sin importar la comisión.",
+    "rankingLink": "Ver el ranking de la cohorte"
   },
   "levelHud": {
     "level": "Nivel",
@@ -2761,8 +2831,7 @@
       "pageSummary": "Página {{ page }} de {{ total }}",
       "tryLater": "Volvé a intentarlo en unos segundos.",
       "trackingInterrupted": "No pudimos confirmar el resultado. Tu compra sigue registrada: no la repitas.",
-      "checkStatus": "Consultar estado",
-      "validationErrors": "Errores de validación"
+      "checkStatus": "Consultar estado"
     },
     "cancelOrder": {
       "button": "Cancelar compra",
@@ -2776,9 +2845,6 @@
       "processingLabel": "En proceso",
       "processingTitle": "Compra en proceso",
       "processingDetail": "Tu compra está en proceso…",
-      "confirmedLabel": "Confirmada",
-      "confirmedTitle": "¡Compra confirmada!",
-      "confirmedDetail": "El ítem ya está en tu inventario.",
       "rejectedLabel": "Rechazada",
       "rejectedTitle": "La compra fue rechazada",
       "genericFailure": "No pudimos completar la compra. No se te cobró nada.",
@@ -3054,7 +3120,10 @@
         "OUT_OF_STOCK": "Se agotó el stock de esta oferta.",
         "COURSE_CLOSED": "La cursada terminó: ya no se pueden hacer compras en este curso.",
         "OFFER_EXPIRED": "Esta oferta ya venció.",
-        "IDEMPOTENCY_CONFLICT": "Conflicto con la clave de compra. Podés reintentar ahora."
+        "IDEMPOTENCY_CONFLICT": "Conflicto con la clave de compra. Podés reintentar ahora.",
+        "LIFE_CAP_REACHED": "Ya alcanzaste el máximo de vidas de este curso. No se te cobró nada.",
+        "LIFE_CAP_REACHED_MAX": "Ya alcanzaste el máximo de vidas de este curso (máximo {{ maxLives }}). No se te cobró nada.",
+        "INSUFFICIENT_FUNDS": "No te alcanzan las monedas. No se te cobró nada."
       },
       "enrollment": {
         "NOT_ENROLLED_TITLE": "No estás cursando esta materia",
@@ -3379,37 +3448,14 @@
   },
   "chat": {
     "channel": {
-      "backToRooms": "Volver a salas",
-      "historyNotice": "Se muestra la última página del historial y los mensajes de esta sesión.",
-      "loadingRoom": "Cargando sala",
-      "errorTitle": "Error",
-      "loadError": "No se pudo cargar la sala.",
-      "retry": "Reintentar",
-      "missingChannelTitle": "Sala no indicada",
-      "missingChannelDescription": "Volvé al listado y elegí una sala.",
-      "placeholder": "Escribí un mensaje…",
       "send": "Enviar",
-      "editingTitle": "Editando mensaje no entregado",
-      "cancelEdit": "Cancelar edición",
       "saveAndResend": "Guardar y reenviar",
-      "unauthenticated": "Iniciá sesión para enviar mensajes.",
       "genericSendError": "No se pudo enviar el mensaje.",
-      "blockedBannerTitle": "Aviso de entrega",
       "blockedNotice": "Tu mensaje no fue enviado porque incumple las normas. Si creés que fue un error, solicitá una apelación.",
-      "statusSending": "Enviando…",
-      "statusPendingReview": "En revisión de moderación",
       "pendingReviewTooltip": "Tu mensaje está siendo revisado por el sistema de moderación.",
       "statusDelivered": "Entregado",
-      "statusBlocked": "No entregado",
       "statusFailed": "Error de envío",
-      "actionRetry": "Reintentar",
-      "actionEdit": "Editar",
-      "actionAppeal": "Solicitar apelación",
-      "actionDiscard": "Descartar",
-      "actionRetryAria": "Reintentar envío de mensaje no entregado",
-      "actionEditAria": "Editar mensaje no entregado",
-      "actionAppealAria": "Pedir revisión docente del mensaje no entregado",
-      "actionDiscardAria": "Descartar mensaje no entregado"
+      "actionAppeal": "Solicitar apelación"
     },
     "appeal": {
       "title": "Pedir revisión",
@@ -3423,7 +3469,6 @@
       "submit": "Enviar revisión",
       "submitting": "Enviando...",
       "pendingLabel": "En revisión por el profesor",
-      "pendingAria": "Solicitud de revisión enviada, en revisión por el profesor",
       "successToast": "Tu solicitud de apelación fue enviada al profesor a cargo",
       "errorTitle": "No se pudo pedir la revisión",
       "errorTooShort": "Escribí al menos 10 caracteres.",
@@ -3503,12 +3548,11 @@
       "reasonPlaceholder": "Ej.: verificar un incidente con tu entrega",
       "reasonHint": "Hasta 100 caracteres. Obligatorio para abrir el soporte.",
       "openSupport": "Abrir soporte",
-      "openError": "No se pudo abrir la conversación de soporte.",
-      "bannerLabel": "Mensaje oficial de Soporte / Administración",
-      "bannerMessage": "Este mensaje proviene de la administración de la plataforma."
+      "openError": "No se pudo abrir la conversación de soporte."
     },
     "panel": {
       "title": "Chat",
+      "triggerUnread": "Chat, {{ count }} sin leer",
       "back": "Volver a la lista",
       "course": {
         "label": "Curso",
@@ -3563,6 +3607,22 @@
           "title": "Sin coincidencias",
           "description": "Probá con otro nombre o legajo, o elegí otro curso."
         }
+      },
+      "mutedIndicator": "Silenciado"
+    },
+    "mute": {
+      "switchLabel": "Silenciar chat",
+      "stateMuted": "Chat silenciado",
+      "stateActive": "Chat con avisos",
+      "error": "No se pudo cambiar el silencio del chat. Intentá de nuevo."
+    },
+    "presence": {
+      "online": "En línea",
+      "offline": "Desconectado",
+      "count": {
+        "none": "Nadie en línea",
+        "one": "1 persona en línea",
+        "many": "{{ count }} personas en línea"
       }
     }
   },
@@ -3578,11 +3638,11 @@
         "current": "Pregunta {{ position }}, la que estás viendo",
         "answered": "Pregunta {{ position }}, respondida",
         "pending": "Pregunta {{ position }}, sin responder",
-        "fixed": "Pregunta {{ position }}, respuesta fijada",
-        "sequentialHint": "Se avanza en orden con «Continuar»."
+        "fixed": "Pregunta {{ position }}, respuesta fijada"
       },
       "errors": {
         "forwardOnly": "Este cuestionario es de solo avanzar: una respuesta ya fijada no se puede cambiar ni borrar.",
+        "deadlinePassed": "El tiempo del intento terminó: vale lo que guardaste antes del plazo.",
         "save": "No se pudo guardar el borrador.",
         "submit": "No se pudo entregar el intento.",
         "notFound": "Este intento no existe. Volvé a entrar desde el desafío.",
@@ -3591,7 +3651,6 @@
       },
       "header": {
         "title": "Desafío teórico",
-        "subtitle": "Respondé las preguntas.",
         "forwardOnly": "Este cuestionario es de solo avanzar: cada respuesta queda fija al pasar a la siguiente.",
         "backToRoadmap": "Volver al roadmap"
       },
@@ -3601,9 +3660,24 @@
         "start": "Empezar"
       },
       "modeSwitch": {
-        "arcadeLabel": "Jugar en modo arcade",
-        "label": "Jugar en modo clásico",
+        "label": "Modo de juego",
+        "classic": "Clásico",
+        "arcade": "Arcade",
+        "help": "¿Qué cambia entre Clásico y Arcade?",
+        "helpText": "Clásico muestra las preguntas en pantalla, de a una o en líneas. Arcade las convierte en un recorrido de juego. Tus respuestas, lo guardado y la nota son los mismos en los dos: podés cambiar cuando quieras.",
         "hint": "Podés volver al arcade cuando quieras."
+      },
+      "side": {
+        "label": "Preguntas",
+        "fold": "Ocultar las preguntas",
+        "unfold": "Mostrar las preguntas"
+      },
+      "layout": {
+        "label": "Cómo ver las preguntas",
+        "cards": "Tarjeta",
+        "cardsTitle": "Ver una pregunta por vez",
+        "list": "Líneas",
+        "listTitle": "Ver todas las preguntas, una debajo de otra"
       },
       "stepper": {
         "progress": "Pregunta {{ current }} de {{ total }}",
@@ -3688,6 +3762,7 @@
         "saved": "Guardado {{ time }}"
       },
       "timer": {
+        "toggle": "Mostrar u ocultar el tiempo restante",
         "label": "Tiempo restante",
         "noLimit": "Sin límite de tiempo",
         "aria": "Tiempo restante: {{ time }}",
@@ -4786,6 +4861,8 @@
           "label": "Filtros de la auditoría",
           "searchLabel": "Buscar en auditoría",
           "searchPlaceholder": "Buscar por usuario, email o recurso…",
+          "entity": "Entidad / Tema",
+          "allEntities": "Todos los temas",
           "eventType": "Tipo de evento",
           "allEvents": "Todos los eventos",
           "selectedOne": "1 seleccionado",
@@ -4808,6 +4885,345 @@
           "to": "Hasta:",
           "invertedRange": "La fecha \"desde\" debe ser anterior a la fecha \"hasta\".",
           "futureDate": "No podés elegir una fecha futura."
+        }
+      }
+    },
+    "llm": {
+      "common": {
+        "back": "Atrás",
+        "cancel": "Cancelar",
+        "close": "Cerrar",
+        "failedTitle": "No se pudo completar la operación",
+        "pagination": {
+          "nav": "Paginación",
+          "next": "Siguiente",
+          "of": "de",
+          "page": "Página",
+          "pageSize": "Por página",
+          "previous": "Anterior",
+          "showing": "Mostrando"
+        },
+        "rateLimited": "Hiciste muchas solicitudes seguidas. Esperá un momento y probá de nuevo.",
+        "retry": "Reintentar",
+        "retryHint": "Revisá tu conexión y probá de nuevo.",
+        "testing": "Probando…",
+        "testOk": "OK · {{ ms }} ms",
+        "unavailable": "El servicio de IA no está disponible en este momento. Probá de nuevo en unos minutos.",
+        "unexpected": "Ocurrió un error inesperado. Probá de nuevo."
+      },
+      "providers": {
+        "title": "Proveedores LLM",
+        "lede": "Las conexiones a proveedores de modelos. Cada una tiene su clave de API; qué modelo usa cada función se elige en Modelos LLM.",
+        "courseTitle": "Claves del curso",
+        "courseLede": "Claves de API propias del curso. Con una clave propia, el proveedor le cobra a la cuenta del curso.",
+        "courseBudget": "El consumo con estas claves también descuenta del presupuesto de IA del curso.",
+        "globalNote": "Configuración global. Cada curso puede usar sus propias claves desde su configuración.",
+        "add": "Agregar proveedor",
+        "insideService": "dentro de llm-service",
+        "noun": "proveedores",
+        "loadError": "No se pudieron cargar los proveedores",
+        "emptyTitle": "Todavía no hay proveedores",
+        "empty": "Agregá un proveedor con su clave para que las funciones de IA tengan modelos para elegir.",
+        "emptyCourseTitle": "Este curso usa las claves de la plataforma",
+        "emptyCourse": "Cargá una clave propia si querés que el proveedor le cobre a la cuenta del curso.",
+        "vault": {
+          "up": "Vault conectado",
+          "upBody": "Las claves se guardan en el vault.",
+          "down": "El vault no responde",
+          "downBody": "Podés ver los proveedores, pero no agregar ni rotar claves hasta que vuelva.",
+          "downShort": "El vault no responde",
+          "counts": "Proveedores: {{ providers }} · Claves: {{ keys }}"
+        },
+        "view": {
+          "label": "Vista de proveedores",
+          "cards": "Tarjetas",
+          "list": "Lista"
+        },
+        "protocols": {
+          "openai-compatible": "Groq, OpenAI, OpenRouter, DeepSeek, Mistral, Ollama… Pedís la URL base y la clave.",
+          "anthropic": "Modelos Claude. URL fija: api.anthropic.com",
+          "gemini": "Google AI Studio. URL fija: generativelanguage.googleapis.com",
+          "onnx-local": "Corre dentro de llm-service, sin clave. Viene instalado."
+        },
+        "card": {
+          "actions": "Acciones",
+          "active": "Activo",
+          "createdAt": "Cargada el {{ date }}",
+          "rotatedAt": "Rotada el {{ date }}",
+          "noKey": "No necesita clave",
+          "edit": "Editar",
+          "rotate": "Rotar clave",
+          "test": "Probar conexión",
+          "remove": "Quitar proveedor",
+          "usedBy": "Usado por",
+          "inCourse": "(en un curso)",
+          "unused": "Ninguna función. Modelos disponibles: {{ count }}."
+        },
+        "drawer": {
+          "addTitle": "Agregar proveedor",
+          "addOpenAiTitle": "Agregar proveedor OpenAI compatible",
+          "addNamedTitle": "Agregar {{ name }}",
+          "editTitle": "Editar {{ name }}",
+          "rotateTitle": "Rotar clave de {{ name }}",
+          "step1": "Paso 1 de 2 · protocolo",
+          "step2": "Paso 2 de 2 · conexión",
+          "whichProtocol": "¿Qué protocolo usa?",
+          "notListedTitle": "¿No está tu proveedor?",
+          "notListedBody": "Si habla el protocolo de OpenAI, elegí «OpenAI compatible». Si usa otro protocolo, hace falta programar su adapter en llm-service.",
+          "continue": "Continuar",
+          "whichPreset": "¿A cuál te conectás?",
+          "presetHint": "Completa el nombre y la URL. Los podés cambiar.",
+          "customPreset": "Otro",
+          "protocol": "Protocolo",
+          "protocolFixed": "{{ name }} · no se puede cambiar",
+          "name": "Nombre",
+          "nameHint": "Así aparece en las listas de modelos.",
+          "url": "URL",
+          "baseUrlHint": "Tiene que ser HTTPS.",
+          "baseUrlEditHint": "Si la cambiás, los modelos asignados tienen que existir en el destino nuevo.",
+          "keySection": "Clave",
+          "keyHint": "Solo escritura. Después de guardar solo se ve la máscara.",
+          "newKey": "Clave nueva",
+          "show": "Mostrar",
+          "hide": "Ocultar",
+          "required": "Completá este campo.",
+          "httpsOnly": "Tiene que ser una URL HTTPS.",
+          "testOk": "Conexión OK · {{ ms }} ms",
+          "vaultNoteTitle": "La clave se guarda en el vault",
+          "vaultNoteBody": "En la base queda solo la referencia y la máscara. Si el proveedor la rechaza, no se guarda nada.",
+          "keyNotHereTitle": "La clave no se edita acá",
+          "keyNotHereBody": "Para cambiarla usá «Rotar clave».",
+          "currentKey": "Clave actual",
+          "keeps": "Qué se mantiene",
+          "keepsFunctions": "Las funciones que lo usan: {{ functions }}",
+          "keepsCalibration": "La calibración del evaluador",
+          "keepsProvider": "El proveedor y su id",
+          "rotateNoteTitle": "Reemplaza la clave en el vault",
+          "rotateNoteBody": "Primero se prueba contra el proveedor: si la rechaza, la actual sigue activa. Las funciones usan la clave nueva en la siguiente llamada (como mucho 5 minutos, por la caché).",
+          "adding": "Probando y guardando…",
+          "saveEdit": "Guardar cambios",
+          "saving": "Guardando…",
+          "saveRotate": "Probar y rotar",
+          "rotating": "Probando y rotando…"
+        },
+        "remove": {
+          "title": "Quitar {{ name }}",
+          "body": "Ninguna función lo usa. Se borra la clave del vault y el proveedor deja de aparecer en las listas de modelos.",
+          "inUseTitle": "Todavía lo usa: {{ usages }}",
+          "inUseBody": "Elegí otro modelo para esas funciones en Modelos LLM y después volvé a quitarlo.",
+          "goToModels": "Ir a Modelos LLM",
+          "removing": "Quitando…"
+        },
+        "errors": {
+          "duplicatedName": "Ya hay un proveedor con ese nombre.",
+          "duplicatedUrl": "Ya hay un proveedor con esa URL.",
+          "rejectedTitle": "La clave no es válida (422)",
+          "rejectedBody": "{{ detail }} No se guardó nada en el vault ni en la base.",
+          "rejectedShort": "Rechazada por el proveedor",
+          "rateLimitedShort": "Demasiadas pruebas, esperá un momento",
+          "unreachableShort": "No responde",
+          "rotateRejectedTitle": "El proveedor rechazó la clave nueva",
+          "rotateRejectedBody": "La clave actual sigue activa. Revisá la clave e intentá de nuevo.",
+          "vaultDownTitle": "El vault no responde (503)",
+          "vaultDownBody": "No se guardó nada. Probá de nuevo en unos minutos.",
+          "vaultDownRotate": "La clave actual sigue activa. Probá de nuevo en unos minutos."
+        },
+        "toast": {
+          "added": "{{ name }} agregado",
+          "addedBody": "Modelos encontrados: {{ count }}. Asignalos en Modelos LLM.",
+          "edited": "Cambios guardados",
+          "editedBody": "{{ name }} actualizado.",
+          "rotated": "Clave de {{ name }} rotada",
+          "rotatedBody": "Las funciones siguen con los mismos modelos.",
+          "removed": "{{ name }} quitado",
+          "removedBody": "Se borró su clave del vault."
+        },
+        "mineTitle": "Mis claves",
+        "mineLede": "Tus claves de API. Las usás en cualquier curso donde seas docente, y solo vos las ves y las administrás.",
+        "mineNote": "Si rotás una clave, cambia en todos los cursos que la usan. El consumo con tus claves descuenta del presupuesto de IA de cada curso.",
+        "emptyMineTitle": "Todavía no cargaste claves",
+        "emptyMine": "Cargá una clave tuya si querés que el proveedor le cobre a tu cuenta en los cursos donde la uses."
+      },
+      "functions": {
+        "title": "Modelos por función",
+        "lede": "Elegí qué modelo usa cada función de IA. Los modelos salen de los proveedores que cargaste.",
+        "courseTitle": "Modelos del curso",
+        "courseLede": "Cada función usa la configuración global salvo que la personalices para este curso.",
+        "globalScope": "Aplica a todos los cursos.",
+        "globalScopeBody": "Los cambios se usan desde la próxima respuesta, sin reiniciar nada.",
+        "courseScope": "Aplica solo a este curso.",
+        "courseScopeBody": "Podés elegir cualquier modelo habilitado de la plataforma o de las claves del curso.",
+        "loadError": "No se pudieron cargar los modelos",
+        "TUTOR": {
+          "name": "Tutor",
+          "description": "Responde a los alumnos en el chat del curso."
+        },
+        "MODERATOR": {
+          "name": "Moderador",
+          "description": "Revisa los mensajes antes de que lleguen al tutor."
+        },
+        "EVALUATOR": {
+          "name": "Evaluador",
+          "description": "Corrige los intentos contra la rúbrica. Un modelo nuevo tiene que pasar la calibración antes de activarse."
+        },
+        "EMBEDDING": {
+          "name": "Embeddings",
+          "description": "Vectoriza los documentos del curso para que el tutor los encuentre (RAG)."
+        },
+        "active": "Activo",
+        "unsaved": "Sin guardar",
+        "candidatePending": "Candidato pendiente",
+        "pendingCalibration": "Pendiente de calibración del curso",
+        "pendingCalibrationBody": "Mientras tanto se sigue usando el evaluador anterior.",
+        "overrides": "Cursos que la personalizan: {{ count }}",
+        "principal": "Principal",
+        "backup": "Respaldo {{ n }}",
+        "model": "Modelo",
+        "changeTo": "Cambiar a",
+        "pickModel": "Elegí un modelo…",
+        "limitReached": "(límite de 3 del proveedor)",
+        "limitBody": "Ese proveedor ya tiene 3 modelos registrados. Quitá uno que no se use o elegí otro proveedor.",
+        "test": "Probar",
+        "testSlot": "Probar {{ slot }}",
+        "removeBackup": "Quitar respaldo {{ n }}",
+        "addBackup": "Agregar respaldo",
+        "maxBackups": "(máximo 2)",
+        "fallbackHint": "Si el principal falla o no responde a tiempo, se usa el siguiente.",
+        "courseFallbackHint": "Si la clave del curso falla, no se usa la de la plataforma salvo que la elijas como respaldo.",
+        "cannotSave": "No se puede guardar",
+        "sameProvider": "El principal y los respaldos tienen que ser de proveedores distintos.",
+        "reindexTitle": "Hay que reindexar",
+        "reindexBody": "Los vectores de un modelo no sirven para otro. Al guardar se reindexan los documentos del RAG; mientras tanto el tutor responde sin ellos.",
+        "inUse": "En uso:",
+        "none": "ninguno",
+        "candidate": "Candidato:",
+        "candidateRole": "candidato",
+        "candidateBody": "Sigue evaluando el modelo en uso hasta que el candidato pase la calibración.",
+        "goToCalibration": "Ir a Calibración",
+        "dropCandidate": "Descartar candidato",
+        "usesGlobal": "Usa la configuración global ·",
+        "customized": "Personalizado ·",
+        "personalize": "Personalizar para este curso",
+        "reset": "Volver a la configuración global",
+        "originPlatform": "Plataforma",
+        "originCourse": "Este curso",
+        "platformTest": "Lo prueba la administración",
+        "notOffered": "El proveedor ya no ofrece este modelo",
+        "notApplied": "Los cambios no se aplican hasta que guardes.",
+        "discard": "Descartar",
+        "save": "Guardar",
+        "saveCandidate": "Guardar como candidato",
+        "saveReindex": "Guardar y reindexar",
+        "saving": "Guardando…",
+        "toast": {
+          "saved": "{{ name }} actualizado",
+          "savedBody": "Se usa desde la próxima respuesta.",
+          "embeddingSaved": "Modelo de embeddings cambiado",
+          "candidateSaved": "Candidato guardado",
+          "candidateBody": "Calibralo para que empiece a evaluar.",
+          "coursePendingBody": "Queda pendiente de la calibración del curso.",
+          "candidateDropped": "Candidato descartado",
+          "reset": "{{ name }} vuelve a la configuración global"
+        },
+        "assignedByMe": "Asignado por vos el {{ date }}",
+        "assignedByOther": "Asignado por otro docente el {{ date }}"
+      },
+      "setup": {
+        "open": "Usar una clave en este curso",
+        "openHint": "Elegí una de tus claves, el modelo y las funciones en un solo paso.",
+        "title": "Usar en este curso",
+        "subtitle": "Una de tus claves, el modelo y las funciones que lo usan",
+        "noKeysTitle": "Todavía no cargaste claves",
+        "noKeysBody": "Cargá una clave en Mis claves y volvé a este paso.",
+        "key": "Clave",
+        "keyPlaceholder": "Elegí una de tus claves",
+        "keyHint": "Solo aparecen tus claves. La clave de otro docente no se puede usar acá.",
+        "addKey": "Cargar una clave nueva",
+        "newKey": "{{ name }} (nueva, se guarda al aplicar)",
+        "model": "Modelo",
+        "modelPlaceholder": "Elegí un modelo",
+        "modelHint": "Los que ya registraste y los que ofrece el proveedor con esa clave.",
+        "noModels": "Esta clave todavía no tiene modelos. Probá la conexión en Mis claves.",
+        "functions": "Funciones que lo usan",
+        "uses": {
+          "TUTOR": "Responde las consultas de los alumnos.",
+          "MODERATOR": "Revisa los mensajes antes de que lleguen al tutor.",
+          "EVALUATOR": "Evalúa los intentos; queda pendiente hasta calibrarlo.",
+          "EMBEDDING": "Indexa el material del curso para buscar en él."
+        },
+        "evaluatorTitle": "El evaluador necesita calibración",
+        "evaluatorBody": "Queda pendiente hasta que pase la calibración del curso. Mientras tanto sigue el evaluador que tenía el curso.",
+        "failedTitle": "No se aplicó nada",
+        "allOrNothing": "Se aplica todo junto: si algo falla, no cambia nada.",
+        "apply": "Usar en este curso",
+        "applying": "Aplicando…",
+        "done": "Listo: el curso usa {{ model }}",
+        "doneBody": "Para {{ functions }}.",
+        "doneEvaluator": "Para {{ functions }}. El evaluador queda pendiente de calibración.",
+        "errors": {
+          "key": "Elegí una de tus claves.",
+          "model": "Elegí un modelo de esa clave.",
+          "functions": "Elegí al menos una función."
+        }
+      }
+    },
+    "calibration": {
+      "errors": {
+        "unavailable": "La calibración no está disponible ahora: falta la política de presupuesto del evaluador o el proveedor no responde.",
+        "noConnection": "No hay conexión con el servidor. Revisá tu red e intentá de nuevo.",
+        "failed": "La solicitud falló ({{ status }}).",
+        "generic": "La solicitud falló.",
+        "noRunId": "La corrida no trae identificador; no se puede ver el detalle."
+      },
+      "profile": {
+        "title": "Perfil de calibración institucional",
+        "subtitle": "Golden set y rúbrica de la calibración base: con ellos se calibran los modelos de la plataforma antes de usarlos como evaluador.",
+        "unavailableTitle": "Calibración no disponible",
+        "loadErrorTitle": "No se pudo cargar el perfil de calibración",
+        "retry": "Reintentar",
+        "emptyTitle": "Sin perfil de calibración",
+        "emptyDescription": "Todavía no hay un perfil de calibración institucional configurado.",
+        "navLabel": "Calibración",
+        "runsLink": "Ver corridas de calibración",
+        "fields": {
+          "goldenSetVersion": "Versión del golden set",
+          "rubricVersion": "Versión de la rúbrica",
+          "configuredAt": "Configurado el"
+        }
+      },
+      "runs": {
+        "title": "Corridas de calibración",
+        "subtitle": "Iniciá una calibración institucional del candidato a evaluador y revisá las corridas con sus errores por dimensión.",
+        "operationFailed": "No se pudo completar la operación",
+        "successTitle": "Calibración",
+        "started": "Calibración iniciada. Se está ejecutando con el candidato a evaluador.",
+        "start": "Iniciar calibración",
+        "starting": "Iniciando…",
+        "startHint": "Se calibra el modelo marcado como candidato a evaluador, con el perfil institucional.",
+        "listTitle": "Corridas",
+        "loading": "Cargando corridas…",
+        "loadErrorTitle": "No se pudieron cargar las corridas",
+        "retry": "Reintentar",
+        "emptyTitle": "Sin corridas",
+        "emptyDescription": "Todavía no se registró ninguna corrida de calibración.",
+        "emptyTable": "Sin corridas.",
+        "showDetail": "Ver detalle",
+        "detailTitle": "Detalle de la corrida",
+        "dimensionsTitle": "Errores por dimensión",
+        "emptyDimensions": "Sin errores por dimensión.",
+        "noDimensions": "La corrida no tiene errores por dimensión.",
+        "otherFieldsTitle": "Otros campos",
+        "emptyOtherFields": "Sin otros campos.",
+        "noState": "Sin estado",
+        "columns": {
+          "state": "Estado",
+          "mae": "MAE",
+          "date": "Fecha",
+          "id": "Id",
+          "dimension": "Dimensión",
+          "error": "Error",
+          "field": "Campo",
+          "value": "Valor"
         }
       }
     }
@@ -4962,9 +5378,36 @@
     "page": {
       "title": "Ranking",
       "loading": "Cargando el ranking...",
-      "errorTitle": "No pudimos traer el ranking",
-      "errorBody": "Probá de nuevo en unos minutos.",
+      "error": {
+        "forbidden": {
+          "title": "No tenés acceso a este ranking",
+          "body": "Solo pueden verlo los docentes del curso y los estudiantes inscriptos."
+        },
+        "notFound": {
+          "title": "No encontramos este curso",
+          "body": "Revisá el enlace o elegí el curso desde el menú."
+        },
+        "unavailable": {
+          "title": "El ranking no está disponible ahora",
+          "body": "Uno de los servicios no responde. Probá de nuevo en unos minutos."
+        },
+        "network": {
+          "title": "No pudimos traer el ranking",
+          "body": "Revisá tu conexión y probá de nuevo."
+        },
+        "unknown": {
+          "title": "No pudimos traer el ranking",
+          "body": "Algo salió mal. Probá de nuevo en unos minutos."
+        }
+      },
       "retry": "Reintentar",
+      "pickCourse": "Elegir otro curso",
+      "dataStatus": {
+        "degraded": "Faltan algunos datos (vidas, nivel o nombres). El orden por XP está al día.",
+        "staleToday": "No pudimos actualizar el ranking. Datos guardados: {{ time }}.",
+        "stale": "No pudimos actualizar el ranking. Datos guardados: {{ date }} {{ time }}.",
+        "staleNoTime": "No pudimos actualizar el ranking. Se muestran datos guardados."
+      },
       "meTitle": {
         "promo": "Estás entre los candidatos a promoción",
         "regular": "Tu posición en la cohorte",
@@ -5533,6 +5976,32 @@
         "DIRECT_PURCHASE": "Compra en el mercado",
         "AUCTION_BID": "Oferta en una subasta"
       }
+    },
+    "help": {
+      "coins": {
+        "title": "Monedas",
+        "step1": "Las monedas son lo que ganás en la plataforma y usás para comprar. El número que ves son las que podés gastar ahora.",
+        "step2": "Ganás monedas al aprobar desafíos y las gastás en compras del Mercado.",
+        "step3": "Si tenés una compra en curso, esas monedas quedan reservadas: no las podés gastar y no se cuentan en el número que ves."
+      },
+      "lives": {
+        "title": "Vidas",
+        "step1": "Las vidas son las oportunidades que te quedan para jugar desafíos en este curso. El máximo depende de la configuración de la plataforma.",
+        "step2": "Al empezar un desafío con una vida en juego, esa vida queda reservada hasta que termine.",
+        "step3": "Si aprobás, la vida vuelve. Si desaprobás, la perdés, salvo que un escudo la proteja."
+      },
+      "movements": {
+        "title": "Movimientos",
+        "step1": "Los movimientos son el historial de tus monedas y vidas. Cada fila es un cambio, y queda registrada: no se edita ni se borra.",
+        "step2": "“Desafío” es lo que movió un desafío: las monedas que ganaste al aprobar o la vida que perdiste. “Mercado” es lo que movió una compra: las monedas que gastaste o las vidas que compraste.",
+        "step3": "Si un movimiento tiene un error, se corrige con una reversión. Solo la puede pedir un administrador."
+      },
+      "items": {
+        "title": "Ítems",
+        "step1": "El estado dice en qué situación está cada ítem: Disponible, Equipado o En uso en un desafío.",
+        "step2": "Solo los equipados entran a tus desafíos. Equipar o quitar es libre mientras no estén en uso.",
+        "step3": "Los usos son las veces que se puede gastar un ítem. Cuando se acaban, desaparece de tu inventario."
+      }
     }
   },
   "challengePool": {
@@ -6076,6 +6545,10 @@
       "groups": {
         "title": "Grupos",
         "description": "Creación de grupos y administración de sus estudiantes."
+      },
+      "aiSettings": {
+        "title": "IA del curso",
+        "description": "Claves y modelos de IA del curso"
       }
     },
     "archiveErrors": {
@@ -6174,7 +6647,8 @@
         "forbidden": "No tenés permisos para dar de baja este curso.",
         "conflict": "No se puede dar de baja el curso en su estado actual.",
         "generic": "No se pudo dar de baja el curso. Intentá nuevamente en unos minutos."
-      }
+      },
+      "aiKeysLink": "Claves y modelos de IA del curso"
     },
     "settingsForm": {
       "identification": "Identificación",
@@ -7115,6 +7589,319 @@
       "chat": "Chat",
       "chatAria": "Chat del curso: {{ name }}"
     },
+    "attendance": {
+      "title": "Asistencias",
+      "nav": {
+        "aria": "Secciones de asistencia",
+        "take": "Tomar asistencia",
+        "history": "Historial y alertas",
+        "settings": "Configuración de asistencias"
+      },
+      "readOnly": {
+        "title": "Solo lectura",
+        "role": "Tu rol en esta cursada solo permite consultar las asistencias.",
+        "archived": "La cursada está archivada: las asistencias solo se pueden consultar."
+      },
+      "loadError": {
+        "title": "No pudimos cargar la configuración de asistencias",
+        "body": "Volvé a intentarlo en unos minutos."
+      },
+      "rule": {
+        "count": "Se avisa a partir de {{ count }} faltas.",
+        "percent": "Se avisa a partir del {{ percent }} % de faltas."
+      },
+      "colors": {
+        "GREEN": "Verde",
+        "RED": "Rojo",
+        "AMBER": "Ámbar",
+        "ORANGE": "Naranja",
+        "BLUE": "Azul",
+        "VIOLET": "Violeta",
+        "GRAY": "Gris"
+      },
+      "errors": {
+        "generic": "No pudimos completar la acción. Volvé a intentarlo.",
+        "forbidden": "No tenés permiso para hacer este cambio.",
+        "conflict": "La cursada está archivada o el cambio choca con otro ya hecho.",
+        "DUPLICATE_LETTER": "Esa letra ya la usa otro estado. Elegí otra.",
+        "INVALID_LETTER": "La letra debe ser una sola letra de la A a la Z.",
+        "LETTER_USED_AS_NEXT_KEY": "Esa letra es la tecla para pasar al siguiente alumno. Elegí otra.",
+        "EMPTY_NAME": "El nombre no puede quedar vacío.",
+        "NAME_TOO_LONG": "El nombre es demasiado largo (máximo 24 caracteres).",
+        "INVALID_VALUE": "El valor debe estar entre 0 y 1.",
+        "INVALID_COLOR": "Elegí un color.",
+        "SYSTEM_STATUS_PROTECTED": "Los estados Presente y Ausente no se pueden quitar, desactivar ni cambiar de valor.",
+        "MAX_STATUSES_REACHED": "Una cursada puede tener hasta 6 estados.",
+        "STATUS_HAS_RECORDS": "Ese estado ya tiene registros. Desactivalo en lugar de quitarlo.",
+        "STATUS_NOT_FOUND": "El estado ya no existe.",
+        "STATUS_NOT_AVAILABLE": "El estado elegido no existe o está desactivado.",
+        "STUDENT_NOT_IN_ROSTER": "Alguno de los alumnos ya no figura en la lista de la clase.",
+        "RESERVED_NEXT_KEY": "Esa tecla está reservada. Elegí otra.",
+        "NEXT_KEY_USED_BY_STATUS": "Esa tecla ya la usa un estado. Elegí otra.",
+        "INVALID_NEXT_KEY": "Esa tecla no se puede usar.",
+        "INVALID_THRESHOLD_COUNT": "La cantidad de faltas debe estar entre 1 y 30.",
+        "INVALID_THRESHOLD_PERCENT": "El porcentaje de faltas debe estar entre 1 y 100.",
+        "FUTURE_CLASS_DATE": "La fecha de la clase no puede ser futura.",
+        "LABEL_TOO_LONG": "La etiqueta es demasiado larga (máximo 30 caracteres).",
+        "TOKEN_EXPIRED": "El código venció. Volvé a escanear el QR del proyector.",
+        "TICKET_INVALID": "El escaneo venció. Volvé a escanear el QR del proyector.",
+        "TICKET_ALREADY_USED": "Este escaneo ya lo usó otro estudiante. Escaneá el QR del proyector con tu propio celular.",
+        "ATTENDANCE_ALREADY_SET": "El profesor ya registró tu asistencia. Pedile que la cambie si hay un error.",
+        "CLASS_CLOSED": "La clase está cerrada.",
+        "NOT_IN_ROSTER": "Tu cuenta no está habilitada en este curso.",
+        "NOT_A_QR_CLASS": "Esta clase no usa código QR.",
+        "ALERT_NOT_FOUND": "La alerta ya no existe.",
+        "ALERT_ALREADY_RESOLVED": "Esa alerta ya fue revisada.",
+        "STUDENT_NOT_IN_ALERT": "Ese alumno no forma parte de la alerta.",
+        "INVALID_QR_STEP": "El tiempo del QR debe estar entre 3 y 5 segundos."
+      },
+      "start": {
+        "templateLabel": "Estados de esta cursada:",
+        "configure": "Configurar",
+        "errorTitle": "No pudimos abrir la lista",
+        "manual": {
+          "title": "Carga manual",
+          "body": "Marcá a cada alumno con el teclado o con casillas.",
+          "action": "Abrir lista",
+          "opening": "Abriendo lista…"
+        },
+        "qr": {
+          "title": "Código QR",
+          "body": "Los alumnos escanean un código que cambia y confirman desde su celular.",
+          "action": "Iniciar clase con QR",
+          "opening": "Abriendo clase…"
+        },
+        "existing": {
+          "title": "Ya hay una clase hoy",
+          "body": "Esta comisión ya tiene una clase con la fecha de hoy. ¿Querés continuar con esa o crear otra?",
+          "labelField": "Etiqueta de la nueva clase (opcional)",
+          "labelHint": "Por ejemplo, «Antes del descanso» o «Después del descanso».",
+          "continue": "Usar la existente",
+          "createAnother": "Crear clase"
+        }
+      },
+      "manual": {
+        "tableAria": "Lista de alumnos de la clase",
+        "empty": "Todavía no hay alumnos habilitados en esta cursada.",
+        "columns": {
+          "index": "N.º",
+          "student": "Alumno",
+          "status": "Estado",
+          "alerts": "Alertas"
+        },
+        "unmarked": "Sin marcar",
+        "noName": "Alumno sin nombre",
+        "endOfList": "Llegaste al final de la lista.",
+        "noClassTitle": "No hay una clase abierta",
+        "noClassBody": "Abrí una lista desde «Tomar asistencia» para empezar a marcar.",
+        "backToStart": "Ir a Tomar asistencia",
+        "loadError": "No pudimos cargar la clase.",
+        "counter": "{{ marked }} de {{ total }} alumnos marcados",
+        "modeLabel": "Forma de carga",
+        "modeKeys": "Teclado",
+        "modeChecks": "Casillas",
+        "legendAria": "Estados y cantidad de alumnos con cada uno",
+        "hintKeys": "Hacé clic en el estado de un alumno y apretá la letra del estado. Pasa solo al siguiente.",
+        "hintChecks": "Tildá la casilla del estado de cada alumno. Si tildás otra, reemplaza a la anterior.",
+        "pastClass": "Registro modificado: queda guardado quién y cuándo lo cambió.",
+        "save": "Guardar asistencia",
+        "saving": "Guardando…",
+        "saved": "Asistencia guardada.",
+        "discard": "Descartar y volver",
+        "nextKey": {
+          "label": "Tecla para pasar al siguiente alumno",
+          "change": "Siguiente alumno: {{ key }} (cambiar)",
+          "waiting": "Apretá la tecla que quieras usar…",
+          "reserved": "Esa tecla está reservada. Elegí otra.",
+          "usedByStatus": "Esa tecla ya la usa un estado. Elegí otra."
+        },
+        "keys": {
+          "ArrowDown": "Flecha abajo",
+          "ArrowRight": "Flecha derecha",
+          "ArrowLeft": "Flecha izquierda",
+          "Enter": "Enter",
+          "Space": "Espacio"
+        }
+      },
+      "history": {
+        "loadError": "No pudimos cargar el historial.",
+        "stats": {
+          "classes": "Clases dadas",
+          "average": "Asistencia promedio",
+          "flagged": "Alumnos en alerta"
+        },
+        "columns": {
+          "student": "Alumno",
+          "absences": "Faltas",
+          "attendance": "Asistencia"
+        },
+        "alerts": {
+          "title": "Alertas de faltas",
+          "emptyTitle": "Nadie llegó al límite de faltas.",
+          "emptyBody": "Cuando un alumno lo alcance, va a aparecer en esta lista.",
+          "show": "Ver alumnos",
+          "hide": "Ocultar alumnos"
+        },
+        "matrix": {
+          "title": "Asistencia por clase",
+          "emptyTitle": "Todavía no hay clases para mostrar.",
+          "emptyBody": "Abrí una lista desde «Tomar asistencia» para empezar el historial.",
+          "saved": "Cambio guardado.",
+          "cellAria": "Estado de {{ student }} en la clase del {{ date }}: {{ status }}",
+          "hint": "Hacé clic en una celda y apretá la letra del estado para cambiarlo; pasa solo a la celda de abajo. Con las flechas te movés por la tabla. Letras:",
+          "hintReadOnly": "Tu rol solo permite consultar las asistencias. Letras de los estados:",
+          "filter": {
+            "from": "Desde",
+            "to": "Hasta",
+            "thisWeek": "Esta semana",
+            "invalidRange": "La fecha «Desde» no puede ser posterior a «Hasta».",
+            "emptyTitle": "No hay clases en las fechas elegidas.",
+            "emptyBody": "Cambiá el rango o volvé a «Esta semana»."
+          }
+        }
+      },
+      "settings": {
+        "saved": "Cambios guardados. Se aplican a todo el curso.",
+        "reset": "Restablecer valores",
+        "suggestions": {
+          "late": "Llegó tarde",
+          "leftEarly": "Se fue antes"
+        },
+        "statuses": {
+          "title": "Estados de asistencia",
+          "help": "Presente y Ausente vienen siempre. El valor dice cuánto cuenta cada estado: 1 es asistencia completa y 0 es falta.",
+          "empty": "Todavía no hay estados.",
+          "color": "Color",
+          "name": "Nombre",
+          "letter": "Letra",
+          "value": "Valor",
+          "valueFixed": "Fijo",
+          "active": "Activo",
+          "remove": "Quitar",
+          "removeHeader": "Quitar estado",
+          "add": "Agregar estado",
+          "max": "Llegaste al máximo de {{ max }} estados.",
+          "newName": "Nuevo estado"
+        },
+        "errors": {
+          "emptyName": "El nombre no puede quedar vacío.",
+          "invalidLetter": "La letra debe ser una sola letra de la A a la Z.",
+          "duplicateLetter": "La letra {{ letter }} ya la usa «{{ name }}». Elegí otra.",
+          "invalidValue": "El valor debe estar entre 0 y 1."
+        },
+        "alerts": {
+          "title": "Alertas de sospecha",
+          "help": "Elegí el nivel de cada alerta y si querés verla. Las alertas se siguen registrando aunque las ocultes; esto solo cambia cuáles ves.",
+          "level": "Nivel",
+          "show": "Mostrar"
+        },
+        "threshold": {
+          "title": "Alerta por faltas",
+          "help": "Un alumno aparece en las alertas cuando llega a este límite. Las clases sin marcar cuentan como falta.",
+          "type": "Cómo se mide",
+          "typeCount": "Cantidad de faltas",
+          "typePercent": "Porcentaje de faltas",
+          "count": "Faltas (de 1 a 30)",
+          "percent": "Porcentaje de faltas (de 1 a 100)",
+          "range": "Ingresá un número entero entre {{ min }} y {{ max }}."
+        },
+        "confirmHigh": {
+          "title": "Se recomienda no desactivar las alertas altas",
+          "body": "Son las más importantes: avisan cuando dos alumnos usan el mismo dispositivo. Si las ocultás, la señal se sigue registrando pero no la vas a ver.",
+          "confirm": "Desactivar igual"
+        },
+        "confirmAll": {
+          "title": "No vas a recibir alertas",
+          "body": "Si desactivás esta última opción, no vas a ver ninguna alerta de sospecha en tus clases. Las señales se siguen registrando y podés volver a activarlas cuando quieras.",
+          "confirm": "Desactivar todas"
+        },
+        "qr": {
+          "title": "Código QR",
+          "help": "Cada cuántos segundos cambia el código que se proyecta en el aula.",
+          "seconds": "Segundos hasta que cambie (de 3 a 5)",
+          "range": "Ingresá un número entero entre {{ min }} y {{ max }}."
+        }
+      },
+      "qr": {
+        "codeAlt": "Código QR para registrar la asistencia",
+        "countdown": "Tiempo hasta que el código cambie",
+        "presentCaption": "presentes",
+        "ofTotal": "de {{ total }} alumnos",
+        "loadErrorTitle": "No pudimos cargar la clase",
+        "loadErrorBody": "Puede que ya no exista o que no tengas acceso.",
+        "close": "Cerrar clase",
+        "reopen": "Reabrir clase",
+        "tabPanel": "Panel del docente",
+        "tabProjector": "Vista del proyector",
+        "live": "En vivo",
+        "closed": "Cerrada",
+        "projectorClosedTitle": "La clase está cerrada.",
+        "projectorClosedBody": "Reabrila para volver a mostrar el código.",
+        "stats": {
+          "present": "Presentes",
+          "alerts": "Alertas sin revisar",
+          "state": "Estado"
+        },
+        "alerts": {
+          "title": "Alertas",
+          "show": "Mostrar alertas",
+          "hide": "Ocultar alertas",
+          "levelFilter": "Nivel",
+          "networkFilter": "Red",
+          "all": "Todos",
+          "hidden": "Hay {{ count }} alertas ocultas por tu configuración. Se siguen registrando.",
+          "emptyTitle": "No hay alertas sin revisar.",
+          "emptyBody": "Si un alumno confirma con algo raro, lo vas a ver acá.",
+          "confirmPresent": "Confirmar presente",
+          "setAbsent": "Pasar a ausente",
+          "setAbsentNamed": "Pasar a ausente a {{ name }}",
+          "levels": {
+            "HIGH": "Alta",
+            "MEDIUM": "Media",
+            "LOW": "Baja"
+          },
+          "zones": {
+            "CAMPUS": "Red del aula",
+            "EXTERNAL": "Otra red",
+            "UNKNOWN": "Desconocida"
+          },
+          "types": {
+            "SHARED_DEVICE": "Dispositivo compartido",
+            "OTHER_STUDENT_DEVICE": "Dispositivo de otro alumno",
+            "POSSIBLE_INCOGNITO": "Posible incógnito",
+            "NEW_DEVICE": "Dispositivo nuevo",
+            "NETWORK_CHANGED": "Cambió la red",
+            "EXTERNAL_NETWORK": "Red externa"
+          },
+          "typeHelp": {
+            "SHARED_DEVICE": "Dos alumnos confirmaron la asistencia desde el mismo dispositivo.",
+            "OTHER_STUDENT_DEVICE": "Un alumno confirmó desde un dispositivo que ya usó otro alumno.",
+            "POSSIBLE_INCOGNITO": "El alumno confirmó desde una ventana privada del navegador.",
+            "NEW_DEVICE": "El alumno confirmó desde un dispositivo que no había usado antes.",
+            "NETWORK_CHANGED": "El alumno cambió de red entre que abrió el código y confirmó.",
+            "EXTERNAL_NETWORK": "El alumno confirmó desde una red distinta a la de la facultad."
+          }
+        },
+        "roster": {
+          "title": "Alumnos",
+          "hint": "Hacé clic en el estado de un alumno y apretá la letra para cambiarlo. Letras:"
+        },
+        "wifiNotice": "Para registrar tu asistencia, usá el wifi de la facultad."
+      },
+      "scan": {
+        "title": "Asistencia",
+        "loginBody": "Iniciá sesión para confirmar tu asistencia a esta clase.",
+        "login": "Iniciar sesión",
+        "account": "Vas a registrar la asistencia de {{ name }}.",
+        "confirm": "Confirmar asistencia",
+        "confirming": "Confirmando…",
+        "notYou": "¿No sos {{ name }}? Cerrar sesión",
+        "registered": "Asistencia registrada",
+        "expired": "El código venció",
+        "expiredBody": "Volvé a escanear el QR del proyector.",
+        "errorTitle": "No pudimos registrar tu asistencia"
+      }
+    },
     "harbor": {
       "title": "Muelle del archipiélago",
       "subtitle": "Elegí una sección para ver sus materiales o entrá al curso.",
@@ -7191,43 +7978,43 @@
           "pet": "Mascota / Compañero"
         },
         "torso": {
-          "hooded": "Torso encapuchado",
-          "knight": "Parte superior A (Caballero)",
-          "barbarian": "Parte superior B (Bárbaro)",
-          "mage": "Parte superior C (Mago)",
-          "ranger": "Parte superior D (Arquero)",
-          "rogue": "Parte superior E (Pícaro)",
-          "skeletonWarrior": "Parte superior F (Esqueleto guerrero)",
-          "skeletonMage": "Parte superior G (Esqueleto mago)",
-          "skeletonRogue": "Parte superior H (Esqueleto pícaro)",
-          "skeletonMinion": "Parte superior I (Esqueleto minion)",
-          "mannequin": "Parte superior J (Maniquí)"
+          "hooded": "Encapuchado",
+          "knight": "Caballero",
+          "barbarian": "Bárbaro",
+          "mage": "Mago",
+          "ranger": "Arquero",
+          "rogue": "Pícaro",
+          "skeletonWarrior": "Esqueleto guerrero",
+          "skeletonMage": "Esqueleto mago",
+          "skeletonRogue": "Esqueleto pícaro",
+          "skeletonMinion": "Esqueleto minion",
+          "mannequin": "Maniquí"
         },
         "pants": {
-          "hooded": "Pantalón encapuchado",
-          "knight": "Pantalón A (Caballero)",
-          "barbarian": "Pantalón B (Bárbaro)",
-          "mage": "Pantalón C (Mago)",
-          "ranger": "Pantalón D (Arquero)",
-          "rogue": "Pantalón E (Pícaro)",
-          "skeletonWarrior": "Pantalón F (Esqueleto guerrero)",
-          "skeletonMage": "Pantalón G (Esqueleto mago)",
-          "skeletonRogue": "Pantalón H (Esqueleto pícaro)",
-          "skeletonMinion": "Pantalón I (Esqueleto minion)",
-          "mannequin": "Pantalón J (Maniquí)"
+          "hooded": "Encapuchado",
+          "knight": "Caballero",
+          "barbarian": "Bárbaro",
+          "mage": "Mago",
+          "ranger": "Arquero",
+          "rogue": "Pícaro",
+          "skeletonWarrior": "Esqueleto guerrero",
+          "skeletonMage": "Esqueleto mago",
+          "skeletonRogue": "Esqueleto pícaro",
+          "skeletonMinion": "Esqueleto minion",
+          "mannequin": "Maniquí"
         },
         "shoes": {
           "sneakers": "Zapatillas urbanas",
-          "knight": "Zapatos A (Caballero)",
-          "barbarian": "Zapatos B (Bárbaro)",
-          "mage": "Zapatos C (Mago)",
-          "ranger": "Zapatos D (Arquero)",
-          "rogue": "Zapatos E (Pícaro)",
-          "skeletonWarrior": "Zapatos F (Esqueleto guerrero)",
-          "skeletonMage": "Zapatos G (Esqueleto mago)",
-          "skeletonRogue": "Zapatos H (Esqueleto pícaro)",
-          "skeletonMinion": "Zapatos I (Esqueleto minion)",
-          "mannequin": "Zapatos J (Maniquí)"
+          "knight": "Caballero",
+          "barbarian": "Bárbaro",
+          "mage": "Mago",
+          "ranger": "Arquero",
+          "rogue": "Pícaro",
+          "skeletonWarrior": "Esqueleto guerrero",
+          "skeletonMage": "Esqueleto mago",
+          "skeletonRogue": "Esqueleto pícaro",
+          "skeletonMinion": "Esqueleto minion",
+          "mannequin": "Maniquí"
         },
         "hair": {
           "default": "Original / Por defecto",
@@ -7349,28 +8136,28 @@
           "variantB": "Azul (variante B)"
         },
         "archetype": {
-          "knight": "Arquetipo A (Caballero)",
-          "barbarian": "Arquetipo B (Bárbaro)",
-          "mage": "Arquetipo C (Mago)",
-          "ranger": "Arquetipo D (Arquero)",
-          "rogue": "Arquetipo E (Pícaro)",
-          "skeletonWarrior": "Arquetipo F (Esqueleto guerrero)",
-          "skeletonMage": "Arquetipo G (Esqueleto mago)",
-          "skeletonRogue": "Arquetipo H (Esqueleto pícaro)",
-          "skeletonMinion": "Arquetipo I (Esqueleto minion)",
-          "mannequin": "Arquetipo J (Maniquí)"
+          "knight": "Caballero",
+          "barbarian": "Bárbaro",
+          "mage": "Mago",
+          "ranger": "Arquero",
+          "rogue": "Pícaro",
+          "skeletonWarrior": "Esqueleto guerrero",
+          "skeletonMage": "Esqueleto mago",
+          "skeletonRogue": "Esqueleto pícaro",
+          "skeletonMinion": "Esqueleto minion",
+          "mannequin": "Maniquí"
         },
         "head": {
-          "knight": "Cabeza A (Caballero)",
-          "barbarian": "Cabeza B (Bárbaro)",
-          "mage": "Cabeza C (Mago)",
-          "ranger": "Cabeza D (Arquero)",
-          "rogue": "Cabeza E (Pícaro)",
-          "skeletonWarrior": "Cabeza F (Esqueleto guerrero)",
-          "skeletonMage": "Cabeza G (Esqueleto mago)",
-          "skeletonRogue": "Cabeza H (Esqueleto pícaro)",
-          "skeletonMinion": "Cabeza I (Esqueleto minion)",
-          "mannequin": "Cabeza J (Maniquí)"
+          "knight": "Caballero",
+          "barbarian": "Bárbaro",
+          "mage": "Mago",
+          "ranger": "Arquero",
+          "rogue": "Pícaro",
+          "skeletonWarrior": "Esqueleto guerrero",
+          "skeletonMage": "Esqueleto mago",
+          "skeletonRogue": "Esqueleto pícaro",
+          "skeletonMinion": "Esqueleto minion",
+          "mannequin": "Maniquí"
         }
       },
       "backToCourse": "Volver al curso",
@@ -7378,6 +8165,12 @@
       "errorTitle": "No pudimos iniciar el muelle 3D",
       "errorInit": "Tu navegador o dispositivo no soporta aceleración 3D WebGL.",
       "retry": "Reintentar"
+    },
+    "aiSettings": {
+      "title": "IA del curso",
+      "intro": "Claves de API propias del curso y qué modelo usa cada función de IA en este curso.",
+      "back": "Volver a la configuración",
+      "loading": "Cargando el curso…"
     }
   },
   "attemptLaunch": {
@@ -7969,7 +8762,8 @@
       "ARCHITECTURE_AND_MICROSERVICES_MODELING": "Arquitectura y microservicios",
       "CODE_COMPLETION": "Completar código",
       "BUG_HUNTING": "Búsqueda de bugs",
-      "VIRTUAL_PEER_CODE_REVIEW": "Revisión de código entre pares"
+      "VIRTUAL_PEER_CODE_REVIEW": "Revisión de código entre pares",
+      "SOKOBAN_CODE_GATES": "Depósito — Bloques de Código"
     },
     "action": {
       "ensure": "preparar el desafío",
@@ -8255,14 +9049,14 @@
       "Skeleton_Minion": "Esqueleto Minion",
       "Mannequin": "Maniquí"
     },
-    "archetype": "Arquetipo {{ letter }} ({{ class }})",
-    "head": "Cabeza {{ letter }} ({{ class }})",
-    "torso": "Parte Superior {{ letter }} ({{ class }})",
-    "pants": "Pantalón {{ letter }} ({{ class }})",
-    "shoes": "Zapatos {{ letter }} ({{ class }})",
+    "archetype": "{{ class }}",
+    "head": "{{ class }}",
+    "torso": "{{ class }}",
+    "pants": "{{ class }}",
+    "shoes": "{{ class }}",
     "opt": {
       "PANTS_OPTIONS": {
-        "Rogue_Hooded": "Pantalón Encapuchado"
+        "Rogue_Hooded": "Encapuchado"
       },
       "HAIR_OPTIONS": {
         "default": "👤 Original / Por Defecto",
@@ -8318,15 +9112,26 @@
       },
       "PET_OPTIONS": {
         "none": "🚫 Ninguna",
-        "drone": "🛸 Dron",
+        "ovni": "🛸 Ovni",
+        "drone": "🤖 Dron",
         "owl": "🦉 Búho",
         "bat": "🦇 Murciélago",
         "ghost": "👻 Fantasma",
+        "demon": "😈 Diablillo",
+        "alpaking": "🦙 Alien volador",
+        "dragon": "🐉 Dragón",
         "chicken": "🐔 Gallina",
-        "dog": "🐶 Perrito",
-        "dragonfly": "🪰 Libélula",
-        "frog": "🐸 Rana",
-        "salamander": "🦎 Salamandra"
+        "fox": "🦊 Zorro",
+        "robot": "🤖 Robot",
+        "alien": "👽 Alien",
+        "cactoro": "🌵 Cactoro",
+        "demon_walk": "👹 Demonio caminante",
+        "ninja": "🥷 Ninja",
+        "penguin": "🐧 Pingüino",
+        "robot_v2": "🦾 Robot V2",
+        "snowman": "⛄ Muñeco de nieve",
+        "yeti": "❄️ Yeti",
+        "zombie": "🧟 Zombi"
       },
       "HAND_BASE": {
         "none": "🚫 Ninguna",
@@ -8357,7 +9162,7 @@
         "puzzlecube_complete_gltf": "🧩 Cubo Rubik"
       },
       "WITH_HOOD": {
-        "Rogue_Hooded": "Torso Encapuchado"
+        "Rogue_Hooded": "Encapuchado"
       }
     },
     "color": {
@@ -8416,8 +9221,10 @@
       "shoesColor": "Color de calzado",
       "backpackColor": "Color de mochila",
       "guitarColor": "Color de guitarra",
-      "chickenVariant": "Color de gallina"
+      "chickenVariant": "Color de gallina",
+      "robotVariant": "Variante de robot"
     },
+    "webglError": "La aceleración 3D no está disponible en este dispositivo.",
     "previewAria": "Vista previa 3D",
     "previewTitle": "Vista previa de tu personaje",
     "saveNote": "Se guarda solo al cambiar. Tu personaje aparece así en las islas y desafíos.",
@@ -8427,6 +9234,40 @@
     "next": "{{ label }}: siguiente",
     "randomize": "Sorprendeme",
     "reset": "Restablecer"
+  },
+  "mentorEditor": {
+    "title": "Personaje guía",
+    "intro": "Es quien recibe a tus alumnos en la Biblioteca de cada unidad. Elegí cómo se llama y cómo se ve.",
+    "name": "Nombre",
+    "nameHint": "Hasta {{ max }} caracteres. Vacío: Hernán.",
+    "hairLabel": "Pelo",
+    "hair": {
+      "short": "Corto",
+      "long": "Largo",
+      "bald": "Pelado"
+    },
+    "hairColor": "Color del pelo",
+    "beard": "Con barba",
+    "beardColor": "Color de la barba",
+    "color": {
+      "white": "Blanco",
+      "lightGrey": "Gris claro",
+      "grey": "Gris",
+      "darkGrey": "Gris oscuro",
+      "black": "Negro",
+      "brown": "Castaño",
+      "blond": "Rubio",
+      "red": "Pelirrojo"
+    },
+    "fixed": "La túnica y el libro son siempre los mismos; en cada bioma lleva además un accesorio propio (un mate, un sable y un loro...).",
+    "save": "Guardar",
+    "saving": "Guardando…",
+    "restore": "Volver al {{ name }} original",
+    "saved": "Personaje guía guardado",
+    "errorSave": "No pudimos guardar el personaje guía. Probá de nuevo en unos minutos.",
+    "errorForbidden": "Solo el profesor a cargo del curso puede cambiar el personaje guía.",
+    "previewAria": "Vista previa de {{ name }}",
+    "noPreview": "Tu navegador no puede mostrar la vista previa 3D."
   },
   "npc": {
     "name": {
@@ -8440,7 +9281,7 @@
       "luna": "Doctora Luna",
       "z3ta": "Z3-TA",
       "atlas": "Atlas",
-      "archibaldo": "Archibaldo",
+      "archibaldo": "Hernán",
       "panda": "Maestro Panda"
     },
     "greeting": {
@@ -8502,7 +9343,6 @@
     "backTitle": "Volver a Mis cursos",
     "myClasses": "← Mis cursos",
     "backToWorlds": "◀ Mundos",
-
     "progressTitle": "Nodos visitados: {{ visited }} de {{ total }} · Lecturas obligatorias: {{ reading }}",
     "settings": "⚙️ Ajustes",
     "settingsCamera": "🎥 Cámara: {{ mode }}",
@@ -8651,7 +9491,8 @@
       "not_enrolled": "No estás inscripto en este curso",
       "unknown": "No disponible por ahora",
       "unit_prerequisite_pending": "Te falta completar una unidad anterior",
-      "origin_unavailable": "No pudimos verificar si podés entrar: un servicio no responde. Probá en unos minutos"
+      "origin_unavailable": "No pudimos verificar si podés entrar: un servicio no responde. Probá en unos minutos",
+      "challenge_unavailable": "El desafío de este nodo ya no está disponible"
     },
     "material": {
       "FILE": "Archivo",
@@ -8680,7 +9521,13 @@
     "draftBody": "En borrador, aún no disponible",
     "material": "Material",
     "unavailable": "Material no disponible por ahora",
-    "failed": "No pudimos abrir el material, intentá de nuevo"
+    "failed": "No pudimos abrir el material, intentá de nuevo",
+    "view": "Ver material",
+    "openInNewTab": "Abrir en pestaña nueva",
+    "closeViewer": "Cerrar material",
+    "videoUnsupported": "Tu navegador no puede reproducir este video. Abrilo en una pestaña nueva.",
+    "download": "Descargar material",
+    "downloadNamed": "Descargar material: {{ title }}"
   },
   "unitNodeList": {
     "listNamed": "Nodos de {{ name }}",
@@ -8890,7 +9737,9 @@
     "nodeOne": "1 nodo",
     "nodeMany": "{{ n }} nodos",
     "understood": "Entendido",
-    "editInCourse": "↗ Editar los nodos en la materia"
+    "editInCourse": "↗ Editar los nodos en la materia",
+    "tabNodes": "Vista de nodos",
+    "tabGuide": "Personaje guía"
   },
   "courseBuilder": {
     "unavailable": "No disponible",
@@ -8958,6 +9807,19 @@
     "updated": "🗺️ Archipiélago actualizado",
     "enterDock": "⛵ ZARPAR HACIA ESTA ISLA →",
     "enterIn": "⛵ ZARPAR / ENTRAR A LA ISLA →",
+    "controlsAria": "Controles del diorama",
+    "atmosphereAria": "Iluminación del archipiélago",
+    "day": "Día",
+    "sunset": "Ocaso",
+    "night": "Noche",
+    "resetZoom": "100%",
+    "resetZoomTitle": "Restablecer zoom de cámara",
+    "banner": {
+      "island": "ISLA {{ index }}: {{ title }}",
+      "locked": "🔒 BLOQUEADA",
+      "completed": "★ ★ ★ SUPERADA",
+      "inProgress": "⚔️ EN TRAVESÍA"
+    },
     "biome": {
       "desert": "Desierto",
       "snow": "Nieve",
@@ -9137,7 +9999,8 @@
     "blocked": "🔒 {{ reason }}",
     "unit_prerequisite_pending": "Te falta completar una unidad anterior",
     "date_restricted": "Este desafío todavía no está habilitado por fecha",
-    "origin_unavailable": "No pudimos verificar si podés entrar: un servicio no responde. Probá en unos minutos"
+    "origin_unavailable": "No pudimos verificar si podés entrar: un servicio no responde. Probá en unos minutos",
+    "challenge_unavailable": "El desafío de este nodo ya no está disponible"
   },
   "avatarEditor": {
     "toCourses": "Mis cursos",
@@ -9538,7 +10401,8 @@
       "ARCHITECTURE_AND_MICROSERVICES_MODELING": "Modelado de arquitectura o microservicios",
       "CODE_COMPLETION": "Completado de bloques de código",
       "BUG_HUNTING": "Encontrá el bug",
-      "VIRTUAL_PEER_CODE_REVIEW": "Simulación de code review"
+      "VIRTUAL_PEER_CODE_REVIEW": "Simulación de code review",
+      "SOKOBAN_CODE_GATES": "Depósito — Bloques de Código"
     },
     "difficulty": {
       "BASIC": "Básica",
@@ -9580,6 +10444,87 @@
     "sealed": "Respuesta sellada"
   },
   "rubricAuthoring": {
+    "style": {
+      "open": "Ver criterios",
+      "summary": "{{ active }} de {{ total }} criterios activos",
+      "weightless": "Estilo no pesa en la nota",
+      "avoid": "Evitar",
+      "prefer": "Preferir",
+      "note": "Los nombres poco descriptivos (por ejemplo, tmp o data) solo se sugieren como mejora: no restan puntos, estén o no activos los criterios de nombres.",
+      "readOnlyTitle": "Criterios del esquema",
+      "readOnly": "Estos son los criterios que usa el esquema elegido y no se pueden cambiar. Para elegir cuáles aplicar, pasá a \"Personalizada\" en el perfil de evaluación.",
+      "blockedTitle": "Estilo no tiene criterios activos",
+      "blocked": "Estilo pesa {{ weight }}% de la nota pero no hay ningún criterio activo, así que no habría nada que evaluar. Activá al menos un criterio o poné el peso de Estilo en 0 para poder guardar.",
+      "dialog": {
+        "title": "Criterios de estilo",
+        "subtitle": "Qué mide la dimensión Estilo",
+        "intro": "Estilo mide la legibilidad del código del estudiante. Cada hallazgo resta puntos de la dimensión. Elegí qué criterios se aplican en este desafío; el cambio vale para las entregas nuevas y las ya corregidas no se recalculan.",
+        "apply": "Aplicar",
+        "cancel": "Cancelar",
+        "close": "Cerrar"
+      },
+      "groups": {
+        "common": {
+          "title": "Habituales",
+          "hint": "Se aplican por defecto en toda rúbrica."
+        },
+        "optional": {
+          "title": "Opcionales",
+          "hint": "Solo cuentan si los activás."
+        }
+      },
+      "criteria": {
+        "NAMING": {
+          "title": "Nombres",
+          "description": "Los métodos y las variables van en camelCase y las clases en PascalCase.",
+          "penalty": "Resta 10 puntos por hallazgo.",
+          "bad": "class order_service {\n    int Total_Price(int item_count) {\n        return item_count * 5;\n    }\n}",
+          "good": "class OrderService {\n    int totalPrice(int itemCount) {\n        return itemCount * 5;\n    }\n}"
+        },
+        "LONG_METHOD": {
+          "title": "Métodos cortos",
+          "description": "Cada método tiene hasta 30 líneas; los más largos conviene partirlos.",
+          "penalty": "Resta 8 puntos por hallazgo.",
+          "bad": "void processOrder(Order order) {\n    // validar, calcular, descontar, guardar,\n    // notificar... más de 30 líneas\n    // en un solo método\n}",
+          "good": "void processOrder(Order order) {\n    validate(order);\n    applyDiscount(order);\n    save(order);\n}"
+        },
+        "DUPLICATE_LITERAL": {
+          "title": "Sin literales repetidos",
+          "description": "Un texto que se repite en la solución se extrae a una constante.",
+          "penalty": "Resta 5 puntos por hallazgo.",
+          "bad": "log(\"Order not found\");\nthrow new NotFoundException(\"Order not found\");",
+          "good": "private static final String NOT_FOUND = \"Order not found\";\nlog(NOT_FOUND);\nthrow new NotFoundException(NOT_FOUND);"
+        },
+        "UNUSED_CODE": {
+          "title": "Sin código sin usar",
+          "description": "No quedan imports ni variables locales sin usar.",
+          "penalty": "Resta 5 puntos por hallazgo.",
+          "bad": "import java.util.List;\n\nint total(int quantity) {\n    int unused = 3;\n    return quantity * 5;\n}",
+          "good": "int total(int quantity) {\n    return quantity * 5;\n}"
+        },
+        "EMPTY_OR_BROAD_CATCH": {
+          "title": "Capturas de errores precisas",
+          "description": "Un catch no queda vacío ni captura Exception o Throwable: se captura el error concreto y se lo atiende.",
+          "penalty": "Resta 8 puntos por hallazgo.",
+          "bad": "try {\n    save(order);\n} catch (Exception e) {\n}",
+          "good": "try {\n    save(order);\n} catch (IOException e) {\n    log.error(\"Could not save the order\", e);\n}"
+        },
+        "SYSTEM_OUT_OUTSIDE_MAIN": {
+          "title": "Sin System.out fuera de main",
+          "description": "System.out y System.err solo se usan en main; en el resto se usa un logger. Cuenta un hallazgo por método.",
+          "penalty": "Resta 5 puntos por hallazgo.",
+          "bad": "void process(Order order) {\n    System.out.println(\"Processing \" + order.id());\n}",
+          "good": "void process(Order order) {\n    log.info(\"Processing {}\", order.id());\n}"
+        },
+        "LARGE_CLASS": {
+          "title": "Clases acotadas",
+          "description": "Una clase no supera los 15 métodos ni las 300 líneas: si crece, se reparte en clases más chicas.",
+          "penalty": "Resta 8 puntos por hallazgo.",
+          "bad": "class OrderManager {\n    // más de 15 métodos o 300 líneas:\n    // validar, calcular, descontar,\n    // guardar, notificar...\n}",
+          "good": "class OrderValidator { }\nclass OrderPricing { }\nclass OrderRepository { }"
+        }
+      }
+    },
     "tabs": {
       "label": "Secciones de la autoría",
       "content": "Contenido",
@@ -9699,5 +10644,185 @@
     "deleteWarning": "Esta acción no se puede deshacer.",
     "cancelDelete": "Cancelar eliminación",
     "deleted": "Elemento eliminado: {{ path }}. Pendiente de guardar."
+  },
+  "notifications": {
+    "categories": {
+      "CHALLENGES": "Desafíos",
+      "COURSES": "Cursos",
+      "CHAT": "Mensajes",
+      "MARKET": "Mercado",
+      "ACCOUNT": "Cuenta",
+      "SYSTEM": "Sistema y gestión",
+      "OTHER": "Otros"
+    },
+    "filters": {
+      "label": "Filtros de notificaciones",
+      "category": "Categoría",
+      "allCategories": "Todas las categorías",
+      "categoriesLegend": "Categorías",
+      "categoryWithUnread": "{{ name }} ({{ count }})",
+      "unreadOnly": "Solo no leídas",
+      "search": "Buscar notificaciones",
+      "searchPlaceholder": "Buscar por texto o fecha (ej. 15/10)",
+      "clearSearch": "Borrar búsqueda",
+      "from": "Desde",
+      "to": "Hasta",
+      "clear": "Limpiar filtros",
+      "invalidRange": "La fecha \"Desde\" no puede ser posterior a \"Hasta\"."
+    },
+    "title": "Notificaciones",
+    "markAllRead": "Marcar todas como leídas",
+    "loading": "Cargando notificaciones",
+    "loadMore": "Cargar más",
+    "unread": "No leída",
+    "empty": {
+      "title": "Sin notificaciones",
+      "description": "Cuando haya avisos nuevos, van a aparecer acá.",
+      "filteredTitle": "Ninguna notificación coincide",
+      "filteredDescription": "Probá con otros filtros o borralos para ver todo."
+    },
+    "errors": {
+      "load": "No se pudieron cargar las notificaciones."
+    },
+    "bell": {
+      "trigger": "Centro de notificaciones",
+      "triggerWithUnread": "Centro de notificaciones, {{ count }} sin leer",
+      "close": "Cerrar notificaciones",
+      "panelLabel": "Notificaciones recientes",
+      "seeAll": "Ver todas"
+    },
+    "page": {
+      "lead": "Historial de avisos de tu cuenta.",
+      "results": "{{ count }} notificaciones",
+      "listHeading": "Lista de notificaciones",
+      "errorDescription": "Revisá tu conexión e intentá de nuevo.",
+      "retry": "Reintentar",
+      "noun": "notificaciones",
+      "view": {
+        "label": "Vista del historial",
+        "cards": "Tarjetas",
+        "list": "Lista"
+      }
+    },
+    "card": {
+      "new": "Nueva",
+      "read": "Leída",
+      "ariaLabel": "{{ title }}. {{ body }}. Estado: {{ status }}",
+      "urgentPrefix": "Alerta urgente de conservación de datos:",
+      "retentionAlert": "ALERTA CONSERVACIÓN",
+      "finalExpiration": "URGENTE - VENCIMIENTO",
+      "manageRetention": "Gestionar conservación",
+      "viewDetail": "Ver detalle",
+      "desktopTitle": "Aviso de administración",
+      "desktopBody": "Esta acción requiere resolución de pantalla de escritorio para ejecutar procesos de purga o conservación."
+    }
+  },
+  "common": {
+    "pagination": {
+      "showing": "Mostrando",
+      "of": "de",
+      "pageSize": "Por página",
+      "nav": "Paginación de",
+      "previous": "Página anterior",
+      "next": "Página siguiente",
+      "page": "Página"
+    }
+  },
+  "sokoban": {
+    "routeTitle": "Depósito — Bloques de Código",
+    "title": "Depósito — Bloques de Código",
+    "loading": "Cargando el depósito…",
+    "notConfigured": {
+      "title": "Este desafío todavía no está listo",
+      "description": "El profesor aún no armó el nivel. Volvé a intentarlo más tarde."
+    },
+    "loadError": {
+      "title": "No se pudo cargar el juego",
+      "description": "Revisá tu conexión y volvé a intentar.",
+      "retry": "Reintentar"
+    },
+    "board": {
+      "label": "Tablero del depósito",
+      "description": "Tablero de {{ cols }} columnas por {{ rows }} filas. Jugás con las flechas del teclado. Estás en la fila {{ playerRow }}, columna {{ playerCol }}, mirando hacia {{ direction }}. La caja está en la fila {{ boxRow }}, columna {{ boxCol }}. La meta está en la fila {{ goalRow }}, columna {{ goalCol }}. Bloques de código resueltos: {{ resolved }} de {{ total }}.",
+      "playerAt": "Estás en la fila {{ row }}, columna {{ col }}."
+    },
+    "directions": {
+      "up": "arriba",
+      "down": "abajo",
+      "left": "la izquierda",
+      "right": "la derecha"
+    },
+    "panel": {
+      "reset": "Reiniciar",
+      "progress": "Progreso",
+      "blocksTitle": "Bloques de código",
+      "progressValue": "{{ resolved }} de {{ total }} resueltos",
+      "pending": "Pendiente",
+      "solved": "Resuelto",
+      "score": "Puntaje",
+      "scoreNote": "Informativo: no cuenta para la nota."
+    },
+    "gate": {
+      "subtitle": "Resolvé el código para poder pisar este bloque.",
+      "close": "Cerrar",
+      "editorLabel": "Editor de código del bloque {{ topic }}",
+      "editorHint": "Ctrl+Enter envía el código. Tab inserta una tabulación; con Ctrl+M, Tab mueve el foco fuera del editor.",
+      "missingTitle": "Todavía te falta:",
+      "failureTitle": "No se pudo enviar",
+      "failure": "No pudimos revisar tu código. Probá de nuevo.",
+      "tooLong": "El código es demasiado largo. Acortalo y volvé a enviarlo.",
+      "cancel": "Cancelar",
+      "submit": "Enviar",
+      "submitting": "Enviando…"
+    },
+    "resetConfirm": {
+      "title": "¿Reiniciar el nivel?",
+      "body": "Vos y la caja vuelven al inicio y los bloques resueltos se bloquean de nuevo. No se puede deshacer.",
+      "confirm": "Sí, reiniciar",
+      "cancel": "Seguir jugando",
+      "close": "Cerrar"
+    },
+    "victory": {
+      "title": "¡Nivel completado!",
+      "message": "Llevaste la caja a la meta.",
+      "blocks": "Bloques",
+      "score": "Puntaje",
+      "again": "Jugar de nuevo"
+    },
+    "log": {
+      "started": "Partida iniciada. Empujá la caja hasta la meta.",
+      "resumed": "Retomaste tu partida: {{ resolved }} de {{ total }} bloques resueltos.",
+      "wall": "Hay una pared.",
+      "boxStuck": "No podés empujar la caja hacia ahí.",
+      "blocked": "Bloque de {{ topic }}: resolvé el código para pasar.",
+      "gateOk": "Bloque de {{ topic }} resuelto.",
+      "gateFail": "El código del bloque de {{ topic }} está incompleto: seguís donde estabas.",
+      "win": "¡Caja en la meta! Nivel completado.",
+      "reset": "Reiniciaste el nivel.",
+      "mismatch": "El servidor te ubicó en otra posición, así que sincronizamos tu partida."
+    },
+    "errors": {
+      "move": "No pudimos procesar tu movimiento. Probá de nuevo.",
+      "reset": "No pudimos reiniciar el nivel. Probá de nuevo."
+    }
+  },
+  "autoGrading": {
+    "title": "Ejecución y límites",
+    "loading": "Cargando perfiles...",
+    "errorTitle": "Error al cargar perfiles",
+    "errorDescription": "No se pudo conectar con el servicio.",
+    "retry": "Reintentar",
+    "emptyTitle": "No hay perfiles disponibles",
+    "emptyDescription": "No se encontraron perfiles.",
+    "profile": "Perfil de ejecución",
+    "profilePlaceholder": "Seleccionar un perfil",
+    "image": "Imagen base",
+    "timeout": "Límite de tiempo",
+    "timeoutUnit": "{{ n }} s",
+    "memory": "Límite de memoria",
+    "memoryUnit": "{{ n }} MB",
+    "validation": {
+      "profileRequired": "Debe seleccionar un perfil"
+    }
   }
 }

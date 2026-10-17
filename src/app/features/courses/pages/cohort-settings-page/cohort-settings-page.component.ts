@@ -7,7 +7,7 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import { catchError, finalize, forkJoin, of, switchMap } from 'rxjs';
 
@@ -133,6 +133,7 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
     CourseCohortFormModalComponent,
     ExternalGroupsPanelComponent,
     OverlayFocusDirective,
+    RouterLink,
     CohortSettingsFormComponent,
     GenericBadge,
     GenericButton,
@@ -356,6 +357,7 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
                   <span class="action-hint ai-blocked-hint">{{ aiBlockedReason() }}</span>
                 }
               </div>
+              <a class="ai-link" routerLink="ai">{{ 'courses.settings.aiKeysLink' | t }} →</a>
             </article>
 
             <!-- Tarjeta Archivo -->
@@ -454,6 +456,17 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
     </section>
   `,
   styles: `
+    .ai-link {
+      align-self: flex-start;
+      font-size: var(--fs-small);
+      color: var(--tpi-primary);
+    }
+
+    .ai-link:focus-visible {
+      outline: 2px solid var(--tpi-primary);
+      outline-offset: 2px;
+    }
+
     :host {
       display: block;
     }
