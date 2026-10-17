@@ -1,0 +1,124 @@
+import { signal, WritableSignal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import {
+  createParameterValueDraft,
+  ParameterValueDraft,
+  ParameterValueSource,
+} from '../../data-access/parameter-value-draft';
+import { ParameterValueEditorComponent } from './parameter-value-editor.component';
+
+describe('ParameterValueEditorComponent', () => {
+  let fixture: ComponentFixture<ParameterValueEditorComponent>;
+  let host: HTMLElement;
+  let draft: ParameterValueDraft;
+  let showErrors: WritableSignal<boolean>;
+
+  async function render(source: ParameterValueSource, locked = false): Promise<void> {
+    await TestBed.configureTestingModule({
+      imports: [ParameterValueEditorComponent],
+    }).compileComponents();
+    showErrors = signal(false);
+    draft = createParameterValueDraft(signal(source), showErrors);
+    fixture = TestBed.createComponent(ParameterValueEditorComponent);
+    fixture.componentRef.setInput('draft', draft);
+    fixture.componentRef.setInput('locked', locked);
+    fixture.detectChanges();
+    host = fixture.nativeElement as HTMLElement;
+  }
+
+  function typeInto(field: HTMLInputElement, text: string): void {
+    field.value = text;
+    field.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  }
+
+  function input(selector: string): HTMLInputElement {
+    const field = host.querySelector<HTMLInputElement>(selector);
+    if (!field) throw new Error(`"${selector}" not rendered`);
+    return field;
+  }
+
+  it('writes a numeric value into the draft, and a blank field as undefined', async () => {
+    await render({ key: 'PAR-13', value: 3 });
+    const field = input('input[aria-label="Nuevo valor numérico"]');
+
+    typeInto(field, '7');
+    expect(draft.draftValue()).toBe(7);
+
+    typeInto(field, '');
+    expect(draft.draftValue()).toBeUndefined();
+  });
+
+  it('shows the unit and prefix of the parameter next to the number', async () => {
+    await render({ key: 'PAR-04', value: 10 });
+
+    expect(host.querySelector('.prefix-badge')?.textContent?.trim()).toBe('±');
+    expect(host.querySelector('.unit-badge')?.textContent?.trim()).toBe('%');
+  });
+
+  it('offers the PAR-15 frequencies in a select and keeps the chosen one', async () => {
+    await render({ key: 'PAR-15', value: 'mensual' });
+    const select = host.querySelector<HTMLSelectElement>('#par15-select');
+    if (!select) throw new Error('PAR-15 select not rendered');
+
+    select.value = 'anual';
+    select.dispatchEvent(new Event('change'));
+
+    expect(select.options.length).toBe(5);
+    expect(draft.draftValue()).toBe('anual');
+  });
+
+  it('edits each field of an object value under its own id', async () => {
+    await render({ key: 'PAR-01', value: { easy: 100, medium: 250, hard: 500 } });
+
+    typeInto(input('#field-medium'), '300');
+
+    expect(draft.draftValue()).toEqual({ easy: 100, medium: 300, hard: 500 });
+  });
+
+  it('adds a named option and writes its name and value into the draft', async () => {
+    await render({ key: 'PAR-01', value: { easy: 100, medium: 250, hard: 500 } });
+    const addButton = Array.from(host.querySelectorAll('button')).find(button =>
+      button.textContent?.includes('Agregar opción'),
+    );
+
+    addButton?.click();
+    fixture.detectChanges();
+    typeInto(input('.extra-row input[type="text"]'), 'Ultra');
+    typeInto(input('.extra-row input[type="number"]'), '900');
+
+    expect(draft.finalValue()).toEqual({ easy: 100, medium: 250, hard: 500, ultra: 900 });
+  });
+
+  it('reminds that the level curve has exactly ten levels', async () => {
+    const curve = Object.fromEntries(
+      Array.from({ length: 10 }, (_, index) => [`level_${index + 1}`, (index + 1) * 100]),
+    );
+    await render({ key: 'PAR-09', value: curve });
+
+    expect(host.querySelector('.level-curve-hint')?.textContent).toContain('exactamente 10');
+  });
+
+  it('disables every control while locked', async () => {
+    await render({ key: 'PAR-01', value: { easy: 100, medium: 250, hard: 500 } }, true);
+
+    const controls = Array.from(host.querySelectorAll<HTMLInputElement>('input, button'));
+    expect(controls.length).toBeGreaterThan(0);
+    expect(controls.every(control => control.disabled)).toBe(true);
+  });
+
+  it('shows the problems of the draft only once its container turns errors on', async () => {
+    await render({ key: 'PAR-13', value: 3 });
+    typeInto(input('input[aria-label="Nuevo valor numérico"]'), '');
+
+    expect(host.querySelector('.field-error-msg')).toBeNull();
+
+    showErrors.set(true);
+    fixture.detectChanges();
+
+    expect(host.querySelector('.field-error-msg')?.textContent?.trim()).toBe(
+      'El valor es obligatorio.',
+    );
+  });
+});

@@ -30,7 +30,7 @@
   "src/app/features/admin/pages/whitelist-admin-page/whitelist-admin-page.component.html": {
     "table": 6
   },
-  "src/app/features/admin/slices/02-parameter-mutation/ui/parameter-edit-modal/parameter-edit-modal.component.ts": {
+  "src/app/features/admin/slices/02-parameter-mutation/ui/parameter-value-editor/parameter-value-editor.component.ts": {
     "select": 1,
     "input": 5
   },
