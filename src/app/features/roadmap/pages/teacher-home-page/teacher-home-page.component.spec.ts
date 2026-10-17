@@ -121,6 +121,15 @@ describe('TeacherHomePageComponent (courses in nodes)', () => {
     expect(courseLinks.some(link => link?.includes('/teacher/build/'))).toBe(false);
   });
 
+  it('links the progress by group of the editable courses (HU-45)', async () => {
+    const fixture = await create();
+    const courseLinks = links(fixture);
+
+    expect(courseLinks).toContain(`/roadmap/teacher/progress/${COURSE_SEED_ID}`);
+    expect(courseLinks).not.toContain(`/roadmap/teacher/progress/${ARCHIVED_COHORT_ID}`);
+    expect(text(fixture)).toContain('Avance por comisión');
+  });
+
   it('lists the archived cohort read-only', async () => {
     const fixture = await create();
     const courseLinks = links(fixture);

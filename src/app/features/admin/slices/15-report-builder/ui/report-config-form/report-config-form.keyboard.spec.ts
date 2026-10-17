@@ -305,6 +305,8 @@ describe('ReportConfigFormComponent keyboard', () => {
     it('enter_inAFieldOfAnInvalidDefinition_emitsNothingAndShowsTheErrors', () => {
       // GIVEN: a course but no metric nor period
       typeInto('Curso', 'CURS-2W2');
+      typeInto('Desde', '');
+      typeInto('Hasta', '');
 
       // WHEN
       pressEnter(field('Curso'));
@@ -316,6 +318,21 @@ describe('ReportConfigFormComponent keyboard', () => {
       expect(errors.textContent).toContain(REPORT_CONFIG_ERROR_MESSAGES.NO_METRICS);
       expect(errors.textContent).toContain(REPORT_CONFIG_ERROR_MESSAGES.PERIOD_MISSING);
       expect(field('Curso').value).toBe('CURS-2W2');
+    });
+
+    it('enter_inAFieldWithDefaultPeriodButNoMetrics_showsOnlyNoMetricsError', () => {
+      // GIVEN: a course with the default period, but no metric chosen
+      typeInto('Curso', 'CURS-2W2');
+
+      // WHEN
+      pressEnter(field('Curso'));
+
+      // THEN
+      const errors = query('#report-config-errors');
+      expect(emitted).toEqual([]);
+      expect(errors.getAttribute('role')).toBe('alert');
+      expect(errors.textContent).toContain(REPORT_CONFIG_ERROR_MESSAGES.NO_METRICS);
+      expect(errors.textContent).not.toContain(REPORT_CONFIG_ERROR_MESSAGES.PERIOD_MISSING);
     });
 
     it('enter_whileAReportIsRunning_emitsNothingBecauseTheDefaultButtonIsDisabled', () => {

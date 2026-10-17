@@ -2447,6 +2447,37 @@
       }
     }
   },
+  "groupProgress": {
+    "title": "Avance por comisión",
+    "lead": "Elegí una comisión para ver cuánto avanzó cada uno de sus alumnos.",
+    "openFromCourse": "Avance por comisión",
+    "groupLabel": "Comisión",
+    "groupPlaceholder": "Elegí una comisión",
+    "pickGroup": "Todavía no elegiste una comisión.",
+    "loadingGroups": "Cargando las comisiones...",
+    "loadingProgress": "Cargando el avance...",
+    "groupsErrorTitle": "No pudimos traer las comisiones",
+    "progressErrorTitle": "No pudimos traer el avance de la comisión",
+    "retryHint": "Probá de nuevo en unos minutos.",
+    "retry": "Reintentar",
+    "noGroupsTitle": "Este curso no tiene comisiones",
+    "noGroupsDescription": "Las comisiones se crean desde la administración del curso.",
+    "emptyTitle": "Esta comisión no tiene alumnos",
+    "emptyDescription": "Cuando se asignen alumnos a la comisión, su avance va a aparecer acá.",
+    "summary": "{{ count }} alumnos en {{ group }}",
+    "tableLabel": "Avance de los alumnos de {{ group }}",
+    "unknownStudent": "Estudiante {{ id }}",
+    "nodes": "{{ completed }} de {{ total }} nodos",
+    "noNodes": "Sin nodos disponibles",
+    "columns": {
+      "student": "Alumno",
+      "xp": "XP",
+      "progress": "Avance"
+    },
+    "rankingNoteTitle": "El ranking es de toda la cohorte",
+    "rankingNote": "Esta vista filtra solo el avance. El ranking y la XP son los de la cohorte completa, sin importar la comisión.",
+    "rankingLink": "Ver el ranking de la cohorte"
+  },
   "levelHud": {
     "level": "Nivel",
     "max": "Nivel máximo",
@@ -2800,8 +2831,7 @@
       "pageSummary": "Página {{ page }} de {{ total }}",
       "tryLater": "Volvé a intentarlo en unos segundos.",
       "trackingInterrupted": "No pudimos confirmar el resultado. Tu compra sigue registrada: no la repitas.",
-      "checkStatus": "Consultar estado",
-      "validationErrors": "Errores de validación"
+      "checkStatus": "Consultar estado"
     },
     "cancelOrder": {
       "button": "Cancelar compra",
@@ -2815,9 +2845,6 @@
       "processingLabel": "En proceso",
       "processingTitle": "Compra en proceso",
       "processingDetail": "Tu compra está en proceso…",
-      "confirmedLabel": "Confirmada",
-      "confirmedTitle": "¡Compra confirmada!",
-      "confirmedDetail": "El ítem ya está en tu inventario.",
       "rejectedLabel": "Rechazada",
       "rejectedTitle": "La compra fue rechazada",
       "genericFailure": "No pudimos completar la compra. No se te cobró nada.",
@@ -3093,7 +3120,10 @@
         "OUT_OF_STOCK": "Se agotó el stock de esta oferta.",
         "COURSE_CLOSED": "La cursada terminó: ya no se pueden hacer compras en este curso.",
         "OFFER_EXPIRED": "Esta oferta ya venció.",
-        "IDEMPOTENCY_CONFLICT": "Conflicto con la clave de compra. Podés reintentar ahora."
+        "IDEMPOTENCY_CONFLICT": "Conflicto con la clave de compra. Podés reintentar ahora.",
+        "LIFE_CAP_REACHED": "Ya alcanzaste el máximo de vidas de este curso. No se te cobró nada.",
+        "LIFE_CAP_REACHED_MAX": "Ya alcanzaste el máximo de vidas de este curso (máximo {{ maxLives }}). No se te cobró nada.",
+        "INSUFFICIENT_FUNDS": "No te alcanzan las monedas. No se te cobró nada."
       },
       "enrollment": {
         "NOT_ENROLLED_TITLE": "No estás cursando esta materia",
@@ -4822,6 +4852,8 @@
           "label": "Filtros de la auditoría",
           "searchLabel": "Buscar en auditoría",
           "searchPlaceholder": "Buscar por usuario, email o recurso…",
+          "entity": "Entidad / Tema",
+          "allEntities": "Todos los temas",
           "eventType": "Tipo de evento",
           "allEvents": "Todos los eventos",
           "selectedOne": "1 seleccionado",
@@ -9730,6 +9762,19 @@
     "updated": "🗺️ Archipiélago actualizado",
     "enterDock": "⛵ ZARPAR HACIA ESTA ISLA →",
     "enterIn": "⛵ ZARPAR / ENTRAR A LA ISLA →",
+    "controlsAria": "Controles del diorama",
+    "atmosphereAria": "Iluminación del archipiélago",
+    "day": "Día",
+    "sunset": "Ocaso",
+    "night": "Noche",
+    "resetZoom": "100%",
+    "resetZoomTitle": "Restablecer zoom de cámara",
+    "banner": {
+      "island": "ISLA {{ index }}: {{ title }}",
+      "locked": "🔒 BLOQUEADA",
+      "completed": "★ ★ ★ SUPERADA",
+      "inProgress": "⚔️ EN TRAVESÍA"
+    },
     "biome": {
       "desert": "Desierto",
       "snow": "Nieve",
@@ -10554,6 +10599,89 @@
     "deleteWarning": "Esta acción no se puede deshacer.",
     "cancelDelete": "Cancelar eliminación",
     "deleted": "Elemento eliminado: {{ path }}. Pendiente de guardar."
+  },
+  "notifications": {
+    "categories": {
+      "CHALLENGES": "Desafíos",
+      "COURSES": "Cursos",
+      "CHAT": "Mensajes",
+      "MARKET": "Mercado",
+      "ACCOUNT": "Cuenta",
+      "SYSTEM": "Sistema y gestión",
+      "OTHER": "Otros"
+    },
+    "filters": {
+      "label": "Filtros de notificaciones",
+      "category": "Categoría",
+      "allCategories": "Todas las categorías",
+      "categoriesLegend": "Categorías",
+      "categoryWithUnread": "{{ name }} ({{ count }})",
+      "unreadOnly": "Solo no leídas",
+      "search": "Buscar notificaciones",
+      "searchPlaceholder": "Buscar por texto o fecha (ej. 15/10)",
+      "clearSearch": "Borrar búsqueda",
+      "from": "Desde",
+      "to": "Hasta",
+      "clear": "Limpiar filtros",
+      "invalidRange": "La fecha \"Desde\" no puede ser posterior a \"Hasta\"."
+    },
+    "title": "Notificaciones",
+    "markAllRead": "Marcar todas como leídas",
+    "loading": "Cargando notificaciones",
+    "loadMore": "Cargar más",
+    "unread": "No leída",
+    "empty": {
+      "title": "Sin notificaciones",
+      "description": "Cuando haya avisos nuevos, van a aparecer acá.",
+      "filteredTitle": "Ninguna notificación coincide",
+      "filteredDescription": "Probá con otros filtros o borralos para ver todo."
+    },
+    "errors": {
+      "load": "No se pudieron cargar las notificaciones."
+    },
+    "bell": {
+      "trigger": "Centro de notificaciones",
+      "triggerWithUnread": "Centro de notificaciones, {{ count }} sin leer",
+      "close": "Cerrar notificaciones",
+      "panelLabel": "Notificaciones recientes",
+      "seeAll": "Ver todas"
+    },
+    "page": {
+      "lead": "Historial de avisos de tu cuenta.",
+      "results": "{{ count }} notificaciones",
+      "listHeading": "Lista de notificaciones",
+      "errorDescription": "Revisá tu conexión e intentá de nuevo.",
+      "retry": "Reintentar",
+      "noun": "notificaciones",
+      "view": {
+        "label": "Vista del historial",
+        "cards": "Tarjetas",
+        "list": "Lista"
+      }
+    },
+    "card": {
+      "new": "Nueva",
+      "read": "Leída",
+      "ariaLabel": "{{ title }}. {{ body }}. Estado: {{ status }}",
+      "urgentPrefix": "Alerta urgente de conservación de datos:",
+      "retentionAlert": "ALERTA CONSERVACIÓN",
+      "finalExpiration": "URGENTE - VENCIMIENTO",
+      "manageRetention": "Gestionar conservación",
+      "viewDetail": "Ver detalle",
+      "desktopTitle": "Aviso de administración",
+      "desktopBody": "Esta acción requiere resolución de pantalla de escritorio para ejecutar procesos de purga o conservación."
+    }
+  },
+  "common": {
+    "pagination": {
+      "showing": "Mostrando",
+      "of": "de",
+      "pageSize": "Por página",
+      "nav": "Paginación de",
+      "previous": "Página anterior",
+      "next": "Página siguiente",
+      "page": "Página"
+    }
   },
   "sokoban": {
     "routeTitle": "Depósito — Bloques de Código",

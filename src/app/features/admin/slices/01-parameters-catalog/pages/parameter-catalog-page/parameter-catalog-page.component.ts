@@ -208,7 +208,7 @@ export class ParameterCatalogPageComponent {
         combined.push(external);
       }
     }
-    // All 24 parameters are enabled in the unified catalog; normalize legacy external/suspended.
+    // All parameters are enabled in the unified catalog; normalize legacy external/suspended.
     return combined
       .map(param => ({
         ...param,
