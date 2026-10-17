@@ -9455,7 +9455,7 @@
     "optional": "Optional"
   },
   "nodeWizard": {
-    "title": "🧩 Node assistant",
+    "title": "Node assistant",
     "subtitle": "Unit, type, detail and review before saving",
     "step": {
       "kind": "1. What to create",
@@ -9468,8 +9468,8 @@
     "kindQuestion": "What do you want to create?",
     "kindLabel": "Create",
     "kind": {
-      "node": "🧩 A node",
-      "section": "🗂️ A unit"
+      "node": "A node",
+      "section": "A unit"
     },
     "kindDesc": {
       "node": "A content or challenge inside a unit.",
@@ -9489,14 +9489,14 @@
     "sectionRulesHint": "Units the student must complete before starting this one.",
     "sectionBiome": "Biome",
     "sectionXp": "Unit XP",
-    "createSection": "✓ Create unit",
+    "createSection": "Create unit",
     "back": "← Back",
     "type": {
-      "theory": "📄 Reading",
-      "theoretical-challenge": "✏️ Theoretical challenge",
-      "practical-challenge": "🧪 Practical challenge",
-      "boss": "👹 Boss",
-      "milestone": "🏁 Milestone"
+      "theory": "Reading",
+      "theoretical-challenge": "Theoretical challenge",
+      "practical-challenge": "Practical challenge",
+      "boss": "Boss",
+      "milestone": "Milestone"
     },
     "typeDesc": {
       "theory": "Reading material with an external link, with no assessment or XP.",
@@ -9552,7 +9552,7 @@
     "missingTitle": "Something is missing",
     "missingBody": "Go back to the detail: the name (3 to 80) and the challenge are required.",
     "backDetail": "← Detail",
-    "create": "✓ Create node",
+    "create": "Create node",
     "position": "Position in the unit",
     "positionStart": "At the start",
     "positionAfter": "After “{{ name }}”",
@@ -9566,16 +9566,16 @@
     "zoomOut": "Zoom out",
     "reset": "Reset",
     "unavailable": "Not available",
-    "nodesCount": "🎯 {{ n }} nodes",
-    "visitedCount": "⭐ {{ n }} visited",
-    "edit": "✏️ Edit",
-    "delete": "🗑 Delete",
+    "nodesCount": "{{ n }} nodes",
+    "visitedCount": "{{ n }} visited",
+    "edit": "Edit",
+    "delete": "Delete",
     "moveUp": "↑ Move up",
     "moveDown": "↓ Move down",
     "newNodeHere": "+ Node in this unit",
     "expandBranch": "Expand branch",
     "collapseBranch": "Collapse branch",
-    "mapView": "🗺 Map view",
+    "mapView": "Map view",
     "mapHint": "Select any node to see its properties and manage it in real time.",
     "summary": "{{ nodes }} nodes · {{ edges }} branches",
     "notFound": "Subject not found",
@@ -9636,9 +9636,9 @@
   "courseEditor": {
     "backToCourse": "← Back to the subject",
     "newCourse": "New course",
-    "unitsBadge": "🌍 {{ n }} units",
-    "nodesBadge": "🎯 {{ n }} nodes",
-    "prereqBadge": "🔗 {{ n }} prerequisites",
+    "unitsBadge": "{{ n }} units",
+    "nodesBadge": "{{ n }} nodes",
+    "prereqBadge": "{{ n }} prerequisites",
     "syncing": "Updating the units from Subjects…",
     "syncErrorTitle": "The units were not updated from Subjects",
     "retry": "Retry",
@@ -9660,9 +9660,9 @@
     "moveUp": "Move node up",
     "moveDown": "Move node down",
     "edit": "Edit",
-    "rules": "🔗 Rules",
+    "rules": "Rules",
     "noNodes": "There are no nodes in this unit yet.",
-    "wizard": "🧩 Assistant",
+    "wizard": "Assistant",
     "noMaterial": "No material",
     "loadingMaterial": "loading…",
     "materialMissing": "not available in Subjects",
@@ -9683,7 +9683,7 @@
     "noNodeYet": "Reading not set up",
     "newChallengeHeading": "New challenge",
     "biome": "Unit biome",
-    "unitRules": "🔒 Unit rules",
+    "unitRules": "Unit rules",
     "unitRulesAria": "Rules of the unit {{ name }}",
     "dragHint": "Drag a node to change its order in the unit."
   },
@@ -9788,7 +9788,7 @@
     "modeAll": "All the ticked ones",
     "modeAny": "Any of the ticked ones",
     "cancel": "Cancel",
-    "save": "✓ Save rules",
+    "save": "Save rules",
     "step": {
       "prerequisites": "1. Prerequisites",
       "mode": "2. Mode",
@@ -9801,7 +9801,7 @@
     "reviewTitle": "Check before saving",
     "reviewRule": "Rule",
     "node": {
-      "titleFor": "🔗 Rules of «{{ name }}»",
+      "titleFor": "Rules of «{{ name }}»",
       "subtitle": "Which nodes of this unit the student has to complete before entering this one.",
       "question": "Which nodes of the unit have to be completed before?",
       "firstTitle": "It is the first node of its unit",
@@ -9813,7 +9813,7 @@
       "requiresAny": "Requires: {{ names }} (any)"
     },
     "unit": {
-      "titleFor": "🔒 Rules of the unit «{{ name }}»",
+      "titleFor": "Rules of the unit «{{ name }}»",
       "subtitle": "Which units the student has to complete (all their mandatory nodes) before entering this one.",
       "question": "Which units have to be completed before?",
       "firstTitle": "It is the first unit",
@@ -9866,7 +9866,7 @@
   },
   "teacherHome": {
     "bar": "TEACHER VIEW",
-    "heading": "🎮 Roadmap — course builder",
+    "heading": "Roadmap — course builder",
     "lead": "Pick a subject to edit its nodes and their order.",
     "loading": "Loading subjects...",
     "errorTitle": "The subjects could not be loaded",
@@ -9876,8 +9876,8 @@
     "unitMany": "{{ n }} units",
     "nodeOne": "{{ n }} node",
     "nodeMany": "{{ n }} nodes",
-    "edit": "🧩 Edit roadmap",
-    "badges": "🏅 Badges",
+    "edit": "Edit roadmap",
+    "badges": "Badges",
     "emptyTitle": "You have no subjects yet",
     "emptyBody": "Once you are assigned courses in Courses, they will show up here."
   },
