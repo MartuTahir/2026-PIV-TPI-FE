@@ -62,9 +62,9 @@
 
       <!-- What is missing for the promotion, condition by condition (RF-RNK-05). -->
       @if (checklist(); as c) {
-        <h5 id="rk-detail-checklist-title" class="rk-detail-label">
+        <h4 id="rk-detail-checklist-title" class="rk-detail-label">
           {{ 'ranking.detail.checklist.title' | t }}
-        </h5>
+        </h4>
         <ul class="rk-detail-checklist" aria-labelledby="rk-detail-checklist-title">
           <li>
             <generic-badge size="sm" [tone]="toneOf(c.zone)">
