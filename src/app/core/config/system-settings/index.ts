@@ -10,5 +10,6 @@ export type {
   SystemSettingKey,
   SystemSettingValueMap,
   SystemSettings,
+  TypedSystemSetting,
 } from './system-settings.models';
 export { SYSTEM_SETTINGS_ENDPOINT, SystemSettingsService } from './system-settings.service';

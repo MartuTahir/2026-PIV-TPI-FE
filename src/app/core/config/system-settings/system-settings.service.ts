@@ -8,6 +8,7 @@ import {
   SystemSettingKey,
   SystemSettingValueMap,
   SystemSettings,
+  TypedSystemSetting,
   toSystemSettings,
 } from './system-settings.models';
 
@@ -30,16 +31,24 @@ export class SystemSettingsService {
     this.tokenStore.isAuthenticated() ? SYSTEM_SETTINGS_ENDPOINT : undefined,
   );
 
+  /**
+   * Whether the loaded list can be used. After a logout the resource keeps its last value,
+   * so the session is checked too: signed out, everything goes back to the defaults.
+   */
+  private readonly hasSettings = computed(
+    () => this.tokenStore.isAuthenticated() && this.settingsResource.hasValue(),
+  );
+
   /** Raw list as the backend returned it, for the settings screen (it needs each version). */
   readonly entries: Signal<readonly SystemSetting[]> = computed(() =>
-    this.settingsResource.hasValue() ? (this.settingsResource.value() ?? []) : [],
+    this.hasSettings() ? (this.settingsResource.value() ?? []) : [],
   );
 
   /** Typed settings, with the default of every key that has not arrived or is invalid. */
   readonly settings: Signal<SystemSettings> = computed(() => toSystemSettings(this.entries()));
 
   /** Whether the settings came from the backend (false while they are the defaults). */
-  readonly isLoaded: Signal<boolean> = computed(() => this.settingsResource.hasValue());
+  readonly isLoaded: Signal<boolean> = this.hasSettings;
 
   /** Fetches the settings again, e.g. after another tab changed them. */
   reload(): void {
@@ -52,23 +61,29 @@ export class SystemSettingsService {
    *
    * @param key setting identifier, e.g. "SYS-03"
    * @param value new value; its type depends on the key
-   * @returns the setting with its new version
+   * @returns the setting with its new version, its value typed by the key
    */
   update<K extends SystemSettingKey>(
     key: K,
     value: SystemSettingValueMap[K],
-  ): Observable<SystemSetting> {
+  ): Observable<TypedSystemSetting<K>> {
     return this.httpService
-      .put<SystemSetting, { value: SystemSettingValueMap[K] }>(
+      .put<TypedSystemSetting<K>, { value: SystemSettingValueMap[K] }>(
         `${SYSTEM_SETTINGS_ENDPOINT}/${encodeURIComponent(key)}`,
         { value },
       )
       .pipe(tap(updated => this.replaceEntry(updated)));
   }
 
+  /**
+   * Puts the saved setting in the list. An answer older than the version already held is
+   * dropped, so two updates that resolve out of order never bring an old value back.
+   */
   private replaceEntry(updated: SystemSetting): void {
     const current = this.entries();
-    const next = current.some(entry => entry.key === updated.key)
+    const held = current.find(entry => entry.key === updated.key);
+    if (held && updated.version < held.version) return;
+    const next = held
       ? current.map(entry => (entry.key === updated.key ? updated : entry))
       : [...current, updated];
     this.settingsResource.set(next);

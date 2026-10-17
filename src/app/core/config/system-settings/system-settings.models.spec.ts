@@ -37,6 +37,26 @@ describe('toSystemSettings', () => {
     expect(toSystemSettings([entry('SYS-03', '   ')]).dateTimeFormat).toBe('dd/MM/yyyy HH:mm');
   });
 
+  it('answers the defaults when the body is not a list', () => {
+    const wrapped = { content: [entry('SYS-01', 'en')] } as unknown as SystemSetting[];
+
+    expect(toSystemSettings(wrapped)).toEqual(DEFAULT_SYSTEM_SETTINGS);
+  });
+
+  it('rejects a time zone Intl does not know, so the date formatters never throw', () => {
+    expect(toSystemSettings([entry('SYS-02', 'America/Cordova')]).timeZone).toBe(
+      DEFAULT_SYSTEM_SETTINGS.timeZone,
+    );
+    expect(toSystemSettings([entry('SYS-02', 'Europe/Madrid')]).timeZone).toBe('Europe/Madrid');
+  });
+
+  it('rejects a locale tag Intl cannot use, so the number formatters never throw', () => {
+    expect(toSystemSettings([entry('SYS-04', 'es_AR!')]).numberLocale).toBe(
+      DEFAULT_SYSTEM_SETTINGS.numberLocale,
+    );
+    expect(toSystemSettings([entry('SYS-04', 'pt-BR')]).numberLocale).toBe('pt-BR');
+  });
+
   const invalidReportLimits: [string, unknown][] = [
     ['min above max', { minDays: 200, defaultDays: 30, maxDays: 180 }],
     ['default outside the range', { minDays: 7, defaultDays: 365, maxDays: 180 }],
