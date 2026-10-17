@@ -6,7 +6,11 @@ import { Observable, catchError, map, throwError } from 'rxjs';
 import { HttpGenericService } from '../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 
-import { EvaluationRubricRequest, EvaluationRubricResponse } from './rubric-authoring.models';
+import {
+  EvaluationRubricRequest,
+  EvaluationRubricResponse,
+  withStyleChecks,
+} from './rubric-authoring.models';
 import { PRACTICAL_CHALLENGE_API_PATH, challengeEndpoint } from './practical-challenges.service';
 import {
   WriteHttpError,
@@ -47,28 +51,33 @@ export class RubricAuthoringService {
    * Catalog of evaluation profile presets. Disabled while no challenge id is
    * selected.
    */
-  readonly profiles = this.httpService.resource<EvaluationRubricResponse[]>(() =>
-    this.challengeId()
-      ? {
-          url: evaluationProfilesEndpoint(),
-          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
-        }
-      : undefined,
+  readonly profiles = this.httpService.resource<EvaluationRubricResponse[]>(
+    () =>
+      this.challengeId()
+        ? {
+            url: evaluationProfilesEndpoint(),
+            context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+          }
+        : undefined,
+    { parse: value => (value as EvaluationRubricResponse[]).map(withStyleChecks) },
   );
 
   /**
    * Rubric of the selected challenge. Disabled while no challenge id is
    * selected.
    */
-  readonly rubric = this.httpService.resource<EvaluationRubricResponse>(() => {
-    const id = this.challengeId();
-    return id
-      ? {
-          url: challengeRubricEndpoint(id),
-          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
-        }
-      : undefined;
-  });
+  readonly rubric = this.httpService.resource<EvaluationRubricResponse>(
+    () => {
+      const id = this.challengeId();
+      return id
+        ? {
+            url: challengeRubricEndpoint(id),
+            context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+          }
+        : undefined;
+    },
+    { parse: value => withStyleChecks(value as EvaluationRubricResponse) },
+  );
 
   /**
    * Selects the challenge whose rubric is authored.
@@ -108,7 +117,7 @@ export class RubricAuthoringService {
         if (value === null || value === undefined) {
           throw new WriteHttpResponseError('empty-body', operation);
         }
-        return value;
+        return withStyleChecks(value);
       }),
     );
   }

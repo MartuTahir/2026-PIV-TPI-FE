@@ -1,7 +1,9 @@
 import {
+  EvaluationRubricResponse,
   RUBRIC_COMMON_STYLE_CHECKS,
   RUBRIC_OPTIONAL_STYLE_CHECKS,
   RUBRIC_STYLE_CHECKS,
+  withStyleChecks,
 } from './rubric-authoring.models';
 
 describe('rubric style checks', () => {
@@ -37,5 +39,33 @@ describe('rubric style checks', () => {
   it('has no duplicates and never offers the informative naming hint', () => {
     expect(new Set(RUBRIC_STYLE_CHECKS).size).toBe(RUBRIC_STYLE_CHECKS.length);
     expect(RUBRIC_STYLE_CHECKS as readonly string[]).not.toContain('NAME_NOT_DESCRIPTIVE');
+  });
+});
+
+describe('withStyleChecks', () => {
+  const rubric = {
+    mode: 'custom',
+    evaluationProfileId: 'profile-1',
+    profileName: 'introductory',
+    profileVersion: 1,
+    presetName: 'introductory',
+    presetVersion: 1,
+    language: 'java',
+    correctnessThreshold: 60,
+    weights: { correctness: 70, performance: 10, complexity: 10, style: 10 },
+    styleChecks: ['NAMING', 'UNUSED_CODE'],
+  } satisfies EvaluationRubricResponse;
+
+  it('falls back to the three common criteria when the backend does not report them', () => {
+    const { styleChecks: _omitted, ...withoutStyleChecks } = rubric;
+
+    const result = withStyleChecks(withoutStyleChecks as unknown as EvaluationRubricResponse);
+
+    expect(result.styleChecks).toEqual(RUBRIC_COMMON_STYLE_CHECKS);
+  });
+
+  it('keeps the criteria the backend reports, an empty list included', () => {
+    expect(withStyleChecks(rubric).styleChecks).toEqual(['NAMING', 'UNUSED_CODE']);
+    expect(withStyleChecks({ ...rubric, styleChecks: [] }).styleChecks).toEqual([]);
   });
 });

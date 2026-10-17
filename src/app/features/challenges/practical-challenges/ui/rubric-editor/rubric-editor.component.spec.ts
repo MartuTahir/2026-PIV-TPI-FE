@@ -265,14 +265,47 @@ describe('RubricEditorComponent', () => {
       expect(editor().activeStyleChecks()).toEqual(['NAMING', 'LARGE_CLASS']);
     });
 
-    it('does not keep criteria the professor never chose when another preset is picked', () => {
+    it('keeps the criteria together with the weights when another preset is previewed', () => {
       render();
       editor().chooseProfile('custom');
 
       editor().chooseProfile('advanced@1');
       editor().chooseProfile('custom');
 
-      expect(editor().activeStyleChecks()).toEqual(advanced.styleChecks);
+      expect(editor().activeStyleChecks()).toEqual(RUBRIC_COMMON_STYLE_CHECKS);
+    });
+
+    it('sends what a stored custom rubric had after previewing a preset and coming back', () => {
+      render(custom(['NAMING', 'UNUSED_CODE']));
+
+      editor().chooseProfile('advanced@1');
+      editor().chooseProfile('custom');
+      submit();
+
+      expect(emitted[0].styleChecks).toEqual(['NAMING', 'UNUSED_CODE']);
+    });
+
+    it('brings the common criteria back when Style is turned on from a stored weight of 0', () => {
+      render({
+        ...custom([]),
+        weights: { correctness: 70, performance: 20, complexity: 10, style: 0 },
+      });
+
+      editor().changeWeight('style', 40);
+
+      expect(editor().styleBlocked()).toBe(false);
+      expect(editor().canSave()).toBe(true);
+      submit();
+      expect(emitted[0].styleChecks).toEqual(RUBRIC_COMMON_STYLE_CHECKS);
+    });
+
+    it('does not undo a professor who emptied the criteria while Style already weighed', () => {
+      render(custom(['NAMING']));
+      editor().applyStyleChecks([]);
+
+      editor().changeWeight('style', 50);
+
+      expect(editor().styleBlocked()).toBe(true);
     });
 
     it('never sends criteria in preset mode: the backend rejects them', () => {

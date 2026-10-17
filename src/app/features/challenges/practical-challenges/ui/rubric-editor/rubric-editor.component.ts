@@ -15,6 +15,7 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
   EvaluationRubricRequest,
   EvaluationRubricResponse,
+  RUBRIC_COMMON_STYLE_CHECKS,
   RUBRIC_DIMENSIONS,
   RUBRIC_STYLE_CHECKS,
   RubricDimension,
@@ -42,10 +43,8 @@ interface RubricDraft {
   readonly customWeights: RubricWeights | null;
   /** Style criteria chosen for custom mode. In preset mode the preset decides them. */
   readonly styleChecks: readonly RubricStyleCheck[];
-  /** Criteria the professor applied in custom mode, kept while a preset is previewed. */
+  /** Criteria of custom mode, kept with the weights while a preset is previewed. */
   readonly customStyleChecks: readonly RubricStyleCheck[] | null;
-  /** The professor applied a choice of criteria: only then is it worth keeping across presets. */
-  readonly styleChecksEdited: boolean;
 }
 
 const presetKeyOf = (
@@ -221,7 +220,6 @@ export class RubricEditorComponent {
       customWeights: null,
       styleChecks: rubric.styleChecks,
       customStyleChecks: null,
-      styleChecksEdited: false,
     }),
   });
 
@@ -307,16 +305,15 @@ export class RubricEditorComponent {
   chooseProfile(key: string): void {
     this.draft.update(draft => {
       if (key !== CUSTOM_PROFILE_KEY) {
-        // Leaving custom keeps the sliders and the criteria so coming back does not lose the edits.
+        // Leaving custom keeps the sliders and the criteria together, so coming back neither loses
+        // the edits nor mixes the weights of one scheme with the criteria of another.
         const isCustom = draft.mode === 'custom';
         return {
           ...draft,
           mode: 'preset',
           presetKey: key,
           customWeights: isCustom ? draft.weights : draft.customWeights,
-          // Criteria only a professor's own choice is kept; the ones a preset brought are not.
-          customStyleChecks:
-            isCustom && draft.styleChecksEdited ? draft.styleChecks : draft.customStyleChecks,
+          customStyleChecks: isCustom ? draft.styleChecks : draft.customStyleChecks,
         };
       }
       if (draft.mode === 'custom') return draft;
@@ -333,7 +330,19 @@ export class RubricEditorComponent {
 
   changeWeight(dimension: RubricDimension, value: number): void {
     if (this.draft().mode !== 'custom') return;
-    this.draft.update(draft => ({ ...draft, weights: { ...draft.weights, [dimension]: value } }));
+    this.draft.update(draft => {
+      // A rubric saved with Style at 0 has no criteria: turning Style on brings the usual ones back.
+      const reviveStyle =
+        dimension === 'style' &&
+        draft.weights.style === 0 &&
+        value > 0 &&
+        draft.styleChecks.length === 0;
+      return {
+        ...draft,
+        weights: { ...draft.weights, [dimension]: value },
+        styleChecks: reviveStyle ? RUBRIC_COMMON_STYLE_CHECKS : draft.styleChecks,
+      };
+    });
   }
 
   /**
@@ -342,7 +351,7 @@ export class RubricEditorComponent {
    */
   applyStyleChecks(styleChecks: readonly RubricStyleCheck[]): void {
     if (this.styleReadOnly()) return;
-    this.draft.update(draft => ({ ...draft, styleChecks, styleChecksEdited: true }));
+    this.draft.update(draft => ({ ...draft, styleChecks }));
   }
 
   submit(event: Event): void {

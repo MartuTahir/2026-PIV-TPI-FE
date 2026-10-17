@@ -152,11 +152,21 @@ describe('RubricStyleDialogComponent', () => {
       expect(dialog().draft()).toEqual(COMMON);
     });
 
-    it('starts over from what the page says when it changes', () => {
+    it('keeps the boxes not applied yet when the page hands a new array while it is open', () => {
       render(COMMON);
       dialog().toggle('NAMING', false);
 
+      set('selected', [...COMMON]);
+
+      expect(dialog().draft()).toEqual(['LONG_METHOD', 'DUPLICATE_LITERAL']);
+    });
+
+    it('starts over from what the page says the next time it opens', () => {
+      render(COMMON);
+      set('open', false);
+
       set('selected', ['LARGE_CLASS']);
+      set('open', true);
 
       expect(dialog().draft()).toEqual(['LARGE_CLASS']);
     });

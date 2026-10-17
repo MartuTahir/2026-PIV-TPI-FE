@@ -5,6 +5,7 @@ import {
   input,
   linkedSignal,
   output,
+  untracked,
 } from '@angular/core';
 
 import {
@@ -84,13 +85,13 @@ export class RubricStyleDialogComponent {
 
   readonly groups = GROUPS;
 
-  /** The choice being edited. It starts over from the page every time the popup opens. */
-  readonly draft = linkedSignal<
-    { open: boolean; selected: readonly RubricStyleCheck[] },
-    readonly RubricStyleCheck[]
-  >({
-    source: () => ({ open: this.open(), selected: this.selected() }),
-    computation: ({ selected }) => selected,
+  /**
+   * The choice being edited. It starts over from the page every time the popup opens, not when
+   * the page hands a new array while it is open: that would drop the boxes not applied yet.
+   */
+  readonly draft = linkedSignal<boolean, readonly RubricStyleCheck[]>({
+    source: this.open,
+    computation: () => untracked(this.selected),
   });
 
   /** Nothing is chosen but Style still weighs something. */

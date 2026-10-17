@@ -92,3 +92,14 @@ export interface EvaluationRubricResponse {
   readonly weights: RubricWeights;
   readonly styleChecks: readonly RubricStyleCheck[];
 }
+
+/**
+ * Data edge of the rubric: a backend or gateway that does not report `styleChecks` yet
+ * answers like a rubric stored before the criteria existed, with the three common ones.
+ * @param rubric the rubric as it came on the wire
+ * @returns the rubric with `styleChecks` always present
+ */
+export const withStyleChecks = (rubric: EvaluationRubricResponse): EvaluationRubricResponse => ({
+  ...rubric,
+  styleChecks: rubric.styleChecks ?? RUBRIC_COMMON_STYLE_CHECKS,
+});
