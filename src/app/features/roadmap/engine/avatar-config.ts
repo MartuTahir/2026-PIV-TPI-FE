@@ -130,6 +130,7 @@ export function sanitizeConfigModular(
   if (!['yellow', 'blue', 'green', 'red'].includes(c.starOrbitColor)) c.starOrbitColor = 'yellow';
   if (c.headItem === 'mining_helmet') c.headItem = 'none';
   if (c.backItem === 'laptop_bag') c.backItem = 'backpack';
+  if (['frog', 'dragonfly', 'salamander', 'dog', 'bull'].includes(c.pet)) c.pet = 'none';
   if (!c.pet) c.pet = 'drone';
   c.rightHandItem ??= 'mouse_gamer';
   c.leftHandItem ??= 'mate_argentino';
