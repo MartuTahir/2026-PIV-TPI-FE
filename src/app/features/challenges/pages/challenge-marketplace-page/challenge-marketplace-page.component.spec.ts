@@ -105,6 +105,7 @@ describe('ChallengeMarketplacePageComponent', () => {
 
   afterEach(() => {
     try {
+      answerAuthorLookups();
       http.verify({ ignoreCancelled: true });
     } finally {
       vi.restoreAllMocks();
@@ -113,6 +114,31 @@ describe('ChallengeMarketplacePageComponent', () => {
     localStorage.removeItem(MARKETPLACE_VIEW_KEY);
     vi.useRealTimers();
   });
+
+  function answerAuthorLookups(
+    users: Record<string, { firstNames: string; lastNames: string }> = {},
+  ): void {
+    const open = http.match(req => req.url.startsWith('/api/users/profile/'));
+    for (const req of open) {
+      const id = decodeURIComponent(req.request.url.replace('/api/users/profile/', ''));
+      const profile = users[id];
+      if (profile) {
+        req.flush({
+          id,
+          firstNames: profile.firstNames,
+          lastNames: profile.lastNames,
+          email: `${id}@frc.utn.edu.ar`,
+        });
+      } else {
+        req.flush({
+          id,
+          firstNames: id,
+          lastNames: '',
+          email: null,
+        });
+      }
+    }
+  }
 
   function request(): TestRequest {
     TestBed.tick();
@@ -123,6 +149,7 @@ describe('ChallengeMarketplacePageComponent', () => {
     items: WireItem[] = [recursion, sorting],
     page = 0,
     total = items.length,
+    users?: Record<string, { firstNames: string; lastNames: string }>,
   ): Promise<void> {
     request().flush({
       content: items,
@@ -132,10 +159,15 @@ describe('ChallengeMarketplacePageComponent', () => {
       total_pages: Math.ceil(total / MARKETPLACE_PAGE_SIZE),
     });
     await fixture.whenStable();
+    answerAuthorLookups(users);
     fixture.detectChanges();
   }
 
-  async function respondToPreview(status = 200, body: object = wirePreview): Promise<void> {
+  async function respondToPreview(
+    status = 200,
+    body: object = wirePreview,
+    users?: Record<string, { firstNames: string; lastNames: string }>,
+  ): Promise<void> {
     TestBed.tick();
     const request = http.expectOne(previewEndpoint('c1'));
     expect(request.request.method).toBe('GET');
@@ -145,6 +177,7 @@ describe('ChallengeMarketplacePageComponent', () => {
       request.flush(body, { status, statusText: 'Preview error' });
     }
     await fixture.whenStable();
+    answerAuthorLookups(users);
     fixture.detectChanges();
   }
 
@@ -209,6 +242,25 @@ describe('ChallengeMarketplacePageComponent', () => {
       const table = root.querySelector('generic-table')!;
       expect(table.textContent).toContain('Recursión básica');
       expect(table.textContent).toContain('teacher-c2');
+    });
+
+    it('shows the resolved author name on the cards', async () => {
+      await respond(undefined, 0, 2, {
+        'teacher-c1': { firstNames: 'Grace', lastNames: 'Hopper' },
+      });
+      const cards = root.querySelectorAll('app-challenge-marketplace-card');
+      expect(cards[0].textContent).toContain('Grace Hopper');
+    });
+
+    it('shows the resolved author name in the table list view', async () => {
+      await respond(undefined, 0, 2, {
+        'teacher-c2': { firstNames: 'Ada', lastNames: 'Lovelace' },
+      });
+      component.setViewMode('list');
+      fixture.detectChanges();
+
+      const table = root.querySelector('generic-table')!;
+      expect(table.textContent).toContain('Ada Lovelace');
     });
 
     it('offers the same preview action in the cards and table presentations', async () => {
@@ -322,6 +374,22 @@ describe('ChallengeMarketplacePageComponent', () => {
         'Cargando la vista previa',
       );
       await respondToPreview();
+    });
+
+    it('shows the resolved author name in the preview drawer', async () => {
+      await respond(undefined, 0, 2, {
+        'teacher-c1': { firstNames: 'Alan', lastNames: 'Turing' },
+      });
+      const previewButton = root.querySelector<HTMLButtonElement>(
+        'button[aria-label="Vista previa de Recursión básica"]',
+      )!;
+      previewButton.click();
+      await respondToPreview(200, wirePreview, {
+        'teacher-c1': { firstNames: 'Alan', lastNames: 'Turing' },
+      });
+
+      const drawer = root.querySelector('generic-drawer')!;
+      expect(drawer.textContent).toContain('Alan Turing');
     });
 
     it.each([

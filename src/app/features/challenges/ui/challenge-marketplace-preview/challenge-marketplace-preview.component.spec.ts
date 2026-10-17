@@ -70,6 +70,13 @@ describe('ChallengeMarketplacePreviewComponent', () => {
     expect(root.textContent).toContain('10 puntos');
   });
 
+  it('shows the resolved author name when provided instead of the raw id', () => {
+    fixture.componentRef.setInput('authorName', 'Grace Hopper');
+    fixture.detectChanges();
+
+    expect(root.querySelector('dd.author')?.textContent?.trim()).toBe('Grace Hopper');
+  });
+
   it('warns when the current descriptor revision differs from the publication', () => {
     fixture.componentRef.setInput('preview', { ...preview, revisionCurrent: false });
     fixture.detectChanges();

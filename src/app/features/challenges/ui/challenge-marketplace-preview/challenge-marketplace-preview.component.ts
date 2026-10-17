@@ -58,6 +58,10 @@ export class ChallengeMarketplacePreviewComponent {
   readonly difficultyLabel = input.required<string>();
   /** Publication date formatted for the current language. */
   readonly sharedAtText = input.required<string>();
+  /** Resolved author name; falls back to the preview authorId when missing. */
+  readonly authorName = input<string>();
+  /** Display author: resolved author name or raw authorId. */
+  readonly displayAuthor = computed(() => this.authorName()?.trim() ?? this.preview().authorId);
   /** Null question arrays are treated as an empty preview. */
   readonly questions = computed(() => this.preview().questions ?? []);
   /** The configuration is secondary to the student-visible questions but starts expanded. */

@@ -58,6 +58,7 @@ import {
 import { ChallengeMarketplaceCardComponent } from '../../ui/challenge-marketplace-card/challenge-marketplace-card.component';
 import { ChallengeMarketplacePreviewComponent } from '../../ui/challenge-marketplace-preview/challenge-marketplace-preview.component';
 import { persistViewMode, readPersistedViewMode } from '../../utils/persisted-view-mode.util';
+import { UserLookupService } from '../../../admin/data-access/user-lookup.service';
 
 /** `localStorage` key of the cards/list preference of this screen (list-views skill). */
 export const MARKETPLACE_VIEW_KEY = 'tpi.view.challenges.marketplace';
@@ -119,12 +120,14 @@ export const MARKETPLACE_COPY_POLL_MS = 1500;
     GenericViewToggle,
     RouterLink,
   ],
+  providers: [UserLookupService],
   templateUrl: './challenge-marketplace-page.component.html',
   styleUrl: './challenge-marketplace-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChallengeMarketplacePageComponent {
   private readonly service = inject(ChallengeMarketplaceService);
+  private readonly userLookup = inject(UserLookupService);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
   private readonly heading = viewChild<unknown, ElementRef<HTMLElement>>('heading', {
@@ -229,7 +232,31 @@ export class ChallengeMarketplacePageComponent {
         this.snapshot.set(this.resource.value());
       }
     });
+    effect(() => {
+      const ids = this.items().map(item => item.authorId);
+      const previewAuthorId = this.previewData()?.authorId;
+      const allIds = previewAuthorId ? [...ids, previewAuthorId] : ids;
+      if (allIds.length > 0) {
+        this.userLookup.request(allIds);
+      }
+    });
     afterNextRender(() => this.heading()?.nativeElement.focus());
+  }
+
+  /** Formatted author name, or the author id when not resolved yet. */
+  authorNameFor(authorId: string | null | undefined): string {
+    if (!authorId) {
+      return '';
+    }
+    const user = this.userLookup.users().get(authorId);
+    if (!user) {
+      return authorId;
+    }
+    const fullName = `${user.firstNames} ${user.lastNames}`.trim();
+    if (fullName) {
+      return fullName;
+    }
+    return user.email ?? authorId;
   }
 
   /** Domain item behind a table row. */

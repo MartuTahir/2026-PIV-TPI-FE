@@ -133,6 +133,7 @@
               <li>
                 <app-challenge-marketplace-card
                   [challenge]="item"
+                  [authorName]="authorNameFor(item.authorId)"
                   [difficultyLabel]="difficultyLabel(item.difficulty)"
                   [sharedAtText]="sharedAtText(item.sharedAt)"
                   [headingLevel]="2"
@@ -165,7 +166,7 @@
                 </div>
               </ng-template>
               <ng-template genericTableCell="author" let-value>
-                <span class="author">{{ itemFor(value).authorId }}</span>
+                <span class="author">{{ authorNameFor(itemFor(value).authorId) }}</span>
               </ng-template>
               <ng-template genericTableCell="sharedAt" let-value>
                 @let item = itemFor(value);
@@ -296,6 +297,7 @@
       } @else if (previewData(); as details) {
         <app-challenge-marketplace-preview
           [preview]="details"
+          [authorName]="authorNameFor(details.authorId)"
           [difficultyLabel]="difficultyLabel(details.difficulty)"
           [sharedAtText]="sharedAtText(details.sharedAt)"
         />

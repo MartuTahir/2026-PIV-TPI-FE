@@ -50,6 +50,14 @@ describe('ChallengeMarketplaceCardComponent', () => {
     expect(values).toEqual(['teacher-1', '11/10/2026', '3']);
   });
 
+  it('shows the resolved author name when provided', () => {
+    fixture.componentRef.setInput('authorName', 'Ada Lovelace');
+    fixture.detectChanges();
+
+    const author = root.querySelector('dd.author')?.textContent?.trim();
+    expect(author).toBe('Ada Lovelace');
+  });
+
   it('keeps the machine-readable publication instant on the time element', () => {
     expect(root.querySelector('time')?.getAttribute('datetime')).toBe('2026-10-11T15:00:00Z');
   });
