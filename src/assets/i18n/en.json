@@ -10177,5 +10177,51 @@
       "move": "We could not process your move. Please try again.",
       "reset": "We could not restart the level. Please try again."
     }
+  },
+  "challenges": {
+    "help": {
+      "catalog": {
+        "title": "Challenge catalog",
+        "step1": "The challenge catalog gathers the theoretical and practical challenges you manage, along with their rules, rewards, and status.",
+        "step2": "A challenge starts as a draft, needs confirmed content to be published, and moves to archived if removed after publication.",
+        "step3": "From each row's actions you can edit it, check its version history, view attempts by cohort, or share it in the shared catalog depending on its type and status."
+      },
+      "challengeForm": {
+        "title": "Challenge creation form",
+        "step1": "This form defines the general rules, dates, and grading parameters of a theoretical or practical challenge.",
+        "step2": "When created it is saved as a draft, and if you later edit an existing challenge, each confirmed change creates a new version.",
+        "step3": "When a challenge is archived or opened in view mode, the form remains read-only."
+      },
+      "basicInformation": {
+        "title": "Basic information",
+        "step1": "Basic information groups the required fields to identify the challenge and set its main passing conditions.",
+        "step2": "The challenge type is chosen upon creation and cannot be changed once saved or when fixed by a course.",
+        "step3": "Here you also set the window between the optional opening date and the required deadline, and whether it is mandatory to pass the course."
+      },
+      "advancedSettings": {
+        "title": "Advanced settings",
+        "step1": "Advanced settings let you customize the time per attempt, grading, rewards, item usage, AI assistance, and results visibility.",
+        "step2": "All of these sections are optional: as long as you do not change them, the challenge uses the platform's standard values.",
+        "step3": "You can reset any section to its standard values individually or turn off advanced mode to restore everything to standard."
+      },
+      "myAttempts": {
+        "title": "My attempts",
+        "step1": "My attempts is the history of the attempts you started in the theoretical and practical challenges of your courses.",
+        "step2": "Each attempt shows its status as well as both the original score and the effective score, which is the score that counts after penalties apply.",
+        "step3": "You can continue any theoretical or practical challenge that is still open and, on completed theoretical ones, review your answers."
+      },
+      "marketplace": {
+        "title": "Shared catalog",
+        "step1": "The shared catalog gathers the challenges that other professors published for reuse on the platform, identifying their type and difficulty.",
+        "step2": "Each publication shows the version frozen when it was shared and lets you preview its settings and content as applicable.",
+        "step3": "Copying a challenge creates an independent draft in your own catalog so you can edit it without affecting the original."
+      },
+      "marketplacePreviewQuestions": {
+        "title": "Questions",
+        "step1": "These are the student-visible questions in the shared version of the challenge, with their type, points, and options.",
+        "step2": "The preview shows only the statement and answer options, without exposing the correct answers.",
+        "step3": "If the author modified the content after sharing it, the questions stay hidden until the challenge is republished."
+      }
+    }
   }
 }
