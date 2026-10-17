@@ -7146,6 +7146,319 @@
       "chat": "Chat",
       "chatAria": "Chat del curso: {{ name }}"
     },
+    "attendance": {
+      "title": "Asistencias",
+      "nav": {
+        "aria": "Secciones de asistencia",
+        "take": "Tomar asistencia",
+        "history": "Historial y alertas",
+        "settings": "Configuración de asistencias"
+      },
+      "readOnly": {
+        "title": "Solo lectura",
+        "role": "Tu rol en esta cursada solo permite consultar las asistencias.",
+        "archived": "La cursada está archivada: las asistencias solo se pueden consultar."
+      },
+      "loadError": {
+        "title": "No pudimos cargar la configuración de asistencias",
+        "body": "Volvé a intentarlo en unos minutos."
+      },
+      "rule": {
+        "count": "Se avisa a partir de {{ count }} faltas.",
+        "percent": "Se avisa a partir del {{ percent }} % de faltas."
+      },
+      "colors": {
+        "GREEN": "Verde",
+        "RED": "Rojo",
+        "AMBER": "Ámbar",
+        "ORANGE": "Naranja",
+        "BLUE": "Azul",
+        "VIOLET": "Violeta",
+        "GRAY": "Gris"
+      },
+      "errors": {
+        "generic": "No pudimos completar la acción. Volvé a intentarlo.",
+        "forbidden": "No tenés permiso para hacer este cambio.",
+        "conflict": "La cursada está archivada o el cambio choca con otro ya hecho.",
+        "DUPLICATE_LETTER": "Esa letra ya la usa otro estado. Elegí otra.",
+        "INVALID_LETTER": "La letra debe ser una sola letra de la A a la Z.",
+        "LETTER_USED_AS_NEXT_KEY": "Esa letra es la tecla para pasar al siguiente alumno. Elegí otra.",
+        "EMPTY_NAME": "El nombre no puede quedar vacío.",
+        "NAME_TOO_LONG": "El nombre es demasiado largo (máximo 24 caracteres).",
+        "INVALID_VALUE": "El valor debe estar entre 0 y 1.",
+        "INVALID_COLOR": "Elegí un color.",
+        "SYSTEM_STATUS_PROTECTED": "Los estados Presente y Ausente no se pueden quitar, desactivar ni cambiar de valor.",
+        "MAX_STATUSES_REACHED": "Una cursada puede tener hasta 6 estados.",
+        "STATUS_HAS_RECORDS": "Ese estado ya tiene registros. Desactivalo en lugar de quitarlo.",
+        "STATUS_NOT_FOUND": "El estado ya no existe.",
+        "STATUS_NOT_AVAILABLE": "El estado elegido no existe o está desactivado.",
+        "STUDENT_NOT_IN_ROSTER": "Alguno de los alumnos ya no figura en la lista de la clase.",
+        "RESERVED_NEXT_KEY": "Esa tecla está reservada. Elegí otra.",
+        "NEXT_KEY_USED_BY_STATUS": "Esa tecla ya la usa un estado. Elegí otra.",
+        "INVALID_NEXT_KEY": "Esa tecla no se puede usar.",
+        "INVALID_THRESHOLD_COUNT": "La cantidad de faltas debe estar entre 1 y 30.",
+        "INVALID_THRESHOLD_PERCENT": "El porcentaje de faltas debe estar entre 1 y 100.",
+        "FUTURE_CLASS_DATE": "La fecha de la clase no puede ser futura.",
+        "LABEL_TOO_LONG": "La etiqueta es demasiado larga (máximo 30 caracteres).",
+        "TOKEN_EXPIRED": "El código venció. Volvé a escanear el QR del proyector.",
+        "TICKET_INVALID": "El escaneo venció. Volvé a escanear el QR del proyector.",
+        "TICKET_ALREADY_USED": "Este escaneo ya lo usó otro estudiante. Escaneá el QR del proyector con tu propio celular.",
+        "ATTENDANCE_ALREADY_SET": "El profesor ya registró tu asistencia. Pedile que la cambie si hay un error.",
+        "CLASS_CLOSED": "La clase está cerrada.",
+        "NOT_IN_ROSTER": "Tu cuenta no está habilitada en este curso.",
+        "NOT_A_QR_CLASS": "Esta clase no usa código QR.",
+        "ALERT_NOT_FOUND": "La alerta ya no existe.",
+        "ALERT_ALREADY_RESOLVED": "Esa alerta ya fue revisada.",
+        "STUDENT_NOT_IN_ALERT": "Ese alumno no forma parte de la alerta.",
+        "INVALID_QR_STEP": "El tiempo del QR debe estar entre 3 y 5 segundos."
+      },
+      "start": {
+        "templateLabel": "Estados de esta cursada:",
+        "configure": "Configurar",
+        "errorTitle": "No pudimos abrir la lista",
+        "manual": {
+          "title": "Carga manual",
+          "body": "Marcá a cada alumno con el teclado o con casillas.",
+          "action": "Abrir lista",
+          "opening": "Abriendo lista…"
+        },
+        "qr": {
+          "title": "Código QR",
+          "body": "Los alumnos escanean un código que cambia y confirman desde su celular.",
+          "action": "Iniciar clase con QR",
+          "opening": "Abriendo clase…"
+        },
+        "existing": {
+          "title": "Ya hay una clase hoy",
+          "body": "Esta comisión ya tiene una clase con la fecha de hoy. ¿Querés continuar con esa o crear otra?",
+          "labelField": "Etiqueta de la nueva clase (opcional)",
+          "labelHint": "Por ejemplo, «Antes del descanso» o «Después del descanso».",
+          "continue": "Usar la existente",
+          "createAnother": "Crear clase"
+        }
+      },
+      "manual": {
+        "tableAria": "Lista de alumnos de la clase",
+        "empty": "Todavía no hay alumnos habilitados en esta cursada.",
+        "columns": {
+          "index": "N.º",
+          "student": "Alumno",
+          "status": "Estado",
+          "alerts": "Alertas"
+        },
+        "unmarked": "Sin marcar",
+        "noName": "Alumno sin nombre",
+        "endOfList": "Llegaste al final de la lista.",
+        "noClassTitle": "No hay una clase abierta",
+        "noClassBody": "Abrí una lista desde «Tomar asistencia» para empezar a marcar.",
+        "backToStart": "Ir a Tomar asistencia",
+        "loadError": "No pudimos cargar la clase.",
+        "counter": "{{ marked }} de {{ total }} alumnos marcados",
+        "modeLabel": "Forma de carga",
+        "modeKeys": "Teclado",
+        "modeChecks": "Casillas",
+        "legendAria": "Estados y cantidad de alumnos con cada uno",
+        "hintKeys": "Hacé clic en el estado de un alumno y apretá la letra del estado. Pasa solo al siguiente.",
+        "hintChecks": "Tildá la casilla del estado de cada alumno. Si tildás otra, reemplaza a la anterior.",
+        "pastClass": "Registro modificado: queda guardado quién y cuándo lo cambió.",
+        "save": "Guardar asistencia",
+        "saving": "Guardando…",
+        "saved": "Asistencia guardada.",
+        "discard": "Descartar y volver",
+        "nextKey": {
+          "label": "Tecla para pasar al siguiente alumno",
+          "change": "Siguiente alumno: {{ key }} (cambiar)",
+          "waiting": "Apretá la tecla que quieras usar…",
+          "reserved": "Esa tecla está reservada. Elegí otra.",
+          "usedByStatus": "Esa tecla ya la usa un estado. Elegí otra."
+        },
+        "keys": {
+          "ArrowDown": "Flecha abajo",
+          "ArrowRight": "Flecha derecha",
+          "ArrowLeft": "Flecha izquierda",
+          "Enter": "Enter",
+          "Space": "Espacio"
+        }
+      },
+      "history": {
+        "loadError": "No pudimos cargar el historial.",
+        "stats": {
+          "classes": "Clases dadas",
+          "average": "Asistencia promedio",
+          "flagged": "Alumnos en alerta"
+        },
+        "columns": {
+          "student": "Alumno",
+          "absences": "Faltas",
+          "attendance": "Asistencia"
+        },
+        "alerts": {
+          "title": "Alertas de faltas",
+          "emptyTitle": "Nadie llegó al límite de faltas.",
+          "emptyBody": "Cuando un alumno lo alcance, va a aparecer en esta lista.",
+          "show": "Ver alumnos",
+          "hide": "Ocultar alumnos"
+        },
+        "matrix": {
+          "title": "Asistencia por clase",
+          "emptyTitle": "Todavía no hay clases para mostrar.",
+          "emptyBody": "Abrí una lista desde «Tomar asistencia» para empezar el historial.",
+          "saved": "Cambio guardado.",
+          "cellAria": "Estado de {{ student }} en la clase del {{ date }}: {{ status }}",
+          "hint": "Hacé clic en una celda y apretá la letra del estado para cambiarlo; pasa solo a la celda de abajo. Con las flechas te movés por la tabla. Letras:",
+          "hintReadOnly": "Tu rol solo permite consultar las asistencias. Letras de los estados:",
+          "filter": {
+            "from": "Desde",
+            "to": "Hasta",
+            "thisWeek": "Esta semana",
+            "invalidRange": "La fecha «Desde» no puede ser posterior a «Hasta».",
+            "emptyTitle": "No hay clases en las fechas elegidas.",
+            "emptyBody": "Cambiá el rango o volvé a «Esta semana»."
+          }
+        }
+      },
+      "settings": {
+        "saved": "Cambios guardados. Se aplican a todo el curso.",
+        "reset": "Restablecer valores",
+        "suggestions": {
+          "late": "Llegó tarde",
+          "leftEarly": "Se fue antes"
+        },
+        "statuses": {
+          "title": "Estados de asistencia",
+          "help": "Presente y Ausente vienen siempre. El valor dice cuánto cuenta cada estado: 1 es asistencia completa y 0 es falta.",
+          "empty": "Todavía no hay estados.",
+          "color": "Color",
+          "name": "Nombre",
+          "letter": "Letra",
+          "value": "Valor",
+          "valueFixed": "Fijo",
+          "active": "Activo",
+          "remove": "Quitar",
+          "removeHeader": "Quitar estado",
+          "add": "Agregar estado",
+          "max": "Llegaste al máximo de {{ max }} estados.",
+          "newName": "Nuevo estado"
+        },
+        "errors": {
+          "emptyName": "El nombre no puede quedar vacío.",
+          "invalidLetter": "La letra debe ser una sola letra de la A a la Z.",
+          "duplicateLetter": "La letra {{ letter }} ya la usa «{{ name }}». Elegí otra.",
+          "invalidValue": "El valor debe estar entre 0 y 1."
+        },
+        "alerts": {
+          "title": "Alertas de sospecha",
+          "help": "Elegí el nivel de cada alerta y si querés verla. Las alertas se siguen registrando aunque las ocultes; esto solo cambia cuáles ves.",
+          "level": "Nivel",
+          "show": "Mostrar"
+        },
+        "threshold": {
+          "title": "Alerta por faltas",
+          "help": "Un alumno aparece en las alertas cuando llega a este límite. Las clases sin marcar cuentan como falta.",
+          "type": "Cómo se mide",
+          "typeCount": "Cantidad de faltas",
+          "typePercent": "Porcentaje de faltas",
+          "count": "Faltas (de 1 a 30)",
+          "percent": "Porcentaje de faltas (de 1 a 100)",
+          "range": "Ingresá un número entero entre {{ min }} y {{ max }}."
+        },
+        "confirmHigh": {
+          "title": "Se recomienda no desactivar las alertas altas",
+          "body": "Son las más importantes: avisan cuando dos alumnos usan el mismo dispositivo. Si las ocultás, la señal se sigue registrando pero no la vas a ver.",
+          "confirm": "Desactivar igual"
+        },
+        "confirmAll": {
+          "title": "No vas a recibir alertas",
+          "body": "Si desactivás esta última opción, no vas a ver ninguna alerta de sospecha en tus clases. Las señales se siguen registrando y podés volver a activarlas cuando quieras.",
+          "confirm": "Desactivar todas"
+        },
+        "qr": {
+          "title": "Código QR",
+          "help": "Cada cuántos segundos cambia el código que se proyecta en el aula.",
+          "seconds": "Segundos hasta que cambie (de 3 a 5)",
+          "range": "Ingresá un número entero entre {{ min }} y {{ max }}."
+        }
+      },
+      "qr": {
+        "codeAlt": "Código QR para registrar la asistencia",
+        "countdown": "Tiempo hasta que el código cambie",
+        "presentCaption": "presentes",
+        "ofTotal": "de {{ total }} alumnos",
+        "loadErrorTitle": "No pudimos cargar la clase",
+        "loadErrorBody": "Puede que ya no exista o que no tengas acceso.",
+        "close": "Cerrar clase",
+        "reopen": "Reabrir clase",
+        "tabPanel": "Panel del docente",
+        "tabProjector": "Vista del proyector",
+        "live": "En vivo",
+        "closed": "Cerrada",
+        "projectorClosedTitle": "La clase está cerrada.",
+        "projectorClosedBody": "Reabrila para volver a mostrar el código.",
+        "stats": {
+          "present": "Presentes",
+          "alerts": "Alertas sin revisar",
+          "state": "Estado"
+        },
+        "alerts": {
+          "title": "Alertas",
+          "show": "Mostrar alertas",
+          "hide": "Ocultar alertas",
+          "levelFilter": "Nivel",
+          "networkFilter": "Red",
+          "all": "Todos",
+          "hidden": "Hay {{ count }} alertas ocultas por tu configuración. Se siguen registrando.",
+          "emptyTitle": "No hay alertas sin revisar.",
+          "emptyBody": "Si un alumno confirma con algo raro, lo vas a ver acá.",
+          "confirmPresent": "Confirmar presente",
+          "setAbsent": "Pasar a ausente",
+          "setAbsentNamed": "Pasar a ausente a {{ name }}",
+          "levels": {
+            "HIGH": "Alta",
+            "MEDIUM": "Media",
+            "LOW": "Baja"
+          },
+          "zones": {
+            "CAMPUS": "Red del aula",
+            "EXTERNAL": "Otra red",
+            "UNKNOWN": "Desconocida"
+          },
+          "types": {
+            "SHARED_DEVICE": "Dispositivo compartido",
+            "OTHER_STUDENT_DEVICE": "Dispositivo de otro alumno",
+            "POSSIBLE_INCOGNITO": "Posible incógnito",
+            "NEW_DEVICE": "Dispositivo nuevo",
+            "NETWORK_CHANGED": "Cambió la red",
+            "EXTERNAL_NETWORK": "Red externa"
+          },
+          "typeHelp": {
+            "SHARED_DEVICE": "Dos alumnos confirmaron la asistencia desde el mismo dispositivo.",
+            "OTHER_STUDENT_DEVICE": "Un alumno confirmó desde un dispositivo que ya usó otro alumno.",
+            "POSSIBLE_INCOGNITO": "El alumno confirmó desde una ventana privada del navegador.",
+            "NEW_DEVICE": "El alumno confirmó desde un dispositivo que no había usado antes.",
+            "NETWORK_CHANGED": "El alumno cambió de red entre que abrió el código y confirmó.",
+            "EXTERNAL_NETWORK": "El alumno confirmó desde una red distinta a la de la facultad."
+          }
+        },
+        "roster": {
+          "title": "Alumnos",
+          "hint": "Hacé clic en el estado de un alumno y apretá la letra para cambiarlo. Letras:"
+        },
+        "wifiNotice": "Para registrar tu asistencia, usá el wifi de la facultad."
+      },
+      "scan": {
+        "title": "Asistencia",
+        "loginBody": "Iniciá sesión para confirmar tu asistencia a esta clase.",
+        "login": "Iniciar sesión",
+        "account": "Vas a registrar la asistencia de {{ name }}.",
+        "confirm": "Confirmar asistencia",
+        "confirming": "Confirmando…",
+        "notYou": "¿No sos {{ name }}? Cerrar sesión",
+        "registered": "Asistencia registrada",
+        "expired": "El código venció",
+        "expiredBody": "Volvé a escanear el QR del proyector.",
+        "errorTitle": "No pudimos registrar tu asistencia"
+      }
+    },
     "harbor": {
       "title": "Muelle del archipiélago",
       "subtitle": "Elegí una sección para ver sus materiales o entrá al curso.",

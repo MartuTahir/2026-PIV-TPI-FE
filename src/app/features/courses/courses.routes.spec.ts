@@ -6,6 +6,12 @@ import { COURSES_ROUTES } from './courses.routes';
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
 import { AccessDeniedPageComponent } from './pages/access-denied-page/access-denied-page.component';
+import { AttendanceHistoryPageComponent } from './pages/attendance/attendance-history-page/attendance-history-page.component';
+import { AttendanceLayoutPageComponent } from './pages/attendance/attendance-layout-page/attendance-layout-page.component';
+import { AttendanceManualPageComponent } from './pages/attendance/attendance-manual-page/attendance-manual-page.component';
+import { AttendanceQrPageComponent } from './pages/attendance/attendance-qr-page/attendance-qr-page.component';
+import { AttendanceSettingsPageComponent } from './pages/attendance/attendance-settings-page/attendance-settings-page.component';
+import { AttendanceStartPageComponent } from './pages/attendance/attendance-start-page/attendance-start-page.component';
 import { CohortInvitationsPageComponent } from './pages/cohort-invitations-page/cohort-invitations-page.component';
 import { CohortGroupsPageComponent } from './pages/cohort-groups-page/cohort-groups-page.component';
 import { CohortParticipantsPageComponent } from './pages/cohort-participants-page/cohort-participants-page.component';
@@ -123,11 +129,39 @@ describe('COURSES_ROUTES', () => {
     expect((await groups.loadComponent()) as Type<unknown>).toBe(CohortGroupsPageComponent);
   });
 
+  it('lazy loads the attendance shell with its five screens', async () => {
+    const children = routeAt(':cohortId').children ?? [];
+    const attendance = children.find(child => child.path === 'attendance');
+    if (!attendance?.loadComponent) {
+      throw new Error('attendance is not lazy loaded');
+    }
+
+    expect((await attendance.loadComponent()) as Type<unknown>).toBe(AttendanceLayoutPageComponent);
+    const screens = new Map((attendance.children ?? []).map(child => [child.path, child]));
+    expect([...screens.keys()]).toEqual(['', 'manual', 'qr/:classId', 'history', 'settings']);
+    expect(screens.get('')?.pathMatch).toBe('full');
+    expect((await screens.get('')?.loadComponent?.()) as Type<unknown>).toBe(
+      AttendanceStartPageComponent,
+    );
+    expect((await screens.get('manual')?.loadComponent?.()) as Type<unknown>).toBe(
+      AttendanceManualPageComponent,
+    );
+    expect((await screens.get('qr/:classId')?.loadComponent?.()) as Type<unknown>).toBe(
+      AttendanceQrPageComponent,
+    );
+    expect((await screens.get('history')?.loadComponent?.()) as Type<unknown>).toBe(
+      AttendanceHistoryPageComponent,
+    );
+    expect((await screens.get('settings')?.loadComponent?.()) as Type<unknown>).toBe(
+      AttendanceSettingsPageComponent,
+    );
+  });
+
   it('lazy loads the submodule page for the generic cohort sections', async () => {
     const children = routeAt(':cohortId').children ?? [];
     const byPath = new Map(children.map(child => [child.path, child]));
 
-    for (const section of ['attendance', 'grades']) {
+    for (const section of ['grades']) {
       const loadComponent = byPath.get(section)?.loadComponent;
       if (!loadComponent) {
         throw new Error(`${section} is not lazy loaded`);
