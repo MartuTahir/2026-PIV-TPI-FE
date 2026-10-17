@@ -295,9 +295,9 @@ export class Archipelago3dService {
   // 3D Clouds along the perimeter
   private clouds3d: { group: THREE.Group; speed: number; minX: number; maxX: number }[] = [];
 
-  // Interactive Camera Zoom
-  private targetZoom = 1.0;
-  private currentZoom = 1.0;
+  // Focused Archipelago Camera Zoom (locked at optimal framing)
+  private targetZoom = 1.6;
+  private currentZoom = 1.6;
 
   init(
     canvas: HTMLCanvasElement,
@@ -363,10 +363,10 @@ export class Archipelago3dService {
     this.scene.background = new THREE.Color(0x1a120b);
     this.scene.fog = new THREE.FogExp2(0x1a120b, 0.005);
 
-    // Isometric Diorama Camera focusing on the open book on the table (Tilt-Shift)
+    // Diorama Camera focusing close-up on the archipelago
     const aspect = canvas.clientWidth / (canvas.clientHeight || 1);
     this.camera = new THREE.PerspectiveCamera(34, aspect, 0.5, 600);
-    this.camera.position.set(0, 68, 62);
+    this.camera.position.set(0, 42.5, 38.75);
     this.camera.lookAt(0, 0, 0);
 
     // Renderer with AAA render pipeline: sRGB + ACESFilmicToneMapping + soft shadows
@@ -756,7 +756,7 @@ export class Archipelago3dService {
   }
 
   // -------------------------------------------------------------
-  // Wooden Table (Tabletop) with Living Captain's RPG Props
+  // Clean Wooden Table Base
   // -------------------------------------------------------------
   private setupTable(): void {
     const tableGeom = new THREE.PlaneGeometry(400, 400);
@@ -773,54 +773,7 @@ export class Archipelago3dService {
     this.tableMesh.position.y = -1.6;
     this.tableMesh.receiveShadow = true;
     this.scene.add(this.tableMesh);
-
-    // 1. Two warm flickering candles illuminating corners of the tabletop
-    const candle1 = TabletopBuilder.createCandleWithLight(0xffa540);
-    candle1.group.position.set(-62, -0.6, -42);
-    this.scene.add(candle1.group);
-    this.candles.push({
-      light: candle1.light,
-      flame: candle1.flame,
-      baseIntensity: 2.8,
-      phase: 0,
-    });
-
-    const candle2 = TabletopBuilder.createCandleWithLight(0xffb84d);
-    candle2.group.position.set(62, -0.6, -42);
-    this.scene.add(candle2.group);
-    this.candles.push({
-      light: candle2.light,
-      flame: candle2.flame,
-      baseIntensity: 2.8,
-      phase: Math.PI,
-    });
-
-    // 2. Brass pirate spyglass resting on the left table border
-    const spyglass = TabletopBuilder.createSpyglass(5.4);
-    spyglass.rotation.z = Math.PI / 2;
-    spyglass.rotation.y = 0.55;
-    spyglass.position.set(-64, -1.0, 15);
-    this.scene.add(spyglass);
-
-    // 3. Polyhedral RPG dice (D20 & D12) on the left table wood
-    const d20 = TabletopBuilder.createDice('d20', 1.05, 0xef4444);
-    d20.position.set(-62, -0.9, -15);
-    d20.rotation.set(0.3, 0.4, 0.2);
-    this.scene.add(d20);
-
-    const d12 = TabletopBuilder.createDice('d12', 0.95, 0x3b82f6);
-    d12.position.set(-65, -0.95, -12);
-    d12.rotation.set(0.1, 0.7, 0.3);
-    this.scene.add(d12);
-
-    // 4. Stacks of pirate gold doubloons on the right table edge
-    const goldStack1 = TabletopBuilder.createTokenStack(8, 0.75, true);
-    goldStack1.position.set(63, -1.0, 16);
-    this.scene.add(goldStack1);
-
-    const goldStack2 = TabletopBuilder.createTokenStack(5, 0.75, true);
-    goldStack2.position.set(66, -1.0, 19);
-    this.scene.add(goldStack2);
+    // Perimeter clutter (candles, dice, spyglass, coins) removed per user design request
   }
 
   // -------------------------------------------------------------
@@ -1150,82 +1103,12 @@ export class Archipelago3dService {
       });
     });
 
-    // 2. 3D Low-Poly Clouds drifting gracefully along the perimeter
-    void this.setup3dClouds();
+    // Perimeter clouds disabled per user design request for clean archipelago framing
   }
 
   private async setup3dClouds(): Promise<void> {
-    const gen = this.sceneGen;
-    const cloudPositions = [
-      { x: -55, z: -40, scale: 2.2, speed: 0.28 },
-      { x: -22, z: -43, scale: 1.8, speed: 0.22 },
-      { x: 18, z: -41, scale: 2.4, speed: 0.32 },
-      { x: 52, z: -39, scale: 1.9, speed: 0.25 },
-      { x: -54, z: 40, scale: 2.0, speed: -0.3 },
-      { x: -16, z: 42, scale: 1.7, speed: -0.24 },
-      { x: 26, z: 41, scale: 2.3, speed: -0.31 },
-      { x: 56, z: 39, scale: 1.9, speed: -0.26 },
-    ];
-
-    try {
-      const cloudModel = await this.assetCache.load(
-        '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/cloud_big.gltf',
-      );
-      if (gen !== this.sceneGen || !this.running || !this.scene) return;
-      for (const cp of cloudPositions) {
-        const cGroup = SkeletonUtils.clone(cloudModel) as THREE.Group;
-        cGroup.position.set(cp.x, 6.2, cp.z);
-        cGroup.scale.setScalar(cp.scale);
-        cGroup.traverse(obj => {
-          if ((obj as THREE.Mesh).isMesh) {
-            const m = obj as THREE.Mesh;
-            m.castShadow = true;
-            m.receiveShadow = false;
-            if (m.material) {
-              const mat = (m.material as THREE.MeshStandardMaterial).clone();
-              mat.roughness = 0.95;
-              mat.transparent = true;
-              mat.opacity = 0.88;
-              m.material = mat;
-            }
-          }
-        });
-        this.scene.add(cGroup);
-        this.clouds3d.push({
-          group: cGroup,
-          speed: cp.speed,
-          minX: -65,
-          maxX: 65,
-        });
-      }
-    } catch {
-      if (gen !== this.sceneGen || !this.running || !this.scene) return;
-      // Procedural low-poly cloud fallback
-      const cloudMat = new THREE.MeshStandardMaterial({
-        color: 0xffffff,
-        roughness: 0.9,
-        flatShading: true,
-        transparent: true,
-        opacity: 0.85,
-      });
-      for (const cp of cloudPositions) {
-        const pGroup = new THREE.Group();
-        pGroup.position.set(cp.x, 5.8, cp.z);
-        for (let p = 0; p < 4; p++) {
-          const ball = new THREE.Mesh(new THREE.DodecahedronGeometry(1.6 - p * 0.25, 1), cloudMat);
-          ball.position.set((p - 1.5) * 1.4, Math.sin(p * 1.2) * 0.35, (Math.random() - 0.5) * 1.0);
-          pGroup.add(ball);
-        }
-        pGroup.scale.setScalar(cp.scale);
-        this.scene.add(pGroup);
-        this.clouds3d.push({
-          group: pGroup,
-          speed: cp.speed,
-          minX: -65,
-          maxX: 65,
-        });
-      }
-    }
+    // Disabled: clean framing without distracting perimeter clouds
+    return Promise.resolve();
   }
 
   // -------------------------------------------------------------
@@ -1404,112 +1287,165 @@ export class Archipelago3dService {
     const complete = section.complete;
     const hexR = 1.95; // Circumscribed radius of each individual hexagon
 
-    // Organic hexagonal cluster patterns
-    const patterns: HexTileDef[][] = [
-      // Pattern 0 (Marine Bay with Harbor)
-      [
-        { q: 0, r: 0, h: 0.45, role: 'core' },
+    // Biome-tailored distinctive hexagonal cluster layouts
+    const biomePatterns: Record<Biome, HexTileDef[]> = {
+      meadow: [
+        { q: 0, r: 0, h: 0.55, role: 'core' },
+        { q: 1, r: 0, h: 0.35, role: 'nature' },
+        { q: 0, r: 1, h: 0.05, role: 'dock' },
+        { q: -1, r: 1, h: 0.2, role: 'road' },
+        { q: -1, r: 0, h: 0.9, role: 'peak' },
+        { q: 0, r: -1, h: 0.35, role: 'nature' },
+        { q: 1, r: -1, h: 0.25, role: 'nature' },
+      ],
+      desert: [
+        { q: 0, r: 0, h: 0.75, role: 'peak' },
+        { q: 1, r: -1, h: 0.45, role: 'camp' },
+        { q: 1, r: 0, h: 0.25, role: 'nature' },
+        { q: 0, r: 1, h: 0.05, role: 'dock' },
+        { q: -1, r: 1, h: 0.3, role: 'road' },
+        { q: -1, r: 0, h: 0.5, role: 'nature' },
+        { q: 0, r: -1, h: 0.4, role: 'core' },
+      ],
+      snow: [
+        { q: 0, r: 0, h: 0.6, role: 'core' },
+        { q: -1, r: 0, h: 1.15, role: 'peak' },
+        { q: 0, r: -1, h: 0.85, role: 'peak' },
+        { q: 1, r: -1, h: 0.4, role: 'nature' },
+        { q: 1, r: 0, h: 0.3, role: 'nature' },
+        { q: 0, r: 1, h: 0.05, role: 'dock' },
+        { q: -1, r: 1, h: 0.25, role: 'road' },
+      ],
+      lava: [
+        { q: 0, r: 0, h: 0.35, role: 'core' },
+        { q: -1, r: 0, h: 1.25, role: 'peak' },
+        { q: 0, r: -1, h: 0.95, role: 'peak' },
+        { q: 1, r: -1, h: 0.75, role: 'peak' },
+        { q: 1, r: 0, h: 0.25, role: 'road' },
+        { q: 0, r: 1, h: 0.05, role: 'dock' },
+        { q: -1, r: 1, h: 0.4, role: 'nature' },
+      ],
+      japan: [
+        { q: 0, r: 0, h: 0.5, role: 'core' },
+        { q: 0, r: -1, h: 0.85, role: 'peak' },
+        { q: 1, r: -1, h: 0.35, role: 'nature' },
         { q: 1, r: 0, h: 0.25, role: 'nature' },
         { q: 0, r: 1, h: 0.05, role: 'dock' },
         { q: -1, r: 1, h: 0.2, role: 'road' },
-        { q: -1, r: 0, h: 0.85, role: 'peak' },
-        { q: 0, r: -1, h: 0.35, role: 'nature' },
+        { q: -1, r: 0, h: 0.4, role: 'nature' },
       ],
-      // Pattern 1 (Elongated Spur)
-      [
-        { q: 0, r: 0, h: 0.5, role: 'core' },
-        { q: 1, r: -1, h: 0.9, role: 'peak' },
-        { q: 0, r: -1, h: 0.4, role: 'nature' },
-        { q: 1, r: 0, h: 0.3, role: 'camp' },
-        { q: 0, r: 1, h: 0.2, role: 'road' },
+      cyberpunk: [
+        { q: 0, r: 0, h: 0.85, role: 'peak' },
+        { q: 1, r: 0, h: 0.4, role: 'nature' },
+        { q: 1, r: -1, h: 0.45, role: 'road' },
+        { q: 0, r: -1, h: 0.55, role: 'core' },
+        { q: -1, r: 0, h: 0.35, role: 'road' },
         { q: -1, r: 1, h: 0.05, role: 'dock' },
+        { q: 0, r: 1, h: 0.3, role: 'nature' },
       ],
-      // Pattern 2 (Raised Central Citadel)
-      [
-        { q: 0, r: 0, h: 0.95, role: 'peak' },
+      space: [
+        { q: 0, r: 0, h: 0.7, role: 'peak' },
         { q: 1, r: 0, h: 0.3, role: 'nature' },
-        { q: 1, r: -1, h: 0.35, role: 'camp' },
-        { q: 0, r: -1, h: 0.4, role: 'nature' },
-        { q: -1, r: 0, h: 0.25, role: 'road' },
+        { q: 1, r: -1, h: 0.4, role: 'nature' },
+        { q: 0, r: -1, h: 0.5, role: 'core' },
+        { q: -1, r: 0, h: 0.3, role: 'road' },
         { q: -1, r: 1, h: 0.05, role: 'dock' },
         { q: 0, r: 1, h: 0.2, role: 'nature' },
       ],
-      // Pattern 3 (Caldera / Volcanic Massif)
-      [
-        { q: 0, r: 0, h: 0.45, role: 'core' },
-        { q: -1, r: 0, h: 1.1, role: 'peak' },
-        { q: 0, r: -1, h: 0.8, role: 'peak' },
-        { q: 1, r: -1, h: 0.35, role: 'nature' },
-        { q: 1, r: 0, h: 0.2, role: 'road' },
+      cemetery: [
+        { q: 0, r: 0, h: 0.5, role: 'core' },
+        { q: -1, r: 0, h: 0.85, role: 'peak' },
+        { q: 0, r: -1, h: 0.4, role: 'nature' },
+        { q: 1, r: -1, h: 0.3, role: 'nature' },
+        { q: 1, r: 0, h: 0.25, role: 'nature' },
         { q: 0, r: 1, h: 0.05, role: 'dock' },
+        { q: -1, r: 1, h: 0.2, role: 'road' },
       ],
-    ];
+      pirate: [
+        { q: 0, r: 0, h: 0.45, role: 'core' },
+        { q: 1, r: -1, h: 0.8, role: 'peak' },
+        { q: 0, r: -1, h: 0.35, role: 'nature' },
+        { q: 1, r: 0, h: 0.25, role: 'nature' },
+        { q: 0, r: 1, h: 0.05, role: 'dock' },
+        { q: -1, r: 1, h: 0.2, role: 'road' },
+        { q: -1, r: 0, h: 0.3, role: 'nature' },
+      ],
+      zombie: [
+        { q: 0, r: 0, h: 0.5, role: 'core' },
+        { q: 1, r: 0, h: 0.85, role: 'peak' },
+        { q: 0, r: -1, h: 0.4, role: 'nature' },
+        { q: -1, r: 0, h: 0.35, role: 'nature' },
+        { q: -1, r: 1, h: 0.2, role: 'road' },
+        { q: 0, r: 1, h: 0.05, role: 'dock' },
+        { q: 1, r: -1, h: 0.3, role: 'nature' },
+      ],
+    };
 
-    const cluster = patterns[index % patterns.length];
+    const cluster = biomePatterns[biome] ?? biomePatterns.meadow;
 
     // Colors according to the hexagon map biome
     const beachColor =
       biome === 'zombie'
-        ? 0x4d5242 // Muddy olive shore
+        ? 0x656e52
         : biome === 'space'
-          ? 0x9ca3af // Moon dust
+          ? 0x94a3b8
           : biome === 'cyberpunk'
             ? 0x00e5ff
             : biome === 'cemetery'
-              ? 0x6f7480 // Grey gravel shore
+              ? 0x64748b
               : biome === 'lava'
-                ? 0x2e2a27
+                ? 0x27272a
                 : biome === 'snow'
-                  ? 0xcfe6f6
+                  ? 0xbae6fd
                   : biome === 'desert'
-                    ? 0xfde68a
+                    ? 0xfef08a
                     : biome === 'japan'
-                      ? 0xfecdd3 // Sakura beach
+                      ? 0xfecdd3
                       : biome === 'pirate'
-                        ? 0xe8d8a0
+                        ? 0xfef08a
                         : 0xfae8b0;
 
     const cliffColor =
       biome === 'zombie'
-        ? 0x3a3d35 // Soot-grey rubble
+        ? 0x3f3f46
         : biome === 'meadow'
-          ? 0xca6f3b // Warm terracotta / clay identical to the Kenney model
+          ? 0xca6f3b
           : biome === 'desert'
-            ? 0xba7032 // Canyon sandstone
+            ? 0xd97706
             : biome === 'snow'
-              ? 0x64748b // Frosted slate
+              ? 0x64748b
               : biome === 'space'
-                ? 0x374151 // Lunar bedrock
+                ? 0x334155
                 : biome === 'cyberpunk'
-                  ? 0x1a0b3d // Neon-lit deck
+                  ? 0x180033
                   : biome === 'cemetery'
-                    ? 0x2b2f38 // Cold night rock
+                    ? 0x1e293b
                     : biome === 'japan'
-                      ? 0x8a7065 // Japanese stone cliff
+                      ? 0x78350f
                       : biome === 'pirate'
-                        ? 0xb98a5a // Sandy rock
-                        : 0x1c1917; // Volcanic basalt
+                        ? 0xa16207
+                        : 0x18181b;
 
     const plateColor =
       biome === 'zombie'
-        ? 0x5d634f // Dead grass
+        ? 0x4d533c
         : biome === 'meadow'
-          ? 0x10b981 // Vibrant emerald green
+          ? 0x10b981
           : biome === 'desert'
-            ? 0xf59e0b // Golden sand
+            ? 0xf59e0b
             : biome === 'snow'
-              ? 0xf8fafc // White snow
+              ? 0xf8fafc
               : biome === 'space'
-                ? 0xc7c9d1 // Lunar regolith
+                ? 0xcfd4dc
                 : biome === 'cyberpunk'
-                  ? 0xff2bd6 // Neon magenta
+                  ? 0x240046
                   : biome === 'cemetery'
-                    ? 0x4f5d58 // Withered grass
+                    ? 0x334155
                     : biome === 'japan'
-                      ? 0xded7c8 // Sand floor / Zen garden
+                      ? 0xf5eedc
                       : biome === 'pirate'
-                        ? 0x43a06b // Palm green
-                        : 0x18181b; // Dark volcanic soil
+                        ? 0x22c55e
+                        : 0x09090b;
 
     const beachMat = new THREE.MeshStandardMaterial({
       color: beachColor,
@@ -2235,10 +2171,17 @@ export class Archipelago3dService {
           '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/cactus_1.glb',
         );
         if (!isAlive()) return;
-        cactus.scale.setScalar(0.8);
-        cactus.position.set(0.9, 0, 0.9);
+        cactus.scale.setScalar(0.2);
+        cactus.position.set(0.65, 0, 0.65);
         this.applyShadows(cactus);
         holder.add(cactus);
+
+        const cactus2 = SkeletonUtils.clone(cactus) as THREE.Group;
+        cactus2.scale.setScalar(0.14);
+        cactus2.position.set(-0.55, 0, 0.35);
+        cactus2.rotation.y = 1.35;
+        this.applyShadows(cactus2);
+        holder.add(cactus2);
       } catch (e) {
         this.logger.warn('[Archipelago3D] Error loading Desert hero landmark:', e);
       }
@@ -2248,8 +2191,8 @@ export class Archipelago3dService {
           '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/pirate/chest_closed.glb',
         );
         if (!isAlive()) return;
-        chest.scale.setScalar(0.7);
-        chest.position.set(0.7, 0, 0.7);
+        chest.scale.setScalar(0.48);
+        chest.position.set(0.4, 0, 0.4);
         this.applyShadows(chest);
         holder.add(chest);
       } catch (e) {
@@ -4345,11 +4288,11 @@ export class Archipelago3dService {
 
   private onWheel = (e: WheelEvent): void => {
     e.preventDefault();
-    this.targetZoom = Math.max(0.75, Math.min(1.85, this.targetZoom - e.deltaY * 0.0015));
+    // Camera is locked at optimal close-up zoom framing without mouse scroll zoom
   };
 
   resetCameraZoom(): void {
-    this.targetZoom = 1.0;
+    this.targetZoom = 1.6;
   }
 
   resize(w: number, h: number): void {
