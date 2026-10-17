@@ -40,6 +40,8 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericEmptyState,
+  GenericSegmented,
+  type GenericSegmentedOption,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
@@ -70,6 +72,7 @@ function supportsWebgl(): boolean {
     GenericButton,
     GenericButtonStyle,
     GenericEmptyState,
+    GenericSegmented,
     GenericSpinner,
     TPipe,
   ],
@@ -104,51 +107,26 @@ function supportsWebgl(): boolean {
               <div
                 class="worlds-atmosphere-overlay"
                 role="toolbar"
-                aria-label="Controles del diorama"
+                [attr.aria-label]="'worldsPage.controlsAria' | t"
               >
-                <div class="worlds-ctrl-group">
-                  <button
-                    type="button"
-                    genericButton
-                    class="worlds-ctrl-btn"
-                    [class.active]="atmosphere() === 'day'"
-                    (click)="setAtmosphere('day')"
-                    title="Iluminación diurna"
-                  >
-                    ☀️ Día
-                  </button>
-                  <button
-                    type="button"
-                    genericButton
-                    class="worlds-ctrl-btn"
-                    [class.active]="atmosphere() === 'sunset'"
-                    (click)="setAtmosphere('sunset')"
-                    title="Atardecer dorado"
-                  >
-                    🌅 Ocaso
-                  </button>
-                  <button
-                    type="button"
-                    genericButton
-                    class="worlds-ctrl-btn"
-                    [class.active]="atmosphere() === 'night'"
-                    (click)="setAtmosphere('night')"
-                    title="Noche de taberna a la luz de las velas"
-                  >
-                    🌙 Noche
-                  </button>
-                </div>
-                <div class="worlds-ctrl-group">
-                  <button
-                    type="button"
-                    genericButton
-                    class="worlds-ctrl-btn"
-                    (click)="resetZoom()"
-                    title="Restablecer zoom de cámara"
-                  >
-                    🔍 100%
-                  </button>
-                </div>
+                <generic-segmented
+                  size="sm"
+                  [label]="'worldsPage.atmosphereAria' | t"
+                  [options]="atmosphereOptions()"
+                  [value]="atmosphere()"
+                  (valueChange)="onAtmosphereChange($event)"
+                />
+                <button
+                  type="button"
+                  genericButton
+                  genericButtonStyle="secondary"
+                  (click)="resetZoom()"
+                  [title]="'worldsPage.resetZoomTitle' | t"
+                  [attr.aria-label]="'worldsPage.resetZoomTitle' | t"
+                >
+                  <span aria-hidden="true">🔍</span>
+                  <span>{{ 'worldsPage.resetZoom' | t }}</span>
+                </button>
               </div>
 
               <!-- Glassmorphism Floating Card on Hover over the Island -->
@@ -256,9 +234,9 @@ function supportsWebgl(): boolean {
 
     .worlds-back {
       padding: var(--space-1) var(--space-2);
-      border-radius: 0.25rem;
+      border-radius: var(--tpi-radius-sm, 0.25rem);
       font-family: var(--font-ui);
-      font-size: 0.875rem;
+      font-size: var(--fs-body-sm);
       line-height: 1;
       color: var(--tpi-text-secondary);
       text-decoration: none;
@@ -274,7 +252,7 @@ function supportsWebgl(): boolean {
       align-items: center;
       gap: 0.375rem;
       font-family: var(--font-display);
-      font-size: 1.125rem;
+      font-size: var(--fs-h4);
       font-weight: 700;
       color: var(--accent-gold-fill);
     }
@@ -319,68 +297,28 @@ function supportsWebgl(): boolean {
 
     .worlds-hint {
       position: absolute;
-      top: 0.75rem;
-      left: 0.75rem;
+      top: var(--tpi-space-3, 0.75rem);
+      left: var(--tpi-space-3, 0.75rem);
       z-index: 10;
-      padding: 0.25rem 0.625rem;
-      border-radius: 0.5rem;
+      padding: var(--tpi-space-1, 0.25rem) var(--tpi-space-3, 0.625rem);
+      border-radius: var(--tpi-radius-md, 0.5rem);
       background: color-mix(in srgb, var(--tpi-bg) 60%, transparent);
       backdrop-filter: blur(4px);
       font-family: var(--font-ui);
-      font-size: 0.75rem;
+      font-size: var(--fs-micro);
       color: color-mix(in srgb, var(--tpi-text) 80%, transparent);
       pointer-events: none;
     }
 
     .worlds-atmosphere-overlay {
       position: absolute;
-      top: 0.75rem;
-      right: 0.75rem;
+      top: var(--tpi-space-3, 0.75rem);
+      right: var(--tpi-space-3, 0.75rem);
       z-index: 20;
       display: flex;
       align-items: center;
-      gap: 0.5rem;
+      gap: var(--tpi-space-2, 0.5rem);
       pointer-events: auto;
-    }
-
-    .worlds-ctrl-group {
-      display: flex;
-      align-items: center;
-      gap: 0.25rem;
-      padding: 0.25rem;
-      border-radius: 0.75rem;
-      background: color-mix(in srgb, var(--tpi-surface) 80%, black);
-      border: 1px solid color-mix(in srgb, var(--accent-gold-fill) 35%, transparent);
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
-      backdrop-filter: blur(8px);
-    }
-
-    .worlds-ctrl-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.25rem;
-      padding: 0.35rem 0.65rem;
-      border: none;
-      border-radius: 0.5rem;
-      background: transparent;
-      color: var(--tpi-text-secondary);
-      font-family: var(--font-ui);
-      font-size: 0.75rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-    }
-
-    .worlds-ctrl-btn:hover {
-      color: var(--tpi-text);
-      background: color-mix(in srgb, var(--tpi-text) 10%, transparent);
-    }
-
-    .worlds-ctrl-btn.active {
-      color: #121008;
-      background: linear-gradient(135deg, #fce082, #e5a93c);
-      box-shadow: 0 0 10px rgba(245, 180, 50, 0.5);
-      font-weight: 700;
     }
 
     .toast {
@@ -393,11 +331,11 @@ function supportsWebgl(): boolean {
       gap: var(--space-2);
       padding: var(--space-2) var(--space-4);
       border: 1px solid color-mix(in srgb, var(--tpi-text) 20%, transparent);
-      border-radius: 0.75rem;
+      border-radius: var(--tpi-radius-lg, 0.75rem);
       background: var(--accent-primary-fill);
       box-shadow: var(--shadow-card);
       backdrop-filter: blur(4px);
-      font-size: 0.75rem;
+      font-size: var(--fs-micro);
       font-weight: 700;
       color: var(--text-primary);
       transform: translateX(-50%);
@@ -427,7 +365,7 @@ function supportsWebgl(): boolean {
         padding-inline: var(--space-5);
       }
       .worlds-title {
-        font-size: 1.25rem;
+        font-size: var(--fs-h3);
       }
     }
   `,
@@ -673,6 +611,21 @@ export class WorldsPageComponent implements OnDestroy {
 
   protected isLocked(sectionId: string): boolean {
     return this.lockMessage(sectionId) !== null;
+  }
+
+  protected readonly atmosphereOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'day', label: this.i18n.t('worldsPage.day') },
+      { value: 'sunset', label: this.i18n.t('worldsPage.sunset') },
+      { value: 'night', label: this.i18n.t('worldsPage.night') },
+    ];
+  });
+
+  protected onAtmosphereChange(value: string): void {
+    if (value === 'day' || value === 'sunset' || value === 'night') {
+      this.setAtmosphere(value);
+    }
   }
 
   protected setAtmosphere(mode: ArchipelagoAtmosphere): void {

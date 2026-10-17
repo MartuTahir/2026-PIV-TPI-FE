@@ -7,6 +7,8 @@ interface GuideIndicatorState {
   group: THREE.Group;
   ringMesh: THREE.Mesh;
   arrowMesh: THREE.Mesh;
+  ringBlockedMesh: THREE.Mesh;
+  arrowBlockedMesh: THREE.Mesh;
   material: THREE.MeshBasicMaterial;
 }
 
@@ -71,7 +73,7 @@ describe('Character Navigation Guide (Floor Ring & Arrow)', () => {
     internals.clock = new THREE.Clock();
   });
 
-  it('setGuideNode("chest-1", "blocked") builds the indicator in red and attaches it to the scene', () => {
+  it('setGuideNode("chest-1", "blocked") builds the indicator in red with segmented ring and stop-bar arrow', () => {
     world.setGuideNode('chest-1', 'blocked');
 
     const indicator = internals.guideIndicator;
@@ -80,17 +82,26 @@ describe('Character Navigation Guide (Floor Ring & Arrow)', () => {
     if (indicator) {
       expect(internals.scene.children).toContain(indicator.group);
       expect(indicator.material.color.getHex()).toBe(0xef4444);
-      expect(indicator.ringMesh.geometry).toBeInstanceOf(THREE.RingGeometry);
-      expect(indicator.arrowMesh.geometry).toBeInstanceOf(THREE.BufferGeometry);
+      expect(indicator.ringBlockedMesh.visible).toBe(true);
+      expect(indicator.arrowBlockedMesh.visible).toBe(true);
+      expect(indicator.ringMesh.visible).toBe(false);
+      expect(indicator.arrowMesh.visible).toBe(false);
+      expect(indicator.ringBlockedMesh.geometry).toBeInstanceOf(THREE.BufferGeometry);
+      expect(indicator.arrowBlockedMesh.geometry).toBeInstanceOf(THREE.BufferGeometry);
     }
   });
 
-  it('setGuideNode("tower-1", "ready") sets green color (0x22c55e)', () => {
+  it('setGuideNode("tower-1", "ready") sets green color (0x22c55e) and switches to continuous ring + double chevron', () => {
     world.setGuideNode('tower-1', 'ready');
 
     const indicator = internals.guideIndicator;
     expect(indicator).toBeDefined();
     expect(indicator?.material.color.getHex()).toBe(0x22c55e);
+    expect(indicator?.ringMesh.visible).toBe(true);
+    expect(indicator?.arrowMesh.visible).toBe(true);
+    expect(indicator?.ringBlockedMesh.visible).toBe(false);
+    expect(indicator?.arrowBlockedMesh.visible).toBe(false);
+    expect(indicator?.ringMesh.geometry).toBeInstanceOf(THREE.RingGeometry);
   });
 
   it('setGuideNode(null) hides the indicator group', () => {
