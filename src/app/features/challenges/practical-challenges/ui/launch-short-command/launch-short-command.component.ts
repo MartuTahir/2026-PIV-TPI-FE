@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, model } from '@angular/core';
 
 import { GenericCodeBlock, GenericSegmented } from '@2026-p4-fe/ui';
 
@@ -11,7 +11,7 @@ export type LaunchOs = 'windows' | 'linux' | 'macos';
 const LAUNCH_OS_IDS: readonly LaunchOs[] = ['windows', 'linux', 'macos'];
 
 /** Minimal slice of `Navigator` used to guess the operating system. */
-export interface NavigatorLike {
+interface NavigatorLike {
   readonly userAgent?: string;
   readonly platform?: string;
   readonly maxTouchPoints?: number;
@@ -61,6 +61,12 @@ export function detectLaunchOs(navigatorLike: NavigatorLike | null | undefined):
           [label]="'attemptLaunch.shortCommand.osLabel' | t"
         />
       </header>
+      <!-- Politely announces the system the command now shown is for. -->
+      <p class="sr-only" aria-live="polite" data-testid="short-announcement">
+        @if (picked(); as chosen) {
+          {{ 'attemptLaunch.shortCommand.shown' | t: { os: osLabel(chosen) } }}
+        }
+      </p>
 
       @switch (os()) {
         @case ('macos') {
@@ -103,11 +109,27 @@ export class LaunchShortCommandComponent {
   /** One-line command for Linux, or null when the backend sent none. */
   readonly unixCommand = input<string | null | undefined>(null);
 
-  private readonly picked = signal<LaunchOs | null>(null);
+  /**
+   * The system the student picked, or null while the default applies. Two-way so the parent can
+   * keep it when this component is destroyed (for example while the code is expired).
+   */
+  readonly picked = model<LaunchOs | null>(null);
   private readonly detected = detectLaunchOs(this.document.defaultView?.navigator);
 
   /** Operating system shown: the student's pick, or the guess from the browser. */
-  protected readonly os = computed(() => this.picked() ?? this.detected);
+  protected readonly os = computed(() => this.picked() ?? this.defaultOs());
+  /** The guess from the browser, moved to the system that has a command when the guess has none. */
+  private readonly defaultOs = computed((): LaunchOs => {
+    const windows = this.windowsCommand();
+    const unix = this.unixCommand();
+    if (this.detected === 'windows' && !windows && unix) {
+      return 'linux';
+    }
+    if (this.detected === 'linux' && !unix && windows) {
+      return 'windows';
+    }
+    return this.detected;
+  });
   protected readonly osOptions = computed(() => {
     this.i18n.lang();
     return LAUNCH_OS_IDS.map(id => ({
@@ -118,6 +140,10 @@ export class LaunchShortCommandComponent {
   protected readonly command = computed(() =>
     this.os() === 'windows' ? this.windowsCommand() : this.unixCommand(),
   );
+
+  protected osLabel(id: LaunchOs): string {
+    return this.i18n.t(`attemptLaunch.shortCommand.os.${id}`);
+  }
 
   protected onOs(value: string): void {
     const picked = LAUNCH_OS_IDS.find(id => id === value);

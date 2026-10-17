@@ -169,7 +169,8 @@ describe('LaunchShortCommandComponent', () => {
   });
 
   it('says there is no command for a system the backend did not send one for', () => {
-    const fixture = render({ windows: WINDOWS, unix: null, platform: 'Linux x86_64' });
+    const fixture = render({ windows: WINDOWS, unix: null, platform: 'Win32' });
+    pick(fixture, i18n.t('attemptLaunch.shortCommand.os.linux'));
 
     expect(host(fixture).querySelector('[data-testid="short-command-code"]')).toBeNull();
     expect(host(fixture).querySelector('[data-testid="short-unavailable"]')).not.toBeNull();
@@ -229,5 +230,44 @@ describe('LaunchShortCommandComponent', () => {
     expect(
       option(fixture, i18n.t('attemptLaunch.shortCommand.os.windows')).getAttribute('aria-pressed'),
     ).toBe('true');
+  });
+
+  it('defaults to the system that has a command when the guess has none', () => {
+    const onlyUnix = render({ unix: UNIX, platform: 'Win32' });
+    expect(
+      host(onlyUnix).querySelector('[data-testid="short-command-code"]')?.textContent,
+    ).toContain(UNIX);
+    expect(
+      option(onlyUnix, i18n.t('attemptLaunch.shortCommand.os.linux')).getAttribute('aria-pressed'),
+    ).toBe('true');
+    TestBed.resetTestingModule();
+
+    const onlyWindows = render({ windows: WINDOWS, platform: 'Linux x86_64' });
+    expect(
+      host(onlyWindows).querySelector('[data-testid="short-command-code"]')?.textContent,
+    ).toContain(WINDOWS);
+  });
+
+  it('keeps macOS as its own default', () => {
+    const fixture = render({ unix: UNIX, platform: 'MacIntel' });
+
+    expect(host(fixture).querySelector('[data-testid="short-macos"]')).not.toBeNull();
+  });
+
+  it('announces the system politely only after the student picks one', () => {
+    const fixture = render({ windows: WINDOWS, unix: UNIX, platform: 'Win32' });
+    const live = (): HTMLElement =>
+      host(fixture).querySelector<HTMLElement>('[data-testid="short-announcement"]')!;
+
+    expect(live().getAttribute('aria-live')).toBe('polite');
+    expect(live().textContent?.trim()).toBe('');
+
+    pick(fixture, i18n.t('attemptLaunch.shortCommand.os.linux'));
+
+    expect(live().textContent?.trim()).toBe(
+      i18n.t('attemptLaunch.shortCommand.shown', {
+        os: i18n.t('attemptLaunch.shortCommand.os.linux'),
+      }),
+    );
   });
 });

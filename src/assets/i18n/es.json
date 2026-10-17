@@ -8284,9 +8284,10 @@
     "guideIntro": "Prepará tu computadora, abrí la app de escritorio y vinculá este intento. Te guiamos paso a paso.",
     "fullCommand": {
       "title": "Comando completo (si el corto no te funciona)",
-      "hint": "Usalo si el comando corto no te funciona: por ejemplo, si PowerShell bloquea scripts, un antivirus lo frena o querés ver cada paso."
+      "hint": "Usalo si hay scripts bloqueados, si un antivirus frena el corto o si querés ver cada paso."
     },
     "shortCommand": {
+      "shown": "Mostrando el comando para {{ os }}",
       "title": "Comando corto",
       "osLabel": "Sistema operativo",
       "os": {

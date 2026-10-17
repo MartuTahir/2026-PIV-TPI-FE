@@ -8284,9 +8284,10 @@
     "guideIntro": "Prepare your computer, open the desktop app and link this attempt. Follow the steps below.",
     "fullCommand": {
       "title": "Full command (if the short one does not work)",
-      "hint": "Use it if the short command does not work: for example, if PowerShell blocks scripts, an antivirus stops it, or you want to see every step."
+      "hint": "Use it if scripts are blocked, an antivirus stops the short one, or you want to see each step."
     },
     "shortCommand": {
+      "shown": "Showing the command for {{ os }}",
       "title": "Short command",
       "osLabel": "Operating system",
       "os": {

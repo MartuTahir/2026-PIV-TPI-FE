@@ -32,7 +32,10 @@ import {
   secondsUntil,
 } from '../../data-access/launch-state';
 import { RunCommandResult, RunCommandShell } from '../../data-access/run-command';
-import { LaunchShortCommandComponent } from '../launch-short-command/launch-short-command.component';
+import {
+  LaunchOs,
+  LaunchShortCommandComponent,
+} from '../launch-short-command/launch-short-command.component';
 
 /** One terminal the student can pick. */
 export interface LaunchShellOption {
@@ -160,12 +163,18 @@ interface LaunchStepView {
               <app-launch-short-command
                 [windowsCommand]="code()?.windowsLaunchCommand"
                 [unixCommand]="code()?.unixLaunchCommand"
+                [(picked)]="pickedOs"
               />
               <ng-container [ngTemplateOutlet]="validity" />
-              <p class="flow-text flow-text-small">{{ 'attemptLaunch.fullCommand.hint' | t }}</p>
+              <ng-container [ngTemplateOutlet]="waiting" />
+              <p id="full-command-hint" class="flow-text flow-text-small">
+                {{ 'attemptLaunch.fullCommand.hint' | t }}
+              </p>
               <generic-disclosure
                 [title]="'attemptLaunch.fullCommand.title' | t"
                 data-testid="full-command"
+                aria-describedby="full-command-hint"
+                [(open)]="fullCommandOpen"
               >
                 <div class="full-command">
                   <ng-container [ngTemplateOutlet]="terminalSelector" />
@@ -290,10 +299,8 @@ interface LaunchStepView {
                           }
                         }
                         @default {
-                          @if (state() === 'live') {
-                            <p class="step-waiting" data-testid="waiting">
-                              {{ 'attemptLaunch.waitingForApp' | t }}
-                            </p>
+                          @if (state() === 'live' && !hasShortCommand()) {
+                            <ng-container [ngTemplateOutlet]="waiting" />
                           }
                         }
                       }
@@ -301,6 +308,12 @@ interface LaunchStepView {
                   </li>
                 }
               </ol>
+            </ng-template>
+
+            <ng-template #waiting>
+              <p class="step-waiting" data-testid="waiting">
+                {{ 'attemptLaunch.waitingForApp' | t }}
+              </p>
             </ng-template>
 
             <ng-template #validity>
@@ -396,6 +409,12 @@ export class LaunchFlowComponent {
   ).filter(id => launchStepProgress('connected')[id] === 'done');
   /** Two-way state of the kit countdown pause; it is forced back to false (see the template). */
   protected readonly timerPaused = signal(false);
+  /**
+   * Kept here, not in the short command or the disclosure: both are destroyed while the code is
+   * expired, and the student's system and the disclosure state must survive a new code.
+   */
+  protected readonly pickedOs = signal<LaunchOs | null>(null);
+  protected readonly fullCommandOpen = signal(false);
   protected readonly shellOptions = computed(() =>
     this.shells().map(option => ({ value: option.id, label: option.label })),
   );

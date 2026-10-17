@@ -73,6 +73,26 @@ describe('LaunchFlowComponent short command', () => {
       expect(host.querySelectorAll('details').length).toBe(1);
     });
 
+    it('keeps the long flow structure of the launch screen', () => {
+      const host = render('live', BASE_CODE);
+
+      const ids = Array.from(host.querySelectorAll('ol.steps > li')).map(step =>
+        step.getAttribute('data-step'),
+      );
+      expect(ids).toEqual(['pull', 'run', 'consent']);
+      expect(host.querySelector('[data-step="run"] .step-title')?.textContent).toContain(
+        i18n.t('attemptLaunch.stepTitle.run'),
+      );
+      expect(host.querySelectorAll('.step-validity').length).toBe(1);
+      expect(host.querySelector('[data-step="run"] .step-validity')).not.toBeNull();
+      expect(host.querySelectorAll('[data-testid="waiting"]').length).toBe(1);
+      expect(host.querySelector('[data-step="consent"] [data-testid="waiting"]')).not.toBeNull();
+      expect(host.querySelectorAll('[data-testid="pair-code"]').length).toBe(1);
+      expect(host.querySelector('.flow-head')?.contains(terminalGroup(host))).toBe(true);
+      expect(host.querySelector('.flow > .flow-text')).not.toBeNull();
+      expect(host.querySelector('details [role="group"]')).toBeNull();
+    });
+
     it('renders the same markup for absent, null and empty commands', () => {
       const absent = render('live', BASE_CODE).innerHTML;
 
@@ -138,6 +158,25 @@ describe('LaunchFlowComponent short command', () => {
       expect(disclosure(host)?.querySelector('generic-countdown-timer')).toBeNull();
     });
 
+    it('shows the waiting line once, outside the disclosure', () => {
+      const host = render('live', withBoth);
+
+      const waiting = host.querySelectorAll('[data-testid="waiting"]');
+      expect(waiting.length).toBe(1);
+      expect(disclosure(host)?.contains(waiting[0])).toBe(false);
+      expect(short(host)?.contains(waiting[0])).toBe(false);
+    });
+
+    it('links the hint to the disclosure', () => {
+      const host = render('live', withBoth);
+      const hintId = disclosure(host)?.getAttribute('aria-describedby');
+
+      expect(hintId).toBeTruthy();
+      expect(host.querySelector(`#${hintId}`)?.textContent?.trim()).toBe(
+        i18n.t('attemptLaunch.fullCommand.hint'),
+      );
+    });
+
     it('works with only one of the two commands', () => {
       const host = render('live', { ...BASE_CODE, unixLaunchCommand: UNIX });
 
@@ -152,6 +191,70 @@ describe('LaunchFlowComponent short command', () => {
       expect(disclosure(host)).toBeNull();
       expect(host.querySelector('.flow-head')?.contains(terminalGroup(host))).toBe(true);
       expect(host.querySelector('[data-testid="request-command"]')).not.toBeNull();
+    });
+
+    describe('across code changes', () => {
+      function mount(code: PairingCode): ComponentFixture<LaunchFlowComponent> {
+        const fixture = TestBed.createComponent(LaunchFlowComponent);
+        fixture.componentRef.setInput('state', 'live');
+        fixture.componentRef.setInput('shell', 'powershell');
+        fixture.componentRef.setInput('shells', [{ id: 'powershell', label: 'PowerShell' }]);
+        fixture.componentRef.setInput('pullCommand', PULL);
+        fixture.componentRef.setInput('runCommand', RUN);
+        fixture.componentRef.setInput('code', code);
+        fixture.componentRef.setInput('canRequest', true);
+        fixture.detectChanges();
+        return fixture;
+      }
+      const el = (fixture: ComponentFixture<LaunchFlowComponent>): HTMLElement =>
+        fixture.nativeElement as HTMLElement;
+      const choose = (fixture: ComponentFixture<LaunchFlowComponent>, label: string): void => {
+        Array.from(el(fixture).querySelectorAll('button'))
+          .find(button => button.textContent?.trim() === label)!
+          .click();
+        fixture.detectChanges();
+      };
+      const details = (fixture: ComponentFixture<LaunchFlowComponent>): HTMLDetailsElement =>
+        el(fixture).querySelector<HTMLDetailsElement>('[data-testid="full-command"] details')!;
+
+      it('keeps the picked system and the open disclosure through live, expired and live', () => {
+        const fixture = mount(withBoth);
+        choose(fixture, i18n.t('attemptLaunch.shortCommand.os.linux'));
+        details(fixture).open = true;
+        details(fixture).dispatchEvent(new Event('toggle'));
+        fixture.detectChanges();
+
+        fixture.componentRef.setInput('state', 'expired');
+        fixture.detectChanges();
+        expect(short(el(fixture))).toBeNull();
+
+        fixture.componentRef.setInput('code', { ...withBoth, code: 'ZZZZ-9999' });
+        fixture.componentRef.setInput('state', 'live');
+        fixture.detectChanges();
+
+        expect(
+          el(fixture).querySelector('[data-testid="short-command-code"]')?.textContent,
+        ).toContain(UNIX);
+        expect(details(fixture).open).toBe(true);
+      });
+
+      it('shows the new command when the code is replaced while live', () => {
+        const fixture = mount(withBoth);
+        const replaced = {
+          ...withBoth,
+          code: 'ZZZZ-9999',
+          windowsLaunchCommand: 'irm https://x.test/run.ps1?code=ZZZZ-9999 | iex',
+        };
+
+        fixture.componentRef.setInput('code', replaced);
+        fixture.detectChanges();
+
+        const shown = el(fixture).querySelector('[data-testid="short-command-code"]')?.textContent;
+        expect(shown).toContain('ZZZZ-9999');
+        expect(shown).not.toContain('ABCD-EFGH');
+        expect(el(fixture).querySelectorAll('generic-countdown-timer').length).toBe(1);
+        expect(el(fixture).querySelectorAll('[data-testid="short-command"]').length).toBe(1);
+      });
     });
   });
 });
