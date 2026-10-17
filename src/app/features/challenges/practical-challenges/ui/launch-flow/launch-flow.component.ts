@@ -17,6 +17,7 @@ import {
   GenericCodeBlock,
   GenericCountdownTimer,
   GenericIcon,
+  GenericDisclosure,
   GenericSegmented,
 } from '@2026-p4-fe/ui';
 
@@ -61,10 +62,16 @@ interface LaunchStepView {
     GenericCodeBlock,
     GenericCountdownTimer,
     GenericIcon,
+    GenericDisclosure,
     GenericSegmented,
     TPipe,
   ],
   template: `
+    @if (state() !== 'closed' && state() !== 'connected') {
+      <generic-callout tone="info" [title]="'attemptLaunch.beforeStartTitle' | t">
+        <p>{{ 'attemptLaunch.beforeStartBody' | t }}</p>
+      </generic-callout>
+    }
     @switch (state()) {
       @case ('closed') {
         <generic-callout tone="info" [title]="'attemptLaunch.closedTitle' | t">
@@ -74,8 +81,14 @@ interface LaunchStepView {
       @case ('empty') {
         <generic-card>
           <section class="flow" aria-labelledby="launch-flow-title">
-            <h2 id="launch-flow-title" class="flow__title">{{ 'attemptLaunch.emptyTitle' | t }}</h2>
-            <p class="flow__text">{{ 'attemptLaunch.emptyBody' | t }}</p>
+            <h2 id="launch-flow-title" class="flow-title">{{ 'attemptLaunch.emptyTitle' | t }}</h2>
+            <p class="flow-text">{{ 'attemptLaunch.emptyBody' | t }}</p>
+            <ol class="flow-overview">
+              <li>{{ 'attemptLaunch.overview.download' | t }}</li>
+              <li>{{ 'attemptLaunch.overview.open' | t }}</li>
+              <li>{{ 'attemptLaunch.overview.connect' | t }}</li>
+            </ol>
+            <p class="flow-text flow-text-small">{{ 'attemptLaunch.generateHint' | t }}</p>
             <div>
               <generic-button
                 variant="primary"
@@ -92,11 +105,11 @@ interface LaunchStepView {
       @case ('connected') {
         <generic-card>
           <section class="flow" aria-labelledby="launch-flow-title">
-            <h2 id="launch-flow-title" class="flow__title">{{ 'attemptLaunch.liveTitle' | t }}</h2>
+            <h2 id="launch-flow-title" class="flow-title">{{ 'attemptLaunch.liveTitle' | t }}</h2>
             <!-- The whole path, behind the student now that the app is open. -->
             <ul class="done" data-testid="done-steps">
               @for (id of doneSteps; track id) {
-                <li class="done__item" [attr.data-step]="id">
+                <li class="done-item" [attr.data-step]="id">
                   <generic-icon name="check" [size]="14" />
                   <span>{{ 'attemptLaunch.doneStep.' + id | t }}</span>
                 </li>
@@ -113,7 +126,7 @@ interface LaunchStepView {
             >
               <p>{{ 'attemptLaunch.connectedBody' | t }}</p>
             </generic-callout>
-            <p class="flow__text flow__text--small">{{ 'attemptLaunch.connectedReopen' | t }}</p>
+            <p class="flow-text flow-text-small">{{ 'attemptLaunch.connectedReopen' | t }}</p>
             <div>
               <generic-button
                 variant="secondary"
@@ -130,8 +143,8 @@ interface LaunchStepView {
       @default {
         <generic-card>
           <section class="flow" aria-labelledby="launch-flow-title">
-            <header class="flow__head">
-              <h2 id="launch-flow-title" class="flow__title" tabindex="-1">
+            <header class="flow-head">
+              <h2 id="launch-flow-title" class="flow-title" tabindex="-1">
                 {{ 'attemptLaunch.liveTitle' | t }}
               </h2>
               <generic-segmented
@@ -142,6 +155,9 @@ interface LaunchStepView {
               />
             </header>
 
+            <p class="flow-text">
+              {{ 'attemptLaunch.terminalHint' | t: { terminal: terminalLabel() } }}
+            </p>
             <ol class="steps">
               @for (step of steps(); track step.id) {
                 <li
@@ -150,7 +166,7 @@ interface LaunchStepView {
                   [attr.data-step]="step.id"
                   [attr.aria-current]="step.progress === 'active' ? 'step' : null"
                 >
-                  <span class="step__marker" aria-hidden="true">
+                  <span class="step-marker" aria-hidden="true">
                     @switch (step.progress) {
                       @case ('done') {
                         <generic-icon name="check" [size]="14" />
@@ -163,29 +179,31 @@ interface LaunchStepView {
                       }
                     }
                   </span>
-                  <div class="step__body">
-                    <p class="step__title">
+                  <div class="step-body">
+                    <p class="step-title">
                       <span class="sr-only">
                         {{ 'attemptLaunch.stepState.' + step.progress | t }}.
                       </span>
                       {{ 'attemptLaunch.stepTitle.' + step.id | t }}
                       @if (step.id === 'pull') {
-                        <span class="step__note">{{ 'attemptLaunch.stepPullNote' | t }}</span>
+                        <span class="step-note">{{ 'attemptLaunch.stepPullNote' | t }}</span>
                       }
                     </p>
 
                     @switch (step.id) {
                       @case ('pull') {
+                        <p class="flow-text flow-text-small">{{ 'attemptLaunch.pullHint' | t }}</p>
                         @if (pullCommand(); as pull) {
                           <generic-code-block
                             [code]="pull"
-                            language="powershell"
+                            [language]="shell() === 'bash' ? 'bash' : 'powershell'"
                             [showCopyButton]="true"
                             data-testid="pull-command"
                           />
                         }
                       }
                       @case ('run') {
+                        <p class="flow-text flow-text-small">{{ 'attemptLaunch.runHint' | t }}</p>
                         @if (state() === 'expired') {
                           <generic-callout
                             tone="warning"
@@ -232,7 +250,7 @@ interface LaunchStepView {
                               <p>{{ 'attemptLaunch.imageMissingBody' | t }}</p>
                             </generic-callout>
                           }
-                          <p class="step__validity">
+                          <p class="step-validity">
                             <span>{{ 'attemptLaunch.codeValidity' | t }}</span>
                             @for (item of codeList(); track item.code) {
                               <!--
@@ -250,7 +268,7 @@ interface LaunchStepView {
                               />
                             }
                             <generic-button
-                              variant="link"
+                              variant="secondary"
                               size="sm"
                               [disabled]="!canRequest()"
                               (click)="requestCode.emit()"
@@ -263,7 +281,7 @@ interface LaunchStepView {
                       }
                       @default {
                         @if (state() === 'live') {
-                          <p class="step__waiting" data-testid="waiting">
+                          <p class="step-waiting" data-testid="waiting">
                             {{ 'attemptLaunch.waitingForApp' | t }}
                           </p>
                         }
@@ -275,212 +293,30 @@ interface LaunchStepView {
             </ol>
 
             @if (state() === 'live' && code(); as current) {
-              <div class="pair" data-testid="pair-code">
-                <p class="pair__label">{{ 'attemptLaunch.pairHint' | t }}</p>
-                <generic-code-block [code]="current.code" language="" [showCopyButton]="true" />
-              </div>
+              <generic-disclosure
+                [title]="'attemptLaunch.manualPairTitle' | t"
+                [summary]="'attemptLaunch.manualPairSummary' | t"
+                data-testid="pair-code"
+              >
+                <div class="pair">
+                  <p class="pair-label">{{ 'attemptLaunch.pairHint' | t }}</p>
+                  <generic-code-block [code]="current.code" language="" [showCopyButton]="true" />
+                </div>
+              </generic-disclosure>
             }
           </section>
         </generic-card>
       }
     }
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-        min-width: 0;
-      }
-
-      .flow {
-        display: flex;
-        flex-direction: column;
-        gap: 1rem;
-        min-width: 0;
-      }
-
-      .flow__head {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.5rem 1rem;
-      }
-
-      .flow__title {
-        margin: 0;
-        font-size: 1.125rem;
-      }
-
-      .flow__text {
-        margin: 0;
-        max-width: 56ch;
-        color: var(--tpi-text-secondary);
-      }
-
-      .flow__text--small {
-        font-size: 0.875rem;
-      }
-
-      .steps {
-        display: flex;
-        flex-direction: column;
-        margin: 0;
-        padding: 0;
-        list-style: none;
-      }
-
-      .step {
-        position: relative;
-        display: grid;
-        grid-template-columns: 1.75rem minmax(0, 1fr);
-        column-gap: 0.875rem;
-        padding-bottom: 1.25rem;
-      }
-
-      .step:last-child {
-        padding-bottom: 0;
-      }
-
-      .step::before {
-        content: '';
-        position: absolute;
-        top: 2rem;
-        bottom: 0.125rem;
-        left: 0.8125rem;
-        width: 2px;
-        background: var(--tpi-border);
-      }
-
-      .step:last-child::before {
-        display: none;
-      }
-
-      .step__marker {
-        display: grid;
-        place-items: center;
-        width: 1.75rem;
-        height: 1.75rem;
-        border: 2px solid var(--tpi-border);
-        border-radius: 50%;
-        background: var(--tpi-surface);
-        color: var(--tpi-text-secondary);
-        font-size: 0.8125rem;
-        font-weight: 700;
-      }
-
-      .step[data-progress='active'] .step__marker {
-        border-color: var(--tpi-primary);
-        color: var(--tpi-text);
-      }
-
-      .step[data-progress='done'] .step__marker {
-        border-color: var(--tpi-success);
-      }
-
-      .step[data-progress='blocked'] .step__marker {
-        border-color: var(--tpi-warning);
-      }
-
-      .step__body {
-        display: flex;
-        flex-direction: column;
-        gap: 0.625rem;
-        min-width: 0;
-      }
-
-      .step__title {
-        margin: 0;
-        padding-top: 0.2rem;
-        font-weight: 600;
-      }
-
-      .step[data-progress='done'] .step__title,
-      .step[data-progress='todo'] .step__title {
-        color: var(--tpi-text-secondary);
-      }
-
-      .step__note {
-        font-weight: 400;
-        color: var(--tpi-text-secondary);
-      }
-
-      .step__validity {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.25rem 0.75rem;
-        margin: 0;
-        font-size: 0.875rem;
-        color: var(--tpi-text-secondary);
-      }
-
-      /*
-       * The kit countdown has no input to drop its pause button, so it is hidden from outside. The
-       * selector reaches only the countdown's own button, never "Pedir otro código".
-       */
-      .validity-timer ::ng-deep button {
-        display: none;
-      }
-
-      .done {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.375rem 1.25rem;
-        margin: 0;
-        padding: 0;
-        list-style: none;
-      }
-
-      .done__item {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.375rem;
-        font-size: 0.875rem;
-        color: var(--tpi-text-secondary);
-      }
-
-      .done__item generic-icon {
-        color: var(--tpi-success);
-      }
-
-      .step__waiting {
-        margin: 0;
-        font-size: 0.875rem;
-        color: var(--tpi-text-secondary);
-      }
-
-      .pair {
-        display: flex;
-        flex-direction: column;
-        gap: 0.5rem;
-        padding-top: 1rem;
-        border-top: 1px solid var(--tpi-border);
-      }
-
-      .pair__label {
-        margin: 0;
-        font-size: 0.875rem;
-        color: var(--tpi-text-secondary);
-      }
-
-      .sr-only {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        margin: -1px;
-        padding: 0;
-        overflow: hidden;
-        clip: rect(0, 0, 0, 0);
-        white-space: nowrap;
-        border: 0;
-      }
-    `,
-  ],
+  styleUrl: './launch-flow.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LaunchFlowComponent {
   protected readonly i18n = inject(I18nPort);
+  readonly terminalLabel = computed(
+    () => this.shells().find(option => option.id === this.shell())?.label ?? this.shell(),
+  );
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** Moment of the flow, decided by the container. */

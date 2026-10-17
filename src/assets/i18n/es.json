@@ -8138,6 +8138,12 @@
     "troubleTitle": "Si la terminal muestra un error",
     "diagnosticsIntro": "Para revisar que Docker y WSL estén listos podés ejecutar:",
     "requirementsTitle": "Requisitos de tu computadora",
+    "requirementLabels": {
+      "os": "Sistema operativo",
+      "docker": "Docker Desktop",
+      "wsl": "WSL y WSLg",
+      "resources": "Memoria y almacenamiento"
+    },
     "requirementOs": "Windows 10 (21H2 o posterior) u 11.",
     "requirementDocker": "Docker Desktop instalado, con el backend WSL 2, y en ejecución.",
     "requirementWsl": "WSL actualizado con WSLg: \"wsl --version\" tiene que mostrar una versión de WSLg.",
@@ -8236,7 +8242,7 @@
     "liveTitle": "Abrí la app",
     "stepTitle": {
       "pull": "Descargá la app",
-      "run": "Pegá este comando en la misma terminal y presioná Enter",
+      "run": "Abrí el intento en la app",
       "consent": "En la ventana de la app, leé y aceptá el consentimiento"
     },
     "stepPullNote": "(solo la primera vez, puede tardar unos minutos)",
@@ -8261,7 +8267,21 @@
     "helpTitle": "Ayuda",
     "troubleSummary": "“docker no se reconoce”, “Cannot connect to the Docker daemon”, “no display”, código inválido…",
     "requirementsSummary": "Windows 10/11 · Docker Desktop con WSL 2 · 8 GB de memoria · 15 GB libres",
-    "recordSummary": "Archivos, terminal, Git y chat con el tutor · se guarda 5 años · lo ven tus docentes"
+    "recordSummary": "Archivos, terminal, Git y chat con el tutor · se guarda 5 años · lo ven tus docentes",
+    "beforeStartTitle": "Antes de empezar",
+    "beforeStartBody": "Usá una computadora con Windows 10/11, Docker Desktop abierto y WSL 2 actualizado con WSLg. Necesitás al menos 8 GB de memoria y 15 GB libres en disco.",
+    "overview": {
+      "download": "Descargá la app desde tu terminal.",
+      "open": "Ejecutá el comando para abrir este intento.",
+      "connect": "Revisá el consentimiento en la app y comenzá a resolver."
+    },
+    "generateHint": "Generá el comando cuando Docker esté listo: el código de vinculación tiene una vigencia limitada.",
+    "terminalHint": "Abrí {{ terminal }} en tu computadora. Copiá y ejecutá los comandos en el orden indicado.",
+    "pullHint": "Esperá a que termine la descarga antes de continuar. Si ya tenés la imagen, Docker comprueba si está disponible.",
+    "runHint": "Copiá el comando completo, pegalo en la misma terminal y presioná Enter. Mantené Docker abierto mientras resolvés.",
+    "manualPairTitle": "¿Ya tenés la app abierta?",
+    "manualPairSummary": "Vinculá este intento ingresando el código en la app, sin volver a ejecutar el comando.",
+    "guideIntro": "Prepará tu computadora, abrí la app de escritorio y vinculá este intento. Te guiamos paso a paso."
   },
   "attemptWorkspace": {
     "invalidNoticeTitle": "Aviso de apertura inválido",

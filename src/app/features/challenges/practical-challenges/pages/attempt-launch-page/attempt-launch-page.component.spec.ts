@@ -455,7 +455,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       render();
       click('request-command');
 
-      const another = query('.step__validity [data-testid="request-command"] button');
+      const another = query('.step-validity [data-testid="request-command"] button');
       expect(another).not.toBeNull();
       expect(getComputedStyle(another!).display).not.toBe('none');
     });
@@ -633,13 +633,13 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
   });
 
   describe('what to solve', () => {
-    it('uses the challenge title as the only h1, with the eyebrow above it', () => {
+    it('uses the challenge title as the only h1, followed by launch guidance', () => {
       render();
 
       const headings = elementOf(fixture).querySelectorAll('h1');
       expect(headings).toHaveLength(1);
       expect(headings[0]?.textContent?.trim()).toBe('Suma de números pares');
-      expect(textOf(fixture)).toContain('Desafío práctico');
+      expect(query('.launch-intro')?.textContent).toContain('Prepará tu computadora');
     });
 
     it('shows a title skeleton while the attempt loads', () => {
