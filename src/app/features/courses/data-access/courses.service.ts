@@ -255,7 +255,7 @@ export class CoursesService {
    */
   exportCohortRosterCsv(cohortId: string): Observable<Blob> {
     if (!cohortId) {
-      return throwError(() => new Error('Falta el identificador de la cohorte.'));
+      return throwError(() => new Error('Falta el identificador del curso.'));
     }
     return this.httpService.getBlob(
       COHORT_ROSTER_EXPORT_ENDPOINT.replace('{cohortId}', encodeURIComponent(cohortId)),
@@ -348,7 +348,7 @@ export class CoursesService {
             map(page => {
               const match = page.content.find(c => c.id === id);
               if (!match) {
-                throw new Error('Cohorte no encontrada.');
+                throw new Error('Curso no encontrado.');
               }
               return {
                 id: match.id,
@@ -577,7 +577,7 @@ export class CoursesService {
     statuses: readonly InvitationStatus[] = ['FAILED', 'BOUNCED'],
   ): Observable<Blob> {
     if (!cohortId) {
-      return throwError(() => new Error('Falta el identificador de la cohorte.'));
+      return throwError(() => new Error('Falta el identificador del curso.'));
     }
     const params = new URLSearchParams();
     if (statuses.length > 0) {
