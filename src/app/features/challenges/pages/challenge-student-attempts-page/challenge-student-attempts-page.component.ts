@@ -251,7 +251,7 @@ export class ChallengeStudentAttemptsPageComponent {
         };
       })
       .filter(item => {
-        if (filter !== 'ALL' && this.resolveAttemptFilterCategory(item) !== filter) {
+        if (filter && filter !== 'ALL' && this.resolveAttemptFilterCategory(item) !== filter) {
           return false;
         }
         if (!query) return true;
@@ -282,6 +282,16 @@ export class ChallengeStudentAttemptsPageComponent {
   readonly page = signal(0);
   readonly pageSize = signal(5);
   readonly totalAttempts = computed(() => this.enrichedAttempts().length);
+  readonly filterResultAnnouncement = computed(() => {
+    this.i18n.lang();
+    const isFiltered = this.searchQuery().trim() !== '' || this.statusFilter() !== 'ALL';
+    if (!isFiltered) {
+      return '';
+    }
+    return this.i18n.t('studentAttempts.filterResultsAnnouncement', {
+      count: this.totalAttempts(),
+    });
+  });
 
   readonly paginatedAttempts = computed<EnrichedCourseAttempt[]>(() => {
     const all = this.enrichedAttempts();
@@ -419,7 +429,7 @@ export class ChallengeStudentAttemptsPageComponent {
   }
 
   onStatusChange(status: string): void {
-    this.statusFilter.set(status as AttemptFilterOption);
+    this.statusFilter.set((status || 'ALL') as AttemptFilterOption);
     this.page.set(0);
   }
 

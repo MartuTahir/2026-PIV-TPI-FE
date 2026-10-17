@@ -14,7 +14,7 @@
 
     <div class="header-main">
       @if (isLoadingTitle()) {
-        <generic-skeleton variant="title" class="title-skeleton" />
+        <generic-skeleton variant="title" class="title-skeleton" aria-hidden="true" />
       } @else {
         <generic-title id="attempts-page-title" [level]="1">
           {{ challengeTitle() }}
@@ -25,7 +25,7 @@
         <span class="meta-item">
           <strong>{{ 'studentAttempts.courseLabel' | t }}:</strong>
           @if (isLoadingCourseMeta()) {
-            <generic-skeleton variant="text" class="course-skeleton" />
+            <generic-skeleton variant="text" class="course-skeleton" aria-hidden="true" />
           } @else if (selectedCourseId()) {
             <span>{{ courseName() }}</span>
           } @else if (assignedCourses().length === 0) {
@@ -72,10 +72,12 @@
           id="status-filter-select"
           [value]="statusFilter()"
           [options]="statusOptions()"
-          [placeholder]="'studentAttempts.filters.allStatuses' | t"
           (valueChange)="onStatusChange($event)"
         />
       </div>
+    </div>
+    <div class="visually-hidden" aria-live="polite" aria-atomic="true">
+      {{ filterResultAnnouncement() }}
     </div>
   }
 
@@ -121,8 +123,9 @@
     </div>
   } @else if (isInitialLoading() || isLoadingTable()) {
     <div class="loading-container" aria-busy="true">
+      <span class="visually-hidden">{{ 'studentAttempts.loadingAttempts' | t }}</span>
       @for (row of [1, 2, 3, 4, 5]; track row) {
-        <generic-skeleton variant="text" [lines]="2" />
+        <generic-skeleton variant="text" [lines]="2" aria-hidden="true" />
       }
     </div>
   } @else if (enrichedAttempts().length === 0) {

@@ -1354,6 +1354,8 @@
   "studentAttempts": {
     "title": "Intentos por alumno",
     "noun": "intentos",
+    "loadingAttempts": "Cargando intentos de los alumnos...",
+    "filterResultsAnnouncement": "{{ count }} intentos encontrados",
     "backToCatalog": "Volver al catálogo",
     "courseLabel": "Curso",
     "challengeIdLabel": "ID del desafío",

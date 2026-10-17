@@ -1354,6 +1354,8 @@
   "studentAttempts": {
     "title": "Student Attempts",
     "noun": "attempts",
+    "loadingAttempts": "Loading student attempts...",
+    "filterResultsAnnouncement": "{{ count }} attempts found",
     "backToCatalog": "Back to catalog",
     "courseLabel": "Course",
     "challengeIdLabel": "Challenge ID",
