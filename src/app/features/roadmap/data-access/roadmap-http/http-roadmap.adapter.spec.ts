@@ -566,6 +566,42 @@ describe('HttpRoadmapAdapter', () => {
     expect(httpService.lastEndpoint).toBe('/roadmap/courses/c-1');
   });
 
+  it('moves a node one step inside its own unit, even with gaps in sortOrder', () => {
+    // The node to move lives in the second unit, and the orders have gaps (5, 9). Resolving it in a
+    // global list would target the index of another unit (order 3); it must use its own unit.
+    httpService.getHandler = (): Observable<unknown> =>
+      of(
+        wrap<BackendRoadmapResponse>({
+          ...ROADMAP,
+          sections: [
+            {
+              id: 's-1',
+              name: 'Unit',
+              sortOrder: 1,
+              nodes: [
+                { id: 'a-1', type: 'CONTENT', name: 'A1', sortOrder: 1, mandatory: false },
+                { id: 'a-2', type: 'CONTENT', name: 'A2', sortOrder: 2, mandatory: false },
+              ],
+            },
+            {
+              id: 's-2',
+              name: 'Next',
+              sortOrder: 2,
+              nodes: [
+                { id: 'b-1', type: 'CONTENT', name: 'B1', sortOrder: 5, mandatory: false },
+                { id: 'b-2', type: 'CONTENT', name: 'B2', sortOrder: 9, mandatory: false },
+              ],
+            },
+          ],
+        }),
+      );
+
+    adapter.moveActivity('c-1', 's-2', 'b-2', 'up').subscribe();
+
+    expect(httpService.lastEndpoint).toBe('/roadmap/nodes/b-2');
+    expect(httpService.lastBody).toEqual({ sortOrder: 5 });
+  });
+
   it('reads my level from the backend and maps it (HU-38)', () => {
     let level: StudentLevel | undefined;
     adapter.getMyLevel('c-1').subscribe(l => (level = l));
