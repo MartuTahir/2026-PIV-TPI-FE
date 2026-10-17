@@ -22,9 +22,7 @@
 
   @if (timeoutSegmentOptions().length > 0) {
     <div class="execution-limits-form-field">
-      <span class="execution-limits-form-label" [id]="timeoutLabelId">
-        {{ 'autoGrading.timeout' | t }}
-      </span>
+      <span class="execution-limits-form-label">{{ 'autoGrading.timeout' | t }}</span>
       <generic-segmented
         #timeoutSegmented
         data-testid="timeout-segmented"
@@ -38,9 +36,7 @@
 
   @if (memorySegmentOptions().length > 0) {
     <div class="execution-limits-form-field">
-      <span class="execution-limits-form-label" [id]="memoryLabelId">
-        {{ 'autoGrading.memory' | t }}
-      </span>
+      <span class="execution-limits-form-label">{{ 'autoGrading.memory' | t }}</span>
       <generic-segmented
         #memorySegmented
         data-testid="memory-segmented"

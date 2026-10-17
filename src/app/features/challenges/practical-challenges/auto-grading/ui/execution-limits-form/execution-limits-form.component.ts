@@ -54,8 +54,6 @@ export class ExecutionLimitsFormComponent {
   private readonly instanceId = nextExecutionLimitsFormId++;
 
   readonly imageLabelId = `execution-limits-image-label-${this.instanceId}`;
-  readonly timeoutLabelId = `execution-limits-timeout-label-${this.instanceId}`;
-  readonly memoryLabelId = `execution-limits-memory-label-${this.instanceId}`;
 
   readonly profiles = input<readonly GradingProfile[]>([]);
   readonly selectedProfileId = input<string | null>(null);

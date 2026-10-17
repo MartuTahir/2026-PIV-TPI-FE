@@ -52,15 +52,12 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
 
     effect(() => {
       const currentId = this.challengeId();
-      if (previousId === undefined) {
-        previousId = currentId;
-        this.store.reset();
-        this.store.loadProfiles();
-      } else if (currentId !== previousId) {
-        previousId = currentId;
-        this.store.reset();
-        this.store.loadProfiles();
+      if (previousId !== undefined && currentId === previousId) {
+        return;
       }
+      previousId = currentId;
+      this.store.reset();
+      this.store.loadProfiles();
     });
   }
 

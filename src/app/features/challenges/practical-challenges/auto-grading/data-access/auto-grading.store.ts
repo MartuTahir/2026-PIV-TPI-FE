@@ -64,6 +64,17 @@ export function validOptions(options: readonly number[], max: number): number[] 
   return options.filter(option => option <= max);
 }
 
+/**
+ * Picks the default value when it is a valid option, otherwise the first valid option.
+ *
+ * @param options valid options of the selected profile
+ * @param defaultValue default declared by the profile
+ * @returns the value to select, or null when there are no options
+ */
+function defaultOrFirst(options: readonly number[], defaultValue: number): number | null {
+  return options.includes(defaultValue) ? defaultValue : (options[0] ?? null);
+}
+
 type ProfilesResourceOutcome =
   | { readonly status: 'idle' }
   | { readonly status: 'loading' }
@@ -121,16 +132,12 @@ function resolveSelectionOnLoad(
     const nextTimeout =
       currentTimeout !== null && validTimeouts.includes(currentTimeout)
         ? currentTimeout
-        : validTimeouts.includes(existingSelectedProfile.limits.defaultTimeoutSec)
-          ? existingSelectedProfile.limits.defaultTimeoutSec
-          : (validTimeouts[0] ?? null);
+        : defaultOrFirst(validTimeouts, existingSelectedProfile.limits.defaultTimeoutSec);
 
     const nextMemory =
       currentMemory !== null && validMemories.includes(currentMemory)
         ? currentMemory
-        : validMemories.includes(existingSelectedProfile.limits.defaultMemoryMb)
-          ? existingSelectedProfile.limits.defaultMemoryMb
-          : (validMemories[0] ?? null);
+        : defaultOrFirst(validMemories, existingSelectedProfile.limits.defaultMemoryMb);
 
     return {
       profiles,
@@ -149,12 +156,8 @@ function resolveSelectionOnLoad(
     firstProfile.limits.memoryOptionsMb,
     firstProfile.limits.maxMemoryMb,
   );
-  const timeoutSec = validTimeouts.includes(firstProfile.limits.defaultTimeoutSec)
-    ? firstProfile.limits.defaultTimeoutSec
-    : (validTimeouts[0] ?? null);
-  const memoryMb = validMemories.includes(firstProfile.limits.defaultMemoryMb)
-    ? firstProfile.limits.defaultMemoryMb
-    : (validMemories[0] ?? null);
+  const timeoutSec = defaultOrFirst(validTimeouts, firstProfile.limits.defaultTimeoutSec);
+  const memoryMb = defaultOrFirst(validMemories, firstProfile.limits.defaultMemoryMb);
 
   return {
     profiles,
@@ -306,12 +309,11 @@ export const AutoGradingStore = signalStore(
           },
         });
       } else {
-        const timeoutSec = validTimeoutOptions.includes(targetProfile.limits.defaultTimeoutSec)
-          ? targetProfile.limits.defaultTimeoutSec
-          : (validTimeoutOptions[0] ?? null);
-        const memoryMb = validMemoryOptions.includes(targetProfile.limits.defaultMemoryMb)
-          ? targetProfile.limits.defaultMemoryMb
-          : (validMemoryOptions[0] ?? null);
+        const timeoutSec = defaultOrFirst(
+          validTimeoutOptions,
+          targetProfile.limits.defaultTimeoutSec,
+        );
+        const memoryMb = defaultOrFirst(validMemoryOptions, targetProfile.limits.defaultMemoryMb);
 
         patchState(store, {
           _selection: {
