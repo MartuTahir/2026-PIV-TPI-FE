@@ -295,9 +295,9 @@ export class Archipelago3dService {
   // 3D Clouds along the perimeter
   private clouds3d: { group: THREE.Group; speed: number; minX: number; maxX: number }[] = [];
 
-  // Focused Archipelago Camera Zoom (locked at optimal framing)
-  private targetZoom = 1.6;
-  private currentZoom = 1.6;
+  // Framed Archipelago Camera Zoom (showing the full nautical map frame)
+  private targetZoom = 1.0;
+  private currentZoom = 1.0;
 
   init(
     canvas: HTMLCanvasElement,
@@ -363,10 +363,10 @@ export class Archipelago3dService {
     this.scene.background = new THREE.Color(0x1a120b);
     this.scene.fog = new THREE.FogExp2(0x1a120b, 0.005);
 
-    // Diorama Camera focusing close-up on the archipelago
+    // Camera framing the entire nautical board with its frame and brass corners
     const aspect = canvas.clientWidth / (canvas.clientHeight || 1);
     this.camera = new THREE.PerspectiveCamera(34, aspect, 0.5, 600);
-    this.camera.position.set(0, 42.5, 38.75);
+    this.camera.position.set(0, 68, 62);
     this.camera.lookAt(0, 0, 0);
 
     // Renderer with AAA render pipeline: sRGB + ACESFilmicToneMapping + soft shadows
@@ -1277,6 +1277,55 @@ export class Archipelago3dService {
   // -------------------------------------------------------------
   // Generation of a Hexagon Cluster per Island
   // -------------------------------------------------------------
+  // -------------------------------------------------------------
+  // Organic Stylized Low-Poly Island Shape Generator (Game Diorama Style)
+  // -------------------------------------------------------------
+  private static getOrganicIslandShape(biome: Biome, r: number, seed = 0): THREE.Shape {
+    const shape = new THREE.Shape();
+    const segments = 24;
+    for (let i = 0; i < segments; i++) {
+      const a = (i / segments) * Math.PI * 2;
+      let radius = r;
+      if (biome === 'pirate') {
+        // Horseshoe / tropical bay
+        radius += Math.sin(a) * (r * 0.28) + Math.cos(a * 2) * (r * 0.16);
+      } else if (biome === 'lava') {
+        // Jagged volcanic caldera
+        radius += Math.sin(a * 3 + seed) * (r * 0.22) + Math.cos(a * 6) * (r * 0.12);
+      } else if (biome === 'desert') {
+        // Rolling dune atoll
+        radius += Math.cos(a * 2) * (r * 0.26) + Math.sin(a * 3) * (r * 0.14);
+      } else if (biome === 'snow') {
+        // Crystalline ice shelf
+        radius += Math.sin(a * 5) * (r * 0.24) + Math.cos(a * 3) * (r * 0.15);
+      } else if (biome === 'japan') {
+        // Zen garden curved terrace
+        radius += Math.sin(a * 2) * (r * 0.18) + Math.cos(a * 4) * (r * 0.12);
+      } else if (biome === 'cyberpunk') {
+        // Angular sci-fi tech platform
+        radius += Math.sin(a * 4) * (r * 0.2) + Math.cos(a * 2) * (r * 0.1);
+      } else if (biome === 'cemetery') {
+        // Gothic craggy rock
+        radius += Math.sin(a * 3 + 1.2) * (r * 0.22) + Math.cos(a * 5) * (r * 0.14);
+      } else if (biome === 'space') {
+        // Cratered celestial plateau
+        radius += Math.cos(a * 3) * (r * 0.18) + Math.sin(a * 4) * (r * 0.14);
+      } else {
+        // Organic rolling hills (meadow / zombie)
+        radius += Math.sin(a * 3 + seed) * (r * 0.18) + Math.cos(a * 2) * (r * 0.14);
+      }
+      const px = Math.cos(a) * radius;
+      const py = Math.sin(a) * radius;
+      if (i === 0) shape.moveTo(px, py);
+      else shape.lineTo(px, py);
+    }
+    shape.closePath();
+    return shape;
+  }
+
+  // -------------------------------------------------------------
+  // Construction of Stylized 3D Low-Poly Organic Video Game Islands
+  // -------------------------------------------------------------
   private buildHexCluster(
     group: THREE.Group,
     section: ArchipelagoSection,
@@ -1285,105 +1334,9 @@ export class Archipelago3dService {
   ): { dockWorldX: number; dockWorldZ: number; dockHeading: number } {
     const biome: Biome = section.biome ?? 'meadow';
     const complete = section.complete;
-    const hexR = 1.95; // Circumscribed radius of each individual hexagon
+    const islandBaseR = 4.8;
 
-    // Biome-tailored distinctive hexagonal cluster layouts
-    const biomePatterns: Record<Biome, HexTileDef[]> = {
-      meadow: [
-        { q: 0, r: 0, h: 0.55, role: 'core' },
-        { q: 1, r: 0, h: 0.35, role: 'nature' },
-        { q: 0, r: 1, h: 0.05, role: 'dock' },
-        { q: -1, r: 1, h: 0.2, role: 'road' },
-        { q: -1, r: 0, h: 0.9, role: 'peak' },
-        { q: 0, r: -1, h: 0.35, role: 'nature' },
-        { q: 1, r: -1, h: 0.25, role: 'nature' },
-      ],
-      desert: [
-        { q: 0, r: 0, h: 0.75, role: 'peak' },
-        { q: 1, r: -1, h: 0.45, role: 'camp' },
-        { q: 1, r: 0, h: 0.25, role: 'nature' },
-        { q: 0, r: 1, h: 0.05, role: 'dock' },
-        { q: -1, r: 1, h: 0.3, role: 'road' },
-        { q: -1, r: 0, h: 0.5, role: 'nature' },
-        { q: 0, r: -1, h: 0.4, role: 'core' },
-      ],
-      snow: [
-        { q: 0, r: 0, h: 0.6, role: 'core' },
-        { q: -1, r: 0, h: 1.15, role: 'peak' },
-        { q: 0, r: -1, h: 0.85, role: 'peak' },
-        { q: 1, r: -1, h: 0.4, role: 'nature' },
-        { q: 1, r: 0, h: 0.3, role: 'nature' },
-        { q: 0, r: 1, h: 0.05, role: 'dock' },
-        { q: -1, r: 1, h: 0.25, role: 'road' },
-      ],
-      lava: [
-        { q: 0, r: 0, h: 0.35, role: 'core' },
-        { q: -1, r: 0, h: 1.25, role: 'peak' },
-        { q: 0, r: -1, h: 0.95, role: 'peak' },
-        { q: 1, r: -1, h: 0.75, role: 'peak' },
-        { q: 1, r: 0, h: 0.25, role: 'road' },
-        { q: 0, r: 1, h: 0.05, role: 'dock' },
-        { q: -1, r: 1, h: 0.4, role: 'nature' },
-      ],
-      japan: [
-        { q: 0, r: 0, h: 0.5, role: 'core' },
-        { q: 0, r: -1, h: 0.85, role: 'peak' },
-        { q: 1, r: -1, h: 0.35, role: 'nature' },
-        { q: 1, r: 0, h: 0.25, role: 'nature' },
-        { q: 0, r: 1, h: 0.05, role: 'dock' },
-        { q: -1, r: 1, h: 0.2, role: 'road' },
-        { q: -1, r: 0, h: 0.4, role: 'nature' },
-      ],
-      cyberpunk: [
-        { q: 0, r: 0, h: 0.85, role: 'peak' },
-        { q: 1, r: 0, h: 0.4, role: 'nature' },
-        { q: 1, r: -1, h: 0.45, role: 'road' },
-        { q: 0, r: -1, h: 0.55, role: 'core' },
-        { q: -1, r: 0, h: 0.35, role: 'road' },
-        { q: -1, r: 1, h: 0.05, role: 'dock' },
-        { q: 0, r: 1, h: 0.3, role: 'nature' },
-      ],
-      space: [
-        { q: 0, r: 0, h: 0.7, role: 'peak' },
-        { q: 1, r: 0, h: 0.3, role: 'nature' },
-        { q: 1, r: -1, h: 0.4, role: 'nature' },
-        { q: 0, r: -1, h: 0.5, role: 'core' },
-        { q: -1, r: 0, h: 0.3, role: 'road' },
-        { q: -1, r: 1, h: 0.05, role: 'dock' },
-        { q: 0, r: 1, h: 0.2, role: 'nature' },
-      ],
-      cemetery: [
-        { q: 0, r: 0, h: 0.5, role: 'core' },
-        { q: -1, r: 0, h: 0.85, role: 'peak' },
-        { q: 0, r: -1, h: 0.4, role: 'nature' },
-        { q: 1, r: -1, h: 0.3, role: 'nature' },
-        { q: 1, r: 0, h: 0.25, role: 'nature' },
-        { q: 0, r: 1, h: 0.05, role: 'dock' },
-        { q: -1, r: 1, h: 0.2, role: 'road' },
-      ],
-      pirate: [
-        { q: 0, r: 0, h: 0.45, role: 'core' },
-        { q: 1, r: -1, h: 0.8, role: 'peak' },
-        { q: 0, r: -1, h: 0.35, role: 'nature' },
-        { q: 1, r: 0, h: 0.25, role: 'nature' },
-        { q: 0, r: 1, h: 0.05, role: 'dock' },
-        { q: -1, r: 1, h: 0.2, role: 'road' },
-        { q: -1, r: 0, h: 0.3, role: 'nature' },
-      ],
-      zombie: [
-        { q: 0, r: 0, h: 0.5, role: 'core' },
-        { q: 1, r: 0, h: 0.85, role: 'peak' },
-        { q: 0, r: -1, h: 0.4, role: 'nature' },
-        { q: -1, r: 0, h: 0.35, role: 'nature' },
-        { q: -1, r: 1, h: 0.2, role: 'road' },
-        { q: 0, r: 1, h: 0.05, role: 'dock' },
-        { q: 1, r: -1, h: 0.3, role: 'nature' },
-      ],
-    };
-
-    const cluster = biomePatterns[biome] ?? biomePatterns.meadow;
-
-    // Colors according to the hexagon map biome
+    // Colors according to the video game biome
     const beachColor =
       biome === 'zombie'
         ? 0x656e52
@@ -1449,125 +1402,180 @@ export class Archipelago3dService {
 
     const beachMat = new THREE.MeshStandardMaterial({
       color: beachColor,
-      roughness: 0.9,
+      roughness: 0.88,
       flatShading: true,
     });
     const cliffMat = new THREE.MeshStandardMaterial({
       color: cliffColor,
-      roughness: 0.85,
+      roughness: 0.82,
       flatShading: true,
     });
     const plateMat = new THREE.MeshStandardMaterial({
       color: plateColor,
-      roughness: 0.75,
+      roughness: 0.72,
       flatShading: true,
     });
 
-    const dockTile = cluster.find(t => t.role === 'dock') ?? cluster[0];
-
-    // Central collider of the island mass
-    this.islandColliders.push({
-      x: islandPos.x,
-      z: islandPos.z,
-      r: 2.2,
+    // 1. Organic Sand Beach / Reef Skirt
+    const baseShape = Archipelago3dService.getOrganicIslandShape(biome, islandBaseR, index);
+    const baseGeom = new THREE.ExtrudeGeometry(baseShape, {
+      depth: 0.36,
+      bevelEnabled: true,
+      bevelThickness: 0.12,
+      bevelSize: 0.16,
+      bevelSegments: 1,
     });
+    baseGeom.rotateX(-Math.PI / 2);
+    const baseMesh = new THREE.Mesh(baseGeom, beachMat);
+    baseMesh.position.set(0, 0.26, 0);
+    baseMesh.receiveShadow = true;
+    group.add(baseMesh);
 
-    const cyberPeakRimMat =
-      biome === 'cyberpunk'
-        ? new THREE.LineBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.9 })
-        : null;
-    const cyberBaseRimMat =
-      biome === 'cyberpunk'
-        ? new THREE.LineBasicMaterial({ color: 0xff007f, transparent: true, opacity: 0.9 })
-        : null;
-
-    // 1. Instantiate each hexagonal column of the cluster
-    cluster.forEach(t => {
-      // Axial coordinates to local Cartesian coordinates (pointy-topped)
-      const lx = hexR * (Math.sqrt(3) * t.q + (Math.sqrt(3) / 2) * t.r);
-      const lz = hexR * (1.5 * t.r);
-      const colH = 0.85 + t.h;
-
-      // Individual collider per physical hexagon (blocks the boat's passage over land)
-      if (t.role !== 'dock') {
-        this.islandColliders.push({
-          x: islandPos.x + lx,
-          z: islandPos.z + lz,
-          r: hexR * 0.95,
-        });
-      }
-
-      // Sand base / Reef under the hexagon
-      const baseShape = Archipelago3dService.getHexShape(hexR * 1.12);
-      const baseGeom = new THREE.ExtrudeGeometry(baseShape, {
-        depth: 0.35,
-        bevelEnabled: true,
-        bevelThickness: 0.08,
-        bevelSize: 0.1,
-        bevelSegments: 1,
-      });
-      baseGeom.rotateX(-Math.PI / 2);
-      const baseMesh = new THREE.Mesh(baseGeom, beachMat);
-      baseMesh.position.set(lx, 0.27, lz);
-      baseMesh.receiveShadow = true;
-      group.add(baseMesh);
-
-      // Faceted rock cliff column
-      const colShape = Archipelago3dService.getHexShape(hexR * 1.0);
-      const colGeom = new THREE.ExtrudeGeometry(colShape, {
-        depth: colH,
-        bevelEnabled: true,
-        bevelThickness: 0.1,
-        bevelSize: 0.08,
-        bevelSegments: 1,
-      });
-      colGeom.rotateX(-Math.PI / 2);
-      const colMesh = new THREE.Mesh(colGeom, cliffMat);
-      colMesh.position.set(lx, 0.5, lz);
-      colMesh.castShadow = true;
-      colMesh.receiveShadow = true;
-      group.add(colMesh);
-
-      // Top cap of the biome (grass / sand / snow / lava)
-      const capShape = Archipelago3dService.getHexShape(hexR * 0.96);
-      const capGeom = new THREE.ExtrudeGeometry(capShape, {
-        depth: 0.22,
-        bevelEnabled: true,
-        bevelThickness: 0.05,
-        bevelSize: 0.05,
-        bevelSegments: 1,
-      });
-      capGeom.rotateX(-Math.PI / 2);
-      const capMesh = new THREE.Mesh(capGeom, plateMat);
-      capMesh.position.set(lx, 0.5 + colH, lz);
-      capMesh.castShadow = true;
-      capMesh.receiveShadow = true;
-      group.add(capMesh);
-
-      // Glowing Cyberpunk neon outline rims
-      if (biome === 'cyberpunk') {
-        const rimShape = Archipelago3dService.getHexShape(hexR * 0.96);
-        const rimPts = [...rimShape.getPoints(), rimShape.getPoints()[0]];
-        const rimGeo = new THREE.BufferGeometry().setFromPoints(rimPts);
-        rimGeo.rotateX(-Math.PI / 2);
-        const rimMat = (t.role === 'peak' ? cyberPeakRimMat : cyberBaseRimMat)!;
-        const rimLine = new THREE.Line(rimGeo, rimMat);
-        rimLine.position.set(lx, 0.5 + colH + 0.23, lz);
-        group.add(rimLine);
-      }
-
-      // 2. Place thematic assets and decorations on the hexagons
-      const topY = 0.5 + colH + 0.22;
-      this.populateHexTile(group, biome, t, lx, topY, lz, complete);
+    // 2. Sculpted Rocky Cliff Body
+    const cliffShape = Archipelago3dService.getOrganicIslandShape(
+      biome,
+      islandBaseR * 0.86,
+      index + 1,
+    );
+    const colH = biome === 'lava' ? 1.35 : biome === 'snow' ? 1.15 : 0.85;
+    const colGeom = new THREE.ExtrudeGeometry(cliffShape, {
+      depth: colH,
+      bevelEnabled: true,
+      bevelThickness: 0.14,
+      bevelSize: 0.12,
+      bevelSegments: 1,
     });
+    colGeom.rotateX(-Math.PI / 2);
+    const colMesh = new THREE.Mesh(colGeom, cliffMat);
+    colMesh.position.set(0, 0.48, 0);
+    colMesh.castShadow = true;
+    colMesh.receiveShadow = true;
+    group.add(colMesh);
 
-    // Coastal foam ring pulsing around the island base
-    const foamGeo = new THREE.RingGeometry(hexR * 2.2, hexR * 2.75, 32);
+    // 3. Top Terrain Plateau / Biome Surface
+    const plateShape = Archipelago3dService.getOrganicIslandShape(
+      biome,
+      islandBaseR * 0.82,
+      index + 2,
+    );
+    const plateGeom = new THREE.ExtrudeGeometry(plateShape, {
+      depth: 0.26,
+      bevelEnabled: true,
+      bevelThickness: 0.08,
+      bevelSize: 0.08,
+      bevelSegments: 1,
+    });
+    plateGeom.rotateX(-Math.PI / 2);
+    const plateMesh = new THREE.Mesh(plateGeom, plateMat);
+    plateMesh.position.set(0, 0.48 + colH, 0);
+    plateMesh.castShadow = true;
+    plateMesh.receiveShadow = true;
+    group.add(plateMesh);
+
+    const topY = 0.48 + colH + 0.26;
+
+    // Glowing Cyberpunk neon outline rims
+    if (biome === 'cyberpunk') {
+      const rimShape = Archipelago3dService.getOrganicIslandShape(
+        biome,
+        islandBaseR * 0.82,
+        index + 2,
+      );
+      const rimPts = [...rimShape.getPoints(), rimShape.getPoints()[0]];
+      const rimGeo = new THREE.BufferGeometry().setFromPoints(rimPts);
+      rimGeo.rotateX(-Math.PI / 2);
+      const rimMat = new THREE.LineBasicMaterial({
+        color: 0x00e5ff,
+        transparent: true,
+        opacity: 0.95,
+      });
+      const rimLine = new THREE.Line(rimGeo, rimMat);
+      rimLine.position.set(0, topY + 0.02, 0);
+      group.add(rimLine);
+    }
+
+    // Biome-specific sculpted micro-terrain
+    if (biome === 'lava') {
+      // Volcanic caldera cone with molten magma lake
+      const volGeom = new THREE.ConeGeometry(2.3, 1.8, 8, 1, true);
+      const volMat = new THREE.MeshStandardMaterial({
+        color: 0x18181b,
+        roughness: 0.9,
+        flatShading: true,
+      });
+      const volMesh = new THREE.Mesh(volGeom, volMat);
+      volMesh.position.set(0, topY + 0.9, 0);
+      volMesh.castShadow = true;
+      group.add(volMesh);
+
+      const magmaGeom = new THREE.CircleGeometry(1.2, 12);
+      magmaGeom.rotateX(-Math.PI / 2);
+      const magmaMat = new THREE.MeshStandardMaterial({
+        color: 0xf97316,
+        emissive: 0xea580c,
+        emissiveIntensity: 1.8,
+        roughness: 0.2,
+      });
+      const magmaMesh = new THREE.Mesh(magmaGeom, magmaMat);
+      magmaMesh.position.set(0, topY + 1.25, 0);
+      group.add(magmaMesh);
+
+      const vl = new THREE.PointLight(0xf97316, 1.8, 18);
+      vl.position.set(0, topY + 1.6, 0);
+      group.add(vl);
+      this.volcanoLights.push({ light: vl, baseIntensity: 1.8 });
+    } else if (biome === 'desert') {
+      // Oasis turquoise pool nestled in the sand
+      const poolGeom = new THREE.CircleGeometry(1.25, 16);
+      poolGeom.rotateX(-Math.PI / 2);
+      const poolMat = new THREE.MeshStandardMaterial({
+        color: 0x06b6d4,
+        roughness: 0.1,
+        metalness: 0.1,
+        transparent: true,
+        opacity: 0.88,
+      });
+      const poolMesh = new THREE.Mesh(poolGeom, poolMat);
+      poolMesh.position.set(0.4, topY + 0.02, -0.4);
+      group.add(poolMesh);
+    } else if (biome === 'snow') {
+      // Glacial ice crystals / spires jutting from the snow
+      const iceMat = new THREE.MeshStandardMaterial({
+        color: 0x7dd3fc,
+        roughness: 0.12,
+        metalness: 0.25,
+        transparent: true,
+        opacity: 0.82,
+        flatShading: true,
+      });
+      for (const [ix, iz, ih] of [
+        [-1.3, -0.9, 2.3],
+        [1.2, 0.8, 1.7],
+        [0.8, -1.2, 1.4],
+      ]) {
+        const ice = new THREE.Mesh(new THREE.ConeGeometry(0.65, ih, 5), iceMat);
+        ice.position.set(ix, topY + ih / 2, iz);
+        ice.castShadow = true;
+        group.add(ice);
+      }
+    }
+
+    // Mount Hero Landmark
+    const peakHolder = new THREE.Group();
+    peakHolder.position.set(0, topY, 0);
+    group.add(peakHolder);
+    void this.loadHeroLandmark(biome, peakHolder);
+
+    // Populate thematic nature & props
+    this.populateOrganicIslandProps(group, biome, topY);
+
+    // Coastal foam ring pulsing around the organic perimeter
+    const foamGeo = new THREE.RingGeometry(islandBaseR * 1.05, islandBaseR * 1.35, 36);
     foamGeo.rotateX(-Math.PI / 2);
     const foamMat = new THREE.MeshBasicMaterial({
       color: 0xffffff,
       transparent: true,
-      opacity: 0.45,
+      opacity: 0.42,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
@@ -1576,107 +1584,34 @@ export class Archipelago3dService {
     group.add(foamMesh);
     this.coastalFoamRings.push({ mesh: foamMesh, baseScale: 1.0, phase: index * 0.9 });
 
-    // Floating 3D Island Banner with title and completion stars
+    // Floating 3D Island Banner
     const banner = this.createIslandBanner(section.title, index + 1, complete, section.locked);
     banner.position.set(0, 7.8, 0);
     group.add(banner);
     this.islandBanners.push({ group: banner, baseY: 7.8, phase: index * 0.7 });
 
-    // 3. Foolproof selection of the coastal hexagon and direction toward the open sea (without colliding with other hexagons)
-    const hexDirs: { dq: number; dr: number; edx: number; edz: number }[] = [
-      { dq: 1, dr: 0, edx: Math.sqrt(3), edz: 0 },
-      { dq: 0, dr: 1, edx: Math.sqrt(3) / 2, edz: 1.5 },
-      { dq: -1, dr: 1, edx: -Math.sqrt(3) / 2, edz: 1.5 },
-      { dq: -1, dr: 0, edx: -Math.sqrt(3), edz: 0 },
-      { dq: 0, dr: -1, edx: -Math.sqrt(3) / 2, edz: -1.5 },
-      { dq: 1, dr: -1, edx: Math.sqrt(3) / 2, edz: -1.5 },
-    ];
-
-    // Desired vector toward the central navigation channel
+    // Direction toward central navigation channel
     const channelTargetX = islandPos.x < 0 ? 1 : -1;
     const channelTargetZ = -islandPos.z * 0.4;
     const channelDist = Math.hypot(channelTargetX, channelTargetZ) || 1;
     const ncdX = channelTargetX / channelDist;
     const ncdZ = channelTargetZ / channelDist;
+    const dockAngle = Math.atan2(ncdX, ncdZ);
 
-    interface DockCandidate {
-      tile: HexTileDef;
-      lx: number;
-      lz: number;
-      normX: number;
-      normZ: number;
-      angle: number;
-      score: number;
-    }
-
-    const candidates: DockCandidate[] = [];
-
-    cluster.forEach(tile => {
-      const lx = hexR * (Math.sqrt(3) * tile.q + (Math.sqrt(3) / 2) * tile.r);
-      const lz = hexR * (1.5 * tile.r);
-
-      hexDirs.forEach(dir => {
-        const neighborExists = cluster.some(
-          other => other.q === tile.q + dir.dq && other.r === tile.r + dir.dr,
-        );
-        if (neighborExists) return;
-
-        const dirLen = Math.hypot(dir.edx, dir.edz);
-        const normX = dir.edx / dirLen;
-        const normZ = dir.edz / dirLen;
-
-        // Check that the pier's trajectory is completely free of any other hexagon
-        let clear = true;
-        for (const dist of [1.5, 2.8, 4.0]) {
-          const testX = lx + normX * (hexR * 0.95 + dist);
-          const testZ = lz + normZ * (hexR * 0.95 + dist);
-          for (const other of cluster) {
-            const olx = hexR * (Math.sqrt(3) * other.q + (Math.sqrt(3) / 2) * other.r);
-            const olz = hexR * (1.5 * other.r);
-            if (Math.hypot(testX - olx, testZ - olz) < hexR * 1.05) {
-              clear = false;
-              break;
-            }
-          }
-          if (!clear) break;
-        }
-
-        if (clear) {
-          // Score: alignment with the central channel + preference for low-elevation hexagons
-          const alignment = normX * ncdX + normZ * ncdZ;
-          const heightPenalty = tile.h * 0.4;
-          const score = alignment - heightPenalty;
-          candidates.push({
-            tile,
-            lx,
-            lz,
-            normX,
-            normZ,
-            angle: Math.atan2(normX, normZ),
-            score,
-          });
-        }
-      });
-    });
-
-    candidates.sort((a, b) => b.score - a.score);
-
-    const bestDock = candidates[0] ?? {
-      tile: dockTile,
-      lx: hexR * (Math.sqrt(3) * dockTile.q + (Math.sqrt(3) / 2) * dockTile.r),
-      lz: hexR * (1.5 * dockTile.r),
-      normX: ncdX,
-      normZ: ncdZ,
-      angle: Math.atan2(ncdX, ncdZ),
-      score: 0,
-    };
-
-    const pierLength = 2.8;
-    const pierStartX = bestDock.lx + bestDock.normX * (hexR * 0.92);
-    const pierStartZ = bestDock.lz + bestDock.normZ * (hexR * 0.92);
-    const dockAngle = bestDock.angle;
-
+    // Rustic wooden pier extending into the water
+    const pierLength = 2.6;
+    const pierStartX = ncdX * (islandBaseR * 0.88);
+    const pierStartZ = ncdZ * (islandBaseR * 0.88);
     this.buildRusticDockAt(group, pierStartX, pierStartZ, dockAngle);
+
+    // Multi-point physical colliders for smooth organic hull collision
+    this.islandColliders.push(
+      { x: islandPos.x, z: islandPos.z, r: 2.8 },
+      { x: islandPos.x + ncdX * 2.2, z: islandPos.z + ncdZ * 2.2, r: 1.6 },
+      { x: islandPos.x - ncdX * 2.2, z: islandPos.z - ncdZ * 2.2, r: 1.8 },
+      { x: islandPos.x - ncdZ * 2.2, z: islandPos.z + ncdX * 2.2, r: 1.8 },
+      { x: islandPos.x + ncdZ * 2.2, z: islandPos.z - ncdX * 2.2, r: 1.8 },
+    );
 
     // Absolute docking coordinates of the little boat in front of the pier
     const dockWorldX = islandPos.x + pierStartX + Math.sin(dockAngle) * (pierLength + 1.2);
@@ -1687,6 +1622,110 @@ export class Archipelago3dService {
       dockWorldZ,
       dockHeading: dockAngle + Math.PI,
     };
+  }
+
+  // -------------------------------------------------------------
+  // Thematic Organic Island Props Distribution
+  // -------------------------------------------------------------
+  private populateOrganicIslandProps(group: THREE.Group, biome: Biome, topY: number): void {
+    if (biome === 'meadow') {
+      this.addKenneyPine(group, -1.8, topY, -1.2, 1.2);
+      this.addKenneyPine(group, 1.8, topY, 1.1, 1.0);
+      this.addKenneyRoundTree(group, -1.4, topY, 1.4, 1.1);
+    } else if (biome === 'desert') {
+      this.addKenneyPalm(group, -1.5, topY, -1.2, 1.1);
+      this.addKenneyPalm(group, 1.6, topY, 1.1, 0.95);
+    } else if (biome === 'pirate') {
+      this.addKenneyPalm(group, -1.6, topY, -1.0, 1.2);
+      this.addKenneyPalm(group, 1.7, topY, 0.8, 1.05);
+      this.addKenneyPalm(group, -0.6, topY, 1.8, 0.9);
+    } else if (biome === 'snow') {
+      this.addKenneyPine(group, -1.8, topY, 1.0, 1.15, true);
+      this.addKenneyPine(group, 1.6, topY, -1.2, 0.95, true);
+    } else if (biome === 'japan') {
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3728, roughness: 0.9 });
+      const foliageMat = new THREE.MeshStandardMaterial({
+        color: 0xf43f5e,
+        roughness: 0.6,
+        flatShading: true,
+      });
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 1.0, 6), trunkMat);
+      trunk.position.set(-1.6, topY + 0.5, -1.1);
+      trunk.castShadow = true;
+      group.add(trunk);
+      const foliage = new THREE.Mesh(new THREE.DodecahedronGeometry(0.7, 0), foliageMat);
+      foliage.position.set(-1.6, topY + 1.25, -1.1);
+      foliage.castShadow = true;
+      group.add(foliage);
+
+      const lanternMat = new THREE.MeshStandardMaterial({
+        color: 0x9ca3af,
+        roughness: 0.8,
+        flatShading: true,
+      });
+      const lantern = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.6, 0.35), lanternMat);
+      lantern.position.set(1.4, topY + 0.3, 1.2);
+      lantern.castShadow = true;
+      group.add(lantern);
+    } else if (biome === 'cemetery') {
+      const graveMat = new THREE.MeshStandardMaterial({
+        color: 0x9aa0ab,
+        roughness: 0.9,
+        flatShading: true,
+      });
+      for (const [dx, dz, h, tilt] of [
+        [-1.6, -1.0, 0.6, 0.1],
+        [1.5, 1.1, 0.5, -0.15],
+        [1.3, -1.2, 0.45, 0.2],
+      ]) {
+        const grave = new THREE.Mesh(new THREE.BoxGeometry(0.36, h, 0.12), graveMat);
+        grave.position.set(dx, topY + h / 2, dz);
+        grave.rotation.z = tilt;
+        grave.castShadow = true;
+        group.add(grave);
+      }
+    } else if (biome === 'cyberpunk') {
+      for (const [cx, cz] of [
+        [-1.5, 1.2],
+        [1.6, -1.1],
+      ]) {
+        const cube = new THREE.Mesh(
+          new THREE.BoxGeometry(0.65, 0.65, 0.65),
+          new THREE.MeshStandardMaterial({
+            color: 0x180033,
+            emissive: 0xff007f,
+            emissiveIntensity: 0.8,
+            flatShading: true,
+          }),
+        );
+        cube.position.set(cx, topY + 0.35, cz);
+        cube.rotation.y = 0.5;
+        cube.castShadow = true;
+        group.add(cube);
+      }
+    } else if (biome === 'zombie') {
+      const drumMat = new THREE.MeshStandardMaterial({ color: 0x2f5d8a, flatShading: true });
+      for (const [dx, dz] of [
+        [-1.5, 1.0],
+        [1.4, -1.2],
+      ]) {
+        const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.65, 8), drumMat);
+        drum.position.set(dx, topY + 0.32, dz);
+        drum.castShadow = true;
+        group.add(drum);
+      }
+    } else if (biome === 'space') {
+      const moonRockMat = new THREE.MeshStandardMaterial({ color: 0x9ca3af, flatShading: true });
+      for (const [dx, dz, r] of [
+        [-1.6, -1.0, 0.45],
+        [1.5, 1.2, 0.35],
+      ]) {
+        const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), moonRockMat);
+        rock.position.set(dx, topY + r * 0.6, dz);
+        rock.castShadow = true;
+        group.add(rock);
+      }
+    }
   }
 
   // -------------------------------------------------------------
@@ -2908,8 +2947,8 @@ export class Archipelago3dService {
       if (gen !== this.buildGen || !this.running || !this.scene) return;
       for (const offset of [-1.2, 1.4]) {
         const tRoot = SkeletonUtils.clone(tentacleModel) as THREE.Group;
-        tRoot.position.set(tx + offset, 0.15, tz + offset * 0.5);
-        tRoot.scale.setScalar(1.2);
+        tRoot.position.set(tx + offset, 0.12, tz + offset * 0.5);
+        tRoot.scale.setScalar(0.24);
         tRoot.rotation.y = Math.random() * Math.PI * 2;
         tRoot.traverse(obj => {
           if ((obj as THREE.Mesh).isMesh) {
@@ -2919,7 +2958,7 @@ export class Archipelago3dService {
         this.scene.add(tRoot);
         this.krakenTentacles.push({
           group: tRoot,
-          baseY: 0.15,
+          baseY: 0.12,
           phase: offset,
         });
       }
@@ -2936,10 +2975,10 @@ export class Archipelago3dService {
         tGroup.position.set(tx + offset, 0.1, tz + offset * 0.5);
         for (let s = 0; s < 5; s++) {
           const seg = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.18 - s * 0.03, 0.22 - s * 0.03, 0.5, 8),
+            new THREE.CylinderGeometry((0.18 - s * 0.03) * 0.4, (0.22 - s * 0.03) * 0.4, 0.2, 8),
             tentacleMat,
           );
-          seg.position.set(Math.sin(s * 0.4) * 0.15, 0.25 + s * 0.42, 0);
+          seg.position.set(Math.sin(s * 0.4) * 0.08, 0.1 + s * 0.18, 0);
           seg.rotation.z = -0.15 * s;
           seg.castShadow = true;
           tGroup.add(seg);
@@ -4292,7 +4331,7 @@ export class Archipelago3dService {
   };
 
   resetCameraZoom(): void {
-    this.targetZoom = 1.6;
+    this.targetZoom = 1.0;
   }
 
   resize(w: number, h: number): void {
