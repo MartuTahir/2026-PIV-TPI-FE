@@ -140,6 +140,14 @@ describe('ChallengeLibraryPageComponent', () => {
     expect(document.activeElement).toBe(root.querySelector('#library-heading'));
   });
 
+  it('keeps the metadata helper on its own row between toolbar and results', async () => {
+    await respond();
+
+    expect(root.querySelector('.data > .note')?.textContent).toContain('Los nombres de autores');
+    expect(root.querySelector('.toolbar .note')).toBeNull();
+    expect(root.querySelector('.refresh-status')).toBeNull();
+  });
+
   it('shows a loading state without stale rows', async () => {
     expect(component.resource.isLoading()).toBe(true);
     expect(root.querySelector('generic-skeleton')).not.toBeNull();

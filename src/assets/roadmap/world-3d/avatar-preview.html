@@ -126,6 +126,8 @@
                 if (config.showHelmet) config.headItem = 'helmet';
                 else if (config.showHat) config.headItem = 'bear_hat';
                 else config.headItem = 'headphones';
+              if (['frog', 'dragonfly', 'salamander', 'dog', 'bull'].includes(config.pet)) {
+                config.pet = 'none';
               }
               if (!config.pet) config.pet = 'drone';
               if (config.rightHandItem === undefined) config.rightHandItem = 'mouse_gamer';
@@ -2204,6 +2206,316 @@
         return group;
       }
 
+      const PET_GLB_MAP = {
+        ovni: { file: 'Ovni.glb', type: 'flying', targetSize: 0.38 },
+        drone: { file: 'Drone.glb', type: 'flying', targetSize: 0.32 },
+        ghost: { file: 'Ghost.glb', type: 'flying', targetSize: 0.4 },
+        demon: { file: 'Demon.glb', type: 'flying', targetSize: 0.4 },
+        bat: { file: 'Bat.glb', type: 'flying', targetSize: 0.4 },
+        alpaking: { file: 'Alpaking.glb', type: 'flying', targetSize: 0.42 },
+        dragon: { file: 'Dragon.glb', type: 'flying', targetSize: 0.42 },
+        fox: { file: 'Fox.glb', type: 'ground', targetSize: 0.4 },
+        robot: { file: 'Robot.glb', type: 'ground', targetSize: 0.42 },
+        alien: { file: 'AlienPet2.glb', type: 'ground', targetSize: 0.4 },
+        cactoro: { file: 'Cactoro.glb', type: 'ground', targetSize: 0.42 },
+        demon_walk: { file: 'DemonWalk.glb', type: 'ground', targetSize: 0.4 },
+        ninja: { file: 'Ninja.glb', type: 'ground', targetSize: 0.4 },
+        penguin: { file: 'penguin.glb', type: 'ground', targetSize: 0.38 },
+        robot_v2: { file: 'RobotV2.glb', type: 'ground', targetSize: 0.42 },
+        snowman: { file: 'snowman.glb', type: 'ground', targetSize: 0.4 },
+        yeti: { file: 'Yeti.glb', type: 'ground', targetSize: 0.45 },
+        zombie: { file: 'ZombiePet.glb', type: 'ground', targetSize: 0.4 },
+      };
+
+      function pickPetAnimClip(names, type) {
+        if (type === 'ground') {
+          const crawl = names.find(n => /crawl/i.test(n));
+          if (crawl) return crawl;
+          return (
+            names.find(n => /idle/i.test(n) && !/headlow|hitreact/i.test(n)) ??
+            names.find(n => /stand/i.test(n)) ??
+            names.find(n => /walk/i.test(n)) ??
+            names[0] ??
+            null
+          );
+        }
+        return (
+          names.find(n => /flying_idle|idle/i.test(n) && !/fast/i.test(n)) ??
+          names.find(n => /flying/i.test(n) && !/fast|attack|death|hit/i.test(n)) ??
+          names[0] ??
+          null
+        );
+      }
+
+      function enhancePetMaterial(id, obj, robotVariant = 'A') {
+        obj.traverse(c => {
+          if (!c.isMesh || !c.material) return;
+          const mats = Array.isArray(c.material) ? c.material : [c.material];
+          for (const m of mats) {
+            if (!m || !('emissive' in m)) continue;
+            const name = (m.name || '').toLowerCase();
+            const paint = (color, emissive, intensity) => {
+              m.color.setHex(color);
+              m.emissive.setHex(emissive);
+              m.emissiveIntensity = intensity;
+            };
+            if (id === 'ghost') {
+              if (name.includes('secondary')) {
+                paint(0x475569, 0x1e293b, 0.15);
+                m.roughness = 0.55;
+                m.metalness = 0.12;
+                m.transparent = false;
+                m.opacity = 1.0;
+              } else {
+                paint(0xe0f2fe, 0x38bdf8, 0.55);
+                m.transparent = true;
+                m.opacity = 0.9;
+                m.roughness = 0.15;
+              }
+            } else if (id === 'demon') {
+              if (name.includes('white')) paint(0xfef08a, 0xfbbf24, 1.0);
+              else if (name.includes('black')) {
+                paint(0x27272a, 0x450a0a, 0.2);
+                m.roughness = 0.4;
+              } else {
+                paint(0xef4444, 0x991b1b, 0.4);
+                m.roughness = 0.35;
+              }
+            } else if (id === 'robot') {
+              const main = robotVariant === 'B' ? 0xef4444 : 0x3b82f6;
+              const glow = robotVariant === 'B' ? 0x991b1b : 0x2563eb;
+              if (name.includes('main')) {
+                paint(main, glow, 0.5);
+                m.metalness = 0.75;
+                m.roughness = 0.25;
+              } else if (name.includes('grey')) {
+                m.color.setHex(0xe2e8f0);
+                m.metalness = 0.85;
+                m.roughness = 0.2;
+              } else if (name.includes('black')) {
+                m.color.setHex(0x334155);
+                m.metalness = 0.6;
+                m.roughness = 0.4;
+              }
+            } else if (id === 'fox') {
+              if (name.includes('light')) m.color.setHex(0xffedd5);
+              else if (name.includes('main') || name.includes('grey')) m.color.setHex(0xe05615);
+              else if (name.includes('black')) m.color.setHex(0x1c1917);
+              else if (name.includes('eyes')) m.color.setHex(0x0f172a);
+              m.roughness = 0.65;
+            } else if (id === 'yeti') {
+              if (name.includes('secondary')) {
+                paint(0x38bdf8, 0x0284c7, 0.2);
+                m.roughness = 0.55;
+              } else if (name.includes('teeth') || name.includes('white')) {
+                paint(0xffffff, 0xffffff, 0.35);
+                m.roughness = 0.4;
+              } else if (name.includes('tongue')) {
+                paint(0xf472b6, 0x000000, 0);
+                m.roughness = 0.5;
+              } else if (name.includes('black')) {
+                paint(0x1e293b, 0x000000, 0);
+              } else {
+                paint(0xf8fafc, 0xe2e8f0, 0.2);
+                m.roughness = 0.6;
+              }
+              m.metalness = 0;
+            } else if (id === 'cactoro') {
+              if (name.includes('secondary')) {
+                paint(0xd97706, 0x92400e, 0.15);
+                m.roughness = 0.7;
+              } else if (name.includes('red')) {
+                paint(0xef4444, 0xdc2626, 0.35);
+                m.roughness = 0.5;
+              } else if (name.includes('white')) {
+                paint(0xffffff, 0xffffff, 0.35);
+              } else if (name.includes('black')) {
+                paint(0x1e293b, 0x000000, 0);
+              } else {
+                paint(0x22c55e, 0x16a34a, 0.2);
+                m.roughness = 0.6;
+              }
+              m.metalness = 0;
+            } else if (id === 'alpaking') {
+              if (name.includes('secondary')) {
+                paint(0xf472b6, 0xdb2777, 0.2);
+                m.roughness = 0.6;
+              } else if (name.includes('wings')) {
+                paint(0xa5f3fc, 0x38bdf8, 0.4);
+                m.roughness = 0.3;
+              } else if (name.includes('white')) {
+                paint(0xffffff, 0xffffff, 0.35);
+              } else if (name.includes('black')) {
+                paint(0x1e293b, 0x000000, 0);
+              } else {
+                paint(0xfef08a, 0xfde047, 0.25);
+                m.roughness = 0.55;
+              }
+              m.metalness = 0;
+            } else if (id === 'dragon') {
+              if (name.includes('secondary')) {
+                paint(0xfde047, 0xeab308, 0.2);
+                m.roughness = 0.6;
+              } else if (name.includes('horn')) {
+                paint(0xfef3c7, 0xfde047, 0.25);
+                m.roughness = 0.4;
+              } else if (name.includes('white')) {
+                paint(0xffffff, 0xffffff, 0.35);
+              } else if (name.includes('black')) {
+                paint(0x1e293b, 0x000000, 0);
+              } else {
+                paint(0xf97316, 0xea580c, 0.25);
+                m.roughness = 0.5;
+              }
+              m.metalness = 0;
+            } else if (id === 'alien') {
+              if (name.includes('secondary')) {
+                paint(0x4ade80, 0x22c55e, 0.25);
+                m.roughness = 0.55;
+              } else if (name.includes('tongue')) {
+                paint(0xf472b6, 0x000000, 0);
+              } else if (name.includes('white')) {
+                paint(0xffffff, 0xffffff, 0.35);
+              } else if (name.includes('black')) {
+                paint(0x1e293b, 0x000000, 0);
+              } else {
+                paint(0xa855f7, 0x9333ea, 0.25);
+                m.roughness = 0.55;
+              }
+              m.metalness = 0;
+            } else if (id === 'demon_walk') {
+              if (name.includes('white')) paint(0xfef08a, 0xfbbf24, 1.0);
+              else if (name.includes('black')) {
+                paint(0x27272a, 0x450a0a, 0.2);
+                m.roughness = 0.4;
+              } else {
+                paint(0xef4444, 0x991b1b, 0.4);
+                m.roughness = 0.35;
+              }
+              m.metalness = 0;
+            } else if (id === 'ninja') {
+              if (name.includes('secondary')) {
+                paint(0xd97706, 0xb45309, 0.15);
+                m.roughness = 0.6;
+              } else if (name.includes('gold')) {
+                paint(0xfbbf24, 0xd97706, 0.4);
+                m.roughness = 0.3;
+                m.metalness = 0.2;
+              } else if (name.includes('white')) paint(0xffffff, 0xffffff, 0.4);
+              else if (name.includes('black')) paint(0x18181b, 0x000000, 0);
+              else {
+                paint(0x27272a, 0x09090b, 0.1);
+                m.roughness = 0.5;
+              }
+            } else if (id === 'robot_v2') {
+              if (name.includes('main2') || name.includes('edge')) {
+                paint(0xf1f5f9, 0x94a3b8, 0.1);
+                m.metalness = 0.3;
+              } else if (name.includes('dark')) {
+                paint(0x334155, 0x0f172a, 0.1);
+                m.metalness = 0.4;
+              } else if (name.includes('eye')) {
+                paint(0xef4444, 0xef4444, 1.5);
+              } else {
+                paint(0xf59e0b, 0xd97706, 0.35);
+                m.metalness = 0.35;
+                m.roughness = 0.3;
+              }
+            } else if (id === 'snowman') {
+              if (name.includes('orange')) paint(0xf97316, 0xea580c, 0.2);
+              else if (name.includes('brown')) paint(0x92400e, 0x78350f, 0.1);
+              else if (name.includes('black')) paint(0x1e293b, 0x000000, 0);
+              else {
+                paint(0xffffff, 0xe0f2fe, 0.25);
+                m.roughness = 0.6;
+              }
+              m.metalness = 0;
+            } else if (id === 'penguin') {
+              if (name.includes('blue')) paint(0x0284c7, 0x0369a1, 0.2);
+              else if (name.includes('beak')) paint(0xfbbf24, 0xd97706, 0.2);
+              else if (name.includes('white')) paint(0xffffff, 0xffffff, 0.25);
+              m.metalness = 0;
+            } else if (id === 'zombie') {
+              m.metalness = 0;
+              m.roughness = 0.75;
+              m.emissive.setHex(0x14532d);
+              m.emissiveIntensity = 0.12;
+            } else if (id === 'ovni') {
+              m.metalness = 0.25;
+              m.roughness = 0.45;
+            } else if (id === 'bat') {
+              if (name.includes('eyes')) {
+                paint(0xfef08a, 0xfacc15, 0.9);
+                m.roughness = 0.2;
+              } else if (name.includes('belly')) {
+                paint(0xa5b4fc, 0x818cf8, 0.15);
+                m.roughness = 0.6;
+              } else if (name.includes('nose')) {
+                paint(0xf472b6, 0xdb2777, 0.2);
+                m.roughness = 0.5;
+              } else if (name.includes('black')) {
+                paint(0x1e1b4b, 0x000000, 0);
+                m.roughness = 0.6;
+              } else {
+                paint(0x3730a3, 0x1e1b4b, 0.2);
+                m.roughness = 0.6;
+              }
+              m.metalness = 0;
+            }
+          }
+        });
+      }
+
+      function addGhostFireEyes(model, group) {
+        const headBone = model.getObjectByName('Head') || model.getObjectByName('head');
+        const flameMat = new THREE.MeshStandardMaterial({
+          color: 0x4ade80,
+          emissive: 0x22c55e,
+          emissiveIntensity: 3.5,
+          roughness: 0.1,
+        });
+        const auraMat = new THREE.MeshBasicMaterial({
+          color: 0x86efac,
+          transparent: true,
+          opacity: 0.7,
+        });
+        const eyeGroup = new THREE.Group();
+        eyeGroup.name = 'ghost_fire_eyes';
+        const flames = [];
+        for (const side of [-1, 1]) {
+          const eyeHolder = new THREE.Group();
+          eyeHolder.position.set(side * 0.00198, 0.00535, -0.0003);
+          const core = new THREE.Mesh(new THREE.SphereGeometry(0.0008, 12, 10), flameMat);
+          core.scale.set(1.0, 1.35, 0.9);
+          eyeHolder.add(core);
+          const aura = new THREE.Mesh(new THREE.SphereGeometry(0.00115, 10, 8), auraMat);
+          aura.scale.set(1.0, 1.45, 0.95);
+          eyeHolder.add(aura);
+          flames.push({ core, aura });
+          eyeGroup.add(eyeHolder);
+        }
+        const fireLight = new THREE.PointLight(0x22c55e, 1.1, 0.8);
+        fireLight.position.set(0, 0.00535, 0.0001);
+        eyeGroup.add(fireLight);
+        if (headBone) headBone.add(eyeGroup);
+        else {
+          eyeGroup.position.set(0, 2.063, 0.581);
+          eyeGroup.scale.setScalar(100);
+          model.add(eyeGroup);
+        }
+        group.userData.updateAnim = time => {
+          const flicker = 3.4 + Math.sin(time * 13.5) * 0.8 + Math.sin(time * 28.0) * 0.4;
+          flameMat.emissiveIntensity = flicker;
+          auraMat.opacity = 0.6 + Math.sin(time * 18.0) * 0.2;
+          fireLight.intensity = 0.95 + Math.sin(time * 14.0) * 0.3;
+          const sY = 1.0 + Math.sin(time * 19.0) * 0.16;
+          for (const f of flames) {
+            f.core.scale.y = 1.35 * sY;
+            f.aura.scale.y = 1.45 * sY;
+          }
+        };
+      }
+
       let activePetObject = null;
 
       function applyPet(parentGroup, config) {
@@ -2214,18 +2526,88 @@
         const petType = config.pet || 'none';
         if (petType === 'none') return;
 
-        if (petType === 'drone') activePetObject = createFlyingDrone();
-        else if (petType === 'owl') activePetObject = createFlyingOwl();
-        else if (petType === 'bat') activePetObject = createFlyingBat();
-        else if (petType === 'ghost') activePetObject = createFlyingGhost();
-        else if (petType === 'chicken') {
-          activePetObject = createGroundChicken(playerGroup, config.chickenVariant || 'A');
-          scene.add(activePetObject);
+        if (petType === 'owl') {
+          activePetObject = createFlyingOwl();
+          if (parentGroup) parentGroup.add(activePetObject);
+          return;
         }
 
-        if (activePetObject && parentGroup && !activePetObject.userData.isGroundPet) {
-          parentGroup.add(activePetObject);
+        if (petType === 'chicken') {
+          activePetObject = createGroundChicken(playerGroup, config.chickenVariant || 'A');
+          scene.add(activePetObject);
+          return;
         }
+
+        const def = PET_GLB_MAP[petType];
+        if (!def) return;
+
+        const group = new THREE.Group();
+        group.name = 'pet_' + petType;
+        group.userData.isGroundPet = def.type === 'ground';
+        group.userData.petId = petType;
+        group.userData.playerRef = playerGroup;
+        activePetObject = group;
+
+        if (def.type === 'ground') {
+          scene.add(group);
+        } else if (parentGroup) {
+          parentGroup.add(group);
+        }
+
+        const petUrl = '../../harbor/mascotas/' + def.file;
+        loader.load(
+          petUrl,
+          gltf => {
+            if (activePetObject !== group) return;
+            const model = gltf.scene;
+            enhancePetMaterial(petType, model, config.robotVariant || 'A');
+            const box = new THREE.Box3().setFromObject(model);
+            const size = box.getSize(new THREE.Vector3());
+            const maxDim = Math.max(size.x, size.y, size.z) || 1;
+            const s = def.targetSize / maxDim;
+            model.scale.setScalar(s);
+            model.traverse(c => {
+              if (c.isMesh) c.castShadow = true;
+            });
+            const fit = new THREE.Box3().setFromObject(model);
+            if (def.type === 'ground') {
+              model.position.y -= fit.min.y;
+            } else {
+              model.position.sub(fit.getCenter(new THREE.Vector3()));
+            }
+            group.add(model);
+
+            if (gltf.animations && gltf.animations.length) {
+              const petMixer = new THREE.AnimationMixer(model);
+              group.userData.mixer = petMixer;
+              const names = gltf.animations.map(a => a.name);
+              const selName = pickPetAnimClip(names, def.type);
+              const clip = gltf.animations.find(a => a.name === selName) || gltf.animations[0];
+              if (clip) petMixer.clipAction(clip).play();
+            }
+
+            if (petType === 'drone') {
+              const rotors = [];
+              model.traverse(c => {
+                if (c.name && /rotor/i.test(c.name)) rotors.push(c);
+              });
+              group.userData.updateAnim = (_t, delta) => {
+                const dt = delta || 0.016;
+                rotors.forEach((r, i) => {
+                  r.rotation.y += (i % 2 === 0 ? 1 : -1) * dt * 35;
+                });
+              };
+            } else if (petType === 'ghost') {
+              addGhostFireEyes(model, group);
+            } else if (petType === 'ovni') {
+              group.userData.updateAnim = (_t, dt) => {
+                model.rotation.y += (dt || 0.016) * 2.2;
+              };
+            }
+          },
+          undefined,
+          err => console.warn('Could not load pet GLB:', petUrl, err),
+        );
       }
 
       // Ground pet in WORLD SPACE: strolls on a disc around the player and
@@ -2379,15 +2761,19 @@
           : Math.sin(time * 2) * 0.008;
         obj.rotation.z = 0;
 
-        // Occasional pecking when standing still.
-        if (!advanced && time >= ud.peckAt) {
-          ud.peckUntil = time + 0.6;
-          ud.peckAt = time + 4 + Math.random() * 3;
+        // Occasional pecking when standing still (chicken only).
+        if (obj.name && obj.name.startsWith('chicken')) {
+          if (!advanced && time >= ud.peckAt) {
+            ud.peckUntil = time + 0.6;
+            ud.peckAt = time + 4 + Math.random() * 3;
+          }
+          const pecking = !advanced && time < ud.peckUntil;
+          obj.rotation.x = pecking
+            ? Math.sin(((time - (ud.peckUntil - 0.6)) / 0.6) * Math.PI) * 0.35
+            : 0;
+        } else {
+          obj.rotation.x = 0;
         }
-        const pecking = !advanced && time < ud.peckUntil;
-        obj.rotation.x = pecking
-          ? Math.sin(((time - (ud.peckUntil - 0.6)) / 0.6) * Math.PI) * 0.35
-          : 0;
       }
 
       const FLY_PROFILES = {
@@ -2427,6 +2813,42 @@
           bobFreq: 4.2,
           wobble: 0.05,
           bank: 0.35,
+        },
+        ovni: {
+          speed: 1.2,
+          radius: 0.62,
+          height: 0.92,
+          bob: 0.04,
+          bobFreq: 3.0,
+          wobble: 0.08,
+          bank: 0.25,
+        },
+        demon: {
+          speed: 1.25,
+          radius: 0.56,
+          height: 0.84,
+          bob: 0.06,
+          bobFreq: 3.2,
+          wobble: 0.12,
+          bank: 0.4,
+        },
+        alpaking: {
+          speed: 1.1,
+          radius: 0.64,
+          height: 0.88,
+          bob: 0.05,
+          bobFreq: 2.8,
+          wobble: 0.1,
+          bank: 0.35,
+        },
+        dragon: {
+          speed: 1.2,
+          radius: 0.66,
+          height: 0.9,
+          bob: 0.06,
+          bobFreq: 3.0,
+          wobble: 0.12,
+          bank: 0.4,
         },
       };
 
@@ -2646,6 +3068,9 @@
         const delta = clock.getDelta();
         controls.update();
         if (mixer) mixer.update(delta);
+        if (activePetObject && activePetObject.userData && activePetObject.userData.mixer) {
+          activePetObject.userData.mixer.update(delta);
+        }
         updateFlyingPet(performance.now() * 0.001, delta);
 
         if (activeRGBObjects.size > 0) {

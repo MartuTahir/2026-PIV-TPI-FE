@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 
-import { GenericEmptyState } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButtonStyle, GenericEmptyState } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { EvidenceFlag } from '../../evidence-panel.models';
+import { evidenceText, evidenceValueText } from '../../evidence-catalog';
 
 /** Translation key suffixes for known flag codes (CON-501). */
 const FLAG_LABEL_KEYS: Readonly<Record<string, string>> = {
@@ -25,7 +26,7 @@ const FLAG_LABEL_KEYS: Readonly<Record<string, string>> = {
  */
 @Component({
   selector: 'app-evidence-flags-panel',
-  imports: [GenericEmptyState, TPipe],
+  imports: [GenericBadge, GenericButtonStyle, GenericEmptyState, TPipe],
   template: `
     <section class="flags" [attr.aria-label]="'evidencePanel.flags.ariaLabel' | t">
       <p class="flags__notice" role="note">
@@ -41,14 +42,15 @@ const FLAG_LABEL_KEYS: Readonly<Record<string, string>> = {
           @for (flag of flags(); track flag.code + flag.severity) {
             <li>
               <button
+                genericButton
+                variant="quiet"
                 type="button"
                 class="flags__signal"
                 [attr.aria-label]="evidenceAriaLabel(flag.code)"
                 (click)="onFlagClick(flag)"
               >
                 <span class="flags__head">
-                  <span class="flags__severity">{{ flag.severity }}</span>
-                  <span class="flags__code">{{ flag.code }}</span>
+                  <generic-badge tone="neutral">{{ severity(flag.severity) }}</generic-badge>
                 </span>
                 <span class="flags__text">{{ label(flag.code) }}</span>
                 <span class="flags__go">{{ goLabel(flag) }}</span>
@@ -62,7 +64,7 @@ const FLAG_LABEL_KEYS: Readonly<Record<string, string>> = {
   styles: `
     .flags__notice {
       margin: 0 0 0.75rem;
-      color: var(--tpi-text-secondary);
+      color: var(--text-secondary);
       font-size: 0.8125rem;
     }
     .flags__list {
@@ -81,6 +83,9 @@ const FLAG_LABEL_KEYS: Readonly<Record<string, string>> = {
       gap: 0.25rem 1rem;
       align-items: center;
       width: 100%;
+      height: auto;
+      min-width: 0;
+      white-space: normal;
       padding: 0.75rem 0;
       border: 0;
       border-top: 1px solid var(--tpi-border);
@@ -114,7 +119,7 @@ const FLAG_LABEL_KEYS: Readonly<Record<string, string>> = {
       padding: 0.125rem 0.375rem;
       border: 1px solid var(--border-subtle);
       border-radius: 0.25rem;
-      color: var(--tpi-text-secondary);
+      color: var(--text-secondary);
       font-size: 0.625rem;
       font-weight: 600;
       letter-spacing: 0.06em;
@@ -128,6 +133,8 @@ const FLAG_LABEL_KEYS: Readonly<Record<string, string>> = {
     }
     .flags__text {
       grid-column: 1;
+      min-width: 0;
+      overflow-wrap: anywhere;
       color: var(--tpi-text);
       font-size: 0.875rem;
       line-height: 1.45;
@@ -136,7 +143,7 @@ const FLAG_LABEL_KEYS: Readonly<Record<string, string>> = {
       grid-row: 1 / 3;
       grid-column: 2;
       align-self: center;
-      color: var(--tpi-text-secondary);
+      color: var(--text-secondary);
       font-size: 0.75rem;
       white-space: nowrap;
     }
@@ -168,8 +175,12 @@ export class EvidenceFlagsPanelComponent {
    * @returns the text to show
    */
   label(code: string): string {
-    const key = FLAG_LABEL_KEYS[code];
-    return key ? this.i18n.t(`evidencePanel.flags.labels.${key}`) : code;
+    const key = Object.hasOwn(FLAG_LABEL_KEYS, code) ? FLAG_LABEL_KEYS[code] : undefined;
+    return evidenceText(this.i18n, `evidencePanel.flags.labels.${key ?? 'unknown'}`);
+  }
+
+  severity(code: string): string {
+    return evidenceValueText(this.i18n, 'severity', code);
   }
 
   /** Accessible label for opening the evidence associated with a flag. */

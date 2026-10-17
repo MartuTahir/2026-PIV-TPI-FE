@@ -109,7 +109,7 @@ const STEP_IDS: readonly StepId[] = ['template', 'general', 'pricing', 'mechanic
 const STEP_FIELDS: Record<StepId, readonly string[]> = {
   template: ['templateId'],
   general: ['customName', 'customDescription'],
-  pricing: ['coinPrice', 'totalStock', 'itemValidityDays', 'publicationTtlMinutes', 'active'],
+  pricing: ['coinPrice', 'totalStock', 'publicationTtlMinutes', 'active'],
   mechanics: [
     'charges',
     'applicableChallenges',
@@ -281,24 +281,6 @@ function cardOf(
                   (paste)="onStockPaste($event)"
                   [error]="stockError()"
                 />
-                @if (itemType() !== 'LIFE') {
-                  <generic-input
-                    [label]="'marketplace.offerForm.validityLabel' | t"
-                    type="number"
-                    [placeholder]="'marketplace.offerForm.noExpiry' | t"
-                    [hint]="
-                      (isEdit()
-                        ? 'marketplace.offerForm.validityLocked'
-                        : 'marketplace.offerForm.optional'
-                      ) | t
-                    "
-                    [disabled]="isEdit()"
-                    [value]="itemValidityDays()"
-                    (valueChange)="onIntFieldChange('itemValidityDays', itemValidityDays, $event)"
-                    (keydown)="preventIntegerKey($event)"
-                    [error]="visibleError('itemValidityDays', itemValidityDaysRawError())"
-                  />
-                }
                 @if (!isEdit()) {
                   <generic-input
                     [label]="'marketplace.offerForm.publicationDaysLabel' | t"
@@ -745,7 +727,6 @@ export class OfferFormComponent {
   readonly totalStock = signal('');
   /** Why the last keystroke or paste into the stock was refused; cleared on the next value. */
   readonly stockNotice = signal('');
-  readonly itemValidityDays = signal('');
   /** Publication length in days; sent as `publicationTtlMinutes` (create only). */
   readonly publicationDays = signal('');
   readonly active = signal(true);
@@ -831,7 +812,6 @@ export class OfferFormComponent {
     // Only a stock that passed validation is drawn; anything else is flagged, never guessed.
     const stockInvalid = !!rawStock && !!this.totalStockRawError();
     const totalStock = rawStock && !stockInvalid ? Number(rawStock) : undefined;
-    const validity = Number(this.itemValidityDays());
     const view = toCatalogOfferView(
       this.i18n,
       {
@@ -845,10 +825,6 @@ export class OfferFormComponent {
         unitsSold,
         availableStock: totalStock === undefined ? undefined : Math.max(0, totalStock - unitsSold),
         active: true,
-        itemValidityDays:
-          this.itemType() !== 'LIFE' && Number.isInteger(validity) && validity > 0
-            ? validity
-            : undefined,
         configuration: this.buildConfiguration(),
         effectSummary: this.previewEffectSummary(),
       },
@@ -997,17 +973,6 @@ export class OfferFormComponent {
     return '';
   });
 
-  readonly itemValidityDaysRawError = computed(() => {
-    this.i18n.lang();
-    if (this.itemType() === 'LIFE') return '';
-    const raw = this.itemValidityDays().trim();
-    if (!raw) return '';
-    const value = Number(raw);
-    return Number.isInteger(value) && value > 0
-      ? ''
-      : this.i18n.t('marketplace.offerForm.error.validityInvalid');
-  });
-
   readonly publicationDaysRawError = computed(() => {
     this.i18n.lang();
     if (this.isEdit()) return '';
@@ -1113,7 +1078,6 @@ export class OfferFormComponent {
       !this.customDescriptionRawError() &&
       !this.coinPriceRawError() &&
       !this.totalStockRawError() &&
-      !this.itemValidityDaysRawError() &&
       !this.publicationDaysRawError() &&
       !this.chargesRawError() &&
       !this.applicableChallengesRawError() &&
@@ -1131,7 +1095,6 @@ export class OfferFormComponent {
     customDescription: this.customDescriptionRawError(),
     coinPrice: this.coinPriceRawError(),
     totalStock: this.totalStockRawError(),
-    itemValidityDays: this.itemValidityDaysRawError(),
     publicationTtlMinutes: this.publicationDaysRawError(),
     charges: this.chargesRawError(),
     applicableChallenges: this.applicableChallengesRawError(),
@@ -1509,9 +1472,6 @@ export class OfferFormComponent {
     this.customDescription.set(offer.customDescription ?? '');
     this.coinPrice.set(String(offer.coinPrice));
     this.totalStock.set(offer.totalStock !== undefined ? String(offer.totalStock) : '');
-    this.itemValidityDays.set(
-      offer.itemValidityDays !== undefined ? String(offer.itemValidityDays) : '',
-    );
     this.active.set(offer.active);
 
     const config = offer.configuration;
@@ -1573,12 +1533,6 @@ export class OfferFormComponent {
       customDescription: this.customDescription().trim() || undefined,
       coinPrice: Number(this.coinPrice()),
       totalStock: this.totalStock().trim() ? Number(this.totalStock()) : undefined,
-      // Hidden for LIFE, but a value typed under another template stays in the
-      // signal; tpi-market rejects any validity for lives, so it is never sent.
-      itemValidityDays:
-        this.itemType() !== 'LIFE' && this.itemValidityDays().trim()
-          ? Number(this.itemValidityDays())
-          : undefined,
       publicationTtlMinutes: this.publicationDays().trim()
         ? Number(this.publicationDays()) * MINUTES_PER_DAY
         : undefined,

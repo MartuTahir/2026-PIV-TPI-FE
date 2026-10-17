@@ -1,0 +1,56 @@
+:host {
+  display: grid;
+  gap: 1rem;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.title {
+  font-size: var(--fs-ui);
+  letter-spacing: 0.05em;
+}
+
+.lives-block {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.lives-label {
+  font-size: var(--fs-micro);
+  opacity: 0.8;
+}
+
+.tally {
+  margin: 0;
+  font-size: var(--fs-micro);
+  opacity: 0.7;
+}
+
+.stale {
+  display: block;
+}
+
+.stale p {
+  margin: 0 0 0.25rem;
+  font-size: var(--fs-ui);
+}
+
+.stale-at {
+  font-size: var(--fs-micro);
+  opacity: 0.7;
+}
+
+.items {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

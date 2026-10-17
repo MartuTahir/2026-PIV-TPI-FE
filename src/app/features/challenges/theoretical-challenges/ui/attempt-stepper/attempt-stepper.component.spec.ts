@@ -15,7 +15,9 @@ describe('AttemptStepperComponent (HU74)', () => {
   };
   let fixture: ComponentFixture<AttemptStepperComponent>;
 
-  const render = (inputs: { position?: number; total?: number; canGoBack?: boolean } = {}) => {
+  const render = (
+    inputs: { position?: number; total?: number; canGoBack?: boolean } = {},
+  ): HTMLElement => {
     fixture = TestBed.createComponent(AttemptStepperComponent);
     fixture.componentRef.setInput('question', question);
     fixture.componentRef.setInput('position', inputs.position ?? 1);

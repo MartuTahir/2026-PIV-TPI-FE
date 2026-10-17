@@ -13,6 +13,7 @@ import { firstValueFrom } from 'rxjs';
 
 import { AppearanceService, ThemeService } from '@2026-p4-fe/ui';
 import { AccentService } from './core/accent/accent.service';
+import { VisionService } from './core/a11y/vision.service';
 
 import { routes } from './app.routes';
 import { loggingInterceptor } from './core/interceptors/logging.interceptor';
@@ -53,6 +54,7 @@ export const appConfig: ApplicationConfig = {
       inject(ThemeService);
       inject(AppearanceService);
       inject(AccentService);
+      inject(VisionService);
     }),
   ],
 };

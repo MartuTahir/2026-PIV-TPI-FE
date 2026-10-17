@@ -22,7 +22,12 @@ import { SyncChannelService } from '../../data-access/roadmap/sync-channel.servi
 import type { Biome, Section } from '../../domain/world-gen/world-types';
 import { VisitService } from '../../data-access/roadmap/visit.service';
 import { worldSectionOf } from '../../domain/world-gen/from-nodes';
-import { sectionLockState, unitLockMessage, unitLockOf } from '../../domain/unlock-rules';
+import {
+  sectionLockState,
+  unitLockMessage,
+  unitLockOf,
+  unitLockReasonKey,
+} from '../../domain/unlock-rules';
 import { IslandDockCardComponent } from '../../ui/island-card/island-dock-card.component';
 import { IslandHoverCardComponent } from '../../ui/island-card/island-hover-card.component';
 import { Archipelago3dService, type ArchipelagoSection } from '../../engine/archipelago-3d.service';
@@ -45,6 +50,10 @@ function supportsWebgl(): boolean {
 @Component({
   selector: 'app-worlds-page',
   standalone: true,
+  host: {
+    '[attr.data-shell-mode]': "'fullbleed'",
+    '[attr.data-shell-fullbleed]': "''",
+  },
   imports: [
     RouterLink,
     IslandHoverCardComponent,
@@ -146,13 +155,18 @@ function supportsWebgl(): boolean {
   styles: `
     :host {
       display: block;
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
     }
 
     .worlds {
       position: relative;
       display: flex;
       flex-direction: column;
-      height: calc(100vh - var(--roadmap-navbar-h));
+      width: 100%;
+      height: 100%;
       overflow: hidden;
       background: var(--tpi-bg);
       color: var(--tpi-text);
@@ -210,7 +224,10 @@ function supportsWebgl(): boolean {
       align-items: center;
       justify-content: center;
       gap: 0.75rem;
-      min-height: calc(100vh - var(--roadmap-navbar-h));
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      flex: 1;
       font-family: var(--font-ui);
       color: var(--text-secondary);
     }
@@ -531,13 +548,14 @@ export class WorldsPageComponent implements OnDestroy {
     const roadmap = this.store.roadmap();
     const progress = this.store.progress();
     if (!section || !roadmap || !progress) return null;
-    if (!sectionLockState(section, roadmap, progress).locked) return null;
+    const state = sectionLockState(section, roadmap, progress);
+    if (!state.locked) return null;
     const lock = unitLockOf(this.store.sections(), progress, sectionId);
     if (lock) {
       const message = unitLockMessage(lock);
       return this.i18n.t(message.key, message.params);
     }
-    return this.i18n.t('worldsPage.unitLocked.generic');
+    return this.i18n.t(unitLockReasonKey(state.reason));
   }
 
   private section(id: string): Section | undefined {

@@ -5,13 +5,22 @@
       <generic-select
         [label]="'theoryForm.howGraded' | t"
         [options]="modeOptions()"
-        [value]="mode()"
-        (valueChange)="modeChanged.emit($any($event))"
+        [value]="kind()"
+        (valueChange)="onKindChange($event)"
         [error]="error('criterion.scoring.mode')"
       />
     </div>
     <p class="section-desc">{{ modeHelp() }}</p>
   </div>
+  @if (kind() === 'MULTIPLE') {
+    <generic-checkbox
+      class="partial-toggle"
+      [label]="'theoryForm.partialLabel' | t"
+      [description]="'theoryForm.partialDescription' | t"
+      [checked]="partial()"
+      (checkedChange)="partialChanged.emit($event)"
+    />
+  }
   <generic-checkbox
     [label]="penaltyLabel()"
     [description]="'theoryForm.unansweredZero' | t"
@@ -83,6 +92,26 @@
               [value]="weight($index)"
               (valueChange)="weightChanged.emit({ index: $index, value: +$event })"
             />
+            @if (isCorrect($index)) {
+              <generic-button
+                class="weight-lock"
+                size="sm"
+                [variant]="isWeightLocked($index) ? 'gold' : 'ghost'"
+                [attr.aria-pressed]="isWeightLocked($index)"
+                [attr.aria-label]="
+                  (isWeightLocked($index) ? 'theoryForm.unlockWeight' : 'theoryForm.lockWeight')
+                    | t: { n: $index + 1 }
+                "
+                [title]="
+                  (isWeightLocked($index) ? 'theoryForm.weightFixed' : 'theoryForm.weightAuto') | t
+                "
+                (click)="weightLockToggled.emit($index)"
+              >
+                {{
+                  (isWeightLocked($index) ? 'theoryForm.weightFixed' : 'theoryForm.weightAuto') | t
+                }}
+              </generic-button>
+            }
           </div>
         }
         @if (options().length > 2) {

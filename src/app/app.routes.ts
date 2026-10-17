@@ -27,6 +27,18 @@ export const routes: Routes = [
     loadChildren: () => import('./features/auth/auth.routes').then(m => m.AUTH_ROUTES),
   },
 
+  // ── Harbor world (fullscreen 3D dock, outside the navbar shell) ─
+  // Immersive WebGL experience: placed outside MainLayoutComponent so the canvas
+  // commands the full viewport (100vw x 100dvh) without navbar clipping, sidebar
+  // constraints, or parent scrollbar interference. It retains full security via
+  // authGuard and gatesGuard; exit back to the platform is provided in-world via
+  // the accessible "Back to courses" link.
+  {
+    path: 'harbor',
+    canActivate: [authGuard, gatesGuard],
+    loadChildren: () => import('./features/harbor/harbor.routes').then(m => m.HARBOR_ROUTES),
+  },
+
   // ── Protected Routes (require authentication, rendered with the navbar) ─
   {
     path: '',

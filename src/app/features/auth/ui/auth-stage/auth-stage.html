@@ -26,7 +26,7 @@
       (input)="onInput($event)"
     >
       @if (showMascot()) {
-      <app-auth-mascot [mood]="mood()" [hanging]="controller.spinning()" />
+      <app-mascot [mood]="mood()" [hanging]="controller.spinning()" />
       }
       <section class="card" #card>
         <router-outlet />
