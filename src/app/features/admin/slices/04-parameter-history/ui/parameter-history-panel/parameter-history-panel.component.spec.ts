@@ -79,8 +79,8 @@ describe('ParameterHistoryPanelComponent', () => {
     const button = Array.from(host.querySelectorAll('button')).find(
       candidate => candidate.textContent?.trim() === text,
     );
-    if (!button) throw new Error(`Button "${text}" not rendered`);
-    return button;
+    expect(button).toBeDefined();
+    return button!;
   }
 
   it('renders a drawer titled with the parameter key and the versions listed', async () => {

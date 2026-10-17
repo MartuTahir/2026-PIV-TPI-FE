@@ -4701,7 +4701,8 @@
         "catalog": {
           "loading": "Cargando catálogo de parámetros...",
           "errorTitle": "Error al cargar parámetros",
-          "caption": "Catálogo de parámetros globales"
+          "caption": "Catálogo de parámetros globales",
+          "retry": "Reintentar"
         }
       },
       "home": {

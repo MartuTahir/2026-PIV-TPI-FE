@@ -22,7 +22,6 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 
 import {
@@ -63,14 +62,10 @@ interface ReasonFormModel {
   reason: string;
 }
 
-/**
- * The question the panel is asking the admin; `null` when it is not asking anything.
- * `then` is what the admin wanted to do when the discard question came up (open another
- * parameter); without it, discarding just closes the panel.
- */
+/** The question the panel is asking the admin; `null` when it is not asking anything. */
 type PendingDialog =
   | { readonly kind: 'low-xp'; readonly items: readonly LowXpDifficulty[] }
-  | { readonly kind: 'discard'; readonly then?: () => void };
+  | { readonly kind: 'discard' };
 
 /** Level curve: new options are the next levels, so their names are not typed. */
 const LEVEL_CURVE_KEY = 'PAR-09';
@@ -109,7 +104,6 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
     GenericDrawer,
     GenericIconButton,
     GenericTextarea,
-    OverlayFocusDirective,
     ParameterConfirmDialogComponent,
     ParameterValueComponent,
     TPipe,
@@ -975,34 +969,9 @@ export class ParameterEditModalComponent {
     this.emitConfirmed();
   }
 
-  /**
-   * Lets the parent leave this parameter (open another one, or the history) without losing
-   * work silently: with changes that were not saved it asks first, and `next` only runs if
-   * the admin agrees to discard them.
-   *
-   * @param next What the admin wanted to do.
-   */
-  requestLeave(next: () => void): void {
-    // A change is being sent: nothing can be left until it ends.
-    if (this.submitting()) return;
-    // Another question is already open (the discard one, or the low-XP one), or there are
-    // changes that were not saved. Either way leaving would lose them, so the click becomes
-    // what the admin wants once they agree to discard; it is never ignored without a word.
-    if (this.dialog() !== null || this.hasUnsavedWork()) {
-      this.dialog.set({ kind: 'discard', then: next });
-      return;
-    }
-    next();
-  }
-
-  /** The admin gave up the changes: it runs what they wanted to do, or closes the panel. */
+  /** The admin gave up the changes: the panel closes. */
   discardChanges(): void {
-    const pending = this.dialog();
     this.dialog.set(null);
-    if (pending?.kind === 'discard' && pending.then) {
-      pending.then();
-      return;
-    }
     this.cancelled.emit();
   }
 
@@ -1043,10 +1012,11 @@ export class ParameterEditModalComponent {
 
   /**
    * The drawer closes itself on Esc, on its X and on the backdrop. It is opened again at once,
-   * before it is drawn, so the panel decides as with Cancelar: Esc answers the open question as
-   * "go back", and the panel only closes when no question is open and nothing would be lost.
-   * With the discard question open, X, backdrop and Esc all mean "Seguir editando"; leaving
-   * with unsaved changes takes the explicit "Salir sin guardar" button.
+   * before it is drawn, so the panel decides as with the Cancel button: Esc answers the open
+   * question as "go back", and the panel only closes when no question is open and nothing would
+   * be lost. With the discard question open, X, backdrop and Esc all mean "keep editing"
+   * (the "Seguir editando" button); leaving with unsaved changes takes the explicit
+   * "Salir sin guardar" button.
    */
   protected onDismiss(): void {
     // TODO(ui-kit): needs a beforeClose hook; this reopen relies on the kit closing synchronously.

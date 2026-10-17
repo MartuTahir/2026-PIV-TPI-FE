@@ -154,8 +154,6 @@ export class ParameterCatalogPageComponent {
 
   /** Parameter being edited; `null` keeps the edit drawer closed. */
   readonly selectedParamForEdit = signal<ParameterToEdit | null>(null);
-  /** The edit panel while it is open, to ask it before its unsaved changes are replaced. */
-  private readonly editPanel = viewChild(ParameterEditModalComponent);
   /** Parameter whose history is open in the drawer; `null` keeps it closed. */
   readonly historyKey = signal<string | null>(null);
   readonly historyResource = this.historyService.historyResource(() => this.historyKey() ?? '');
@@ -185,6 +183,8 @@ export class ParameterCatalogPageComponent {
     }),
   );
   readonly historyError = computed(() => {
+    // t() translates once: reading the language makes the fallback follow a language switch.
+    this.i18n.lang();
     const error = this.historyResource.error();
     if (!error) {
       return null;
@@ -287,20 +287,27 @@ export class ParameterCatalogPageComponent {
   }
 
   runRowAction(key: string, action: string): void {
-    this.rememberRowActionOpener();
+    // Read before the action runs: opening a drawer moves the focus.
+    const opener = this.findRowActionOpener();
+    let opened = false;
     if (action === 'edit') {
-      this.openEditByKey(key);
+      opened = this.openEditByKey(key);
     } else if (action === 'history') {
-      this.viewHistory(key);
+      opened = this.viewHistory(key);
+    }
+    // An action that opened nothing must not leave a stale opener behind.
+    if (opened) {
+      this.rowActionOpener = opener;
     }
   }
 
   /** The menu emits while its item is still the focused element; its button is next to it. */
-  private rememberRowActionOpener(): void {
-    const kebab = this.document.activeElement
-      ?.closest('app-row-actions-menu')
-      ?.querySelector<HTMLElement>('button.kebab');
-    this.rowActionOpener = kebab ?? null;
+  private findRowActionOpener(): HTMLElement | null {
+    return (
+      this.document.activeElement
+        ?.closest('app-row-actions-menu')
+        ?.querySelector<HTMLElement>('button.kebab') ?? null
+    );
   }
 
   /** Once the drawer is gone, gives the focus to the row button unless it already went elsewhere. */
@@ -310,10 +317,14 @@ export class ParameterCatalogPageComponent {
     }
     afterNextRender(
       () => {
+        // Another drawer opened meanwhile: its opener is now the one to keep.
+        if (this.editingKey() !== null) {
+          return;
+        }
         const opener = this.rowActionOpener;
         const active = this.document.activeElement;
         const lost = !active || active === this.document.body;
-        if (opener?.isConnected && lost && this.editingKey() === null) {
+        if (opener?.isConnected && lost) {
           opener.focus();
         }
         this.rowActionOpener = null;
@@ -322,11 +333,10 @@ export class ParameterCatalogPageComponent {
     );
   }
 
-  openEditByKey(key: unknown): void {
+  /** @returns whether the edit drawer opened. */
+  openEditByKey(key: unknown): boolean {
     const param = this.allParameters().find(candidate => candidate.key === key);
-    if (param) {
-      this.openEditModal(param);
-    }
+    return param ? this.openEditModal(param) : false;
   }
 
   loadCatalog(): void {
@@ -334,19 +344,20 @@ export class ParameterCatalogPageComponent {
   }
 
   /**
-   * Opens a parameter in the edit drawer. If the drawer already holds changes that were not
-   * saved, it asks the admin first instead of replacing them without a word.
+   * Opens a parameter in the edit drawer. The drawers are modal, so no other one is open when
+   * a row action runs.
+   *
+   * @returns whether the drawer opened; a read-only role cannot open it.
    */
-  openEditModal(param: GlobalParameter): void {
+  openEditModal(param: GlobalParameter): boolean {
     if (this.isReadOnly()) {
-      return;
+      return false;
     }
-    this.leaveOpenEditor(() => {
-      this.historyKey.set(null);
-      this.idempotencyKey = generateIdempotencyKey();
-      this.saveError.set('');
-      this.selectedParamForEdit.set({ key: param.key, value: param.value, version: param.version });
-    });
+    this.historyKey.set(null);
+    this.idempotencyKey = generateIdempotencyKey();
+    this.saveError.set('');
+    this.selectedParamForEdit.set({ key: param.key, value: param.value, version: param.version });
+    return true;
   }
 
   closeEditModal(): void {
@@ -382,25 +393,18 @@ export class ParameterCatalogPageComponent {
       });
   }
 
-  /** Opens the history in its drawer, in place of the edit form. */
-  viewHistory(key: string): void {
+  /**
+   * Opens the history in its drawer.
+   *
+   * @returns whether the drawer opened; it does not while a change is being saved.
+   */
+  viewHistory(key: string): boolean {
     if (this.saving()) {
-      return;
+      return false;
     }
-    this.leaveOpenEditor(() => {
-      this.selectedParamForEdit.set(null);
-      this.historyKey.set(key);
-    });
-  }
-
-  /** Runs `next` right away, or after the open edit panel lets its unsaved changes go. */
-  private leaveOpenEditor(next: () => void): void {
-    const panel = this.editPanel();
-    if (panel) {
-      panel.requestLeave(next);
-    } else {
-      next();
-    }
+    this.selectedParamForEdit.set(null);
+    this.historyKey.set(key);
+    return true;
   }
 
   closeHistory(): void {
