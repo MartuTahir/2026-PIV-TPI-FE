@@ -1,4 +1,14 @@
 {
+  "core": {
+    "helpHint": {
+      "trigger": "Ayuda: {{ topic }}",
+      "close": "Cerrar la ayuda",
+      "previous": "Anterior",
+      "next": "Siguiente",
+      "done": "Entendido",
+      "step": "Paso {{ current }} de {{ total }}"
+    }
+  },
   "myAttempts": {
     "title": "Mis intentos",
     "noun": "intentos",
@@ -5563,6 +5573,32 @@
       "kinds": {
         "DIRECT_PURCHASE": "Compra en el mercado",
         "AUCTION_BID": "Oferta en una subasta"
+      }
+    },
+    "help": {
+      "coins": {
+        "title": "Monedas",
+        "step1": "Las monedas son lo que ganás en la plataforma y usás para comprar. El número que ves son las que podés gastar ahora.",
+        "step2": "Ganás monedas al aprobar desafíos y las gastás en compras del Mercado.",
+        "step3": "Si tenés una compra en curso, esas monedas quedan reservadas: no las podés gastar y no se cuentan en el número que ves."
+      },
+      "lives": {
+        "title": "Vidas",
+        "step1": "Las vidas son las oportunidades que te quedan para jugar desafíos en este curso. El máximo depende de la configuración de la plataforma.",
+        "step2": "Al empezar un desafío con una vida en juego, esa vida queda reservada hasta que termine.",
+        "step3": "Si aprobás, la vida vuelve. Si desaprobás, la perdés, salvo que un escudo la proteja."
+      },
+      "movements": {
+        "title": "Movimientos",
+        "step1": "Los movimientos son el historial de tus monedas y vidas. Cada fila es un cambio, y queda registrada: no se edita ni se borra.",
+        "step2": "“Desafío” es lo que movió un desafío: las monedas que ganaste al aprobar o la vida que perdiste. “Mercado” es lo que movió una compra: las monedas que gastaste o las vidas que compraste.",
+        "step3": "Si un movimiento tiene un error, se corrige con una reversión. Solo la puede pedir un administrador."
+      },
+      "items": {
+        "title": "Ítems",
+        "step1": "El estado dice en qué situación está cada ítem: Disponible, Equipado o En uso en un desafío.",
+        "step2": "Solo los equipados entran a tus desafíos. Equipar o quitar es libre mientras no estén en uso.",
+        "step3": "Los usos son las veces que se puede gastar un ítem. Cuando se acaban, desaparece de tu inventario."
       }
     }
   },

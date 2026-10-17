@@ -19,6 +19,8 @@ import type {
 import { tileScope } from '../../data-access/item-art';
 import { AccountingItemSlotComponent } from '../accounting-item-slot/accounting-item-slot.component';
 import { TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
 
 /**
  * Compact inventory of one course for the wallet view: the equipped items by scope, how
@@ -27,14 +29,24 @@ import { TPipe } from '../../../../core/i18n';
  */
 @Component({
   selector: 'app-wallet-inventory-panel',
-  imports: [TPipe, GenericBadge, GenericButton, GenericIcon, AccountingItemSlotComponent],
+  imports: [
+    TPipe,
+    GenericBadge,
+    GenericButton,
+    GenericIcon,
+    AccountingItemSlotComponent,
+    HelpHintComponent,
+  ],
   template: `
     <section class="panel" aria-labelledby="wallet-inventory-title">
       <header class="head">
-        <h2 id="wallet-inventory-title" class="title">
-          <generic-icon name="bag" [size]="18" />
-          {{ 'accounting.panel.title' | t }}
-        </h2>
+        <div class="title-row">
+          <h2 id="wallet-inventory-title" class="title">
+            <generic-icon name="bag" [size]="18" />
+            {{ 'accounting.panel.title' | t }}
+          </h2>
+          <app-help-hint [topic]="help.items" />
+        </div>
         <generic-badge class="count" tone="neutral" appearance="outline" size="sm">
           {{ 'accounting.panel.items' | t: { count: totalItems() } }}
         </generic-badge>
@@ -147,6 +159,8 @@ export class WalletInventoryPanelComponent {
 
   /** Legend of the scopes; the unknown one is never offered as a reference. */
   protected readonly sections = ITEM_SCOPE_SECTIONS.filter(s => s.scope !== 'OTHER');
+  /** Definition of the item statuses, in the help button beside the title. */
+  protected readonly help = ACCOUNTING_HELP_TOPICS;
   /** A computed so the reset below only follows the id, not every refresh of the course object. */
   private readonly courseId = computed(() => this.course().courseId);
 

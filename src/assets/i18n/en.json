@@ -1,4 +1,14 @@
 {
+  "core": {
+    "helpHint": {
+      "trigger": "Help: {{ topic }}",
+      "close": "Close the help",
+      "previous": "Previous",
+      "next": "Next",
+      "done": "Got it",
+      "step": "Step {{ current }} of {{ total }}"
+    }
+  },
   "myAttempts": {
     "title": "My attempts",
     "noun": "attempts",
@@ -5563,6 +5573,32 @@
       "kinds": {
         "DIRECT_PURCHASE": "Market purchase",
         "AUCTION_BID": "Auction bid"
+      }
+    },
+    "help": {
+      "coins": {
+        "title": "Coins",
+        "step1": "Coins are what you earn on the platform and use to buy. The number you see is what you can spend right now.",
+        "step2": "You earn coins by passing challenges and spend them on Market purchases.",
+        "step3": "If you have a purchase in progress, those coins are reserved: you cannot spend them and they are not counted in the number you see."
+      },
+      "lives": {
+        "title": "Lives",
+        "step1": "Lives are the chances you have left to play challenges in this course. The maximum depends on the platform settings.",
+        "step2": "When you start a challenge with a life at stake, that life is reserved until it ends.",
+        "step3": "If you pass, you get the life back. If you fail, you lose it, unless a shield protects it."
+      },
+      "movements": {
+        "title": "Movements",
+        "step1": "Movements are the history of your coins and lives. Each row is a change, and it stays recorded: it cannot be edited or deleted.",
+        "step2": "“Challenge” is what a challenge moved: the coins you earned by passing or the life you lost. “Market” is what a purchase moved: the coins you spent or the lives you bought.",
+        "step3": "If a movement has an error, it is fixed with a reversal. Only an administrator can request it."
+      },
+      "items": {
+        "title": "Items",
+        "step1": "The status tells you what situation each item is in: Available, Equipped or In use by a challenge.",
+        "step2": "Only equipped items go into your challenges. Equipping or removing them is free as long as they are not in use.",
+        "step3": "Uses are the number of times an item can be spent. When they run out, it disappears from your inventory."
       }
     }
   },
