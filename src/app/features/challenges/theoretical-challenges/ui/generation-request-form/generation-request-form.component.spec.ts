@@ -2,9 +2,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import en from '../../../../../../assets/i18n/en.json';
+import { I18nPort } from '../../../../../core/i18n';
+import { FakeI18nPort, provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
-import { GenericCheckbox, GenericInput } from '@2026-p4-fe/ui';
+import { GenericCheckbox, GenericInput, GenericTextarea } from '@2026-p4-fe/ui';
 
 import { DEFAULT_GENERATION_FORM } from '../../data-access/question-generator.rules';
 import {
@@ -83,5 +85,33 @@ describe('GenerationRequestFormComponent (HU85)', () => {
     fixture.detectChanges();
 
     expect(text()).toContain('Elegí al menos un documento del material del curso.');
+  });
+});
+
+/** Flattens a nested dictionary into dot-separated keys, as the fake port expects it. */
+const flatten = (node: unknown, prefix = ''): Record<string, string> =>
+  typeof node !== 'object' || node === null
+    ? { [prefix]: String(node) }
+    : Object.entries(node).reduce<Record<string, string>>(
+        (flat, [key, value]) => ({ ...flat, ...flatten(value, prefix ? `${prefix}.${key}` : key) }),
+        {},
+      );
+
+describe('GenerationRequestFormComponent in English (HU92)', () => {
+  it('shows the hint of the instructions in English when English is active', () => {
+    TestBed.configureTestingModule({
+      providers: [{ provide: I18nPort, useValue: new FakeI18nPort(flatten(en)) }],
+      imports: [GenerationRequestFormComponent],
+    });
+    const fixture = TestBed.createComponent(GenerationRequestFormComponent);
+    fixture.componentRef.setInput('value', DEFAULT_GENERATION_FORM);
+    fixture.componentRef.setInput('material', []);
+    fixture.detectChanges();
+
+    const textarea = fixture.debugElement.query(By.directive(GenericTextarea))
+      .componentInstance as GenericTextarea;
+
+    expect(textarea.hint()).toBe('Optional. These do not change the number, types or difficulty.');
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Opcional.');
   });
 });

@@ -201,7 +201,7 @@ const sumOf = (split: object): number =>
         />
         <generic-textarea
           [label]="'theoretical.generator.form.instructions' | t"
-          [hint]="'Opcional. No cambian la cantidad, los tipos ni la dificultad.'"
+          [hint]="'theoretical.generator.form.instructionsHint' | t"
           [maxLength]="instructionsMax"
           [showCount]="true"
           [rows]="3"
