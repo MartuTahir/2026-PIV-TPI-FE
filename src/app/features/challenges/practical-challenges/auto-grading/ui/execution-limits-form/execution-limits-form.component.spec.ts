@@ -384,4 +384,47 @@ describe('ExecutionLimitsFormComponent', () => {
       expect(memoryGroup?.getAttribute('aria-label')).toBe('Límite de memoria');
     });
   });
+
+  describe('Signal Forms integration', () => {
+    it('initializes executionForm with formModel derived from inputs', () => {
+      fixture.componentRef.setInput('profiles', MOCK_PROFILES);
+      fixture.componentRef.setInput('selectedProfileId', 'java21-junit');
+      fixture.componentRef.setInput('timeoutSec', 60);
+      fixture.componentRef.setInput('memoryMb', 512);
+      fixture.detectChanges();
+
+      expect(component.formModel()).toEqual({
+        profileId: 'java21-junit',
+        timeoutSec: '60',
+        memoryMb: '512',
+      });
+      expect(component.executionForm.profileId().value()).toBe('java21-junit');
+      expect(component.executionForm.timeoutSec().value()).toBe('60');
+      expect(component.executionForm.memoryMb().value()).toBe('512');
+      expect(component.executionForm.profileId().valid()).toBe(true);
+    });
+
+    it('marks profileId as invalid with required error when profileId is empty', () => {
+      fixture.componentRef.setInput('profiles', MOCK_PROFILES);
+      fixture.componentRef.setInput('selectedProfileId', '');
+      fixture.detectChanges();
+
+      expect(component.executionForm.profileId().valid()).toBe(false);
+      expect(component.executionForm.profileId().errors().length).toBeGreaterThan(0);
+      expect(component.profileError()).toBe('Debe seleccionar un perfil');
+    });
+
+    it('disables executionForm fields when disabled input is true', () => {
+      fixture.componentRef.setInput('profiles', MOCK_PROFILES);
+      fixture.componentRef.setInput('selectedProfileId', 'java21-junit');
+      fixture.componentRef.setInput('timeoutSec', 60);
+      fixture.componentRef.setInput('memoryMb', 512);
+      fixture.componentRef.setInput('disabled', true);
+      fixture.detectChanges();
+
+      expect(component.executionForm.profileId().disabled()).toBe(true);
+      expect(component.executionForm.timeoutSec().disabled()).toBe(true);
+      expect(component.executionForm.memoryMb().disabled()).toBe(true);
+    });
+  });
 });

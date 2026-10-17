@@ -2,11 +2,15 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
+  linkedSignal,
   output,
+  signal,
   viewChild,
 } from '@angular/core';
+import { disabled, form, FormField, required } from '@angular/forms/signals';
 
 import {
   GenericCodeBlock,
@@ -24,14 +28,23 @@ import { GradingProfile } from '../../data-access/auto-grading.models';
 let nextExecutionLimitsFormId = 0;
 
 /**
+ * Internal form model for the execution limits form.
+ */
+export interface ExecutionLimitsFormModel {
+  readonly profileId: string;
+  readonly timeoutSec: string;
+  readonly memoryMb: string;
+}
+
+/**
  * Presentational form component for selecting an execution profile and configuring limits.
  * Pure visual component; coordinates user inputs via outputs.
- * The store inputs are the single source of truth.
+ * Uses Signal Forms while ensuring the store inputs remain the single source of truth.
  */
 @Component({
   selector: 'app-execution-limits-form',
   standalone: true,
-  imports: [GenericCodeBlock, GenericSelect, GenericSegmented, GenericText, TPipe],
+  imports: [FormField, GenericCodeBlock, GenericSelect, GenericSegmented, GenericText, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './execution-limits-form.component.html',
   styleUrl: './execution-limits-form.component.css',
@@ -61,6 +74,33 @@ export class ExecutionLimitsFormComponent {
   readonly timeoutSegmented = viewChild<GenericSegmented>('timeoutSegmented');
   readonly memorySegmented = viewChild<GenericSegmented>('memorySegmented');
 
+  readonly interactionVersion = signal(0);
+  private isReverting = false;
+
+  /**
+   * Internal Signal Forms model kept in sync with external inputs via linkedSignal.
+   */
+  readonly formModel = linkedSignal<ExecutionLimitsFormModel>(() => {
+    this.interactionVersion();
+    return {
+      profileId: this.selectedProfileId() ?? '',
+      timeoutSec: this.timeoutSec() !== null ? String(this.timeoutSec()) : '',
+      memoryMb: this.memoryMb() !== null ? String(this.memoryMb()) : '',
+    };
+  });
+
+  /**
+   * Signal Form schema with validation and disabled rules.
+   */
+  readonly executionForm = form(this.formModel, path => {
+    disabled(path.profileId, () => this.disabled());
+    disabled(path.timeoutSec, () => this.disabled());
+    disabled(path.memoryMb, () => this.disabled());
+    required(path.profileId);
+    required(path.timeoutSec);
+    required(path.memoryMb);
+  });
+
   /**
    * Options formatted for `GenericSelect`.
    */
@@ -73,27 +113,15 @@ export class ExecutionLimitsFormComponent {
 
   /**
    * Validation error message for `GenericSelect`.
+   * Signal Forms outputs errors for required(path.profileId) when empty.
    */
   readonly profileError = computed(() => {
-    if (!this.selectedProfileId()) {
-      return this.i18n.t('autoGrading.validation.profileRequired');
+    const errors = this.executionForm.profileId().errors();
+    if (errors.length === 0) {
+      return '';
     }
-    return '';
+    return this.i18n.t('autoGrading.validation.profileRequired');
   });
-
-  /**
-   * String representation of selected timeout for GenericSegmented binding.
-   */
-  readonly selectedTimeoutString = computed(() =>
-    this.timeoutSec() !== null ? String(this.timeoutSec()) : '',
-  );
-
-  /**
-   * String representation of selected memory for GenericSegmented binding.
-   */
-  readonly selectedMemoryString = computed(() =>
-    this.memoryMb() !== null ? String(this.memoryMb()) : '',
-  );
 
   /**
    * Time limit options formatted for `GenericSegmented` with translated units and bridged disabled state.
@@ -117,11 +145,45 @@ export class ExecutionLimitsFormComponent {
     })),
   );
 
-  private isReverting = false;
+  constructor() {
+    effect(() => {
+      if (this.interactionVersion() === 0) {
+        return;
+      }
+      const currentProfile = this.selectedProfileId() ?? '';
+      const currentTimeout = this.timeoutSec() !== null ? String(this.timeoutSec()) : '';
+      const currentMemory = this.memoryMb() !== null ? String(this.memoryMb()) : '';
+
+      this.isReverting = true;
+      try {
+        const timeoutSeg = this.timeoutSegmented();
+        if (timeoutSeg) {
+          timeoutSeg.value.set(currentTimeout);
+        }
+
+        const memSeg = this.memorySegmented();
+        if (memSeg) {
+          memSeg.value.set(currentMemory);
+        }
+
+        const select = this.profileSelect();
+        if (select) {
+          select.value.set(currentProfile);
+          const nativeSelect = (
+            select as unknown as { control?: () => { nativeElement: HTMLSelectElement } }
+          ).control?.()?.nativeElement;
+          if (nativeSelect && nativeSelect.value !== currentProfile) {
+            nativeSelect.value = currentProfile;
+          }
+        }
+      } finally {
+        this.isReverting = false;
+      }
+    });
+  }
 
   /**
    * Emits profile change when a new option is chosen.
-   * Immediately resets the child control's value to the input value to ensure the store is the single source of truth.
    *
    * @param profileId selected profile id
    */
@@ -132,27 +194,11 @@ export class ExecutionLimitsFormComponent {
     if (profileId) {
       this.profileChange.emit(profileId);
     }
-    this.isReverting = true;
-    try {
-      const current = this.selectedProfileId() ?? '';
-      const select = this.profileSelect();
-      if (select) {
-        select.value.set(current);
-        const nativeSelect = (
-          select as unknown as { control?: () => { nativeElement: HTMLSelectElement } }
-        ).control?.()?.nativeElement;
-        if (nativeSelect) {
-          nativeSelect.value = current;
-        }
-      }
-    } finally {
-      this.isReverting = false;
-    }
+    this.interactionVersion.update(v => v + 1);
   }
 
   /**
    * Emits numeric timeout change when a segmented button is chosen.
-   * Immediately resets the child control's value to the input value to ensure the store is the single source of truth.
    *
    * @param value selected option string value
    */
@@ -164,17 +210,11 @@ export class ExecutionLimitsFormComponent {
     if (!Number.isNaN(numericValue)) {
       this.timeoutChange.emit(numericValue);
     }
-    this.isReverting = true;
-    try {
-      this.timeoutSegmented()?.value.set(this.selectedTimeoutString());
-    } finally {
-      this.isReverting = false;
-    }
+    this.interactionVersion.update(v => v + 1);
   }
 
   /**
    * Emits numeric memory change when a segmented button is chosen.
-   * Immediately resets the child control's value to the input value to ensure the store is the single source of truth.
    *
    * @param value selected option string value
    */
@@ -186,11 +226,6 @@ export class ExecutionLimitsFormComponent {
     if (!Number.isNaN(numericValue)) {
       this.memoryChange.emit(numericValue);
     }
-    this.isReverting = true;
-    try {
-      this.memorySegmented()?.value.set(this.selectedMemoryString());
-    } finally {
-      this.isReverting = false;
-    }
+    this.interactionVersion.update(v => v + 1);
   }
 }

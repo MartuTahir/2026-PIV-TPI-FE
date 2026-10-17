@@ -1,12 +1,11 @@
 <form class="execution-limits-form" novalidate>
   <generic-select
     #profileSelect
-    [value]="selectedProfileId() ?? ''"
+    [formField]="executionForm.profileId"
     [options]="profileOptions()"
     [label]="'autoGrading.profile' | t"
     [placeholder]="'autoGrading.profilePlaceholder' | t"
     [error]="profileError()"
-    [disabled]="disabled()"
     (valueChange)="onProfileChange($event)"
   />
 
@@ -29,7 +28,7 @@
       <generic-segmented
         #timeoutSegmented
         data-testid="timeout-segmented"
-        [value]="selectedTimeoutString()"
+        [formField]="executionForm.timeoutSec"
         [label]="'autoGrading.timeout' | t"
         [options]="timeoutSegmentOptions()"
         (valueChange)="onTimeoutChange($event)"
@@ -45,7 +44,7 @@
       <generic-segmented
         #memorySegmented
         data-testid="memory-segmented"
-        [value]="selectedMemoryString()"
+        [formField]="executionForm.memoryMb"
         [label]="'autoGrading.memory' | t"
         [options]="memorySegmentOptions()"
         (valueChange)="onMemoryChange($event)"
