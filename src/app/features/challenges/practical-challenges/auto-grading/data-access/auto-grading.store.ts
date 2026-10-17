@@ -13,6 +13,7 @@ import { HttpGenericService } from '../../../../../core/http';
 import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
 
 import { GradingProfile, GradingProfilesWire, mapGradingProfiles } from './auto-grading.models';
+import { readGradingExecution } from './grading-yaml.util';
 
 /**
  * Base API path for Sandbox services.
@@ -117,9 +118,35 @@ export function resolveProfileLimits(
 function resolveSelectionOnLoad(
   profiles: GradingProfile[],
   previous: AutoGradingSelectionState,
+  gradingYaml?: string | null,
 ): AutoGradingSelectionState {
   if (profiles.length === 0) {
     return initialSelectionState;
+  }
+
+  if (gradingYaml) {
+    try {
+      const config = readGradingExecution(gradingYaml);
+      if (config.profile) {
+        const targetProfile = profiles.find(profile => profile.id === config.profile);
+        if (targetProfile) {
+          const { timeoutSec, memoryMb } = resolveProfileLimits(
+            targetProfile,
+            config.timeoutSec,
+            config.memoryMb,
+          );
+
+          return {
+            profiles,
+            selectedProfileId: targetProfile.id,
+            timeoutSec,
+            memoryMb,
+          };
+        }
+      }
+    } catch {
+      // Ignored: fallback to previous or default
+    }
   }
 
   const currentId = previous.selectedProfileId;
@@ -160,6 +187,7 @@ export const AutoGradingStore = signalStore(
   { providedIn: 'root' },
   withProps((_store, httpService = inject(HttpGenericService)) => {
     const _enabled = signal(false);
+    const _gradingYaml = signal<string | null>(null);
     const _profilesResource = httpService.resource<GradingProfilesWire>(() =>
       _enabled()
         ? {
@@ -190,11 +218,12 @@ export const AutoGradingStore = signalStore(
 
     return {
       _enabled,
+      _gradingYaml,
       _profilesResource,
       _resourceOutcome,
     };
   }),
-  withLinkedState(({ _resourceOutcome }) => ({
+  withLinkedState(({ _resourceOutcome, _gradingYaml }) => ({
     _selection: linkedSignal<ProfilesResourceOutcome, AutoGradingSelectionState>({
       source: _resourceOutcome,
       computation: (outcome, previous): AutoGradingSelectionState => {
@@ -206,7 +235,7 @@ export const AutoGradingStore = signalStore(
           case 'error':
             return prev;
           case 'loaded':
-            return resolveSelectionOnLoad(outcome.profiles, prev);
+            return resolveSelectionOnLoad(outcome.profiles, prev, _gradingYaml());
         }
       },
     }),
@@ -256,11 +285,25 @@ export const AutoGradingStore = signalStore(
     };
   }),
   withMethods(store => ({
-    loadProfiles(): void {
+    loadProfiles(yaml?: string | null): void {
+      if (yaml !== undefined) {
+        store._gradingYaml.set(yaml);
+      }
       if (!store._enabled()) {
         store._enabled.set(true);
       } else {
         store._profilesResource.reload();
+      }
+    },
+
+    applyGradingYaml(yaml: string | null): void {
+      store._gradingYaml.set(yaml);
+      const outcome = store._resourceOutcome();
+      if (outcome.status === 'loaded') {
+        const next = resolveSelectionOnLoad(outcome.profiles, store._selection(), yaml);
+        patchState(store, {
+          _selection: next,
+        });
       }
     },
 
@@ -313,6 +356,7 @@ export const AutoGradingStore = signalStore(
 
     reset(): void {
       store._enabled.set(false);
+      store._gradingYaml.set(null);
       patchState(store, {
         _selection: initialSelectionState,
       });

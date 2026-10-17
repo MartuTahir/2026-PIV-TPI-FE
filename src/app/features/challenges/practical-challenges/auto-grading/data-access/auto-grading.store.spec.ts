@@ -619,4 +619,107 @@ describe('AutoGradingStore (without TestBed)', () => {
       expect(store.selectedProfileId()).toBe('java21-junit');
     });
   });
+
+  describe('grading YAML initialization', () => {
+    const VALID_PYTHON_YAML = `
+schemaVersion: 1
+profile: python3-pytest
+limits:
+  timeoutSec: 30
+  memoryMb: 256
+`;
+
+    it('initializes selection from gradingYaml when valid profile and limits are present', () => {
+      fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+      store.applyGradingYaml(VALID_PYTHON_YAML);
+      store.loadProfiles();
+
+      expect(store.profilesStatus()).toBe('loaded');
+      expect(store.selectedProfileId()).toBe('python3-pytest');
+      expect(store.timeoutSec()).toBe(30);
+      expect(store.memoryMb()).toBe(256);
+      expect(store.selectedProfile()?.id).toBe('python3-pytest');
+    });
+
+    it('allows passing gradingYaml directly into loadProfiles(yaml)', () => {
+      fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+      store.loadProfiles(VALID_PYTHON_YAML);
+
+      expect(store.profilesStatus()).toBe('loaded');
+      expect(store.selectedProfileId()).toBe('python3-pytest');
+      expect(store.timeoutSec()).toBe(30);
+      expect(store.memoryMb()).toBe(256);
+    });
+
+    it('falls back to first catalog profile when gradingYaml contains unknown profile', () => {
+      const UNKNOWN_PROFILE_YAML = `
+schemaVersion: 1
+profile: rust-cargo
+limits:
+  timeoutSec: 30
+  memoryMb: 256
+`;
+      fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+      store.applyGradingYaml(UNKNOWN_PROFILE_YAML);
+      store.loadProfiles();
+
+      expect(store.profilesStatus()).toBe('loaded');
+      expect(store.selectedProfileId()).toBe('java21-junit');
+      expect(store.timeoutSec()).toBe(120);
+      expect(store.memoryMb()).toBe(1024);
+    });
+
+    it('falls back to default behaviour without throwing when gradingYaml has invalid syntax', () => {
+      fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+      store.applyGradingYaml(': [invalid yaml @#$');
+      store.loadProfiles();
+
+      expect(store.profilesStatus()).toBe('loaded');
+      expect(store.selectedProfileId()).toBe('java21-junit');
+      expect(store.timeoutSec()).toBe(120);
+      expect(store.memoryMb()).toBe(1024);
+    });
+
+    it('falls back to profile limits when limits in gradingYaml are invalid for that profile', () => {
+      const INVALID_LIMITS_YAML = `
+schemaVersion: 1
+profile: python3-pytest
+limits:
+  timeoutSec: 999
+  memoryMb: 999
+`;
+      fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+      store.applyGradingYaml(INVALID_LIMITS_YAML);
+      store.loadProfiles();
+
+      expect(store.profilesStatus()).toBe('loaded');
+      expect(store.selectedProfileId()).toBe('python3-pytest');
+      expect(store.timeoutSec()).toBe(30);
+      expect(store.memoryMb()).toBe(256);
+    });
+
+    it('updates selection immediately when applyGradingYaml is called after profiles loaded', () => {
+      fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+      store.loadProfiles();
+      expect(store.selectedProfileId()).toBe('java21-junit');
+
+      store.applyGradingYaml(VALID_PYTHON_YAML);
+
+      expect(store.selectedProfileId()).toBe('python3-pytest');
+      expect(store.timeoutSec()).toBe(30);
+      expect(store.memoryMb()).toBe(256);
+    });
+
+    it('clears stored gradingYaml on reset()', () => {
+      fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+      store.applyGradingYaml(VALID_PYTHON_YAML);
+      store.loadProfiles();
+      expect(store.selectedProfileId()).toBe('python3-pytest');
+
+      store.reset();
+      store.loadProfiles();
+
+      expect(store.selectedProfileId()).toBe('java21-junit');
+    });
+  });
 });
