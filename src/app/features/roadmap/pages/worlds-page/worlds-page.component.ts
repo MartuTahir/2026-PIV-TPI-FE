@@ -30,9 +30,18 @@ import {
 } from '../../domain/unlock-rules';
 import { IslandDockCardComponent } from '../../ui/island-card/island-dock-card.component';
 import { IslandHoverCardComponent } from '../../ui/island-card/island-hover-card.component';
-import { Archipelago3dService, type ArchipelagoSection } from '../../engine/archipelago-3d.service';
+import {
+  Archipelago3dService,
+  type ArchipelagoSection,
+  type ArchipelagoAtmosphere,
+} from '../../engine/archipelago-3d.service';
 
-import { GenericButton, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericButtonStyle,
+  GenericEmptyState,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
 
 /** Whether the browser can draw the 3D archipelago; without WebGL the page shows a notice. */
 function supportsWebgl(): boolean {
@@ -59,6 +68,7 @@ function supportsWebgl(): boolean {
     IslandHoverCardComponent,
     IslandDockCardComponent,
     GenericButton,
+    GenericButtonStyle,
     GenericEmptyState,
     GenericSpinner,
     TPipe,
@@ -88,6 +98,57 @@ function supportsWebgl(): boolean {
               <canvas #cv3d class="worlds-canvas"></canvas>
               <div class="worlds-hint">
                 {{ 'worldsPage.hint' | t }}
+              </div>
+
+              <!-- Atmosphere & Zoom Floating Controls HUD -->
+              <div
+                class="worlds-atmosphere-overlay"
+                role="toolbar"
+                aria-label="Controles del diorama"
+              >
+                <div class="worlds-ctrl-group">
+                  <button
+                    type="button"
+                    genericButton
+                    class="worlds-ctrl-btn"
+                    [class.active]="atmosphere() === 'day'"
+                    (click)="setAtmosphere('day')"
+                    title="Iluminación diurna"
+                  >
+                    ☀️ Día
+                  </button>
+                  <button
+                    type="button"
+                    genericButton
+                    class="worlds-ctrl-btn"
+                    [class.active]="atmosphere() === 'sunset'"
+                    (click)="setAtmosphere('sunset')"
+                    title="Atardecer dorado"
+                  >
+                    🌅 Ocaso
+                  </button>
+                  <button
+                    type="button"
+                    genericButton
+                    class="worlds-ctrl-btn"
+                    [class.active]="atmosphere() === 'night'"
+                    (click)="setAtmosphere('night')"
+                    title="Noche de taberna a la luz de las velas"
+                  >
+                    🌙 Noche
+                  </button>
+                </div>
+                <div class="worlds-ctrl-group">
+                  <button
+                    type="button"
+                    genericButton
+                    class="worlds-ctrl-btn"
+                    (click)="resetZoom()"
+                    title="Restablecer zoom de cámara"
+                  >
+                    🔍 100%
+                  </button>
+                </div>
               </div>
 
               <!-- Glassmorphism Floating Card on Hover over the Island -->
@@ -271,6 +332,57 @@ function supportsWebgl(): boolean {
       pointer-events: none;
     }
 
+    .worlds-atmosphere-overlay {
+      position: absolute;
+      top: 0.75rem;
+      right: 0.75rem;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      pointer-events: auto;
+    }
+
+    .worlds-ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.25rem;
+      border-radius: 0.75rem;
+      background: color-mix(in srgb, var(--tpi-surface) 80%, black);
+      border: 1px solid color-mix(in srgb, var(--accent-gold-fill) 35%, transparent);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(8px);
+    }
+
+    .worlds-ctrl-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.35rem 0.65rem;
+      border: none;
+      border-radius: 0.5rem;
+      background: transparent;
+      color: var(--tpi-text-secondary);
+      font-family: var(--font-ui);
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .worlds-ctrl-btn:hover {
+      color: var(--tpi-text);
+      background: color-mix(in srgb, var(--tpi-text) 10%, transparent);
+    }
+
+    .worlds-ctrl-btn.active {
+      color: #121008;
+      background: linear-gradient(135deg, #fce082, #e5a93c);
+      box-shadow: 0 0 10px rgba(245, 180, 50, 0.5);
+      font-weight: 700;
+    }
+
     .toast {
       position: fixed;
       top: 4rem;
@@ -349,6 +461,7 @@ export class WorldsPageComponent implements OnDestroy {
   protected readonly webgl = supportsWebgl();
   /** Course name from Courses (the roadmap only knows the cohort id); empty until it arrives. */
   protected readonly courseName: Signal<string>;
+  protected readonly atmosphere = signal<ArchipelagoAtmosphere>('day');
   protected readonly docking = signal(false);
   protected readonly toast = signal<string | null>(null);
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
@@ -558,6 +671,23 @@ export class WorldsPageComponent implements OnDestroy {
     return this.i18n.t(unitLockReasonKey(state.reason));
   }
 
+  protected isLocked(sectionId: string): boolean {
+    return this.lockMessage(sectionId) !== null;
+  }
+
+  protected setAtmosphere(mode: ArchipelagoAtmosphere): void {
+    this.atmosphere.set(mode);
+    if (this.engineStarted) {
+      this.archipelago3d.setAtmosphere(mode);
+    }
+  }
+
+  protected resetZoom(): void {
+    if (this.engineStarted) {
+      this.archipelago3d.resetCameraZoom();
+    }
+  }
+
   private section(id: string): Section | undefined {
     return this.course()?.sections.find(x => x.id === id);
   }
@@ -598,6 +728,7 @@ export class WorldsPageComponent implements OnDestroy {
       attachments: this.attachmentsOf(u.id),
       visited: this.visitedOf(u.id),
       complete: this.complete(u.id),
+      locked: this.isLocked(u.id),
     }));
   }
 

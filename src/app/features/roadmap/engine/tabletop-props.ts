@@ -246,6 +246,228 @@ export class TabletopBuilder {
     return group;
   }
 
+  static createCompassRose(radius = 3.4): THREE.Group {
+    const group = new THREE.Group();
+
+    const brassMat = new THREE.MeshStandardMaterial({
+      color: 0xd4af37,
+      roughness: 0.3,
+      metalness: 0.85,
+    });
+    const darkBrassMat = new THREE.MeshStandardMaterial({
+      color: 0x85581a,
+      roughness: 0.4,
+      metalness: 0.75,
+    });
+    const redNorthMat = new THREE.MeshStandardMaterial({
+      color: 0xb91c1c,
+      roughness: 0.35,
+      metalness: 0.3,
+    });
+
+    // Outer decorative ring
+    const ringGeo = new THREE.TorusGeometry(radius, 0.12, 12, 36);
+    const ring = new THREE.Mesh(ringGeo, brassMat);
+    ring.rotation.x = Math.PI / 2;
+    ring.castShadow = true;
+    ring.receiveShadow = true;
+    group.add(ring);
+
+    // Inner bevel ring
+    const innerRingGeo = new THREE.TorusGeometry(radius * 0.7, 0.06, 8, 32);
+    const innerRing = new THREE.Mesh(innerRingGeo, darkBrassMat);
+    innerRing.rotation.x = Math.PI / 2;
+    group.add(innerRing);
+
+    // Base plate
+    const basePlateGeo = new THREE.CylinderGeometry(radius * 0.96, radius * 0.96, 0.05, 36);
+    const plateMat = new THREE.MeshStandardMaterial({
+      color: 0x1a120b,
+      roughness: 0.7,
+      metalness: 0.2,
+    });
+    const plate = new THREE.Mesh(basePlateGeo, plateMat);
+    plate.position.y = -0.02;
+    plate.receiveShadow = true;
+    group.add(plate);
+
+    // 4 Cardinal Star Points (North, South, East, West)
+    const cardinalLen = radius * 0.88;
+    const cardinalWidth = 0.5;
+    const cardinalHeight = 0.12;
+
+    const createPointMesh = (isNorth: boolean): THREE.Mesh => {
+      const geo = new THREE.ConeGeometry(cardinalWidth, cardinalLen, 4);
+      geo.rotateY(Math.PI / 4);
+      const mat = isNorth ? redNorthMat : brassMat;
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.rotation.x = Math.PI / 2;
+      mesh.position.z = -cardinalLen / 2;
+      mesh.scale.set(1, 1, cardinalHeight / cardinalWidth);
+      mesh.castShadow = true;
+      return mesh;
+    };
+
+    // North
+    const northP = createPointMesh(true);
+    group.add(northP);
+
+    // South
+    const southP = createPointMesh(false);
+    southP.rotation.z = Math.PI;
+    southP.position.z = cardinalLen / 2;
+    group.add(southP);
+
+    // East
+    const eastP = createPointMesh(false);
+    eastP.rotation.z = -Math.PI / 2;
+    eastP.position.set(cardinalLen / 2, 0, 0);
+    group.add(eastP);
+
+    // West
+    const westP = createPointMesh(false);
+    westP.rotation.z = Math.PI / 2;
+    westP.position.set(-cardinalLen / 2, 0, 0);
+    group.add(westP);
+
+    // Center brass dome hub
+    const hubGeo = new THREE.SphereGeometry(0.38, 16, 12);
+    const hub = new THREE.Mesh(hubGeo, brassMat);
+    hub.position.y = 0.08;
+    hub.scale.set(1, 0.45, 1);
+    hub.castShadow = true;
+    group.add(hub);
+
+    return group;
+  }
+
+  static createCandleWithLight(flameColor = 0xffa540): {
+    group: THREE.Group;
+    light: THREE.PointLight;
+    flame: THREE.Mesh;
+  } {
+    const group = new THREE.Group();
+
+    // Brass candlestick base & dish
+    const brassMat = new THREE.MeshStandardMaterial({
+      color: 0xcda434,
+      roughness: 0.32,
+      metalness: 0.8,
+    });
+    const dishGeo = new THREE.CylinderGeometry(0.85, 1.05, 0.18, 18);
+    const dish = new THREE.Mesh(dishGeo, brassMat);
+    dish.position.y = 0.09;
+    dish.castShadow = true;
+    dish.receiveShadow = true;
+    group.add(dish);
+
+    const stemGeo = new THREE.CylinderGeometry(0.24, 0.32, 0.65, 16);
+    const stem = new THREE.Mesh(stemGeo, brassMat);
+    stem.position.y = 0.45;
+    stem.castShadow = true;
+    group.add(stem);
+
+    // Wax Candle body
+    const waxMat = new THREE.MeshStandardMaterial({
+      color: 0xfef3c7,
+      roughness: 0.45,
+      metalness: 0.05,
+    });
+    const candleHeight = 1.9;
+    const candleGeo = new THREE.CylinderGeometry(0.36, 0.38, candleHeight, 16);
+    const candle = new THREE.Mesh(candleGeo, waxMat);
+    candle.position.y = 0.75 + candleHeight / 2;
+    candle.castShadow = true;
+    candle.receiveShadow = true;
+    group.add(candle);
+
+    // Black wick
+    const wickGeo = new THREE.CylinderGeometry(0.04, 0.04, 0.22, 6);
+    const wickMat = new THREE.MeshBasicMaterial({ color: 0x1c1917 });
+    const wick = new THREE.Mesh(wickGeo, wickMat);
+    wick.position.y = 0.75 + candleHeight + 0.1;
+    group.add(wick);
+
+    // Glowing flame mesh
+    const flameGeo = new THREE.ConeGeometry(0.18, 0.48, 8);
+    const flameMat = new THREE.MeshBasicMaterial({
+      color: flameColor,
+    });
+    const flame = new THREE.Mesh(flameGeo, flameMat);
+    flame.position.y = 0.75 + candleHeight + 0.32;
+    group.add(flame);
+
+    // Warm dynamic point light illuminating the tabletop and map frame
+    const light = new THREE.PointLight(flameColor, 2.5, 34, 1.8);
+    light.position.set(0, 0.75 + candleHeight + 0.4, 0);
+    light.castShadow = false; // Soft ambient candlelight
+    group.add(light);
+
+    return { group, light, flame };
+  }
+
+  static createSpyglass(length = 4.2): THREE.Group {
+    const group = new THREE.Group();
+
+    const brassMat = new THREE.MeshStandardMaterial({
+      color: 0xd4af37,
+      roughness: 0.28,
+      metalness: 0.85,
+    });
+    const leatherMat = new THREE.MeshStandardMaterial({
+      color: 0x3d1f11,
+      roughness: 0.75,
+      metalness: 0.1,
+    });
+
+    // Main barrel wrapped in leather
+    const mainLen = length * 0.42;
+    const mainBarrelGeo = new THREE.CylinderGeometry(0.42, 0.44, mainLen, 16);
+    const mainBarrel = new THREE.Mesh(mainBarrelGeo, leatherMat);
+    mainBarrel.castShadow = true;
+    mainBarrel.receiveShadow = true;
+    group.add(mainBarrel);
+
+    // Brass collars on the main barrel
+    for (const offset of [-mainLen / 2 + 0.06, mainLen / 2 - 0.06]) {
+      const collarGeo = new THREE.CylinderGeometry(0.46, 0.46, 0.12, 16);
+      const collar = new THREE.Mesh(collarGeo, brassMat);
+      collar.position.y = offset;
+      group.add(collar);
+    }
+
+    // Mid telescoping barrel (brass)
+    const midLen = length * 0.32;
+    const midGeo = new THREE.CylinderGeometry(0.34, 0.36, midLen, 16);
+    const midBarrel = new THREE.Mesh(midGeo, brassMat);
+    midBarrel.position.y = mainLen / 2 + midLen / 2 - 0.08;
+    midBarrel.castShadow = true;
+    group.add(midBarrel);
+
+    // Eyepiece barrel (brass)
+    const eyeLen = length * 0.26;
+    const eyeGeo = new THREE.CylinderGeometry(0.24, 0.26, eyeLen, 16);
+    const eyeBarrel = new THREE.Mesh(eyeGeo, brassMat);
+    eyeBarrel.position.y = mainLen / 2 + midLen + eyeLen / 2 - 0.14;
+    eyeBarrel.castShadow = true;
+    group.add(eyeBarrel);
+
+    // Objective glass lens
+    const lensGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.06, 16);
+    const lensMat = new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      roughness: 0.1,
+      metalness: 0.6,
+      transparent: true,
+      opacity: 0.8,
+    });
+    const lens = new THREE.Mesh(lensGeo, lensMat);
+    lens.position.y = -mainLen / 2 - 0.02;
+    group.add(lens);
+
+    return group;
+  }
+
   static buildTabletopEnvironment(islandRadius: number): THREE.Group {
     const group = new THREE.Group();
     const tableY = -1.02;
