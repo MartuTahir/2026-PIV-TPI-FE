@@ -997,31 +997,23 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
    * challenge tower itself.
    */
   readonly nextObjective = computed((): { nodeId: string; status: 'blocked' | 'ready' } | null => {
-    if (this.allComplete()) return null;
+    // Read the layout signal first: `towerIds()`/`allComplete()` use the plain `layout` field, and
+    // bailing out before touching a signal would freeze this computed at null for good.
     const layout = this.currentLayout();
     if (!layout) return null;
-
-    const towerIds = this.towerIds();
     const visited = new Set(this.visitedIds());
+    const passed = new Set(this.passedIds());
+    const attachments = layout.attachments ?? [];
+    const towerIds = layout.modules.filter(m => !m.moduleId.startsWith('__')).map(m => m.moduleId);
 
     for (const towerId of towerIds) {
-      if (this.towerPassed(towerId)) {
-        continue;
-      }
-      const attachments = (layout.attachments ?? []).filter(a => a.moduleId === towerId);
-      const unread = attachments.find(a => !visited.has(a.attachmentId));
-      if (unread) {
-        return { nodeId: unread.attachmentId, status: 'blocked' };
-      }
-      return { nodeId: towerId, status: 'ready' };
+      const unread = attachments.find(a => a.moduleId === towerId && !visited.has(a.attachmentId));
+      if (unread) return { nodeId: unread.attachmentId, status: 'blocked' };
+      if (!passed.has(towerId)) return { nodeId: towerId, status: 'ready' };
     }
 
-    const unreadAny = (layout.attachments ?? []).find(a => !visited.has(a.attachmentId));
-    if (unreadAny) {
-      return { nodeId: unreadAny.attachmentId, status: 'blocked' };
-    }
-
-    return null;
+    const unreadAny = attachments.find(a => !visited.has(a.attachmentId));
+    return unreadAny ? { nodeId: unreadAny.attachmentId, status: 'blocked' } : null;
   });
 
   /**
