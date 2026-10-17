@@ -5,6 +5,7 @@ import {
   effect,
   inject,
   input,
+  untracked,
 } from '@angular/core';
 
 import {
@@ -56,8 +57,10 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
         return;
       }
       previousId = currentId;
-      this.store.reset();
-      this.store.loadProfiles();
+      untracked(() => {
+        this.store.reset();
+        this.store.loadProfiles();
+      });
     });
   }
 
