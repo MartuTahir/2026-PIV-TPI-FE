@@ -6463,7 +6463,9 @@
     "reload": "Volver a buscar",
     "currentMissing": "Desafío actual (no está en el catálogo)",
     "required": "El desafío del Motor es obligatorio.",
-    "blocked": "Elegí un desafío del Motor para continuar."
+    "blocked": "Elegí un desafío del Motor para continuar.",
+    "toggle": "Desplegar lista de desafíos",
+    "emptyFilter": "No se encontraron desafíos que coincidan con la búsqueda"
   },
   "dashboard": {
     "greeting": "¡Bienvenido!",
@@ -10722,7 +10724,40 @@
     "noMaterial": "Sin material",
     "materialMissing": "Material no disponible en Materias",
     "materialHintFiles": "Archivos de la sección de esta unidad en Materias.",
-    "materialHintNone": "Esta unidad no tiene archivos en Materias. Cargalos en su sección para poder vincularlos."
+    "materialHintNone": "Esta unidad no tiene archivos en Materias. Cargalos en su sección para poder vincularlos.",
+    "sections": {
+      "general": "Información general",
+      "theoryContent": "Contenido teórico",
+      "challengeSelection": "Selección de desafío",
+      "challengeParams": "Parámetros de desafío y evaluación",
+      "appearanceLives": "Apariencia y vidas",
+      "rules": "Reglas de desbloqueo"
+    },
+    "difficulty": "Dificultad del desafío",
+    "difficulties": {
+      "BASIC": "Básica",
+      "MEDIUM": "Media",
+      "ADVANCED": "Avanzada"
+    },
+    "baseXp": "XP base",
+    "allowedRetries": "Reintentos permitidos",
+    "rewardCoins": "Monedas a otorgar",
+    "allowedItems": "Ítems permitidos",
+    "allItems": "Todos",
+    "noItems": "Ninguno",
+    "items": {
+      "SHIELD": "Escudo",
+      "LIFE": "Vida extra",
+      "BOOST_XP": "Multiplicador de XP",
+      "BOOST_COINS": "Multiplicador de monedas"
+    },
+    "isExam": "Desafío de tipo examen",
+    "timeLimit": "Tiempo total (minutos)",
+    "timeLimitHint": "0 = Sin límite de tiempo desde el inicio",
+    "temporalWindow": "Ventana de fechas (nodos temporales)",
+    "startDate": "Fecha de inicio",
+    "endDate": "Fecha de finalización",
+    "temporalHint": "Fuera de estas fechas, el nodo no será visible en el mapa del estudiante."
   },
   "courseEditor": {
     "backToCourse": "← Volver a la materia",

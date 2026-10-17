@@ -33,6 +33,7 @@ import { ChallengesService } from '../../../challenges/data-access/challenges.se
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
 import type {
   Activity,
+  Difficulty,
   IconKey,
   LivesPolicy,
   NewActivity,
@@ -88,6 +89,15 @@ interface Editing {
   available?: boolean;
   iconKey?: IconKey;
   contentId?: string;
+  difficulty?: Difficulty;
+  baseXp?: number;
+  allowedRetries?: number;
+  rewardCoins?: number;
+  allowedItems?: readonly string[];
+  startDate?: string;
+  endDate?: string;
+  timeLimitMinutes?: number;
+  isExam?: boolean;
 }
 
 /**
@@ -287,6 +297,15 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
           [initialAvailable]="e.available ?? true"
           [initialIconKey]="e.iconKey"
           [initialContentId]="e.contentId"
+          [initialDifficulty]="e.difficulty"
+          [initialBaseXp]="e.baseXp"
+          [initialAllowedRetries]="e.allowedRetries"
+          [initialRewardCoins]="e.rewardCoins"
+          [initialAllowedItems]="e.allowedItems"
+          [initialStartDate]="e.startDate"
+          [initialEndDate]="e.endDate"
+          [initialTimeLimitMinutes]="e.timeLimitMinutes"
+          [initialIsExam]="e.isExam"
           [materials]="store.materialChoicesOf(e.sectionId)"
           [challengePool]="challengePoolStore.catalog()"
           [isNew]="e.isNew"
@@ -918,6 +937,15 @@ export class RoadmapSectionNodesComponent {
       available: node.available,
       iconKey: node.iconKey,
       contentId: node.contentId,
+      difficulty: node.difficulty,
+      baseXp: node.baseXp,
+      allowedRetries: node.allowedRetries,
+      rewardCoins: node.rewardCoins,
+      allowedItems: node.allowedItems,
+      startDate: node.startDate,
+      endDate: node.endDate,
+      timeLimitMinutes: node.timeLimitMinutes,
+      isExam: node.isExam,
     });
     this.loadRetriesFromMotor(node.challengeId);
   }

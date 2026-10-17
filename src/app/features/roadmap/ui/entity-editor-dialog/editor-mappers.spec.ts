@@ -69,6 +69,32 @@ describe('newNodeFromEditor', () => {
     const dto = newNodeFromEditor(result({ nodeType: 'theory', iconKey: 'generic_sword' }));
     expect(dto.iconKey).toBeUndefined();
   });
+
+  it('maps custom challenge parameters for challenge nodes', () => {
+    const dto = newNodeFromEditor(
+      result({
+        nodeType: 'practical-challenge',
+        difficulty: 'ADVANCED',
+        baseXp: 500,
+        allowedRetries: 3,
+        rewardCoins: 100,
+        allowedItems: ['SHIELD', 'LIFE'],
+        startDate: '2026-06-01T10:00',
+        endDate: '2026-06-10T18:00',
+        timeLimitMinutes: 60,
+        isExam: true,
+      }),
+    );
+    expect(dto.difficulty).toBe('ADVANCED');
+    expect(dto.baseXp).toBe(500);
+    expect(dto.allowedRetries).toBe(3);
+    expect(dto.rewardCoins).toBe(100);
+    expect(dto.allowedItems).toEqual(['SHIELD', 'LIFE']);
+    expect(dto.startDate).toBe('2026-06-01T10:00');
+    expect(dto.endDate).toBe('2026-06-10T18:00');
+    expect(dto.timeLimitMinutes).toBe(60);
+    expect(dto.isExam).toBe(true);
+  });
 });
 
 describe('editedNodeFromEditor', () => {

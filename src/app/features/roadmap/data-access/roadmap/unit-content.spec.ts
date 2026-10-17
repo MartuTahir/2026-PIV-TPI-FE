@@ -248,4 +248,56 @@ describe('unitNodeEntriesOf (HU-14)', () => {
     expect(entries[0]).toMatchObject({ status: 'locked' });
     expect(entries[0].title).toBeUndefined();
   });
+
+  it('filters out temporal nodes when outside their date window', () => {
+    const temporalSection: Section = {
+      ...section,
+      activities: [
+        {
+          id: 'exam-future',
+          name: 'Future Exam',
+          type: 'boss',
+          isMandatory: true,
+          allowedRetries: 1,
+          positionX: 0,
+          positionY: 0,
+          startDate: '2026-12-01T00:00:00Z',
+          endDate: '2026-12-05T00:00:00Z',
+        },
+        {
+          id: 'exam-past',
+          name: 'Past Exam',
+          type: 'boss',
+          isMandatory: true,
+          allowedRetries: 1,
+          positionX: 0,
+          positionY: 0,
+          startDate: '2026-01-01T00:00:00Z',
+          endDate: '2026-01-05T00:00:00Z',
+        },
+        {
+          id: 'exam-active',
+          name: 'Active Exam',
+          type: 'boss',
+          isMandatory: true,
+          allowedRetries: 1,
+          positionX: 0,
+          positionY: 0,
+          startDate: '2026-06-01T00:00:00Z',
+          endDate: '2026-06-10T00:00:00Z',
+        },
+      ],
+    };
+
+    const midDate = new Date('2026-06-05T12:00:00Z');
+    const entries = unitNodeEntriesOf(
+      temporalSection,
+      progress([{ nodeId: 'exam-active', status: 'enabled' }]),
+      [],
+      midDate,
+    );
+
+    expect(entries.length).toBe(1);
+    expect(entries[0].id).toBe('exam-active');
+  });
 });

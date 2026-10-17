@@ -6463,7 +6463,9 @@
     "reload": "Search again",
     "currentMissing": "Current challenge (not in the catalog)",
     "required": "The Engine challenge is required.",
-    "blocked": "Pick an Engine challenge to continue."
+    "blocked": "Pick an Engine challenge to continue.",
+    "toggle": "Toggle challenges list",
+    "emptyFilter": "No challenges found matching the search"
   },
   "dashboard": {
     "greeting": "Welcome!",
@@ -10722,7 +10724,40 @@
     "noMaterial": "No material",
     "materialMissing": "Material not available in Subjects",
     "materialHintFiles": "Files of the section of this unit in Subjects.",
-    "materialHintNone": "This unit has no files in Subjects. Upload them in its section to be able to link them."
+    "materialHintNone": "This unit has no files in Subjects. Upload them in its section to be able to link them.",
+    "sections": {
+      "general": "General information",
+      "theoryContent": "Theoretical content",
+      "challengeSelection": "Challenge selection",
+      "challengeParams": "Challenge parameters and evaluation",
+      "appearanceLives": "Appearance and lives",
+      "rules": "Unlock rules"
+    },
+    "difficulty": "Challenge difficulty",
+    "difficulties": {
+      "BASIC": "Basic",
+      "MEDIUM": "Medium",
+      "ADVANCED": "Advanced"
+    },
+    "baseXp": "Base XP",
+    "allowedRetries": "Allowed retries",
+    "rewardCoins": "Reward coins",
+    "allowedItems": "Allowed items",
+    "allItems": "All",
+    "noItems": "None",
+    "items": {
+      "SHIELD": "Shield",
+      "LIFE": "Extra life",
+      "BOOST_XP": "XP multiplier",
+      "BOOST_COINS": "Coin multiplier"
+    },
+    "isExam": "Exam challenge",
+    "timeLimit": "Total time limit (minutes)",
+    "timeLimitHint": "0 = No time limit once started",
+    "temporalWindow": "Date window (temporal nodes)",
+    "startDate": "Start date",
+    "endDate": "End date",
+    "temporalHint": "Outside these dates, the node will not be visible on the student map."
   },
   "courseEditor": {
     "backToCourse": "← Back to the subject",

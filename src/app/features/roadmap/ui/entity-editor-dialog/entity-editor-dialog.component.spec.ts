@@ -261,12 +261,40 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
 
   it('offers the challenges of the modality of the selected node type', async () => {
     await openChallenge(CHALLENGE_POOL);
+    component.isChallengeDropdownOpen.set(true);
+    fixture.detectChanges();
 
     expect(component.challengeOptions().map(option => option.value)).toEqual([
       '22222222-2222-2222-2222-222222222222',
     ]);
     expect(text()).toContain('Desafío del Motor');
     expect(text()).toContain('Quiz de memoria');
+  });
+
+  it('saves custom challenge parameters configured in dialog', async () => {
+    await openChallenge(CHALLENGE_POOL, 'practical-challenge');
+
+    component.difficultyValue = 'ADVANCED';
+    component.baseXpStr = '400';
+    component.allowedRetriesStr = '5';
+    component.rewardCoinsStr = '150';
+    component.timeLimitMinutesStr = '45';
+    component.isExam.set(true);
+    component.toggleItem('SHIELD', false);
+    component.startDate.set('2026-06-01T08:00');
+    component.endDate.set('2026-06-05T20:00');
+    fixture.detectChanges();
+
+    const res = saved();
+    expect(res.difficulty).toBe('ADVANCED');
+    expect(res.baseXp).toBe(400);
+    expect(res.allowedRetries).toBe(5);
+    expect(res.rewardCoins).toBe(150);
+    expect(res.timeLimitMinutes).toBe(45);
+    expect(res.isExam).toBe(true);
+    expect(res.allowedItems).not.toContain('SHIELD');
+    expect(res.startDate).toBe('2026-06-01T08:00');
+    expect(res.endDate).toBe('2026-06-05T20:00');
   });
 
   it('saves the chosen challenge', async () => {

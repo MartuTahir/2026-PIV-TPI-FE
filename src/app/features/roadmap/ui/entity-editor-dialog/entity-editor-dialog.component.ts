@@ -1,6 +1,7 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericCallout,
   GenericCheckbox,
@@ -21,12 +22,14 @@ import {
   type ChallengePoolChoices,
   type ChallengePoolType,
 } from '../../data-access/challenge-pool/challenge-pool.models';
-import type {
-  IconKey,
-  LivesPolicy,
-  MaterialChoices,
-  NodeType,
-  PrerequisiteMode,
+import {
+  XP_BY_DIFFICULTY,
+  type Difficulty,
+  type IconKey,
+  type LivesPolicy,
+  type MaterialChoices,
+  type NodeType,
+  type PrerequisiteMode,
 } from '../../data-access/roadmap/roadmap.models';
 import type { RuleCandidate } from '../../domain/unlock-rules';
 import { Icon3dComponent } from '../icon-3d/icon-3d.component';
@@ -74,6 +77,8 @@ function normalizeBiome(value: string): Biome {
 
 export type EditorKind = 'section' | 'module' | 'attachment' | 'node';
 
+export const ALL_CHALLENGE_ITEMS = ['SHIELD', 'LIFE', 'BOOST_XP', 'BOOST_COINS'] as const;
+
 export interface EditorResult {
   title: string;
   description: string;
@@ -97,6 +102,15 @@ export interface EditorResult {
   // keep the current rule.
   ruleIds?: string[];
   ruleMode?: PrerequisiteMode;
+  difficulty?: Difficulty;
+  baseXp?: number;
+  allowedRetries?: number;
+  rewardCoins?: number;
+  allowedItems?: readonly string[];
+  startDate?: string;
+  endDate?: string;
+  timeLimitMinutes?: number;
+  isExam?: boolean;
 }
 
 @Component({
@@ -104,6 +118,7 @@ export interface EditorResult {
   standalone: true,
   imports: [
     OverlayFocusDirective,
+    GenericBadge,
     GenericButton,
     GenericCallout,
     GenericCheckbox,
@@ -144,6 +159,17 @@ export class EntityEditorDialogComponent {
   /** New nodes are always created available (backend default); the flag is edited afterwards. */
   readonly isNew = input(false);
 
+  // Custom challenge parameters per course
+  readonly initialDifficulty = input<Difficulty | undefined>(undefined);
+  readonly initialBaseXp = input<number | undefined>(undefined);
+  readonly initialAllowedRetries = input<number | undefined>(undefined);
+  readonly initialRewardCoins = input<number | undefined>(undefined);
+  readonly initialAllowedItems = input<readonly string[] | undefined>(undefined);
+  readonly initialStartDate = input<string | undefined>(undefined);
+  readonly initialEndDate = input<string | undefined>(undefined);
+  readonly initialTimeLimitMinutes = input<number | undefined>(undefined);
+  readonly initialIsExam = input<boolean | undefined>(undefined);
+
   /** What the rule of the node can require: the nodes above it in its unit (HU-06). */
   readonly ruleCandidates = input<readonly RuleCandidate[]>([]);
   /** Saved prerequisites of the node, the starting point of the rule section. */
@@ -181,6 +207,21 @@ export class EntityEditorDialogComponent {
   /** Rule of the node: what has to be completed before it (edited in this same dialog). */
   readonly ruleIds = signal<string[]>([]);
   readonly ruleMode = signal<PrerequisiteMode>('AND');
+
+  // Custom challenge parameter signals
+  readonly difficulty = signal<Difficulty>('MEDIUM');
+  readonly baseXp = signal<number>(250);
+  readonly allowedRetries = signal<number>(1);
+  readonly rewardCoins = signal<number>(50);
+  readonly allowedItems = signal<string[]>([...ALL_CHALLENGE_ITEMS]);
+  readonly startDate = signal<string>('');
+  readonly endDate = signal<string>('');
+  readonly timeLimitMinutes = signal<number>(0);
+  readonly isExam = signal<boolean>(false);
+
+  // Searchable combobox for challenge selection
+  readonly challengeSearch = signal('');
+  readonly isChallengeDropdownOpen = signal(false);
 
   /**
    * Options of the material selector: none, the files of the unit and, when the linked material
@@ -220,6 +261,19 @@ export class EntityEditorDialogComponent {
     return type ? this.challengePool()[type] : { status: 'empty', challenges: [] };
   });
 
+  /** Filtered challenges for the searchable combobox */
+  readonly filteredChallenges = computed(() => {
+    const query = this.challengeSearch().trim().toLowerCase();
+    const list = this.challengePoolChoices().challenges;
+    if (!query) return list;
+    return list.filter(
+      c =>
+        c.title?.toLowerCase().includes(query) ||
+        c.challengeId.toLowerCase().includes(query) ||
+        c.difficulty?.toLowerCase().includes(query),
+    );
+  });
+
   /**
    * Options of the challenge selector: the challenges of the current modality and, when the linked
    * challenge is no longer in the catalog, an entry for it so opening the dialog does not unlink it.
@@ -253,6 +307,7 @@ export class EntityEditorDialogComponent {
   livesPolicies: LivesPolicy[] = ['STANDARD', 'RECOVERY', 'LLM'];
   iconKeys = ICON_KEYS;
   iconKeyLabel = ICON_KEY_LABEL;
+  allItemsList = ALL_CHALLENGE_ITEMS;
 
   constructor() {
     queueMicrotask(() => {
@@ -271,6 +326,25 @@ export class EntityEditorDialogComponent {
       this.contentId.set(this.initialContentId() ?? NO_MATERIAL);
       this.ruleIds.set([...this.initialRuleIds()]);
       this.ruleMode.set(this.initialRuleMode());
+
+      const diff = this.initialDifficulty() ?? 'MEDIUM';
+      this.difficulty.set(diff);
+      this.baseXp.set(this.initialBaseXp() ?? XP_BY_DIFFICULTY[diff]);
+      this.allowedRetries.set(this.initialAllowedRetries() ?? 1);
+      this.rewardCoins.set(this.initialRewardCoins() ?? 50);
+      this.allowedItems.set(
+        this.initialAllowedItems() ? [...this.initialAllowedItems()!] : [...ALL_CHALLENGE_ITEMS],
+      );
+      this.startDate.set(this.initialStartDate() ?? '');
+      this.endDate.set(this.initialEndDate() ?? '');
+      this.timeLimitMinutes.set(this.initialTimeLimitMinutes() ?? 0);
+      this.isExam.set(this.initialIsExam() ?? false);
+
+      const initId = this.initialChallengeId();
+      if (initId) {
+        const match = this.challengePoolChoices().challenges.find(c => c.challengeId === initId);
+        this.challengeSearch.set(match?.title ?? initId);
+      }
     });
   }
 
@@ -279,13 +353,41 @@ export class EntityEditorDialogComponent {
     return this.nodeType() === 'theoretical-challenge' || this.nodeType() === 'practical-challenge';
   }
 
+  onChallengeSearchInput(e: Event): void {
+    const val = (e.target as HTMLInputElement | null)?.value ?? '';
+    this.challengeSearch.set(val);
+    this.isChallengeDropdownOpen.set(true);
+  }
+
+  toggleChallengeDropdown(): void {
+    this.isChallengeDropdownOpen.update(v => !v);
+  }
+
+  selectChallenge(challenge: { challengeId: string; title?: string; difficulty?: string }): void {
+    this.challengeId.set(challenge.challengeId);
+    this.challengeSearch.set(challenge.title ?? challenge.challengeId);
+    this.isChallengeDropdownOpen.set(false);
+    if (
+      challenge.difficulty === 'BASIC' ||
+      challenge.difficulty === 'MEDIUM' ||
+      challenge.difficulty === 'ADVANCED'
+    ) {
+      this.difficulty.set(challenge.difficulty);
+      this.baseXp.set(XP_BY_DIFFICULTY[challenge.difficulty]);
+    }
+  }
+
   /**
    * Switches the node type. A challenge belongs to one modality, so changing it drops the chosen
    * challenge; going back to the saved type restores the saved one.
    */
   changeNodeType(type: NodeType): void {
     this.nodeType.set(type);
-    this.challengeId.set(type === this.initialNodeType() ? this.initialChallengeId() : '');
+    const restoredId = type === this.initialNodeType() ? this.initialChallengeId() : '';
+    this.challengeId.set(restoredId);
+    const match = this.challengePoolChoices().challenges.find(c => c.challengeId === restoredId);
+    this.challengeSearch.set(match?.title ?? restoredId);
+    this.isChallengeDropdownOpen.set(false);
   }
 
   /** Only theoretical/practical challenges accept a non-STANDARD lives policy (backend rule). */
@@ -420,6 +522,78 @@ export class EntityEditorDialogComponent {
     this.ruleIds.set(checked ? [...new Set([...current, id])] : current.filter(x => x !== id));
   }
 
+  readonly difficultyOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'BASIC', label: this.i18n.t('entityEditor.difficulties.BASIC') },
+      { value: 'MEDIUM', label: this.i18n.t('entityEditor.difficulties.MEDIUM') },
+      { value: 'ADVANCED', label: this.i18n.t('entityEditor.difficulties.ADVANCED') },
+    ];
+  });
+
+  get difficultyValue(): string {
+    return this.difficulty();
+  }
+  set difficultyValue(value: string) {
+    if (value === 'BASIC' || value === 'MEDIUM' || value === 'ADVANCED') {
+      this.difficulty.set(value);
+      this.baseXp.set(XP_BY_DIFFICULTY[value]);
+    }
+  }
+
+  isItemAllowed(item: string): boolean {
+    return this.allowedItems().includes(item);
+  }
+
+  toggleItem(item: string, checked: boolean): void {
+    const current = this.allowedItems();
+    if (checked) {
+      if (!current.includes(item)) this.allowedItems.set([...current, item]);
+    } else {
+      this.allowedItems.set(current.filter(i => i !== item));
+    }
+  }
+
+  selectAllItems(): void {
+    this.allowedItems.set([...ALL_CHALLENGE_ITEMS]);
+  }
+
+  clearAllItems(): void {
+    this.allowedItems.set([]);
+  }
+
+  get baseXpStr(): string {
+    return String(this.baseXp());
+  }
+  set baseXpStr(val: string) {
+    const n = parseInt(val, 10);
+    this.baseXp.set(isNaN(n) ? 0 : n);
+  }
+
+  get allowedRetriesStr(): string {
+    return String(this.allowedRetries());
+  }
+  set allowedRetriesStr(val: string) {
+    const n = parseInt(val, 10);
+    this.allowedRetries.set(isNaN(n) ? 0 : Math.max(0, n));
+  }
+
+  get rewardCoinsStr(): string {
+    return String(this.rewardCoins());
+  }
+  set rewardCoinsStr(val: string) {
+    const n = parseInt(val, 10);
+    this.rewardCoins.set(isNaN(n) ? 0 : Math.max(0, n));
+  }
+
+  get timeLimitMinutesStr(): string {
+    return String(this.timeLimitMinutes());
+  }
+  set timeLimitMinutesStr(val: string) {
+    const n = parseInt(val, 10);
+    this.timeLimitMinutes.set(isNaN(n) ? 0 : Math.max(0, n));
+  }
+
   save(): void {
     this.saveResult.emit({
       title: this.title().trim(),
@@ -443,6 +617,15 @@ export class EntityEditorDialogComponent {
             ? this.ruleMode()
             : 'AND'
           : undefined,
+      difficulty: this.isChallengeType() ? this.difficulty() : undefined,
+      baseXp: this.isChallengeType() ? this.baseXp() : undefined,
+      allowedRetries: this.isChallengeType() ? this.allowedRetries() : undefined,
+      rewardCoins: this.isChallengeType() ? this.rewardCoins() : undefined,
+      allowedItems: this.isChallengeType() ? this.allowedItems() : undefined,
+      startDate: this.startDate() || undefined,
+      endDate: this.endDate() || undefined,
+      timeLimitMinutes: this.isChallengeType() ? this.timeLimitMinutes() : undefined,
+      isExam: this.isChallengeType() ? this.isExam() : undefined,
     });
   }
 }

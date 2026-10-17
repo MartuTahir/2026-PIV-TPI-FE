@@ -8,6 +8,7 @@ import type { MaterialChoices } from '../../data-access/roadmap/roadmap.models';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
 import type {
   Activity,
+  Difficulty,
   IconKey,
   NodeType,
   PrerequisiteMode,
@@ -88,6 +89,15 @@ interface Dlg {
   isMandatory?: boolean;
   iconKey?: IconKey;
   contentId?: string;
+  difficulty?: Difficulty;
+  baseXp?: number;
+  allowedRetries?: number;
+  rewardCoins?: number;
+  allowedItems?: readonly string[];
+  startDate?: string;
+  endDate?: string;
+  timeLimitMinutes?: number;
+  isExam?: boolean;
 }
 
 const DX = 220;
@@ -473,6 +483,15 @@ export class CourseMapPageComponent {
       iconKey: a.iconKey,
       contentId: a.contentId,
       isMandatory: a.isMandatory,
+      difficulty: a.difficulty,
+      baseXp: a.baseXp,
+      allowedRetries: a.allowedRetries,
+      rewardCoins: a.rewardCoins,
+      allowedItems: a.allowedItems,
+      startDate: a.startDate,
+      endDate: a.endDate,
+      timeLimitMinutes: a.timeLimitMinutes,
+      isExam: a.isExam,
     });
   }
 

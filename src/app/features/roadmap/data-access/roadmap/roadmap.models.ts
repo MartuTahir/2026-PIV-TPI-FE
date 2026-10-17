@@ -120,6 +120,14 @@ export interface Activity {
   biome?: Biome;
   // Only for type 'theory': Courses material linked to the node (HU-04). Absent means none.
   contentId?: string;
+  // Custom challenge parameters per course (Motor integration)
+  baseXp?: number;
+  rewardCoins?: number;
+  allowedItems?: readonly string[];
+  startDate?: string;
+  endDate?: string;
+  timeLimitMinutes?: number;
+  isExam?: boolean;
 }
 
 /** A Courses file a content node can be linked to (HU-04). */
@@ -247,6 +255,14 @@ export interface NewActivity {
   biome?: Biome;
   // Courses material to link to a 'theory' node (HU-04, T-04.3): null unlinks, absent keeps it.
   contentId?: string | null;
+  // Custom challenge parameters per course (Motor integration)
+  baseXp?: number;
+  rewardCoins?: number;
+  allowedItems?: readonly string[];
+  startDate?: string;
+  endDate?: string;
+  timeLimitMinutes?: number;
+  isExam?: boolean;
 }
 
 export interface Section {

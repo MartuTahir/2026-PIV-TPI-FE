@@ -2,6 +2,7 @@ import { forkJoin, map, of, switchMap, throwError, type Observable } from 'rxjs'
 
 import { RoadmapDataPort } from './roadmap-data.port';
 import type {
+  Activity,
   NodeBlockReason,
   NodeDetail,
   NodeStatus,
@@ -112,34 +113,53 @@ export interface UnitNodeEntry {
  * Only an explicit lock (the detail or the progress row) locks it. Non-content nodes keep the old
  * rule: a node with no progress row is locked.
  */
+/**
+ * Evaluates whether an activity is within its temporal window (startDate, endDate).
+ * If outside the dates, student views should not display the node.
+ */
+export function isActivityVisibleAt(activity: Activity, now: Date = new Date()): boolean {
+  if (activity.startDate) {
+    const start = new Date(activity.startDate).getTime();
+    if (!isNaN(start) && now.getTime() < start) return false;
+  }
+  if (activity.endDate) {
+    const end = new Date(activity.endDate).getTime();
+    if (!isNaN(end) && now.getTime() > end) return false;
+  }
+  return true;
+}
+
 export function unitNodeEntriesOf(
   section: Section,
   progress: Progress | undefined,
   contentDetails: readonly NodeDetail[],
+  now: Date = new Date(),
 ): UnitNodeEntry[] {
   const progressById = new Map((progress?.nodes ?? []).map(node => [node.nodeId, node]));
   const detailById = new Map(contentDetails.map(detail => [detail.id, detail]));
-  return section.activities.map((activity): UnitNodeEntry => {
-    const nodeProgress = progressById.get(activity.id);
-    const detail = detailById.get(activity.id);
-    const base = { id: activity.id, type: activity.type, isMandatory: activity.isMandatory };
-    const locked =
-      activity.type === 'theory'
-        ? detail?.status === 'locked' || nodeProgress?.status === 'locked'
-        : (nodeProgress?.status ?? 'locked') === 'locked' || detail?.status === 'locked';
-    if (locked) {
+  return section.activities
+    .filter(activity => isActivityVisibleAt(activity, now))
+    .map((activity): UnitNodeEntry => {
+      const nodeProgress = progressById.get(activity.id);
+      const detail = detailById.get(activity.id);
+      const base = { id: activity.id, type: activity.type, isMandatory: activity.isMandatory };
+      const locked =
+        activity.type === 'theory'
+          ? detail?.status === 'locked' || nodeProgress?.status === 'locked'
+          : (nodeProgress?.status ?? 'locked') === 'locked' || detail?.status === 'locked';
+      if (locked) {
+        return {
+          ...base,
+          status: 'locked',
+          blockReason:
+            nodeProgress?.status === 'locked' ? (nodeProgress.blockReason ?? 'unknown') : 'unknown',
+        };
+      }
       return {
         ...base,
-        status: 'locked',
-        blockReason:
-          nodeProgress?.status === 'locked' ? (nodeProgress.blockReason ?? 'unknown') : 'unknown',
+        status: nodeProgress?.status ?? 'enabled',
+        title: detail?.status === 'unlocked' ? detail.title : activity.name,
+        readByMe: detail?.status === 'unlocked' ? detail.readByMe : undefined,
       };
-    }
-    return {
-      ...base,
-      status: nodeProgress?.status ?? 'enabled',
-      title: detail?.status === 'unlocked' ? detail.title : activity.name,
-      readByMe: detail?.status === 'unlocked' ? detail.readByMe : undefined,
-    };
-  });
+    });
 }
