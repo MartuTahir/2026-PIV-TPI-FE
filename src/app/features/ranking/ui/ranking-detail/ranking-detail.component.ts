@@ -249,13 +249,13 @@ function isIdentified(f: DetailRow): f is RankingRow {
     .rk-detail {
       display: flex;
       flex-direction: column;
-      gap: 1rem;
+      gap: var(--space-4);
     }
 
     .rk-detail-head {
       display: flex;
       align-items: center;
-      gap: 1rem;
+      gap: var(--space-4);
     }
 
     /* The kit renders avatar images pixelated (made for the pixel sprite): photos look jagged. */
@@ -284,7 +284,7 @@ function isIdentified(f: DetailRow): f is RankingRow {
 
     .rk-detail-file,
     .rk-detail-position {
-      margin: 0.25rem 0 0;
+      margin: var(--space-1) 0 0;
       font-size: var(--fs-small);
       color: var(--text-muted);
     }
@@ -296,7 +296,7 @@ function isIdentified(f: DetailRow): f is RankingRow {
     .rk-detail-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-      gap: 0.5rem;
+      gap: var(--space-2);
     }
 
     .rk-detail-label {
@@ -307,8 +307,8 @@ function isIdentified(f: DetailRow): f is RankingRow {
     .rk-detail-closing {
       display: flex;
       flex-direction: column;
-      gap: 0.75rem;
-      padding-top: 1rem;
+      gap: var(--space-3);
+      padding-top: var(--space-4);
       border-top: var(--border-width) solid var(--border-subtle);
     }
 
@@ -319,7 +319,7 @@ function isIdentified(f: DetailRow): f is RankingRow {
 
     .rk-detail-checklist {
       display: grid;
-      gap: 0.5rem;
+      gap: var(--space-2);
       margin: 0;
       padding: 0;
       list-style: none;
@@ -328,7 +328,7 @@ function isIdentified(f: DetailRow): f is RankingRow {
     .rk-detail-checklist li {
       display: flex;
       align-items: flex-start;
-      gap: 0.5rem;
+      gap: var(--space-2);
     }
 
     .rk-detail-check-text {
@@ -343,7 +343,7 @@ function isIdentified(f: DetailRow): f is RankingRow {
     .rk-detail-badges {
       display: flex;
       flex-direction: column;
-      gap: 0.5rem;
+      gap: var(--space-2);
     }
   `,
 })

@@ -29,6 +29,7 @@ import {
   ChannelMessageItemComponent,
   CourseChannelMessage,
 } from '../channel-message-item/channel-message-item.component';
+import { ChatMuteToggleComponent } from '../chat-mute-toggle/chat-mute-toggle.component';
 
 /**
  * Presentational view of a course group channel: header with the channel state,
@@ -52,6 +53,7 @@ import {
     GenericInput,
     GenericSpinner,
     ChannelMessageItemComponent,
+    ChatMuteToggleComponent,
     TPipe,
   ],
   template: `
@@ -61,6 +63,12 @@ import {
         <generic-badge [tone]="statusTone()" appearance="soft" size="sm">
           {{ statusKey() | t }}
         </generic-badge>
+        <app-chat-mute-toggle
+          class="channel__mute"
+          [muted]="muted()"
+          [busy]="muteBusy()"
+          (mutedChange)="mutedChange.emit($event)"
+        />
       </header>
 
       @if (isLoading()) {
@@ -134,8 +142,14 @@ import {
 
     .channel__header {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 0.75rem;
+    }
+
+    /* The mute control sits at the end of the header, after the title and the state. */
+    .channel__mute {
+      margin-inline-start: auto;
     }
 
     .channel__title {
@@ -203,10 +217,16 @@ export class CourseChannelViewComponent {
   readonly isLoading = input(false);
   readonly loadError = input<string | null>(null);
   readonly sendError = input<string | null>(null);
+  /** Whether the person silenced this room (HU3/17). */
+  readonly muted = input(false);
+  /** True while a mute change is in flight. */
+  readonly muteBusy = input(false);
 
   readonly send = output<string>();
   readonly retry = output<void>();
   readonly appeal = output<CourseChannelMessage>();
+  /** Mute state the person asked for. */
+  readonly mutedChange = output<boolean>();
 
   readonly draft = signal('');
 

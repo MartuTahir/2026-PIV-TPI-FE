@@ -153,14 +153,14 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 1rem;
+      padding: var(--space-4);
       pointer-events: auto;
     }
 
     .shop-keys {
       display: flex;
       align-items: center;
-      gap: 0.5rem;
+      gap: var(--space-2);
       padding: 0.375rem 0.875rem;
       border: 1px solid color-mix(in srgb, var(--tpi-text, var(--text-primary)) 20%, transparent);
       border-radius: 0.75rem;
@@ -185,8 +185,8 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
       position: relative;
       display: flex;
       align-items: center;
-      gap: 0.75rem;
-      padding: 0.5rem 1.5rem;
+      gap: var(--space-3);
+      padding: var(--space-2) var(--space-5);
       border: 2px solid color-mix(in srgb, var(--tpi-warning, var(--color-accent)) 90%, transparent);
       border-radius: 1rem;
       background: linear-gradient(
@@ -220,7 +220,7 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
 
     .shop-kbd {
       display: none;
-      padding: 0 0.25rem;
+      padding: 0 var(--space-1);
       border: 1px solid color-mix(in srgb, var(--tpi-text, var(--text-primary)) 20%, transparent);
       border-radius: 0.25rem;
       background: color-mix(in srgb, var(--color-base-100) 4000%, transparent);
@@ -249,8 +249,8 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 0.75rem;
-      padding-inline: 1rem;
+      gap: var(--space-3);
+      padding-inline: var(--space-4);
       text-align: center;
     }
 
@@ -281,7 +281,7 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
 
     @media (min-width: 640px) {
       .shop-top {
-        padding: 1.5rem;
+        padding: var(--space-5);
       }
       .shop-keys-text {
         font-size: 0.75rem;
@@ -296,7 +296,7 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
         font-size: 1.125rem;
       }
       .shop-side {
-        gap: 0.75rem;
+        gap: var(--space-3);
       }
       .shop-kbd {
         display: inline-block;

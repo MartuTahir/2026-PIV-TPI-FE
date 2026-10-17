@@ -125,4 +125,83 @@ describe('ActiveAlertsListComponent', () => {
 
     expect(detailsEl?.textContent).toContain('Alerta resuelta manualmente por el administrador.');
   });
+
+  it('displays visible Activa and Inactiva status badges', () => {
+    fixture.componentRef.setInput('alerts', mockAlerts);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const badges = root.querySelectorAll('.alert-status-badge generic-badge');
+
+    expect(badges.length).toBe(2);
+    expect(badges[0].textContent).toContain('Activa');
+    expect(badges[1].textContent).toContain('Inactiva');
+  });
+
+  it('displays configured duration when present on alert', () => {
+    const alertWithDuration: Alert = {
+      ...mockAlerts[0],
+      durationMinutes: 45,
+    };
+
+    fixture.componentRef.setInput('alerts', [alertWithDuration]);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const durationEl = root.querySelector('.duration-row');
+
+    expect(durationEl?.textContent).toContain('45 min');
+  });
+
+  it('filters alerts by indicator name or Spanish label', () => {
+    fixture.componentRef.setInput('alerts', mockAlerts);
+    fixture.detectChanges();
+
+    component.searchName.set('reprobación');
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const cards = root.querySelectorAll('.alert-card');
+    expect(cards.length).toBe(1);
+    expect(cards[0].textContent).toContain('Tasa de reprobación');
+  });
+
+  it('filters alerts by course identifier', () => {
+    fixture.componentRef.setInput('alerts', mockAlerts);
+    fixture.detectChanges();
+
+    component.searchCourse.set('2W2');
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const cards = root.querySelectorAll('.alert-card');
+    expect(cards.length).toBe(1);
+    expect(cards[0].textContent).toContain('CURS-2W2');
+  });
+
+  it('filters alerts by global course filter', () => {
+    fixture.componentRef.setInput('alerts', mockAlerts);
+    fixture.detectChanges();
+
+    component.searchCourse.set('global');
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const cards = root.querySelectorAll('.alert-card');
+    expect(cards.length).toBe(1);
+    expect(cards[0].textContent).toContain('Global');
+  });
+
+  it('renders empty state when search filters match no alerts', () => {
+    fixture.componentRef.setInput('alerts', mockAlerts);
+    fixture.detectChanges();
+
+    component.searchName.set('inexistente');
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const empty = root.querySelector('generic-empty-state');
+    expect(empty).toBeTruthy();
+    expect(empty?.getAttribute('title')).toBe('Sin resultados');
+  });
 });
