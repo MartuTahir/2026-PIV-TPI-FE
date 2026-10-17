@@ -16,5 +16,5 @@ import { CourseParametersApi } from './course-parameters.models';
  */
 export const COURSE_PARAMETERS_API = new InjectionToken<CourseParametersApi>(
   'COURSE_PARAMETERS_API',
-  { providedIn: 'root', factory: () => inject(BackofficeCourseParametersApi) },
+  { providedIn: 'root', factory: (): CourseParametersApi => inject(BackofficeCourseParametersApi) },
 );

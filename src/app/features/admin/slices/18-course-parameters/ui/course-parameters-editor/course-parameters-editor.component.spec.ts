@@ -323,7 +323,8 @@ describe('CourseParametersEditorComponent', () => {
     });
 
     it('keeps the form open when the port fails to save', async () => {
-      port.updateResult = () => throwError(() => new Error('down'));
+      port.updateResult = (): Observable<CourseParameterView> =>
+        throwError(() => new Error('down'));
       await render();
       await click('Modificar Máximo de reintentos');
       await click('Guardar cambio');

@@ -1,3 +1,5 @@
+import { describe, expect, it } from 'vitest';
+
 import { parseJsonValue, stringifyValue } from './course-parameter-json';
 
 describe('course parameter JSON', () => {
