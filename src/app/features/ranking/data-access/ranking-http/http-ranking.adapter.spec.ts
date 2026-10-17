@@ -10,8 +10,10 @@ import { environment } from '../../../../../environments/environment';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
+import { ApiError } from '../../../../core/models/problem-details.model';
+import { RankingLoadError } from '../ranking-data.port';
 import { StaffRankingView, StudentRankingView } from '../ranking.models';
-import { HttpRankingAdapter } from './http-ranking.adapter';
+import { HttpRankingAdapter, rankingFailureOf } from './http-ranking.adapter';
 
 const COURSE = 'cccccccc-0000-0000-0000-000000000001';
 const ME = '11111111-2222-3333-4444-555555555555';
@@ -206,20 +208,79 @@ describe('HttpRankingAdapter', () => {
     expect(view.rows[0]).toMatchObject({ name: 'Estudiante', lastName: 'aaaaaaaa', position: 1 });
   });
 
-  it('lets the HTTP error through, so the screen shows its error state', async () => {
+  it.each([
+    [403, 'forbidden'],
+    [404, 'notFound'],
+    [502, 'unavailable'],
+    [503, 'unavailable'],
+    [504, 'unavailable'],
+    [500, 'unknown'],
+    [429, 'unknown'],
+  ] as const)('turns an HTTP %i into a %s ranking failure (T-45.7)', async (status, kind) => {
     const pending = firstValueFrom(adapter.getRanking(COURSE));
 
-    http.expectOne(URL).flush({ title: 'Forbidden' }, { status: 403, statusText: 'Forbidden' });
+    http.expectOne(URL).flush({ title: 'Error' }, { status, statusText: 'Error' });
 
-    await expect(pending).rejects.toMatchObject({ status: 403 });
+    await expect(pending).rejects.toBeInstanceOf(RankingLoadError);
+    await expect(pending).rejects.toMatchObject({ kind });
   });
 
-  it('asks for the ranking without the global error toast: the page explains it (T-45.7)', () => {
-    adapter.getRanking(COURSE).subscribe({ error: () => undefined });
+  it('turns a request that got no answer into a network failure', async () => {
+    const pending = firstValueFrom(adapter.getRanking(COURSE));
 
-    const request = http.expectOne(URL);
-    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
-    request.flush(null, { status: 503, statusText: 'Unavailable' });
+    http.expectOne(URL).error(new ProgressEvent('error'));
+
+    await expect(pending).rejects.toMatchObject({ kind: 'network' });
+  });
+
+  it('turns an answer it cannot map into an unknown failure', async () => {
+    const pending = firstValueFrom(adapter.getRanking(COURSE));
+
+    http.expectOne(URL).flush(envelope(null));
+
+    await expect(pending).rejects.toMatchObject({ kind: 'unknown' });
+  });
+
+  it('reads the status of a problem+json the auth interceptor turned into an ApiError', () => {
+    const problem = {
+      type: 'about:blank',
+      title: 'Forbidden',
+      status: 403,
+      detail: 'Not the owner',
+      instance: '/api/roadmap/courses/c-1/ranking',
+      requestId: 'r-1',
+    };
+
+    expect(rankingFailureOf(new ApiError(problem, null))).toBe('forbidden');
+  });
+
+  it('skips the global error toast on every call whose error it explains or absorbs (T-45.7)', () => {
+    adapter.getRanking(COURSE).subscribe({ error: () => undefined });
+    adapter.getCurrentLives(COURSE, ME).subscribe({ error: () => undefined });
+
+    const ranking = http.expectOne(URL);
+    ranking.flush(
+      envelope({
+        role: 'STAFF',
+        rows: [wireRow(1, { student_id: ME })],
+        cutoffs: null,
+        total_enrolled: 1,
+      }),
+    );
+    const requests = [
+      ranking,
+      http.expectOne(STUDENTS_URL),
+      http.expectOne(ENROLLMENTS_URL),
+      http.expectOne(req => req.url.includes('/users/profile/')),
+      http.expectOne(req => req.url.endsWith('/progress')),
+    ];
+
+    for (const request of requests) {
+      expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    }
+    for (const request of requests.slice(1)) {
+      request.flush(null, { status: 503, statusText: 'Unavailable' });
+    }
   });
 
   it('maps data_status and generated_at of the wire', async () => {
