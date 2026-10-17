@@ -326,12 +326,12 @@ function cardOf(
                       }
                     </div>
                   </div>
-                  <!-- TODO(ui-kit): link each input to shared rejection feedback when external describedby is supported. -->
+                  <!-- TODO(ui-kit#153): link each input to shared rejection feedback when external describedby is supported. -->
                   <p data-duration-notice class="duration-help" role="status" aria-live="polite">
                     {{ durationNotice() }}
                   </p>
                   @if (showRestartQuestion()) {
-                    <!-- TODO(ui-kit): use an inline orientation when GenericRadioGroup supports it. -->
+                    <!-- TODO(ui-kit#152): use an inline orientation when GenericRadioGroup supports it. -->
                     <div class="restart-band">
                       <generic-radio-group
                         name="restartPublication"

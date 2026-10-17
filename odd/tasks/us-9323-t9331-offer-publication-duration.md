@@ -267,12 +267,16 @@ Expectations were corrected without altering production behavior.
       jsdom checks DOM and state but does not measure browser layout; no 1366×768 no-scroll
       verification is claimed, especially for the longest edit state with supported vertical radios.
 
-### Approved UI-kit gaps — issue drafts, not published
+### Approved UI-kit gaps — published issues #152 and #153
 
-Human decision relayed by the coordinator on 2026-10-17: proceed with other F2 changes, retain
-supported vertical radios and per-input error links, and document both gaps without publishing
-issues or styling kit internals. `TODO(ui-kit)` comments mark both composition points. These
-comments document missing enhancements; they do not exempt any native-control or token violation.
+The initial human decision relayed by the coordinator on 2026-10-17 was to retain supported
+vertical radios and per-input error links and record both issue drafts without styling kit internals.
+Both drafts were subsequently published at the human's request on 2026-10-17:
+[GenericRadioGroup inline orientation (#152)](https://github.com/2026-P4-FE/2026-PIV-TPI-UI-KIT/issues/152)
+and [GenericInput external aria-describedby (#153)](https://github.com/2026-P4-FE/2026-PIV-TPI-UI-KIT/issues/153).
+The latter is related to, but distinct from, #147. The composition points are now tagged
+`TODO(ui-kit#152)` and `TODO(ui-kit#153)` in code. These comments document missing enhancements;
+they do not exempt any native-control or token violation. The original draft text is retained below.
 
 **Draft 1: GenericRadioGroup inline orientation**
 
@@ -512,3 +516,11 @@ focus order, themes and responsive rules are unchanged. Browser visual QA remain
 Incremental edits: form CSS **+2/-2** restores summary spacing; form spec **+12/-0**
 adds the rendered spacing regression; this ODD note records the evidence and limits.
 No staging, commit, push, branch, dependency, configuration or UI-kit changes were made.
+
+## F2 rev5 - link the published UI-kit issues
+
+On 2026-10-17, tagged the existing radio-orientation and external-description workarounds with
+`ui-kit#152` and `ui-kit#153`, respectively, and updated the publication record above while retaining
+both issue drafts. Only comments and documentation changed; behavior and the key-hint TODO are unchanged.
+`npm run verify` is not required for this comment-only revision; the requested checks are
+`npm run check:fast` and the focused offer-form specs.
