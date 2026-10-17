@@ -212,6 +212,31 @@ describe('ParameterHistoryPageComponent', () => {
     expect(items[1].textContent).not.toContain('Vigente');
   });
 
+  it('should render "Sin motivo" when a history entry has an empty reason', async () => {
+    await createFixture({ value: [{ ...entry, reason: '' }] });
+
+    const reasonEl = element().querySelector('.version-reason');
+    expect(reasonEl?.textContent?.trim()).toBe('Sin motivo');
+    expect(reasonEl?.classList.contains('is-empty')).toBe(true);
+  });
+
+  it('should render "Sin motivo" safely when reason is null, undefined, or only spaces', async () => {
+    await createFixture({
+      value: [
+        { ...entry, version: 3, reason: null as unknown as string },
+        { ...entry, version: 2, reason: undefined as unknown as string },
+        { ...entry, version: 1, reason: '   ' },
+      ],
+    });
+
+    const reasons = element().querySelectorAll('.version-reason');
+    expect(reasons.length).toBe(3);
+    for (const el of Array.from(reasons)) {
+      expect(el.textContent?.trim()).toBe('Sin motivo');
+      expect(el.classList.contains('is-empty')).toBe(true);
+    }
+  });
+
   it('should show only the options that changed and name the ones that did not', async () => {
     await createFixture({
       value: [

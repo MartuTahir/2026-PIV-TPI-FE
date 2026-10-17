@@ -142,64 +142,6 @@ function coursePairKind(actor: ParticipantRole, peer: ParticipantRole): Conversa
   return null;
 }
 
-/**
- * People the directory says the actor may see, with the name and legajo from the roster.
- * Hidden offers and the actor themselves stay out. The query matches name or legajo.
- */
-export function visibleCoursePeople(
-  offers: readonly ConversationOffer[],
-  roster: readonly RosterPerson[],
-  selfId: string,
-  query: string,
-): CourseChatPerson[] {
-  const byId = new Map(roster.map(person => [person.userId, person]));
-  const needle = query.trim().toLowerCase();
-  const people: CourseChatPerson[] = [];
-
-  for (const offer of offers) {
-    if (!offer.peerId || offer.peerId === selfId || offer.access === 'HIDDEN') continue;
-    const person = byId.get(offer.peerId);
-    if (!person) continue;
-    if (!matches(person.name, person.legajo, needle)) continue;
-    people.push({
-      userId: person.userId,
-      name: person.name,
-      legajo: person.legajo,
-      role: person.role,
-      kind: offer.kind,
-      access: offer.access,
-    });
-  }
-
-  return people;
-}
-
-/** Admin directory row, filtered by name or legajo. */
-export function visibleAdminPeople(
-  users: readonly {
-    id: string;
-    firstNames: string;
-    lastNames: string;
-    legajo?: string | null;
-    role: string;
-  }[],
-  selfId: string,
-  query: string,
-): CourseChatPerson[] {
-  const needle = query.trim().toLowerCase();
-  return users
-    .filter(user => user.id !== selfId)
-    .map(user => ({
-      userId: user.id,
-      name: `${user.firstNames} ${user.lastNames}`.trim() || user.id,
-      legajo: blankToNull(user.legajo),
-      role: chatRole(user.role),
-      kind: 'ADMIN_DIRECT' as const,
-      access: 'OPEN' as const,
-    }))
-    .filter(person => matches(person.name, person.legajo, needle));
-}
-
 /** Longest motive the support room accepts. */
 const SUPPORT_REASON_MAX = 100;
 

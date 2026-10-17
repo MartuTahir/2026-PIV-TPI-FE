@@ -34,7 +34,11 @@ import type {
   MovementResourceFilter,
 } from '../../data-access/accounting-movements';
 import type { BackendHistoryPage } from '../../data-access/accounting-http/backend-accounting.dto';
-import { toAccountingLoadError } from '../../data-access/accounting-error';
+import {
+  equipmentRejectionKey,
+  equipmentSaveErrorKey,
+  toAccountingLoadError,
+} from '../../data-access/accounting-error';
 import type { CourseRef } from '../../data-access/accounting.models';
 import { CourseAccountingService } from '../../data-access/course-accounting.service';
 import { AccountingLoadErrorComponent } from '../../ui/accounting-load-error/accounting-load-error.component';
@@ -293,14 +297,14 @@ export class AccountingPageComponent {
         next: result => {
           this.savingEquipment.set(false);
           if (result.rejected.length > 0) {
-            this.equipmentError.set('accounting.inventory.saveRejected');
+            this.equipmentError.set(equipmentRejectionKey(result.rejected));
           }
           this.accounting.applyEquipped(result.equipped);
           this.equipSummary.applyEquipped(result.equipped);
         },
-        error: () => {
+        error: (error: unknown) => {
           this.savingEquipment.set(false);
-          this.equipmentError.set('accounting.inventory.saveFailed');
+          this.equipmentError.set(equipmentSaveErrorKey(error));
           this.accounting.reloadItems();
           this.equipSummary.reload();
         },

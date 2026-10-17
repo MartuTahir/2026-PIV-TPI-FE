@@ -23,11 +23,53 @@ describe('AccountingLoadErrorComponent', () => {
     host = fixture.nativeElement as HTMLElement;
   });
 
-  it('explains a missing account and offers a retry', () => {
-    show({ kind: 'no-account', status: 404, code: 'ACCOUNT_NOT_FOUND' });
+  it('explains a missing account without a useless retry', () => {
+    show({ kind: 'no-account', status: 404, code: 'ACCOUNTING_ACCOUNT_NOT_FOUND' });
 
     expect(host.textContent).toContain('Todavía no tenés cuenta en este curso');
+    expect(retryButton()).toBeUndefined();
+  });
+
+  it('explains an account still being created and offers a retry', () => {
+    show({ kind: 'provisioning', status: 404, code: 'ACCOUNTING_ACCOUNT_PROVISIONING' });
+
+    expect(host.textContent).toContain('Tu cuenta se está creando');
     expect(retryButton()).toBeDefined();
+  });
+
+  it('explains a closed account without a retry', () => {
+    show({ kind: 'inactive', status: 409, code: 'ACCOUNTING_ACCOUNT_INACTIVE' });
+
+    expect(host.textContent).toContain('dada de baja');
+    expect(retryButton()).toBeUndefined();
+  });
+
+  it('says how long to wait when the account is busy', () => {
+    show({ kind: 'busy', status: 503, retryAfterSeconds: 2 });
+
+    expect(host.textContent).toContain('Probá de nuevo en 2 segundos');
+    expect(retryButton()).toBeDefined();
+  });
+
+  it('explains a busy account without a wait in general terms', () => {
+    show({ kind: 'busy', status: 503 });
+
+    expect(host.textContent).toContain('Probá de nuevo en unos segundos');
+  });
+
+  it('asks to sign in again when the session expired', () => {
+    show({ kind: 'session-expired', status: 401 });
+
+    expect(host.textContent).toContain('Volvé a iniciar sesión');
+    expect(retryButton()).toBeUndefined();
+  });
+
+  it('asks to report a front error with its reference, without a retry', () => {
+    show({ kind: 'client-error', status: 400, requestId: 'req-7' });
+
+    expect(host.textContent).toContain('reportalo con el código de referencia');
+    expect(host.querySelector('.reference')?.textContent).toContain('req-7');
+    expect(retryButton()).toBeUndefined();
   });
 
   it('explains a forbidden read without a useless retry', () => {

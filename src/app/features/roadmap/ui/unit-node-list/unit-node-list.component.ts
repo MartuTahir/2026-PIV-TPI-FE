@@ -38,7 +38,7 @@ interface NodeRow {
     .node-list {
       display: flex;
       flex-direction: column;
-      gap: 0.5rem;
+      gap: var(--space-2);
       margin: 0;
       padding: 0;
       list-style: none;
@@ -72,7 +72,7 @@ interface NodeRow {
       display: flex;
       flex-grow: 1;
       flex-direction: column;
-      gap: 0.25rem;
+      gap: var(--space-1);
     }
     .node-title {
       font-size: 0.875rem;

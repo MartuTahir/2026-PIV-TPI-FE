@@ -1,8 +1,17 @@
+// @vitest-environment jsdom
+import '@angular/compiler';
+import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AvatarPanelComponent } from './avatar-panel.component';
 import { MODULAR_CONFIG_KEY } from '../../engine/avatar-config';
+
+try {
+  TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
+} catch {
+  // Already initialized
+}
 
 describe('AvatarPanel (guitar picker)', () => {
   beforeEach(() => localStorage.clear());
@@ -111,5 +120,36 @@ describe('AvatarPanel (guitar picker)', () => {
     );
     expect(options.has(saved()['characterClass'])).toBe(true);
     expect(options.has(saved()['pet'])).toBe(true);
+  });
+
+  it('canvas provides an accessible name and keyboard focusability', async () => {
+    const fixture = await create();
+    const html = fixture.nativeElement as HTMLElement;
+    const canvas = html.querySelector<HTMLCanvasElement>('canvas.stage-canvas');
+    expect(canvas).not.toBeNull();
+    expect(canvas?.getAttribute('role')).toBe('img');
+    expect(canvas?.getAttribute('tabindex')).toBe('0');
+    expect(canvas?.getAttribute('aria-label')).toBe('Vista previa de tu personaje');
+  });
+
+  it('renders a fallback warning if WebGL context cannot be created', async () => {
+    const fixture = await create();
+    const html = fixture.nativeElement as HTMLElement;
+    const comp = fixture.componentInstance as unknown as { webglAvailable: () => boolean };
+    if (!comp.webglAvailable()) {
+      expect(html.textContent).toContain(
+        'La aceleración 3D no está disponible en este dispositivo.',
+      );
+    }
+  });
+
+  it('handles keyboard navigation with arrow keys without throwing', async () => {
+    const fixture = await create();
+    const html = fixture.nativeElement as HTMLElement;
+    const canvas = html.querySelector<HTMLCanvasElement>('canvas.stage-canvas')!;
+    expect(() => {
+      canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    }).not.toThrow();
   });
 });

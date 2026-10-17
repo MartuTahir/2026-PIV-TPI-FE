@@ -1,0 +1,5 @@
+# Atribución de autoría (git shortlog / GitHub).
+# Algunos commits se hicieron con un email malformado (sin "@"), con lo que
+# GitHub no podía asociarlos a la cuenta. Se remapean a la identidad correcta
+# para no perder la autoría (HU-73 del back y tareas del front).
+Lautaro Diego <404903@tecnicatura.frc.utn.edu.ar> <404903.tecnicatura.frc.utn.edu.ar>

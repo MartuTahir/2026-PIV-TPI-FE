@@ -9,6 +9,8 @@ export interface ProblemDetails {
   retryAfterSeconds?: number;
   /** Role the account already has. Present on `already-registered-other-role`. */
   currentRole?: string;
+  /** Roadmap gate reason the Motor forwards on `student-not-eligible` (e.g. `no_lives`). */
+  reason?: string;
 }
 
 /** The stable discriminator suffix of `type` (after the last `/`). */

@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 
 import {
   MetricAvailability,
@@ -147,8 +148,46 @@ describe('ReportConfigFormComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')).toBeNull();
   });
 
+  it('period_withoutPreset_defaultsToTheLastSevenDays', () => {
+    // GIVEN / WHEN: freshly rendered form without a template preset (or with blank preset dates)
+    const fixedNow = new Date(2026, 9, 15, 12, 0, 0);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(fixedNow);
+    try {
+      const fixedFixture = TestBed.createComponent(ReportConfigFormComponent);
+      fixedFixture.componentRef.setInput('metrics', CATALOG);
+      fixedFixture.detectChanges();
+      const fixedComponent = fixedFixture.componentInstance;
+
+      // THEN: the range covers [today - 7 days, today] and satisfies period validation
+      expect(fixedComponent.from()).toBe('2026-10-08');
+      expect(fixedComponent.to()).toBe('2026-10-15');
+
+      // AND WHEN: a preset carries empty date strings
+      fixedFixture.componentRef.setInput('preset', { ...PRESET, from: '', to: '' });
+      expect(fixedComponent.from()).toBe('2026-10-08');
+      expect(fixedComponent.to()).toBe('2026-10-15');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('submit_withoutMetrics_showsNoMetricsErrorWithDefaultPeriod', () => {
+    // GIVEN / WHEN: the period already defaults to the last 7 days, only metrics are missing
+    component.submit();
+
+    // THEN
+    expect(emitted).toEqual([]);
+    expect(component.visibleErrors()).toEqual([REPORT_CONFIG_ERROR_MESSAGES.NO_METRICS]);
+    expect(renderedText()).toContain(REPORT_CONFIG_ERROR_MESSAGES.NO_METRICS);
+  });
+
   it('submit_emptyDefinition_showsEveryErrorAndEmitsNothing', () => {
-    // GIVEN / WHEN
+    // GIVEN: the user also clears the default period
+    component.from.set('');
+    component.to.set('');
+
+    // WHEN
     component.submit();
 
     // THEN

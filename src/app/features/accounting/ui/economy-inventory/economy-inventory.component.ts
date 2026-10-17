@@ -48,6 +48,8 @@ import type { BagLayout, BagRow, BagSlot } from '../../data-access/equip-layout'
 import { AccountingBackpackComponent } from '../accounting-backpack/accounting-backpack.component';
 import { AccountingItemSlotComponent } from '../accounting-item-slot/accounting-item-slot.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
 
 /** Items shown at once in each group of available items; the arrows page the rest. */
 export const POOL_PAGE_SIZE = 10;
@@ -90,6 +92,7 @@ type Picked = { from: 'pool'; itemId: string } | { from: 'slot'; instanceId: str
     GenericSearchField,
     AccountingBackpackComponent,
     AccountingItemSlotComponent,
+    HelpHintComponent,
   ],
   templateUrl: './economy-inventory.component.html',
   styleUrl: './economy-inventory.component.css',
@@ -104,6 +107,9 @@ export class EconomyInventoryComponent {
 
   /** Emitted with every instance that must stay EQUIPPED after a change of the backpack. */
   readonly selectionChange = output<string[]>();
+
+  /** Definition of the item statuses, in the help button beside the title. */
+  protected readonly help = ACCOUNTING_HELP_TOPICS;
 
   private readonly i18n = inject(I18nPort);
 
