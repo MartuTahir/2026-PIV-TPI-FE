@@ -96,8 +96,7 @@ const initialSelectionState: AutoGradingSelectionState = {
 };
 
 function parseProfiles(wire: GradingProfilesWire | undefined): GradingProfile[] {
-  const rawProfiles = wire?.profiles;
-  if (!rawProfiles || rawProfiles.some(profile => !profile?.limits)) {
+  if (!wire) {
     throw new Error('Missing execution limits in grading profile');
   }
   return mapGradingProfiles(wire);

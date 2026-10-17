@@ -99,29 +99,34 @@ export interface GradingProfile {
  * @returns mapped array of domain grading profiles
  */
 export function mapGradingProfiles(wire: GradingProfilesWire): GradingProfile[] {
-  return (wire?.profiles ?? []).map(profile => ({
-    id: profile.id,
-    displayName: profile.display_name,
-    image: profile.image,
-    desktopToolchainImage: profile.desktop_toolchain_image ?? null,
-    cardTypes: (profile.card_types ?? []).map(cardType => ({
-      id: cardType.id,
-      label: cardType.label,
-      selectors: (cardType.selectors ?? []).map(selector => ({
-        field: selector.field,
-        label: selector.label,
-        format: selector.format,
-        min: selector.min,
-        max: selector.max,
+  return (wire?.profiles ?? []).map(profile => {
+    if (!profile?.limits) {
+      throw new Error('Missing execution limits in grading profile');
+    }
+    return {
+      id: profile.id,
+      displayName: profile.display_name,
+      image: profile.image,
+      desktopToolchainImage: profile.desktop_toolchain_image ?? null,
+      cardTypes: (profile.card_types ?? []).map(cardType => ({
+        id: cardType.id,
+        label: cardType.label,
+        selectors: (cardType.selectors ?? []).map(selector => ({
+          field: selector.field,
+          label: selector.label,
+          format: selector.format,
+          min: selector.min,
+          max: selector.max,
+        })),
       })),
-    })),
-    limits: {
-      defaultTimeoutSec: profile.limits?.default_timeout_sec ?? 0,
-      maxTimeoutSec: profile.limits?.max_timeout_sec ?? 0,
-      timeoutOptionsSec: [...(profile.limits?.timeout_options_sec ?? [])],
-      defaultMemoryMb: profile.limits?.default_memory_mb ?? 0,
-      maxMemoryMb: profile.limits?.max_memory_mb ?? 0,
-      memoryOptionsMb: [...(profile.limits?.memory_options_mb ?? [])],
-    },
-  }));
+      limits: {
+        defaultTimeoutSec: profile.limits.default_timeout_sec,
+        maxTimeoutSec: profile.limits.max_timeout_sec,
+        timeoutOptionsSec: [...(profile.limits.timeout_options_sec ?? [])],
+        defaultMemoryMb: profile.limits.default_memory_mb,
+        maxMemoryMb: profile.limits.max_memory_mb,
+        memoryOptionsMb: [...(profile.limits.memory_options_mb ?? [])],
+      },
+    };
+  });
 }

@@ -147,7 +147,7 @@ describe('mapGradingProfiles', () => {
     expect(domain[0].desktopToolchainImage).toBe('toolchain-image:v1');
   });
 
-  it('guards missing limits and options without throwing', () => {
+  it('throws an error when a profile has missing limits', () => {
     const wireWithMissingLimits = {
       profiles: [
         {
@@ -161,15 +161,8 @@ describe('mapGradingProfiles', () => {
       ],
     } as unknown as GradingProfilesWire;
 
-    expect(() => mapGradingProfiles(wireWithMissingLimits)).not.toThrow();
-    const mapped = mapGradingProfiles(wireWithMissingLimits);
-    expect(mapped[0].limits).toEqual({
-      defaultTimeoutSec: 0,
-      maxTimeoutSec: 0,
-      timeoutOptionsSec: [],
-      defaultMemoryMb: 0,
-      maxMemoryMb: 0,
-      memoryOptionsMb: [],
-    });
+    expect(() => mapGradingProfiles(wireWithMissingLimits)).toThrow(
+      'Missing execution limits in grading profile',
+    );
   });
 });
