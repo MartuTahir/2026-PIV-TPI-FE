@@ -50,12 +50,6 @@
   justify-self: end;
 }
 
-.note {
-  color: var(--text-secondary);
-  font-size: var(--fs-body);
-  margin: 0;
-}
-
 .refresh-status {
   display: flex;
   align-items: center;
@@ -122,7 +116,6 @@ generic-table {
 }
 
 .author {
-  font-family: var(--font-mono);
   font-size: var(--fs-small);
   overflow-wrap: anywhere;
 }

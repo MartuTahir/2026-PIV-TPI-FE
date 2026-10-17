@@ -58,6 +58,8 @@ export class ChallengeMarketplacePreviewComponent {
   readonly difficultyLabel = input.required<string>();
   /** Publication date formatted for the current language. */
   readonly sharedAtText = input.required<string>();
+  /** Author name the page resolved (or its loading/unidentified text); never the raw id. */
+  readonly authorName = input.required<string>();
   /** Null question arrays are treated as an empty preview. */
   readonly questions = computed(() => this.preview().questions ?? []);
   /** The configuration is secondary to the student-visible questions but starts expanded. */
