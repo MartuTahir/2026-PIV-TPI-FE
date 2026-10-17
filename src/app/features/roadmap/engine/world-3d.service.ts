@@ -64,7 +64,7 @@ import { buildSkyline, driftClouds } from './cyberpunk-skyline';
 import { CYBER_NEON, cyberFitOf } from '../domain/world-gen/cyberpunk-kit';
 import { JAPAN_KIT, isJapanProp, japanFitOf } from '../domain/world-gen/japan-kit';
 import { colorizePanda } from './panda-color';
-import { buildIconObject } from '../ui/icon-3d/icon-3d-geometries';
+import { buildIconObject, buildPlaceIconObject } from '../ui/icon-3d/icon-3d-geometries';
 
 interface VolcanoState {
   x: number;
@@ -2502,16 +2502,15 @@ export class World3dService {
         this.iconFloaters.push({ obj: icon, baseY: iy, phase: Math.random() * 6 });
       }
       if (m.moduleId.startsWith('__market') || m.moduleId === LIBRARY_ID) {
+        // Same floating 3D icon as the towers (not a flat emoji), so the skyline reads as one set.
+        // Not grouped: the market and the library are never fogged.
         const topY = new THREE.Box3().setFromObject(g).max.y;
-        const my = topY + 0.35;
-        const sign = m.moduleId === LIBRARY_ID ? '📚' : '🏪';
-        const spr = new THREE.Sprite(
-          new THREE.SpriteMaterial({ map: this.emojiTexture(sign), depthTest: false }),
-        );
-        spr.scale.set(0.6, 0.6, 1);
-        spr.position.set(x, my, z);
-        this.scene.add(spr);
-        this.floaters.push({ s: spr, y: my, p: Math.random() * 6 });
+        const icon = buildPlaceIconObject(m.moduleId === LIBRARY_ID ? 'library' : 'market');
+        icon.scale.setScalar(0.5);
+        const iy = topY + 0.5;
+        icon.position.set(x, iy, z);
+        this.scene.add(icon);
+        this.iconFloaters.push({ obj: icon, baseY: iy, phase: Math.random() * 6 });
       }
       tick();
     }

@@ -192,6 +192,19 @@ describe('SectionsService', () => {
     expect(http.deleteEndpoint).toBe('/course/course-sections/sec-2');
   });
 
+  it('marks a section as completed for the enrolled student', () => {
+    service.completeSection('sec-2').subscribe();
+
+    expect(http.lastPut?.endpoint).toBe('/course/course-sections/sec-2/completion');
+    expect(http.lastPut?.body).toBeNull();
+  });
+
+  it('removes a section completion mark for the enrolled student', () => {
+    service.uncompleteSection('sec-2').subscribe();
+
+    expect(http.deleteEndpoint).toBe('/course/course-sections/sec-2/completion');
+  });
+
   it('walks every page to collect all active sections', () => {
     const page0: SectionPageResponse = {
       content: [section('a', 0), section('b', 1)],

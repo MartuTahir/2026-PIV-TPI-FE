@@ -15,11 +15,15 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericCard,
   GenericEmptyState,
   GenericInput,
   GenericSelect,
   GenericSelectOption,
   GenericSpinner,
+  GenericTable,
+  GenericTableCell,
+  GenericTableColumn,
   GenericTableRow,
   GenericTitle,
 } from '@2026-p4-fe/ui';
@@ -36,7 +40,8 @@ import {
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
 import { BankPagerComponent } from '../../ui/bank-pager/bank-pager.component';
-import { TheoryBankTableComponent } from '../../ui/theory-bank-table/theory-bank-table.component';
+import { toBankRows } from '../../ui/theory-bank-table/theory-bank-table.component';
+import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
 
 /** Select value that stands for "every type". */
 export const ALL_TYPES = 'ALL';
@@ -49,6 +54,9 @@ export const SEARCH_DELAY_MS = 500;
 
 /** Minimum characters required to trigger automatic live search. */
 export const SEARCH_MIN_LENGTH = 2;
+
+/** Rows the table lays out on a single screen before it would paginate on its own (HU58 CA2). */
+const ROWS_PER_SCREEN = 50;
 
 /**
  * Orders offered to the professor, as `field,dir` values the backend
@@ -83,7 +91,6 @@ export const parseSortOption = (value: string): BankSort | undefined => {
  * Professor-facing listing of the theory question bank (Tema 04), paginated,
  * filtered by question type, searched and ordered on the server (HU58).
  */
-import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
 @Component({
   selector: 'app-theory-bank-page',
   imports: [
@@ -92,12 +99,14 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericCard,
     GenericEmptyState,
     GenericInput,
     GenericSelect,
     GenericSpinner,
+    GenericTable,
+    GenericTableCell,
     GenericTitle,
-    TheoryBankTableComponent,
     TPipe,
   ],
   template: `
@@ -208,7 +217,24 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
               </generic-button>
             </generic-callout>
           }
-          <app-theory-bank-table [items]="pageItems()" (rowClick)="onRowClick($event)" />
+          <generic-card padding="none">
+            <generic-table
+              [caption]="'theoryBankUi.title' | t"
+              [columns]="columns()"
+              [rows]="tableRows()"
+              [searchable]="false"
+              [pageSize]="rowsPerScreen"
+              [emptyMessage]="'theoryBankUi.table.empty' | t"
+              (rowClick)="onRowClick($event)"
+            >
+              <ng-template genericTableCell="usage" let-row>
+                <span class="nowrap-cell">{{ row['usage'] }}</span>
+              </ng-template>
+              <ng-template genericTableCell="createdAt" let-row>
+                <span class="nowrap-cell">{{ row['createdAt'] }}</span>
+              </ng-template>
+            </generic-table>
+          </generic-card>
           <app-bank-pager
             [label]="'theoryBankUi.pagerLabel' | t"
             [page]="currentPage()"
@@ -223,40 +249,49 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
     `
       :host {
         display: block;
-        padding: 1rem 1.5rem;
+        min-width: 0;
+        padding: var(--space-4) var(--space-5);
       }
 
       .bank-page {
         display: grid;
-        gap: 0.75rem;
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-3);
+        min-width: 0;
       }
 
       .bank-table-container {
         display: grid;
-        gap: 0.75rem;
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-3);
         align-content: start;
+        min-width: 0;
       }
 
       .bank-header {
         display: flex;
         flex-wrap: wrap;
-        gap: 1rem;
+        gap: var(--space-4);
         align-items: center;
         justify-content: space-between;
+        min-width: 0;
       }
 
       .bank-title {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
-        gap: 0.75rem;
+        gap: var(--space-3);
+        min-width: 0;
       }
 
       .created-banner {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: 1rem;
-        padding: 0.25rem 0.25rem 0.25rem 1rem;
+        gap: var(--space-4);
+        padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4);
         border: 1px solid var(--tpi-success);
         border-radius: var(--tpi-radius-md);
         color: var(--tpi-success);
@@ -267,30 +302,49 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 0.75rem;
+        gap: var(--space-3);
+        max-width: 100%;
       }
 
       .bank-filters {
         display: flex;
         flex-wrap: wrap;
         align-items: flex-end;
-        gap: 1rem;
+        gap: var(--space-3) var(--space-4);
+        min-width: 0;
       }
 
       .bank-search {
         display: flex;
-        gap: 0.5rem;
+        flex-wrap: wrap;
+        gap: var(--space-2);
         align-items: flex-end;
-        flex: 1 1 24rem;
-        max-width: 38rem;
+        flex: 1 1 18rem;
+        min-width: 0;
+        max-width: 100%;
       }
 
       .bank-search generic-input {
-        flex: 1;
+        flex: 1 1 12rem;
+        min-width: 0;
       }
 
       .bank-filter {
-        flex: 0 1 13rem;
+        flex: 1 1 12rem;
+        min-width: 0;
+        max-width: 100%;
+      }
+
+      generic-card,
+      generic-table,
+      app-bank-pager {
+        display: block;
+        min-width: 0;
+        max-width: 100%;
+      }
+
+      .nowrap-cell {
+        white-space: nowrap;
       }
     `,
   ],
@@ -370,6 +424,29 @@ export class TheoryBankPageComponent implements OnInit {
 
   /** Questions of the current page. */
   readonly pageItems = computed(() => this.lastPage()?.content ?? []);
+
+  /** Rows the table lays out before it would paginate on its own. */
+  readonly rowsPerScreen = ROWS_PER_SCREEN;
+
+  /** Columns of the bank table, without client-side sorting. */
+  readonly columns = computed((): GenericTableColumn[] => {
+    this.i18n.lang();
+    const header = (key: string): string => this.i18n.t(`theoryBankUi.table.${key}`);
+    return [
+      { key: 'itemId', header: '#', align: 'right', width: '72px' },
+      { key: 'statement', header: header('statement') },
+      { key: 'type', header: header('type'), width: '200px' },
+      { key: 'version', header: header('versionHeader'), align: 'center', width: '110px' },
+      { key: 'usage', header: header('usage'), width: '200px' },
+      { key: 'createdAt', header: header('lastEdit'), width: '180px' },
+    ];
+  });
+
+  /** Questions flattened into table rows. */
+  readonly tableRows = computed(() => {
+    this.i18n.lang();
+    return toBankRows(this.i18n, this.pageItems());
+  });
 
   /** Number of questions of the bank across every page, with the current filter. */
   readonly totalItems = computed(() => this.lastPage()?.totalElements ?? 0);

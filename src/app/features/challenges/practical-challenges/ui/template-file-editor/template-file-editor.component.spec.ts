@@ -15,14 +15,28 @@ describe('TemplateFileEditorComponent', () => {
   ];
 
   let fixture: ComponentFixture<TemplateFileEditorComponent>;
+  let originalMatchMedia: PropertyDescriptor | undefined;
+
+  afterEach(() => {
+    // Put the real matchMedia back so later specs in the same worker do not inherit the stub.
+    if (originalMatchMedia) {
+      Object.defineProperty(window, 'matchMedia', originalMatchMedia);
+    } else {
+      Reflect.deleteProperty(window, 'matchMedia');
+    }
+  });
 
   beforeEach(() => {
+    originalMatchMedia = Object.getOwnPropertyDescriptor(window, 'matchMedia');
     Object.defineProperty(window, 'matchMedia', {
       configurable: true,
+      writable: true,
       value: () => ({
         matches: false,
-        addEventListener: () => undefined,
-        removeEventListener: () => undefined,
+        addEventListener: (): undefined => undefined,
+        removeEventListener: (): undefined => undefined,
+        addListener: (): undefined => undefined,
+        removeListener: (): undefined => undefined,
       }),
     });
     TestBed.configureTestingModule({

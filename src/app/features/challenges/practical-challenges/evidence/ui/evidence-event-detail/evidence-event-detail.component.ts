@@ -6,11 +6,19 @@ import {
   GenericCodeBlock,
   GenericEmptyState,
   GenericSpinner,
+  GenericText,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { EvidenceDetailState, toEventDetail } from '../../evidence-event-detail.state';
+import {
+  evidenceEventText,
+  evidenceEventSummary,
+  evidenceText,
+  evidenceValueText,
+} from '../../evidence-catalog';
+import { EvidenceEventHelpComponent } from '../evidence-event-help/evidence-event-help.component';
 import { ConfidenceLabel, ErasureAuditPayload, TimelineItem } from '../../evidence-panel.models';
 import { formatEvidenceTimestamp } from '../../evidence-timestamps';
 
@@ -70,6 +78,8 @@ const FIELD_LABEL_KEYS: Readonly<Record<string, string>> = {
   tokens: 'families.ai.response.tokens',
   guardAction: 'families.ai.response.guardAction',
   payload: 'families.fields.payload',
+  question: 'families.ai.question',
+  response: 'families.ai.answer',
 };
 
 /** Translation key suffixes of the enum codes rendered as values. */
@@ -118,26 +128,60 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
     GenericCodeBlock,
     GenericEmptyState,
     GenericSpinner,
+    GenericText,
     TPipe,
+    EvidenceEventHelpComponent,
   ],
   template: `
-    <section class="detail" role="region" [attr.aria-label]="drawerTitle()">
-      <header class="detail__head">
-        <div class="detail__heading">
-          <span class="detail__type">{{ item().type }}</span>
-          <span class="detail__time">{{ timestamp(item().serverTs) }}</span>
-        </div>
-        <generic-button
-          variant="ghost"
-          size="sm"
-          [ariaLabel]="'evidencePanel.detail.drawer.close' | t"
-          (click)="closed.emit()"
-        >
-          {{ 'evidencePanel.detail.close' | t }}
-        </generic-button>
-      </header>
-      <h2 class="detail__title">{{ item().summary }}</h2>
+    <section
+      class="detail"
+      [class.detail--drawer]="contextual()"
+      role="region"
+      [attr.aria-label]="drawerTitle()"
+    >
+      @if (!contextual()) {
+        <header class="detail__head">
+          <div class="detail__heading">
+            <span class="detail__type">{{ eventName() }}</span>
+            <span class="detail__time">{{ timestamp(item().serverTs) }}</span>
+          </div>
+          <generic-button
+            variant="ghost"
+            size="sm"
+            [ariaLabel]="'evidencePanel.detail.drawer.close' | t"
+            (click)="closed.emit()"
+          >
+            {{ 'evidencePanel.detail.close' | t }}
+          </generic-button>
+        </header>
+        <h2 class="detail__title">{{ eventName() }}</h2>
+      }
+      <p>{{ eventSummary() }}</p>
+      @if (contextual()) {
+        <p class="detail__explanation">{{ eventHelp() }}</p>
+        <dl class="detail__fields">
+          <div class="detail__field">
+            <dt>{{ 'evidencePanel.detail.context.source' | t }}</dt>
+            <dd>{{ sourceText() }}</dd>
+          </div>
+          <div class="detail__field">
+            <dt>{{ 'evidencePanel.detail.context.serverTime' | t }}</dt>
+            <dd>{{ timestamp(item().serverTs) }}</dd>
+          </div>
+          @if (item().clientTs) {
+            <div class="detail__field">
+              <dt>{{ 'evidencePanel.detail.context.clientTime' | t }}</dt>
+              <dd>{{ timestamp(item().clientTs) }}</dd>
+            </div>
+          }
+        </dl>
+      } @else {
+        <app-evidence-event-help [type]="item().type" helpId="evidence-detail-help" />
+      }
       <p class="detail__confidence">{{ drawerSubtitle() }}</p>
+      @if (contextual()) {
+        <p class="detail__confidence">{{ confidenceHelp() }}</p>
+      }
       @switch (state()) {
         @case ('loading') {
           <generic-spinner size="sm" [label]="'evidencePanel.detail.states.loading' | t" />
@@ -508,7 +552,7 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
                             />
                           </dd>
                         } @else {
-                          <dd>{{ field.value }}</dd>
+                          <dd class="detail__literal">{{ field.value }}</dd>
                         }
                       </div>
                     }
@@ -548,8 +592,10 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
           }
         }
         @case ('denied') {
-          <generic-callout tone="red" [title]="'evidencePanel.detail.states.denied.title' | t">
-            {{ 'evidencePanel.detail.states.denied.description' | t }}
+          <generic-callout tone="danger" [title]="'evidencePanel.detail.states.denied.title' | t">
+            <generic-text [muted]="false">
+              {{ 'evidencePanel.detail.states.denied.description' | t }}
+            </generic-text>
           </generic-callout>
         }
         @case ('notFound') {
@@ -559,16 +605,23 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
           />
         }
         @case ('disabled') {
-          <generic-callout tone="gold" [title]="'evidencePanel.detail.states.disabled.title' | t">
-            {{ 'evidencePanel.detail.states.disabled.description' | t }}
+          <generic-callout
+            tone="warning"
+            [title]="'evidencePanel.detail.states.disabled.title' | t"
+          >
+            <generic-text [muted]="false">
+              {{ 'evidencePanel.detail.states.disabled.description' | t }}
+            </generic-text>
             <generic-button variant="ghost" size="sm" (click)="retry.emit()">
               {{ 'evidencePanel.retry' | t }}
             </generic-button>
           </generic-callout>
         }
         @case ('error') {
-          <generic-callout tone="red" [title]="'evidencePanel.detail.states.error.title' | t">
-            {{ 'evidencePanel.detail.states.error.description' | t }}
+          <generic-callout tone="danger" [title]="'evidencePanel.detail.states.error.title' | t">
+            <generic-text [muted]="false">
+              {{ 'evidencePanel.detail.states.error.description' | t }}
+            </generic-text>
             <generic-button variant="ghost" size="sm" (click)="retry.emit()">
               {{ 'evidencePanel.retry' | t }}
             </generic-button>
@@ -578,6 +631,19 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
     </section>
   `,
   styles: `
+    :host {
+      display: block;
+      min-width: 0;
+      container-type: inline-size;
+    }
+    .detail > * {
+      min-width: 0;
+      max-width: 100%;
+    }
+    .detail__literal {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
     .detail {
       display: flex;
       flex-direction: column;
@@ -595,6 +661,28 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
       justify-content: space-between;
       gap: 0.5rem 1rem;
     }
+    .detail--drawer {
+      padding: 0;
+      border: 0;
+    }
+    .detail--drawer > p,
+    .detail--drawer .detail__fields {
+      margin: 0;
+    }
+    .detail--drawer .detail__field dt,
+    .detail--drawer .detail__field dd {
+      font-family: var(--font-body);
+      font-size: var(--fs-small);
+      line-height: 1.5;
+    }
+    .detail--drawer .detail__field dd.detail__mono,
+    .detail--drawer .detail__field dd.detail__literal {
+      font-family: var(--font-mono);
+    }
+    .detail__explanation {
+      margin: 0;
+      color: var(--tpi-text-secondary);
+    }
     .detail__heading {
       display: flex;
       flex-wrap: wrap;
@@ -604,14 +692,14 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
     .detail__type {
       font-family: var(--tpi-font-mono, monospace);
       font-size: 0.75rem;
-      color: var(--tpi-text-secondary);
+      color: var(--text-secondary);
       letter-spacing: 0.02em;
       overflow-wrap: anywhere;
     }
     .detail__time {
       font-family: var(--tpi-font-mono, monospace);
       font-size: 0.75rem;
-      color: var(--tpi-text-secondary);
+      color: var(--text-secondary);
     }
     .detail__title {
       margin: 0;
@@ -621,7 +709,7 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
     }
     .detail__confidence {
       margin: 0;
-      color: var(--tpi-text-secondary);
+      color: var(--text-secondary);
       font-size: 0.8125rem;
     }
     .detail__fields {
@@ -639,7 +727,7 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
       border-bottom: 1px solid var(--tpi-border, #dde3ea);
     }
     .detail__field dt {
-      color: var(--tpi-text-secondary, #6b7a8e);
+      color: var(--text-secondary);
       font-family: var(--tpi-font-mono, 'IBM Plex Mono', monospace);
       font-size: 0.75rem;
       overflow-wrap: anywhere;
@@ -668,7 +756,7 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
     }
     .detail__label {
       margin: 0.75rem 0 0.25rem;
-      color: var(--tpi-text-secondary, #475669);
+      color: var(--text-secondary);
       font-size: 0.8125rem;
     }
     .detail__files {
@@ -696,6 +784,11 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
       padding-top: 1rem;
       border-top: 1px solid var(--tpi-border, #dde3ea);
     }
+    @container (max-width: 24rem) {
+      .detail__field {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -704,6 +797,9 @@ export class EvidenceEventDetailComponent {
 
   /** The timeline item whose detail is open. */
   readonly item = input.required<TimelineItem>();
+  readonly inDrawer = input(false);
+  readonly embedded = input(false);
+  readonly contextual = computed(() => this.inDrawer() || this.embedded());
 
   /** The state resolved by the container from the lazy payload read. */
   readonly state = input.required<EvidenceDetailState>();
@@ -722,6 +818,18 @@ export class EvidenceEventDetailComponent {
 
   /** The per-type view model of the payload; never throws, whatever the payload is. */
   readonly detail = computed(() => toEventDetail(this.item().type, this.payload()));
+  readonly eventName = computed(() => evidenceEventText(this.i18n, this.item().type));
+  readonly eventSummary = computed(() => evidenceEventSummary(this.i18n, this.item()));
+  readonly eventHelp = computed(() => evidenceEventText(this.i18n, this.item().type, 'help'));
+  readonly sourceText = computed(() => evidenceValueText(this.i18n, 'source', this.item().source));
+  readonly confidenceHelp = computed(() => {
+    this.i18n.lang();
+    const confidence = this.item().confidence;
+    if (!confidence) return this.i18n.t('evidencePanel.dashboard.notSignedHelp');
+    return this.i18n.t(
+      `evidencePanel.confidence.explanations.${CONFIDENCE_LABEL_KEYS[confidence]}`,
+    );
+  });
 
   /**
    * The detail heading: the fact type and its timestamp, so the section's
@@ -731,7 +839,7 @@ export class EvidenceEventDetailComponent {
   readonly drawerTitle = computed(() => {
     this.i18n.lang();
     return this.i18n.t('evidencePanel.detail.drawer.title', {
-      type: this.item().type,
+      type: this.eventName(),
       timestamp: this.timestamp(this.item().serverTs),
     });
   });
@@ -748,9 +856,12 @@ export class EvidenceEventDetailComponent {
   /** The detail subtitle: how well the fact is proven. */
   readonly drawerSubtitle = computed(() => {
     this.i18n.lang();
+    const confidence = this.item().confidence;
     return this.i18n.t('evidencePanel.detail.drawer.subtitle', {
       confidence: this.i18n.t(
-        `evidencePanel.confidence.labels.${CONFIDENCE_LABEL_KEYS[this.item().confidence]}`,
+        confidence
+          ? `evidencePanel.confidence.labels.${CONFIDENCE_LABEL_KEYS[confidence]}`
+          : 'evidencePanel.dashboard.notSigned',
       ),
     });
   });
@@ -764,7 +875,9 @@ export class EvidenceEventDetailComponent {
   fieldLabel(key: string): string {
     this.i18n.lang();
     const suffix = FIELD_LABEL_KEYS[key];
-    return suffix ? this.i18n.t(`evidencePanel.detail.${suffix}`) : key;
+    return suffix
+      ? evidenceText(this.i18n, `evidencePanel.detail.${suffix}`)
+      : evidenceText(this.i18n, 'evidencePanel.catalog.unknown.name');
   }
 
   /**
@@ -777,7 +890,9 @@ export class EvidenceEventDetailComponent {
   valueLabel(group: string, code: string): string {
     this.i18n.lang();
     const suffix = VALUE_LABEL_KEYS[group]?.[code];
-    return suffix ? this.i18n.t(`evidencePanel.detail.values.${group}.${suffix}`) : code;
+    return suffix
+      ? evidenceText(this.i18n, `evidencePanel.detail.values.${group}.${suffix}`)
+      : evidenceText(this.i18n, 'evidencePanel.catalog.unknown.name');
   }
 
   /**
@@ -789,7 +904,9 @@ export class EvidenceEventDetailComponent {
   erasureReasonLabel(code: string): string {
     this.i18n.lang();
     const suffix = ERASURE_REASON_LABEL_KEYS[code];
-    return suffix ? this.i18n.t(`evidencePanel.detail.erased.reasonLabels.${suffix}`) : code;
+    return suffix
+      ? evidenceText(this.i18n, `evidencePanel.detail.erased.reasonLabels.${suffix}`)
+      : evidenceText(this.i18n, 'evidencePanel.catalog.unknown.name');
   }
 
   /**

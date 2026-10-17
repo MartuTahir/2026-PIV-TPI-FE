@@ -448,6 +448,8 @@ describe('roadmap-mapper', () => {
       expect(toNodeBlockReason(undefined)).toBeUndefined();
       expect(toNodeBlockReason(null)).toBeUndefined();
       expect(toNodeBlockReason('no_lives')).toBe('no_lives');
+      // HT-31 T-31.1: a source that does not answer is a reason of its own, not `unknown`.
+      expect(toNodeBlockReason('origin_unavailable')).toBe('origin_unavailable');
       expect(toNodeBlockReason('')).toBe('unknown');
     });
   });

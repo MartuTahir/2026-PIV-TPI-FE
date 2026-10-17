@@ -1,8 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter, Router } from '@angular/router';
+import {
+  ActivatedRoute,
+  convertToParamMap,
+  ParamMap,
+  provideRouter,
+  Router,
+} from '@angular/router';
 
-import { of, throwError } from 'rxjs';
+import { BehaviorSubject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
@@ -16,12 +22,17 @@ import {
   writeAuthoringDraft,
 } from '../../data-access/authoring-draft.store';
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
+import { RubricAuthoringService } from '../../data-access/rubric-authoring.service';
 import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { PRACTICAL_CHALLENGES_ROUTES } from '../../practical-challenges.routes';
 import { TemplateAuthoringV2PageComponent } from './template-authoring-v2-page.component';
 
 describe('TemplateAuthoringV2PageComponent', () => {
+  const COHORT_ID = '550e8400-e29b-41d4-a716-446655440000';
+  const SECTION_ID = '6ba7b810-9dad-41d1-80b4-00c04fd430c8';
+  const RETURN_URL = '/courses/12/sections/34';
+  const params = new BehaviorSubject<ParamMap>(convertToParamMap({}));
   const toast = { info: vi.fn() };
   const resource = (): {
     isLoading: () => boolean;
@@ -47,6 +58,13 @@ describe('TemplateAuthoringV2PageComponent', () => {
         of({ commitSha: 'sha-1', branch: 'main', timestamp: '' }),
     ),
   };
+  // The rubric tab container reads its own service; the page spec only checks it mounts.
+  const rubricApi = {
+    profiles: resource(),
+    rubric: resource(),
+    select: vi.fn(),
+    reload: vi.fn(),
+  };
   let fixture: ComponentFixture<TemplateAuthoringV2PageComponent>;
   let storage: MemoryDraftStorage;
   const render = (files: { path: string; content: string }[]): void => {
@@ -67,24 +85,50 @@ describe('TemplateAuthoringV2PageComponent', () => {
     repositoryUrl: '',
     versionCommitSha: '',
   };
+  let originalScrollIntoView: PropertyDescriptor | undefined;
+  let originalMatchMedia: PropertyDescriptor | undefined;
+
+  /** Puts a global back exactly as it was so later specs in the same worker see the real one. */
+  function restoreProperty(target: object, key: string, original?: PropertyDescriptor): void {
+    if (original) {
+      Object.defineProperty(target, key, original);
+    } else {
+      Reflect.deleteProperty(target, key);
+    }
+  }
+
+  afterEach(() => {
+    restoreProperty(HTMLElement.prototype, 'scrollIntoView', originalScrollIntoView);
+    restoreProperty(window, 'matchMedia', originalMatchMedia);
+  });
 
   beforeEach(() => {
+    params.next(convertToParamMap({}));
     toast.info.mockClear();
     api.challenge = resource();
     api.templateFiles = resource();
     api.contentStatus = resource();
     api.syncTemplate.mockClear();
     storage = new MemoryDraftStorage();
+    originalScrollIntoView = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      'scrollIntoView',
+    );
+    originalMatchMedia = Object.getOwnPropertyDescriptor(window, 'matchMedia');
     Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
       configurable: true,
+      writable: true,
       value: vi.fn(),
     });
     Object.defineProperty(window, 'matchMedia', {
       configurable: true,
+      writable: true,
       value: vi.fn(() => ({
         matches: false,
         addEventListener: vi.fn(),
         removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
       })),
     });
     TestBed.configureTestingModule({
@@ -92,9 +136,17 @@ describe('TemplateAuthoringV2PageComponent', () => {
       providers: [
         { provide: ToastService, useValue: toast },
         { provide: ChallengeAuthoringService, useValue: api },
+        { provide: RubricAuthoringService, useValue: rubricApi },
         { provide: DRAFT_STORAGE, useValue: storage },
         provideRouter([]),
         provideSpanishI18n(),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: { queryParamMap: params.getValue() },
+            queryParamMap: params.asObservable(),
+          },
+        },
       ],
     });
   });
@@ -247,6 +299,77 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-callout')).not.toBeNull();
   });
 
+  it('redirects to setup with the authoring context so it is not lost', () => {
+    api.challenge.error = (): unknown =>
+      new ApiError(
+        {
+          type: '/problems/challenge-not-found',
+          title: 'Challenge not found',
+          status: 404,
+          detail: 'The challenge has not been prepared.',
+          instance: '/practical-challenge/challenges/challenge-1',
+          requestId: 'request-1',
+        },
+        'challenge-not-found',
+      );
+    params.next(
+      convertToParamMap({
+        origin: 'course',
+        courseCohortId: COHORT_ID,
+        sectionId: SECTION_ID,
+        returnUrl: RETURN_URL,
+      }),
+    );
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+
+    expect(navigate).toHaveBeenCalledWith(['/challenges/practical/setup', 'challenge-1'], {
+      queryParams: {
+        origin: 'course',
+        courseCohortId: COHORT_ID,
+        sectionId: SECTION_ID,
+        returnUrl: RETURN_URL,
+      },
+    });
+  });
+
+  it('keeps the discard action in the editor even when the entry carried a return URL', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    params.next(convertToParamMap({ returnUrl: RETURN_URL }));
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+    const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+
+    fixture.componentInstance.editContent('class Main { int x; }');
+    fixture.componentInstance.cancelChanges();
+
+    expect(navigate).not.toHaveBeenCalled();
+    expect(navigateByUrl).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.draftFiles()).toEqual([
+      { path: 'Main.java', content: 'class Main {}' },
+    ]);
+  });
+
+  it('uses matching back destinations and labels for course and standalone entries', async () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    await fixture.whenStable();
+    const back = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
+      '.challenge-heading a',
+    );
+
+    expect(back?.getAttribute('href')).toBe('/challenges');
+    expect(back?.textContent?.trim()).toBe('Regresar');
+
+    params.next(convertToParamMap({ returnUrl: '/courses/12/sections/34?tab=alumnos' }));
+    await fixture.whenStable();
+
+    expect(back?.getAttribute('href')).toBe('/courses/12/sections/34?tab=alumnos');
+    expect(back?.textContent?.trim()).toBe('Volver al curso');
+  });
+
   it('selects the provided Main.java path or the first sorted file without changing its identity', () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     const files = [
@@ -315,6 +438,49 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(host.querySelector('.sr-status')?.textContent).toContain(
       'No se pudieron guardar los cambios',
     );
+  });
+
+  it('stays in the editor after successive saves when a return URL is present', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    params.next(convertToParamMap({ returnUrl: RETURN_URL }));
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+
+    for (const content of ['class Main { int x; }', 'class Main { int x; int y; }']) {
+      fixture.componentInstance.editContent(content);
+      fixture.componentInstance.save();
+
+      expect(api.syncTemplate).toHaveBeenCalledWith([{ path: 'Main.java', content }], []);
+      expect(fixture.componentInstance.isDirty()).toBe(false);
+      expect(fixture.componentInstance.saveError()).toBe('');
+      expect(navigateByUrl).not.toHaveBeenCalled();
+    }
+  });
+
+  it('does not return on a failed save', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    params.next(convertToParamMap({ returnUrl: RETURN_URL }));
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    api.syncTemplate.mockReturnValueOnce(throwError(() => new Error('unavailable')));
+    const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+
+    fixture.componentInstance.editContent('class Main { int x; }');
+    fixture.componentInstance.save();
+
+    expect(fixture.componentInstance.saveError()).toBeTruthy();
+    expect(navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it('keeps the editor when the entry was standalone', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+
+    fixture.componentInstance.editContent('class Main { int x; }');
+    fixture.componentInstance.save();
+
+    expect(api.syncTemplate).toHaveBeenCalled();
+    expect(navigateByUrl).not.toHaveBeenCalled();
   });
 
   it('provides a named keyboard-operable tree and exposes the creation toolbar', () => {
@@ -540,6 +706,54 @@ describe('TemplateAuthoringV2PageComponent', () => {
     fixture.componentInstance.dismissContextMenu();
     expect(document.activeElement).toBe(host.querySelector('.explorer'));
   });
+  it('keeps the content panel mounted but hidden, and hides the save actions, on the rubric tab', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    const host = fixture.nativeElement as HTMLElement;
+    const actions = host.querySelector<HTMLElement>('.challenge-actions')!;
+    const contentPanel = host.querySelector<HTMLElement>('.tab-panel:not(.rubric-panel)')!;
+    const editor = fixture.debugElement.query(By.directive(MonacoEditorComponent));
+    expect(actions.hidden).toBe(false);
+    expect(contentPanel.hidden).toBe(false);
+    expect(host.querySelector('app-rubric-authoring-tab')).toBeNull();
+
+    fixture.componentInstance.selectTab('rubric');
+    fixture.detectChanges();
+
+    expect(actions.hidden).toBe(true);
+    expect(contentPanel.hidden).toBe(true);
+    expect(host.querySelector('app-rubric-authoring-tab')).not.toBeNull();
+    expect(fixture.debugElement.query(By.directive(MonacoEditorComponent))).toBe(editor);
+  });
+
+  it('restores the same workspace, with its edits, when going back to the content tab', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    const host = fixture.nativeElement as HTMLElement;
+    fixture.componentInstance.editContent('class Main { int answer = 42; }');
+    fixture.componentInstance.selectTab('rubric');
+    fixture.detectChanges();
+
+    fixture.componentInstance.selectTab('content');
+    fixture.detectChanges();
+
+    expect(host.querySelector<HTMLElement>('.challenge-actions')!.hidden).toBe(false);
+    expect(host.querySelector('app-rubric-authoring-tab')).toBeNull();
+    expect(fixture.componentInstance.isDirty()).toBe(true);
+    expect(fixture.componentInstance.draftFiles()[0].content).toBe(
+      'class Main { int answer = 42; }',
+    );
+  });
+
+  it('ignores unknown tab ids', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+
+    fixture.componentInstance.selectTab('unknown');
+
+    expect(fixture.componentInstance.activeTab()).toBe('content');
+  });
+
   it('infers directories from folder context and always creates at root from toolbar actions', () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     render([{ path: 'main/java/.gitkeep', content: '' }]);

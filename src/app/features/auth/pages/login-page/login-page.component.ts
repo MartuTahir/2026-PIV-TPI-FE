@@ -106,6 +106,7 @@ export class LoginPageComponent {
           maskedEmail: challenge.maskedEmail,
           channel: challenge.channel,
           alternateAvailable: challenge.alternateAvailable,
+          secondFactor: challenge.secondFactor ?? 'EMAIL',
         });
         const goToCode = (): void => {
           void this.router.navigateByUrl('/verify-code').finally(() => this.loading.set(false));
