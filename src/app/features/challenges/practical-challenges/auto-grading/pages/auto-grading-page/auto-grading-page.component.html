@@ -40,7 +40,11 @@
       </generic-callout>
     }
     @case ('loaded') {
-      @if (store.profiles().length === 0) {
+      @if (isYamlInvalid()) {
+        <generic-callout tone="danger" [title]="'autoGrading.invalidYamlTitle' | t">
+          <p class="auto-grading-page-error-text">{{ 'autoGrading.invalidYamlDescription' | t }}</p>
+        </generic-callout>
+      } @else if (store.profiles().length === 0) {
         <div class="auto-grading-page-empty" role="status" aria-live="polite">
           <generic-empty-state
             [title]="'autoGrading.emptyTitle' | t"
