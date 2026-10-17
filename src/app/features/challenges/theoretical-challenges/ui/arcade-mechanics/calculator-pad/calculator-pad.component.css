@@ -165,14 +165,14 @@
 
 .cell {
   flex: none;
-  width: 15px;
+  width: 21px;
   height: 33px;
-  margin-left: 3px;
+  margin-left: 0;
 }
 
 .cell svg {
   display: block;
-  width: 15px;
+  width: 21px;
   height: 33px;
 }
 
