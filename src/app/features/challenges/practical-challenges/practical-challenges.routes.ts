@@ -3,6 +3,7 @@ import { Routes } from '@angular/router';
 
 import { permissionGuard } from '../../../core/guards/permission.guard';
 import { I18nPort } from '../../../core/i18n';
+import { unsavedChangesGuard } from '../data-access/unsaved-changes.guard';
 
 import { AttemptLaunchPageComponent } from './pages/attempt-launch-page/attempt-launch-page.component';
 
@@ -56,6 +57,15 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
     loadComponent: () =>
       import('./pages/challenge-content-page/challenge-content-page.component').then(
         m => m.ChallengeContentPageComponent,
+      ),
+  },
+  {
+    path: 'auto-grading/:challengeId',
+    canMatch: [permissionGuard('authorChallenges'), permissionGuard('configureAutoGrading')],
+    canDeactivate: [unsavedChangesGuard],
+    loadComponent: () =>
+      import('./auto-grading/pages/auto-grading-page/auto-grading-page.component').then(
+        m => m.AutoGradingPageComponent,
       ),
   },
 ];

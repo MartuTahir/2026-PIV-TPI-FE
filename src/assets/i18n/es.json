@@ -10781,5 +10781,24 @@
       "move": "No pudimos procesar tu movimiento. Probá de nuevo.",
       "reset": "No pudimos reiniciar el nivel. Probá de nuevo."
     }
+  },
+  "autoGrading": {
+    "title": "Ejecución y límites",
+    "loading": "Cargando perfiles...",
+    "errorTitle": "Error al cargar perfiles",
+    "errorDescription": "No se pudo conectar con el servicio.",
+    "retry": "Reintentar",
+    "emptyTitle": "No hay perfiles disponibles",
+    "emptyDescription": "No se encontraron perfiles.",
+    "profile": "Perfil de ejecución",
+    "profilePlaceholder": "Seleccionar un perfil",
+    "image": "Imagen base",
+    "timeout": "Límite de tiempo",
+    "timeoutUnit": "{{ n }} s",
+    "memory": "Límite de memoria",
+    "memoryUnit": "{{ n }} MB",
+    "validation": {
+      "profileRequired": "Debe seleccionar un perfil"
+    }
   }
 }
