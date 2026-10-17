@@ -3604,6 +3604,7 @@
       },
       "errors": {
         "forwardOnly": "Este cuestionario es de solo avanzar: una respuesta ya fijada no se puede cambiar ni borrar.",
+        "deadlinePassed": "El tiempo del intento terminó: vale lo que guardaste antes del plazo.",
         "save": "No se pudo guardar el borrador.",
         "submit": "No se pudo entregar el intento.",
         "notFound": "Este intento no existe. Volvé a entrar desde el desafío.",
@@ -3625,6 +3626,13 @@
         "arcadeLabel": "Jugar en modo arcade",
         "label": "Jugar en modo clásico",
         "hint": "Podés volver al arcade cuando quieras."
+      },
+      "layout": {
+        "label": "Cómo ver las preguntas",
+        "cards": "Tarjeta",
+        "cardsTitle": "Ver una pregunta por vez",
+        "list": "Líneas",
+        "listTitle": "Ver todas las preguntas, una debajo de otra"
       },
       "stepper": {
         "progress": "Pregunta {{ current }} de {{ total }}",

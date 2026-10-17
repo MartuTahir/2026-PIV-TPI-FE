@@ -83,11 +83,11 @@ import { TheoryQuestionAnswerComponent } from '../theory-question-answer/theory-
         width: 100%;
       }
 
-      /* One question, centered in the middle of the screen whatever the navigation is. */
+      /* One question, across the whole column whatever the navigation is (wider since HU101). */
       .stepper {
         display: grid;
         gap: 1.25rem;
-        width: min(100%, 44rem);
+        width: 100%;
         margin-inline: auto;
       }
 

@@ -3604,6 +3604,7 @@
       },
       "errors": {
         "forwardOnly": "This quiz is forward only: an answer that is already fixed cannot be changed or cleared.",
+        "deadlinePassed": "The time of the attempt is over: what you saved before the deadline counts.",
         "save": "The draft could not be saved.",
         "submit": "The attempt could not be submitted.",
         "notFound": "This attempt does not exist. Open it again from the challenge.",
@@ -3625,6 +3626,13 @@
         "arcadeLabel": "Play in arcade mode",
         "label": "Play in classic mode",
         "hint": "You can go back to the arcade whenever you want."
+      },
+      "layout": {
+        "label": "How to see the questions",
+        "cards": "Card",
+        "cardsTitle": "See one question at a time",
+        "list": "Lines",
+        "listTitle": "See every question, one under the other"
       },
       "stepper": {
         "progress": "Question {{ current }} of {{ total }}",

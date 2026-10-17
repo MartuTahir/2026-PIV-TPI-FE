@@ -12,6 +12,7 @@ import { DEV_GATE } from '../../data-access/dev-attempts';
 import { ARCADE_ENABLED } from '../../data-access/presentation-features';
 import { ChallengeWorldService } from '../../data-access/roadmap-world';
 import { ArcadeWalkwayComponent } from '../../ui/arcade-walkway/arcade-walkway.component';
+import { AttemptLinesComponent } from '../../ui/attempt-lines/attempt-lines.component';
 import { AttemptResult } from '../../data-access/student-attempt.models';
 import { StudentAttemptService } from '../../data-access/student-attempt.service';
 import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
@@ -634,6 +635,26 @@ describe('AttemptPageComponent', () => {
 
     expect(service.submit).not.toHaveBeenCalled();
     expect(page.saveState()).toBe('error');
+  });
+
+  it("says the deadline passed in the student's words, not the backend's (HU102)", () => {
+    service.submit.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 409,
+            error: {
+              code: 'THEORY_ATTEMPT_DEADLINE_PASSED',
+              detail: 'el plazo del intento ya paso',
+            },
+          }),
+      ),
+    );
+    const page = render();
+
+    page.submit();
+
+    expect(page.submitError()).toBe('theoretical.attempt.errors.deadlinePassed');
   });
 
   describe('once the deadline passed (DEADLINE_PASSED)', () => {
@@ -1436,6 +1457,164 @@ describe('AttemptPageComponent', () => {
     });
   });
 
+  describe('the classic view in cards or in lines, picked by the student (HU101)', () => {
+    const three = [7, 8, 9].map(itemVersionId => ({
+      itemVersionId,
+      statement: `Pregunta ${itemVersionId}`,
+      type: 'TRUE_FALSE',
+      points: 0,
+      payload: {},
+    }));
+    const freeView = { ...view, navigation: 'FREE' as const, questions: three };
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const toggle = (): HTMLElement | null => host().querySelector('generic-view-toggle');
+    /** Presses an option of the kit's toggle: the first one is the card, the second the lines. */
+    const pick = (layout: 'cards' | 'list'): void => {
+      toggle()?.querySelectorAll<HTMLButtonElement>('button')[layout === 'cards' ? 0 : 1].click();
+      fixture.detectChanges();
+    };
+    const lines = (): AttemptLinesComponent | undefined =>
+      fixture.debugElement.query(By.directive(AttemptLinesComponent))?.componentInstance as
+        AttemptLinesComponent | undefined;
+    const questionsShown = (): number =>
+      host().querySelectorAll('app-theory-question-answer').length;
+
+    beforeEach(() => service.view.mockReturnValue(of(freeView)));
+
+    it('starts one question at a time and lets the student switch to lines and back (CA1)', () => {
+      const page = render();
+      expect(toggle()).not.toBeNull();
+      expect(page.layout()).toBe('cards');
+      expect(host().querySelector('.stage app-attempt-stepper')).not.toBeNull();
+      expect(questionsShown()).toBe(1);
+
+      pick('list');
+      expect(page.lines()).toBe(true);
+      expect(host().querySelector('.stage app-attempt-stepper')).toBeNull();
+      expect(host().querySelector('.stage app-attempt-lines')).not.toBeNull();
+      expect(questionsShown()).toBe(3);
+
+      pick('cards');
+      expect(host().querySelector('.stage app-attempt-stepper')).not.toBeNull();
+      expect(questionsShown()).toBe(1);
+    });
+
+    it('keeps the answers when the student changes the view (CA2, escenario 1)', () => {
+      const page = render();
+      page.answer(7, { value: true });
+
+      pick('list');
+      expect(page.answers()).toEqual({ 7: { value: true } });
+      expect(lines()?.answers()).toEqual({ 7: { value: true } });
+
+      lines()?.responseChange.emit({ itemVersionId: 9, response: { value: false } });
+      pick('cards');
+      expect(page.answers()).toEqual({ 7: { value: true }, 9: { value: false } });
+    });
+
+    it('autosaves the answers given in lines the same way (CA3, escenario 3)', () => {
+      render();
+      pick('list');
+
+      lines()?.responseChange.emit({ itemVersionId: 8, response: { value: true } });
+      expect(service.saveDraft).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+
+      expect(service.saveDraft).toHaveBeenCalledTimes(1);
+      expect(service.saveDraft).toHaveBeenCalledWith(ATTEMPT, [
+        { itemVersionId: 8, response: { value: true } },
+      ]);
+    });
+
+    it('switching the view does not drop the autosave that was on its way (CA3)', () => {
+      const page = render();
+      page.answer(7, { value: true });
+
+      pick('list');
+      vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+
+      expect(service.saveDraft).toHaveBeenCalledWith(ATTEMPT, [
+        { itemVersionId: 7, response: { value: true } },
+      ]);
+    });
+
+    it('remembers the pick after a reload and offers it first in the next attempt (CA4, escenario 2)', () => {
+      render();
+      pick('list');
+      expect(sessionStorage.getItem(`tc.attempt-layout.${ATTEMPT}`)).toBe('list');
+      expect(localStorage.getItem('tc.preferred-layout')).toBe('list');
+
+      fixture.destroy();
+      expect(render().lines()).toBe(true);
+
+      // Another attempt: nothing of its own yet, so it starts on the last pick.
+      sessionStorage.removeItem(`tc.attempt-layout.${ATTEMPT}`);
+      fixture.destroy();
+      expect(render().lines()).toBe(true);
+    });
+
+    it('starts one question at a time when the browser keeps nothing', () => {
+      vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+        throw new Error('blocked');
+      });
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new Error('blocked');
+      });
+      const page = render(false);
+      page.chooseMode('CLASSIC');
+      fixture.detectChanges();
+
+      expect(page.layout()).toBe('cards');
+      pick('list');
+      expect(page.lines()).toBe(true);
+    });
+
+    it('stays one question at a time, with no choice, in FORWARD_ONLY', () => {
+      localStorage.setItem('tc.preferred-layout', 'list');
+      service.view.mockReturnValue(of({ ...freeView, navigation: 'FORWARD_ONLY' as const }));
+      const page = render();
+
+      expect(toggle()).toBeNull();
+      expect(page.lines()).toBe(false);
+      expect(host().querySelector('.stage app-attempt-stepper')).not.toBeNull();
+    });
+
+    it('offers no choice in the arcade nor once the attempt was submitted', () => {
+      service.view.mockReturnValue(of({ ...freeView, presentationMode: 'ARCADE' as const }));
+      render();
+      expect(toggle()).toBeNull();
+
+      fixture.destroy();
+      service.view.mockReturnValue(of(freeView));
+      service.result.mockReturnValue(
+        of({ ...open, status: 'GRADED', submitted: true, grade: 100 } satisfies AttemptResult),
+      );
+      render();
+      expect(toggle()).toBeNull();
+    });
+
+    it('takes the student to the question of the side grid in lines', () => {
+      const page = render();
+      pick('list');
+      const reveal = vi.spyOn(lines()!, 'reveal').mockImplementation(() => undefined);
+
+      page.goTo(2);
+
+      expect(reveal).toHaveBeenCalledWith(2);
+      expect(page.currentIndex()).toBe(2);
+    });
+
+    it('asks before delivering from the end of the list', () => {
+      const page = render();
+      pick('list');
+
+      lines()?.deliver.emit();
+      fixture.detectChanges();
+
+      expect(page.delivery()).toBe('confirm');
+    });
+  });
+
   describe('header and layout of the attempt (HU74)', () => {
     const arcadeView = {
       ...view,
@@ -1535,7 +1714,7 @@ describe('AttemptPageComponent', () => {
     it('frames the question list and the question in a single panel', () => {
       render();
 
-      expect(host().querySelector('.stage app-attempt-question-nav.stage-nav')).not.toBeNull();
+      expect(host().querySelector('.stage .stage-nav app-attempt-question-nav')).not.toBeNull();
       expect(host().querySelector('.stage .stage-question')).not.toBeNull();
     });
 

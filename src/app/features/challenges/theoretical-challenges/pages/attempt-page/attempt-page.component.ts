@@ -39,6 +39,7 @@ import {
   GenericSpinner,
   GenericSubtitle,
   GenericTitle,
+  GenericViewToggle,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
@@ -47,6 +48,11 @@ import {
   challengeErrorStatus,
 } from '../../../data-access/challenge-error-message';
 import { isQuestionAnswered, unansweredCount } from '../../data-access/answer-completeness';
+import {
+  AttemptLayout,
+  readAttemptLayout,
+  storeAttemptLayout,
+} from '../../data-access/attempt-layout';
 import { reviewOutcomeOf } from '../../data-access/attempt-review';
 import { formatInScale, gradeScaleOf } from '../../data-access/grade-scale';
 import {
@@ -82,6 +88,7 @@ import {
   AttemptNavItem,
   AttemptQuestionNavComponent,
 } from '../../ui/attempt-question-nav/attempt-question-nav.component';
+import { AttemptLinesComponent } from '../../ui/attempt-lines/attempt-lines.component';
 import { AttemptStepperComponent } from '../../ui/attempt-stepper/attempt-stepper.component';
 import { AttemptTimerComponent } from '../../ui/attempt-timer/attempt-timer.component';
 
@@ -171,6 +178,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
     ModeChoiceDialogComponent,
     AttemptResultComponent,
     AttemptResultDialogComponent,
+    AttemptLinesComponent,
     AttemptQuestionNavComponent,
     AttemptStepperComponent,
     AttemptTimerComponent,
@@ -180,6 +188,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
     GenericSpinner,
     GenericSubtitle,
     GenericTitle,
+    GenericViewToggle,
     SubmitConfirmDialogComponent,
     SubmitSentDialogComponent,
     ToggleSwitchComponent,
@@ -227,12 +236,13 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                 {{ 'theoretical.attempt.header.forwardOnly' | t }}
               </generic-subtitle>
             }
+            @if (roadmapLink) {
+              <!-- Under the titles: the way back belongs to the attempt, not to the controls. -->
+              <generic-button class="back-link" variant="ghost" size="sm" (click)="backToRoadmap()">
+                {{ 'theoretical.attempt.header.backToRoadmap' | t }}
+              </generic-button>
+            }
           </div>
-          @if (roadmapLink) {
-            <generic-button variant="ghost" size="sm" (click)="backToRoadmap()">
-              {{ 'theoretical.attempt.header.backToRoadmap' | t }}
-            </generic-button>
-          }
           @if (canSwitchMode()) {
             <!-- HU97: the student can go to the arcade, and come back, while answering. In the arcade the
                switch lives inside the scene. -->
@@ -344,29 +354,55 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
           }
           @if (currentQuestion(); as question) {
             @if (!submitted() || delivery() !== 'idle') {
-              <!-- One question at a time, in the middle of the screen, whatever the navigation is. -->
+              <!-- One question at a time in the middle of the screen, or all of them in lines (HU101). -->
               <div class="stage">
-                <app-attempt-question-nav
-                  class="stage-nav"
-                  [items]="navItems()"
-                  [current]="currentIndex()"
-                  [free]="!forward()"
-                  (go)="goTo($event)"
-                />
-                <app-attempt-stepper
-                  class="stage-question"
-                  [question]="question"
-                  [position]="currentIndex() + 1"
-                  [total]="view()?.questions?.length ?? 1"
-                  [response]="answers()[question.itemVersionId]"
-                  [gradeScale]="gradeScale()"
-                  [disabled]="!canAnswer() || isFixed(question.itemVersionId)"
-                  [canGoBack]="canGoBack()"
-                  (responseChange)="answer(question.itemVersionId, $event)"
-                  (back)="back()"
-                  (next)="next()"
-                  (deliver)="askToSubmit()"
-                />
+                <div class="stage-nav">
+                  <app-attempt-question-nav
+                    [items]="navItems()"
+                    [current]="currentIndex()"
+                    [free]="!forward()"
+                    (go)="goTo($event)"
+                  />
+                  @if (canChooseLayout()) {
+                    <!-- HU101: next to the questions it lays out; only visual, the answers stay. -->
+                    <generic-view-toggle
+                      class="layout-switch"
+                      [mode]="layout()"
+                      [groupLabel]="'theoretical.attempt.layout.label' | t"
+                      [cardsLabel]="'theoretical.attempt.layout.cards' | t"
+                      [cardsTitle]="'theoretical.attempt.layout.cardsTitle' | t"
+                      [listLabel]="'theoretical.attempt.layout.list' | t"
+                      [listTitle]="'theoretical.attempt.layout.listTitle' | t"
+                      (modeChange)="setLayout($event)"
+                    />
+                  }
+                </div>
+                @if (lines()) {
+                  <app-attempt-lines
+                    class="stage-question"
+                    [questions]="view()?.questions ?? []"
+                    [answers]="answers()"
+                    [gradeScale]="gradeScale()"
+                    [disabled]="!canAnswer()"
+                    (responseChange)="answer($event.itemVersionId, $event.response)"
+                    (deliver)="askToSubmit()"
+                  />
+                } @else {
+                  <app-attempt-stepper
+                    class="stage-question"
+                    [question]="question"
+                    [position]="currentIndex() + 1"
+                    [total]="view()?.questions?.length ?? 1"
+                    [response]="answers()[question.itemVersionId]"
+                    [gradeScale]="gradeScale()"
+                    [disabled]="!canAnswer() || isFixed(question.itemVersionId)"
+                    [canGoBack]="canGoBack()"
+                    (responseChange)="answer(question.itemVersionId, $event)"
+                    (back)="back()"
+                    (next)="next()"
+                    (deliver)="askToSubmit()"
+                  />
+                }
               </div>
             }
           }
@@ -464,10 +500,11 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         }
       }
 
+      /* HU101: wide enough for the questions in lines; the side column keeps its own width. */
       .attempt-page {
         display: grid;
         gap: 1.25rem;
-        max-width: 56rem;
+        max-width: 84rem;
         margin-inline: auto;
       }
 
@@ -496,6 +533,11 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         display: grid;
         gap: 0.2rem;
         min-width: 0;
+      }
+
+      .back-link {
+        justify-self: start;
+        margin-block-start: 0.5rem;
       }
 
       .header-status {
@@ -530,7 +572,11 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         background: var(--tpi-surface);
       }
 
+      /* The side column: the grid of questions and, under it, how they are laid out (HU101). */
       .stage-nav {
+        display: grid;
+        gap: 1.25rem;
+        align-content: start;
         grid-area: nav;
         padding: 1.25rem;
         border-inline-end: 1px solid var(--tpi-border);
@@ -658,6 +704,14 @@ export class AttemptPageComponent {
   /** The question the student is on in the classic view of a free navigation, from 0. */
   readonly freeStep = signal(0);
 
+  /**
+   * How the classic view lays the questions out (HU101): one at a time or in lines. It starts on the
+   * one picked in this attempt, else on the last one used, else one at a time.
+   */
+  readonly layout = signal<AttemptLayout>('cards');
+
+  private readonly linesView = viewChild(AttemptLinesComponent);
+
   /** Bumped by "Jugar de nuevo", to start the walkway over. */
   readonly run = signal(0);
 
@@ -736,6 +790,17 @@ export class AttemptPageComponent {
 
   /** Whether the answers are fixed once the student moves past them (HU74). */
   readonly forward = computed(() => this.view()?.navigation === 'FORWARD_ONLY');
+
+  /**
+   * Whether the student can pick the layout of the classic view (HU101): while answering, and only
+   * in a free navigation. A sequential one fixes each answer on "Continuar", so it stays one at a time.
+   */
+  readonly canChooseLayout = computed(
+    () => !!this.view() && !this.arcade() && !this.forward() && !this.submitted(),
+  );
+
+  /** Whether the classic view shows every question in lines (HU101). */
+  readonly lines = computed(() => this.layout() === 'list' && !this.forward());
 
   /**
    * The index of the question the student is on in the classic `FORWARD_ONLY` list: the first one
@@ -956,7 +1021,19 @@ export class AttemptPageComponent {
     const last = Math.max((this.view()?.questions.length ?? 1) - 1, 0);
     if (!this.forward() && index >= 0 && index <= last) {
       this.freeStep.set(index);
+      // In lines every question is on screen: the square takes the student to it.
+      if (this.lines()) this.linesView()?.reveal(index);
     }
+  }
+
+  /**
+   * The student picked how the classic view lays the questions out (HU101). Only visual: the
+   * answers and the pending autosave stay as they are.
+   * @param layout the picked layout
+   */
+  setLayout(layout: AttemptLayout): void {
+    this.layout.set(layout);
+    storeAttemptLayout(this.attemptId(), layout);
   }
 
   /** "Volver" in the classic view: only a free navigation has it (HU74). */
@@ -1012,15 +1089,20 @@ export class AttemptPageComponent {
   }
 
   /**
-   * The text of a failed call. The 409 of `FORWARD_ONLY` (HU74) is translated by its key; any
-   * other error shows what the backend said.
+   * The text of a failed call. The 409 of `FORWARD_ONLY` (HU74) and the one of the deadline
+   * (HU102) are translated by their key; any other error shows what the backend said.
    * @param error the failed call
    * @param fallback what to show when the backend said nothing
    * @returns the message
    */
   private errorText(error: unknown, fallback: string): string {
-    return hasBackendProblem(error, 'answers', FORWARD_ONLY_KEY)
-      ? this.i18n.t('theoretical.attempt.errors.forwardOnly')
+    if (hasBackendProblem(error, 'answers', FORWARD_ONLY_KEY)) {
+      return this.i18n.t('theoretical.attempt.errors.forwardOnly');
+    }
+    // The backend's text for the deadline is for logs ("el plazo del intento ya paso"): the
+    // student reads ours, which also says what counts (HU102).
+    return isDeadlinePassed(error)
+      ? this.i18n.t('theoretical.attempt.errors.deadlinePassed')
       : messageOf(error, fallback);
   }
 
@@ -1247,6 +1329,7 @@ export class AttemptPageComponent {
     this.saveError.set(null);
     this.chosenMode.set(storedMode(attemptId));
     this.pendingMode.set(readPreferredMode() ?? 'CLASSIC');
+    this.layout.set(readAttemptLayout(attemptId));
     if (isDevAttempt(attemptId)) {
       this.loadDevAttempt(attemptId);
       return;
