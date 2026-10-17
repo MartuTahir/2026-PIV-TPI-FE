@@ -6718,6 +6718,7 @@
       "delete": "Eliminar",
       "nameRequired": "Ingresá un nombre para el enlace.",
       "urlRequired": "Ingresá una dirección URL.",
+      "descriptionTooLong": "La descripción no puede superar los {{ max }} caracteres.",
       "telegramGroup": "Grupo oficial de Telegram",
       "discordGroup": "Servidor oficial de Discord"
     },
