@@ -477,6 +477,55 @@ export class TabletopBuilder {
     const table = this.createTable(tableSpan, tableSpan, tableY);
     group.add(table);
 
+    // Place RPG tabletop accessories in corners outside island perimeter
+    const margin = islandRadius + 8;
+
+    // 1. Character sheet (bottom-left)
+    const sheet = this.createCharacterSheet();
+    sheet.position.set(-margin, tableY + 0.02, margin);
+    sheet.rotation.z = 0.15;
+    group.add(sheet);
+
+    // 2. Polyhedral dice scattered near the sheet
+    const d20 = this.createDice('d20', 0.6, 0xef4444);
+    d20.position.set(-margin + 4.2, tableY + 0.5, margin - 1.2);
+    d20.rotation.set(0.4, 0.8, 0.2);
+    group.add(d20);
+
+    const d12 = this.createDice('d12', 0.5, 0x3b82f6);
+    d12.position.set(-margin + 5.2, tableY + 0.45, margin + 0.8);
+    d12.rotation.set(-0.3, 0.5, 0.7);
+    group.add(d12);
+
+    const d8 = this.createDice('d8', 0.45, 0x10b981);
+    d8.position.set(-margin + 3.2, tableY + 0.4, margin + 2.4);
+    d8.rotation.set(0.6, -0.2, 0.4);
+    group.add(d8);
+
+    const d6 = this.createDice('d6', 0.35, 0xf59e0b);
+    d6.position.set(-margin + 4.6, tableY + 0.35, margin + 2.0);
+    d6.rotation.set(0.1, 0.9, -0.3);
+    group.add(d6);
+
+    // 3. Stacks of gold tokens (bottom-right)
+    const tokens1 = this.createTokenStack(6, 0.65, true);
+    tokens1.position.set(margin - 2, tableY + 0.02, margin - 1);
+    group.add(tokens1);
+
+    const tokens2 = this.createTokenStack(4, 0.55, true);
+    tokens2.position.set(margin - 0.4, tableY + 0.02, margin - 2.2);
+    group.add(tokens2);
+
+    // 4. Coffee mug (bottom-right edge)
+    const mug = this.createCoffeeMug();
+    mug.position.set(margin + 2.5, tableY + 0.02, margin + 1.5);
+    group.add(mug);
+
+    // 5. Compass rose (top-left)
+    const compass = this.createCompassRose(3.2);
+    compass.position.set(-margin - 2, tableY + 0.02, -margin);
+    group.add(compass);
+
     return group;
   }
 }
