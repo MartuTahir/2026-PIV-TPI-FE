@@ -283,12 +283,21 @@ export function dirtyFields(
   if (draft.numberLocale !== savedDraft.numberLocale) fields.push('numberLocale');
   if (
     REPORT_LIMIT_FIELDS.some(
-      field => draft.reportLimits[field].trim() !== savedDraft.reportLimits[field],
+      field => !sameLimit(draft.reportLimits[field], saved.reportLimits[field]),
     )
   ) {
     fields.push('reportLimits');
   }
   return fields;
+}
+
+/**
+ * Whether a typed limit is the saved one, compared as a number like `changedSettings` does:
+ * "07" is the saved 7, so it does not enable a save that would send nothing.
+ */
+function sameLimit(text: string, saved: number): boolean {
+  const trimmed = text.trim();
+  return trimmed !== '' && Number(trimmed) === saved;
 }
 
 /** Whether the draft differs from the saved settings, valid or not. */

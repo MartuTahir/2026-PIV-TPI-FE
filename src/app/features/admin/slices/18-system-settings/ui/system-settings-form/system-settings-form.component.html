@@ -121,7 +121,8 @@
       </div>
 
       @if (errors().reportLimits) {
-        <generic-callout tone="danger" [live]="true">
+        <!-- Focusable: a rejected period marks no single field, so focus comes here instead. -->
+        <generic-callout #limitsError tone="danger" [live]="true" tabindex="-1">
           {{ errors().reportLimits! | t }}
         </generic-callout>
       }

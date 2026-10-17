@@ -2591,7 +2591,7 @@
       "type": "Tipo de pregunta",
       "typePlaceholder": "Elegí un tipo",
       "quantity": "Cantidad",
-      "quantityError": "Ingresá un número entero entre 1 y {{ max }}.",
+      "quantityError": "Ingresá un número entero entre 1 y {{max}}.",
       "add": "Agregar para completar",
       "untitled": "Nueva pregunta sin enunciado",
       "complete": "Completa",
@@ -4851,7 +4851,8 @@
         "savedDetail": "Los cambios ya se aplican en toda la plataforma.",
         "partial": "Algunos cambios no se guardaron",
         "failed": "No se guardaron los cambios",
-        "partialDetail": "Revisá los campos marcados e intentá de nuevo."
+        "partialDetail": "Revisá los campos marcados e intentá de nuevo.",
+        "failedDetail": "La plataforma sigue con la configuración anterior. Revisá los campos marcados e intentá de nuevo."
       },
       "errors": {
         "days": "Ingresá un número entero de días entre 1 y {{ max }}.",

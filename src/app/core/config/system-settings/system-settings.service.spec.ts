@@ -66,6 +66,18 @@ describe('SystemSettingsService', () => {
     expect(service.settings().language).toBe('es');
   });
 
+  it('goes back to the defaults after a logout', async () => {
+    await flushList([{ key: 'SYS-03', value: 'yyyy-MM-dd', version: 2 }]);
+    expect(service.settings().dateTimeFormat).toBe('yyyy-MM-dd');
+
+    isAuthenticated.set(false);
+    TestBed.tick();
+
+    expect(service.isLoaded()).toBe(false);
+    expect(service.entries()).toEqual([]);
+    expect(service.settings()).toEqual(DEFAULT_SYSTEM_SETTINGS);
+  });
+
   it('keeps the defaults when the request fails', async () => {
     TestBed.tick();
     expect(service.isLoading()).toBe(true);
@@ -101,6 +113,20 @@ describe('SystemSettingsService', () => {
     expect(version).toBe(2);
     expect(service.settings().reportLimits.defaultDays).toBe(14);
     expect(service.entries().find(entry => entry.key === 'SYS-05')?.version).toBe(2);
+  });
+
+  it('drops an answer older than the version already applied', async () => {
+    await flushList([{ key: 'SYS-03', value: 'dd/MM/yyyy HH:mm', version: 1 }]);
+
+    service.update('SYS-03', 'yyyy-MM-dd').subscribe();
+    service.update('SYS-03', 'dd-MM-yyyy').subscribe();
+    const [first, second] = httpMock.match(`${URL}/SYS-03`);
+
+    second.flush({ key: 'SYS-03', value: 'dd-MM-yyyy', version: 3 });
+    first.flush({ key: 'SYS-03', value: 'yyyy-MM-dd', version: 2 });
+
+    expect(service.settings().dateTimeFormat).toBe('dd-MM-yyyy');
+    expect(service.entries().find(entry => entry.key === 'SYS-03')?.version).toBe(3);
   });
 
   it('leaves the settings untouched when the PUT is rejected', async () => {

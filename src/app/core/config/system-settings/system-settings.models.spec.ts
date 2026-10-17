@@ -1,4 +1,12 @@
-import { DEFAULT_SYSTEM_SETTINGS, SystemSetting, toSystemSettings } from './system-settings.models';
+import { formatDate, formatNumber, registerLocaleData } from '@angular/common';
+import localeEsAr from '@angular/common/locales/es-AR';
+
+import {
+  DEFAULT_SYSTEM_SETTINGS,
+  SUPPORTED_NUMBER_LOCALES,
+  SystemSetting,
+  toSystemSettings,
+} from './system-settings.models';
 
 describe('toSystemSettings', () => {
   const entry = (key: string, value: unknown): SystemSetting => ({ key, value, version: 1 });
@@ -35,6 +43,46 @@ describe('toSystemSettings', () => {
 
   it('ignores a blank text value', () => {
     expect(toSystemSettings([entry('SYS-03', '   ')]).dateTimeFormat).toBe('dd/MM/yyyy HH:mm');
+  });
+
+  it('answers the defaults when the body is not a list', () => {
+    const wrapped = { content: [entry('SYS-01', 'en')] } as unknown as SystemSetting[];
+
+    expect(toSystemSettings(wrapped)).toEqual(DEFAULT_SYSTEM_SETTINGS);
+  });
+
+  it('rejects a time zone Intl does not know, so the date formatters never throw', () => {
+    expect(toSystemSettings([entry('SYS-02', 'America/Cordova')]).timeZone).toBe(
+      DEFAULT_SYSTEM_SETTINGS.timeZone,
+    );
+    expect(toSystemSettings([entry('SYS-02', 'Europe/Madrid')]).timeZone).toBe('Europe/Madrid');
+  });
+
+  // Valid for Intl and accepted by the backend, but the front has no locale data for them.
+  for (const locale of ['es-ES', 'es-MX', 'pt-BR', 'es_AR!', 'en']) {
+    it(`falls back to the default number locale for ${locale}`, () => {
+      expect(toSystemSettings([entry('SYS-04', locale)]).numberLocale).toBe(
+        DEFAULT_SYSTEM_SETTINGS.numberLocale,
+      );
+    });
+  }
+
+  it('keeps every supported number locale', () => {
+    for (const locale of SUPPORTED_NUMBER_LOCALES) {
+      expect(toSystemSettings([entry('SYS-04', locale)]).numberLocale).toBe(locale);
+    }
+  });
+
+  describe('with the locale data the app registers', () => {
+    // Same registration as core/i18n/provide-i18n.ts; `en` ships with Angular.
+    beforeAll(() => registerLocaleData(localeEsAr, 'es-AR'));
+
+    for (const locale of SUPPORTED_NUMBER_LOCALES) {
+      it(`formats numbers and dates with ${locale} without NG0701`, () => {
+        expect(() => formatNumber(1234567.89, locale)).not.toThrow();
+        expect(() => formatDate('2026-10-17T18:00:00Z', 'dd/MM/yyyy HH:mm', locale)).not.toThrow();
+      });
+    }
   });
 
   const invalidReportLimits: [string, unknown][] = [

@@ -2591,7 +2591,7 @@
       "type": "Question type",
       "typePlaceholder": "Choose a type",
       "quantity": "Quantity",
-      "quantityError": "Enter a whole number between 1 and {{ max }}.",
+      "quantityError": "Enter a whole number between 1 and {{max}}.",
       "add": "Add to complete",
       "untitled": "New question without a statement",
       "complete": "Complete",
@@ -4851,7 +4851,8 @@
         "savedDetail": "The changes already apply to the whole platform.",
         "partial": "Some changes were not saved",
         "failed": "The changes were not saved",
-        "partialDetail": "Check the marked fields and try again."
+        "partialDetail": "Check the marked fields and try again.",
+        "failedDetail": "The platform keeps the previous settings. Check the marked fields and try again."
       },
       "errors": {
         "days": "Enter a whole number of days between 1 and {{ max }}.",

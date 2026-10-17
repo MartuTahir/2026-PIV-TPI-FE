@@ -21,6 +21,16 @@ export type SystemSettingKey = (typeof SYSTEM_SETTING_KEYS)[keyof typeof SYSTEM_
 /** Languages the platform ships dictionaries for (SYS-01). */
 export type SystemLanguage = 'es' | 'en';
 
+/**
+ * Locales the front can format numbers and dates with (SYS-04). Angular pipes and
+ * `formatNumber` / `formatDate` read the locale data registered with `registerLocaleData`,
+ * not `Intl`: `core/i18n/provide-i18n.ts` registers `es-AR` and `en` ships with Angular.
+ * Any other locale throws NG0701 when drawn, so adding one means registering its data first.
+ */
+export const SUPPORTED_NUMBER_LOCALES = ['es-AR', 'en-US'] as const;
+
+export type SystemNumberLocale = (typeof SUPPORTED_NUMBER_LOCALES)[number];
+
 /** Date range limits of the reports, in days (SYS-05). */
 export interface ReportLimits {
   minDays: number;
@@ -38,14 +48,25 @@ export interface SystemSetting {
   version: number;
 }
 
+/** One setting with its value typed by its key, as `PUT /system-settings/{key}` answers it. */
+export interface TypedSystemSetting<K extends SystemSettingKey> extends SystemSetting {
+  key: K;
+  value: SystemSettingValueMap[K];
+}
+
 /** The settings already typed, one field per key. */
 export interface SystemSettings {
   language: SystemLanguage;
   timeZone: string;
-  /** Date and time pattern, in Angular `DatePipe` syntax. */
+  /**
+   * Date and time pattern, e.g. "dd/MM/yyyy HH:mm". The backend validates it with Java's
+   * `DateTimeFormatter` and the front formats it with Angular `DatePipe`; both read the letters
+   * the backend allows (`d`, `M`, `y`, `H`, `m`) the same way. Others such as `a`, `E` or `u`
+   * mean different things in each, so they must not be allowed on one side only.
+   */
   dateTimeFormat: string;
-  /** Locale used to format numbers, e.g. "es-AR". */
-  numberLocale: string;
+  /** Locale used to format numbers, one of `SUPPORTED_NUMBER_LOCALES`. */
+  numberLocale: SystemNumberLocale;
   reportLimits: ReportLimits;
 }
 
@@ -54,7 +75,7 @@ export interface SystemSettingValueMap {
   'SYS-01': SystemLanguage;
   'SYS-02': string;
   'SYS-03': string;
-  'SYS-04': string;
+  'SYS-04': SystemNumberLocale;
   'SYS-05': ReportLimits;
 }
 
@@ -72,6 +93,24 @@ export const DEFAULT_SYSTEM_SETTINGS: SystemSettings = {
 
 const isNonBlankString = (value: unknown): value is string =>
   typeof value === 'string' && value.trim().length > 0;
+
+/** An IANA time zone `Intl` accepts; any other one makes the date formatters throw. */
+const isTimeZone = (value: unknown): value is string => {
+  if (!isNonBlankString(value)) return false;
+  try {
+    new Intl.DateTimeFormat(undefined, { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * A locale the front has data for. A tag `Intl` accepts (e.g. "pt-BR") is not enough:
+ * without registered data the Angular formatters throw NG0701.
+ */
+const isNumberLocale = (value: unknown): value is SystemNumberLocale =>
+  (SUPPORTED_NUMBER_LOCALES as readonly unknown[]).includes(value);
 
 const isLanguage = (value: unknown): value is SystemLanguage => value === 'es' || value === 'en';
 
@@ -95,7 +134,11 @@ const isReportLimits = (value: unknown): value is ReportLimits => {
  * so one bad value never hides the others.
  */
 export function toSystemSettings(entries: readonly SystemSetting[] | undefined): SystemSettings {
-  const byKey = new Map((entries ?? []).map(entry => [entry.key, entry.value]));
+  // A body that is not a list (e.g. wrapped in an object) counts as nothing arrived.
+  const list: readonly SystemSetting[] = Array.isArray(entries)
+    ? (entries as readonly SystemSetting[])
+    : [];
+  const byKey = new Map(list.map(entry => [entry.key, entry.value]));
   const pick = <T>(
     key: SystemSettingKey,
     isValid: (value: unknown) => value is T,
@@ -107,11 +150,7 @@ export function toSystemSettings(entries: readonly SystemSetting[] | undefined):
 
   return {
     language: pick(SYSTEM_SETTING_KEYS.language, isLanguage, DEFAULT_SYSTEM_SETTINGS.language),
-    timeZone: pick(
-      SYSTEM_SETTING_KEYS.timeZone,
-      isNonBlankString,
-      DEFAULT_SYSTEM_SETTINGS.timeZone,
-    ),
+    timeZone: pick(SYSTEM_SETTING_KEYS.timeZone, isTimeZone, DEFAULT_SYSTEM_SETTINGS.timeZone),
     dateTimeFormat: pick(
       SYSTEM_SETTING_KEYS.dateTimeFormat,
       isNonBlankString,
@@ -119,7 +158,7 @@ export function toSystemSettings(entries: readonly SystemSetting[] | undefined):
     ),
     numberLocale: pick(
       SYSTEM_SETTING_KEYS.numberLocale,
-      isNonBlankString,
+      isNumberLocale,
       DEFAULT_SYSTEM_SETTINGS.numberLocale,
     ),
     reportLimits: pick(

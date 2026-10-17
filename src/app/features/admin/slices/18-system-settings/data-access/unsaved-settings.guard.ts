@@ -14,10 +14,13 @@ export interface LeaveConfirmable {
  * Holds back any navigation away from the settings while they have unsaved changes: the
  * sidebar, the tabs and the browser's Back button, not only the page's own actions. The page
  * decides and confirms; this guard only asks it.
+ *
+ * `nextState` is optional in the router's signature; without it there is no navigation to
+ * hold back and resume, so the guard lets it through.
  */
 export const unsavedSettingsGuard: CanDeactivateFn<LeaveConfirmable> = (
   component,
   _currentRoute,
   _currentState,
   nextState,
-) => component.canLeave(nextState.url);
+) => (nextState ? component.canLeave(nextState.url) : true);
