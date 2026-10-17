@@ -916,7 +916,7 @@ describe('AttemptPageComponent', () => {
     const page = fixture.componentInstance;
 
     expect(page.arcade()).toBe(true);
-    expect(TestBed.inject(ChallengeWorldService).world()).toBe('MEDIEVAL');
+    expect(TestBed.inject(ChallengeWorldService).world()).toBe('MEADOW');
     expect(service.view).not.toHaveBeenCalled();
 
     page.answer(204, { selectedIndex: 1 });
