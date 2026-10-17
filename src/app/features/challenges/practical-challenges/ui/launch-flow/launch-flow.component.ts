@@ -31,6 +31,7 @@ import {
   secondsUntil,
 } from '../../data-access/launch-state';
 import { RunCommandResult, RunCommandShell } from '../../data-access/run-command';
+import { LaunchShortCommandComponent } from '../launch-short-command/launch-short-command.component';
 
 /** One terminal the student can pick. */
 export interface LaunchShellOption {
@@ -64,6 +65,7 @@ interface LaunchStepView {
     GenericIcon,
     GenericDisclosure,
     GenericSegmented,
+    LaunchShortCommandComponent,
     TPipe,
   ],
   template: `
@@ -158,6 +160,16 @@ interface LaunchStepView {
             <p class="flow-text">
               {{ 'attemptLaunch.terminalHint' | t: { terminal: terminalLabel() } }}
             </p>
+
+            @if (
+              state() === 'live' && (code()?.windowsLaunchCommand || code()?.unixLaunchCommand)
+            ) {
+              <app-launch-short-command
+                [windowsCommand]="code()?.windowsLaunchCommand"
+                [unixCommand]="code()?.unixLaunchCommand"
+              />
+            }
+
             <ol class="steps">
               @for (step of steps(); track step.id) {
                 <li
