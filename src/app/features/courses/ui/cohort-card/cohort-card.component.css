@@ -192,10 +192,10 @@
 /* Row / List layout */
 .cohort-card-row {
   display: flex;
-  align-items: center;
+  align-items: stretch;
   justify-content: space-between;
-  gap: 2rem;
-  padding: 1.15rem 1.4rem;
+  gap: 1.75rem;
+  padding: 1.25rem 1.5rem;
   min-height: auto;
   border-top-width: 4px;
 }
@@ -204,20 +204,23 @@
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  gap: 0.65rem;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
   min-width: 0;
+  text-align: left;
 }
 
-.row-header {
+.row-title-section {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1.5rem;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+  width: 100%;
 }
 
 .row-title-group {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 0.75rem;
   flex-wrap: wrap;
@@ -259,14 +262,16 @@
 .row-side {
   display: flex;
   flex-direction: column;
+  justify-content: space-between;
   align-items: flex-end;
-  gap: 0.65rem;
+  gap: 1.25rem;
   flex-shrink: 0;
 }
 
 .row-side .row-code-group {
   display: flex;
   justify-content: flex-end;
+  width: 100%;
 }
 
 .row-action {

@@ -12,7 +12,7 @@
     (keydown.enter)="onCardEnter($event)"
   >
     <div class="row-main">
-      <header class="row-header">
+      <div class="row-title-section">
         <div class="row-title-group">
           <h2 class="course-name" [id]="'cohort-title-' + cohort().id">
             @if (color()) {
@@ -42,7 +42,7 @@
             <span class="duration-hint">{{ durationLabel() }}</span>
           }
         </span>
-      </header>
+      </div>
 
       @if (shortDescription()) {
         <p class="course-description cohort-short-desc">{{ shortDescription() }}</p>
