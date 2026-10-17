@@ -327,6 +327,17 @@ describe('CourseCohortFormModalComponent', () => {
       fixture.detectChanges();
     }
 
+    it('cuts descriptions of an older course base to the cohort limits', () => {
+      chooseBase({
+        ...englishBase,
+        shortDescription: 'a'.repeat(200),
+        longDescription: 'b'.repeat(1600),
+      });
+
+      expect(component.description()).toBe('a'.repeat(150));
+      expect(component.longDescription()).toBe('b'.repeat(1500));
+    });
+
     it('starts with the descriptions of the chosen course base', () => {
       chooseBase(englishBase);
 

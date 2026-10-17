@@ -1258,8 +1258,6 @@ function cohortYear(startDate: string): number {
     .summary-row {
       font-size: 0.85rem;
     }
-    .summary-key,
-    .inheritance-help,
     .prof-item-content {
       display: flex;
       flex-wrap: wrap;
@@ -1267,6 +1265,8 @@ function cohortYear(startDate: string): number {
       gap: 0.15rem 0.75rem;
       min-width: 0;
     }
+    .summary-key,
+    .inheritance-help,
     .item-sub,
     .no-prof-hint {
       color: var(--tpi-text-secondary);
@@ -1730,7 +1730,11 @@ export class CourseCohortFormModalComponent {
       const base = this.selectedCourseBase();
       untracked(() => {
         if (this.creationMode() !== 'NEW' || this.initialCohort()) return;
-        const next = { short: base?.shortDescription ?? '', long: base?.longDescription ?? '' };
+        // Older course bases allowed longer texts; cut them to the cohort limits so none is rejected.
+        const next = {
+          short: (base?.shortDescription ?? '').slice(0, SHORT_DESCRIPTION_MAX_LENGTH),
+          long: (base?.longDescription ?? '').slice(0, LONG_DESCRIPTION_MAX_LENGTH),
+        };
         if (this.description() === this.lastBaseDescriptions.short)
           this.description.set(next.short);
         if (this.longDescription() === this.lastBaseDescriptions.long) {
