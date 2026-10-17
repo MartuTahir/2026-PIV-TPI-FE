@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 
 import {
+  ArcadeTone,
   GenericBadge,
   GenericButton,
   GenericCallout,
@@ -147,17 +148,17 @@ export class AlertNotifyModalComponent {
       const user = resolvedUsers.get(student.studentId);
       const name = user ? `${user.firstNames} ${user.lastNames}`.trim() : 'Estudiante';
 
-      let riskTone: 'danger' | 'warning' | 'neutral' = 'neutral';
+      let riskTone: ArcadeTone = 'neutral';
       let riskLabel = 'Activo';
 
       if (student.riskLevel === 'RED') {
         riskTone = 'danger';
         riskLabel = 'Alto riesgo';
       } else if (student.riskLevel === 'YELLOW') {
-        riskTone = 'warning';
+        riskTone = 'gold';
         riskLabel = 'Riesgo medio';
       } else if (student.failed > 0) {
-        riskTone = 'warning';
+        riskTone = 'gold';
         riskLabel = `${student.failed} fallos`;
       }
 

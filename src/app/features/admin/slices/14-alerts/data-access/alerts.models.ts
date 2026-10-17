@@ -1,3 +1,5 @@
+import type { ArcadeTone } from '@2026-p4-fe/ui';
+
 /**
  * Indicators monitored by configurable alerts in reporting (HU14).
  * Matches ar.edu.utn.frc.tup.p4.reporting.entities.AlertIndicator on the backend.
@@ -77,7 +79,7 @@ export interface AlertNotificationRequest {
 export interface AffectedStudentItem {
   id: string;
   name: string;
-  riskTone?: 'danger' | 'warning' | 'neutral';
+  riskTone?: ArcadeTone;
   riskLabel?: string;
 }
 
