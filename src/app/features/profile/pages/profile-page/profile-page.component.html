@@ -42,7 +42,7 @@
       <app-banner-crop-dialog
         [source]="draft"
         [uploading]="bannerBusy()"
-        [uploadError]="bannerError()"
+        [uploadError]="bannerUploadError()"
         (applied)="applyBanner($event)"
         (cancelled)="cancelBannerAdjust()"
       />

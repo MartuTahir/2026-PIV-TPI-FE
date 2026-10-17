@@ -1,13 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  effect,
-  input,
-  output,
-  signal,
-  untracked,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 
 import {
   GenericAvatar,
@@ -173,33 +164,25 @@ export class ProfileIdentityComponent {
   readonly bannerSelected = output<File>();
   readonly bannerRemove = output<void>();
 
-  protected readonly bannerImageError = signal(false);
-  private previousBannerUrl: string | null | undefined;
+  private readonly failedBannerUrl = signal<string | null>(null);
+  protected readonly bannerImageError = computed(() => {
+    const bannerUrl = this.me().bannerUrl ?? null;
+    return bannerUrl !== null && this.failedBannerUrl() === bannerUrl;
+  });
 
   protected readonly fullName = computed(() => `${this.me().firstNames} ${this.me().lastNames}`);
   protected readonly isActive = computed(() => this.me().accountStatus === 'ACTIVE');
 
-  constructor() {
-    effect(() => {
-      const bannerUrl = this.me().bannerUrl;
-      if (bannerUrl === this.previousBannerUrl) return;
-      this.previousBannerUrl = bannerUrl;
-      untracked(() => this.bannerImageError.set(false));
-    });
-  }
-
   protected markBannerUnavailable(): void {
-    this.bannerImageError.set(true);
+    this.failedBannerUrl.set(this.me().bannerUrl ?? null);
   }
 
   protected selectBanner(file: File | undefined): void {
     if (!file) return;
-    this.bannerImageError.set(false);
     this.bannerSelected.emit(file);
   }
 
   protected removeBanner(): void {
-    this.bannerImageError.set(false);
     this.bannerRemove.emit();
   }
 

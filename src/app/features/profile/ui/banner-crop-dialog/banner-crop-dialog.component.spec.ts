@@ -4,13 +4,22 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { BannerCropDialogComponent } from './banner-crop-dialog.component';
 
+interface TestSignal<T> {
+  (): T;
+  set(value: T): void;
+}
+
 interface CropDialogInternals {
+  apply(): Promise<void>;
   startDrag(event: PointerEvent): void;
   endDrag(event: PointerEvent): void;
   onKey(event: KeyboardEvent): void;
   natural: { set(value: { width: number; height: number }): void };
   frameWidth: { set(value: number): void };
-  focusX(): number;
+  focusX: TestSignal<number>;
+  focusY: TestSignal<number>;
+  zoom: TestSignal<number>;
+  exportFailed: TestSignal<boolean>;
 }
 
 describe('BannerCropDialogComponent interactions', () => {
@@ -84,5 +93,40 @@ describe('BannerCropDialogComponent interactions', () => {
 
     expect(target.hasPointerCapture).toHaveBeenCalledWith(1);
     expect(target.releasePointerCapture).not.toHaveBeenCalled();
+  });
+
+  it('resets crop state when another source is selected', () => {
+    component.zoom.set(2);
+    component.focusX.set(0.1);
+    component.focusY.set(0.9);
+    component.exportFailed.set(true);
+
+    fixture.componentRef.setInput(
+      'source',
+      new File(['replacement'], 'replacement.png', { type: 'image/png' }),
+    );
+    fixture.detectChanges();
+
+    expect(component.zoom()).toBe(1);
+    expect(component.focusX()).toBe(0.5);
+    expect(component.focusY()).toBe(0.5);
+    expect(component.exportFailed()).toBe(false);
+  });
+
+  it('does not emit a finished crop after the dialog is destroyed', async () => {
+    let finishCrop!: (blob: Blob | null) => void;
+    const pendingCrop = new Promise<Blob | null>(resolve => (finishCrop = resolve));
+    const crop = vi.fn(() => pendingCrop);
+    (fixture.componentInstance as unknown as { crop: typeof crop }).crop = crop;
+    let applied = 0;
+    fixture.componentInstance.applied.subscribe(() => applied++);
+
+    const applying = component.apply();
+    fixture.destroy();
+    finishCrop(new Blob(['banner'], { type: 'image/jpeg' }));
+    await applying;
+
+    expect(crop).toHaveBeenCalledOnce();
+    expect(applied).toBe(0);
   });
 });

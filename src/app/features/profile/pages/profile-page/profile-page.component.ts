@@ -188,6 +188,7 @@ export class ProfilePageComponent {
   protected readonly bannerAccept = BANNER_CONTENT_TYPES.join(',');
   protected readonly bannerBusy = signal(false);
   protected readonly bannerError = signal<string | null>(null);
+  protected readonly bannerUploadError = signal<string | null>(null);
   /** Image picked for the banner, waiting for the user to choose which part to show. */
   protected readonly bannerDraft = signal<File | null>(null);
 
@@ -423,6 +424,7 @@ export class ProfilePageComponent {
 
   protected changeBanner(file: File): void {
     if (this.bannerBusy()) return;
+    this.bannerUploadError.set(null);
     if (!BANNER_CONTENT_TYPES.includes(file.type)) {
       this.bannerError.set(this.i18n.t('profile.banner.errors.type'));
       return;
@@ -439,17 +441,18 @@ export class ProfilePageComponent {
   protected applyBanner(file: File): void {
     if (this.bannerBusy()) return;
     this.bannerBusy.set(true);
-    this.bannerError.set(null);
+    this.bannerUploadError.set(null);
     this.profileService.uploadBanner(file).subscribe({
       next: me => {
         this.bannerBusy.set(false);
         this.bannerDraft.set(null);
+        this.bannerError.set(null);
         this.me.set(me);
         this.toast.success(this.i18n.t('profile.banner.updated'));
       },
       error: (error: unknown) => {
         this.bannerBusy.set(false);
-        this.bannerError.set(
+        this.bannerUploadError.set(
           this.errorMessage(error, BANNER_ERROR_KEYS, 'profile.banner.errors.failed'),
         );
       },
@@ -458,22 +461,20 @@ export class ProfilePageComponent {
 
   protected cancelBannerAdjust(): void {
     this.bannerDraft.set(null);
+    this.bannerUploadError.set(null);
   }
 
   protected removeBanner(): void {
     if (this.bannerBusy()) return;
     this.bannerBusy.set(true);
     this.bannerError.set(null);
+    this.bannerUploadError.set(null);
     this.profileService.deleteBanner().subscribe({
       next: () => {
         this.bannerBusy.set(false);
         const me = this.me();
         if (me) this.me.set({ ...me, bannerUrl: null });
         this.toast.success(this.i18n.t('profile.banner.removed'));
-        this.profileService.me().subscribe({
-          next: refreshed => this.me.set(refreshed),
-          error: () => undefined,
-        });
       },
       error: (error: unknown) => {
         this.bannerBusy.set(false);

@@ -66,7 +66,7 @@ const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
       [subtitle]="'profile.banner.adjust.subtitle' | t"
       [closeLabel]="'profile.banner.adjust.cancel' | t"
       [dismissable]="!busy()"
-      (closed)="cancelled.emit()"
+      (closed)="cancel()"
     >
       <div
         #frame
@@ -136,7 +136,7 @@ const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
       }
 
       <div footer class="actions">
-        <generic-button variant="ghost" [disabled]="busy()" (click)="cancelled.emit()">
+        <generic-button variant="ghost" [disabled]="busy()" (click)="cancel()">
           {{ 'profile.banner.adjust.cancel' | t }}
         </generic-button>
         <generic-button
@@ -184,6 +184,8 @@ export class BannerCropDialogComponent {
   private readonly focusX = signal(0.5);
   private readonly focusY = signal(0.5);
   private dragStart: { x: number; y: number; focusX: number; focusY: number } | null = null;
+  private sourceVersion = 0;
+  private closed = false;
 
   protected readonly geometry = computed<Geometry | null>(() => {
     const natural = this.natural();
@@ -207,9 +209,18 @@ export class BannerCropDialogComponent {
   constructor() {
     effect(onCleanup => {
       const url = URL.createObjectURL(this.source());
+      this.sourceVersion += 1;
+      this.closed = false;
       this.imageUrl.set(url);
       this.natural.set(null);
       this.loadFailed.set(false);
+      this.exportFailed.set(false);
+      this.exporting.set(false);
+      this.dragging.set(false);
+      this.zoom.set(1);
+      this.focusX.set(0.5);
+      this.focusY.set(0.5);
+      this.dragStart = null;
       onCleanup(() => URL.revokeObjectURL(url));
     });
 
@@ -224,6 +235,12 @@ export class BannerCropDialogComponent {
 
   protected onImageLoad(image: HTMLImageElement): void {
     this.natural.set({ width: image.naturalWidth, height: image.naturalHeight });
+  }
+
+  protected cancel(): void {
+    if (this.busy()) return;
+    this.closed = true;
+    this.cancelled.emit();
   }
 
   protected adjustZoom(delta: number): void {
@@ -286,9 +303,11 @@ export class BannerCropDialogComponent {
     const image = this.image()?.nativeElement;
     if (!geometry || !image || this.busy()) return;
 
+    const sourceVersion = this.sourceVersion;
     this.exporting.set(true);
     this.exportFailed.set(false);
     const blob = await this.crop(image, geometry);
+    if (this.destroyRef.destroyed || this.closed || sourceVersion !== this.sourceVersion) return;
     this.exporting.set(false);
     if (!blob) {
       this.exportFailed.set(true);

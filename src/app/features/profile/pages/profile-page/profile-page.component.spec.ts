@@ -156,6 +156,8 @@ describe('ProfilePageComponent logout confirmation', () => {
       changeBanner(file: File): void;
       applyBanner(file: File): void;
       bannerDraft(): File | null;
+      bannerError(): string | null;
+      bannerUploadError(): string | null;
     };
     const source = new File(['source'], 'source.png', { type: 'image/png' });
     const cropped = new File(['cropped'], 'banner.jpg', { type: 'image/jpeg' });
@@ -164,12 +166,34 @@ describe('ProfilePageComponent logout confirmation', () => {
     page.changeBanner(source);
     page.applyBanner(cropped);
     expect(page.bannerDraft()).toBe(source);
+    expect(page.bannerError()).toBeNull();
+    expect(page.bannerUploadError()).not.toBeNull();
 
     page.applyBanner(cropped);
     expect(page.bannerDraft()).toBeNull();
+    expect(page.bannerUploadError()).toBeNull();
   });
 
-  it('keeps the banner removed locally when the best-effort refresh fails', () => {
+  it('clears an upload error when the banner editor is cancelled', () => {
+    const page = fixture.componentInstance as unknown as {
+      changeBanner(file: File): void;
+      applyBanner(file: File): void;
+      cancelBannerAdjust(): void;
+      bannerDraft(): File | null;
+      bannerUploadError(): string | null;
+    };
+    const source = new File(['source'], 'source.png', { type: 'image/png' });
+    uploadBanner.mockReturnValueOnce(throwError(() => new Error('storage unavailable')));
+    page.changeBanner(source);
+    page.applyBanner(new File(['cropped'], 'banner.jpg', { type: 'image/jpeg' }));
+
+    page.cancelBannerAdjust();
+
+    expect(page.bannerDraft()).toBeNull();
+    expect(page.bannerUploadError()).toBeNull();
+  });
+
+  it('keeps the banner removed locally without starting a stale refresh', () => {
     const page = fixture.componentInstance as unknown as {
       removeBanner(): void;
       me(): MeResponse | null | undefined;
@@ -179,12 +203,12 @@ describe('ProfilePageComponent logout confirmation', () => {
       ...me,
       bannerUrl: 'https://files.example/old-banner.jpg',
     });
-    profileMe.mockReturnValueOnce(throwError(() => new Error('refresh failed')));
 
     page.removeBanner();
 
     expect(page.me()?.bannerUrl).toBeNull();
     expect(page.bannerError()).toBeNull();
+    expect(profileMe).toHaveBeenCalledTimes(1);
   });
 
   it('asks for confirmation and keeps the session when cancelled', () => {
