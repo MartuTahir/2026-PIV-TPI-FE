@@ -307,7 +307,7 @@ export interface SectionCardAction {
       border: 0;
     }
     .section-card {
-      --section-accent: var(--tpi-secondary);
+      --section-accent: var(--tpi-primary);
       position: relative;
       border: 1px solid var(--tpi-border);
       border-left: 5px solid var(--section-accent);

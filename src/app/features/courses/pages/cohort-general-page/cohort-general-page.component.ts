@@ -349,7 +349,7 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
     .links-title-icon {
       display: grid;
       place-items: center;
-      color: var(--tpi-secondary);
+      color: var(--tpi-primary);
     }
     .course-links-title {
       letter-spacing: 0.01em;
@@ -380,17 +380,17 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
         background 0.15s ease;
     }
     .course-link-chip:hover {
-      border-color: var(--tpi-secondary);
-      background: color-mix(in srgb, var(--tpi-secondary) 8%, var(--tpi-bg));
+      border-color: var(--tpi-primary);
+      background: color-mix(in srgb, var(--tpi-primary) 8%, var(--tpi-bg));
     }
     .course-link-chip:focus-visible {
-      outline: 2px solid var(--tpi-secondary);
+      outline: 2px solid var(--tpi-primary);
       outline-offset: 2px;
     }
     .chip-icon {
       display: grid;
       place-items: center;
-      color: var(--tpi-secondary);
+      color: var(--tpi-primary);
       flex-shrink: 0;
     }
     .chip-text {
@@ -449,9 +449,9 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
     }
     .section-drag-placeholder {
       opacity: 0.25;
-      border: 2px dashed var(--tpi-secondary);
+      border: 2px dashed var(--tpi-primary);
       border-radius: 9px;
-      background: color-mix(in srgb, var(--tpi-secondary) 5%, transparent);
+      background: color-mix(in srgb, var(--tpi-primary) 5%, transparent);
       box-shadow: none;
       transition: transform 250ms cubic-bezier(0.2, 0, 0, 1);
     }
@@ -461,7 +461,7 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
       box-shadow:
         0 16px 32px -4px rgba(0, 0, 0, 0.45),
         0 6px 16px -2px rgba(0, 0, 0, 0.3) !important;
-      border: 1px solid var(--tpi-secondary);
+      border: 1px solid var(--tpi-primary);
       background: var(--tpi-surface);
       opacity: 0.98;
       cursor: grabbing !important;

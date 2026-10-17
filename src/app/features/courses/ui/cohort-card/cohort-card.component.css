@@ -104,7 +104,7 @@
 
 .duration-hint {
   font-size: var(--fs-micro);
-  color: var(--accent-secondary);
+  color: var(--tpi-primary);
   font-weight: 600;
 }
 

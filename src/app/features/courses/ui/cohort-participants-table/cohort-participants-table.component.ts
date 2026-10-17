@@ -134,7 +134,7 @@ export class CohortParticipantsTableComponent {
     return formatRelativeTime(participantOrDate, translate);
   }
 
-  getRoleTone(role: CohortParticipantRole): 'cyan' | 'magenta' | 'neutral' {
+  getRoleTone(role: CohortParticipantRole): 'cyan' | 'neutral' {
     return getParticipantRoleBadge(role).tone;
   }
 

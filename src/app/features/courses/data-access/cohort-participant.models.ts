@@ -357,7 +357,7 @@ export function getParticipantStatusBadge(status: string | null | undefined): {
  * Maps participant role to the i18n key of its label and badge tone (an unknown role is returned as is).
  */
 export function getParticipantRoleBadge(role: CohortParticipantRole): {
-  tone: 'cyan' | 'magenta' | 'neutral';
+  tone: 'cyan' | 'neutral';
   label: string;
 } {
   switch (role) {
@@ -366,7 +366,7 @@ export function getParticipantRoleBadge(role: CohortParticipantRole): {
     case 'PROFESSOR_READ_ONLY':
       return { tone: 'cyan', label: 'courses.participantRole.PROFESSOR_READ_ONLY' };
     case 'GESTOR':
-      return { tone: 'magenta', label: 'courses.participantRole.GESTOR' };
+      return { tone: 'cyan', label: 'courses.participantRole.GESTOR' };
     case 'STUDENT':
       return { tone: 'neutral', label: 'courses.participantRole.STUDENT' };
     default:
