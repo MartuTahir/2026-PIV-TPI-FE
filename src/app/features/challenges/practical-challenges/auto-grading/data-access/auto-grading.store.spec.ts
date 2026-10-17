@@ -360,4 +360,66 @@ describe('AutoGradingStore (without TestBed)', () => {
       expect(store.memoryMb()).toBe(512);
     });
   });
+
+  describe('default limits validation against filtered options (point 3)', () => {
+    it('falls back to the first valid option when defaultTimeoutSec or defaultMemoryMb is not in the options', () => {
+      const payloadWithInvalidDefaults: GradingProfilesWire = {
+        profiles: [
+          {
+            id: 'custom-runner',
+            display_name: 'Custom Runner',
+            image: 'ghcr.io/example/custom@sha256:1111',
+            desktop_toolchain_image: null,
+            card_types: [],
+            limits: {
+              default_timeout_sec: 45,
+              max_timeout_sec: 120,
+              timeout_options_sec: [30, 60, 120],
+              default_memory_mb: 768,
+              max_memory_mb: 1024,
+              memory_options_mb: [256, 512, 1024],
+            },
+          },
+        ],
+      };
+
+      fakeHttp.setResponse(of(payloadWithInvalidDefaults));
+      store.loadProfiles();
+
+      expect(store.selectedProfileId()).toBe('custom-runner');
+      expect(store.timeoutSec()).toBe(30);
+      expect(store.memoryMb()).toBe(256);
+    });
+
+    it('falls back to first valid option when selecting a profile whose defaults are not in the options', () => {
+      const payload: GradingProfilesWire = {
+        profiles: [
+          SAMPLE_WIRE_PAYLOAD.profiles[0],
+          {
+            id: 'second-runner',
+            display_name: 'Second Runner',
+            image: 'ghcr.io/example/second@sha256:2222',
+            desktop_toolchain_image: null,
+            card_types: [],
+            limits: {
+              default_timeout_sec: 45,
+              max_timeout_sec: 60,
+              timeout_options_sec: [30, 60],
+              default_memory_mb: 768,
+              max_memory_mb: 512,
+              memory_options_mb: [256, 512],
+            },
+          },
+        ],
+      };
+
+      fakeHttp.setResponse(of(payload));
+      store.loadProfiles();
+
+      store.selectProfile('second-runner');
+      expect(store.selectedProfileId()).toBe('second-runner');
+      expect(store.timeoutSec()).toBe(30);
+      expect(store.memoryMb()).toBe(256);
+    });
+  });
 });

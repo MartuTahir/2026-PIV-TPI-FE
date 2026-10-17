@@ -164,12 +164,25 @@ export const AutoGradingStore = signalStore(
                 });
               } else {
                 const firstProfile = profiles[0];
+                const validTimeouts = firstProfile.limits.timeoutOptionsSec.filter(
+                  option => option <= firstProfile.limits.maxTimeoutSec,
+                );
+                const validMemories = firstProfile.limits.memoryOptionsMb.filter(
+                  option => option <= firstProfile.limits.maxMemoryMb,
+                );
+                const timeoutSec = validTimeouts.includes(firstProfile.limits.defaultTimeoutSec)
+                  ? firstProfile.limits.defaultTimeoutSec
+                  : (validTimeouts[0] ?? null);
+                const memoryMb = validMemories.includes(firstProfile.limits.defaultMemoryMb)
+                  ? firstProfile.limits.defaultMemoryMb
+                  : (validMemories[0] ?? null);
+
                 patchState(store, {
                   profiles,
                   profilesStatus: 'loaded',
                   selectedProfileId: firstProfile.id,
-                  timeoutSec: firstProfile.limits.defaultTimeoutSec,
-                  memoryMb: firstProfile.limits.defaultMemoryMb,
+                  timeoutSec,
+                  memoryMb,
                 });
               }
             },
@@ -204,10 +217,17 @@ export const AutoGradingStore = signalStore(
             selectedProfileId: id,
           });
         } else {
+          const timeoutSec = validTimeoutOptions.includes(targetProfile.limits.defaultTimeoutSec)
+            ? targetProfile.limits.defaultTimeoutSec
+            : (validTimeoutOptions[0] ?? null);
+          const memoryMb = validMemoryOptions.includes(targetProfile.limits.defaultMemoryMb)
+            ? targetProfile.limits.defaultMemoryMb
+            : (validMemoryOptions[0] ?? null);
+
           patchState(store, {
             selectedProfileId: id,
-            timeoutSec: targetProfile.limits.defaultTimeoutSec,
-            memoryMb: targetProfile.limits.defaultMemoryMb,
+            timeoutSec,
+            memoryMb,
           });
         }
       },
