@@ -113,7 +113,7 @@ describe('CourseInventoryPageComponent', () => {
     fixture.detectChanges();
 
     expect(element().textContent).toContain('Todavía no tenés ítems en este curso');
-    expect(element().querySelector('generic-empty-state generic-button')?.textContent).toContain(
+    expect(element().querySelector('generic-empty-state a')?.textContent).toContain(
       'Ir a la vitrina',
     );
   });
@@ -127,12 +127,11 @@ describe('CourseInventoryPageComponent', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the spinner while loading inventory', () => {
+  it('shows a skeleton while loading inventory', () => {
     isLoading.set(true);
     fixture.detectChanges();
 
-    const spinner = element().querySelector('generic-spinner');
-    expect(spinner).not.toBeNull();
+    expect(element().querySelector('generic-skeleton')).not.toBeNull();
     const busy = element().querySelector('.state[aria-busy="true"]');
     expect(busy).not.toBeNull();
     expect(element().querySelector('.item-list')).toBeNull();
@@ -146,7 +145,7 @@ describe('CourseInventoryPageComponent', () => {
     expect(element().textContent).toContain(
       'Esta sección es exclusiva para alumnos inscriptos en el curso.',
     );
-    expect(element().querySelector('generic-empty-state generic-button')?.textContent).toContain(
+    expect(element().querySelector('generic-empty-state a')?.textContent).toContain(
       'Ir a la vitrina',
     );
     expect(element().querySelector('button')?.textContent).not.toContain('Reintentar');
@@ -185,7 +184,7 @@ describe('CourseInventoryPageComponent', () => {
     expect(element().textContent).toContain(
       'Esta sección es exclusiva para alumnos inscriptos en el curso.',
     );
-    expect(element().querySelector('generic-empty-state generic-button')?.textContent).toContain(
+    expect(element().querySelector('generic-empty-state a')?.textContent).toContain(
       'Ir a la vitrina',
     );
     (contextStub.canSeeOwnInventory as import('@angular/core').WritableSignal<boolean>).set(true);

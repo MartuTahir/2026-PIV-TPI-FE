@@ -2,7 +2,10 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
+
+import { GenericIcon } from '@2026-p4-fe/ui';
 
 import { UserAccounting } from '../../../accounting/data-access/accounting.models';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
@@ -77,14 +80,22 @@ describe('CourseMarketComingSoonPageComponent', () => {
     expect(empty?.textContent).toContain(
       'Cuando tu profesor abra una, vas a poder ofertar tus monedas acá.',
     );
-    expect(empty?.querySelector('svg[aria-hidden="true"] circle')).not.toBeNull();
+    expect(iconName()).toBe('clock');
   });
+
+  /** Name of the kit icon drawn inside the empty state. */
+  function iconName(): string | undefined {
+    return fixture.debugElement
+      .query(By.css('generic-empty-state generic-icon'))
+      ?.injector.get(GenericIcon)
+      .name();
+  }
 
   it('draws the users icon for the goals', () => {
     fixture.componentRef.setInput('icon', 'users');
     fixture.detectChanges();
 
-    expect(element().querySelector('generic-empty-state svg path[d^="M16 21v-2"]')).not.toBeNull();
+    expect(iconName()).toBe('users');
   });
 
   it('does not repeat a way to the vitrina: the tabs already lead there', () => {

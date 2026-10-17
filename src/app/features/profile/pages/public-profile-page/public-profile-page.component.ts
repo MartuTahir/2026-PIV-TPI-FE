@@ -19,6 +19,7 @@ import {
   GenericCard,
   GenericSpinner,
   GenericTitle,
+  GenericIcon,
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
@@ -54,6 +55,7 @@ function formatDateTime(value: string | null | undefined): string | null {
   selector: 'app-public-profile-page',
   standalone: true,
   imports: [
+    GenericIcon,
     GenericAvatar,
     GenericBadge,
     GenericBreadcrumb,

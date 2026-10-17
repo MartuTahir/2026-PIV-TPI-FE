@@ -16,13 +16,15 @@ import { RouterLink } from '@angular/router';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericEmptyState,
+  GenericIcon,
   GenericItemIcon,
   GenericPagination,
   GenericSearchField,
   GenericSegmented,
   GenericSegmentedOption,
-  GenericSpinner,
+  GenericSkeleton,
   GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
@@ -146,12 +148,14 @@ export function normalizeCatalogSearch(value: string): string {
     RouterLink,
     TPipe,
     GenericButton,
+    GenericButtonStyle,
     GenericEmptyState,
+    GenericIcon,
     GenericItemIcon,
     GenericPagination,
     GenericSearchField,
     GenericSegmented,
-    GenericSpinner,
+    GenericSkeleton,
     GenericViewToggle,
     CatalogOfferComponent,
     CourseEnrollmentNoticeComponent,
@@ -203,9 +207,9 @@ export function normalizeCatalogSearch(value: string): string {
           [title]="'marketplace.catalog.chooseCourseTitle' | t"
           [description]="'marketplace.catalog.chooseCourseBody' | t"
         >
-          <generic-button action variant="gold" size="sm" routerLink="/marketplace">
+          <a genericButton action variant="gold" size="sm" routerLink="/marketplace">
             {{ 'marketplace.catalog.chooseCourse' | t }}
-          </generic-button>
+          </a>
         </generic-empty-state>
       } @else {
         <section class="shop-hero tpi-card tpi-studs" aria-labelledby="shop-hero-title">
@@ -225,8 +229,13 @@ export function normalizeCatalogSearch(value: string): string {
         </section>
 
         @if (catalog.isLoading()) {
-          <div class="state" aria-busy="true">
-            <generic-spinner [label]="'marketplace.catalog.opening' | t" />
+          <div aria-busy="true">
+            <div class="offers" aria-hidden="true">
+              @for (placeholder of loadingPlaceholders; track placeholder) {
+                <generic-skeleton variant="card" />
+              }
+            </div>
+            <p class="tpi-sr-only" role="status">{{ 'marketplace.catalog.opening' | t }}</p>
           </div>
         } @else if (catalog.error()) {
           @if (catalogEnrollmentNotice(); as notice) {
@@ -286,10 +295,7 @@ export function normalizeCatalogSearch(value: string): string {
 
           @if (pageOffers().length === 0) {
             <generic-empty-state [description]="'marketplace.catalog.noMatch' | t">
-              <svg class="icon" icon viewBox="0 0 24 24" aria-hidden="true">
-                <circle cx="11" cy="11" r="8" />
-                <path d="m21 21-4.3-4.3" />
-              </svg>
+              <generic-icon icon name="search" [size]="28" />
               <generic-button action variant="ghost" size="sm" (click)="clearFilters()">
                 {{ 'marketplace.catalog.clear' | t }}
               </generic-button>
@@ -404,6 +410,9 @@ export class CatalogPageComponent {
   });
   readonly pageSize = PAGE_SIZE;
   readonly noPageSizeChoices = NO_PAGE_SIZE_CHOICES;
+
+  /** One card skeleton per offer of the first page while the vitrina opens. */
+  protected readonly loadingPlaceholders = Array.from({ length: PAGE_SIZE }, (_, index) => index);
 
   /** `ALL` or an item type; a plain string because the segmented control binds one. */
   readonly typeFilter = perCourseState<string>(this.courseId, ALL_TYPES);

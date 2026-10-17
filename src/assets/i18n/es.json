@@ -72,7 +72,9 @@
   "challengeForm": {
     "createTitle": "Crear desafío",
     "createSubtitle": "Definí los parámetros académicos y de configuración para la consigna.",
-    "editTitle": "Editar desafío",
+    "editTitle": "Edición de desafío",
+    "editSubtitle": "Revisá los datos y guardá los cambios del desafío.",
+    "editError": "No pudimos guardar los cambios del desafío",
     "definition": "Información del desafío",
     "settings": "Configuración",
     "basicInformation": "Datos básicos",
@@ -96,7 +98,15 @@
     "published": "Desafío publicado",
     "publishing": "Publicando...",
     "publishDescription": "Publicá la definición guardada sin avisar a los alumnos. Guardá los cambios antes de publicar para no publicar una versión anterior.",
+    "publishNow": "Publicar y abrir ahora",
+    "publishKeepOpening": "Publicar y mantener la apertura el {{ date }}",
+    "publishScheduledHint": "Este desafío tiene una apertura programada. Elegí si se abre ahora o recién en esa fecha.",
+    "saveBlockedOpening": "No pudimos leer la fecha de apertura: recargá la página para poder guardar sin perderla.",
+    "publishBlockedUnsaved": "Tenés cambios sin guardar: guardalos para poder publicar.",
     "fields": {
+      "retriesHint": "Sugerido: 2. Con 0 hay un solo intento.",
+      "retriesSingleHint": "Un solo intento: no se configuran espera ni penalización.",
+      "thresholdHint": "Sugerido: 70.",
       "title": "Título del desafío",
       "titlePlaceholder": "Ej. Introducción a algoritmos",
       "titleHint": "Máximo 100 caracteres.",
@@ -107,23 +117,31 @@
       "retries": "Reintentos permitidos",
       "threshold": "Puntaje de aprobación (0 a {{ maximum }})",
       "mandatory": "Desafío obligatorio",
-      "mandatoryHint": "Los alumnos deben completarlo para avanzar.",
+      "mandatoryHint": "Los alumnos deben completarlo para avanzar. También define las monedas estándar.",
       "deadline": "Fecha límite de entrega",
       "deadlineDate": "Fecha límite",
       "deadlineTime": "Hora límite",
       "deadlineTimeHint": "Opcional · por defecto 23:59",
       "deadlineHint": "Obligatoria: fecha y hora máxima para completar el desafío.",
-      "deadlineDateHint": "Obligatoria: último día para completar el desafío."
+      "deadlineDateHint": "Obligatoria: último día para completar el desafío.",
+      "opensDate": "Fecha de apertura",
+      "opensDateHint": "Opcional: hasta entonces nadie puede empezar el desafío.",
+      "opensTime": "Hora de apertura",
+      "opensTimeHint": "Opcional · por defecto 00:00",
+      "opensAt": "Fecha de apertura",
+      "opensAtHint": "Opcional: antes de esta fecha los alumnos no pueden empezar el desafío. Vacía, abre al publicarlo."
     },
     "validation": {
       "deadlineRequired": "Indicá la fecha límite de entrega del desafío.",
       "deadlinePast": "Elegí una fecha límite posterior al momento actual.",
+      "opensAfterDeadline": "La apertura tiene que ser anterior a la fecha límite.",
       "titleRequired": "El título es requerido y no puede estar vacío.",
       "titleTooLong": "El título no puede superar los 100 caracteres.",
       "descriptionTooLong": "La descripción no puede superar los 500 caracteres.",
       "typeRequired": "Seleccioná un tipo de desafío válido.",
       "difficultyRequired": "Seleccioná una dificultad válida.",
       "retriesRequired": "Los reintentos son obligatorios.",
+      "retriesAboveMax": "El máximo de reintentos permitido es {{ max }} (lo define el Backoffice, PAR-13).",
       "retriesInvalid": "Los reintentos deben ser un número entero mayor o igual a 0.",
       "thresholdRequired": "El puntaje de aprobación es obligatorio.",
       "thresholdInvalid": "El puntaje de aprobación debe ser un número entero entre 0 y {{ maximum }}."
@@ -153,8 +171,15 @@
     "saveSuccess": "Los cambios se guardaron exitosamente.",
     "saveBlocked": "Para guardar, completá la fecha límite y corregí los campos marcados.",
     "createBlocked": "Para crear el desafío, completá el título y la fecha límite y corregí los campos marcados.",
-    "saveBlockedSettings": "Para guardar, corregí los campos marcados en las pestañas de configuración.",
+    "saveBlockedSettings": "Para guardar, corregí los campos marcados en la configuración avanzada.",
     "createBlockedSettings": "Para crear el desafío, corregí los campos marcados en la configuración avanzada.",
+    "unsavedLeave": {
+      "title": "¿Salir sin guardar los cambios?",
+      "description": "Los cambios que cargaste se perderán.",
+      "warning": "Todavía no fueron guardados.",
+      "stay": "Seguir editando",
+      "confirm": "Salir sin guardar"
+    },
     "publishSuccess": "Desafío publicado correctamente.",
     "delete": {
       "title": "Eliminar desafío",
@@ -166,6 +191,12 @@
       "error": "No se pudo eliminar el desafío"
     },
     "advancedSettings": {
+      "optionalNote": "Todo es opcional: si no tocás nada, se usan los valores estándar.",
+      "customizedCount": "Valores personalizados: {{ count }}",
+      "allStandard": "Todo en valores estándar",
+      "sectionsTitle": "Configuración avanzada",
+      "expandAll": "Expandir todo",
+      "collapseAll": "Contraer todo",
       "switchLabel": "Configuración avanzada",
       "standardSummaryTitle": "Estándar:",
       "summaryGrading": "100 pts",
@@ -487,6 +518,7 @@
   "teacherCatalog": {
     "title": "Catálogo de desafíos",
     "subtitle": "Gestioná tus desafíos, consultá sus reglas y revisá su estado.",
+    "preview": "Vista previa",
     "view": {
       "label": "Vista del catálogo",
       "cards": "Grilla",
@@ -568,7 +600,7 @@
     "optional": "Optativo",
     "approval": "Umbral de aprobación",
     "retries": "Límite de reintentos",
-    "materialReference": "Referencia del material",
+    "materialReference": "Material asociado",
     "publish": "Publicar",
     "publishNamed": "Publicar {{ title }}",
     "publication": {
@@ -613,7 +645,7 @@
     "published": "Publicados",
     "drafts": "Borradores",
     "archived": "Archivados",
-    "search": "Buscar por título o descripción en esta página",
+    "search": "Buscar por título o descripción",
     "clear": "Limpiar búsqueda",
     "type": "Tipo",
     "allTypes": "Todos los tipos",
@@ -623,8 +655,7 @@
     "advanced": "Más filtros",
     "allDifficulties": "Todas las dificultades",
     "mandatoryOnly": "Solo obligatorios",
-    "pageHint": "Búsqueda, material y carácter se filtran sobre la página cargada. Tipo, dificultad y estado se consultan en el servidor.",
-    "results": "{{ count }} resultados en esta página",
+    "editFullPage": "Agrandar",
     "noun": "desafíos",
     "rangeSummary": "Mostrando {{ from }}–{{ to }} de {{ total }} desafíos",
     "openFull": "Abrir completo",
@@ -715,10 +746,9 @@
     "breadcrumb": "Biblioteca",
     "navigation": "Migas de navegación",
     "description": "Explorá desafíos publicados por docentes y consultá su información disponible.",
-    "search": "Filtrar esta página por título",
+    "search": "Buscar por título",
     "searchPlaceholder": "Escribí un título",
-    "clearSearch": "Limpiar filtro",
-    "searchScope": "El filtro solo se aplica a esta página y busca por título. Se limpia al cambiar de página.",
+    "clearSearch": "Limpiar búsqueda",
     "metadataNote": "Los nombres de autores, temas y cantidades de clonaciones todavía no están disponibles.",
     "loading": "Cargando biblioteca…",
     "pageResults": "{{ count }} desafíos visibles en esta página.",
@@ -735,8 +765,8 @@
     "previewFor": "Vista previa de {{ title }}",
     "empty": "No hay desafíos publicados en esta página",
     "emptyDetail": "Volvé a consultar más adelante o regresá a la primera página.",
-    "noMatches": "No hay coincidencias en esta página",
-    "noMatchesDetail": "Puede haber coincidencias en otras páginas. Probá otro título, limpiá el filtro o cambiá de página; el filtro se limpiará.",
+    "noMatches": "No hay coincidencias",
+    "noMatchesDetail": "Probá con otro título o limpiá la búsqueda.",
     "firstPage": "Volver a la primera página",
     "noun": "desafíos",
     "showing": "Mostrando",
@@ -850,7 +880,83 @@
       "RESULTS_VISIBILITY": "visibilidad de resultados"
     }
   },
+  "challengeHelp": {
+    "ariaLabel": "Ayuda sobre: {{ field }}",
+    "names": {
+      "approvalThreshold": "Puntaje de aprobación"
+    },
+    "live": {
+      "retries": "Hoy en Backoffice (PAR-13): máximo {{ max }} reintentos.",
+      "xp": "Hoy en Backoffice (PAR-01), XP base: fácil {{ easy }} · medio {{ medium }} · difícil {{ hard }}.",
+      "quality": "Hoy en Backoffice (PAR-04): variación de hasta {{ percent }} %.",
+      "ai": "Hoy en Backoffice (PAR-05): bono o penalización de {{ percent }} %.",
+      "llm": "Hoy en Backoffice (PAR-02), XP por complejidad: baja {{ low }} · media {{ medium }} · alta {{ high }}."
+    },
+    "retries": "Qué hace: cuántas veces más puede intentarlo el alumno después del primer intento (intentos totales = 1 + reintentos). Cuándo: 0 para una única oportunidad. Ojo: con 0 no se piden espera ni penalización; el tope lo fija Backoffice.",
+    "approvalThreshold": "Qué hace: puntaje mínimo para aprobar, dentro de la escala que definís en Calificación. Ojo: por defecto hay que superarlo: con umbral 70, un 70 reprueba, salvo que marques \"Umbral inclusivo\".",
+    "difficulty": "Qué hace: etiqueta la dificultad y define la experiencia base que recibe el alumno al aprobar. Ojo: cambiarla cambia el XP base del desafío.",
+    "mandatory": "Qué hace: indica si los alumnos deben completarlo para avanzar. Ojo: también define las monedas estándar, más altas si es obligatorio.",
+    "timeLimitMinutes": "Qué hace: limita cuánto puede durar cada intento una vez abierto (1 a 10080 min, hasta 7 días). Cuándo: pruebas cronometradas. Vacío = sin límite. Ojo: un tiempo corto corta al alumno a mitad de la resolución y se aplica la acción de abajo.",
+    "onTimeLimit": "Qué hace: decide qué pasa al agotarse el tiempo: Entregar (se envía lo que haya), Cerrar (el intento se cierra como vencido) o Marcar como tardío (queda abierto, señalado). Cuándo: solo con límite de tiempo. Ojo: Cerrar impide seguir; Marcar como tardío no corta al alumno.",
+    "cooldownMinutes": "Qué hace: tiempo mínimo que el alumno espera entre un intento y el siguiente (0 a 10080 min). Cuándo: para que revise antes de reintentar. Ojo: un valor alto frena al que quiere volver a intentar; sin reintentos no aplica.",
+    "latePolicy": "Qué hace: qué pasa con una entrega posterior a la fecha límite: Aceptar (queda marcada como tardía), Aceptar con penalización (se descuenta un porcentaje) o Rechazar. Cuándo: Rechazar para plazos estrictos. Ojo: Rechazar deja al alumno sin posibilidad de entregar fuera de plazo.",
+    "latePenaltyPercent": "Qué hace: porcentaje que se descuenta del puntaje de una entrega tardía (1 a 100). Cuándo: solo con \"Aceptar con penalización\", y ahí es obligatorio. Ojo: un valor alto equivale, en la práctica, a rechazar.",
+    "gradingMode": "Qué hace: define quién califica: Automática (el corrector del sistema), Manual (un docente) o Mixta (combina ambas). Cuándo: Manual para consignas abiertas. Ojo: con Manual o Mixta los intentos quedan pendientes de calificación docente y el alumno no tiene resultado hasta entonces.",
+    "maxScore": "Qué hace: puntaje máximo posible de la escala (1 a 1000). Cuándo: dejá 100 salvo que uses otra escala. Ojo: el puntaje de aprobación no puede superarlo; si lo bajás, revisá el umbral.",
+    "thresholdInclusive": "Qué hace: define si un puntaje igual al de aprobación aprueba. Cuándo: marcalo si obtener justo el mínimo debe aprobar. Ojo: por defecto NO aprueba: con umbral 70, un 70 reprueba y hace falta más de 70.",
+    "scoreRounding": "Qué hace: cómo se redondea el puntaje antes de decidir si aprueba: Estándar (al entero más cercano), Hacia abajo o Sin redondeo. Cuándo: Hacia abajo para un criterio estricto. Ojo: con Hacia abajo, 69,9 pasa a 69 y puede reprobar.",
+    "countedAttempt": "Qué hace: qué intento define el resultado cuando hay varios: Mejor (el de mayor puntaje), Último (el más reciente) o Primer aprobado. Cuándo: Último para evaluar el estado final. Ojo: con Último, un intento peor baja la nota. No aplica con un solo intento.",
+    "retryPenaltyPercent": "Qué hace: descuento (0 a 100 %) que se aplica al puntaje por cada reintento. Cuándo: para desalentar el ensayo y error. Ojo: no tiene efecto con un solo intento.",
+    "coins": "Qué hace: monedas que recibe el alumno al aprobar (0 a 100000). Cuándo: para premiar desafíos más exigentes. Vacío = monto estándar, que depende de si el desafío es obligatorio u opcional. Ojo: montos altos desbalancean la economía del curso.",
+    "xpMultiplier": "Qué hace: multiplica la experiencia base del desafío, de 0,00 a 10,00. Cuándo: por ejemplo 1,5 para uno especialmente exigente. Vacío = XP base sin cambios. Ojo: valores altos aceleran el nivel de los alumnos; con 0 el desafío no da experiencia.",
+    "qualityVariationEnabled": "Qué hace: aplica la variación por calidad y tiempo de resolución sobre la recompensa. Cuándo: activo para premiar el trabajo bueno y rápido. Ojo: desactivarlo da a todos la recompensa base, sin diferenciar calidad ni tiempo.",
+    "aiAdjustmentEnabled": "Qué hace: aplica el bono o la penalización por el uso de IA sobre la recompensa. Cuándo: activalo si querés que el uso de IA tenga consecuencias. Ojo: desactivarlo ignora cómo se usó la IA en la resolución.",
+    "itemsAllowed": "Qué hace: permite que los alumnos usen ítems de su inventario en este desafío. Cuándo: desactivalo en evaluaciones donde no querés ayudas. Ojo: al desactivarlo se limpian los efectos permitidos y el máximo por intento.",
+    "allowedItemEffects": "Qué hace: limita qué efectos de ítems valen: Escudo (absorbe un fallo), Potenciador de XP (×1,5) y Potenciador de monedas (×2). Cuándo: permití solo los que no distorsionen la evaluación. Ojo: sin marcar ninguno se permiten TODOS.",
+    "maxItemsPerAttempt": "Qué hace: cuántos ítems puede reservar el alumno por intento (0 a 3). Cuándo: para acotar el impacto de los ítems. Vacío = sin tope propio. Ojo: 0 equivale, en la práctica, a no permitir ítems.",
+    "llmAllowed": "Qué hace: permite que el desafío tenga una variante generada con un modelo de lenguaje (LLM). Cuándo: para práctica adaptada. Ojo: la variante depende del servicio de IA y su experiencia se calcula por complejidad.",
+    "resultsVisibility": "Qué hace: cuándo ven los alumnos su nota y veredicto: Al corregir (apenas se corrige) o Después de la fecha límite. Cuándo: Después de la fecha límite evita que circulen resultados antes de que todos entreguen. Ojo: con esa opción nadie ve su nota hasta que vence el plazo."
+  },
   "challengeSettings": {
+    "singleAttempt": {
+      "cooldown": "Con 0 reintentos hay un solo intento: no hay espera entre intentos.",
+      "retryPenalty": "Con 0 reintentos no hay reintentos que penalizar.",
+      "countedAttempt": "Con un solo intento, ese es el que cuenta."
+    },
+    "standard": "Estándar: {{ value }}",
+    "state": {
+      "on": "activado",
+      "off": "desactivado"
+    },
+    "resetSection": "Restablecer valores estándar",
+    "placeholders": {
+      "timeLimitMinutes": "Sin límite",
+      "cooldownMinutes": "0 (sin espera)",
+      "latePenaltyPercent": "1 a 100",
+      "maxScore": "100",
+      "retryPenaltyPercent": "0 (sin penalización)",
+      "coinsMandatory": "Estándar de desafío obligatorio",
+      "coinsOptional": "Estándar de desafío opcional",
+      "xpMultiplier": "Estándar (PAR-01)",
+      "maxItemsPerAttempt": "Sin límite"
+    },
+    "summary": {
+      "singleAttempt": "Intento único",
+      "modified": "Modificado",
+      "timeLimit": "{{ minutes }} min",
+      "noTimeLimit": "Sin límite de tiempo",
+      "maxScore": "Máx. {{ max }} pts",
+      "coins": "{{ coins }} monedas",
+      "coinsDefault": "Monedas estándar",
+      "xp": "XP ×{{ xp }}",
+      "xpDefault": "XP estándar",
+      "itemsOff": "Sin ítems",
+      "itemsAll": "Todos los efectos",
+      "effects": "{{ count }} efectos permitidos",
+      "llmOn": "IA permitida",
+      "llmOff": "Sin IA",
+      "errors": "Revisá los campos ({{ count }})"
+    },
     "window": {
       "title": "Tiempo y entregas",
       "timeLimitMinutes": "Límite de tiempo (minutos)",
@@ -858,6 +964,7 @@
       "cooldownMinutes": "Espera entre intentos (minutos)",
       "latePolicy": "Entregas tardías",
       "latePenaltyPercent": "Penalización por entrega tardía (%)",
+      "latePenaltyRequiredHint": "Obligatorio con esta política.",
       "latePenaltyRequired": "Indicá la penalización para esta política.",
       "opensAt": "Apertura de intentos",
       "closesAt": "Cierre de intentos",
@@ -870,6 +977,7 @@
       "effectsTooMany": "Se permiten hasta {{ maximum }} efectos."
     },
     "grading": {
+      "maxScoreMinimum": "Tiene que ser al menos el puntaje de aprobación ({{ threshold }}).",
       "title": "Calificación",
       "gradingMode": "Quién corrige",
       "maxScore": "Escala de puntaje",
@@ -899,7 +1007,7 @@
       }
     },
     "lives": {
-      "title": "Variantes",
+      "title": "Uso de IA",
       "llmAllowed": "Admite variante LLM",
       "lifeAtStakePolicy": "Vida en juego en intentos normales",
       "recoveryAllowed": "Sirve como desafío de recuperación"
@@ -2022,11 +2130,15 @@
       "generalSub": "El nombre y la descripción aparecen tal cual en la tienda.",
       "nameLabel": "Nombre de la oferta",
       "namePlaceholder": "Por ejemplo: Escudo rúnico de laboratorio",
+      "nameLimitReached": "Llegaste al máximo de {{ max }} caracteres. No podés escribir más.",
       "descriptionLabel": "Descripción",
       "descriptionPlaceholder": "Contá qué hace este ítem cuando un alumno lo compra",
       "pricingTitle": "Precio y disponibilidad",
       "pricingSub": "Dejá vacío lo que no quieras limitar.",
       "priceLabel": "Precio en monedas",
+      "priceHelp": "Entre 1 - 999.999 monedas. Ingresá el valor sin puntos ni comas",
+      "priceMaxReached": "Llegaste al máximo de 999.999 monedas",
+      "pricePending": "Precio pendiente",
       "unitsLabel": "Unidades a la venta",
       "noLimit": "Sin límite",
       "optional": "Opcional",
@@ -2087,10 +2199,13 @@
       "error": {
         "template": "Elegí una plantilla base para continuar.",
         "nameRequired": "El nombre es obligatorio.",
-        "nameTooLong": "El nombre puede tener hasta 150 caracteres.",
+        "nameTooLong": "El nombre puede tener hasta {{ max }} caracteres.",
         "descriptionRequired": "La descripción es obligatoria.",
         "descriptionTooLong": "La descripción puede tener hasta 500 caracteres.",
         "priceRequired": "El precio es obligatorio.",
+        "priceRange": "Ingresá un entero entre 1 y 999.999 monedas, con hasta 6 dígitos y sin puntos, comas ni espacios.",
+        "priceSpecialCharacters": "No están permitidos caracteres especiales",
+        "priceOverLimit": "999.999 Max",
         "priceInvalid": "El precio tiene que ser un número entero positivo.",
         "stockInvalid": "El stock tiene que ser un número entero positivo.",
         "stockBelowSold": "El stock no puede ser menor que las {{ sold }} unidades ya vendidas.",
@@ -2258,7 +2373,8 @@
       "offerNotFoundTitle": "No encontramos la oferta",
       "offerNotFoundDescription": "No hay ninguna oferta con id {{ id }} en el catálogo del curso.",
       "saveFallback": "No pudimos guardar los cambios.",
-      "saved": "Guardaste los cambios de \"{{ name }}\"."
+      "saved": "Guardaste los cambios de \"{{ name }}\".",
+      "searchLabel": "Buscar ofertas"
     },
     "misc": {
       "list": {
@@ -2289,6 +2405,8 @@
         "toMyCourses": "Ir a mis cursos",
         "regionEnter": "Cursos para entrar al mercado",
         "regionManage": "Cohortes disponibles para gestionar",
+        "paginationNav": "Paginación de",
+        "pageLabel": "Página",
         "paginationAria": "Paginación de {{ noun }}",
         "pageInfo": "Página {{ page }} de {{ pages }} ({{ total }} {{ noun }})",
         "previousAria": "Página anterior",
@@ -2433,6 +2551,20 @@
       "templatePicker": {
         "aria": "Tipo de ítem"
       }
+    },
+    "devGodMode": {
+      "region": "Modo dios (solo desarrollo)",
+      "title": "Modo dios",
+      "close": "Cerrar",
+      "balance": "Saldo:",
+      "refresh": "Actualizar",
+      "amount": "Monto",
+      "amountPlaceholder": "Ej: 250",
+      "credit": "Sumar",
+      "setBalance": "Fijar saldo",
+      "loading": "Cargando…",
+      "unlimited": "Ilimitado",
+      "updateFailed": "No pudimos actualizar el saldo."
     }
   },
   "chat": {
@@ -2455,6 +2587,8 @@
       "blockedBannerTitle": "Aviso de entrega",
       "blockedNotice": "Tu mensaje no fue enviado porque incumple las normas. Si creés que fue un error, solicitá una apelación.",
       "statusSending": "Enviando…",
+      "statusPendingReview": "En revisión de moderación",
+      "pendingReviewTooltip": "Tu mensaje está siendo revisado por el sistema de moderación.",
       "statusDelivered": "Entregado",
       "statusBlocked": "No entregado",
       "statusFailed": "Error de envío",
@@ -3911,6 +4045,10 @@
     "footnote": "Los pedidos rechazados al crearse por falta de stock no se registran, así que no aparecen en esta lista."
   },
   "ranking": {
+    "panel": {
+      "noCourseTitle": "No se especificó un curso",
+      "noCourseDescription": "Es necesario indicar el curso para consultar el ranking."
+    },
     "tiebreak": {
       "badges": "Desempate por insignias",
       "lostLives": "Desempate por vidas perdidas",
@@ -4462,8 +4600,9 @@
         "loading": "Cargando tus cursos...",
         "errorTitle": "Error al cargar tus cursos",
         "errorBody": "No se pudieron obtener tus cursos. Verificá que el backend esté activo.",
-        "enterArcade": "Entrar al Mundo",
-        "enterFormal": "Continuar cursada"
+        "enterArcade": "Entrar al curso",
+        "enterFormal": "Continuar cursada",
+        "enterWorld": "Entrar al mundo"
       },
       "title": "Mis Cursos",
       "subtitle": "Visualizá y gestioná las materias y cursos a los que estás asociado según tus permisos.",
@@ -4496,7 +4635,9 @@
         "cards": "Tarjeta",
         "cardsTitle": "Vista de Tarjetas con Portada",
         "list": "Filas",
-        "listTitle": "Vista de Filas Compactas"
+        "listTitle": "Vista de Filas Compactas",
+        "threeD": "3D",
+        "threeDTitle": "Vista 3D en el Muelle"
       },
       "loadingBoard": "Cargando tus materias y cursos...",
       "boardErrorTitle": "Error al cargar los cursos",
@@ -4534,6 +4675,8 @@
       "copy": "Copiar",
       "viewCourseAria": "Ver curso {{ name }}",
       "viewCourse": "Ver curso",
+      "roadmap": "Modo Aventura",
+      "roadmapAria": "Abrir {{ name }} en Modo Aventura (Roadmap 3D)",
       "readOnly": "Solo lectura",
       "periodAria": "Período de cursada",
       "period": "Período",
@@ -4629,7 +4772,7 @@
       "shortName": "Nombre corto / Sigla (opcional)",
       "shortNamePlaceholder": "Ej: TPI-2026, PROG4",
       "name": "Nombre completo *",
-      "namePlaceholder": "Programación IV",
+      "namePlaceholder": "Ej.: Programación IV",
       "shortDescription": "Descripción corta (opcional)",
       "shortDescriptionPlaceholder": "Resumen para tarjetas y listados (máx. 255 caracteres)",
       "longDescription": "Descripción larga / detallada (opcional)",
@@ -4845,7 +4988,8 @@
         "conflict": "El usuario ya está asignado como profesor de esta cohorte.",
         "notFound": "La cohorte no existe o no está activa.",
         "forbidden": "No tenés permisos de gestor para realizar esta asignación.",
-        "generic": "No se pudo asignar el profesor. Revisá que el backend esté activo."
+        "generic": "No se pudo asignar el profesor. Revisá que el backend esté activo.",
+        "partialFailure": "Se asignaron {{ successCount }} profesores, pero fallaron {{ failedCount }}: {{ names }}. Podés reintentar las asignaciones pendientes."
       }
     },
     "header": {
@@ -5199,7 +5343,8 @@
       "openErrorTitle": "No se pudo abrir el archivo",
       "popupBlocked": "El navegador bloqueó la nueva pestaña. Habilitá las ventanas emergentes e intentá nuevamente.",
       "opening": "Abriendo archivo...",
-      "accessError": "No pudimos generar el acceso al archivo. Volvé a intentarlo en unos segundos."
+      "accessError": "No pudimos generar el acceso al archivo. Volvé a intentarlo en unos segundos.",
+      "removeError": "No se pudo quitar el material. Intentá nuevamente."
     },
     "sectionDetail": {
       "navAria": "Navegación de secciones",
@@ -5354,7 +5499,7 @@
         "subsection": "No se pudo crear la subsección"
       },
       "title": "Título",
-      "titlePlaceholder": "Unidad 1",
+      "titlePlaceholder": "Ej.: Unidad 1",
       "description": "Descripción",
       "descriptionPlaceholder": "Descripción opcional de la sección",
       "visible": "Visible para estudiantes",
@@ -5842,6 +5987,8 @@
       "searchPlaceholder": "Buscar por nombre...",
       "empty": "No hay usuarios que coincidan con la búsqueda.",
       "selectedUser": "Usuario seleccionado: {{ name }}",
+      "selectedUsersCount": "Usuarios seleccionados: {{ count }}",
+      "selectedState": "Seleccionado",
       "role": "Rol a asignar",
       "assigning": "Asignando...",
       "columns": {
@@ -5863,7 +6010,8 @@
       "available": "Disponible",
       "selectUser": "Debés seleccionar un usuario.",
       "alreadyAssignedNamed": "{{ name }} ya es profesor de esta cohorte.",
-      "alreadyAssigned": "El usuario ya es profesor de esta cohorte."
+      "alreadyAssigned": "El usuario ya es profesor de esta cohorte.",
+      "successMultiple": "Profesores asignados correctamente."
     },
     "staffList": {
       "title": "Equipo docente",
@@ -5937,6 +6085,270 @@
       "coinOther": "monedas",
       "chat": "Chat",
       "chatAria": "Chat del curso: {{ name }}"
+    },
+    "harbor": {
+      "title": "Muelle del archipiélago",
+      "subtitle": "Elegí una sección para ver sus materiales o entrá al curso.",
+      "editAvatar": "Editar personaje",
+      "close": "Cerrar",
+      "ready": "Listo",
+      "todAria": "Momento del día en el muelle",
+      "day": "Día",
+      "sunset": "Atardecer",
+      "night": "Noche",
+      "back": "Volver a Mis Cursos",
+      "backToCourses": "Volver a Mis Cursos",
+      "loading": "Cargando muelle...",
+      "sidebar": {
+        "aria": "Contenido del curso",
+        "badge": "Base de Exploración",
+        "title": "Mis Cursos",
+        "subtitle": "Elegí una expedición para zarpar con tu barco y explorar sus islas.",
+        "footer": "Puerto del Archipiélago · Muelle 1",
+        "loading": "Cargando cursos...",
+        "loadErrorTitle": "No pudimos cargar los cursos",
+        "loadErrorBody": "Volvé a intentarlo.",
+        "retry": "Reintentar",
+        "emptyTitle": "No hay expediciones activas",
+        "emptyDescription": "Aún no hay cursos creados. Cuando te inscribas a uno, aparecerá aquí.",
+        "coursesCount": "{{ count }} cursos",
+        "coursesCountOne": "1 curso",
+        "enterCourse": "Ingresar al curso",
+        "enterRoadmap": "Ingresar a Roadmap",
+        "chat": "Chat",
+        "islandsOne": "1 isla",
+        "islandsMany": "{{ count }} islas",
+        "noDescription": "Expedición de aprendizaje sin descripción cargada.",
+        "openCourse": "Ver curso",
+        "openRoadmap": "Zarpar",
+        "expandDrawer": "Ver cursos",
+        "collapseDrawer": "Ocultar cursos"
+      },
+      "hud": {
+        "title": "Personalización",
+        "liveView": "Muelle 3D · Vista en vivo",
+        "ready": "Listo",
+        "readyAria": "Guardar cambios y volver al muelle",
+        "closeAria": "Cerrar el editor y volver al muelle",
+        "sectionsAria": "Secciones del cuerpo",
+        "prevOptions": "Opciones anteriores",
+        "nextOptions": "Opciones siguientes",
+        "category": {
+          "head": "Cabeza",
+          "body": "Cuerpo",
+          "back": "Espalda",
+          "hands": "Manos",
+          "pet": "Mascota"
+        },
+        "categoryHint": {
+          "head": "Rostro, cabello, barba y accesorios",
+          "body": "Armadura, clase, pantalones y botas",
+          "back": "Mochila, capa y guitarra",
+          "hands": "Armas, periféricos y accesorios en mano",
+          "pet": "Compañeros voladores y terrestres"
+        },
+        "subtab": {
+          "headStyle": "Rostro / Clase",
+          "hairStyle": "Cabello",
+          "beardStyle": "Barba",
+          "headItem": "Accesorio cabeza",
+          "characterClass": "Arquetipo",
+          "topStyle": "Torso / Armadura",
+          "pantsStyle": "Pantalón",
+          "shoesStyle": "Calzado",
+          "backItem": "Espalda",
+          "rightHandItem": "Mano derecha",
+          "leftHandItem": "Mano izquierda",
+          "pet": "Mascota / Compañero"
+        },
+        "torso": {
+          "hooded": "Torso encapuchado",
+          "knight": "Parte superior A (Caballero)",
+          "barbarian": "Parte superior B (Bárbaro)",
+          "mage": "Parte superior C (Mago)",
+          "ranger": "Parte superior D (Arquero)",
+          "rogue": "Parte superior E (Pícaro)",
+          "skeletonWarrior": "Parte superior F (Esqueleto guerrero)",
+          "skeletonMage": "Parte superior G (Esqueleto mago)",
+          "skeletonRogue": "Parte superior H (Esqueleto pícaro)",
+          "skeletonMinion": "Parte superior I (Esqueleto minion)",
+          "mannequin": "Parte superior J (Maniquí)"
+        },
+        "pants": {
+          "hooded": "Pantalón encapuchado",
+          "knight": "Pantalón A (Caballero)",
+          "barbarian": "Pantalón B (Bárbaro)",
+          "mage": "Pantalón C (Mago)",
+          "ranger": "Pantalón D (Arquero)",
+          "rogue": "Pantalón E (Pícaro)",
+          "skeletonWarrior": "Pantalón F (Esqueleto guerrero)",
+          "skeletonMage": "Pantalón G (Esqueleto mago)",
+          "skeletonRogue": "Pantalón H (Esqueleto pícaro)",
+          "skeletonMinion": "Pantalón I (Esqueleto minion)",
+          "mannequin": "Pantalón J (Maniquí)"
+        },
+        "shoes": {
+          "sneakers": "Zapatillas urbanas",
+          "knight": "Zapatos A (Caballero)",
+          "barbarian": "Zapatos B (Bárbaro)",
+          "mage": "Zapatos C (Mago)",
+          "ranger": "Zapatos D (Arquero)",
+          "rogue": "Zapatos E (Pícaro)",
+          "skeletonWarrior": "Zapatos F (Esqueleto guerrero)",
+          "skeletonMage": "Zapatos G (Esqueleto mago)",
+          "skeletonRogue": "Zapatos H (Esqueleto pícaro)",
+          "skeletonMinion": "Zapatos I (Esqueleto minion)",
+          "mannequin": "Zapatos J (Maniquí)"
+        },
+        "hair": {
+          "default": "Original / Por defecto",
+          "mage": "Mago (largo)",
+          "ranger": "Arquero (ondulado)",
+          "knight": "Caballero (corto)",
+          "rogue": "Pícaro (despeinado)",
+          "none": "Ninguno (rapado)"
+        },
+        "beard": {
+          "none": "Ninguno",
+          "long": "Barba larga",
+          "short": "Barba corta",
+          "mask": "Tapaboca"
+        },
+        "back": {
+          "none": "Ninguno",
+          "cape": "Capa",
+          "backpack": "Mochila",
+          "keyboardBack": "Teclado gamer",
+          "giantUsb": "USB gigante",
+          "guitar": "Guitarra",
+          "shieldBadge": "Escudo emblema",
+          "shieldBadgeColor": "Escudo emblema color",
+          "shieldRound": "Escudo redondo",
+          "shieldRoundBarbarian": "Escudo bárbaro",
+          "shieldRoundColor": "Escudo redondo color",
+          "shieldSpikes": "Escudo con púas",
+          "shieldSpikesColor": "Escudo púas color",
+          "shieldSquare": "Escudo cuadrado",
+          "shieldSquareColor": "Escudo cuadrado color",
+          "skeletonShieldLargeA": "Escudo grande A",
+          "skeletonShieldLargeB": "Escudo grande B",
+          "skeletonShieldSmallA": "Escudo pequeño A",
+          "skeletonShieldSmallB": "Escudo pequeño B"
+        },
+        "headItem": {
+          "none": "Ninguno",
+          "headphones": "Auriculares gamer",
+          "propellerHat": "Gorro cóptero",
+          "saiyanScouter": "Visor saiyajin",
+          "gamerGlasses": "Anteojos gamer",
+          "bearHat": "Gorro de oso",
+          "helmet": "Casco",
+          "skelHelmet": "Casco esqueleto",
+          "skelMageHat": "Sombrero esqueleto",
+          "skelHood": "Capucha esqueleto",
+          "starOrbit": "Estrellitas",
+          "flowerAntennae": "Flores antena"
+        },
+        "pet": {
+          "none": "Ninguna",
+          "ovni": "Ovni",
+          "drone": "Dron",
+          "owl": "Búho",
+          "bat": "Murciélago",
+          "ghost": "Fantasma",
+          "demon": "Diablillo",
+          "alpaking": "Alien volador",
+          "dragon": "Dragón",
+          "chicken": "Gallina",
+          "fox": "Zorro",
+          "robot": "Robot",
+          "alien": "Alien",
+          "cactoro": "Cactoro",
+          "demonWalk": "Demonio caminante",
+          "ninja": "Ninja",
+          "penguin": "Pingüino",
+          "robotV2": "Robot V2",
+          "snowman": "Muñeco de nieve",
+          "yeti": "Yeti",
+          "zombie": "Zombi"
+        },
+        "hand": {
+          "none": "Ninguna",
+          "mouseGamer": "Mouse gamer",
+          "rubberDuck": "Patito de hule",
+          "mateArgentino": "Mate",
+          "energyCan": "Red Bull",
+          "pokeball": "Pokéball",
+          "keyboardGamer": "Teclado gamer"
+        },
+        "weapon": {
+          "sword1h": "Espada 1M",
+          "sword2h": "Espada 2M",
+          "axe1h": "Hacha 1M",
+          "axe2h": "Hacha 2M",
+          "dagger": "Daga",
+          "staff": "Báculo",
+          "wand": "Varita",
+          "bow": "Arco",
+          "crossbow": "Ballesta",
+          "skeletonBlade": "Espada esquelética",
+          "skeletonAxe": "Hacha esquelética",
+          "skeletonStaff": "Báculo esquelético",
+          "skeletonCrossbow": "Ballesta esquelética",
+          "mugFull": "Jarra llena",
+          "mugEmpty": "Jarra vacía",
+          "smokebomb": "Bomba humo",
+          "puzzlecube": "Cubo Rubik"
+        },
+        "color": {
+          "original": "Original",
+          "black": "Negro",
+          "brown": "Castaño",
+          "blond": "Rubio",
+          "redhead": "Pelirrojo",
+          "gray": "Canoso",
+          "white": "Blanco",
+          "red": "Rojo",
+          "blue": "Azul",
+          "green": "Verde",
+          "yellow": "Amarillo",
+          "purple": "Púrpura",
+          "orange": "Naranja"
+        },
+        "guitar": {
+          "variantA": "Rosa (variante A)",
+          "variantB": "Azul (variante B)"
+        },
+        "archetype": {
+          "knight": "Arquetipo A (Caballero)",
+          "barbarian": "Arquetipo B (Bárbaro)",
+          "mage": "Arquetipo C (Mago)",
+          "ranger": "Arquetipo D (Arquero)",
+          "rogue": "Arquetipo E (Pícaro)",
+          "skeletonWarrior": "Arquetipo F (Esqueleto guerrero)",
+          "skeletonMage": "Arquetipo G (Esqueleto mago)",
+          "skeletonRogue": "Arquetipo H (Esqueleto pícaro)",
+          "skeletonMinion": "Arquetipo I (Esqueleto minion)",
+          "mannequin": "Arquetipo J (Maniquí)"
+        },
+        "head": {
+          "knight": "Cabeza A (Caballero)",
+          "barbarian": "Cabeza B (Bárbaro)",
+          "mage": "Cabeza C (Mago)",
+          "ranger": "Cabeza D (Arquero)",
+          "rogue": "Cabeza E (Pícaro)",
+          "skeletonWarrior": "Cabeza F (Esqueleto guerrero)",
+          "skeletonMage": "Cabeza G (Esqueleto mago)",
+          "skeletonRogue": "Cabeza H (Esqueleto pícaro)",
+          "skeletonMinion": "Cabeza I (Esqueleto minion)",
+          "mannequin": "Cabeza J (Maniquí)"
+        }
+      },
+      "backToCourse": "Volver al curso",
+      "sceneAria": "Escenario 3D interactivo del muelle",
+      "errorTitle": "No pudimos iniciar el muelle 3D",
+      "errorInit": "Tu navegador o dispositivo no soporta aceleración 3D WebGL.",
+      "retry": "Reintentar"
     }
   },
   "attemptLaunch": {
@@ -6469,10 +6881,14 @@
     "saving": "Guardando...",
     "saveStatement": "Guardar consigna",
     "codeAndTests": "Código base y tests",
+    "projectTitle": "Proyecto Maven",
+    "projectStructureAria": "Estructura requerida del proyecto",
+    "projectStructure": "README.md\npom.xml\nsrc/main/java/ar/edu/utn/Main.java\nsrc/test/java/ar/edu/utn/visible/ (opcional)\n{{ privateTestsPath }}/ (privado · obligatorio)",
     "noFilesTitle": "Todavía no hay archivos",
-    "noFilesDescription": "Agregá el código base y al menos un test.",
+    "noFilesDescription": "El proyecto requiere README.md, pom.xml, Main.java y tests privados ocultos. Los tests públicos son opcionales.",
     "fileGroups": "Grupos de archivos del template",
     "tabCode": "Código",
+    "tabProject": "Proyecto",
     "tabTests": "Tests",
     "groupFiles": "Archivos del grupo",
     "unsavedAria": "{{ name }}. Tiene cambios sin guardar.",
@@ -6487,9 +6903,18 @@
     "saveContent": "Guardar contenido",
     "saveAndReturn": "Guardar contenido y volver al catálogo",
     "addFileTitle": "Agregar archivo",
+    "addProjectFileTitle": "Agregar archivo al proyecto",
+    "fileKind": "Tipo de archivo",
+    "kindReadme": "README.md — instrucciones",
+    "kindPom": "pom.xml — configuración Maven",
+    "kindMain": "src/main/java/ar/edu/utn/Main.java",
     "kindStarter": "Starter (código base)",
     "kindPublicTest": "Test público",
-    "kindPrivateTest": "Test privado",
+    "kindPrivateTest": "Test privado oculto (obligatorio)",
+    "testFileNameAria": "Nombre del archivo de test",
+    "filePath": "Ruta del archivo:",
+    "privateTestHint": "privado: no se comparte con estudiantes y es obligatorio",
+    "publicTestHint": "se comparte con estudiantes y es opcional",
     "willBeCreatedAt": "Se va a crear en",
     "testsInJava": "— los tests se escriben en Java.",
     "useExample": "Usar ejemplo",
@@ -6525,8 +6950,13 @@
       "prefix": "Falta completar: {{ pieces }}.",
       "statement": "la consigna",
       "starter": "el código base",
+      "main": "el código base de Main",
+      "pom": "la configuración Maven (pom.xml)",
+      "readme": "README.md",
       "publicTest": "un test público",
-      "privateTests": "los tests privados"
+      "privateTests": "los tests privados",
+      "publicTestsOptional": "los tests públicos (opcionales)",
+      "hiddenTests": "los tests privados obligatorios"
     }
   },
   "arcadeWalkway": {
@@ -7025,6 +7455,7 @@
     }
   },
   "hexWorld": {
+    "sessionRequired": "Iniciá sesión para registrar tu lectura.",
     "notFound": "Mundo no encontrado",
     "loadFailed": "No se pudo cargar el mundo",
     "backToClasses": "← Volver a Mis cursos",
@@ -7074,11 +7505,13 @@
     "contentLoading": "Cargando contenido",
     "contentErrorTitle": "No se pudo cargar el contenido",
     "contentNotYours": "Este contenido no pertenece a tu curso.",
+    "previewNotice": "Vista previa del docente: podés ver los detalles, pero no resolverlos.",
     "reread": "Releer 🔁",
     "read": "Leer 📖",
     "alreadyRead": "✅ Ya leído",
     "backTo": "← Volver con {{ name }}",
     "challengeBtn": "Desafío ⚔️",
+    "viewDetail": "Ver detalle",
     "challengeLockedBtn": "🔒 Desafío ⚔️",
     "whereIs": "¿Dónde está? 👀",
     "readChests": "📦 Lee los cofres {{ done }}/{{ total }} primero",
@@ -7220,11 +7653,39 @@
     "title": "🧩 Asistente de nodo",
     "subtitle": "Unidad, tipo, detalle y revisión antes de guardar",
     "step": {
-      "section": "1. Unidad",
-      "type": "2. Tipo",
-      "detail": "3. Detalle",
-      "review": "4. Revisión"
+      "kind": "1. Qué crear",
+      "section": "2. Unidad",
+      "type": "3. Tipo",
+      "detail": "4. Detalle",
+      "review": "5. Revisión",
+      "sectionForm": "2. Unidad"
     },
+    "kindQuestion": "¿Qué querés crear?",
+    "kindLabel": "Crear",
+    "kind": {
+      "node": "🧩 Un nodo",
+      "section": "🗂️ Una unidad"
+    },
+    "kindDesc": {
+      "node": "Un contenido o desafío dentro de una unidad.",
+      "section": "Una unidad nueva del roadmap, con su bioma."
+    },
+    "next": "Siguiente →",
+    "sectionFormTitle": "Datos de la unidad",
+    "sectionName": "Nombre de la unidad",
+    "sectionNamePlaceholder": "Nombre visible (3 a 80 caracteres)…",
+    "sectionDescription": "Descripción de la unidad",
+    "sectionDescriptionPlaceholder": "Descripción u objetivos de la unidad…",
+    "sectionPosition": "Orden en el curso",
+    "sectionPositionStart": "Al inicio del curso",
+    "sectionPositionAfter": "Después de {{ name }}",
+    "sectionPositionEnd": "Al final del curso",
+    "sectionRules": "Prerrequisitos",
+    "sectionRulesHint": "Unidades que el alumno debe completar antes de empezar esta.",
+    "sectionBiome": "Bioma",
+    "sectionXp": "XP de la unidad",
+    "createSection": "✓ Crear unidad",
+    "back": "← Volver",
     "type": {
       "theory": "📄 Lectura",
       "theoretical-challenge": "✏️ Desafío teórico",
@@ -7276,7 +7737,7 @@
     "reviewType": "Tipo",
     "reviewName": "Nombre",
     "reviewDescription": "Descripción",
-    "reviewUrl": "Enlace",
+    "reviewMaterial": "Material",
     "reviewMandatory": "Obligatoria",
     "yes": "Sí",
     "no": "No",
@@ -7286,7 +7747,11 @@
     "missingTitle": "Falta algo",
     "missingBody": "Volvé al detalle: el nombre (3 a 80) y el desafío son obligatorios.",
     "backDetail": "← Detalle",
-    "create": "✓ Crear nodo"
+    "create": "✓ Crear nodo",
+    "position": "Ubicación en la unidad",
+    "positionStart": "Al inicio",
+    "positionAfter": "Después de «{{ name }}»",
+    "positionEnd": "Al final"
   },
   "courseMap": {
     "expandAll": "Expandir todo",
@@ -7316,7 +7781,10 @@
     "untitled": "(sin título)",
     "newNode": "Nuevo nodo",
     "editNode": "Editar nodo",
-    "unitInCourses": "Las unidades se gestionan en Materias: desde acá solo se editan sus nodos."
+    "unitInCourses": "Las unidades se gestionan en Materias: desde acá solo se editan sus nodos.",
+    "legendUnits": "Unidad → nodo (contención)",
+    "legendPrereq": "Prerequisito entre nodos",
+    "legendNode": "Nodo"
   },
   "entityEditor": {
     "defaultHeading": "Editar",
@@ -7406,11 +7874,13 @@
     "rulesAria": "Reglas del nodo {{ name }}",
     "removeAria": "Quitar el nodo {{ name }}",
     "removePendingAria": "{{ name }} todavía no es un nodo: no hay nada que quitar",
+    "removeResourceAria": "Quitar el material {{ name }}",
     "noNodeYet": "Lectura sin configurar",
     "newChallengeHeading": "Nuevo desafío",
     "biome": "Bioma de la unidad",
     "unitRules": "🔒 Reglas de la unidad",
-    "unitRulesAria": "Reglas de la unidad {{ name }}"
+    "unitRulesAria": "Reglas de la unidad {{ name }}",
+    "dragHint": "Arrastrá un nodo para cambiar su orden en la unidad."
   },
   "islandCard": {
     "complete": "✅ Completada",
@@ -7455,10 +7925,12 @@
     "unitLocked": {
       "one": "Para entrar completá la unidad: {{ name }}",
       "all": "Para entrar completá las unidades: {{ names }}",
-      "any": "Para entrar completá alguna de estas unidades: {{ names }}"
+      "any": "Para entrar completá alguna de estas unidades: {{ names }}",
+      "generic": "Esta unidad todavía está bloqueada: completá la unidad anterior para entrar."
     }
   },
   "roadmapStore": {
+    "sessionRequired": "Iniciá sesión para registrar tu progreso.",
     "syncArchived": "La materia está archivada: sus unidades ya no se sincronizan con Materias.",
     "syncNothing": "No hay nada para sincronizar: la sincronización con Materias no está habilitada, o la materia todavía no tiene unidades en Materias.",
     "syncForbidden": "Solo el profesor a cargo de la materia puede sincronizar sus unidades.",
@@ -7605,6 +8077,7 @@
     "emptyBody": "Cuando tengas cursos asignados en Cursos, van a aparecer acá."
   },
   "attemptGate": {
+    "sessionRequired": "Iniciá sesión para abrir el desafío.",
     "prerequisite_pending": "Te falta completar un nodo previo",
     "content_not_read": "Te falta leer el material obligatorio de la unidad",
     "no_lives": "No tenés vidas disponibles",
@@ -8054,5 +8527,79 @@
     "hintParchment": "Ctrl + Enter sella la respuesta · Escape vuelve",
     "sealBlank": "Escribí algo antes de sellar",
     "sealed": "Respuesta sellada"
+  },
+  "practicalAuthoringV2": {
+    "setupRequired": "Primero debés completar la configuración del desafío.",
+    "unsaved": "Cambios sin guardar",
+    "pendingChange": "{{ count }} cambio pendiente de guardar.",
+    "pendingChanges": "{{ count }} cambios pendientes de guardar.",
+    "unchanged": "Sin cambios",
+    "backToChallenges": "Regresar",
+    "cancel": "Cancelar",
+    "saving": "Guardando…",
+    "save": "Guardar cambios",
+    "loading": "Cargando archivos de la plantilla…",
+    "loadError": "No se pudieron cargar los archivos",
+    "loadErrorDescription": "Ocurrió un problema temporal. Revisá tu conexión y volvé a intentar.",
+    "retry": "Reintentar",
+    "workspace": "Editor de archivos",
+    "explorer": "Explorador de archivos",
+    "explorerTitle": "Explorador",
+    "noFiles": "La plantilla todavía no tiene archivos",
+    "projectFiles": "Archivos de la plantilla",
+    "tests": "TESTS",
+    "publicDescription": "Visibles para estudiantes",
+    "publicTests": "Tests visibles",
+    "privateDescription": "Privados · solo docentes",
+    "privateTests": "Tests privados",
+    "codeEditor": "Editor de código",
+    "modified": "Modificado",
+    "discarded": "Cambios descartados",
+    "saved": "Cambios guardados",
+    "saveError": "No se pudieron guardar los cambios",
+    "saveErrorTitle": "No se pudieron guardar los cambios",
+    "draftOutdated": "La plantilla cambió en el servidor. Descartamos el borrador local para evitar perder archivos.",
+    "newFile": "Crear archivo",
+    "newFolder": "Crear carpeta",
+    "fromTemplate": "Crear a partir de template",
+    "create": "Crear",
+    "openFiles": "Archivos abiertos",
+    "closeFile": "Cerrar {{ path }}",
+    "filePath": "Ruta del archivo",
+    "folderPath": "Ruta de la carpeta",
+    "pathHint": "Ej.: Helper.java. Se crea en el directorio indicado.",
+    "templateLabel": "Template",
+    "folders": "Carpetas",
+    "invalidPath": "Ingresá solo un nombre válido, sin barras ni rutas.",
+    "invalidFolderPath": "Ingresá una ruta de carpeta válida.",
+    "pathExists": "La ruta ya existe o entra en conflicto con un archivo.",
+    "invalidTemplatePath": "Usá un nombre de clase Java válido y la extensión .java.",
+    "fileCreated": "Archivo creado: {{ path }}. Pendiente de guardar.",
+    "folderCreated": "Carpeta creada: {{ path }}. Pendiente de guardar.",
+    "templates": {
+      "java": "Clase Java",
+      "public-test": "Test público",
+      "private-test": "Test privado",
+      "readme": "README Markdown"
+    },
+    "fileName": "Nombre del archivo",
+    "folderName": "Ruta de la carpeta",
+    "createIn": "Crear en {{ directory }}",
+    "contextActions": "Acciones del explorador",
+    "resizeExplorer": "Redimensionar explorador de archivos",
+    "collapseExplorer": "Contraer explorador de archivos",
+    "expandExplorer": "Expandir explorador de archivos",
+    "rename": "Renombrar",
+    "renameFileName": "Nuevo nombre del archivo",
+    "renameFolderName": "Nuevo nombre de la carpeta",
+    "renameHint": "Ingresá únicamente el nuevo nombre.",
+    "renamed": "Elemento renombrado: {{ path }}. Pendiente de guardar.",
+    "delete": "Eliminar",
+    "deleteTitle": "¿Eliminar elemento?",
+    "deleteFileConfirmation": "¿Seguro que querés eliminar el archivo «{{ path }}»?",
+    "deleteFolderConfirmation": "¿Seguro que querés eliminar la carpeta «{{ path }}» y todo su contenido?",
+    "deleteWarning": "Esta acción no se puede deshacer.",
+    "cancelDelete": "Cancelar eliminación",
+    "deleted": "Elemento eliminado: {{ path }}. Pendiente de guardar."
   }
 }

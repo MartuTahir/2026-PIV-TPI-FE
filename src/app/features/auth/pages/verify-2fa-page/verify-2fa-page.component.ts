@@ -10,7 +10,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 
-import { GenericButton, GenericCallout, GenericInput } from '@2026-p4-fe/ui';
+import { GenericButton, GenericButtonStyle, GenericCallout, GenericInput } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { LoginChallengeResponse } from '../../../../core/models/auth.model';
@@ -31,7 +31,15 @@ const OOPS_MS = 700;
 @Component({
   selector: 'app-verify-2fa-page',
   standalone: true,
-  imports: [GenericButton, GenericCallout, GenericInput, FormsModule, TPipe, AuthCardHead],
+  imports: [
+    GenericButton,
+    GenericButtonStyle,
+    GenericCallout,
+    GenericInput,
+    FormsModule,
+    TPipe,
+    AuthCardHead,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './verify-2fa-page.component.html',
   styleUrl: './verify-2fa-page.component.css',

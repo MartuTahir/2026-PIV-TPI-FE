@@ -128,7 +128,7 @@ describe('CohortCardComponent', () => {
 
       const buttons = Array.from(compiled.querySelectorAll('.actions generic-button'));
       const buttonLabels = buttons.map(b => b.textContent?.trim());
-      expect(buttonLabels).toEqual(['Ver curso']);
+      expect(buttonLabels).toEqual(['Modo Aventura', 'Ver curso']);
       expect(compiled.querySelector('.read-only-indicator')).toBeFalsy();
     });
 
@@ -142,7 +142,7 @@ describe('CohortCardComponent', () => {
 
       const buttons = Array.from(compiled.querySelectorAll('.actions generic-button'));
       const buttonLabels = buttons.map(b => b.textContent?.trim());
-      expect(buttonLabels).toEqual(['Ver curso']);
+      expect(buttonLabels).toEqual(['Modo Aventura', 'Ver curso']);
     });
 
     it('shows gestor titular and only "Ver curso" action for GESTOR role', () => {
@@ -160,7 +160,7 @@ describe('CohortCardComponent', () => {
 
       const buttons = Array.from(compiled.querySelectorAll('.actions generic-button'));
       const buttonLabels = buttons.map(b => b.textContent?.trim());
-      expect(buttonLabels).toEqual(['Ver curso']);
+      expect(buttonLabels).toEqual(['Modo Aventura', 'Ver curso']);
       expect(compiled.querySelector('.read-only-indicator')).toBeFalsy();
     });
 
@@ -172,7 +172,7 @@ describe('CohortCardComponent', () => {
 
       const buttons = Array.from(compiled.querySelectorAll('.actions generic-button'));
       const buttonLabels = buttons.map(b => b.textContent?.trim());
-      expect(buttonLabels).toEqual(['Ver curso']);
+      expect(buttonLabels).toEqual(['Modo Aventura', 'Ver curso']);
 
       const readOnlyIndicator = compiled.querySelector('.read-only-indicator');
       expect(readOnlyIndicator).toBeTruthy();
@@ -198,6 +198,21 @@ describe('CohortCardComponent', () => {
       component.viewCohort.subscribe(c => (emittedCohort = c));
 
       component.onViewCohort();
+      expect(emittedCohort).toEqual(mockCohortActive);
+    });
+
+    it('emits openRoadmap when clicking the "Modo Aventura" button', () => {
+      fixture.componentRef.setInput('cohort', mockCohortActive);
+      fixture.detectChanges();
+
+      let emittedCohort: CourseCohortItem | undefined;
+      component.openRoadmap.subscribe(c => (emittedCohort = c));
+
+      const buttons = Array.from(compiled.querySelectorAll<HTMLElement>('generic-button'));
+      const roadmapButton = buttons.find(btn => btn.textContent?.includes('Modo Aventura'));
+      expect(roadmapButton).toBeTruthy();
+      roadmapButton?.click();
+
       expect(emittedCohort).toEqual(mockCohortActive);
     });
 
@@ -230,47 +245,6 @@ describe('CohortCardComponent', () => {
       fixture.detectChanges();
 
       expect(compiled.querySelector('.invitation-row')).toBeFalsy();
-    });
-
-    it('copies the invitation code to clipboard', async () => {
-      fixture.componentRef.setInput('cohort', mockCohortActive);
-      fixture.detectChanges();
-
-      let copiedText = '';
-      Object.assign(navigator, {
-        clipboard: {
-          writeText: (text: string) => {
-            copiedText = text;
-            return Promise.resolve();
-          },
-        },
-      });
-
-      await component.copyInvitationCode();
-      expect(copiedText).toBe('FRONT-2026');
-      expect(component.copySuccess()).toBe(true);
-    });
-
-    it('handles clipboard failure gracefully', async () => {
-      fixture.componentRef.setInput('cohort', mockCohortActive);
-      fixture.detectChanges();
-
-      Object.assign(navigator, {
-        clipboard: {
-          writeText: () => Promise.reject(new Error('Permission denied')),
-        },
-      });
-
-      await component.copyInvitationCode();
-      expect(component.copySuccess()).toBe(false);
-    });
-
-    it('does nothing when copyInvitationCode is called without invitation code', async () => {
-      fixture.componentRef.setInput('cohort', mockCohortDraft);
-      fixture.detectChanges();
-
-      await component.copyInvitationCode();
-      expect(component.copySuccess()).toBe(false);
     });
 
     it('does not emit viewCohort when pressing Enter on a child element', () => {
@@ -364,7 +338,7 @@ describe('CohortCardComponent', () => {
         });
         fixture.detectChanges();
 
-        expect(compiled.querySelectorAll('.avatar-stack .tutor-avatar').length).toBe(3);
+        expect(compiled.querySelectorAll('.avatar-stack .avatar').length).toBe(3);
         expect(compiled.querySelector('.team-summary')?.textContent).toBe('Ana, Beto +2');
         expect(compiled.querySelector('.tile-team')?.getAttribute('title')).toBe(
           'Ana, Beto, Carla, Dani',
@@ -393,9 +367,11 @@ describe('CohortCardComponent', () => {
       const rowCard = compiled.querySelector('.cohort-card.cohort-card-row');
       expect(rowCard).toBeTruthy();
       expect(compiled.querySelector('.row-main')).toBeTruthy();
-      expect(compiled.querySelector('.row-action generic-button')?.textContent).toContain(
-        'Ver curso',
+      const rowActions = Array.from(compiled.querySelectorAll('.row-action generic-button')).map(
+        b => b.textContent?.trim(),
       );
+      expect(rowActions).toContain('Ver curso');
+      expect(rowActions).toContain('Modo Aventura');
     });
   });
 });
