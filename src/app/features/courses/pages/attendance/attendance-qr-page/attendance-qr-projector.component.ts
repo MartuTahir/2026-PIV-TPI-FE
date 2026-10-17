@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 
-import { defer, expand, interval, retry, switchMap, timer } from 'rxjs';
+import { EMPTY, defer, expand, interval, retry, switchMap, timer } from 'rxjs';
 
 import { GenericCallout, GenericProgress, GenericQrCode } from '@2026-p4-fe/ui';
 
@@ -20,6 +20,8 @@ import { AttendanceService } from '../../../data-access/attendance/attendance.se
 
 /** Wait before asking again for a token that could not be fetched. */
 const RETRY_DELAY_MS = 2000;
+/** Lowest wait before asking for the next token, so a window that reports 0 seconds cannot loop. */
+const MIN_REFETCH_MS = 1000;
 
 /** Refresh rate of the countdown bar. */
 const COUNTDOWN_TICK_MS = 200;
@@ -147,12 +149,16 @@ export class AttendanceQrProjectorComponent {
       )
       .subscribe(next => {
         this.token.set(next.token);
-        this.windowSeconds.set(next.expiresInSeconds);
+        this.windowSeconds.set(Math.max(1, next.expiresInSeconds));
         this.expiresAtMs.set(Date.now() + next.expiresInSeconds * 1000);
       });
 
-    interval(COUNTDOWN_TICK_MS)
-      .pipe(takeUntilDestroyed(inject(DestroyRef)))
+    // The countdown only ticks while a token is on screen.
+    toObservable(this.token)
+      .pipe(
+        switchMap(token => (token ? interval(COUNTDOWN_TICK_MS) : EMPTY)),
+        takeUntilDestroyed(inject(DestroyRef)),
+      )
       .subscribe(() =>
         this.remainingSeconds.set(Math.max(0, (this.expiresAtMs() - Date.now()) / 1000)),
       );
@@ -164,7 +170,9 @@ export class AttendanceQrProjectorComponent {
       defer(() => this.service.qrToken(classId)).pipe(retry({ delay: RETRY_DELAY_MS }));
     return fetchToken().pipe(
       expand((current: AttendanceQrToken) =>
-        timer(current.expiresInSeconds * 1000).pipe(switchMap(() => fetchToken())),
+        timer(Math.max(MIN_REFETCH_MS, current.expiresInSeconds * 1000)).pipe(
+          switchMap(() => fetchToken()),
+        ),
       ),
     );
   }

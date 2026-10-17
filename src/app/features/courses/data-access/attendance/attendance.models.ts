@@ -45,6 +45,8 @@ export const RESERVED_NEXT_STUDENT_KEYS: readonly string[] = [
   'Tab',
   'Escape',
   'ArrowUp',
+  'ArrowLeft',
+  'ArrowRight',
   'Shift',
   'Control',
   'Alt',

@@ -133,7 +133,9 @@ const CHECK_COLUMN_PREFIX = 'check-';
             <span class="cell" role="group" [attr.aria-label]="row['name']">
               <generic-checkbox
                 [label]="status.name"
-                [disabled]="readOnly()"
+                [disabled]="
+                  readOnly() || (marks()[row['id']] === status.id && !canUnmark()(row['id']))
+                "
                 [checked]="marks()[row['id']] === status.id"
                 (checkedChange)="onCheck(row['id'], status.id, $event)"
               />
@@ -298,6 +300,8 @@ export class AttendanceManualTableComponent {
   readonly marks = input<Record<string, string | null>>({});
   /** Blocks every change (read-only professors, archived cohorts). */
   readonly readOnly = input<boolean>(false);
+  /** Tells whether the mark of a student can go back to unmarked; the others keep their mark. */
+  readonly canUnmark = input<(studentId: string) => boolean>(() => true);
   /** Whether the status shows its name next to its letter. */
   readonly showStatusName = input<boolean>(true);
   /** Unresolved alerts per student id; when set, the table gets an alerts column. */
@@ -467,7 +471,7 @@ export class AttendanceManualTableComponent {
 
   private clear(): void {
     const student = this.students()[this.selectedIndex()];
-    if (!student) return;
+    if (!student || !this.canUnmark()(student.studentId)) return;
     this.markChange.emit({ studentId: student.studentId, statusId: null });
     this.announcement.set(
       `${this.nameOf(student)}: ${this.i18n.t('courses.attendance.manual.unmarked')}`,

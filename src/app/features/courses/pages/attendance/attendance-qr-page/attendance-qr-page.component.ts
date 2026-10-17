@@ -10,7 +10,7 @@ import {
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 
-import { EMPTY, catchError, exhaustMap, switchMap, timer } from 'rxjs';
+import { EMPTY, catchError, exhaustMap, map, switchMap, timer } from 'rxjs';
 
 import {
   GenericBadge,
@@ -260,6 +260,7 @@ interface PollKey {
                 [nextStudentKey]="nextStudentKey()"
                 [marks]="marks()"
                 [readOnly]="!canWrite()"
+                [canUnmark]="cannotUnmark"
                 [showStatusName]="false"
                 [alertsByStudent]="alertsByStudent()"
                 (markChange)="onMarkChange($event)"
@@ -445,6 +446,8 @@ export class AttendanceQrPageComponent {
   private readonly overrides = signal<Record<string, string>>({});
   /** Alerts reviewed by the professor, hidden until the next poll agrees. */
   private readonly resolvedAlerts = signal<ReadonlySet<string>>(new Set());
+  /** Counts the professor's confirmed actions, to tell which live responses are older than them. */
+  private actionCount = 0;
 
   protected readonly isOpen = computed(() => this.classStatus() === 'OPEN');
   protected readonly present = computed(() => this.live()?.present ?? 0);
@@ -546,14 +549,18 @@ export class AttendanceQrPageComponent {
         switchMap(key => {
           if (!key?.open) return EMPTY;
           return timer(0, ATTENDANCE_LIVE_POLL_SECONDS * 1000).pipe(
-            exhaustMap(() =>
-              this.service.live(key.classId, key.level, key.network).pipe(catchError(() => EMPTY)),
-            ),
+            exhaustMap(() => {
+              const requestedAt = this.actionCount;
+              return this.service.live(key.classId, key.level, key.network).pipe(
+                map(live => ({ live, requestedAt })),
+                catchError(() => EMPTY),
+              );
+            }),
           );
         }),
         takeUntilDestroyed(),
       )
-      .subscribe(live => this.applyLive(live));
+      .subscribe(({ live, requestedAt }) => this.applyLive(live, requestedAt));
   }
 
   protected nameOf(studentId: string): string {
@@ -594,12 +601,16 @@ export class AttendanceQrPageComponent {
     if (!classId) return;
     this.service.resolveAlert(classId, alert.id, action, studentId).subscribe({
       next: () => {
+        this.actionCount++;
         this.resolvedAlerts.update(current => new Set([...current, alert.id]));
         if (action === 'SET_ABSENT') this.refreshLive();
       },
       error: (error: unknown) => this.showError(error),
     });
   }
+
+  /** A QR mark cannot go back to unmarked, so the table does not offer it. */
+  protected readonly cannotUnmark = (): boolean => false;
 
   /** A QR mark cannot go back to unmarked, so a cleared mark is ignored. */
   protected onMarkChange(change: AttendanceMarkChange): void {
@@ -611,7 +622,10 @@ export class AttendanceQrPageComponent {
     if (!classId || !statusId || statusId === this.statusOf(studentId)) return;
     this.feedback.set('');
     this.service.saveRecords(classId, [{ studentId, statusId }]).subscribe({
-      next: () => this.overrides.update(current => ({ ...current, [studentId]: statusId })),
+      next: () => {
+        this.actionCount++;
+        this.overrides.update(current => ({ ...current, [studentId]: statusId }));
+      },
       error: (error: unknown) => this.showError(error),
     });
   }
@@ -637,10 +651,12 @@ export class AttendanceQrPageComponent {
     });
   }
 
-  private applyLive(live: AttendanceLive): void {
+  private applyLive(live: AttendanceLive, requestedAt: number): void {
     this.live.set(live);
     this.classStatus.set(live.classStatus);
-    // The poll now agrees with whatever the professor did, so the local overrides can go.
+    // A response requested before the professor's last action can still show the old state, so
+    // the local overrides stay until a response requested after that action arrives.
+    if (requestedAt !== this.actionCount) return;
     this.overrides.set({});
     this.resolvedAlerts.set(new Set());
   }
@@ -649,8 +665,9 @@ export class AttendanceQrPageComponent {
   private refreshLive(): void {
     const classId = this.classId();
     if (!classId) return;
+    const requestedAt = this.actionCount;
     this.service.live(classId).subscribe({
-      next: live => this.applyLive(live),
+      next: live => this.applyLive(live, requestedAt),
       error: () => undefined,
     });
   }

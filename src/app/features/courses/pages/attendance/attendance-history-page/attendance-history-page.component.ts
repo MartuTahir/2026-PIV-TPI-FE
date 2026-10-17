@@ -29,6 +29,7 @@ import { resolveManualKey } from '../../../data-access/attendance/attendance-key
 import { AttendanceSettingsStore } from '../../../data-access/attendance/attendance-settings.store';
 import {
   AttendanceClass,
+  AttendanceHistory,
   AttendanceHistoryStudent,
   AttendanceStatus,
   DEFAULT_NEXT_STUDENT_KEY,
@@ -478,10 +479,25 @@ export class AttendanceHistoryPageComponent {
   private readonly selected = signal<SelectedCell | undefined>(undefined);
   private readonly armed = signal(false);
 
-  /** Marks the professor just set, shown until the history is read again. */
-  private readonly overrides = linkedSignal<unknown, Record<string, string>>({
+  /** Saves sent and not answered yet: the history is read again only when none is left. */
+  private pendingSaves = 0;
+
+  /**
+   * Marks the professor just set, shown until the history is read again. A read that lands while
+   * other saves are pending keeps the marks the server does not reflect yet.
+   */
+  private readonly overrides = linkedSignal<AttendanceHistory | undefined, Record<string, string>>({
     source: () => this.history.value(),
-    computation: () => ({}),
+    computation: (value, previous) => {
+      if (!previous || this.pendingSaves === 0) return {};
+      const kept: Record<string, string> = {};
+      for (const [key, statusId] of Object.entries(previous.value)) {
+        const [classId, studentId] = key.split('|');
+        const saved = value?.students.find(s => s.studentId === studentId)?.statusByClass[classId];
+        if (saved !== statusId) kept[key] = statusId;
+      }
+      return kept;
+    },
   });
 
   protected readonly statusById = computed(
@@ -627,13 +643,16 @@ export class AttendanceHistoryPageComponent {
 
   private save(cell: SelectedCell, statusId: string): void {
     const key = this.cellKey(cell.studentId, cell.classId);
+    this.pendingSaves++;
     this.service.saveRecords(cell.classId, [{ studentId: cell.studentId, statusId }]).subscribe({
       next: () => {
+        this.pendingSaves--;
         this.feedbackIsError.set(false);
         this.feedback.set(this.i18n.t('courses.attendance.history.matrix.saved'));
-        this.history.reload();
+        if (this.pendingSaves === 0) this.history.reload();
       },
       error: (error: unknown) => {
+        this.pendingSaves--;
         this.overrides.update(all => {
           const { [key]: _undone, ...rest } = all;
           return rest;

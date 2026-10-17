@@ -3,9 +3,11 @@ import {
   Component,
   DestroyRef,
   computed,
+  effect,
   inject,
   linkedSignal,
   signal,
+  untracked,
 } from '@angular/core';
 
 import {
@@ -359,6 +361,8 @@ export class AttendanceSettingsPageComponent {
   protected readonly store = inject(AttendanceSettingsStore);
   private readonly facade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
+  /** Settings held when a failed save asked for a reload; the number texts follow the next ones. */
+  private resyncFrom: { settings: unknown } | undefined;
   private thresholdTimer: ReturnType<typeof setTimeout> | undefined;
   private qrTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -429,6 +433,15 @@ export class AttendanceSettingsPageComponent {
       clearTimeout(this.qrTimer);
     });
     this.syncNumberText();
+
+    // After a failed save the draft goes back to the reloaded settings, and so do the inputs.
+    effect(() => {
+      const settings = this.store.settings();
+      if (this.resyncFrom && settings !== this.resyncFrom.settings) {
+        this.resyncFrom = undefined;
+        untracked(() => this.syncNumberText());
+      }
+    });
   }
 
   // ------------------------------------------------------------------ statuses
@@ -626,6 +639,7 @@ export class AttendanceSettingsPageComponent {
       next: () => this.saved(),
       error: (error: unknown) => {
         this.fail(error);
+        this.resyncFrom = { settings: this.store.settings() };
         this.store.reload();
       },
     });

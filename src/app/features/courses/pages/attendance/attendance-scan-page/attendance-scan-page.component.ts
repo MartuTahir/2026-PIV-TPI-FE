@@ -142,6 +142,9 @@ export class AttendanceScanPageComponent {
   protected readonly claim = signal<AttendanceClaim | undefined>(undefined);
   protected readonly errorMessage = signal('');
 
+  /** QR data kept in memory until the claim succeeds, so a failed claim can be retried. */
+  private pendingScan: { classId: string; token: string } | null = null;
+
   protected readonly accountName = computed(() => {
     const user = this.auth.currentUser();
     return user ? `${user.firstName} ${user.lastName}`.trim() || user.email : '';
@@ -171,6 +174,10 @@ export class AttendanceScanPageComponent {
 
   protected retry(): void {
     this.state.set('loading');
+    if (this.pendingScan) {
+      this.claimTicket(this.pendingScan);
+      return;
+    }
     this.afterTicket();
   }
 
@@ -196,8 +203,16 @@ export class AttendanceScanPageComponent {
     const { pathname, search } = this.document.location;
     this.document.defaultView?.history.replaceState(null, '', `${pathname}${search}`);
 
+    this.pendingScan = scanned;
+    this.claimTicket(scanned);
+  }
+
+  private claimTicket(scanned: { classId: string; token: string }): void {
     this.service.claim(scanned.classId, scanned.token).subscribe({
-      next: () => this.afterTicket(),
+      next: () => {
+        this.pendingScan = null;
+        this.afterTicket();
+      },
       error: (error: unknown) => this.fail(error),
     });
   }

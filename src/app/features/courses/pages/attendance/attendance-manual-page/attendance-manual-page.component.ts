@@ -150,6 +150,7 @@ function todayIso(): string {
           [nextStudentKey]="nextStudentKey()"
           [marks]="draft()"
           [readOnly]="!canWrite()"
+          [canUnmark]="canUnmark"
           (markChange)="onMarkChange($event)"
         />
 
@@ -310,6 +311,10 @@ export class AttendanceManualPageComponent {
       statusId !== null && statusId !== saved[studentId] ? [{ studentId, statusId }] : [],
     );
   });
+
+  /** A saved mark cannot be removed (there is no way to delete it), only an unsaved one. */
+  protected readonly canUnmark = (studentId: string): boolean =>
+    !savedMarks(this.detail.value())[studentId];
 
   protected countOf(statusId: string): number {
     return Object.values(this.draft()).filter(id => id === statusId).length;
