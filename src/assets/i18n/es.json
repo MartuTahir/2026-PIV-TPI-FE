@@ -4822,6 +4822,15 @@
         "ptBR": "Portugués (Brasil)"
       },
       "numberLocaleOption": "{{ name }} · {{ sample }}",
+      "preview": {
+        "title": "Vista previa",
+        "language": "Idioma predeterminado",
+        "timeZone": "Zona horaria oficial",
+        "date": "Fecha y hora",
+        "number": "Números",
+        "period": "Período por defecto de los reportes",
+        "periodValue": "{{ days }} días (entre {{ min }} y {{ max }})"
+      },
       "actions": {
         "save": "Guardar cambios",
         "saving": "Guardando…",

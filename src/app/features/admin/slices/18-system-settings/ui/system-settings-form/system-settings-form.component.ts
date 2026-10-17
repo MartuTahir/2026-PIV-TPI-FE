@@ -13,6 +13,7 @@ import {
 import {
   GenericButton,
   GenericCallout,
+  GenericCard,
   GenericInput,
   GenericSelect,
   GenericSelectOption,
@@ -34,6 +35,18 @@ export interface SettingFieldChange {
   value: string;
 }
 
+/**
+ * How the drafted settings look, for the preview beside the form. A value that cannot be shown
+ * (an unknown pattern or locale, report limits still invalid) is null.
+ */
+export interface SettingsPreview {
+  language: string;
+  timeZone: string;
+  date: string | null;
+  number: string | null;
+  period: { days: string; min: string; max: string } | null;
+}
+
 /** A change to one of the report limits. */
 export interface ReportLimitChange {
   field: ReportLimitField;
@@ -47,7 +60,15 @@ export interface ReportLimitChange {
 @Component({
   selector: 'app-system-settings-form',
   standalone: true,
-  imports: [GenericButton, GenericCallout, GenericInput, GenericSelect, GenericTitle, TPipe],
+  imports: [
+    GenericButton,
+    GenericCallout,
+    GenericCard,
+    GenericInput,
+    GenericSelect,
+    GenericTitle,
+    TPipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './system-settings-form.component.html',
   styleUrl: './system-settings-form.component.css',
@@ -63,6 +84,8 @@ export class SystemSettingsFormComponent {
   readonly timeZoneOptions = input.required<GenericSelectOption[]>();
   readonly dateTimeFormatOptions = input.required<GenericSelectOption[]>();
   readonly numberLocaleOptions = input.required<GenericSelectOption[]>();
+  /** How the drafted settings look; shown beside the form, with the actions. */
+  readonly preview = input.required<SettingsPreview>();
   readonly dirty = input(false);
   readonly saving = input(false);
   /** What is pending, named by setting; empty when nothing changed. */

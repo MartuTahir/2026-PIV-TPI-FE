@@ -280,6 +280,44 @@ describe('SystemSettingsPageComponent', () => {
     expect(selects()[2].value).toBe('yyyy-MM-dd HH:mm');
   });
 
+  describe('preview', () => {
+    const preview = (): string =>
+      (element.querySelector('.summary .preview')?.textContent ?? '').replace(/\s+/g, ' ');
+
+    it('shows how the saved settings look, beside the form', () => {
+      expect(preview()).toContain('Español');
+      expect(preview()).toContain('GMT-03:00 · Córdoba (Argentina)');
+      expect(preview()).toContain('25/10/2026 14:45');
+      expect(preview()).toContain('1.234.567,89');
+      expect(preview()).toContain('30 días (entre 7 y 180)');
+    });
+
+    it('follows the draft as the admin changes it', () => {
+      choose(selects()[2], 'yyyy-MM-dd HH:mm');
+      choose(selects()[3], 'en-US');
+      type(inputs()[1], '45');
+
+      expect(preview()).toContain('2026-10-25 14:45');
+      expect(preview()).toContain('1,234,567.89');
+      expect(preview()).toContain('45 días (entre 7 y 180)');
+    });
+
+    it('hides the period while the limits are not valid', () => {
+      type(inputs()[1], '500');
+
+      expect(preview()).not.toContain('días (entre');
+    });
+
+    it('keeps the actions and the confirmation in the preview, under the save button', async () => {
+      choose(selects()[0], 'en');
+      await submit();
+
+      const summary = element.querySelector('.summary')!;
+      expect(summary.contains(button('Guardar cambios'))).toBe(true);
+      expect(summary.querySelector('.inline-confirm')).not.toBeNull();
+    });
+  });
+
   it('maps each failed save to the message the admin can act on', () => {
     expect(saveErrorKey(new HttpErrorResponse({ status: 400 }))).toBe(
       'admin.settings.errors.rejected',
