@@ -2447,6 +2447,37 @@
       }
     }
   },
+  "groupProgress": {
+    "title": "Progress by group",
+    "lead": "Pick a group to see how far each of its students got.",
+    "openFromCourse": "Progress by group",
+    "groupLabel": "Group",
+    "groupPlaceholder": "Pick a group",
+    "pickGroup": "You have not picked a group yet.",
+    "loadingGroups": "Loading the groups...",
+    "loadingProgress": "Loading the progress...",
+    "groupsErrorTitle": "We could not load the groups",
+    "progressErrorTitle": "We could not load the progress of the group",
+    "retryHint": "Try again in a few minutes.",
+    "retry": "Retry",
+    "noGroupsTitle": "This course has no groups",
+    "noGroupsDescription": "Groups are created from the course administration.",
+    "emptyTitle": "This group has no students",
+    "emptyDescription": "When students are assigned to the group, their progress will show up here.",
+    "summary": "{{ count }} students in {{ group }}",
+    "tableLabel": "Progress of the students of {{ group }}",
+    "unknownStudent": "Student {{ id }}",
+    "nodes": "{{ completed }} of {{ total }} nodes",
+    "noNodes": "No nodes available",
+    "columns": {
+      "student": "Student",
+      "xp": "XP",
+      "progress": "Progress"
+    },
+    "rankingNoteTitle": "The ranking covers the whole cohort",
+    "rankingNote": "This view only filters the progress. The ranking and the XP belong to the whole cohort, whatever the group.",
+    "rankingLink": "See the ranking of the cohort"
+  },
   "levelHud": {
     "level": "Level",
     "max": "Max level",

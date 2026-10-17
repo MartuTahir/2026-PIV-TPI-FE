@@ -2447,6 +2447,37 @@
       }
     }
   },
+  "groupProgress": {
+    "title": "Avance por comisión",
+    "lead": "Elegí una comisión para ver cuánto avanzó cada uno de sus alumnos.",
+    "openFromCourse": "Avance por comisión",
+    "groupLabel": "Comisión",
+    "groupPlaceholder": "Elegí una comisión",
+    "pickGroup": "Todavía no elegiste una comisión.",
+    "loadingGroups": "Cargando las comisiones...",
+    "loadingProgress": "Cargando el avance...",
+    "groupsErrorTitle": "No pudimos traer las comisiones",
+    "progressErrorTitle": "No pudimos traer el avance de la comisión",
+    "retryHint": "Probá de nuevo en unos minutos.",
+    "retry": "Reintentar",
+    "noGroupsTitle": "Este curso no tiene comisiones",
+    "noGroupsDescription": "Las comisiones se crean desde la administración del curso.",
+    "emptyTitle": "Esta comisión no tiene alumnos",
+    "emptyDescription": "Cuando se asignen alumnos a la comisión, su avance va a aparecer acá.",
+    "summary": "{{ count }} alumnos en {{ group }}",
+    "tableLabel": "Avance de los alumnos de {{ group }}",
+    "unknownStudent": "Estudiante {{ id }}",
+    "nodes": "{{ completed }} de {{ total }} nodos",
+    "noNodes": "Sin nodos disponibles",
+    "columns": {
+      "student": "Alumno",
+      "xp": "XP",
+      "progress": "Avance"
+    },
+    "rankingNoteTitle": "El ranking es de toda la cohorte",
+    "rankingNote": "Esta vista filtra solo el avance. El ranking y la XP son los de la cohorte completa, sin importar la comisión.",
+    "rankingLink": "Ver el ranking de la cohorte"
+  },
   "levelHud": {
     "level": "Nivel",
     "max": "Nivel máximo",
