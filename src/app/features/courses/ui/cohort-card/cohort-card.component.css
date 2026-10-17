@@ -191,19 +191,20 @@
 
 /* Row / List layout */
 .cohort-card-row {
-  display: grid;
-  border-top-width: 4px;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
   align-items: center;
-  gap: 1.25rem;
-  padding: 1rem 1.25rem;
-  height: auto;
+  justify-content: space-between;
+  gap: 2rem;
+  padding: 1.15rem 1.4rem;
+  min-height: auto;
+  border-top-width: 4px;
 }
 
 .row-main {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.65rem;
   min-width: 0;
 }
 
@@ -211,42 +212,83 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 1.5rem;
   flex-wrap: wrap;
 }
 
 .row-title-group {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 0.75rem;
   flex-wrap: wrap;
 }
 
+.cohort-card-row .course-name {
+  font-size: var(--fs-title-3);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.cohort-card-row .period-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+  white-space: nowrap;
+}
+
 .row-meta {
   display: flex;
   align-items: center;
-  gap: 1.25rem;
+  gap: 1rem;
   flex-wrap: wrap;
+}
+
+.row-team-group,
+.row-tags-group {
+  display: inline-flex;
+  align-items: center;
+}
+
+.row-tags-group {
+  padding-left: 0.85rem;
+  border-left: 1px solid var(--border-subtle);
+}
+
+.row-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.65rem;
+  flex-shrink: 0;
+}
+
+.row-side .row-code-group {
+  display: flex;
+  justify-content: flex-end;
 }
 
 .row-action {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  flex-shrink: 0;
 }
 
-.period-text {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  font-size: var(--fs-small);
-  color: var(--tpi-text-secondary);
-}
-
-@media (width <= 48rem) {
+@media (width <= 56rem) {
   .cohort-card-row {
-    grid-template-columns: 1fr;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1.25rem;
+  }
+
+  .row-side {
+    align-items: stretch;
+    gap: 0.75rem;
+  }
+
+  .row-side .row-code-group {
+    justify-content: flex-start;
   }
 
   .row-action {

@@ -35,9 +35,12 @@
           </div>
         </div>
 
-        <span class="period-text">
+        <span class="period-text" [attr.aria-label]="'courses.card.periodAria' | t">
           <generic-icon name="clock" [size]="14" />
-          {{ formattedStartDate() }} — {{ formattedEndDate() }}
+          <span class="dates-text">{{ formattedStartDate() }} — {{ formattedEndDate() }}</span>
+          @if (durationLabel()) {
+            <span class="duration-hint">{{ durationLabel() }}</span>
+          }
         </span>
       </header>
 
@@ -46,43 +49,55 @@
       }
 
       <div class="row-meta">
-        @if (tutorsList().length > 0) {
-          <app-course-team-chips [members]="tutorsList()" [showLabel]="false" />
-        } @else {
-          <span class="prof-text">{{ professorsDisplay() }}</span>
-        }
+        <div class="row-team-group">
+          @if (tutorsList().length > 0) {
+            <app-course-team-chips [members]="tutorsList()" [showLabel]="false" />
+          } @else {
+            <span class="prof-text">{{ professorsDisplay() }}</span>
+          }
+        </div>
 
-        @if (cohort().invitationCode) {
-          <app-invitation-code-chip [code]="cohort().invitationCode!" layout="inline" />
+        @if (settings().tags && settings().tags.length > 0) {
+          <div class="row-tags-group">
+            <app-course-tags [tags]="settings().tags" />
+          </div>
         }
       </div>
     </div>
 
-    <div class="row-action">
-      <generic-button
-        variant="gold"
-        size="sm"
-        [attr.aria-label]="'courses.card.roadmapAria' | t: { name: displayName() }"
-        (click)="openRoadmap.emit(cohort())"
-      >
-        <generic-icon name="star" [size]="14" />
-        {{ 'courses.card.roadmap' | t }}
-      </generic-button>
-      <generic-button
-        variant="primary"
-        size="sm"
-        [attr.aria-label]="'courses.card.viewCourseAria' | t: { name: displayName() }"
-        (click)="onViewCohort()"
-      >
-        {{ 'courses.card.viewCourse' | t }}
-        <svg class="arrow-icon" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M5 12h14" />
-          <path d="m12 5 7 7-7 7" />
-        </svg>
-      </generic-button>
-      @if (!canMutate()) {
-        <span class="read-only-indicator">{{ 'courses.card.readOnly' | t }}</span>
+    <div class="row-side">
+      @if (cohort().invitationCode) {
+        <div class="row-code-group">
+          <app-invitation-code-chip [code]="cohort().invitationCode!" layout="inline" />
+        </div>
       }
+
+      <div class="row-action">
+        <generic-button
+          variant="gold"
+          size="sm"
+          [attr.aria-label]="'courses.card.roadmapAria' | t: { name: displayName() }"
+          (click)="openRoadmap.emit(cohort())"
+        >
+          <generic-icon name="star" [size]="14" />
+          {{ 'courses.card.roadmap' | t }}
+        </generic-button>
+        <generic-button
+          variant="primary"
+          size="sm"
+          [attr.aria-label]="'courses.card.viewCourseAria' | t: { name: displayName() }"
+          (click)="onViewCohort()"
+        >
+          {{ 'courses.card.viewCourse' | t }}
+          <svg class="arrow-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 12h14" />
+            <path d="m12 5 7 7-7 7" />
+          </svg>
+        </generic-button>
+        @if (!canMutate()) {
+          <span class="read-only-indicator">{{ 'courses.card.readOnly' | t }}</span>
+        }
+      </div>
     </div>
   </article>
 } @else {
