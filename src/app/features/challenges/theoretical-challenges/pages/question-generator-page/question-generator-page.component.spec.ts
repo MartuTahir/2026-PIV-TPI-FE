@@ -23,9 +23,15 @@ import { GenerationRequestFormComponent } from '../../ui/generation-request-form
 import { GenerationRequestListComponent } from '../../ui/generation-request-list/generation-request-list.component';
 import { QuestionGeneratorPageComponent } from './question-generator-page.component';
 
-/** A resource double with the signals the page reads. */
+/** Thrown by the real resources when `value()` is read in error state (Angular 22). */
+class ResourceValueError extends Error {}
+
+/**
+ * A resource double with the signals the page reads. It behaves like the real
+ * `HttpResourceRef`: while it is in error, `value()` throws and `hasValue()` is false.
+ */
 interface FakeResource<T> {
-  value: WritableSignal<T | undefined>;
+  value: (() => T | undefined) & { set(next: T | undefined): void };
   isLoading: WritableSignal<boolean>;
   error: WritableSignal<unknown>;
   hasValue: () => boolean;
@@ -33,12 +39,22 @@ interface FakeResource<T> {
 }
 
 const fakeResource = <T>(initial?: T): FakeResource<T> => {
-  const value = signal<T | undefined>(initial);
+  const data = signal<T | undefined>(initial);
+  const error = signal<unknown>(undefined);
+  const value = Object.assign(
+    (): T | undefined => {
+      if (error() !== undefined) {
+        throw new ResourceValueError('Resource is in error state');
+      }
+      return data();
+    },
+    { set: (next: T | undefined): void => data.set(next) },
+  );
   return {
     value,
     isLoading: signal(false),
-    error: signal<unknown>(undefined),
-    hasValue: () => value() !== undefined,
+    error,
+    hasValue: () => error() === undefined && data() !== undefined,
     reload: vi.fn(),
   };
 };
@@ -319,6 +335,82 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
       'requests',
       'req-1',
     ]);
+  });
+
+  describe('when checking the followed request fails', () => {
+    const CHECK_AGAIN = 'Volver a consultar';
+    const unavailable = (): HttpErrorResponse => new HttpErrorResponse({ status: 503 });
+
+    const alerts = (fixture: ComponentFixture<QuestionGeneratorPageComponent>): string =>
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('[role="alert"]'))
+        .map(alert => alert.textContent ?? '')
+        .join(' ');
+
+    const checkAgainButton = (
+      fixture: ComponentFixture<QuestionGeneratorPageComponent>,
+    ): HTMLButtonElement | undefined =>
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'),
+      ).find(button => button.textContent?.includes(CHECK_AGAIN));
+
+    it('keeps the page alive and offers to check again when polling the request fails', () => {
+      const fixture = render();
+      fillAndSubmit(fixture);
+      followed.value.set(request({ status: 'GENERATING' }));
+      fixture.detectChanges();
+
+      followed.error.set(unavailable());
+      fixture.detectChanges();
+
+      expect(alerts(fixture)).toContain('No pudimos consultar el estado del pedido');
+      expect(alerts(fixture)).toContain('El generador no está disponible ahora');
+      expect(text(fixture)).toContain('Tus pedidos');
+      checkAgainButton(fixture)?.click();
+      expect(followed.reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the last known status visible next to the error', () => {
+      const fixture = render();
+      fillAndSubmit(fixture);
+      followed.value.set(request({ status: 'GENERATING' }));
+      fixture.detectChanges();
+
+      followed.error.set(unavailable());
+      fixture.detectChanges();
+
+      expect(text(fixture)).toContain('El generador está escribiendo las preguntas');
+    });
+
+    it('explains the error even when the very first check fails, with nothing known yet', () => {
+      const fixture = render();
+      fillAndSubmit(fixture);
+
+      followed.error.set(new HttpErrorResponse({ status: 404 }));
+      fixture.detectChanges();
+
+      expect(alerts(fixture)).toContain('El pedido no existe o no es tuyo.');
+      expect(checkAgainButton(fixture)).toBeDefined();
+    });
+
+    it('stops polling while the check is failing and resumes once it answers again', () => {
+      vi.useFakeTimers();
+      const fixture = render();
+      fillAndSubmit(fixture);
+      followed.value.set(request({ status: 'GENERATING' }));
+      fixture.detectChanges();
+
+      followed.error.set(unavailable());
+      fixture.detectChanges();
+      vi.advanceTimersByTime(30_000);
+      expect(followed.reload).not.toHaveBeenCalled();
+
+      followed.error.set(undefined);
+      fixture.detectChanges();
+      vi.advanceTimersByTime(3_000);
+
+      expect(followed.reload).toHaveBeenCalledTimes(1);
+      expect(alerts(fixture)).not.toContain('No pudimos consultar');
+    });
   });
 
   describe('retrying a failed request (HU92 CA4)', () => {

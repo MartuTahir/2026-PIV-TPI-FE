@@ -194,29 +194,39 @@ export const followedStatusMessage = (
           }
         </section>
 
-        @if (followed.value(); as request) {
+        @if (followedRequest() || followedError()) {
           <section class="section" aria-labelledby="followed-heading">
             <h2 id="followed-heading" class="section-title">
               {{ 'theoretical.generator.followedHeading' | t }}
             </h2>
-            <generic-callout [tone]="followedTone()" [title]="statusLabels[request.status] | t">
-              <p aria-live="polite">{{ followedMessage() }}</p>
-              @if (request.status === 'READY') {
-                <generic-button action variant="primary" (click)="review(request)">
-                  {{ 'theoretical.generator.review' | t }}
+            @if (followedRequest(); as request) {
+              <generic-callout [tone]="followedTone()" [title]="statusLabels[request.status] | t">
+                <p aria-live="polite">{{ followedMessage() }}</p>
+                @if (request.status === 'READY') {
+                  <generic-button action variant="primary" (click)="review(request)">
+                    {{ 'theoretical.generator.review' | t }}
+                  </generic-button>
+                }
+                @if (retryPayload()) {
+                  <generic-button
+                    action
+                    variant="secondary"
+                    [disabled]="submitting()"
+                    (click)="retry()"
+                  >
+                    {{ 'theoretical.generator.retryRequest' | t }}
+                  </generic-button>
+                }
+              </generic-callout>
+            }
+            @if (followedError(); as failure) {
+              <generic-callout tone="danger" [title]="'theoretical.generator.followedError' | t">
+                <p>{{ failure.message }}</p>
+                <generic-button action variant="secondary" (click)="checkAgain()">
+                  {{ 'theoretical.generator.checkAgain' | t }}
                 </generic-button>
-              }
-              @if (retryPayload()) {
-                <generic-button
-                  action
-                  variant="secondary"
-                  [disabled]="submitting()"
-                  (click)="retry()"
-                >
-                  {{ 'theoretical.generator.retryRequest' | t }}
-                </generic-button>
-              }
-            </generic-callout>
+              </generic-callout>
+            }
             @if (retryError(); as message) {
               <generic-callout tone="danger" [title]="'theoretical.generator.submitError' | t">
                 <p>{{ message }}</p>
@@ -379,13 +389,37 @@ export class QuestionGeneratorPageComponent {
     () => this.followedId(),
   );
 
+  /**
+   * The followed request, read safely: `value()` of a resource in error state
+   * throws, so a failed check (503, network, 404) must never reach the template or
+   * an effect through it. While the check fails, the last request read for the same
+   * id stays here, so the professor still sees where the request stood.
+   */
+  protected readonly followedRequest = linkedSignal<
+    { id: string | undefined; request: GenerationRequest | undefined },
+    GenerationRequest | undefined
+  >({
+    source: () => ({
+      id: this.followedId(),
+      request: this.followed.hasValue() ? this.followed.value() : undefined,
+    }),
+    computation: (source, previous) =>
+      source.request ?? (previous?.source.id === source.id ? previous?.value : undefined),
+  });
+
+  /** Why the last check of the followed request failed, shown with a way to check again. */
+  protected readonly followedError = computed<GeneratorErrorView | null>(() => {
+    const error = this.followed.error();
+    return error ? describeGeneratorError(error, this.t) : null;
+  });
+
   protected readonly followedMessage = computed(() => {
-    const request = this.followed.value();
+    const request = this.followedRequest();
     return request ? followedStatusMessage(request.status, request.failureCode, this.t) : '';
   });
 
   protected readonly followedTone = computed(() => {
-    const status = this.followed.value()?.status;
+    const status = this.followedRequest()?.status;
     if (status === 'READY') {
       return 'success';
     }
@@ -402,7 +436,7 @@ export class QuestionGeneratorPageComponent {
    * not upgraded yet) there is nothing to send and no retry is offered (HU92 CA4).
    */
   protected readonly retryPayload = computed<GenerationRequestPayload | undefined>(() => {
-    const request = this.followed.value();
+    const request = this.followedRequest();
     if (request?.status !== 'FAILED' || !isRetryableFailure(request.failureCode)) {
       return undefined;
     }
@@ -434,10 +468,17 @@ export class QuestionGeneratorPageComponent {
 
   constructor() {
     // Check the followed request again until it is ready or failed: every 3 s
-    // for a minute, then every 10 s. Leaving the page clears the timer.
+    // for a minute, then every 10 s. Leaving the page clears the timer. While a
+    // check fails the polling stops: retrying a 404 or a dead connection by itself
+    // only hides the problem, so the professor decides with "check again".
     effect(onCleanup => {
-      const request = this.followed.value();
-      if (!request || isFinishedGeneration(request.status) || this.followed.isLoading()) {
+      const request = this.followedRequest();
+      if (
+        !request ||
+        isFinishedGeneration(request.status) ||
+        this.followed.isLoading() ||
+        this.followed.error()
+      ) {
         return;
       }
       const timer = setTimeout(
@@ -449,7 +490,7 @@ export class QuestionGeneratorPageComponent {
 
     // When the followed request changes status, the list shows the new one too.
     effect(() => {
-      const status = this.followed.value()?.status;
+      const status = this.followedRequest()?.status;
       if (status && status !== this.lastStatus) {
         this.lastStatus = status;
         untracked(() => this.requests.reload());
@@ -485,6 +526,11 @@ export class QuestionGeneratorPageComponent {
     }
   }
 
+  /** Asks again for the status of the followed request after a failed check. */
+  protected checkAgain(): void {
+    this.followed.reload();
+  }
+
   protected follow(request: GenerationRequest): void {
     this.lastStatus = undefined;
     this.followStartedAt = Date.now();
@@ -516,7 +562,7 @@ export class QuestionGeneratorPageComponent {
    */
   protected retry(): void {
     const cohortId = this.cohortId();
-    const failedId = this.followed.value()?.id;
+    const failedId = this.followedRequest()?.id;
     const payload = this.retryPayload();
     if (!cohortId || !failedId || !payload || this.submitting()) {
       return;
