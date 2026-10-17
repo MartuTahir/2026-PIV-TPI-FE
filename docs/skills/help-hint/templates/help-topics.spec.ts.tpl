@@ -1,5 +1,6 @@
 import en from '../../../assets/i18n/en.json';
 import es from '../../../assets/i18n/es.json';
+import { <FEATURE>_HELP_SOURCES } from './help-sources';
 import { <FEATURE>_HELP_TOPICS } from './help-topics';
 
 /** Reads a dot-separated key out of a nested dictionary; `undefined` when it is not there. */
@@ -38,9 +39,16 @@ describe('<FEATURE>_HELP_TOPICS', () => {
     it(`keeps "${topic.id}" brief (one to three steps) and backs it with a source`, () => {
       expect(topic.stepKeys.length).toBeGreaterThanOrEqual(1);
       expect(topic.stepKeys.length).toBeLessThanOrEqual(3);
-      expect(topic.sources.length).toBeGreaterThanOrEqual(1);
+      const sources = <FEATURE>_HELP_SOURCES[topic.id as keyof typeof <FEATURE>_HELP_SOURCES];
+      expect(sources.length).toBeGreaterThanOrEqual(1);
     });
   }
+
+  it('has sources for the topics that exist and for no other', () => {
+    expect(Object.keys(<FEATURE>_HELP_SOURCES).sort()).toEqual(
+      Object.keys(<FEATURE>_HELP_TOPICS).sort(),
+    );
+  });
 
   it('does not repeat the id or the keys of another topic', () => {
     const keys = topics.flatMap(topic => [topic.titleKey, ...topic.stepKeys]);
