@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { GenericButton } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { LocalMessageDeliveryStatus } from '../../data-access/chat.models';
 import { InstitutionalMessageBadgeComponent } from '../institutional-message-badge/institutional-message-badge.component';
 
 const SERVER_MESSAGE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -18,7 +19,7 @@ export interface CourseChannelMessage {
   readonly authorName?: string | null;
   /** Accent of the course, applied to a teacher's bubble. */
   readonly courseAccent?: string | null;
-  readonly status: 'SENDING' | 'DELIVERED' | 'BLOCKED' | 'FAILED';
+  readonly status: LocalMessageDeliveryStatus;
   /** Neutral text from moderation. Absent uses the shared blocked notice. */
   readonly displayMessage?: string;
   readonly appealPending?: boolean;
@@ -38,7 +39,7 @@ export interface CourseChannelMessage {
       [class.message--me]="message().from === 'me'"
       [class.message--professor]="isTeacher()"
       [class.message--blocked]="isBlocked()"
-      [class.message--pending]="message().status === 'PENDING_REVIEW'"
+      [class.message--pending]="isPending()"
       [style.--course-accent]="message().courseAccent || '#f59e0b'"
     >
       <div class="message__meta">
@@ -62,13 +63,18 @@ export interface CourseChannelMessage {
         <p class="message__text">{{ message().text }}</p>
         @if (message().status === 'SENDING') {
           <span class="message__status" role="status">{{ 'chat.courseChannel.sending' | t }}</span>
-        } @else if (message().status === 'PENDING_REVIEW') {
+        } @else if (isPending()) {
           <span
             class="message__status"
             role="status"
             [attr.title]="'chat.channel.pendingReviewTooltip' | t"
+            [attr.aria-describedby]="'pending-hint-' + message().id"
           >
-            🕒 {{ 'chat.channel.statusPendingReview' | t }}
+            <span aria-hidden="true">🕒</span>
+            {{ 'chat.channel.statusPendingReview' | t }}
+            <span [id]="'pending-hint-' + message().id" class="sr-only">
+              {{ 'chat.channel.pendingReviewTooltip' | t }}
+            </span>
           </span>
         }
       }
@@ -148,13 +154,29 @@ export interface CourseChannelMessage {
       font-weight: 600;
     }
 
-    .message--pending {
-      opacity: 0.6;
+    .message--pending .message__text {
+      opacity: 0.75;
+    }
+
+    .message--pending .message__status {
+      opacity: 1;
     }
 
     .message__status {
       font-size: 0.75rem;
       opacity: 0.8;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -173,6 +195,8 @@ export class ChannelMessageItemComponent {
   readonly isBlocked = computed(
     () => this.message().status === 'BLOCKED' && this.message().from === 'me',
   );
+
+  readonly isPending = computed(() => this.message().status === 'PENDING_REVIEW');
 
   readonly canAppeal = computed(
     () => this.isBlocked() && SERVER_MESSAGE_ID.test(this.message().id),

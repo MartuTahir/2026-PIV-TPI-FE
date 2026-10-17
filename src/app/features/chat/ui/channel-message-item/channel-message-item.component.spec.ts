@@ -121,6 +121,15 @@ describe('ChannelMessageItemComponent', () => {
     expect(article?.classList.contains('message--pending')).toBe(true);
     expect(element.textContent).toContain('Mensaje pendiente de moderación');
     expect(element.textContent).toContain('En revisión de moderación');
-    expect(element.textContent).toContain('🕒');
+
+    const statusElement = element.querySelector('.message__status');
+    expect(statusElement?.getAttribute('role')).toBe('status');
+    expect(statusElement?.getAttribute('aria-describedby')).toBe('pending-hint-6');
+
+    const icon = statusElement?.querySelector('[aria-hidden="true"]');
+    expect(icon?.textContent?.trim()).toBe('🕒');
+
+    const hint = element.querySelector('#pending-hint-6');
+    expect(hint?.classList.contains('sr-only')).toBe(true);
   });
 });
