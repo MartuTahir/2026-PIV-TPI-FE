@@ -14,23 +14,26 @@ const LAUNCH_OS_IDS: readonly LaunchOs[] = ['windows', 'linux', 'macos'];
 export interface NavigatorLike {
   readonly userAgent?: string;
   readonly platform?: string;
+  readonly maxTouchPoints?: number;
 }
 
 /**
  * Guesses the student's operating system from the browser. It is only a default: the student can
- * change it. Anything unknown (phones, SSR, tests) falls back to Windows, the supported platform.
+ * change it. Anything that cannot run the desktop app (phones, tablets, ChromeOS) or that is
+ * unknown (SSR, tests) falls back to Windows, the supported platform.
  * @param navigatorLike browser navigator, or null/undefined when there is none
  * @returns the guessed operating system
  */
 export function detectLaunchOs(navigatorLike: NavigatorLike | null | undefined): LaunchOs {
   const hint = `${navigatorLike?.platform ?? ''} ${navigatorLike?.userAgent ?? ''}`.toLowerCase();
-  if (/android|iphone|ipad|ipod/.test(hint)) {
+  if (/android|iphone|ipad|ipod|cros/.test(hint)) {
     return 'windows';
   }
   if (hint.includes('mac')) {
-    return 'macos';
+    // iPadOS reports a desktop Mac; only a touch screen gives it away.
+    return (navigatorLike?.maxTouchPoints ?? 0) > 1 ? 'windows' : 'macos';
   }
-  if (/linux|x11|cros/.test(hint)) {
+  if (/linux|x11/.test(hint)) {
     return 'linux';
   }
   return 'windows';

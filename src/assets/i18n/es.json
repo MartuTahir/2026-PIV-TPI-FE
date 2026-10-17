@@ -8282,6 +8282,10 @@
     "manualPairTitle": "¿Ya tenés la app abierta?",
     "manualPairSummary": "Vinculá este intento ingresando el código en la app, sin volver a ejecutar el comando.",
     "guideIntro": "Prepará tu computadora, abrí la app de escritorio y vinculá este intento. Te guiamos paso a paso.",
+    "fullCommand": {
+      "title": "Comando completo (si el corto no te funciona)",
+      "hint": "Usalo si el comando corto no te funciona: por ejemplo, si PowerShell bloquea scripts, un antivirus lo frena o querés ver cada paso."
+    },
     "shortCommand": {
       "title": "Comando corto",
       "osLabel": "Sistema operativo",

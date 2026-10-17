@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -66,6 +67,7 @@ interface LaunchStepView {
     GenericDisclosure,
     GenericSegmented,
     LaunchShortCommandComponent,
+    NgTemplateOutlet,
     TPipe,
   ],
   template: `
@@ -149,160 +151,187 @@ interface LaunchStepView {
               <h2 id="launch-flow-title" class="flow-title" tabindex="-1">
                 {{ 'attemptLaunch.liveTitle' | t }}
               </h2>
+              @if (!hasShortCommand()) {
+                <ng-container [ngTemplateOutlet]="terminalSelector" />
+              }
+            </header>
+
+            @if (hasShortCommand()) {
+              <app-launch-short-command
+                [windowsCommand]="code()?.windowsLaunchCommand"
+                [unixCommand]="code()?.unixLaunchCommand"
+              />
+              <ng-container [ngTemplateOutlet]="validity" />
+              <p class="flow-text flow-text-small">{{ 'attemptLaunch.fullCommand.hint' | t }}</p>
+              <generic-disclosure
+                [title]="'attemptLaunch.fullCommand.title' | t"
+                data-testid="full-command"
+              >
+                <div class="full-command">
+                  <ng-container [ngTemplateOutlet]="terminalSelector" />
+                  <ng-container [ngTemplateOutlet]="longSteps" />
+                </div>
+              </generic-disclosure>
+            } @else {
+              <ng-container [ngTemplateOutlet]="longSteps" />
+            }
+
+            <ng-template #terminalSelector>
               <generic-segmented
                 [options]="shellOptions()"
                 [value]="shell()"
                 (valueChange)="onShell($event)"
                 [label]="'attemptLaunch.terminalLabel' | t"
               />
-            </header>
+            </ng-template>
 
-            <p class="flow-text">
-              {{ 'attemptLaunch.terminalHint' | t: { terminal: terminalLabel() } }}
-            </p>
+            <ng-template #longSteps>
+              <p class="flow-text">
+                {{ 'attemptLaunch.terminalHint' | t: { terminal: terminalLabel() } }}
+              </p>
 
-            @if (
-              state() === 'live' && (code()?.windowsLaunchCommand || code()?.unixLaunchCommand)
-            ) {
-              <app-launch-short-command
-                [windowsCommand]="code()?.windowsLaunchCommand"
-                [unixCommand]="code()?.unixLaunchCommand"
-              />
-            }
-
-            <ol class="steps">
-              @for (step of steps(); track step.id) {
-                <li
-                  class="step"
-                  [attr.data-progress]="step.progress"
-                  [attr.data-step]="step.id"
-                  [attr.aria-current]="step.progress === 'active' ? 'step' : null"
-                >
-                  <span class="step-marker" aria-hidden="true">
-                    @switch (step.progress) {
-                      @case ('done') {
-                        <generic-icon name="check" [size]="14" />
-                      }
-                      @case ('blocked') {
-                        <generic-icon name="alert" [size]="14" />
-                      }
-                      @default {
-                        {{ step.number }}
-                      }
-                    }
-                  </span>
-                  <div class="step-body">
-                    <p class="step-title">
-                      <span class="sr-only">
-                        {{ 'attemptLaunch.stepState.' + step.progress | t }}.
-                      </span>
-                      {{ 'attemptLaunch.stepTitle.' + step.id | t }}
-                      @if (step.id === 'pull') {
-                        <span class="step-note">{{ 'attemptLaunch.stepPullNote' | t }}</span>
-                      }
-                    </p>
-
-                    @switch (step.id) {
-                      @case ('pull') {
-                        <p class="flow-text flow-text-small">{{ 'attemptLaunch.pullHint' | t }}</p>
-                        @if (pullCommand(); as pull) {
-                          <generic-code-block
-                            [code]="pull"
-                            [language]="shell() === 'bash' ? 'bash' : 'powershell'"
-                            [showCopyButton]="true"
-                            data-testid="pull-command"
-                          />
+              <ol class="steps">
+                @for (step of steps(); track step.id) {
+                  <li
+                    class="step"
+                    [attr.data-progress]="step.progress"
+                    [attr.data-step]="step.id"
+                    [attr.aria-current]="step.progress === 'active' ? 'step' : null"
+                  >
+                    <span class="step-marker" aria-hidden="true">
+                      @switch (step.progress) {
+                        @case ('done') {
+                          <generic-icon name="check" [size]="14" />
+                        }
+                        @case ('blocked') {
+                          <generic-icon name="alert" [size]="14" />
+                        }
+                        @default {
+                          {{ step.number }}
                         }
                       }
-                      @case ('run') {
-                        <p class="flow-text flow-text-small">{{ 'attemptLaunch.runHint' | t }}</p>
-                        @if (state() === 'expired') {
-                          <generic-callout
-                            tone="warning"
-                            [title]="'attemptLaunch.codeExpiredTitle' | t"
-                          >
-                            <p>{{ 'attemptLaunch.codeExpiredBody' | t }}</p>
-                            <generic-button
-                              action
-                              variant="primary"
-                              size="sm"
-                              [disabled]="!canRequest()"
-                              (click)="requestCode.emit()"
-                              data-testid="request-command"
-                              data-focus-target="expired"
-                            >
-                              {{ 'attemptLaunch.requestAnother' | t }}
-                            </generic-button>
-                          </generic-callout>
-                        } @else {
-                          @if (runCommand(); as command) {
-                            @if (!command.ok) {
-                              <generic-callout
-                                tone="danger"
-                                [title]="'attemptLaunch.commandErrorTitle' | t"
-                              >
-                                <p>
-                                  {{ 'attemptLaunch.commandError.' + command.error.code | t }}
-                                  {{ 'attemptLaunch.contactTeacher' | t }}
-                                </p>
-                              </generic-callout>
-                            } @else {
-                              <generic-code-block
-                                [code]="command.value"
-                                language="powershell"
-                                [showCopyButton]="true"
-                                data-testid="run-command"
-                              />
-                            }
-                          } @else {
+                    </span>
+                    <div class="step-body">
+                      <p class="step-title">
+                        <span class="sr-only">
+                          {{ 'attemptLaunch.stepState.' + step.progress | t }}.
+                        </span>
+                        {{ 'attemptLaunch.stepTitle.' + step.id | t }}
+                        @if (step.id === 'pull') {
+                          <span class="step-note">{{ 'attemptLaunch.stepPullNote' | t }}</span>
+                        }
+                      </p>
+
+                      @switch (step.id) {
+                        @case ('pull') {
+                          <p class="flow-text flow-text-small">
+                            {{ 'attemptLaunch.pullHint' | t }}
+                          </p>
+                          @if (pullCommand(); as pull) {
+                            <generic-code-block
+                              [code]="pull"
+                              [language]="shell() === 'bash' ? 'bash' : 'powershell'"
+                              [showCopyButton]="true"
+                              data-testid="pull-command"
+                            />
+                          }
+                        }
+                        @case ('run') {
+                          <p class="flow-text flow-text-small">{{ 'attemptLaunch.runHint' | t }}</p>
+                          @if (state() === 'expired') {
                             <generic-callout
                               tone="warning"
-                              [title]="'attemptLaunch.imageMissingTitle' | t"
+                              [title]="'attemptLaunch.codeExpiredTitle' | t"
                             >
-                              <p>{{ 'attemptLaunch.imageMissingBody' | t }}</p>
+                              <p>{{ 'attemptLaunch.codeExpiredBody' | t }}</p>
+                              <generic-button
+                                action
+                                variant="primary"
+                                size="sm"
+                                [disabled]="!canRequest()"
+                                (click)="requestCode.emit()"
+                                data-testid="request-command"
+                                data-focus-target="expired"
+                              >
+                                {{ 'attemptLaunch.requestAnother' | t }}
+                              </generic-button>
                             </generic-callout>
-                          }
-                          <p class="step-validity">
-                            <span>{{ 'attemptLaunch.codeValidity' | t }}</span>
-                            @for (item of codeList(); track item.code) {
-                              <!--
-                                Kit gap: the countdown ships its own "Pausar" button, and a paused
-                                countdown never emits "expired". The student must not be able to
-                                freeze the validity of a code the backend already invalidated, so
-                                the pause is forced off and its button is hidden (see the styles).
-                                The page also expires the code by the clock, on its own.
-                              -->
-                              <generic-countdown-timer
-                                class="validity-timer"
-                                [durationSeconds]="secondsLeft(item.expiresAt)"
-                                [(paused)]="timerPaused"
-                                (expired)="codeExpired.emit()"
-                              />
+                          } @else {
+                            @if (runCommand(); as command) {
+                              @if (!command.ok) {
+                                <generic-callout
+                                  tone="danger"
+                                  [title]="'attemptLaunch.commandErrorTitle' | t"
+                                >
+                                  <p>
+                                    {{ 'attemptLaunch.commandError.' + command.error.code | t }}
+                                    {{ 'attemptLaunch.contactTeacher' | t }}
+                                  </p>
+                                </generic-callout>
+                              } @else {
+                                <generic-code-block
+                                  [code]="command.value"
+                                  language="powershell"
+                                  [showCopyButton]="true"
+                                  data-testid="run-command"
+                                />
+                              }
+                            } @else {
+                              <generic-callout
+                                tone="warning"
+                                [title]="'attemptLaunch.imageMissingTitle' | t"
+                              >
+                                <p>{{ 'attemptLaunch.imageMissingBody' | t }}</p>
+                              </generic-callout>
                             }
-                            <generic-button
-                              variant="secondary"
-                              size="sm"
-                              [disabled]="!canRequest()"
-                              (click)="requestCode.emit()"
-                              data-testid="request-command"
-                            >
-                              {{ 'attemptLaunch.requestAnother' | t }}
-                            </generic-button>
-                          </p>
+                            @if (!hasShortCommand()) {
+                              <ng-container [ngTemplateOutlet]="validity" />
+                            }
+                          }
+                        }
+                        @default {
+                          @if (state() === 'live') {
+                            <p class="step-waiting" data-testid="waiting">
+                              {{ 'attemptLaunch.waitingForApp' | t }}
+                            </p>
+                          }
                         }
                       }
-                      @default {
-                        @if (state() === 'live') {
-                          <p class="step-waiting" data-testid="waiting">
-                            {{ 'attemptLaunch.waitingForApp' | t }}
-                          </p>
-                        }
-                      }
-                    }
-                  </div>
-                </li>
-              }
-            </ol>
+                    </div>
+                  </li>
+                }
+              </ol>
+            </ng-template>
+
+            <ng-template #validity>
+              <p class="step-validity">
+                <span>{{ 'attemptLaunch.codeValidity' | t }}</span>
+                @for (item of codeList(); track item.code) {
+                  <!--
+                    Kit gap: the countdown ships its own "Pausar" button, and a paused
+                    countdown never emits "expired". The student must not be able to
+                    freeze the validity of a code the backend already invalidated, so
+                    the pause is forced off and its button is hidden (see the styles).
+                    The page also expires the code by the clock, on its own.
+                  -->
+                  <generic-countdown-timer
+                    class="validity-timer"
+                    [durationSeconds]="secondsLeft(item.expiresAt)"
+                    [(paused)]="timerPaused"
+                    (expired)="codeExpired.emit()"
+                  />
+                }
+                <generic-button
+                  variant="secondary"
+                  size="sm"
+                  [disabled]="!canRequest()"
+                  (click)="requestCode.emit()"
+                  data-testid="request-command"
+                >
+                  {{ 'attemptLaunch.requestAnother' | t }}
+                </generic-button>
+              </p>
+            </ng-template>
 
             @if (state() === 'live' && code(); as current) {
               <generic-disclosure
@@ -326,6 +355,14 @@ interface LaunchStepView {
 })
 export class LaunchFlowComponent {
   protected readonly i18n = inject(I18nPort);
+  /** The code is live and the backend sent a one-line command: it leads, the long one folds. */
+  protected readonly hasShortCommand = computed(() => {
+    const current = this.code();
+    return (
+      this.state() === 'live' &&
+      [current?.windowsLaunchCommand, current?.unixLaunchCommand].some(Boolean)
+    );
+  });
   readonly terminalLabel = computed(
     () => this.shells().find(option => option.id === this.shell())?.label ?? this.shell(),
   );

@@ -8282,6 +8282,10 @@
     "manualPairTitle": "Is the app already open?",
     "manualPairSummary": "Link this attempt by entering the code in the app, without running the command again.",
     "guideIntro": "Prepare your computer, open the desktop app and link this attempt. Follow the steps below.",
+    "fullCommand": {
+      "title": "Full command (if the short one does not work)",
+      "hint": "Use it if the short command does not work: for example, if PowerShell blocks scripts, an antivirus stops it, or you want to see every step."
+    },
     "shortCommand": {
       "title": "Short command",
       "osLabel": "Operating system",

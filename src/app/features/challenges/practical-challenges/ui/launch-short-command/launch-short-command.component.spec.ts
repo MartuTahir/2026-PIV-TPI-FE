@@ -21,21 +21,55 @@ describe('detectLaunchOs', () => {
     );
   });
 
-  it('falls back to Windows when the navigator is missing, empty or a phone', () => {
+  it('falls back to Windows when the navigator is missing or empty (SSR, tests)', () => {
     expect(detectLaunchOs(undefined)).toBe('windows');
     expect(detectLaunchOs(null)).toBe('windows');
     expect(detectLaunchOs({})).toBe('windows');
-    expect(detectLaunchOs({ userAgent: 'Mozilla/5.0 (Linux; Android 14)' })).toBe('windows');
+  });
+
+  it('does not send phones to the Linux or macOS command', () => {
+    expect(
+      detectLaunchOs({ platform: 'Linux armv81', userAgent: 'Mozilla/5.0 (Linux; Android 14)' }),
+    ).toBe('windows');
     expect(
       detectLaunchOs({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17 like Mac OS X)' }),
     ).toBe('windows');
+  });
+
+  it('does not send ChromeOS to the Linux command', () => {
+    expect(
+      detectLaunchOs({
+        platform: 'Linux x86_64',
+        userAgent: 'Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) Chrome/120.0',
+      }),
+    ).toBe('windows');
+  });
+
+  it('does not send iPadOS, which reports a Mac, to the macOS message', () => {
+    expect(
+      detectLaunchOs({
+        platform: 'MacIntel',
+        userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
+        maxTouchPoints: 5,
+      }),
+    ).toBe('windows');
+    expect(
+      detectLaunchOs({
+        platform: 'MacIntel',
+        userAgent: 'Mozilla/5.0 (Macintosh)',
+        maxTouchPoints: 0,
+      }),
+    ).toBe('macos');
   });
 });
 
 describe('LaunchShortCommandComponent', () => {
   const i18n = spanishI18n();
 
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    delete (document as { defaultView?: unknown }).defaultView;
+  });
 
   function render(
     inputs: { windows?: string | null; unix?: string | null; platform?: string } = {},
@@ -63,12 +97,19 @@ describe('LaunchShortCommandComponent', () => {
     return host(fixture).textContent?.replace(/\s+/g, ' ') ?? '';
   }
 
+  function option(
+    fixture: ComponentFixture<LaunchShortCommandComponent>,
+    label: string,
+  ): HTMLButtonElement {
+    const found = Array.from(host(fixture).querySelectorAll<HTMLButtonElement>('button')).find(
+      element => element.textContent?.trim() === label,
+    );
+    expect(found).toBeDefined();
+    return found!;
+  }
+
   function pick(fixture: ComponentFixture<LaunchShortCommandComponent>, label: string): void {
-    const option = Array.from(
-      host(fixture).querySelectorAll<HTMLElement>('button, [role="radio"]'),
-    ).find(element => element.textContent?.trim() === label);
-    expect(option).toBeDefined();
-    option?.click();
+    option(fixture, label).click();
     fixture.detectChanges();
   }
 
@@ -132,5 +173,61 @@ describe('LaunchShortCommandComponent', () => {
 
     expect(host(fixture).querySelector('[data-testid="short-command-code"]')).toBeNull();
     expect(host(fixture).querySelector('[data-testid="short-unavailable"]')).not.toBeNull();
+  });
+
+  it('keeps the system selector usable after a phone default', () => {
+    const fixture = render({
+      windows: WINDOWS,
+      unix: UNIX,
+      platform: 'Mozilla/5.0 (Linux; Android 14)',
+    });
+    expect(
+      host(fixture).querySelector('[data-testid="short-command-code"]')?.textContent,
+    ).toContain(WINDOWS);
+
+    pick(fixture, i18n.t('attemptLaunch.shortCommand.os.linux'));
+
+    expect(
+      host(fixture).querySelector('[data-testid="short-command-code"]')?.textContent,
+    ).toContain(UNIX);
+  });
+
+  it('lets the student pick the system with the keyboard', () => {
+    const fixture = render({ windows: WINDOWS, unix: UNIX, platform: 'Win32' });
+    const linux = option(fixture, i18n.t('attemptLaunch.shortCommand.os.linux'));
+
+    // Native buttons: reachable with Tab, activated by Enter or Space (both fire a click).
+    expect(linux.tabIndex).toBeGreaterThanOrEqual(0);
+    expect(linux.disabled).toBe(false);
+    linux.focus();
+    expect(document.activeElement).toBe(linux);
+    linux.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    linux.click();
+    fixture.detectChanges();
+
+    expect(linux.getAttribute('aria-pressed')).toBe('true');
+    expect(
+      option(fixture, i18n.t('attemptLaunch.shortCommand.os.windows')).getAttribute('aria-pressed'),
+    ).toBe('false');
+    expect(
+      host(fixture).querySelector('[data-testid="short-command-code"]')?.textContent,
+    ).toContain(UNIX);
+  });
+
+  it('renders without a browser window (SSR) and defaults to Windows', () => {
+    // A server render has a document without a window.
+    Object.defineProperty(document, 'defaultView', { configurable: true, get: () => null });
+    TestBed.configureTestingModule({
+      imports: [LaunchShortCommandComponent],
+      providers: [provideSpanishI18n()],
+    });
+    const fixture = TestBed.createComponent(LaunchShortCommandComponent);
+    fixture.componentRef.setInput('windowsCommand', WINDOWS);
+    fixture.componentRef.setInput('unixCommand', UNIX);
+
+    expect(() => fixture.detectChanges()).not.toThrow();
+    expect(
+      option(fixture, i18n.t('attemptLaunch.shortCommand.os.windows')).getAttribute('aria-pressed'),
+    ).toBe('true');
   });
 });
