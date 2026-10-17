@@ -1386,6 +1386,26 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     );
   });
 
+  it('shows a specific translated message in the callout when life cap is reached without maxLives param', () => {
+    failWith(
+      apiError(
+        'life-cap-reached',
+        422,
+        'Ya alcanzaste el máximo de vidas permitido en este curso.',
+        {
+          code: 'MARKET_LIFE_CAP_REACHED',
+        },
+      ),
+    );
+    clickCardPurchase('Vida Extra');
+    confirm();
+
+    const callouts = dialog()?.querySelectorAll('generic-callout') ?? [];
+    expect(callouts.length).toBe(1);
+    expect(callouts[0]?.textContent).toContain(i18n.t(PURCHASE_ERROR_KEYS.LIFE_CAP_REACHED));
+    expect(dialog()?.querySelector('.purchase-problem')).toBeNull();
+  });
+
   it('shows the generic message, logs it and uses a new key after an unexpected error', () => {
     failWith(new Error('boom'));
     clickCardPurchase('Escudo Rúnico');

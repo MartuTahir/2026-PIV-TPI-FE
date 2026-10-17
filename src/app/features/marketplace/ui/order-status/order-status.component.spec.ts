@@ -419,6 +419,21 @@ describe('describeOrderStatus', () => {
     expect(expired.busy).toBe(false);
   });
 
+  it('describes EXPIRED orders with outcome code MARKET_HOLD_EXPIRED from backend', () => {
+    const expired = describeOrderStatus({
+      ...BASE_EVENT,
+      status: 'EXPIRED',
+      reason: 'MARKET_HOLD_EXPIRED',
+      message: 'La reserva de monedas expiró',
+    })!;
+    expect(expired.label).toBe('Expirada');
+    expect(expired.title).toBe('La reserva expiró');
+    expect(expired.detail).toBe(
+      'La reserva de monedas expiró. No se te cobró nada, intentá de nuevo.',
+    );
+    expect(expired.busy).toBe(false);
+  });
+
   it('does not fall back to inherited object keys for unknown reasons', () => {
     expect(describeOrderStatus(failed('toString'))!.detail).toBe(GENERIC_FAILURE_DETAIL);
     expect(describeOrderStatus(failed('__proto__'))!.detail).toBe(GENERIC_FAILURE_DETAIL);
