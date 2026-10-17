@@ -652,6 +652,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   // From `layoutIds` (a signal), not `layout` (a plain field): the HUD reads this before the
   // island loads, and a computed over the field would stay at 0 for good.
   readonly total = computed(() => this.layoutIds().chests.size);
+  readonly currentLayout = signal<WorldLayout | null>(null);
   emoji = (t: AttachmentMarker['type']): string => ATTACHMENT_EMOJI[t];
   /** The reading text is the node's own description; a node with none shows only its material. */
   textReading = (m: AttachmentMarker): string => m.description?.trim() ?? '';
@@ -697,6 +698,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     });
     effect(() => {
       this.world3d.setEffectsEnabled(this.theme.effects());
+    });
+    effect(() => {
+      const obj = this.nextObjective();
+      this.world3d.setGuideNode?.(obj?.nodeId ?? null, obj?.status ?? 'ready');
     });
     // T-05.4: a link of the node list (`?node=<id>`) walks the character to that node once the
     // world is loaded (chest, tower or, on the moon, the character); on arrival the proximity check
@@ -788,6 +793,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.activeUnitId.set(u.id);
     this.title.set(u.title);
     this.layout = genSectionWorld(u, id);
+    this.currentLayout.set(this.layout);
     this.currentBiome.set(this.layout.biome ?? 'meadow');
     this.layoutIds.set({
       chests: new Set(this.layout.attachments.map(a => a.attachmentId)),
@@ -985,12 +991,43 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   /**
+   * Next target for the character's navigation ring (arrow).
+   * Respects the prerequisite graph and fog frontier (`worldUnlock().open`) so it never points
+   * to a stretch still hidden under the fog.
+   * Status `'blocked'` (red / segmented ring + stop bar) indicates that the challenge tower of
+   * the current open stretch is blocked by this unread required annex; once all annexes of the
+   * stretch are read, status `'ready'` (green / continuous ring + double chevron) points to the
+   * unlocked challenge tower itself.
+   */
+  readonly nextObjective = computed((): { nodeId: string; status: 'blocked' | 'ready' } | null => {
+    // Read the layout signal first: `towerIds()`/`allComplete()` use the plain `layout` field, and
+    // bailing out before touching a signal would freeze this computed at null for good.
+    const layout = this.currentLayout();
+    if (!layout) return null;
+    const open = this.worldUnlock().open;
+    const visited = new Set(this.visitedIds());
+    const passed = new Set(this.passedIds());
+    const attachments = layout.attachments ?? [];
+
+    for (const towerId of this.towerIds()) {
+      if (!open.has(towerId)) continue;
+      const unread = attachments.find(a => a.moduleId === towerId && !visited.has(a.attachmentId));
+      if (unread) return { nodeId: unread.attachmentId, status: 'blocked' };
+      if (!passed.has(towerId)) return { nodeId: towerId, status: 'ready' };
+    }
+
+    const unreadOpen = attachments.find(a => open.has(a.moduleId) && !visited.has(a.attachmentId));
+    return unreadOpen ? { nodeId: unreadOpen.attachmentId, status: 'blocked' } : null;
+  });
+
+  /**
    * Stretches the fog reveals, from the teacher's prerequisite graph (HU-13) and the student's real
    * progress, instead of the old "previous tower complete" array rule. `frontier` is the first
    * stretch still under the fog, which is where the world anchors the wall.
    */
   private readonly worldUnlock = computed(() => {
-    const attachments = this.layout?.attachments ?? [];
+    const layout = this.currentLayout() ?? this.layout;
+    const attachments = layout?.attachments ?? [];
     const towerIds = this.towerIds();
     // A teacher/gestor preview reveals the whole world: no fog, no blocked stretches.
     if (!this.isStudentSession()) {
