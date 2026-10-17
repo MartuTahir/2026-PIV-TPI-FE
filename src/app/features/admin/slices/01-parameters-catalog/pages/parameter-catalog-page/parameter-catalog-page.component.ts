@@ -1,11 +1,15 @@
+import { DOCUMENT } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 
@@ -109,6 +113,8 @@ export class ParameterCatalogPageComponent {
   private readonly exportService = inject(ExportService);
   private readonly historyService = inject(ParameterHistoryService);
   private readonly userLookup = inject(UserLookupService);
+  private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
 
   readonly parametersResource = this.parametersService.parametersResource();
 
@@ -189,6 +195,17 @@ export class ParameterCatalogPageComponent {
   readonly editingKey = computed(() => this.selectedParamForEdit()?.key ?? this.historyKey());
   readonly saving = signal(false);
   readonly saveError = signal('');
+  /**
+   * Three-dots button of the row whose action opened the drawer. The menu destroys its own item
+   * when it picks, so the kit has no live element to hand the focus back to (WCAG 2.4.3): this
+   * page returns it to the row's button when the drawer closes.
+   */
+  private rowActionOpener: HTMLElement | null = null;
+  private readonly restoreFocusWhenDrawerCloses = effect(() => {
+    if (this.editingKey() === null) {
+      untracked(() => this.restoreRowActionFocus());
+    }
+  });
   /** One Idempotency-Key per edit session, so a retry of the same change is a replay. */
   private idempotencyKey = '';
 
@@ -266,11 +283,39 @@ export class ParameterCatalogPageComponent {
   }
 
   runRowAction(key: string, action: string): void {
+    this.rememberRowActionOpener();
     if (action === 'edit') {
       this.openEditByKey(key);
     } else if (action === 'history') {
       this.viewHistory(key);
     }
+  }
+
+  /** The menu emits while its item is still the focused element; its button is next to it. */
+  private rememberRowActionOpener(): void {
+    const kebab = this.document.activeElement
+      ?.closest('app-row-actions-menu')
+      ?.querySelector<HTMLElement>('button.kebab');
+    this.rowActionOpener = kebab ?? null;
+  }
+
+  /** Once the drawer is gone, gives the focus to the row button unless it already went elsewhere. */
+  private restoreRowActionFocus(): void {
+    if (!this.rowActionOpener) {
+      return;
+    }
+    afterNextRender(
+      () => {
+        const opener = this.rowActionOpener;
+        const active = this.document.activeElement;
+        const lost = !active || active === this.document.body;
+        if (opener?.isConnected && lost && this.editingKey() === null) {
+          opener.focus();
+        }
+        this.rowActionOpener = null;
+      },
+      { injector: this.injector },
+    );
   }
 
   openEditByKey(key: unknown): void {

@@ -649,6 +649,90 @@ describe('ParameterCatalogPageComponent', () => {
     expect(modal()?.requestError()).toBe('No tenés permisos para modificar parámetros.');
   });
 
+  describe('focus when a drawer closes', () => {
+    function kebabOf(key: string): HTMLButtonElement {
+      const kebab = actionsMenuOf(key)?.querySelector<HTMLButtonElement>('button.kebab');
+      if (!kebab) {
+        throw new Error(`No kebab for ${key}`);
+      }
+      return kebab;
+    }
+
+    /** As a browser does: a click focuses the kebab, then the menu item, before it fires. */
+    function pickLikeABrowser(key: string, label: string): void {
+      const kebab = kebabOf(key);
+      kebab.focus();
+      kebab.click();
+      fixture.detectChanges();
+      const item = Array.from(
+        element().querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
+      ).find(candidate => candidate.textContent?.trim() === label);
+      item?.focus();
+      item?.click();
+      fixture.detectChanges();
+    }
+
+    async function settle(): Promise<void> {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    afterEach(() => {
+      element().remove();
+    });
+
+    it('should give the focus back to the kebab when the edit drawer is cancelled', async () => {
+      await createFixture();
+      document.body.appendChild(element());
+
+      pickLikeABrowser('PAR-01', 'Editar');
+      await settle();
+      modal()?.cancelled.emit();
+      await settle();
+
+      expect(document.activeElement).toBe(kebabOf('PAR-01'));
+    });
+
+    it('should give the focus back to the kebab when the history drawer is closed', async () => {
+      await createFixture();
+      document.body.appendChild(element());
+
+      pickLikeABrowser('PAR-01', 'Historial');
+      await settle();
+      element().querySelector<HTMLButtonElement>('button[aria-label="Cerrar historial"]')?.click();
+      await settle();
+
+      expect(document.activeElement).toBe(kebabOf('PAR-01'));
+    });
+
+    it('should give the focus back to the kebab when the history was opened from the edit drawer', async () => {
+      await createFixture();
+      document.body.appendChild(element());
+
+      pickLikeABrowser('PAR-01', 'Editar');
+      await settle();
+      pickLikeABrowser('PAR-01', 'Historial');
+      await settle();
+      element().querySelector<HTMLButtonElement>('button[aria-label="Cerrar historial"]')?.click();
+      await settle();
+
+      expect(document.activeElement).toBe(kebabOf('PAR-01'));
+    });
+
+    it('should give the focus back to the kebab after a successful save', async () => {
+      await createFixture();
+      document.body.appendChild(element());
+
+      pickLikeABrowser('PAR-01', 'Editar');
+      await settle();
+      fixture.componentInstance.saveParameter({ value: 12, reason: 'ajuste' });
+      await settle();
+
+      expect(document.activeElement).toBe(kebabOf('PAR-01'));
+    });
+  });
+
   describe('history in the drawer', () => {
     function historyPanel(): HTMLElement | null {
       return element().querySelector('app-parameter-history-panel');
