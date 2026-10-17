@@ -1,0 +1,84 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.roulette {
+  position: relative;
+  padding: var(--space-4) 0;
+  overflow: hidden;
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--bg-surface-alt);
+}
+
+/* Fixed marker in the middle: the prize under it when the strip stops is the one won. */
+.marker {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  z-index: 1;
+  width: 3px;
+  background: var(--accent-gold);
+  box-shadow: 0 0 var(--space-3) var(--accent-gold);
+  translate: -50% 0;
+}
+
+.strip {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Only while it moves: a ~10 000 px wide layer kept on the GPU at rest is wasteful. */
+.spinning .strip {
+  will-change: transform;
+}
+
+/* Width and gap match TILE_WIDTH and TILE_GAP in the component. */
+.tile {
+  --rarity: var(--text-muted);
+
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  width: 10rem;
+  height: 10rem;
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--border-subtle);
+  border-bottom: 3px solid var(--rarity);
+  border-radius: var(--radius-control);
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--rarity) 22%, transparent),
+    transparent 70%
+  );
+}
+
+.rarity-rare {
+  --rarity: var(--accent-primary-fill);
+}
+
+.rarity-epic {
+  --rarity: var(--accent-danger-fill);
+}
+
+.rarity-legendary {
+  --rarity: var(--accent-gold-fill);
+}
+
+.tile-name {
+  overflow: hidden;
+  width: 100%;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

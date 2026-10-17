@@ -1,71 +1,92 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
-
-import { GenericItemIcon, GenericTooltip } from '@2026-p4-fe/ui';
-
-import { EconomyBreadcrumbComponent } from '../../../../core/layout/economy-breadcrumb/economy-breadcrumb.component';
+import { Router, RouterLink, RouterLinkActive } from '@angular/router';
+import {
+  GenericBreadcrumb,
+  GenericBreadcrumbItem,
+  GenericDropdown,
+  GenericIcon,
+  GenericItemIcon,
+  GenericMenuItem,
+  GenericTooltip,
+} from '@2026-p4-fe/ui';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
 /** A section of the course market, under `/marketplace/course/:courseId`. */
 export interface CourseMarketSection {
-  readonly path: '' | 'auctions' | 'goals' | 'inventory' | 'orders';
+  readonly path: '' | 'catalog' | 'auctions' | 'goals' | 'chests' | 'orders';
   readonly label: string;
 }
 
 export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
   { path: '', label: 'marketplace.misc.header.section.showcase' },
+  { path: 'catalog', label: 'marketplace.preview.tabs.store' },
   { path: 'auctions', label: 'marketplace.misc.header.section.auctions' },
   { path: 'goals', label: 'marketplace.misc.header.section.goals' },
-  { path: 'inventory', label: 'marketplace.misc.header.section.inventory' },
+  { path: 'chests', label: 'marketplace.preview.tabs.chests' },
   { path: 'orders', label: 'marketplace.purchases.title' },
 ];
 
-/**
- * Head of every page of the course market hub: the breadcrumb
- * (which carries the course name), what its coins are for, the wallet of the student in that course
- * and the navigation between the market sections. Every section page renders
- * it, so the course stays in sight.
- */
+/** Shared market header using the approved preview layout and real course data. */
 @Component({
   selector: 'app-course-market-header',
-  standalone: true,
   imports: [
     RouterLink,
     RouterLinkActive,
-    EconomyBreadcrumbComponent,
+    GenericBreadcrumb,
+    GenericDropdown,
+    GenericIcon,
     GenericItemIcon,
     GenericTooltip,
     TPipe,
   ],
   template: `
-    <div class="head-block">
-      <app-economy-breadcrumb
-        [section]="{ label: marketLabel(), href: '/marketplace' }"
-        [course]="displayName()"
+    <header class="head">
+      <generic-breadcrumb
+        [items]="crumbs()"
+        [showHome]="true"
+        (homeClick)="go('/dashboard')"
+        (itemClick)="go($event.href)"
       />
-
-      <header class="page-head">
-        <div class="head-text">
-          <h1 class="sr-only">{{ displayName() }}</h1>
-          <p class="subtitle">{{ 'marketplace.misc.header.subtitle' | t }}</p>
+      <div class="tools">
+        <div role="group" [attr.aria-label]="'marketplace.preview.courseSelect' | t">
+          <generic-dropdown
+            [label]="displayName()"
+            [items]="courseItems()"
+            align="right"
+            (itemSelect)="changeCourse($event.id)"
+          >
+            <generic-icon name="book" [size]="18" />
+          </generic-dropdown>
         </div>
-        @if (wallet(); as coins) {
-          <div class="head-tools">
-            <generic-tooltip [text]="'marketplace.misc.header.walletTitle' | t">
-              <a class="wallet" routerLink="/accounting">
+        <!-- Available coins (already net of the reserved ones) and, only when there are
+             any, the coins held by purchases still in progress. -->
+        @if (hasWallet()) {
+          <generic-tooltip
+            [text]="'marketplace.preview.wallet.tooltip' | t"
+            [disabled]="reserved() === 0"
+            position="bottom"
+          >
+            <a class="wallet" routerLink="/accounting">
+              <span class="part">
                 <generic-item-icon kind="coin" [size]="20" />
-                <span>
-                  <b class="num">{{ coins.amount }}</b>
-                  {{ ' ' }}
-                  {{ coins.unit }}
+                @if (reserved() > 0) {
+                  {{ 'marketplace.preview.wallet.available' | t: { n: coins() } }}
+                } @else {
+                  {{ 'marketplace.preview.store.coins' | t: { n: coins() } }}
+                }
+              </span>
+              @if (reserved() > 0) {
+                <span class="part reserved">
+                  <generic-icon name="lock" [size]="16" />
+                  {{ 'marketplace.preview.wallet.reserved' | t: { n: reservedText() } }}
                 </span>
-              </a>
-            </generic-tooltip>
-          </div>
+              }
+            </a>
+          </generic-tooltip>
         }
-      </header>
-    </div>
-
+      </div>
+    </header>
+    <h1 class="tpi-sr-only">{{ heading() }}</h1>
     <nav class="tpi-tabs" [attr.aria-label]="'marketplace.misc.header.sectionsAria' | t">
       @for (section of visibleSections(); track section.path) {
         <a
@@ -85,54 +106,77 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
 })
 export class CourseMarketHeaderComponent {
   readonly courseId = input.required<string>();
-
-  /** Display name of the course; `null` while unknown (loading or failed). */
   readonly courseName = input<string | null>(null);
-
-  /** Whether to offer "Mi inventario"; only students have an own inventory. */
   readonly showInventory = input(true);
-
-  /** Coins of the student in this course; the wallet chip hides while it is unknown (`undefined`/`null`). */
   readonly balance = input<number | null | undefined>(undefined);
-
+  readonly reservedBalance = input<number | null | undefined>(undefined);
+  readonly courses = input<readonly { readonly id: string; readonly name: string }[]>([]);
   private readonly i18n = inject(I18nPort);
-
+  private readonly router = inject(Router);
   readonly sections = COURSE_MARKET_SECTIONS;
-
-  protected readonly marketLabel = computed(() => {
-    this.i18n.lang();
-    return this.i18n.t('marketplace.misc.header.market');
-  });
-
   readonly visibleSections = computed(() =>
-    this.sections.filter(
-      section =>
-        (section.path !== 'inventory' && section.path !== 'orders') || this.showInventory(),
-    ),
+    this.sections.filter(section => section.path !== 'orders' || this.showInventory()),
   );
-
   readonly displayName = computed(() => {
     this.i18n.lang();
-    const name = this.courseName();
-    return name !== null && name !== '' ? name : this.i18n.t('marketplace.misc.header.course');
+    const given = this.courseName();
+    if (given) return given;
+    return (
+      this.courses().find(course => course.id === this.courseId())?.name ??
+      this.i18n.t('marketplace.misc.header.course')
+    );
   });
-
-  protected readonly wallet = computed(() => {
+  protected readonly courseItems = computed((): GenericMenuItem[] => {
     this.i18n.lang();
-    const coins = this.balance();
-    return typeof coins === 'number'
-      ? {
-          amount: new Intl.NumberFormat(this.i18n.locale()).format(coins),
-          unit: this.i18n.t(`marketplace.misc.header.${coins === 1 ? 'coinOne' : 'coinMany'}`),
-        }
-      : null;
+    // The trigger already names the current course: the menu lists the other enrolled ones.
+    return this.courses()
+      .filter(course => course.id !== this.courseId())
+      .map(course => ({ id: course.id, label: course.name }));
   });
-
-  /** Link of every section, rebuilt only when the course changes. */
+  protected readonly crumbs = computed((): GenericBreadcrumbItem[] => {
+    this.i18n.lang();
+    const section = this.sections.find(section => section.path === this.currentSection());
+    return [
+      {
+        id: 'course',
+        label: this.displayName(),
+        href: '/marketplace/course/' + encodeURIComponent(this.courseId()),
+      },
+      {
+        id: 'section',
+        label: this.i18n.t(section?.label ?? 'marketplace.misc.header.section.showcase'),
+      },
+    ];
+  });
+  /** The wallet chip is hidden while the balance is unknown or unavailable. */
+  protected readonly hasWallet = computed(() => typeof this.balance() === 'number');
+  protected readonly coins = computed(() => this.format(this.balance() ?? 0));
+  protected readonly reserved = computed(() => this.reservedBalance() ?? 0);
+  protected readonly reservedText = computed(() => this.format(this.reserved()));
+  protected readonly heading = computed(() => {
+    this.i18n.lang();
+    const section = this.sections.find(candidate => candidate.path === this.currentSection());
+    const label = this.i18n.t(section?.label ?? 'marketplace.misc.header.section.showcase');
+    return `${label} · ${this.displayName()}`;
+  });
   readonly links = computed(() => {
     const base = ['/marketplace/course', this.courseId()];
     return Object.fromEntries(
       this.sections.map(section => [section.path, section.path ? [...base, section.path] : base]),
     ) as Record<CourseMarketSection['path'], string[]>;
   });
+  private format(amount: number): string {
+    return new Intl.NumberFormat(this.i18n.locale()).format(amount);
+  }
+  private currentSection(): CourseMarketSection['path'] {
+    const path = this.router.url.split('?')[0].split('/')[4] ?? '';
+    return this.sections.find(section => section.path === path)?.path ?? '';
+  }
+  protected changeCourse(id: string): void {
+    const section = this.currentSection();
+    void this.router.navigate(['/marketplace/course', id, ...(section ? [section] : [])]);
+  }
+  protected go(href: string | undefined): void {
+    if (href) void this.router.navigateByUrl(href);
+  }
 }

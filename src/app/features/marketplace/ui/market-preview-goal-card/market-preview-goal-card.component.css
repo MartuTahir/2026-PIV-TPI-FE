@@ -1,0 +1,203 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.goal {
+  --offer: var(--accent-primary-fill);
+
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  padding: 0;
+  overflow: hidden;
+}
+
+.tone-secondary {
+  --offer: var(--accent-secondary-fill);
+}
+
+.tone-gold {
+  --offer: var(--accent-gold-fill);
+}
+
+.art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-right: var(--border-width) solid var(--border-subtle);
+  background: color-mix(in srgb, var(--offer) 14%, var(--bg-surface-alt));
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-2) var(--space-4);
+}
+
+.top {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.what {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+h3 {
+  font-size: var(--fs-h3);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.effect,
+.muted {
+  color: var(--text-secondary);
+  font-size: var(--fs-small);
+}
+
+/* Fixed width with tabular digits: every deadline chip measures the same. */
+.closes {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 10.5rem;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.closes.urgent {
+  border-color: var(--urgent);
+  color: var(--urgent);
+}
+
+/* The kit bar has its label above it: the percentage lines up with the bar, at the bottom. */
+.progress {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.progress generic-progress {
+  flex: 1;
+  min-width: 0;
+}
+
+.percent {
+  color: var(--accent-gold);
+  font-size: var(--fs-h2);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.percent.done {
+  color: var(--accent-success);
+}
+
+/* Facts with the loss warning under them; the form sits on the right. */
+.left {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(4, max-content);
+  gap: var(--space-5);
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--text-secondary);
+  font-size: var(--fs-small);
+}
+
+.facts dd {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: var(--space-1) 0 0;
+}
+
+/* Facts on the left, the contribution form on the right, in one row. */
+.row {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+/* Alert strip: it is about the student's coins. */
+.risk {
+  display: flex;
+  align-items: center;
+  align-self: start;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-left: 4px solid var(--urgent);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--urgent) 14%, var(--bg-surface-alt));
+  font-size: var(--fs-small);
+}
+
+.risk generic-icon,
+.risk b {
+  color: var(--urgent);
+}
+
+.contribute {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.mine b {
+  color: var(--accent-gold);
+}
+
+/* The button lines up with the input box, under its label; hint and error grow below it. */
+.give {
+  display: flex;
+  align-items: start;
+  gap: var(--space-2);
+}
+
+.give generic-button {
+  margin-top: calc(var(--fs-small) * 1.6 + var(--space-1));
+}
+
+.give generic-input {
+  width: 12rem;
+}
+
+/* The kit draws a disabled input like an enabled one (ui-kit issue pending): dim the whole field. */
+.give generic-input.is-locked {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+@media (width <= 900px) {
+  .facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

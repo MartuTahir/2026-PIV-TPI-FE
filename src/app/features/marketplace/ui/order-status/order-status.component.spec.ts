@@ -208,6 +208,47 @@ describe('OrderStatusComponent', () => {
     expect(host.querySelector('generic-badge')).toBeNull();
   });
 
+  describe('compact', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('compact', true);
+    });
+
+    function label(): HTMLElement | null {
+      return host.querySelector<HTMLElement>('.compact-label');
+    }
+
+    it('shows the status word in its tone with a status icon and no callout or badge', () => {
+      show(CONFIRMED);
+      expect(label()?.textContent).toContain('Confirmada');
+      expect(label()?.classList.contains('tone-success')).toBe(true);
+      expect(label()?.querySelector('generic-status-icon')).not.toBeNull();
+      expect(host.querySelector('generic-callout')).toBeNull();
+      expect(host.querySelector('generic-badge')).toBeNull();
+    });
+
+    it('explains nothing for a confirmed purchase', () => {
+      show(CONFIRMED);
+      expect(host.querySelector('.compact-status p')).toBeNull();
+    });
+
+    it('explains a purchase still in progress or that did not go through, in its tone', () => {
+      show(PROCESSING);
+      expect(label()?.classList.contains('tone-info')).toBe(true);
+      expect(host.querySelector('.compact-status p')?.textContent).toContain('en proceso');
+
+      show(failed('INSUFFICIENT_FUNDS'));
+      expect(label()?.classList.contains('tone-danger')).toBe(true);
+      expect(host.querySelector('.compact-status p')?.textContent).toContain('No te alcanzan');
+    });
+
+    it('still announces the title and detail through the live region', () => {
+      show(CONFIRMED);
+      expect(liveRegion()?.querySelector('.visually-hidden')?.textContent).toContain(
+        'Compra confirmada',
+      );
+    });
+  });
+
   describe('accessibility', () => {
     it('announces status changes through the same atomic polite live region', () => {
       show(PROCESSING);

@@ -1,0 +1,117 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { GenericButton, GenericCard, GenericEmptyState, GenericSkeleton } from '@2026-p4-fe/ui';
+
+import { TPipe } from '../../../../core/i18n';
+import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
+import { CourseMarketContextService } from '../../data-access/course-market-context.service';
+import { MarketResourcesBarComponent } from '../../ui/market-resources-bar/market-resources-bar.component';
+import { MarketSectionCardComponent } from '../../ui/market-section-card/market-section-card.component';
+import { MarketHeaderComponent } from '../market-header/market-header.component';
+import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
+
+/** Course showcase using the catalog's purchase flow and the student's Accounting resources. */
+@Component({
+  selector: 'app-market-dashboard-page',
+  host: { 'data-market-viewport': '' },
+  imports: [
+    TPipe,
+    GenericButton,
+    GenericCard,
+    GenericEmptyState,
+    GenericSkeleton,
+    MarketResourcesBarComponent,
+    CatalogPageComponent,
+    MarketHeaderComponent,
+    MarketSectionCardComponent,
+  ],
+  template: `
+    <section class="showcase">
+      <app-market-header
+        [courseId]="courseId()"
+        [courseName]="courseName()"
+        [showInventory]="showInventory()"
+      />
+      @if (showInventory()) {
+        <section
+          class="resources"
+          aria-live="polite"
+          [attr.aria-label]="'marketplace.preview.summary' | t"
+          [attr.aria-busy]="account.isLoading() || inventory.isLoading()"
+        >
+          @if (account.isLoading() || inventory.isLoading()) {
+            <generic-skeleton variant="text" [lines]="2" aria-hidden="true" />
+            <p class="tpi-sr-only">{{ 'marketplace.misc.inventory.loading' | t }}</p>
+          } @else if (account.error() || inventory.error()) {
+            <generic-empty-state
+              [title]="'marketplace.misc.inventory.loadFailedTitle' | t"
+              [description]="'marketplace.misc.inventory.loadFailedDescription' | t"
+            >
+              <generic-button action variant="ghost" size="sm" (click)="retryResources()">
+                {{ 'marketplace.misc.inventory.retry' | t }}
+              </generic-button>
+            </generic-empty-state>
+          } @else if (account.value(); as state) {
+            <app-market-resources-bar
+              [lives]="state.currentLives"
+              [maxLives]="state.maxLives"
+              [shields]="shields()"
+              [items]="ownedItems().length"
+            />
+          }
+        </section>
+      }
+      <div class="dashboard">
+        <generic-card class="shop-widget" padding="md">
+          <app-catalog-page
+            [courseId]="courseId()"
+            [showcase]="true"
+            (resourcesChanged)="retryResources()"
+          />
+        </generic-card>
+
+        <app-market-section-card
+          icon="clock"
+          [heading]="'marketplace.preview.teasers.auction' | t"
+          [description]="'marketplace.preview.auctionDescription' | t"
+        />
+        <app-market-section-card
+          icon="users"
+          [heading]="'marketplace.preview.teasers.community' | t"
+          [description]="'marketplace.preview.communityDescription' | t"
+        />
+        <app-market-section-card
+          icon="key"
+          [heading]="'marketplace.preview.teasers.chest' | t"
+          [description]="'marketplace.preview.chestsDescription' | t"
+        />
+      </div>
+    </section>
+  `,
+  styleUrl: './market-dashboard-page.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class MarketDashboardPageComponent {
+  private readonly api = inject(AccountingApiService);
+  private readonly context = inject(CourseMarketContextService);
+
+  readonly courseId = input.required<string>();
+  readonly courseName = this.context.courseName(() => this.courseId());
+  readonly showInventory = this.context.canSeeOwnInventory;
+  private readonly ownCourse = (): string | undefined =>
+    this.showInventory() ? this.courseId() : undefined;
+  readonly account = this.api.myAccountResource(this.ownCourse);
+  readonly inventory = this.api.myItemsResource(this.ownCourse);
+  readonly ownedItems = computed(() =>
+    this.inventory.error()
+      ? []
+      : (this.inventory.value()?.items ?? []).filter(item => item.status !== 'CONSUMED'),
+  );
+  readonly shields = computed(
+    () => this.ownedItems().filter(item => item.itemType === 'SHIELD').length,
+  );
+
+  protected retryResources(): void {
+    this.account.reload();
+    this.inventory.reload();
+  }
+}

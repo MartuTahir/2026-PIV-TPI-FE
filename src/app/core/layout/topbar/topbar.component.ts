@@ -71,6 +71,7 @@ export class TopbarComponent {
   private readonly themeService = inject(ThemeService);
 
   readonly user = input<TopbarUser | null>(null);
+  readonly previewMode = input(false);
   readonly homePath = input('/dashboard');
   readonly signOut = output<void>();
   /** The photo url stopped loading (they expire), so the owner should fetch a fresh one. */
@@ -97,7 +98,7 @@ export class TopbarComponent {
   protected readonly chat = CHAT_ITEM;
   protected readonly hasChat = computed(() => {
     const role = this.user()?.role;
-    return role !== undefined && ROLES_WITH_CHAT.includes(role);
+    return !this.previewMode() && role !== undefined && ROLES_WITH_CHAT.includes(role);
   });
 
   constructor() {

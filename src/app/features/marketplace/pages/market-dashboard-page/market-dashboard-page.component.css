@@ -1,0 +1,67 @@
+:host {
+  display: block;
+}
+
+.showcase {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
+}
+
+.resources {
+  min-width: 0;
+}
+
+.dashboard {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr);
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  min-height: 0;
+}
+
+.dashboard > * {
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The shop block: the card fills its three rows and the catalog fills the card. */
+.shop-widget {
+  display: block;
+  grid-row: span 3;
+  height: 100%;
+}
+
+.shop-widget app-catalog-page {
+  display: block;
+  height: 100%;
+}
+
+@media (width > 900px) and (height > 700px) {
+  :host {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .showcase {
+    gap: var(--space-3);
+    height: 100%;
+    min-height: 0;
+  }
+
+  .shop-widget {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+  }
+}
+
+@media (width <= 900px), (height <= 650px) {
+  .dashboard {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+  }
+}

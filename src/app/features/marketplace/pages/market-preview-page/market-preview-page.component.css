@@ -1,0 +1,177 @@
+:host {
+  display: block;
+}
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
+}
+
+.dashboard {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr);
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  min-height: 0;
+}
+
+.dashboard > * {
+  min-width: 0;
+  min-height: 0;
+}
+
+.shop-widget {
+  grid-row: span 3;
+}
+
+@media (width > 900px) and (height > 700px) {
+  :host {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .preview {
+    gap: var(--space-3);
+    height: 100%;
+    min-height: 0;
+  }
+
+  .dashboard {
+    min-height: 0;
+  }
+}
+
+@media (width <= 900px), (height <= 650px) {
+  .dashboard {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+  }
+}
+
+/* Community card: the goal closest to its target, filling the card under its heading. */
+.goal-teaser {
+  --offer: var(--accent-primary-fill);
+
+  display: grid;
+  flex: 1;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.tone-secondary {
+  --offer: var(--accent-secondary-fill);
+}
+
+.tone-gold {
+  --offer: var(--accent-gold-fill);
+}
+
+/* Item tile tinted with the goal's type, like the art column of the offer cards. */
+.goal-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  min-height: 4.5rem;
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--offer) 14%, var(--bg-surface-alt));
+}
+
+.goal-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.goal-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.goal-name {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.goal-percent {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--accent-gold);
+  font-size: var(--fs-h3);
+  font-weight: 700;
+}
+
+.goal-meta {
+  align-items: center;
+  color: var(--text-secondary);
+  font-size: var(--fs-small);
+}
+
+.goal-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.goal-closes.urgent {
+  color: var(--urgent);
+  font-weight: 600;
+}
+
+/* Chest card: the item tile takes the rarity colour. */
+.rarity-common {
+  --offer: var(--text-muted);
+}
+
+.rarity-rare {
+  --offer: var(--accent-primary-fill);
+}
+
+.rarity-epic {
+  --offer: var(--accent-danger-fill);
+}
+
+.rarity-legendary {
+  --offer: var(--accent-gold-fill);
+}
+
+.hidden-figure {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-secondary);
+  font-size: var(--fs-ui);
+}
+
+.goal-teaser generic-badge {
+  align-self: start;
+}
+
+.figure {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.figure-label {
+  color: var(--text-secondary);
+  font-size: var(--fs-small);
+}
+
+.figure .goal-percent {
+  font-size: var(--fs-h2);
+}

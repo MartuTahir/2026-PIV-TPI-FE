@@ -3,11 +3,14 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -17,7 +20,11 @@ import {
   GenericButtonStyle,
   GenericCard,
   GenericEmptyState,
+  GenericItemIcon,
   GenericPagination,
+  GenericRadioGroup,
+  GenericRadioOption,
+  GenericSearchField,
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
@@ -31,17 +38,51 @@ import {
   OrderStatus,
   OrderStatusEvent,
   isCancellableOrderStatus,
+  isFinalOrderStatus,
 } from '../../data-access/order-status.models';
 import { StudentOrdersService } from '../../data-access/student-orders.service';
 import { StudentOrder, toOrderStatusEvent } from '../../data-access/student-orders.models';
 import { CancelOrderComponent } from '../../ui/cancel-order/cancel-order.component';
-import { CourseMarketHeaderComponent } from '../../ui/course-market-header';
+import { MarketHeaderComponent } from '../market-header/market-header.component';
 import { OrderStatusComponent } from '../../ui/order-status/order-status.component';
+
+type OrderBucket = 'CONFIRMED' | 'PROCESSING' | 'FAILED';
+type StatusFilter = 'ALL' | OrderBucket;
+const FILTERS: readonly StatusFilter[] = ['ALL', 'CONFIRMED', 'PROCESSING', 'FAILED'];
+
+/** Height of a purchase row, the gap between rows and the pager's room under them. */
+const ROW_HEIGHT = 68;
+const GAP = 8;
+const PAGER_SPACE = 56;
+
+/** Rows per page while the area is not measured (small screens, no layout yet). */
+const FALLBACK_PAGE_SIZE = 10;
+
+/** Only on desktop does the area have a fixed height; elsewhere the page scrolls. */
+const DESKTOP = '(width > 900px) and (height > 600px)';
+
+/**
+ * Market caps a history page at 100 purchases and has no status filter, search or totals, so the
+ * newest 100 are loaded once and filtered, searched and paged here.
+ * ponytail: students with more than 100 purchases in one course only see the newest 100 and no
+ * counts or spent total; add server-side filters (and totals) to Market to lift it.
+ */
+const HISTORY_FETCH_SIZE = 100;
+
+/** The student's purchase, with its status already read as the filters group it. */
+interface OrderRow {
+  readonly order: StudentOrder;
+  readonly event: OrderStatusEvent;
+  readonly bucket: OrderBucket;
+  /** A failed purchase can be tried again, except one charged without delivery (never repeat it). */
+  readonly canBuyAgain: boolean;
+}
 
 /** Gateway identity scopes all queries to the authenticated student's own orders. */
 // ui-review: the purchase history is a chronological list; a cards/list toggle adds nothing.
 @Component({
   selector: 'app-student-orders-page',
+  host: { 'data-market-viewport': '' },
   standalone: true,
   imports: [
     TPipe,
@@ -52,103 +93,186 @@ import { OrderStatusComponent } from '../../ui/order-status/order-status.compone
     GenericButtonStyle,
     GenericCard,
     GenericEmptyState,
+    GenericItemIcon,
     GenericPagination,
+    GenericRadioGroup,
+    GenericSearchField,
     GenericSkeleton,
     CancelOrderComponent,
-    CourseMarketHeaderComponent,
+    MarketHeaderComponent,
     OrderStatusComponent,
   ],
   template: `
-    <section class="history-shell">
-      <app-course-market-header
+    <section class="orders-page">
+      <app-market-header
         [courseId]="courseId()"
         [courseName]="courseName()"
         [showInventory]="showHistory()"
       />
-      <header>
-        <h2>{{ 'marketplace.purchases.title' | t }}</h2>
-        <p>{{ 'marketplace.purchases.subtitle' | t }}</p>
-      </header>
-      <div aria-live="polite" [attr.aria-busy]="history.isLoading()">
-        @if (!showHistory() || forbidden()) {
-          <generic-empty-state
-            [title]="'marketplace.purchases.unavailableTitle' | t"
-            [description]="'marketplace.purchases.unavailableDescription' | t"
-          />
-        } @else if (history.isLoading()) {
-          <div class="loading" aria-hidden="true">
-            @for (placeholder of loadingPlaceholders; track placeholder) {
-              <generic-skeleton variant="card" />
-            }
-          </div>
-          <p class="tpi-sr-only">{{ 'marketplace.purchases.loading' | t }}</p>
-        } @else if (history.error()) {
-          <generic-empty-state
-            [title]="'marketplace.purchases.errorTitle' | t"
-            [description]="errorMessage()"
-          >
-            <generic-button action variant="ghost" size="sm" (click)="history.reload()">
-              {{ 'marketplace.purchases.retry' | t }}
-            </generic-button>
-          </generic-empty-state>
-        } @else if (!orders().length) {
-          <generic-empty-state
-            [title]="'marketplace.purchases.emptyTitle' | t"
-            [description]="'marketplace.purchases.emptyDescription' | t"
-          >
-            <a
-              genericButton
-              action
-              variant="gold"
-              size="sm"
-              [routerLink]="['/marketplace/course', courseId()]"
-            >
-              {{ 'marketplace.purchases.storefront' | t }}
-            </a>
-          </generic-empty-state>
-        } @else {
-          <ol class="orders" [attr.aria-label]="'marketplace.purchases.listLabel' | t">
-            @for (order of orders(); track order.orderId) {
-              <li>
-                <generic-card>
-                  <div class="purchase-heading">
-                    <h3>{{ order.customName || ('marketplace.purchases.reward' | t) }}</h3>
-                    <span>
-                      {{ order.coinPrice | number: '1.0-2' }}
-                      {{ 'marketplace.purchases.coins' | t }}
-                    </span>
-                  </div>
-                  <p>
-                    {{ 'marketplace.purchases.purchase' | t }} #{{ order.orderId }} ·
-                    {{ order.createdAt | date: 'dd/MM/yyyy HH:mm' }}
-                  </p>
-                  <div class="order-status-row">
-                    <app-order-status [event]="eventFor(order)" />
-                    @if (isCancellable(order.status) || noticeFor(order.orderId)) {
-                      <app-cancel-order
-                        [orderId]="order.orderId"
-                        [cancellable]="isCancellable(order.status)"
-                        [cancelling]="isCancelling(order.orderId)"
-                        [notice]="noticeFor(order.orderId)"
-                        (cancelConfirmed)="onCancelOrder($event)"
-                      />
-                    }
-                  </div>
-                </generic-card>
-              </li>
-            }
-          </ol>
-        }
-      </div>
-      @if (showHistory() && !forbidden() && total() > pageSize()) {
-        <generic-pagination
-          noun="compras"
-          [page]="page() - 1"
-          [pageSize]="pageSize()"
-          [pageSizeOptions]="[]"
-          [total]="total()"
-          (pageChange)="page.set($event + 1)"
+
+      @if (!showHistory() || forbidden()) {
+        <generic-empty-state
+          [title]="'marketplace.purchases.unavailableTitle' | t"
+          [description]="'marketplace.purchases.unavailableDescription' | t"
         />
+      } @else {
+        <div class="body">
+          <aside class="side" [attr.aria-label]="'marketplace.preview.orders.statusLabel' | t">
+            <generic-radio-group
+              name="orders-status"
+              [label]="'marketplace.preview.orders.statusLabel' | t"
+              [options]="statusOptions()"
+              [value]="status()"
+              (valueChange)="setStatus($event)"
+            />
+          </aside>
+
+          <section class="results" aria-labelledby="orders-count">
+            <generic-card class="toolbar-card" padding="sm">
+              <div class="toolbar">
+                <dl class="summary" [attr.aria-label]="'marketplace.preview.orders.summary' | t">
+                  @if (spent(); as amount) {
+                    <div>
+                      <dt>{{ 'marketplace.preview.orders.spent' | t }}</dt>
+                      <dd class="spent">
+                        <generic-item-icon kind="coin" [size]="22" />
+                        <span class="tpi-num">{{ amount.total | number: '1.0-2' }}</span>
+                      </dd>
+                    </div>
+                  }
+                  <div>
+                    <dt>{{ 'marketplace.preview.orders.count' | t }}</dt>
+                    <dd class="tpi-num">{{ total() }}</dd>
+                  </div>
+                </dl>
+                <generic-search-field
+                  class="search"
+                  size="lg"
+                  [label]="'marketplace.preview.orders.searchLabel' | t"
+                  [placeholder]="'marketplace.preview.orders.searchPlaceholder' | t"
+                  [clearLabel]="'marketplace.preview.store.clearSearch' | t"
+                  [value]="query()"
+                  (valueChange)="setQuery($event)"
+                />
+              </div>
+            </generic-card>
+            <p id="orders-count" class="tpi-sr-only" role="status">
+              {{ 'marketplace.preview.orders.results' | t: { n: shown().length } }}
+            </p>
+            @for (notice of cancelNoticeList(); track notice.orderId) {
+              <p class="cancel-notice" role="status">
+                {{ 'marketplace.purchases.purchase' | t }} #{{ notice.orderId }}:
+                {{ notice.message }}
+              </p>
+            }
+
+            <!-- Measured: the rows that fit, then the pager pinned to the foot. -->
+            <div #area class="area" aria-live="polite" [attr.aria-busy]="history.isLoading()">
+              @if (history.isLoading()) {
+                <div class="rows" aria-hidden="true">
+                  @for (placeholder of loadingPlaceholders; track placeholder) {
+                    <generic-skeleton variant="card" />
+                  }
+                </div>
+                <p class="tpi-sr-only">{{ 'marketplace.purchases.loading' | t }}</p>
+              } @else if (history.error()) {
+                <generic-empty-state
+                  [title]="'marketplace.purchases.errorTitle' | t"
+                  [description]="errorMessage()"
+                >
+                  <generic-button action variant="ghost" size="sm" (click)="history.reload()">
+                    {{ 'marketplace.purchases.retry' | t }}
+                  </generic-button>
+                </generic-empty-state>
+              } @else if (!rows().length) {
+                <generic-empty-state
+                  [title]="'marketplace.purchases.emptyTitle' | t"
+                  [description]="'marketplace.purchases.emptyDescription' | t"
+                >
+                  <a
+                    genericButton
+                    action
+                    variant="gold"
+                    size="sm"
+                    [routerLink]="['/marketplace/course', courseId(), 'catalog']"
+                  >
+                    {{ 'marketplace.purchases.storefront' | t }}
+                  </a>
+                </generic-empty-state>
+              } @else {
+                @if (pageRows().length) {
+                  <ol class="rows" [attr.aria-label]="'marketplace.purchases.listLabel' | t">
+                    @for (row of pageRows(); track row.order.orderId) {
+                      <li class="tpi-card row">
+                        <div class="item">
+                          <!-- Market does not say what kind of item an order bought: neutral icon. -->
+                          <generic-item-icon kind="trophy" [size]="40" />
+                          <div class="item-text">
+                            <span class="name">
+                              {{ row.order.customName || ('marketplace.purchases.reward' | t) }}
+                            </span>
+                            <span class="muted">
+                              {{ 'marketplace.purchases.purchase' | t }} #{{ row.order.orderId }} ·
+                              {{ row.order.createdAt | date: 'dd/MM/yyyy HH:mm' }}
+                            </span>
+                          </div>
+                        </div>
+                        <span class="price">
+                          <generic-item-icon kind="coin" [size]="18" />
+                          <span class="tpi-num">{{ row.order.coinPrice | number: '1.0-2' }}</span>
+                        </span>
+                        <div class="status">
+                          <app-order-status [event]="row.event" [compact]="true" />
+                        </div>
+                        <div class="actions">
+                          @if (row.canBuyAgain) {
+                            <a
+                              genericButton
+                              variant="secondary"
+                              size="sm"
+                              [routerLink]="['/marketplace/course', courseId(), 'catalog']"
+                            >
+                              {{ 'marketplace.preview.orders.buyAgain' | t }}
+                            </a>
+                          } @else if (isCancellable(row.order.status)) {
+                            <app-cancel-order
+                              [orderId]="row.order.orderId"
+                              [cancellable]="true"
+                              [cancelling]="isCancelling(row.order.orderId)"
+                              (cancelConfirmed)="onCancelOrder($event)"
+                            />
+                          }
+                        </div>
+                      </li>
+                    }
+                  </ol>
+                } @else {
+                  <generic-empty-state
+                    [title]="'marketplace.preview.orders.noResults' | t"
+                    [description]="'marketplace.preview.orders.noResultsHint' | t"
+                  />
+                }
+                @if (shown().length > pageSize()) {
+                  <generic-pagination
+                    [page]="currentPage()"
+                    [pageSize]="pageSize()"
+                    [pageSizeOptions]="noPageSizeChoices"
+                    [total]="shown().length"
+                    [noun]="'marketplace.preview.orders.noun' | t"
+                    [showingLabel]="'common.pagination.showing' | t"
+                    [ofLabel]="'common.pagination.of' | t"
+                    [pageSizeLabel]="'common.pagination.pageSize' | t"
+                    [navLabel]="'common.pagination.nav' | t"
+                    [previousLabel]="'common.pagination.previous' | t"
+                    [nextLabel]="'common.pagination.next' | t"
+                    [pageLabel]="'common.pagination.page' | t"
+                    (pageChange)="page.set($event)"
+                  />
+                }
+              }
+            </div>
+          </section>
+        </div>
       }
     </section>
   `,
@@ -156,29 +280,95 @@ import { OrderStatusComponent } from '../../ui/order-status/order-status.compone
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StudentOrdersPageComponent {
-  /** Card skeletons shown while the first page of purchases loads. */
+  /** Card skeletons shown while the purchases load. */
   protected readonly loadingPlaceholders = [0, 1, 2];
+  protected readonly noPageSizeChoices: number[] = [];
 
   private readonly i18n = inject(I18nPort);
   private readonly queries = inject(StudentOrdersService);
   private readonly ordersService = inject(OrdersService);
   private readonly context = inject(CourseMarketContextService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly area = viewChild<ElementRef<HTMLElement>>('area');
+  private readonly areaHeight = signal(0);
 
   readonly courseId = input.required<string>();
   readonly showHistory = this.context.canSeeOwnInventory;
   readonly courseName = this.context.courseName(() => this.courseId());
-  readonly page = linkedSignal({ source: this.courseId, computation: () => 1 });
+  readonly query = signal('');
+  readonly status = signal<StatusFilter>('ALL');
+  /** Zero-based page of the filtered list. */
+  readonly page = linkedSignal({ source: this.courseId, computation: () => 0 });
   readonly queryCourseId = computed(() => (this.showHistory() ? this.courseId() : undefined));
-  readonly history = this.queries.history(this.queryCourseId, this.page);
-  readonly orders = computed(() =>
-    this.history.error() ? [] : (this.history.value()?.content ?? []),
-  );
-  readonly totalPages = computed(() =>
-    this.history.error() ? this.page() : Math.max(1, this.history.value()?.page.totalPages ?? 1),
-  );
+  readonly history = this.queries.history(this.queryCourseId, signal(1), HISTORY_FETCH_SIZE);
+  readonly rows = computed((): readonly OrderRow[] => {
+    if (this.history.error()) return [];
+    return (this.history.value()?.content ?? []).map(order => {
+      const event = toOrderStatusEvent(order, this.courseId());
+      const bucket = bucketOf(event.status);
+      return {
+        order,
+        event,
+        bucket,
+        canBuyAgain: bucket === 'FAILED' && event.status !== 'SETTLED_UNCREDITED',
+      };
+    });
+  });
+  /** Server total of purchases in the course (not only the loaded ones). */
   readonly total = computed(() => this.history.value()?.page.totalElements ?? 0);
-  readonly pageSize = computed(() => this.history.value()?.page.size ?? 10);
+  /** True when every purchase of the course is loaded, so counts and totals are not partial. */
+  private readonly complete = computed(
+    () => this.history.value() !== undefined && this.total() <= this.rows().length,
+  );
+  /** Coins taken: confirmed purchases only (a charged-but-uncredited one is confirmed too). */
+  readonly spent = computed(() =>
+    this.complete()
+      ? {
+          total: this.rows()
+            .filter(({ order }) => order.status === 'CONFIRMED')
+            .reduce((sum, { order }) => sum + order.coinPrice, 0),
+        }
+      : null,
+  );
+
+  readonly shown = computed(() => {
+    const query = this.query().trim().toLowerCase();
+    return this.rows().filter(
+      ({ order, bucket }) =>
+        (this.status() === 'ALL' || bucket === this.status()) &&
+        (query === '' ||
+          `${order.customName ?? ''} ${order.orderId}`.toLowerCase().includes(query)),
+    );
+  });
+
+  readonly pageSize = computed(() => {
+    const height = this.areaHeight();
+    return height > 0
+      ? Math.max(1, Math.floor((height - PAGER_SPACE + GAP) / (ROW_HEIGHT + GAP)))
+      : FALLBACK_PAGE_SIZE;
+  });
+  readonly currentPage = computed(() =>
+    Math.min(this.page(), Math.max(0, Math.ceil(this.shown().length / this.pageSize()) - 1)),
+  );
+  readonly pageRows = computed(() => {
+    const start = this.currentPage() * this.pageSize();
+    return this.shown().slice(start, start + this.pageSize());
+  });
+
+  readonly statusOptions = computed((): GenericRadioOption[] => {
+    this.i18n.lang();
+    const complete = this.complete();
+    return FILTERS.map(value => {
+      const label = this.i18n.t(`marketplace.preview.orders.status.${value}`);
+      const count = this.rows().filter(row => value === 'ALL' || row.bucket === value).length;
+      return {
+        value,
+        label: complete ? `${label} (${count})` : label,
+        description: this.i18n.t(`marketplace.preview.orders.statusHint.${value}`),
+      };
+    });
+  });
+
   readonly forbidden = computed(() => {
     const status = marketProblemOf(this.history.error())?.status;
     return status === 403 || status === 404;
@@ -190,6 +380,31 @@ export class StudentOrdersPageComponent {
 
   readonly cancellingOrderIds = signal<ReadonlySet<string | number>>(new Set());
   readonly cancelNotices = signal<ReadonlyMap<string | number, string>>(new Map());
+  readonly cancelNoticeList = computed(() =>
+    [...this.cancelNotices()].map(([orderId, message]) => ({ orderId, message })),
+  );
+
+  constructor() {
+    effect(onCleanup => {
+      const element = this.area()?.nativeElement;
+      if (!element || typeof ResizeObserver === 'undefined') return;
+      const observer = new ResizeObserver(([entry]) =>
+        this.areaHeight.set(matchMedia(DESKTOP).matches ? entry.contentRect.height : 0),
+      );
+      observer.observe(element);
+      onCleanup(() => observer.disconnect());
+    });
+  }
+
+  setQuery(query: string): void {
+    this.query.set(query);
+    this.page.set(0);
+  }
+
+  setStatus(status: string | undefined): void {
+    this.status.set((status as StatusFilter | undefined) ?? 'ALL');
+    this.page.set(0);
+  }
 
   isCancellable(status: OrderStatus): boolean {
     return isCancellableOrderStatus(status);
@@ -197,10 +412,6 @@ export class StudentOrdersPageComponent {
 
   isCancelling(orderId: string | number): boolean {
     return this.cancellingOrderIds().has(orderId);
-  }
-
-  noticeFor(orderId: string | number): string | null {
-    return this.cancelNotices().get(orderId) ?? null;
   }
 
   onCancelOrder(orderId: string | number): void {
@@ -235,14 +446,10 @@ export class StudentOrdersPageComponent {
         },
       });
   }
-  eventFor(order: StudentOrder): OrderStatusEvent {
-    return toOrderStatusEvent(order, this.courseId());
-  }
-  previousPage(): void {
-    if (this.page() > 1 && !this.history.isLoading()) this.page.update(page => page - 1);
-  }
-  nextPage(): void {
-    if (this.page() < this.totalPages() && !this.history.isLoading())
-      this.page.update(page => page + 1);
-  }
+}
+
+/** Confirmed, still in progress, or failed (rejected, cancelled, expired or charged without item). */
+function bucketOf(status: OrderStatus): OrderBucket {
+  if (status === 'CONFIRMED') return 'CONFIRMED';
+  return isFinalOrderStatus(status) ? 'FAILED' : 'PROCESSING';
 }

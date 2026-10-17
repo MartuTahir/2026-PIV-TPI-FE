@@ -4,9 +4,9 @@ import { CanMatchFn, Routes } from '@angular/router';
 import { permissionGuard } from '../../core/guards/permission.guard';
 import { PermissionsService } from '../../core/services/permissions.service';
 
+import { MarketDashboardPageComponent } from './pages/market-dashboard-page/market-dashboard-page.component';
 import { StudentOrdersPageComponent } from './pages/student-orders-page/student-orders-page.component';
 import { CatalogPageComponent } from './pages/catalog-page/catalog-page.component';
-import { CourseInventoryPageComponent } from './pages/course-inventory-page/course-inventory-page.component';
 import { CourseMarketComingSoonPageComponent } from './pages/course-market-coming-soon-page/course-market-coming-soon-page.component';
 import { OfferDetailPageComponent } from './pages/offer-detail-page/offer-detail-page.component';
 import {
@@ -52,10 +52,15 @@ export const MARKETPLACE_ROUTES: Routes = [
       subtitle: STUDENT_SUBTITLE,
     },
   },
-  { path: 'course/:courseId', component: CatalogPageComponent },
+  { path: 'course/:courseId', component: MarketDashboardPageComponent },
+  { path: 'course/:courseId/catalog', component: CatalogPageComponent },
   { path: 'course/:courseId/offers/:offerId', component: OfferDetailPageComponent },
   { path: 'course/:courseId/orders', component: StudentOrdersPageComponent },
-  { path: 'course/:courseId/inventory', component: CourseInventoryPageComponent },
+  {
+    path: 'course/:courseId/inventory',
+    redirectTo: '/marketplace/course/:courseId',
+    pathMatch: 'full',
+  },
   {
     path: 'course/:courseId/auctions',
     component: CourseMarketComingSoonPageComponent,
@@ -72,6 +77,15 @@ export const MARKETPLACE_ROUTES: Routes = [
       title: 'marketplace.misc.comingSoon.goalsTitle',
       description: 'marketplace.misc.comingSoon.goalsDescription',
       icon: 'users',
+    },
+  },
+  {
+    path: 'course/:courseId/chests',
+    component: CourseMarketComingSoonPageComponent,
+    data: {
+      title: 'marketplace.preview.teasers.chest',
+      description: 'marketplace.preview.chestsDescription',
+      icon: 'clock',
     },
   },
   // Auctions belong to a course (course/:courseId/auctions); the old global
