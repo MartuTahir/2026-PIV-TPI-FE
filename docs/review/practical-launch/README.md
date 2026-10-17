@@ -40,4 +40,3 @@ the existing launch states, expiry, command validation and focus behavior.
 The temporary projected-content spacing is intentionally retained until the
 published UI Kit includes the shared disclosure spacing change tracked by UI Kit
 PR #135. Recheck it when upgrading the package to avoid double spacing.
-
