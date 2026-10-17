@@ -105,6 +105,7 @@
             />
           </div>
           <generic-textarea
+            [label]="'admin.legalTerms.changeSummary' | t"
             [value]="summaryValue()"
             (valueChange)="setSummaryValue($event)"
             [rows]="2"
@@ -126,6 +127,7 @@
               <p class="hint">{{ 'admin.legalTerms.localeMissingHint' | t }}</p>
             }
             <generic-textarea
+              [label]="roleLabel(role)"
               [value]="sectionValue(role)"
               (valueChange)="setSectionValue(role, $event)"
               [rows]="8"
@@ -141,6 +143,9 @@
           <generic-button variant="ghost" size="sm" [disabled]="saving()" (click)="cancelEdit()">
             {{ 'admin.legalTerms.cancel' | t }}
           </generic-button>
+          <!-- ui-review: the other `primary` buttons this scan counted (startCreate, the
+               schedule/delete modals) are in mutually exclusive @if branches — only one
+               is ever rendered at a time. -->
           <generic-button variant="primary" size="sm" [disabled]="saving()" (click)="saveDraft()">
             {{ 'admin.legalTerms.save' | t }}
           </generic-button>

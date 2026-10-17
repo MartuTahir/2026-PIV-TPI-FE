@@ -13,6 +13,7 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, LangCode, SUPPORTED_LANGS, TPipe } from '../../../../../../core/i18n';
 import { Role } from '../../../../../../core/models/auth.model';
 import { ApiError } from '../../../../../../core/models/problem-details.model';
@@ -75,6 +76,7 @@ function utcIsoToLocalInput(value: string | null): string {
   selector: 'app-legal-terms-page',
   standalone: true,
   imports: [
+    OverlayFocusDirective,
     GenericBadge,
     GenericButton,
     GenericCallout,
