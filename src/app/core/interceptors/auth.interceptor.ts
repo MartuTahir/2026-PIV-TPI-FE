@@ -8,7 +8,13 @@ import {
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, catchError, switchMap, throwError, timer } from 'rxjs';
-import { ApiError, ProblemDetails, problemTypeSlug } from '../models/problem-details.model';
+import {
+  ApiError,
+  ProblemDetails,
+  problemTypeSlug,
+  translatedAgreedMessage,
+} from '../models/problem-details.model';
+import { I18nPort } from '../i18n/i18n.port';
 import { ToastService } from '../services/toast.service';
 import { AuthService } from '../auth/auth.service';
 
@@ -108,6 +114,8 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const authService = inject(AuthService);
   const router = inject(Router);
   const toast = inject(ToastService);
+  // Optional: without the i18n layer the agreed messages stay in Spanish.
+  const i18n = inject(I18nPort, { optional: true });
 
   const handleHttpError = (
     error: unknown,
@@ -118,7 +126,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     }
     const problem = error.error;
     const slug = problemTypeSlug(problem);
-    const apiError = new ApiError(problem, slug);
+    const apiError = new ApiError(problem, slug, translatedAgreedMessage(i18n, slug));
 
     switch (slug) {
       case 'session-closed':
