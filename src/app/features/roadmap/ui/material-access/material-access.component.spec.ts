@@ -249,6 +249,24 @@ describe('MaterialAccessComponent', () => {
       );
     });
 
+    it('closes the viewer when a renewed URL comes back signed as attachment', async () => {
+      const first = onAppOrigin('guia.pdf');
+      const renewed = { ...first, accessUrl: `${first.accessUrl}&renewed=1` };
+      const probe = (url: string): Promise<MaterialDisposition> =>
+        Promise.resolve(url === renewed.accessUrl ? 'attachment' : 'inline');
+      const { fixture, root } = setup(first, { probe });
+      await settle(fixture);
+      clickView(root);
+      fixture.detectChanges();
+      expect(root.querySelector('generic-drawer')).not.toBeNull();
+
+      fixture.componentRef.setInput('material', renewed);
+      await settle(fixture);
+
+      expect(root.querySelector('generic-drawer')).toBeNull();
+      expect(root.querySelector('a')?.textContent?.trim()).toBe('Descargar material');
+    });
+
     it('asks for a fresh URL instead of opening the viewer when it is about to expire', async () => {
       const { fixture, root } = setup(
         { ...onAppOrigin('guia.pdf'), accessUrlExpiresAt: new Date(NOW + 10_000).toISOString() },

@@ -5,9 +5,9 @@ import {
   computed,
   inject,
   input,
+  linkedSignal,
   output,
   resource,
-  signal,
 } from '@angular/core';
 import { DomSanitizer, type SafeResourceUrl } from '@angular/platform-browser';
 
@@ -279,8 +279,11 @@ export class MaterialAccessComponent {
     return this.viewer() && this.disposition.value() === 'inline' ? 'view' : 'download';
   });
 
-  /** Whether the in-page viewer is showing. */
-  protected readonly viewerOpen = signal(false);
+  /**
+   * Whether the in-page viewer is showing. It closes when the mode changes: a URL renewed while
+   * the viewer is open may come back signed `attachment`, and then there is nothing to show.
+   */
+  protected readonly viewerOpen = linkedSignal({ source: this.mode, computation: () => false });
 
   /**
    * The PDF URL trusted for the iframe. Only built for a URL `embeddedViewerOf` accepted: an
