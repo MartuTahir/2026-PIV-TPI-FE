@@ -4806,6 +4806,20 @@
           "futureDate": "You cannot choose a future date."
         }
       }
+    },
+    "teacherPanel": {
+      "notice": {
+        "open": "Send reminder",
+        "title": "Pedagogical reminder",
+        "reason": "Reason",
+        "reasonPlaceholder": "Briefly explain why you are writing to the student",
+        "reasonRequired": "The reason is mandatory.",
+        "reasonTooLong": "The reason cannot exceed {{ max }} characters.",
+        "send": "Send",
+        "sending": "Sending…",
+        "sent": "Reminder sent.",
+        "failed": "Could not send the reminder."
+      }
     }
   },
   "onboarding": {
@@ -8498,7 +8512,6 @@
     "backTitle": "Back to My courses",
     "myClasses": "← My courses",
     "backToWorlds": "◀ Worlds",
-
     "progressTitle": "Visited nodes: {{ visited }} of {{ total }} · Mandatory readings: {{ reading }}",
     "settings": "⚙️ Settings",
     "settingsCamera": "🎥 Camera: {{ mode }}",
@@ -9693,5 +9706,8 @@
     "deleteWarning": "This action cannot be undone.",
     "cancelDelete": "Cancel deletion",
     "deleted": "Item deleted: {{ path }}. Pending save."
+  },
+  "common": {
+    "cancel": "Cancel"
   }
 }

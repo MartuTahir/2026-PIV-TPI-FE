@@ -8,6 +8,7 @@ import {
   inject,
   input,
   linkedSignal,
+  signal,
   viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
@@ -26,7 +27,9 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort } from '../../../../../../core/i18n';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
+import { ToastService } from '../../../../../../core/services/toast.service';
 
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { FreshnessHeaderBadgeComponent } from '../../../06-ingestion-monitor/ui/freshness-header-badge/freshness-header-badge.component';
@@ -49,6 +52,7 @@ import {
   STUDENT_PAGE_SIZE,
   STUDENT_TABLE_ACTIONS,
   STUDENT_TABLE_COLUMNS,
+  StudentRowView,
   describePanelFailure,
   isAccessDenied,
   riskFilterItems,
@@ -62,6 +66,7 @@ import {
   toTrendFilter,
   trendFilterItems,
 } from '../../data-access/teacher-panel.view';
+import { ManualNoticeModalComponent } from '../../ui/manual-notice-modal/manual-notice-modal.component';
 import { TeacherPanelCourseFormComponent } from '../../ui/course-form/course-form.component';
 import { TeacherPanelFilterMenuComponent } from '../../ui/filter-menu/filter-menu.component';
 import { TeacherPanelRiskSummaryComponent } from '../../ui/risk-summary/risk-summary.component';
@@ -110,6 +115,7 @@ export const SEARCH_MIN_LENGTH = 2;
     TeacherPanelFilterMenuComponent,
     TeacherPanelRiskSummaryComponent,
     TeacherPanelStudentDetailComponent,
+    ManualNoticeModalComponent,
   ],
   providers: [UserLookupService],
   templateUrl: './teacher-panel-page.component.html',
@@ -123,6 +129,8 @@ export class TeacherPanelPageComponent {
   private readonly locale = inject(LOCALE_ID);
   private readonly document = inject(DOCUMENT);
   private readonly permissions = inject(PermissionsService);
+  private readonly toastService = inject(ToastService);
+  private readonly i18n = inject(I18nPort);
 
   /** Course from the `reports/teacher/:courseId` route; absent on `reports/teacher`. */
   readonly courseId = input<string | undefined>(undefined);
@@ -290,6 +298,15 @@ export class TeacherPanelPageComponent {
     source: () => this.course(),
     computation: () => null,
   });
+
+  /** Student whose reminder notice modal is open. */
+  readonly remindStudent = signal<StudentRowView | null>(null);
+
+  /** Whether the reminder modal is open. */
+  readonly remindModalOpen = signal(false);
+
+  /** Whether a notice submission is in flight. */
+  readonly remindSending = signal(false);
 
   /** Rows of the kit table. */
   readonly tableRows = computed(() => toTableRows(this.rows()));
@@ -533,6 +550,43 @@ export class TeacherPanelPageComponent {
 
   closeDetail(): void {
     this.selectedStudentId.set(null);
+  }
+
+  openRemindModal(student: StudentRowView): void {
+    this.remindStudent.set(student);
+    this.remindModalOpen.set(true);
+  }
+
+  closeRemindModal(): void {
+    if (this.remindSending()) {
+      return;
+    }
+    this.remindModalOpen.set(false);
+  }
+
+  confirmRemindNotice(reason: string): void {
+    const student = this.remindStudent();
+    const currentCourse = this.course();
+    if (!student || !currentCourse || this.remindSending()) {
+      return;
+    }
+
+    this.remindSending.set(true);
+    const idempotencyKey = crypto.randomUUID();
+
+    this.teacherPanel
+      .sendManualNotice(currentCourse, student.studentId, reason, idempotencyKey)
+      .subscribe({
+        next: () => {
+          this.remindSending.set(false);
+          this.remindModalOpen.set(false);
+          this.toastService.success(this.i18n.t('admin.teacherPanel.notice.sent'));
+        },
+        error: () => {
+          this.remindSending.set(false);
+          this.toastService.error(this.i18n.t('admin.teacherPanel.notice.failed'));
+        },
+      });
   }
 
   /**

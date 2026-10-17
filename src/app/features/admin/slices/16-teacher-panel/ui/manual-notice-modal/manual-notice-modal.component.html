@@ -1,0 +1,50 @@
+<generic-modal
+  [open]="open()"
+  [dismissable]="!sending()"
+  [title]="'admin.teacherPanel.notice.title' | t"
+  [subtitle]="studentName()"
+  closeLabel="Cerrar el recordatorio"
+  (closed)="closed.emit()"
+>
+  <form
+    class="notice-form"
+    [attr.aria-label]="'admin.teacherPanel.notice.title' | t"
+    (submit)="submit(); $event.preventDefault()"
+  >
+    <generic-textarea
+      [label]="'admin.teacherPanel.notice.reason' | t"
+      [placeholder]="'admin.teacherPanel.notice.reasonPlaceholder' | t"
+      [value]="reason()"
+      [maxLength]="maxLength"
+      [showCount]="true"
+      [required]="true"
+      [error]="reasonError()"
+      (valueChange)="onReasonChange($event)"
+    />
+  </form>
+
+  <div class="actions">
+    <generic-button
+      variant="ghost"
+      size="sm"
+      type="button"
+      [disabled]="sending()"
+      (click)="closed.emit()"
+    >
+      {{ 'common.cancel' | t }}
+    </generic-button>
+    <generic-button
+      variant="primary"
+      size="sm"
+      type="button"
+      [disabled]="sending()"
+      (click)="submit()"
+    >
+      {{
+        sending()
+          ? ('admin.teacherPanel.notice.sending' | t)
+          : ('admin.teacherPanel.notice.send' | t)
+      }}
+    </generic-button>
+  </div>
+</generic-modal>

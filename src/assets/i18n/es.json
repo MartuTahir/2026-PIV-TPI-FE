@@ -4806,6 +4806,20 @@
           "futureDate": "No podés elegir una fecha futura."
         }
       }
+    },
+    "teacherPanel": {
+      "notice": {
+        "open": "Enviar recordatorio",
+        "title": "Recordatorio pedagógico",
+        "reason": "Motivo",
+        "reasonPlaceholder": "Contá brevemente por qué le escribís al alumno",
+        "reasonRequired": "El motivo es obligatorio.",
+        "reasonTooLong": "El motivo no puede superar los {{ max }} caracteres.",
+        "send": "Enviar",
+        "sending": "Enviando…",
+        "sent": "Recordatorio enviado.",
+        "failed": "No pudimos enviar el recordatorio."
+      }
     }
   },
   "onboarding": {
@@ -8498,7 +8512,6 @@
     "backTitle": "Volver a Mis cursos",
     "myClasses": "← Mis cursos",
     "backToWorlds": "◀ Mundos",
-
     "progressTitle": "Nodos visitados: {{ visited }} de {{ total }} · Lecturas obligatorias: {{ reading }}",
     "settings": "⚙️ Ajustes",
     "settingsCamera": "🎥 Cámara: {{ mode }}",
@@ -9693,5 +9706,8 @@
     "deleteWarning": "Esta acción no se puede deshacer.",
     "cancelDelete": "Cancelar eliminación",
     "deleted": "Elemento eliminado: {{ path }}. Pendiente de guardar."
+  },
+  "common": {
+    "cancel": "Cancelar"
   }
 }

@@ -10,6 +10,7 @@ import { Router } from '@angular/router';
 
 import { vi } from 'vitest';
 
+import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
 import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
 import { meWithRole } from '../../../../../../testing/me-with-role.testing';
@@ -23,6 +24,7 @@ import { SourceFreshness, StudentActivitySummary } from '../../../../data-access
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { SourceIngestionStats } from '../../../06-ingestion-monitor/data-access/ingestion-event.model';
 import { TeacherPanel } from '../../data-access/teacher-panel.models';
+import { StudentRowView } from '../../data-access/teacher-panel.view';
 import { COURSE_APPLY_DELAY_MS } from '../../ui/course-form/course-form.component';
 import {
   FRESHNESS_REFRESH_MS,
@@ -133,6 +135,7 @@ describe('TeacherPanelPageComponent', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideFakeI18n(),
         { provide: Router, useValue: { navigate } },
       ],
     }).compileComponents();
@@ -2599,6 +2602,126 @@ describe('TeacherPanelPageComponent', () => {
       await settle();
 
       expect(heading()).toBeNull();
+    });
+  });
+
+  describe('manual notice modal', () => {
+    const testRow = (overrides: Partial<StudentRowView> = {}): StudentRowView => ({
+      studentId: 'stu-1',
+      name: 'Ana Pérez',
+      email: 'ana@example.com',
+      hasAccount: true,
+      legajo: 'L-1234',
+      riskWords: 'Riesgo bajo',
+      riskTone: 'success',
+      progressTone: 'success',
+      factorList: [],
+      evolution: {
+        trend: 'SAME',
+        words: 'Sin cambios',
+        symbol: '=',
+        from: null,
+        to: 'Riesgo bajo',
+      },
+      computedAt: '2026-10-16 20:00',
+      lastActivity: '2026-10-16 20:00',
+      attempts: 5,
+      passed: 5,
+      passedText: '5 aprobados',
+      progressMax: 5,
+      failed: 0,
+      failedText: '0 fallidos',
+      livesExhausted: 0,
+      livesExhaustedText: '0 veces',
+      ...overrides,
+    });
+
+    it('opens remind modal when student-detail emits remind', () => {
+      // GIVEN
+      const comp = fixture.componentInstance;
+      const testStudent = testRow();
+
+      // WHEN
+      comp.openRemindModal(testStudent);
+
+      // THEN
+      expect(comp.remindModalOpen()).toBe(true);
+      expect(comp.remindStudent()).toEqual(testStudent);
+    });
+
+    it('closes remind modal when closeRemindModal is called and not sending', () => {
+      // GIVEN
+      const comp = fixture.componentInstance;
+      comp.remindModalOpen.set(true);
+
+      // WHEN
+      comp.closeRemindModal();
+
+      // THEN
+      expect(comp.remindModalOpen()).toBe(false);
+    });
+
+    it('does not close remind modal when sending is true', () => {
+      // GIVEN
+      const comp = fixture.componentInstance;
+      comp.remindModalOpen.set(true);
+      comp.remindSending.set(true);
+
+      // WHEN
+      comp.closeRemindModal();
+
+      // THEN
+      expect(comp.remindModalOpen()).toBe(true);
+    });
+
+    it('sends notice, shows success toast and closes modal on confirm', async () => {
+      // GIVEN
+      openCourse();
+      await answer(panel());
+      const comp = fixture.componentInstance;
+      const testStudent = testRow();
+      comp.openRemindModal(testStudent);
+
+      // WHEN
+      comp.confirmRemindNotice('Por favor completar la entrega');
+
+      // THEN
+      const req = http.expectOne('/api/backoffice/reports/notices');
+      expect(req.request.method).toBe('POST');
+      expect(req.request.headers.has('Idempotency-Key')).toBe(true);
+      expect(req.request.body).toEqual({
+        course_id: 'CURS-1',
+        student_id: 'stu-1',
+        reason: 'Por favor completar la entrega',
+      });
+
+      req.flush({
+        notice_id: 'not-1',
+        event_id: 'evt-1',
+        created_at: '2026-10-16T20:00:00Z',
+        replayed: false,
+      });
+
+      expect(comp.remindSending()).toBe(false);
+      expect(comp.remindModalOpen()).toBe(false);
+    });
+
+    it('handles error when notice sending fails by resetting sending flag', async () => {
+      // GIVEN
+      openCourse();
+      await answer(panel());
+      const comp = fixture.componentInstance;
+      const testStudent = testRow();
+      comp.openRemindModal(testStudent);
+
+      // WHEN
+      comp.confirmRemindNotice('Error test');
+
+      const req = http.expectOne('/api/backoffice/reports/notices');
+      req.flush({ message: 'Internal Server Error' }, { status: 500, statusText: 'Error' });
+
+      // THEN
+      expect(comp.remindSending()).toBe(false);
     });
   });
 });

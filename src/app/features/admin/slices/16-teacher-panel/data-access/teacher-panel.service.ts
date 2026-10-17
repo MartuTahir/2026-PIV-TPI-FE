@@ -1,5 +1,6 @@
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
+import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
@@ -9,6 +10,8 @@ import { CourseCohortDetail } from '../../../../courses/data-access/cohort-detai
 import { CourseCohortPageResponse } from '../../../../courses/data-access/course-cohort.models';
 import { SourceIngestionStats } from '../../06-ingestion-monitor/data-access/ingestion-event.model';
 import {
+  ManualNoticeResult,
+  NOTICES_ENDPOINT,
   SOURCES_FRESHNESS_ENDPOINT,
   TeacherPanel,
   teacherPanelEndpoint,
@@ -108,5 +111,27 @@ export class TeacherPanelService {
       const id = courseId()?.trim();
       return id ? teacherPanelEndpoint(id) : undefined;
     });
+  }
+
+  /**
+   * Sends a manual pedagogical notice to one student. The idempotency key makes the call safe to
+   * retry: the backend returns the stored notice instead of a duplicate.
+   *
+   * @param courseId course the student belongs to
+   * @param studentId student who receives the notice
+   * @param reason reason typed by the teacher
+   * @param idempotencyKey client key (one per attempt, reused on retry)
+   */
+  sendManualNotice(
+    courseId: string,
+    studentId: string,
+    reason: string,
+    idempotencyKey: string,
+  ): Observable<ManualNoticeResult> {
+    return this.httpService.post<ManualNoticeResult>(
+      NOTICES_ENDPOINT,
+      { course_id: courseId, student_id: studentId, reason },
+      { headers: { 'Idempotency-Key': idempotencyKey } },
+    );
   }
 }
