@@ -194,7 +194,7 @@
   "src/app/features/ia-governance/pages/governance-alerts-page/governance-alerts-page.component.ts": {
     "input": 1
   },
-  "src/app/features/notifications/ui/notification-bell/notification-bell.component.ts": {
+  "src/app/features/notifications/ui/notification-bell/notification-bell.component.html": {
     "button": 3
   },
   "src/app/features/onboarding/pages/avatar-selection-page/avatar-selection-page.component.ts": {
