@@ -122,11 +122,11 @@ describe('DirectConversationViewComponent', () => {
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
 
-    const toggle = element.querySelector<HTMLInputElement>(
-      'app-chat-mute-toggle input[role="switch"]',
+    const toggle = element.querySelector<HTMLButtonElement>(
+      'app-chat-mute-toggle button.chat-mute',
     );
 
-    expect(toggle?.checked).toBe(true);
+    expect(toggle?.getAttribute('aria-pressed')).toBe('true');
     expect(element.querySelector('app-chat-mute-toggle [role="status"]')?.textContent).toContain(
       'Chat silenciado',
     );
@@ -139,7 +139,7 @@ describe('DirectConversationViewComponent', () => {
     fixture.componentInstance.mutedChange.subscribe(emitted);
 
     (fixture.nativeElement as HTMLElement)
-      .querySelector<HTMLInputElement>('app-chat-mute-toggle input[role="switch"]')
+      .querySelector<HTMLButtonElement>('app-chat-mute-toggle button.chat-mute')
       ?.click();
     fixture.detectChanges();
 

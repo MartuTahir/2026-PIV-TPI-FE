@@ -3581,7 +3581,8 @@
       "mutedIndicator": "Silenciado"
     },
     "mute": {
-      "switchLabel": "Silenciar chat",
+      "actionMute": "Silenciar chat",
+      "actionUnmute": "Activar el sonido del chat",
       "stateMuted": "Chat silenciado",
       "stateActive": "Chat con avisos",
       "error": "No se pudo cambiar el silencio del chat. Intentá de nuevo."

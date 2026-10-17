@@ -151,9 +151,9 @@ describe('DirectConversationPageComponent', () => {
     vi.restoreAllMocks();
   });
 
-  function muteSwitch(): HTMLInputElement | null {
-    return (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
-      'app-chat-mute-toggle input[role="switch"]',
+  function muteButton(): HTMLButtonElement | null {
+    return (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      'app-chat-mute-toggle button.chat-mute',
     );
   }
 
@@ -161,7 +161,7 @@ describe('DirectConversationPageComponent', () => {
     chatService.accessValue.set(room(true));
     fixture.detectChanges();
 
-    expect(muteSwitch()?.checked).toBe(true);
+    expect(muteButton()?.getAttribute('aria-pressed')).toBe('true');
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('app-chat-mute-toggle [role="status"]')
         ?.textContent,
@@ -169,11 +169,11 @@ describe('DirectConversationPageComponent', () => {
   });
 
   it('silences the conversation and shows it without reloading anything', () => {
-    muteSwitch()?.click();
+    muteButton()?.click();
     fixture.detectChanges();
 
     expect(chatService.mutedCalls).toEqual([{ channelId: ROOM_ID, muted: true }]);
-    expect(muteSwitch()?.checked).toBe(true);
+    expect(muteButton()?.getAttribute('aria-pressed')).toBe('true');
     expect(chatService.reload).not.toHaveBeenCalled();
   });
 
@@ -181,20 +181,20 @@ describe('DirectConversationPageComponent', () => {
     chatService.accessValue.set(room(true));
     fixture.detectChanges();
 
-    muteSwitch()?.click();
+    muteButton()?.click();
     fixture.detectChanges();
 
     expect(chatService.mutedCalls).toEqual([{ channelId: ROOM_ID, muted: false }]);
-    expect(muteSwitch()?.checked).toBe(false);
+    expect(muteButton()?.getAttribute('aria-pressed')).toBe('false');
   });
 
   it('tells the person when the change fails and puts the control back', () => {
     const inFlight = new Subject<ChannelMuteState>();
     chatService.muteHandler = (): Observable<ChannelMuteState> => inFlight.asObservable();
 
-    muteSwitch()?.click();
+    muteButton()?.click();
     fixture.detectChanges();
-    expect(muteSwitch()?.checked).toBe(true);
+    expect(muteButton()?.getAttribute('aria-pressed')).toBe('true');
 
     inFlight.error(new Error('nope'));
     fixture.detectChanges();
@@ -202,6 +202,6 @@ describe('DirectConversationPageComponent', () => {
     expect(toast.error).toHaveBeenCalledWith(
       'No se pudo cambiar el silencio del chat. Intentá de nuevo.',
     );
-    expect(muteSwitch()?.checked).toBe(false);
+    expect(muteButton()?.getAttribute('aria-pressed')).toBe('false');
   });
 });

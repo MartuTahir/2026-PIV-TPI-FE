@@ -3581,7 +3581,8 @@
       "mutedIndicator": "Muted"
     },
     "mute": {
-      "switchLabel": "Mute chat",
+      "actionMute": "Mute chat",
+      "actionUnmute": "Unmute chat",
       "stateMuted": "Chat muted",
       "stateActive": "Chat with alerts",
       "error": "The chat mute setting could not be changed. Try again."
