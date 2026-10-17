@@ -19,6 +19,7 @@
     "allTypes": "Todos los tipos",
     "continue": "Continuar",
     "review": "Revisar respuestas",
+    "reviewPractical": "Revisar corrección",
     "actionNamed": "{{ action }}: {{ title }}, intento {{ number }}",
     "unknownTitle": "Desafío sin título disponible",
     "notAvailable": "No disponible",
@@ -77,6 +78,188 @@
       "previous": "Página anterior",
       "next": "Página siguiente",
       "page": "Página"
+    }
+  },
+  "practicalReview": {
+    "title": "Revisión del intento",
+    "fallbackTitle": "Desafío práctico",
+    "back": "Volver a mis intentos",
+    "retry": "Reintentar",
+    "header": {
+      "attemptOf": "Intento {{ number }} de {{ total }}",
+      "attempt": "Intento {{ number }}",
+      "late": "Entrega tardía"
+    },
+    "timeline": {
+      "label": "Intentos de este desafío",
+      "attempt": "Intento {{ number }}",
+      "unnumbered": "Intento",
+      "score": "Nota",
+      "noScore": "Sin nota",
+      "current": "Estás viendo este intento"
+    },
+    "states": {
+      "loading": "Cargando la revisión del intento",
+      "ready": "Revisión del intento cargada",
+      "unavailable": {
+        "title": "Revisión no disponible",
+        "body": "No hay una revisión disponible para este intento."
+      },
+      "error": {
+        "title": "No pudimos cargar la revisión",
+        "body": "Hubo un problema al consultar el resultado. Probá de nuevo en unos instantes."
+      },
+      "notCorrected": {
+        "title": "Este intento todavía no tiene revisión",
+        "body": "La revisión aparece cuando el intento está corregido. Los intentos en curso o pendientes de corrección no se revisan."
+      },
+      "hidden": {
+        "title": "Disponible cuando cierre el desafío",
+        "body": "Este desafío muestra las notas y el detalle de la corrección una vez que cierra. Volvé a mirar después del cierre."
+      }
+    },
+    "metrics": {
+      "label": "Resumen del intento",
+      "counted": {
+        "label": "Nota que cuenta",
+        "hint": "La nota del desafío según el sistema académico."
+      },
+      "attempt": {
+        "label": "Nota del intento",
+        "hint": "Nota académica de este intento.",
+        "penalized": "Nota original {{ original }}, antes de la penalización por reintento."
+      },
+      "verdict": {
+        "label": "Veredicto",
+        "hint": "Resultado académico del intento.",
+        "PASSED": "Aprobado",
+        "FAILED": "Desaprobado"
+      },
+      "quality": {
+        "label": "Calidad técnica",
+        "hint": "Medición técnica del corrector. No es la nota.",
+        "loading": "Cargando",
+        "none": "Sin calificar",
+        "noCompile": "El código no compiló, así que no hay calidad técnica.",
+        "error": "Un problema del entorno impidió calcularla.",
+        "pending": "La corrección técnica todavía no terminó."
+      },
+      "delivery": {
+        "label": "Entrega",
+        "onTime": "A tiempo",
+        "late": "Tardía",
+        "hint": "Respecto del plazo del desafío."
+      }
+    },
+    "progress": {
+      "used": "Intentos usados: {{ count }}.",
+      "left": "Intentos restantes: {{ count }}."
+    },
+    "evolution": {
+      "title": "Evolución de las notas",
+      "caption": "Nota de cada intento corregido"
+    },
+    "technical": {
+      "title": "Feedback técnico",
+      "scope": "Lo que midió el corrector automático sobre tu código. Es independiente de la nota académica.",
+      "unavailable": "Feedback técnico no disponible",
+      "unavailableBody": "No hay feedback técnico para este intento.",
+      "failed": "No pudimos cargar el feedback técnico",
+      "failedBody": "La nota de arriba sigue siendo válida. Probá de nuevo en unos instantes.",
+      "pending": "La corrección técnica está pendiente",
+      "pendingBody": "Todavía no hay calidad técnica ni desglose por dimensión. Si el corrector ya detectó observaciones, aparecen abajo.",
+      "noCompile": "El código no compiló",
+      "noCompileBody": "Mientras no compile, no se calcula la calidad técnica. Los errores del compilador figuran en los hallazgos.",
+      "error": "No se pudo evaluar por un problema del entorno",
+      "errorBody": "No es un error tuyo: el intento no recibió calidad técnica.",
+      "evaluatedAt": "Corrección del {{ date }}. Es la corrección más reciente del intento.",
+      "legacy": "Este intento tiene feedback en texto, sin hallazgos estructurados.",
+      "noFeedback": "El corrector no dejó feedback detallado para este intento."
+    },
+    "dimension": {
+      "CORRECTNESS": "Correctitud",
+      "PERFORMANCE": "Rendimiento",
+      "COMPLEXITY": "Complejidad",
+      "STYLE": "Estilo",
+      "GENERAL": "General"
+    },
+    "dimensionState": {
+      "PENDING_SANDBOX": "Pendiente de ejecución",
+      "NOT_APPLICABLE": "No aplica",
+      "NOT_GRADED": "Sin calificar"
+    },
+    "breakdown": {
+      "title": "Desglose por dimensión",
+      "scope": "Cada dimensión tiene un puntaje parcial, un peso y un aporte a la calidad técnica.",
+      "partialScore": "{{ score }} de 100",
+      "score": "Puntaje parcial",
+      "weight": "Peso",
+      "contribution": "Aporte a la calidad"
+    },
+    "telemetry": {
+      "title": "Telemetría de la corrección",
+      "tests": "Casos de prueba pasados",
+      "testsValue": "{{ passed }} de {{ total }}",
+      "testsNote": "Los casos pasados son informativos: la calidad técnica se pondera por dimensión y no sale de este conteo.",
+      "avgTime": "Tiempo de ejecución promedio",
+      "avgRam": "Memoria promedio",
+      "timeouts": "Casos con tiempo agotado",
+      "milliseconds": "{{ value }} ms",
+      "kilobytes": "{{ value }} KB",
+      "megabytes": "{{ value }} MB",
+      "failedCases": "Casos que no pasaron ({{ count }})"
+    },
+    "severity": {
+      "ERROR": "Error",
+      "WARNING": "Advertencia",
+      "INFO": "Información"
+    },
+    "findings": {
+      "title": "Hallazgos",
+      "noText": "Observación sin descripción.",
+      "line": "línea {{ line }}"
+    },
+    "findingCodes": {
+      "PRACTICAL_FEEDBACK_ENVIRONMENT_ERROR": "Un problema del entorno impidió evaluar el intento. No es un error tuyo: el intento no fue calificado.",
+      "PRACTICAL_FEEDBACK_PENDING": "La evaluación de este intento todavía está en curso.",
+      "PRACTICAL_FEEDBACK_ALL_CASES_PASSED": "Pasaste los {{ total }} casos de prueba.",
+      "PRACTICAL_FEEDBACK_CASE_FAILED": "No pasó el caso «{{ caseName }}».",
+      "PRACTICAL_FEEDBACK_MORE_CASES_FAILED": "Otros {{ count }} casos tampoco pasaron.",
+      "PRACTICAL_FEEDBACK_PERFORMANCE": "Rendimiento: puntaje {{ score }} con un tiempo promedio de {{ averageMs }} ms."
+    },
+    "rubric": {
+      "title": "Cómo se evaluó este intento",
+      "mode": {
+        "preset": "Esquema predefinido",
+        "custom": "Rúbrica personalizada"
+      },
+      "base": "Base: {{ name }}",
+      "profile": "Perfil de evaluación",
+      "threshold": "Umbral de correctitud",
+      "weights": "Pesos por dimensión",
+      "styleChecks": "Criterios de estilo activos",
+      "styleChecksUnknown": "La corrección no informó los criterios de estilo.",
+      "styleChecksNone": "No hubo criterios de estilo activos.",
+      "unavailable": "Rúbrica no disponible para este intento."
+    },
+    "delivery": {
+      "title": "Tu entrega",
+      "submittedAt": "Entregado el",
+      "elapsed": "Tiempo entre creación del intento y entrega",
+      "version": "Versión entregada"
+    },
+    "code": {
+      "disclosure": "Ver el código que entregaste",
+      "title": "Código no disponible",
+      "loading": "Cargando el código entregado",
+      "file": "Archivo",
+      "readOnly": "Solo lectura: es el código congelado de tu entrega.",
+      "empty": "La entrega no tiene archivos para mostrar.",
+      "noSubmission": "Este intento no tiene una entrega guardada.",
+      "tooLarge": "La entrega es demasiado grande para mostrarla acá.",
+      "serviceDown": "El lector de código no está disponible en este momento. Probá de nuevo en unos instantes.",
+      "notAvailable": "El código de esta entrega no está disponible.",
+      "failed": "No pudimos cargar el código. La nota y el feedback siguen disponibles."
     }
   },
   "challengeForm": {

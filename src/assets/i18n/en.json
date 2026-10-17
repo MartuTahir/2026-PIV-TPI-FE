@@ -19,6 +19,7 @@
     "allTypes": "All types",
     "continue": "Continue",
     "review": "Review answers",
+    "reviewPractical": "Review correction",
     "actionNamed": "{{ action }}: {{ title }}, attempt {{ number }}",
     "unknownTitle": "Challenge title unavailable",
     "notAvailable": "Unavailable",
@@ -77,6 +78,188 @@
       "previous": "Previous page",
       "next": "Next page",
       "page": "Page"
+    }
+  },
+  "practicalReview": {
+    "title": "Attempt review",
+    "fallbackTitle": "Practical challenge",
+    "back": "Back to my attempts",
+    "retry": "Try again",
+    "header": {
+      "attemptOf": "Attempt {{ number }} of {{ total }}",
+      "attempt": "Attempt {{ number }}",
+      "late": "Late submission"
+    },
+    "timeline": {
+      "label": "Attempts at this challenge",
+      "attempt": "Attempt {{ number }}",
+      "unnumbered": "Attempt",
+      "score": "Score",
+      "noScore": "No score",
+      "current": "You are viewing this attempt"
+    },
+    "states": {
+      "loading": "Loading the attempt review",
+      "ready": "Attempt review loaded",
+      "unavailable": {
+        "title": "Review not available",
+        "body": "There is no review available for this attempt."
+      },
+      "error": {
+        "title": "We could not load the review",
+        "body": "There was a problem reading the result. Try again in a few moments."
+      },
+      "notCorrected": {
+        "title": "This attempt has no review yet",
+        "body": "The review appears once the attempt is corrected. Attempts in progress or waiting for correction are not reviewed."
+      },
+      "hidden": {
+        "title": "Available when the challenge closes",
+        "body": "This challenge shows grades and correction details once it closes. Check again after the closing date."
+      }
+    },
+    "metrics": {
+      "label": "Attempt summary",
+      "counted": {
+        "label": "Score that counts",
+        "hint": "The challenge score according to the academic system."
+      },
+      "attempt": {
+        "label": "Attempt score",
+        "hint": "Academic score of this attempt.",
+        "penalized": "Original score {{ original }}, before the retry penalty."
+      },
+      "verdict": {
+        "label": "Verdict",
+        "hint": "Academic result of the attempt.",
+        "PASSED": "Passed",
+        "FAILED": "Not passed"
+      },
+      "quality": {
+        "label": "Technical quality",
+        "hint": "Technical measurement by the grader. It is not the score.",
+        "loading": "Loading",
+        "none": "Not graded",
+        "noCompile": "The code did not compile, so there is no technical quality.",
+        "error": "An environment problem prevented it from being computed.",
+        "pending": "The technical correction has not finished yet."
+      },
+      "delivery": {
+        "label": "Submission",
+        "onTime": "On time",
+        "late": "Late",
+        "hint": "Against the challenge deadline."
+      }
+    },
+    "progress": {
+      "used": "Attempts used: {{ count }}.",
+      "left": "Attempts left: {{ count }}."
+    },
+    "evolution": {
+      "title": "Score evolution",
+      "caption": "Score of each corrected attempt"
+    },
+    "technical": {
+      "title": "Technical feedback",
+      "scope": "What the automatic grader measured on your code. It is independent from the academic score.",
+      "unavailable": "Technical feedback not available",
+      "unavailableBody": "There is no technical feedback for this attempt.",
+      "failed": "We could not load the technical feedback",
+      "failedBody": "The score above is still valid. Try again in a few moments.",
+      "pending": "The technical correction is pending",
+      "pendingBody": "There is no technical quality or per-dimension breakdown yet. Any observations the grader already found appear below.",
+      "noCompile": "The code did not compile",
+      "noCompileBody": "While it does not compile, technical quality is not computed. Compiler errors are listed in the findings.",
+      "error": "It could not be evaluated because of an environment problem",
+      "errorBody": "This is not your mistake: the attempt received no technical quality.",
+      "evaluatedAt": "Correction of {{ date }}. It is the most recent correction of the attempt.",
+      "legacy": "This attempt has text feedback without structured findings.",
+      "noFeedback": "The grader left no detailed feedback for this attempt."
+    },
+    "dimension": {
+      "CORRECTNESS": "Correctness",
+      "PERFORMANCE": "Performance",
+      "COMPLEXITY": "Complexity",
+      "STYLE": "Style",
+      "GENERAL": "General"
+    },
+    "dimensionState": {
+      "PENDING_SANDBOX": "Waiting for execution",
+      "NOT_APPLICABLE": "Does not apply",
+      "NOT_GRADED": "Not graded"
+    },
+    "breakdown": {
+      "title": "Breakdown by dimension",
+      "scope": "Each dimension has a partial score, a weight and a contribution to the technical quality.",
+      "partialScore": "{{ score }} out of 100",
+      "score": "Partial score",
+      "weight": "Weight",
+      "contribution": "Contribution to quality"
+    },
+    "telemetry": {
+      "title": "Correction telemetry",
+      "tests": "Test cases passed",
+      "testsValue": "{{ passed }} of {{ total }}",
+      "testsNote": "Passed cases are informative: technical quality is weighted by dimension and is not derived from this count.",
+      "avgTime": "Average execution time",
+      "avgRam": "Average memory",
+      "timeouts": "Cases that timed out",
+      "milliseconds": "{{ value }} ms",
+      "kilobytes": "{{ value }} KB",
+      "megabytes": "{{ value }} MB",
+      "failedCases": "Cases that did not pass ({{ count }})"
+    },
+    "severity": {
+      "ERROR": "Error",
+      "WARNING": "Warning",
+      "INFO": "Information"
+    },
+    "findings": {
+      "title": "Findings",
+      "noText": "Observation without a description.",
+      "line": "line {{ line }}"
+    },
+    "findingCodes": {
+      "PRACTICAL_FEEDBACK_ENVIRONMENT_ERROR": "An environment problem prevented the attempt from being evaluated. This is not your mistake: the attempt was not graded.",
+      "PRACTICAL_FEEDBACK_PENDING": "The evaluation of this attempt is still in progress.",
+      "PRACTICAL_FEEDBACK_ALL_CASES_PASSED": "You passed all {{ total }} test cases.",
+      "PRACTICAL_FEEDBACK_CASE_FAILED": "Case \"{{ caseName }}\" did not pass.",
+      "PRACTICAL_FEEDBACK_MORE_CASES_FAILED": "{{ count }} more cases did not pass either.",
+      "PRACTICAL_FEEDBACK_PERFORMANCE": "Performance: score {{ score }} with an average time of {{ averageMs }} ms."
+    },
+    "rubric": {
+      "title": "How this attempt was evaluated",
+      "mode": {
+        "preset": "Preset scheme",
+        "custom": "Custom rubric"
+      },
+      "base": "Base: {{ name }}",
+      "profile": "Evaluation profile",
+      "threshold": "Correctness threshold",
+      "weights": "Weights by dimension",
+      "styleChecks": "Active style criteria",
+      "styleChecksUnknown": "The correction did not report the style criteria.",
+      "styleChecksNone": "There were no active style criteria.",
+      "unavailable": "Rubric not available for this attempt."
+    },
+    "delivery": {
+      "title": "Your submission",
+      "submittedAt": "Submitted on",
+      "elapsed": "Time between attempt creation and submission",
+      "version": "Submitted version"
+    },
+    "code": {
+      "disclosure": "View the code you submitted",
+      "title": "Code not available",
+      "loading": "Loading the submitted code",
+      "file": "File",
+      "readOnly": "Read-only: this is the frozen code of your submission.",
+      "empty": "The submission has no files to show.",
+      "noSubmission": "This attempt has no saved submission.",
+      "tooLarge": "The submission is too large to show here.",
+      "serviceDown": "The code reader is not available right now. Try again in a few moments.",
+      "notAvailable": "The code of this submission is not available.",
+      "failed": "We could not load the code. The score and the feedback are still available."
     }
   },
   "challengeForm": {
