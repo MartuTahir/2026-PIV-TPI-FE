@@ -2236,6 +2236,35 @@
       "description": "Probá recargando la página en unos segundos."
     },
     "breadcrumb": "Miga de pan",
+    "banner": {
+      "change": "Cambiar banner",
+      "uploading": "Subiendo…",
+      "remove": "Quitar banner",
+      "adjust": {
+        "title": "Ajustar banner",
+        "subtitle": "Elegí qué parte de la imagen querés mostrar.",
+        "hint": "Arrastrá la imagen para moverla o usá las flechas del teclado.",
+        "zoom": "Zoom",
+        "zoomOut": "Alejar",
+        "zoomIn": "Acercar",
+        "zoomValue": "Zoom actual",
+        "frameLabel": "Vista previa del banner",
+        "cancel": "Cancelar",
+        "apply": "Guardar banner",
+        "applying": "Guardando…"
+      },
+      "updated": "Actualizamos tu banner.",
+      "removed": "Quitamos tu banner.",
+      "errors": {
+        "type": "Elegí una imagen JPG, PNG o WebP.",
+        "size": "La imagen pesa más de 5 MB. Elegí una más liviana.",
+        "invalid": "El archivo no es una imagen válida. Probá con otra.",
+        "conflict": "Tu banner cambió en otra sesión. Recargá el perfil e intentá de nuevo.",
+        "unavailable": "No pudimos guardar el banner ahora. Probá de nuevo en un rato.",
+        "failed": "No pudimos subir el banner. Probá de nuevo.",
+        "removeFailed": "No pudimos quitar el banner. Probá de nuevo."
+      }
+    },
     "photo": {
       "change": "Cambiar foto",
       "uploading": "Subiendo…",

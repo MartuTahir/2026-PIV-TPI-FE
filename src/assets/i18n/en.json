@@ -2236,6 +2236,35 @@
       "description": "Try reloading the page in a few seconds."
     },
     "breadcrumb": "Breadcrumb",
+    "banner": {
+      "change": "Change banner",
+      "uploading": "Uploading…",
+      "remove": "Remove banner",
+      "adjust": {
+        "title": "Adjust banner",
+        "subtitle": "Choose which part of the image to show.",
+        "hint": "Drag the image to move it, or use the arrow keys.",
+        "zoom": "Zoom",
+        "zoomOut": "Zoom out",
+        "zoomIn": "Zoom in",
+        "zoomValue": "Current zoom",
+        "frameLabel": "Banner preview",
+        "cancel": "Cancel",
+        "apply": "Save banner",
+        "applying": "Saving…"
+      },
+      "updated": "Your banner was updated.",
+      "removed": "Your banner was removed.",
+      "errors": {
+        "type": "Choose a JPG, PNG or WebP image.",
+        "size": "The image is larger than 5 MB. Choose a smaller one.",
+        "invalid": "The file is not a valid image. Try another one.",
+        "conflict": "Your banner changed in another session. Reload the profile and try again.",
+        "unavailable": "We could not save the banner right now. Try again later.",
+        "failed": "We could not upload the banner. Try again.",
+        "removeFailed": "We could not remove the banner. Try again."
+      }
+    },
     "photo": {
       "change": "Change photo",
       "uploading": "Uploading…",
