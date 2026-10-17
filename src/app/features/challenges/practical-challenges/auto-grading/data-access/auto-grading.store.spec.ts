@@ -1,9 +1,10 @@
 import '@angular/compiler';
-import { Injector } from '@angular/core';
+import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
+import { Injector, ResourceStatus, computed, signal, untracked } from '@angular/core';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { Observable, Subject, of, throwError } from 'rxjs';
+import { Observable, Subject, Subscription, of, throwError } from 'rxjs';
 
 import { HttpGenericService, RequestOptions } from '../../../../../core/http';
 import { SKIP_CASE_CONVERSION } from '../../../../../core/interceptors/case-converter.interceptor';
@@ -19,6 +20,8 @@ import {
 class FakeHttpGenericService {
   lastEndpoint?: string;
   lastOptions?: RequestOptions;
+  lastRequestFn?: () => string | HttpResourceRequest | undefined;
+  readonly reloadSpy = vi.fn();
   private response$: Observable<unknown> = of({ profiles: [] });
 
   setResponse(response$: Observable<unknown>): void {
@@ -29,6 +32,110 @@ class FakeHttpGenericService {
     this.lastEndpoint = endpoint;
     this.lastOptions = options;
     return this.response$ as Observable<T>;
+  }
+
+  resource<T>(
+    requestFn: () => string | HttpResourceRequest | undefined,
+  ): Pick<
+    HttpResourceRef<T | undefined>,
+    'value' | 'status' | 'isLoading' | 'error' | 'reload' | 'hasValue'
+  > {
+    this.lastRequestFn = requestFn;
+    const valueSig = signal<T | undefined>(undefined, { equal: () => false });
+    const statusSig = signal<ResourceStatus>('idle');
+    const errorSig = signal<Error | undefined>(undefined);
+    const hasValueSig = signal(false);
+    let activeSub: Subscription | null = null;
+    let wasEnabled = false;
+
+    const startFetch = (req: string | HttpResourceRequest): void => {
+      activeSub?.unsubscribe();
+      statusSig.set('loading');
+      errorSig.set(undefined);
+
+      const endpoint = typeof req === 'string' ? req : req.url;
+      const options: RequestOptions | undefined =
+        typeof req === 'string' ? undefined : { context: req.context };
+
+      activeSub = this.get<T>(endpoint, options).subscribe({
+        next: val => {
+          valueSig.set(val);
+          hasValueSig.set(true);
+          statusSig.set('resolved');
+        },
+        error: (err: unknown) => {
+          errorSig.set(err instanceof Error ? err : new Error(String(err)));
+          hasValueSig.set(false);
+          statusSig.set('error');
+        },
+      });
+    };
+
+    const sync = (): void => {
+      const req = requestFn();
+      untracked(() => {
+        if (!req) {
+          if (wasEnabled) {
+            wasEnabled = false;
+            activeSub?.unsubscribe();
+            activeSub = null;
+            valueSig.set(undefined);
+            hasValueSig.set(false);
+            errorSig.set(undefined);
+            statusSig.set('idle');
+          }
+          return;
+        }
+        if (!wasEnabled) {
+          wasEnabled = true;
+          startFetch(req);
+        }
+      });
+    };
+
+    const status = computed((): ResourceStatus => {
+      sync();
+      return statusSig();
+    });
+    const isLoading = computed((): boolean => {
+      const currentStatus = status();
+      return currentStatus === 'loading' || currentStatus === 'reloading';
+    });
+    const error = computed((): Error | undefined => {
+      sync();
+      return errorSig();
+    });
+    const value = computed((): T | undefined => {
+      sync();
+      return valueSig();
+    });
+    const hasValue = (): boolean => {
+      sync();
+      return hasValueSig();
+    };
+    const reload = (): boolean => {
+      this.reloadSpy();
+      sync();
+      const currentStatus = statusSig();
+      if (currentStatus === 'idle' || currentStatus === 'loading') {
+        return false;
+      }
+      const req = requestFn();
+      if (!req) {
+        return false;
+      }
+      untracked(() => startFetch(req));
+      return true;
+    };
+
+    return {
+      value: value as HttpResourceRef<T | undefined>['value'],
+      status,
+      isLoading,
+      error,
+      reload,
+      hasValue: hasValue as HttpResourceRef<T | undefined>['hasValue'],
+    };
   }
 }
 
@@ -441,6 +548,74 @@ describe('AutoGradingStore (without TestBed)', () => {
       store.loadProfiles();
 
       expect(store.profilesStatus()).toBe('error');
+    });
+
+    it('sets profilesStatus to error when a payload has missing limits', () => {
+      const wireWithoutLimits = {
+        profiles: [
+          {
+            id: 'broken-profile',
+            display_name: 'Broken Profile',
+            image: 'ghcr.io/example/broken@sha256:0000',
+            desktop_toolchain_image: null,
+            card_types: [],
+            limits: undefined,
+          },
+        ],
+      } as unknown as GradingProfilesWire;
+      fakeHttp.setResponse(of(wireWithoutLimits));
+      store.loadProfiles();
+
+      expect(store.profilesStatus()).toBe('error');
+    });
+  });
+
+  describe('resource lifecycle', () => {
+    it('starts disabled (request function returns undefined) and reset() disables the request again', () => {
+      expect(fakeHttp.lastRequestFn?.()).toBeUndefined();
+
+      fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+      store.loadProfiles();
+
+      const activeRequest = fakeHttp.lastRequestFn?.() as HttpResourceRequest | undefined;
+      expect(activeRequest?.url).toBe(gradingProfilesEndpoint());
+      expect(activeRequest?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+
+      store.reset();
+
+      expect(fakeHttp.lastRequestFn?.()).toBeUndefined();
+      expect(store.profilesStatus()).toBe('idle');
+    });
+
+    it('a rapid double loadProfiles() makes only one request', () => {
+      const pending = new Subject<unknown>();
+      fakeHttp.setResponse(pending.asObservable());
+      const getSpy = vi.spyOn(fakeHttp, 'get');
+
+      store.loadProfiles();
+      store.loadProfiles();
+
+      expect(getSpy).toHaveBeenCalledTimes(1);
+      expect(store.profilesStatus()).toBe('loading');
+
+      pending.next(SAMPLE_WIRE_PAYLOAD);
+      expect(store.profilesStatus()).toBe('loaded');
+      expect(store.profiles().length).toBe(2);
+    });
+
+    it('reloads the resource when retrying after an error', () => {
+      fakeHttp.setResponse(throwError(() => new Error('Network error')));
+      store.loadProfiles();
+      expect(store.profilesStatus()).toBe('error');
+      expect(fakeHttp.reloadSpy).not.toHaveBeenCalled();
+
+      fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+      store.loadProfiles();
+
+      expect(fakeHttp.reloadSpy).toHaveBeenCalledTimes(1);
+      expect(store.profilesStatus()).toBe('loaded');
+      expect(store.profiles().length).toBe(2);
+      expect(store.selectedProfileId()).toBe('java21-junit');
     });
   });
 });
