@@ -9980,6 +9980,87 @@
     "sealed": "Answer sealed"
   },
   "rubricAuthoring": {
+    "style": {
+      "open": "View criteria",
+      "summary": "{{ active }} of {{ total }} criteria active",
+      "weightless": "Style has no weight in the grade",
+      "avoid": "Avoid",
+      "prefer": "Prefer",
+      "note": "Names that say little (for example tmp or data) are only suggested as an improvement: they do not take points off, whether the naming criterion is active or not.",
+      "readOnlyTitle": "Criteria of the scheme",
+      "readOnly": "These are the criteria the chosen scheme uses and they cannot be changed. To choose which ones apply, switch to \"Custom\" in the evaluation scheme.",
+      "blockedTitle": "Style has no active criteria",
+      "blocked": "Style weighs {{ weight }}% of the grade but no criterion is active, so there would be nothing to evaluate. Turn on at least one criterion or set the Style weight to 0 to be able to save.",
+      "dialog": {
+        "title": "Style criteria",
+        "subtitle": "What the Style dimension measures",
+        "intro": "Style measures how readable the student's code is. Every finding takes points off the dimension. Choose which criteria apply to this challenge; the change affects new submissions and the ones already graded are not recalculated.",
+        "apply": "Apply",
+        "cancel": "Cancel",
+        "close": "Close"
+      },
+      "groups": {
+        "common": {
+          "title": "Usual",
+          "hint": "They apply by default in every rubric."
+        },
+        "optional": {
+          "title": "Optional",
+          "hint": "They only count if you turn them on."
+        }
+      },
+      "criteria": {
+        "NAMING": {
+          "title": "Naming",
+          "description": "Methods and variables use camelCase and classes use PascalCase.",
+          "penalty": "Takes off 10 points per finding.",
+          "bad": "class order_service {\n    int Total_Price(int item_count) {\n        return item_count * 5;\n    }\n}",
+          "good": "class OrderService {\n    int totalPrice(int itemCount) {\n        return itemCount * 5;\n    }\n}"
+        },
+        "LONG_METHOD": {
+          "title": "Short methods",
+          "description": "Every method has at most 30 lines; longer ones are better split.",
+          "penalty": "Takes off 8 points per finding.",
+          "bad": "void processOrder(Order order) {\n    // validate, price, discount, save,\n    // notify... more than 30 lines\n    // in a single method\n}",
+          "good": "void processOrder(Order order) {\n    validate(order);\n    applyDiscount(order);\n    save(order);\n}"
+        },
+        "DUPLICATE_LITERAL": {
+          "title": "No repeated literals",
+          "description": "A text that repeats in the solution is extracted into a constant.",
+          "penalty": "Takes off 5 points per finding.",
+          "bad": "log(\"Order not found\");\nthrow new NotFoundException(\"Order not found\");",
+          "good": "private static final String NOT_FOUND = \"Order not found\";\nlog(NOT_FOUND);\nthrow new NotFoundException(NOT_FOUND);"
+        },
+        "UNUSED_CODE": {
+          "title": "No unused code",
+          "description": "No unused imports or local variables are left.",
+          "penalty": "Takes off 5 points per finding.",
+          "bad": "import java.util.List;\n\nint total(int quantity) {\n    int unused = 3;\n    return quantity * 5;\n}",
+          "good": "int total(int quantity) {\n    return quantity * 5;\n}"
+        },
+        "EMPTY_OR_BROAD_CATCH": {
+          "title": "Precise error handling",
+          "description": "A catch is never empty and never catches Exception or Throwable: the specific error is caught and handled.",
+          "penalty": "Takes off 8 points per finding.",
+          "bad": "try {\n    save(order);\n} catch (Exception e) {\n}",
+          "good": "try {\n    save(order);\n} catch (IOException e) {\n    log.error(\"Could not save the order\", e);\n}"
+        },
+        "SYSTEM_OUT_OUTSIDE_MAIN": {
+          "title": "No System.out outside main",
+          "description": "System.out and System.err are only used in main; everywhere else a logger is used. One finding is counted per method.",
+          "penalty": "Takes off 5 points per finding.",
+          "bad": "void process(Order order) {\n    System.out.println(\"Processing \" + order.id());\n}",
+          "good": "void process(Order order) {\n    log.info(\"Processing {}\", order.id());\n}"
+        },
+        "LARGE_CLASS": {
+          "title": "Bounded classes",
+          "description": "A class does not exceed 15 methods or 300 lines: when it grows, it is split into smaller classes.",
+          "penalty": "Takes off 8 points per finding.",
+          "bad": "class OrderManager {\n    // more than 15 methods or 300 lines:\n    // validate, price, discount,\n    // save, notify...\n}",
+          "good": "class OrderValidator { }\nclass OrderPricing { }\nclass OrderRepository { }"
+        }
+      }
+    },
     "tabs": {
       "label": "Authoring sections",
       "content": "Content",
