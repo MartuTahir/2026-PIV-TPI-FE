@@ -1,12 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
-  DestroyRef,
   effect,
-  ElementRef,
   inject,
   signal,
   viewChild,
@@ -78,7 +75,7 @@ export type CatalogTab = 'ALL' | 'CONFIRMED' | 'CANDIDATE';
 /**
  * Global parameters catalog (Slice 01, HU01): the Backoffice registry merged
  * with the external parameters, searchable and filterable by status. An ADMIN
- * edits a parameter through the Slice 02 modal; this page owns the PUT call.
+ * edits a parameter through the Slice 02 drawer; this page owns the PUT call.
  */
 @Component({
   selector: 'app-parameter-catalog-page',
@@ -112,7 +109,6 @@ export class ParameterCatalogPageComponent {
   private readonly exportService = inject(ExportService);
   private readonly historyService = inject(ParameterHistoryService);
   private readonly userLookup = inject(UserLookupService);
-  private readonly destroyRef = inject(DestroyRef);
 
   readonly parametersResource = this.parametersService.parametersResource();
 
@@ -135,38 +131,9 @@ export class ParameterCatalogPageComponent {
   readonly pageSize = PAGE_SIZE;
 
   readonly tableRef = viewChild(GenericTable);
-  private readonly tableArea = viewChild<ElementRef<HTMLElement>>('tableArea');
 
   readonly searchQuery = signal('');
   readonly selectedTab = signal<CatalogTab>('ALL');
-
-  constructor() {
-    // The side panel is as tall as the table itself, not as the pager under it.
-    afterNextRender(() => {
-      const area = this.tableArea()?.nativeElement;
-      if (!area || typeof ResizeObserver === 'undefined') {
-        return;
-      }
-      let watchedWrap: HTMLElement | null = null;
-      const sync = (): void => {
-        const wrap = area.querySelector<HTMLElement>('.tpi-table-wrap');
-        // The table box is recreated after loading or an error; follow the current one too.
-        if (wrap && wrap !== watchedWrap) {
-          observer.observe(wrap);
-          watchedWrap = wrap;
-        }
-        area.parentElement?.style.setProperty(
-          '--table-height',
-          // Fractional height: offsetHeight rounds and leaves a 1px step against the panel.
-          wrap ? `${wrap.getBoundingClientRect().height}px` : 'auto',
-        );
-      };
-      const observer = new ResizeObserver(sync);
-      observer.observe(area);
-      sync();
-      this.destroyRef.onDestroy(() => observer.disconnect());
-    });
-  }
 
   /** Resets table pagination to page 1 whenever search query or tab filter changes. */
   private readonly resetPageOnFilterChange = effect(() => {
@@ -175,15 +142,15 @@ export class ParameterCatalogPageComponent {
     this.tableRef()?.page.set(1);
   });
 
-  /** Parameter being edited; `null` keeps the modal closed. */
+  /** Parameter being edited; `null` keeps the edit drawer closed. */
   readonly selectedParamForEdit = signal<ParameterToEdit | null>(null);
   /** The edit panel while it is open, to ask it before its unsaved changes are replaced. */
   private readonly editPanel = viewChild(ParameterEditModalComponent);
-  /** Parameter whose history is open in the side panel; `null` keeps it closed. */
+  /** Parameter whose history is open in the drawer; `null` keeps it closed. */
   readonly historyKey = signal<string | null>(null);
   readonly historyResource = this.historyService.historyResource(() => this.historyKey() ?? '');
   /**
-   * Versions of the history open in the side panel; none while it is closed. value() throws while
+   * Versions of the history open in the drawer; none while it is closed. value() throws while
    * a resource is in error, so it is only read once hasValue() says so.
    */
   private readonly historyEntries = computed(() =>
@@ -218,11 +185,11 @@ export class ParameterCatalogPageComponent {
       : 'No se pudo cargar el historial del parámetro.';
   });
 
-  /** Key of the parameter open in the side panel, to edit or to read; marks its row in the table. */
+  /** Key of the parameter open in a drawer, to edit or to read; marks its row in the table. */
   readonly editingKey = computed(() => this.selectedParamForEdit()?.key ?? this.historyKey());
   readonly saving = signal(false);
   readonly saveError = signal('');
-  /** One Idempotency-Key per modal session, so a retry of the same change is a replay. */
+  /** One Idempotency-Key per edit session, so a retry of the same change is a replay. */
   private idempotencyKey = '';
 
   readonly isReadOnly = computed(() => !this.permissions.can('editGlobalConfig'));
@@ -318,7 +285,7 @@ export class ParameterCatalogPageComponent {
   }
 
   /**
-   * Opens a parameter in the side panel. If the panel already holds changes that were not
+   * Opens a parameter in the edit drawer. If the drawer already holds changes that were not
    * saved, it asks the admin first instead of replacing them without a word.
    */
   openEditModal(param: GlobalParameter): void {
@@ -363,7 +330,7 @@ export class ParameterCatalogPageComponent {
     });
   }
 
-  /** Opens the history in the side panel, in place of the edit form. */
+  /** Opens the history in its drawer, in place of the edit form. */
   viewHistory(key: string): void {
     if (this.saving()) {
       return;

@@ -648,12 +648,12 @@ describe('ParameterCatalogPageComponent', () => {
     expect(modal()?.requestError()).toBe('No tenés permisos para modificar parámetros.');
   });
 
-  describe('history in the side panel', () => {
+  describe('history in the drawer', () => {
     function historyPanel(): HTMLElement | null {
       return element().querySelector('app-parameter-history-panel');
     }
 
-    it('should open the history of a row in the side panel without navigating', async () => {
+    it('should open the history of a row in a drawer without navigating', async () => {
       await createFixture();
 
       pickAction('PAR-01', 'Historial');
@@ -661,8 +661,8 @@ describe('ParameterCatalogPageComponent', () => {
 
       expect(historyPanel()).not.toBeNull();
       expect(historyKeyAsked()).toBe('PAR-01');
-      expect(element().querySelector('aside')?.getAttribute('aria-label')).toBe(
-        'Historial de parámetro',
+      expect(historyPanel()?.querySelector('[role="dialog"]')?.getAttribute('aria-label')).toBe(
+        'Historial de PAR-01',
       );
     });
 

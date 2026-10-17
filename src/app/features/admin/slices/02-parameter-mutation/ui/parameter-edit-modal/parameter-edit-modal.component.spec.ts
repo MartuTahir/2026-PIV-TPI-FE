@@ -583,20 +583,6 @@ describe('ParameterEditModalComponent', () => {
         )[0];
         expect(document.activeElement).toBe(ultraXp);
       });
-
-      it('ignores an Escape that something else already used', () => {
-        askAboutUltra();
-        buttonWithText('Revisar el valor').click();
-        fixture.detectChanges();
-
-        const used = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
-        used.preventDefault();
-        document.dispatchEvent(used);
-        fixture.detectChanges();
-
-        expect(host.querySelector('[role="alertdialog"]')).toBeNull();
-        expect(cancelledCount).toBe(0);
-      });
     });
 
     describe('when the page wants to replace the parameter in the panel', () => {
@@ -811,6 +797,20 @@ describe('ParameterEditModalComponent', () => {
 
         pressEscape();
         expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();
+        expect(cancelledCount).toBe(0);
+        // The drawer closes itself on Esc and on its X; it must stay open while it asks.
+        expect(host.querySelector('[role="dialog"]')).not.toBeNull();
+      });
+
+      it('asks before closing with a click outside the drawer', () => {
+        openParameter(withTest);
+        removeTest();
+
+        host.querySelector<HTMLElement>('generic-drawer .backdrop')?.click();
+        fixture.detectChanges();
+
+        expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();
+        expect(host.querySelector('[role="dialog"]')).not.toBeNull();
         expect(cancelledCount).toBe(0);
       });
 

@@ -9,6 +9,7 @@ import {
   input,
   linkedSignal,
   output,
+  viewChild,
 } from '@angular/core';
 import { disabled, form, FormField, maxLength } from '@angular/forms/signals';
 
@@ -16,9 +17,12 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericDrawer,
   GenericIconButton,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
+
+import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 
 import {
   humanizeEntryKey,
@@ -101,35 +105,24 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericDrawer,
     GenericIconButton,
     GenericTextarea,
+    OverlayFocusDirective,
     ParameterConfirmDialogComponent,
     ParameterValueComponent,
   ],
-  host: {
-    '(document:keydown.escape)': 'onEscape($event)',
-  },
   template: `
-    <div class="edit-panel" role="region" aria-label="Modificar parámetro">
-      <header class="panel-header">
-        <div class="title-group">
-          <h3 class="panel-title">Modificar parámetro</h3>
-          <span class="panel-subtitle">{{ parameter().key }}</span>
-        </div>
-        <button
-          genericIconButton
-          size="sm"
-          type="button"
-          aria-label="Cerrar panel de edición"
-          [disabled]="isLocked()"
-          (click)="requestClose()"
-        >
-          <svg class="tpi-icon tpi-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M18 6 6 18M6 6l12 12" />
-          </svg>
-        </button>
-      </header>
-
+    <!-- The page renders this component only while a parameter is open, so the drawer stays open. -->
+    <generic-drawer
+      [open]="true"
+      side="right"
+      size="lg"
+      title="Modificar parámetro"
+      [subtitle]="parameter().key"
+      closeLabel="Cerrar panel de edición"
+      (closed)="onDismiss()"
+    >
       <form class="form" (submit)="submit($event)" novalidate>
         <!-- While a question is open, the fields are inert: the admin answers it first. -->
         <div class="form-body" [attr.inert]="dialog() ? '' : null">
@@ -383,53 +376,10 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
           </generic-button>
         </div>
       </form>
-    </div>
+    </generic-drawer>
   `,
   styles: `
-    :host {
-      display: block;
-      height: 100%;
-    }
-
-    /* Header and actions stay in place; only the form body scrolls when the panel is short. */
-    .edit-panel {
-      display: flex;
-      flex-direction: column;
-      height: 100%;
-      overflow: hidden;
-      /* Same frame as the table next to it, so both edges line up. */
-      background: var(--bg-surface);
-      border: var(--border-width, 1px) solid var(--border-subtle);
-      border-radius: var(--radius-card, 8px);
-      font-family: var(--font-arcade), sans-serif;
-    }
-
-    .panel-header {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 0.75rem;
-      flex: none;
-      padding: 1rem 1.25rem 0.625rem;
-      border-bottom: 1px solid var(--tpi-border);
-    }
-
-    .panel-title {
-      margin: 0;
-      font-size: 1.125rem;
-      font-weight: 700;
-      color: var(--tpi-text);
-      line-height: 1.25;
-    }
-
-    .panel-subtitle {
-      display: inline-block;
-      margin-top: 0.25rem;
-      font-size: 0.8125rem;
-      font-weight: 600;
-      color: var(--tpi-text-secondary);
-    }
-
+    /* The actions stay in place; only the form body scrolls when the drawer is short. */
     .form {
       display: flex;
       flex: 1;
@@ -448,7 +398,8 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
       flex: 1;
       gap: 0.9rem;
       min-height: 0;
-      padding: 0.9rem 1.25rem;
+      /* The drawer body already pads the sides; this only keeps the focus rings from being cut. */
+      padding: 0.25rem;
       overflow-y: auto;
       align-content: start;
     }
@@ -633,7 +584,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
       justify-content: flex-end;
       flex: none;
       gap: 0.75rem;
-      padding: 0.75rem 1.25rem;
+      padding-top: 0.75rem;
       border-top: 1px solid var(--tpi-border);
     }
 
@@ -659,6 +610,7 @@ export class ParameterEditModalComponent {
   readonly cancelled = output<void>();
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly drawer = viewChild.required(GenericDrawer);
   private readonly injector = inject(Injector);
 
   // The form state is linked to the parameter: when the container reuses this
@@ -1087,13 +1039,12 @@ export class ParameterEditModalComponent {
   }
 
   /**
-   * Esc answers the open question as "go back", and only closes the panel when none is open.
-   * An Esc that something else already used (a row menu, an overlay) is not for this panel.
+   * The drawer closes itself on Esc, on its X and on the backdrop. It is opened again at once,
+   * before it is drawn, so the panel decides as with Cancelar: Esc answers the open question as
+   * "go back", and the panel only closes when no question is open and nothing would be lost.
    */
-  protected onEscape(event: Event): void {
-    if (event.defaultPrevented) {
-      return;
-    }
+  protected onDismiss(): void {
+    this.drawer().open.set(true);
     if (this.dialog()) {
       this.dismissDialog();
       return;
