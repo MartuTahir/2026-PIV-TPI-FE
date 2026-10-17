@@ -278,4 +278,49 @@ describe('GeneralSectionCardComponent', () => {
 
     expect(fixture.componentInstance.sectionExpanded()).toBe(false);
   });
+
+  it('prevents summary toggle when mouse was dragged or held down', () => {
+    fixture.detectChanges();
+    const event = new MouseEvent('click', { cancelable: true });
+    const preventDefaultSpy = vi.spyOn(event, 'preventDefault');
+
+    // Simulate pointer down and pointer move (drag movement > 4px)
+    fixture.componentInstance.onSummaryPointerDown(
+      new PointerEvent('pointerdown', { clientX: 100, clientY: 100, button: 0 }),
+    );
+    fixture.componentInstance.onSummaryPointerMove(
+      new PointerEvent('pointermove', { clientX: 110, clientY: 110 }),
+    );
+
+    fixture.componentInstance.onSummaryClick(event);
+    expect(preventDefaultSpy).toHaveBeenCalled();
+  });
+
+  it('prevents summary toggle when isDragging input is true', () => {
+    fixture.componentRef.setInput('isDragging', true);
+    fixture.detectChanges();
+
+    const event = new MouseEvent('click', { cancelable: true });
+    const preventDefaultSpy = vi.spyOn(event, 'preventDefault');
+
+    fixture.componentInstance.onSummaryClick(event);
+    expect(preventDefaultSpy).toHaveBeenCalled();
+  });
+
+  it('allows summary toggle when click was a normal quick click without drag', () => {
+    fixture.detectChanges();
+    const event = new MouseEvent('click', { cancelable: true });
+    const preventDefaultSpy = vi.spyOn(event, 'preventDefault');
+
+    // Pointer down and up at same location without significant time
+    fixture.componentInstance.onSummaryPointerDown(
+      new PointerEvent('pointerdown', { clientX: 100, clientY: 100, button: 0 }),
+    );
+    fixture.componentInstance.onSummaryPointerMove(
+      new PointerEvent('pointermove', { clientX: 101, clientY: 101 }),
+    );
+
+    fixture.componentInstance.onSummaryClick(event);
+    expect(preventDefaultSpy).not.toHaveBeenCalled();
+  });
 });

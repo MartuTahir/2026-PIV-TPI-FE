@@ -1,7 +1,6 @@
 import {
   CdkDrag,
   CdkDragDrop,
-  CdkDragHandle,
   CdkDragPlaceholder,
   CdkDropList,
   moveItemInArray,
@@ -24,7 +23,6 @@ import {
   GenericCallout,
   GenericEmptyState,
   GenericIcon,
-  GenericIconButton,
   GenericMenuItem,
   GenericSpinner,
   type GenericIconName,
@@ -103,13 +101,11 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
   imports: [
     CdkDropList,
     CdkDrag,
-    CdkDragHandle,
     CdkDragPlaceholder,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
     GenericIcon,
-    GenericIconButton,
     GenericSpinner,
     SectionDeleteConfirmModalComponent,
     SectionFormModalComponent,
@@ -249,39 +245,26 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
               cdkDrag
               cdkDragLockAxis="y"
               [cdkDragDisabled]="!canWrite() || isReordering()"
+              (cdkDragStarted)="onSectionDragStarted()"
+              (cdkDragEnded)="onSectionDragEnded()"
             >
               <div *cdkDragPlaceholder class="section-drag-placeholder"></div>
-              <div class="section-row">
-                @if (canWrite()) {
-                  <button
-                    type="button"
-                    genericIconButton
-                    cdkDragHandle
-                    class="section-drag-handle"
-                    [disabled]="isReordering()"
-                    [attr.aria-label]="'courses.reorder.dragAria' | t"
-                  >
-                    <generic-icon name="sort" [size]="18" />
-                  </button>
-                }
-                <div class="section-card-flex">
-                  <app-general-section-card
-                    [section]="section"
-                    [position]="position"
-                    [subsections]="subsectionsFor(section.id)"
-                    [subsectionsByParent]="subsectionsFor"
-                    [canWrite]="canWrite()"
-                    [studentView]="isStudent()"
-                    [completingSectionId]="completingSectionId()"
-                    [blockedBy]="blockedByById()"
-                    [completionEligibleSectionIds]="completionEligibleSectionIds()"
-                    [restrictions]="restrictionSummariesById()"
-                    [mutatingId]="mutatingSectionId()"
-                    (action)="handleSectionAction($event.section, $event.item)"
-                    (completionRequested)="toggleSectionCompletion($event)"
-                  />
-                </div>
-              </div>
+              <app-general-section-card
+                [section]="section"
+                [position]="position"
+                [subsections]="subsectionsFor(section.id)"
+                [subsectionsByParent]="subsectionsFor"
+                [canWrite]="canWrite()"
+                [studentView]="isStudent()"
+                [completingSectionId]="completingSectionId()"
+                [blockedBy]="blockedByById()"
+                [completionEligibleSectionIds]="completionEligibleSectionIds()"
+                [restrictions]="restrictionSummariesById()"
+                [mutatingId]="mutatingSectionId()"
+                [isDragging]="isDraggingSection()"
+                (action)="handleSectionAction($event.section, $event.item)"
+                (completionRequested)="toggleSectionCompletion($event)"
+              />
             </div>
           }
         </div>
@@ -350,6 +333,10 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
       border: 1px solid var(--tpi-border);
       border-radius: 8px;
       background: var(--tpi-surface);
+      max-width: 100%;
+      min-width: 0;
+      overflow: hidden;
+      box-sizing: border-box;
     }
     .course-links-header {
       display: flex;
@@ -371,6 +358,8 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
       display: flex;
       flex-wrap: wrap;
       gap: 0.6rem;
+      max-width: 100%;
+      min-width: 0;
     }
     .course-link-chip {
       display: inline-flex;
@@ -383,6 +372,9 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
       color: var(--tpi-text);
       text-decoration: none;
       font-size: 0.85rem;
+      max-width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
       transition:
         border-color 0.15s ease,
         background 0.15s ease;
@@ -405,13 +397,21 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
       display: inline-flex;
       flex-direction: column;
       line-height: 1.2;
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
     }
     .chip-name {
       font-weight: 500;
+      overflow-wrap: anywhere;
+      word-break: break-word;
     }
     .chip-desc {
       font-size: 0.75rem;
       color: var(--tpi-text-secondary);
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      white-space: normal;
     }
     .workspace-toolbar {
       display: flex;
@@ -444,61 +444,36 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
       gap: 0.85rem;
     }
     .section-item {
-      border-radius: 8px;
-    }
-    .section-row {
-      display: flex;
-      align-items: flex-start;
-      gap: 0.5rem;
+      border-radius: 9px;
       width: 100%;
     }
-    .section-drag-handle {
-      margin-top: 1rem;
-      color: var(--tpi-text-secondary);
-      cursor: grab;
-      flex-shrink: 0;
-      box-shadow: none;
-      outline: none;
-    }
-    .section-drag-handle:focus,
-    .section-drag-handle:active {
-      box-shadow: none;
-      outline: none;
-      cursor: grabbing;
-    }
-    .section-drag-handle:focus-visible {
-      outline: 2px solid var(--tpi-secondary);
-      outline-offset: 1px;
-    }
-    .section-card-flex {
-      flex: 1;
-      min-width: 0;
-    }
     .section-drag-placeholder {
-      min-height: 60px;
-      opacity: 0.35;
-      border: 1px dashed var(--tpi-border);
-      border-radius: 8px;
-      background: transparent;
+      opacity: 0.25;
+      border: 2px dashed var(--tpi-secondary);
+      border-radius: 9px;
+      background: color-mix(in srgb, var(--tpi-secondary) 5%, transparent);
       box-shadow: none;
-      margin-bottom: 0.85rem;
+      transition: transform 250ms cubic-bezier(0.2, 0, 0, 1);
     }
     .cdk-drag-preview {
       box-sizing: border-box;
-      border-radius: 8px;
-      box-shadow: none !important;
-      border: 1px solid var(--tpi-border);
+      border-radius: 9px;
+      box-shadow:
+        0 16px 32px -4px rgba(0, 0, 0, 0.45),
+        0 6px 16px -2px rgba(0, 0, 0, 0.3) !important;
+      border: 1px solid var(--tpi-secondary);
       background: var(--tpi-surface);
-      opacity: 0.95;
+      opacity: 0.98;
+      cursor: grabbing !important;
     }
     .cdk-drag-placeholder {
       box-shadow: none;
     }
     .cdk-drag-animating {
-      transition: transform 250ms cubic-bezier(0, 0, 0.2, 1);
+      transition: transform 250ms cubic-bezier(0.2, 0, 0, 1);
     }
     .section-list.cdk-drop-list-dragging .section-item:not(.cdk-drag-placeholder) {
-      transition: transform 250ms cubic-bezier(0, 0, 0.2, 1);
+      transition: transform 250ms cubic-bezier(0.2, 0, 0, 1);
     }
     .loading-state {
       display: grid;
@@ -681,6 +656,7 @@ export class CohortGeneralPageComponent {
 
   /** State for reordering units. */
   readonly isReordering = signal(false);
+  readonly isDraggingSection = signal(false);
   readonly reorderError = signal('');
 
   constructor() {
@@ -1086,7 +1062,16 @@ export class CohortGeneralPageComponent {
       });
   }
 
+  onSectionDragStarted(): void {
+    this.isDraggingSection.set(true);
+  }
+
+  onSectionDragEnded(): void {
+    this.isDraggingSection.set(false);
+  }
+
   onSectionDrop(event: CdkDragDrop<SectionResponse[]>): void {
+    this.isDraggingSection.set(false);
     const cohortId = this.cohortId();
     if (!cohortId || !this.canWrite() || this.isReordering()) return;
     if (event.previousIndex === event.currentIndex) return;

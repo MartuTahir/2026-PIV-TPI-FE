@@ -140,7 +140,13 @@ export interface SectionCardAction {
           [open]="sectionExpanded()"
           (toggle)="setSectionExpanded($event)"
         >
-          <summary class="section-summary">
+          <summary
+            class="section-summary"
+            [class.can-drag]="canWrite()"
+            (pointerdown)="onSummaryPointerDown($event)"
+            (pointermove)="onSummaryPointerMove($event)"
+            (click)="onSummaryClick($event)"
+          >
             <span class="section-index" aria-hidden="true">
               {{ (position() + 1).toString().padStart(2, '0') }}
             </span>
@@ -185,7 +191,11 @@ export interface SectionCardAction {
             <span class="section-chevron" aria-hidden="true">⌄</span>
           </summary>
 
-          <div class="section-expanded">
+          <div
+            class="section-expanded"
+            (pointerdown)="$event.stopPropagation()"
+            (mousedown)="$event.stopPropagation()"
+          >
             <div class="section-body">
               @if (section().settings.content.html) {
                 @if (section().settings.content.format === 'HTML') {
@@ -256,7 +266,11 @@ export interface SectionCardAction {
         </details>
       }
       @if (canWrite()) {
-        <div class="section-menu-slot">
+        <div
+          class="section-menu-slot"
+          (pointerdown)="$event.stopPropagation()"
+          (mousedown)="$event.stopPropagation()"
+        >
           <generic-dropdown
             label="•••"
             align="right"
@@ -350,6 +364,13 @@ export interface SectionCardAction {
       padding: 1.1rem 5.75rem 1.1rem 1.1rem;
       cursor: pointer;
       list-style: none;
+      user-select: none;
+    }
+    .section-summary.can-drag {
+      cursor: grab;
+    }
+    .section-summary.can-drag:active {
+      cursor: grabbing;
     }
     .section-summary::-webkit-details-marker {
       display: none;
@@ -476,6 +497,13 @@ export class GeneralSectionCardComponent {
   readonly restrictions = input<Record<string, readonly string[]>>({});
   /** Section being modified right now: its menu entries are disabled. */
   readonly mutatingId = input<string | null>(null);
+  /** Indicates a drag & drop reorder interaction is actively taking place. */
+  readonly isDragging = input(false);
+
+  private pointerDownX = 0;
+  private pointerDownY = 0;
+  private pointerDownTime = 0;
+  private wasDragged = false;
 
   /** Emitted when an entry of a section (or subsection) menu is picked. */
   readonly action = output<SectionCardAction>();
@@ -527,6 +555,38 @@ export class GeneralSectionCardComponent {
     return this.isCompletionPending(section)
       ? this.i18n.t('courses.sectionCard.completion.updating')
       : '';
+  }
+
+  onSummaryPointerDown(event: PointerEvent): void {
+    if (event.button !== 0) return;
+    this.pointerDownX = event.clientX;
+    this.pointerDownY = event.clientY;
+    this.pointerDownTime = Date.now();
+    this.wasDragged = false;
+  }
+
+  onSummaryPointerMove(event: PointerEvent): void {
+    if (this.pointerDownTime > 0) {
+      const dx = Math.abs(event.clientX - this.pointerDownX);
+      const dy = Math.abs(event.clientY - this.pointerDownY);
+      if (dx > 4 || dy > 4) {
+        this.wasDragged = true;
+      }
+    }
+  }
+
+  onSummaryClick(event: MouseEvent): void {
+    const moved = this.wasDragged;
+    const dragging = this.isDragging();
+    const heldDown = this.pointerDownTime > 0 && Date.now() - this.pointerDownTime > 250;
+
+    this.pointerDownTime = 0;
+    this.wasDragged = false;
+
+    if (moved || dragging || heldDown) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
   }
 
   setSectionExpanded(event: Event): void {
