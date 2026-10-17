@@ -8703,6 +8703,8 @@
     "javaOnly": "Por ahora, Java es el único lenguaje soportado.",
     "prepare": "Preparar desafío",
     "preparing": "Preparando el desafío...",
+    "preparingRepository": "Estamos preparando tu repositorio",
+    "preparingHint": "Esto puede tardar unos segundos. Enseguida vas a poder editar el contenido del desafío.",
     "prepareFailedTitle": "No se pudo preparar el desafío",
     "retry": "Reintentar",
     "loadFailedTitle": "No se pudo cargar el desafío",
