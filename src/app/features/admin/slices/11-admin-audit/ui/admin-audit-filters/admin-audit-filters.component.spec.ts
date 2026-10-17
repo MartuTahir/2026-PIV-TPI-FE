@@ -38,7 +38,7 @@ describe('AdminAuditFiltersComponent', () => {
     // THEN
     expect(element.querySelector('generic-search-field')).not.toBeNull();
     expect(element.querySelector('.dropdown-trigger')).not.toBeNull();
-    expect(element.querySelector('generic-select')).not.toBeNull();
+    expect(element.querySelectorAll('generic-select').length).toBe(2);
     expect(buttons().map(button => button.textContent?.trim())).toEqual(['Aplicar']);
   });
 
@@ -57,6 +57,7 @@ describe('AdminAuditFiltersComponent', () => {
         resource: 'PAR-13',
         actorId: '',
         eventType: 'PARAMETER_CHANGED',
+        entity: '',
         from: '',
         to: '',
       },
@@ -78,6 +79,7 @@ describe('AdminAuditFiltersComponent', () => {
         resource: '',
         actorId: 'usr-admin-1',
         eventType: 'ADMIN_ASSIGNED,ADMIN_REVOKED',
+        entity: '',
         from: '',
         to: '',
       },
@@ -217,5 +219,99 @@ describe('AdminAuditFiltersComponent', () => {
 
     const custom = calculatePeriodBounds('custom', '2026-03-15', '2026-03-20', fixedNow);
     expect(custom).toEqual({ from: '2026-03-15T00:00', to: '2026-03-20T23:59' });
+  });
+
+  it('entityOptions_spanish_namesEveryEntityOption', () => {
+    // GIVEN / WHEN
+    const labels = component.entityOptions().map(option => option.label);
+
+    // THEN
+    expect(labels).toEqual([
+      'Todos los temas',
+      'Parámetros',
+      'Seguridad y accesos',
+      'Credenciales',
+      'Sistema y DLT',
+    ]);
+  });
+
+  it('entity_selectParameters_filtersVisibleCategoriesAndEmitsEntityAndEvents', () => {
+    // GIVEN
+    component.setEntity('parameters');
+
+    // WHEN
+    expect(component.visibleCategories().map(c => c.groupKey)).toEqual(['parameters']);
+    component.period.set('any');
+    component.apply();
+
+    // THEN
+    expect(emitted).toEqual([
+      {
+        resource: '',
+        actorId: '',
+        eventType: 'PARAMETER_CHANGED,PARAMETER_CONFIRMED',
+        entity: 'parameters',
+        from: '',
+        to: '',
+      },
+    ]);
+  });
+
+  it('entity_selectCategory_clearsNonMatchingSelectedEvents', () => {
+    // GIVEN
+    component.selectedEvents.set(['PARAMETER_CHANGED', 'ADMIN_ASSIGNED']);
+
+    // WHEN
+    component.setEntity('parameters');
+
+    // THEN: only parameter events remain selected
+    expect(component.selectedEvents()).toEqual(['PARAMETER_CHANGED']);
+  });
+
+  it('entity_toggleAll_onlySelectsEventsOfVisibleEntity', () => {
+    // GIVEN
+    component.setEntity('credentials');
+
+    // WHEN
+    component.toggleAllEvents();
+
+    // THEN
+    expect(component.selectedEvents()).toEqual([
+      'CREDENTIAL_CREATED',
+      'CREDENTIAL_ENABLED',
+      'CREDENTIAL_DISABLED',
+    ]);
+    expect(component.isAllEventsSelected()).toBe(true);
+
+    component.toggleAllEvents();
+    expect(component.selectedEvents()).toEqual([]);
+    expect(component.isAllEventsSelected()).toBe(false);
+  });
+
+  it('hasFilters_whenOnlyEntityIsSelected_returnsTrue', () => {
+    // GIVEN
+    expect(component.hasFilters()).toBe(false);
+
+    // WHEN
+    component.setEntity('security');
+
+    // THEN
+    expect(component.hasFilters()).toBe(true);
+  });
+
+  it('clear_withEntitySelected_resetsEntityToAll', () => {
+    // GIVEN
+    component.setEntity('parameters');
+    component.selectedEvents.set(['PARAMETER_CHANGED']);
+    component.period.set('30d');
+
+    // WHEN
+    component.clear();
+
+    // THEN
+    expect(component.entity()).toBe('all');
+    expect(component.selectedEvents()).toEqual([]);
+    expect(component.visibleCategories().length).toBe(component.groupedCategories.length);
+    expect(emitted).toEqual([EMPTY_AUDIT_FILTERS]);
   });
 });

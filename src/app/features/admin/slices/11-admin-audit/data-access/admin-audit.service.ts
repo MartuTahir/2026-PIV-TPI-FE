@@ -120,6 +120,7 @@ export function buildAuditParams(
   addText(params, 'resource', filters.resource);
   addText(params, 'actorId', filters.actorId);
   addText(params, 'eventType', filters.eventType);
+  addText(params, 'entityType', filters.entity ?? '');
   addInstant(params, 'from', toIsoInstant(filters.from));
   // "Hasta 23:59" means the whole minute: without this, events between
   // 23:59:00.001 and 23:59:59.999 were silently left out.

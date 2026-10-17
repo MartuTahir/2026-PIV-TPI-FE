@@ -4782,6 +4782,8 @@
           "label": "Filtros de la auditoría",
           "searchLabel": "Buscar en auditoría",
           "searchPlaceholder": "Buscar por usuario, email o recurso…",
+          "entity": "Entidad / Tema",
+          "allEntities": "Todos los temas",
           "eventType": "Tipo de evento",
           "allEvents": "Todos los eventos",
           "selectedOne": "1 seleccionado",

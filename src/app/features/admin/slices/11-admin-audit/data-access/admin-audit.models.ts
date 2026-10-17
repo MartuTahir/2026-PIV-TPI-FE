@@ -41,6 +41,7 @@ export interface AuditFilters {
   resource: string;
   actorId: string;
   eventType: string;
+  entity?: string;
   from: string;
   to: string;
 }
@@ -50,6 +51,7 @@ export const EMPTY_AUDIT_FILTERS: AuditFilters = {
   resource: '',
   actorId: '',
   eventType: '',
+  entity: '',
   from: '',
   to: '',
 };

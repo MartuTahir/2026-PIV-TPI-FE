@@ -9,7 +9,15 @@
       (valueChange)="search.set($event)"
     />
 
-    <!-- 2. Event Type Multi-Select Dropdown -->
+    <!-- 2. Entity / Theme Select -->
+    <generic-select
+      [label]="'admin.backoffice.audit.filters.entity' | t"
+      [options]="entityOptions()"
+      [value]="entity()"
+      (valueChange)="setEntity($event)"
+    />
+
+    <!-- 3. Event Type Multi-Select Dropdown -->
     <div class="field-container event-field">
       <span class="field-label" id="eventTypeLabel">
         {{ 'admin.backoffice.audit.filters.eventType' | t }}
@@ -62,7 +70,7 @@
           </div>
 
           <div class="popover-body">
-            @for (category of groupedCategories; track category.nameKey) {
+            @for (category of visibleCategories(); track category.nameKey) {
               <div class="category-header">── {{ category.nameKey | t }} ──</div>
               @for (item of category.events; track item.value) {
                 <label class="checkbox-option">
