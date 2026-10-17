@@ -22,6 +22,7 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroup, CohortParticipant } from '../../data-access/cohort-groups.models';
@@ -62,6 +63,7 @@ interface MembershipChangeResult {
     GenericIcon,
     GenericModal,
     GenericSpinner,
+    OverlayFocusDirective,
     CohortGroupCreateModalComponent,
     CohortGroupMembersManagerComponent,
     TPipe,
