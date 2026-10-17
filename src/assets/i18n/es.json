@@ -3104,7 +3104,37 @@
         "livesInvalid": "Las vidas tienen que ser un número entero positivo."
       },
       "perExamAttemptsOne": "Por examen ({{ n }} intento)",
-      "perExamAttemptsMany": "Por examen ({{ n }} intentos)"
+      "perExamAttemptsMany": "Por examen ({{ n }} intentos)",
+      "icon": {
+        "label": "Ícono",
+        "changeAria": "Cambiar ícono (actual: {{ name }})",
+        "modalTitle": "Elegí el ícono",
+        "modalSub": "Así se va a ver el ítem en la tienda.",
+        "variants": {
+          "classic": "Clásico",
+          "ruby": "Rubí",
+          "rose": "Rosa",
+          "amber": "Ámbar",
+          "gold": "Oro",
+          "emerald": "Esmeralda",
+          "turquoise": "Turquesa",
+          "sapphire": "Zafiro",
+          "amethyst": "Amatista",
+          "frost": "Escarcha",
+          "obsidian": "Obsidiana",
+          "neon": "Neón",
+          "silver": "Plata",
+          "oak": "Roble",
+          "iron": "Hierro",
+          "pirate": "Pirata",
+          "ebony": "Ébano y plata",
+          "crystal": "Cristal",
+          "arcane": "Arcano",
+          "dragon": "Dragón",
+          "lava": "Lava",
+          "royal": "Real"
+        }
+      }
     },
     "errors": {
       "cancel": {

@@ -3104,7 +3104,37 @@
         "livesInvalid": "The lives must be a positive whole number."
       },
       "perExamAttemptsOne": "By exam ({{ n }} attempt)",
-      "perExamAttemptsMany": "By exam ({{ n }} attempts)"
+      "perExamAttemptsMany": "By exam ({{ n }} attempts)",
+      "icon": {
+        "label": "Icon",
+        "changeAria": "Change icon (current: {{ name }})",
+        "modalTitle": "Choose the icon",
+        "modalSub": "This is how the item will look in the shop.",
+        "variants": {
+          "classic": "Classic",
+          "ruby": "Ruby",
+          "rose": "Rose",
+          "amber": "Amber",
+          "gold": "Gold",
+          "emerald": "Emerald",
+          "turquoise": "Turquoise",
+          "sapphire": "Sapphire",
+          "amethyst": "Amethyst",
+          "frost": "Frost",
+          "obsidian": "Obsidian",
+          "neon": "Neon",
+          "silver": "Silver",
+          "oak": "Oak",
+          "iron": "Iron",
+          "pirate": "Pirate",
+          "ebony": "Ebony and silver",
+          "crystal": "Crystal",
+          "arcane": "Arcane",
+          "dragon": "Dragon",
+          "lava": "Lava",
+          "royal": "Royal"
+        }
+      }
     },
     "errors": {
       "cancel": {

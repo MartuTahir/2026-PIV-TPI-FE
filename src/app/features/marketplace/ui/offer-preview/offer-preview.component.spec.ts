@@ -55,6 +55,27 @@ describe('OfferPreviewComponent', () => {
     expect(text()).not.toContain('Activa');
   });
 
+  it('draws the picked icon variant instead of the kit sprite', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    fixture.componentRef.setInput('offer', VIEW);
+    fixture.componentRef.setInput('iconVariant', 'emerald');
+    fixture.detectChanges();
+
+    const fills = Array.from(host.querySelectorAll('app-item-variant-sprite path')).map(path =>
+      path.getAttribute('fill'),
+    );
+    expect(fills).toContain('#2bc27a');
+
+    fixture.componentRef.setInput('iconVariant', 'amethyst');
+    fixture.detectChanges();
+
+    const repainted = Array.from(host.querySelectorAll('app-item-variant-sprite path')).map(path =>
+      path.getAttribute('fill'),
+    );
+    expect(repainted).toContain('#a855f7');
+    expect(repainted).not.toContain('#2bc27a');
+  });
+
   it('shows a Comprar action that cannot be pressed', () => {
     fixture.componentRef.setInput('offer', VIEW);
     fixture.detectChanges();
