@@ -37,7 +37,6 @@ import {
   MIN_REGISTRATION_ALERT_DAYS,
   SHORT_DESCRIPTION_MAX_LENGTH,
   UpdateCohortConfigurationRequest,
-  isAtCharLimit,
 } from '../../data-access/cohort-settings.models';
 import { CohortModality } from '../../data-access/course-cohort.models';
 import { CohortColorPickerComponent } from '../cohort-color-picker/cohort-color-picker.component';
@@ -97,7 +96,6 @@ import { CohortGeneralLinksComponent } from '../cohort-general-links/cohort-gene
             [maxLength]="shortDescriptionMaxLength"
             [showCount]="true"
             [rows]="2"
-            [error]="shortDescriptionError()"
             [disabled]="locked()"
             [(value)]="shortDescription"
           />
@@ -108,7 +106,6 @@ import { CohortGeneralLinksComponent } from '../cohort-general-links/cohort-gene
             [maxLength]="longDescriptionMaxLength"
             [showCount]="true"
             [rows]="3"
-            [error]="longDescriptionError()"
             [disabled]="locked()"
             [(value)]="longDescription"
           />
@@ -445,22 +442,6 @@ export class CohortSettingsFormComponent {
     }
   }
 
-  /** Shown live as soon as a description reaches its limit. */
-  readonly shortDescriptionError = computed(() =>
-    this.charLimitError(this.shortDescription(), SHORT_DESCRIPTION_MAX_LENGTH),
-  );
-
-  readonly longDescriptionError = computed(() =>
-    this.charLimitError(this.longDescription(), LONG_DESCRIPTION_MAX_LENGTH),
-  );
-
-  /** A description over its limit (e.g. saved before the limit existed) cannot be sent. */
-  private readonly descriptionsOverLimit = computed(
-    () =>
-      this.shortDescription().trim().length > SHORT_DESCRIPTION_MAX_LENGTH ||
-      this.longDescription().trim().length > LONG_DESCRIPTION_MAX_LENGTH,
-  );
-
   readonly displayNameError = computed(() => {
     this.i18n.lang();
     return this.displayName().trim().length > DISPLAY_NAME_MAX_LENGTH
@@ -648,7 +629,6 @@ export class CohortSettingsFormComponent {
     if (this.locked()) return;
     if (
       this.displayNameError() ||
-      this.descriptionsOverLimit() ||
       this.datesError() ||
       this.timesError() ||
       this.classroomError() ||
@@ -694,12 +674,6 @@ export class CohortSettingsFormComponent {
       String(saved.registrationAlertDays ?? DEFAULT_REGISTRATION_ALERT_DAYS),
     );
     this.submitHint.set('');
-  }
-
-  private charLimitError(value: string, max: number): string {
-    if (!isAtCharLimit(value, max)) return '';
-    this.i18n.lang();
-    return this.i18n.t('courses.common.charLimit', { max });
   }
 }
 

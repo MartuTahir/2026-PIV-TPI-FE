@@ -18,7 +18,6 @@ import {
 
 import { CreateCourseBaseRequest } from '../../data-access/course-base.models';
 import {
-  isAtCharLimit,
   LONG_DESCRIPTION_MAX_LENGTH,
   SHORT_DESCRIPTION_MAX_LENGTH,
 } from '../../data-access/cohort-settings.models';
@@ -75,7 +74,6 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
           [rows]="2"
           [showCount]="true"
           [maxLength]="shortDescriptionMaxLength"
-          [error]="shortDescriptionError()"
           [disabled]="submitting()"
           [(value)]="shortDescription"
         />
@@ -86,7 +84,6 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
           [rows]="5"
           [showCount]="true"
           [maxLength]="longDescriptionMaxLength"
-          [error]="longDescriptionError()"
           [disabled]="submitting()"
           [(value)]="longDescription"
         />
@@ -165,25 +162,10 @@ export class CourseBaseFormModalComponent {
     return name.length <= 200 ? '' : this.i18n.t('courses.baseForm.errors.nameLength');
   });
 
-  /** Shown live as soon as a description reaches its limit. */
-  readonly shortDescriptionError = computed(() =>
-    this.charLimitError(this.shortDescription(), this.shortDescriptionMaxLength),
-  );
-
-  readonly longDescriptionError = computed(() =>
-    this.charLimitError(this.longDescription(), this.longDescriptionMaxLength),
-  );
-
   submit(event: SubmitEvent): void {
     event.preventDefault();
     this.hasSubmitted.set(true);
-    if (
-      this.shortNameError() ||
-      this.nameError() ||
-      this.shortDescription().trim().length > this.shortDescriptionMaxLength ||
-      this.longDescription().trim().length > this.longDescriptionMaxLength
-    )
-      return;
+    if (this.shortNameError() || this.nameError()) return;
 
     const sName = this.shortName().trim();
     const shortDesc = this.shortDescription().trim();
@@ -196,11 +178,5 @@ export class CourseBaseFormModalComponent {
       ...(shortDesc ? { shortDescription: shortDesc } : {}),
       ...(longDesc ? { longDescription: longDesc } : {}),
     });
-  }
-
-  private charLimitError(value: string, max: number): string {
-    if (!isAtCharLimit(value, max)) return '';
-    this.i18n.lang();
-    return this.i18n.t('courses.common.charLimit', { max });
   }
 }

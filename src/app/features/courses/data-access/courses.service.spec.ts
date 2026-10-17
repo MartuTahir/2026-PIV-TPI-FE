@@ -4,6 +4,7 @@ import { Observable, of, throwError } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
 import { CourseCohortPageResponse } from './course-cohort.models';
 import { CourseCohortProfessorItem } from './professor-assignment.models';
@@ -120,7 +121,8 @@ describe('CoursesService', () => {
       shortDescription: 'Materia avanzada',
       longDescription: 'Materia avanzada de desarrollo',
     });
-    expect(httpService.postOptions).toBeUndefined();
+    // The drawer shows the failure next to the form, so the interceptor must not toast it too.
+    expect(httpService.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('queries active course bases by institution', () => {
@@ -146,7 +148,7 @@ describe('CoursesService', () => {
       endDate: '2026-07-31',
       professorId: 'prof-1',
     });
-    expect(httpService.postOptions).toBeUndefined();
+    expect(httpService.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('sends the AI choice when creating a Course Cohort', () => {
@@ -382,7 +384,7 @@ describe('CoursesService', () => {
       endDate: '2026-08-15',
       settings: { displayName: 'Comisión 1', color: '', maxStudents: null },
     });
-    expect(httpService.patchOptions).toBeUndefined();
+    expect(httpService.patchOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(result?.settings).toEqual({ displayName: 'Comisión 1' });
   });
 

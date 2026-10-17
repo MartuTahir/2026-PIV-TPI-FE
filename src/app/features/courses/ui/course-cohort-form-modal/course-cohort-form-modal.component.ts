@@ -35,7 +35,6 @@ import {
   COHORT_COLOR_OPTIONS,
   COHORT_VISIBILITY_OPTIONS,
   cohortDisplayName,
-  isAtCharLimit,
   LONG_DESCRIPTION_MAX_LENGTH,
   readCohortSettings,
   SHORT_DESCRIPTION_MAX_LENGTH,
@@ -197,7 +196,9 @@ function cohortYear(startDate: string): number {
               <div class="required-field">
                 <generic-input
                   [label]="'courses.cohortForm.newName' | t"
-                  [placeholder]="'courses.cohortForm.newNamePlaceholder' | t"
+                  [placeholder]="
+                    'courses.cohortForm.newNamePlaceholder' | t: { year: exampleYear() }
+                  "
                   [error]="nameConflictError()"
                   [disabled]="submitting()"
                   [(value)]="cohortName"
@@ -209,7 +210,7 @@ function cohortYear(startDate: string): number {
 
               <generic-input
                 [label]="'courses.cohortForm.gitOrg' | t"
-                [placeholder]="'courses.cohortForm.gitOrgPlaceholder' | t"
+                [placeholder]="'courses.cohortForm.gitOrgPlaceholder' | t: { year: exampleYear() }"
                 [disabled]="submitting()"
                 [(value)]="gitOrganization"
               />
@@ -408,7 +409,9 @@ function cohortYear(startDate: string): number {
               <!-- Nombre del curso -->
               <generic-input
                 [label]="'courses.cohortForm.courseName' | t"
-                [placeholder]="'courses.cohortForm.courseNamePlaceholder' | t"
+                [placeholder]="
+                  'courses.cohortForm.courseNamePlaceholder' | t: { year: exampleYear() }
+                "
                 [hint]="
                   suggestedDisplayName()
                     ? ('courses.cohortForm.courseNameHint' | t: { name: suggestedDisplayName() })
@@ -427,7 +430,6 @@ function cohortYear(startDate: string): number {
                   [maxLength]="shortDescriptionMaxLength"
                   [showCount]="true"
                   [rows]="3"
-                  [error]="shortDescriptionError()"
                   [disabled]="submitting()"
                   [(value)]="description"
                 />
@@ -438,7 +440,6 @@ function cohortYear(startDate: string): number {
                   [maxLength]="longDescriptionMaxLength"
                   [showCount]="true"
                   [rows]="4"
-                  [error]="longDescriptionError()"
                   [disabled]="submitting()"
                   [(value)]="longDescription"
                 />
@@ -494,7 +495,7 @@ function cohortYear(startDate: string): number {
               <!-- Integración GitHub -->
               <generic-input
                 [label]="'courses.cohortForm.gitOrg' | t"
-                [placeholder]="'courses.cohortForm.gitOrgPlaceholder' | t"
+                [placeholder]="'courses.cohortForm.gitOrgPlaceholder' | t: { year: exampleYear() }"
                 [disabled]="submitting()"
                 [(value)]="gitOrganization"
               />
@@ -1259,6 +1260,13 @@ function cohortYear(startDate: string): number {
     }
     .summary-key,
     .inheritance-help,
+    .prof-item-content {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0.15rem 0.75rem;
+      min-width: 0;
+    }
     .item-sub,
     .no-prof-hint {
       color: var(--tpi-text-secondary);
@@ -1340,6 +1348,8 @@ export class CourseCohortFormModalComponent {
   readonly originCohortSearch = signal('');
   readonly isOriginDropdownOpen = signal(false);
   readonly cohortName = signal('');
+  /** Course base picked in "new" mode, kept aside while the clone mode shows the origin's one. */
+  private newModeCourseBase = { id: '', search: '' };
   /** Last automatic clone name, to tell it apart from a name the user typed. */
   private lastSuggestedCloneName = '';
   private autoAssignedProfessor = false;
@@ -1403,22 +1413,6 @@ export class CourseCohortFormModalComponent {
   readonly longDescriptionMaxLength = LONG_DESCRIPTION_MAX_LENGTH;
   /** Last descriptions copied from the selected course base, to tell them apart from user edits. */
   private lastBaseDescriptions = { short: '', long: '' };
-
-  /** Shown live as soon as a description reaches its limit. */
-  readonly shortDescriptionError = computed(() =>
-    this.charLimitError(this.description(), SHORT_DESCRIPTION_MAX_LENGTH),
-  );
-
-  readonly longDescriptionError = computed(() =>
-    this.charLimitError(this.longDescription(), LONG_DESCRIPTION_MAX_LENGTH),
-  );
-
-  /** A description over its limit (e.g. an older course base one) cannot be sent. */
-  private readonly descriptionsOverLimit = computed(
-    () =>
-      this.description().trim().length > SHORT_DESCRIPTION_MAX_LENGTH ||
-      this.longDescription().trim().length > LONG_DESCRIPTION_MAX_LENGTH,
-  );
   readonly color = signal('');
   readonly tags = signal('');
   readonly visibility = signal<'PUBLIC' | 'PRIVATE'>('PRIVATE');
@@ -1487,13 +1481,18 @@ export class CourseCohortFormModalComponent {
 
   readonly filteredCourseBases = computed(() => {
     const query = this.courseBaseSearch().toLowerCase().trim();
-    return this.courseBases().filter(
-      course =>
-        !query ||
-        course.name.toLowerCase().includes(query) ||
-        course.id.toLowerCase().includes(query),
-    );
+    return this.courseBases()
+      .filter(
+        course =>
+          !query ||
+          course.name.toLowerCase().includes(query) ||
+          course.id.toLowerCase().includes(query),
+      )
+      .sort((a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }));
   });
+
+  /** Year shown in the name placeholder example: the start date's, or the current one. */
+  readonly exampleYear = computed(() => cohortYear(this.startDate()));
 
   readonly selectedCourseName = computed(() => {
     const id = this.courseBaseId();
@@ -1558,12 +1557,6 @@ export class CourseCohortFormModalComponent {
     this.i18n.lang();
     return this.i18n.t('courses.list.errors.duplicateCourseName');
   });
-
-  private charLimitError(value: string, max: number): string {
-    if (!isAtCharLimit(value, max)) return '';
-    this.i18n.lang();
-    return this.i18n.t('courses.common.charLimit', { max });
-  }
 
   private submittedName(): string {
     return this.creationMode() === 'CLONE'
@@ -1826,9 +1819,21 @@ export class CourseCohortFormModalComponent {
   }
 
   setCreationMode(mode: 'NEW' | 'CLONE'): void {
+    const previous = this.creationMode();
+    if (mode === previous) return;
     this.creationMode.set(mode);
-    if (mode === 'CLONE' && !this.selectedOriginCohortId() && this.existingCohorts().length > 0) {
-      this.selectOriginCohort(this.existingCohorts()[0]);
+
+    if (mode === 'NEW') {
+      // Cloning writes the origin's course base into the shared fields; give back the one chosen here.
+      this.courseBaseId.set(this.newModeCourseBase.id);
+      this.courseBaseSearch.set(this.newModeCourseBase.search);
+      return;
+    }
+
+    this.newModeCourseBase = { id: this.courseBaseId(), search: this.courseBaseSearch() };
+    const origin = this.selectedOriginCohort() ?? this.existingCohorts()[0];
+    if (origin) {
+      this.selectOriginCohort(origin);
     }
   }
 
@@ -1999,7 +2004,7 @@ export class CourseCohortFormModalComponent {
     if (this.creationMode() === 'CLONE') {
       return Boolean(this.selectedOriginCohortId() && this.cohortName().trim());
     }
-    return Boolean(this.courseBaseId()) && !this.descriptionsOverLimit();
+    return Boolean(this.courseBaseId());
   }
 
   private isStep1Valid(): boolean {
@@ -2105,7 +2110,7 @@ export class CourseCohortFormModalComponent {
       return;
     }
 
-    if (!this.courseBaseId() || this.descriptionsOverLimit()) {
+    if (!this.courseBaseId()) {
       this.currentStep.set(0);
       return;
     }

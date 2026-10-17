@@ -79,6 +79,49 @@ describe('CourseCohortFormModalComponent', () => {
     expect(component.filteredCourseBases()).toEqual([MOCK_COURSE_BASES[1]]);
   });
 
+  it('lists the course bases in alphabetical order', () => {
+    fixture.componentRef.setInput('courseBases', [
+      ...MOCK_COURSE_BASES,
+      { ...MOCK_COURSE_BASES[0], id: 'course-base-3', name: 'álgebra' },
+    ]);
+
+    expect(component.filteredCourseBases().map(course => course.name)).toEqual([
+      'álgebra',
+      'Bases de Datos',
+      'Programación IV',
+    ]);
+  });
+
+  it('shows the year of the start date in the name placeholder example', () => {
+    component.startDate.set('2028-03-01');
+    fixture.detectChanges();
+
+    const placeholders = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('input[placeholder]'),
+    ).map(input => input.getAttribute('placeholder'));
+    expect(placeholders).toContain('Ej. PROGRAMACION4-2028');
+    expect(placeholders).toContain('Ej. organizacion-2028');
+  });
+
+  it('keeps the course base chosen to create a course after trying the clone mode', () => {
+    component.selectCourseBase(MOCK_COURSE_BASES[1]);
+
+    component.setCreationMode('CLONE');
+    expect(component.courseBaseId()).toBe('course-base-1');
+
+    component.setCreationMode('NEW');
+    expect(component.courseBaseId()).toBe('course-base-2');
+    expect(component.courseBaseSearch()).toBe('Bases de Datos');
+  });
+
+  it('leaves the course base empty again when none was chosen before cloning', () => {
+    component.setCreationMode('CLONE');
+    component.setCreationMode('NEW');
+
+    expect(component.courseBaseId()).toBe('');
+    expect(component.courseBaseSearch()).toBe('');
+  });
+
   it('selects course base and sets search input on selectCourseBase', () => {
     component.selectCourseBase(MOCK_COURSE_BASES[0]);
     expect(component.courseBaseId()).toBe('course-base-1');
@@ -298,31 +341,6 @@ describe('CourseCohortFormModalComponent', () => {
 
       expect(component.description()).toBe('Francés inicial');
       expect(component.longDescription()).toBe('Mi propia descripción larga');
-    });
-
-    it('warns when a description reaches its limit', () => {
-      component.description.set('a'.repeat(149));
-      expect(component.shortDescriptionError()).toBe('');
-
-      component.description.set('a'.repeat(150));
-      component.longDescription.set('a'.repeat(1500));
-
-      expect(component.shortDescriptionError()).toBe('El límite de caracteres es de 150.');
-      expect(component.longDescriptionError()).toBe('El límite de caracteres es de 1500.');
-    });
-
-    it('does not submit a description over its limit and goes back to the first step', () => {
-      let emitted = false;
-      component.submitted.subscribe(() => (emitted = true));
-      chooseBase({ ...englishBase, longDescription: 'a'.repeat(1600) });
-      component.startDate.set('2027-04-01');
-      component.endDate.set('2027-07-31');
-      component.currentStep.set(2);
-
-      component.submit(new Event('submit') as SubmitEvent);
-
-      expect(emitted).toBe(false);
-      expect(component.currentStep()).toBe(0);
     });
 
     it('sends the long description', () => {

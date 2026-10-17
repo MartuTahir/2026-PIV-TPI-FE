@@ -1,9 +1,10 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { catchError, forkJoin, map, Observable, of, switchMap, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { mapBlobProblem } from '../../../core/http/blob-problem';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 
 import {
   CourseBaseResponse,
@@ -42,6 +43,14 @@ import {
 } from './cohort-invitations.models';
 
 /**
+ * Options for a request whose failure the screen shows next to the form: the auth interceptor
+ * skips its generic toast. A new context per request, because the interceptor writes to it.
+ */
+function inlineErrorOptions(): { context: HttpContext } {
+  return { context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
+}
+
+/**
  * Example data-access service for the Courses feature.
  *
  * This is intentionally a minimal scaffolding example. Replace the
@@ -69,6 +78,7 @@ export class CoursesService {
     return this.httpService.post<CourseBaseResponse, CreateCourseBaseRequest>(
       '/course/course-base',
       payload,
+      inlineErrorOptions(),
     );
   }
 
@@ -89,6 +99,7 @@ export class CoursesService {
     return this.httpService.post<CourseCohortResponse, CreateCourseCohortRequest>(
       '/course/course-cohorts',
       cleanPayload,
+      inlineErrorOptions(),
     );
   }
 
@@ -100,6 +111,7 @@ export class CoursesService {
     return this.httpService.post<CourseCohortResponse, CloneCourseCohortRequest>(
       `/course/course-cohorts/${originCohortId}/clone`,
       payload,
+      inlineErrorOptions(),
     );
   }
 
@@ -500,6 +512,7 @@ export class CoursesService {
     return this.httpService.patch<CourseCohortDetail, UpdateCohortConfigurationRequest>(
       `/course/course-cohorts/${courseCohortId}`,
       payload,
+      inlineErrorOptions(),
     );
   }
 

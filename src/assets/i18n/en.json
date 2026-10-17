@@ -5604,8 +5604,7 @@
       "home": "Home",
       "breadcrumb": "Breadcrumb",
       "yes": "Yes",
-      "no": "No",
-      "charLimit": "The character limit is {{ max }}."
+      "no": "No"
     },
     "status": {
       "ACTIVE": "Active",
@@ -5851,9 +5850,9 @@
       "originEmpty": "No courses found.",
       "originItemPeriod": "{{ name }} ({{ start }} to {{ end }})",
       "newName": "Name of the new course *",
-      "newNamePlaceholder": "E.g. PROGRAMMING4-2026",
+      "newNamePlaceholder": "E.g. PROGRAMMING4-{{ year }}",
       "gitOrg": "GitHub organization (optional)",
-      "gitOrgPlaceholder": "E.g. utn-frc-piv-2026",
+      "gitOrgPlaceholder": "E.g. organization-{{ year }}",
       "cloneQuestion": "What do you want to copy from the source course?",
       "settingsHeading": "Settings",
       "settingsHelp": "Pick all of them or customize the selection.",
@@ -5880,7 +5879,7 @@
       "subjectToggle": "Show subject options",
       "subjectEmpty": "No matching subjects found.",
       "courseName": "Course name (optional)",
-      "courseNamePlaceholder": "E.g. PROGRAMMING4-2026",
+      "courseNamePlaceholder": "E.g. PROGRAMMING4-{{ year }}",
       "courseNameHint": "If you leave it empty, {{ name }} is used.",
       "description": "Short description (optional)",
       "descriptionPlaceholder": "For example: course details, requirements or modality.",

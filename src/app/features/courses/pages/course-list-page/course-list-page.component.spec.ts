@@ -9,6 +9,7 @@ import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-test
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { nameConflict } from '../../data-access/http-error.testing';
 import { User } from '../../../auth/data-access/auth.models';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import {
@@ -685,14 +686,8 @@ describe('CourseListPageComponent', () => {
     });
 
     it('sends a taken cohort name to the modal name field instead of the callout', () => {
-      coursesService.createCohortResponse = throwError(
-        () =>
-          new HttpErrorResponse({
-            error: {
-              message: 'A Course Cohort with this name already exists',
-            },
-            status: 409,
-          }),
+      coursesService.createCohortResponse = throwError(() =>
+        nameConflict('course-cohort-name-taken'),
       );
 
       component.createCourseCohort({
@@ -859,15 +854,7 @@ describe('CourseListPageComponent', () => {
     });
 
     it('explains in Spanish that the course base name is already taken', () => {
-      coursesService.createResponse = throwError(
-        () =>
-          new HttpErrorResponse({
-            error: {
-              message: 'An active Course Base with this name already exists in the institution',
-            },
-            status: 409,
-          }),
-      );
+      coursesService.createResponse = throwError(() => nameConflict('course-base-name-taken'));
       component.institutionId.set('institution-1');
       component.isCreateModalOpen.set(true);
 
@@ -880,15 +867,8 @@ describe('CourseListPageComponent', () => {
     });
 
     it('explains in Spanish that the course base short name is already taken', () => {
-      coursesService.createResponse = throwError(
-        () =>
-          new HttpErrorResponse({
-            error: {
-              message:
-                'An active Course Base with this short name already exists in the institution',
-            },
-            status: 409,
-          }),
+      coursesService.createResponse = throwError(() =>
+        nameConflict('course-base-short-name-taken'),
       );
       component.institutionId.set('institution-1');
 

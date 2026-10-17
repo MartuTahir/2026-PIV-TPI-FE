@@ -5604,8 +5604,7 @@
       "home": "Inicio",
       "breadcrumb": "Miga de pan",
       "yes": "Sí",
-      "no": "No",
-      "charLimit": "El límite de caracteres es de {{ max }}."
+      "no": "No"
     },
     "status": {
       "ACTIVE": "Activa",
@@ -5851,9 +5850,9 @@
       "originEmpty": "No se encontraron cohortes.",
       "originItemPeriod": "{{ name }} ({{ start }} a {{ end }})",
       "newName": "Nombre de la nueva cohorte *",
-      "newNamePlaceholder": "Ej. PROGRAMACION4-2026",
+      "newNamePlaceholder": "Ej. PROGRAMACION4-{{ year }}",
       "gitOrg": "Organización de GitHub (opcional)",
-      "gitOrgPlaceholder": "Ej. utn-frc-piv-2026",
+      "gitOrgPlaceholder": "Ej. organizacion-{{ year }}",
       "cloneQuestion": "¿Qué querés copiar de la cohorte origen?",
       "settingsHeading": "Configuraciones",
       "settingsHelp": "Elegí todas o personalizá la selección.",
@@ -5880,7 +5879,7 @@
       "subjectToggle": "Desplegar opciones de materia",
       "subjectEmpty": "No se encontraron materias coincidentes.",
       "courseName": "Nombre del curso (opcional)",
-      "courseNamePlaceholder": "Ej. PROGRAMACION4-2026",
+      "courseNamePlaceholder": "Ej. PROGRAMACION4-{{ year }}",
       "courseNameHint": "Si lo dejás vacío, se usa {{ name }}.",
       "description": "Descripción corta (opcional)",
       "descriptionPlaceholder": "Por ejemplo: detalles de cursada, requisitos o modalidad.",
