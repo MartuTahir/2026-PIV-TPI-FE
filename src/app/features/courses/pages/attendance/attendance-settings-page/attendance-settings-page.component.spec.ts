@@ -258,7 +258,6 @@ describe('AttendanceSettingsPageComponent', () => {
         vi.useRealTimers();
       }
     });
-
   });
 
   it('restores the default values and keeps how the list is marked', async () => {
