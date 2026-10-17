@@ -10,6 +10,7 @@ import {
   challengeTalk,
   departureLine,
   librarianTalk,
+  npcName,
   towerHint,
   type NpcAnnex,
   type NpcChallengeContext,
@@ -168,5 +169,38 @@ describe('librarianTalk', () => {
 describe('towerHint', () => {
   it('names who holds the annexes of the tower', () => {
     expect(towerHint(i18n, NPC_CAST[2])).toContain(`Primero hablá con ${i18n.t(NPC_CAST[2].name)}`);
+  });
+});
+
+describe('the course guide named by its teacher (T-69.2)', () => {
+  const marta = { ...LIBRARIAN, displayName: 'Marta' };
+
+  it('npcName shows the name the teacher gave, or the dictionary one', () => {
+    expect(npcName(i18n, marta)).toBe('Marta');
+    expect(npcName(i18n, LIBRARIAN)).toBe(i18n.t(LIBRARIAN.name));
+  });
+
+  it('the librarian introduces itself with the teacher’s name', () => {
+    const [intro] = librarianTalk(i18n, {
+      character: marta,
+      sectionTitle: 'Introducción',
+      read: [],
+      held: [],
+      fromChests: true,
+    });
+    expect(intro.text).toContain('Soy Marta');
+    expect(intro.text).not.toContain(i18n.t(LIBRARIAN.name));
+  });
+
+  it('the keepers send the student to the librarian by that name', () => {
+    const line = afterReadingLine(i18n, ctx({ librarian: marta }), 'Anexo a');
+    expect(line.text).toContain('con Marta, en la Biblioteca');
+    expect(line.text).not.toContain(i18n.t(LIBRARIAN.name));
+  });
+
+  it('a character with a teacher name is named so in the intro and the tower hint', () => {
+    const keeper = { ...NPC_CAST[0], displayName: 'Marta' };
+    expect(challengeTalk(i18n, ctx({ character: keeper }))[0].text).toContain('Marta');
+    expect(towerHint(i18n, keeper)).toContain('Primero hablá con Marta');
   });
 });
