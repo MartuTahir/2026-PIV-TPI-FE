@@ -261,21 +261,20 @@
 
 .row-side {
   display: flex;
-  flex-direction: column;
-  justify-content: flex-start;
-  align-items: flex-end;
-  gap: 0.75rem;
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1.25rem;
   flex-shrink: 0;
 }
 
 .row-side .row-code-group {
-  display: flex;
-  justify-content: flex-end;
-  width: 100%;
+  display: inline-flex;
+  align-items: center;
 }
 
 .row-action {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 0.75rem;
 }
