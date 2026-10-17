@@ -20,11 +20,6 @@
             }
             {{ displayName() }}
           </h2>
-          @if (displayName() !== cohort().courseBaseName) {
-            <span class="course-base-name">
-              {{ 'courses.card.subject' | t: { name: cohort().courseBaseName } }}
-            </span>
-          }
           <div class="status-badge-container">
             <generic-badge
               [tone]="statusInfo().tone"
@@ -111,11 +106,6 @@
           }
           {{ displayName() }}
         </h2>
-        @if (displayName() !== cohort().courseBaseName) {
-          <p class="course-base-name">
-            {{ 'courses.card.subject' | t: { name: cohort().courseBaseName } }}
-          </p>
-        }
       </div>
 
       <generic-badge

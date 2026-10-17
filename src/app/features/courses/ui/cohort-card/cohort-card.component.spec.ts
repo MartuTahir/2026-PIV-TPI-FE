@@ -278,7 +278,7 @@ describe('CohortCardComponent', () => {
   });
 
   describe('Cohort configuration', () => {
-    it('shows the configured display name and color, keeping the course base name visible', () => {
+    it('shows the configured display name and color', () => {
       fixture.componentRef.setInput('cohort', {
         ...mockCohortActive,
         settings: { displayName: 'Comisión 1', color: '#3A86FF' },
@@ -286,9 +286,6 @@ describe('CohortCardComponent', () => {
       fixture.detectChanges();
 
       expect(compiled.querySelector('.course-name')?.textContent).toContain('Comisión 1');
-      expect(compiled.querySelector('.course-base-name')?.textContent).toContain(
-        'Programación Web Frontend',
-      );
       expect(compiled.querySelector('.color-mark')).toBeTruthy();
       expect(component.displayName()).toBe('Comisión 1');
 

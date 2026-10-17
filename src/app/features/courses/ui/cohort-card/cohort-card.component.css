@@ -85,12 +85,6 @@
   border-radius: 50%;
 }
 
-.course-base-name {
-  margin: 0.15rem 0 0;
-  font-size: var(--fs-small);
-  color: var(--tpi-text-secondary);
-}
-
 .course-description {
   margin: 0;
   font-size: var(--fs-ui);
