@@ -1,16 +1,12 @@
-import { MODULAR_CONFIG_KEY } from '../../roadmap/engine/avatar-config';
-
 /**
  * Modular 3D character configuration shared across 3D views (`/harbor` and `/roadmap`).
  *
  * Shared `localStorage` contract (`MODULAR_CONFIG_KEY` = `'modular_character_config'`):
- * - Imported and re-exported from `roadmap/engine/avatar-config` so both features share
- *   a single canonical storage key constant without duplication.
  * - Stores only non-sensitive visual character appearance ids and 3D mesh tint colors
  *   (never authentication tokens, roles, or session state — compliant with AGENTS.md #10).
  * - `sanitizeModularConfig` normalizes legacy editor payloads into valid current options.
  */
-export { MODULAR_CONFIG_KEY };
+export const MODULAR_CONFIG_KEY = 'modular_character_config';
 
 export const VALID_CLASSES = [
   'Knight',
@@ -137,6 +133,7 @@ export function sanitizeModularConfig(
   if (!['yellow', 'blue', 'green', 'red'].includes(c.starOrbitColor)) c.starOrbitColor = 'yellow';
   if (c.headItem === 'mining_helmet') c.headItem = 'none';
   if (c.backItem === 'laptop_bag') c.backItem = 'backpack';
+  if (['frog', 'dragonfly', 'salamander', 'dog', 'bull'].includes(c.pet)) c.pet = 'none';
   if (!c.pet) c.pet = 'drone';
   c.rightHandItem ??= 'mouse_gamer';
   c.leftHandItem ??= 'mate_argentino';

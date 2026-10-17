@@ -5,7 +5,6 @@ import {
   ElementRef,
   HostListener,
   inject,
-  NgZone,
   OnDestroy,
   output,
   signal,
@@ -24,6 +23,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { LoggerService } from '../../../../core/logger/logger.service';
 
 import { AvatarModularConfig, sanitizeConfigModular } from '../../engine/avatar-config';
 import { AvatarModularService, type AvatarBuild } from '../../engine/avatar-modular.service';
@@ -202,13 +202,13 @@ const GROUPS: readonly Group[] = [
             when: c => c.pet === 'chicken',
           },
           {
-            label: 'avatarPanel.extra.chickenVariant',
+            label: 'avatarPanel.extra.robotVariant',
             field: 'robotVariant',
             options: [
               { value: 'A', label: 'A' },
               { value: 'B', label: 'B' },
             ],
-            when: c => c.pet === 'robot' || c.pet === 'robot_v2',
+            when: c => c.pet === 'robot',
           },
         ],
       },
@@ -219,8 +219,8 @@ const GROUPS: readonly Group[] = [
 /**
  * My character panel: modifies the 3D character with the same groups and values as
  * the city editor. Instant save (same `modular_character_config` key
- * that the city writes) and live 3D preview (iframe of `avatar-preview.html` that
- * reloads with debounce — that preview reads the config only on load).
+ * that the city writes) and live native Three.js 3D preview rendered via
+ * `AvatarModularService`.
  *
  * Layout: the 3D stage stays fixed on one side and the controls are grouped by body zone in
  * tabs (head, body, gear); each piece has the colour it paints on its own row. Every panel
@@ -233,7 +233,17 @@ const GROUPS: readonly Group[] = [
   template: `
     <div class="panel-grid">
       <aside class="stage" [attr.aria-label]="'avatarPanel.previewAria' | t">
-        <canvas #stageCanvas class="stage-canvas"></canvas>
+        <canvas
+          #stageCanvas
+          class="stage-canvas"
+          role="img"
+          tabindex="0"
+          [attr.aria-label]="'avatarPanel.previewTitle' | t"
+          (keydown)="onCanvasKeydown($event)"
+        ></canvas>
+        @if (!webglAvailable()) {
+          <p class="stage-fallback">{{ 'avatarPanel.webglError' | t }}</p>
+        }
         <p class="stage-note">
           {{ 'avatarPanel.saveNote' | t }}
         </p>
@@ -361,6 +371,22 @@ const GROUPS: readonly Group[] = [
       cursor: grabbing;
     }
 
+    .stage-canvas:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .stage-fallback {
+      margin: 0;
+      padding: 0.75rem 1rem;
+      border-radius: var(--radius-control, 8px);
+      background: var(--bg-surface);
+      color: var(--text-muted);
+      font-size: var(--fs-small);
+      text-align: center;
+      border: 1px dashed var(--border-subtle);
+    }
+
     .stage-note {
       margin: 0;
       font-size: var(--fs-small);
@@ -456,10 +482,11 @@ export class AvatarPanelComponent implements AfterViewInit, OnDestroy {
   private readonly canvasRef = viewChild<ElementRef<HTMLCanvasElement>>('stageCanvas');
   private readonly i18n = inject(I18nPort);
   private readonly avatarModular = inject(AvatarModularService);
-  private readonly ngZone = inject(NgZone);
+  private readonly logger = inject(LoggerService);
 
   protected readonly groups = GROUPS;
   protected readonly tab = signal(GROUPS[0].id);
+  protected readonly webglAvailable = signal(true);
 
   protected readonly config = signal<AvatarModularConfig>(
     this.avatarModular.read() ?? sanitizeConfigModular({}),
@@ -485,7 +512,8 @@ export class AvatarPanelComponent implements AfterViewInit, OnDestroy {
   private animId = 0;
   private isDestroyed = false;
   private buildId = 0;
-  private clock = new THREE.Clock();
+  private startTime = 0;
+  private lastTime = 0;
   private resizeObserver: ResizeObserver | null = null;
   private cleanupListeners: (() => void) | null = null;
 
@@ -499,9 +527,7 @@ export class AvatarPanelComponent implements AfterViewInit, OnDestroy {
     const canvas = this.canvasRef()?.nativeElement;
     if (!canvas) return;
 
-    this.ngZone.runOutsideAngular(() => {
-      this.initThree(canvas);
-    });
+    this.initThree(canvas);
   }
 
   private initThree(canvas: HTMLCanvasElement): void {
@@ -514,9 +540,13 @@ export class AvatarPanelComponent implements AfterViewInit, OnDestroy {
 
     this.camera = new THREE.PerspectiveCamera(this.camFov, w / h, 0.1, 100);
     this.camera.position.copy(this.camPos);
-    this.camera.lookAt(this.camLook);
-
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+    try {
+      this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+    } catch (err) {
+      this.webglAvailable.set(false);
+      this.logger.warn('[AvatarPanel] WebGL unsupported, 3D preview disabled:', err);
+      return;
+    }
     this.renderer.setSize(w, h, false);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.shadowMap.enabled = true;
@@ -569,7 +599,8 @@ export class AvatarPanelComponent implements AfterViewInit, OnDestroy {
         }
       });
 
-    this.clock.start();
+    this.startTime = performance.now() * 0.001;
+    this.lastTime = this.startTime;
     this.renderLoop();
   }
 
@@ -714,8 +745,21 @@ export class AvatarPanelComponent implements AfterViewInit, OnDestroy {
           THREE.AnimationClip.findByName(this.generalAnims, 'Idle_A') ?? this.generalAnims[0];
         if (idle) this.playerMixer.clipAction(idle).play();
       }
-    } catch {
-      // Fallback
+    } catch (err) {
+      this.logger.warn('[AvatarPanel] Failed to rebuild avatar:', err);
+    }
+  }
+
+  /** Rotates the preview character when using ArrowLeft / ArrowRight keys. */
+  protected onCanvasKeydown(e: KeyboardEvent): void {
+    if (!this.playerMesh) return;
+    const step = 0.15;
+    if (e.key === 'ArrowLeft') {
+      this.playerMesh.rotation.y -= step;
+      e.preventDefault();
+    } else if (e.key === 'ArrowRight') {
+      this.playerMesh.rotation.y += step;
+      e.preventDefault();
     }
   }
 
@@ -723,8 +767,10 @@ export class AvatarPanelComponent implements AfterViewInit, OnDestroy {
     if (this.isDestroyed) return;
     this.animId = requestAnimationFrame(this.renderLoop);
 
-    const dt = Math.min(0.1, this.clock.getDelta());
-    const time = this.clock.getElapsedTime();
+    const now = performance.now() * 0.001;
+    const dt = Math.min(0.1, now - (this.lastTime || now));
+    this.lastTime = now;
+    const time = now - (this.startTime || now);
 
     if (this.playerMixer) this.playerMixer.update(dt);
     if (this.customAvatarBuild?.tick) this.customAvatarBuild.tick(time, dt);
@@ -790,6 +836,7 @@ export class AvatarPanelComponent implements AfterViewInit, OnDestroy {
   protected randomize(): void {
     const pick = <T>(items: readonly T[]): T => items[Math.floor(Math.random() * items.length)];
     const rows = GROUPS.flatMap(group => group.rows);
+    // Archetype and head rewrite other pieces, so they go first and the rest overrides them.
     const ordered = [
       ...rows.filter(row => row.apply === 'archetype'),
       ...rows.filter(row => row.apply === 'head'),
