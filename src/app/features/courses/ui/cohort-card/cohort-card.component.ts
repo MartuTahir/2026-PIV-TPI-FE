@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import { GenericBadge, GenericButton, GenericIcon, ViewMode } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
 
 import { cohortDisplayName, readCohortSettings } from '../../data-access/cohort-settings.models';
 import {
@@ -57,6 +58,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
     CourseTeamChipsComponent,
     InvitationCodeChipComponent,
     TPipe,
+    VisionColorPipe,
   ],
   templateUrl: './cohort-card.component.html',
   styleUrl: './cohort-card.component.css',

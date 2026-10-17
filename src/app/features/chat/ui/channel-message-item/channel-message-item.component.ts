@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { GenericButton } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
 import { LocalMessageDeliveryStatus } from '../../data-access/chat.models';
 import { InstitutionalMessageBadgeComponent } from '../institutional-message-badge/institutional-message-badge.component';
 
@@ -32,14 +33,14 @@ export interface CourseChannelMessage {
 @Component({
   selector: 'app-channel-message-item',
   standalone: true,
-  imports: [TPipe, GenericButton, InstitutionalMessageBadgeComponent],
+  imports: [TPipe, GenericButton, InstitutionalMessageBadgeComponent, VisionColorPipe],
   template: `
     <article
       class="message"
       [class.message--me]="message().from === 'me'"
       [class.message--professor]="isTeacher()"
       [class.message--blocked]="isBlocked()"
-      [style.--course-tint]="message().courseAccent || null"
+      [style.--course-accent]="message().courseAccent || '#f59e0b' | visionColor"
     >
       <div class="message__meta">
         <span class="message__name">{{ heading() }}</span>
@@ -76,7 +77,6 @@ export interface CourseChannelMessage {
     }
 
     .message {
-      --course-accent: var(--course-tint, var(--accent-gold));
       display: grid;
       gap: 0.35rem;
       max-width: min(36rem, 85%);
@@ -94,11 +94,6 @@ export interface CourseChannelMessage {
       background: var(--accent-primary);
       box-shadow: 0 8px 18px color-mix(in srgb, var(--accent-primary) 35%, transparent);
       color: var(--bg-app, #fff);
-    }
-
-    /* Color blind mode drops the per-course tint for the default accent. */
-    :host-context([data-vision='colorblind']) .message {
-      --course-accent: var(--accent-gold);
     }
 
     .message--professor {

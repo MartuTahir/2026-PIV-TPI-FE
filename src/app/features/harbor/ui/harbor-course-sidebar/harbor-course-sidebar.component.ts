@@ -14,6 +14,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
 import { StudentCourse } from '../../../courses/data-access/student-courses.models';
 
 /** Right dock of the harbor: presentational student enrolled courses cards with gamification HUD. */
@@ -32,6 +33,7 @@ import { StudentCourse } from '../../../courses/data-access/student-courses.mode
     GenericText,
     GenericTitle,
     TPipe,
+    VisionColorPipe,
   ],
   template: `
     <aside
@@ -140,7 +142,7 @@ import { StudentCourse } from '../../../courses/data-access/student-courses.mode
                         @if (course.color) {
                           <span
                             class="color-mark"
-                            [style.background]="course.color"
+                            [style.background]="course.color | visionColor"
                             aria-hidden="true"
                           ></span>
                         }
@@ -345,11 +347,6 @@ import { StudentCourse } from '../../../courses/data-access/student-courses.mode
       margin-top: 0.3rem;
       border-radius: 50%;
       flex-shrink: 0;
-    }
-
-    /* Color blind mode ignores the professor's course color. */
-    :host-context([data-vision='colorblind']) .color-mark {
-      display: none;
     }
     .card-badges {
       display: flex;

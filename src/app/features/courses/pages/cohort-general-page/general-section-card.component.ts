@@ -10,6 +10,7 @@ import {
 import { GenericBadge, GenericDropdown, GenericIcon, GenericMenuItem } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
 
 import {
   SectionBlockedBy,
@@ -36,13 +37,20 @@ export interface SectionCardAction {
 @Component({
   selector: 'app-general-section-card',
   standalone: true,
-  imports: [GenericBadge, GenericDropdown, GenericIcon, SectionResourcesContainerComponent, TPipe],
+  imports: [
+    GenericBadge,
+    GenericDropdown,
+    GenericIcon,
+    SectionResourcesContainerComponent,
+    TPipe,
+    VisionColorPipe,
+  ],
   template: `
     <article
       class="section-card"
       [class.compact]="section().settings.presentation.displayStyle === 'COMPACT'"
       [class.banner]="section().settings.presentation.displayStyle === 'BANNER'"
-      [style.--section-custom-accent]="section().settings.presentation.accentColor"
+      [style.--section-accent]="section().settings.presentation.accentColor | visionColor"
     >
       @if (studentView() && isLocked(section())) {
         <div
@@ -421,17 +429,13 @@ export interface SectionCardAction {
       border: 0;
     }
     .section-card {
-      --section-accent: var(--section-custom-accent, var(--tpi-secondary));
+      --section-accent: var(--tpi-secondary);
       position: relative;
       border: 1px solid var(--tpi-border);
       border-left: 5px solid var(--section-accent);
       border-radius: 9px;
       background: var(--tpi-bg);
       overflow: visible;
-    }
-    /* Color blind mode ignores the professor's accent and keeps the default one. */
-    :host-context([data-vision='colorblind']) .section-card {
-      --section-accent: var(--tpi-secondary);
     }
     .section-card:focus-within {
       z-index: 10;

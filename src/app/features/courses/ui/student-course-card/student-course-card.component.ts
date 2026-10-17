@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import { GenericBadge, GenericButton, GenericIcon, ViewMode } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
 import { ExternalGroupsPanelComponent } from '../../../notifications/ui/external-groups-panel/external-groups-panel.component';
 import { StudentCourse, professorLabel } from '../../data-access/student-courses.models';
 import { CourseTagsComponent } from '../course-tags/course-tags.component';
@@ -37,6 +38,7 @@ import { StudentCourseHudComponent } from '../student-course-hud/student-course-
     CourseTeamChipsComponent,
     StudentCourseHudComponent,
     TPipe,
+    VisionColorPipe,
   ],
   templateUrl: './student-course-card.component.html',
   styleUrl: './student-course-card.component.css',
