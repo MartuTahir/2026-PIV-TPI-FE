@@ -96,9 +96,14 @@ export interface AttemptLineAnswer {
         outline-offset: 0.5rem;
       }
 
+      /* "Entregar" stays in sight, stuck to the bottom of the window while the list scrolls. */
       .actions {
+        position: sticky;
+        bottom: 0;
         display: flex;
         justify-content: flex-end;
+        padding-block: 0.75rem;
+        background: var(--tpi-surface);
       }
     `,
   ],

@@ -3599,8 +3599,7 @@
         "current": "Question {{ position }}, the one on screen",
         "answered": "Question {{ position }}, answered",
         "pending": "Question {{ position }}, not answered",
-        "fixed": "Question {{ position }}, answer fixed",
-        "sequentialHint": "You move in order with “Continue”."
+        "fixed": "Question {{ position }}, answer fixed"
       },
       "errors": {
         "forwardOnly": "This quiz is forward only: an answer that is already fixed cannot be changed or cleared.",
@@ -3613,7 +3612,6 @@
       },
       "header": {
         "title": "Theoretical challenge",
-        "subtitle": "Answer the questions.",
         "forwardOnly": "This quiz is forward only: each answer is fixed once you move on to the next one.",
         "backToRoadmap": "Back to roadmap"
       },
@@ -3623,9 +3621,17 @@
         "start": "Start"
       },
       "modeSwitch": {
-        "arcadeLabel": "Play in arcade mode",
-        "label": "Play in classic mode",
+        "label": "Game mode",
+        "classic": "Classic",
+        "arcade": "Arcade",
+        "help": "What changes between Classic and Arcade?",
+        "helpText": "Classic shows the questions on screen, one at a time or in lines. Arcade turns them into a game walkway. Your answers, what is saved and the grade are the same in both: you can switch whenever you want.",
         "hint": "You can go back to the arcade whenever you want."
+      },
+      "side": {
+        "label": "Questions",
+        "fold": "Hide the questions",
+        "unfold": "Show the questions"
       },
       "layout": {
         "label": "How to see the questions",
@@ -3717,6 +3723,7 @@
         "saved": "Saved {{ time }}"
       },
       "timer": {
+        "toggle": "Show or hide the time left",
         "label": "Time left",
         "noLimit": "No time limit",
         "aria": "Time left: {{ time }}",

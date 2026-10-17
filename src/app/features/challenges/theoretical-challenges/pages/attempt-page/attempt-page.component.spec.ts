@@ -68,6 +68,7 @@ describe('AttemptPageComponent', () => {
     result: vi.fn(),
     saveDraft: vi.fn(),
     submit: vi.fn(),
+    challengeTitle: vi.fn(),
   };
 
   let fixture: ComponentFixture<AttemptPageComponent>;
@@ -103,6 +104,7 @@ describe('AttemptPageComponent', () => {
     vi.useFakeTimers();
     Object.values(service).forEach(mock => mock.mockReset());
     service.view.mockReturnValue(of(view));
+    service.challengeTitle.mockReturnValue(of(null));
     service.result.mockReturnValue(of(open));
     service.saveDraft.mockReturnValue(of({ savedAt: '2026-09-26T15:00:00Z' }));
     TestBed.configureTestingModule({
@@ -131,7 +133,7 @@ describe('AttemptPageComponent', () => {
 
       expect(page.needsModeChoice()).toBe(true);
       expect(picker()).not.toBeNull();
-      expect((fixture.nativeElement as HTMLElement).querySelector('app-toggle-switch')).toBeNull();
+      expect((fixture.nativeElement as HTMLElement).querySelector('.mode-switch')).toBeNull();
       expect(page.arcade()).toBe(false);
     });
 
@@ -156,9 +158,7 @@ describe('AttemptPageComponent', () => {
 
       expect(page.arcade()).toBe(true);
       expect(sessionStorage.getItem(`tc.attempt-mode.${ATTEMPT}`)).toBe('ARCADE');
-      expect(
-        (fixture.nativeElement as HTMLElement).querySelector('app-toggle-switch'),
-      ).not.toBeNull();
+      expect((fixture.nativeElement as HTMLElement).querySelector('.mode-switch')).not.toBeNull();
     });
 
     it('does not ask again after a reload: the pick is remembered', () => {
@@ -229,7 +229,7 @@ describe('AttemptPageComponent', () => {
       const host = fixture.nativeElement as HTMLElement;
       expect(host.querySelector('app-presentation-mode-picker')).toBeNull();
       expect(host.querySelector('app-arcade-walkway')).toBeNull();
-      expect(host.querySelector('app-toggle-switch')).toBeNull();
+      expect(host.querySelector('.mode-switch')).toBeNull();
     });
   });
 
@@ -1604,12 +1604,14 @@ describe('AttemptPageComponent', () => {
       expect(page.currentIndex()).toBe(2);
     });
 
-    it('puts the view controls in the side column, not in the header', () => {
+    it('puts the layout in the side column and the mode under the time, in the header', () => {
       render();
 
       expect(host().querySelector('.stage-nav generic-view-toggle')).not.toBeNull();
-      expect(host().querySelector('.stage-nav app-toggle-switch')).not.toBeNull();
-      expect(host().querySelector('.attempt-header app-toggle-switch')).toBeNull();
+      expect(host().querySelector('.stage-nav .mode-switch')).toBeNull();
+      const side = host().querySelector('.attempt-header .header-side');
+      expect(side?.firstElementChild?.querySelector('app-attempt-timer')).not.toBeNull();
+      expect(side?.querySelector('generic-segmented.mode-switch')).not.toBeNull();
     });
 
     it('asks before delivering from the end of the list', () => {
@@ -1655,7 +1657,11 @@ describe('AttemptPageComponent', () => {
       const styles = Array.from(document.querySelectorAll('style'))
         .map(style => style.textContent ?? '')
         .join('');
-      expect(styles).toMatch(/\.attempt-header[^{]*\{[^}]*flex-wrap:\s*wrap/);
+      // The row is a grid that drops to one column when it no longer fits, and its side wraps.
+      expect(styles).toMatch(
+        /@media[^{]*900px[^{]*\{\s*\.attempt-header[^{]*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\);/,
+      );
+      expect(styles).toMatch(/\.header-side[^{]*\{[^}]*flex-wrap:\s*wrap/);
     });
 
     it('does not show the "Sin cambios" status in production, but shows a real one', () => {
@@ -1726,6 +1732,53 @@ describe('AttemptPageComponent', () => {
       expect(host().querySelector('.stage .stage-question')).not.toBeNull();
     });
 
+    it("titles the page with the challenge's real title, and keeps the generic one without it", () => {
+      service.challengeTitle.mockReturnValue(of('Herencia en Java'));
+      const page = render();
+      expect(service.challengeTitle).toHaveBeenCalledWith(ATTEMPT);
+      expect(page.title()).toBe('Herencia en Java');
+      expect(host().querySelector('.titles')?.textContent).toContain('Herencia en Java');
+
+      service.challengeTitle.mockReturnValue(of(null));
+      expect(render().title()).not.toBe('Herencia en Java');
+    });
+
+    it('hides the time behind the eye, while it keeps counting, and shows it again', () => {
+      vi.setSystemTime(new Date('2026-10-15T12:00:00Z'));
+      service.view.mockReturnValue(
+        of({ ...view, closesAt: '2026-10-15T13:00:00Z', serverTime: '2026-10-15T12:00:00Z' }),
+      );
+      render();
+      const eye = (): HTMLButtonElement => host().querySelector('.eye-toggle')!;
+      const timer = (): Element | null => host().querySelector('app-attempt-timer');
+      expect(eye().getAttribute('aria-pressed')).toBe('true');
+
+      eye().click();
+      fixture.detectChanges();
+      expect(eye().getAttribute('aria-pressed')).toBe('false');
+      expect(timer()?.classList.contains('visually-hidden')).toBe(true);
+
+      eye().click();
+      fixture.detectChanges();
+      expect(timer()?.classList.contains('visually-hidden')).toBe(false);
+    });
+
+    it('folds the questions sidebar to its tab and unfolds it again', () => {
+      render();
+      const tab = (): HTMLButtonElement => host().querySelector('.side-toggle')!;
+      expect(tab().getAttribute('aria-expanded')).toBe('true');
+
+      tab().click();
+      fixture.detectChanges();
+      expect(tab().getAttribute('aria-expanded')).toBe('false');
+      expect(host().querySelector('.stage-nav app-attempt-question-nav')).toBeNull();
+      expect((fixture.nativeElement as HTMLElement).classList.contains('side-folded')).toBe(true);
+
+      tab().click();
+      fixture.detectChanges();
+      expect(host().querySelector('.stage-nav app-attempt-question-nav')).not.toBeNull();
+    });
+
     it('frees the scene from the page padding and gives it the whole width (4.1)', () => {
       service.view.mockReturnValue(of(arcadeView));
       render();
@@ -1755,13 +1808,15 @@ describe('AttemptPageComponent', () => {
       button(label)?.click();
       fixture.detectChanges();
     };
-    /** Flips the "Jugar en modo clásico" switch, as a click on its native control does. */
+    /** Presses the view that is not shown in the Clásico / Arcade control, as a click does. */
     const toggleMode = (): void => {
-      host().querySelector<HTMLButtonElement>('app-toggle-switch button')?.click();
+      host().querySelector<HTMLButtonElement>('.mode-switch button[aria-pressed="false"]')?.click();
       fixture.detectChanges();
     };
-    const modeSwitch = (): HTMLButtonElement | null =>
-      host().querySelector<HTMLButtonElement>('app-toggle-switch button');
+    const modeSwitch = (): HTMLElement | null => host().querySelector('.mode-switch');
+    /** The view the control shows as pressed. */
+    const pressedMode = (): string | undefined =>
+      host().querySelector('.mode-switch button[aria-pressed="true"]')?.textContent?.trim();
     const NEXT = 'theoretical.attempt.stepper.next';
     const BACK = 'theoretical.attempt.stepper.back';
     const SUBMIT = 'theoretical.attempt.stepper.submit';
@@ -1787,9 +1842,7 @@ describe('AttemptPageComponent', () => {
 
       page = render(false);
       expect(page.arcade()).toBe(false);
-      expect(modeSwitch()?.getAttribute('aria-label')).toBe(
-        'theoretical.attempt.modeSwitch.arcadeLabel',
-      );
+      expect(pressedMode()).toBe('theoretical.attempt.modeSwitch.classic');
 
       toggleMode();
       expect(page.arcade()).toBe(true);
@@ -1824,20 +1877,27 @@ describe('AttemptPageComponent', () => {
       expect(page.arcade()).toBe(false);
     });
 
-    it('offers the mode as a switch, with a name and its state, for an arcade content (4.3)', () => {
+    it('offers the mode as a named group with the current view pressed, for an arcade content (4.3)', () => {
       service.view.mockReturnValue(of(arcadeView));
       const page = render();
 
-      const input = modeSwitch()!;
-      expect(input.getAttribute('role')).toBe('switch');
-      expect(input.getAttribute('aria-checked')).toBe('false');
-      expect(input.getAttribute('aria-label')).toBe('theoretical.attempt.modeSwitch.label');
+      const group = modeSwitch()?.querySelector('[role="group"]');
+      expect(group?.getAttribute('aria-label')).toBe('theoretical.attempt.modeSwitch.label');
+      expect(pressedMode()).toBe('theoretical.attempt.modeSwitch.arcade');
 
       toggleMode();
       expect(page.arcade()).toBe(false);
-      expect(modeSwitch()?.getAttribute('aria-label')).toBe(
-        'theoretical.attempt.modeSwitch.arcadeLabel',
-      );
+      expect(pressedMode()).toBe('theoretical.attempt.modeSwitch.classic');
+    });
+
+    it('does nothing when the student presses the view already shown (HU97)', () => {
+      const page = render();
+
+      host().querySelector<HTMLButtonElement>('.mode-switch button[aria-pressed="true"]')?.click();
+      fixture.detectChanges();
+
+      expect(page.arcade()).toBe(false);
+      expect(service.saveDraft).not.toHaveBeenCalled();
     });
 
     it('offers the switch whatever the content declares: the view is the student picks (HU97)', () => {
