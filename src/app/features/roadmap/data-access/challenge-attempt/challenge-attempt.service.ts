@@ -35,6 +35,7 @@ const GATE_REASONS: ReadonlySet<string> = new Set<GateReason>([
   'group_restricted',
   'date_restricted',
   'origin_unavailable',
+  'challenge_unavailable',
   'unknown',
 ]);
 
