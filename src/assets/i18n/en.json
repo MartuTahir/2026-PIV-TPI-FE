@@ -7158,13 +7158,14 @@
         "LABEL_TOO_LONG": "The label is too long (30 characters at most).",
         "TOKEN_EXPIRED": "The code expired. Scan the QR on the projector again.",
         "TICKET_INVALID": "The scan expired. Scan the QR on the projector again.",
+        "TICKET_ALREADY_USED": "This scan was already used by another student. Scan the QR on the projector with your own phone.",
         "CLASS_CLOSED": "The class is closed.",
         "NOT_IN_ROSTER": "Your account is not enabled in this course.",
         "NOT_A_QR_CLASS": "This class does not use a QR code.",
         "ALERT_NOT_FOUND": "The alert no longer exists.",
         "ALERT_ALREADY_RESOLVED": "That alert was already reviewed.",
         "STUDENT_NOT_IN_ALERT": "That student is not part of the alert.",
-        "INVALID_QR_STEP": "The QR time must be between 3 and 30 seconds."
+        "INVALID_QR_STEP": "The QR time must be between 3 and 5 seconds."
       },
       "start": {
         "templateLabel": "Statuses of this course:",

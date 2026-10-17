@@ -7158,13 +7158,14 @@
         "LABEL_TOO_LONG": "La etiqueta es demasiado larga (máximo 30 caracteres).",
         "TOKEN_EXPIRED": "El código venció. Volvé a escanear el QR del proyector.",
         "TICKET_INVALID": "El escaneo venció. Volvé a escanear el QR del proyector.",
+        "TICKET_ALREADY_USED": "Este escaneo ya lo usó otro estudiante. Escaneá el QR del proyector con tu propio celular.",
         "CLASS_CLOSED": "La clase está cerrada.",
         "NOT_IN_ROSTER": "Tu cuenta no está habilitada en este curso.",
         "NOT_A_QR_CLASS": "Esta clase no usa código QR.",
         "ALERT_NOT_FOUND": "La alerta ya no existe.",
         "ALERT_ALREADY_RESOLVED": "Esa alerta ya fue revisada.",
         "STUDENT_NOT_IN_ALERT": "Ese alumno no forma parte de la alerta.",
-        "INVALID_QR_STEP": "El tiempo del QR debe estar entre 3 y 30 segundos."
+        "INVALID_QR_STEP": "El tiempo del QR debe estar entre 3 y 5 segundos."
       },
       "start": {
         "templateLabel": "Estados de esta cursada:",

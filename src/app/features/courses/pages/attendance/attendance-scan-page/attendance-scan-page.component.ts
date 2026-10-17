@@ -220,7 +220,7 @@ export class AttendanceScanPageComponent {
 
   private fail(error: unknown): void {
     const code = attendanceErrorCode(error);
-    if (code === 'TOKEN_EXPIRED' || code === 'TICKET_INVALID') {
+    if (code === 'TOKEN_EXPIRED' || code === 'TICKET_INVALID' || code === 'TICKET_ALREADY_USED') {
       this.state.set('expired');
       return;
     }
