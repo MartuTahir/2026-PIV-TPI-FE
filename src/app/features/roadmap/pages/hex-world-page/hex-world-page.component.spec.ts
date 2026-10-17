@@ -424,6 +424,111 @@ describe('PlayComponent', () => {
     expect(el.querySelector('app-npc-dialogue')).toBeNull();
   });
 
+  it('space: the whole talk works with the keyboard only (T-69.1)', async () => {
+    const mockWorld3d = {
+      init: vi.fn().mockResolvedValue(undefined),
+      applyTheme: vi.fn(),
+      setEffectsEnabled: vi.fn(),
+      refreshVisibility: vi.fn(),
+      destroy: vi.fn(),
+      dispose: vi.fn(),
+      startDialogue: vi.fn(),
+      finishDialogue: vi.fn(),
+      npcReact: vi.fn(),
+      startReading: vi.fn(),
+      finishReading: vi.fn(),
+      startCelebration: vi.fn(),
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [HexWorldPageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: {
+                get: (key: string): string | null => (key === 'biome' ? 'space' : null),
+              },
+              paramMap: {
+                get: (key: string): string | null =>
+                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
+              },
+            },
+          },
+        },
+      ],
+    })
+      .overrideComponent(HexWorldPageComponent, {
+        set: {
+          providers: [{ provide: World3dService, useValue: mockWorld3d }],
+        },
+      })
+      .compileComponents();
+
+    const fixture = TestBed.createComponent(HexWorldPageComponent);
+    const component = fixture.componentInstance;
+    fixture.detectChanges();
+    await settle();
+    const el = fixture.nativeElement as HTMLElement;
+    const layout = mockWorld3d.init.mock.calls[0][1] as WorldLayout;
+    const callbacks = mockWorld3d.init.mock.calls[0][3] as {
+      onNearNpc: (npc: NpcSpot | null) => void;
+    };
+    const keeper = layout.npcs.find(n => n.moduleId === 'u1-a2')!;
+    mockWorld3d.startDialogue.mockReturnValue(keeper);
+    const openChallenge = vi.spyOn(component, 'openChallenge').mockImplementation(() => undefined);
+    const text = (): string => el.querySelector('.npc-dialogue-text')?.textContent?.trim() ?? '';
+    const options = (): HTMLButtonElement[] => [
+      ...el.querySelectorAll<HTMLButtonElement>('.npc-dialogue-options button'),
+    ];
+    const press = (key: string, target: EventTarget = document): KeyboardEvent => {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      target.dispatchEvent(event);
+      fixture.detectChanges();
+      return event;
+    };
+
+    // E opens the talk; Enter does not: it only continues a talk that is already open
+    callbacks.onNearNpc(keeper);
+    fixture.detectChanges();
+    press('Enter');
+    expect(el.querySelector('app-npc-dialogue')).toBeNull();
+    press('e');
+    expect(el.querySelector('app-npc-dialogue')).not.toBeNull();
+    await fixture.whenStable();
+    const box = el.querySelector<HTMLElement>('[role="dialog"]')!;
+    expect(document.activeElement).toBe(box);
+
+    // Enter shows the whole line, then "Seguir" moves on until the line that offers the annex
+    const first = (press('Enter'), text());
+    expect(options().some(b => b.textContent?.includes('Seguir'))).toBe(true);
+    press('Enter');
+    expect(text()).not.toBe(first);
+    for (let guard = 0; guard < 10 && !text().includes('tenés que ver este anexo'); guard++) {
+      press('Enter');
+      press('Enter');
+    }
+    expect(text()).toContain('tenés que ver este anexo');
+
+    // Several options and no "Seguir": Enter decides nothing; Tab reaches the first option
+    expect(options().length).toBeGreaterThan(1);
+    expect(press('Enter').defaultPrevented).toBe(false);
+    expect(el.querySelector('app-npc-dialogue')).not.toBeNull();
+    press('Tab', box);
+    expect(document.activeElement).toBe(options()[0]);
+
+    // No key along the way opened the shop or the challenge; Escape leaves the talk
+    expect(component.inShop()).toBe(false);
+    expect(openChallenge).not.toHaveBeenCalled();
+    press('Escape');
+    expect(mockWorld3d.finishDialogue).toHaveBeenCalled();
+    expect(el.querySelector('app-npc-dialogue')).toBeNull();
+  });
+
   it('resolves section by numeric index if the id is not an exact id', async () => {
     const mockWorld3d = {
       init: vi.fn().mockResolvedValue(undefined),
