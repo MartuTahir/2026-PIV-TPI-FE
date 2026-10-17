@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { COURSE_PARAMETERS_API } from '../../data-access/course-parameters.api';
@@ -477,6 +477,96 @@ describe('CourseParametersEditorComponent', () => {
 
       expect(text()).toContain('No se pudo restaurar el valor del sistema.');
       expect(host.querySelectorAll('button[aria-label^="Restaurar"]').length).toBe(1);
+    });
+  });
+
+  describe('review fixes', () => {
+    function pressed(label: string): string | null {
+      return button(label).getAttribute('aria-pressed');
+    }
+
+    it('keeps the switch on JSON when the typed JSON cannot be read', async () => {
+      await render();
+      await click('Modificar Máximo de reintentos');
+      await click('JSON');
+      typeInto(jsonField(), '{oops');
+      await click('Visual');
+
+      expect(pressed('JSON')).toBe('true');
+      expect(pressed('Visual')).toBe('false');
+    });
+
+    it('does not let the mode change while the value is being validated', async () => {
+      const answer = new Subject<ParameterValidation>();
+      validation.answer = answer;
+      await render();
+      await click('Modificar Máximo de reintentos');
+      typeInto(numberField(), '5');
+      await click('Guardar cambio');
+
+      expect(button('JSON').disabled).toBe(true);
+      expect(button('Visual').disabled).toBe(true);
+      answer.next({ valid: false, errors: [], globalVersion: 2 });
+      await settle();
+      expect(numberField().value).toBe('5');
+    });
+
+    it('saves in the course of the click even if the course changes while validating', async () => {
+      const answer = new Subject<ParameterValidation>();
+      validation.answer = answer;
+      await render();
+      await click('Modificar Máximo de reintentos');
+      typeInto(numberField(), '5');
+      await click('Guardar cambio');
+
+      fixture.componentRef.setInput('courseId', 'course-2');
+      await settle();
+      answer.next(VALID);
+      await settle();
+
+      expect(port.updates).toEqual([{ courseId: 'course-1', key: 'PAR-13', value: 5 }]);
+    });
+
+    it('closes the open form when another course is shown', async () => {
+      await render();
+      await click('Modificar Máximo de reintentos');
+      await click('JSON');
+      typeInto(jsonField(), '7');
+
+      fixture.componentRef.setInput('courseId', 'course-2');
+      await settle();
+
+      expect(host.querySelector('textarea')).toBeNull();
+    });
+
+    it('edits as JSON an object that is not only numbers', async () => {
+      port.loaded = of([
+        {
+          ...PAR_12,
+          key: 'PAR-98',
+          name: 'Mixto',
+          globalValue: { initial_lives: 3, mode: 'easy' },
+          value: { initial_lives: 3, mode: 'hard' },
+        },
+      ]);
+      await render();
+      await click('Modificar Mixto');
+
+      expect(jsonField()).toBeTruthy();
+      expect(button('Visual').disabled).toBe(true);
+    });
+
+    it('stays visual while a field is blank, instead of dropping it from the JSON', async () => {
+      await render();
+      await click('Modificar Vidas iniciales y máximo');
+      const field = host.querySelector<HTMLInputElement>('input[type="number"]');
+      if (!field) throw new Error('Object field not rendered');
+      typeInto(field, '');
+      await click('JSON');
+
+      expect(host.querySelector('textarea')).toBeNull();
+      expect(pressed('Visual')).toBe('true');
+      expect(text()).toContain('Completá todos los campos con un número.');
     });
   });
 });

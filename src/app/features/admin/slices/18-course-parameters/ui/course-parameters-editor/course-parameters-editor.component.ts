@@ -7,6 +7,7 @@ import {
   input,
   linkedSignal,
   signal,
+  viewChild,
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -37,12 +38,27 @@ import {
 } from '../../data-access/course-parameters.models';
 import { CourseParametersService } from '../../data-access/course-parameters.service';
 
-/** The visual controls draw numbers, texts and flat objects; any other value is edited as JSON. */
+/**
+ * The visual controls draw numbers, texts and flat objects of numbers (the shared draft only
+ * edits numeric fields); any other value is edited as JSON.
+ */
 function supportsVisualEditor(value: unknown): boolean {
+  if (typeof value === 'number' || typeof value === 'string') return true;
   return (
-    typeof value === 'number' ||
-    typeof value === 'string' ||
-    (typeof value === 'object' && value !== null && !Array.isArray(value))
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.values(value).every(entry => typeof entry === 'number' && Number.isFinite(entry))
+  );
+}
+
+/** Whether a visual value still has a blank field, which the JSON text would silently drop. */
+function hasBlankField(value: unknown): boolean {
+  if (value === undefined) return true;
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    Object.values(value).some(entry => entry === undefined)
   );
 }
 
@@ -158,7 +174,7 @@ function supportsVisualEditor(value: unknown): boolean {
                     [label]="'admin.courseParameters.editorMode.label' | t"
                     size="sm"
                     [options]="modeOptions()"
-                    [(value)]="editorMode"
+                    [value]="editorMode()"
                     (valueChange)="changeMode($event)"
                   />
 
@@ -363,6 +379,8 @@ export class CourseParametersEditorComponent {
   private readonly backoffice = inject(CourseParametersService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
+  /** The visual/JSON switch, to put it back when a change of mode is refused. */
+  private readonly modeSwitch = viewChild(GenericSegmented);
 
   private readonly loaded = rxResource({
     params: () => ({ courseId: this.courseId() }),
@@ -377,8 +395,11 @@ export class CourseParametersEditorComponent {
   protected readonly loadFailed = computed(() => this.loaded.error() !== undefined);
   protected readonly canEdit = computed(() => !this.readOnly() && this.api.writable !== false);
 
-  /** Key of the parameter being edited; only one at a time. */
-  protected readonly editingKey = signal<string | null>(null);
+  /** Key of the parameter being edited; only one at a time. Another course closes the form. */
+  protected readonly editingKey = linkedSignal<string, string | null>({
+    source: this.courseId,
+    computation: () => null,
+  });
   /** `visual` or `json`. */
   protected readonly editorMode = signal('visual');
   protected readonly jsonText = signal('');
@@ -404,9 +425,13 @@ export class CourseParametersEditorComponent {
     {
       value: 'visual',
       label: this.i18n.t('admin.courseParameters.editorMode.visual'),
-      disabled: !supportsVisualEditor(this.editing()?.value),
+      disabled: this.busy() || !supportsVisualEditor(this.editing()?.value),
     },
-    { value: 'json', label: this.i18n.t('admin.courseParameters.editorMode.json') },
+    {
+      value: 'json',
+      label: this.i18n.t('admin.courseParameters.editorMode.json'),
+      disabled: this.busy(),
+    },
   ]);
 
   protected readonly jsonError = computed(() => {
@@ -447,19 +472,31 @@ export class CourseParametersEditorComponent {
     this.resetFeedback();
   }
 
-  /** Carries the value from one mode to the other; a JSON that cannot be read stays in JSON. */
+  /**
+   * Carries the value from one mode to the other. A JSON that cannot be read stays in JSON, and a
+   * visual value with blank fields stays visual, so nothing typed is lost on the way.
+   */
   protected changeMode(mode: string): void {
     const current = this.editing();
-    if (!current || this.busy()) return;
+    if (!current || this.busy() || mode === this.editorMode()) {
+      this.keepMode();
+      return;
+    }
     if (mode === 'json') {
-      this.jsonText.set(stringifyValue(this.draft.finalValue()));
+      const value = this.draft.finalValue();
+      if (hasBlankField(value)) {
+        this.showErrors.set(true);
+        this.keepMode();
+        return;
+      }
+      this.jsonText.set(stringifyValue(value));
       this.editorMode.set('json');
       return;
     }
     const parsed = parseJsonValue(this.jsonText(), current.value);
     if (!parsed.ok) {
       this.showErrors.set(true);
-      this.editorMode.set('json');
+      this.keepMode();
       return;
     }
     this.draft.extras.set([]);
@@ -478,6 +515,8 @@ export class CourseParametersEditorComponent {
     const value = this.valueToSave(parameter);
     if (value === undefined) return;
 
+    // The course of the click: the input may change while Backoffice validates.
+    const courseId = this.courseId();
     this.busy.set(true);
     this.backoffice
       .validate(parameter.key, value)
@@ -485,7 +524,7 @@ export class CourseParametersEditorComponent {
       .subscribe({
         next: result => {
           if (result.valid) {
-            this.persist(parameter, value);
+            this.persist(courseId, parameter, value);
             return;
           }
           this.validationErrors.set(
@@ -527,13 +566,14 @@ export class CourseParametersEditorComponent {
       });
   }
 
-  private persist(parameter: CourseParameterView, value: unknown): void {
+  private persist(courseId: string, parameter: CourseParameterView, value: unknown): void {
     this.api
-      .updateCourseParameter(this.courseId(), parameter.key, value)
+      .updateCourseParameter(courseId, parameter.key, value)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: view => {
-          this.replace(view);
+          // Another course on screen keeps its own list.
+          if (this.courseId() === courseId) this.replace(view);
           this.editingKey.set(null);
           this.status.set(this.i18n.t('admin.courseParameters.saved', { name: view.name }));
           this.busy.set(false);
@@ -562,6 +602,11 @@ export class CourseParametersEditorComponent {
     this.parameters.update(list =>
       list.map(parameter => (parameter.key === view.key ? view : parameter)),
     );
+  }
+
+  /** Shows the mode in force again on the switch, which already selected the refused one. */
+  private keepMode(): void {
+    this.modeSwitch()?.value.set(this.editorMode());
   }
 
   private resetFeedback(): void {
