@@ -18,6 +18,7 @@ import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync
 import {
   ARCADE_SENT_MS,
   AUTOSAVE_DELAY_MS,
+  ENGINE_CLOSE_POLL_LIMIT,
   ENGINE_CLOSE_POLL_MS,
   AttemptPageComponent,
   MIN_SENDING_MS,
@@ -664,6 +665,45 @@ describe('AttemptPageComponent', () => {
       expect(page.submitted()).toBe(false);
       expect(page.waitingForEngine()).toBe(false);
       expect(pageText()).toContain('El intento se cerró');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-attempt-stepper'),
+      ).toBeNull();
+    });
+
+    it('says the result has not arrived when the wait runs out, and asks again on retry', () => {
+      service.view.mockReturnValue(of({ ...view, onTimeLimit: 'SUBMIT' as const }));
+      const page = render();
+      service.result.mockReset();
+      service.result.mockReturnValue(of({ ...open, status: 'DEADLINE_PASSED' as const }));
+
+      page.timeUp();
+      vi.advanceTimersByTime(ENGINE_CLOSE_POLL_MS * ENGINE_CLOSE_POLL_LIMIT);
+      fixture.detectChanges();
+
+      expect(service.result).toHaveBeenCalledTimes(ENGINE_CLOSE_POLL_LIMIT);
+      expect(page.engineWaitTimedOut()).toBe(true);
+      expect(pageText()).toContain('theoretical.attempt.engineWait.timeoutTitle');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-attempt-stepper'),
+      ).toBeNull();
+
+      service.result.mockReturnValue(
+        of({
+          ...open,
+          status: 'GRADED' as const,
+          submitted: true,
+          grade: 100,
+          correction: 'IMMEDIATE',
+        }),
+      );
+      page.retryEngineWait();
+      vi.advanceTimersByTime(0);
+      fixture.detectChanges();
+
+      expect(page.engineWaitTimedOut()).toBe(false);
+      expect(page.submitted()).toBe(true);
+      expect(page.delivery()).toBe('result');
+      expect(service.submit).not.toHaveBeenCalled();
     });
 
     it('keeps waiting when it opens between the deadline and the engine closure', () => {

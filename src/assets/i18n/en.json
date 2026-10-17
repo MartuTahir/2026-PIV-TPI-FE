@@ -3680,6 +3680,11 @@
       },
       "walkway": {
         "outcomeLabel": "Question {{ number }}: {{ outcome }}"
+      },
+      "engineWait": {
+        "timeoutTitle": "The result has not arrived yet",
+        "timeoutText": "The time is up and the system is still closing your attempt. Try again in a while: what you saved before the deadline is kept.",
+        "retry": "Check again"
       }
     },
     "arcade": {

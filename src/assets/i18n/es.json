@@ -3680,6 +3680,11 @@
       },
       "walkway": {
         "outcomeLabel": "Pregunta {{ number }}: {{ outcome }}"
+      },
+      "engineWait": {
+        "timeoutTitle": "Todavía no llegó el resultado",
+        "timeoutText": "El tiempo terminó y el sistema todavía está cerrando tu intento. Probá de nuevo en un rato: lo que guardaste antes del plazo no se pierde.",
+        "retry": "Volver a consultar"
       }
     },
     "arcade": {

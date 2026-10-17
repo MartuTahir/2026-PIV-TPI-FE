@@ -344,6 +344,17 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                     [detail]="showDetail()"
                     [onTimeLimit]="view()?.onTimeLimit ?? null"
                   />
+                  @if (engineWaitTimedOut() && waitingForEngine()) {
+                    <generic-callout
+                      tone="neutral"
+                      [title]="'theoretical.attempt.engineWait.timeoutTitle' | t"
+                    >
+                      <p>{{ 'theoretical.attempt.engineWait.timeoutText' | t }}</p>
+                      <generic-button variant="secondary" (click)="retryEngineWait()">
+                        {{ 'theoretical.attempt.engineWait.retry' | t }}
+                      </generic-button>
+                    </generic-callout>
+                  }
                   @if (attempt.submitted && !showDetail()) {
                     <div class="detail-actions">
                       <generic-button variant="ghost" (click)="openResult()">
@@ -367,8 +378,10 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
             }
           }
           @if (currentQuestion(); as question) {
-            <!-- HU102: while the engine closes the attempt, its notice replaces the questions. -->
-            @if ((!submitted() && !waitingForEngine()) || delivery() !== 'idle') {
+            <!-- HU102: while the engine closes the attempt, and once it closed it, its notice replaces the questions. -->
+            @if (
+              (!submitted() && !waitingForEngine() && !closedByEngine()) || delivery() !== 'idle'
+            ) {
               <!-- One question at a time, in the middle of the screen, whatever the navigation is. -->
               <div class="stage">
                 <app-attempt-question-nav
@@ -1032,14 +1045,30 @@ export class AttemptPageComponent {
   /** HU102: set at zero, before the result comes back as DEADLINE_PASSED. */
   private readonly engineClosing = signal(false);
 
+  /** HU102: the engine closed the attempt without a submission (CLOSE): the questions stay hidden. */
+  readonly closedByEngine = computed(() => this.result()?.status === 'CLOSED_BY_ENGINE');
+
+  /**
+   * HU102: the page asked for the result for the whole wait and the engine has not closed the
+   * attempt yet. The student is told so and can ask again.
+   */
+  readonly engineWaitTimedOut = signal(false);
+
+  /** HU102: asks again for the engine's closure after the wait ran out. */
+  retryEngineWait(): void {
+    this.awaitEngineClosure();
+  }
+
   /**
    * HU102: asks for the result every few seconds until the engine closes the attempt: with
    * SUBMIT it arrives graded (or under review) and the result dialog opens; with CLOSE it arrives
-   * as CLOSED_BY_ENGINE. A failed request is skipped, the next one tries again.
+   * as CLOSED_BY_ENGINE. A failed request is skipped, the next one tries again. When the asking
+   * runs out with the attempt still open, the page says so instead of waiting forever.
    */
   private awaitEngineClosure(): void {
     const attemptId = this.attemptId();
     this.engineClosing.set(true);
+    this.engineWaitTimedOut.set(false);
     timer(0, ENGINE_CLOSE_POLL_MS)
       .pipe(
         take(ENGINE_CLOSE_POLL_LIMIT),
@@ -1048,13 +1077,20 @@ export class AttemptPageComponent {
         takeUntil(this.attemptChanged),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe(result => {
-        this.result.set(result);
-        if (!isClosedByEngine(result)) return;
-        this.engineClosing.set(false);
-        if (result.submitted) {
-          this.delivery.set('result');
-        }
+      .subscribe({
+        next: result => {
+          this.result.set(result);
+          if (!isClosedByEngine(result)) return;
+          this.engineClosing.set(false);
+          if (result.submitted) {
+            this.delivery.set('result');
+          }
+        },
+        complete: () => {
+          const current = this.result();
+          if (attemptId !== this.attemptId() || (current && isClosedByEngine(current))) return;
+          this.engineWaitTimedOut.set(true);
+        },
       });
   }
 
