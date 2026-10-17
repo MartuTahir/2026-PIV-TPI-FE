@@ -1,0 +1,287 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { signal, WritableSignal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { of, throwError } from 'rxjs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import {
+  ActiveCalibration,
+  CalibrationRun,
+  ChallengeOverlay,
+  GoldenSetVersion,
+  GoverningCalibration,
+  Page,
+} from '../../data-access/calibration.models';
+import {
+  ChallengeCalibrationService,
+  CourseCalibrationRunsService,
+  CourseGoldenSetsService,
+} from '../../data-access/course-calibration-api';
+import {
+  ChallengeCalibrationPanelComponent,
+  nextRunPollDelay,
+  RUN_POLL_FAST_MS,
+  RUN_POLL_SLOW_MS,
+} from './challenge-calibration-panel.component';
+
+interface FakeResource<T> {
+  value: WritableSignal<T | undefined>;
+  isLoading: WritableSignal<boolean>;
+  error: WritableSignal<unknown>;
+  hasValue: () => boolean;
+  reload: ReturnType<typeof vi.fn>;
+}
+
+function fakeResource<T>(value: T | undefined, error?: unknown): FakeResource<T> {
+  const current = signal<T | undefined>(value);
+  return {
+    value: current,
+    isLoading: signal(false),
+    error: signal<unknown>(error),
+    hasValue: () => current() !== undefined,
+    reload: vi.fn(),
+  };
+}
+
+const COURSE = 'c0000000-0000-4000-8000-000000000001';
+const CHALLENGE = 'd0000000-0000-4000-8000-000000000001';
+const ACTIVE_RUN = 'a0000000-0000-4000-8000-000000000001';
+
+const overlay = (extra: Partial<ChallengeOverlay> = {}): ChallengeOverlay => ({
+  id: 'o1',
+  courseId: COURSE,
+  challengeId: CHALLENGE,
+  baselineId: 'b1',
+  state: 'REVIEW_REQUIRED',
+  revision: 1,
+  ...extra,
+});
+
+const run = (
+  state: CalibrationRun['state'],
+  extra: Partial<CalibrationRun> = {},
+): CalibrationRun => ({
+  id: 'r1',
+  course_id: COURSE,
+  state,
+  progress: state === 'RUNNING' ? 40 : 100,
+  ...extra,
+});
+
+const conflict = (code: string): HttpErrorResponse =>
+  new HttpErrorResponse({ status: 409, error: { code, detail: 'texto del servidor' } });
+
+describe('ChallengeCalibrationPanelComponent', () => {
+  let fixture: ComponentFixture<ChallengeCalibrationPanelComponent>;
+  let panel: ChallengeCalibrationPanelComponent;
+  let governing: FakeResource<GoverningCalibration>;
+  let active: FakeResource<ActiveCalibration>;
+  let goldenSets: FakeResource<Page<GoldenSetVersion>>;
+  let api: Record<string, ReturnType<typeof vi.fn>>;
+
+  function render(
+    source: GoverningCalibration | undefined,
+    activeCalibration: ActiveCalibration | undefined = {
+      course_id: COURSE,
+      calibration_run_id: ACTIVE_RUN,
+      activated_at: '2026-10-17T12:00:00Z',
+    },
+    activeError?: unknown,
+  ): HTMLElement {
+    governing = fakeResource(source);
+    active = fakeResource(activeCalibration, activeError);
+    goldenSets = fakeResource<Page<GoldenSetVersion>>({
+      items: [
+        { id: 'g1', family_id: 'f1', name: 'Banco', version: 2, state: 'PUBLISHED' },
+        { id: 'g2', family_id: 'f2', name: 'Borrador', version: 1, state: 'DRAFT' },
+      ],
+    });
+    api = {
+      governingResource: vi.fn(() => governing),
+      createDraft: vi.fn(() => of(overlay())),
+      useGoldenSet: vi.fn(() => of(overlay({ goldenSetVersionId: 'g1' }))),
+      start: vi.fn(() => of(run('QUEUED', { progress: 0 }))),
+      run: vi.fn(() => of(run('PASSED', { mae_final: 2.5, max_individual_error: 6 }))),
+      activate: vi.fn(() => of({ source: 'CHALLENGE', calibration_run_id: 'r1' })),
+      inherit: vi.fn(() => of({ source: 'COURSE', calibration_run_id: ACTIVE_RUN })),
+      draft: vi.fn(() => of(overlay({ revision: 3 }))),
+      rebase: vi.fn(() => of(overlay({ revision: 4 }))),
+    };
+    TestBed.configureTestingModule({
+      imports: [ChallengeCalibrationPanelComponent],
+      providers: [
+        provideFakeI18n(),
+        provideRouter([]),
+        { provide: ChallengeCalibrationService, useValue: api },
+        {
+          provide: CourseCalibrationRunsService,
+          useValue: { activeResource: (): FakeResource<ActiveCalibration> => active },
+        },
+        {
+          provide: CourseGoldenSetsService,
+          useValue: { goldenSetsResource: (): FakeResource<Page<GoldenSetVersion>> => goldenSets },
+        },
+      ],
+    });
+    fixture = TestBed.createComponent(ChallengeCalibrationPanelComponent);
+    panel = fixture.componentInstance;
+    fixture.componentRef.setInput('courseId', COURSE);
+    fixture.componentRef.setInput('challengeId', CHALLENGE);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  const text = (host: HTMLElement): string => host.textContent?.replace(/\s+/g, ' ') ?? '';
+
+  afterEach(() => vi.useRealTimers());
+
+  it('anOwnCalibrationShowsAsTheChallengesAndOffersToInheritAgain', () => {
+    const host = render({ source: 'CHALLENGE', calibration_run_id: 'r9' });
+
+    expect(text(host)).toContain('courses.calibration.challenge.source.challenge');
+    expect(text(host)).toContain('courses.calibration.challenge.inherit');
+  });
+
+  it('anInheritedOneShowsTheCourses_andSaysWhenItIsAnEarlierVersion', () => {
+    let host = render({ source: 'COURSE', calibration_run_id: ACTIVE_RUN });
+    expect(text(host)).toContain('courses.calibration.challenge.source.course');
+    expect(text(host)).not.toContain('courses.calibration.challenge.olderVersion');
+
+    TestBed.resetTestingModule();
+    host = render({ source: 'COURSE', calibration_run_id: 'older-run' });
+    expect(text(host)).toContain('courses.calibration.challenge.olderVersion');
+  });
+
+  it('withoutAnActiveCourseCalibrationItExplainsWhyAndLinksToTheCourse', () => {
+    const host = render(
+      { source: 'NONE' },
+      undefined,
+      new HttpErrorResponse({ status: 404, error: null }),
+    );
+
+    expect(text(host)).toContain('courses.calibration.challenge.none.title');
+    const link = host.querySelector<HTMLAnchorElement>('a[genericButton]');
+    expect(link?.getAttribute('href')).toBe(`/courses/${COURSE}/settings/calibration`);
+    expect(host.querySelector('.own')).toBeNull();
+  });
+
+  it('aFailedStatusReadOffersRetry_notTheNoCalibrationMessage', () => {
+    const host = render(
+      { source: 'COURSE', calibration_run_id: ACTIVE_RUN },
+      undefined,
+      new HttpErrorResponse({ status: 503, error: null }),
+    );
+
+    expect(text(host)).toContain('courses.calibration.challenge.loadError');
+    expect(text(host)).not.toContain('courses.calibration.challenge.none.title');
+  });
+
+  it('createsTheDraftChoosesAGoldenSetRunsPollsAndPutsItInUse', () => {
+    vi.useFakeTimers();
+    render({ source: 'COURSE', calibration_run_id: ACTIVE_RUN });
+
+    panel.useOwn();
+    expect(api['createDraft']).toHaveBeenCalledWith(COURSE, CHALLENGE, ACTIVE_RUN);
+    expect(panel.step()).toBe('golden-set');
+    expect(panel.goldenSetOptions().map(option => option.value)).toEqual(['g1']);
+
+    panel.pickGoldenSet('g1');
+    panel.applyGoldenSet();
+    expect(api['useGoldenSet']).toHaveBeenCalledWith(COURSE, CHALLENGE, 'g1');
+    expect(panel.step()).toBe('ready');
+
+    panel.startRun();
+    expect(panel.step()).toBe('running');
+    TestBed.tick();
+    vi.advanceTimersByTime(RUN_POLL_FAST_MS);
+    expect(api['run']).toHaveBeenCalledWith(COURSE, 'r1');
+    expect(panel.step()).toBe('finished');
+    expect(panel.runMeetsPar14()).toBe(true);
+
+    panel.activate();
+    expect(api['activate']).toHaveBeenCalledWith(COURSE, CHALLENGE, 'r1');
+    expect(governing.reload).toHaveBeenCalled();
+    expect(panel.step()).toBe('idle');
+    expect(panel.announcement()).toBe('courses.calibration.challenge.announce.activated');
+  });
+
+  it('pollingStopsOnceTheRunEnds', () => {
+    vi.useFakeTimers();
+    render({ source: 'COURSE', calibration_run_id: ACTIVE_RUN });
+    api['start'].mockReturnValue(of(run('RUNNING')));
+    api['run'].mockReturnValue(of(run('FAILED', { failure_code: 'PROVIDER_UNAVAILABLE' })));
+
+    panel.startRun();
+    TestBed.tick();
+    vi.advanceTimersByTime(RUN_POLL_FAST_MS);
+    TestBed.tick();
+    vi.advanceTimersByTime(RUN_POLL_SLOW_MS * 3);
+
+    expect(api['run']).toHaveBeenCalledTimes(1);
+    expect(panel.step()).toBe('finished');
+    expect(panel.runPassed()).toBe(false);
+  });
+
+  it('thePollSlowsDownAfterTheFirstMinute', () => {
+    expect(nextRunPollDelay(0)).toBe(RUN_POLL_FAST_MS);
+    expect(nextRunPollDelay(61_000)).toBe(RUN_POLL_SLOW_MS);
+  });
+
+  it('aStaleDraftOffersTheRebase_andTheRebaseUsesTheCurrentRevision', () => {
+    const host = render({ source: 'COURSE', calibration_run_id: ACTIVE_RUN });
+    api['start'].mockReturnValue(throwError(() => conflict('CALIBRATION_REBASE_REQUIRED')));
+
+    panel.startRun();
+    fixture.detectChanges();
+
+    expect(text(host)).toContain('courses.calibration.challenge.errors.rebaseRequired');
+    expect(text(host)).not.toContain('texto del servidor');
+    panel.rebase();
+    expect(api['rebase']).toHaveBeenCalledWith(COURSE, CHALLENGE, ACTIVE_RUN, 3);
+    expect(panel.problem()).toBeNull();
+  });
+
+  it('aLockedChallengeExplainsItKeepsItsCalibration', () => {
+    const host = render({ source: 'CHALLENGE', calibration_run_id: 'r9' });
+    api['inherit'].mockReturnValue(throwError(() => conflict('CALIBRATION_CHALLENGE_LOCKED')));
+
+    panel.askInherit();
+    panel.inherit();
+    fixture.detectChanges();
+
+    expect(text(host)).toContain('courses.calibration.challenge.errors.challengeLocked');
+  });
+
+  it('aMissingCourseCalibrationAnsweredByTheServerShowsTheEmptyState', () => {
+    const host = render({ source: 'COURSE', calibration_run_id: ACTIVE_RUN });
+    api['createDraft'].mockReturnValue(
+      throwError(() => conflict('CALIBRATION_PRECONDITION_REQUIRED')),
+    );
+
+    panel.useOwn();
+    fixture.detectChanges();
+
+    expect(text(host)).toContain('courses.calibration.challenge.none.title');
+  });
+
+  it('anUnknownCodeShowsTheGenericText', () => {
+    render({ source: 'COURSE', calibration_run_id: ACTIVE_RUN });
+    api['createDraft'].mockReturnValue(throwError(() => conflict('SOMETHING_ELSE')));
+
+    panel.useOwn();
+
+    expect(panel.problemKey()).toBe('courses.calibration.challenge.errors.generic');
+  });
+
+  it('withoutWritePermissionItOnlyShowsWhatIsInUse', () => {
+    render({ source: 'COURSE', calibration_run_id: ACTIVE_RUN });
+    fixture.componentRef.setInput('canWrite', false);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.querySelector('.own')).toBeNull();
+    expect(text(host)).toContain('courses.calibration.challenge.readOnly');
+  });
+});

@@ -1,0 +1,387 @@
+import { formatNumber } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
+import { Observable } from 'rxjs';
+
+import {
+  GenericBadge,
+  GenericButton,
+  GenericButtonStyle,
+  GenericCallout,
+  GenericEmptyState,
+  GenericProgress,
+  GenericSelect,
+  GenericSelectOption,
+  GenericSkeleton,
+} from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import {
+  CalibrationErrorCode,
+  calibrationErrorCode,
+  CalibrationRun,
+  ChallengeOverlay,
+  isFinalRun,
+  MAX_FINAL_MAE,
+  MAX_INDIVIDUAL_ERROR,
+  meetsPar14,
+} from '../../data-access/calibration.models';
+import {
+  ChallengeCalibrationService,
+  CourseCalibrationRunsService,
+  CourseGoldenSetsService,
+} from '../../data-access/course-calibration-api';
+
+/** Wait between run checks during the first minute, then after it. */
+export const RUN_POLL_FAST_MS = 3_000;
+export const RUN_POLL_SLOW_MS = 10_000;
+const RUN_POLL_FAST_WINDOW_MS = 60_000;
+
+/**
+ * @param elapsedMs time since the run started being followed
+ * @returns how long to wait before checking it again
+ */
+export const nextRunPollDelay = (elapsedMs: number): number =>
+  elapsedMs < RUN_POLL_FAST_WINDOW_MS ? RUN_POLL_FAST_MS : RUN_POLL_SLOW_MS;
+
+/** Where the teacher is in "use an own calibration". */
+type OwnStep = 'idle' | 'golden-set' | 'ready' | 'running' | 'finished';
+
+/** Codes this panel explains, with their i18n key; anything else gets the generic text. */
+const EXPLAINED_CODES: Partial<Record<CalibrationErrorCode, string>> = {
+  CALIBRATION_REBASE_REQUIRED: 'rebaseRequired',
+  CALIBRATION_CHALLENGE_LOCKED: 'challengeLocked',
+  CALIBRATION_OVERLAY_CHANGE_UNSUPPORTED: 'overlayChangeUnsupported',
+  CALIBRATION_MODEL_NOT_SELECTED: 'modelNotSelected',
+  CALIBRATION_RUN_NOT_PASSED: 'runNotPassed',
+  CALIBRATION_CHALLENGE_DRAFT_REQUIRED: 'draftRequired',
+  CALIBRATION_VERSIONS_NOT_PUBLISHED: 'versionsNotPublished',
+};
+
+/** @returns whether the failure is the 404 that means "no active calibration yet" */
+const isNotFound = (failure: unknown): boolean =>
+  failure instanceof HttpErrorResponse && failure.status === 404;
+
+/**
+ * The calibration of one challenge: its own, or the course's one it inherits (D-07 to D-11).
+ * Today a challenge's own calibration can only replace the Golden Set; a challenge with graded
+ * attempts keeps the calibration they started with.
+ */
+@Component({
+  selector: 'app-challenge-calibration-panel',
+  imports: [
+    GenericBadge,
+    GenericButton,
+    GenericButtonStyle,
+    GenericCallout,
+    GenericEmptyState,
+    GenericProgress,
+    GenericSelect,
+    GenericSkeleton,
+    RouterLink,
+    TPipe,
+  ],
+  templateUrl: './challenge-calibration-panel.component.html',
+  styleUrl: './challenge-calibration-panel.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ChallengeCalibrationPanelComponent {
+  private readonly challenges = inject(ChallengeCalibrationService);
+  private readonly runs = inject(CourseCalibrationRunsService);
+  private readonly goldenSets = inject(CourseGoldenSetsService);
+  private readonly i18n = inject(I18nPort);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly courseId = input.required<string>();
+  readonly challengeId = input.required<string>();
+  /** Writes are hidden without write permission; the backend answers 403 anyway. */
+  readonly canWrite = input(true);
+
+  readonly maxMae = MAX_FINAL_MAE;
+  readonly maxError = MAX_INDIVIDUAL_ERROR;
+
+  readonly governing = this.challenges.governingResource(() => ({
+    courseId: this.courseId(),
+    challengeId: this.challengeId(),
+  }));
+  readonly active = this.runs.activeResource(() => this.courseId());
+  readonly goldenSetVersions = this.goldenSets.goldenSetsResource(() => this.courseId());
+
+  readonly step = signal<OwnStep>('idle');
+  readonly overlay = signal<ChallengeOverlay | null>(null);
+  readonly selectedGoldenSet = signal('');
+  readonly run = signal<CalibrationRun | null>(null);
+  readonly busy = signal(false);
+  readonly problem = signal<CalibrationErrorCode | 'GENERIC' | null>(null);
+  readonly confirmingInherit = signal(false);
+  /** Last outcome, read by the live region. */
+  readonly announcement = signal('');
+  /** A write answered that the course has no active calibration. */
+  private readonly courseWithoutCalibration = signal(false);
+  private followStartedAt = 0;
+
+  /** The course's active calibration run; a 404 only means there is none yet. */
+  readonly activeRunId = computed(() =>
+    this.active.error() ? null : (this.active.value()?.calibration_run_id ?? null),
+  );
+
+  /** The status could not be read (anything but the 404 of "none yet"). */
+  readonly failed = computed(
+    () => !!this.governing.error() || (!!this.active.error() && !isNotFound(this.active.error())),
+  );
+
+  readonly loading = computed(
+    () =>
+      (this.governing.isLoading() && !this.governing.value()) ||
+      (this.active.isLoading() && !this.active.value() && !this.active.error()),
+  );
+
+  readonly source = computed(() => this.governing.value()?.source ?? null);
+
+  /** D-07: without an active course calibration there is nothing to inherit or build on. */
+  readonly withoutCourseCalibration = computed(
+    () =>
+      this.courseWithoutCalibration() ||
+      this.source() === 'NONE' ||
+      (!this.active.isLoading() && isNotFound(this.active.error())),
+  );
+
+  /** Inherits a course calibration other than the active one (locked or not migrated). */
+  readonly inheritsOlderVersion = computed(() => {
+    const governing = this.governing.value();
+    const active = this.activeRunId();
+    return (
+      governing?.source === 'COURSE' &&
+      !!governing.calibration_run_id &&
+      !!active &&
+      governing.calibration_run_id !== active
+    );
+  });
+
+  readonly goldenSetOptions = computed<GenericSelectOption[]>(() =>
+    (this.goldenSetVersions.value()?.items ?? [])
+      .filter(version => version.state === 'PUBLISHED')
+      .map(version => ({
+        value: version.id,
+        label: this.i18n.t('courses.calibration.challenge.goldenSetOption', {
+          name: version.name,
+          version: version.version,
+        }),
+      })),
+  );
+
+  readonly runPassed = computed(() => this.run()?.state === 'PASSED');
+  readonly runMeetsPar14 = computed(() => {
+    const run = this.run();
+    return run ? meetsPar14(run) : false;
+  });
+
+  readonly problemKey = computed(() => {
+    const code = this.problem();
+    if (!code) {
+      return null;
+    }
+    const key = code === 'GENERIC' ? 'generic' : EXPLAINED_CODES[code];
+    return `courses.calibration.challenge.errors.${key}`;
+  });
+
+  constructor() {
+    // Check the run again until it ends: every 3 s for a minute, then every 10 s.
+    // Leaving the tab clears the timer.
+    effect(onCleanup => {
+      const run = this.run();
+      if (!run || isFinalRun(run.state)) {
+        return;
+      }
+      const timer = setTimeout(
+        () => untracked(() => this.refreshRun(run.id)),
+        nextRunPollDelay(Date.now() - this.followStartedAt),
+      );
+      onCleanup(() => clearTimeout(timer));
+    });
+  }
+
+  /** "Usar una calibración propia": the draft starts from the course's active calibration. */
+  useOwn(): void {
+    const baseline = this.activeRunId();
+    if (!baseline) {
+      this.courseWithoutCalibration.set(true);
+      return;
+    }
+    this.perform(
+      this.challenges.createDraft(this.courseId(), this.challengeId(), baseline),
+      overlay => {
+        this.overlay.set(overlay);
+        this.selectedGoldenSet.set(overlay.goldenSetVersionId ?? '');
+        this.step.set('golden-set');
+      },
+    );
+  }
+
+  /** @param id published course Golden Set picked in the selector */
+  pickGoldenSet(id: string): void {
+    this.selectedGoldenSet.set(id);
+  }
+
+  /** Replaces the challenge's Golden Set: the only change allowed today. */
+  applyGoldenSet(): void {
+    const id = this.selectedGoldenSet();
+    if (!id) {
+      return;
+    }
+    this.perform(this.challenges.useGoldenSet(this.courseId(), this.challengeId(), id), overlay => {
+      this.overlay.set(overlay);
+      this.step.set('ready');
+      this.announce('courses.calibration.challenge.announce.goldenSetSaved');
+    });
+  }
+
+  /** "Calibrar el desafío": one run, followed until it ends. */
+  startRun(): void {
+    this.perform(this.challenges.start(this.courseId(), this.challengeId()), run => {
+      this.followStartedAt = Date.now();
+      this.run.set(run);
+      this.step.set(isFinalRun(run.state) ? 'finished' : 'running');
+      this.announce('courses.calibration.challenge.announce.started');
+    });
+  }
+
+  /** "Hacer que rija": the passed run governs the challenge from now on. */
+  activate(): void {
+    const run = this.run();
+    if (!run) {
+      return;
+    }
+    this.perform(this.challenges.activate(this.courseId(), this.challengeId(), run.id), () => {
+      this.reset();
+      this.governing.reload();
+      this.announce('courses.calibration.challenge.announce.activated');
+    });
+  }
+
+  askInherit(): void {
+    this.confirmingInherit.set(true);
+  }
+
+  cancelInherit(): void {
+    this.confirmingInherit.set(false);
+  }
+
+  /** "Volver a heredar la del curso": reversible, so an inline confirmation is enough. */
+  inherit(): void {
+    this.perform(this.challenges.inherit(this.courseId(), this.challengeId()), () => {
+      this.confirmingInherit.set(false);
+      this.reset();
+      this.governing.reload();
+      this.announce('courses.calibration.challenge.announce.inherited');
+    });
+  }
+
+  /** "Actualizar borrador": moves the draft onto the course's current active calibration. */
+  rebase(): void {
+    const baseline = this.activeRunId();
+    if (!baseline) {
+      this.courseWithoutCalibration.set(true);
+      return;
+    }
+    this.busy.set(true);
+    this.problem.set(null);
+    this.challenges
+      .draft(this.courseId(), this.challengeId())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: draft =>
+          this.perform(
+            this.challenges.rebase(this.courseId(), this.challengeId(), baseline, draft.revision),
+            overlay => {
+              this.overlay.set(overlay);
+              this.step.set('ready');
+              this.announce('courses.calibration.challenge.announce.rebased');
+            },
+          ),
+        error: (failure: unknown) => this.fail(failure),
+      });
+  }
+
+  retry(): void {
+    this.governing.reload();
+    this.active.reload();
+  }
+
+  /** After a failed or out-of-tolerance run, the only next step is another run. */
+  runAgain(): void {
+    this.run.set(null);
+    this.step.set('ready');
+  }
+
+  private refreshRun(runId: string): void {
+    this.challenges
+      .run(this.courseId(), runId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: run => {
+          this.run.set(run);
+          if (isFinalRun(run.state)) {
+            this.step.set('finished');
+            this.announce(
+              run.state === 'PASSED'
+                ? 'courses.calibration.challenge.announce.passed'
+                : 'courses.calibration.challenge.announce.failed',
+            );
+          }
+        },
+        // A failed check is retried on the next tick of the same run.
+        error: () => this.run.set({ ...this.run()! }),
+      });
+  }
+
+  private perform<T>(request: Observable<T>, done: (value: T) => void): void {
+    this.busy.set(true);
+    this.problem.set(null);
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: value => {
+        this.busy.set(false);
+        done(value);
+      },
+      error: (failure: unknown) => this.fail(failure),
+    });
+  }
+
+  private fail(failure: unknown): void {
+    this.busy.set(false);
+    const code = calibrationErrorCode(failure);
+    if (code === 'CALIBRATION_PRECONDITION_REQUIRED') {
+      this.courseWithoutCalibration.set(true);
+      return;
+    }
+    this.problem.set(code && EXPLAINED_CODES[code] ? code : 'GENERIC');
+  }
+
+  private reset(): void {
+    this.step.set('idle');
+    this.overlay.set(null);
+    this.run.set(null);
+    this.selectedGoldenSet.set('');
+  }
+
+  private announce(key: string): void {
+    this.announcement.set(this.i18n.t(key));
+  }
+
+  /** @param value a PAR-14 number @returns it with up to two decimals in the active language */
+  score(value: number | undefined): string {
+    return value === undefined ? '—' : formatNumber(value, this.i18n.locale(), '1.0-2');
+  }
+}

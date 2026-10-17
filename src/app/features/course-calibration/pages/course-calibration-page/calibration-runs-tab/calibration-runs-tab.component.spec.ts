@@ -1,0 +1,289 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { of, throwError } from 'rxjs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { provideFakeI18n } from '../../../../../core/i18n/i18n-testing';
+import { ToastService } from '../../../../../core/services/toast.service';
+import {
+  FakeResource,
+  fakeResource,
+} from '../../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
+import {
+  ActiveCalibration,
+  GoldenSetVersion,
+  Page,
+  RubricVersion,
+  StabilityGroup,
+} from '../../../data-access/calibration.models';
+import {
+  CourseCalibrationRunsService,
+  CourseGoldenSetsService,
+  CourseRubricsService,
+} from '../../../data-access/course-calibration-api';
+import { CalibrationRunsTabComponent, nextPollDelay } from './calibration-runs-tab.component';
+
+const COURSE = 'c1';
+
+const rubric = (id: string, state: RubricVersion['state']): RubricVersion => ({
+  id,
+  family_id: 'f1',
+  version: 1,
+  name: 'Rúbrica',
+  state,
+  revision: 1,
+});
+const goldenSet = (id: string, cases: number): GoldenSetVersion => ({
+  id,
+  family_id: 'g1',
+  name: 'Banco',
+  version: 1,
+  state: 'PUBLISHED',
+  cases: Array.from({ length: cases }, (_, i) => ({ id: `case-${i}`, order: i })),
+});
+const group = (
+  id: string,
+  state: StabilityGroup['state'],
+  created = '2026-10-17T10:00:00Z',
+): StabilityGroup => ({
+  id,
+  state,
+  created_at: created,
+  runs: [1, 2, 3].map(n => ({
+    id: `${id}-run-${n}`,
+    course_id: COURSE,
+    state: state === 'RUNNING' ? 'RUNNING' : state === 'FAILED' ? 'FAILED' : 'PASSED',
+    progress: 40,
+    mae_final: 2.5,
+    max_individual_error: 6,
+  })),
+});
+const conflict = (code: string): HttpErrorResponse =>
+  new HttpErrorResponse({ status: 409, error: { code, detail: 'detalle del servidor' } });
+
+describe('CalibrationRunsTabComponent', () => {
+  let fixture: ComponentFixture<CalibrationRunsTabComponent>;
+  let component: CalibrationRunsTabComponent;
+  let groups: FakeResource<Page<StabilityGroup> | undefined>;
+  let active: FakeResource<ActiveCalibration | undefined>;
+  let runs: Record<string, ReturnType<typeof vi.fn>>;
+  let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
+
+  function render(
+    options: { groups?: StabilityGroup[]; active?: ActiveCalibration | 'none' } = {},
+  ): HTMLElement {
+    groups = fakeResource<Page<StabilityGroup> | undefined>({ items: options.groups ?? [] });
+    active = fakeResource<ActiveCalibration | undefined>(
+      options.active && options.active !== 'none' ? options.active : undefined,
+    );
+    if (options.active === 'none' || !options.active) {
+      active.error.set(new HttpErrorResponse({ status: 404 }));
+    }
+    runs = {
+      groupsResource: vi.fn(() => groups),
+      activeResource: vi.fn(() => active),
+      metrics: vi.fn(() => of({ run_id: 'r', metrics: [] })),
+      start: vi.fn(() => of({ id: 'new', course_id: COURSE, state: 'QUEUED' })),
+      preview: vi.fn(() =>
+        of({
+          preview_token: 'tok-1',
+          migrable_challenge_ids: ['a-1', 'b-2'],
+          locked_challenge_ids: ['z-9'],
+        }),
+      ),
+      activate: vi.fn(() =>
+        of({
+          course_id: COURSE,
+          calibration_run_id: 'g1-run-1',
+          activated_at: '2026-10-17T12:00:00Z',
+        }),
+      ),
+    };
+    toast = { success: vi.fn(), error: vi.fn() };
+    TestBed.configureTestingModule({
+      imports: [CalibrationRunsTabComponent],
+      providers: [
+        provideFakeI18n(),
+        { provide: CourseCalibrationRunsService, useValue: runs },
+        {
+          provide: CourseRubricsService,
+          useValue: {
+            rubricsResource: (): FakeResource<Page<RubricVersion>> =>
+              fakeResource({ items: [rubric('r-draft', 'DRAFT'), rubric('r-pub', 'PUBLISHED')] }),
+          },
+        },
+        {
+          provide: CourseGoldenSetsService,
+          useValue: {
+            goldenSetsResource: (): FakeResource<Page<GoldenSetVersion>> =>
+              fakeResource({ items: [goldenSet('g-small', 2), goldenSet('g-ok', 3)] }),
+          },
+        },
+        { provide: ToastService, useValue: toast },
+      ],
+    });
+    fixture = TestBed.createComponent(CalibrationRunsTabComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('courseId', COURSE);
+    fixture.componentRef.setInput('canWrite', true);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  afterEach(() => vi.useRealTimers());
+
+  it('aCourseWithoutActiveCalibrationExplainsItInsteadOfShowingAnError', () => {
+    const host = render({ active: 'none' });
+
+    expect(component.activeMissing()).toBe(true);
+    expect(component.activeFailed()).toBe(false);
+    expect(host.textContent).toContain('courses.calibration.active.none');
+    expect(host.textContent).not.toContain('courses.calibration.errors.loadTitle');
+  });
+
+  it('onlyPublishedRubricsAndGoldenSetsWithThreeCasesCanBeChosen', () => {
+    render();
+
+    expect(component.rubricOptions().map(option => option.value)).toEqual(['r-pub']);
+    expect(component.goldenSetOptions().map(option => option.value)).toEqual(['g-ok']);
+    expect(component.rubricId()).toBe('r-pub');
+    expect(component.goldenSetId()).toBe('g-ok');
+  });
+
+  it('startingSendsThePickedVersionsAndReloadsTheGroups', () => {
+    render();
+
+    component.start();
+
+    expect(runs['start']).toHaveBeenCalledWith(COURSE, 'r-pub', 'g-ok');
+    expect(toast.success).toHaveBeenCalled();
+    expect(groups.reload).toHaveBeenCalled();
+  });
+
+  it('aRejectedStartIsExplainedByItsCodeNotByTheServerText', () => {
+    render();
+    runs['start'].mockReturnValue(throwError(() => conflict('CALIBRATION_MODEL_NOT_SELECTED')));
+
+    component.start();
+
+    expect(component.startError()).toBe('courses.calibration.errors.modelNotSelected');
+    expect(component.starting()).toBe(false);
+  });
+
+  it('pollsWhileAGroupRunsAndStopsWhenItFinishes', () => {
+    vi.useFakeTimers();
+    render({ groups: [group('g1', 'RUNNING')] });
+    TestBed.tick();
+
+    vi.advanceTimersByTime(nextPollDelay(0));
+    expect(groups.reload).toHaveBeenCalledTimes(1);
+
+    groups.value.set({ items: [group('g1', 'STABLE_PASSED')] });
+    TestBed.tick();
+    vi.advanceTimersByTime(60_000);
+    expect(groups.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('pollsFastForAMinuteThenSlower', () => {
+    expect(nextPollDelay(0)).toBe(3_000);
+    expect(nextPollDelay(59_999)).toBe(3_000);
+    expect(nextPollDelay(60_000)).toBe(10_000);
+  });
+
+  it('activatesInTwoStepsWithTheMigrableChallengesCheckedByDefault', () => {
+    render({ groups: [group('g1', 'STABLE_PASSED')] });
+    const stable = component.sortedGroups()[0];
+    expect(component.canActivate(stable)).toBe(true);
+
+    component.startActivation(stable);
+    expect(runs['preview']).toHaveBeenCalledWith(COURSE, 'g1-run-1');
+    expect([...(component.activation()?.selected ?? [])]).toEqual(['a-1', 'b-2']);
+
+    component.toggleChallenge('b-2', false);
+    component.confirmActivation();
+
+    expect(runs['activate']).toHaveBeenCalledWith(COURSE, 'g1-run-1', 'tok-1', ['a-1']);
+    expect(component.activation()).toBeNull();
+    expect(toast.success).toHaveBeenCalledWith('courses.calibration.activation.success');
+    expect(active.reload).toHaveBeenCalled();
+  });
+
+  it('anInvalidPreviewAsksForANewOneAndNeverReusesTheToken', () => {
+    render({ groups: [group('g1', 'STABLE_PASSED')] });
+    component.startActivation(component.sortedGroups()[0]);
+    runs['activate'].mockReturnValueOnce(throwError(() => conflict('CALIBRATION_PREVIEW_INVALID')));
+    runs['preview'].mockReturnValueOnce(
+      of({ preview_token: 'tok-2', migrable_challenge_ids: ['a-1'], locked_challenge_ids: [] }),
+    );
+
+    component.confirmActivation();
+
+    expect(runs['preview']).toHaveBeenCalledTimes(2);
+    expect(component.activation()?.preview?.preview_token).toBe('tok-2');
+    expect(component.activation()?.message).toBe('courses.calibration.errors.previewInvalid');
+
+    component.confirmActivation();
+    expect(runs['activate']).toHaveBeenLastCalledWith(COURSE, 'g1-run-1', 'tok-2', ['a-1']);
+  });
+
+  it('theActiveGroupAndUnstableGroupsCannotBeActivated', () => {
+    render({
+      groups: [group('g1', 'STABLE_PASSED'), group('g2', 'FAILED', '2026-10-17T11:00:00Z')],
+      active: {
+        course_id: COURSE,
+        calibration_run_id: 'g1-run-2',
+        activated_at: '2026-10-17T12:00:00Z',
+      },
+    });
+    const [failed, stable] = component.sortedGroups();
+
+    expect(failed.id).toBe('g2');
+    expect(component.canActivate(failed)).toBe(false);
+    expect(component.isActive(stable)).toBe(true);
+    expect(component.canActivate(stable)).toBe(false);
+    expect(component.latestFailed()).toBe(true);
+  });
+
+  it('aReadOnlyTeacherSeesNoStartFormNorActivation', () => {
+    render({ groups: [group('g1', 'STABLE_PASSED')] });
+    fixture.componentRef.setInput('canWrite', false);
+    fixture.detectChanges();
+
+    expect(component.canActivate(component.sortedGroups()[0])).toBe(false);
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+      'courses.calibration.start.submit',
+    );
+  });
+
+  it('loadsTheMetricsOfARunOnlyOnceWhenItsDisclosureOpens', () => {
+    render({ groups: [group('g1', 'STABLE_PASSED')] });
+    const run = component.sortedGroups()[0].runs[0];
+    runs['metrics'].mockReturnValue(
+      of({
+        run_id: run.id,
+        metrics: [
+          {
+            run_id: run.id,
+            case_id: '0000-4000-8000-00000000abcd',
+            dimension: 'CLARITY',
+            human_score: 80,
+            model_score: 92,
+            absolute_error: 12,
+            threshold: 10,
+          },
+        ],
+      }),
+    );
+
+    component.toggleMetrics(run, true);
+    component.toggleMetrics(run, true);
+
+    expect(runs['metrics']).toHaveBeenCalledTimes(1);
+    expect(component.metricRows(run.id)[0]).toMatchObject({
+      case: '0000abcd',
+      dimension: 'courses.calibration.rubricEditor.dimensions.CLARITY',
+      status: 'courses.calibration.run.aboveThreshold',
+      over: true,
+    });
+  });
+});

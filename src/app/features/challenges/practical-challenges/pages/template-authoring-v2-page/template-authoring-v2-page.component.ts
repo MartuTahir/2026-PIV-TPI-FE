@@ -58,8 +58,9 @@ import { ChallengeAuthoringService } from '../../data-access/challenge-authoring
 import { readChallengeAuthoringContext } from '../../../utils/challenge-authoring-context.util';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { RubricAuthoringTabComponent } from '../rubric-authoring-tab/rubric-authoring-tab.component';
+import { ChallengeCalibrationPanelComponent } from '../../../../course-calibration/ui/challenge-calibration-panel/challenge-calibration-panel.component';
 
-type AuthoringTab = 'content' | 'rubric';
+type AuthoringTab = 'content' | 'rubric' | 'calibration';
 
 const MAIN_SOURCE_PATH = 'src/main/java/ar/edu/utn/Main.java';
 const PUBLIC_TESTS_PATH = 'src/test/java/ar/edu/utn/visible/';
@@ -84,6 +85,7 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
     GenericTabs,
     OverlayFocusDirective,
     RubricAuthoringTabComponent,
+    ChallengeCalibrationPanelComponent,
     AuthoringContextMenuComponent,
     AuthoringOpenFilesComponent,
     AuthoringWorktreeComponent,
@@ -153,6 +155,25 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
             [attr.aria-labelledby]="authoringTabs.tabId('rubric')"
           >
             <app-rubric-authoring-tab [challengeId]="challengeId()" />
+          </section>
+        }
+        @if (activeTab() === 'calibration') {
+          <section
+            class="tab-panel calibration-panel"
+            role="tabpanel"
+            [id]="authoringTabs.panelId('calibration')"
+            [attr.aria-labelledby]="authoringTabs.tabId('calibration')"
+          >
+            @if (calibrationCourseId(); as courseId) {
+              <app-challenge-calibration-panel
+                [courseId]="courseId"
+                [challengeId]="challengeId()"
+              />
+            } @else {
+              <p class="calibration-no-course">
+                {{ 'courses.calibration.challenge.noCourse' | t }}
+              </p>
+            }
           </section>
         }
         <div
@@ -441,7 +462,18 @@ export class TemplateAuthoringV2PageComponent {
     return [
       { id: 'content', label: this.i18n.t('rubricAuthoring.tabs.content') },
       { id: 'rubric', label: this.i18n.t('rubricAuthoring.tabs.rubric') },
+      { id: 'calibration', label: this.i18n.t('rubricAuthoring.tabs.calibration') },
     ];
+  });
+
+  /** Course of the challenge's calibration: the course it was opened from, else its own cohort. */
+  readonly calibrationCourseId = computed(() => {
+    const fromUrl = this.authoringContext().courseCohortId;
+    if (fromUrl) return fromUrl;
+    const challenge = this.service.challenge.hasValue()
+      ? this.service.challenge.value()
+      : undefined;
+    return challenge?.courseCohortId ?? null;
   });
   readonly selectedPath = signal<string | null>(null);
   readonly openPaths = signal<string[]>([]);
@@ -643,7 +675,7 @@ export class TemplateAuthoringV2PageComponent {
   }
 
   selectTab(id: string): void {
-    if (id === 'content' || id === 'rubric') this.activeTab.set(id);
+    if (id === 'content' || id === 'rubric' || id === 'calibration') this.activeTab.set(id);
   }
   selectFile(path: string): void {
     if (!this.draftFiles().some(file => file.path === path)) return;

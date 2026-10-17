@@ -1,0 +1,590 @@
+import { formatDate, formatNumber } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  input,
+  linkedSignal,
+  output,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCallout,
+  GenericCheckbox,
+  GenericDisclosure,
+  GenericEmptyState,
+  GenericProgress,
+  GenericSelect,
+  GenericSelectOption,
+  GenericSkeleton,
+  GenericTable,
+  GenericTableCell,
+  GenericTableColumn,
+  GenericTableRow,
+} from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { ToastService } from '../../../../../core/services/toast.service';
+import {
+  ActivationPreview,
+  CalibrationErrorCode,
+  calibrationErrorCode,
+  CalibrationRun,
+  isFinalRun,
+  MAX_FINAL_MAE,
+  MAX_INDIVIDUAL_ERROR,
+  MIN_CASES,
+  RunMetric,
+  RunState,
+  StabilityGroup,
+  StabilityState,
+  DIMENSIONS,
+} from '../../../data-access/calibration.models';
+import {
+  CourseCalibrationRunsService,
+  CourseGoldenSetsService,
+  CourseRubricsService,
+} from '../../../data-access/course-calibration-api';
+import { CalibrationTab } from '../course-calibration-page.component';
+
+/** Poll every 3 s during the first minute of a run, then every 10 s. */
+const POLL_FAST_MS = 3_000;
+const POLL_SLOW_MS = 10_000;
+const POLL_FAST_WINDOW_MS = 60_000;
+
+/**
+ * @param elapsedMs time since the page started following a running group
+ * @returns the wait before the next check
+ */
+export const nextPollDelay = (elapsedMs: number): number =>
+  elapsedMs < POLL_FAST_WINDOW_MS ? POLL_FAST_MS : POLL_SLOW_MS;
+
+type BadgeTone = 'primary' | 'secondary' | 'gold' | 'success' | 'danger' | 'neutral';
+
+/** Metrics of one run, loaded the first time its disclosure opens. */
+interface MetricsState {
+  readonly status: 'loading' | 'ready' | 'error';
+  readonly rows: readonly RunMetric[];
+}
+
+/** The inline two-step activation of one stable group. */
+interface ActivationState {
+  readonly groupId: string;
+  readonly runId: string;
+  readonly phase: 'loading' | 'review' | 'confirming';
+  readonly preview: ActivationPreview | null;
+  readonly selected: ReadonlySet<string>;
+  readonly message: string | null;
+}
+
+/** Codes the start form explains; anything else is a generic failure. */
+const START_ERRORS: Partial<Record<CalibrationErrorCode, string>> = {
+  CALIBRATION_VERSIONS_NOT_PUBLISHED: 'courses.calibration.errors.versionsNotPublished',
+  CALIBRATION_MODEL_NOT_SELECTED: 'courses.calibration.errors.modelNotSelected',
+  CALIBRATION_GOLDEN_SET_INCOMPLETE: 'courses.calibration.errors.goldenSetIncomplete',
+};
+
+/** Codes of a rejected activation: the first two ask for a new preview. */
+const ACTIVATION_ERRORS: Partial<Record<CalibrationErrorCode, string>> = {
+  CALIBRATION_PREVIEW_INVALID: 'courses.calibration.errors.previewInvalid',
+  CALIBRATION_ACTIVATION_CONFLICT: 'courses.calibration.errors.activationConflict',
+  CALIBRATION_RUN_NOT_PASSED: 'courses.calibration.errors.runNotPassed',
+  CALIBRATION_RECALIBRATION_REQUIRED: 'courses.calibration.errors.recalibrationRequired',
+};
+
+const RETRY_WITH_NEW_PREVIEW: readonly CalibrationErrorCode[] = [
+  'CALIBRATION_PREVIEW_INVALID',
+  'CALIBRATION_ACTIVATION_CONFLICT',
+];
+
+/** Known technical failure codes of a run (`failure_code`). */
+const FAILURE_CODES = [
+  'MALFORMED_MODEL_RESPONSE',
+  'PROVIDER_RATE_LIMIT',
+  'PROVIDER_UNAVAILABLE',
+  'PROVIDER_CONNECTION_FAILED',
+  'CALIBRATION_EXECUTION_FAILED',
+  'QUOTA_EXCEEDED',
+  'EVALUATOR_UNAVAILABLE',
+];
+
+/**
+ * Calibración tab: the active calibration, whether the course is ready, the start form, every
+ * stability group (polled while one runs) with its PAR-14 numbers, and the two-step activation.
+ * No cancel button (the backend does not support it) and no model selector (the server picks it).
+ */
+// ui-review: pestaña con pocas versiones o grupos, no una pantalla de colección; la tabla alcanza
+@Component({
+  selector: 'app-calibration-runs-tab',
+  imports: [
+    GenericBadge,
+    GenericButton,
+    GenericCallout,
+    GenericCheckbox,
+    GenericDisclosure,
+    GenericEmptyState,
+    GenericProgress,
+    GenericSelect,
+    GenericSkeleton,
+    GenericTable,
+    GenericTableCell,
+    TPipe,
+  ],
+  templateUrl: './calibration-runs-tab.component.html',
+  styleUrl: './calibration-runs-tab.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class CalibrationRunsTabComponent {
+  private readonly runs = inject(CourseCalibrationRunsService);
+  private readonly rubricsApi = inject(CourseRubricsService);
+  private readonly goldenSetsApi = inject(CourseGoldenSetsService);
+  private readonly i18n = inject(I18nPort);
+  private readonly toast = inject(ToastService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly courseId = input.required<string>();
+  readonly canWrite = input(false);
+  /** A readiness link asks the page to open another tab. */
+  readonly goToTab = output<CalibrationTab>();
+
+  readonly maxMae = MAX_FINAL_MAE;
+  readonly maxError = MAX_INDIVIDUAL_ERROR;
+
+  readonly groups = this.runs.groupsResource(() => this.courseId());
+  readonly active = this.runs.activeResource(() => this.courseId());
+  readonly rubrics = this.rubricsApi.rubricsResource(() => this.courseId());
+  readonly goldenSets = this.goldenSetsApi.goldenSetsResource(() => this.courseId());
+
+  /** 404 means "no active calibration": it is a state, not an error. */
+  readonly activeMissing = computed(() => isNotFound(this.active.error()));
+  readonly activeFailed = computed(() => !!this.active.error() && !this.activeMissing());
+  readonly activeRunId = computed(() =>
+    this.activeMissing() ? null : (this.active.value()?.calibration_run_id ?? null),
+  );
+
+  readonly publishedRubrics = computed(() =>
+    (this.rubrics.value()?.items ?? []).filter(rubric => rubric.state === 'PUBLISHED'),
+  );
+  readonly publishedGoldenSets = computed(() =>
+    (this.goldenSets.value()?.items ?? []).filter(
+      set => set.state === 'PUBLISHED' && (set.cases?.length ?? 0) >= MIN_CASES,
+    ),
+  );
+  readonly rubricReady = computed(() => this.publishedRubrics().length > 0);
+  readonly goldenSetReady = computed(() => this.publishedGoldenSets().length > 0);
+
+  readonly rubricOptions = computed<GenericSelectOption[]>(() =>
+    this.publishedRubrics().map(rubric => ({
+      value: rubric.id,
+      label: this.i18n.t('courses.calibration.start.versionOption', {
+        name: rubric.name,
+        version: rubric.version,
+      }),
+    })),
+  );
+  readonly goldenSetOptions = computed<GenericSelectOption[]>(() =>
+    this.publishedGoldenSets().map(set => ({
+      value: set.id,
+      label: this.i18n.t('courses.calibration.start.goldenSetOption', {
+        name: set.name,
+        version: set.version,
+        count: set.cases?.length ?? 0,
+      }),
+    })),
+  );
+  /** The newest published version is picked by default; the teacher can change it. */
+  readonly rubricId = linkedSignal(() => this.publishedRubrics().at(-1)?.id ?? '');
+  readonly goldenSetId = linkedSignal(() => this.publishedGoldenSets().at(-1)?.id ?? '');
+
+  readonly starting = signal(false);
+  readonly startError = signal<string | null>(null);
+
+  /** Newest group first. */
+  readonly sortedGroups = computed<StabilityGroup[]>(() =>
+    [...(this.groups.value()?.items ?? [])].sort((a, b) =>
+      (b.created_at ?? '').localeCompare(a.created_at ?? ''),
+    ),
+  );
+  readonly anyRunning = computed(() =>
+    this.sortedGroups().some(group => group.state === 'RUNNING'),
+  );
+  readonly latestFailed = computed(() => this.sortedGroups()[0]?.state === 'FAILED');
+
+  /** What the live region says: the newest group's state. */
+  readonly announcement = computed(() => {
+    const latest = this.sortedGroups()[0];
+    return latest ? this.groupStateText(latest.state) : '';
+  });
+
+  readonly metrics = signal<Readonly<Record<string, MetricsState>>>({});
+  readonly activation = signal<ActivationState | null>(null);
+
+  readonly metricColumns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    const header = (key: string): string => this.i18n.t(`courses.calibration.run.columns.${key}`);
+    return [
+      { key: 'case', header: header('case') },
+      { key: 'dimension', header: header('dimension') },
+      { key: 'human', header: header('human'), align: 'right' },
+      { key: 'model', header: header('model'), align: 'right' },
+      { key: 'error', header: header('error'), align: 'right' },
+      { key: 'threshold', header: header('threshold'), align: 'right' },
+      { key: 'status', header: header('status') },
+    ];
+  });
+
+  /** When the page started following a running group, to slow the polling down. */
+  private pollingSince = 0;
+
+  constructor() {
+    // Check again while a group runs: every 3 s for a minute, then every 10 s.
+    effect(onCleanup => {
+      if (!this.anyRunning() || this.groups.isLoading()) {
+        this.pollingSince = 0;
+        return;
+      }
+      if (this.pollingSince === 0) {
+        this.pollingSince = Date.now();
+      }
+      const timer = setTimeout(
+        () => this.groups.reload(),
+        nextPollDelay(Date.now() - this.pollingSince),
+      );
+      onCleanup(() => clearTimeout(timer));
+    });
+  }
+
+  /** @param tab tab a readiness link opens */
+  open(tab: CalibrationTab): void {
+    this.goToTab.emit(tab);
+  }
+
+  start(): void {
+    const rubricId = this.rubricId();
+    const goldenSetId = this.goldenSetId();
+    if (!rubricId || !goldenSetId || this.starting()) {
+      return;
+    }
+    this.starting.set(true);
+    this.startError.set(null);
+    this.runs
+      .start(this.courseId(), rubricId, goldenSetId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.starting.set(false);
+          this.toast.success(
+            this.i18n.t('courses.calibration.start.started'),
+            this.i18n.t('courses.calibration.start.startedBody'),
+          );
+          this.groups.reload();
+        },
+        error: (failure: unknown) => {
+          this.starting.set(false);
+          const code = calibrationErrorCode(failure);
+          this.startError.set(
+            this.i18n.t(
+              (code ? START_ERRORS[code] : undefined) ?? 'courses.calibration.errors.generic',
+            ),
+          );
+        },
+      });
+  }
+
+  /** @param run a run of a group @returns whether it is finished, so its numbers mean something */
+  isFinished(run: CalibrationRun): boolean {
+    return isFinalRun(run.state);
+  }
+
+  /** @param run a run @returns its state with text, never color alone */
+  runStateText(run: CalibrationRun): string {
+    if (run.state === 'RUNNING') {
+      return this.i18n.t('courses.calibration.run.running', { progress: run.progress ?? 0 });
+    }
+    return this.i18n.t(`courses.calibration.run.state.${run.state}`);
+  }
+
+  /** @param state a run state @returns the badge tone that goes with the text */
+  runTone(state: RunState): BadgeTone {
+    switch (state) {
+      case 'PASSED':
+        return 'success';
+      case 'FAILED':
+        return 'danger';
+      case 'RUNNING':
+        return 'primary';
+      case 'QUEUED':
+        return 'secondary';
+      default:
+        return 'neutral';
+    }
+  }
+
+  /** @param state a group state @returns its text */
+  groupStateText(state: StabilityState): string {
+    return this.i18n.t(`courses.calibration.groups.state.${state}`);
+  }
+
+  /** @param state a group state @returns its badge tone */
+  groupTone(state: StabilityState): BadgeTone {
+    return state === 'STABLE_PASSED' ? 'success' : state === 'FAILED' ? 'danger' : 'primary';
+  }
+
+  /** @param group a group @returns its title with the date it started */
+  groupTitle(group: StabilityGroup): string {
+    return this.i18n.t('courses.calibration.groups.title', {
+      date: group.created_at ? this.date(group.created_at) : '—',
+    });
+  }
+
+  /** @param run a run @returns whether its final MAE meets PAR-14 */
+  maeOk(run: CalibrationRun): boolean {
+    return run.mae_final !== undefined && run.mae_final <= MAX_FINAL_MAE;
+  }
+
+  /** @param run a run @returns whether no case went past the individual threshold */
+  errorOk(run: CalibrationRun): boolean {
+    return (
+      run.max_individual_error !== undefined && run.max_individual_error <= MAX_INDIVIDUAL_ERROR
+    );
+  }
+
+  /** @param run a failed run @returns why it failed, from its stable code when known */
+  failureText(run: CalibrationRun): string {
+    if (run.failure_code && FAILURE_CODES.includes(run.failure_code)) {
+      return this.i18n.t(`courses.calibration.run.failure.${run.failure_code}`);
+    }
+    if (run.failure_code) {
+      return this.i18n.t('courses.calibration.run.failure.generic');
+    }
+    // Without a code the run finished outside PAR-14: the numbers above say where.
+    return this.i18n.t('courses.calibration.run.outOfTolerance');
+  }
+
+  /** @param index position of a run in its group @returns "Corrida 1 de 3" */
+  runLabel(index: number, total: number): string {
+    return this.i18n.t('courses.calibration.run.label', { n: index + 1, total });
+  }
+
+  /** @param group a group @returns whether the teacher can activate it now */
+  canActivate(group: StabilityGroup): boolean {
+    return (
+      this.canWrite() &&
+      group.state === 'STABLE_PASSED' &&
+      !group.runs.some(run => run.id === this.activeRunId())
+    );
+  }
+
+  /** @param group a group @returns whether it is the course's active calibration */
+  isActive(group: StabilityGroup): boolean {
+    return group.runs.some(run => run.id === this.activeRunId());
+  }
+
+  /**
+   * Loads the per-case numbers the first time a run's disclosure opens.
+   *
+   * @param run the run
+   * @param open whether the disclosure is open now
+   */
+  toggleMetrics(run: CalibrationRun, open: boolean): void {
+    const current = this.metrics()[run.id];
+    if (!open || current?.status === 'ready' || current?.status === 'loading') {
+      return;
+    }
+    this.setMetrics(run.id, { status: 'loading', rows: [] });
+    this.runs
+      .metrics(this.courseId(), run.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: result => this.setMetrics(run.id, { status: 'ready', rows: result.metrics }),
+        error: () => this.setMetrics(run.id, { status: 'error', rows: [] }),
+      });
+  }
+
+  /** @param runId a run @returns the rows of its metrics table */
+  metricRows(runId: string): GenericTableRow[] {
+    return (this.metrics()[runId]?.rows ?? []).map(metric => ({
+      case: shortId(metric.case_id),
+      dimension: this.dimensionLabel(metric.dimension ?? metric.subcriterion_id ?? null),
+      human: metric.human_score,
+      model: metric.model_score,
+      error: metric.absolute_error,
+      threshold: metric.threshold,
+      status: this.i18n.t(
+        metric.absolute_error > metric.threshold
+          ? 'courses.calibration.run.aboveThreshold'
+          : 'courses.calibration.run.withinThreshold',
+      ),
+      over: metric.absolute_error > metric.threshold,
+    }));
+  }
+
+  /** Step 1: ask which challenges migrate. */
+  startActivation(group: StabilityGroup): void {
+    const run = group.runs.find(item => item.state === 'PASSED') ?? group.runs[0];
+    if (!run) {
+      return;
+    }
+    this.requestPreview(group.id, run.id, null);
+  }
+
+  /** @param challengeId a migrable challenge @param checked whether it migrates */
+  toggleChallenge(challengeId: string, checked: boolean): void {
+    this.activation.update(state => {
+      if (!state) {
+        return state;
+      }
+      const selected = new Set(state.selected);
+      if (checked) {
+        selected.add(challengeId);
+      } else {
+        selected.delete(challengeId);
+      }
+      return { ...state, selected };
+    });
+  }
+
+  cancelActivation(): void {
+    this.activation.set(null);
+  }
+
+  /** Step 2: confirm with the preview's token, once. */
+  confirmActivation(): void {
+    const state = this.activation();
+    if (!state?.preview || state.phase !== 'review') {
+      return;
+    }
+    const chosen = state.preview.migrable_challenge_ids.filter(id => state.selected.has(id));
+    this.activation.set({ ...state, phase: 'confirming', message: null });
+    this.runs
+      .activate(this.courseId(), state.runId, state.preview.preview_token, chosen)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.activation.set(null);
+          this.toast.success(
+            this.i18n.t('courses.calibration.activation.success', { count: chosen.length }),
+          );
+          this.active.reload();
+          this.groups.reload();
+        },
+        error: (failure: unknown) => {
+          const code = calibrationErrorCode(failure);
+          const message = this.i18n.t(
+            (code ? ACTIVATION_ERRORS[code] : undefined) ?? 'courses.calibration.errors.generic',
+          );
+          if (code && RETRY_WITH_NEW_PREVIEW.includes(code)) {
+            // The token is single use: the state changed, so ask for a new list.
+            this.requestPreview(state.groupId, state.runId, message);
+            return;
+          }
+          this.activation.set({ ...state, phase: 'review', message });
+          if (code) {
+            this.groups.reload();
+            this.active.reload();
+          }
+        },
+      });
+  }
+
+  /** @param value a PAR-14 number @returns it with up to two decimals in the active language */
+  score(value: number | undefined): string {
+    return value === undefined ? '—' : formatNumber(value, this.i18n.locale(), '1.0-2');
+  }
+
+  /** @param key a dimension key (or subcriterion id) @returns its translated name */
+  dimensionLabel(key: string | null): string {
+    if (!key) {
+      return '—';
+    }
+    const upper = key.toUpperCase();
+    return (DIMENSIONS as readonly string[]).includes(upper)
+      ? this.i18n.t(`courses.calibration.rubricEditor.dimensions.${upper}`)
+      : key;
+  }
+
+  /** @param challengeId a challenge @returns a short, readable reference to it */
+  challengeLabel(challengeId: string): string {
+    // TODO(G-CHALLENGE): the preview only returns ids; show the title once the backend sends it.
+    return this.i18n.t('courses.calibration.activation.challenge', { id: shortId(challengeId) });
+  }
+
+  retryAll(): void {
+    this.groups.reload();
+    this.active.reload();
+    this.rubrics.reload();
+    this.goldenSets.reload();
+  }
+
+  /** @param iso instant @returns the date in the active language */
+  date(iso: string): string {
+    return formatDate(iso, 'dd/MM/yyyy HH:mm', this.i18n.locale());
+  }
+
+  private requestPreview(groupId: string, runId: string, message: string | null): void {
+    this.activation.set({
+      groupId,
+      runId,
+      phase: 'loading',
+      preview: null,
+      selected: new Set(),
+      message,
+    });
+    this.runs
+      .preview(this.courseId(), runId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: preview =>
+          this.activation.set({
+            groupId,
+            runId,
+            phase: 'review',
+            preview,
+            // Migrable challenges are checked by default.
+            selected: new Set(preview.migrable_challenge_ids),
+            message,
+          }),
+        error: (failure: unknown) => {
+          const code = calibrationErrorCode(failure);
+          this.activation.set({
+            groupId,
+            runId,
+            phase: 'review',
+            preview: null,
+            selected: new Set(),
+            message: this.i18n.t(
+              (code ? ACTIVATION_ERRORS[code] : undefined) ?? 'courses.calibration.errors.generic',
+            ),
+          });
+        },
+      });
+  }
+
+  private setMetrics(runId: string, state: MetricsState): void {
+    this.metrics.update(current => ({ ...current, [runId]: state }));
+  }
+}
+
+/** @param error a resource error @returns whether the server said "not found" */
+function isNotFound(error: unknown): boolean {
+  if (error instanceof HttpErrorResponse) {
+    return error.status === 404;
+  }
+  const cause = (error as { cause?: unknown } | null | undefined)?.cause;
+  return cause instanceof HttpErrorResponse && cause.status === 404;
+}
+
+/** @param id a UUID @returns its first block, enough to tell items apart on screen */
+/** The last block of a UUID: random in real ids and unique enough to tell rows apart. */
+function shortId(id: string): string {
+  const blocks = id.split('-');
+  return blocks[blocks.length - 1].slice(-8) || id;
+}

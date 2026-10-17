@@ -1,0 +1,149 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  input,
+  linkedSignal,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
+
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCallout,
+  GenericEmptyState,
+  GenericInput,
+  GenericSelect,
+  GenericSelectOption,
+  GenericSkeleton,
+  GenericTable,
+  GenericTableCell,
+  GenericTableColumn,
+  GenericTableRow,
+} from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { VersionState } from '../../../data-access/calibration.models';
+import { CourseRubricsService } from '../../../data-access/course-calibration-api';
+
+/** @param state a version state @returns the badge tone that goes with its text */
+export function versionTone(state: VersionState): 'success' | 'neutral' | 'secondary' {
+  return state === 'PUBLISHED' ? 'success' : state === 'DRAFT' ? 'secondary' : 'neutral';
+}
+
+/**
+ * Rúbrica tab: the course rubric versions and how to start one. Opening a version goes to its
+ * editor (a routed page), where it is edited and published; a published version is never edited,
+ * the teacher creates the next one.
+ */
+// ui-review: pestaña con pocas versiones o grupos, no una pantalla de colección; la tabla alcanza
+@Component({
+  selector: 'app-rubric-versions-tab',
+  imports: [
+    GenericBadge,
+    GenericButton,
+    GenericCallout,
+    GenericEmptyState,
+    GenericInput,
+    GenericSelect,
+    GenericSkeleton,
+    GenericTable,
+    GenericTableCell,
+    TPipe,
+  ],
+  templateUrl: './rubric-versions-tab.component.html',
+  styleUrl: './rubric-versions-tab.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class RubricVersionsTabComponent {
+  private readonly api = inject(CourseRubricsService);
+  private readonly i18n = inject(I18nPort);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly courseId = input.required<string>();
+  readonly canWrite = input(false);
+
+  readonly rubrics = this.api.rubricsResource(() => this.courseId());
+  readonly templates = this.api.templatesResource(() => this.canWrite());
+
+  readonly templateOptions = computed<GenericSelectOption[]>(() =>
+    (this.templates.value()?.items ?? []).map(template => ({
+      value: template.id,
+      label: template.name,
+    })),
+  );
+  readonly templateId = linkedSignal(() => this.templates.value()?.items[0]?.id ?? '');
+  readonly name = signal('');
+  readonly busy = signal(false);
+  readonly error = signal<string | null>(null);
+
+  readonly columns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    const header = (key: string): string =>
+      this.i18n.t(`courses.calibration.rubric.columns.${key}`);
+    return [
+      { key: 'name', header: header('name') },
+      { key: 'version', header: header('version'), align: 'right' },
+      { key: 'state', header: header('state') },
+      { key: 'actions', header: header('actions') },
+    ];
+  });
+
+  readonly rows = computed<GenericTableRow[]>(() =>
+    (this.rubrics.value()?.items ?? []).map(rubric => ({
+      id: rubric.id,
+      name: rubric.name,
+      version: rubric.version,
+      state: rubric.state,
+      stateText: this.i18n.t(`courses.calibration.states.${rubric.state}`),
+    })),
+  );
+
+  /** @param row a table row @returns the tone of its state badge */
+  tone(row: GenericTableRow): 'success' | 'neutral' | 'secondary' {
+    return versionTone(row['state'] as VersionState);
+  }
+
+  /** @param id rubric version to open in the editor */
+  openVersion(id: string): void {
+    void this.router.navigate(['rubrics', id], { relativeTo: this.route });
+  }
+
+  /** @param id published version the next draft starts from */
+  nextVersion(id: string): void {
+    this.run(this.api.nextVersion(this.courseId(), id));
+  }
+
+  create(): void {
+    const name = this.name().trim();
+    if (!this.templateId() || !name) {
+      this.error.set(this.i18n.t('courses.calibration.rubric.required'));
+      return;
+    }
+    this.run(this.api.createFromTemplate(this.courseId(), this.templateId(), name));
+  }
+
+  private run(request: ReturnType<CourseRubricsService['nextVersion']>): void {
+    if (this.busy()) {
+      return;
+    }
+    this.busy.set(true);
+    this.error.set(null);
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: created => {
+        this.busy.set(false);
+        this.openVersion(created.id);
+      },
+      error: () => {
+        this.busy.set(false);
+        this.error.set(this.i18n.t('courses.calibration.errors.generic'));
+      },
+    });
+  }
+}

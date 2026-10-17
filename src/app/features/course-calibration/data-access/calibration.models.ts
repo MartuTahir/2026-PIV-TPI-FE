@@ -1,0 +1,345 @@
+import { HttpErrorResponse } from '@angular/common/http';
+
+/**
+ * Wire types of the teacher calibration endpoints of llm-service (`/api/llm/courses/{id}/...`).
+ * They keep the backend's casing because the case converter would rewrite dimension keys
+ * (`AUTONOMY`) and the case input's `challengeContext`; every request skips it.
+ */
+
+/** The five institutional dimensions of a course rubric, in display order. */
+export const DIMENSIONS = [
+  'AUTONOMY',
+  'CLARITY',
+  'PROGRESSION',
+  'COMPLIANCE',
+  'EFFICIENCY',
+] as const;
+export type Dimension = (typeof DIMENSIONS)[number];
+
+/** PAR-14: a run passes with a final MAE up to 5 and no individual error above 10. */
+export const MAX_FINAL_MAE = 5;
+export const MAX_INDIVIDUAL_ERROR = 10;
+
+/** A Golden Set is published with 3 to 5 cases. */
+export const MIN_CASES = 3;
+export const MAX_CASES = 5;
+
+export type VersionState = 'DRAFT' | 'PUBLISHED' | 'SUPERSEDED';
+
+export interface RubricAnchor {
+  behavior: string | null;
+  reference_score: number | null;
+  example: string | null;
+}
+
+export interface RubricAnchors {
+  low: RubricAnchor | null;
+  medium: RubricAnchor | null;
+  high: RubricAnchor | null;
+}
+
+export interface RubricDimension {
+  key: Dimension;
+  label: string | null;
+  criterion: string | null;
+  anchors: RubricAnchors | null;
+  weight: number | null;
+}
+
+/** `GET /rubrics`, `GET /rubrics/{id}`, `GET /rubric-templates`. */
+export interface RubricVersion {
+  id: string;
+  family_id: string;
+  version: number;
+  name: string;
+  state: VersionState;
+  revision: number;
+  template_origin_version_id?: string | null;
+  dimensions?: RubricDimension[] | null;
+}
+
+export interface Page<T> {
+  items: T[];
+}
+
+/** One case as the version list shows it. */
+export interface GoldenSetCaseSummary {
+  id: string;
+  order: number;
+  author?: string | null;
+  review_state?: string | null;
+}
+
+/** `GET /golden-sets` items. */
+export interface GoldenSetVersion {
+  id: string;
+  family_id: string;
+  name: string;
+  version: number;
+  state: VersionState;
+  based_on_version_id?: string | null;
+  cases?: GoldenSetCaseSummary[] | null;
+  created_at?: string | null;
+}
+
+/** `GET /golden-sets/base-versions` items: a published platform version a course can copy. */
+export interface BaseGoldenSetVersion {
+  id: string;
+  family_id: string;
+  name: string;
+  version: number;
+  case_count: number;
+}
+
+export type TranscriptRole = 'STUDENT' | 'TUTOR';
+
+export interface TranscriptMessage {
+  role: TranscriptRole;
+  content: string;
+  position: number;
+}
+
+export interface ChallengeContext {
+  externalChallengeId?: string;
+  statement?: string;
+}
+
+export type DimensionScores = Partial<Record<Dimension, number>>;
+export type DimensionNotes = Partial<Record<Dimension, string>>;
+
+/** A case of a version detail; the editable fields round-trip into a PATCH. */
+export interface GoldenSetCase {
+  id: string;
+  order: number;
+  transcript: TranscriptMessage[];
+  reference_scores: DimensionScores;
+  challengeContext?: ChallengeContext | null;
+  metadata?: Record<string, unknown> | null;
+  author?: string | null;
+  review_state?: string | null;
+  score_justifications?: DimensionNotes | null;
+}
+
+/** `GET /golden-sets/{id}`. */
+export interface GoldenSetDetail {
+  id: string;
+  family_id: string;
+  name: string;
+  version: number;
+  state: VersionState;
+  based_on_version_id?: string | null;
+  cases: GoldenSetCase[];
+}
+
+/** Body of `POST /golden-sets/{id}/cases` and `PATCH .../cases/{caseId}` (full replace). */
+export interface GoldenSetCaseInput {
+  transcript: TranscriptMessage[];
+  challengeContext?: ChallengeContext | null;
+  metadata?: Record<string, unknown> | null;
+  reference_scores: DimensionScores;
+  score_justifications?: DimensionNotes | null;
+}
+
+export type RunState = 'QUEUED' | 'RUNNING' | 'PASSED' | 'FAILED' | 'CANCELLED' | 'EXPIRED';
+
+/** `GET /calibrations` items and the run of every write. Null fields are left out. */
+export interface CalibrationRun {
+  id: string;
+  course_id: string;
+  stage?: string;
+  state: RunState;
+  progress?: number;
+  rubric_version_id?: string;
+  golden_set_version_id?: string;
+  model_deployment_id?: string;
+  mae_final?: number;
+  max_individual_error?: number;
+  created_at?: string;
+  finished_at?: string;
+  failure_code?: string;
+  failure_detail?: string;
+  expiration_reason?: string;
+}
+
+export type StabilityState = 'RUNNING' | 'STABLE_PASSED' | 'FAILED';
+
+/** `GET /calibrations/stability-groups` items: one start creates a group of 3 runs. */
+export interface StabilityGroup {
+  id: string;
+  state: StabilityState;
+  mae_spread?: number;
+  created_at?: string;
+  finished_at?: string;
+  runs: CalibrationRun[];
+}
+
+/** `GET /calibrations/{runId}/metrics`: one row per case (and subcriterion). */
+export interface RunMetric {
+  run_id: string;
+  case_id: string;
+  subcriterion_id?: string | null;
+  dimension?: string | null;
+  human_score: number;
+  model_score: number;
+  absolute_error: number;
+  threshold: number;
+}
+
+export interface RunMetrics {
+  run_id: string;
+  metrics: RunMetric[];
+}
+
+/** `POST /calibrations/{runId}/activate-preview`. The token is never shown. */
+export interface ActivationPreview {
+  preview_token: string;
+  migrable_challenge_ids: string[];
+  locked_challenge_ids: string[];
+}
+
+/** `GET /active-calibration` (404 when the course has none). */
+export interface ActiveCalibration {
+  course_id: string;
+  calibration_run_id: string;
+  activated_at: string;
+}
+
+export type GoverningSource = 'CHALLENGE' | 'COURSE' | 'NONE';
+
+/** `GET /challenge-calibrations/{challengeId}/governing`. */
+export interface GoverningCalibration {
+  source: GoverningSource;
+  calibration_run_id?: string;
+}
+
+/** A challenge's own calibration draft. This resource answers in camelCase. */
+export interface ChallengeOverlay {
+  id: string;
+  courseId: string;
+  challengeId: string;
+  baselineId: string;
+  state: string;
+  revision: number;
+  goldenSetMode?: 'INHERITED' | 'REPLACED' | 'DERIVED';
+  goldenSetVersionId?: string | null;
+}
+
+/** Stable `code` values the screens decide on (OpenAPI 3.21.0), never the `detail` text. */
+export type CalibrationErrorCode =
+  | 'CALIBRATION_VERSIONS_NOT_PUBLISHED'
+  | 'CALIBRATION_MODEL_NOT_SELECTED'
+  | 'CALIBRATION_PREVIEW_INVALID'
+  | 'CALIBRATION_RUN_NOT_PASSED'
+  | 'CALIBRATION_RECALIBRATION_REQUIRED'
+  | 'CALIBRATION_ACTIVATION_CONFLICT'
+  | 'CALIBRATION_PRECONDITION_REQUIRED'
+  | 'CALIBRATION_CHALLENGE_DRAFT_REQUIRED'
+  | 'CALIBRATION_REBASE_REQUIRED'
+  | 'CALIBRATION_CHALLENGE_LOCKED'
+  | 'CALIBRATION_OVERLAY_CHANGE_UNSUPPORTED'
+  | 'CALIBRATION_GOLDEN_SET_INCOMPLETE';
+
+const KNOWN_CODES: readonly string[] = [
+  'CALIBRATION_VERSIONS_NOT_PUBLISHED',
+  'CALIBRATION_MODEL_NOT_SELECTED',
+  'CALIBRATION_PREVIEW_INVALID',
+  'CALIBRATION_RUN_NOT_PASSED',
+  'CALIBRATION_RECALIBRATION_REQUIRED',
+  'CALIBRATION_ACTIVATION_CONFLICT',
+  'CALIBRATION_PRECONDITION_REQUIRED',
+  'CALIBRATION_CHALLENGE_DRAFT_REQUIRED',
+  'CALIBRATION_REBASE_REQUIRED',
+  'CALIBRATION_CHALLENGE_LOCKED',
+  'CALIBRATION_OVERLAY_CHANGE_UNSUPPORTED',
+  'CALIBRATION_GOLDEN_SET_INCOMPLETE',
+];
+
+/**
+ * @param failure an HTTP failure of these endpoints
+ * @returns its stable calibration code, or null when the backend sent none
+ */
+export function calibrationErrorCode(failure: unknown): CalibrationErrorCode | null {
+  if (!(failure instanceof HttpErrorResponse)) {
+    return null;
+  }
+  const code = (failure.error as { code?: unknown } | null)?.code;
+  return typeof code === 'string' && KNOWN_CODES.includes(code)
+    ? (code as CalibrationErrorCode)
+    : null;
+}
+
+/**
+ * @param run a finished run
+ * @returns whether its numbers meet PAR-14 (final MAE ≤ 5 and no individual error above 10)
+ */
+export function meetsPar14(
+  run: Pick<CalibrationRun, 'mae_final' | 'max_individual_error'>,
+): boolean {
+  return (
+    run.mae_final !== undefined &&
+    run.max_individual_error !== undefined &&
+    run.mae_final <= MAX_FINAL_MAE &&
+    run.max_individual_error <= MAX_INDIVIDUAL_ERROR
+  );
+}
+
+/** @returns whether no more state changes are expected for the run */
+export function isFinalRun(state: RunState): boolean {
+  return state === 'PASSED' || state === 'FAILED' || state === 'CANCELLED' || state === 'EXPIRED';
+}
+
+/**
+ * Weight check of a course rubric: five weights, each above 0, adding up to exactly 100.
+ * The missing or extra amount is reported so the teacher redistributes it; never autocompleted.
+ *
+ * @param dimensions the rubric being edited
+ * @returns the total, how far from 100 it is, and whether it can be published
+ */
+export function weightBalance(dimensions: readonly Pick<RubricDimension, 'weight'>[]): {
+  total: number;
+  missing: number;
+  valid: boolean;
+} {
+  const weights = dimensions.map(dimension => dimension.weight ?? 0);
+  const total = Math.round(weights.reduce((sum, weight) => sum + weight, 0) * 100) / 100;
+  return {
+    total,
+    missing: Math.round((100 - total) * 100) / 100,
+    valid:
+      weights.length === DIMENSIONS.length && weights.every(weight => weight > 0) && total === 100,
+  };
+}
+
+/**
+ * Anchors of a dimension are complete when the three levels have a behavior and reference scores
+ * that strictly increase from low to high (the backend rejects anything else on publish).
+ *
+ * @param anchors the dimension's anchors
+ * @returns whether they are complete and increasing
+ */
+export function anchorsComplete(anchors: RubricAnchors | null | undefined): boolean {
+  const levels = [anchors?.low, anchors?.medium, anchors?.high];
+  if (
+    levels.some(
+      level =>
+        !level?.behavior?.trim() ||
+        level.reference_score === null ||
+        level.reference_score === undefined,
+    )
+  ) {
+    return false;
+  }
+  const scores = levels.map(level => level!.reference_score!);
+  return scores[0] < scores[1] && scores[1] < scores[2];
+}
+
+/**
+ * @param scores a case's human reference scores
+ * @returns whether every dimension has an integer score from 0 to 100
+ */
+export function scoresComplete(scores: DimensionScores | null | undefined): boolean {
+  return DIMENSIONS.every(key => {
+    const value = scores?.[key];
+    return Number.isInteger(value) && value! >= 0 && value! <= 100;
+  });
+}

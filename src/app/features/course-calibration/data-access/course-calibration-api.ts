@@ -1,0 +1,456 @@
+import { HttpErrorResponse, HttpHeaders, HttpResourceRef } from '@angular/common/http';
+import { computed, inject, Injectable, Signal } from '@angular/core';
+import { Observable } from 'rxjs';
+
+import { HttpGenericService } from '../../../core/http';
+import { skipCaseConversion } from '../../../core/interceptors/case-converter.interceptor';
+import {
+  ActivationPreview,
+  ActiveCalibration,
+  BaseGoldenSetVersion,
+  CalibrationRun,
+  ChallengeOverlay,
+  GoldenSetCaseInput,
+  GoldenSetCaseSummary,
+  GoldenSetDetail,
+  GoldenSetVersion,
+  GoverningCalibration,
+  Page,
+  RubricDimension,
+  RubricVersion,
+  RunMetrics,
+  StabilityGroup,
+} from './calibration.models';
+
+/**
+ * A read-only view of a resource whose `value()` never throws. Angular's `value()` throws while the
+ * resource is in error, and these screens read it in templates and computeds: a failed load would
+ * freeze the view instead of showing its error state.
+ */
+export interface CalibrationResource<T> {
+  readonly value: Signal<T | undefined>;
+  readonly isLoading: Signal<boolean>;
+  readonly error: Signal<unknown>;
+  reload(): boolean;
+}
+
+/**
+ * @param ref the underlying resource
+ * @param notFoundIsEmpty treat a 404 as "nothing there" instead of an error
+ * @returns the same resource with a `value()` that is undefined while there is no value
+ */
+function safe<T>(
+  ref: HttpResourceRef<T | undefined>,
+  notFoundIsEmpty = false,
+): CalibrationResource<T> {
+  const notFound = (): boolean => {
+    const failure = ref.error();
+    return notFoundIsEmpty && failure instanceof HttpErrorResponse && failure.status === 404;
+  };
+  return {
+    value: computed(() => (ref.hasValue() ? ref.value() : undefined)),
+    isLoading: ref.isLoading,
+    error: computed(() => (notFound() ? undefined : ref.error())),
+    reload: () => ref.reload(),
+  };
+}
+
+/** All these endpoints keep their wire casing (see `calibration.models.ts`). */
+const WIRE = { context: skipCaseConversion() };
+
+/**
+ * @param courseId the course cohort
+ * @returns base path of its calibration resources
+ */
+export const coursePath = (courseId: string): string =>
+  `/llm/courses/${encodeURIComponent(courseId)}`;
+
+/** A fresh idempotency key per user action, as the start endpoints require. */
+const idempotent = (): { headers: HttpHeaders; context: typeof WIRE.context } => ({
+  ...WIRE,
+  headers: new HttpHeaders({ 'Idempotency-Key': crypto.randomUUID() }),
+});
+
+/** Course rubrics: versions, the editable draft, publish and next version. */
+@Injectable({ providedIn: 'root' })
+export class CourseRubricsService {
+  private readonly http = inject(HttpGenericService);
+
+  /** @param courseId course cohort, or undefined to stay idle */
+  rubricsResource(courseId: () => string | undefined): CalibrationResource<Page<RubricVersion>> {
+    return safe(
+      this.http.resource<Page<RubricVersion>>(() => {
+        const id = courseId();
+        return id ? { url: `${coursePath(id)}/rubrics`, context: WIRE.context } : undefined;
+      }),
+    );
+  }
+
+  /** @param ids course cohort and rubric version, or undefined to stay idle */
+  rubricResource(
+    ids: () => { courseId: string; versionId: string } | undefined,
+  ): CalibrationResource<RubricVersion> {
+    return safe(
+      this.http.resource<RubricVersion>(() => {
+        const value = ids();
+        return value
+          ? {
+              url: `${coursePath(value.courseId)}/rubrics/${encodeURIComponent(value.versionId)}`,
+              context: WIRE.context,
+            }
+          : undefined;
+      }),
+    );
+  }
+
+  /** Published institutional templates a course rubric starts from. */
+  templatesResource(when: () => boolean): CalibrationResource<Page<RubricVersion>> {
+    return safe(
+      this.http.resource<Page<RubricVersion>>(() =>
+        when() ? { url: '/llm/rubric-templates', context: WIRE.context } : undefined,
+      ),
+    );
+  }
+
+  createFromTemplate(
+    courseId: string,
+    templateVersionId: string,
+    name: string,
+  ): Observable<RubricVersion> {
+    return this.http.post<RubricVersion>(
+      `${coursePath(courseId)}/rubrics`,
+      { template_version_id: templateVersionId, name },
+      WIRE,
+    );
+  }
+
+  /** Saves the draft; `revision` is the optimistic lock (409 when another device saved first). */
+  save(
+    courseId: string,
+    versionId: string,
+    revision: number,
+    draft: { name: string; dimensions: RubricDimension[] },
+  ): Observable<RubricVersion> {
+    return this.http.patch<RubricVersion>(
+      `${coursePath(courseId)}/rubrics/${encodeURIComponent(versionId)}`,
+      draft,
+      { ...WIRE, headers: new HttpHeaders({ 'If-Match': String(revision) }) },
+    );
+  }
+
+  publish(courseId: string, versionId: string): Observable<void> {
+    return this.http.post<void>(
+      `${coursePath(courseId)}/rubrics/${encodeURIComponent(versionId)}/publish`,
+      null,
+      WIRE,
+    );
+  }
+
+  nextVersion(courseId: string, versionId: string): Observable<RubricVersion> {
+    return this.http.post<RubricVersion>(
+      `${coursePath(courseId)}/rubrics/${encodeURIComponent(versionId)}/next-version`,
+      null,
+      WIRE,
+    );
+  }
+}
+
+/** Course Golden Sets: versions, cases, the copyable base, publish and next version. */
+@Injectable({ providedIn: 'root' })
+export class CourseGoldenSetsService {
+  private readonly http = inject(HttpGenericService);
+
+  goldenSetsResource(
+    courseId: () => string | undefined,
+  ): CalibrationResource<Page<GoldenSetVersion>> {
+    return safe(
+      this.http.resource<Page<GoldenSetVersion>>(() => {
+        const id = courseId();
+        return id ? { url: `${coursePath(id)}/golden-sets`, context: WIRE.context } : undefined;
+      }),
+    );
+  }
+
+  detailResource(
+    ids: () => { courseId: string; versionId: string } | undefined,
+  ): CalibrationResource<GoldenSetDetail> {
+    return safe(
+      this.http.resource<GoldenSetDetail>(() => {
+        const value = ids();
+        return value
+          ? {
+              url: `${coursePath(value.courseId)}/golden-sets/${encodeURIComponent(value.versionId)}`,
+              context: WIRE.context,
+            }
+          : undefined;
+      }),
+    );
+  }
+
+  /** Published platform versions the course may copy with `copyFromBase`. */
+  baseVersionsResource(
+    courseId: () => string | undefined,
+  ): CalibrationResource<Page<BaseGoldenSetVersion>> {
+    return safe(
+      this.http.resource<Page<BaseGoldenSetVersion>>(() => {
+        const id = courseId();
+        return id
+          ? { url: `${coursePath(id)}/golden-sets/base-versions`, context: WIRE.context }
+          : undefined;
+      }),
+    );
+  }
+
+  create(courseId: string, name: string): Observable<GoldenSetVersion> {
+    return this.http.post<GoldenSetVersion>(
+      `${coursePath(courseId)}/golden-sets`,
+      { name },
+      idempotent(),
+    );
+  }
+
+  copyFromBase(courseId: string, baseVersionId: string): Observable<GoldenSetVersion> {
+    return this.http.post<GoldenSetVersion>(
+      `${coursePath(courseId)}/golden-sets/copy-from-base/${encodeURIComponent(baseVersionId)}`,
+      null,
+      idempotent(),
+    );
+  }
+
+  addCase(
+    courseId: string,
+    versionId: string,
+    input: GoldenSetCaseInput,
+  ): Observable<GoldenSetCaseSummary> {
+    return this.http.post<GoldenSetCaseSummary>(
+      `${coursePath(courseId)}/golden-sets/${encodeURIComponent(versionId)}/cases`,
+      input,
+      idempotent(),
+    );
+  }
+
+  /** Replaces the whole case: send every editable field, as the detail returned it. */
+  updateCase(
+    courseId: string,
+    versionId: string,
+    caseId: string,
+    input: GoldenSetCaseInput,
+  ): Observable<GoldenSetCaseSummary> {
+    return this.http.patch<GoldenSetCaseSummary>(
+      `${coursePath(courseId)}/golden-sets/${encodeURIComponent(versionId)}/cases/${encodeURIComponent(caseId)}`,
+      input,
+      WIRE,
+    );
+  }
+
+  deleteCase(courseId: string, versionId: string, caseId: string): Observable<void> {
+    return this.http.delete<void>(
+      `${coursePath(courseId)}/golden-sets/${encodeURIComponent(versionId)}/cases/${encodeURIComponent(caseId)}`,
+      WIRE,
+    );
+  }
+
+  publish(courseId: string, versionId: string): Observable<void> {
+    return this.http.post<void>(
+      `${coursePath(courseId)}/golden-sets/${encodeURIComponent(versionId)}/publish`,
+      null,
+      idempotent(),
+    );
+  }
+
+  nextVersion(courseId: string, versionId: string): Observable<GoldenSetVersion> {
+    return this.http.post<GoldenSetVersion>(
+      `${coursePath(courseId)}/golden-sets/${encodeURIComponent(versionId)}/next-version`,
+      null,
+      WIRE,
+    );
+  }
+
+  /** Only an unused draft can be removed. */
+  remove(courseId: string, versionId: string): Observable<void> {
+    return this.http.delete<void>(
+      `${coursePath(courseId)}/golden-sets/${encodeURIComponent(versionId)}`,
+      WIRE,
+    );
+  }
+}
+
+/** Course calibration: stability groups, the active calibration and the two-step activation. */
+@Injectable({ providedIn: 'root' })
+export class CourseCalibrationRunsService {
+  private readonly http = inject(HttpGenericService);
+
+  /** One start creates a group of 3 runs; only a `STABLE_PASSED` group can be activated. */
+  groupsResource(courseId: () => string | undefined): CalibrationResource<Page<StabilityGroup>> {
+    return safe(
+      this.http.resource<Page<StabilityGroup>>(() => {
+        const id = courseId();
+        return id
+          ? { url: `${coursePath(id)}/calibrations/stability-groups`, context: WIRE.context }
+          : undefined;
+      }),
+    );
+  }
+
+  /** 404 means the course has no active calibration yet: not an error for the screen. */
+  activeResource(courseId: () => string | undefined): CalibrationResource<ActiveCalibration> {
+    return safe(
+      this.http.resource<ActiveCalibration>(() => {
+        const id = courseId();
+        return id
+          ? { url: `${coursePath(id)}/active-calibration`, context: WIRE.context }
+          : undefined;
+      }),
+      true,
+    );
+  }
+
+  /** @returns the per-case PAR-14 numbers of a finished run */
+  metrics(courseId: string, runId: string): Observable<RunMetrics> {
+    return this.http.get<RunMetrics>(
+      `${coursePath(courseId)}/calibrations/${encodeURIComponent(runId)}/metrics`,
+      WIRE,
+    );
+  }
+
+  /** The model is the server's choice (the course evaluator, else the global target). */
+  start(
+    courseId: string,
+    rubricVersionId: string,
+    goldenSetVersionId: string,
+  ): Observable<CalibrationRun> {
+    return this.http.post<CalibrationRun>(
+      `${coursePath(courseId)}/calibrations`,
+      { rubric_version_id: rubricVersionId, golden_set_version_id: goldenSetVersionId },
+      idempotent(),
+    );
+  }
+
+  /** Step 1: which challenges migrate. The token is single use and expires in 10 minutes. */
+  preview(courseId: string, runId: string): Observable<ActivationPreview> {
+    return this.http.post<ActivationPreview>(
+      `${coursePath(courseId)}/calibrations/${encodeURIComponent(runId)}/activate-preview`,
+      null,
+      WIRE,
+    );
+  }
+
+  /** Step 2: confirm with the preview token and the migrable challenges chosen. */
+  activate(
+    courseId: string,
+    runId: string,
+    previewToken: string,
+    challengeIds: readonly string[],
+  ): Observable<ActiveCalibration> {
+    return this.http.post<ActiveCalibration>(
+      `${coursePath(courseId)}/calibrations/${encodeURIComponent(runId)}/activate`,
+      { preview_token: previewToken, challenge_ids: challengeIds },
+      WIRE,
+    );
+  }
+}
+
+/** A challenge's own calibration, or the course's one it inherits. */
+@Injectable({ providedIn: 'root' })
+export class ChallengeCalibrationService {
+  private readonly http = inject(HttpGenericService);
+
+  private challengePath(courseId: string, challengeId: string): string {
+    return `${coursePath(courseId)}/challenge-calibrations/${encodeURIComponent(challengeId)}`;
+  }
+
+  governingResource(
+    ids: () => { courseId: string; challengeId: string } | undefined,
+  ): CalibrationResource<GoverningCalibration> {
+    return safe(
+      this.http.resource<GoverningCalibration>(() => {
+        const value = ids();
+        return value
+          ? {
+              url: `${this.challengePath(value.courseId, value.challengeId)}/governing`,
+              context: WIRE.context,
+            }
+          : undefined;
+      }),
+    );
+  }
+
+  /** The draft starts from the course's active calibration; an existing draft comes back as is. */
+  createDraft(
+    courseId: string,
+    challengeId: string,
+    baselineRunId: string,
+  ): Observable<ChallengeOverlay> {
+    return this.http.post<ChallengeOverlay>(
+      `${coursePath(courseId)}/challenge-calibrations`,
+      { challenge_id: challengeId, baseline_run_id: baselineRunId },
+      WIRE,
+    );
+  }
+
+  /** @returns the current draft, or 409 `CALIBRATION_CHALLENGE_NOT_ELIGIBLE` when there is none */
+  draft(courseId: string, challengeId: string): Observable<ChallengeOverlay> {
+    return this.http.get<ChallengeOverlay>(
+      `${this.challengePath(courseId, challengeId)}/reviews`,
+      WIRE,
+    );
+  }
+
+  /** Today only the Golden Set can be replaced; skills or weights answer 422. */
+  useGoldenSet(
+    courseId: string,
+    challengeId: string,
+    goldenSetVersionId: string,
+  ): Observable<ChallengeOverlay> {
+    return this.http.put<ChallengeOverlay>(
+      `${this.challengePath(courseId, challengeId)}/draft`,
+      { golden_set_version_id: goldenSetVersionId },
+      WIRE,
+    );
+  }
+
+  rebase(
+    courseId: string,
+    challengeId: string,
+    baselineRunId: string,
+    expectedRevision: number,
+  ): Observable<ChallengeOverlay> {
+    return this.http.post<ChallengeOverlay>(
+      `${this.challengePath(courseId, challengeId)}/rebase`,
+      { baseline_run_id: baselineRunId, expected_revision: expectedRevision },
+      WIRE,
+    );
+  }
+
+  start(courseId: string, challengeId: string): Observable<CalibrationRun> {
+    return this.http.post<CalibrationRun>(
+      `${this.challengePath(courseId, challengeId)}/runs`,
+      null,
+      idempotent(),
+    );
+  }
+
+  /** @returns a run of the course or one of its challenges (they share the course list) */
+  run(courseId: string, runId: string): Observable<CalibrationRun> {
+    return this.http.get<CalibrationRun>(
+      `${coursePath(courseId)}/calibrations/${encodeURIComponent(runId)}`,
+      WIRE,
+    );
+  }
+
+  activate(courseId: string, challengeId: string, runId: string): Observable<GoverningCalibration> {
+    return this.http.post<GoverningCalibration>(
+      `${this.challengePath(courseId, challengeId)}/activation`,
+      { run_id: runId },
+      WIRE,
+    );
+  }
+
+  /** Back to the course's calibration. */
+  inherit(courseId: string, challengeId: string): Observable<GoverningCalibration> {
+    return this.http.delete<GoverningCalibration>(
+      `${this.challengePath(courseId, challengeId)}/activation`,
+      WIRE,
+    );
+  }
+}
