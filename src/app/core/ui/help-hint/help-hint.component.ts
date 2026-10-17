@@ -78,12 +78,14 @@ export class HelpHintComponent {
   constructor() {
     // The document is listened to only while the help is open: the keys of the steps, and the
     // Escape and the click outside, which the library would close at once (see `requestClose`).
+    // The click outside is a `click`, like the CDK: scrolling or dragging on a phone does not close it.
     effect(onCleanup => {
       if (!this.open()) return;
       const onEscape = (event: KeyboardEvent): void => {
         if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
-        // The Escape of another overlay (a select, a modal) belongs to that overlay.
-        if (this.fromAnotherOverlay(event.target)) return;
+        // Only the Escape of the help, of its button or of a page with nothing focused is ours: the
+        // one of another overlay, a native <dialog>, a drawer or a shortcut belongs to them.
+        if (!this.isOwnEscape(event.target)) return;
         event.stopImmediatePropagation();
         event.preventDefault();
         this.requestClose();
@@ -99,11 +101,11 @@ export class HelpHintComponent {
       };
       const onSteps = (event: KeyboardEvent): void => this.onStepsKeydown(event);
       this.document.addEventListener('keydown', onEscape, true);
-      this.document.addEventListener('pointerdown', onPointer, true);
+      this.document.addEventListener('click', onPointer, true);
       this.document.addEventListener('keydown', onSteps);
       onCleanup(() => {
         this.document.removeEventListener('keydown', onEscape, true);
-        this.document.removeEventListener('pointerdown', onPointer, true);
+        this.document.removeEventListener('click', onPointer, true);
         this.document.removeEventListener('keydown', onSteps);
       });
     });
@@ -111,6 +113,7 @@ export class HelpHintComponent {
 
   /** Forward; on the last step it closes ("Entendido"). */
   protected next(): void {
+    if (this.closing) return;
     if (this.isLast()) {
       this.requestClose();
       return;
@@ -120,17 +123,18 @@ export class HelpHintComponent {
 
   /** Back, never past the first step. */
   protected previous(): void {
-    if (this.isFirst()) return;
-    // "Anterior" is not drawn on the first step. Hand the focus to "Siguiente" before it goes:
-    // otherwise the focus falls to <body> and the keyboard stops working in the pop.
-    if (this.index() === 1) this.focusPrimary();
+    if (this.closing || this.isFirst()) return;
+    // "Anterior" is not drawn on the first step. If it has the focus, hand it to "Siguiente" before
+    // it goes: otherwise the focus falls to <body> and the keyboard stops working in the pop.
+    if (this.index() === 1) this.focusPrimaryIfPreviousHasIt();
     this.index.update(value => value - 1);
   }
 
-  /** Puts the focus on the main button of the pop (the last one of the navigation row). */
-  private focusPrimary(): void {
+  /** Moves the focus to the main button of the pop, only if "Anterior" (about to go) has it. */
+  private focusPrimaryIfPreviousHasIt(): void {
     const buttons = this.panelElement()?.querySelectorAll<HTMLButtonElement>('.nav button');
-    buttons?.[buttons.length - 1]?.focus();
+    if (!buttons || buttons.length < 2) return;
+    if (this.document.activeElement === buttons[0]) buttons[buttons.length - 1].focus();
   }
 
   /** Always starts from the first step the next time it opens. */
@@ -140,24 +144,21 @@ export class HelpHintComponent {
     this.index.set(0);
   }
 
-  protected close(): void {
-    this.requestClose();
-  }
-
   /**
    * Closes the way the approved mock does: the pop fades out for 200 ms. Without motion (or
    * without a panel to animate) it closes at once.
    *
    * While the help is open, its Escape listener runs in the capture phase of the document and
-   * stops the event (`stopImmediatePropagation`), so no other Escape listener of the page hears it,
-   * for instance a global shortcut. It lets go as soon as the help closes, and the Escape of another
-   * overlay (a select, a modal) is never taken (see `fromAnotherOverlay`).
+   * stops the event (`stopImmediatePropagation`), so no other Escape listener of the page hears it.
+   * It only does so when the Escape comes from the help, from its button or from a page with nothing
+   * focused (see `isOwnEscape`): the Escape of another overlay, a native <dialog>, a drawer or a
+   * shortcut on a focused element is never taken. It lets go as soon as the help closes.
    *
    * TODO(ui-kit#140): replace this by the exit animation of `GenericPopover` when it has one.
    * Until then only Escape, the click outside, "Cerrar" and "Entendido" fade out; the other ways
    * of closing (Tab out, the "i" button, scroll) are closed at once by the library.
    */
-  private requestClose(): void {
+  protected requestClose(): void {
     if (!this.open() || this.closing) return;
     const panel = this.panelElement();
     if (!panel || typeof panel.animate !== 'function' || this.prefersReducedMotion()) {
@@ -175,11 +176,19 @@ export class HelpHintComponent {
       .animate(
         [
           { opacity: 1, transform: 'none' },
-          { opacity: 0, transform: 'translateX(-6px) scale(0.97)' },
+          { opacity: 0, transform: 'scale(0.97)' },
         ],
         { duration: 200, easing: 'ease-in', fill: 'forwards' },
       )
       .finished.then(finish, finish);
+  }
+
+  /** True when an Escape is for this help: from its panel, its button, or a page with nothing focused. */
+  private isOwnEscape(target: EventTarget | null): boolean {
+    if (!(target instanceof Node)) return true;
+    const { body, documentElement } = this.document;
+    if (target === body || target === documentElement) return true;
+    return !!this.panelElement()?.contains(target) || this.host.nativeElement.contains(target);
   }
 
   /** True when the event comes from an overlay that is not this help (not ours to close). */
@@ -199,7 +208,7 @@ export class HelpHintComponent {
    * document and only count when the event comes from inside this hint's own panel.
    */
   private onStepsKeydown(event: KeyboardEvent): void {
-    if (!this.open() || event.defaultPrevented || event.isComposing) return;
+    if (!this.open() || this.closing || event.defaultPrevented || event.isComposing) return;
     const panel = this.panelElement();
     const target = event.target as HTMLElement | null;
     if (!panel || !target || !panel.contains(target)) return;

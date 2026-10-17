@@ -259,6 +259,69 @@ describe('HelpHintComponent', () => {
     expect(trigger()!.getAttribute('aria-expanded')).toBe('true');
   });
 
+  it('creates nothing of the pop while it is closed', () => {
+    create();
+
+    expect(panel()).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('.hint').length).toBe(0);
+  });
+
+  it('does not change the step while the pop is fading out', async () => {
+    const animate = vi.fn(() => ({ finished: new Promise<void>(() => undefined) }));
+    create();
+    await open();
+    Object.defineProperty(panel()!, 'animate', { value: animate, configurable: true });
+
+    await press('Escape'); // starts the fade-out and it never ends in this test
+    await press('ArrowRight');
+    await clickButton('Siguiente');
+
+    expect(stepText()).toBe('Primer paso.');
+  });
+
+  it('does not take the focus from another control when it goes back to the first step', async () => {
+    create();
+    await open();
+    await clickButton('Siguiente');
+    const close = Array.from(panel()!.querySelectorAll<HTMLButtonElement>('button')).find(
+      candidate => labelOf(candidate) === 'Cerrar la ayuda',
+    )!;
+    close.focus();
+
+    close.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    await settle();
+
+    expect(stepText()).toBe('Primer paso.');
+    expect(document.activeElement).toBe(close);
+  });
+
+  it('does not take the Escape of a page element that has the focus', async () => {
+    create();
+    await open();
+    const field = document.createElement('input');
+    document.body.appendChild(field);
+    const reached = vi.fn();
+    document.body.addEventListener('keydown', reached);
+
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settle();
+    document.body.removeEventListener('keydown', reached);
+    field.remove();
+
+    // The listener of the help did not stop it: the rest of the page hears it (the library closes the pop).
+    expect(reached).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not close on a pointerdown, only on the click (scrolling must not close it)', async () => {
+    create();
+    await open();
+
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await settle();
+
+    expect(panel()).not.toBeNull();
+  });
+
   describe('clicks and Escape that belong to another overlay', () => {
     let other: HTMLElement;
 
@@ -273,7 +336,7 @@ describe('HelpHintComponent', () => {
     it('keeps the help open on a click inside another overlay', async () => {
       await open();
 
-      other.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      other.dispatchEvent(new Event('click', { bubbles: true }));
       await settle();
 
       expect(panel()).not.toBeNull();
@@ -293,7 +356,7 @@ describe('HelpHintComponent', () => {
 
     it('still closes on a click on the page and on Escape from the page', async () => {
       await open();
-      document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      document.body.dispatchEvent(new Event('click', { bubbles: true }));
       await settle();
       expect(panel()).toBeNull();
 
@@ -307,7 +370,7 @@ describe('HelpHintComponent', () => {
   describe('listening to the document', () => {
     /** The events a spy was asked to listen to (or stop listening to) that matter here. */
     const kinds = (calls: readonly (readonly unknown[])[]): string[] =>
-      calls.map(call => String(call[0])).filter(type => ['keydown', 'pointerdown'].includes(type));
+      calls.map(call => String(call[0])).filter(type => ['keydown', 'click'].includes(type));
 
     it('registers nothing while the help is closed', () => {
       const add = vi.spyOn(document, 'addEventListener');
@@ -323,10 +386,10 @@ describe('HelpHintComponent', () => {
       const remove = vi.spyOn(document, 'removeEventListener');
 
       await open();
-      expect(kinds(add.mock.calls).sort()).toEqual(['keydown', 'keydown', 'pointerdown']);
+      expect(kinds(add.mock.calls).sort()).toEqual(['click', 'keydown', 'keydown']);
 
       await press('Escape');
-      expect(kinds(remove.mock.calls).sort()).toEqual(['keydown', 'keydown', 'pointerdown']);
+      expect(kinds(remove.mock.calls).sort()).toEqual(['click', 'keydown', 'keydown']);
     });
 
     it('lets go when the hint is destroyed while the help is open', async () => {
