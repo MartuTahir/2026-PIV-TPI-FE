@@ -64,7 +64,7 @@ import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store
       />
     } @else {
       @if (challengeNodes().length) {
-        <ul class="challenge-list">
+        <ul class="challenge-list" [attr.aria-busy]="opening()">
           @for (node of challengeNodes(); track node.id) {
             <li>
               <generic-button
@@ -79,6 +79,12 @@ import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store
           }
         </ul>
       }
+      <!-- Always in the DOM so the announcement is heard when the text appears. -->
+      <p class="challenge-status" role="status" data-testid="challenge-opening">
+        @if (opening()) {
+          {{ 'attemptPreparing.opening' | t }}
+        }
+      </p>
       <app-section-resource-list
         [contents]="contents()"
         [isLoading]="contentsResource.isLoading()"
@@ -99,6 +105,12 @@ import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store
     }
     .resource-error p {
       margin: 0;
+    }
+    .challenge-status {
+      margin: 0 0 0.75rem;
+    }
+    .challenge-status:empty {
+      display: none;
     }
     .challenge-list {
       display: flex;

@@ -32,6 +32,7 @@ import {
   secondsUntil,
 } from '../../data-access/launch-state';
 import { RunCommandResult, RunCommandShell } from '../../data-access/run-command';
+import { LaunchPreparingComponent } from '../launch-preparing/launch-preparing.component';
 import {
   LaunchOs,
   LaunchShortCommandComponent,
@@ -69,6 +70,7 @@ interface LaunchStepView {
     GenericIcon,
     GenericDisclosure,
     GenericSegmented,
+    LaunchPreparingComponent,
     LaunchShortCommandComponent,
     NgTemplateOutlet,
     TPipe,
@@ -80,6 +82,9 @@ interface LaunchStepView {
       </generic-callout>
     }
     @switch (state()) {
+      @case ('preparing') {
+        <app-launch-preparing />
+      }
       @case ('closed') {
         <generic-callout tone="info" [title]="'attemptLaunch.closedTitle' | t">
           <p>{{ 'attemptLaunch.closedBody' | t }}</p>
@@ -384,9 +389,9 @@ export class LaunchFlowComponent {
   /** Moment of the flow, decided by the container. */
   readonly state = input.required<LaunchState>();
   /** Terminal currently chosen. */
-  readonly shell = input.required<RunCommandShell>();
-  /** Terminals the student can pick. */
-  readonly shells = input.required<readonly LaunchShellOption[]>();
+  readonly shell = input<RunCommandShell>('powershell');
+  /** Terminals the student can pick; none while the attempt is still being prepared. */
+  readonly shells = input<readonly LaunchShellOption[]>([]);
   /** The `docker pull`, or null for a local image or no image. */
   readonly pullCommand = input<string | null>(null);
   /** The `docker run`, the reason it could not be built, or null without a published image. */

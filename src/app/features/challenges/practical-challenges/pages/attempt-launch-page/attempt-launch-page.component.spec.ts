@@ -25,6 +25,7 @@ import {
 } from '../../data-access/practical-challenges.models';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
 import { ViewportService } from '../../data-access/viewport.service';
+import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
 import { LaunchFlowComponent } from '../../ui/launch-flow/launch-flow.component';
 
 import {
@@ -999,6 +1000,47 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       expect(statusResource.reload).not.toHaveBeenCalled();
       vi.advanceTimersByTime(1);
       expect(statusResource.reload).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('automatic code request after the preparing screen', () => {
+    it('requests the code once, without a click, when the attempt was just created', () => {
+      const handoff = TestBed.inject(PracticalLaunchHandoff);
+      handoff.begin('challenge-1', { retry: vi.fn(), cancel: vi.fn() });
+      handoff.finish(ATTEMPT);
+
+      render();
+
+      expect(requestCode).toHaveBeenCalledTimes(1);
+      expect(requestCode).toHaveBeenCalledWith(ATTEMPT);
+      expect(query('[data-testid="run-command"]')).not.toBeNull();
+      fixture.detectChanges();
+      expect(requestCode).toHaveBeenCalledTimes(1);
+    });
+
+    it('never requests a code on a direct visit, so a reload keeps the live code', () => {
+      render();
+      fixture.detectChanges();
+
+      expect(requestCode).not.toHaveBeenCalled();
+    });
+
+    it('keeps the button to ask for another code', () => {
+      TestBed.inject(PracticalLaunchHandoff).finish(ATTEMPT);
+      render();
+
+      click('request-command');
+
+      expect(requestCode).toHaveBeenCalledTimes(2);
+    });
+
+    it('shows the usual failure when the automatic request fails', () => {
+      requestCode.mockReturnValue(throwError(() => problem('rate-limited', 429, '30')));
+      TestBed.inject(PracticalLaunchHandoff).finish(ATTEMPT);
+
+      render();
+
+      expect(textOf(fixture)).toContain('No se pudo pedir el código');
     });
   });
 

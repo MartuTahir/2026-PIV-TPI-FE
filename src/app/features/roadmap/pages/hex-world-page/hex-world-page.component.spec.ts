@@ -15,6 +15,7 @@ import { ShopInteriorComponent } from '../../ui/shop-interior/shop-interior.comp
 import { ToastService } from '../../../../core/services/toast.service';
 import { COURSE_SEED_ID, roadmapSeed } from '../../data-access/mocks/seed';
 import type { NodeDetail, NodeMaterial } from '../../data-access/roadmap/roadmap.models';
+import { ChallengeAttemptService } from '../../data-access/challenge-attempt/challenge-attempt.service';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
@@ -127,6 +128,63 @@ describe('PlayComponent', () => {
     expect(comp.missing()).toBe(false);
     expect(comp.title()).toContain('Fundamentos');
     expect(mockWorld3d.init).toHaveBeenCalled();
+  });
+
+  it('says that the challenge is opening while the attempt service is busy', async () => {
+    const mockWorld3d = {
+      init: vi.fn().mockResolvedValue(undefined),
+      applyTheme: vi.fn(),
+      setEffectsEnabled: vi.fn(),
+      refreshVisibility: vi.fn(),
+      destroy: vi.fn(),
+      dispose: vi.fn(),
+    };
+    const opening = signal(false);
+
+    await TestBed.configureTestingModule({
+      imports: [HexWorldPageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
+        { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        { provide: ChallengeAttemptService, useValue: { opening, open: vi.fn() } },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({ id: 'student-1', role: 'student' }),
+            roles: computed(() => 'student'),
+          },
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: { get: (): string | null => null },
+              paramMap: {
+                get: (key: string): string | null =>
+                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
+              },
+            },
+          },
+        },
+      ],
+    })
+      .overrideComponent(HexWorldPageComponent, {
+        set: { providers: [{ provide: World3dService, useValue: mockWorld3d }] },
+      })
+      .compileComponents();
+
+    const fixture = TestBed.createComponent(HexWorldPageComponent);
+    fixture.detectChanges();
+    await settle();
+    expect(html(fixture).querySelector('[data-testid="challenge-opening"]')).toBeNull();
+
+    opening.set(true);
+    fixture.detectChanges();
+
+    const status = html(fixture).querySelector('[data-testid="challenge-opening"]');
+    expect(status?.getAttribute('role')).toBe('status');
+    expect(status?.textContent).toContain('Abriendo el desafío');
   });
 
   it('refreshes progress when the world opens, so returning from an attempt updates the island', async () => {

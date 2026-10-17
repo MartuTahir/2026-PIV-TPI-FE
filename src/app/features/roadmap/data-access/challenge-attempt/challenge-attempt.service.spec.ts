@@ -12,6 +12,7 @@ import { caseConverterInterceptor } from '../../../../core/interceptors/case-con
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { HttpGenericService } from '../../../../core/http';
+import { PracticalLaunchHandoff } from '../../../challenges/practical-challenges/data-access/practical-launch-handoff';
 import { OpenAttemptCommand } from './challenge-attempt.models';
 import { ChallengeAttemptService } from './challenge-attempt.service';
 
@@ -65,6 +66,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
 
   // HU-48, T-31.6: the student pre-check, with no student id in the path (it comes from the token).
   const gateUrl = '/api/roadmap/courses/c-1/nodes/n-1/eligibility';
+  const theoretical: OpenAttemptCommand = { ...command, nodeType: 'theoretical-challenge' };
 
   it('asks the gate first and creates the attempt with the gate attempt_type in snake_case', () => {
     service.open(command);
@@ -88,6 +90,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
 
     expect(navigate).toHaveBeenCalledWith(['/challenges/practical/attempts', 'att-1'], {
       queryParams: { desafioId: 'chal-9', alumnoId: 'stu-1', courseId: 'c-1', sectionId: 's-1' },
+      replaceUrl: true,
     });
     expect(service.opening()).toBe(false);
     expect(toastInfo).not.toHaveBeenCalled();
@@ -107,6 +110,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
 
     expect(navigate).toHaveBeenCalledWith(['/challenges/practical/attempts', 'att-3'], {
       queryParams: { desafioId: 'chal-1', alumnoId: 'stu-1' },
+      replaceUrl: true,
     });
   });
 
@@ -167,6 +171,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     attempt.flush({ attempt_id: 'att-7', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
     expect(navigate).toHaveBeenCalledWith(['/challenges/practical/attempts', 'att-7'], {
       queryParams: { desafioId: 'chal-1', alumnoId: 'stu-1', courseId: 'c-1', sectionId: 's-1' },
+      replaceUrl: true,
     });
   });
 
@@ -226,6 +231,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
 
     expect(navigate).toHaveBeenCalledWith(['/challenges/practical/attempts', 'att-2'], {
       queryParams: { desafioId: 'chal-1', alumnoId: 'stu-1', courseId: 'c-1', sectionId: 's-1' },
+      replaceUrl: true,
     });
   });
 
@@ -284,7 +290,10 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       );
 
     expect(clearLocalSession).not.toHaveBeenCalled();
-    expect(navigate).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalledWith(
+      ['/challenges/practical/attempts', expect.anything()],
+      expect.anything(),
+    );
 
     httpTesting
       .expectOne('/api/engine-challenge/challenges/chal-1/intentos')
@@ -292,6 +301,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
 
     expect(navigate).toHaveBeenCalledWith(['/challenges/practical/attempts', 'att-401'], {
       queryParams: { desafioId: 'chal-1', alumnoId: 'stu-1', courseId: 'c-1', sectionId: 's-1' },
+      replaceUrl: true,
     });
     expect(service.opening()).toBe(false);
   });
@@ -350,6 +360,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         courseId: 'c-1',
         sectionId: 's-1',
       },
+      replaceUrl: true,
     });
 
     currentUserSignal.set({ id: 'stu-beta' });
@@ -372,6 +383,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         courseId: 'c-1',
         sectionId: 's-1',
       },
+      replaceUrl: true,
     });
   });
 
@@ -420,7 +432,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
   }
 
   it('shows the gate reason the Motor forwards on student-not-eligible, without a global toast', () => {
-    service.open(command);
+    service.open(theoretical);
     skipTheGate();
     const errorsBeforeMotor = toastError.mock.calls.length;
 
@@ -444,7 +456,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
   });
 
   it('falls back to the generic reason when the Motor refusal brings none', () => {
-    service.open(command);
+    service.open(theoretical);
     skipTheGate();
 
     httpTesting
@@ -458,7 +470,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
   });
 
   it('shows any other Motor error once, with its own message', () => {
-    service.open(command);
+    service.open(theoretical);
     skipTheGate();
     const errorsBeforeMotor = toastError.mock.calls.length;
 
@@ -471,5 +483,140 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
 
     expect(toastError.mock.calls.length).toBe(errorsBeforeMotor + 1);
     expect(toastInfo).not.toHaveBeenCalledWith(expect.stringContaining('No se pudo abrir'));
+  });
+  describe('instant launch screen (practical nodes)', () => {
+    const intentos = '/api/engine-challenge/challenges/chal-1/intentos';
+    const eligible = {
+      data: { eligible: true, reason: null, challenge_id: 'chal-1', attempt_type: 'NORMAL' },
+      success: true,
+      timestamp: '2026-10-17T00:00:00Z',
+    };
+    let handoff: PracticalLaunchHandoff;
+
+    beforeEach(() => {
+      handoff = TestBed.inject(PracticalLaunchHandoff);
+    });
+
+    it('moves to the preparing screen as soon as the gate says yes, before the Motor answers', () => {
+      service.open(command);
+      expect(navigate).not.toHaveBeenCalled();
+
+      httpTesting.expectOne(gateUrl).flush(eligible);
+
+      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(navigate).toHaveBeenCalledWith(['/challenges/practical/launch', 'chal-1'], {
+        queryParams: { courseId: 'c-1', sectionId: 's-1' },
+      });
+      expect(handoff.progress()).toEqual({
+        challengeId: 'chal-1',
+        phase: 'preparing',
+        failure: null,
+      });
+      expect(service.opening()).toBe(true);
+      httpTesting.expectOne(intentos);
+    });
+
+    it('replaces the preparing entry with the attempt and hands over one automatic code request', () => {
+      service.open(command);
+      httpTesting.expectOne(gateUrl).flush(eligible);
+      httpTesting
+        .expectOne(intentos)
+        .flush({ attempt_id: 'att-1', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
+
+      expect(navigate).toHaveBeenLastCalledWith(['/challenges/practical/attempts', 'att-1'], {
+        queryParams: { desafioId: 'chal-1', alumnoId: 'stu-1', courseId: 'c-1', sectionId: 's-1' },
+        replaceUrl: true,
+      });
+      expect(handoff.progress()).toBeNull();
+      expect(handoff.consumeCodeRequest('att-1')).toBe(true);
+      expect(handoff.consumeCodeRequest('att-1')).toBe(false);
+      expect(service.opening()).toBe(false);
+    });
+
+    it('never opens a second attempt on a double click during the wait', () => {
+      service.open(command);
+      httpTesting.expectOne(gateUrl).flush(eligible);
+      service.open(command);
+
+      httpTesting.expectNone(gateUrl);
+      httpTesting.expectOne(intentos);
+      expect(navigate).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows a refusal on the preparing screen, with no toast, and retries only the Motor call', () => {
+      service.open(command);
+      httpTesting.expectOne(gateUrl).flush(eligible);
+      httpTesting
+        .expectOne(intentos)
+        .flush(
+          { type: '/errors/attempts-exhausted', title: 'Attempts exhausted', status: 409 },
+          { status: 409, statusText: 'Conflict' },
+        );
+
+      expect(handoff.progress()?.phase).toBe('failed');
+      expect(handoff.progress()?.failure).toBeTruthy();
+      expect(toastError).not.toHaveBeenCalled();
+      expect(service.opening()).toBe(false);
+
+      handoff.retry();
+      expect(handoff.progress()?.phase).toBe('preparing');
+      expect(service.opening()).toBe(true);
+      httpTesting.expectNone(gateUrl);
+      httpTesting
+        .expectOne(intentos)
+        .flush({ attempt_id: 'att-2', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
+      expect(navigate).toHaveBeenLastCalledWith(
+        ['/challenges/practical/attempts', 'att-2'],
+        expect.objectContaining({ replaceUrl: true }),
+      );
+    });
+
+    it('explains a student-not-eligible refusal with the gate reason on the screen', () => {
+      service.open(command);
+      httpTesting.expectOne(gateUrl).flush(eligible);
+      httpTesting.expectOne(intentos).flush(
+        {
+          type: '/errors/student-not-eligible',
+          title: 'Student not eligible',
+          status: 403,
+          reason: 'no_lives',
+        },
+        { status: 403, statusText: 'Forbidden' },
+      );
+
+      expect(handoff.progress()?.failure).toContain('vidas');
+    });
+
+    it('drops the request in flight when the preparing screen is left', () => {
+      service.open(command);
+      httpTesting.expectOne(gateUrl).flush(eligible);
+      const request = httpTesting.expectOne(intentos);
+
+      handoff.cancel();
+
+      expect(request.cancelled).toBe(true);
+      expect(service.opening()).toBe(false);
+      expect(handoff.progress()).toBeNull();
+    });
+
+    it('does not use the preparing screen for a blocked node or a theoretical one', () => {
+      service.open(command);
+      httpTesting.expectOne(gateUrl).flush({
+        ...eligible,
+        data: { ...eligible.data, eligible: false, reason: 'no_lives' },
+      });
+      expect(handoff.progress()).toBeNull();
+      expect(navigate).not.toHaveBeenCalled();
+
+      service.open(theoretical);
+      httpTesting.expectOne(gateUrl).flush(eligible);
+      expect(handoff.progress()).toBeNull();
+      httpTesting
+        .expectOne(intentos)
+        .flush({ attempt_id: 'att-t', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
+      expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/attempts', 'att-t'], {
+        queryParams: { courseId: 'c-1', sectionId: 's-1' },
+      });
+    });
   });
 });

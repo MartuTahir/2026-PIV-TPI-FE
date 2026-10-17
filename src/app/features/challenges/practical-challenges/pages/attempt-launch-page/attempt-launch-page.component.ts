@@ -31,11 +31,8 @@ import { AssessmentPairingService } from '../../data-access/assessment-pairing.s
 import { formatTimeLeft, timeLeftUntil } from '../../data-access/deadline-time-left';
 import { DOCKER_DIAGNOSTICS, dockerRunTroubles } from '../../data-access/docker-run-help';
 import { deriveLaunchState, isAppConnected, isInstantPassed } from '../../data-access/launch-state';
-import {
-  Difficulty,
-  PROGRAMMING_LANGUAGE_LABELS,
-} from '../../data-access/practical-challenges.models';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
+import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
 import {
   RunCommandResult,
   RunCommandShell,
@@ -47,6 +44,7 @@ import { knownWorkspaceStatus, sessionPollIntervalMs } from '../../data-access/w
 import {
   AttemptLaunchBriefComponent,
   LaunchBriefChip,
+  challengeBriefChips,
 } from '../../ui/attempt-launch-brief/attempt-launch-brief.component';
 import { DesktopOnlyNoticeComponent } from '../../ui/desktop-only-notice/desktop-only-notice.component';
 import { LaunchFlowComponent, LaunchShellOption } from '../../ui/launch-flow/launch-flow.component';
@@ -61,12 +59,6 @@ export const SESSION_STATUS_POLL_MS = 10_000;
 
 /** Shells the page offers (Windows only for now). */
 export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
-
-const DIFFICULTY_TONES: Record<Difficulty, LaunchBriefChip['tone']> = {
-  [Difficulty.Basic]: 'success',
-  [Difficulty.Medium]: 'gold',
-  [Difficulty.Advanced]: 'danger',
-};
 
 /**
  * Launch page of a practical attempt (G05-HU-57, SWF-003 to SWF-008). Coding is done in the
@@ -207,6 +199,7 @@ const DIFFICULTY_TONES: Record<Difficulty, LaunchBriefChip['tone']> = {
 })
 export class AttemptLaunchPageComponent {
   private readonly pairing = inject(AssessmentPairingService);
+  private readonly handoff = inject(PracticalLaunchHandoff);
   private readonly challenges = inject(PracticalChallengesService);
   private readonly viewport = inject(ViewportService);
   private readonly router = inject(Router);
@@ -361,31 +354,7 @@ export class AttemptLaunchPageComponent {
   readonly chips = computed((): readonly LaunchBriefChip[] => {
     this.i18n.lang();
     const challenge = this.challengeDetail();
-    if (!challenge) {
-      return [];
-    }
-    const chips: LaunchBriefChip[] = [
-      {
-        label: PROGRAMMING_LANGUAGE_LABELS[challenge.language] ?? challenge.language,
-        tone: 'neutral',
-      },
-    ];
-    if (challenge.difficulty) {
-      chips.push({
-        label: this.i18n.t('attemptLaunch.difficultyChip', {
-          level: this.labelOrKey(
-            `practicalLabels.difficulty.${challenge.difficulty}`,
-            challenge.difficulty,
-          ),
-        }),
-        tone: DIFFICULTY_TONES[challenge.difficulty] ?? 'neutral',
-      });
-    }
-    chips.push({
-      label: this.labelOrKey(`practicalLabels.modality.${challenge.type}`, challenge.type),
-      tone: 'neutral',
-    });
-    return chips;
+    return challenge ? challengeBriefChips(this.i18n, challenge) : [];
   });
 
   /** State of the repository when the backend reports one; null (no chip) otherwise. */
@@ -502,6 +471,19 @@ export class AttemptLaunchPageComponent {
       this.attemptId();
       onCleanup(() => this.clearWait());
     });
+    // Coming from the preparing screen the student has already asked to start: the code is
+    // requested once, without another click. A reload or a direct visit never does it.
+    effect(() => {
+      const attemptId = this.attemptId();
+      if (!this.validAttempt() || attemptId === undefined || !this.isDesktop()) {
+        return;
+      }
+      untracked(() => {
+        if (this.handoff.consumeCodeRequest(attemptId)) {
+          this.requestCode();
+        }
+      });
+    });
     // Once the old connection drops the confirmation may come back for the next one.
     effect(() => {
       if (!isAppConnected(this.status())) {
@@ -541,10 +523,6 @@ export class AttemptLaunchPageComponent {
         }
       },
     });
-  }
-
-  private labelOrKey(key: string, fallback: string): string {
-    return this.i18n.has(key) ? this.i18n.t(key) : fallback;
   }
 
   private waitFor(seconds: number): void {

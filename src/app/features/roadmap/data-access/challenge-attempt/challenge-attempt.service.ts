@@ -1,7 +1,7 @@
 import { HttpContext } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { EMPTY, Observable, catchError, finalize, map, of, switchMap } from 'rxjs';
+import { EMPTY, Observable, Subscription, catchError, finalize, map, of, switchMap } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
 import { ApiResponse } from '../../../../core/models/api-response.model';
@@ -13,6 +13,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { I18nPort } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
+import { PracticalLaunchHandoff } from '../../../challenges/practical-challenges/data-access/practical-launch-handoff';
 import {
   StartAttemptRequest,
   StartAttemptResponse,
@@ -64,6 +65,11 @@ function toGateReason(raw: string | null | undefined): GateReason | null {
  *    lives policy: by the gate when it answers, by the command's `livesPolicy` when it cannot be
  *    consulted) and moves to the attempt route in the same tab.
  *
+ * The Motor takes several seconds to answer, so a practical node moves to the launch screen right
+ * after the gate says yes (`launch/:desafioId`, in its `preparing` state) and the attempt route
+ * replaces it when the attempt id arrives. A refusal is shown there, with a retry; leaving that
+ * screen drops the request.
+ *
  * The student comes from the existing session (`AuthService`), never from a parameter; the gate
  * reads it from the token.
  */
@@ -74,10 +80,13 @@ export class ChallengeAttemptService {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
+  private readonly handoff = inject(PracticalLaunchHandoff);
 
   private readonly _opening = signal(false);
   /** True while the gate + attempt round-trip is in flight, so a double click opens one attempt. */
   readonly opening = this._opening.asReadonly();
+  /** The round-trip in flight; dropped when the preparing screen is left. */
+  private pending: Subscription | undefined;
 
   /** Opens (or resumes) the Motor attempt of a node, pre-checked by the gate. */
   open(command: OpenAttemptCommand): void {
@@ -88,25 +97,81 @@ export class ChallengeAttemptService {
       return;
     }
     this._opening.set(true);
-    this.evaluateGate(command.courseId, command.nodeId)
-      .pipe(
+    this.run(
+      this.evaluateGate(command.courseId, command.nodeId).pipe(
         switchMap(eligibility => {
           if (eligibility && !eligibility.eligible) {
             this.showBlocked(eligibility.reason);
             return EMPTY;
           }
-          return this.startAttempt(eligibility?.challengeId ?? command.challengeId, {
+          const challengeId = eligibility?.challengeId ?? command.challengeId;
+          const payload: StartAttemptRequest = {
             courseId: command.courseId,
             nodeId: command.nodeId,
             attemptType: eligibility?.attemptType ?? attemptKindOf(command.livesPolicy),
-          });
+          };
+          if (command.nodeType !== 'theoretical-challenge') {
+            this.showPreparing(command, studentId, challengeId, payload);
+          }
+          return this.startAttempt(challengeId, payload);
         }),
-        finalize(() => this._opening.set(false)),
-      )
-      .subscribe({
-        next: attempt => void this.navigate(command, attempt, studentId),
-        error: (error: unknown) => this.showOpenFailure(error),
-      });
+      ),
+      command,
+      studentId,
+    );
+  }
+
+  /** Subscribes to a round-trip, keeping it so leaving the preparing screen can drop it. */
+  private run(
+    source: Observable<StartAttemptResponse>,
+    command: OpenAttemptCommand,
+    studentId: string,
+  ): void {
+    this.pending = source.pipe(finalize(() => this._opening.set(false))).subscribe({
+      next: attempt => {
+        if (command.nodeType !== 'theoretical-challenge') {
+          this.handoff.finish(attempt.attemptId);
+        }
+        void this.navigate(command, attempt, studentId);
+      },
+      error: (error: unknown) => this.onOpenFailure(command, error),
+    });
+  }
+
+  /**
+   * Moves to the launch screen while the Motor creates the attempt. Retrying sends only the Motor
+   * request again: the gate already said yes.
+   */
+  private showPreparing(
+    command: OpenAttemptCommand,
+    studentId: string,
+    challengeId: string,
+    payload: StartAttemptRequest,
+  ): void {
+    this.handoff.begin(challengeId, {
+      retry: () => {
+        if (this._opening()) return;
+        this._opening.set(true);
+        this.handoff.resume();
+        this.run(this.startAttempt(challengeId, payload), command, studentId);
+      },
+      cancel: () => {
+        this.pending?.unsubscribe();
+        this.pending = undefined;
+      },
+    });
+    void this.router.navigate(['/challenges/practical/launch', challengeId], {
+      queryParams: this.backParams(command),
+    });
+  }
+
+  /** A refusal is shown on the preparing screen when it is open, and as a toast otherwise. */
+  private onOpenFailure(command: OpenAttemptCommand, error: unknown): void {
+    if (command.nodeType !== 'theoretical-challenge' && this.handoff.progress() !== null) {
+      this.handoff.fail(this.describeOpenFailure(error));
+      return;
+    }
+    this.showOpenFailure(error);
   }
 
   /**
@@ -152,6 +217,20 @@ export class ChallengeAttemptService {
     this.toast.info(this.i18n.t('attemptGate.openFailed'));
   }
 
+  /** The same messages as {@link showOpenFailure}, as text for the preparing screen. */
+  private describeOpenFailure(error: unknown): string {
+    if (error instanceof ApiError && error.slug === 'student-not-eligible') {
+      const reason = toGateReason(error.problem.reason) ?? 'unknown';
+      return this.i18n.t('attemptGate.blocked', {
+        reason: this.i18n.t(`attemptGate.${reason}`),
+      });
+    }
+    if (error instanceof ApiError) {
+      return error.message;
+    }
+    return this.i18n.t('attemptGate.openFailed');
+  }
+
   /**
    * Asks the gate with the student's own session (HU-48, T-31.6): the student pre-check endpoint
    * answers with the same `GateService`, reasons and order as the Motor's gate, for the student of
@@ -185,15 +264,19 @@ export class ChallengeAttemptService {
     attempt: StartAttemptResponse,
     studentId: string,
   ): Promise<boolean> {
-    const back = command.sectionId
-      ? { courseId: command.courseId, sectionId: command.sectionId }
-      : {};
+    const back = this.backParams(command);
     return command.nodeType === 'theoretical-challenge'
       ? this.router.navigate(['/challenges/theoretical/attempts', attempt.attemptId], {
           queryParams: back,
         })
       : this.router.navigate(['/challenges/practical/attempts', attempt.attemptId], {
           queryParams: { desafioId: attempt.challengeId, alumnoId: studentId, ...back },
+          // The preparing screen was only a stop on the way: back must not return to it.
+          replaceUrl: true,
         });
+  }
+
+  private backParams(command: OpenAttemptCommand): Record<string, string> {
+    return command.sectionId ? { courseId: command.courseId, sectionId: command.sectionId } : {};
   }
 }
