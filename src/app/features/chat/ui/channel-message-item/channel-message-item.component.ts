@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import { GenericButton } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
 import { LocalMessageDeliveryStatus } from '../../data-access/chat.models';
 import { InstitutionalMessageBadgeComponent } from '../institutional-message-badge/institutional-message-badge.component';
 
@@ -144,10 +145,26 @@ export interface CourseChannelMessage {
       font-size: 0.75rem;
       opacity: 0.8;
     }
+
+    /* Inside the chat panel: smaller text, tighter bubble and no glow, as in the panel mock. */
+    :host(.message-compact) .message {
+      gap: var(--space-1);
+      max-width: 88%;
+      padding: var(--space-2) var(--space-3);
+      box-shadow: none;
+    }
+
+    :host(.message-compact) .message__text {
+      font-size: var(--fs-ui);
+      line-height: 1.35;
+    }
   `,
+  host: { '[class.message-compact]': 'compact' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChannelMessageItemComponent {
+  /** True when the message is shown inside the chat panel (see `CHAT_COMPACT_LAYOUT`). */
+  protected readonly compact = inject(CHAT_COMPACT_LAYOUT);
   readonly message = input.required<CourseChannelMessage>();
   /** When true, teacher messages also carry the institutional badge (HU3/4). */
   readonly institutional = input(false);

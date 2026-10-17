@@ -13,6 +13,7 @@ import {
 } from '../../../../core/http/http-generic.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
+import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
 import { HISTORY_VIEW_KEY } from '../../data-access/history-view-preference';
 import type {
   NotificationCategoriesResponse,
@@ -289,6 +290,34 @@ describe('NotificationsPageComponent', () => {
 
       expect(markAsRead).not.toHaveBeenCalled();
       expect(router.navigateByUrl).toHaveBeenCalledWith('/destino/b');
+    });
+
+    it('opens the chat panel instead of navigating for a chat notification', () => {
+      const chatUrl = '/chat/direct/3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30';
+      create();
+      TestBed.inject(ChatPanelStateService).setAvailable(true);
+
+      fixture.componentInstance.onNotificationSelected(
+        notification('chat', { targetUrl: chatUrl }),
+      );
+
+      expect(TestBed.inject(ChatPanelStateService).pendingTarget()).toEqual({
+        kind: 'direct',
+        conversationId: '3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30',
+      });
+      expect(router.navigateByUrl).not.toHaveBeenCalled();
+    });
+
+    it('navigates to the full chat when the signed-in role has no chat panel', () => {
+      const chatUrl = '/chat/3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30';
+      create();
+
+      fixture.componentInstance.onNotificationSelected(
+        notification('chat', { targetUrl: chatUrl }),
+      );
+
+      expect(TestBed.inject(ChatPanelStateService).isOpen()).toBe(false);
+      expect(router.navigateByUrl).toHaveBeenCalledWith(chatUrl);
     });
 
     it('marks it read without navigating when there is no target', () => {

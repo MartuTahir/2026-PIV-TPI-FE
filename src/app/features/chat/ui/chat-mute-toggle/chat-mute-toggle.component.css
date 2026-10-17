@@ -1,0 +1,17 @@
+:host {
+  display: block;
+}
+
+.mute {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.mute-state {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-family: var(--font-ui);
+  font-size: var(--fs-small);
+}

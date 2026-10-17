@@ -13,7 +13,7 @@
   min-height: 34rem;
 }
 
-/* Title on the left, the quiz settings centred. */
+/* The title, with the back button of the step. */
 .page-header {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
@@ -37,24 +37,6 @@
   line-height: 1;
 }
 
-/* Centred in the header, in its middle column. */
-.settings {
-  display: flex;
-  grid-column: 2;
-  justify-content: center;
-}
-
-/* The presentation selector with its "?" beside the box, both on the same line. */
-.presentation-field {
-  display: flex;
-  gap: 0.35rem;
-  align-items: flex-end;
-}
-
-.presentation-field generic-select {
-  width: 12rem;
-}
-
 .sr-only {
   position: absolute;
   width: 1px;
@@ -66,12 +48,6 @@
 
 .compose-stepper {
   flex: none;
-}
-
-.arcade-note {
-  margin: -0.25rem 0 0;
-  color: var(--tpi-text-secondary);
-  font-size: 0.875rem;
 }
 
 .workspace {
@@ -240,11 +216,6 @@
 @media (width <= 60rem) {
   .page-header {
     grid-template-columns: 1fr;
-  }
-
-  .settings {
-    grid-column: 1;
-    justify-content: flex-start;
   }
 
   .quiz-page {

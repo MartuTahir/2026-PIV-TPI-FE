@@ -833,23 +833,35 @@ describe('PlayComponent', () => {
       );
     }
 
+    /** Walks up to the chest and presses "Leer": the material lives in the reading panel (T-33.4). */
+    async function walkUpAndRead(
+      fixture: ComponentFixture<HexWorldPageComponent>,
+      chest: AttachmentMarker,
+    ): Promise<HTMLElement> {
+      const html = await walkUpTo(fixture, chest);
+      fixture.componentInstance.startReading(chest);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+      return html;
+    }
+
     it('opens the material with the Courses URL and never the local resourceUrl (T-42.3)', async () => {
       const fixture = await openSection(
         'u1',
         adapterServing([fresh('https://files.example/courses-guide')]),
       );
 
-      const html = await walkUpTo(fixture, chestOf('u1-a1', 'u1'));
+      const card = await walkUpTo(fixture, chestOf('u1-a1', 'u1'));
 
-      expect(html.textContent).toContain('Guía de Courses');
-      expect(externalLinks(html)).toEqual(['https://files.example/courses-guide']);
+      // The card has a single action, "Leer"; the material opens from the reading panel (T-33.4).
+      expect(card.textContent).toContain('Leer');
+      expect(externalLinks(card)).toEqual([]);
 
-      fixture.componentInstance.startReading(chestOf('u1-a1', 'u1'));
-      fixture.detectChanges();
-      await settle();
-      fixture.detectChanges();
+      const html = await walkUpAndRead(fixture, chestOf('u1-a1', 'u1'));
 
       expect(html.querySelector('.hud-panel-reading')).not.toBeNull();
+      expect(html.textContent).toContain('Guía de Courses');
       expect(externalLinks(html)).toEqual(['https://files.example/courses-guide']);
       expect(html.innerHTML).not.toContain('local.example');
     });
@@ -870,10 +882,11 @@ describe('PlayComponent', () => {
         adapterServing([{ contentId: 'c-1', status: 'not-available' }]),
       );
 
-      const html = await walkUpTo(fixture, chestOf('u1-a1', 'u1'));
+      const card = await walkUpTo(fixture, chestOf('u1-a1', 'u1'));
+      expect(card.textContent).toContain('Leer');
 
+      const html = await walkUpAndRead(fixture, chestOf('u1-a1', 'u1'));
       expect(html.textContent).toContain('Material no disponible por ahora');
-      expect(html.textContent).toContain('Leer');
     });
 
     it('fetches the detail again when the URL is expired and opens the new one', async () => {
@@ -886,7 +899,7 @@ describe('PlayComponent', () => {
         'u1',
         adapterServing([expired, fresh('https://files.example/new')]),
       );
-      const html = await walkUpTo(fixture, chestOf('u1-a1', 'u1'));
+      const html = await walkUpAndRead(fixture, chestOf('u1-a1', 'u1'));
 
       html.querySelector<HTMLAnchorElement>('a[target="_blank"]')?.click();
       fixture.detectChanges();
@@ -932,7 +945,7 @@ describe('PlayComponent', () => {
       }> {
         const state = { armed: false };
         const fixture = await openSection('u1', slowRenewalAdapter(release, state));
-        const html = await walkUpTo(fixture, chestOf('u1-a1', 'u1'));
+        const html = await walkUpAndRead(fixture, chestOf('u1-a1', 'u1'));
         state.armed = true;
         html.querySelector<HTMLAnchorElement>('a[target="_blank"]')?.click();
         fixture.detectChanges();
@@ -960,6 +973,8 @@ describe('PlayComponent', () => {
         const release = new Subject<void>();
         const { fixture, html } = await startRenewal(release);
 
+        // Leaving means closing the reading panel and walking away from the chest.
+        fixture.componentInstance.finishReading();
         fixture.componentInstance.near.set(null);
         fixture.detectChanges();
         await settle();
@@ -984,7 +999,7 @@ describe('PlayComponent', () => {
         accessUrlExpiresAt: '2000-01-01T00:00:00Z',
       };
       const fixture = await openSection('u1', adapterServing([expired]));
-      const html = await walkUpTo(fixture, chestOf('u1-a1', 'u1'));
+      const html = await walkUpAndRead(fixture, chestOf('u1-a1', 'u1'));
 
       html.querySelector<HTMLAnchorElement>('a[target="_blank"]')?.click();
       fixture.detectChanges();

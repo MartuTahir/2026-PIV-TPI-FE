@@ -17,13 +17,13 @@
     </h1>
     @if (store.roadmap()) {
       <div class="editor-counts">
-        <generic-badge tone="cyan">
+        <generic-badge tone="primary">
           {{ 'courseEditor.unitsBadge' | t: { n: counts().sections } }}
         </generic-badge>
-        <generic-badge tone="cyan">
+        <generic-badge tone="primary">
           {{ 'courseEditor.nodesBadge' | t: { n: counts().nodes } }}
         </generic-badge>
-        <generic-badge tone="cyan">
+        <generic-badge tone="primary">
           {{ 'courseEditor.prereqBadge' | t: { n: counts().prerequisites } }}
         </generic-badge>
       </div>

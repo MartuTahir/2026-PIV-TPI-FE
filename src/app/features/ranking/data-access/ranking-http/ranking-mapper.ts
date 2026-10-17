@@ -101,6 +101,8 @@ export function toRankingView(
       rows: view.rows.map(row => toIdentified(row, row.studentId ?? '', self, people)),
       cutoffs: view.cutoffs,
       totalEnrolled: view.totalEnrolled,
+      dataStatus: view.dataStatus,
+      generatedAt: view.generatedAt,
     };
   }
   // In the student view the only identified row is the caller's own one.
@@ -115,5 +117,7 @@ export function toRankingView(
       : null,
     list: view.list.map(row => toRow(row, own)),
     totalEnrolled: view.totalEnrolled,
+    dataStatus: view.dataStatus,
+    generatedAt: view.generatedAt,
   };
 }

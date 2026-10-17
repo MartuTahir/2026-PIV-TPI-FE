@@ -3,19 +3,31 @@ import {
   Component,
   ElementRef,
   computed,
+  effect,
   inject,
   input,
   output,
   signal,
   viewChild,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink } from '@angular/router';
+import { filter, map } from 'rxjs';
 
-import { GenericIconButton, ThemeService } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericIcon,
+  GenericIconButton,
+  GenericPopover,
+  ThemeService,
+} from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../i18n';
 import { Role } from '../../models/auth.model';
 import { NotificationBellComponent } from '../../../features/notifications/ui/notification-bell/notification-bell.component';
+import { ChatPanelStateService } from '../../../features/chat/data-access/chat-panel-state.service';
+import { ChatUnreadPollingService } from '../../../features/chat/data-access/chat-unread-polling.service';
+import { ChatPanelPageComponent } from '../../../features/chat/pages/chat-panel-page/chat-panel-page.component';
 import { AccountPreferencesComponent } from '../account-preferences/account-preferences.component';
 import { CHAT_ITEM, ROLES_WITH_CHAT } from '../navigation/navigation';
 
@@ -38,7 +50,11 @@ export interface TopbarUser {
   standalone: true,
   imports: [
     RouterLink,
+    ChatPanelPageComponent,
+    GenericBadge,
+    GenericIcon,
     GenericIconButton,
+    GenericPopover,
     AccountPreferencesComponent,
     NotificationBellComponent,
     TPipe,
@@ -63,11 +79,48 @@ export class TopbarComponent {
   private readonly account = viewChild.required<ElementRef<HTMLElement>>('account');
   private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
 
+  protected readonly chatPanel = inject(ChatPanelStateService);
+  private readonly chatPolling = inject(ChatUnreadPollingService);
+  private readonly router = inject(Router);
+  protected readonly unreadTotal = this.chatPolling.total;
+  protected readonly unreadLabel = computed(() => {
+    const total = this.unreadTotal();
+    return total > 99 ? '99+' : String(total);
+  });
+  private readonly currentUrl = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map(event => event.urlAfterRedirects),
+    ),
+    { initialValue: this.router.url },
+  );
   protected readonly chat = CHAT_ITEM;
   protected readonly hasChat = computed(() => {
     const role = this.user()?.role;
     return role !== undefined && ROLES_WITH_CHAT.includes(role);
   });
+
+  constructor() {
+    // The unread badge needs fresh counts only for the roles that have the chat, and only
+    // those roles may have a chat notification opened in the panel.
+    effect(() => {
+      const hasChat = this.hasChat();
+      this.chatPanel.setAvailable(hasChat);
+      if (hasChat) {
+        this.chatPolling.start();
+      } else {
+        this.chatPolling.stop();
+      }
+    });
+
+    // The full chat page replaces the floating panel, so the panel gets out of its way.
+    effect(() => {
+      const url = this.currentUrl();
+      if (url === '/chat' || url.startsWith('/chat/') || url.startsWith('/chat?')) {
+        this.chatPanel.close();
+      }
+    });
+  }
 
   protected readonly menuOpen = signal(false);
   protected readonly theme = this.themeService.theme;

@@ -1,0 +1,50 @@
+<header class="head">
+  <h2 class="title title-font">{{ 'inventoryRm.title' | t }}</h2>
+  <div class="lives-block">
+    <app-lives [current]="view().currentLives" [max]="maxLives" [size]="18" />
+    <span class="lives-label ui-font">
+      {{ 'inventoryRm.lives' | t: { current: view().currentLives, max: maxLives } }}
+    </span>
+  </div>
+</header>
+
+<p class="tally ui-font">
+  {{
+    'inventoryRm.tally'
+      | t
+        : {
+            free: view().freeLives,
+            reserved: view().reservedLives,
+            coins: view().availableBalance,
+          }
+  }}
+</p>
+
+@if (view().stale) {
+  <generic-callout class="stale" tone="warning" [title]="'inventoryRm.staleTitle' | t">
+    <p>
+      {{ view().notice ?? ('inventoryRm.staleDefault' | t) }}
+    </p>
+    <p class="stale-at ui-font">
+      {{ 'inventoryRm.lastRead' | t: { at: lastReadAt() } }}
+    </p>
+    <generic-button variant="ghost" size="sm" (click)="refresh.emit()">
+      {{ 'inventoryRm.retry' | t }}
+    </generic-button>
+  </generic-callout>
+}
+
+@if (view().items.length === 0) {
+  <generic-empty-state
+    [title]="'inventoryRm.emptyTitle' | t"
+    [description]="'inventoryRm.emptyBody' | t"
+  />
+} @else {
+  <ul class="items">
+    @for (item of view().items; track item.itemInstanceId) {
+      <li>
+        <app-inventory-item-card [item]="item" />
+      </li>
+    }
+  </ul>
+}

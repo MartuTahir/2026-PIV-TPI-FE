@@ -51,6 +51,14 @@ describe('EconomyInventoryComponent', () => {
     show(course);
   });
 
+  it('explains the item statuses from a help button beside the backpack title', () => {
+    const trigger = host.querySelector<HTMLButtonElement>('app-help-hint button[aria-haspopup]');
+
+    expect(trigger?.getAttribute('aria-label')).toBe('Ayuda: Ítems');
+    expect(host.querySelector('.title-row h2.title')).not.toBeNull();
+    expect(host.querySelector('h2 app-help-hint')).toBeNull();
+  });
+
   it('names the backpack after the course and counts the slots in use', () => {
     expect(text()).toContain('Maleta de Angular Avanzado');
     expect(text()).toContain('3 de 9 ranuras ocupadas');
