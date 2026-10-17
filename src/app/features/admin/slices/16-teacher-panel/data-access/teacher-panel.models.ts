@@ -276,10 +276,10 @@ export function toFreshnessStats(freshness: DataFreshness | null): SourceIngesti
   }));
 }
 
-/** Result of a manual notice, mirrored from the backend `ManualNoticeResultDto` (snake_case). */
+/** Result of a manual notice after passing through caseConverterInterceptor. */
 export interface ManualNoticeResult {
-  notice_id: string;
-  event_id: string;
-  created_at: string;
+  noticeId: string;
+  eventId: string;
+  createdAt: string;
   replayed: boolean;
 }

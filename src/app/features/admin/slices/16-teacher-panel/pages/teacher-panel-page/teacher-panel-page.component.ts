@@ -308,6 +308,9 @@ export class TeacherPanelPageComponent {
   /** Whether a notice submission is in flight. */
   readonly remindSending = signal(false);
 
+  /** Idempotency key generated when the modal opens and kept across retries. */
+  readonly remindIdempotencyKey = signal('');
+
   /** Rows of the kit table. */
   readonly tableRows = computed(() => toTableRows(this.rows()));
 
@@ -549,11 +552,15 @@ export class TeacherPanelPageComponent {
   }
 
   closeDetail(): void {
+    if (this.remindModalOpen()) {
+      return;
+    }
     this.selectedStudentId.set(null);
   }
 
   openRemindModal(student: StudentRowView): void {
     this.remindStudent.set(student);
+    this.remindIdempotencyKey.set(crypto.randomUUID());
     this.remindModalOpen.set(true);
   }
 
@@ -562,6 +569,7 @@ export class TeacherPanelPageComponent {
       return;
     }
     this.remindModalOpen.set(false);
+    this.remindIdempotencyKey.set('');
   }
 
   confirmRemindNotice(reason: string): void {
@@ -572,7 +580,11 @@ export class TeacherPanelPageComponent {
     }
 
     this.remindSending.set(true);
-    const idempotencyKey = crypto.randomUUID();
+    let idempotencyKey = this.remindIdempotencyKey();
+    if (!idempotencyKey) {
+      idempotencyKey = crypto.randomUUID();
+      this.remindIdempotencyKey.set(idempotencyKey);
+    }
 
     this.teacherPanel
       .sendManualNotice(currentCourse, student.studentId, reason, idempotencyKey)
@@ -580,6 +592,7 @@ export class TeacherPanelPageComponent {
         next: () => {
           this.remindSending.set(false);
           this.remindModalOpen.set(false);
+          this.remindIdempotencyKey.set('');
           this.toastService.success(this.i18n.t('admin.teacherPanel.notice.sent'));
         },
         error: () => {

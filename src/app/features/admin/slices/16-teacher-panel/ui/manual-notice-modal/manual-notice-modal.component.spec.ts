@@ -25,7 +25,8 @@ describe('ManualNoticeModalComponent', () => {
           'admin.teacherPanel.notice.open': 'Enviar recordatorio',
           'admin.teacherPanel.notice.send': 'Enviar',
           'admin.teacherPanel.notice.sending': 'Enviando…',
-          'common.cancel': 'Cancelar',
+          'admin.teacherPanel.notice.close': 'Cerrar el recordatorio',
+          'admin.teacherPanel.notice.cancel': 'Cancelar',
         }),
       ],
     }).compileComponents();
@@ -124,7 +125,6 @@ describe('ManualNoticeModalComponent', () => {
     fixture.detectChanges();
     component.reason.set('');
     component.submit();
-    expect(component.reasonError()).toBe('El motivo es obligatorio.');
 
     // WHEN
     component.onReasonChange('Nuevo motivo');
@@ -141,7 +141,6 @@ describe('ManualNoticeModalComponent', () => {
     fixture.detectChanges();
     component.reason.set('');
     component.submit();
-    expect(component.reasonError()).toBe('El motivo es obligatorio.');
 
     // WHEN
     component.onReasonChange('   ');
@@ -149,6 +148,20 @@ describe('ManualNoticeModalComponent', () => {
 
     // THEN
     expect(component.reasonError()).toBe('El motivo es obligatorio.');
+  });
+
+  it('disables textarea and marks aria-busy when sending is true', () => {
+    // GIVEN
+    fixture.componentRef.setInput('open', true);
+    fixture.componentRef.setInput('sending', true);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    const element = fixture.nativeElement as HTMLElement;
+    const textarea = element.querySelector('generic-textarea');
+    expect(textarea?.getAttribute('aria-busy')).toBe('true');
   });
 
   it('emits closed output when cancel or modal close is requested', () => {

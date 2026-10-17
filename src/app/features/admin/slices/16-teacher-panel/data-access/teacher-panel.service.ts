@@ -130,7 +130,7 @@ export class TeacherPanelService {
   ): Observable<ManualNoticeResult> {
     return this.httpService.post<ManualNoticeResult>(
       NOTICES_ENDPOINT,
-      { course_id: courseId, student_id: studentId, reason },
+      { courseId, studentId, reason },
       { headers: { 'Idempotency-Key': idempotencyKey } },
     );
   }

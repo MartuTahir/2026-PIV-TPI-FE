@@ -3,7 +3,7 @@
   [dismissable]="!sending()"
   [title]="'admin.teacherPanel.notice.title' | t"
   [subtitle]="studentName()"
-  closeLabel="Cerrar el recordatorio"
+  [closeLabel]="'admin.teacherPanel.notice.close' | t"
   (closed)="closed.emit()"
 >
   <form
@@ -18,12 +18,14 @@
       [maxLength]="maxLength"
       [showCount]="true"
       [required]="true"
+      [disabled]="sending()"
+      [attr.aria-busy]="sending()"
       [error]="reasonError()"
       (valueChange)="onReasonChange($event)"
     />
   </form>
 
-  <div class="actions">
+  <div class="actions" footer>
     <generic-button
       variant="ghost"
       size="sm"
@@ -31,7 +33,7 @@
       [disabled]="sending()"
       (click)="closed.emit()"
     >
-      {{ 'common.cancel' | t }}
+      {{ 'admin.teacherPanel.notice.cancel' | t }}
     </generic-button>
     <generic-button
       variant="primary"

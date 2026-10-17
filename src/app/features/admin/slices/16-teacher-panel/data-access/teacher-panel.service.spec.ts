@@ -24,9 +24,9 @@ class HttpGenericServiceStub {
   post<T>(url: string, body: unknown, options?: unknown): Observable<T> {
     this.lastPost = { url, body, options };
     return of({
-      notice_id: 'notice-1',
-      event_id: 'event-1',
-      created_at: '2026-10-16T21:00:00Z',
+      noticeId: 'notice-1',
+      eventId: 'event-1',
+      createdAt: '2026-10-16T21:00:00Z',
       replayed: false,
     } as unknown as T);
   }
@@ -284,12 +284,12 @@ describe('TeacherPanelService', () => {
     );
 
     // THEN
-    expect(res.notice_id).toBe('notice-1');
+    expect(res.noticeId).toBe('notice-1');
     expect(httpService.lastPost).toEqual({
       url: '/backoffice/reports/notices',
       body: {
-        course_id: 'COH-1',
-        student_id: 'stu-1',
+        courseId: 'COH-1',
+        studentId: 'stu-1',
         reason: 'Refuerzo de práctica',
       },
       options: {

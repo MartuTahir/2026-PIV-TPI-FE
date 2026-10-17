@@ -12,6 +12,7 @@ import { vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
 import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
+import { ToastService } from '../../../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
 import { meWithRole } from '../../../../../../testing/me-with-role.testing';
 
@@ -2676,11 +2677,14 @@ describe('TeacherPanelPageComponent', () => {
 
     it('sends notice, shows success toast and closes modal on confirm', async () => {
       // GIVEN
+      const toastService = TestBed.inject(ToastService);
+      const toastSpy = vi.spyOn(toastService, 'success');
       openCourse();
       await answer(panel());
       const comp = fixture.componentInstance;
       const testStudent = testRow();
       comp.openRemindModal(testStudent);
+      const keyBeforeSend = comp.remindIdempotencyKey();
 
       // WHEN
       comp.confirmRemindNotice('Por favor completar la entrega');
@@ -2688,40 +2692,77 @@ describe('TeacherPanelPageComponent', () => {
       // THEN
       const req = http.expectOne('/api/backoffice/reports/notices');
       expect(req.request.method).toBe('POST');
-      expect(req.request.headers.has('Idempotency-Key')).toBe(true);
+      expect(req.request.headers.get('Idempotency-Key')).toBe(keyBeforeSend);
       expect(req.request.body).toEqual({
-        course_id: 'CURS-1',
-        student_id: 'stu-1',
+        courseId: 'CURS-1',
+        studentId: 'stu-1',
         reason: 'Por favor completar la entrega',
       });
 
       req.flush({
-        notice_id: 'not-1',
-        event_id: 'evt-1',
-        created_at: '2026-10-16T20:00:00Z',
+        noticeId: 'not-1',
+        eventId: 'evt-1',
+        createdAt: '2026-10-16T20:00:00Z',
         replayed: false,
       });
 
       expect(comp.remindSending()).toBe(false);
       expect(comp.remindModalOpen()).toBe(false);
+      expect(comp.remindIdempotencyKey()).toBe('');
+      expect(toastSpy).toHaveBeenCalledWith('admin.teacherPanel.notice.sent');
     });
 
-    it('handles error when notice sending fails by resetting sending flag', async () => {
+    it('reuses idempotency key on retry after failure and reports error toast', async () => {
       // GIVEN
+      const toastService = TestBed.inject(ToastService);
+      const toastErrorSpy = vi.spyOn(toastService, 'error');
       openCourse();
       await answer(panel());
       const comp = fixture.componentInstance;
       const testStudent = testRow();
       comp.openRemindModal(testStudent);
+      const initialKey = comp.remindIdempotencyKey();
 
-      // WHEN
+      // WHEN - first try fails
       comp.confirmRemindNotice('Error test');
-
-      const req = http.expectOne('/api/backoffice/reports/notices');
-      req.flush({ message: 'Internal Server Error' }, { status: 500, statusText: 'Error' });
+      const req1 = http.expectOne('/api/backoffice/reports/notices');
+      req1.flush({ message: 'Internal Server Error' }, { status: 500, statusText: 'Error' });
 
       // THEN
       expect(comp.remindSending()).toBe(false);
+      expect(comp.remindModalOpen()).toBe(true);
+      expect(comp.remindIdempotencyKey()).toBe(initialKey);
+      expect(toastErrorSpy).toHaveBeenCalledWith('admin.teacherPanel.notice.failed');
+
+      // WHEN - retry within the same modal session
+      comp.confirmRemindNotice('Error test');
+      const req2 = http.expectOne('/api/backoffice/reports/notices');
+
+      // THEN
+      expect(req2.request.headers.get('Idempotency-Key')).toBe(initialKey);
+      req2.flush({
+        noticeId: 'not-1',
+        eventId: 'evt-1',
+        createdAt: '2026-10-16T20:00:00Z',
+        replayed: false,
+      });
+      expect(comp.remindSending()).toBe(false);
+      expect(comp.remindModalOpen()).toBe(false);
+      expect(comp.remindIdempotencyKey()).toBe('');
+    });
+
+    it('does not close student detail drawer when remind modal is open', () => {
+      // GIVEN
+      const comp = fixture.componentInstance;
+      const testStudent = testRow();
+      comp.selectedStudentId.set('stu-1');
+      comp.openRemindModal(testStudent);
+
+      // WHEN
+      comp.closeDetail();
+
+      // THEN
+      expect(comp.selectedStudentId()).toBe('stu-1');
     });
   });
 });

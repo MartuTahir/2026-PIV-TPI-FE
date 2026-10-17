@@ -4818,7 +4818,9 @@
         "send": "Enviar",
         "sending": "Enviando…",
         "sent": "Recordatorio enviado.",
-        "failed": "No pudimos enviar el recordatorio."
+        "failed": "No pudimos enviar el recordatorio.",
+        "close": "Cerrar el recordatorio",
+        "cancel": "Cancelar"
       }
     }
   },
@@ -9706,8 +9708,5 @@
     "deleteWarning": "Esta acción no se puede deshacer.",
     "cancelDelete": "Cancelar eliminación",
     "deleted": "Elemento eliminado: {{ path }}. Pendiente de guardar."
-  },
-  "common": {
-    "cancel": "Cancelar"
   }
 }

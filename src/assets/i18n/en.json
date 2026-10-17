@@ -4818,7 +4818,9 @@
         "send": "Send",
         "sending": "Sending…",
         "sent": "Reminder sent.",
-        "failed": "Could not send the reminder."
+        "failed": "Could not send the reminder.",
+        "close": "Close reminder",
+        "cancel": "Cancel"
       }
     }
   },
@@ -9706,8 +9708,5 @@
     "deleteWarning": "This action cannot be undone.",
     "cancelDelete": "Cancel deletion",
     "deleted": "Item deleted: {{ path }}. Pending save."
-  },
-  "common": {
-    "cancel": "Cancel"
   }
 }
