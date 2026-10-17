@@ -95,9 +95,7 @@ export function toRankingView(
   self: SelfProfile,
   people?: ReadonlyMap<string, StudentIdentity>,
 ): RankingView {
-  const availableGroups = view.availableGroups
-    ? view.availableGroups.map(g => ({ id: g.id, name: g.name }))
-    : [];
+  const availableGroups = (view.availableGroups ?? []).map(g => ({ id: g.id, name: g.name }));
   if (view.role === 'STAFF') {
     return {
       role: 'TEACHER',

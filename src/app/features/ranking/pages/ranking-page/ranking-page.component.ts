@@ -10,7 +10,7 @@ import {
   signal,
 } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink, convertToParamMap } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   catchError,
   combineLatest,
@@ -285,7 +285,7 @@ export class RankingPageComponent {
   protected readonly skeletonRows = Array.from({ length: PAGE_SIZE }, (_, index) => index);
 
   protected readonly selectedGroup = toSignal(
-    (this.route.queryParamMap ?? of(convertToParamMap({}))).pipe(
+    this.route.queryParamMap.pipe(
       map(q => q.get('group') ?? ''),
       distinctUntilChanged(),
     ),
@@ -298,11 +298,11 @@ export class RankingPageComponent {
    */
   private readonly result = toSignal(
     combineLatest([
-      (this.route.paramMap ?? of(convertToParamMap({}))).pipe(
+      this.route.paramMap.pipe(
         map(p => p.get('courseId')),
         distinctUntilChanged(),
       ),
-      (this.route.queryParamMap ?? of(convertToParamMap({}))).pipe(
+      this.route.queryParamMap.pipe(
         map(q => q.get('group')),
         distinctUntilChanged(),
       ),
@@ -312,7 +312,7 @@ export class RankingPageComponent {
       // Without a course there is no ranking to read: the course picker shows instead.
       switchMap(([id, group]) =>
         id
-          ? (group ? this.data.getRanking(id, group) : this.data.getRanking(id)).pipe(
+          ? this.data.getRanking(id, group).pipe(
               catchError((error: unknown) =>
                 of({ failure: error instanceof RankingLoadError ? error.kind : 'unknown' }),
               ),

@@ -372,7 +372,10 @@ describe('RankingPageComponent', () => {
         provideRouter([]),
         provideSpanishI18n(),
         IN_COURSE,
-        { provide: RankingDataPort, useValue: { getRanking: () => ranking } },
+        {
+          provide: RankingDataPort,
+          useValue: { getRanking: (): Observable<StaffRankingView> => ranking },
+        },
       ],
     });
     const fixture = TestBed.createComponent(RankingPageComponent);
@@ -520,13 +523,18 @@ describe('RankingPageComponent', () => {
       cutoffs: null,
       totalEnrolled: n,
     });
-    const getRanking = vi.fn((id: string) => of(id === 'a' ? staff(25) : staff(3)));
+    const getRanking = vi.fn((id: string, _group?: string | null) =>
+      of(id === 'a' ? staff(25) : staff(3)),
+    );
     TestBed.configureTestingModule({
       imports: [RankingPageComponent],
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
-        { provide: ActivatedRoute, useValue: { paramMap: params } },
+        {
+          provide: ActivatedRoute,
+          useValue: { paramMap: params, queryParamMap: of(convertToParamMap({})) },
+        },
         { provide: RankingDataPort, useValue: { getRanking } },
       ],
     });
@@ -538,7 +546,7 @@ describe('RankingPageComponent', () => {
     params.next(convertToParamMap({ courseId: 'b' }));
     fixture.detectChanges();
 
-    expect(getRanking).toHaveBeenCalledWith('b');
+    expect(getRanking).toHaveBeenCalledWith('b', null);
     expect(page.page()).toBe(0);
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelectorAll('tbody tr:not(.zone)').length).toBe(3);
@@ -632,7 +640,13 @@ describe('RankingPageComponent without a course (sidebar entry)', () => {
         provideSpanishI18n(),
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({})) } },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: of(convertToParamMap({})),
+            queryParamMap: of(convertToParamMap({})),
+          },
+        },
         { provide: RankingDataPort, useValue: { getRanking } },
       ],
     });
