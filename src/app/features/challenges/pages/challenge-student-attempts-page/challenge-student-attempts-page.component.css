@@ -50,6 +50,14 @@
   gap: 8px;
 }
 
+.meta-item label {
+  cursor: pointer;
+}
+
+.meta-item generic-select {
+  min-width: 260px;
+}
+
 .course-skeleton {
   width: 140px;
   display: inline-block;
@@ -85,12 +93,6 @@
 .search-box {
   flex: 1 1 280px;
   max-width: 400px;
-}
-
-.course-box {
-  flex: 1 1 260px;
-  min-width: 220px;
-  max-width: 360px;
 }
 
 .filter-box {

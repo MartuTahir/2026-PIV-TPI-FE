@@ -23,44 +23,37 @@
 
       <div class="header-meta">
         <span class="meta-item">
-          <strong>{{ 'studentAttempts.courseLabel' | t }}:</strong>
+          <label for="course-filter-select">
+            <strong>{{ 'studentAttempts.courseLabel' | t }}:</strong>
+          </label>
           @if (isLoadingCourseMeta()) {
             <generic-skeleton variant="text" class="course-skeleton" aria-hidden="true" />
-          } @else if (selectedCourseId()) {
+          } @else if (assignedCourses().length > 1) {
+            <generic-select
+              id="course-filter-select"
+              [value]="selectedCourseId()"
+              [options]="courseOptions()"
+              [placeholder]="'studentAttempts.selectCoursePlaceholder' | t"
+              [attr.aria-label]="'studentAttempts.courseLabel' | t"
+              (valueChange)="onCourseChange($event)"
+            />
+          } @else if (assignedCourses().length === 1) {
             <span>{{ courseName() }}</span>
-          } @else if (assignedCourses().length === 0) {
-            <span class="no-courses-label">{{ 'studentAttempts.noCoursesAssigned' | t }}</span>
           } @else {
-            <span class="no-courses-label">
-              {{ 'studentAttempts.selectCoursePromptTitle' | t }}
-            </span>
+            <span class="no-courses-label">{{ 'studentAttempts.noCoursesAssigned' | t }}</span>
           }
         </span>
       </div>
     </div>
   </div>
 
-  @if (assignedCourses().length > 0) {
+  @if (selectedCourseId()) {
     <div class="toolbar" role="search" [attr.aria-label]="'studentAttempts.filtersLabel' | t">
       <div class="search-box">
         <generic-search-field
           [value]="searchQuery()"
           [placeholder]="'studentAttempts.searchPlaceholder' | t"
           (valueChange)="onSearchChange($event)"
-        />
-      </div>
-
-      <div class="course-box">
-        <label for="course-filter-select" class="visually-hidden">
-          {{ 'studentAttempts.courseLabel' | t }}
-        </label>
-        <generic-select
-          id="course-filter-select"
-          [value]="selectedCourseId()"
-          [options]="courseOptions()"
-          [placeholder]="'studentAttempts.selectCoursePlaceholder' | t"
-          [attr.aria-label]="'studentAttempts.courseLabel' | t"
-          (valueChange)="onCourseChange($event)"
         />
       </div>
 

@@ -12,6 +12,8 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
+import { catchError, map, of, switchMap } from 'rxjs';
+
 import {
   GenericBadge,
   GenericButton,
@@ -152,10 +154,13 @@ export class ChallengeStudentAttemptsPageComponent {
     if (this.errorMessage() != null) {
       return false;
     }
-    return (
-      this.isLoadingAssignedCourses() ||
-      (this.assignedCourses().length === 1 && this.isInitialLoading())
-    );
+    if (this.isLoadingAssignedCourses()) {
+      return true;
+    }
+    if (this.assignedCourses().length === 1 && this.selectedCourseId()) {
+      return this.isLoadingCourse() || this.isInitialLoading();
+    }
+    return false;
   });
 
   readonly isLoadingTitle = computed(() => {
@@ -325,29 +330,58 @@ export class ChallengeStudentAttemptsPageComponent {
       }
 
       this.isLoadingAssignedCourses.set(true);
-      this.attemptsService.getChallengeAssignedCourses(chId).subscribe({
-        next: courses => {
-          this.assignedCourses.set(courses);
-          this.isLoadingAssignedCourses.set(false);
+      this.attemptsService
+        .getChallengeAssignedCourses(chId)
+        .pipe(
+          switchMap(courses => {
+            if (courses.length > 0) {
+              return of(courses);
+            }
+            return this.coursesService.getMyCohorts().pipe(
+              map(cohorts =>
+                cohorts.map(c => ({
+                  courseId: c.id,
+                  courseName: cohortDisplayName(c).trim() || c.courseBaseName || c.id.slice(0, 8),
+                })),
+              ),
+              catchError(() => of<ChallengeCourseAssignment[]>([])),
+            );
+          }),
+          catchError(() =>
+            this.coursesService.getMyCohorts().pipe(
+              map(cohorts =>
+                cohorts.map(c => ({
+                  courseId: c.id,
+                  courseName: cohortDisplayName(c).trim() || c.courseBaseName || c.id.slice(0, 8),
+                })),
+              ),
+              catchError(() => of<ChallengeCourseAssignment[]>([])),
+            ),
+          ),
+        )
+        .subscribe({
+          next: courses => {
+            this.assignedCourses.set(courses);
+            this.isLoadingAssignedCourses.set(false);
 
-          const paramCourse = this.params().get('courseId');
-          const queryCourse = this.queryParams().get('courseId');
-          const requested = (paramCourse ?? queryCourse ?? '').trim();
+            const paramCourse = this.params().get('courseId');
+            const queryCourse = this.queryParams().get('courseId');
+            const requested = (paramCourse ?? queryCourse ?? '').trim();
 
-          if (requested && courses.some(c => c.courseId === requested)) {
-            this.selectedCourseId.set(requested);
-          } else if (courses.length === 1) {
-            this.selectedCourseId.set(courses[0].courseId);
-          } else {
+            if (requested && courses.some(c => c.courseId === requested)) {
+              this.selectedCourseId.set(requested);
+            } else if (courses.length === 1) {
+              this.selectedCourseId.set(courses[0].courseId);
+            } else {
+              this.selectedCourseId.set('');
+            }
+          },
+          error: () => {
+            this.assignedCourses.set([]);
+            this.isLoadingAssignedCourses.set(false);
             this.selectedCourseId.set('');
-          }
-        },
-        error: () => {
-          this.assignedCourses.set([]);
-          this.isLoadingAssignedCourses.set(false);
-          this.selectedCourseId.set('');
-        },
-      });
+          },
+        });
     });
 
     effect(() => {

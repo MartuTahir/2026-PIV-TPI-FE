@@ -90,6 +90,7 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
   };
 
   const mockCoursesService = {
+    getMyCohorts: (): Observable<never[]> => of([]),
     getCohortById: (): Observable<{
       id: string;
       courseBaseName: string;
