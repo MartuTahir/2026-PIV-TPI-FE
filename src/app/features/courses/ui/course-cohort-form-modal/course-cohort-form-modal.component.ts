@@ -100,7 +100,7 @@ function cohortYear(startDate: string): number {
           </generic-callout>
         }
 
-        <!-- PASO 0: Curso Base y Docentes Asignados (o Selección de Cohorte Origen) -->
+        <!-- STEP 0: base course and assigned professors (or clone-origin course selection) -->
         @if (currentStep() === 0) {
           <div class="step-content">
             @if (!initialCohort() && existingCohorts().length > 0) {
@@ -124,7 +124,7 @@ function cohortYear(startDate: string): number {
               </div>
             }
             @if (creationMode() === 'CLONE') {
-              <!-- Searchable Dropdown de Cohorte Origen -->
+              <!-- Searchable dropdown of the clone-origin course -->
               <div class="search-box">
                 <label class="field-label" for="origin-search-input">
                   {{ 'courses.cohortForm.originLabel' | t }}
@@ -837,7 +837,7 @@ function cohortYear(startDate: string): number {
               }
             </div>
 
-            <!-- Resumen de cohorte a crear -->
+            <!-- Summary of the course to create -->
             <div class="card-box">
               <h3 class="summary-title">{{ 'courses.cohortForm.summaryTitle' | t }}</h3>
               <div class="grid-gap">

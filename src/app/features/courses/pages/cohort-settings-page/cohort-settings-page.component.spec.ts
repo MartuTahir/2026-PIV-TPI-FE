@@ -194,7 +194,7 @@ describe('CohortSettingsPageComponent', () => {
 
   it('maps each backend error to a message the user can act on', () => {
     failWith(409);
-    expect(component.saveError()).toBe('La cohorte está archivada y ya no se puede modificar.');
+    expect(component.saveError()).toBe('El curso está archivado y ya no se puede modificar.');
 
     failWith(403);
     expect(component.saveError()).toBe('No tenés permiso para modificar este curso.');
@@ -264,11 +264,11 @@ describe('CohortSettingsPageComponent', () => {
 
     const compiled = fixture.nativeElement as HTMLElement;
     const button = compiled.querySelector<HTMLElement>(
-      'generic-button[aria-label="Activar cohorte"]',
+      'generic-button[aria-label="Activar curso"]',
     )!;
 
     expect(component.activationDisabled()).toBe(false);
-    expect(button.textContent).toContain('Activar cohorte');
+    expect(button.textContent).toContain('Activar curso');
   });
 
   it('activates the current cohort and updates its state', () => {
@@ -481,7 +481,7 @@ describe('CohortSettingsPageComponent', () => {
     fixture.detectChanges();
 
     expect(component.aiSwitch()).toBe(true);
-    expect(component.aiError()).toBe('La cohorte está archivada y ya no se puede modificar.');
+    expect(component.aiError()).toBe('El curso está archivado y ya no se puede modificar.');
   });
 
   it('blocks turning AI on in an active cohort until the calibration is approved', () => {
@@ -549,7 +549,7 @@ describe('CohortSettingsPageComponent', () => {
     component.toggleAi(true);
 
     expect(component.aiError()).toBe(
-      'La calibración de la IA debe estar aprobada para habilitarla en una cohorte activa.',
+      'La calibración de la IA debe estar aprobada para habilitarla en un curso activo.',
     );
     expect(component.aiSwitch()).toBe(false);
   });

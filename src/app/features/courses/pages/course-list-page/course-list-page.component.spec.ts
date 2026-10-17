@@ -530,7 +530,7 @@ describe('CourseListPageComponent', () => {
 
       const emptyState = compiled.querySelector('generic-empty-state');
       expect(emptyState).toBeTruthy();
-      expect(es.t(component.emptyStateDescription())).toContain('No tenés cohortes activas');
+      expect(es.t(component.emptyStateDescription())).toContain('No tenés cursos activos');
     });
 
     it('navigates to course detail on onViewCohort and onManageCohort', () => {

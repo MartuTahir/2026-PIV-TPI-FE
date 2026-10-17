@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { readConfigModular, MODULAR_CONFIG_KEY, sanitizeConfigModular } from './avatar-config';
 
@@ -35,6 +36,12 @@ describe('sanitizeConfigModular', () => {
     const c = sanitizeConfigModular({ headItem: 'star_orbit_blue' });
     expect(c.headItem).toBe('star_orbit');
     expect(c.starOrbitColor).toBe('blue');
+  });
+
+  it('sanitizes obsolete pets to none', () => {
+    for (const obsolete of ['frog', 'dragonfly', 'salamander', 'dog', 'bull']) {
+      expect(sanitizeConfigModular({ pet: obsolete }).pet).toBe('none');
+    }
   });
 });
 

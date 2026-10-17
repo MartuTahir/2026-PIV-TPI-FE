@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import {
+  ChannelMuteState,
   ChatAppealSubmissionRequest,
   ChatAppealSubmissionResponse,
   ChannelMessagePage,
@@ -115,6 +116,21 @@ export class ChatService {
     return this.http.post<unknown, Record<string, never>>(
       `${CHAT_API}/channels/${channelId}/read`,
       {},
+    );
+  }
+
+  /**
+   * Silences or unsilences a channel for the signed-in person
+   * (`PUT /api/notifications/chat/channels/{channelId}/mute`).
+   *
+   * The identity comes from the gateway header, so the body carries nothing but the
+   * flag. The call is idempotent: asking for the state the channel already has is
+   * answered like the first time, not as an error.
+   */
+  setMuted(channelId: string, muted: boolean): Observable<ChannelMuteState> {
+    return this.http.put<ChannelMuteState, { muted: boolean }>(
+      `${CHAT_API}/channels/${channelId}/mute`,
+      { muted },
     );
   }
 

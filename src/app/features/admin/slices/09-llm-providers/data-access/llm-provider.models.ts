@@ -1,211 +1,218 @@
-/**
- * Raw provider DTO received from the backend.
- */
-export interface RawProviderDto {
-  key?: string;
-  providerKey?: string;
-  name?: string;
-  displayName?: string;
-  description?: string;
-  status?: string;
-}
+import { HttpErrorResponse } from '@angular/common/http';
 
 /**
- * Summary of an LLM provider supported by the platform.
+ * Where an LLM provider key lives: the whole platform (ADMIN), one course (legacy course keys),
+ * or the calling teacher ("Mis claves", usable in every course they teach). Same screens and the
+ * same API shapes for all three (ADR-027 and its 16/10 amendment).
  */
-export interface ProviderSummary {
-  key: string;
-  name: string;
-  description?: string;
-  providerKey?: string;
-  displayName?: string;
-  status?: string;
+export type LlmScope =
+  | { readonly kind: 'global' }
+  | { readonly kind: 'course'; readonly courseId: string }
+  | { readonly kind: 'mine' };
+
+/** Platform-wide scope. */
+export const GLOBAL_SCOPE: LlmScope = { kind: 'global' };
+
+/** The calling teacher's own keys ("Mis claves"). */
+export const MINE_SCOPE: LlmScope = { kind: 'mine' };
+
+/** A field an installed protocol asks for when adding a provider (`GET /llm/admin/providers`). */
+export interface CredentialField {
+  readonly key: string;
+  readonly label: string;
+  readonly secret: boolean;
+  readonly required: boolean;
+  readonly hint: string | null;
 }
 
-/**
- * Raw credential DTO received from the backend.
- */
-export interface RawCredentialDto {
-  id?: string;
-  credentialId?: string;
-  providerKey?: string;
-  displayName?: string;
-  active?: boolean;
-  status?: string;
-  maskedSecret?: string;
-  createdAt?: string;
-  updatedAt?: string;
+/** An installed protocol (adapter): openai-compatible, anthropic, gemini, onnx-local... */
+export interface ProviderProtocol {
+  readonly key: string;
+  readonly displayName: string;
+  readonly credentialFields: readonly CredentialField[];
 }
 
-/**
- * Summary of a configured provider credential.
- * Secret material is strictly masked (never plaintext).
- */
-export interface ProviderCredentialSummary {
-  id: string;
-  providerKey: string;
-  displayName: string;
-  active: boolean;
-  maskedSecret: string;
-  createdAt?: string;
-  updatedAt?: string;
-  credentialId?: string;
-  status?: string;
+/** Model type: the Embeddings function only accepts `embedding` models, the rest only `chat`. */
+export type ModelKind = 'chat' | 'embedding';
+
+/** A model registered for a provider (up to 3 per provider). */
+export interface ProviderModel {
+  readonly id: string;
+  readonly modelId: string;
+  readonly kind: ModelKind;
 }
 
-/**
- * Payload to register a new provider credential.
- */
-export interface CreateProviderCredentialRequest {
-  providerKey: string;
-  displayName: string;
-  apiKey: string;
-  configuration?: Record<string, string>;
-  secrets?: Record<string, string>;
+/** "Used by": a function that uses one of the provider's models, globally or in a course. */
+export interface ProviderUsage {
+  readonly function: string;
+  readonly role: string;
+  readonly deploymentId: string;
+  readonly modelId: string;
+  readonly courseCohortId: string | null;
 }
 
-/**
- * Raw discovered model DTO received from the backend.
- */
-export interface RawDiscoveredModelDto {
-  modelId?: string;
-  displayName?: string;
-  name?: string;
-  contextWindow?: number;
-  maxOutputTokens?: number;
-  description?: string;
+/** A configured provider as the card shows it. The key never comes back, only its mask. */
+export interface ProviderCard {
+  readonly id: string;
+  readonly providerKey: string;
+  readonly displayName: string;
+  readonly configuration: Readonly<Record<string, string>>;
+  readonly mask: string;
+  readonly state: string;
+  readonly createdAt: string;
+  readonly rotatedAt: string | null;
+  readonly models: readonly ProviderModel[];
+  readonly usage: readonly ProviderUsage[];
 }
 
-/**
- * Discovered model definition via active credential.
- */
+/** A model the provider offers, from a connection test. */
 export interface DiscoveredModel {
-  modelId: string;
-  displayName: string;
-  contextWindow?: number;
-  maxOutputTokens?: number;
-  name?: string;
-  description?: string;
+  readonly modelId: string;
+  readonly displayName: string;
+  readonly kind: ModelKind;
 }
 
-/**
- * Request payload to test model connectivity.
- */
-export interface TestModelRequest {
-  modelId: string;
-  slot?: number;
+/** Result of "Probar conexión". */
+export interface ConnectionTest {
+  readonly latencyMs: number;
+  readonly models: readonly DiscoveredModel[];
 }
 
-/**
- * Raw test model response DTO received from the backend.
- */
-export interface RawTestModelResponseDto {
-  modelId?: string;
-  status?: string;
-  success?: boolean;
-  latencyMs?: number;
-  errorMessage?: string;
-  message?: string;
+/** Status line of the providers screen. */
+export interface SecretStoreStatus {
+  readonly store: 'VAULT' | 'LOCAL';
+  readonly reachable: boolean;
 }
 
-/**
- * Connectivity test outcome.
- */
-export interface TestModelResponse {
-  modelId: string;
-  status: string;
-  latencyMs: number;
-  errorMessage?: string;
-  success?: boolean;
-  message?: string;
+/** What the add-provider form sends. `secrets` travels once and is never kept. */
+export interface NewProvider {
+  readonly providerKey: string;
+  readonly displayName: string;
+  readonly configuration: Readonly<Record<string, string>>;
+  readonly secrets: Readonly<Record<string, string>>;
 }
 
-/**
- * Default constant mask for secrets (never derived from plaintext).
- */
-export const DEFAULT_MASKED_SECRET = '••••••••';
+/** Error codes the providers API returns in the `error` field of its RFC 7807 problems. */
+export type ProviderErrorCode =
+  | 'credential_duplicated'
+  | 'credential_in_use'
+  | 'model_limit'
+  | 'secret_store_unavailable'
+  | 'validation_error'
+  | 'provider_unavailable';
+
+/** What the screen needs from a failed call (problem+json, already camelCased). */
+export interface ProviderProblem {
+  readonly status: number;
+  readonly error: ProviderErrorCode | null;
+  readonly detail: string | null;
+  /** Form field to mark on `credential_duplicated`: `display_name` or `baseUrl`. */
+  readonly field: string | null;
+  /** Who uses it, on `credential_in_use`. */
+  readonly usages: readonly string[];
+}
+
+interface RawProblem {
+  readonly error?: unknown;
+  readonly detail?: unknown;
+  readonly field?: unknown;
+  readonly usages?: unknown;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;
+
+const asString = (value: unknown): string | null =>
+  typeof value === 'string' && value ? value : null;
 
 /**
- * Converts a backend or mock provider item into a typed ProviderSummary.
+ * Reads a failed call. The Gateway's own errors (401/429/503/504) carry no `error` code; the
+ * screen tells them apart by `status`.
+ *
+ * @param failure what the HTTP call threw
+ * @returns the status, code, user-facing detail, field and usages
  */
-export function toProviderSummary(dto: RawProviderDto): ProviderSummary {
-  const key = dto.providerKey ?? dto.key ?? '';
-  const name = dto.displayName ?? dto.name ?? key;
+export function toProviderProblem(failure: unknown): ProviderProblem {
+  if (!(failure instanceof HttpErrorResponse)) {
+    return { status: 0, error: null, detail: null, field: null, usages: [] };
+  }
+  const raw: unknown = failure.error;
+  const body: RawProblem = isRecord(raw) ? raw : {};
   return {
-    key,
-    name,
-    description: dto.description ?? dto.status ?? '',
-    providerKey: key,
-    displayName: name,
-    status: dto.status ?? 'ACTIVE',
+    status: failure.status,
+    error: asString(body.error) as ProviderErrorCode | null,
+    detail: asString(body.detail),
+    field: asString(body.field),
+    usages: Array.isArray(body.usages)
+      ? body.usages.filter((u): u is string => typeof u === 'string')
+      : [],
   };
 }
 
-/**
- * Converts a backend or mock credential DTO into a typed ProviderCredentialSummary.
- */
-export function toProviderCredentialSummary(dto: RawCredentialDto): ProviderCredentialSummary {
-  const id = dto.id ?? dto.credentialId ?? '';
-  const active = dto.active !== undefined ? Boolean(dto.active) : dto.status === 'ACTIVE';
-  const maskedSecret = dto.maskedSecret ?? DEFAULT_MASKED_SECRET;
-  return {
-    id,
-    credentialId: id,
-    providerKey: dto.providerKey ?? '',
-    displayName: dto.displayName ?? '',
-    active,
-    status: dto.status ?? (active ? 'ACTIVE' : 'DISABLED'),
-    maskedSecret,
-    createdAt: dto.createdAt,
-    updatedAt: dto.updatedAt ?? dto.createdAt,
-  };
+/** @returns whether a protocol needs a key (ONNX local, for instance, does not) */
+export function needsKey(protocol: ProviderProtocol): boolean {
+  return protocol.credentialFields.some(field => field.secret);
+}
+
+/** @returns the protocol's base URL field, if it has one (openai-compatible does) */
+export function hasBaseUrl(protocol: ProviderProtocol): boolean {
+  return protocol.credentialFields.some(field => field.key === 'baseUrl');
 }
 
 /**
- * Converts a backend or mock discovered model DTO into a typed DiscoveredModel.
+ * @param fn function code as llm-service sends it ("TUTOR", "EVALUATOR")
+ * @param i18n translation port
+ * @returns its translated name ("Tutor"), or the code when there is no translation
  */
-export function toDiscoveredModel(dto: RawDiscoveredModelDto): DiscoveredModel {
-  const modelId = dto.modelId ?? '';
-  const displayName = dto.displayName ?? dto.name ?? modelId;
-  return {
-    modelId,
-    displayName,
-    name: displayName,
-    contextWindow: dto.contextWindow,
-    maxOutputTokens: dto.maxOutputTokens,
-    description: dto.description,
-  };
+export function functionName(fn: string, i18n: Pick<Translator, 't'>): string {
+  const key = `admin.llm.functions.${fn}.name`;
+  const name = i18n.t(key);
+  return name === key ? fn : name;
 }
 
 /**
- * Discovery response. The T07 contract answers an `ApiPage` (`{ items }`); a
- * bare array is still accepted so an older backend keeps working.
+ * "Tutor · Principal", "Tutor · Respaldo 1": how the "Usado por" chips read. llm-service sends the
+ * function as a code and the role in Spanish ("principal", "respaldo 1", "candidato").
+ *
+ * @param usage one usage of the provider
+ * @param i18n translation port
+ * @returns the translated function and role, without the course
  */
-export type RawDiscoveredModelsResponse =
-  RawDiscoveredModelDto[] | { items?: RawDiscoveredModelDto[] };
+export function usageLabel(usage: ProviderUsage, i18n: Pick<Translator, 't'>): string {
+  const backup = /^respaldo (\d+)$/.exec(usage.role);
+  let role = usage.role;
+  if (usage.role === 'principal') {
+    role = i18n.t('admin.llm.functions.principal');
+  } else if (backup) {
+    role = i18n.t('admin.llm.functions.backup', { n: backup[1] });
+  } else if (usage.role === 'candidato') {
+    role = i18n.t('admin.llm.functions.candidateRole');
+  }
+  return `${functionName(usage.function, i18n)} · ${role}`;
+}
 
-/**
- * Converts a discovery response into typed models, reading the page's `items`
- * or a bare array.
- */
-export function toDiscoveredModels(
-  response: RawDiscoveredModelsResponse | null,
-): DiscoveredModel[] {
-  const items = Array.isArray(response) ? response : (response?.items ?? []);
-  return items.map(toDiscoveredModel);
+/** What `keyDateText` needs from the translation port. */
+interface Translator {
+  t(key: string, params?: Record<string, string | number>): string;
+  locale(): string;
 }
 
 /**
- * Converts a backend or mock connectivity test response into a typed TestModelResponse.
+ * "Rotada el 02/10/2026" when the key was rotated, "Cargada el 11/08/2026" otherwise.
+ *
+ * @param card the provider
+ * @param i18n translation port
+ * @param format Angular's `formatDate`
+ * @returns the line under the mask
  */
-export function toTestModelResponse(dto: RawTestModelResponseDto): TestModelResponse {
-  const isOk = dto.success !== undefined ? Boolean(dto.success) : dto.status === 'OK';
-  return {
-    modelId: dto.modelId ?? '',
-    status: isOk ? 'OK' : 'ERROR',
-    success: isOk,
-    latencyMs: Number(dto.latencyMs ?? 0),
-    errorMessage: isOk ? undefined : (dto.errorMessage ?? dto.message ?? 'Error de conectividad'),
-    message: dto.message,
-  };
+export function keyDateText(
+  card: Pick<ProviderCard, 'createdAt' | 'rotatedAt'>,
+  i18n: Translator,
+  format: (value: string, pattern: string, locale: string) => string,
+): string {
+  const date = format(card.rotatedAt ?? card.createdAt, 'dd/MM/yyyy', i18n.locale());
+  return i18n.t(
+    card.rotatedAt ? 'admin.llm.providers.card.rotatedAt' : 'admin.llm.providers.card.createdAt',
+    { date },
+  );
 }

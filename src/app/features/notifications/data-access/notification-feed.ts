@@ -1,0 +1,163 @@
+import { signal } from '@angular/core';
+
+import { type Observable, finalize } from 'rxjs';
+
+import type { UserNotification, UserNotificationsPage } from './models/notification.model';
+import {
+  EMPTY_NOTIFICATION_FILTERS,
+  acceptsLiveNotification,
+  type NotificationFilters,
+} from './notification-filters';
+
+/** Loads one page of the history for the given filters. */
+export type NotificationPageLoader = (
+  page: number,
+  size: number,
+  filters: NotificationFilters,
+) => Observable<UserNotificationsPage>;
+
+/** Hooks a feed needs from its owner. */
+export interface NotificationFeedOptions {
+  readonly load: NotificationPageLoader;
+  /** Items the feed must never show (blocked chat alerts). */
+  readonly hides: (notification: UserNotification) => boolean;
+  /** Translation key shown when a page fails to load. */
+  readonly loadErrorMessage: string;
+}
+
+/**
+ * One filtered, paged view of the notification history.
+ *
+ * The bell and the history page each own one, so filtering the page does not filter the
+ * bell. The service keeps every live feed in step with reads and live arrivals.
+ * A response that arrives after a newer request is dropped, so typing in the search box
+ * never shows the results of an older query.
+ */
+export class NotificationFeed {
+  private readonly itemsState = signal<UserNotification[]>([]);
+  private readonly hasMoreState = signal(false);
+  private readonly currentPageState = signal(0);
+  private readonly totalState = signal(0);
+  private readonly isLoadingState = signal(false);
+  private readonly loadErrorState = signal<string | null>(null);
+  private readonly filtersState = signal<NotificationFilters>(EMPTY_NOTIFICATION_FILTERS);
+  private latestRequest = 0;
+
+  readonly items = this.itemsState.asReadonly();
+  readonly hasMore = this.hasMoreState.asReadonly();
+  readonly currentPage = this.currentPageState.asReadonly();
+  /** Items matching the filters on the server, across every page. */
+  readonly total = this.totalState.asReadonly();
+  readonly isLoading = this.isLoadingState.asReadonly();
+  readonly loadError = this.loadErrorState.asReadonly();
+  readonly filters = this.filtersState.asReadonly();
+
+  constructor(private readonly options: NotificationFeedOptions) {}
+
+  /**
+   * Loads one page with the current filters. In `append` mode (the bell's "load more") page 0
+   * replaces the list and later pages append; in `replace` mode (the history page's pager)
+   * every page replaces the list.
+   */
+  fetch(page: number, size: number, mode: 'append' | 'replace' = 'append'): void {
+    const request = ++this.latestRequest;
+    this.isLoadingState.set(true);
+    this.loadErrorState.set(null);
+    this.options
+      .load(page, size, this.filtersState())
+      .pipe(
+        finalize(() => {
+          if (request === this.latestRequest) {
+            this.isLoadingState.set(false);
+          }
+        }),
+      )
+      .subscribe({
+        next: response => {
+          if (request === this.latestRequest) {
+            this.applyPage(page, response, mode);
+          }
+        },
+        error: () => {
+          if (request === this.latestRequest) {
+            this.loadErrorState.set(this.options.loadErrorMessage);
+          }
+        },
+      });
+  }
+
+  /** Replaces the filters and reloads from the first page. */
+  setFilters(filters: NotificationFilters, size: number): void {
+    this.filtersState.set(filters);
+    this.fetch(0, size);
+  }
+
+  /** Shows exactly one page for the given filters, as a paged list does. */
+  showPage(filters: NotificationFilters, page: number, size: number): void {
+    this.filtersState.set(filters);
+    this.fetch(page, size, 'replace');
+  }
+
+  /**
+   * Marks one item read. Returns the item as it was, if this feed holds it.
+   * A list of unread items keeps the item until its next load, so the list does not jump.
+   */
+  applyRead(id: string): UserNotification | undefined {
+    const target = this.itemsState().find(item => item.id === id);
+    if (target) {
+      this.itemsState.update(items =>
+        items.map(item => (item.id === id ? { ...item, isRead: true } : item)),
+      );
+    }
+    return target;
+  }
+
+  applyAllRead(): void {
+    this.itemsState.update(items => items.map(item => ({ ...item, isRead: true })));
+  }
+
+  /** Adds a live arrival on top when it matches the filters. Returns whether it was added. */
+  applyReceived(notification: UserNotification): boolean {
+    if (
+      this.options.hides(notification) ||
+      !acceptsLiveNotification(this.filtersState(), notification)
+    ) {
+      return false;
+    }
+    if (this.itemsState().some(item => item.id === notification.id)) {
+      return false;
+    }
+    this.itemsState.update(items => [notification, ...items]);
+    this.totalState.update(total => total + 1);
+    return true;
+  }
+
+  /** Whether the feed holds an item with this id. */
+  holds(id: string): boolean {
+    return this.itemsState().some(item => item.id === id);
+  }
+
+  snapshot(): UserNotification[] {
+    return this.itemsState();
+  }
+
+  restore(items: UserNotification[]): void {
+    this.itemsState.set(items);
+  }
+
+  private applyPage(
+    requestedPage: number,
+    response: UserNotificationsPage,
+    mode: 'append' | 'replace',
+  ): void {
+    const items = response.items.filter(item => !this.options.hides(item));
+    this.currentPageState.set(response.page);
+    this.hasMoreState.set(response.hasNext);
+    this.totalState.set(response.total);
+    if (requestedPage === 0 || mode === 'replace') {
+      this.itemsState.set(items);
+      return;
+    }
+    this.itemsState.update(current => [...current, ...items]);
+  }
+}

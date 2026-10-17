@@ -113,14 +113,14 @@ describe('InvitationRedeemPageComponent', () => {
   function submit(fixture: ComponentFixture<InvitationRedeemPageComponent>, code: string): void {
     typeCode(fixture, code);
     const host = fixture.nativeElement as HTMLElement;
-    buttonByText(host, 'Ingresar a la cohorte')?.click();
+    buttonByText(host, 'Ingresar al curso')?.click();
     fixture.detectChanges();
   }
 
   it('starts with the submit button disabled until a code is typed', () => {
     const { host } = setup();
 
-    expect(buttonByText(host, 'Ingresar a la cohorte')?.disabled).toBe(true);
+    expect(buttonByText(host, 'Ingresar al curso')?.disabled).toBe(true);
   });
 
   it('redeems the trimmed code, restores the session and lands on onboarding', () => {
@@ -168,7 +168,7 @@ describe('InvitationRedeemPageComponent', () => {
     submit(fixture, 'PIV-2026');
 
     expect(host.textContent).toContain('El servicio de cursos no está disponible');
-    expect(buttonByText(host, 'Ingresar a la cohorte')?.disabled).toBe(false);
+    expect(buttonByText(host, 'Ingresar al curso')?.disabled).toBe(false);
     expect(authService.restoreSessionCalls).toBe(0);
   });
 
@@ -179,7 +179,7 @@ describe('InvitationRedeemPageComponent', () => {
     submit(fixture, 'MAL');
 
     expect(host.textContent).toContain('El código es incorrecto o venció');
-    expect(buttonByText(host, 'Ingresar a la cohorte')).toBeDefined();
+    expect(buttonByText(host, 'Ingresar al curso')).toBeDefined();
   });
 
   it('closes the form when the invitation was locked', () => {
@@ -189,7 +189,7 @@ describe('InvitationRedeemPageComponent', () => {
     submit(fixture, 'PIV-2026');
 
     expect(host.textContent).toContain('Se agotaron los intentos');
-    expect(buttonByText(host, 'Ingresar a la cohorte')).toBeUndefined();
+    expect(buttonByText(host, 'Ingresar al curso')).toBeUndefined();
     expect(buttonByText(host, 'Ir al inicio de sesión')).toBeDefined();
   });
 
@@ -200,7 +200,7 @@ describe('InvitationRedeemPageComponent', () => {
     submit(fixture, 'PIV-2026');
 
     expect(host.textContent).toContain('La invitación no es válida o ya venció');
-    expect(buttonByText(host, 'Ingresar a la cohorte')).toBeUndefined();
+    expect(buttonByText(host, 'Ingresar al curso')).toBeUndefined();
   });
 
   it('sends a visitor without the token back to the link', () => {

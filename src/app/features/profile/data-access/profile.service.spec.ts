@@ -66,6 +66,12 @@ describe('ProfileService', () => {
     expect(response?.id).toBe('u-1');
   });
 
+  it('reads only the banner projection from the public mini-profile endpoint', () => {
+    service.getPublicProfileBanner('u/1').subscribe();
+
+    expect(httpService.getEndpoint).toBe('/api/users/profile/u%2F1/mini');
+  });
+
   it('reads the extended profile as a resource on /me/profile-details without a bypass', () => {
     service.profileDetailsResource();
 

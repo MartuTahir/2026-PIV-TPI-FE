@@ -1,6 +1,9 @@
+import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 
 import { permissionGuard } from '../../../core/guards/permission.guard';
+import { I18nPort } from '../../../core/i18n';
+import { unsavedChangesGuard } from '../data-access/unsaved-changes.guard';
 
 import { AttemptLaunchPageComponent } from './pages/attempt-launch-page/attempt-launch-page.component';
 
@@ -13,8 +16,9 @@ import { AttemptLaunchPageComponent } from './pages/attempt-launch-page/attempt-
  * path parameter; the challenge and student ids that the roadmap still sends
  * as query parameters are not needed and are ignored. The Monaco web workspace
  * (`AttemptWorkspacePageComponent`) is deprecated and no longer routed. The
- * professor authoring routes are lazy loaded, so the authoring pages never add
- * weight to opening an attempt.
+ * Sokoban "code gates" minigame (`sokoban/:challengeId`) is played by the student
+ * on its own lazy loaded screen. The professor authoring routes are lazy loaded,
+ * so the authoring pages never add weight to opening an attempt.
  */
 export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
   { path: 'attempts/:attemptId', component: AttemptLaunchPageComponent },
@@ -24,6 +28,14 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
     loadComponent: () =>
       import('./evidence/pages/evidence-panel-page/evidence-panel-page.component').then(
         m => m.EvidencePanelPageComponent,
+      ),
+  },
+  {
+    path: 'sokoban/:challengeId',
+    title: () => inject(I18nPort).t('sokoban.routeTitle'),
+    loadComponent: () =>
+      import('./pages/sokoban-play-page/sokoban-play-page.component').then(
+        m => m.SokobanPlayPageComponent,
       ),
   },
   {
@@ -45,6 +57,15 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
     loadComponent: () =>
       import('./pages/challenge-content-page/challenge-content-page.component').then(
         m => m.ChallengeContentPageComponent,
+      ),
+  },
+  {
+    path: 'auto-grading/:challengeId',
+    canMatch: [permissionGuard('authorChallenges'), permissionGuard('configureAutoGrading')],
+    canDeactivate: [unsavedChangesGuard],
+    loadComponent: () =>
+      import('./auto-grading/pages/auto-grading-page/auto-grading-page.component').then(
+        m => m.AutoGradingPageComponent,
       ),
   },
 ];

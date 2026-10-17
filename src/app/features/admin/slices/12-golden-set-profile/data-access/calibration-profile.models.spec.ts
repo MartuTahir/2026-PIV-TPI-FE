@@ -1,4 +1,4 @@
-import { profileLabelOf, toProfileEntries } from './calibration-profile.models';
+import { profileLabelKeyOf, toProfileEntries } from './calibration-profile.models';
 
 describe('toProfileEntries', () => {
   it('returns no entries for an answer that is not an object', () => {
@@ -79,15 +79,23 @@ describe('toProfileEntries', () => {
   });
 });
 
-describe('profileLabelOf', () => {
-  it('names the golden set and the rubric in Spanish, under any of their spellings', () => {
-    expect(profileLabelOf('goldenSetVersionId')).toBe('Versión del golden set');
-    expect(profileLabelOf('golden_set_version_id')).toBe('Versión del golden set');
-    expect(profileLabelOf('rubricVersionId')).toBe('Versión de la rúbrica');
-    expect(profileLabelOf('rubric_version_id')).toBe('Versión de la rúbrica');
+describe('profileLabelKeyOf', () => {
+  it('names the golden set, the rubric and the date, under any of their spellings', () => {
+    expect(profileLabelKeyOf('goldenSetVersionId')).toBe(
+      'admin.calibration.profile.fields.goldenSetVersion',
+    );
+    expect(profileLabelKeyOf('golden_set_version_id')).toBe(
+      'admin.calibration.profile.fields.goldenSetVersion',
+    );
+    expect(profileLabelKeyOf('rubric_version_id')).toBe(
+      'admin.calibration.profile.fields.rubricVersion',
+    );
+    expect(profileLabelKeyOf('configured_at')).toBe(
+      'admin.calibration.profile.fields.configuredAt',
+    );
   });
 
-  it('keeps the key of a field it does not know', () => {
-    expect(profileLabelOf('configuredAt')).toBe('configuredAt');
+  it('has no key for a field it does not know', () => {
+    expect(profileLabelKeyOf('extra.kept')).toBeNull();
   });
 });

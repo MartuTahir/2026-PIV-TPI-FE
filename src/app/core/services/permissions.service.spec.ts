@@ -36,6 +36,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'viewIaGovernanceAlerts',
     'listOwnCohorts',
     'viewAttemptEvidence',
+    'configureAutoGrading',
     'pickTeacherPanelCourse',
     'readCohortById',
   ],

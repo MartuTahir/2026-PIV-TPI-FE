@@ -275,14 +275,14 @@ describe('CoursesService', () => {
 
   it('omits the search param when the query is blank and encodes the cohort id', () => {
     service.getCohortRosterResource(
-      () => 'archivos/cohorte',
+      () => 'archivos/curso',
       () => '   ',
       () => 0,
       () => 10,
     );
 
     expect(httpService.resourceEndpoint).toBe(
-      '/course/course-cohorts/archivos%2Fcohorte/students?page=0&size=10',
+      '/course/course-cohorts/archivos%2Fcurso/students?page=0&size=10',
     );
   });
 
@@ -311,7 +311,7 @@ describe('CoursesService', () => {
 
   it('rejects the export when the cohort id is missing without requesting', () => {
     service.exportCohortRosterCsv('').subscribe({
-      error: (error: Error) => expect(error.message).toBe('Falta el identificador de la cohorte.'),
+      error: (error: Error) => expect(error.message).toBe('Falta el identificador del curso.'),
     });
 
     expect(httpService.getEndpoint).toBe('');
@@ -537,7 +537,7 @@ describe('CoursesService', () => {
 
   it('rejects the report export when the cohort id is missing', () => {
     service.exportInvitationReportCsv('').subscribe({
-      error: (error: Error) => expect(error.message).toBe('Falta el identificador de la cohorte.'),
+      error: (error: Error) => expect(error.message).toBe('Falta el identificador del curso.'),
     });
 
     expect(httpService.getEndpoint).toBe('');

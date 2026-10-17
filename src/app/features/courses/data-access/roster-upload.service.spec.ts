@@ -70,9 +70,9 @@ describe('RosterUploadService', () => {
   it('fails fast without a cohort id', async () => {
     expect(
       await messageOf(service.enrollManually('', { institutionalEmail: 'a@utn.edu.ar' })),
-    ).toContain('identificador de la cohorte');
+    ).toContain('identificador del curso');
     expect(await messageOf(service.importCsv('', new File(['x'], 'p.csv')))).toContain(
-      'identificador de la cohorte',
+      'identificador del curso',
     );
   });
 
@@ -122,13 +122,13 @@ describe('RosterUploadService', () => {
         new HttpErrorResponse({
           status: 400,
           statusText: 'Bad Request',
-          error: { detail: 'El email ya existe en la cohorte.' },
+          error: { detail: 'El email ya existe en el curso.' },
         }),
       ),
     );
 
     expect(await messageOf(service.enrollManually('c', { institutionalEmail: 'a@b.com' }))).toBe(
-      'El email ya existe en la cohorte.',
+      'El email ya existe en el curso.',
     );
   });
 

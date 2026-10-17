@@ -11,6 +11,7 @@ import type {
 } from '../../courses/data-access/cohort-groups.models';
 import type { MyCohortSummary } from '../../courses/data-access/course-cohort.models';
 import { CoursesService } from '../../courses/data-access/courses.service';
+import { ChatMuteService } from './chat-mute.service';
 import { ChatPeopleDirectory } from './chat-people-directory';
 import type { GroupRowsArgs, IndividualRowsArgs, PanelCourse, PanelRow } from './chat-panel.logic';
 import {
@@ -72,6 +73,7 @@ export class ChatPanelDataService {
   private readonly http = inject(HttpGenericService);
   private readonly coursesService = inject(CoursesService);
   private readonly directory = inject(ChatPeopleDirectory);
+  private readonly mute = inject(ChatMuteService);
   private readonly auth = inject(AuthService);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly destroyRef = inject(DestroyRef);
@@ -118,6 +120,8 @@ export class ChatPanelDataService {
   readonly groupChannels = this.groupChannelsState.asReadonly();
   /** Unread count per channel id. */
   readonly unread = this.unreadState.asReadonly();
+  /** Mute flag per channel id, with the changes made from the panel already applied. */
+  readonly muted = this.mute.muted;
   /** Valid roster of every loaded course, keyed by course id; the search scope of the panel. */
   readonly rosters = this.courseRostersState.asReadonly();
   /** Offers the directory resolved per course, keyed by course id. */
@@ -187,6 +191,7 @@ export class ChatPanelDataService {
         courseId,
         channel: this.groupChannelsState().get(courseId) ?? null,
         unread: this.unreadState(),
+        muted: this.mute.muted(),
       };
       return groupRows(args);
     }
@@ -195,6 +200,7 @@ export class ChatPanelDataService {
       selfId: this.selfId(),
       conversations: this.conversations(),
       unread: this.unreadState(),
+      muted: this.mute.muted(),
       nameOf: userId => this.directory.nameOf(userId),
       roleOf: userId => this.directory.roleOf(userId),
     };

@@ -589,7 +589,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
           return other !== undefined && this.node(other, nodeId) !== undefined;
         });
       return inOtherCourse
-        ? throwError(() => new RoadmapApiError('El nodo no pertenece al curso-cohorte', 403))
+        ? throwError(() => new RoadmapApiError('El nodo no pertenece al curso', 403))
         : throwError(() => new RoadmapApiError('No existe el nodo', 404));
     }
     if (activity.type !== 'theory') {
@@ -687,7 +687,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
   markContentRead(studentId: string, courseCohortId: string, nodeId: string): Observable<Progress> {
     const roadmap = this.roadmapOf(courseCohortId);
     if (!roadmap) {
-      return throwError(() => new RoadmapApiError('No existe el curso-cohorte', 404));
+      return throwError(() => new RoadmapApiError('No existe el curso', 404));
     }
     const activity = this.node(roadmap, nodeId);
     if (activity?.type !== 'theory') {
