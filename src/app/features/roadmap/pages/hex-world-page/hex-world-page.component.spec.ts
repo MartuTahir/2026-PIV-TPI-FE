@@ -10,6 +10,8 @@ import type {
   WorldLayout,
 } from '../../domain/world-gen/world-gen';
 import { World3dService } from '../../engine/world-3d.service';
+import { CourseMentorService } from '../../data-access/mentor/course-mentor.service';
+import { DEFAULT_MENTOR_LOOK } from '../../domain/npc/mentor-look';
 import { DungeonShop3dService } from '../../engine/dungeon-shop-3d.service';
 import { ShopInteriorComponent } from '../../ui/shop-interior/shop-interior.component';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -423,6 +425,82 @@ describe('PlayComponent', () => {
     fixture.detectChanges();
     expect(openChallenge).toHaveBeenCalledWith(tower, false);
     expect(el.querySelector('app-npc-dialogue')).toBeNull();
+  });
+
+  it('uses the name and look the course gave its guide, in every biome (T-69.2)', async () => {
+    const mockWorld3d = {
+      init: vi.fn().mockResolvedValue(undefined),
+      applyTheme: vi.fn(),
+      setEffectsEnabled: vi.fn(),
+      refreshVisibility: vi.fn(),
+      destroy: vi.fn(),
+      dispose: vi.fn(),
+      startDialogue: vi.fn(),
+      finishDialogue: vi.fn(),
+      npcReact: vi.fn(),
+      startReading: vi.fn(),
+      finishReading: vi.fn(),
+      startCelebration: vi.fn(),
+    };
+    const look = { ...DEFAULT_MENTOR_LOOK, hair: 'bald' as const };
+    const mentors = { mentorOf: vi.fn().mockResolvedValue({ name: 'Marta', look }) };
+
+    await TestBed.configureTestingModule({
+      imports: [HexWorldPageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
+        { provide: CourseMentorService, useValue: mentors },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: {
+                get: (key: string): string | null => (key === 'biome' ? 'pirate' : null),
+              },
+              paramMap: {
+                get: (key: string): string | null =>
+                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
+              },
+            },
+          },
+        },
+      ],
+    })
+      .overrideComponent(HexWorldPageComponent, {
+        set: {
+          providers: [{ provide: World3dService, useValue: mockWorld3d }],
+        },
+      })
+      .compileComponents();
+
+    const fixture = TestBed.createComponent(HexWorldPageComponent);
+    fixture.detectChanges();
+    await settle();
+    const el = fixture.nativeElement as HTMLElement;
+    const layout = mockWorld3d.init.mock.calls[0][1] as WorldLayout;
+    const callbacks = mockWorld3d.init.mock.calls[0][3] as {
+      onNearNpc: (npc: NpcSpot | null) => void;
+    };
+    const librarian = layout.npcs.find(n => n.role === 'librarian')!;
+
+    expect(mentors.mentorOf).toHaveBeenCalledWith(COURSE_SEED_ID);
+    // The 3D engine gets the chosen look, also on the pirate island (no captain any more)
+    expect(layout.mentorLook).toEqual(look);
+    expect(librarian.character.displayName).toBe('Marta');
+
+    mockWorld3d.startDialogue.mockReturnValue(librarian);
+    callbacks.onNearNpc(librarian);
+    fixture.detectChanges();
+    expect(el.querySelector('.npc-prompt')?.textContent).toContain('Marta');
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }));
+    fixture.detectChanges();
+    expect(el.querySelector('.npc-dialogue-name')?.textContent).toContain('Marta');
+    el.querySelector<HTMLButtonElement>('.npc-dialogue-body')!.click();
+    fixture.detectChanges();
+    expect(el.querySelector('.npc-dialogue-text')?.textContent).toContain('Soy Marta');
   });
 
   it('space: the whole talk works with the keyboard only (T-69.1)', async () => {

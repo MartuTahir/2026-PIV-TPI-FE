@@ -3622,6 +3622,15 @@
       "mentionOf": "Mención a {{ name }}",
       "highlighted": "Mensaje en el que te mencionaron",
       "backToLatest": "Ver los mensajes más recientes"
+    },
+    "presence": {
+      "online": "En línea",
+      "offline": "Desconectado",
+      "count": {
+        "none": "Nadie en línea",
+        "one": "1 persona en línea",
+        "many": "{{ count }} personas en línea"
+      }
     }
   },
   "theoretical": {
@@ -3636,11 +3645,11 @@
         "current": "Pregunta {{ position }}, la que estás viendo",
         "answered": "Pregunta {{ position }}, respondida",
         "pending": "Pregunta {{ position }}, sin responder",
-        "fixed": "Pregunta {{ position }}, respuesta fijada",
-        "sequentialHint": "Se avanza en orden con «Continuar»."
+        "fixed": "Pregunta {{ position }}, respuesta fijada"
       },
       "errors": {
         "forwardOnly": "Este cuestionario es de solo avanzar: una respuesta ya fijada no se puede cambiar ni borrar.",
+        "deadlinePassed": "El tiempo del intento terminó: vale lo que guardaste antes del plazo.",
         "save": "No se pudo guardar el borrador.",
         "submit": "No se pudo entregar el intento.",
         "notFound": "Este intento no existe. Volvé a entrar desde el desafío.",
@@ -3649,7 +3658,6 @@
       },
       "header": {
         "title": "Desafío teórico",
-        "subtitle": "Respondé las preguntas.",
         "forwardOnly": "Este cuestionario es de solo avanzar: cada respuesta queda fija al pasar a la siguiente.",
         "backToRoadmap": "Volver al roadmap"
       },
@@ -3659,9 +3667,24 @@
         "start": "Empezar"
       },
       "modeSwitch": {
-        "arcadeLabel": "Jugar en modo arcade",
-        "label": "Jugar en modo clásico",
+        "label": "Modo de juego",
+        "classic": "Clásico",
+        "arcade": "Arcade",
+        "help": "¿Qué cambia entre Clásico y Arcade?",
+        "helpText": "Clásico muestra las preguntas en pantalla, de a una o en líneas. Arcade las convierte en un recorrido de juego. Tus respuestas, lo guardado y la nota son los mismos en los dos: podés cambiar cuando quieras.",
         "hint": "Podés volver al arcade cuando quieras."
+      },
+      "side": {
+        "label": "Preguntas",
+        "fold": "Ocultar las preguntas",
+        "unfold": "Mostrar las preguntas"
+      },
+      "layout": {
+        "label": "Cómo ver las preguntas",
+        "cards": "Tarjeta",
+        "cardsTitle": "Ver una pregunta por vez",
+        "list": "Líneas",
+        "listTitle": "Ver todas las preguntas, una debajo de otra"
       },
       "stepper": {
         "progress": "Pregunta {{ current }} de {{ total }}",
@@ -3746,6 +3769,7 @@
         "saved": "Guardado {{ time }}"
       },
       "timer": {
+        "toggle": "Mostrar u ocultar el tiempo restante",
         "label": "Tiempo restante",
         "noLimit": "Sin límite de tiempo",
         "aria": "Tiempo restante: {{ time }}",
@@ -8177,6 +8201,12 @@
     "troubleTitle": "Si la terminal muestra un error",
     "diagnosticsIntro": "Para revisar que Docker y WSL estén listos podés ejecutar:",
     "requirementsTitle": "Requisitos de tu computadora",
+    "requirementLabels": {
+      "os": "Sistema operativo",
+      "docker": "Docker Desktop",
+      "wsl": "WSL y WSLg",
+      "resources": "Memoria y almacenamiento"
+    },
     "requirementOs": "Windows 10 (21H2 o posterior) u 11.",
     "requirementDocker": "Docker Desktop instalado, con el backend WSL 2, y en ejecución.",
     "requirementWsl": "WSL actualizado con WSLg: \"wsl --version\" tiene que mostrar una versión de WSLg.",
@@ -8275,7 +8305,7 @@
     "liveTitle": "Abrí la app",
     "stepTitle": {
       "pull": "Descargá la app",
-      "run": "Pegá este comando en la misma terminal y presioná Enter",
+      "run": "Abrí el intento en la app",
       "consent": "En la ventana de la app, leé y aceptá el consentimiento"
     },
     "stepPullNote": "(solo la primera vez, puede tardar unos minutos)",
@@ -8300,7 +8330,39 @@
     "helpTitle": "Ayuda",
     "troubleSummary": "“docker no se reconoce”, “Cannot connect to the Docker daemon”, “no display”, código inválido…",
     "requirementsSummary": "Windows 10/11 · Docker Desktop con WSL 2 · 8 GB de memoria · 15 GB libres",
-    "recordSummary": "Archivos, terminal, Git y chat con el tutor · se guarda 5 años · lo ven tus docentes"
+    "recordSummary": "Archivos, terminal, Git y chat con el tutor · se guarda 5 años · lo ven tus docentes",
+    "beforeStartTitle": "Antes de empezar",
+    "beforeStartBody": "Usá una computadora con Windows 10/11, Docker Desktop abierto y WSL 2 actualizado con WSLg. Necesitás al menos 8 GB de memoria y 15 GB libres en disco.",
+    "overview": {
+      "download": "Descargá la app desde tu terminal.",
+      "open": "Ejecutá el comando para abrir este intento.",
+      "connect": "Revisá el consentimiento en la app y comenzá a resolver."
+    },
+    "generateHint": "Generá el comando cuando Docker esté listo: el código de vinculación tiene una vigencia limitada.",
+    "terminalHint": "Abrí {{ terminal }} en tu computadora. Copiá y ejecutá los comandos en el orden indicado.",
+    "pullHint": "Esperá a que termine la descarga antes de continuar. Si ya tenés la imagen, Docker comprueba si está disponible.",
+    "runHint": "Copiá el comando completo, pegalo en la misma terminal y presioná Enter. Mantené Docker abierto mientras resolvés.",
+    "manualPairTitle": "¿Ya tenés la app abierta?",
+    "manualPairSummary": "Vinculá este intento ingresando el código en la app, sin volver a ejecutar el comando.",
+    "guideIntro": "Prepará tu computadora, abrí la app de escritorio y vinculá este intento. Te guiamos paso a paso.",
+    "fullCommand": {
+      "title": "Comando completo (si el corto no te funciona)",
+      "hint": "Usalo si hay scripts bloqueados, si un antivirus frena el corto o si querés ver cada paso."
+    },
+    "shortCommand": {
+      "shown": "Mostrando el comando para {{ os }}",
+      "title": "Comando corto",
+      "osLabel": "Sistema operativo",
+      "os": {
+        "windows": "Windows (PowerShell)",
+        "linux": "Linux",
+        "macos": "macOS"
+      },
+      "whatItDoes": "Descarga la app y la abre. Cuando aparezca la ventana, podés cerrar la terminal.",
+      "linuxExperimental": "Linux es experimental: necesita un servidor X11 (DISPLAY) y Docker en marcha. Si no aparece la ventana, mirá la ayuda.",
+      "macosUnsupported": "macOS todavía no está soportado.",
+      "unavailable": "No hay comando corto disponible para este sistema."
+    }
   },
   "attemptWorkspace": {
     "invalidNoticeTitle": "Aviso de apertura inválido",
@@ -8686,6 +8748,8 @@
     "javaOnly": "Por ahora, Java es el único lenguaje soportado.",
     "prepare": "Preparar desafío",
     "preparing": "Preparando el desafío...",
+    "preparingRepository": "Estamos preparando tu repositorio",
+    "preparingHint": "Esto puede tardar unos segundos. Enseguida vas a poder editar el contenido del desafío.",
     "prepareFailedTitle": "No se pudo preparar el desafío",
     "retry": "Reintentar",
     "loadFailedTitle": "No se pudo cargar el desafío",
@@ -9218,6 +9282,40 @@
     "randomize": "Sorprendeme",
     "reset": "Restablecer"
   },
+  "mentorEditor": {
+    "title": "Personaje guía",
+    "intro": "Es quien recibe a tus alumnos en la Biblioteca de cada unidad. Elegí cómo se llama y cómo se ve.",
+    "name": "Nombre",
+    "nameHint": "Hasta {{ max }} caracteres. Vacío: Hernán.",
+    "hairLabel": "Pelo",
+    "hair": {
+      "short": "Corto",
+      "long": "Largo",
+      "bald": "Pelado"
+    },
+    "hairColor": "Color del pelo",
+    "beard": "Con barba",
+    "beardColor": "Color de la barba",
+    "color": {
+      "white": "Blanco",
+      "lightGrey": "Gris claro",
+      "grey": "Gris",
+      "darkGrey": "Gris oscuro",
+      "black": "Negro",
+      "brown": "Castaño",
+      "blond": "Rubio",
+      "red": "Pelirrojo"
+    },
+    "fixed": "La túnica y el libro son siempre los mismos; en cada bioma lleva además un accesorio propio (un mate, un sable y un loro...).",
+    "save": "Guardar",
+    "saving": "Guardando…",
+    "restore": "Volver al {{ name }} original",
+    "saved": "Personaje guía guardado",
+    "errorSave": "No pudimos guardar el personaje guía. Probá de nuevo en unos minutos.",
+    "errorForbidden": "Solo el profesor a cargo del curso puede cambiar el personaje guía.",
+    "previewAria": "Vista previa de {{ name }}",
+    "noPreview": "Tu navegador no puede mostrar la vista previa 3D."
+  },
   "npc": {
     "name": {
       "zorg": "Zorg",
@@ -9230,7 +9328,7 @@
       "luna": "Doctora Luna",
       "z3ta": "Z3-TA",
       "atlas": "Atlas",
-      "archibaldo": "Archibaldo",
+      "archibaldo": "Hernán",
       "panda": "Maestro Panda"
     },
     "greeting": {
@@ -9686,7 +9784,9 @@
     "nodeOne": "1 nodo",
     "nodeMany": "{{ n }} nodos",
     "understood": "Entendido",
-    "editInCourse": "↗ Editar los nodos en la materia"
+    "editInCourse": "↗ Editar los nodos en la materia",
+    "tabNodes": "Vista de nodos",
+    "tabGuide": "Personaje guía"
   },
   "courseBuilder": {
     "unavailable": "No disponible",
@@ -10634,7 +10734,6 @@
     "bell": {
       "trigger": "Centro de notificaciones",
       "triggerWithUnread": "Centro de notificaciones, {{ count }} sin leer",
-      "close": "Cerrar notificaciones",
       "panelLabel": "Notificaciones recientes",
       "seeAll": "Ver todas"
     },
@@ -10751,6 +10850,25 @@
     "errors": {
       "move": "No pudimos procesar tu movimiento. Probá de nuevo.",
       "reset": "No pudimos reiniciar el nivel. Probá de nuevo."
+    }
+  },
+  "autoGrading": {
+    "title": "Ejecución y límites",
+    "loading": "Cargando perfiles...",
+    "errorTitle": "Error al cargar perfiles",
+    "errorDescription": "No se pudo conectar con el servicio.",
+    "retry": "Reintentar",
+    "emptyTitle": "No hay perfiles disponibles",
+    "emptyDescription": "No se encontraron perfiles.",
+    "profile": "Perfil de ejecución",
+    "profilePlaceholder": "Seleccionar un perfil",
+    "image": "Imagen base",
+    "timeout": "Límite de tiempo",
+    "timeoutUnit": "{{ n }} s",
+    "memory": "Límite de memoria",
+    "memoryUnit": "{{ n }} MB",
+    "validation": {
+      "profileRequired": "Debe seleccionar un perfil"
     }
   }
 }
