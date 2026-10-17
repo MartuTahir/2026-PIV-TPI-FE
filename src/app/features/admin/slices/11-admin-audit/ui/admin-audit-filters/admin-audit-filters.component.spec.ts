@@ -368,4 +368,17 @@ describe('AdminAuditFiltersComponent', () => {
     expect(component.visibleCategories().length).toBe(component.groupedCategories.length);
     expect(emitted).toEqual([EMPTY_AUDIT_FILTERS]);
   });
+
+  it('setEntity_nonExistentKey_ignoresValueAndPreservesState', () => {
+    // GIVEN
+    component.setEntity('parameters');
+    component.selectedEvents.set(['PARAMETER_CHANGED']);
+
+    // WHEN
+    component.setEntity('nonExistentKey');
+
+    // THEN
+    expect(component.entity()).toBe('parameters');
+    expect(component.selectedEvents()).toEqual(['PARAMETER_CHANGED']);
+  });
 });

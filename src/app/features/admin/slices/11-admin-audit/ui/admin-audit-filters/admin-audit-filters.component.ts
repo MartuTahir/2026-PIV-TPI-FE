@@ -174,6 +174,10 @@ export class AdminAuditFiltersComponent {
   }
 
   setEntity(value: string): void {
+    const isAllowed = ENTITY_OPTIONS.some(option => option.value === value);
+    if (!isAllowed) {
+      return;
+    }
     this.entity.set(value);
     if (value !== 'all' && value !== '') {
       const category = this.groupedCategories.find(g => g.groupKey === value);
