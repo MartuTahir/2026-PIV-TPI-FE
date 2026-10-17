@@ -7,7 +7,6 @@ import { AuthPrefs } from '../auth-prefs/auth-prefs';
 /** Frame of the pre-login screens outside the login steps: the login's stage and card (440px) without the mascot, with the theme and appearance switches. */
 @Component({
   selector: 'app-auth-shell',
-  standalone: true,
   imports: [GenericTitle, GenericSubtitle, AuthPrefs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './auth-shell.html',

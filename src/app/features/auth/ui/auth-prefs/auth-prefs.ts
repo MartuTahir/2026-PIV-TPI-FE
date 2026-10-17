@@ -18,7 +18,6 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
  */
 @Component({
   selector: 'app-auth-prefs',
-  standalone: true,
   imports: [GenericSegmented, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { role: 'group', '[attr.aria-label]': 'groupLabel()' },
