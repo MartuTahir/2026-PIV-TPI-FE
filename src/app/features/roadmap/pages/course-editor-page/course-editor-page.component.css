@@ -38,3 +38,8 @@
 .editor-view {
   margin-top: var(--space-4);
 }
+
+.editor-tabs {
+  display: block;
+  margin-top: var(--space-4);
+}
