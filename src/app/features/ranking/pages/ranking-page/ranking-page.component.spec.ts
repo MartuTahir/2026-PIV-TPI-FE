@@ -26,7 +26,10 @@ import { RankingPageComponent } from './ranking-page.component';
 /** The ranking of one course, as `/ranking/:courseId` opens it. */
 const IN_COURSE = {
   provide: ActivatedRoute,
-  useValue: { paramMap: of(convertToParamMap({ courseId: 'c-1' })) },
+  useValue: {
+    paramMap: of(convertToParamMap({ courseId: 'c-1' })),
+    queryParamMap: of(convertToParamMap({})),
+  },
 };
 
 function row(position: number, over: Partial<RankingRow> = {}): RankingRow {
@@ -113,6 +116,11 @@ function internals(c: RankingPageComponent): {
   page: WritableSignal<number>;
   retry(): void;
   goToMe(): void;
+  selectedGroup(): string;
+  selectOptions(): { value: string; label: string }[];
+  onGroupChange(value: string): void;
+  loading(): boolean;
+  groupOptions(): { id: string; name: string }[];
 } {
   return c as unknown as ReturnType<typeof internals>;
 }
@@ -739,5 +747,152 @@ describe('RankingPageComponent — row detail (RF-RNK-07)', () => {
     el.querySelector<HTMLButtonElement>('button[aria-label="Cerrar detalle"]')!.click();
     detectChanges();
     expect(el.querySelector('app-ranking-detail')).toBeNull();
+  });
+});
+
+describe('RankingPageComponent — group filter (T-45.9)', () => {
+  const GROUPS = [
+    { id: 'g-1', name: 'Comisión 1K1' },
+    { id: 'g-2', name: 'Comisión 1K2' },
+  ];
+
+  function createWithFilter(options: {
+    groups?: { id: string; name: string }[];
+    queryGroup?: string | null;
+    ranking$?: Observable<StaffRankingView>;
+  }): {
+    fixture: import('@angular/core/testing').ComponentFixture<RankingPageComponent>;
+    el: HTMLElement;
+    router: Router;
+    route: ActivatedRoute;
+    getRanking: ReturnType<typeof vi.fn>;
+    queryParamSubject: BehaviorSubject<import('@angular/router').ParamMap>;
+  } {
+    const params: Record<string, string> = {};
+    if (options.queryGroup) {
+      params['group'] = options.queryGroup;
+    }
+    const queryParamSubject = new BehaviorSubject(convertToParamMap(params));
+    const getRanking = vi.fn(
+      (_id: string, _group?: string | null) =>
+        options.ranking$ ??
+        of({
+          ...staffOf(25),
+          availableGroups: options.groups ?? [],
+        }),
+    );
+    TestBed.configureTestingModule({
+      imports: [RankingPageComponent],
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: of(convertToParamMap({ courseId: 'c-1' })),
+            queryParamMap: queryParamSubject.asObservable(),
+          },
+        },
+        {
+          provide: RankingDataPort,
+          useValue: { getRanking },
+        },
+      ],
+    });
+    const router = TestBed.inject(Router);
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const route = TestBed.inject(ActivatedRoute);
+    const fixture = TestBed.createComponent(RankingPageComponent);
+    fixture.detectChanges();
+    return {
+      fixture,
+      el: fixture.nativeElement as HTMLElement,
+      router,
+      route,
+      getRanking,
+      queryParamSubject,
+    };
+  }
+
+  it('does not display the group selector when there are no available groups', () => {
+    const { el } = createWithFilter({ groups: [] });
+    expect(el.querySelector('generic-select')).toBeNull();
+  });
+
+  it('displays the group selector with "Todo el curso" selected by default when groups are available', () => {
+    const { fixture, el } = createWithFilter({ groups: GROUPS });
+    const select = el.querySelector('generic-select');
+    expect(select).not.toBeNull();
+
+    const comp = internals(fixture.componentInstance);
+    expect(comp.selectedGroup()).toBe('');
+    expect(comp.selectOptions()).toEqual([
+      { value: '', label: 'Todo el curso' },
+      { value: 'g-1', label: 'Comisión 1K1' },
+      { value: 'g-2', label: 'Comisión 1K2' },
+    ]);
+  });
+
+  it('navigates with ?group=<id> and refetches ranking when choosing a group', () => {
+    const { fixture, router, route, queryParamSubject, getRanking } = createWithFilter({
+      groups: GROUPS,
+    });
+    internals(fixture.componentInstance).onGroupChange('g-1');
+
+    expect(router.navigate).toHaveBeenCalledWith([], {
+      relativeTo: route,
+      queryParams: { group: 'g-1' },
+      queryParamsHandling: 'merge',
+    });
+
+    queryParamSubject.next(convertToParamMap({ group: 'g-1' }));
+    fixture.detectChanges();
+    expect(getRanking).toHaveBeenCalledWith('c-1', 'g-1');
+  });
+
+  it('removes query param group when switching back to "Todo el curso"', () => {
+    const { fixture, router, route } = createWithFilter({
+      groups: GROUPS,
+      queryGroup: 'g-1',
+    });
+    internals(fixture.componentInstance).onGroupChange('');
+
+    expect(router.navigate).toHaveBeenCalledWith([], {
+      relativeTo: route,
+      queryParams: { group: null },
+      queryParamsHandling: 'merge',
+    });
+  });
+
+  it('resets page to 0 when changing group', () => {
+    const { fixture, queryParamSubject } = createWithFilter({ groups: GROUPS });
+    internals(fixture.componentInstance).page.set(2);
+    expect(internals(fixture.componentInstance).page()).toBe(2);
+
+    queryParamSubject.next(convertToParamMap({ group: 'g-2' }));
+    fixture.detectChanges();
+    expect(internals(fixture.componentInstance).page()).toBe(0);
+  });
+
+  it('keeps selector visible while loading and on error', () => {
+    const ranking$ = new Subject<StaffRankingView>();
+    const { fixture, el } = createWithFilter({ ranking$ });
+
+    // 1. Initial response brings groups
+    ranking$.next({ ...staffOf(10), availableGroups: GROUPS });
+    fixture.detectChanges();
+    expect(el.querySelector('.page-head generic-select')).not.toBeNull();
+
+    // 2. Retry triggers loading state
+    internals(fixture.componentInstance).retry();
+    fixture.detectChanges();
+    expect(internals(fixture.componentInstance).loading()).toBe(true);
+    expect(el.querySelector('.page-head generic-select')).not.toBeNull();
+
+    // 3. Error arrives
+    ranking$.error(new RankingLoadError('unavailable'));
+    fixture.detectChanges();
+    expect(el.querySelector('generic-empty-state')).not.toBeNull();
+    expect(el.querySelector('.page-head generic-select')).not.toBeNull();
   });
 });
