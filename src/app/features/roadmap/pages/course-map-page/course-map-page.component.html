@@ -233,6 +233,7 @@
       [candidates]="nodeCandidates(nodeId)"
       [selected]="savedPrerequisitesOf(nodeId)"
       [mode]="savedModeOf(nodeId)"
+      [rule]="savedRuleOf(nodeId)"
       (cancelled)="rulesNodeId.set(null)"
       (completed)="onRulesSave(nodeId, $event)"
     />
