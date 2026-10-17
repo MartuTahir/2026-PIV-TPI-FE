@@ -13870,7 +13870,7 @@
         "scoring": "Scoring mode"
       },
       "scoring": {
-        "proportional": "Proportional to the passing tests",
+        "proportional": "Proportional",
         "all_or_nothing": "All or nothing"
       },
       "errors": {

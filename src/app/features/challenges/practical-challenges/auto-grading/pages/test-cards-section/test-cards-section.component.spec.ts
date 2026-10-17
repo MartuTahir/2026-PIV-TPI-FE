@@ -1,8 +1,7 @@
-import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { provideFakeI18n, spanishSubset } from '../../../../../../core/i18n/i18n-testing';
 import { GradingProfilesWire } from '../../data-access/auto-grading.models';
@@ -38,17 +37,14 @@ describe('TestCardsSectionComponent', () => {
   let host: HTMLElement;
   let store: InstanceType<typeof AutoGradingStore>;
   let http: HttpTestingController;
-  const announce = vi.fn(() => Promise.resolve());
 
   beforeEach(() => {
-    announce.mockClear();
     TestBed.configureTestingModule({
       imports: [TestCardsSectionComponent],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         provideFakeI18n(spanishSubset('autoGrading')),
-        { provide: LiveAnnouncer, useValue: { announce } },
       ],
     });
     store = TestBed.inject(AutoGradingStore);
@@ -113,7 +109,8 @@ describe('TestCardsSectionComponent', () => {
     fixture.detectChanges();
 
     expect(headers()).toEqual(['Prueba 1 de 2: Segunda', 'Prueba 2 de 2: Primera']);
-    expect(announce).toHaveBeenCalledWith('Prueba 1 movida a la posición 2 de 2');
+    const status = host.querySelector('[role="status"][aria-live="polite"]');
+    expect(status?.textContent?.trim()).toBe('Prueba 1 movida a la posición 2 de 2');
   });
 
   it('splits the points evenly across the cards', async () => {

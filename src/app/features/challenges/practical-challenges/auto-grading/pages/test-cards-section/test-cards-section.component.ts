@@ -1,4 +1,3 @@
-import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -8,6 +7,7 @@ import {
   computed,
   inject,
   input,
+  signal,
 } from '@angular/core';
 
 import {
@@ -50,12 +50,14 @@ import { TestTotalsComponent } from '../../ui/test-totals/test-totals.component'
 export class TestCardsSectionComponent {
   readonly store = inject(AutoGradingStore);
   private readonly i18n = inject(I18nPort);
-  private readonly announcer = inject(LiveAnnouncer);
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
 
   /** Challenge whose test repository provides the classes and methods. */
   readonly challengeId = input<string | null>(null);
+
+  /** Last move, read by the polite live region of the section. */
+  readonly moveMessage = signal('');
 
   readonly tree = testTreeResource(this.challengeId, this.store.selectedProfileId);
 
@@ -118,9 +120,7 @@ export class TestCardsSectionComponent {
       return;
     }
     this.store.moveCard(uid, direction);
-    void this.announcer.announce(
-      this.i18n.t('autoGrading.cards.moved', { n: position, m: target, total }),
-    );
+    this.moveMessage.set(this.i18n.t('autoGrading.cards.moved', { n: position, m: target, total }));
     this.focusAfterRender(() => {
       const other = direction === 'up' ? 'down' : 'up';
       const same = this.document.getElementById(`test-card-${uid}-move-${direction}`);

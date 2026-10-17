@@ -85,8 +85,14 @@ export class ClassMethodsSelectorComponent {
     () => this.classes().find(testClass => testClass.name === this.className())?.methods ?? [],
   );
 
+  /**
+   * Chosen methods, updated right away on each toggle so quick toggles before the next render do
+   * not overwrite each other; it follows the `methods` input whenever that changes.
+   */
+  readonly chosenMethods = linkedSignal<readonly string[]>(() => this.methods());
+
   readonly chosenCount = computed(
-    () => this.classMethods().filter(method => this.methods().includes(method)).length,
+    () => this.classMethods().filter(method => this.chosenMethods().includes(method)).length,
   );
 
   readonly classError = computed(() => {
@@ -136,7 +142,7 @@ export class ClassMethodsSelectorComponent {
    * @param checked whether it is now chosen
    */
   onMethodToggle(method: string, checked: boolean): void {
-    const chosen = new Set(this.methods());
+    const chosen = new Set(this.chosenMethods());
     if (checked) {
       chosen.add(method);
     } else {
@@ -144,7 +150,9 @@ export class ClassMethodsSelectorComponent {
     }
     const inTree = this.classMethods().filter(name => chosen.has(name));
     const outsideTree = [...chosen].filter(name => !this.classMethods().includes(name));
-    this.methodsChange.emit([...inTree, ...outsideTree]);
+    const next = [...inTree, ...outsideTree];
+    this.chosenMethods.set(next);
+    this.methodsChange.emit(next);
   }
 
   /**

@@ -74,6 +74,21 @@ describe('ClassMethodsSelectorComponent', () => {
     expect(methodChanges).toEqual([['testCaminoDirectoDosNodos', 'testPesoCero']]);
   });
 
+  it('keeps every method when two checkboxes change before the next render', () => {
+    render({ className: BASIC, methods: [] });
+
+    const [first, , third] = checkboxes();
+    first.checked = true;
+    first.dispatchEvent(new Event('change'));
+    third.checked = true;
+    third.dispatchEvent(new Event('change'));
+
+    expect(methodChanges).toEqual([
+      ['testCaminoDirectoDosNodos'],
+      ['testCaminoDirectoDosNodos', 'testGrafoVacio'],
+    ]);
+  });
+
   it('shows an error on a methods card without methods', () => {
     render({ className: BASIC, methods: [] });
 

@@ -37,7 +37,7 @@
           @for (method of classMethods(); track method) {
             <generic-checkbox
               [label]="method"
-              [checked]="methods().includes(method)"
+              [checked]="chosenMethods().includes(method)"
               (checkedChange)="onMethodToggle(method, $event)"
             />
           }

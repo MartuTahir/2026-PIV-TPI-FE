@@ -24,7 +24,6 @@
         <generic-title [level]="3" [attr.id]="titleId()">{{ header() }}</generic-title>
         <p class="test-card-meta">
           <span>{{ typeText() }}</span>
-          <span aria-hidden="true">·</span>
           <span>{{ pointsText() }}</span>
           @if (errorCount() > 0) {
             <generic-badge tone="danger">{{ errorCountText() }}</generic-badge>

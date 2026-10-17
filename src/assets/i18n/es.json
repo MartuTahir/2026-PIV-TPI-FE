@@ -13889,7 +13889,7 @@
         "scoring": "Modo de puntaje"
       },
       "scoring": {
-        "proportional": "Proporcional a los tests que pasan",
+        "proportional": "Proporcional",
         "all_or_nothing": "Todo o nada"
       },
       "errors": {
