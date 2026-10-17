@@ -41,6 +41,7 @@ export interface AvatarModularConfig {
   headItem: string;
   starOrbitColor: string;
   chickenVariant: string;
+  robotVariant: string;
   pet: string;
   rightHandItem: string;
   leftHandItem: string;
@@ -68,6 +69,7 @@ const DEFAULTS: AvatarModularConfig = {
   headItem: 'headphones',
   starOrbitColor: 'yellow',
   chickenVariant: 'A',
+  robotVariant: 'A',
   pet: 'drone',
   rightHandItem: 'mouse_gamer',
   leftHandItem: 'mate_argentino',

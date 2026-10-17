@@ -1,13 +1,18 @@
 import {
+  AfterViewInit,
   Component,
   computed,
+  ElementRef,
   HostListener,
   inject,
+  NgZone,
   OnDestroy,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
-import { DomSanitizer } from '@angular/platform-browser';
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 import {
   GenericButton,
@@ -21,7 +26,7 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import { AvatarModularConfig, sanitizeConfigModular } from '../../engine/avatar-config';
-import { AvatarModularService } from '../../engine/avatar-modular.service';
+import { AvatarModularService, type AvatarBuild } from '../../engine/avatar-modular.service';
 import {
   STAR_COLORS,
   BACKPACK_COLORS,
@@ -196,6 +201,15 @@ const GROUPS: readonly Group[] = [
             ],
             when: c => c.pet === 'chicken',
           },
+          {
+            label: 'avatarPanel.extra.chickenVariant',
+            field: 'robotVariant',
+            options: [
+              { value: 'A', label: 'A' },
+              { value: 'B', label: 'B' },
+            ],
+            when: c => c.pet === 'robot' || c.pet === 'robot_v2',
+          },
         ],
       },
     ],
@@ -219,11 +233,7 @@ const GROUPS: readonly Group[] = [
   template: `
     <div class="panel-grid">
       <aside class="stage" [attr.aria-label]="'avatarPanel.previewAria' | t">
-        <iframe
-          [title]="'avatarPanel.previewTitle' | t"
-          [src]="previewUrl()"
-          class="stage-frame"
-        ></iframe>
+        <canvas #stageCanvas class="stage-canvas"></canvas>
         <p class="stage-note">
           {{ 'avatarPanel.saveNote' | t }}
         </p>
@@ -335,13 +345,20 @@ const GROUPS: readonly Group[] = [
       background: var(--bg-surface-alt);
     }
 
-    .stage-frame {
+    .stage-canvas {
       flex: 1;
       width: 100%;
       min-height: 24rem;
       border: 0;
       border-radius: var(--radius-control, 8px);
       background: var(--tpi-surface);
+      touch-action: none;
+      cursor: grab;
+      display: block;
+    }
+
+    .stage-canvas:active {
+      cursor: grabbing;
     }
 
     .stage-note {
@@ -433,13 +450,13 @@ const GROUPS: readonly Group[] = [
     }
   `,
 })
-export class AvatarPanelComponent implements OnDestroy {
+export class AvatarPanelComponent implements AfterViewInit, OnDestroy {
   readonly closed = output<void>();
 
+  private readonly canvasRef = viewChild<ElementRef<HTMLCanvasElement>>('stageCanvas');
   private readonly i18n = inject(I18nPort);
   private readonly avatarModular = inject(AvatarModularService);
-  private readonly sanitizer = inject(DomSanitizer);
-  private timer = 0;
+  private readonly ngZone = inject(NgZone);
 
   protected readonly groups = GROUPS;
   protected readonly tab = signal(GROUPS[0].id);
@@ -447,12 +464,275 @@ export class AvatarPanelComponent implements OnDestroy {
   protected readonly config = signal<AvatarModularConfig>(
     this.avatarModular.read() ?? sanitizeConfigModular({}),
   );
-  private readonly previewKey = signal(0);
-  protected readonly previewUrl = computed(() =>
-    this.sanitizer.bypassSecurityTrustResourceUrl(
-      `/assets/roadmap/world-3d/avatar-preview.html?v=${this.previewKey()}`,
-    ),
-  );
+
+  // -------------------------------------------------------------
+  // Native Three.js Preview Setup (harbor parity)
+  // -------------------------------------------------------------
+  private readonly AVATAR_TARGET_HEIGHT = 1.6;
+  private readonly CANONICAL_BASE_HEIGHT = 0.5824;
+
+  private renderer: THREE.WebGLRenderer | null = null;
+  private scene: THREE.Scene | null = null;
+  private camera: THREE.PerspectiveCamera | null = null;
+  private playerGroup: THREE.Group | null = null;
+  private playerMesh: THREE.Object3D | null = null;
+  private groundPet: THREE.Group | null = null;
+  private playerMixer: THREE.AnimationMixer | null = null;
+  private customAvatarBuild: AvatarBuild | null = null;
+  private currentAvatarConfig: AvatarModularConfig | null = null;
+  private generalAnims: THREE.AnimationClip[] | null = null;
+
+  private animId = 0;
+  private isDestroyed = false;
+  private buildId = 0;
+  private clock = new THREE.Clock();
+  private resizeObserver: ResizeObserver | null = null;
+  private cleanupListeners: (() => void) | null = null;
+
+  // Camera framing matching Harbor avatar editor
+  private readonly camPos = new THREE.Vector3(-4.35, 1.95, 6.2);
+  private readonly camLook = new THREE.Vector3(-0.95, 1.15, 1.4);
+  private readonly camFov = 44;
+  private basePlayerRotY = 0;
+
+  ngAfterViewInit(): void {
+    const canvas = this.canvasRef()?.nativeElement;
+    if (!canvas) return;
+
+    this.ngZone.runOutsideAngular(() => {
+      this.initThree(canvas);
+    });
+  }
+
+  private initThree(canvas: HTMLCanvasElement): void {
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(rect.width, 320);
+    const h = Math.max(rect.height, 384);
+
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0x0f172a); // Slate-900 background
+
+    this.camera = new THREE.PerspectiveCamera(this.camFov, w / h, 0.1, 100);
+    this.camera.position.copy(this.camPos);
+    this.camera.lookAt(this.camLook);
+
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+    this.renderer.setSize(w, h, false);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    // Lighting (matching harbor warm daylight)
+    const hemiLight = new THREE.HemisphereLight(0xffedd5, 0x0284c7, 1.25);
+    this.scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xffedd5, 2.35);
+    sunLight.position.set(-10, 16, 14);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(1024, 1024);
+    this.scene.add(sunLight);
+
+    const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.85);
+    fillLight.position.set(10, 8, -8);
+    this.scene.add(fillLight);
+
+    // Dock platform matching harbor pedestal
+    const platformGeo = new THREE.CylinderGeometry(1.6, 1.7, 0.4, 32);
+    const platformMat = new THREE.MeshStandardMaterial({
+      color: 0x1e293b,
+      roughness: 0.8,
+      metalness: 0.2,
+    });
+    const platform = new THREE.Mesh(platformGeo, platformMat);
+    platform.position.set(-0.95, 0.38, 1.4);
+    platform.receiveShadow = true;
+    this.scene.add(platform);
+
+    this.playerGroup = new THREE.Group();
+    this.scene.add(this.playerGroup);
+
+    this.setupInteractions(canvas);
+    this.setupResize(canvas);
+
+    // Preload general animations and build initial avatar
+    const loader = new GLTFLoader();
+    loader
+      .loadAsync('assets/harbor/world/characters/Rig_Medium_General.glb')
+      .then(gltf => {
+        if (this.isDestroyed) return;
+        this.generalAnims = gltf.animations;
+        void this.rebuildAvatar(this.config());
+      })
+      .catch(() => {
+        if (!this.isDestroyed) {
+          void this.rebuildAvatar(this.config());
+        }
+      });
+
+    this.clock.start();
+    this.renderLoop();
+  }
+
+  private setupInteractions(canvas: HTMLCanvasElement): void {
+    let isPointerDown = false;
+    let lastX = 0;
+
+    const onPointerDown = (e: PointerEvent): void => {
+      isPointerDown = true;
+      lastX = e.clientX;
+    };
+
+    const onPointerMove = (e: PointerEvent): void => {
+      if (!isPointerDown || !this.playerMesh) return;
+      const dx = e.clientX - lastX;
+      lastX = e.clientX;
+      this.playerMesh.rotation.y += dx * 0.012;
+    };
+
+    const onPointerUp = (): void => {
+      isPointerDown = false;
+    };
+
+    canvas.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+
+    this.cleanupListeners = (): void => {
+      canvas.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+    };
+  }
+
+  private setupResize(canvas: HTMLCanvasElement): void {
+    if (typeof ResizeObserver === 'undefined') return;
+    this.resizeObserver = new ResizeObserver(() => {
+      if (!this.renderer || !this.camera || this.isDestroyed) return;
+      const rect = canvas.getBoundingClientRect();
+      const w = rect.width;
+      const h = rect.height;
+      if (!w || !h) return;
+      this.camera.aspect = w / h;
+      this.camera.updateProjectionMatrix();
+      this.renderer.setSize(w, h, false);
+    });
+    this.resizeObserver.observe(canvas);
+  }
+
+  private async rebuildAvatar(newConfig: AvatarModularConfig): Promise<void> {
+    if (this.isDestroyed || !this.scene || !this.playerGroup) return;
+    const currentId = ++this.buildId;
+
+    try {
+      const scaleFactor = this.AVATAR_TARGET_HEIGHT / this.CANONICAL_BASE_HEIGHT;
+
+      // Fast-path: update in place
+      if (
+        this.customAvatarBuild?.updateInPlace &&
+        this.currentAvatarConfig?.topStyle === newConfig.topStyle
+      ) {
+        const prevSnapshot = structuredClone(this.currentAvatarConfig);
+        this.currentAvatarConfig = structuredClone(newConfig);
+        await this.customAvatarBuild.updateInPlace(prevSnapshot, newConfig);
+        if (currentId !== this.buildId || this.isDestroyed) return;
+
+        const prevRotY = this.playerMesh ? this.playerMesh.rotation.y : this.basePlayerRotY;
+        if (this.groundPet && this.groundPet !== this.customAvatarBuild.groundPet) {
+          this.scene.remove(this.groundPet);
+          this.groundPet = null;
+        }
+        if (this.customAvatarBuild.groundPet) {
+          this.groundPet = this.customAvatarBuild.groundPet;
+          this.groundPet.scale.setScalar(scaleFactor);
+          this.groundPet.position.set(-0.95 + 0.38 * scaleFactor, 0.58, 1.4 + 0.18 * scaleFactor);
+          this.groundPet.rotation.y = prevRotY - 0.35;
+          if (!this.scene.children.includes(this.groundPet)) {
+            this.scene.add(this.groundPet);
+          }
+        }
+        return;
+      }
+
+      const newBuild = await this.avatarModular.buildAvatar(newConfig);
+      if (currentId !== this.buildId || this.isDestroyed) {
+        newBuild.detach();
+        return;
+      }
+
+      const prevRotY = this.playerMesh ? this.playerMesh.rotation.y : this.basePlayerRotY;
+
+      if (this.customAvatarBuild) {
+        this.customAvatarBuild.detach();
+        this.customAvatarBuild = null;
+      }
+      if (this.groundPet) {
+        this.scene.remove(this.groundPet);
+        this.groundPet = null;
+      }
+      if (this.playerMixer) {
+        this.playerMixer.stopAllAction();
+        this.playerMixer = null;
+      }
+      if (this.playerMesh && this.playerGroup.children.includes(this.playerMesh)) {
+        this.playerGroup.remove(this.playerMesh);
+      }
+
+      this.customAvatarBuild = newBuild;
+      this.currentAvatarConfig = structuredClone(newConfig);
+      this.playerMesh = newBuild.group;
+
+      if (this.customAvatarBuild.groundPet) {
+        this.groundPet = this.customAvatarBuild.groundPet;
+        this.scene.add(this.groundPet);
+      }
+
+      // Exact same scaling and framing as Harbor
+      this.playerMesh.scale.setScalar(scaleFactor);
+      if (this.groundPet) {
+        this.groundPet.scale.setScalar(scaleFactor);
+        this.groundPet.position.set(-0.95 + 0.38 * scaleFactor, 0.58, 1.4 + 0.18 * scaleFactor);
+        this.groundPet.rotation.y = prevRotY - 0.35;
+      }
+
+      this.playerMesh.position.set(-0.95, 0.58, 1.4);
+      this.playerMesh.rotation.y = prevRotY;
+
+      this.playerMesh.traverse(c => {
+        if (c instanceof THREE.Mesh) {
+          c.castShadow = true;
+          c.receiveShadow = true;
+        }
+      });
+
+      this.playerGroup.add(this.playerMesh);
+
+      // Play Idle_A animation
+      if (this.generalAnims) {
+        const animTarget = this.customAvatarBuild.body ?? this.playerMesh;
+        this.playerMixer = new THREE.AnimationMixer(animTarget);
+        const idle =
+          THREE.AnimationClip.findByName(this.generalAnims, 'Idle_A') ?? this.generalAnims[0];
+        if (idle) this.playerMixer.clipAction(idle).play();
+      }
+    } catch {
+      // Fallback
+    }
+  }
+
+  private readonly renderLoop = (): void => {
+    if (this.isDestroyed) return;
+    this.animId = requestAnimationFrame(this.renderLoop);
+
+    const dt = Math.min(0.1, this.clock.getDelta());
+    const time = this.clock.getElapsedTime();
+
+    if (this.playerMixer) this.playerMixer.update(dt);
+    if (this.customAvatarBuild?.tick) this.customAvatarBuild.tick(time, dt);
+
+    if (this.renderer && this.scene && this.camera) {
+      this.renderer.render(this.scene, this.camera);
+    }
+  };
 
   /** Label of an option, read in the active language. */
   protected optionLabel(option: AvatarOption): string {
@@ -510,7 +790,6 @@ export class AvatarPanelComponent implements OnDestroy {
   protected randomize(): void {
     const pick = <T>(items: readonly T[]): T => items[Math.floor(Math.random() * items.length)];
     const rows = GROUPS.flatMap(group => group.rows);
-    // Archetype and head rewrite other pieces, so they go first and the rest overrides them.
     const ordered = [
       ...rows.filter(row => row.apply === 'archetype'),
       ...rows.filter(row => row.apply === 'head'),
@@ -546,14 +825,31 @@ export class AvatarPanelComponent implements OnDestroy {
   }
 
   private saveYPreview(next: AvatarModularConfig): void {
-    this.config.set(this.avatarModular.save(next));
-    // The preview reads the config only on load: reload with debounce.
-    window.clearTimeout(this.timer);
-    this.timer = window.setTimeout(() => this.previewKey.update(n => n + 1), 500);
+    const saved = this.avatarModular.save(next);
+    this.config.set(saved);
+    void this.rebuildAvatar(saved);
   }
 
   ngOnDestroy(): void {
-    window.clearTimeout(this.timer);
+    this.isDestroyed = true;
+    cancelAnimationFrame(this.animId);
+    this.resizeObserver?.disconnect();
+    this.cleanupListeners?.();
+
+    if (this.customAvatarBuild) {
+      this.customAvatarBuild.detach();
+      this.customAvatarBuild = null;
+    }
+    if (this.playerMixer) {
+      this.playerMixer.stopAllAction();
+      this.playerMixer = null;
+    }
+    if (this.renderer) {
+      this.renderer.dispose();
+      this.renderer = null;
+    }
+    this.scene = null;
+    this.camera = null;
   }
 
   @HostListener('document:keydown.escape')
