@@ -146,3 +146,85 @@ describe('rule tree helpers (HU-59)', () => {
     });
   });
 });
+
+describe('rule tree helpers: edge cases (HU-59)', () => {
+  it('counts 0 for a leaf, 1 for an empty or flat root, and one more per nested level', () => {
+    expect(ruleDepth(ruleLeaf('a'))).toBe(0);
+    expect(ruleDepth(ruleGroup('AND', []))).toBe(1);
+    expect(ruleDepth(COMBINED)).toBe(2);
+    expect(
+      ruleDepth(ruleGroup('AND', [ruleGroup('OR', [ruleGroup('AND', [ruleLeaf('a')])])])),
+    ).toBe(3);
+  });
+
+  it('has no combined rule for a node without rule or with a flat one', () => {
+    expect(combinedRuleOf({})).toBeUndefined();
+    expect(combinedRuleOf({ rule: flatRule('AND', ['a', 'b']) })).toBeUndefined();
+    expect(combinedRuleOf({ rule: ruleGroup('AND', []) })).toBeUndefined();
+  });
+
+  it('lists a node once even when it appears in the root and in a group', () => {
+    const repeated = ruleGroup('AND', [
+      ruleLeaf('a'),
+      ruleGroup('OR', [ruleLeaf('a'), ruleLeaf('b')]),
+    ]);
+
+    expect(ruleLeaves(repeated)).toEqual(['a', 'b']);
+    expect(ruleLeaves(ruleGroup('AND', []))).toEqual([]);
+  });
+
+  it('accepts the same node in the root and in a group, but not twice inside the group', () => {
+    const inBoth = ruleGroup('AND', [
+      ruleLeaf('a'),
+      ruleGroup('OR', [ruleLeaf('a'), ruleLeaf('b')]),
+    ]);
+    const twice = ruleGroup('AND', [
+      ruleLeaf('a'),
+      ruleGroup('OR', [ruleLeaf('b'), ruleLeaf('b')]),
+    ]);
+
+    expect(validateRule(inBoth)).toEqual([]);
+    expect(validateRule(twice)).toEqual([{ code: 'duplicate-element', path: [1], elementId: 'b' }]);
+  });
+
+  it('reports every problem at once, with the position of each group', () => {
+    const broken = ruleGroup('AND', [
+      ruleGroup('OR', []),
+      ruleLeaf('a'),
+      ruleGroup('OR', [ruleLeaf('b')]),
+      ruleGroup('OR', []),
+    ]);
+
+    expect(validateRule(broken).map(issue => [issue.code, issue.path])).toEqual([
+      ['empty-group', [0]],
+      ['empty-group', [3]],
+    ]);
+  });
+
+  it('leaves the rule as it was when the removed node is not in it, and never mutates it', () => {
+    const before = JSON.stringify(COMBINED);
+
+    expect(withoutElement(COMBINED, 'zzz')).toEqual(COMBINED);
+    withoutElement(COMBINED, 'b');
+    replaceElement(COMBINED, 'a', 'x');
+    expect(JSON.stringify(COMBINED)).toBe(before);
+  });
+
+  it('keeps an empty root when its last node goes away (the rules are cleared)', () => {
+    expect(withoutElement(flatRule('AND', ['a']), 'a')).toEqual(ruleGroup('AND', []));
+    expect(withoutElement(ruleGroup('OR', [ruleGroup('AND', [ruleLeaf('a')])]), 'a')).toEqual(
+      ruleGroup('OR', []),
+    );
+  });
+
+  it('leaves the rule alone when the replaced node is not in it', () => {
+    expect(replaceElement(COMBINED, 'zzz', 'x')).toEqual(COMBINED);
+  });
+
+  it('reads a group of an OR rule in parentheses and a single leaf bare', () => {
+    const rule = ruleGroup('OR', [ruleLeaf('a'), ruleGroup('AND', [ruleLeaf('b'), ruleLeaf('c')])]);
+
+    expect(formatRule(rule, labelOf, WORDS)).toBe('A o (B y C)');
+    expect(formatRule(ruleLeaf('a'), labelOf, WORDS)).toBe('A');
+  });
+});
