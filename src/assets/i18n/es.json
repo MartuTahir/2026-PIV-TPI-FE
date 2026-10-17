@@ -9039,6 +9039,26 @@
     "close": "Cerrar",
     "reviewTitle": "Revisá antes de guardar",
     "reviewRule": "Regla",
+    "combinedHint": "Este nodo tiene reglas combinadas (con grupos): editalas desde el editor de reglas del nodo.",
+    "unsupportedTitle": "Esta regla tiene más niveles de grupos",
+    "unsupportedBody": "El editor todavía arma un solo nivel de grupos. Se muestra la regla guardada, pero no se puede cambiar desde acá.",
+    "group": {
+      "add": "Agregar grupo",
+      "hint": "Un grupo combina varios nodos con su propio «todos / cualquiera», por ejemplo A y (B o C).",
+      "title": "Grupo {{ n }}",
+      "remove": "Quitar grupo {{ n }}",
+      "members": "Nodos del grupo {{ n }}",
+      "modeQuestion": "¿Cómo se combinan los nodos del grupo {{ n }}?",
+      "rootModeQuestion": "¿Cómo se combinan los nodos marcados y los grupos?",
+      "rootAll": "Todos: los nodos marcados y cada grupo",
+      "rootAny": "Cualquiera: uno de los nodos marcados o uno de los grupos",
+      "added": "Grupo {{ n }} agregado. Marcá sus nodos.",
+      "removed": "Grupo {{ n }} quitado.",
+      "errorsTitle": "Falta completar los grupos",
+      "empty": "El grupo {{ n }} está vacío: marcá al menos un nodo o quitalo.",
+      "and": "y",
+      "or": "o"
+    },
     "node": {
       "titleFor": "🔗 Reglas de «{{ name }}»",
       "subtitle": "Qué nodos de esta unidad tiene que completar el alumno antes de entrar a este.",
@@ -9049,7 +9069,8 @@
       "open": "Abierto al entrar a la unidad",
       "requiresOne": "Requiere: {{ name }}",
       "requiresAll": "Requiere: {{ names }} (todos)",
-      "requiresAny": "Requiere: {{ names }} (cualquiera)"
+      "requiresAny": "Requiere: {{ names }} (cualquiera)",
+      "requiresTree": "Requiere: {{ rule }}"
     },
     "unit": {
       "titleFor": "🔒 Reglas de la unidad «{{ name }}»",
