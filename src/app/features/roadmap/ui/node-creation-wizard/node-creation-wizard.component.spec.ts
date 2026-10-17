@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   NodeCreationWizardComponent,
   type NodeWizardResult,
+  type SectionWizardResult,
 } from './node-creation-wizard.component';
 import es from '../../../../../assets/i18n/es.json';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -44,6 +45,7 @@ const POOL: ChallengePoolCatalog = {
 describe('NodeCreationWizardComponent (node assistant in steps)', () => {
   async function create(
     sections: Section[] = UNITS,
+    initialSectionId = '',
   ): Promise<ComponentFixture<NodeCreationWizardComponent>> {
     await TestBed.configureTestingModule({
       imports: [NodeCreationWizardComponent],
@@ -52,6 +54,7 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     const fixture = TestBed.createComponent(NodeCreationWizardComponent);
     fixture.componentRef.setInput('sections', sections);
     fixture.componentRef.setInput('challengePool', POOL);
+    if (initialSectionId) fixture.componentRef.setInput('initialSectionId', initialSectionId);
     fixture.detectChanges();
     return fixture;
   }
@@ -60,19 +63,42 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
 
-  it('starts on the section step with the four steps visible', async () => {
+  it('starts on the kind step and shows the node steps', async () => {
     const fixture = await create();
     const body = text(fixture);
 
-    expect(body).toContain('1. Unidad');
-    expect(body).toContain('2. Tipo');
-    expect(body).toContain('3. Detalle');
-    expect(body).toContain('4. Revisión');
-    expect(body).toContain('¿En qué unidad vive el nodo?');
+    expect(fixture.componentInstance.activeStepId()).toBe('kind');
+    expect(body).toContain('1. Qué crear');
+    expect(body).toContain('2. Unidad');
+    expect(body).toContain('3. Tipo');
+    expect(body).toContain('4. Detalle');
+    expect(body).toContain('5. Revisión');
+    expect(body).toContain('¿Qué querés crear?');
+  });
+
+  it('creates a unit when the kind is section', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    let emitted: SectionWizardResult | undefined;
+    component.sectionCompleted.subscribe(s => (emitted = s));
+
+    component.kindValue = 'section';
+    component.goToStep('sectionForm');
+    component.newSectionName.set('Unidad nueva');
+    fixture.detectChanges();
+
+    expect(text(fixture)).toContain('Datos de la unidad');
+    component.createSection();
+
+    expect(emitted?.section.name).toBe('Unidad nueva');
+    expect(emitted?.section.biome).toBe('Forest');
+    expect(emitted?.position).toBe('__end');
   });
 
   it('warns when there are no sections to choose from', async () => {
     const fixture = await create([]);
+    fixture.componentInstance.goToStep('section');
+    fixture.detectChanges();
 
     expect(text(fixture)).toContain('Sin unidades');
   });
@@ -82,7 +108,7 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     const component = fixture.componentInstance;
 
     component.goToStep('detail');
-    expect(component.activeStepId()).toBe('section');
+    expect(component.activeStepId()).toBe('kind');
   });
 
   it('shows the challenge fields and the XP preview for challenge types', async () => {
@@ -207,10 +233,14 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     expect(component.activeStepId()).toBe('detail');
   });
 
-  it('emits a theory node with its link and mandatory flag', async () => {
+  it('emits a theory node with its material and mandatory flag', async () => {
     const fixture = await create();
+    fixture.componentRef.setInput('materialsOf', () => ({
+      status: 'ready',
+      materials: [{ contentId: 'm1', title: 'Video de punteros' }],
+    }));
     const component = fixture.componentInstance;
-    let emitted: { sectionId: string; node: { name: string } } | undefined;
+    let emitted: NodeWizardResult | undefined;
     component.completed.subscribe(r => {
       emitted = r;
     });
@@ -220,7 +250,7 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     component.goToStep('detail');
     component.name.set('Lectura inicial');
     component.description.set('Conceptos base');
-    component.url.set('https://example.com/video');
+    component.contentId.set('m1');
     component.isMandatory.set(false);
     component.goToStep('review');
     fixture.detectChanges();
@@ -230,6 +260,7 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
 
     expect(emitted?.sectionId).toBe('u1');
     expect(emitted?.node.name).toBe('Lectura inicial');
+    expect(emitted?.node.contentId).toBe('m1');
   });
 
   it('preselects the section that opened the assistant', async () => {
@@ -278,5 +309,82 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     expect(result?.node.difficulty).toBe('ADVANCED');
     expect(result?.node.resourceUrl).toBeUndefined();
     expect(result?.node.isMandatory).toBe(true);
+  });
+
+  it('does not emit again while a save is in flight (double click on create)', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    let count = 0;
+    component.completed.subscribe(() => (count += 1));
+
+    component.sectionId.set('u1');
+    component.goToStep('type');
+    component.goToStep('detail');
+    component.name.set('Lectura');
+
+    // The parent reports the first save is running; a second click must not emit again.
+    fixture.componentRef.setInput('saving', true);
+    component.create();
+
+    expect(count).toBe(0);
+  });
+
+  it('renders the position selector on the review step', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    component.sectionId.set('u1');
+    component.goToStep('type');
+    component.goToStep('detail');
+    component.name.set('Lectura');
+    component.goToStep('review');
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Ubicación en la unidad');
+  });
+
+  it('emits the chosen position with the node', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    let result: NodeWizardResult | undefined;
+    component.completed.subscribe(r => {
+      result = r;
+    });
+
+    component.sectionId.set('u1');
+    component.goToStep('type');
+    component.goToStep('detail');
+    component.name.set('Lectura');
+    component.position.set('__start');
+    component.create();
+
+    expect(result?.position).toBe('__start');
+  });
+
+  it('offers the unit nodes as positions, between the start and the end', async () => {
+    const fixture = await create([
+      { id: 'u1', name: 'Unidad 1', xpThreshold: 0, order: 1, activities: [] },
+      {
+        id: 'u2',
+        name: 'Unidad 2',
+        xpThreshold: 0,
+        order: 2,
+        activities: [
+          {
+            id: 'u2-a1',
+            name: 'Lectura',
+            type: 'theory',
+            isMandatory: true,
+            allowedRetries: 0,
+            positionX: 0,
+            positionY: 0,
+          },
+        ],
+      },
+    ]);
+    const component = fixture.componentInstance;
+    component.sectionId.set('u2');
+
+    const values = component.positionOptions().map(option => option.value);
+    expect(values).toEqual(['__start', 'u2-a1', '__end']);
   });
 });

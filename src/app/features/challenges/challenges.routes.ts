@@ -5,6 +5,7 @@ import { permissionGuard } from '../../core/guards/permission.guard';
 import { I18nPort } from '../../core/i18n';
 import { ChallengeListPageComponent } from './pages/challenge-list-page/challenge-list-page.component';
 import { ChallengeDetailPageComponent } from './pages/challenge-detail-page/challenge-detail-page.component';
+import { unsavedChangesGuard } from './data-access/unsaved-changes.guard';
 
 /**
  * Routes for the challenges feature.
@@ -23,6 +24,7 @@ export const CHALLENGES_ROUTES: Routes = [
   {
     path: 'new',
     canMatch: [permissionGuard('authorChallenges')],
+    canDeactivate: [unsavedChangesGuard],
     title: () => inject(I18nPort).t('challengeForm.createTitle'),
     loadComponent: () =>
       import('./pages/challenge-create-page/challenge-create-page.component').then(
@@ -45,6 +47,27 @@ export const CHALLENGES_ROUTES: Routes = [
     loadComponent: () =>
       import('./pages/challenge-marketplace-page/challenge-marketplace-page.component').then(
         m => m.ChallengeMarketplacePageComponent,
+      ),
+  },
+  {
+    path: ':challengeId/edit',
+    canMatch: [permissionGuard('authorChallenges')],
+    canDeactivate: [unsavedChangesGuard],
+    title: () => inject(I18nPort).t('challengeForm.editTitle'),
+    data: { readOnly: false },
+    loadComponent: () =>
+      import('./pages/challenge-create-page/challenge-create-page.component').then(
+        m => m.ChallengeCreatePageComponent,
+      ),
+  },
+  {
+    path: ':challengeId/view',
+    canMatch: [permissionGuard('authorChallenges')],
+    title: () => inject(I18nPort).t('challengeForm.viewTitle'),
+    data: { readOnly: true },
+    loadComponent: () =>
+      import('./pages/challenge-create-page/challenge-create-page.component').then(
+        m => m.ChallengeCreatePageComponent,
       ),
   },
   {
@@ -73,6 +96,7 @@ export const CHALLENGES_ROUTES: Routes = [
   {
     path: ':challengeId',
     canMatch: [permissionGuard('authorChallenges')],
+    canDeactivate: [unsavedChangesGuard],
     title: () => inject(I18nPort).t('challengeForm.editTitle'),
     component: ChallengeDetailPageComponent,
   },

@@ -4,7 +4,7 @@ import { GenericButton, GenericEmptyState, GenericSelect, GenericSpinner } from 
 
 import { TPipe } from '../../../../../core/i18n';
 
-import { TeachingDestination, TeachingOptions } from '../../data-access/teaching-options.models';
+import { TeachingDestination, TeachingOptions } from '../../../data-access/teaching-options.models';
 
 /** Shared presentational picker: no network calls and no implicit submission on selection. */
 @Component({

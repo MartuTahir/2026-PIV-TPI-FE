@@ -1,5 +1,5 @@
 <div class="page">
-  <generic-card tone="cyan" padding="md">
+  <generic-card padding="md">
     <generic-title [level]="2">Solicitar lista blanca</generic-title>
     <p class="lead">Pedí que se habilite un email para que un profesor pueda registrarse.</p>
 
@@ -30,7 +30,7 @@
         "
       />
 
-      <generic-button variant="cyan" type="submit" [disabled]="loading()" class="submit">
+      <generic-button variant="primary" type="submit" [disabled]="loading()" class="submit">
         {{ loading() ? 'Enviando…' : 'Enviar solicitud' }}
       </generic-button>
     </form>
@@ -45,7 +45,7 @@
   >
     <p>{{ noticeMessage() }}</p>
     <div footer>
-      <generic-button variant="cyan" (click)="closeNotice()">
+      <generic-button variant="primary" (click)="closeNotice()">
         {{ 'profile.whitelistRequest.dismiss' | t }}
       </generic-button>
     </div>

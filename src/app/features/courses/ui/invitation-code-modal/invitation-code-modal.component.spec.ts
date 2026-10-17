@@ -212,7 +212,12 @@ describe('InvitationCodeModalComponent', () => {
     expect(input.getAttribute('aria-invalid')).toBe('true');
     const describedBy = input.getAttribute('aria-describedby');
     expect(describedBy).toBeTruthy();
-    expect(document.getElementById(describedBy!)?.textContent).toContain('Caracter no permitido');
+    // The kit lists every message it links (error and hint), separated by spaces.
+    const described = describedBy!
+      .split(' ')
+      .map(id => document.getElementById(id)?.textContent ?? '')
+      .join(' ');
+    expect(described).toContain('Caracter no permitido');
   });
 
   it('does not mark a valid code as invalid', () => {

@@ -217,6 +217,62 @@ describe('authInterceptor', () => {
       expect(toastSpy.error).not.toHaveBeenCalled();
     });
 
+    it.each([
+      ['invalid-password', 400],
+      ['invalid-code', 400],
+      ['too-many-attempts', 429],
+      ['totp-already-active', 409],
+      ['totp-not-active', 409],
+      ['totp-setup-required', 409],
+      ['totp-setup-conflict', 409],
+    ])(
+      'does not toast %s of the authenticator app, which the card shows inline',
+      (slug, status) => {
+        let failure: unknown;
+        httpClient.post('/api/users/me/totp/setup', {}).subscribe({
+          error: (err: unknown) => {
+            failure = err;
+          },
+        });
+
+        httpTestingController.expectOne('/api/users/me/totp/setup').flush(
+          {
+            type: `https://tpi.utn.frc/errors/${slug}`,
+            status,
+            title: 'Rejected',
+            detail: 'The server explains it in its own words',
+          },
+          { status, statusText: 'Rejected' },
+        );
+
+        expect(toastSpy.error).not.toHaveBeenCalled();
+        expect(failure).toBeInstanceOf(ApiError);
+        expect((failure as ApiError).slug).toBe(slug);
+      },
+    );
+
+    it('a wrong password at the authenticator app neither toasts nor closes the session', () => {
+      httpClient
+        .delete('/api/users/me/totp', { body: { password: 'x', code: '123456' } })
+        .subscribe({
+          error: () => undefined,
+        });
+
+      httpTestingController.expectOne('/api/users/me/totp').flush(
+        {
+          type: 'https://tpi.utn.frc/errors/invalid-password',
+          status: 400,
+          title: 'Invalid password',
+          detail: 'The password is not correct.',
+        },
+        { status: 400, statusText: 'Bad Request' },
+      );
+
+      expect(toastSpy.error).not.toHaveBeenCalled();
+      expect(authServiceSpy.clearLocalSession).not.toHaveBeenCalled();
+      expect(routerSpy.navigate).not.toHaveBeenCalled();
+    });
+
     it('does not toast an unknown error when the request sets SKIP_ERROR_TOAST, but still fails the caller', () => {
       let errorResponse: unknown;
       const context = new HttpContext().set(SKIP_ERROR_TOAST, true);

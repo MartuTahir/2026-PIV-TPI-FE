@@ -1,4 +1,5 @@
 import { HttpResourceRef } from '@angular/common/http';
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -104,6 +105,9 @@ class SectionsServiceStub {
   );
   updateSection = vi.fn((_id: string, _payload: unknown) => of(this.section));
   deleteSection = vi.fn((_id: string) => of(undefined));
+  completeSection = vi.fn((_id: string) => of(this.section));
+  uncompleteSection = vi.fn((_id: string) => of(undefined));
+  invalidateListingCache = vi.fn<() => void>();
   reorderSections = vi.fn((_cohortId: string, _orderedIds: string[]) => of(undefined));
   getAllActiveSections = vi.fn((_cohortId: string) => of([this.section]));
   replaceSectionSettings = vi.fn((_id: string, _revision: number, _payload: unknown) =>
@@ -304,6 +308,44 @@ describe('CohortGeneralPageComponent', () => {
     expect(compiled.textContent).toContain('Unidad 1');
   });
 
+  it('persists a student completion and reloads the complete sections tree', () => {
+    facade.setMembership({
+      courseCohortId: mockCohort.id,
+      role: 'STUDENT',
+      canRead: true,
+      canWrite: false,
+    });
+    fixture.detectChanges();
+
+    fixture.componentInstance.toggleSectionCompletion({
+      ...sectionsService.section,
+      accessState: 'AVAILABLE',
+      isCompletionPrerequisite: true,
+      isCompleted: false,
+    });
+
+    expect(sectionsService.completeSection).toHaveBeenCalledWith(sectionsService.section.id);
+    expect(sectionsService.invalidateListingCache).toHaveBeenCalled();
+    expect(sectionsService.sectionsResource.reload).toHaveBeenCalled();
+  });
+
+  it('does not persist completion for a locked section', () => {
+    facade.setMembership({
+      courseCohortId: mockCohort.id,
+      role: 'STUDENT',
+      canRead: true,
+      canWrite: false,
+    });
+
+    fixture.componentInstance.toggleSectionCompletion({
+      ...sectionsService.section,
+      accessState: 'LOCKED',
+    });
+
+    expect(sectionsService.completeSection).not.toHaveBeenCalled();
+    expect(sectionsService.uncompleteSection).not.toHaveBeenCalled();
+  });
+
   it('shows the PDFs assigned to a section and requests an inline URL when opened', () => {
     const replace = vi.fn();
     const popup = {
@@ -395,6 +437,20 @@ describe('CohortGeneralPageComponent', () => {
   });
 
   it('keeps the section description visible while its details are collapsed', () => {
+    sectionsService.sectionItems.set([
+      {
+        ...sectionsService.section,
+        settings: {
+          ...sectionsService.section.settings,
+          presentation: {
+            ...sectionsService.section.settings.presentation,
+            collapsedByDefault: true,
+          },
+        },
+      },
+    ]);
+    fixture.detectChanges();
+
     const compiled = fixture.nativeElement as HTMLElement;
     const disclosure = compiled.querySelector<HTMLDetailsElement>('.section-disclosure');
 
@@ -417,7 +473,21 @@ describe('CohortGeneralPageComponent', () => {
     expect(description?.textContent).toBe('Descripción enriquecida');
   });
 
-  it('shows section actions in a three-dot menu without expanding its details', () => {
+  it('shows section actions in a three-dot menu without expanding its details', async () => {
+    sectionsService.sectionItems.set([
+      {
+        ...sectionsService.section,
+        settings: {
+          ...sectionsService.section.settings,
+          presentation: {
+            ...sectionsService.section.settings.presentation,
+            collapsedByDefault: true,
+          },
+        },
+      },
+    ]);
+    fixture.detectChanges();
+
     const compiled = fixture.nativeElement as HTMLElement;
     const card = compiled.querySelector('.section-card');
     const disclosure = card?.querySelector<HTMLDetailsElement>('.section-disclosure');
@@ -430,17 +500,19 @@ describe('CohortGeneralPageComponent', () => {
     expect(menuTrigger?.textContent).toContain('•••');
 
     menuTrigger?.click();
+    await fixture.whenStable();
     fixture.detectChanges();
 
-    const menuItems = menuSlot?.querySelectorAll('[role="menuitem"]');
+    const menu = TestBed.inject(OverlayContainer).getContainerElement();
+    const menuItems = menu.querySelectorAll('[role="menuitem"]');
     expect(disclosure?.open).toBe(false);
-    expect(menuItems?.length).toBe(4);
-    expect(menuSlot?.textContent).toContain('Configuración');
-    expect(menuSlot?.textContent).toContain('Ver');
-    expect(menuSlot?.textContent).not.toContain('Subir recursos');
-    expect(menuSlot?.textContent).not.toContain('Añadir subsección');
-    expect(menuSlot?.textContent).toContain('Ocultar');
-    expect(menuSlot?.textContent).toContain('Dar de baja');
+    expect(menuItems.length).toBe(4);
+    expect(menu.textContent).toContain('Configuración');
+    expect(menu.textContent).toContain('Ver');
+    expect(menu.textContent).not.toContain('Subir recursos');
+    expect(menu.textContent).not.toContain('Añadir subsección');
+    expect(menu.textContent).toContain('Ocultar');
+    expect(menu.textContent).toContain('Dar de baja');
   });
 
   it('navigates to the routed settings screen for a section', () => {
@@ -616,8 +688,12 @@ describe('CohortGeneralPageComponent empty sections', () => {
     expect(emptyFixture.componentInstance.isCreateSectionOpen()).toBe(true);
     expect(compiled.querySelector('app-section-form-modal')).toBeTruthy();
 
-    // The roadmap of the cohort is edited from here: its map and the sync of its units.
+    // The roadmap of the cohort is edited from here: its map, its badges and the sync of its units.
     expect(compiled.textContent).toContain('Ver mapa del roadmap');
+    const badges = Array.from(compiled.querySelectorAll<HTMLElement>('generic-button')).find(
+      button => button.textContent?.includes('Insignias del curso'),
+    );
+    expect(badges).toBeTruthy();
     expect(compiled.querySelector('app-roadmap-course-status')).toBeTruthy();
   });
 });

@@ -37,6 +37,7 @@ import {
   GenericTabs,
   ThemeName,
   ThemeService,
+  GenericIcon,
 } from '@2026-p4-fe/ui';
 
 import { AccentService } from '../../../../core/accent/accent.service';
@@ -55,6 +56,8 @@ import {
 import {
   AVATAR_CONTENT_TYPES,
   AVATAR_MAX_BYTES,
+  BANNER_CONTENT_TYPES,
+  BANNER_MAX_BYTES,
   ProfileService,
   StudentEnrollment,
 } from '../../data-access/profile.service';
@@ -65,6 +68,7 @@ import {
 import { AccentPickerComponent } from '../../ui/accent-picker/accent-picker.component';
 import { GoogleAccountPanelComponent } from '../../ui/google-account-card/google-account-panel.component';
 import { LinkedProvidersComponent } from '../../ui/linked-providers/linked-providers.component';
+import { BannerCropDialogComponent } from '../../ui/banner-crop-dialog/banner-crop-dialog.component';
 import { ProfileBioComponent } from '../../ui/profile-bio/profile-bio.component';
 import { AccessHistoryPanelComponent } from '../access-history-panel/access-history-panel.component';
 import { ProfileStudentsPanelComponent } from '../profile-students-panel/profile-students-panel.component';
@@ -72,13 +76,22 @@ import { ProfileCoursesPanelComponent } from '../../ui/profile-courses-panel/pro
 import { ProfileDetailsCardComponent } from '../../ui/profile-details-card/profile-details-card.component';
 import { ProfileIdentityComponent } from '../../ui/profile-identity/profile-identity.component';
 import { SecondaryEmailPanelComponent } from '../../ui/secondary-email-card/secondary-email-panel.component';
+import { TotpPanelComponent } from '../../ui/totp-card/totp-panel.component';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { VisionService } from '../../../../core/a11y/vision.service';
 
 /** i18n keys of the photo errors the backend can explain. */
 const PHOTO_ERROR_KEYS: Record<string, string> = {
   'invalid-avatar': 'profile.photo.errors.invalid',
   'avatar-not-uploaded': 'profile.photo.errors.failed',
   'storage-unavailable': 'profile.photo.errors.unavailable',
+};
+
+const BANNER_ERROR_KEYS: Record<string, string> = {
+  'invalid-banner': 'profile.banner.errors.invalid',
+  'banner-not-uploaded': 'profile.banner.errors.failed',
+  'banner-conflict': 'profile.banner.errors.conflict',
+  'storage-unavailable': 'profile.banner.errors.unavailable',
 };
 
 /** i18n keys of the extended profile errors the backend can explain. */
@@ -96,6 +109,7 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
   selector: 'app-profile-page',
   standalone: true,
   imports: [
+    GenericIcon,
     OverlayFocusDirective,
     GenericBadge,
     GenericBreadcrumb,
@@ -115,12 +129,14 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     LinkedProvidersComponent,
     GoogleAccountPanelComponent,
     SecondaryEmailPanelComponent,
+    TotpPanelComponent,
     ProfileBioComponent,
     ProfileCoursesPanelComponent,
     AccessHistoryPanelComponent,
     ProfileStudentsPanelComponent,
     ProfileDetailsCardComponent,
     ProfileIdentityComponent,
+    BannerCropDialogComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './profile-page.component.html',
@@ -136,6 +152,7 @@ export class ProfilePageComponent {
   private readonly themeService = inject(ThemeService);
   private readonly appearanceService = inject(AppearanceService);
   private readonly accentService = inject(AccentService);
+  private readonly visionService = inject(VisionService);
   private readonly toast = inject(ToastService);
   readonly permissions = inject(PermissionsService);
 
@@ -168,6 +185,12 @@ export class ProfilePageComponent {
   protected readonly photoAccept = AVATAR_CONTENT_TYPES.join(',');
   protected readonly photoBusy = signal(false);
   protected readonly photoError = signal<string | null>(null);
+  protected readonly bannerAccept = BANNER_CONTENT_TYPES.join(',');
+  protected readonly bannerBusy = signal(false);
+  protected readonly bannerError = signal<string | null>(null);
+  protected readonly bannerUploadError = signal<string | null>(null);
+  /** Image picked for the banner, waiting for the user to choose which part to show. */
+  protected readonly bannerDraft = signal<File | null>(null);
 
   protected readonly termsOpen = signal(false);
   /** Terms text: `undefined` until loaded, `null` if the request failed. */
@@ -186,6 +209,7 @@ export class ProfilePageComponent {
   protected readonly theme = this.themeService.theme;
   protected readonly appearance = this.appearanceService.appearance;
   protected readonly accent = this.accentService.accent;
+  protected readonly colorblind = computed(() => this.visionService.mode() === 'colorblind');
 
   protected readonly tabs = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
@@ -325,6 +349,10 @@ export class ProfilePageComponent {
     this.appearanceService.set(appearance as AppearanceName);
   }
 
+  protected setColorblind(enabled: boolean): void {
+    this.visionService.set(enabled ? 'colorblind' : 'default');
+  }
+
   protected previewAccent(hex: string): void {
     this.accentService.preview(hex);
   }
@@ -392,6 +420,69 @@ export class ProfilePageComponent {
       'profile.photo.removed',
       'profile.photo.errors.removeFailed',
     );
+  }
+
+  protected changeBanner(file: File): void {
+    if (this.bannerBusy()) return;
+    this.bannerUploadError.set(null);
+    if (!BANNER_CONTENT_TYPES.includes(file.type)) {
+      this.bannerError.set(this.i18n.t('profile.banner.errors.type'));
+      return;
+    }
+    if (file.size > BANNER_MAX_BYTES) {
+      this.bannerError.set(this.i18n.t('profile.banner.errors.size'));
+      return;
+    }
+    this.bannerError.set(null);
+    this.bannerDraft.set(file);
+  }
+
+  /** Uploads the banner the user adjusted in the crop dialog. */
+  protected applyBanner(file: File): void {
+    if (this.bannerBusy()) return;
+    this.bannerBusy.set(true);
+    this.bannerUploadError.set(null);
+    this.profileService.uploadBanner(file).subscribe({
+      next: me => {
+        this.bannerBusy.set(false);
+        this.bannerDraft.set(null);
+        this.bannerError.set(null);
+        this.me.set(me);
+        this.toast.success(this.i18n.t('profile.banner.updated'));
+      },
+      error: (error: unknown) => {
+        this.bannerBusy.set(false);
+        this.bannerUploadError.set(
+          this.errorMessage(error, BANNER_ERROR_KEYS, 'profile.banner.errors.failed'),
+        );
+      },
+    });
+  }
+
+  protected cancelBannerAdjust(): void {
+    this.bannerDraft.set(null);
+    this.bannerUploadError.set(null);
+  }
+
+  protected removeBanner(): void {
+    if (this.bannerBusy()) return;
+    this.bannerBusy.set(true);
+    this.bannerError.set(null);
+    this.bannerUploadError.set(null);
+    this.profileService.deleteBanner().subscribe({
+      next: () => {
+        this.bannerBusy.set(false);
+        const me = this.me();
+        if (me) this.me.set({ ...me, bannerUrl: null });
+        this.toast.success(this.i18n.t('profile.banner.removed'));
+      },
+      error: (error: unknown) => {
+        this.bannerBusy.set(false);
+        this.bannerError.set(
+          this.errorMessage(error, BANNER_ERROR_KEYS, 'profile.banner.errors.removeFailed'),
+        );
+      },
+    });
   }
 
   private runPhoto(request: Observable<MeResponse>, doneKey: string, fallbackKey: string): void {

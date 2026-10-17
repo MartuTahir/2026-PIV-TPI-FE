@@ -37,6 +37,7 @@ import {
 import { ViewportService } from '../../data-access/viewport.service';
 import {
   AttemptStatus,
+  EvaluationVerdict,
   PROGRAMMING_LANGUAGE_MONACO_IDS,
   TutorMessageResponse,
   WorkspaceFileDto,
@@ -60,6 +61,7 @@ import { EvaluationResultPanelComponent } from '../../ui/evaluation-result-panel
 import { ResolutionSpaceComponent } from '../../ui/resolution-space/resolution-space.component';
 import { AttemptTutorPanelComponent } from '../../ui/attempt-tutor-panel/attempt-tutor-panel.component';
 import { WorkspaceDiffViewerComponent } from '../../ui/workspace-diff-viewer/workspace-diff-viewer.component';
+import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
@@ -407,6 +409,8 @@ export class AttemptWorkspacePageComponent {
   private readonly viewport = inject(ViewportService);
   private readonly draftStorage = inject(DRAFT_STORAGE);
   private readonly destroyRef = inject(DestroyRef);
+  /** Broadcasts a roadmap progress refresh when the delivery freezes or its evaluation passes. */
+  private readonly syncChannel = inject(SyncChannelService);
   protected readonly i18n = inject(I18nPort);
 
   /**
@@ -881,6 +885,14 @@ export class AttemptWorkspacePageComponent {
       onCleanup(() => clearInterval(timer));
     });
 
+    // A passed practical challenge completes its roadmap node in the backend: tell the roadmap to
+    // refresh its progress so the completed node shows without a manual reload.
+    effect(() => {
+      if (this.evaluationVerdict() === EvaluationVerdict.Passed) {
+        this.syncChannel.broadcast({ type: 'roadmap_updated' });
+      }
+    });
+
     // Warns before the tab is closed or reloaded while there are unsaved
     // changes. The draft is already persisted, so the warning only protects the
     // student from leaving by accident.
@@ -1154,6 +1166,9 @@ export class AttemptWorkspacePageComponent {
         this.attempt.reload();
         this.files.reload();
         this.submitting.set(false);
+        // The delivery freezes the attempt; its roadmap node may now be complete. Ask the roadmap
+        // to refresh its progress so the map shows it without a manual reload.
+        this.syncChannel.broadcast({ type: 'roadmap_updated' });
       },
       error: (error: unknown) => {
         this.submitting.set(false);

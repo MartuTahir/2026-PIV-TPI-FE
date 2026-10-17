@@ -1,0 +1,242 @@
+:host {
+  display: block;
+  color: var(--tpi-text);
+}
+
+.ranking-page {
+  display: grid;
+  gap: 1.25rem;
+}
+
+/* The tone already says the zone; the status icon of the callout only added a stray "?". */
+.me-callout ::ng-deep generic-status-icon {
+  display: none;
+}
+
+.me-callout ::ng-deep .tpi-alert {
+  grid-template-columns: 1fr auto;
+}
+
+.me-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.me-pos {
+  font-size: 1.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.me-summary {
+  display: grid;
+  flex: 1 1 16rem;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.me-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.me-xp {
+  font-size: var(--fs-h3);
+  font-variant-numeric: tabular-nums;
+}
+
+.me-gap {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--tpi-text-secondary);
+}
+
+.me-pos small {
+  font-size: 0.875rem;
+  color: var(--tpi-text-secondary);
+}
+
+.how-promo {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--tpi-border);
+  border-radius: 0.5rem;
+  background: var(--tpi-surface);
+}
+
+.zones-off {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
+.how-promo summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--tpi-primary);
+}
+
+.how-promo summary:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+  border-radius: 0.25rem;
+}
+
+.how-promo p,
+.how-promo ul {
+  margin: var(--space-2) 0 0;
+}
+
+.how-promo ul {
+  padding-left: 1.25rem;
+}
+
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--tpi-border);
+  border-radius: 0.5rem;
+  background: var(--tpi-surface);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 0.625rem 0.75rem;
+  text-align: left;
+  border-bottom: 1px solid var(--tpi-border);
+}
+
+th {
+  font-size: 0.75rem;
+  color: var(--tpi-text-secondary);
+}
+
+.center {
+  text-align: center;
+}
+
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+th.center,
+td.center {
+  text-align: center;
+}
+
+.who {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.who-text {
+  display: grid;
+  gap: 0.125rem;
+}
+
+.tiebreak {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--tpi-text-secondary);
+}
+
+.muted {
+  color: var(--tpi-text-secondary);
+}
+
+tr.me td {
+  background: color-mix(in srgb, var(--tpi-primary) 12%, var(--tpi-surface));
+  font-weight: 700;
+}
+
+tr.zone td {
+  text-align: center;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--tpi-text-secondary);
+  background: var(--tpi-bg);
+}
+
+tr.zone.promo td {
+  color: var(--tpi-success);
+}
+
+tr.zone.risk td {
+  color: var(--tpi-danger);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.sk-pos {
+  width: 3.5rem;
+}
+
+.sk-num {
+  width: 5.5rem;
+}
+
+.sk-state {
+  width: 7rem;
+}
+
+.sk-who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.sk-name {
+  flex: 1;
+  min-width: 6rem;
+}
+
+.course-pick ul {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.course-link {
+  display: block;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--tpi-border);
+  border-radius: 0.5rem;
+  background: var(--tpi-surface);
+  color: var(--tpi-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.course-link:hover,
+.course-link:focus-visible {
+  border-color: var(--tpi-primary);
+}
+
+.who-open {
+  padding: 0;
+  text-align: left;
+}
+
+/* The kit renders avatar images pixelated (made for the pixel sprite): real photos look jagged. */
+.who ::ng-deep generic-avatar .img {
+  image-rendering: auto;
+}

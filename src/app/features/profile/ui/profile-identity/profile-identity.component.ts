@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 
 import {
   GenericAvatar,
@@ -6,6 +6,7 @@ import {
   GenericButton,
   GenericCard,
   GenericImportButton,
+  GenericIcon,
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
@@ -25,14 +26,54 @@ interface IdentityFact {
 @Component({
   selector: 'app-profile-identity',
   standalone: true,
-  imports: [GenericAvatar, GenericBadge, GenericButton, GenericCard, GenericImportButton, TPipe],
+  imports: [
+    GenericIcon,
+    GenericAvatar,
+    GenericBadge,
+    GenericButton,
+    GenericCard,
+    GenericImportButton,
+    TPipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <generic-card padding="none">
+      <div class="banner" [class.fallback]="!me().bannerUrl || bannerImageError()">
+        @if (me().bannerUrl && !bannerImageError()) {
+          <img [src]="me().bannerUrl" alt="" (error)="markBannerUnavailable()" />
+        }
+        <div class="banner-actions">
+          <generic-import-button
+            variant="quiet"
+            size="sm"
+            [accept]="bannerAccept()"
+            [disabled]="bannerBusy()"
+            [label]="(bannerBusy() ? 'profile.banner.uploading' : 'profile.banner.change') | t"
+            (filesSelected)="selectBanner($event[0])"
+          />
+          @if (me().bannerUrl) {
+            <generic-button
+              variant="quiet"
+              size="sm"
+              [destructive]="true"
+              [disabled]="bannerBusy()"
+              (click)="removeBanner()"
+            >
+              {{ 'profile.banner.remove' | t }}
+            </generic-button>
+          }
+        </div>
+      </div>
+
+      @if (bannerError(); as message) {
+        <div class="banner-status">
+          <p class="banner-error" role="alert">{{ message }}</p>
+        </div>
+      }
+
       <section class="identity" aria-labelledby="profile-name">
         <div class="photo-col">
-          <!-- TODO(ui-kit): the mock's avatar is 112px; GenericAvatar stops at xl (72px). -->
-          <generic-avatar [name]="fullName()" [src]="me().avatarUrl ?? undefined" size="xl" />
+          <generic-avatar [name]="fullName()" [src]="me().avatarUrl ?? undefined" size="2xl" />
           <generic-import-button
             variant="quiet"
             size="sm"
@@ -70,7 +111,7 @@ interface IdentityFact {
                 {{ me().email }}
                 @if (me().emailVerified) {
                   <span class="verified">
-                    <span aria-hidden="true">✓</span>
+                    <generic-icon name="check" [size]="12" />
                     {{ 'profile.identity.verified' | t }}
                   </span>
                 } @else {
@@ -80,7 +121,7 @@ interface IdentityFact {
             </div>
             <generic-badge [tone]="isActive() ? 'success' : 'gold'" size="sm">
               @if (isActive()) {
-                <span aria-hidden="true">✓</span>
+                <generic-icon name="check" [size]="12" />
               }
               {{ 'profile.status.' + me().accountStatus | t }}
             </generic-badge>
@@ -113,13 +154,37 @@ export class ProfileIdentityComponent {
   readonly photoBusy = input(false);
   /** Message about the last failed photo change. */
   readonly photoError = input<string | null>(null);
+  readonly bannerAccept = input('image/*');
+  readonly bannerBusy = input(false);
+  readonly bannerError = input<string | null>(null);
 
   /** The image the user picked; the container validates and uploads it. */
   readonly photoSelected = output<File>();
   readonly photoRemove = output<void>();
+  readonly bannerSelected = output<File>();
+  readonly bannerRemove = output<void>();
+
+  private readonly failedBannerUrl = signal<string | null>(null);
+  protected readonly bannerImageError = computed(() => {
+    const bannerUrl = this.me().bannerUrl ?? null;
+    return bannerUrl !== null && this.failedBannerUrl() === bannerUrl;
+  });
 
   protected readonly fullName = computed(() => `${this.me().firstNames} ${this.me().lastNames}`);
   protected readonly isActive = computed(() => this.me().accountStatus === 'ACTIVE');
+
+  protected markBannerUnavailable(): void {
+    this.failedBannerUrl.set(this.me().bannerUrl ?? null);
+  }
+
+  protected selectBanner(file: File | undefined): void {
+    if (!file) return;
+    this.bannerSelected.emit(file);
+  }
+
+  protected removeBanner(): void {
+    this.bannerRemove.emit();
+  }
 
   protected readonly facts = computed<IdentityFact[]>(() => {
     const me = this.me();

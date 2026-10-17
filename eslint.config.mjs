@@ -51,6 +51,60 @@ export default tseslint.config(
     },
   },
   {
+    // AGENTS.md FORBIDDEN rules that used to be prose only. Each one is enforced here.
+    files: ['**/*.ts'],
+    ignores: ['**/*.spec.ts'],
+    rules: {
+      '@angular-eslint/prefer-inject': 'error', // #5 no constructor DI
+      '@angular-eslint/prefer-standalone': 'error', // #2 no NgModule-declared components
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "Decorator[expression.callee.name='NgModule']",
+          message: 'FORBIDDEN #2: NgModule is not allowed. Use standalone components (AGENTS.md).',
+        },
+        {
+          selector:
+            'Decorator[expression.callee.name=/^(Input|Output|ViewChild|ViewChildren|ContentChild|ContentChildren)$/]',
+          message:
+            'FORBIDDEN #4: use input()/output()/model()/viewChild()/viewChildren()/contentChild() instead of decorators.',
+        },
+        {
+          selector:
+            'PropertyDefinition[readonly!=true][value.callee.name=/^(signal|computed|linkedSignal|input|output|model|viewChild|viewChildren|contentChild|contentChildren)$/]',
+          message:
+            'FORBIDDEN #6: signal/computed/input/output properties must be declared readonly.',
+        },
+        {
+          selector:
+            'PropertyDefinition[readonly!=true][value.callee.object.name=/^(input|model|viewChild|viewChildren|contentChild|contentChildren)$/]',
+          message:
+            'FORBIDDEN #6: signal/computed/input/output properties must be declared readonly.',
+        },
+        {
+          selector: "ImportDeclaration[source.value='zone.js']",
+          message: 'FORBIDDEN #8: the app is zoneless. Do not import zone.js.',
+        },
+        {
+          selector:
+            "CallExpression[callee.object.name='localStorage'][callee.property.name='setItem'][arguments.0.value=/token|role|jwt|session|secret/i]",
+          message:
+            'FORBIDDEN #10: never keep auth tokens or roles in localStorage (use the gateway session cookie).',
+        },
+        {
+          selector: 'Literal[value=/localhost|127\\.0\\.0\\.1|0\\.0\\.0\\.0/]',
+          message:
+            'FORBIDDEN #1: do not hardcode hosts/ports. Use environment.apiUrl (see PROXY.md).',
+        },
+        {
+          selector: 'TemplateElement[value.raw=/localhost|127\\.0\\.0\\.1|0\\.0\\.0\\.0/]',
+          message:
+            'FORBIDDEN #1: do not hardcode hosts/ports. Use environment.apiUrl (see PROXY.md).',
+        },
+      ],
+    },
+  },
+  {
     files: ['**/*.spec.ts'],
     rules: {
       '@typescript-eslint/no-floating-promises': 'off',

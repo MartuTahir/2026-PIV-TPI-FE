@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { TimeoutError } from 'rxjs';
 
 import { I18nPort } from '../../../core/i18n';
-import { ApiError } from '../../../core/models/problem-details.model';
+import { ApiError, ProblemDetails } from '../../../core/models/problem-details.model';
 
 import { parseEnrollmentError } from './enrollment-notice.models';
 import { COURSE_CLOSED_SLUG as COURSE_CLOSED } from './market-api-error';
@@ -23,6 +23,25 @@ export const PURCHASE_ERROR_KEYS = {
   COURSE_CLOSED: 'marketplace.errors.purchase.COURSE_CLOSED',
   OFFER_EXPIRED: 'marketplace.errors.purchase.OFFER_EXPIRED',
   IDEMPOTENCY_CONFLICT: 'marketplace.errors.purchase.IDEMPOTENCY_CONFLICT',
+  LIFE_CAP_REACHED: 'marketplace.errors.purchase.LIFE_CAP_REACHED',
+  LIFE_CAP_REACHED_MAX: 'marketplace.errors.purchase.LIFE_CAP_REACHED_MAX',
+  INSUFFICIENT_FUNDS: 'marketplace.errors.purchase.INSUFFICIENT_FUNDS',
+} as const;
+
+/**
+ * Stable error codes returned by tpi-market in problem+json payloads (`code` or `error`).
+ */
+export const MARKET_PURCHASE_CODES = {
+  LIFE_CAP_REACHED: 'MARKET_LIFE_CAP_REACHED',
+  INSUFFICIENT_FUNDS: 'MARKET_INSUFFICIENT_FUNDS',
+  OFFER_OUT_OF_STOCK: 'MARKET_OFFER_OUT_OF_STOCK',
+  OFFER_INACTIVE: 'MARKET_OFFER_INACTIVE',
+  OFFER_EXPIRED: 'MARKET_OFFER_EXPIRED',
+  OFFER_NOT_FOUND: 'MARKET_OFFER_NOT_FOUND',
+  OFFER_NOT_AVAILABLE: 'MARKET_OFFER_NOT_AVAILABLE',
+  IDEMPOTENCY_CONFLICT: 'MARKET_IDEMPOTENCY_KEY_CONFLICT',
+  COURSE_DISABLED: 'MARKET_COURSE_DISABLED',
+  ORDER_ACCESS_DENIED: 'MARKET_ORDER_ACCESS_DENIED',
 } as const;
 
 /**
@@ -32,6 +51,8 @@ export const PURCHASE_ERROR_KEYS = {
  * are resolved by `parseEnrollmentError`.
  */
 const MARKET_SLUGS = {
+  LIFE_CAP_REACHED: 'life-cap-reached',
+  INSUFFICIENT_FUNDS: 'insufficient-funds',
   OFFER_NOT_FOUND: 'catalog-offer-not-found',
   OFFER_INACTIVE: 'catalog-offer-inactive',
   OFFER_OUT_OF_STOCK: 'catalog-offer-out-of-stock',
@@ -56,35 +77,133 @@ function isTransientFailure(error: unknown): boolean {
   return error instanceof HttpErrorResponse && (error.status === 0 || error.status >= 500);
 }
 
-/** Message for a problem+json rejection; branches on `ApiError.slug`, never on the status alone. */
+interface MarketProblemPayload {
+  readonly code?: string;
+  readonly slug?: string | null;
+  readonly params?: Record<string, unknown>;
+}
+
+function extractProblemPayload(error: unknown): MarketProblemPayload | null {
+  if (error instanceof ApiError) {
+    const raw = error.problem as ProblemDetails & {
+      readonly code?: string;
+      readonly error?: string;
+      readonly params?: Record<string, unknown>;
+    };
+    return {
+      code: raw.code ?? raw.error,
+      slug: error.slug,
+      params: raw.params,
+    };
+  }
+  if (
+    error instanceof HttpErrorResponse &&
+    typeof error.error === 'object' &&
+    error.error !== null
+  ) {
+    const body = error.error as Record<string, unknown>;
+    const code =
+      typeof body['code'] === 'string'
+        ? body['code']
+        : typeof body['error'] === 'string'
+          ? body['error']
+          : undefined;
+    const typeStr = typeof body['type'] === 'string' ? body['type'] : undefined;
+    const slug = typeStr ? (typeStr.split('/').pop() ?? null) : null;
+    const params =
+      typeof body['params'] === 'object' && body['params'] !== null
+        ? (body['params'] as Record<string, unknown>)
+        : undefined;
+    return { code, slug, params };
+  }
+  return null;
+}
+
+/**
+ * Maps extracted problem payload fields (code falling back to slug) to a translated message.
+ */
+function mapPayloadToMessage(i18n: I18nPort, payload: MarketProblemPayload): string | null {
+  const { code, slug, params } = payload;
+
+  if (code === MARKET_PURCHASE_CODES.LIFE_CAP_REACHED || slug === MARKET_SLUGS.LIFE_CAP_REACHED) {
+    const rawMaxLives = params?.['maxLives'];
+    const maxLives =
+      typeof rawMaxLives === 'number' || typeof rawMaxLives === 'string' ? rawMaxLives : undefined;
+    return maxLives !== undefined && maxLives !== ''
+      ? i18n.t(PURCHASE_ERROR_KEYS.LIFE_CAP_REACHED_MAX, { maxLives })
+      : i18n.t(PURCHASE_ERROR_KEYS.LIFE_CAP_REACHED);
+  }
+
+  if (
+    code === MARKET_PURCHASE_CODES.INSUFFICIENT_FUNDS ||
+    slug === MARKET_SLUGS.INSUFFICIENT_FUNDS
+  ) {
+    return i18n.t(PURCHASE_ERROR_KEYS.INSUFFICIENT_FUNDS);
+  }
+
+  if (
+    code === MARKET_PURCHASE_CODES.OFFER_NOT_FOUND ||
+    code === MARKET_PURCHASE_CODES.OFFER_NOT_AVAILABLE ||
+    slug === MARKET_SLUGS.OFFER_NOT_FOUND
+  ) {
+    return i18n.t(PURCHASE_ERROR_KEYS.OFFER_GONE);
+  }
+
+  if (code === MARKET_PURCHASE_CODES.OFFER_INACTIVE || slug === MARKET_SLUGS.OFFER_INACTIVE) {
+    return i18n.t(PURCHASE_ERROR_KEYS.OFFER_INACTIVE);
+  }
+
+  if (
+    code === MARKET_PURCHASE_CODES.OFFER_OUT_OF_STOCK ||
+    slug === MARKET_SLUGS.OFFER_OUT_OF_STOCK
+  ) {
+    return i18n.t(PURCHASE_ERROR_KEYS.OUT_OF_STOCK);
+  }
+
+  if (code === MARKET_PURCHASE_CODES.OFFER_EXPIRED || slug === MARKET_SLUGS.OFFER_EXPIRED) {
+    return i18n.t(PURCHASE_ERROR_KEYS.OFFER_EXPIRED);
+  }
+
+  if (
+    code === MARKET_PURCHASE_CODES.IDEMPOTENCY_CONFLICT ||
+    slug === MARKET_SLUGS.IDEMPOTENCY_CONFLICT
+  ) {
+    return i18n.t(PURCHASE_ERROR_KEYS.IDEMPOTENCY_CONFLICT);
+  }
+
+  if (
+    code === MARKET_PURCHASE_CODES.COURSE_DISABLED ||
+    slug === MARKET_SLUGS.COURSE_CLOSED ||
+    slug === 'course-market-disabled'
+  ) {
+    return i18n.t(PURCHASE_ERROR_KEYS.COURSE_CLOSED);
+  }
+
+  if (code === MARKET_PURCHASE_CODES.ORDER_ACCESS_DENIED || slug === 'access-denied') {
+    return i18n.t(PURCHASE_ERROR_KEYS.ROLE_NOT_ALLOWED);
+  }
+
+  return null;
+}
+
+/** Message for a problem+json rejection; branches on code falling back to slug, never on status alone. */
 function apiErrorMessage(i18n: I18nPort, error: ApiError): string {
   const enrollmentNotice = parseEnrollmentError(i18n, error);
   if (enrollmentNotice) {
     return enrollmentNotice.message;
   }
 
-  // ErrorTypeSlug only lists the Gateway's platform slugs; tpi-market adds its own.
-  const slug: string | null = error.slug;
-  switch (slug) {
-    case 'access-denied':
-      return i18n.t(PURCHASE_ERROR_KEYS.ROLE_NOT_ALLOWED);
-    case MARKET_SLUGS.OFFER_NOT_FOUND:
-      return i18n.t(PURCHASE_ERROR_KEYS.OFFER_GONE);
-    case MARKET_SLUGS.OFFER_INACTIVE:
-      return i18n.t(PURCHASE_ERROR_KEYS.OFFER_INACTIVE);
-    case MARKET_SLUGS.OFFER_OUT_OF_STOCK:
-      return i18n.t(PURCHASE_ERROR_KEYS.OUT_OF_STOCK);
-    case MARKET_SLUGS.OFFER_EXPIRED:
-      return i18n.t(PURCHASE_ERROR_KEYS.OFFER_EXPIRED);
-    case MARKET_SLUGS.IDEMPOTENCY_CONFLICT:
-      return i18n.t(PURCHASE_ERROR_KEYS.IDEMPOTENCY_CONFLICT);
-    case MARKET_SLUGS.COURSE_CLOSED:
-      return i18n.t(PURCHASE_ERROR_KEYS.COURSE_CLOSED);
-    default:
-      return i18n.t(
-        isTransientFailure(error) ? PURCHASE_ERROR_KEYS.CONNECTION : PURCHASE_ERROR_KEYS.GENERIC,
-      );
+  const payload = extractProblemPayload(error);
+  if (payload) {
+    const mapped = mapPayloadToMessage(i18n, payload);
+    if (mapped) {
+      return mapped;
+    }
   }
+
+  return i18n.t(
+    isTransientFailure(error) ? PURCHASE_ERROR_KEYS.CONNECTION : PURCHASE_ERROR_KEYS.GENERIC,
+  );
 }
 
 /**
@@ -100,6 +219,13 @@ function apiErrorMessage(i18n: I18nPort, error: ApiError): string {
 export function purchaseErrorMessage(i18n: I18nPort, error: unknown): string {
   if (error instanceof ApiError) {
     return apiErrorMessage(i18n, error);
+  }
+  const payload = extractProblemPayload(error);
+  if (payload) {
+    const mapped = mapPayloadToMessage(i18n, payload);
+    if (mapped) {
+      return mapped;
+    }
   }
   return i18n.t(
     isTransientFailure(error) ? PURCHASE_ERROR_KEYS.CONNECTION : PURCHASE_ERROR_KEYS.GENERIC,
@@ -125,6 +251,7 @@ export function shouldReuseIdempotencyKey(error: unknown): boolean {
 export interface PurchaseFailureDetails {
   readonly status?: number;
   readonly slug?: string;
+  readonly code?: string;
   /** Gateway/Mercado request id, to find the request in the backend logs. */
   readonly requestId?: string;
   readonly message?: string;
@@ -137,18 +264,80 @@ export interface PurchaseFailureDetails {
  */
 export function purchaseFailureDetails(error: unknown): PurchaseFailureDetails {
   if (error instanceof ApiError) {
+    const raw = error.problem as ProblemDetails & {
+      readonly code?: string;
+      readonly error?: string;
+    };
     return {
       status: error.problem.status,
       slug: error.slug ?? undefined,
+      code: raw.code ?? raw.error,
       requestId: error.problem.requestId,
       message: error.message,
     };
   }
   if (error instanceof HttpErrorResponse) {
-    return { status: error.status, message: error.message };
+    const body =
+      typeof error.error === 'object' && error.error !== null
+        ? (error.error as Record<string, unknown>)
+        : undefined;
+    const code =
+      typeof body?.['code'] === 'string'
+        ? body['code']
+        : typeof body?.['error'] === 'string'
+          ? body['error']
+          : undefined;
+    return { status: error.status, code, message: error.message };
   }
   if (error instanceof Error) {
     return { message: error.message };
   }
   return {};
+}
+
+/**
+ * Dictionary keys of messages when canceling an in-progress purchase (US-9734).
+ */
+export const CANCEL_ERROR_KEYS = {
+  NOT_CANCELLABLE: 'marketplace.errors.cancel.NOT_CANCELLABLE',
+  GENERIC: 'marketplace.errors.cancel.GENERIC',
+} as const;
+
+export const ORDER_NOT_CANCELLABLE_SLUG = 'order-not-cancellable';
+export const ORDER_NOT_CANCELLABLE_ERROR = 'ORDER_NOT_CANCELLABLE';
+
+/** problem+json body fields read here; `error` is tpi-market's `ErrorApi.error` extension to `ProblemDetails`. */
+interface MarketCancelProblemBody {
+  status?: number;
+  error?: string;
+}
+
+/**
+ * True when the order cancellation was rejected because the order is past the cancellation window.
+ * tpi-market answers 409 with type slug `order-not-cancellable` and `ErrorApi.error = 'ORDER_NOT_CANCELLABLE'`.
+ */
+export function isOrderNotCancellableError(error: unknown): boolean {
+  if (error instanceof ApiError) {
+    const slug: string | null = error.slug;
+    const problem: MarketCancelProblemBody = error.problem;
+    return slug === ORDER_NOT_CANCELLABLE_SLUG || problem.error === ORDER_NOT_CANCELLABLE_ERROR;
+  }
+  if (error instanceof HttpErrorResponse) {
+    const body =
+      typeof error.error === 'object' && error.error !== null
+        ? (error.error as MarketCancelProblemBody)
+        : undefined;
+    return body?.error === ORDER_NOT_CANCELLABLE_ERROR;
+  }
+  return false;
+}
+
+/**
+ * Translates a failed order cancellation into a student-facing message (US-9734).
+ */
+export function cancelOrderErrorMessage(i18n: I18nPort, error: unknown): string {
+  if (isOrderNotCancellableError(error)) {
+    return i18n.t(CANCEL_ERROR_KEYS.NOT_CANCELLABLE);
+  }
+  return i18n.t(CANCEL_ERROR_KEYS.GENERIC);
 }

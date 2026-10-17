@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   HostListener,
+  inject,
   input,
   output,
   signal,
@@ -11,6 +12,7 @@ import { DatePipe } from '@angular/common';
 
 import { GenericBadge, GenericButton, GenericCallout, GenericIcon } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   getAlertTone,
   isRetentionAlert,
@@ -25,7 +27,7 @@ import {
 @Component({
   selector: 'app-notification-card',
   standalone: true,
-  imports: [DatePipe, GenericBadge, GenericButton, GenericCallout, GenericIcon],
+  imports: [DatePipe, GenericBadge, GenericButton, GenericCallout, GenericIcon, TPipe],
   template: `
     <article
       class="notification-card"
@@ -60,7 +62,15 @@ import {
           }
 
           @if (!item().isRead) {
-            <generic-badge tone="primary" appearance="outline" size="sm">Nueva</generic-badge>
+            <generic-badge tone="primary" appearance="outline" size="sm">
+              {{ 'notifications.card.new' | t }}
+            </generic-badge>
+          }
+
+          @if (category(); as categoryName) {
+            <generic-badge class="category-badge" tone="neutral" appearance="outline" size="sm">
+              {{ categoryName }}
+            </generic-badge>
           }
 
           <time
@@ -77,11 +87,8 @@ import {
 
       @if (isUrgent() && isMobile() && item().targetUrl) {
         <div class="mobile-warning-wrapper">
-          <generic-callout tone="gold" title="Aviso de administración">
-            <p>
-              Esta acción requiere resolución de pantalla de escritorio para ejecutar procesos de
-              purga o conservación.
-            </p>
+          <generic-callout tone="gold" [title]="'notifications.card.desktopTitle' | t">
+            <p>{{ 'notifications.card.desktopBody' | t }}</p>
           </generic-callout>
         </div>
       }
@@ -225,8 +232,12 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NotificationCardComponent {
+  private readonly i18n = inject(I18nPort);
+
   /** Notification data item to render. */
   readonly item = input.required<UserNotificationItem>();
+  /** Category name in the active language, shown as a tag when known. */
+  readonly category = input<string | null>(null);
 
   /** Emits when the user navigates or activates the notification. */
   readonly actionSelected = output<UserNotificationItem>();
@@ -254,19 +265,30 @@ export class NotificationCardComponent {
 
   /** Text label for the urgent badge. */
   readonly alertLabel = computed(() => {
-    return this.isFinalExpiration() ? 'URGENTE - VENCIMIENTO' : 'ALERTA CONSERVACIÓN';
+    return this.i18n.t(
+      this.isFinalExpiration()
+        ? 'notifications.card.finalExpiration'
+        : 'notifications.card.retentionAlert',
+    );
   });
 
   /** Accessible label for screen readers. */
   readonly ariaLabel = computed(() => {
-    const urgency = this.isUrgent() ? 'Alerta urgente de conservación de datos: ' : '';
-    const readStatus = this.item().isRead ? 'Leída' : 'No leída';
-    return `${urgency}${this.item().title}. ${this.item().body}. Estado: ${readStatus}`;
+    const item = this.item();
+    const status = this.i18n.t(item.isRead ? 'notifications.card.read' : 'notifications.unread');
+    const label = this.i18n.t('notifications.card.ariaLabel', {
+      title: item.title,
+      body: item.body,
+      status,
+    });
+    return this.isUrgent() ? `${this.i18n.t('notifications.card.urgentPrefix')} ${label}` : label;
   });
 
   /** Label for the action button. */
   readonly actionButtonLabel = computed(() => {
-    return this.isUrgent() ? 'Gestionar Conservación' : 'Ver detalle';
+    return this.i18n.t(
+      this.isUrgent() ? 'notifications.card.manageRetention' : 'notifications.card.viewDetail',
+    );
   });
 
   @HostListener('window:resize')

@@ -305,25 +305,21 @@ describe('OfferFormComponent', () => {
     });
   });
 
-  describe('item validity for LIFE offers (US-3684 T03)', () => {
+  describe('post-purchase duration removal (Task #9330)', () => {
     beforeEach(() => {
       fixture.componentRef.setInput('templates', ALL_TEMPLATES);
       fixture.detectChanges();
     });
 
-    it('does not send the validity typed under another template once LIFE is picked', () => {
+    it('does not carry an item validity key in the publish request', () => {
       component.onTemplateChange('tpl-shield-base');
-      component.itemValidityDays.set('30');
-      component.onTemplateChange('tpl-life-potion');
+      component.customName.set('Escudo');
+      component.customDescription.set('Protege');
 
-      expect(component.buildPublishRequest().itemValidityDays).toBeUndefined();
-    });
+      const request = component.buildPublishRequest();
 
-    it('still sends the validity for other item types', () => {
-      component.onTemplateChange('tpl-shield-base');
-      component.itemValidityDays.set('30');
-
-      expect(component.buildPublishRequest().itemValidityDays).toBe(30);
+      expect('itemValidityDays' in request).toBe(false);
+      expect('item_validity_days' in request).toBe(false);
     });
   });
 
@@ -766,15 +762,22 @@ describe('OfferFormComponent', () => {
       expect((control('Precio en monedas') as HTMLInputElement).value).toBe('400');
     });
 
-    it('does not offer a validity for a LIFE template', () => {
+    it('emits a LIFE template publish payload without an item validity key', () => {
+      const payloads: Record<string, unknown>[] = [];
+      component.formSubmit.subscribe(p => payloads.push(p as unknown as Record<string, unknown>));
       pickType('tpl-life-potion');
       click('Siguiente');
       type('Nombre de la oferta', 'Vida');
       type('Descripción', 'Una vida');
       click('Siguiente');
 
-      expect(text()).not.toContain('Vigencia después de la compra');
       expect(text()).toContain('Unidades a la venta');
+      type('Unidades a la venta', '10');
+      click('Siguiente');
+      click('Publicar oferta');
+
+      expect(payloads.length).toBe(1);
+      expect('itemValidityDays' in (payloads[0] ?? {})).toBe(false);
     });
 
     it('titles the mechanics step after the type and shows the mock labels', () => {
@@ -883,6 +886,7 @@ describe('OfferFormComponent', () => {
       click('Siguiente');
       click('Publicar oferta');
 
+      expect('itemValidityDays' in (payloads[0] as object)).toBe(false);
       expect(payloads).toEqual([
         {
           templateId: 'tpl-shield-base',
@@ -891,7 +895,6 @@ describe('OfferFormComponent', () => {
           customDescription: 'Protege',
           coinPrice: 350,
           totalStock: 10,
-          itemValidityDays: undefined,
           publicationTtlMinutes: undefined,
           configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'PRACTICAL_ONLY' },
         },
@@ -999,10 +1002,9 @@ describe('OfferFormComponent', () => {
         click('Siguiente');
         click('Guardar cambios');
 
-        // The stock was not touched, so it is left out and the backend keeps it.
+        // The name and the stock were not touched, so they are left out and the backend keeps them.
         expect(payloads).toEqual([
           {
-            customName: 'Escudo Rúnico',
             customDescription: 'Protege',
             coinPrice: 350,
             active: true,
@@ -1266,7 +1268,6 @@ describe('OfferFormComponent', () => {
 
     it('flags only the stock fact of the preview as invalid and keeps the other facts', () => {
       seedCreate();
-      component.itemValidityDays.set('30');
       component.onStockChange('5');
       const validFacts = component.previewView()?.facts ?? [];
       component.onStockChange('501');
@@ -1370,6 +1371,310 @@ describe('OfferFormComponent', () => {
         expect(component.totalStockRawError()).toContain('2 unidades ya vendidas');
         expect(previewStock()).toBe('Stock inválido');
         expect(submit()).toEqual([]);
+      });
+    });
+  });
+
+  describe('offer name limited to 1..50 (fix offer name max 50)', () => {
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const LEGACY_NAME = 'L'.repeat(60);
+    const TOO_LONG = 'El nombre puede tener hasta 50 caracteres.';
+
+    const legacyOffer: CourseCatalogManageOffer = {
+      id: 12,
+      courseId: 'COURSE_PROG4_2026',
+      templateId: 'tpl-shield-base',
+      itemType: 'SHIELD',
+      customName: LEGACY_NAME,
+      customDescription: 'Protege',
+      coinPrice: 350,
+      totalStock: 10,
+      unitsSold: 0,
+      availableStock: 10,
+      active: true,
+      configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
+    };
+
+    function seedCreate(name: string): void {
+      fixture.componentRef.setInput('templates', ALL_TEMPLATES);
+      component.onTemplateChange('tpl-shield-base');
+      component.customName.set(name);
+      component.customDescription.set('Protege');
+      fixture.detectChanges();
+    }
+
+    function seedEdit(offer: CourseCatalogManageOffer): void {
+      fixture.componentRef.setInput('mode', 'edit');
+      fixture.componentRef.setInput('initialValue', offer);
+      fixture.detectChanges();
+    }
+
+    function submit(): Record<string, unknown>[] {
+      const payloads: Record<string, unknown>[] = [];
+      component.formSubmit.subscribe(p => payloads.push({ ...p }));
+      component.activeStepId.set('mechanics');
+      component.onNext(new Event('submit'));
+      return payloads;
+    }
+
+    /** The native control of the name field on the general step. */
+    function nameInput(): HTMLInputElement {
+      component.activeStepId.set('general');
+      fixture.detectChanges();
+      const field = Array.from(host().querySelectorAll('generic-input')).find(el =>
+        el.textContent?.includes('Nombre de la oferta'),
+      );
+      const input = field?.querySelector('input');
+      if (!input) throw new Error('No name input');
+      return input;
+    }
+
+    it('accepts 1, 24, 25 and 50 characters and sends them on create', () => {
+      for (const length of [1, 24, 25, 50]) {
+        const name = 'N'.repeat(length);
+        seedCreate(name);
+
+        expect(component.customNameRawError()).toBe('');
+        const payloads = submit();
+        expect(payloads.length).toBe(1);
+        expect(payloads[0]['customName']).toBe(name);
+      }
+    });
+
+    it('rejects 51 characters with the 50 maximum and blocks the submit', () => {
+      seedCreate('N'.repeat(51));
+
+      expect(component.customNameRawError()).toBe(TOO_LONG);
+      expect(submit()).toEqual([]);
+    });
+
+    it('validates the length on the entered text, before the trim on submit', () => {
+      seedCreate(`${'N'.repeat(50)} `);
+
+      expect(component.customNameRawError()).toBe(TOO_LONG);
+    });
+
+    it('still rejects a blank name', () => {
+      seedCreate('   ');
+
+      expect(component.customNameRawError()).toBe('El nombre es obligatorio.');
+      expect(submit()).toEqual([]);
+    });
+
+    it('caps typing and paste at 50 through the native maxlength', () => {
+      seedCreate('Escudo');
+
+      const input = nameInput();
+      expect(input.getAttribute('maxlength')).toBe('50');
+      expect(input.maxLength).toBe(50);
+    });
+
+    describe('edit mode', () => {
+      it('saves a legacy offer with a 60-character name without sending customName', () => {
+        seedEdit(legacyOffer);
+
+        expect(component.customNameRawError()).toBe('');
+        const payloads = submit();
+        expect(payloads.length).toBe(1);
+        expect('customName' in payloads[0]).toBe(false);
+        expect(payloads[0]['coinPrice']).toBe(350);
+      });
+
+      it('omits customName when an ordinary name is left unchanged', () => {
+        seedEdit({ ...legacyOffer, customName: 'Escudo Rúnico' });
+
+        expect('customName' in component.buildUpdateRequest()).toBe(false);
+      });
+
+      it('rejects renaming the legacy offer to 51 characters', () => {
+        seedEdit(legacyOffer);
+        component.customName.set('R'.repeat(51));
+
+        expect(component.customNameRawError()).toBe(TOO_LONG);
+        expect(submit()).toEqual([]);
+      });
+
+      it('sends the new name when the legacy offer is renamed to 50 characters', () => {
+        seedEdit(legacyOffer);
+        const renamed = 'R'.repeat(50);
+        component.customName.set(renamed);
+
+        expect(component.customNameRawError()).toBe('');
+        const payloads = submit();
+        expect(payloads.length).toBe(1);
+        expect(payloads[0]['customName']).toBe(renamed);
+      });
+
+      it('rejects clearing the name of the legacy offer', () => {
+        seedEdit(legacyOffer);
+        component.customName.set('  ');
+
+        expect(component.customNameRawError()).toBe('El nombre es obligatorio.');
+        expect(submit()).toEqual([]);
+      });
+    });
+
+    describe('limit-reached notice', () => {
+      const NOTICE = 'Llegaste al máximo de 50 caracteres. No podés escribir más.';
+
+      /** The `generic-input` host of the name field. */
+      function nameField(): HTMLElement {
+        nameInput();
+        const field = Array.from(host().querySelectorAll<HTMLElement>('generic-input')).find(el =>
+          el.textContent?.includes('Nombre de la oferta'),
+        );
+        if (!field) throw new Error('No name field');
+        return field;
+      }
+
+      /** The polite live region that announces the notice on the general step. */
+      function liveRegion(): HTMLElement {
+        nameInput();
+        const region = host().querySelector<HTMLElement>('.offer-pane [role="status"]');
+        if (!region) throw new Error('No live region');
+        return region;
+      }
+
+      const hint = (): HTMLElement | null => nameField().querySelector('.tpi-hint');
+
+      function typeName(value: string): HTMLInputElement {
+        const input = nameInput();
+        input.value = value;
+        input.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+        return input;
+      }
+
+      function pasteName(value: string): HTMLInputElement {
+        const input = nameInput();
+        input.dispatchEvent(new Event('paste', { bubbles: true, cancelable: true }));
+        input.value = value;
+        input.dispatchEvent(new InputEvent('input', { inputType: 'insertFromPaste' }));
+        fixture.detectChanges();
+        return input;
+      }
+
+      function expectNoticeShown(input: HTMLInputElement): void {
+        const shown = hint();
+        expect(shown?.textContent?.trim()).toBe(NOTICE);
+        expect(shown?.id).toBeTruthy();
+        expect(input.getAttribute('aria-describedby')).toBe(shown?.id ?? null);
+        expect(input.hasAttribute('aria-invalid')).toBe(false);
+        expect(nameField().querySelector('.tpi-err')).toBeNull();
+        expect(liveRegion().textContent?.trim()).toBe(NOTICE);
+      }
+
+      function expectNoticeHidden(): void {
+        expect(hint()).toBeNull();
+        expect(liveRegion().textContent?.trim()).toBe('');
+      }
+
+      it('is shown when 50 characters are typed', () => {
+        seedCreate('');
+
+        expectNoticeShown(typeName('N'.repeat(50)));
+      });
+
+      it('is shown when a pasted value fills the 50 characters', () => {
+        seedCreate('');
+
+        expectNoticeShown(pasteName('P'.repeat(50)));
+      });
+
+      it('is hidden again at 49 characters', () => {
+        seedCreate('');
+        typeName('N'.repeat(50));
+
+        const input = typeName('N'.repeat(49));
+
+        expectNoticeHidden();
+        expect(input.hasAttribute('aria-describedby')).toBe(false);
+      });
+
+      it('is not shown for the intact 60-character name of a legacy offer', () => {
+        seedEdit(legacyOffer);
+
+        expectNoticeHidden();
+        expect(nameField().querySelector('.tpi-err')).toBeNull();
+      });
+
+      it('is shown on load for the intact 50-character name of an offer being edited', () => {
+        seedEdit({ ...legacyOffer, customName: 'O'.repeat(50) });
+
+        expectNoticeShown(nameInput());
+      });
+
+      it('hides when that name loses a character and shows again back at the original 50', () => {
+        const original = 'O'.repeat(50);
+        seedEdit({ ...legacyOffer, customName: original });
+
+        typeName(original.slice(0, 49));
+        expectNoticeHidden();
+
+        expectNoticeShown(typeName(original));
+        expect(component.nameUnchanged()).toBe(true);
+      });
+
+      it('is shown for a legacy offer renamed to 50 characters', () => {
+        seedEdit(legacyOffer);
+
+        expectNoticeShown(typeName('R'.repeat(50)));
+      });
+
+      it('does not block the submit of a 50-character name and renders no error', () => {
+        seedCreate('');
+        typeName('N'.repeat(50));
+
+        const payloads = submit();
+        fixture.detectChanges();
+
+        expect(payloads.length).toBe(1);
+        expect(payloads[0]['customName']).toBe('N'.repeat(50));
+        expect(nameField().querySelector('.tpi-err')).toBeNull();
+        expect(nameInput().hasAttribute('aria-invalid')).toBe(false);
+      });
+
+      it('keeps the required error, without the notice', () => {
+        seedCreate('Escudo');
+
+        const input = typeName('');
+
+        expect(nameField().querySelector('.tpi-err')?.textContent?.trim()).toBe(
+          'El nombre es obligatorio.',
+        );
+        expect(input.getAttribute('aria-invalid')).toBe('true');
+        expectNoticeHidden();
+      });
+
+      it('keeps the too-long error on a renamed legacy value, without the notice', () => {
+        seedEdit(legacyOffer);
+
+        const input = typeName('R'.repeat(59));
+
+        expect(nameField().querySelector('.tpi-err')?.textContent?.trim()).toBe(TOO_LONG);
+        expect(input.getAttribute('aria-invalid')).toBe('true');
+        expectNoticeHidden();
+      });
+
+      it('keeps a backend customName error on the field', () => {
+        seedCreate('N'.repeat(50));
+        fixture.componentRef.setInput('serverErrors', { customName: 'Nombre duplicado' });
+        fixture.detectChanges();
+
+        expect(nameField().querySelector('.tpi-err')?.textContent?.trim()).toBe('Nombre duplicado');
+        expect(nameInput().getAttribute('aria-invalid')).toBe('true');
+      });
+
+      it('is announced through a polite live region that is present before the limit', () => {
+        seedCreate('');
+
+        const region = liveRegion();
+        expect(region.getAttribute('aria-live')).toBe('polite');
+        expect(region.textContent?.trim()).toBe('');
+
+        typeName('N'.repeat(50));
+        expect(liveRegion()).toBe(region);
+        expect(region.textContent?.trim()).toBe(NOTICE);
       });
     });
   });

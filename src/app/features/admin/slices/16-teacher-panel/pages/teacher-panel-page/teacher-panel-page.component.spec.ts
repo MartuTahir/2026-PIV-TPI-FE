@@ -4,6 +4,7 @@ import {
   TestRequest,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 
@@ -154,6 +155,15 @@ describe('TeacherPanelPageComponent', () => {
 
   function element(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
+  }
+
+  /** Entries of the open kit menu, which renders in a CDK overlay outside the component. */
+  function menuItems(): HTMLButtonElement[] {
+    return Array.from(
+      TestBed.inject(OverlayContainer)
+        .getContainerElement()
+        .querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
+    );
   }
 
   /**
@@ -307,9 +317,7 @@ describe('TeacherPanelPageComponent', () => {
     ).find(candidate => candidate.textContent?.trim().startsWith(menu));
     trigger?.click();
     fixture.detectChanges();
-    const item = Array.from(element().querySelectorAll<HTMLElement>('[role="menuitem"]')).find(
-      candidate => candidate.textContent?.includes(text),
-    );
+    const item = menuItems().find(candidate => candidate.textContent?.includes(text));
     item?.click();
     fixture.detectChanges();
   }
@@ -1210,9 +1218,7 @@ describe('TeacherPanelPageComponent', () => {
       .querySelector<HTMLElement>('app-teacher-panel-filter-menu button[aria-haspopup="menu"]')
       ?.click();
     fixture.detectChanges();
-    const labels = Array.from(element().querySelectorAll('[role="menuitem"]')).map(item =>
-      item.textContent?.trim(),
-    );
+    const labels = menuItems().map(item => item.textContent?.trim());
     expect(labels).toEqual([
       '✓ Todos (1)',
       'Riesgo alto (1)',

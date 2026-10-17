@@ -1,0 +1,145 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.weight {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.weight-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  line-height: 1.25;
+}
+
+.weight-label {
+  color: var(--tpi-text);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+/* Optional projected extra (an action or a summary): it sits right after the name. */
+.weight-extra {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  min-width: 0;
+}
+
+.weight-value {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Hit area: taller than the rail so the bar is easy to click and drag. */
+.track {
+  --handle-size: 1.125rem;
+
+  padding: 0 calc(var(--handle-size) / 2);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  border-radius: var(--radius-control);
+}
+
+.track:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+.rail-area {
+  position: relative;
+  height: 1.25rem;
+}
+
+.rail,
+.fill {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  height: 0.5rem;
+  border-radius: 999px;
+  transform: translateY(-50%);
+}
+
+.rail {
+  width: 100%;
+  background: var(--tpi-border);
+}
+
+.fill {
+  background: var(--tpi-primary);
+  transition: width 0.18s var(--ease-out);
+}
+
+.tick {
+  position: absolute;
+  top: 50%;
+  width: 2px;
+  height: 0.5rem;
+  background: var(--tpi-surface);
+  opacity: 0.7;
+  transform: translate(-50%, -50%);
+}
+
+.handle {
+  position: absolute;
+  top: 50%;
+  width: var(--handle-size);
+  height: var(--handle-size);
+  border: 2px solid var(--tpi-primary);
+  border-radius: 50%;
+  background: var(--tpi-surface);
+  box-shadow: var(--shadow-btn);
+  transform: translate(-50%, -50%);
+  transition:
+    left 0.18s var(--ease-out),
+    transform 0.12s var(--ease-out);
+}
+
+.track:hover .handle {
+  transform: translate(-50%, -50%) scale(1.1);
+}
+
+.track.track-dragging .fill,
+.track.track-dragging .handle {
+  transition: none;
+}
+
+.track.track-dragging .handle {
+  transform: translate(-50%, -50%) scale(1.2);
+}
+
+.weight-disabled {
+  opacity: 0.6;
+}
+
+.weight-disabled .track {
+  cursor: default;
+}
+
+.weight-disabled .track:hover .handle {
+  transform: translate(-50%, -50%);
+}
+
+.weight-description {
+  margin: 0;
+  line-height: 1.25;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fill,
+  .handle {
+    transition: none;
+  }
+}

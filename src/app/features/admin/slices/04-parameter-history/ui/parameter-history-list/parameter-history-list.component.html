@@ -13,7 +13,9 @@
         </time>
       </div>
 
-      <p class="version-reason">{{ item.entry.reason }}</p>
+      <p class="version-reason" [class.is-empty]="item.isReasonEmpty">
+        {{ item.displayReason }}
+      </p>
       <p class="version-actor">
         Cargó
         <!-- TODO(ui-kit#63): drop the manual aria-describedby once GenericTooltip describes the focused element and closes with Esc -->

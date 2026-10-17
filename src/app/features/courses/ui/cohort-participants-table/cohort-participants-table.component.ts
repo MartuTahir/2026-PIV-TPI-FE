@@ -16,6 +16,8 @@ import {
   getParticipantStatusBadge,
   isParticipantInactive,
 } from '../../data-access/cohort-participant.models';
+import { ParticipantGroupsMenuComponent } from '../participant-groups-menu/participant-groups-menu.component';
+import { ParticipantRowActionsComponent } from '../participant-row-actions/participant-row-actions.component';
 
 /**
  * Presentational table displaying cohort participants (students, professors and gestors).
@@ -24,7 +26,15 @@ import {
 @Component({
   selector: 'app-cohort-participants-table',
   standalone: true,
-  imports: [NgStyle, GenericBadge, GenericEmptyState, GenericPagination, TPipe],
+  imports: [
+    NgStyle,
+    GenericBadge,
+    GenericEmptyState,
+    GenericPagination,
+    ParticipantGroupsMenuComponent,
+    ParticipantRowActionsComponent,
+    TPipe,
+  ],
   templateUrl: './cohort-participants-table.component.html',
   styleUrl: './cohort-participants-table.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

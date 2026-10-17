@@ -1,6 +1,7 @@
 import { HttpErrorResponse, HttpResourceRef, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
@@ -187,6 +188,15 @@ describe('ParameterCatalogPageComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  /** Entries of the open kit menu, which renders in a CDK overlay outside the component. */
+  function menuItems(): HTMLButtonElement[] {
+    return Array.from(
+      TestBed.inject(OverlayContainer)
+        .getContainerElement()
+        .querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
+    );
+  }
+
   function rowKeys(): string[] {
     return Array.from(
       element().querySelectorAll('.param-key'),
@@ -220,12 +230,13 @@ describe('ParameterCatalogPageComponent', () => {
     return (debugElement?.componentInstance as ParameterEditModalComponent | undefined) ?? null;
   }
 
-  it('should merge the registry with the 6 external parameters sorted by key', async () => {
+  it('should merge the registry with the 5 external parameters sorted by key', async () => {
     await createFixture();
 
-    expect(fixture.componentInstance.totalCount()).toBe(apiParameters.length + 6);
+    expect(fixture.componentInstance.totalCount()).toBe(apiParameters.length + 5);
     expect(rowKeys()[0]).toBe('PAR-01');
     expect(rowKeys()).toContain(EXTERNAL_PARAMETERS[0].key);
+    expect(rowKeys()).not.toContain('PAR-21');
   });
 
   it('should show the key as title when the backend sends no name', async () => {
@@ -840,9 +851,7 @@ describe('ParameterCatalogPageComponent', () => {
     function pickFormat(label: string): void {
       element().querySelector<HTMLButtonElement>('generic-dropdown button')?.click();
       fixture.detectChanges();
-      Array.from(
-        element().querySelectorAll<HTMLButtonElement>('generic-dropdown [role="menuitem"]'),
-      )
+      menuItems()
         .find(item => item.textContent?.trim() === label)
         ?.click();
       fixture.detectChanges();

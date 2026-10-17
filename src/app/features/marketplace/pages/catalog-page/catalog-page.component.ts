@@ -16,13 +16,15 @@ import { RouterLink } from '@angular/router';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericEmptyState,
+  GenericIcon,
   GenericItemIcon,
   GenericPagination,
   GenericSearchField,
   GenericSegmented,
   GenericSegmentedOption,
-  GenericSpinner,
+  GenericSkeleton,
   GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
@@ -34,6 +36,7 @@ import { ApiError } from '../../../../core/models/problem-details.model';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { courseBalance } from '../../data-access/course-balance';
 import { parseEnrollmentError } from '../../data-access/enrollment-notice.models';
+import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import {
   MarketplaceOffer,
   isMarketplaceOfferAvailable,
@@ -41,25 +44,32 @@ import {
 } from '../../data-access/marketplace.models';
 import { MarketplaceService } from '../../data-access/marketplace.service';
 import {
+  cancelOrderErrorMessage,
   purchaseErrorMessage,
   purchaseFailureDetails,
   shouldReuseIdempotencyKey,
 } from '../../data-access/orders.errors';
 import { CreateOrderResponse } from '../../data-access/orders.models';
 import { OrderTrackingService } from '../../data-access/order-tracking.service';
-import { isFinalOrderStatus, OrderStatus } from '../../data-access/order-status.models';
+import {
+  isCancellableOrderStatus,
+  isFinalOrderStatus,
+  OrderStatus,
+  OrderStatusEvent,
+} from '../../data-access/order-status.models';
+import { describePurchaseOutcome, PurchaseOutcome } from '../../data-access/purchase-outcome';
 import { OrderStatusComponent } from '../../ui/order-status/order-status.component';
-import { marketProblemOf } from '../../data-access/market-api-error';
 import { PurchaseIntentRegistry } from '../../data-access/purchase-intent';
 import { OrdersService } from '../../data-access/orders.service';
+import { toOrderStatusEvent } from '../../data-access/student-orders.models';
 import { CatalogOfferComponent } from '../../ui/catalog-offer/catalog-offer.component';
 import { toShopOffer } from '../../ui/catalog-offer/shop-offer-view';
 import { CourseEnrollmentNoticeComponent } from '../../ui/course-enrollment-notice';
 import { OfferDetailModalComponent } from '../../ui/offer-detail-modal/offer-detail-modal.component';
 import { OfferPurchaseComponent } from '../../ui/offer-purchase/offer-purchase.component';
+import { CancelOrderComponent } from '../../ui/cancel-order/cancel-order.component';
 import { CourseMarketHeaderComponent } from '../../ui/course-market-header';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
-import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { DevGodModePanelComponent } from '../dev-god-mode-panel/dev-god-mode-panel.component';
 
 /**
@@ -70,12 +80,11 @@ import { DevGodModePanelComponent } from '../dev-god-mode-panel/dev-god-mode-pan
 export type PurchaseState =
   | { readonly status: 'idle' }
   | { readonly status: 'processing'; readonly offerId: number }
-  | { readonly status: 'completed'; readonly offerId: number }
+  | { readonly status: 'completed'; readonly offerId: number; readonly event: OrderStatusEvent }
   | {
       readonly status: 'failed';
       readonly offerId: number;
       readonly message: string;
-      readonly problem?: ReturnType<typeof marketProblemOf>;
     }
   | {
       readonly status: 'accepted';
@@ -88,6 +97,8 @@ export interface PurchaseView {
   readonly processing: boolean;
   readonly disabled: boolean;
   readonly errorMessage: string | null;
+  /** How the finished order ended, while the dialog shows its result step. */
+  readonly outcome: PurchaseOutcome | null;
 }
 
 const ALL_TYPES = 'ALL';
@@ -126,8 +137,8 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
 export function normalizeCatalogSearch(value: string): string {
   return value
     .normalize('NFD')
-    .replace(/ñ/gi, match => (match.startsWith('N') ? 'Ñ' : 'ñ'))
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/n\u0303/gi, match => (match.startsWith('N') ? '\u00D1' : '\u00F1'))
+    .replace(/[\u0300-\u036f]/g, '')
     .trim()
     .toLocaleLowerCase('es-AR');
 }
@@ -146,18 +157,21 @@ export function normalizeCatalogSearch(value: string): string {
     RouterLink,
     TPipe,
     GenericButton,
+    GenericButtonStyle,
     GenericEmptyState,
+    GenericIcon,
     GenericItemIcon,
     GenericPagination,
     GenericSearchField,
     GenericSegmented,
-    GenericSpinner,
+    GenericSkeleton,
     GenericViewToggle,
     CatalogOfferComponent,
     CourseEnrollmentNoticeComponent,
     OfferDetailModalComponent,
     OfferPurchaseComponent,
     OrderStatusComponent,
+    CancelOrderComponent,
     CourseMarketHeaderComponent,
     CourseClosedNoticeComponent,
     DevGodModePanelComponent,
@@ -174,7 +188,20 @@ export function normalizeCatalogSearch(value: string): string {
         />
       }
 
-      <app-order-status [event]="tracking.event()" />
+      <div class="order-tracking-bar">
+        <app-order-status [event]="tracking.event()" />
+        @if (tracking.event(); as ev) {
+          @if (isCancellableOrderStatus(ev.status) || cancelNotice()) {
+            <app-cancel-order
+              [orderId]="ev.orderId"
+              [cancellable]="isCancellableOrderStatus(ev.status)"
+              [cancelling]="isCancellingOrder()"
+              [notice]="cancelNotice()"
+              (cancelConfirmed)="onCancelOrder($event)"
+            />
+          }
+        }
+      </div>
       @if (tracking.interrupted()) {
         <div role="status" aria-live="polite">
           <p>{{ 'marketplace.purchases.trackingInterrupted' | t }}</p>
@@ -203,9 +230,9 @@ export function normalizeCatalogSearch(value: string): string {
           [title]="'marketplace.catalog.chooseCourseTitle' | t"
           [description]="'marketplace.catalog.chooseCourseBody' | t"
         >
-          <generic-button action variant="gold" size="sm" routerLink="/marketplace">
+          <a genericButton action variant="gold" size="sm" routerLink="/marketplace">
             {{ 'marketplace.catalog.chooseCourse' | t }}
-          </generic-button>
+          </a>
         </generic-empty-state>
       } @else {
         <section class="shop-hero tpi-card tpi-studs" aria-labelledby="shop-hero-title">
@@ -225,8 +252,13 @@ export function normalizeCatalogSearch(value: string): string {
         </section>
 
         @if (catalog.isLoading()) {
-          <div class="state" aria-busy="true">
-            <generic-spinner [label]="'marketplace.catalog.opening' | t" />
+          <div aria-busy="true">
+            <div class="offers" aria-hidden="true">
+              @for (placeholder of loadingPlaceholders; track placeholder) {
+                <generic-skeleton variant="card" />
+              }
+            </div>
+            <p class="tpi-sr-only" role="status">{{ 'marketplace.catalog.opening' | t }}</p>
           </div>
         } @else if (catalog.error()) {
           @if (catalogEnrollmentNotice(); as notice) {
@@ -286,10 +318,7 @@ export function normalizeCatalogSearch(value: string): string {
 
           @if (pageOffers().length === 0) {
             <generic-empty-state [description]="'marketplace.catalog.noMatch' | t">
-              <svg class="icon" icon viewBox="0 0 24 24" aria-hidden="true">
-                <circle cx="11" cy="11" r="8" />
-                <path d="m21 21-4.3-4.3" />
-              </svg>
+              <generic-icon icon name="search" [size]="28" />
               <generic-button action variant="ghost" size="sm" (click)="clearFilters()">
                 {{ 'marketplace.catalog.clear' | t }}
               </generic-button>
@@ -325,7 +354,13 @@ export function normalizeCatalogSearch(value: string): string {
       }
     </section>
 
-    <app-offer-detail-modal [offer]="selectedOffer()" [balance]="balance()" [(open)]="isDetailOpen">
+    <app-offer-detail-modal
+      [offer]="selectedOffer()"
+      [balance]="balance()"
+      [outcome]="selectedPurchase()?.view.outcome ?? null"
+      [failed]="!!selectedPurchase()?.view.errorMessage"
+      [(open)]="isDetailOpen"
+    >
       @if (selectedPurchase(); as selected) {
         <div footer>
           <app-offer-purchase
@@ -333,23 +368,11 @@ export function normalizeCatalogSearch(value: string): string {
             [disabled]="selected.view.disabled"
             [errorMessage]="selected.view.errorMessage"
             [price]="selected.offer.coinPrice"
+            [outcome]="selected.view.outcome"
             (cancelled)="isDetailOpen.set(false)"
+            (done)="isDetailOpen.set(false)"
             (purchase)="purchase(selected.offer)"
           />
-          @if (purchaseProblem(); as problem) {
-            <div class="purchase-problem" role="alert">
-              @if (problem.detail) {
-                <p>{{ problem.detail }}</p>
-              }
-              @if (problem.errors.length) {
-                <ul [attr.aria-label]="'marketplace.purchases.validationErrors' | t">
-                  @for (error of problem.errors; track $index) {
-                    <li>{{ error.field }}: {{ error.message }}</li>
-                  }
-                </ul>
-              }
-            </div>
-          }
         </div>
       }
     </app-offer-detail-modal>
@@ -404,6 +427,9 @@ export class CatalogPageComponent {
   });
   readonly pageSize = PAGE_SIZE;
   readonly noPageSizeChoices = NO_PAGE_SIZE_CHOICES;
+
+  /** One card skeleton per offer of the first page while the vitrina opens. */
+  protected readonly loadingPlaceholders = Array.from({ length: PAGE_SIZE }, (_, index) => index);
 
   /** `ALL` or an item type; a plain string because the segmented control binds one. */
   readonly typeFilter = perCourseState<string>(this.courseId, ALL_TYPES);
@@ -496,32 +522,40 @@ export class CatalogPageComponent {
   readonly purchaseState = perCourseState<PurchaseState>(this.courseId, { status: 'idle' });
   /** True while a purchase is running: every other purchase stays blocked. */
   private readonly isPurchaseRunning = computed(() => isRunning(this.purchaseState()));
-  /** Server problem details of the failed purchase of the offer open in the modal. */
-  readonly purchaseProblem = computed(() => {
-    const state = this.purchaseState();
-    return state.status === 'failed' && state.offerId === this.selectedOffer()?.id
-      ? state.problem
-      : undefined;
-  });
   /**
    * Offer open in the modal with its purchase view, or `null`. Derived here so the
    * modal's `@if` keeps the `[footer]` wrapper as its only root node, which
-   * content projection into the `[footer]` slot requires (NG8011).
+   * content projection into the `[footer]` slot requires (NG8011). It is `null` while
+   * the modal is closed, so the purchase actions (and their `Enter` shortcut, which
+   * listens on the document) only exist while the dialog is open.
    */
   readonly selectedPurchase = computed(() => {
     const offer = this.selectedOffer();
-    return offer ? { offer, view: this.purchaseViewFor(offer) } : null;
+    if (!offer || !this.isDetailOpen()) {
+      return null;
+    }
+    this.i18n.lang();
+    return { offer, view: this.purchaseViewFor(offer) };
   });
+
+  readonly isCancellingOrder = signal(false);
+  readonly cancelNotice = signal<string | null>(null);
+  protected readonly isCancellableOrderStatus = isCancellableOrderStatus;
 
   constructor() {
     effect(() => {
       this.courseId();
       this.activeRequest = null;
       this.tracking.reset();
+      this.isCancellingOrder.set(false);
+      this.cancelNotice.set(null);
     });
     effect(() => {
       const event = this.tracking.event();
       const state = this.purchaseState();
+      if (event && !isCancellableOrderStatus(event.status)) {
+        this.cancelNotice.set(null);
+      }
       if (
         event &&
         state.status === 'accepted' &&
@@ -529,8 +563,8 @@ export class CatalogPageComponent {
         event.courseId === this.courseId() &&
         isFinalOrderStatus(event.status)
       ) {
-        this.purchaseState.set({ status: 'completed', offerId: state.offerId });
-        this.isDetailOpen.set(false);
+        // The dialog stays open and turns into its result step (success or why it failed).
+        this.purchaseState.set({ status: 'completed', offerId: state.offerId, event });
         this.catalog.reload();
         if (event.status === 'CONFIRMED' || event.status === 'SETTLED_UNCREDITED') {
           this.accounting.reload();
@@ -545,7 +579,7 @@ export class CatalogPageComponent {
   }
 
   openPurchaseDialog(offer: MarketplaceOffer): void {
-    this.dismissFailureOfOtherOffer(offer);
+    this.dismissFinishedPurchase(offer);
     this.selectedOffer.set(offer);
     this.isDetailOpen.set(true);
   }
@@ -560,6 +594,10 @@ export class CatalogPageComponent {
       disabled:
         this.courseClosed() || !isMarketplaceOfferAvailable(offer) || (running && !isThisOffer),
       errorMessage: state.status === 'failed' && isThisOffer ? state.message : null,
+      outcome:
+        state.status === 'completed' && isThisOffer
+          ? describePurchaseOutcome(this.i18n, state.event, offer.name)
+          : null,
     };
   }
 
@@ -611,7 +649,6 @@ export class CatalogPageComponent {
             status: 'failed',
             offerId: offer.id,
             message: purchaseErrorMessage(this.i18n, error),
-            problem: marketProblemOf(error),
           });
         },
       });
@@ -621,14 +658,53 @@ export class CatalogPageComponent {
     this.actionError.set(null);
   }
 
+  onCancelOrder(orderId: string | number): void {
+    if (this.isCancellingOrder()) return;
+    const requestCourseId = this.courseId();
+    const trackedOrderId = this.tracking.event()?.orderId;
+    if (!requestCourseId || trackedOrderId !== String(orderId)) return;
+
+    this.isCancellingOrder.set(true);
+    this.cancelNotice.set(null);
+    this.orders
+      .cancelOrder(orderId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: cancelledOrder => {
+          if (
+            this.courseId() !== requestCourseId ||
+            this.tracking.event()?.orderId !== String(orderId)
+          ) {
+            return;
+          }
+          this.isCancellingOrder.set(false);
+          this.cancelNotice.set(null);
+          this.tracking.start(toOrderStatusEvent(cancelledOrder, requestCourseId));
+          this.catalog.reload();
+          this.accounting.reload();
+        },
+        error: (error: unknown) => {
+          if (
+            this.courseId() !== requestCourseId ||
+            this.tracking.event()?.orderId !== String(orderId)
+          ) {
+            return;
+          }
+          this.isCancellingOrder.set(false);
+          this.cancelNotice.set(cancelOrderErrorMessage(this.i18n, error));
+        },
+      });
+  }
+
   /**
    * Side effect of opening an offer: a failed purchase of a DIFFERENT offer is
    * dismissed, so its message never follows the student around. Reopening the
-   * same offer keeps the failure visible next to its retry.
+   * same offer keeps the failure visible next to its retry. A finished order is
+   * always dismissed: its result step was already shown, so the dialog starts over.
    */
-  private dismissFailureOfOtherOffer(offer: MarketplaceOffer): void {
+  private dismissFinishedPurchase(offer: MarketplaceOffer): void {
     const state = this.purchaseState();
-    if (state.status === 'failed' && state.offerId !== offer.id) {
+    if (state.status === 'completed' || (state.status === 'failed' && state.offerId !== offer.id)) {
       this.purchaseState.set({ status: 'idle' });
     }
   }

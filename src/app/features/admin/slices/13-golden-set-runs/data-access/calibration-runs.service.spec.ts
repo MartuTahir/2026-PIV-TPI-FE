@@ -1,6 +1,6 @@
 import { HttpContext, HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { EMPTY, Observable } from 'rxjs';
+import { EMPTY, Observable, of } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
 import { SKIP_CASE_CONVERSION } from '../../../../../core/interceptors/case-converter.interceptor';
@@ -10,7 +10,7 @@ import { CALIBRATION_RUNS_ENDPOINT, CalibrationRunsService } from './calibration
 interface PostCall {
   url: string;
   body: unknown;
-  options?: { context?: HttpContext };
+  options?: { context?: HttpContext; headers?: Record<string, string> };
 }
 
 interface GetCall {
@@ -22,6 +22,7 @@ class HttpGenericServiceStub {
   readonly capturedRequestFns: (() => string | HttpResourceRequest | undefined)[] = [];
   readonly postCalls: PostCall[] = [];
   readonly getCalls: GetCall[] = [];
+  getAnswer: Observable<unknown> = EMPTY;
 
   resource<T>(
     urlOrRequestFn: () => string | HttpResourceRequest | undefined,
@@ -30,14 +31,18 @@ class HttpGenericServiceStub {
     return {} as HttpResourceRef<T | undefined>;
   }
 
-  post<T, B>(url: string, body: B, options?: { context?: HttpContext }): Observable<T> {
+  post<T, B>(
+    url: string,
+    body: B,
+    options?: { context?: HttpContext; headers?: Record<string, string> },
+  ): Observable<T> {
     this.postCalls.push({ url, body, options });
     return EMPTY;
   }
 
   get<T>(url: string, options?: { context?: HttpContext }): Observable<T> {
     this.getCalls.push({ url, options });
-    return EMPTY;
+    return this.getAnswer as Observable<T>;
   }
 }
 
@@ -59,28 +64,50 @@ describe('CalibrationRunsService', () => {
     const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
 
     expect(request.url).toBe(CALIBRATION_RUNS_ENDPOINT);
-    expect(CALIBRATION_RUNS_ENDPOINT).toBe('/backoffice/llm/golden-set/runs');
+    expect(CALIBRATION_RUNS_ENDPOINT).toBe('/llm/admin/institutional-calibration/runs');
     expect(request.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
   });
 
-  it('starts a run with POST, no body and no case conversion', () => {
+  it('starts a run with POST, no body, no case conversion and a fresh Idempotency-Key', () => {
+    service.startRun().subscribe();
     service.startRun().subscribe();
 
     expect(httpService.postCalls[0].url).toBe(CALIBRATION_RUNS_ENDPOINT);
     expect(httpService.postCalls[0].body).toBeUndefined();
     expect(httpService.postCalls[0].options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+    const first = httpService.postCalls[0].options?.headers?.['Idempotency-Key'];
+    expect(first).toMatch(/^[0-9a-f-]{36}$/);
+    expect(httpService.postCalls[1].options?.headers?.['Idempotency-Key']).not.toBe(first);
   });
 
   it('loads one run detail by id, skipping the case converter', () => {
     service.getRun('run-9').subscribe();
 
-    expect(httpService.getCalls[0].url).toBe('/backoffice/llm/golden-set/runs/run-9');
+    expect(httpService.getCalls[0].url).toBe('/llm/admin/institutional-calibration/runs/run-9');
     expect(httpService.getCalls[0].options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
   });
 
   it('encodes the run id in the detail URL', () => {
     service.getRun('run 9/x').subscribe();
 
-    expect(httpService.getCalls[0].url).toBe('/backoffice/llm/golden-set/runs/run%209%2Fx');
+    expect(httpService.getCalls[0].url).toBe(
+      '/llm/admin/institutional-calibration/runs/run%209%2Fx',
+    );
+  });
+
+  it('flattens the detail of llm-service into one run with its errors by dimension', () => {
+    httpService.getAnswer = of({
+      run: { id: 'run-9', state: 'PASSED', mae_final: 0.4 },
+      dimension_errors: { CORRECTNESS: 0.5 },
+    });
+    let detail: unknown;
+    service.getRun('run-9').subscribe(value => (detail = value));
+
+    expect(detail).toEqual({
+      id: 'run-9',
+      state: 'PASSED',
+      mae_final: 0.4,
+      errors_by_dimension: { CORRECTNESS: 0.5 },
+    });
   });
 });

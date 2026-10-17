@@ -1,0 +1,76 @@
+<div class="rm-page">
+  <div class="rm-bar">
+    <generic-button variant="ghost" size="sm" [routerLink]="courseLink()">
+      {{ 'courseEditor.backToCourse' | t }}
+    </generic-button>
+  </div>
+
+  <header class="editor-head">
+    <h1 class="editor-title title-font">
+      🗺️
+      @if (courseName() === undefined) {
+        <!-- The name comes from Courses: a placeholder until it arrives, never a fallback. -->
+        <generic-skeleton class="title-skeleton" variant="title" />
+      } @else {
+        {{ courseName() || ('courseEditor.newCourse' | t) }}
+      }
+    </h1>
+    @if (store.roadmap()) {
+      <div class="editor-counts">
+        <generic-badge tone="primary">
+          {{ 'courseEditor.unitsBadge' | t: { n: counts().sections } }}
+        </generic-badge>
+        <generic-badge tone="primary">
+          {{ 'courseEditor.nodesBadge' | t: { n: counts().nodes } }}
+        </generic-badge>
+        <generic-badge tone="primary">
+          {{ 'courseEditor.prereqBadge' | t: { n: counts().prerequisites } }}
+        </generic-badge>
+      </div>
+    }
+    <a class="manage-units" [routerLink]="courseLink()">
+      {{ 'courseEditor.editInCourse' | t }}
+    </a>
+  </header>
+
+  <app-roadmap-course-status [courseCohortId]="courseCohortId()" />
+
+  <generic-tabs
+    class="editor-tabs"
+    idPrefix="course-editor"
+    [tabs]="tabs()"
+    [activeId]="activeTab()"
+    (activeIdChange)="selectTab($event)"
+  />
+
+  <!-- The map stays mounted while the guide tab is open, so it keeps its zoom and position -->
+  <section
+    class="editor-view"
+    role="tabpanel"
+    id="course-editor-panel-nodes"
+    aria-labelledby="course-editor-tab-nodes"
+    [hidden]="activeTab() !== 'nodes'"
+  >
+    <router-outlet />
+  </section>
+
+  @if (activeTab() === 'guide') {
+    <section
+      class="editor-view"
+      role="tabpanel"
+      id="course-editor-panel-guide"
+      aria-labelledby="course-editor-tab-guide"
+    >
+      @if (mentor(); as saved) {
+        <app-mentor-editor
+          [mentor]="saved"
+          [saving]="mentorSaving()"
+          [error]="mentorError()"
+          (save)="saveMentor($event)"
+        />
+      } @else {
+        <generic-skeleton variant="card" />
+      }
+    </section>
+  }
+</div>

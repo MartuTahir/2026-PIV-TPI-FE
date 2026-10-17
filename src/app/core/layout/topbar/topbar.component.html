@@ -3,16 +3,29 @@
 
   <div class="actions">
     @if (hasChat()) {
-      <a
-        genericIconButton
-        [routerLink]="chat.path"
-        [attr.aria-label]="chat.labelKey | t"
-        [title]="chat.labelKey | t"
+      <generic-popover
+        [triggerLabel]="
+          unreadTotal() > 0
+            ? ('chat.panel.triggerUnread' | t: { count: unreadLabel() })
+            : (chat.labelKey | t)
+        "
+        [panelLabel]="'chat.panel.title' | t"
+        placement="bottom"
+        alignment="end"
+        [width]="384"
+        [open]="chatPanel.isOpen()"
+        (openChange)="$event ? chatPanel.open() : chatPanel.close()"
       >
-        <svg class="tpi-icon" aria-hidden="true" focusable="false">
-          <use href="#nav-chat" />
-        </svg>
-      </a>
+        <generic-icon popoverTrigger name="chat" [size]="18" />
+        @if (unreadTotal() > 0) {
+          <generic-badge popoverTrigger class="chat-badge" tone="danger" size="sm">
+            {{ unreadLabel() }}
+          </generic-badge>
+        }
+        <div class="chat-panel-host">
+          <app-chat-panel-page />
+        </div>
+      </generic-popover>
     }
 
     <app-notification-bell />
@@ -116,35 +129,7 @@
             }
           </ul>
 
-          <div class="prefs">
-            <div class="pref-row">
-              <span class="pref-label" aria-hidden="true">
-                {{ 'navbar.account.experience' | t }}
-              </span>
-              <generic-segmented
-                size="sm"
-                [label]="'navbar.account.experience' | t"
-                [options]="appearanceOptions()"
-                [value]="appearance()"
-                (valueChange)="setAppearance($event)"
-              />
-            </div>
-            <div class="pref-row">
-              <span class="pref-label" aria-hidden="true">{{ 'navbar.language' | t }}</span>
-              <app-language-switcher />
-            </div>
-            <a
-              class="pref-link"
-              routerLink="/profile"
-              [queryParams]="{ tab: 'appearance' }"
-              (click)="closeMenu()"
-            >
-              <svg class="tpi-icon" aria-hidden="true" focusable="false">
-                <use href="#nav-palette" />
-              </svg>
-              {{ 'navbar.account.customizePalette' | t }}
-            </a>
-          </div>
+          <app-account-preferences (navigated)="closeMenu()" />
 
           <div class="menu-foot">
             <button type="button" class="menu-item danger" (click)="onSignOut()">
