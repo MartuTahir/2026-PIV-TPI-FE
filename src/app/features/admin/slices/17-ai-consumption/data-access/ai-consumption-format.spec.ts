@@ -32,13 +32,6 @@ describe('courseLabelOf', () => {
     expect(courseLabelOf('abc', new Map())).toBe('abc');
   });
 
-  it('returns Todos los cursos for the ALL sentinel (case-insensitive and trimmed)', () => {
-    // GIVEN / WHEN / THEN
-    expect(courseLabelOf('ALL')).toBe('Todos los cursos');
-    expect(courseLabelOf('all', names)).toBe('Todos los cursos');
-    expect(courseLabelOf('  All  ')).toBe('Todos los cursos');
-  });
-
   it('returns empty string for empty or whitespace id', () => {
     // GIVEN / WHEN / THEN
     expect(courseLabelOf('')).toBe('');

@@ -50,9 +50,6 @@ export function courseLabelOf(id: string, names?: ReadonlyMap<string, string>): 
   if (trimmed === '') {
     return '';
   }
-  if (trimmed.toUpperCase() === 'ALL') {
-    return 'Todos los cursos';
-  }
   const name = names?.get(trimmed);
   return name ?? abbreviateUuid(trimmed, CONSUMPTION_UUID_VISIBLE);
 }

@@ -157,7 +157,7 @@ export class ReportBuilderPageComponent {
       const ids = new Set<string>();
       for (const row of res.rows) {
         const courseId = row.dimensions?.COURSE?.trim();
-        if (courseId && courseId.toUpperCase() !== 'ALL') {
+        if (courseId) {
           ids.add(courseId);
         }
       }

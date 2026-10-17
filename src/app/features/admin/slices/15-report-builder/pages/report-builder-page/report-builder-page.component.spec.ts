@@ -10,6 +10,7 @@ import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Observable, Subject } from 'rxjs';
+import { vi } from 'vitest';
 
 import { caseConverterInterceptor } from '../../../../../../core/interceptors/case-converter.interceptor';
 import {
@@ -17,6 +18,7 @@ import {
   PermissionsService,
 } from '../../../../../../core/services/permissions.service';
 
+import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import {
   ReportConfig,
   ReportMetricInfo,
@@ -24,9 +26,7 @@ import {
   ReportRunResponse,
   ReportTemplate,
 } from '../../../../data-access/reports.models';
-import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { ReportBuilderService } from '../../data-access/report-builder.service';
-import { vi } from 'vitest';
 import { ReportConfigFormComponent } from '../../ui/report-config-form/report-config-form.component';
 import {
   RUN_FAILED_MESSAGE,

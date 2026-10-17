@@ -120,7 +120,7 @@ export class ReportResultsComponent {
  * panel ("Riesgo alto"), a course shows its resolved name (or short id until
  * resolved), and any other dimension its raw value (week, challenge).
  */
-export function dimensionCell(
+function dimensionCell(
   dimension: ReportDimension,
   value: string | null | undefined,
   courseNames: ReadonlyMap<string, string>,

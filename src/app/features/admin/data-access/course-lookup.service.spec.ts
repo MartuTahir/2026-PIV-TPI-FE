@@ -113,7 +113,7 @@ describe('CourseLookupService', () => {
     });
   }
 
-  for (const status of [500, 503, 408, 429, 0]) {
+  for (const status of [500, 503, 401, 408, 429, 0]) {
     it(`asks again after a transient failure (${status}), so the name can arrive`, () => {
       service.request([COURSE_ID]);
       controller.expectOne(wireUrl(COURSE_ID)).flush(null, { status, statusText: 'Transient' });
@@ -143,10 +143,7 @@ describe('CourseLookupService', () => {
     }
   });
 
-  it('handles the ALL sentinel: labels as Todos los cursos and skips requesting it', () => {
-    expect(service.label('ALL')).toBe('Todos los cursos');
-    expect(service.label(' all ')).toBe('Todos los cursos');
-
+  it('skips requesting the ALL sentinel from T02', () => {
     service.request(['ALL', ' all ']);
     controller.expectNone(wireUrl('ALL'));
     controller.expectNone(wireUrl('all'));
