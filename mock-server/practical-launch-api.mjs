@@ -39,13 +39,23 @@ export function registerPracticalLaunchMock(app, requireSession) {
     if (req.params.id === 'demo-error') {
       return res.status(503).json({ type: 'about:blank', title: 'Mock unavailable', status: 503 });
     }
+    const code = '7KQX-M2XP';
+    // Fictional host: the short commands exist to preview the screen and must not be executed.
+    const shortCommands =
+      req.params.id === 'demo-no-short'
+        ? {}
+        : {
+            windows_launch_command: `irm 'https://preview.invalid/launch.ps1?code=${code}' | iex`,
+            unix_launch_command: `curl -fsSL 'https://preview.invalid/launch.sh?code=${code}' | sh`,
+          };
     res.json({
-      code: '7KQX-M2XP',
+      code,
       expiresAt: new Date(
         Date.now() + (req.params.id === 'demo-expired' ? 5000 : 300000),
       ).toISOString(),
-      launchUri: 'tpi-assessment://pair?code=7KQX-M2XP',
+      launchUri: `tpi-assessment://pair?code=${code}`,
       desktopImageRef: `ghcr.io/example/tpi-preview@sha256:${'a'.repeat(64)}`,
+      ...shortCommands,
     });
   });
 }

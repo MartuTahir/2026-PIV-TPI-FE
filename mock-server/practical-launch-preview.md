@@ -25,6 +25,10 @@ Other attempt IDs exercise the existing UI states:
 - `demo-closed`: submitted attempt.
 - `demo-error`: code generation fails and offers recovery.
 - `demo-expired`: generated code expires after five seconds.
+- `demo-no-short`: the code response has no short launch command, so the screen shows only the long commands.
+
+Every other attempt also gets a fictional short command per system (`https://preview.invalid/...`).
+Those commands are placeholders: do not execute them.
 
 The profile supports the launch page, not the entire roadmap or other domains.
 Restarting the mock clears its sessions. Without `PRACTICAL_LAUNCH_MOCK=1`,

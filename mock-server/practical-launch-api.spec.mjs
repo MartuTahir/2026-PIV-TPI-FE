@@ -25,6 +25,20 @@ test('launch fixtures require a session and expose preview states without a real
     assert.equal(new URL(code.launchUri).searchParams.get('code'), code.code);
     assert.ok(Date.parse(code.expiresAt) > Date.now());
     assert.match(code.desktopImageRef, /@sha256:[a-f0-9]{64}$/);
+    for (const key of ['windows_launch_command', 'unix_launch_command']) {
+      assert.match(code[key], /^(irm|curl) .*https:\/\/preview\.invalid\//);
+      assert.ok(code[key].includes(code.code));
+    }
+    const expired = await (
+      await request('/assessment/attempts/demo-expired/pairing-codes', 'POST')
+    ).json();
+    assert.ok(expired.windows_launch_command && expired.unix_launch_command);
+    const noShort = await (
+      await request('/assessment/attempts/demo-no-short/pairing-codes', 'POST')
+    ).json();
+    assert.equal(noShort.code, code.code);
+    assert.ok(!('windows_launch_command' in noShort));
+    assert.ok(!('unix_launch_command' in noShort));
     const connected = await (
       await request('/assessment/attempts/demo-connected/session-status')
     ).json();
