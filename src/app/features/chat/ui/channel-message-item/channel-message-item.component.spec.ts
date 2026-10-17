@@ -156,12 +156,9 @@ describe('ChannelMessageItemComponent', () => {
 
     const statusElement = element.querySelector('.message__status');
     expect(statusElement?.getAttribute('role')).toBe('status');
-    expect(statusElement?.getAttribute('aria-describedby')).toBe('pending-hint-6');
+    expect(statusElement?.getAttribute('title')).toContain('revisado');
 
     const icon = statusElement?.querySelector('[aria-hidden="true"]');
     expect(icon?.textContent?.trim()).toBe('🕒');
-
-    const hint = element.querySelector('#pending-hint-6');
-    expect(hint?.classList.contains('sr-only')).toBe(true);
   });
 });

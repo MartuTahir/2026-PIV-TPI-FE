@@ -69,13 +69,9 @@ export interface CourseChannelMessage {
             class="message__status"
             role="status"
             [attr.title]="'chat.channel.pendingReviewTooltip' | t"
-            [attr.aria-describedby]="'pending-hint-' + message().id"
           >
             <span aria-hidden="true">🕒</span>
             {{ 'chat.channel.statusPendingReview' | t }}
-            <span [id]="'pending-hint-' + message().id" class="sr-only">
-              {{ 'chat.channel.pendingReviewTooltip' | t }}
-            </span>
           </span>
         }
       }
@@ -169,28 +165,16 @@ export interface CourseChannelMessage {
     }
 
     /* Inside the chat panel: smaller text, tighter bubble and no glow, as in the panel mock. */
-        :host(.message-compact) .message {
-          gap: var(--space-1);
-          max-width: 88%;
-          padding: var(--space-2) var(--space-3);
-          box-shadow: none;
-        }
+    :host(.message-compact) .message {
+      gap: var(--space-1);
+      max-width: 88%;
+      padding: var(--space-2) var(--space-3);
+      box-shadow: none;
+    }
 
-        :host(.message-compact) .message__text {
-          font-size: var(--fs-ui);
-          line-height: 1.35;
-        }
-
-        .sr-only {
-          position: absolute;
-          width: 1px;
-          height: 1px;
-          padding: 0;
-          margin: -1px;
-          overflow: hidden;
-          clip: rect(0, 0, 0, 0);
-          white-space: nowrap;
-          border: 0;
+    :host(.message-compact) .message__text {
+      font-size: var(--fs-ui);
+      line-height: 1.35;
     }
   `,
   host: { '[class.message-compact]': 'compact' },
