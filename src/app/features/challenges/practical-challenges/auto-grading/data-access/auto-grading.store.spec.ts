@@ -1,6 +1,8 @@
 import '@angular/compiler';
 import { Injector } from '@angular/core';
 
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
 import { Observable, Subject, of, throwError } from 'rxjs';
 
 import { HttpGenericService, RequestOptions } from '../../../../../core/http';
@@ -309,6 +311,53 @@ describe('AutoGradingStore (without TestBed)', () => {
       expect(store.profilesStatus()).toBe('idle');
       expect(store.profiles()).toEqual([]);
       expect(store.selectedProfileId()).toBeNull();
+    });
+  });
+
+  describe('in-flight guard and limits re-validation on reload (point 2)', () => {
+    it('ignores loadProfiles() when status is already loading', () => {
+      const pending = new Subject<unknown>();
+      fakeHttp.setResponse(pending.asObservable());
+      const getSpy = vi.spyOn(fakeHttp, 'get');
+
+      store.loadProfiles();
+      expect(store.profilesStatus()).toBe('loading');
+      expect(getSpy).toHaveBeenCalledTimes(1);
+
+      store.loadProfiles();
+      expect(getSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('re-validates limits against reloaded profile options and falls back if they no longer fit', () => {
+      fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+      store.loadProfiles();
+      store.selectProfile('java21-junit');
+      store.setTimeoutSec(120);
+      store.setMemoryMb(1024);
+      expect(store.timeoutSec()).toBe(120);
+      expect(store.memoryMb()).toBe(1024);
+
+      const updatedPayload: GradingProfilesWire = {
+        profiles: [
+          {
+            ...SAMPLE_WIRE_PAYLOAD.profiles[0],
+            limits: {
+              default_timeout_sec: 60,
+              max_timeout_sec: 60,
+              timeout_options_sec: [30, 60],
+              default_memory_mb: 512,
+              max_memory_mb: 512,
+              memory_options_mb: [256, 512],
+            },
+          },
+        ],
+      };
+      fakeHttp.setResponse(of(updatedPayload));
+      store.loadProfiles();
+
+      expect(store.selectedProfileId()).toBe('java21-junit');
+      expect(store.timeoutSec()).toBe(60);
+      expect(store.memoryMb()).toBe(512);
     });
   });
 });

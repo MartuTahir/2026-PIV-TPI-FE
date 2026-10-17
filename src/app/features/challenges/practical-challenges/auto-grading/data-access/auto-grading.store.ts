@@ -101,6 +101,10 @@ export const AutoGradingStore = signalStore(
 
     return {
       loadProfiles(): void {
+        if (store.profilesStatus() === 'loading') {
+          return;
+        }
+
         patchState(store, { profilesStatus: 'loading' });
 
         loadSubscription?.unsubscribe();
@@ -128,9 +132,35 @@ export const AutoGradingStore = signalStore(
                 : null;
 
               if (existingSelectedProfile) {
+                const validTimeouts = existingSelectedProfile.limits.timeoutOptionsSec.filter(
+                  option => option <= existingSelectedProfile.limits.maxTimeoutSec,
+                );
+                const validMemories = existingSelectedProfile.limits.memoryOptionsMb.filter(
+                  option => option <= existingSelectedProfile.limits.maxMemoryMb,
+                );
+
+                const currentTimeout = store.timeoutSec();
+                const currentMemory = store.memoryMb();
+
+                const nextTimeout =
+                  currentTimeout !== null && validTimeouts.includes(currentTimeout)
+                    ? currentTimeout
+                    : validTimeouts.includes(existingSelectedProfile.limits.defaultTimeoutSec)
+                      ? existingSelectedProfile.limits.defaultTimeoutSec
+                      : (validTimeouts[0] ?? null);
+
+                const nextMemory =
+                  currentMemory !== null && validMemories.includes(currentMemory)
+                    ? currentMemory
+                    : validMemories.includes(existingSelectedProfile.limits.defaultMemoryMb)
+                      ? existingSelectedProfile.limits.defaultMemoryMb
+                      : (validMemories[0] ?? null);
+
                 patchState(store, {
                   profiles,
                   profilesStatus: 'loaded',
+                  timeoutSec: nextTimeout,
+                  memoryMb: nextMemory,
                 });
               } else {
                 const firstProfile = profiles[0];
