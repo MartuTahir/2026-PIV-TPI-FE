@@ -35,7 +35,7 @@ import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
         <section
           class="resources"
           aria-live="polite"
-          [attr.aria-label]="'marketplace.preview.summary' | t"
+          [attr.aria-label]="'marketplace.resources.summary' | t"
           [attr.aria-busy]="account.isLoading() || inventory.isLoading()"
         >
           @if (account.isLoading() || inventory.isLoading()) {
@@ -71,18 +71,18 @@ import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
 
         <app-market-section-card
           icon="clock"
-          [heading]="'marketplace.preview.teasers.auction' | t"
-          [description]="'marketplace.preview.auctionDescription' | t"
+          [heading]="'marketplace.dashboard.teasers.auction' | t"
+          [description]="'marketplace.dashboard.auctionDescription' | t"
         />
         <app-market-section-card
           icon="users"
-          [heading]="'marketplace.preview.teasers.community' | t"
-          [description]="'marketplace.preview.communityDescription' | t"
+          [heading]="'marketplace.dashboard.teasers.community' | t"
+          [description]="'marketplace.dashboard.communityDescription' | t"
         />
         <app-market-section-card
           icon="key"
-          [heading]="'marketplace.preview.teasers.chest' | t"
-          [description]="'marketplace.preview.chestsDescription' | t"
+          [heading]="'marketplace.dashboard.teasers.chest' | t"
+          [description]="'marketplace.dashboard.chestsDescription' | t"
         />
       </div>
     </section>

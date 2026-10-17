@@ -20,7 +20,7 @@ let nextId = 0;
           <generic-icon [name]="icon()" [size]="36" />
           <div>
             <generic-badge tone="gold" appearance="soft" size="md">
-              {{ 'marketplace.preview.comingSoon' | t }}
+              {{ 'marketplace.dashboard.comingSoon' | t }}
             </generic-badge>
             <p>{{ description() }}</p>
           </div>

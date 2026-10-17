@@ -5,7 +5,6 @@ import {
   computed,
   effect,
   inject,
-  input,
   signal,
   viewChild,
 } from '@angular/core';
@@ -20,12 +19,7 @@ import { PermissionsService } from '../../services/permissions.service';
 import { TokenStoreService } from '../../services/token-store.service';
 import { BottomNavComponent } from '../bottom-nav/bottom-nav.component';
 import { NavIconSpriteComponent } from '../nav-icon-sprite/nav-icon-sprite.component';
-import {
-  backofficeNavigation,
-  NAVIGATION_BY_ROLE,
-  PREVIEW_NAVIGATION,
-  primaryRole,
-} from '../navigation/navigation';
+import { backofficeNavigation, NAVIGATION_BY_ROLE, primaryRole } from '../navigation/navigation';
 import { SidebarComponent } from '../sidebar/sidebar.component';
 import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
 
@@ -39,7 +33,6 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
   host: {
     '[style.--shell-side-panel-width]': "panelWidthPercent() + 'vw'",
     '[style.--shell-header-height.px]': 'headerHeight()',
-    '[class.preview-layout]': 'previewMode()',
   },
   standalone: true,
   imports: [
@@ -56,13 +49,12 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
     </a>
     <app-nav-icon-sprite />
 
-    <div class="shell" [class.preview-shell]="previewMode()">
+    <div class="shell">
       <app-sidebar [navigation]="navigation()" />
       <div class="shell-col">
         <app-topbar
           #topbar
           [user]="user()"
-          [previewMode]="previewMode()"
           [homePath]="navigation().primary[0]?.path ?? '/dashboard'"
           (signOut)="signOut()"
           (photoExpired)="refreshAvatar()"
@@ -243,38 +235,12 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
           padding: var(--space-4) var(--space-5);
           overflow: hidden;
         }
-        :host(.preview-layout) {
-          position: fixed;
-          inset: 0;
-          min-height: 0;
-          overflow: hidden;
-        }
-
-        .preview-shell {
-          height: 100dvh;
-          min-height: 0;
-          overflow: hidden;
-        }
-
-        .preview-shell .shell-col {
-          min-height: 0;
-        }
-
-        .preview-shell .content {
-          display: flex;
-          flex-direction: column;
-          min-height: 0;
-          padding: 16px 24px;
-          overflow: hidden;
-        }
       }
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MainLayoutComponent {
-  readonly previewMode = input(false);
-
   private readonly authService = inject(AuthService);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly permissions = inject(PermissionsService);
@@ -323,7 +289,6 @@ export class MainLayoutComponent {
 
   /** The Backoffice roles get the groups they may open; the others, their fixed navigation. */
   protected readonly navigation = computed(() => {
-    if (this.previewMode()) return PREVIEW_NAVIGATION;
     const role = primaryRole(this.tokenStore.roles());
     return role === 'ADMIN' || role === 'GESTOR'
       ? backofficeNavigation(capability => this.permissions.can(capability))

@@ -155,15 +155,6 @@ export const NAVIGATION_BY_ROLE: Record<Role, RoleNavigation> = {
   ADMIN: ADMIN_NAVIGATION,
 };
 
-/** Student-like rail for the public visual preview; the market is its home destination. */
-export const PREVIEW_NAVIGATION: RoleNavigation = {
-  primary: [
-    { path: '/market-preview', labelKey: 'navbar.items.marketplace', icon: 'bag' },
-    ...NAVIGATION_BY_ROLE.STUDENT.primary,
-  ],
-  secondary: [],
-};
-
 /** Precedence used when a session carries more than one role. */
 const ROLE_PRECEDENCE: readonly Role[] = ['ADMIN', 'GESTOR', 'PROFESSOR', 'STUDENT'];
 

@@ -19,10 +19,10 @@ export interface CourseMarketSection {
 
 export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
   { path: '', label: 'marketplace.misc.header.section.showcase' },
-  { path: 'catalog', label: 'marketplace.preview.tabs.store' },
+  { path: 'catalog', label: 'marketplace.header.tabs.store' },
   { path: 'auctions', label: 'marketplace.misc.header.section.auctions' },
   { path: 'goals', label: 'marketplace.misc.header.section.goals' },
-  { path: 'chests', label: 'marketplace.preview.tabs.chests' },
+  { path: 'chests', label: 'marketplace.header.tabs.chests' },
   { path: 'orders', label: 'marketplace.purchases.title' },
 ];
 
@@ -48,7 +48,7 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
         (itemClick)="go($event.href)"
       />
       <div class="tools">
-        <div role="group" [attr.aria-label]="'marketplace.preview.courseSelect' | t">
+        <div role="group" [attr.aria-label]="'marketplace.header.courseSelect' | t">
           <generic-dropdown
             [label]="displayName()"
             [items]="courseItems()"
@@ -62,7 +62,7 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
              any, the coins held by purchases still in progress. -->
         @if (hasWallet()) {
           <generic-tooltip
-            [text]="'marketplace.preview.wallet.tooltip' | t"
+            [text]="'marketplace.header.wallet.tooltip' | t"
             [disabled]="reserved() === 0"
             position="bottom"
           >
@@ -70,15 +70,15 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
               <span class="part">
                 <generic-item-icon kind="coin" [size]="20" />
                 @if (reserved() > 0) {
-                  {{ 'marketplace.preview.wallet.available' | t: { n: coins() } }}
+                  {{ 'marketplace.header.wallet.available' | t: { n: coins() } }}
                 } @else {
-                  {{ 'marketplace.preview.store.coins' | t: { n: coins() } }}
+                  {{ 'marketplace.header.coins' | t: { n: coins() } }}
                 }
               </span>
               @if (reserved() > 0) {
                 <span class="part reserved">
                   <generic-icon name="lock" [size]="16" />
-                  {{ 'marketplace.preview.wallet.reserved' | t: { n: reservedText() } }}
+                  {{ 'marketplace.header.wallet.reserved' | t: { n: reservedText() } }}
                 </span>
               }
             </a>

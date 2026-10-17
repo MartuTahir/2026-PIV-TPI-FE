@@ -3155,7 +3155,30 @@
       "viewLabel": "Rewards view",
       "noMatch": "Nothing matches that search.",
       "clear": "Clear filters",
-      "noun": "rewards"
+      "noun": "rewards",
+      "shopTitle": "Hot deals",
+      "store": {
+        "filters": "Filters",
+        "typeLabel": "Type",
+        "priceLabel": "Price",
+        "affordable": "I can afford it",
+        "searchLabel": "Search the store",
+        "clearSearch": "Clear search",
+        "results": "{{ n }} items",
+        "viewCards": "Cards",
+        "viewCardsTitle": "Show as cards",
+        "viewList": "List",
+        "viewListTitle": "Show as a list",
+        "resultsLabel": "Results",
+        "sort": {
+          "featured": "Featured",
+          "priceAsc": "Lowest price",
+          "priceDesc": "Highest price",
+          "name": "Name"
+        },
+        "sortTrigger": "Sort: {{ sort }}",
+        "affordableHint": "Only what you can pay with your {{ n }} coins"
+      }
     },
     "manage": {
       "category": {
@@ -3419,271 +3442,60 @@
       "unlimited": "Unlimited",
       "updateFailed": "We couldn't update the balance."
     },
-    "preview": {
-      "routeTitle": "Course market · Preview",
-      "courseSelect": "Course",
-      "title": "Course market",
-      "demoBadge": "Preview",
+    "resources": {
       "summary": "Resource summary",
       "lives": "Lives",
       "shields": "Shields",
-      "items": "Items",
-      "shopTitle": "Hot deals",
-      "viewLabel": "Offers view",
-      "offers": "Shop offers",
-      "buyOffer": "Buy {{ name }}",
-      "auctionTitle": "Auctions",
-      "comingSoon": "Coming soon",
-      "auctionDescription": "When this course has an auction, you will find it here.",
-      "communityTitle": "Community items",
-      "communityDescription": "Pool coins with your course to unlock items that help everyone.",
-      "chestsTitle": "Chests",
-      "chestsDescription": "Open chests with your coins and find out which items you get.",
-      "types": {
-        "SHIELD": "Shields",
-        "BOOST_XP": "XP",
-        "BOOST_COINS": "Coins",
-        "LIFE": "Lives"
-      },
-      "offerNames": {
-        "shield": "Guardian shield",
-        "xpBoost": "XP boost",
-        "coinBoost": "Coin multiplier",
-        "life": "Extra life",
-        "strongShield": "Reinforced shield",
-        "doubleXp": "Double XP"
-      },
-      "offerEffects": {
-        "shieldEffect": "Protect one failed attempt",
-        "xpBoostEffect": "Earn 25% more XP",
-        "coinBoostEffect": "Earn 25% more coins",
-        "lifeEffect": "Recover one life",
-        "strongShieldEffect": "Protect two failed attempts",
-        "doubleXpEffect": "Double the XP from a challenge"
-      },
-      "deal": {
-        "label": "Deal",
-        "wasTerm": "Previous price",
-        "discountTerm": "Discount",
-        "endsIn": "Ends in {{ hours }} h"
-      },
-      "store": {
-        "routeTitle": "Course store · Preview",
-        "searchLabel": "Search the store",
-        "searchPlaceholder": "Search by name or effect",
-        "clearSearch": "Clear search",
-        "sortLabel": "Sort by",
-        "sort": {
-          "featured": "Featured",
-          "priceAsc": "Lowest price",
-          "priceDesc": "Highest price",
-          "name": "Name"
-        },
-        "filters": "Filters",
-        "typeLabel": "Type",
-        "types": {
-          "ALL": "All",
-          "SHIELD": "Shields",
-          "BOOST_XP": "XP",
-          "BOOST_COINS": "Coins",
-          "LIFE": "Lives"
-        },
-        "priceLabel": "Price",
-        "affordable": "I can afford it",
-        "onSale": "On sale",
-        "clear": "Clear filters",
-        "results": "{{ n }} items",
-        "noResults": "No items match those filters",
-        "noResultsHint": "Try another search or clear the filters.",
-        "stockLeft": "{{ n }} left",
-        "sortTrigger": "Sort: {{ sort }}",
-        "coins": "{{ n }} coins",
-        "affordableHint": "Only what you can pay with your {{ n }} coins",
-        "onSaleHint": "Only discounted offers",
-        "viewCards": "Cards",
-        "viewCardsTitle": "Show as cards",
-        "viewList": "List",
-        "viewListTitle": "Show as a list",
-        "resultsLabel": "Results"
-      },
+      "items": "Items"
+    },
+    "header": {
+      "courseSelect": "Course",
       "tabs": {
         "store": "Store",
         "chests": "Chests"
-      },
-      "goals": {
-        "routeTitle": "Community goals · Preview",
-        "openTitle": "Open goals",
-        "closedTitle": "Closed goals",
-        "closesIn": "Closes in {{ time }}",
-        "daysHours": "{{ d }} d {{ h }} h",
-        "progressText": "{{ collected }} of {{ target }} coins ({{ percent }}%)",
-        "contributors": "Contributors",
-        "minContributors": "(min. {{ n }})",
-        "minContribution": "Minimum",
-        "maxPerStudent": "Max per person",
-        "mine": "Your share",
-        "amountLabel": "Coins to give",
-        "give": "Contribute",
-        "maxed": "You already gave the maximum ({{ n }}).",
-        "errorMin": "The minimum is {{ n }}.",
-        "errorMax": "You can give up to {{ n }}.",
-        "errorBalance": "You have {{ n }} coins, less than the minimum.",
-        "reached": "Reached",
-        "missed": "Missed",
-        "daysAgo": "{{ n }} days ago",
-        "range": "Between {{ min }} and {{ max }} coins.",
-        "noun": "goals",
-        "closedNav": "Closed goals pagination",
-        "contributorsCount": "{{ n }} contributed",
-        "collectedOf": "{{ collected }} of {{ target }} coins",
-        "riskLead": "If the goal is not reached, you lose",
-        "riskShareAll": "everything you gave",
-        "riskSharePart": "{{ percent }}% of what you gave",
-        "ofMax": "of {{ n }}"
-      },
-      "orders": {
-        "routeTitle": "My purchases · Preview",
-        "summary": "Purchases summary",
-        "spent": "Spent in the course",
-        "count": "Purchases",
-        "statusLabel": "Status",
-        "status": {
-          "ALL": "All",
-          "CONFIRMED": "Confirmed",
-          "PROCESSING": "In progress",
-          "FAILED": "Not completed"
-        },
-        "searchLabel": "Search my purchases",
-        "searchPlaceholder": "Search by item or purchase number",
-        "results": "{{ n }} purchases",
-        "noResults": "No purchases match those filters",
-        "noResultsHint": "Try another search or another status.",
-        "noun": "purchases",
-        "statusHint": {
-          "ALL": "Every purchase in the course",
-          "CONFIRMED": "You already have the item",
-          "PROCESSING": "Still being processed",
-          "FAILED": "Rejected, cancelled or expired"
-        },
-        "buyAgain": "Buy again"
       },
       "wallet": {
         "available": "{{ n }} available",
         "reserved": "{{ n }} reserved",
         "tooltip": "Reserved coins are held by purchases in progress and by your open bids in auctions. They go back to your available coins if the purchase fails or your bid does not win."
       },
-      "auctions": {
-        "routeTitle": "Auctions · Preview",
-        "scopeLabel": "Show",
-        "scopes": {
-          "ALL": "All",
-          "MINE": "Where I bid"
-        },
-        "modeLabel": "Mode",
-        "allModes": "All modes",
-        "modes": {
-          "VISIBLE": "Open bidding",
-          "BLIND": "Blind",
-          "DUTCH": "Dutch",
-          "UNITS": "Multi-unit"
-        },
-        "reservedNote": "What you bid stays reserved until the auction closes, even if someone outbids you. If you do not win, it goes back to your available coins.",
-        "results": "{{ n }} auctions",
-        "noun": "auctions",
-        "noResults": "No auctions match those filters",
-        "noResultsHint": "Try another mode or show all.",
-        "best": "Best bid",
-        "baseIncrement": "Base {{ base }} · +{{ inc }} minimum",
-        "base": "Base {{ n }}",
-        "finalPhase": "Final blind phase",
-        "lastVisible": "Last visible bid: {{ n }}",
-        "hidden": "Bids hidden until it closes",
-        "price": "Current price",
-        "drops": "Drops {{ by }} every {{ every }} min · floor {{ floor }}",
-        "unitsWin": "The best {{ n }} bids win",
-        "cutoff": "Today it takes {{ n }} coins to get in",
-        "bidders": "{{ n }} bidders",
-        "firstWins": "The first to buy wins.",
-        "myBid": "Your bid",
-        "my": {
-          "NONE": "You have not bid yet",
-          "LEADING": "Winning",
-          "OUTBID": "Outbid",
-          "SENT": "Bid sent",
-          "IN": "In",
-          "OUT": "Out"
-        },
-        "buyAt": "Buy at {{ n }}",
-        "amountLabel": "New bid (total)",
-        "bid": "Bid",
-        "raise": "Improve bid",
-        "lockedFinal": "Only previous bidders can raise.",
-        "notEnough": "Not enough: you have {{ n }}.",
-        "minHint": "Minimum {{ n }} coins.",
-        "errorMin": "The minimum bid is {{ n }}.",
-        "errorMax": "You can bid up to {{ n }}.",
-        "explain": {
-          "VISIBLE": "The highest bid wins. You see the amount, never who made it.",
-          "FINAL": "Last minutes: bids are hidden and the time is not extended.",
-          "BLIND": "Nobody sees who leads or how much anyone bid. The highest wins at closing.",
-          "DUTCH": "The price drops over time. The first to buy wins.",
-          "UNITS": "Several units: the best bids win and each pays its own."
-        },
-        "headline": {
-          "VISIBLE": "Best bid",
-          "FINAL": "Best bid",
-          "BLIND": "Best bid",
-          "DUTCH": "Current price",
-          "UNITS": "Takes at least"
-        },
-        "hiddenShort": "Hidden",
-        "closesLabel": "Closes in",
-        "recent": "Latest bids",
-        "leading": "leading",
-        "rules": "Base {{ base }} · +{{ inc }} minimum · {{ n }} bidders",
-        "finalRule": "{{ n }} bidders. Only those who already bid can raise.",
-        "blindRule": "You will not know if you were outbid until it closes.",
-        "nextDrop": "Next drop: {{ price }} in {{ min }} min",
-        "dutchRange": "From {{ start }} to {{ floor }}",
-        "raiseHint": "At least {{ n }}. You already hold {{ held }}: only the difference is added.",
-        "reservedTitle": "Your coins stay reserved"
-      },
-      "chests": {
-        "routeTitle": "Chests · Preview",
-        "title": "Course chests",
-        "history": "Your latest openings",
-        "justNow": "just now",
-        "rarity": {
-          "COMMON": "Common",
-          "RARE": "Rare",
-          "EPIC": "Epic",
-          "LEGENDARY": "Legendary"
-        },
-        "pick": "See chest",
-        "pickAria": "See {{ name }}",
-        "back": "All chests",
-        "open": "Open for {{ n }}",
-        "openAgain": "Open another for {{ n }}",
-        "spinning": "Opening…",
-        "youGot": "You got {{ name }}!",
-        "contents": "What it can give",
-        "noun": "chests",
-        "bestPrize": "Up to {{ name }}",
-        "missing": "You need {{ n }} more coins to open it",
-        "idleHint": "Press open: the strip spins and stops on your prize.",
-        "chance": "{{ n }}% chance"
-      },
+      "coins": "{{ n }} coins"
+    },
+    "dashboard": {
       "teasers": {
         "auction": "Closing auction",
         "community": "Goal almost reached",
-        "chest": "Featured chest",
-        "figure": {
-          "VISIBLE": "Best bid",
-          "DUTCH": "Current price",
-          "UNITS": "To get in",
-          "HIDDEN": "Hidden bids"
-        }
-      }
+        "chest": "Featured chest"
+      },
+      "auctionDescription": "When this course has an auction, you will find it here.",
+      "communityDescription": "Pool coins with your course to unlock items that help everyone.",
+      "chestsDescription": "Open chests with your coins and find out which items you get.",
+      "comingSoon": "Coming soon"
+    },
+    "orders": {
+      "statusLabel": "Status",
+      "summary": "Purchases summary",
+      "spent": "Spent in the course",
+      "count": "Purchases",
+      "status": {
+        "ALL": "All",
+        "CONFIRMED": "Confirmed",
+        "PROCESSING": "In progress",
+        "FAILED": "Not completed"
+      },
+      "statusHint": {
+        "ALL": "Every purchase in the course",
+        "CONFIRMED": "You already have the item",
+        "PROCESSING": "Still being processed",
+        "FAILED": "Rejected, cancelled or expired"
+      },
+      "searchLabel": "Search my purchases",
+      "searchPlaceholder": "Search by item or purchase number",
+      "results": "{{ n }} purchases",
+      "noResults": "No purchases match those filters",
+      "noResultsHint": "Try another search or another status.",
+      "noun": "purchases",
+      "buyAgain": "Buy again"
     }
   },
   "chat": {

@@ -10,10 +10,10 @@ import { TPipe } from '../../../../core/i18n';
   imports: [GenericCard, GenericItemIcon, TPipe],
   template: `
     <generic-card padding="sm">
-      <dl class="kpis" [attr.aria-label]="'marketplace.preview.summary' | t">
+      <dl class="kpis" [attr.aria-label]="'marketplace.resources.summary' | t">
         <div class="kpi">
           <generic-item-icon kind="heart" [size]="28" />
-          <dt>{{ 'marketplace.preview.lives' | t }}</dt>
+          <dt>{{ 'marketplace.resources.lives' | t }}</dt>
           <dd class="tpi-num lives">
             {{ lives() }}
             <span class="of">/{{ maxLives() }}</span>
@@ -21,12 +21,12 @@ import { TPipe } from '../../../../core/i18n';
         </div>
         <div class="kpi">
           <generic-item-icon kind="shield" [size]="28" />
-          <dt>{{ 'marketplace.preview.shields' | t }}</dt>
+          <dt>{{ 'marketplace.resources.shields' | t }}</dt>
           <dd class="tpi-num shields">{{ shields() }}</dd>
         </div>
         <div class="kpi">
           <generic-item-icon kind="chest" [size]="28" />
-          <dt>{{ 'marketplace.preview.items' | t }}</dt>
+          <dt>{{ 'marketplace.resources.items' | t }}</dt>
           <dd class="tpi-num items">{{ items() }}</dd>
         </div>
       </dl>

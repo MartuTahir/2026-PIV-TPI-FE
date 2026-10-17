@@ -3155,7 +3155,30 @@
       "viewLabel": "Vista de las recompensas",
       "noMatch": "Nada coincide con esa búsqueda.",
       "clear": "Limpiar filtros",
-      "noun": "recompensas"
+      "noun": "recompensas",
+      "shopTitle": "Ofertas imperdibles",
+      "store": {
+        "filters": "Filtros",
+        "typeLabel": "Tipo",
+        "priceLabel": "Precio",
+        "affordable": "Me alcanza",
+        "searchLabel": "Buscar en la tienda",
+        "clearSearch": "Borrar búsqueda",
+        "results": "{{ n }} objetos",
+        "viewCards": "Tarjetas",
+        "viewCardsTitle": "Ver como tarjetas",
+        "viewList": "Lista",
+        "viewListTitle": "Ver como lista",
+        "resultsLabel": "Resultados",
+        "sort": {
+          "featured": "Destacados",
+          "priceAsc": "Menor precio",
+          "priceDesc": "Mayor precio",
+          "name": "Nombre"
+        },
+        "sortTrigger": "Ordenar: {{ sort }}",
+        "affordableHint": "Solo lo que podés pagar con tus {{ n }} monedas"
+      }
     },
     "manage": {
       "category": {
@@ -3419,271 +3442,60 @@
       "unlimited": "Ilimitado",
       "updateFailed": "No pudimos actualizar el saldo."
     },
-    "preview": {
-      "routeTitle": "Mercado del curso · Vista previa",
-      "courseSelect": "Curso",
-      "title": "Mercado del curso",
-      "demoBadge": "Vista de prueba",
+    "resources": {
       "summary": "Resumen de recursos",
       "lives": "Vidas",
       "shields": "Escudos",
-      "items": "Ítems",
-      "shopTitle": "Ofertas imperdibles",
-      "viewLabel": "Vista de las ofertas",
-      "offers": "Ofertas de la tienda",
-      "buyOffer": "Comprar {{ name }}",
-      "auctionTitle": "Subastas",
-      "comingSoon": "Próximamente",
-      "auctionDescription": "Cuando haya una subasta en este curso, la vas a encontrar acá.",
-      "communityTitle": "Objetos comunitarios",
-      "communityDescription": "Juntá monedas con tu curso para desbloquear objetos que ayudan a todos.",
-      "chestsTitle": "Cofres",
-      "chestsDescription": "Abrí cofres con tus monedas y descubrí qué objetos te tocan.",
-      "types": {
-        "SHIELD": "Escudos",
-        "BOOST_XP": "XP",
-        "BOOST_COINS": "Monedas",
-        "LIFE": "Vidas"
-      },
-      "offerNames": {
-        "shield": "Escudo guardián",
-        "xpBoost": "Impulso de XP",
-        "coinBoost": "Multiplicador de monedas",
-        "life": "Vida extra",
-        "strongShield": "Escudo reforzado",
-        "doubleXp": "Doble XP"
-      },
-      "offerEffects": {
-        "shieldEffect": "Protegé un intento fallido",
-        "xpBoostEffect": "Ganás 25 % más XP",
-        "coinBoostEffect": "Ganás 25 % más monedas",
-        "lifeEffect": "Recuperá una vida",
-        "strongShieldEffect": "Protegé dos intentos fallidos",
-        "doubleXpEffect": "Duplicá el XP de un desafío"
-      },
-      "deal": {
-        "label": "Oferta",
-        "wasTerm": "Precio anterior",
-        "discountTerm": "Descuento",
-        "endsIn": "Termina en {{ hours }} h"
-      },
-      "store": {
-        "routeTitle": "Tienda del curso · Vista previa",
-        "searchLabel": "Buscar en la tienda",
-        "searchPlaceholder": "Buscá por nombre o efecto",
-        "clearSearch": "Borrar búsqueda",
-        "sortLabel": "Ordenar por",
-        "sort": {
-          "featured": "Destacados",
-          "priceAsc": "Menor precio",
-          "priceDesc": "Mayor precio",
-          "name": "Nombre"
-        },
-        "filters": "Filtros",
-        "typeLabel": "Tipo",
-        "types": {
-          "ALL": "Todos",
-          "SHIELD": "Escudos",
-          "BOOST_XP": "XP",
-          "BOOST_COINS": "Monedas",
-          "LIFE": "Vidas"
-        },
-        "priceLabel": "Precio",
-        "affordable": "Me alcanza",
-        "onSale": "En oferta",
-        "clear": "Limpiar filtros",
-        "results": "{{ n }} objetos",
-        "noResults": "No hay objetos con esos filtros",
-        "noResultsHint": "Probá con otra búsqueda o limpiá los filtros.",
-        "stockLeft": "Quedan {{ n }}",
-        "sortTrigger": "Ordenar: {{ sort }}",
-        "coins": "{{ n }} monedas",
-        "affordableHint": "Solo lo que podés pagar con tus {{ n }} monedas",
-        "onSaleHint": "Solo ofertas con descuento",
-        "viewCards": "Tarjetas",
-        "viewCardsTitle": "Ver como tarjetas",
-        "viewList": "Lista",
-        "viewListTitle": "Ver como lista",
-        "resultsLabel": "Resultados"
-      },
+      "items": "Ítems"
+    },
+    "header": {
+      "courseSelect": "Curso",
       "tabs": {
         "store": "Tienda",
         "chests": "Cofres"
-      },
-      "goals": {
-        "routeTitle": "Metas colaborativas · Vista previa",
-        "openTitle": "Metas abiertas",
-        "closedTitle": "Metas cerradas",
-        "closesIn": "Cierra en {{ time }}",
-        "daysHours": "{{ d }} d {{ h }} h",
-        "progressText": "{{ collected }} de {{ target }} monedas ({{ percent }} %)",
-        "contributors": "Aportantes",
-        "minContributors": "(mín. {{ n }})",
-        "minContribution": "Aporte mínimo",
-        "maxPerStudent": "Máximo por persona",
-        "mine": "Tu aporte",
-        "amountLabel": "Monedas a aportar",
-        "give": "Aportar",
-        "maxed": "Ya aportaste el máximo ({{ n }}).",
-        "errorMin": "El aporte mínimo es {{ n }}.",
-        "errorMax": "Podés aportar hasta {{ n }}.",
-        "errorBalance": "Tenés {{ n }} monedas, menos que el aporte mínimo.",
-        "reached": "Lograda",
-        "missed": "No lograda",
-        "daysAgo": "hace {{ n }} días",
-        "range": "Entre {{ min }} y {{ max }} monedas.",
-        "noun": "metas",
-        "closedNav": "Paginación de metas cerradas",
-        "contributorsCount": "{{ n }} aportaron",
-        "collectedOf": "{{ collected }} de {{ target }} monedas",
-        "riskLead": "Si no se llega a la meta, perdés",
-        "riskShareAll": "todo lo que aportaste",
-        "riskSharePart": "el {{ percent }} % de lo que aportaste",
-        "ofMax": "de {{ n }}"
-      },
-      "orders": {
-        "routeTitle": "Mis compras · Vista previa",
-        "summary": "Resumen de compras",
-        "spent": "Gastado en el curso",
-        "count": "Compras",
-        "statusLabel": "Estado",
-        "status": {
-          "ALL": "Todas",
-          "CONFIRMED": "Confirmadas",
-          "PROCESSING": "En proceso",
-          "FAILED": "No se completaron"
-        },
-        "searchLabel": "Buscar en mis compras",
-        "searchPlaceholder": "Buscá por objeto o número de compra",
-        "results": "{{ n }} compras",
-        "noResults": "No hay compras con esos filtros",
-        "noResultsHint": "Probá con otra búsqueda o con otro estado.",
-        "noun": "compras",
-        "statusHint": {
-          "ALL": "Todas tus compras del curso",
-          "CONFIRMED": "Ya tenés el objeto",
-          "PROCESSING": "Todavía se están procesando",
-          "FAILED": "Rechazadas, canceladas o vencidas"
-        },
-        "buyAgain": "Volver a comprar"
       },
       "wallet": {
         "available": "{{ n }} disponibles",
         "reserved": "{{ n }} reservadas",
         "tooltip": "Las monedas reservadas están retenidas por compras en proceso y por tus ofertas abiertas en subastas. Vuelven a tus disponibles si la compra falla o si tu oferta no gana."
       },
-      "auctions": {
-        "routeTitle": "Subastas · Vista previa",
-        "scopeLabel": "Mostrar",
-        "scopes": {
-          "ALL": "Todas",
-          "MINE": "En las que participo"
-        },
-        "modeLabel": "Modo",
-        "allModes": "Todos los modos",
-        "modes": {
-          "VISIBLE": "Puja visible",
-          "BLIND": "Ciega",
-          "DUTCH": "Holandesa",
-          "UNITS": "Por unidades"
-        },
-        "reservedNote": "Lo que ofertás queda reservado hasta el cierre, aunque te superen. Si no ganás, vuelve a tus disponibles.",
-        "results": "{{ n }} subastas",
-        "noun": "subastas",
-        "noResults": "No hay subastas con esos filtros",
-        "noResultsHint": "Probá con otro modo o mostrá todas.",
-        "best": "Mejor oferta",
-        "baseIncrement": "Base {{ base }} · +{{ inc }} mínimo",
-        "base": "Base {{ n }}",
-        "finalPhase": "Fase final ciega",
-        "lastVisible": "Última oferta visible: {{ n }}",
-        "hidden": "Ofertas ocultas hasta el cierre",
-        "price": "Precio actual",
-        "drops": "Baja {{ by }} cada {{ every }} min · piso {{ floor }}",
-        "unitsWin": "Ganan las {{ n }} mejores ofertas",
-        "cutoff": "Hoy entra desde {{ n }} monedas",
-        "bidders": "{{ n }} ofertaron",
-        "firstWins": "Gana el primero que compre.",
-        "myBid": "Tu oferta",
-        "my": {
-          "NONE": "Todavía no ofertaste",
-          "LEADING": "Ganando",
-          "OUTBID": "Superada",
-          "SENT": "Oferta enviada",
-          "IN": "Entrás",
-          "OUT": "Afuera"
-        },
-        "buyAt": "Comprar a {{ n }}",
-        "amountLabel": "Nueva oferta (total)",
-        "bid": "Ofertar",
-        "raise": "Mejorar oferta",
-        "lockedFinal": "Solo suben quienes ya ofertaron.",
-        "notEnough": "No te alcanza: tenés {{ n }}.",
-        "minHint": "Mínimo {{ n }} monedas.",
-        "errorMin": "La oferta mínima es {{ n }}.",
-        "errorMax": "Podés ofertar hasta {{ n }}.",
-        "explain": {
-          "VISIBLE": "Gana la oferta más alta. Se ve el monto, nunca quién la hizo.",
-          "FINAL": "Últimos minutos: las ofertas se ocultan y el tiempo no se extiende.",
-          "BLIND": "No se ve quién va primero ni cuánto ofertó nadie. Gana la más alta al cierre.",
-          "DUTCH": "El precio baja con el tiempo. Gana el primero que compra.",
-          "UNITS": "Hay varias unidades: ganan las mejores ofertas y cada una paga lo suyo."
-        },
-        "headline": {
-          "VISIBLE": "Mejor oferta",
-          "FINAL": "Mejor oferta",
-          "BLIND": "Mejor oferta",
-          "DUTCH": "Precio actual",
-          "UNITS": "Hoy entra desde"
-        },
-        "hiddenShort": "Oculta",
-        "closesLabel": "Cierra en",
-        "recent": "Últimas ofertas",
-        "leading": "va ganando",
-        "rules": "Base {{ base }} · +{{ inc }} mínimo · {{ n }} ofertaron",
-        "finalRule": "{{ n }} ofertaron. Solo pueden subir quienes ya ofertaron.",
-        "blindRule": "No vas a saber si te superaron hasta el cierre.",
-        "nextDrop": "Próxima baja: {{ price }} en {{ min }} min",
-        "dutchRange": "De {{ start }} a {{ floor }}",
-        "raiseHint": "Mínimo {{ n }}. Ya tenés {{ held }} reservadas: se suma solo la diferencia.",
-        "reservedTitle": "Tus monedas quedan reservadas"
-      },
-      "chests": {
-        "routeTitle": "Cofres · Vista previa",
-        "title": "Cofres del curso",
-        "history": "Tus últimas aperturas",
-        "justNow": "recién",
-        "rarity": {
-          "COMMON": "Común",
-          "RARE": "Raro",
-          "EPIC": "Épico",
-          "LEGENDARY": "Legendario"
-        },
-        "pick": "Ver cofre",
-        "pickAria": "Ver {{ name }}",
-        "back": "Todos los cofres",
-        "open": "Abrir por {{ n }}",
-        "openAgain": "Abrir otro por {{ n }}",
-        "spinning": "Abriendo…",
-        "youGot": "¡Te tocó {{ name }}!",
-        "contents": "Qué puede tocar",
-        "noun": "cofres",
-        "bestPrize": "Hasta {{ name }}",
-        "missing": "Te faltan {{ n }} monedas para abrirlo",
-        "idleHint": "Tocá abrir: la ruleta gira y frena en tu premio.",
-        "chance": "{{ n }} % de probabilidad"
-      },
+      "coins": "{{ n }} monedas"
+    },
+    "dashboard": {
       "teasers": {
         "auction": "Subasta por cerrar",
         "community": "Meta por completarse",
-        "chest": "Cofre destacado",
-        "figure": {
-          "VISIBLE": "Mejor oferta",
-          "DUTCH": "Precio actual",
-          "UNITS": "Para entrar",
-          "HIDDEN": "Ofertas ocultas"
-        }
-      }
+        "chest": "Cofre destacado"
+      },
+      "auctionDescription": "Cuando haya una subasta en este curso, la vas a encontrar acá.",
+      "communityDescription": "Juntá monedas con tu curso para desbloquear objetos que ayudan a todos.",
+      "chestsDescription": "Abrí cofres con tus monedas y descubrí qué objetos te tocan.",
+      "comingSoon": "Próximamente"
+    },
+    "orders": {
+      "statusLabel": "Estado",
+      "summary": "Resumen de compras",
+      "spent": "Gastado en el curso",
+      "count": "Compras",
+      "status": {
+        "ALL": "Todas",
+        "CONFIRMED": "Confirmadas",
+        "PROCESSING": "En proceso",
+        "FAILED": "No se completaron"
+      },
+      "statusHint": {
+        "ALL": "Todas tus compras del curso",
+        "CONFIRMED": "Ya tenés el objeto",
+        "PROCESSING": "Todavía se están procesando",
+        "FAILED": "Rechazadas, canceladas o vencidas"
+      },
+      "searchLabel": "Buscar en mis compras",
+      "searchPlaceholder": "Buscá por objeto o número de compra",
+      "results": "{{ n }} compras",
+      "noResults": "No hay compras con esos filtros",
+      "noResultsHint": "Probá con otra búsqueda o con otro estado.",
+      "noun": "compras",
+      "buyAgain": "Volver a comprar"
     }
   },
   "chat": {

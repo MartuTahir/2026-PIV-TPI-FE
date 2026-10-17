@@ -275,18 +275,18 @@ function forShopCard(shop: ShopOffer): ShopOffer {
       } @else {
         <div class="store-body" [class.widget-body]="showcase()">
           @if (!showcase()) {
-            <aside class="filters" [attr.aria-label]="'marketplace.preview.store.filters' | t">
+            <aside class="filters" [attr.aria-label]="'marketplace.catalog.store.filters' | t">
               <generic-radio-group
                 name="store-type"
-                [label]="'marketplace.preview.store.typeLabel' | t"
+                [label]="'marketplace.catalog.store.typeLabel' | t"
                 [options]="typeOptions()"
                 [value]="typeFilter()"
                 (valueChange)="typeFilter.set($event ?? 'ALL')"
               />
               <fieldset class="checks">
-                <legend>{{ 'marketplace.preview.store.priceLabel' | t }}</legend>
+                <legend>{{ 'marketplace.catalog.store.priceLabel' | t }}</legend>
                 <generic-checkbox
-                  [label]="'marketplace.preview.store.affordable' | t"
+                  [label]="'marketplace.catalog.store.affordable' | t"
                   [description]="affordableHint()"
                   [checked]="affordableOnly()"
                   (checkedChange)="affordableOnly.set($event)"
@@ -307,7 +307,7 @@ function forShopCard(shop: ShopOffer): ShopOffer {
           <section class="results">
             @if (showcase()) {
               <header class="showcase-heading">
-                <h2>{{ 'marketplace.preview.shopTitle' | t }}</h2>
+                <h2>{{ 'marketplace.catalog.shopTitle' | t }}</h2>
               </header>
             } @else {
               <generic-card class="toolbar-card" padding="sm">
@@ -315,14 +315,14 @@ function forShopCard(shop: ShopOffer): ShopOffer {
                   <generic-search-field
                     class="search"
                     size="lg"
-                    [label]="'marketplace.preview.store.searchLabel' | t"
-                    [placeholder]="'marketplace.preview.store.searchPlaceholder' | t"
-                    [clearLabel]="'marketplace.preview.store.clearSearch' | t"
+                    [label]="'marketplace.catalog.store.searchLabel' | t"
+                    [placeholder]="'marketplace.catalog.searchPlaceholder' | t"
+                    [clearLabel]="'marketplace.catalog.store.clearSearch' | t"
                     [(value)]="searchQuery"
                   />
                   <p class="count" role="status">
                     @if (!catalog.isLoading() && !catalog.error()) {
-                      {{ 'marketplace.preview.store.results' | t: { n: shownOffers().length } }}
+                      {{ 'marketplace.catalog.store.results' | t: { n: shownOffers().length } }}
                     }
                   </p>
                   <generic-dropdown
@@ -334,10 +334,10 @@ function forShopCard(shop: ShopOffer): ShopOffer {
                   <generic-view-toggle
                     class="view-switch"
                     [groupLabel]="'marketplace.catalog.viewLabel' | t"
-                    [cardsLabel]="'marketplace.preview.store.viewCards' | t"
-                    [cardsTitle]="'marketplace.preview.store.viewCardsTitle' | t"
-                    [listLabel]="'marketplace.preview.store.viewList' | t"
-                    [listTitle]="'marketplace.preview.store.viewListTitle' | t"
+                    [cardsLabel]="'marketplace.catalog.store.viewCards' | t"
+                    [cardsTitle]="'marketplace.catalog.store.viewCardsTitle' | t"
+                    [listLabel]="'marketplace.catalog.store.viewList' | t"
+                    [listTitle]="'marketplace.catalog.store.viewListTitle' | t"
                     [(mode)]="view"
                   />
                 </div>
@@ -347,7 +347,7 @@ function forShopCard(shop: ShopOffer): ShopOffer {
               #offersArea
               class="offers-area"
               tabindex="-1"
-              [attr.aria-label]="'marketplace.preview.store.resultsLabel' | t"
+              [attr.aria-label]="'marketplace.catalog.store.resultsLabel' | t"
             >
               @if (catalog.isLoading()) {
                 <div aria-busy="true">
@@ -578,14 +578,14 @@ export class CatalogPageComponent {
     this.i18n.lang();
     return ['featured', 'priceAsc', 'priceDesc', 'name'].map(id => ({
       id,
-      label: this.i18n.t(`marketplace.preview.store.sort.${id}`),
+      label: this.i18n.t(`marketplace.catalog.store.sort.${id}`),
     }));
   });
   /** The trigger names the order in use, so the menu needs no label above it. */
   readonly sortTrigger = computed(() => {
     this.i18n.lang();
-    return this.i18n.t('marketplace.preview.store.sortTrigger', {
-      sort: this.i18n.t(`marketplace.preview.store.sort.${this.sort()}`),
+    return this.i18n.t('marketplace.catalog.store.sortTrigger', {
+      sort: this.i18n.t(`marketplace.catalog.store.sort.${this.sort()}`),
     });
   });
   /** What "Me alcanza" means in coins; empty while the balance is unknown. */
@@ -593,7 +593,7 @@ export class CatalogPageComponent {
     this.i18n.lang();
     const balance = this.balance();
     return typeof balance === 'number'
-      ? this.i18n.t('marketplace.preview.store.affordableHint', { n: balance })
+      ? this.i18n.t('marketplace.catalog.store.affordableHint', { n: balance })
       : '';
   });
   readonly noPageSizeChoices = NO_PAGE_SIZE_CHOICES;

@@ -28,13 +28,7 @@
       </generic-popover>
     }
 
-    @if (previewMode()) {
-      <generic-badge tone="gold" appearance="soft" size="sm">
-        {{ 'marketplace.preview.demoBadge' | t }}
-      </generic-badge>
-    } @else {
-      <app-notification-bell />
-    }
+    <app-notification-bell />
 
     <button
       genericIconButton
@@ -49,7 +43,7 @@
       </svg>
     </button>
 
-    <div class="account" #account [hidden]="previewMode()">
+    <div class="account" #account>
       <button
         #trigger
         type="button"

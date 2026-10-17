@@ -83,8 +83,8 @@ export const MARKETPLACE_ROUTES: Routes = [
     path: 'course/:courseId/chests',
     component: CourseMarketComingSoonPageComponent,
     data: {
-      title: 'marketplace.preview.teasers.chest',
-      description: 'marketplace.preview.chestsDescription',
+      title: 'marketplace.dashboard.teasers.chest',
+      description: 'marketplace.dashboard.chestsDescription',
       icon: 'clock',
     },
   },

@@ -117,10 +117,10 @@ interface OrderRow {
         />
       } @else {
         <div class="body">
-          <aside class="side" [attr.aria-label]="'marketplace.preview.orders.statusLabel' | t">
+          <aside class="side" [attr.aria-label]="'marketplace.orders.statusLabel' | t">
             <generic-radio-group
               name="orders-status"
-              [label]="'marketplace.preview.orders.statusLabel' | t"
+              [label]="'marketplace.orders.statusLabel' | t"
               [options]="statusOptions()"
               [value]="status()"
               (valueChange)="setStatus($event)"
@@ -130,10 +130,10 @@ interface OrderRow {
           <section class="results" aria-labelledby="orders-count">
             <generic-card class="toolbar-card" padding="sm">
               <div class="toolbar">
-                <dl class="summary" [attr.aria-label]="'marketplace.preview.orders.summary' | t">
+                <dl class="summary" [attr.aria-label]="'marketplace.orders.summary' | t">
                   @if (spent(); as amount) {
                     <div>
-                      <dt>{{ 'marketplace.preview.orders.spent' | t }}</dt>
+                      <dt>{{ 'marketplace.orders.spent' | t }}</dt>
                       <dd class="spent">
                         <generic-item-icon kind="coin" [size]="22" />
                         <span class="tpi-num">{{ amount.total | number: '1.0-2' }}</span>
@@ -141,23 +141,23 @@ interface OrderRow {
                     </div>
                   }
                   <div>
-                    <dt>{{ 'marketplace.preview.orders.count' | t }}</dt>
+                    <dt>{{ 'marketplace.orders.count' | t }}</dt>
                     <dd class="tpi-num">{{ total() }}</dd>
                   </div>
                 </dl>
                 <generic-search-field
                   class="search"
                   size="lg"
-                  [label]="'marketplace.preview.orders.searchLabel' | t"
-                  [placeholder]="'marketplace.preview.orders.searchPlaceholder' | t"
-                  [clearLabel]="'marketplace.preview.store.clearSearch' | t"
+                  [label]="'marketplace.orders.searchLabel' | t"
+                  [placeholder]="'marketplace.orders.searchPlaceholder' | t"
+                  [clearLabel]="'marketplace.catalog.store.clearSearch' | t"
                   [value]="query()"
                   (valueChange)="setQuery($event)"
                 />
               </div>
             </generic-card>
             <p id="orders-count" class="tpi-sr-only" role="status">
-              {{ 'marketplace.preview.orders.results' | t: { n: shown().length } }}
+              {{ 'marketplace.orders.results' | t: { n: shown().length } }}
             </p>
             @for (notice of cancelNoticeList(); track notice.orderId) {
               <p class="cancel-notice" role="status">
@@ -232,7 +232,7 @@ interface OrderRow {
                               size="sm"
                               [routerLink]="['/marketplace/course', courseId(), 'catalog']"
                             >
-                              {{ 'marketplace.preview.orders.buyAgain' | t }}
+                              {{ 'marketplace.orders.buyAgain' | t }}
                             </a>
                           } @else if (isCancellable(row.order.status)) {
                             <app-cancel-order
@@ -248,8 +248,8 @@ interface OrderRow {
                   </ol>
                 } @else {
                   <generic-empty-state
-                    [title]="'marketplace.preview.orders.noResults' | t"
-                    [description]="'marketplace.preview.orders.noResultsHint' | t"
+                    [title]="'marketplace.orders.noResults' | t"
+                    [description]="'marketplace.orders.noResultsHint' | t"
                   />
                 }
                 @if (shown().length > pageSize()) {
@@ -258,7 +258,7 @@ interface OrderRow {
                     [pageSize]="pageSize()"
                     [pageSizeOptions]="noPageSizeChoices"
                     [total]="shown().length"
-                    [noun]="'marketplace.preview.orders.noun' | t"
+                    [noun]="'marketplace.orders.noun' | t"
                     [showingLabel]="'common.pagination.showing' | t"
                     [ofLabel]="'common.pagination.of' | t"
                     [pageSizeLabel]="'common.pagination.pageSize' | t"
@@ -359,12 +359,12 @@ export class StudentOrdersPageComponent {
     this.i18n.lang();
     const complete = this.complete();
     return FILTERS.map(value => {
-      const label = this.i18n.t(`marketplace.preview.orders.status.${value}`);
+      const label = this.i18n.t(`marketplace.orders.status.${value}`);
       const count = this.rows().filter(row => value === 'ALL' || row.bucket === value).length;
       return {
         value,
         label: complete ? `${label} (${count})` : label,
-        description: this.i18n.t(`marketplace.preview.orders.statusHint.${value}`),
+        description: this.i18n.t(`marketplace.orders.statusHint.${value}`),
       };
     });
   });

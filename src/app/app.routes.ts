@@ -1,4 +1,3 @@
-import { isDevMode } from '@angular/core';
 import { Routes } from '@angular/router';
 import { authGuard } from './core/auth/auth.guard';
 import { gatesGuard } from './core/guards/gates.guard';
@@ -15,20 +14,6 @@ import { onboardingGuard } from './features/onboarding/onboarding.guard';
  * (navbar + router-outlet) and lazy-loaded per feature.
  */
 export const routes: Routes = [
-  // Public visual preview, omitted from production builds.
-  ...(isDevMode()
-    ? [
-        {
-          path: 'market-preview',
-          component: MainLayoutComponent,
-          data: { previewMode: true },
-          loadChildren: () =>
-            import('./features/marketplace/market-preview.routes').then(
-              m => m.MARKET_PREVIEW_ROUTES,
-            ),
-        },
-      ]
-    : []),
   // ── Auth (public, guest-only and gate screens; guards live in AUTH_ROUTES) ─
   {
     path: '',
