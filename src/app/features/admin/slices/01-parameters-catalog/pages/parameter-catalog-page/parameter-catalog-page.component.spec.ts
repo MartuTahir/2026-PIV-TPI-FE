@@ -236,6 +236,7 @@ describe('ParameterCatalogPageComponent', () => {
     expect(fixture.componentInstance.totalCount()).toBe(apiParameters.length + 5);
     expect(rowKeys()[0]).toBe('PAR-01');
     expect(rowKeys()).toContain(EXTERNAL_PARAMETERS[0].key);
+    expect(rowKeys()).not.toContain('PAR-21');
   });
 
   it('should show the key as title when the backend sends no name', async () => {

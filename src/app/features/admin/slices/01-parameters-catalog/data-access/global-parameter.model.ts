@@ -21,9 +21,8 @@ export interface GlobalParameter {
 }
 
 /**
- * The 5 external and suspended parameters, shown as static reference only
- * Parameters completed with default references (RF-CFG-04, Sprint 2).
- * All 24 parameters are enabled and editable in the unified catalog.
+ * External parameters not seeded by Backoffice, shown with default references
+ * (RF-CFG-04, Sprint 2). All of them are enabled and editable in the unified catalog.
  */
 export const EXTERNAL_PARAMETERS: GlobalParameter[] = [
   {
