@@ -47,8 +47,8 @@ export function detectLaunchOs(navigatorLike: NavigatorLike | null | undefined):
   imports: [GenericCodeBlock, GenericSegmented, TPipe],
   template: `
     <section class="short" aria-labelledby="launch-short-title" data-testid="short-command">
-      <header class="short__head">
-        <h3 id="launch-short-title" class="short__title">
+      <header class="short-head">
+        <h3 id="launch-short-title" class="short-title">
           {{ 'attemptLaunch.shortCommand.title' | t }}
         </h3>
         <generic-segmented
@@ -61,7 +61,7 @@ export function detectLaunchOs(navigatorLike: NavigatorLike | null | undefined):
 
       @switch (os()) {
         @case ('macos') {
-          <p class="short__note" data-testid="short-macos">
+          <p class="short-note" data-testid="short-macos">
             {{ 'attemptLaunch.shortCommand.macosUnsupported' | t }}
           </p>
         }
@@ -74,13 +74,13 @@ export function detectLaunchOs(navigatorLike: NavigatorLike | null | undefined):
               data-testid="short-command-code"
             />
             @if (os() === 'linux') {
-              <p class="short__note" data-testid="short-linux-note">
+              <p class="short-note" data-testid="short-linux-note">
                 {{ 'attemptLaunch.shortCommand.linuxExperimental' | t }}
               </p>
             }
-            <p class="short__note">{{ 'attemptLaunch.shortCommand.whatItDoes' | t }}</p>
+            <p class="short-note">{{ 'attemptLaunch.shortCommand.whatItDoes' | t }}</p>
           } @else {
-            <p class="short__note" data-testid="short-unavailable">
+            <p class="short-note" data-testid="short-unavailable">
               {{ 'attemptLaunch.shortCommand.unavailable' | t }}
             </p>
           }
@@ -88,42 +88,7 @@ export function detectLaunchOs(navigatorLike: NavigatorLike | null | undefined):
       }
     </section>
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-        min-width: 0;
-      }
-
-      .short {
-        display: flex;
-        flex-direction: column;
-        gap: 0.75rem;
-        min-width: 0;
-      }
-
-      .short__head {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.5rem 1rem;
-      }
-
-      .short__title {
-        margin: 0;
-        font-size: var(--fs-body);
-        font-weight: 600;
-      }
-
-      .short__note {
-        margin: 0;
-        max-width: 56ch;
-        font-size: var(--fs-small);
-        color: var(--tpi-text-secondary);
-      }
-    `,
-  ],
+  styleUrl: './launch-short-command.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LaunchShortCommandComponent {
