@@ -4,7 +4,7 @@
     <span>{{ summary() }}</span>
   </p>
 
-  <generic-text [muted]="true">
+  <generic-text>
     {{
       'autoGrading.totals.overlaps' | t: { value: ('autoGrading.totals.overlapsNotValidated' | t) }
     }}
@@ -26,7 +26,7 @@
       {{ 'autoGrading.totals.splitEvenly' | t }}
     </generic-button>
     @if (splitDisabledReason(); as reason) {
-      <generic-text [muted]="true" size="sm">{{ reason }}</generic-text>
+      <generic-text size="sm">{{ reason }}</generic-text>
     }
   </div>
 </div>

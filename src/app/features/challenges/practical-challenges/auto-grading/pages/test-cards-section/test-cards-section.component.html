@@ -6,7 +6,7 @@
   <app-test-totals [cards]="store.cards()" (split)="onSplit($event)" />
 
   @if (store.cards().length === 0) {
-    <generic-text [muted]="true">{{ 'autoGrading.cards.empty' | t }}</generic-text>
+    <generic-text>{{ 'autoGrading.cards.empty' | t }}</generic-text>
   } @else {
     <ol class="test-cards-section-list">
       @for (card of store.cards(); track card.uid; let index = $index) {
@@ -36,7 +36,7 @@
       <generic-button data-testid="add-card" variant="secondary" [disabled]="true">
         {{ 'autoGrading.cards.add' | t }}
       </generic-button>
-      <generic-text [muted]="true" size="sm">{{ reason }}</generic-text>
+      <generic-text size="sm">{{ reason }}</generic-text>
     } @else {
       <generic-dropdown
         [label]="'autoGrading.cards.add' | t"
