@@ -1,5 +1,3 @@
-import { InjectionToken, Signal, signal } from '@angular/core';
-
 /**
  * Role as `AuthService.currentUser()` exposes it (legacy lower-case form of `Role`:
  * STUDENT → `student`, PROFESSOR → `teacher`, GESTOR → `gestor`, ADMIN → `admin`).
@@ -15,7 +13,7 @@ export type HelpStepKeys =
 
 /**
  * Where the text comes from, e.g. `tpi-accounting@1a2b3c4:docs/accounting-modelo.md` or
- * `definido por <persona>, <fecha>`. At least one is required: a help without a source
+ * `defined by <person>, <date>`. At least one is required: a help without a source
  * does not compile, so nobody publishes a definition that nobody can back up.
  */
 export type HelpSources = readonly [string, ...string[]];
@@ -33,30 +31,3 @@ export interface HelpTopic {
   /** Roles that see this help. When omitted, every role sees it. */
   readonly audience?: readonly HelpAudience[];
 }
-
-/** The pet that explains the help to a student. */
-export interface HelpMascot {
-  /** Value of the avatar's `pet` field (e.g. `fox`). */
-  readonly kind: string;
-  /** Variant of the pet when it has one (e.g. the chicken's `A` / `B`). */
-  readonly variant?: string;
-}
-
-/**
- * Where the pop gets the student's equipped pet from. Only students see the mascot (the
- * component checks the role), so this source never needs to know about roles.
- */
-export interface HelpMascotSource {
-  /** The equipped pet, or `null` when there is none (or it is not available yet). */
-  readonly mascot: Signal<HelpMascot | null>;
-}
-
-/**
- * Mascot source of the help. Until Roadmap delivers the contract of the equipped pet the
- * default has no mascot, so the pop works without it. Activating the mascot is providing
- * a real source for this token: no consumer of `app-help-hint` changes.
- */
-export const HELP_MASCOT_SOURCE = new InjectionToken<HelpMascotSource>('HELP_MASCOT_SOURCE', {
-  providedIn: 'root',
-  factory: (): HelpMascotSource => ({ mascot: signal<HelpMascot | null>(null).asReadonly() }),
-});

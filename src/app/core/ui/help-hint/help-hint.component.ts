@@ -1,9 +1,8 @@
-import { DOCUMENT } from '@angular/common';
 import { OverlayContainer } from '@angular/cdk/overlay';
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
   ElementRef,
   computed,
   effect,
@@ -24,19 +23,8 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../auth/auth.service';
-import { I18nPort, TPipe } from '../../i18n';
-import { HELP_MASCOT_SOURCE, HelpAudience, HelpTopic } from './help-hint.models';
-import { HelpMascotStage } from './mascot/help-mascot-stage.service';
-import { petSpec } from './mascot/help-mascot.catalog';
-import type { StageArea } from './mascot/help-mascot.renderer';
-
-/** Width in px of the free column beside the pop where the mascot stands. */
-const MASCOT_COLUMN = 112;
-/** The pop sits this far from the button when there is a mascot, so the mascot fits between. */
-const MASCOT_GAP = MASCOT_COLUMN + 8;
-const DEFAULT_GAP = 8;
-/** Below this screen width there is no room beside the pop: the help shows without mascot. */
-const MIN_WIDTH_FOR_MASCOT = 560;
+import { TPipe } from '../../i18n';
+import { HelpAudience, HelpTopic } from './help-hint.models';
 
 /**
  * Info button next to a concept that opens a short help, step by step.
@@ -46,12 +34,7 @@ const MIN_WIDTH_FOR_MASCOT = 560;
  * feature (`help-topics.ts`) and every text goes through the translation dictionaries.
  *
  * Keyboard: `Enter` or `→` goes forward, `←` goes back, `Esc` closes and the focus returns to
- * the button.
- *
- * The mascot is dormant by design. It exists only for students and only when
- * `HELP_MASCOT_SOURCE` provides a pet that has a model: until then nothing is created, no
- * canvas, no WebGL and no `three.js` download, and the pop looks exactly like the one of any
- * other role. Turning it on is providing that source (see `help-hint.models.ts`).
+ * the button. The document is listened to only while the help is open.
  */
 @Component({
   selector: 'app-help-hint',
@@ -60,16 +43,9 @@ const MIN_WIDTH_FOR_MASCOT = 560;
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './help-hint.component.html',
   styleUrl: './help-hint.component.css',
-  host: {
-    '(document:keydown)': 'onDocumentKeydown($event)',
-    '(window:resize)': 'onResize()',
-  },
 })
 export class HelpHintComponent {
   private readonly auth = inject(AuthService);
-  private readonly i18n = inject(I18nPort);
-  private readonly mascotSource = inject(HELP_MASCOT_SOURCE);
-  private readonly stage = inject(HelpMascotStage);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly document = inject(DOCUMENT);
   private readonly overlays = inject(OverlayContainer);
@@ -83,10 +59,7 @@ export class HelpHintComponent {
 
   protected readonly open = signal(false);
   protected readonly index = signal(0);
-  private readonly wide = signal(this.hasRoomForMascot());
-  /** True while this hint put its mascot on stage and has not taken it down yet. */
-  private mascotShown = false;
-  /** The pop is fading out and the mascot flying back: it closes when that finishes. */
+  /** The pop is fading out: it closes when that finishes. */
   private closing = false;
   /** Counts the closings: a fade-out that ends late must not close a help opened again meanwhile. */
   private closeRun = 0;
@@ -101,24 +74,6 @@ export class HelpHintComponent {
     return role !== null && audience.includes(role as HelpAudience);
   });
 
-  /**
-   * The pet that explains the help: only for students, only when the source has one and only
-   * when that pet has a model. Anything else is "no mascot", never an error.
-   */
-  private readonly pet = computed<string | null>(() => {
-    if (this.role() !== 'student') return null;
-    const mascot = this.mascotSource.mascot();
-    return mascot && petSpec(mascot.kind) ? mascot.kind : null;
-  });
-
-  /**
-   * Distance between the button and the pop: wider when the mascot stands in between. The
-   * library uses the same distance when it flips the pop to the other side of the button.
-   */
-  protected readonly gap = computed(() =>
-    this.pet() !== null && this.wide() ? MASCOT_GAP : DEFAULT_GAP,
-  );
-
   protected readonly stepKeys = computed(() => this.topic().stepKeys);
   protected readonly total = computed(() => this.stepKeys().length);
   protected readonly stepKey = computed(() => this.stepKeys()[this.index()]);
@@ -126,30 +81,23 @@ export class HelpHintComponent {
   protected readonly isLast = computed(() => this.index() === this.total() - 1);
 
   constructor() {
-    // The mascot stands beside the open pop while there is a pet and room for it. It goes back
-    // when the help closes or the window gets too narrow, and it never enters twice in a row.
-    // With no pet, nothing runs.
+    // If the help stops being visible while it is open (a logout, a change of role) the pop goes
+    // away with it, so it must not stay "open" holding the listeners below.
     effect(() => {
-      const pet = this.pet();
-      const wanted = this.open() && !!this.root() && pet !== null && this.wide();
+      if (this.visible()) return;
       untracked(() => {
-        if (!wanted || pet === null) {
-          this.takeMascotDown();
-          return;
-        }
-        if (this.mascotShown || this.closing) return;
-        this.mascotShown = true;
-        void this.stage
-          .show({ kind: pet, area: () => this.stageArea(), origin: () => this.buttonRect() })
-          .then(() => this.stage.speak(this.readingTime()));
+        this.closeRun++;
+        this.closing = false;
+        this.index.set(0);
+        this.open.set(false);
       });
     });
 
-    // The library closes the pop at once (Esc, click outside). To fade it out while the mascot
-    // flies back, those two are taken here, before the library sees them.
+    // The document is listened to only while the help is open: the keys of the steps, and the
+    // Escape and the click outside, which the library would close at once (see `requestClose`).
     effect(onCleanup => {
-      if (!this.open()) return;
-      const onKey = (event: KeyboardEvent): void => {
+      if (!this.open() || !this.visible()) return;
+      const onEscape = (event: KeyboardEvent): void => {
         if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
         // The Escape of another overlay (a select, a modal) belongs to that overlay.
         if (this.fromAnotherOverlay(event.target)) return;
@@ -166,15 +114,16 @@ export class HelpHintComponent {
         if (this.fromAnotherOverlay(target)) return;
         this.requestClose();
       };
-      this.document.addEventListener('keydown', onKey, true);
+      const onSteps = (event: KeyboardEvent): void => this.onStepsKeydown(event);
+      this.document.addEventListener('keydown', onEscape, true);
       this.document.addEventListener('pointerdown', onPointer, true);
+      this.document.addEventListener('keydown', onSteps);
       onCleanup(() => {
-        this.document.removeEventListener('keydown', onKey, true);
+        this.document.removeEventListener('keydown', onEscape, true);
         this.document.removeEventListener('pointerdown', onPointer, true);
+        this.document.removeEventListener('keydown', onSteps);
       });
     });
-
-    inject(DestroyRef).onDestroy(() => this.takeMascotDown());
   }
 
   /** Forward; on the last step it closes ("Entendido"). */
@@ -184,7 +133,6 @@ export class HelpHintComponent {
       return;
     }
     this.index.update(value => value + 1);
-    this.react();
   }
 
   /** Back, never past the first step. */
@@ -194,7 +142,6 @@ export class HelpHintComponent {
     // otherwise the focus falls to <body> and the keyboard stops working in the pop.
     if (this.index() === 1) this.focusPrimary();
     this.index.update(value => value - 1);
-    this.react();
   }
 
   /** Puts the focus on the main button of the pop (the last one of the navigation row). */
@@ -203,12 +150,11 @@ export class HelpHintComponent {
     buttons?.[buttons.length - 1]?.focus();
   }
 
-  /** Always starts from the first step the next time it opens, and the mascot goes back. */
+  /** Always starts from the first step the next time it opens. */
   protected onClosed(): void {
     this.closeRun++;
     this.closing = false;
     this.index.set(0);
-    this.takeMascotDown();
   }
 
   protected close(): void {
@@ -216,8 +162,12 @@ export class HelpHintComponent {
   }
 
   /**
-   * Closes the way the mock does: the pop fades out while the mascot flies back to the button.
-   * Without motion (or without a panel to animate) it closes at once.
+   * Closes the way the approved mock does: the pop fades out for 200 ms. Without motion (or
+   * without a panel to animate) it closes at once.
+   *
+   * TODO(ui-kit#140): replace this by the exit animation of `GenericPopover` when it has one.
+   * Until then only Escape, the click outside, "Cerrar" and "Entendido" fade out; the other ways
+   * of closing (Tab out, the "i" button, scroll) are closed at once by the library.
    */
   private requestClose(): void {
     if (!this.open() || this.closing) return;
@@ -227,7 +177,6 @@ export class HelpHintComponent {
       return;
     }
     this.closing = true;
-    this.takeMascotDown();
     const run = ++this.closeRun;
     const finish = (): void => {
       if (run !== this.closeRun) return;
@@ -257,15 +206,11 @@ export class HelpHintComponent {
     return !!view?.matchMedia && view.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
-  protected onResize(): void {
-    this.wide.set(this.hasRoomForMascot());
-  }
-
   /**
    * The panel lives in the overlay (outside this component's DOM), so the keys are read from the
    * document and only count when the event comes from inside this hint's own panel.
    */
-  protected onDocumentKeydown(event: KeyboardEvent): void {
+  private onStepsKeydown(event: KeyboardEvent): void {
     if (!this.open() || event.defaultPrevented || event.isComposing) return;
     const panel = this.panelElement();
     const target = event.target as HTMLElement | null;
@@ -285,54 +230,7 @@ export class HelpHintComponent {
     }
   }
 
-  /** The mascot reacts to a step change: a hop, or a cheer on the last one, and talks. */
-  private react(): void {
-    if (!this.mascotShown) return;
-    if (this.isLast()) this.stage.cheer();
-    else this.stage.hop();
-    this.stage.speak(this.readingTime());
-  }
-
-  private takeMascotDown(): void {
-    if (!this.mascotShown) return;
-    this.mascotShown = false;
-    void this.stage.hide();
-  }
-
-  /** Seconds the mascot "talks": about as long as it takes to read the current step. */
-  private readingTime(): number {
-    const text = this.i18n.t(this.stepKey());
-    return Math.min(2.4, Math.max(0.8, text.length * 0.028));
-  }
-
-  private hasRoomForMascot(): boolean {
-    return typeof window === 'undefined' || window.innerWidth >= MIN_WIDTH_FOR_MASCOT;
-  }
-
   private panelElement(): HTMLElement | null {
     return this.root()?.nativeElement.closest<HTMLElement>('[role="dialog"]') ?? null;
-  }
-
-  /**
-   * The free column between the button and the pop, on whichever side the pop opened (right, or
-   * left when it does not fit). `null` when the pop opened above or below, or when the column
-   * would fall outside the screen: then there is no mascot, and nothing is drawn across the pop.
-   */
-  private stageArea(): StageArea | null {
-    const pop = this.panelElement()?.getBoundingClientRect();
-    const button = this.buttonRect();
-    if (!pop || !button) return null;
-    let left: number;
-    if (pop.left >= button.right) left = pop.left - MASCOT_COLUMN;
-    else if (pop.right <= button.left) left = pop.right;
-    else return null;
-    const screen = this.document.defaultView?.innerWidth ?? Number.POSITIVE_INFINITY;
-    if (left < 0 || left + MASCOT_COLUMN > screen) return null;
-    return { left, top: pop.top, width: MASCOT_COLUMN, height: pop.height };
-  }
-
-  private buttonRect(): DOMRect | null {
-    const button = this.host.nativeElement.querySelector('button[aria-haspopup="dialog"]');
-    return button ? button.getBoundingClientRect() : null;
   }
 }
