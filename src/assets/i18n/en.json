@@ -4670,7 +4670,13 @@
           "errorTitle": "Error",
           "retry": "Retry",
           "emptyTitle": "No history",
-          "emptyBody": "No additional changes are recorded for {{ key }}."
+          "emptyBody": "No additional changes are recorded for {{ key }}.",
+          "loadError": "The parameter history could not be loaded."
+        },
+        "catalog": {
+          "loading": "Loading parameters catalog...",
+          "errorTitle": "Error loading parameters",
+          "caption": "Global parameters catalog"
         }
       },
       "home": {

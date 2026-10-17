@@ -8,7 +8,8 @@ import { By } from '@angular/platform-browser';
 import { Observable, of, Subject } from 'rxjs';
 import { expect, vi } from 'vitest';
 
-import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { FakeI18nPort, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 
@@ -929,6 +930,28 @@ describe('ParameterCatalogPageComponent', () => {
         http.expectOne(`${PROFILE_URL}usr-admin-1`).flush(luciano);
         fixture.detectChanges();
         expect(authorNames()).toEqual(['Luciano Paz', 'Sistema']);
+      });
+
+      it('should explain a history that failed to load in the active language', async () => {
+        await createFixture();
+        historyResource.error = (): unknown => new HttpErrorResponse({ status: 500 });
+        const port = TestBed.inject(I18nPort) as FakeI18nPort;
+        const spanish = port.t.bind(port);
+        vi.spyOn(port, 't').mockImplementation((key, params) =>
+          port.lang() === 'en' && key === 'admin.backoffice.parameters.history.loadError'
+            ? 'The parameter history could not be loaded.'
+            : spanish(key, params),
+        );
+
+        expect(fixture.componentInstance.historyError()).toBe(
+          'No se pudo cargar el historial del parámetro.',
+        );
+
+        await port.setLang('en');
+
+        expect(fixture.componentInstance.historyError()).toBe(
+          'The parameter history could not be loaded.',
+        );
       });
 
       it('should reload through the retry of the panel when the history failed to load', async () => {

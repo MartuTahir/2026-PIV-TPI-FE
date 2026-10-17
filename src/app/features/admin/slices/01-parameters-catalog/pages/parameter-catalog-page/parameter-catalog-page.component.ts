@@ -33,7 +33,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { RowActionsMenuComponent } from '../../../../../../core/ui/row-actions-menu/row-actions-menu.component';
-import { TPipe } from '../../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 
 import { generateIdempotencyKey } from '../../../02-parameter-mutation/data-access/idempotency-key';
@@ -115,6 +115,7 @@ export class ParameterCatalogPageComponent {
   private readonly exportService = inject(ExportService);
   private readonly historyService = inject(ParameterHistoryService);
   private readonly userLookup = inject(UserLookupService);
+  private readonly i18n = inject(I18nPort);
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
@@ -191,7 +192,7 @@ export class ParameterCatalogPageComponent {
     const body = error instanceof HttpErrorResponse ? (error.error as { message?: unknown }) : null;
     return typeof body?.message === 'string' && body.message
       ? body.message
-      : 'No se pudo cargar el historial del parámetro.';
+      : this.i18n.t('admin.backoffice.parameters.history.loadError');
   });
 
   /** Key of the parameter open in a drawer, to edit or to read; marks its row in the table. */
