@@ -545,8 +545,10 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
       :host {
         /* HU101: the questions' sidebar, open or folded to a strip. */
         --side-width: 15rem;
+        /* The page's own top and bottom margin: the classic height below takes it off too. */
+        --page-pad-block: 1.5rem;
         display: block;
-        padding: 1.5rem 1rem;
+        padding: var(--page-pad-block) 1rem;
       }
 
       :host(.side-folded) {
@@ -599,7 +601,8 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
       /* HU101: the attempt takes the whole width of the content area; the host padding is its margin. */
       /*
        * The classic attempt takes exactly the window under the navbar and scrolls inside itself, so
-       * its header row (way back, title, time, view) never leaves the screen.
+       * its header row (way back, title, time, view) never leaves the screen. The shell's padding and
+       * the page's own come off the height, or the whole page would scroll a little.
        */
       .attempt-page {
         display: grid;
@@ -610,9 +613,11 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               --shell-pad-bottom,
               32px
             ) -
-            1rem
+            2 * var(--page-pad-block)
         );
         overflow-y: auto;
+        /* Reaching its end does not hand the wheel over to the window. */
+        overscroll-behavior: contain;
       }
 
       .attempt-page.wide {
@@ -845,10 +850,17 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
       }
 
       .stage-question {
+        /*
+         * The box of anything absolute inside (the kit's hidden radio legends): without it they hang
+         * from the page, slip past this scroll's clip and stretch the window in Líneas.
+         */
+        position: relative;
         grid-area: question;
         width: 100%;
         min-height: 0;
         overflow-y: auto;
+        /* At the last question the wheel stops here: it never scrolls the page around the panel. */
+        overscroll-behavior: contain;
         padding: 1.25rem 1.5rem 0;
       }
 
