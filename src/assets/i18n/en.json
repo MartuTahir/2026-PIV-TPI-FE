@@ -4937,9 +4937,36 @@
     "page": {
       "title": "Ranking",
       "loading": "Loading the ranking...",
-      "errorTitle": "We couldn't load the ranking",
-      "errorBody": "Try again in a few minutes.",
+      "error": {
+        "forbidden": {
+          "title": "You don't have access to this ranking",
+          "body": "Only the course's teachers and enrolled students can see it."
+        },
+        "notFound": {
+          "title": "We couldn't find this course",
+          "body": "Check the link or pick the course from the menu."
+        },
+        "unavailable": {
+          "title": "The ranking isn't available right now",
+          "body": "One of the services isn't responding. Try again in a few minutes."
+        },
+        "network": {
+          "title": "We couldn't load the ranking",
+          "body": "Check your connection and try again."
+        },
+        "unknown": {
+          "title": "We couldn't load the ranking",
+          "body": "Something went wrong. Try again in a few minutes."
+        }
+      },
       "retry": "Retry",
+      "pickCourse": "Pick another course",
+      "dataStatus": {
+        "degraded": "Some data is missing (lives, level or names). The XP order is up to date.",
+        "staleToday": "We couldn't update the ranking. Saved data: {{ time }}.",
+        "stale": "We couldn't update the ranking. Saved data: {{ date }} {{ time }}.",
+        "staleNoTime": "We couldn't update the ranking. Showing saved data."
+      },
       "meTitle": {
         "promo": "You are among the promotion candidates",
         "regular": "Your position in the cohort",
@@ -8477,7 +8504,6 @@
     "backTitle": "Back to My courses",
     "myClasses": "← My courses",
     "backToWorlds": "◀ Worlds",
-
     "progressTitle": "Visited nodes: {{ visited }} of {{ total }} · Mandatory readings: {{ reading }}",
     "settings": "⚙️ Settings",
     "settingsCamera": "🎥 Camera: {{ mode }}",

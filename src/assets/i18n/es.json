@@ -4937,9 +4937,36 @@
     "page": {
       "title": "Ranking",
       "loading": "Cargando el ranking...",
-      "errorTitle": "No pudimos traer el ranking",
-      "errorBody": "Probá de nuevo en unos minutos.",
+      "error": {
+        "forbidden": {
+          "title": "No tenés acceso a este ranking",
+          "body": "Solo pueden verlo los docentes del curso y los estudiantes inscriptos."
+        },
+        "notFound": {
+          "title": "No encontramos este curso",
+          "body": "Revisá el enlace o elegí el curso desde el menú."
+        },
+        "unavailable": {
+          "title": "El ranking no está disponible ahora",
+          "body": "Uno de los servicios no responde. Probá de nuevo en unos minutos."
+        },
+        "network": {
+          "title": "No pudimos traer el ranking",
+          "body": "Revisá tu conexión y probá de nuevo."
+        },
+        "unknown": {
+          "title": "No pudimos traer el ranking",
+          "body": "Algo salió mal. Probá de nuevo en unos minutos."
+        }
+      },
       "retry": "Reintentar",
+      "pickCourse": "Elegir otro curso",
+      "dataStatus": {
+        "degraded": "Faltan algunos datos (vidas, nivel o nombres). El orden por XP está al día.",
+        "staleToday": "No pudimos actualizar el ranking. Datos guardados: {{ time }}.",
+        "stale": "No pudimos actualizar el ranking. Datos guardados: {{ date }} {{ time }}.",
+        "staleNoTime": "No pudimos actualizar el ranking. Se muestran datos guardados."
+      },
       "meTitle": {
         "promo": "Estás entre los candidatos a promoción",
         "regular": "Tu posición en la cohorte",
@@ -8477,7 +8504,6 @@
     "backTitle": "Volver a Mis cursos",
     "myClasses": "← Mis cursos",
     "backToWorlds": "◀ Mundos",
-
     "progressTitle": "Nodos visitados: {{ visited }} de {{ total }} · Lecturas obligatorias: {{ reading }}",
     "settings": "⚙️ Ajustes",
     "settingsCamera": "🎥 Cámara: {{ mode }}",
