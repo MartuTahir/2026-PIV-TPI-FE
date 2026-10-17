@@ -2,6 +2,7 @@ import { inject, Injectable, NgZone } from '@angular/core';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { I18nPort } from '../../../core/i18n';
 import { LoggerService } from '../../../core/logger/logger.service';
 import type { Biome } from '../domain/world-gen/world-gen';
 import { AssetCacheService } from './asset-cache.service';
@@ -231,6 +232,12 @@ export class Archipelago3dService {
   private readonly ngZone = inject(NgZone);
   private readonly logger = inject(LoggerService);
   private readonly assetCache = inject(AssetCacheService);
+  private readonly i18n = inject(I18nPort);
+
+  // Generation counters to discard stale async asset loads after updateSections() or destroy()
+  private sceneGen = 0;
+  private buildGen = 0;
+  private reducedMotion = false;
 
   // Atmosphere and Lighting
   public currentAtmosphere: ArchipelagoAtmosphere = 'day';
@@ -265,7 +272,6 @@ export class Archipelago3dService {
   private questBeaconRings: THREE.Mesh[] = [];
 
   // Biome Micro-VFX
-  private cyberRims: THREE.MeshBasicMaterial[] = [];
   private spaceOrbiters: {
     group: THREE.Group;
     radius: number;
@@ -299,6 +305,16 @@ export class Archipelago3dService {
     callbacks: ArchipelagoCallbacks,
     initialUnitId?: string,
   ): void {
+    this.sceneGen++;
+    this.buildGen++;
+    try {
+      this.reducedMotion =
+        typeof window !== 'undefined' &&
+        !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    } catch {
+      this.reducedMotion = false;
+    }
+
     this.canvas = canvas;
     this.callbacks = callbacks;
     this.islands = [];
@@ -313,6 +329,21 @@ export class Archipelago3dService {
     this.dolphins = [];
     this.splashRings = [];
     this.whale = null;
+    this.candles = [];
+    this.clouds3d = [];
+    this.lanternBuoys = [];
+    this.krakenTentacles = [];
+    this.coastalFoamRings = [];
+    this.islandBanners = [];
+    this.questBeaconGroup = undefined;
+    this.questBeaconRings = [];
+    this.spaceOrbiters = [];
+    this.cemeteryWisps = [];
+    this.survivorCampfires = [];
+    this.sakuraPoints = undefined;
+    this.snowPoints = undefined;
+    this.lavaPoints = undefined;
+    this.compassGroup = undefined;
     for (const mixer of this.wildlifeMixers) {
       mixer.stopAllAction();
       mixer.uncacheRoot(mixer.getRoot());
@@ -422,48 +453,98 @@ export class Archipelago3dService {
   }
 
   /**
-   * Dynamically updates, live, the archipelago's islands and routes
-   * without destroying the boat, the water, the table, the fauna or the camera.
+   * Releases all geometries, materials, textures (including CanvasTextures on banners),
+   * and PointLights inside `root`.
    */
-  updateSections(newSections: ArchipelagoSection[]): void {
-    if (!this.running || !this.scene) return;
-
-    // 1. Clear existing island groups and free GPU resources
-    for (const group of this.islandGroups) {
-      group.traverse(obj => {
-        if ((obj as THREE.Mesh).isMesh) {
-          const mesh = obj as THREE.Mesh;
-          mesh.geometry?.dispose();
-          if (Array.isArray(mesh.material)) {
-            mesh.material.forEach(m => m.dispose());
-          } else if (mesh.material) {
-            mesh.material.dispose();
-          }
+  private disposeObjectTree(root: THREE.Object3D): void {
+    root.traverse(obj => {
+      if (
+        (obj as THREE.Mesh).isMesh ||
+        (obj as THREE.Line).isLine ||
+        (obj as THREE.Points).isPoints
+      ) {
+        const renderable = obj as THREE.Mesh | THREE.Line | THREE.Points;
+        renderable.geometry?.dispose();
+        const mats = Array.isArray(renderable.material)
+          ? renderable.material
+          : renderable.material
+            ? [renderable.material]
+            : [];
+        for (const m of mats) {
+          const withMap = m as THREE.Material & { map?: THREE.Texture | null };
+          withMap.map?.dispose();
+          m.dispose();
         }
-      });
-      this.scene.remove(group);
-    }
+      }
+      if ((obj as THREE.PointLight).isPointLight) {
+        (obj as THREE.PointLight).dispose();
+      }
+    });
+  }
 
+  /**
+   * Cleans up all island groups, routes, buoys, tentacles, cemetery wisps, particles,
+   * and dynamic arrays before rebuilding sections or tearing down the scene.
+   */
+  private clearSectionObjectsAndVfx(): void {
+    this.buildGen++;
+
+    for (const group of this.islandGroups) {
+      this.disposeObjectTree(group);
+      this.scene?.remove(group);
+    }
     this.islandGroups = [];
     this.islands = [];
     this.islandColliders = [];
     this.windmills = [];
     this.volcanoLights = [];
     this.volcanoHolders = [];
+    this.coastalFoamRings = [];
+    this.islandBanners = [];
+    this.spaceOrbiters = [];
+    this.survivorCampfires = [];
 
-    // 2. Clear previous treasure routes
-    if (this.routesGroup) {
-      while (this.routesGroup.children.length > 0) {
-        const obj = this.routesGroup.children[0] as THREE.Line;
-        obj.geometry?.dispose();
-        if (Array.isArray(obj.material)) {
-          obj.material.forEach(m => m.dispose());
-        } else if (obj.material) {
-          obj.material.dispose();
-        }
-        this.routesGroup.remove(obj);
+    for (const k of this.krakenTentacles) {
+      this.disposeObjectTree(k.group);
+      this.scene?.remove(k.group);
+    }
+    this.krakenTentacles = [];
+
+    for (const w of this.cemeteryWisps) {
+      this.disposeObjectTree(w.light);
+      this.scene?.remove(w.light);
+    }
+    this.cemeteryWisps = [];
+
+    for (const sys of [this.sakuraPoints, this.snowPoints, this.lavaPoints]) {
+      if (sys) {
+        this.disposeObjectTree(sys.points);
+        this.scene?.remove(sys.points);
       }
     }
+    this.sakuraPoints = undefined;
+    this.snowPoints = undefined;
+    this.lavaPoints = undefined;
+
+    if (this.routesGroup) {
+      while (this.routesGroup.children.length > 0) {
+        const child = this.routesGroup.children[0];
+        this.disposeObjectTree(child);
+        this.routesGroup.remove(child);
+      }
+    }
+    this.lanternBuoys = [];
+  }
+
+  /**
+   * Dynamically updates, live, the archipelago's islands and routes
+   * without destroying the boat, the water, the table, the fauna or the camera.
+   */
+  updateSections(newSections: ArchipelagoSection[]): void {
+    if (!this.running || !this.scene) return;
+
+    // 1 & 2. Clear existing island groups, routes, buoys, tentacles, wisps, and biome particles
+    this.clearSectionObjectsAndVfx();
 
     // 3. Rebuild the mini-islands with the new list of sections
     this.buildHexClusterIslands(newSections);
@@ -1074,6 +1155,7 @@ export class Archipelago3dService {
   }
 
   private async setup3dClouds(): Promise<void> {
+    const gen = this.sceneGen;
     const cloudPositions = [
       { x: -55, z: -40, scale: 2.2, speed: 0.28 },
       { x: -22, z: -43, scale: 1.8, speed: 0.22 },
@@ -1089,6 +1171,7 @@ export class Archipelago3dService {
       const cloudModel = await this.assetCache.load(
         '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/cloud_big.gltf',
       );
+      if (gen !== this.sceneGen || !this.running || !this.scene) return;
       for (const cp of cloudPositions) {
         const cGroup = SkeletonUtils.clone(cloudModel) as THREE.Group;
         cGroup.position.set(cp.x, 6.2, cp.z);
@@ -1116,6 +1199,7 @@ export class Archipelago3dService {
         });
       }
     } catch {
+      if (gen !== this.sceneGen || !this.running || !this.scene) return;
       // Procedural low-poly cloud fallback
       const cloudMat = new THREE.MeshStandardMaterial({
         color: 0xffffff,
@@ -1452,6 +1536,15 @@ export class Archipelago3dService {
       r: 2.2,
     });
 
+    const cyberPeakRimMat =
+      biome === 'cyberpunk'
+        ? new THREE.LineBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.9 })
+        : null;
+    const cyberBaseRimMat =
+      biome === 'cyberpunk'
+        ? new THREE.LineBasicMaterial({ color: 0xff007f, transparent: true, opacity: 0.9 })
+        : null;
+
     // 1. Instantiate each hexagonal column of the cluster
     cluster.forEach(t => {
       // Axial coordinates to local Cartesian coordinates (pointy-topped)
@@ -1521,12 +1614,7 @@ export class Archipelago3dService {
         const rimPts = [...rimShape.getPoints(), rimShape.getPoints()[0]];
         const rimGeo = new THREE.BufferGeometry().setFromPoints(rimPts);
         rimGeo.rotateX(-Math.PI / 2);
-        const rimColor = t.role === 'peak' ? 0x00e5ff : 0xff007f;
-        const rimMat = new THREE.LineBasicMaterial({
-          color: rimColor,
-          transparent: true,
-          opacity: 0.9,
-        });
+        const rimMat = (t.role === 'peak' ? cyberPeakRimMat : cyberBaseRimMat)!;
         const rimLine = new THREE.Line(rimGeo, rimMat);
         rimLine.position.set(lx, 0.5 + colH + 0.23, lz);
         group.add(rimLine);
@@ -1701,19 +1789,19 @@ export class Archipelago3dService {
     ctx.font = 'bold 30px serif';
     ctx.textAlign = 'center';
     const cleanTitle = title.length > 20 ? title.slice(0, 19) + '…' : title;
-    ctx.fillText(`ISLA ${index}: ${cleanTitle}`, 256, 68);
+    ctx.fillText(this.i18n.t('worldsPage.banner.island', { index, title: cleanTitle }), 256, 68);
 
     // Star / Lock status
     ctx.font = 'bold 26px sans-serif';
     if (locked) {
       ctx.fillStyle = '#94a3b8';
-      ctx.fillText('🔒 BLOQUEADA', 256, 115);
+      ctx.fillText(this.i18n.t('worldsPage.banner.locked'), 256, 115);
     } else if (complete) {
       ctx.fillStyle = '#facc15';
-      ctx.fillText('★ ★ ★ SUPERADA', 256, 115);
+      ctx.fillText(this.i18n.t('worldsPage.banner.completed'), 256, 115);
     } else {
       ctx.fillStyle = '#fbbf24';
-      ctx.fillText('⚔️ EN TRAVESÍA', 256, 115);
+      ctx.fillText(this.i18n.t('worldsPage.banner.inProgress'), 256, 115);
     }
 
     const tex = new THREE.CanvasTexture(canvas);
@@ -1749,8 +1837,11 @@ export class Archipelago3dService {
   // -------------------------------------------------------------
   private setupQuestBeacon(): void {
     if (this.questBeaconGroup) {
+      this.disposeObjectTree(this.questBeaconGroup);
       this.scene.remove(this.questBeaconGroup);
+      this.questBeaconGroup = undefined;
     }
+    this.questBeaconRings = [];
 
     const group = new THREE.Group();
     group.name = 'quest-beacon';
@@ -1977,19 +2068,19 @@ export class Archipelago3dService {
     return group;
   }
 
-  private async loadHeroLandmark(
-    biome: Biome,
-    holder: THREE.Group,
-    _complete: boolean,
-  ): Promise<void> {
+  private async loadHeroLandmark(biome: Biome, holder: THREE.Group): Promise<void> {
+    const gen = this.buildGen;
+    const isAlive = (): boolean =>
+      gen === this.buildGen && this.running && !!this.scene && !!holder.parent;
     const worldPos = holder.getWorldPosition(new THREE.Vector3());
 
     if (biome === 'japan') {
       this.createSakuraParticles(worldPos);
       try {
         const pagoda = await this.assetCache.load(
-          '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/medieval/pagoda.glb',
+          '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/japan/pagoda.glb',
         );
+        if (!isAlive()) return;
         pagoda.scale.setScalar(1.15);
         pagoda.position.set(0, 0, 0);
         this.applyShadows(pagoda);
@@ -1997,8 +2088,9 @@ export class Archipelago3dService {
         holder.add(pagoda);
 
         const torii = await this.assetCache.load(
-          '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/medieval/torii_gate.glb',
+          '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/japan/torii_gate.glb',
         );
+        if (!isAlive()) return;
         torii.scale.setScalar(0.75);
         torii.position.set(0, 0, 1.4);
         this.applyShadows(torii);
@@ -2011,6 +2103,7 @@ export class Archipelago3dService {
         const castle = await this.assetCache.load(
           '/assets/roadmap/world/Hexagon/Assets/gltf/buildings/blue/building_castle_blue.gltf',
         );
+        if (!isAlive()) return;
         castle.scale.setScalar(1.0);
         castle.position.set(0, 0, 0);
         this.applyShadows(castle);
@@ -2024,6 +2117,7 @@ export class Archipelago3dService {
         const dome = await this.assetCache.load(
           '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/space/geodesic_dome_1.glb',
         );
+        if (!isAlive()) return;
         dome.scale.setScalar(0.95);
         dome.position.set(0, 0, 0);
         this.applyShadows(dome);
@@ -2033,6 +2127,7 @@ export class Archipelago3dService {
         const rover = await this.assetCache.load(
           '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/space/rover_1.glb',
         );
+        if (!isAlive()) return;
         rover.scale.setScalar(0.5);
         rover.position.set(1.1, 0, 0.8);
         this.applyShadows(rover);
@@ -2041,6 +2136,7 @@ export class Archipelago3dService {
         const p1 = await this.assetCache.load(
           '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/space/planet_2.glb',
         );
+        if (!isAlive()) return;
         p1.scale.setScalar(0.3);
         holder.add(p1);
         this.spaceOrbiters.push({ group: p1, radius: 2.1, speed: 0.8, angle: 0, y: 3.2 });
@@ -2048,6 +2144,7 @@ export class Archipelago3dService {
         const p2 = await this.assetCache.load(
           '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/space/planet_8.glb',
         );
+        if (!isAlive()) return;
         p2.scale.setScalar(0.24);
         holder.add(p2);
         this.spaceOrbiters.push({ group: p2, radius: 2.8, speed: -0.6, angle: Math.PI, y: 3.8 });
@@ -2058,8 +2155,9 @@ export class Archipelago3dService {
       this.spawnCemeteryWisps(worldPos);
       try {
         const crypt = await this.assetCache.load(
-          '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/graveyard/crypt.glb',
+          '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/cemetery/crypt.glb',
         );
+        if (!isAlive()) return;
         crypt.scale.setScalar(1.05);
         crypt.position.set(0, 0, 0);
         this.applyShadows(crypt);
@@ -2073,6 +2171,7 @@ export class Archipelago3dService {
         const plat = await this.assetCache.load(
           '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/cyberpunk/platform-a.glb',
         );
+        if (!isAlive()) return;
         plat.scale.setScalar(0.95);
         plat.position.set(0, 0, 0);
         this.applyShadows(plat);
@@ -2082,6 +2181,7 @@ export class Archipelago3dService {
         const turret = await this.assetCache.load(
           '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/cyberpunk/turret-cannon.glb',
         );
+        if (!isAlive()) return;
         turret.scale.setScalar(0.85);
         turret.position.set(0, 0.8, 0);
         this.applyShadows(turret);
@@ -2090,19 +2190,19 @@ export class Archipelago3dService {
         this.logger.warn('[Archipelago3D] Error loading Cyberpunk hero landmark:', e);
       }
     } else if (biome === 'zombie') {
+      const fire = this.createCampfire();
+      fire.position.set(1.1, 0, 0.9);
+      holder.add(fire);
       try {
         const skyscraper = await this.assetCache.load(
-          '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/zombie/building-skyscraper-a.glb',
+          '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/zombie/city/building-skyscraper-a.glb',
         );
+        if (!isAlive()) return;
         skyscraper.scale.setScalar(0.72);
         skyscraper.position.set(0, 0, 0);
         this.applyShadows(skyscraper);
         this.clearHolderPlaceholders(holder);
         holder.add(skyscraper);
-
-        const fire = this.createCampfire();
-        fire.position.set(1.1, 0, 0.9);
-        holder.add(fire);
       } catch (e) {
         this.logger.warn('[Archipelago3D] Error loading Zombie hero landmark:', e);
       }
@@ -2112,6 +2212,7 @@ export class Archipelago3dService {
         const pine = await this.assetCache.load(
           '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/pine_snow.glb',
         );
+        if (!isAlive()) return;
         pine.scale.setScalar(1.2);
         pine.position.set(-0.5, 0, -0.4);
         this.applyShadows(pine);
@@ -2120,6 +2221,7 @@ export class Archipelago3dService {
         const snowman = await this.assetCache.load(
           '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/snowman.glb',
         );
+        if (!isAlive()) return;
         snowman.scale.setScalar(0.7);
         snowman.position.set(0.6, 0, 0.5);
         this.applyShadows(snowman);
@@ -2132,6 +2234,7 @@ export class Archipelago3dService {
         const cactus = await this.assetCache.load(
           '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/cactus_1.glb',
         );
+        if (!isAlive()) return;
         cactus.scale.setScalar(0.8);
         cactus.position.set(0.9, 0, 0.9);
         this.applyShadows(cactus);
@@ -2144,6 +2247,7 @@ export class Archipelago3dService {
         const chest = await this.assetCache.load(
           '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/pirate/chest_closed.glb',
         );
+        if (!isAlive()) return;
         chest.scale.setScalar(0.7);
         chest.position.set(0.7, 0, 0.7);
         this.applyShadows(chest);
@@ -2388,7 +2492,7 @@ export class Archipelago3dService {
       }
 
       // Asynchronously load and mount the real Hero 3D GLTF asset
-      void this.loadHeroLandmark(biome, peakHolder, complete);
+      void this.loadHeroLandmark(biome, peakHolder);
     } else if (tile.role === 'nature') {
       if (biome === 'meadow') {
         this.addKenneyPine(group, x - 0.4, y, z - 0.3, 1.2);
@@ -2853,10 +2957,12 @@ export class Archipelago3dService {
   }
 
   private async spawnKrakenTentacles(tx: number, tz: number): Promise<void> {
+    const gen = this.buildGen;
     try {
       const tentacleModel = await this.assetCache.load(
         '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/pirate/tentacle.glb',
       );
+      if (gen !== this.buildGen || !this.running || !this.scene) return;
       for (const offset of [-1.2, 1.4]) {
         const tRoot = SkeletonUtils.clone(tentacleModel) as THREE.Group;
         tRoot.position.set(tx + offset, 0.15, tz + offset * 0.5);
@@ -2875,6 +2981,7 @@ export class Archipelago3dService {
         });
       }
     } catch {
+      if (gen !== this.buildGen || !this.running || !this.scene) return;
       // Procedural curved tentacle fallback
       const tentacleMat = new THREE.MeshStandardMaterial({
         color: 0x7c3aed,
@@ -3101,14 +3208,18 @@ export class Archipelago3dService {
     if (!this.running) return;
 
     const t = time * 0.001;
-    const dt = 0.016;
+    const rawDt =
+      this.lastFrameTime === null ? 0.016 : Math.min(0.05, (time - this.lastFrameTime) / 1000);
+    this.lastFrameTime = time;
+    const dt = Math.max(0, rawDt);
+    const animDt = this.reducedMotion ? 0 : dt;
 
     // 1. Crystalline Sea Wave Dynamics (Fluid physical movement and sun glints on crests)
     const pos = this.oceanGeom.attributes['position'] as THREE.BufferAttribute;
     const colAttr = this.oceanGeom.attributes['color'] as THREE.BufferAttribute;
     const colors = colAttr.array as Float32Array;
 
-    if (this.oceanOrigPositions && this.oceanBaseColors) {
+    if (this.oceanOrigPositions && this.oceanBaseColors && !this.reducedMotion) {
       for (let i = 0; i < pos.count; i++) {
         const ox = this.oceanOrigPositions[i * 3];
         const oz = this.oceanOrigPositions[i * 3 + 2];
@@ -3137,132 +3248,134 @@ export class Archipelago3dService {
       this.oceanGeom.computeVertexNormals();
     }
 
-    // 2. Fluffy Haze on the Edges (Floating, oscillating mist)
-    for (const f of this.fogPuffs) {
-      f.sprite.position.x = f.baseX + Math.sin(t * 0.3 + f.phase) * 0.8;
-      f.sprite.position.y = f.baseY + Math.cos(t * 0.45 + f.phase) * 0.2;
-      f.sprite.position.z = f.baseZ + Math.sin(t * 0.25 + f.phase) * 0.5;
-      const s = f.baseScale * (1 + Math.sin(t * 0.5 + f.phase) * 0.05);
-      f.sprite.scale.set(s * 1.35, s * 0.85, 1);
-      f.sprite.material.rotation += f.rotSpeed * dt;
-    }
-
-    // 3. Windmill blades
-    for (const wm of this.windmills) {
-      wm.blades.rotation.z += 0.007;
-    }
-
-    // 4. Magma pulse on volcanoes
-    for (const vl of this.volcanoLights) {
-      vl.light.intensity = vl.baseIntensity + Math.sin(t * 1.5) * 0.5;
-    }
-
-    // 4.1 Candle light flicker on the Captain's Table
-    for (const c of this.candles) {
-      c.light.intensity =
-        c.baseIntensity + Math.sin(t * 8 + c.phase) * 0.45 + Math.cos(t * 15) * 0.2;
-      const fScale = 1.0 + Math.sin(t * 12 + c.phase) * 0.12;
-      c.flame.scale.set(fScale, 1.0 + Math.cos(t * 14) * 0.15, fScale);
-    }
-
-    // 4.2 Brass Compass Rose oscillation
-    if (this.compassGroup) {
-      this.compassGroup.rotation.y = Math.sin(t * 0.5) * 0.08;
-    }
-
-    // 4.3 Lantern Buoys bobbing on waves
-    for (const b of this.lanternBuoys) {
-      const waveH = this.getWaveHeight(b.baseX, b.baseZ, t);
-      b.group.position.y = 0.28 + waveH;
-      b.group.rotation.z = Math.sin(t * 2.0 + b.phase) * 0.12;
-      b.group.rotation.x = Math.cos(t * 1.8 + b.phase) * 0.12;
-      b.light.intensity = 1.0 + Math.sin(t * 6.0 + b.phase) * 0.3;
-    }
-
-    // 4.4 Kraken Tentacles undulating in pirate waters
-    for (const k of this.krakenTentacles) {
-      k.group.rotation.z = Math.sin(t * 1.4 + k.phase) * 0.22;
-      k.group.rotation.x = Math.cos(t * 1.1 + k.phase) * 0.15;
-      k.group.position.y = k.baseY + Math.sin(t * 0.8 + k.phase) * 0.12;
-    }
-
-    // 4.5 Coastal Shoreline Foam breathing
-    for (const foam of this.coastalFoamRings) {
-      const s = foam.baseScale * (1.0 + Math.sin(t * 1.8 + foam.phase) * 0.08);
-      foam.mesh.scale.set(s, s, 1);
-      (foam.mesh.material as THREE.MeshBasicMaterial).opacity =
-        0.4 + Math.sin(t * 1.8 + foam.phase) * 0.15;
-    }
-
-    // 4.6 Floating 3D Island Banners bobbing
-    for (const ban of this.islandBanners) {
-      ban.group.position.y = ban.baseY + Math.sin(t * 1.6 + ban.phase) * 0.22;
-    }
-
-    // 4.7 Quest Beacon concentric rune rings rotation
-    if (this.questBeaconRings.length >= 2) {
-      this.questBeaconRings[0].rotation.z += 0.015;
-      this.questBeaconRings[1].rotation.z -= 0.022;
-    }
-
-    // 4.8 3D Volumetric Clouds drifting along the perimeter
-    for (const c of this.clouds3d) {
-      c.group.position.x += c.speed * dt;
-      if (c.group.position.x > c.maxX) c.group.position.x = c.minX;
-      if (c.group.position.x < c.minX) c.group.position.x = c.maxX;
-    }
-
-    // 4.9 Space Orbiting mini planets
-    for (const orb of this.spaceOrbiters) {
-      orb.angle += orb.speed * dt;
-      orb.group.position.x = Math.cos(orb.angle) * orb.radius;
-      orb.group.position.z = Math.sin(orb.angle) * orb.radius;
-      orb.group.position.y = orb.y + Math.sin(orb.angle * 2) * 0.2;
-    }
-
-    // 4.10 Cemetery will-o'-the-wisps floating
-    for (const w of this.cemeteryWisps) {
-      w.angle += w.speed * dt;
-      w.light.position.x = w.center.x + Math.cos(w.angle) * w.radius;
-      w.light.position.z = w.center.z + Math.sin(w.angle) * w.radius;
-      w.light.position.y = 1.2 + Math.sin(t * 3.0 + w.angle) * 0.4;
-      w.light.intensity = 1.0 + Math.sin(t * 5.0 + w.angle) * 0.4;
-    }
-
-    // 4.11 Survivor campfire flicker
-    for (const fire of this.survivorCampfires) {
-      fire.light.intensity = 1.8 + Math.sin(t * 10 + fire.phase) * 0.6 + Math.cos(t * 17) * 0.3;
-      const s = 1.0 + Math.sin(t * 14 + fire.phase) * 0.18;
-      fire.flame.scale.set(s, 1.0 + Math.cos(t * 18) * 0.25, s);
-    }
-
-    // 4.12 Biome Particle Systems (Sakura, Snow, Lava)
-    if (this.sakuraPoints) {
-      const p = this.sakuraPoints.points.geometry.attributes['position'] as THREE.BufferAttribute;
-      for (let i = 0; i < p.count; i++) {
-        let py = p.getY(i) - 0.025;
-        if (py < 0.3) py = this.sakuraPoints.origY[i];
-        p.setY(i, py);
+    if (!this.reducedMotion) {
+      // 2. Fluffy Haze on the Edges (Floating, oscillating mist)
+      for (const f of this.fogPuffs) {
+        f.sprite.position.x = f.baseX + Math.sin(t * 0.3 + f.phase) * 0.8;
+        f.sprite.position.y = f.baseY + Math.cos(t * 0.45 + f.phase) * 0.2;
+        f.sprite.position.z = f.baseZ + Math.sin(t * 0.25 + f.phase) * 0.5;
+        const s = f.baseScale * (1 + Math.sin(t * 0.5 + f.phase) * 0.05);
+        f.sprite.scale.set(s * 1.35, s * 0.85, 1);
+        f.sprite.material.rotation += f.rotSpeed * animDt;
       }
-      p.needsUpdate = true;
-    }
-    if (this.snowPoints) {
-      const p = this.snowPoints.points.geometry.attributes['position'] as THREE.BufferAttribute;
-      for (let i = 0; i < p.count; i++) {
-        let py = p.getY(i) - 0.035;
-        if (py < 0.3) py = this.snowPoints.origY[i];
-        p.setY(i, py);
+
+      // 3. Windmill blades
+      for (const wm of this.windmills) {
+        wm.blades.rotation.z += 0.42 * animDt;
       }
-      p.needsUpdate = true;
-    }
-    if (this.lavaPoints) {
-      const p = this.lavaPoints.points.geometry.attributes['position'] as THREE.BufferAttribute;
-      for (let i = 0; i < p.count; i++) {
-        let py = p.getY(i) + 0.045;
-        if (py > 4.5) py = 1.6;
-        p.setY(i, py);
+
+      // 4. Magma pulse on volcanoes
+      for (const vl of this.volcanoLights) {
+        vl.light.intensity = vl.baseIntensity + Math.sin(t * 1.5) * 0.5;
       }
-      p.needsUpdate = true;
+
+      // 4.1 Candle light flicker on the Captain's Table
+      for (const c of this.candles) {
+        c.light.intensity =
+          c.baseIntensity + Math.sin(t * 8 + c.phase) * 0.45 + Math.cos(t * 15) * 0.2;
+        const fScale = 1.0 + Math.sin(t * 12 + c.phase) * 0.12;
+        c.flame.scale.set(fScale, 1.0 + Math.cos(t * 14) * 0.15, fScale);
+      }
+
+      // 4.2 Brass Compass Rose oscillation
+      if (this.compassGroup) {
+        this.compassGroup.rotation.y = Math.sin(t * 0.5) * 0.08;
+      }
+
+      // 4.3 Lantern Buoys bobbing on waves
+      for (const b of this.lanternBuoys) {
+        const waveH = this.getWaveHeight(b.baseX, b.baseZ, t);
+        b.group.position.y = 0.28 + waveH;
+        b.group.rotation.z = Math.sin(t * 2.0 + b.phase) * 0.12;
+        b.group.rotation.x = Math.cos(t * 1.8 + b.phase) * 0.12;
+        b.light.intensity = 1.0 + Math.sin(t * 6.0 + b.phase) * 0.3;
+      }
+
+      // 4.4 Kraken Tentacles undulating in pirate waters
+      for (const k of this.krakenTentacles) {
+        k.group.rotation.z = Math.sin(t * 1.4 + k.phase) * 0.22;
+        k.group.rotation.x = Math.cos(t * 1.1 + k.phase) * 0.15;
+        k.group.position.y = k.baseY + Math.sin(t * 0.8 + k.phase) * 0.12;
+      }
+
+      // 4.5 Coastal Shoreline Foam breathing
+      for (const foam of this.coastalFoamRings) {
+        const s = foam.baseScale * (1.0 + Math.sin(t * 1.8 + foam.phase) * 0.08);
+        foam.mesh.scale.set(s, 1, s);
+        (foam.mesh.material as THREE.MeshBasicMaterial).opacity =
+          0.4 + Math.sin(t * 1.8 + foam.phase) * 0.15;
+      }
+
+      // 4.6 Floating 3D Island Banners bobbing
+      for (const ban of this.islandBanners) {
+        ban.group.position.y = ban.baseY + Math.sin(t * 1.6 + ban.phase) * 0.22;
+      }
+
+      // 4.7 Quest Beacon concentric rune rings rotation
+      if (this.questBeaconRings.length >= 2) {
+        this.questBeaconRings[0].rotation.z += 0.9 * animDt;
+        this.questBeaconRings[1].rotation.z -= 1.3 * animDt;
+      }
+
+      // 4.8 3D Volumetric Clouds drifting along the perimeter
+      for (const c of this.clouds3d) {
+        c.group.position.x += c.speed * animDt;
+        if (c.group.position.x > c.maxX) c.group.position.x = c.minX;
+        if (c.group.position.x < c.minX) c.group.position.x = c.maxX;
+      }
+
+      // 4.9 Space Orbiting mini planets
+      for (const orb of this.spaceOrbiters) {
+        orb.angle += orb.speed * animDt;
+        orb.group.position.x = Math.cos(orb.angle) * orb.radius;
+        orb.group.position.z = Math.sin(orb.angle) * orb.radius;
+        orb.group.position.y = orb.y + Math.sin(orb.angle * 2) * 0.2;
+      }
+
+      // 4.10 Cemetery will-o'-the-wisps floating
+      for (const w of this.cemeteryWisps) {
+        w.angle += w.speed * animDt;
+        w.light.position.x = w.center.x + Math.cos(w.angle) * w.radius;
+        w.light.position.z = w.center.z + Math.sin(w.angle) * w.radius;
+        w.light.position.y = 1.2 + Math.sin(t * 3.0 + w.angle) * 0.4;
+        w.light.intensity = 1.0 + Math.sin(t * 5.0 + w.angle) * 0.4;
+      }
+
+      // 4.11 Survivor campfire flicker
+      for (const fire of this.survivorCampfires) {
+        fire.light.intensity = 1.8 + Math.sin(t * 10 + fire.phase) * 0.6 + Math.cos(t * 17) * 0.3;
+        const s = 1.0 + Math.sin(t * 14 + fire.phase) * 0.18;
+        fire.flame.scale.set(s, 1.0 + Math.cos(t * 18) * 0.25, s);
+      }
+
+      // 4.12 Biome Particle Systems (Sakura, Snow, Lava)
+      if (this.sakuraPoints) {
+        const p = this.sakuraPoints.points.geometry.attributes['position'] as THREE.BufferAttribute;
+        for (let i = 0; i < p.count; i++) {
+          let py = p.getY(i) - 1.5 * animDt;
+          if (py < 0.3) py = this.sakuraPoints.origY[i];
+          p.setY(i, py);
+        }
+        p.needsUpdate = true;
+      }
+      if (this.snowPoints) {
+        const p = this.snowPoints.points.geometry.attributes['position'] as THREE.BufferAttribute;
+        for (let i = 0; i < p.count; i++) {
+          let py = p.getY(i) - 2.1 * animDt;
+          if (py < 0.3) py = this.snowPoints.origY[i];
+          p.setY(i, py);
+        }
+        p.needsUpdate = true;
+      }
+      if (this.lavaPoints) {
+        const p = this.lavaPoints.points.geometry.attributes['position'] as THREE.BufferAttribute;
+        for (let i = 0; i < p.count; i++) {
+          let py = p.getY(i) + 2.7 * animDt;
+          if (py > 4.5) py = 1.6;
+          p.setY(i, py);
+        }
+        p.needsUpdate = true;
+      }
     }
 
     // 4.13 Smooth Camera Zoom Lerp
@@ -3278,11 +3391,13 @@ export class Archipelago3dService {
     }
 
     // 6. Marine and aerial fauna (Seagulls, Dolphins and a Whale with a water spout)
-    this.updateWildlife(t, dt);
+    if (!this.reducedMotion) {
+      this.updateWildlife(t, animDt);
+    }
 
     // 7. Nautical destination marker
     if (this.targetMarker.visible) {
-      this.targetMarker.rotation.y += 0.025;
+      this.targetMarker.rotation.y += 1.5 * animDt;
       this.targetMarker.position.y =
         0.35 + this.getWaveHeight(this.targetMarker.position.x, this.targetMarker.position.z, t);
     }
@@ -3290,10 +3405,7 @@ export class Archipelago3dService {
     // 8. Physical navigation of the little boat over the swell. It moves by the real time since
     // the last frame (capped, so a background tab does not teleport it): on a slow machine the
     // trip to an island takes the same seconds instead of stretching with the frame rate.
-    const boatDt =
-      this.lastFrameTime === null ? 0.016 : Math.min(0.05, (time - this.lastFrameTime) / 1000);
-    this.lastFrameTime = time;
-    this.updateBoatNavigation(t, Math.max(0, boatDt));
+    this.updateBoatNavigation(t, dt);
 
     // 9. V-shaped water wake
     this.updateWake(t);
@@ -3405,12 +3517,15 @@ export class Archipelago3dService {
     // Physical collision resolution against islands (prevents the boat from penetrating or crossing land)
     this.resolveBoatCollisions();
 
-    for (const isl of this.islands) {
-      const distDock = Math.hypot(this.boatPos.x - isl.dockX, this.boatPos.z - isl.dockZ);
-      if (distDock < 3.8 && this.currentDockedId !== isl.id) {
-        this.currentDockedId = isl.id;
-        this.callbacks?.onDock(isl.id);
-        this.updateQuestBeaconPosition();
+    // Only auto-dock when navigating manually (mouse or keyboard), never mid-autopilot
+    if (!this.autoPilotTarget) {
+      for (const isl of this.islands) {
+        const distDock = Math.hypot(this.boatPos.x - isl.dockX, this.boatPos.z - isl.dockZ);
+        if (distDock < 3.8 && this.currentDockedId !== isl.id) {
+          this.currentDockedId = isl.id;
+          this.callbacks?.onDock(isl.id);
+          this.updateQuestBeaconPosition();
+        }
       }
     }
 
@@ -4246,6 +4361,7 @@ export class Archipelago3dService {
 
   destroy(): void {
     this.running = false;
+    this.sceneGen++;
     cancelAnimationFrame(this.animId);
 
     window.removeEventListener('keydown', this.onKeyDown);
@@ -4258,25 +4374,21 @@ export class Archipelago3dService {
       this.canvas.removeEventListener('wheel', this.onWheel);
     }
 
+    this.clearSectionObjectsAndVfx();
+
     if (this.questBeaconGroup) {
-      this.disposeMeshes(this.questBeaconGroup);
+      this.disposeObjectTree(this.questBeaconGroup);
       this.scene?.remove(this.questBeaconGroup);
       this.questBeaconGroup = undefined;
     }
-
     this.questBeaconRings = [];
-    this.lanternBuoys = [];
-    this.krakenTentacles = [];
-    this.coastalFoamRings = [];
-    this.islandBanners = [];
+
+    for (const c of this.clouds3d) {
+      this.disposeObjectTree(c.group);
+      this.scene?.remove(c.group);
+    }
     this.clouds3d = [];
     this.candles = [];
-    this.cemeteryWisps = [];
-    this.spaceOrbiters = [];
-    this.survivorCampfires = [];
-    this.sakuraPoints = undefined;
-    this.snowPoints = undefined;
-    this.lavaPoints = undefined;
     this.compassGroup = undefined;
 
     if (this.wildlifeGroup) {

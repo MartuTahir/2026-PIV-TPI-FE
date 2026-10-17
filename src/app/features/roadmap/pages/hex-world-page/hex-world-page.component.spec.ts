@@ -47,6 +47,7 @@ function worldStub(): Record<string, ReturnType<typeof vi.fn>> {
     init: vi.fn().mockResolvedValue(undefined),
     applyTheme: vi.fn(),
     setEffectsEnabled: vi.fn(),
+    setGuideNode: vi.fn(),
     refreshVisibility: vi.fn(),
     toggleView: vi.fn().mockReturnValue('third' as const),
     startReading: vi.fn(),
@@ -2241,6 +2242,19 @@ describe('PlayComponent', () => {
 
       expect(html(fixture).querySelector('app-shop-interior')).toBeTruthy();
       expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('points nextObjective to unread open annexes first (blocked) and skips fogged stretches', async () => {
+      const fixture = await openAtMarket(new SpyInventoryPort());
+      const comp = fixture.componentInstance;
+
+      // In u1, the first open stretch has an unread annex (u1-a1) blocking the challenge tower (u1-a2)
+      expect(comp.nextObjective()).toEqual({ nodeId: 'u1-a1', status: 'blocked' });
+
+      // Once u1-a1 is read, the challenge tower u1-a2 becomes ready
+      TestBed.inject(RoadmapStore).markContentRead('u1-a1');
+      fixture.detectChanges();
+      expect(comp.nextObjective()).toEqual({ nodeId: 'u1-a2', status: 'ready' });
     });
   });
 });

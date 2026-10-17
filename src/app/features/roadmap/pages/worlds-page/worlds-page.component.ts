@@ -119,7 +119,7 @@ function supportsWebgl(): boolean {
                 <button
                   type="button"
                   genericButton
-                  genericButtonStyle="secondary"
+                  variant="secondary"
                   (click)="resetZoom()"
                   [title]="'worldsPage.resetZoomTitle' | t"
                   [attr.aria-label]="'worldsPage.resetZoomTitle' | t"
@@ -469,6 +469,7 @@ export class WorldsPageComponent implements OnDestroy {
     // islands show actually changed, not on every progress refetch.
     effect(() => {
       this.store.completedNodeIds();
+      this.i18n.lang();
       if (!this.engineStarted) return;
       untracked(() => {
         const sections = this.sections3d();
@@ -687,7 +688,7 @@ export class WorldsPageComponent implements OnDestroy {
 
   /** Fingerprint of the islands as drawn: equal keys mean `updateSections` would change nothing. */
   private progressKey(sections: ArchipelagoSection[]): string {
-    return JSON.stringify(sections);
+    return `${this.i18n.lang()}:${JSON.stringify(sections)}`;
   }
 
   /**

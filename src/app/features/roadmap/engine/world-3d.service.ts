@@ -3215,6 +3215,14 @@ export class World3dService {
       arrowBlockedMesh,
       material,
     };
+    if (this.guideTarget) {
+      const isBlocked = this.guideTarget.status === 'blocked';
+      material.color.setHex(isBlocked ? 0xef4444 : 0x22c55e);
+      ringMesh.visible = !isBlocked;
+      arrowMesh.visible = !isBlocked;
+      ringBlockedMesh.visible = isBlocked;
+      arrowBlockedMesh.visible = isBlocked;
+    }
   }
 
   startReading(): void {
@@ -3753,14 +3761,6 @@ export class World3dService {
             }
 
             const isBlocked = this.guideTarget.status === 'blocked';
-            const targetColor = isBlocked ? 0xef4444 : 0x22c55e;
-            if (this.guideIndicator.material.color.getHex() !== targetColor) {
-              this.guideIndicator.material.color.setHex(targetColor);
-            }
-            this.guideIndicator.ringMesh.visible = !isBlocked;
-            this.guideIndicator.arrowMesh.visible = !isBlocked;
-            this.guideIndicator.ringBlockedMesh.visible = isBlocked;
-            this.guideIndicator.arrowBlockedMesh.visible = isBlocked;
 
             // Distinct pulse cadence per status (colorblind-accessible non-color temporal cue)
             const isNear = dist < 2.5;

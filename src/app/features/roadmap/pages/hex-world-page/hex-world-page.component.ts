@@ -701,7 +701,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     });
     effect(() => {
       const obj = this.nextObjective();
-      this.world3d.setGuideNode(obj?.nodeId ?? null, obj?.status ?? 'ready');
+      this.world3d.setGuideNode?.(obj?.nodeId ?? null, obj?.status ?? 'ready');
     });
     // T-05.4: a link of the node list (`?node=<id>`) walks the character to that node once the
     // world is loaded (chest, tower or, on the moon, the character); on arrival the proximity check
@@ -992,28 +992,32 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   /**
    * Next target for the character's navigation ring (arrow).
-   * Follows progression order: points in red to any unread blocking annex of the
-   * earliest incomplete tower; once all annexes are read, points in green to the
-   * challenge tower itself.
+   * Respects the prerequisite graph and fog frontier (`worldUnlock().open`) so it never points
+   * to a stretch still hidden under the fog.
+   * Status `'blocked'` (red / segmented ring + stop bar) indicates that the challenge tower of
+   * the current open stretch is blocked by this unread required annex; once all annexes of the
+   * stretch are read, status `'ready'` (green / continuous ring + double chevron) points to the
+   * unlocked challenge tower itself.
    */
   readonly nextObjective = computed((): { nodeId: string; status: 'blocked' | 'ready' } | null => {
     // Read the layout signal first: `towerIds()`/`allComplete()` use the plain `layout` field, and
     // bailing out before touching a signal would freeze this computed at null for good.
     const layout = this.currentLayout();
     if (!layout) return null;
+    const open = this.worldUnlock().open;
     const visited = new Set(this.visitedIds());
     const passed = new Set(this.passedIds());
     const attachments = layout.attachments ?? [];
-    const towerIds = layout.modules.filter(m => !m.moduleId.startsWith('__')).map(m => m.moduleId);
 
-    for (const towerId of towerIds) {
+    for (const towerId of this.towerIds()) {
+      if (!open.has(towerId)) continue;
       const unread = attachments.find(a => a.moduleId === towerId && !visited.has(a.attachmentId));
       if (unread) return { nodeId: unread.attachmentId, status: 'blocked' };
       if (!passed.has(towerId)) return { nodeId: towerId, status: 'ready' };
     }
 
-    const unreadAny = attachments.find(a => !visited.has(a.attachmentId));
-    return unreadAny ? { nodeId: unreadAny.attachmentId, status: 'blocked' } : null;
+    const unreadOpen = attachments.find(a => open.has(a.moduleId) && !visited.has(a.attachmentId));
+    return unreadOpen ? { nodeId: unreadOpen.attachmentId, status: 'blocked' } : null;
   });
 
   /**
@@ -1022,7 +1026,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
    * stretch still under the fog, which is where the world anchors the wall.
    */
   private readonly worldUnlock = computed(() => {
-    const attachments = this.layout?.attachments ?? [];
+    const layout = this.currentLayout() ?? this.layout;
+    const attachments = layout?.attachments ?? [];
     const towerIds = this.towerIds();
     // A teacher/gestor preview reveals the whole world: no fog, no blocked stretches.
     if (!this.isStudentSession()) {
