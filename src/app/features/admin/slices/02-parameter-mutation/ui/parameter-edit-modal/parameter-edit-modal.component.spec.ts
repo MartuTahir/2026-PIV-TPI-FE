@@ -743,7 +743,7 @@ describe('ParameterEditModalComponent', () => {
 
       function closeWithX(): void {
         host
-          .querySelector<HTMLButtonElement>('button[aria-label="Cerrar panel de edición"]')
+          .querySelector<HTMLButtonElement>('button[aria-label="Cerrar edición"]')
           ?.click();
         fixture.detectChanges();
       }

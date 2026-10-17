@@ -4629,7 +4629,7 @@
         "export": "Exportar",
         "edit": {
           "title": "Modificar parámetro",
-          "close": "Cerrar panel de edición"
+          "close": "Cerrar edición"
         },
         "history": {
           "title": "Historial de {{ key }}",
