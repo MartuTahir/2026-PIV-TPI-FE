@@ -207,6 +207,7 @@ export function filterStudentCourses(
   tab: StudentCourseTab,
   sort: StudentCourseSort,
   query: string,
+  accessTimestamps?: Record<string, number>,
 ): StudentCourse[] {
   let visible = courses.filter(course => {
     if (tab === 'active' && !course.active) return false;
@@ -221,6 +222,16 @@ export function filterStudentCourses(
 
   if (sort === 'name') {
     return [...visible].sort((left, right) => left.name.localeCompare(right.name));
+  }
+  if (sort === 'recent' && accessTimestamps && Object.keys(accessTimestamps).length > 0) {
+    return [...visible].sort((left, right) => {
+      const timeA = accessTimestamps[left.id] ?? 0;
+      const timeB = accessTimestamps[right.id] ?? 0;
+      if (timeA !== timeB) {
+        return timeB - timeA;
+      }
+      return left.name.localeCompare(right.name);
+    });
   }
   return [...visible];
 }

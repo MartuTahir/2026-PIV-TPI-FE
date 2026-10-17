@@ -23,6 +23,10 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CourseBalance } from '../../../accounting/data-access/accounting.models';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
+import {
+  getCourseAccessTimestamps,
+  recordCourseAccess,
+} from '../../data-access/course-access.util';
 import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import { CourseBaseResponse, CreateCourseBaseRequest } from '../../data-access/course-base.models';
 import {
@@ -562,6 +566,19 @@ export class CourseListPageComponent {
         return nameA.localeCompare(nameB);
       });
     }
+    if (this.sort() === 'recent') {
+      const timestamps = getCourseAccessTimestamps();
+      if (Object.keys(timestamps).length > 0) {
+        return [...list].sort((a, b) => {
+          const timeA = timestamps[a.id] ?? 0;
+          const timeB = timestamps[b.id] ?? 0;
+          if (timeA !== timeB) {
+            return timeB - timeA;
+          }
+          return cohortDisplayName(a).localeCompare(cohortDisplayName(b));
+        });
+      }
+    }
     return list;
   });
 
@@ -613,6 +630,7 @@ export class CourseListPageComponent {
 
   /** Student card action: opens the course overview page for the cohort. */
   openStudentCourse(cohortId: string): void {
+    recordCourseAccess(cohortId);
     void this.router.navigate(['/courses', cohortId]);
   }
 
@@ -623,11 +641,13 @@ export class CourseListPageComponent {
 
   /** Same, for the student card, which already emits the cohort id. */
   onOpenRoadmapId(cohortId: string): void {
+    recordCourseAccess(cohortId);
     void this.router.navigate(['/roadmap/play', cohortId]);
   }
 
   /** Opens the people of this course the student can talk to. */
   openCourseChat(cohortId: string): void {
+    recordCourseAccess(cohortId);
     void this.router.navigate(['/courses', cohortId, 'chat']);
   }
 
@@ -638,11 +658,13 @@ export class CourseListPageComponent {
 
   /** Navigates to the cohort detail overview page. */
   onViewCohort(cohort: CourseCohortItem): void {
+    recordCourseAccess(cohort.id);
     void this.router.navigate(['/courses', cohort.id]);
   }
 
   /** Navigates to manage cohort context (currently routes to cohort view pending subroutes). */
   onManageCohort(cohort: CourseCohortItem): void {
+    recordCourseAccess(cohort.id);
     void this.router.navigate(['/courses', cohort.id]);
   }
 
