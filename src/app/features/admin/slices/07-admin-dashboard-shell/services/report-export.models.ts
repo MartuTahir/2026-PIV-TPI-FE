@@ -69,7 +69,7 @@ export interface ReportExportOption {
  * cover the whole platform.
  */
 export const REPORT_EXPORT_OPTIONS: readonly ReportExportOption[] = [
-  { type: 'COHORT_SUMMARY', label: 'Resumen de cohorte', requiresCourse: true },
+  { type: 'COHORT_SUMMARY', label: 'Resumen de curso', requiresCourse: true },
   { type: 'TEACHER_PANEL', label: 'Panel docente', requiresCourse: true },
   { type: 'DYNAMIC_METRICS', label: 'Métricas dinámicas', requiresCourse: false },
 ];
@@ -105,7 +105,7 @@ export function isTerminalExportStatus(status: ReportExportStatus): boolean {
 }
 
 /**
- * File name of a downloaded export, e.g. `resumen-de-cohorte-CURS-2W2.csv`.
+ * File name of a downloaded export, e.g. `resumen-de-curso-CURS-2W2.csv`.
  *
  * @param job the export job
  * @returns the file name

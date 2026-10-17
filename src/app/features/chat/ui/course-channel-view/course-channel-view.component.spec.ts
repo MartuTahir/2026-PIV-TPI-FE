@@ -11,6 +11,7 @@ try {
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
+import type { ChannelPresenceCount } from '../../data-access/presence.models';
 import { CourseChannelMessage } from '../channel-message-item/channel-message-item.component';
 import { CourseChannelViewComponent } from './course-channel-view.component';
 
@@ -100,7 +101,9 @@ describe('CourseChannelViewComponent', () => {
     document.body.appendChild(fixture.nativeElement);
     fixture.detectChanges();
 
-    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('input');
+    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      '.channel__composer input',
+    );
     expect(document.activeElement).toBe(input);
 
     document.body.removeChild(fixture.nativeElement);
@@ -112,7 +115,9 @@ describe('CourseChannelViewComponent', () => {
     document.body.appendChild(fixture.nativeElement);
     fixture.detectChanges();
 
-    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('input');
+    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      '.channel__composer input',
+    );
     expect(document.activeElement).not.toBe(input);
 
     document.body.removeChild(fixture.nativeElement);
@@ -124,12 +129,41 @@ describe('CourseChannelViewComponent', () => {
     fixture.detectChanges();
 
     const element = fixture.nativeElement as HTMLElement;
-    const input = element.querySelector<HTMLInputElement>('input');
+    const input = element.querySelector<HTMLInputElement>('.channel__composer input');
     const sendButton = element.querySelector<HTMLButtonElement>('button[type="submit"]');
 
     expect(input?.disabled).toBe(true);
     expect(sendButton?.disabled).toBe(true);
     expect(element.textContent).toContain('Solo lectura');
+  });
+
+  it('shows the mute control with the state of the room', () => {
+    fixture.componentRef.setInput('muted', true);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    const toggle = element.querySelector<HTMLInputElement>(
+      'app-chat-mute-toggle input[role="switch"]',
+    );
+
+    expect(toggle?.checked).toBe(true);
+    expect(element.querySelector('app-chat-mute-toggle [role="status"]')?.textContent).toContain(
+      'Chat silenciado',
+    );
+  });
+
+  it('asks the container for the state the person chose', () => {
+    fixture.componentRef.setInput('muted', false);
+    fixture.detectChanges();
+    const emitted = vi.fn();
+    fixture.componentInstance.mutedChange.subscribe(emitted);
+
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLInputElement>('app-chat-mute-toggle input[role="switch"]')
+      ?.click();
+    fixture.detectChanges();
+
+    expect(emitted).toHaveBeenCalledWith(true);
   });
 
   it('renders the send error when the broker rejects a message', () => {
@@ -163,5 +197,70 @@ describe('CourseChannelViewComponent', () => {
     fixture.componentInstance.submit();
 
     expect(emitted).not.toHaveBeenCalled();
+  });
+
+  // ── Online count under the channel title (HU3/18 T07) ──────────────────────
+
+  describe('online count', () => {
+    function withCount(count: ChannelPresenceCount): HTMLElement {
+      fixture.componentRef.setInput('onlineCount', count);
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    function line(element: HTMLElement): Element | null {
+      return element.querySelector('.channel__header .online-count');
+    }
+
+    it('states the count as a readable sentence under the title', () => {
+      const element = withCount({ available: true, online: 3 });
+
+      expect(line(element)?.textContent?.trim()).toBe('3 personas en línea');
+    });
+
+    it('states a count of one in the singular', () => {
+      const element = withCount({ available: true, online: 1 });
+
+      expect(line(element)?.textContent?.trim()).toBe('1 persona en línea');
+    });
+
+    it('shows NO line when the count is unavailable', () => {
+      const element = withCount({ available: false });
+
+      expect(line(element)).toBeNull();
+    });
+
+    it('never falls back to "0 personas en línea" when the count is unavailable', () => {
+      const element = withCount({ available: false });
+
+      expect(element.textContent).not.toContain('personas en línea');
+      expect(element.textContent).not.toContain('Nadie en línea');
+    });
+
+    it('shows no line by default, before any count is known', () => {
+      fixture.detectChanges();
+
+      expect(line(fixture.nativeElement as HTMLElement)).toBeNull();
+    });
+
+    it('states an available zero, which is a real answer unlike an unavailable one', () => {
+      const element = withCount({ available: true, online: 0 });
+
+      expect(line(element)?.textContent?.trim()).toBe('Nadie en línea');
+    });
+
+    it('announces a change politely, without stealing focus from the composer', () => {
+      const element = withCount({ available: true, online: 2 });
+
+      expect(line(element)?.getAttribute('aria-live')).toBe('polite');
+    });
+
+    it('keeps the channel title as the heading next to the count', () => {
+      const element = withCount({ available: true, online: 2 });
+
+      expect(element.querySelector('.channel__heading h2')?.textContent).toContain(
+        'Canal del curso',
+      );
+    });
   });
 });

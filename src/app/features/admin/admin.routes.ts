@@ -79,7 +79,7 @@ export const ADMIN_ROUTES: Routes = [
             m => m.LlmProvidersPageComponent,
           ),
       },
-      // 10-llm-models (ADMIN-only, as /backoffice/llm/models)
+      // 10-llm-models (ADMIN-only; models by function, llm-service /api/llm/model-assignments/**)
       {
         path: 'llm/models',
         canMatch: [permissionGuard('editGlobalConfig')],

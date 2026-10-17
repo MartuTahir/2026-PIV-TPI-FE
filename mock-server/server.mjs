@@ -38,6 +38,8 @@ import express from 'express';
 import cookieParser from 'cookie-parser';
 
 import { registerAiConsumptionMock } from './ai-consumption-api.mjs';
+import { registerLlmKeysMock } from './llm-keys-api.mjs';
+import { registerPracticalLaunchMock } from './practical-launch-api.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DB_PATH = path.join(__dirname, 'db.json');
@@ -117,6 +119,10 @@ function issueSession(res, userId) {
 const app = express();
 app.use(express.json());
 app.use(cookieParser());
+
+if (process.env.PRACTICAL_LAUNCH_MOCK === '1') {
+  registerPracticalLaunchMock(app, requireSession);
+}
 
 // Users requests skip the front's case conversion (SKIP_CASE_CONVERSION, like the real
 // camelCase users service), others don't. Accept both: bodies in as snake_case, out as camelCase.
@@ -700,6 +706,7 @@ await loadDb();
 // --- AI usage (llm-service of Tema 07), for the Backoffice screens ------
 
 registerAiConsumptionMock(app, { requireSession });
+registerLlmKeysMock(app, { requireSession });
 
 app.listen(PORT, () => {
   console.log(`🔐 Dummy users mock server running at http://localhost:${PORT}`);

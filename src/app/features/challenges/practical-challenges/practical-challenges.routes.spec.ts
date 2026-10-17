@@ -12,8 +12,10 @@ import {
 
 import { describe, beforeEach, expect, it } from 'vitest';
 
+import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { Role } from '../../../core/models/auth.model';
 import { TokenStoreService } from '../../../core/services/token-store.service';
+import { unsavedChangesGuard } from '../data-access/unsaved-changes.guard';
 import { PRACTICAL_CHALLENGES_ROUTES } from './practical-challenges.routes';
 
 describe('practical challenge authorization', () => {
@@ -31,7 +33,11 @@ describe('practical challenge authorization', () => {
     role.set(undefined);
     authenticated.set(true);
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: TokenStoreService, useValue: tokenStore }],
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        { provide: TokenStoreService, useValue: tokenStore },
+      ],
     });
   });
 
@@ -107,6 +113,46 @@ describe('practical challenge authorization', () => {
     role.set('STUDENT');
     const deniedResult = runGuard(guards[0]);
     expect(deniedResult).toBeInstanceOf(UrlTree);
+  });
+
+  it('mounts the Sokoban game for the student on a lazy route without a capability guard', () => {
+    const sokobanRoute = PRACTICAL_CHALLENGES_ROUTES.find(
+      route => route.path === 'sokoban/:challengeId',
+    );
+
+    expect(sokobanRoute).toBeDefined();
+    expect(sokobanRoute?.canMatch).toBeUndefined();
+    expect(sokobanRoute?.loadComponent).toBeTypeOf('function');
+    expect(TestBed.runInInjectionContext(() => (sokobanRoute?.title as () => string)())).toBe(
+      'Depósito — Bloques de Código',
+    );
+  });
+
+  it('guards the auto-grading route with authorChallenges, configureAutoGrading, and unsavedChangesGuard', () => {
+    const route = PRACTICAL_CHALLENGES_ROUTES.find(r => r.path === 'auto-grading/:challengeId');
+    expect(route).toBeDefined();
+    expect(route?.canDeactivate).toEqual([unsavedChangesGuard]);
+    expect(typeof route?.loadComponent).toBe('function');
+
+    const guards = route?.canMatch ?? [];
+    expect(guards).toHaveLength(2);
+
+    role.set('PROFESSOR');
+    expect(runGuard(guards[0])).toBe(true);
+    expect(runGuard(guards[1])).toBe(true);
+
+    for (const deniedRole of ['STUDENT', 'ADMIN'] as const) {
+      role.set(deniedRole);
+      const res0 = runGuard(guards[0]);
+      expect(res0).toBeInstanceOf(UrlTree);
+      if (!(res0 instanceof UrlTree)) throw new Error('Expected a dashboard redirect');
+      expect(TestBed.inject(Router).serializeUrl(res0)).toBe('/dashboard');
+
+      const res1 = runGuard(guards[1]);
+      expect(res1).toBeInstanceOf(UrlTree);
+      if (!(res1 instanceof UrlTree)) throw new Error('Expected a dashboard redirect');
+      expect(TestBed.inject(Router).serializeUrl(res1)).toBe('/dashboard');
+    }
   });
 });
 
