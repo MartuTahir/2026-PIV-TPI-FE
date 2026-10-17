@@ -1,22 +1,23 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   computed,
   inject,
   linkedSignal,
   signal,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import {
   GenericEmptyState,
+  GenericSegmented,
   GenericSpinner,
   GenericSubtitle,
-  GenericTabs,
   GenericTitle,
 } from '@2026-p4-fe/ui';
-import type { GenericTabItem } from '@2026-p4-fe/ui';
+import type { GenericSegmentedOption } from '@2026-p4-fe/ui';
 
 import { map } from 'rxjs';
 
@@ -30,11 +31,14 @@ import {
 } from '../../data-access/accounting-movements';
 import type {
   MovementPeriod,
-  MovementResource,
   MovementResourceFilter,
 } from '../../data-access/accounting-movements';
 import type { BackendHistoryPage } from '../../data-access/accounting-http/backend-accounting.dto';
-import { toAccountingLoadError } from '../../data-access/accounting-error';
+import {
+  equipmentRejectionKey,
+  equipmentSaveErrorKey,
+  toAccountingLoadError,
+} from '../../data-access/accounting-error';
 import type { CourseRef } from '../../data-access/accounting.models';
 import { CourseAccountingService } from '../../data-access/course-accounting.service';
 import { AccountingLoadErrorComponent } from '../../ui/accounting-load-error/accounting-load-error.component';
@@ -71,9 +75,9 @@ function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
     TPipe,
     GenericEmptyState,
     AccountingLoadErrorComponent,
+    GenericSegmented,
     GenericSpinner,
     GenericSubtitle,
-    GenericTabs,
     GenericTitle,
     EconomyBreadcrumbComponent,
     EconomyInventoryComponent,
@@ -94,6 +98,7 @@ export class AccountingPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
+  private readonly destroyRef = inject(DestroyRef);
 
   /** Enrollments of the student in Course: the list of courses the page offers. */
   protected readonly enrollments = this.data.enrollments;
@@ -144,6 +149,14 @@ export class AccountingPageComponent {
     return error ? toAccountingLoadError(error) : undefined;
   });
 
+  /** True while the last equipment selection is being saved. */
+  protected readonly savingEquipment = signal(false);
+  /** Message key of the last save that did not go through; cleared when the course changes. */
+  protected readonly equipmentError = linkedSignal<string | undefined, string | null>({
+    source: this.courseId,
+    computation: () => null,
+  });
+
   /** Coins reserved by Market orders in progress; only asked for in the wallet view. */
   protected readonly pendingPurchases = this.data.pendingPurchases(() =>
     this.isInventory() ? undefined : this.courseId(),
@@ -170,8 +183,8 @@ export class AccountingPageComponent {
     computation: () => 'all',
   });
 
-  protected readonly courseTabs = computed<GenericTabItem[]>(() =>
-    this.data.courses().map(c => ({ id: c.courseId, label: c.courseName })),
+  protected readonly courseOptions = computed<GenericSegmentedOption[]>(() =>
+    this.data.courses().map(c => ({ value: c.courseId, label: c.courseName })),
   );
 
   /** Window of the custom range, or why it cannot be asked for yet; undefined for a fixed period. */
@@ -248,10 +261,13 @@ export class AccountingPageComponent {
     }
   }
 
-  protected onCourseChange(tab: GenericTabItem): void {
+  protected onCourseChange(courseId: string): void {
+    if (courseId === this.courseId()) {
+      return;
+    }
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { course: tab.id },
+      queryParams: { course: courseId },
       queryParamsHandling: 'merge',
     });
   }
@@ -264,7 +280,38 @@ export class AccountingPageComponent {
     }
   }
 
-  protected filterBy(resource: MovementResource): void {
+  /**
+   * Saves the whole equipment selection of the backpack. The answer says which instances are
+   * equipped now, so only the items change state, through their signals: rejected ones go back
+   * to their group. A failed save asks for the inventory again, keeping the page on screen.
+   */
+  protected saveEquipment(itemInstanceIds: string[]): void {
+    const courseId = this.courseId();
+    if (!courseId) return;
+    this.savingEquipment.set(true);
+    this.equipmentError.set(null);
+    this.api
+      .replaceMyEquipment(courseId, itemInstanceIds)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: result => {
+          this.savingEquipment.set(false);
+          if (result.rejected.length > 0) {
+            this.equipmentError.set(equipmentRejectionKey(result.rejected));
+          }
+          this.accounting.applyEquipped(result.equipped);
+          this.equipSummary.applyEquipped(result.equipped);
+        },
+        error: (error: unknown) => {
+          this.savingEquipment.set(false);
+          this.equipmentError.set(equipmentSaveErrorKey(error));
+          this.accounting.reloadItems();
+          this.equipSummary.reload();
+        },
+      });
+  }
+
+  protected filterBy(resource: MovementResourceFilter): void {
     this.resourceFilter.set(resource);
   }
 

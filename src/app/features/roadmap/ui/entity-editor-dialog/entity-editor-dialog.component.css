@@ -1,6 +1,6 @@
 .field {
   display: block;
-  margin-top: 0.75rem;
+  margin-top: var(--space-3);
   font-size: var(--fs-micro);
   font-weight: 600;
 }
@@ -8,16 +8,16 @@
 .field-grid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 
 .field-full {
   grid-column: 1 / -1;
-  margin-top: 0.75rem;
+  margin-top: var(--space-3);
 }
 
 .field-hint {
-  margin: 0.25rem 0 0;
+  margin: var(--space-1) 0 0;
   font-size: var(--fs-micro);
   font-weight: 400;
   opacity: 0.7;
@@ -26,8 +26,8 @@
 .icon-options {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 0.5rem;
-  margin-top: 0.25rem;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
 }
 
 .icon-option {
@@ -49,8 +49,8 @@
 .color-row {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  margin-top: 0.25rem;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
 }
 
 .color-input {
@@ -71,15 +71,15 @@
 
 .rules-field {
   display: grid;
-  gap: 0.25rem;
-  margin: 0.75rem 0 0;
-  padding: 0.75rem;
+  gap: var(--space-1);
+  margin: var(--space-3) 0 0;
+  padding: var(--space-3);
   border: 1px solid var(--border-subtle);
   border-radius: 0.5rem;
 }
 
 .rules-field legend {
-  padding: 0 0.25rem;
+  padding: 0 var(--space-1);
   font-size: var(--fs-small);
   font-weight: 600;
 }
@@ -87,7 +87,7 @@
 .dialog-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 0.5rem;
+  gap: var(--space-2);
   padding: 0.75rem 1.25rem;
   border-top: 1px solid var(--border-subtle);
 }

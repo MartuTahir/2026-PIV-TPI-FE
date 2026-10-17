@@ -8,6 +8,7 @@ import {
   computed,
   effect,
   inject,
+  linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
@@ -169,8 +170,16 @@ export class ChallengeMarketplacePageComponent {
       '',
   );
 
-  /** Last page that loaded, so a refresh never blanks the list or the pager. */
-  readonly snapshot = signal<MarketplacePage | undefined>(undefined);
+  readonly filterCriteria = computed(() => ({
+    title: this.appliedTitle(),
+    difficulty: this.difficulty(),
+  }));
+
+  /** Last page that loaded, so a refresh never blanks the list or the pager. Resets on filter changes. */
+  readonly snapshot = linkedSignal({
+    source: this.filterCriteria,
+    computation: (): MarketplacePage | undefined => undefined,
+  });
   readonly items = computed(() => this.snapshot()?.content ?? []);
   readonly hasFilters = computed(() => this.appliedTitle() !== '' || this.difficulty() !== 'ALL');
 
@@ -281,19 +290,14 @@ export class ChallengeMarketplacePageComponent {
     this.page.set(0);
   }
 
-  /** Moves to another server page; ignores out-of-range pages and clicks while loading. */
+  /** Moves to another server page; ignores out-of-range pages. */
   changePage(page: number): void {
     const snapshot = this.snapshot();
-    if (
-      !snapshot ||
-      this.resource.isLoading() ||
-      !Number.isInteger(page) ||
-      page < 0 ||
-      page >= snapshot.totalPages
-    ) {
+    if (!snapshot || !Number.isInteger(page) || page < 0 || page >= snapshot.totalPages) {
       return;
     }
     this.page.set(page);
+    this.heading()?.nativeElement.focus({ preventScroll: true });
   }
 
   /** Switching the layout keeps the filters, the page and the loaded data. */

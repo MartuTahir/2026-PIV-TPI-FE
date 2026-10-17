@@ -4,11 +4,13 @@ import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import {
+  ChannelMuteState,
   ChatAppealSubmissionRequest,
   ChatAppealSubmissionResponse,
   ChannelMessagePage,
   ChatMessageDto,
   ChatRoom,
+  ChatUnreadBreakdown,
   Conversation,
   ConversationOffer,
   CourseChannel,
@@ -68,20 +70,6 @@ export class ChatService {
     });
   }
 
-  /**
-   * User ids currently in the channel. Empty when the caller is not a member.
-   * Names are not part of this contract.
-   */
-  presence(channelId: () => string | undefined): HttpResourceRef<string[] | undefined> {
-    return this.http.resource<string[]>(() => {
-      const id = channelId();
-      if (!id) {
-        return undefined;
-      }
-      return { url: `${CHAT_API}/channels/${id}/presence` };
-    });
-  }
-
   /** Whether the signed-in person may read and write this room. */
   access(channelId: () => string | undefined): HttpResourceRef<Conversation | undefined> {
     return this.http.resource<Conversation>(() => {
@@ -120,6 +108,32 @@ export class ChatService {
     return this.http.post<ChatMessageDto, ChatMessageDto>(`${CHAT_API}/messages`, payload);
   }
 
+  /**
+   * Marks a channel as read for the signed-in person (`POST /api/notifications/chat/channels/{id}/read`).
+   * The answer carries the badge that remains, which the caller refreshes with {@link unreadBreakdown}.
+   */
+  markRead(channelId: string): Observable<unknown> {
+    return this.http.post<unknown, Record<string, never>>(
+      `${CHAT_API}/channels/${channelId}/read`,
+      {},
+    );
+  }
+
+  /**
+   * Silences or unsilences a channel for the signed-in person
+   * (`PUT /api/notifications/chat/channels/{channelId}/mute`).
+   *
+   * The identity comes from the gateway header, so the body carries nothing but the
+   * flag. The call is idempotent: asking for the state the channel already has is
+   * answered like the first time, not as an error.
+   */
+  setMuted(channelId: string, muted: boolean): Observable<ChannelMuteState> {
+    return this.http.put<ChannelMuteState, { muted: boolean }>(
+      `${CHAT_API}/channels/${channelId}/mute`,
+      { muted },
+    );
+  }
+
   /** Submits a student appeal for a persisted blocked message. */
   submitAppeal(messageId: string, appealReason: string): Observable<ChatAppealSubmissionResponse> {
     const payload: ChatAppealSubmissionRequest = { appealReason };
@@ -127,5 +141,21 @@ export class ChatService {
       `${CHAT_API}/messages/${messageId}/appeals`,
       payload,
     );
+  }
+
+  /**
+   * Per-channel unread counts for the signed-in person.
+   * `GET /api/notifications/chat/unread`.
+   */
+  unreadBreakdown(): Observable<ChatUnreadBreakdown> {
+    return this.http.get<ChatUnreadBreakdown>(`${CHAT_API}/unread`);
+  }
+
+  /**
+   * The single group channel of a course, fetched on demand.
+   * The backend hides a DRAFT channel from students.
+   */
+  fetchCourseChannel(courseId: string): Observable<CourseChannel> {
+    return this.http.get<CourseChannel>(`${CHAT_API}/courses/${courseId}/channel`);
   }
 }

@@ -5,8 +5,11 @@ import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { EvidencePanelService } from '../../evidence-panel.service';
+import { EvidenceTimelineSnapshot } from '../../data-access/evidence-timeline-snapshot';
+import { EvidenceTimelineSnapshotStub } from '../../data-access/evidence-timeline-snapshot.testing';
 import { EvidenceTimelineComponent } from '../../ui/evidence-timeline/evidence-timeline.component';
 import { EvidencePanelPageComponent } from './evidence-panel-page.component';
+import { EVIDENCE_TELEMETRY_CONFIG } from '../../data-access/evidence-telemetry-query';
 
 /**
  * Flag-to-evidence linking (#6443): clicking a flag in the summary header makes
@@ -64,9 +67,20 @@ describe('EvidencePanelPageComponent flag linking', () => {
     vi.clearAllMocks();
     serviceStub.summaryValue = undefined;
     serviceStub.summaryError = undefined;
+    TestBed.overrideComponent(EvidencePanelPageComponent, {
+      set: {
+        providers: [
+          { provide: EvidenceTimelineSnapshot, useValue: new EvidenceTimelineSnapshotStub() },
+        ],
+      },
+    });
     TestBed.configureTestingModule({
       imports: [EvidencePanelPageComponent],
-      providers: [{ provide: EvidencePanelService, useValue: serviceStub }, provideSpanishI18n()],
+      providers: [
+        { provide: EvidencePanelService, useValue: serviceStub },
+        provideSpanishI18n(),
+        { provide: EVIDENCE_TELEMETRY_CONFIG, useValue: { enabled: false } },
+      ],
     });
     fixture = TestBed.createComponent(EvidencePanelPageComponent);
     component = fixture.componentInstance;

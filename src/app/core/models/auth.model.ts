@@ -179,6 +179,9 @@ export interface MeResponse {
   avatarRef?: string | null;
   /** Presigned GET url (valid ~1h), or null when the user has no photo. */
   avatarUrl?: string | null;
+  bannerRef?: string | null;
+  /** Presigned GET url (valid ~1h), or null when the user has no banner. */
+  bannerUrl?: string | null;
   emailVerified: boolean;
   secondaryEmail?: string | null;
   secondaryEmailVerified?: boolean;
@@ -213,6 +216,8 @@ export interface PublicProfile {
   githubUsername?: string;
   avatarRef?: string | null;
   avatarUrl?: string | null;
+  /** Presigned GET url (valid ~1h), or null when the user has no banner. */
+  bannerUrl?: string | null;
   email: string | null;
   legajo: string | null;
   accountStatus: AccountStatus | null;

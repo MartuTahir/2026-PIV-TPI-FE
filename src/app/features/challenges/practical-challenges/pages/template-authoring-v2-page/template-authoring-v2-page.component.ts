@@ -12,7 +12,8 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
 import {
   GenericButton,
   GenericButtonStyle,
@@ -54,6 +55,7 @@ import { AuthoringOpenFilesComponent } from '../../ui/authoring-open-files/autho
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
 import { DRAFT_STORAGE } from '../../data-access/workspace-draft.store';
 import { ChallengeAuthoringService } from '../../data-access/challenge-authoring.service';
+import { readChallengeAuthoringContext } from '../../../utils/challenge-authoring-context.util';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { RubricAuthoringTabComponent } from '../rubric-authoring-tab/rubric-authoring-tab.component';
 
@@ -98,9 +100,9 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
       >
         <header class="challenge-header">
           <div class="challenge-heading">
-            <a genericButton variant="ghost" size="sm" routerLink="/challenges">
+            <a genericButton variant="ghost" size="sm" [routerLink]="backTarget()">
               <i class="codicon codicon-arrow-left" aria-hidden="true"></i>
-              {{ 'practicalAuthoringV2.backToChallenges' | t }}
+              {{ backLabelKey() | t }}
             </a>
             <h1>{{ challengeTitle() }}</h1>
           </div>
@@ -403,9 +405,31 @@ export class TemplateAuthoringV2PageComponent {
   readonly challengeId = input.required<string>();
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
   private readonly injector = inject(Injector);
   private readonly storage = inject(DRAFT_STORAGE);
+
+  /** Query parameters of the entry URL, kept so context survives back and recovery. */
+  private readonly queryParams = toSignal(this.route.queryParamMap, {
+    initialValue: this.route.snapshot.queryParamMap,
+  });
+
+  /** Course context carried by the entry link (`origin=course`). */
+  private readonly authoringContext = computed(() =>
+    readChallengeAuthoringContext(this.queryParams()),
+  );
+
+  /** Back destination: the safe course return URL, or the catalog standalone. */
+  readonly backTarget = computed<readonly string[] | UrlTree>(() => {
+    const returnUrl = this.authoringContext().returnUrl;
+    return returnUrl ? this.router.parseUrl(returnUrl) : ['/challenges'];
+  });
+  readonly backLabelKey = computed(() =>
+    this.authoringContext().returnUrl
+      ? 'challengeForm.backToCourse'
+      : 'practicalAuthoringV2.backToChallenges',
+  );
   private readonly creationForm = viewChild<ElementRef<HTMLElement>>('creationForm');
   private readonly explorer = viewChild<ElementRef<HTMLElement>>('explorer');
   private readonly editorLayout = viewChild<ElementRef<HTMLElement>>('editorLayout');
@@ -608,7 +632,13 @@ export class TemplateAuthoringV2PageComponent {
       }
       this.redirectedChallengeId = id;
       this.toast.info(this.i18n.t('practicalAuthoringV2.setupRequired'));
-      void this.router.navigate(['/challenges/practical/setup', id]).catch(() => undefined);
+      const context = this.authoringContext();
+      const navigation = Object.keys(context).length
+        ? this.router.navigate(['/challenges/practical/setup', id], {
+            queryParams: { ...context },
+          })
+        : this.router.navigate(['/challenges/practical/setup', id]);
+      void navigation.catch(() => undefined);
     });
   }
 
