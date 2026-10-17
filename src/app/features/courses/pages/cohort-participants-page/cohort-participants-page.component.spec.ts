@@ -399,6 +399,13 @@ describe('CohortParticipantsPageComponent', () => {
     expect(component.effectiveCohortId()).toBe('cohort-100');
   });
 
+  it('saves the exported roster as participantes-curso-<id>.csv', () => {
+    component.exportCsv();
+
+    expect(coursesService.exportCalled).toBe(true);
+    expect(savedBlobs.map(saved => saved.filename)).toEqual(['participantes-curso-cohort-100.csv']);
+  });
+
   it('displays students and professors from participants endpoint', () => {
     const element = fixture.nativeElement as HTMLElement;
     const text = element.textContent ?? '';

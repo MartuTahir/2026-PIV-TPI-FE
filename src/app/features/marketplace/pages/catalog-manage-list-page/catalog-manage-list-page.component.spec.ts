@@ -126,14 +126,14 @@ describe('CatalogManageListPageComponent', () => {
       return (getMyCohortsResource.mock.calls[0]?.[0] as () => string)();
     }
 
-    it('starts on "Activas" at the ACTIVE route and on "Todas" at the manage route', () => {
-      expect(scopeButton('Todas')?.getAttribute('aria-pressed')).toBe('true');
+    it('starts on "Activos" at the ACTIVE route and on "Todos" at the manage route', () => {
+      expect(scopeButton('Todos')?.getAttribute('aria-pressed')).toBe('true');
 
       fixture.componentRef.setInput('status', 'ACTIVE');
       fixture.detectChanges();
 
-      expect(scopeButton('Activas')?.getAttribute('aria-pressed')).toBe('true');
-      expect(element().querySelector('generic-segmented')?.textContent).toContain('Activas');
+      expect(scopeButton('Activos')?.getAttribute('aria-pressed')).toBe('true');
+      expect(element().querySelector('generic-segmented')?.textContent).toContain('Activos');
     });
 
     it('switches in place, asking for the other status and going back to page 0', () => {
@@ -141,7 +141,7 @@ describe('CatalogManageListPageComponent', () => {
       fixture.detectChanges();
       fixture.componentInstance.page.set(2);
 
-      scopeButton('Todas')?.click();
+      scopeButton('Todos')?.click();
       fixture.detectChanges();
 
       expect(statusNow()).toBe('ALL');

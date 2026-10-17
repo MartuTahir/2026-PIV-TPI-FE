@@ -2474,9 +2474,9 @@
       "xp": "XP",
       "progress": "Avance"
     },
-    "rankingNoteTitle": "El ranking es de toda la cohorte",
-    "rankingNote": "Esta vista filtra solo el avance. El ranking y la XP son los de la cohorte completa, sin importar la comisión.",
-    "rankingLink": "Ver el ranking de la cohorte"
+    "rankingNoteTitle": "El ranking es de todo el curso",
+    "rankingNote": "Esta vista filtra solo el avance. El ranking y la XP son los de todo el curso, sin importar la comisión.",
+    "rankingLink": "Ver el ranking del curso"
   },
   "levelHud": {
     "level": "Nivel",
@@ -3262,8 +3262,8 @@
         "studentHeading": "Economía",
         "studentSubtitle": "Cada curso tiene su propia vitrina y sus propias monedas. Elegí dónde querés gastar.",
         "market": "Mercado",
-        "scopeActive": "Activas",
-        "scopeAll": "Todas",
+        "scopeActive": "Activos",
+        "scopeAll": "Todos",
         "scopeLabel": "Qué cursos mostrar",
         "viewCohorts": "Vista de los cursos",
         "viewCourses": "Vista de los cursos",
@@ -3277,7 +3277,7 @@
         "noCoursesDescription": "Cuando estés inscripto en un curso, vas a poder entrar a su mercado desde acá.",
         "toMyClasses": "Ir a mis clases",
         "noActiveTitle": "No tenés cursos activos",
-        "noActiveDescription": "Los cursos en borrador o archivadas siguen disponibles en la lista completa.",
+        "noActiveDescription": "Los cursos en borrador o archivados siguen disponibles en la lista completa.",
         "seeAll": "Ver todos los cursos",
         "noCohortsTitle": "No tenés cursos asociados",
         "noCohortsDescription": "Todavía no tenés ningún curso para gestionar.",
@@ -6050,9 +6050,9 @@
       "no": "No"
     },
     "status": {
-      "ACTIVE": "Activa",
+      "ACTIVE": "Activo",
       "DRAFT": "Borrador",
-      "ARCHIVED": "Archivada"
+      "ARCHIVED": "Archivado"
     },
     "list": {
       "loadingAria": "Cargando cursos",
@@ -6079,10 +6079,10 @@
       "draftDeactivated": "Borrador \"{{ name }}\" desactivado correctamente.",
       "filterAria": "Filtro de cursos por estado",
       "tabs": {
-        "ACTIVE": "Activas",
+        "ACTIVE": "Activos",
         "DRAFT": "Borradores",
-        "ARCHIVED": "Archivadas",
-        "ALL": "Todas"
+        "ARCHIVED": "Archivados",
+        "ALL": "Todos"
       },
       "searchLabel": "Buscar curso o materia",
       "searchPlaceholder": "Buscar curso o materia...",
@@ -6204,8 +6204,8 @@
     },
     "studentCard": {
       "inProgress": "En curso",
-      "active": "Activa",
-      "archived": "Archivada",
+      "active": "Activo",
+      "archived": "Archivado",
       "statsAria": "Progreso y estadísticas del curso",
       "livesTitle": "Vidas disponibles",
       "lives": "Vidas",
