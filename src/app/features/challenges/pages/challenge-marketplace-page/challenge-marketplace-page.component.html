@@ -5,9 +5,12 @@
     (itemClick)="onBreadcrumbClick($event)"
   />
   <header>
-    <generic-title id="marketplace-heading" #heading tabindex="-1" [level]="1">
-      {{ 'challengeMarketplace.title' | t }}
-    </generic-title>
+    <div class="title-row">
+      <generic-title id="marketplace-heading" #heading tabindex="-1" [level]="1">
+        {{ 'challengeMarketplace.title' | t }}
+      </generic-title>
+      <app-help-hint [topic]="help.marketplace" />
+    </div>
     <p class="intro">{{ 'challengeMarketplace.description' | t }}</p>
   </header>
 

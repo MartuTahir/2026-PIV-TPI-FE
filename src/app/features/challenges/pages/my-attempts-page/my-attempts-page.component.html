@@ -1,7 +1,10 @@
 <section class="attempts" aria-labelledby="attempts-heading">
-  <generic-title #heading id="attempts-heading" [level]="1" tabindex="-1">
-    {{ 'myAttempts.title' | t }}
-  </generic-title>
+  <div class="title-row">
+    <generic-title #heading id="attempts-heading" [level]="1" tabindex="-1">
+      {{ 'myAttempts.title' | t }}
+    </generic-title>
+    <app-help-hint [topic]="help.myAttempts" />
+  </div>
 
   <div class="toolbar">
     <div class="search">

@@ -31,6 +31,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
 import {
   ATTEMPT_STATUSES,
@@ -42,6 +43,7 @@ import {
 import { MyAttemptsService } from '../../data-access/my-attempts.service';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
+import { CHALLENGES_HELP_TOPICS } from '../../help-topics';
 import { persistViewMode, readPersistedViewMode } from '../../utils/persisted-view-mode.util';
 
 const VIEW_KEY = 'tpi.view.challenges.myAttempts';
@@ -65,12 +67,15 @@ const VIEW_KEY = 'tpi.view.challenges.myAttempts';
     GenericTableCell,
     GenericTitle,
     GenericViewToggle,
+    HelpHintComponent,
   ],
   templateUrl: './my-attempts-page.component.html',
   styleUrl: './my-attempts-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MyAttemptsPageComponent {
+  protected readonly help = CHALLENGES_HELP_TOPICS;
+
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly service = inject(MyAttemptsService);
