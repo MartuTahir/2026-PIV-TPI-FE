@@ -4,7 +4,7 @@ import type { HelpTopic } from '../../core/ui/help-hint/help-hint.models';
 const MODEL = 'tpi-accounting@a95634c9:docs/accounting-modelo.md';
 
 /** The definitions were written and approved by the owner of the topic. */
-const OWNER = 'definido por Julieta Abadin Arce (Grupo 12, Accounting), 2026-10-16';
+const OWNER = 'defined by Julieta Abadin Arce (Group 12, Accounting), 2026-10-16';
 
 /** Where the screen builds the lists of items, which is what the items help says about them. */
 const ITEM_LISTS =

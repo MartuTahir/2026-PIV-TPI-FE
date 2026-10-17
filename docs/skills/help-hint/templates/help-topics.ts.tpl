@@ -4,7 +4,7 @@ import type { HelpTopic } from '../../core/ui/help-hint/help-hint.models';
 const DOC = '<repo>@<sha>:<path/to/doc.md>';
 
 /** The definitions were written and approved by the owner of the topic. */
-const OWNER = 'definido por <Name Surname> (<Group>), <yyyy-mm-dd>';
+const OWNER = 'defined by <Name Surname> (<Group>), <yyyy-mm-dd>';
 
 /**
  * Help of each concept of the <feature> screens. The texts live in the `<feature>.help.*`
