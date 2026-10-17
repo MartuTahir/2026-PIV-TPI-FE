@@ -10510,6 +10510,31 @@
       "allZero": "Subí al menos un peso por encima de 0 para poder guardar."
     }
   },
+  "challengeProvisioning": {
+    "creatingTitle": "Creando el repositorio en GitHub...",
+    "creatingBody": "Ya podés editar la plantilla. Guardamos tus cambios en este navegador y vas a poder guardarlos en el repositorio apenas termine.",
+    "ready": "El repositorio está listo. Ya podés guardar.",
+    "failedTitle": "No pudimos crear el repositorio",
+    "failedBody": "Tus cambios siguen guardados en este navegador. Reintentá la creación para poder guardar.",
+    "failedBodyFinal": "Tus cambios siguen guardados en este navegador. Esta creación no se puede reintentar desde acá: consultá con soporte.",
+    "errorCode": "Código de error: {{ code }}",
+    "retry": "Reintentar",
+    "retrying": "Reintentando...",
+    "retryFailed": "No pudimos reintentar la creación. Probá de nuevo en unos segundos.",
+    "saveBlockedProvisioning": "Podés guardar cuando termine de crearse el repositorio.",
+    "saveBlockedFailed": "Reintentá la creación del repositorio para poder guardar.",
+    "saveBlockedVerifying": "Estamos verificando el contenido del repositorio. Vas a poder guardar en unos segundos.",
+    "saveRefused": "El repositorio todavía se está creando. Tus cambios siguen guardados en este navegador.",
+    "verifyingTitle": "Verificando el contenido del repositorio...",
+    "verifyFailedTitle": "No pudimos verificar el repositorio",
+    "verifyFailedBody": "No pudimos comparar tu plantilla con el repositorio recién creado. Reintentá para poder guardar.",
+    "baselineUpdated": "El repositorio tenía cambios respecto de la plantilla inicial. Actualizamos la base y conservamos tus ediciones.",
+    "conflictTitle": "Revisá estos archivos",
+    "conflictBody": "El repositorio y tu borrador modificaron estos archivos de forma distinta. Conservamos tu versión. Si preferís la del repositorio, elegila acá abajo.",
+    "conflictFiles": "Archivos en conflicto",
+    "keepMine": "Mantener mis cambios",
+    "useRepository": "Usar la versión del repositorio"
+  },
   "practicalAuthoringV2": {
     "setupRequired": "Primero debés completar la configuración del desafío.",
     "unsaved": "Cambios sin guardar",

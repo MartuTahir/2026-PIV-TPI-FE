@@ -10,9 +10,10 @@ import {
   inject,
   input,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
 import {
   GenericButton,
@@ -45,6 +46,7 @@ import {
   readAuthoringDraft,
   writeAuthoringDraft,
 } from '../../data-access/authoring-draft.store';
+import { reconcileBaseline } from '../../data-access/authoring-baseline-reconcile';
 import { buildAuthoringTree } from '../../data-access/authoring-worktree';
 import {
   AuthoringWorktreeComponent,
@@ -54,7 +56,15 @@ import { AuthoringContextMenuComponent } from '../../ui/authoring-context-menu/a
 import { AuthoringOpenFilesComponent } from '../../ui/authoring-open-files/authoring-open-files.component';
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
 import { DRAFT_STORAGE } from '../../data-access/workspace-draft.store';
-import { ChallengeAuthoringService } from '../../data-access/challenge-authoring.service';
+import {
+  CHALLENGE_PROVISIONING_PROBLEM,
+  TemplateSource,
+} from '../../data-access/challenge-authoring.models';
+import {
+  ChallengeAuthoringService,
+  ChallengeAuthoringWriteError,
+} from '../../data-access/challenge-authoring.service';
+import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisioning.poller';
 import { readChallengeAuthoringContext } from '../../../utils/challenge-authoring-context.util';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { RubricAuthoringTabComponent } from '../rubric-authoring-tab/rubric-authoring-tab.component';
@@ -129,7 +139,9 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
             <generic-button
               variant="gold"
               size="md"
-              [disabled]="!isDirty() || saving()"
+              [disabled]="!canSave()"
+              [attr.title]="saveHint()"
+              [attr.aria-describedby]="saveHint() ? 'provisioning-banner' : null"
               (click)="save()"
             >
               {{ (saving() ? 'practicalAuthoringV2.saving' : 'practicalAuthoringV2.save') | t }}
@@ -162,12 +174,101 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
           [id]="authoringTabs.panelId('content')"
           [attr.aria-labelledby]="authoringTabs.tabId('content')"
         >
+          <div class="provisioning-banners">
+            @if (provisioning.status() === 'PROVISIONING') {
+              <generic-callout
+                id="provisioning-banner"
+                tone="info"
+                [title]="'challengeProvisioning.creatingTitle' | t"
+              >
+                <p>{{ 'challengeProvisioning.creatingBody' | t }}</p>
+              </generic-callout>
+            } @else if (provisioning.status() === 'FAILED') {
+              <generic-callout
+                id="provisioning-banner"
+                tone="danger"
+                [title]="'challengeProvisioning.failedTitle' | t"
+              >
+                <p>
+                  {{
+                    (provisioning.retryable()
+                      ? 'challengeProvisioning.failedBody'
+                      : 'challengeProvisioning.failedBodyFinal'
+                    ) | t
+                  }}
+                </p>
+                @if (provisioning.errorCode(); as code) {
+                  <p>{{ 'challengeProvisioning.errorCode' | t: { code: code } }}</p>
+                }
+                @if (provisioning.retryFailed()) {
+                  <p>{{ 'challengeProvisioning.retryFailed' | t }}</p>
+                }
+                @if (provisioning.retryable()) {
+                  <generic-button
+                    action
+                    variant="secondary"
+                    size="sm"
+                    [disabled]="provisioning.retrying()"
+                    (click)="provisioning.retry()"
+                  >
+                    {{
+                      (provisioning.retrying()
+                        ? 'challengeProvisioning.retrying'
+                        : 'challengeProvisioning.retry'
+                      ) | t
+                    }}
+                  </generic-button>
+                }
+              </generic-callout>
+            } @else if (verifyingBaseline()) {
+              <generic-callout
+                id="provisioning-banner"
+                tone="info"
+                [title]="'challengeProvisioning.verifyingTitle' | t"
+              />
+            } @else if (verifyFailed()) {
+              <generic-callout
+                id="provisioning-banner"
+                tone="danger"
+                [title]="'challengeProvisioning.verifyFailedTitle' | t"
+              >
+                <p>{{ 'challengeProvisioning.verifyFailedBody' | t }}</p>
+                <generic-button action variant="secondary" size="sm" (click)="verifyBaseline()">
+                  {{ 'challengeProvisioning.retry' | t }}
+                </generic-button>
+              </generic-callout>
+            }
+            @if (conflictPaths().length) {
+              <generic-callout tone="warning" [title]="'challengeProvisioning.conflictTitle' | t">
+                <p>{{ 'challengeProvisioning.conflictBody' | t }}</p>
+                <ul
+                  class="conflict-files"
+                  [attr.aria-label]="'challengeProvisioning.conflictFiles' | t"
+                >
+                  @for (path of conflictPaths(); track path) {
+                    <li>{{ path }}</li>
+                  }
+                </ul>
+                <generic-button action variant="ghost" size="sm" (click)="keepConflictingChanges()">
+                  {{ 'challengeProvisioning.keepMine' | t }}
+                </generic-button>
+                <generic-button
+                  action
+                  variant="secondary"
+                  size="sm"
+                  (click)="useRepositoryVersions()"
+                >
+                  {{ 'challengeProvisioning.useRepository' | t }}
+                </generic-button>
+              </generic-callout>
+            }
+          </div>
           @if (saveError(); as error) {
             <generic-callout tone="red" [title]="'practicalAuthoringV2.saveErrorTitle' | t">
               <p>{{ error }}</p>
             </generic-callout>
           }
-          @if (service.challenge.isLoading() || filesResource.isLoading()) {
+          @if (filesResource.isLoading()) {
             <section class="state state-loading" aria-live="polite">
               <generic-spinner [label]="'practicalAuthoringV2.loading' | t" />
               <p>{{ 'practicalAuthoringV2.loading' | t }}</p>
@@ -399,6 +500,7 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
     </div>
   `,
   styleUrl: './template-authoring-v2-page.component.css',
+  providers: [ChallengeProvisioningPoller],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TemplateAuthoringV2PageComponent {
@@ -434,6 +536,8 @@ export class TemplateAuthoringV2PageComponent {
   private readonly explorer = viewChild<ElementRef<HTMLElement>>('explorer');
   private readonly editorLayout = viewChild<ElementRef<HTMLElement>>('editorLayout');
   readonly service = inject(ChallengeAuthoringService);
+  readonly provisioning = inject(ChallengeProvisioningPoller);
+  private readonly destroyRef = inject(DestroyRef);
   readonly filesResource = this.service.templateFiles;
   readonly activeTab = signal<AuthoringTab>('content');
   readonly tabItems = computed<GenericTabItem[]>(() => {
@@ -517,6 +621,13 @@ export class TemplateAuthoringV2PageComponent {
   readonly saveMessage = signal('');
   readonly saveError = signal('');
   private readonly baseline = signal<WorkspaceFileDto[]>([]);
+  /** Where the current baseline came from; SNAPSHOT until the repository content is verified. */
+  private readonly seededSource = signal<TemplateSource>('REPOSITORY');
+  readonly verifyingBaseline = signal(false);
+  readonly verifyFailed = signal(false);
+  /** Paths where the repository and the local draft differ and the professor must review. */
+  readonly conflictPaths = signal<string[]>([]);
+  private announceReady = false;
   private seededFor: string | undefined;
   private redirectedChallengeId: string | undefined;
 
@@ -557,6 +668,19 @@ export class TemplateAuthoringV2PageComponent {
       ) || baseline.length !== draft.length
     );
   }
+  /** Why saving is not possible yet, as an i18n key, or null when it is allowed. */
+  private readonly saveBlockedKey = computed<string | null>(() => {
+    const status = this.provisioning.status();
+    if (status === 'PROVISIONING') return 'challengeProvisioning.saveBlockedProvisioning';
+    if (status === 'FAILED') return 'challengeProvisioning.saveBlockedFailed';
+    return this.seededSource() === 'SNAPSHOT' ? 'challengeProvisioning.saveBlockedVerifying' : null;
+  });
+  readonly saveHint = computed(() => {
+    this.i18n.lang();
+    const key = this.saveBlockedKey();
+    return key ? this.i18n.t(key) : null;
+  });
+  readonly canSave = computed(() => this.isDirty() && !this.saving() && !this.saveBlockedKey());
   readonly dirtyPaths = computed(() =>
     this.draftFiles()
       .filter(
@@ -602,22 +726,41 @@ export class TemplateAuthoringV2PageComponent {
         this.contextPoint.set(null);
         this.baseline.set([]);
         this.draftFiles.set([]);
+        this.seededSource.set('REPOSITORY');
+        this.conflictPaths.set([]);
+        this.verifyingBaseline.set(false);
+        this.verifyFailed.set(false);
       }
       if (!this.filesResource.hasValue() || this.filesResource.isLoading() || this.seededFor === id)
         return;
       const files = [...(this.filesResource.value() ?? [])];
+      const source = this.service.templateSource();
       const localDraft = readAuthoringDraft(this.storage, id);
-      const useLocalDraft =
-        localDraft &&
-        this.matchesServerSnapshot(localDraft.originalPaths, localDraft.originalFiles, files);
-      if (localDraft && !useLocalDraft) {
-        clearAuthoringDraft(this.storage, id);
-        this.toast.info(this.i18n.t('practicalAuthoringV2.draftOutdated'));
+      let draftFiles = files;
+      let conflicts: string[] = [];
+      if (localDraft) {
+        if (this.matchesServerSnapshot(localDraft.originalPaths, localDraft.originalFiles, files)) {
+          draftFiles = [...localDraft.files];
+        } else if (localDraft.originalSource === 'SNAPSHOT') {
+          // The draft was written against the template snapshot and the server now serves
+          // different files (repository ready, or a newer snapshot): re-base it, never discard it.
+          const merged = reconcileBaseline(localDraft.originalFiles, files, localDraft.files);
+          draftFiles = merged.files;
+          conflicts = merged.conflictingPaths;
+          this.toast.info(this.i18n.t('challengeProvisioning.baselineUpdated'));
+        } else {
+          clearAuthoringDraft(this.storage, id);
+          this.toast.info(this.i18n.t('practicalAuthoringV2.draftOutdated'));
+        }
       }
-      const draftFiles = [...(useLocalDraft ? localDraft.files : files)];
       this.seededFor = id;
+      this.seededSource.set(source);
+      this.conflictPaths.set(conflicts);
       this.baseline.set(files.map(file => ({ ...file })));
       this.draftFiles.set(draftFiles.map(file => ({ ...file })));
+      if (source === 'SNAPSHOT') {
+        this.provisioning.observe(id, 'PROVISIONING');
+      }
       const first =
         draftFiles.find(file => file.path === MAIN_SOURCE_PATH) ??
         draftFiles
@@ -640,6 +783,107 @@ export class TemplateAuthoringV2PageComponent {
         : this.router.navigate(['/challenges/practical/setup', id]);
       void navigation.catch(() => undefined);
     });
+    // Learns the repository state from the create response, the challenge detail or the
+    // template headers. Every source may be absent: then the repository is READY.
+    effect(() => {
+      const id = this.challengeId();
+      const detail = this.service.challenge.hasValue() ? this.service.challenge.value() : undefined;
+      const hint = this.service.provisioningHint();
+      untracked(() => {
+        if (detail?.id === id && detail.provisioningStatus) {
+          this.provisioning.observe(id, detail.provisioningStatus, detail.provisioningErrorCode);
+        } else if (detail?.id !== id && hint?.challengeId === id) {
+          this.provisioning.observe(id, hint.status, hint.errorCode);
+        }
+      });
+    });
+    // Once the repository is ready, compare its real content with the snapshot the editor
+    // was seeded from. The backend baseline_matches flag is only a hint.
+    effect(() => {
+      const ready = this.provisioning.status() === 'READY';
+      const fromSnapshot = this.seededSource() === 'SNAPSHOT';
+      untracked(() => {
+        if (ready && fromSnapshot && this.seededFor === this.challengeId()) this.verifyBaseline();
+      });
+    });
+    effect(() => {
+      const status = this.provisioning.status();
+      untracked(() => {
+        if (status !== 'READY') {
+          this.announceReady = true;
+        } else if (this.announceReady && this.seededSource() !== 'SNAPSHOT') {
+          this.announceReady = false;
+          this.saveMessage.set(this.i18n.t('challengeProvisioning.ready'));
+        }
+      });
+    });
+  }
+
+  /**
+   * Reads the repository content once it is ready and re-bases the working copy on it,
+   * keeping the professor edits. Paths changed on both sides are kept as the draft and listed
+   * for review.
+   */
+  verifyBaseline(): void {
+    const id = this.challengeId();
+    if (this.verifyingBaseline()) return;
+    this.verifyingBaseline.set(true);
+    this.verifyFailed.set(false);
+    this.service
+      .readTemplateFiles(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: repositoryFiles => {
+          if (id !== this.challengeId()) return;
+          this.applyRepositoryBaseline(repositoryFiles);
+        },
+        error: () => {
+          this.verifyingBaseline.set(false);
+          this.verifyFailed.set(true);
+        },
+      });
+  }
+  private applyRepositoryBaseline(repositoryFiles: readonly WorkspaceFileDto[]): void {
+    const result = reconcileBaseline(this.baseline(), repositoryFiles, this.draftFiles());
+    const paths = new Set(result.files.map(file => file.path));
+    this.baseline.set(repositoryFiles.map(file => ({ ...file })));
+    this.draftFiles.set(result.files);
+    this.openPaths.update(open => open.filter(path => paths.has(path)));
+    const selected = this.selectedPath();
+    if (selected && !paths.has(selected)) this.selectedPath.set(this.openPaths()[0] ?? null);
+    this.conflictPaths.set(result.conflictingPaths);
+    this.seededSource.set('REPOSITORY');
+    this.verifyingBaseline.set(false);
+    this.announceReady = false;
+    this.saveMessage.set(
+      this.i18n.t(
+        result.baselineChanged
+          ? 'challengeProvisioning.baselineUpdated'
+          : 'challengeProvisioning.ready',
+      ),
+    );
+    this.persistDraft();
+  }
+  /** Accepts the local version of every conflicting path. */
+  keepConflictingChanges(): void {
+    this.conflictPaths.set([]);
+  }
+  /** Replaces every conflicting path with the repository version. */
+  useRepositoryVersions(): void {
+    const conflicts = new Set(this.conflictPaths());
+    const repository = new Map(this.baseline().map(file => [file.path, file.content]));
+    const kept = this.draftFiles().filter(file => !conflicts.has(file.path));
+    const restored = [...conflicts]
+      .filter(path => repository.has(path))
+      .map(path => ({ path, content: repository.get(path) ?? '' }));
+    const files = [...kept, ...restored];
+    const paths = new Set(files.map(file => file.path));
+    this.draftFiles.set(files);
+    this.openPaths.update(open => open.filter(path => paths.has(path)));
+    const selected = this.selectedPath();
+    if (selected && !paths.has(selected)) this.selectedPath.set(this.openPaths()[0] ?? null);
+    this.conflictPaths.set([]);
+    this.persistDraft();
   }
 
   selectTab(id: string): void {
@@ -674,7 +918,7 @@ export class TemplateAuthoringV2PageComponent {
     this.saveError.set('');
   }
   save(): void {
-    if (!this.isDirty() || this.saving()) return;
+    if (!this.canSave()) return;
     this.saving.set(true);
     this.saveError.set('');
     const savedFiles = this.draftFiles().map(file => ({ ...file }));
@@ -694,7 +938,17 @@ export class TemplateAuthoringV2PageComponent {
           this.saveMessage.set(this.i18n.t('practicalAuthoringV2.saved'));
           this.saving.set(false);
         },
-        error: () => {
+        error: (failure: unknown) => {
+          if (this.isProvisioningRefusal(failure)) {
+            // The repository is still being created: not a failure, the draft stays local.
+            this.provisioning.markProvisioning(
+              this.challengeId(),
+              this.retryAfterSeconds(failure.retryAfter),
+            );
+            this.saveMessage.set(this.i18n.t('challengeProvisioning.saveRefused'));
+            this.saving.set(false);
+            return;
+          }
           const error = this.i18n.t('practicalAuthoringV2.saveError');
           this.saveMessage.set(error);
           this.saveError.set(error);
@@ -703,6 +957,17 @@ export class TemplateAuthoringV2PageComponent {
       });
   }
 
+  private isProvisioningRefusal(error: unknown): error is ChallengeAuthoringWriteError {
+    return (
+      error instanceof ChallengeAuthoringWriteError &&
+      error.status === 409 &&
+      !!error.type?.endsWith(CHALLENGE_PROVISIONING_PROBLEM)
+    );
+  }
+  private retryAfterSeconds(header: string | undefined): number | undefined {
+    const seconds = Number(header);
+    return header && Number.isFinite(seconds) ? seconds : undefined;
+  }
   private matchesServerSnapshot(
     draftPaths: readonly string[],
     originalFiles: readonly WorkspaceFileDto[],
@@ -1056,6 +1321,7 @@ export class TemplateAuthoringV2PageComponent {
       files: this.draftFiles(),
       originalPaths: this.baseline().map(file => file.path),
       originalFiles: this.baseline().map(file => ({ ...file })),
+      originalSource: this.seededSource(),
     });
   }
   private clearDraft(): void {

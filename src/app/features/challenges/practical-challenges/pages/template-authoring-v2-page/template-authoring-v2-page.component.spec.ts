@@ -15,6 +15,7 @@ import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../core/services/toast.service';
 
+import { ChallengeProvisioningHint } from '../../data-access/challenge-authoring.models';
 import { ChallengeAuthoringService } from '../../data-access/challenge-authoring.service';
 import {
   AUTHORING_DRAFT_VERSION,
@@ -53,6 +54,11 @@ describe('TemplateAuthoringV2PageComponent', () => {
     contentStatus: resource(),
     select: vi.fn(),
     reload: vi.fn(),
+    templateSource: (): 'SNAPSHOT' | 'REPOSITORY' => 'REPOSITORY',
+    provisioningHint: (): ChallengeProvisioningHint | undefined => undefined,
+    provisioningStatus: vi.fn(),
+    retryProvisioning: vi.fn(),
+    readTemplateFiles: vi.fn(),
     syncTemplate: vi.fn(
       (_files: readonly { path: string; content: string }[], _deleted: readonly string[] = []) =>
         of({ commitSha: 'sha-1', branch: 'main', timestamp: '' }),
@@ -109,6 +115,11 @@ describe('TemplateAuthoringV2PageComponent', () => {
     api.templateFiles = resource();
     api.contentStatus = resource();
     api.syncTemplate.mockClear();
+    api.templateSource = (): 'SNAPSHOT' | 'REPOSITORY' => 'REPOSITORY';
+    api.provisioningHint = (): ChallengeProvisioningHint | undefined => undefined;
+    api.provisioningStatus.mockReset();
+    api.retryProvisioning.mockReset();
+    api.readTemplateFiles.mockReset();
     storage = new MemoryDraftStorage();
     originalScrollIntoView = Object.getOwnPropertyDescriptor(
       HTMLElement.prototype,
