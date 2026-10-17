@@ -170,12 +170,19 @@ describe('ParameterHistoryPanelComponent', () => {
     expect(closedCount).toBe(1);
   });
 
-  it('emits closed on Esc and on the backdrop', async () => {
+  it('emits closed on Esc', async () => {
     await create();
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+
+    expect(closedCount).toBe(1);
+  });
+
+  it('emits closed on the backdrop', async () => {
+    await create();
+
     host.querySelector<HTMLElement>('generic-drawer .backdrop')?.click();
 
-    expect(closedCount).toBe(2);
+    expect(closedCount).toBe(1);
   });
 });
