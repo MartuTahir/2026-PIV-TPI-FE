@@ -14,7 +14,9 @@ import { ActivatedRoute } from '@angular/router';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort } from '../../../../core/i18n';
+import { ToastService } from '../../../../core/services/toast.service';
 import { ChatChannelStateService } from '../../data-access/chat-channel-state.service';
+import { ChatMuteService } from '../../data-access/chat-mute.service';
 import { ChatStompService } from '../../data-access/chat-stomp.service';
 import { ChatService } from '../../data-access/chat.service';
 import { ChatPeopleDirectory, courseAccent } from '../../data-access/chat-people-directory';
@@ -47,9 +49,12 @@ const CHANNEL_ERROR_DESTINATION = '/user/queue/errors';
       [isLoading]="isLoading()"
       [loadError]="loadError()"
       [sendError]="sendError()"
+      [muted]="muted()"
+      [muteBusy]="muteBusy()"
       (send)="send($event)"
       (retry)="reload()"
       (appeal)="appeals.open($event.id)"
+      (mutedChange)="setMuted($event)"
     />
     <app-chat-appeal-dock #appeals />
   `,
@@ -62,6 +67,8 @@ export class DirectConversationPageComponent {
   private readonly stomp = inject(ChatStompService);
   private readonly i18n = inject(I18nPort);
   private readonly people = inject(ChatPeopleDirectory);
+  private readonly mute = inject(ChatMuteService);
+  private readonly toast = inject(ToastService);
   private readonly appealDock = viewChild(ChatAppealDockComponent);
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
@@ -106,6 +113,16 @@ export class DirectConversationPageComponent {
   );
 
   readonly sending = computed(() => this.channelState.pendingCount() > 0);
+
+  /**
+   * Whether the person silenced this conversation (HU3/17). The access answer carries the
+   * stored flag, so the control is right even before the conversation list has loaded.
+   */
+  readonly muted = computed(() =>
+    this.mute.isMuted(this.roomId(), this.accessResource.value()?.muted ?? false),
+  );
+  /** True while a mute change of this conversation is in flight. */
+  readonly muteBusy = computed(() => this.mute.isPending(this.roomId()));
 
   readonly messages = computed<CourseChannelMessage[]>(() =>
     this.channelState.messages().map(message => ({
@@ -163,6 +180,21 @@ export class DirectConversationPageComponent {
     }
     this.sendError.set(null);
     this.channelState.sendMessage(actorId, text);
+  }
+
+  /**
+   * Silences or unsilences the conversation. The control already shows the new state, so a
+   * failure only has to report itself: the service puts the previous state back.
+   */
+  setMuted(muted: boolean): void {
+    const roomId = this.roomId();
+    if (!roomId) {
+      return;
+    }
+    this.mute
+      .setMuted(roomId, muted)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({ error: () => this.toast.error(this.i18n.t('chat.mute.error')) });
   }
 
   reload(): void {

@@ -59,6 +59,11 @@
                   {{ 'chat.panel.role.professor' | t }}
                 </generic-badge>
               }
+              @if (row.muted) {
+                <generic-badge tone="neutral" size="sm" class="conv-muted">
+                  {{ 'chat.panel.mutedIndicator' | t }}
+                </generic-badge>
+              }
               @if (row.isGroup && row.memberCount !== null) {
                 <span class="conv-members">
                   {{ 'chat.panel.members' | t: { count: row.memberCount } }}

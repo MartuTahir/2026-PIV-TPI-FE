@@ -56,6 +56,9 @@ class HttpGenericServiceStub {
 
 class ChatServiceStub {
   reloadCalls = 0;
+  unreadCalls = 0;
+  markReadCalls: string[] = [];
+  markReadHandler: (channelId: string) => Observable<unknown> = (): Observable<unknown> => of({});
   openRequests: OpenConversationRequest[] = [];
   directoryRequests: DirectoryRequest[] = [];
   channelHandler: (courseId: string) => Observable<CourseChannel> = (): Observable<CourseChannel> =>
@@ -97,7 +100,13 @@ class ChatServiceStub {
   }
 
   unreadBreakdown(): Observable<ChatUnreadBreakdown> {
+    this.unreadCalls += 1;
     return this.unreadHandler();
+  }
+
+  markRead(channelId: string): Observable<unknown> {
+    this.markReadCalls.push(channelId);
+    return this.markReadHandler(channelId);
   }
 
   openConversation(request: OpenConversationRequest): Observable<Conversation> {
@@ -218,6 +227,46 @@ describe('ChatPanelDataService', () => {
     expect(service.groupChannels().get('c-1')?.id).toBe('g-c-1');
     expect(service.unread().get('conv-1')).toBe(2);
     expect(service.courses()).toEqual([{ id: 'c-1', name: 'Matemática', unread: 7 }]);
+  });
+
+  it('marks a direct conversation read by its id and then refreshes the unread counts', () => {
+    loadOneCourse();
+    const unreadBefore = chatStub.unreadCalls;
+
+    service.markTargetRead({ kind: 'direct', conversationId: 'conv-1' });
+
+    expect(chatStub.markReadCalls).toEqual(['conv-1']);
+    expect(chatStub.unreadCalls).toBe(unreadBefore + 1);
+  });
+
+  it('marks the group room read through the channel id of the course', () => {
+    loadOneCourse();
+
+    service.markTargetRead({ kind: 'course', courseId: 'c-1' });
+
+    expect(chatStub.markReadCalls).toEqual(['g-c-1']);
+  });
+
+  it('does nothing for a course whose group channel is unknown', () => {
+    loadOneCourse();
+    const unreadBefore = chatStub.unreadCalls;
+
+    service.markTargetRead({ kind: 'course', courseId: 'unknown' });
+
+    expect(chatStub.markReadCalls).toEqual([]);
+    expect(chatStub.unreadCalls).toBe(unreadBefore);
+  });
+
+  it('refreshes the unread counts and stays silent when marking as read fails', () => {
+    loadOneCourse();
+    chatStub.markReadHandler = (): Observable<unknown> => throwError(() => new Error('down'));
+    const unreadBefore = chatStub.unreadCalls;
+
+    expect(() =>
+      service.markTargetRead({ kind: 'direct', conversationId: 'conv-1' }),
+    ).not.toThrow();
+
+    expect(chatStub.unreadCalls).toBe(unreadBefore + 1);
   });
 
   it('tolerates one roster failing and still ends ready', () => {
@@ -587,7 +636,12 @@ function channel(id: string, courseId: string, memberCount: number): CourseChann
   };
 }
 
-function direct(id: string, courseId: string | null, memberIds: readonly string[]): Conversation {
+function direct(
+  id: string,
+  courseId: string | null,
+  memberIds: readonly string[],
+  muted = false,
+): Conversation {
   return {
     id,
     kind: 'STUDENT_PAIR',
@@ -596,6 +650,7 @@ function direct(id: string, courseId: string | null, memberIds: readonly string[
     canWrite: true,
     archive: ARCHIVE,
     memberIds,
+    muted,
   };
 }
 

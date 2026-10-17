@@ -41,6 +41,8 @@ import type {
   WalletMovement,
 } from '../../data-access/accounting-movements';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
 
 /** Resources the list can be narrowed to; labels are `accounting.movements.resources.*`. */
 const RESOURCES = ['all', 'coins', 'lives'] as const;
@@ -76,6 +78,7 @@ interface DayView extends MovementDayGroup {
     GenericSearchField,
     GenericSelect,
     GenericSkeleton,
+    HelpHintComponent,
   ],
   templateUrl: './wallet-movements.component.html',
   styleUrl: './wallet-movements.component.css',
@@ -102,6 +105,9 @@ export class WalletMovementsComponent {
 
   /** Emitted when "Reintentar" of the error state is pressed. */
   readonly retry = output<void>();
+
+  /** Definition of the movements, in the help button beside the title. */
+  protected readonly help = ACCOUNTING_HELP_TOPICS;
 
   private readonly i18n = inject(I18nPort);
 

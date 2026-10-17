@@ -10,7 +10,7 @@ import {
   linkedSignal,
   output,
 } from '@angular/core';
-import { disabled, form, FormField, maxLength, validate } from '@angular/forms/signals';
+import { disabled, form, FormField, maxLength } from '@angular/forms/signals';
 
 import {
   GenericButton,
@@ -20,7 +20,6 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
-import { requiredText } from '../../../../utils/signal-form-rules';
 import {
   humanizeEntryKey,
   ownValue,
@@ -35,7 +34,6 @@ import {
 } from '../../data-access/parameter-change-review';
 import {
   ParameterToEdit,
-  REASON_MIN_LENGTH,
   UpdateParameterPayload,
 } from '../../data-access/parameter-mutation.models';
 import {
@@ -50,8 +48,8 @@ import { ParameterConfirmDialogComponent } from '../parameter-confirm-dialog/par
 const ADDABLE_OPTION_KEYS: ReadonlySet<string> = new Set(['PAR-01', 'PAR-02', 'PAR-09']);
 
 /**
- * Longest reason the panel accepts. It is a limit of this form only: the backend asks for at
- * least `REASON_MIN_LENGTH` characters and stores the reason as `TEXT`, with no maximum.
+ * Longest reason the panel accepts. It is a limit of this form only: the reason is optional
+ * and stored as `TEXT` in the backend, with no maximum.
  */
 const REASON_MAX_LENGTH = 500;
 
@@ -327,12 +325,6 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
             @if (extrasError()) {
               <div class="field-error-msg">{{ extrasError() }}</div>
             }
-
-            @if (showPendingNotice()) {
-              <generic-callout tone="info" title="Cambio sin guardar">
-                <p>Indicá el motivo y presioná “Guardar cambio” para aplicarlo.</p>
-              </generic-callout>
-            }
           </div>
 
           <!-- Reason of the change -->
@@ -341,7 +333,6 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
             [hint]="reasonHint"
             placeholder="Explicá por qué se modifica este parámetro"
             [rows]="2"
-            [showCount]="true"
             [error]="reasonError()"
             [formField]="reasonForm.reason"
           />
@@ -509,6 +500,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
       align-items: center;
       justify-content: space-between;
       gap: 0.5rem;
+      min-height: 1.75rem;
     }
 
     .level-curve-hint {
@@ -527,6 +519,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
     .input-with-unit {
       display: flex;
       align-items: center;
+      min-height: 2.25rem;
       background: var(--bg-surface-alt);
       border: 1px solid var(--border-subtle);
       border-radius: var(--radius-control, 4px);
@@ -545,9 +538,14 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
       gap: 0.5rem;
       align-items: center;
+      margin-top: 0.25rem;
     }
 
     .extra-name-fixed {
+      display: flex;
+      align-items: center;
+      min-height: 2.25rem;
+      padding: 0 0.25rem;
       font-size: 0.8rem;
       font-weight: 600;
       color: var(--text-primary);
@@ -555,6 +553,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
 
     .add-option {
       justify-self: start;
+      margin-top: 0.25rem;
     }
 
     [genericIconButton]:disabled {
@@ -575,9 +574,18 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
     }
 
     .field-input.text-field {
+      min-height: 2.25rem;
+      box-sizing: border-box;
       background: var(--bg-surface-alt);
       border: 1px solid var(--border-subtle);
       border-radius: var(--radius-control, 4px);
+      transition: border-color 0.15s ease;
+    }
+
+    .field-input.text-field:focus-visible {
+      border-color: var(--border-highlight);
+      outline: 3px solid var(--focus-glow);
+      outline-offset: 2px;
     }
 
     .unit-badge,
@@ -591,6 +599,8 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
     }
 
     .field-select {
+      min-height: 2.25rem;
+      box-sizing: border-box;
       background: var(--bg-surface-alt);
       border: 1px solid var(--border-subtle);
       border-radius: var(--radius-control, 4px);
@@ -665,17 +675,11 @@ export class ParameterEditModalComponent {
     computation: () => ({ reason: '' }),
   });
   /**
-   * Signal form of the change. The reason is mandatory and trimmed before it is measured, so
-   * "   " or a few spaces around a short text never count. `formField` carries the rules to the
-   * textarea (required mark, length limit and disabled state), so the template does not repeat them.
+   * Signal form of the change. The reason is optional; if provided it is capped at `REASON_MAX_LENGTH`.
+   * `formField` carries the rules to the textarea (length limit and disabled state).
    */
   readonly reasonForm = form(this.reasonModel, path => {
     disabled(path.reason, () => this.isLocked());
-    requiredText(path.reason);
-    validate(path.reason, ({ value }) => {
-      const length = value().trim().length;
-      return length > 0 && length < REASON_MIN_LENGTH ? { kind: 'minLength' } : null;
-    });
     maxLength(path.reason, REASON_MAX_LENGTH);
   });
   /** Reason for the change, as typed. */
@@ -920,15 +924,15 @@ export class ParameterEditModalComponent {
     return '';
   });
 
-  /** Shown under the reason field so the admin knows why saving is disabled. */
-  readonly reasonHint = `Mínimo ${REASON_MIN_LENGTH} caracteres.`;
+  /** Shown under the reason field explaining it is optional. */
+  readonly reasonHint = 'Opcional.';
 
-  /** Saving unlocks once the reason is long enough; the value is checked on submit. */
   /** Fields and buttons are locked while saving or while a question is open in the panel. */
   readonly isLocked = computed(() => this.submitting() || this.dialog() !== null);
 
   readonly canSubmit = computed(() => {
     if (this.isLocked()) return false;
+    if (!this.hasUnsavedWork()) return false;
     if (!this.isReasonValid()) return false;
     if (
       this.isLevelCurve() &&
@@ -941,39 +945,23 @@ export class ParameterEditModalComponent {
   });
 
   readonly reasonError = computed(() => {
-    if (!this.hasSubmitted()) return '';
     const kinds = this.reasonForm
       .reason()
       .errors()
       .map(error => error.kind);
-    if (kinds.includes('required') || kinds.includes('blank')) {
-      return 'El motivo es obligatorio.';
+    if (kinds.includes('maxLength')) {
+      return `El motivo no puede superar los ${REASON_MAX_LENGTH} caracteres.`;
     }
-    return kinds.includes('minLength')
-      ? `El motivo debe tener al menos ${REASON_MIN_LENGTH} caracteres.`
-      : '';
+    return '';
   });
 
-  /** Whether the reason is written and long enough, which is what unlocks Guardar cambio. */
-  // Read from the text, not from the field's validity: a locked field is always valid, so the
-  // answer would change as soon as a question opens.
-  private readonly isReasonValid = computed(() => this.reason().trim().length >= REASON_MIN_LENGTH);
-
-  /** The admin changed the value, whether by editing, adding or removing an option. */
-  private readonly hasValueChanged = computed(() =>
-    hasUnsavedChanges(this.parameter().value, this.finalValue(), ''),
-  );
+  /** Whether the reason is within allowed limits (optional, max length). */
+  private readonly isReasonValid = computed(() => this.reason().length <= REASON_MAX_LENGTH);
 
   /** Closing the panel now would lose a changed value or a reason already typed. */
   private readonly hasUnsavedWork = computed(() =>
     hasUnsavedChanges(this.parameter().value, this.finalValue(), this.reason()),
   );
-
-  /**
-   * Reminds the admin that a change is only applied with its reason and Guardar cambio. Removing
-   * an option shows no result by itself, so without this the admin may think it was already saved.
-   */
-  readonly showPendingNotice = computed(() => this.hasValueChanged() && !this.isReasonValid());
 
   /** One sentence per added difficulty, naming every base difficulty that grants more XP. */
   readonly lowXpLines = computed(() => {
@@ -991,10 +979,9 @@ export class ParameterEditModalComponent {
   });
 
   /** What closing the panel would lose, and what the admin still has to do to keep it. */
-  readonly discardMessage = computed(() =>
-    this.isReasonValid()
-      ? 'Si salís ahora, se perderán los cambios. Para guardarlos, volvé al formulario y presioná “Guardar cambio”.'
-      : 'Si salís ahora, se perderán los cambios. Para guardarlos, volvé al formulario, indicá el motivo y presioná “Guardar cambio”.',
+  readonly discardMessage = computed(
+    () =>
+      'Si salís ahora, se perderán los cambios. Para guardarlos, volvé al formulario y presioná “Guardar cambio”.',
   );
 
   submit(event: SubmitEvent): void {

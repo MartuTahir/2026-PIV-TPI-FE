@@ -666,6 +666,17 @@ export class World3dService {
   private lastNearMarketId: string | null = null;
   private lastAtCastle = false;
 
+  // Navigation ring around character's legs/feet pointing to the next section/tower/annex
+  private guideIndicator: {
+    group: THREE.Group;
+    ringMesh: THREE.Mesh;
+    arrowMesh: THREE.Mesh;
+    ringBlockedMesh: THREE.Mesh;
+    arrowBlockedMesh: THREE.Mesh;
+    material: THREE.MeshBasicMaterial;
+  } | null = null;
+  private guideTarget: { nodeId: string; status: 'blocked' | 'ready' } | null = null;
+
   ax(q: number, r: number, ox = 0, oz = 0): [number, number] {
     return [this.sx * (q + r / 2 + ox), this.sz * (r + oz)];
   }
@@ -2783,6 +2794,7 @@ export class World3dService {
       }
     }
     this.charController.char?.position.set(sx0, 0, sz0);
+    this.initGuideIndicator();
     // Eyes for first person: 90% of the character's normalized height.
     if (this.camController) this.camController.eyeHeight = this.sx * 0.5625 * 0.9;
 
@@ -3058,6 +3070,159 @@ export class World3dService {
     this.npcArrow.until = this.clock.elapsedTime + NPC_HIGHLIGHT_SECONDS;
     this.npcArrow.mesh.visible = true;
     return true;
+  }
+
+  /**
+   * Updates the navigation ring target pointing to the next annex or challenge tower.
+   * Beyond color (#ef4444 vs #22c55e), 'blocked' and 'ready' use distinct geometries
+   * (segmented dashed ring + stop-gate bar >| vs continuous ring + double chevron >>)
+   * so students with protanopia or deuteranopia can clearly distinguish both states.
+   */
+  setGuideNode(nodeId: string | null, status: 'blocked' | 'ready' = 'ready'): void {
+    if (!nodeId) {
+      this.guideTarget = null;
+      if (this.guideIndicator) {
+        this.guideIndicator.group.visible = false;
+      }
+      return;
+    }
+    this.guideTarget = { nodeId, status };
+    if (!this.guideIndicator && this.scene) {
+      this.initGuideIndicator();
+    }
+    if (this.guideIndicator) {
+      const isBlocked = status === 'blocked';
+      const color = isBlocked ? 0xef4444 : 0x22c55e;
+      this.guideIndicator.material.color.setHex(color);
+      this.guideIndicator.ringMesh.visible = !isBlocked;
+      this.guideIndicator.arrowMesh.visible = !isBlocked;
+      this.guideIndicator.ringBlockedMesh.visible = isBlocked;
+      this.guideIndicator.arrowBlockedMesh.visible = isBlocked;
+    }
+  }
+
+  /** Builds the 3D floor ring and directional chevron arrow around the character's feet/legs. */
+  private initGuideIndicator(): void {
+    if (this.guideIndicator || !this.scene) return;
+
+    const group = new THREE.Group();
+    group.name = 'character-guide-indicator';
+    group.visible = false;
+
+    // 1. 'ready' geometries: continuous solid ring + double forward chevron (>>)
+    const ringGeo = new THREE.RingGeometry(0.42, 0.52, 32);
+    ringGeo.rotateX(-Math.PI / 2);
+
+    const arrowGeo = new THREE.BufferGeometry();
+    const readyVertices = new Float32Array([
+      // Inner chevron (first >)
+      -0.18, 0, 0.46, 0, 0, 0.56, 0, 0, 0.76, 0, 0, 0.56, 0.18, 0, 0.46, 0, 0, 0.76,
+      // Outer leading chevron (second >)
+      -0.14, 0, 0.68, 0, 0, 0.76, 0, 0, 0.94, 0, 0, 0.76, 0.14, 0, 0.68, 0, 0, 0.94,
+    ]);
+    arrowGeo.setAttribute('position', new THREE.BufferAttribute(readyVertices, 3));
+    arrowGeo.computeVertexNormals();
+
+    // 2. 'blocked' geometries: 8-segment dashed ring + chevron with perpendicular stop/gate bar (>|)
+    const ringBlockedGeo = new THREE.BufferGeometry();
+    const dashCount = 8;
+    const subSteps = 3;
+    const innerR = 0.42;
+    const outerR = 0.52;
+    const dashVerts: number[] = [];
+    for (let d = 0; d < dashCount; d++) {
+      const aStart = (d / dashCount) * Math.PI * 2;
+      const aEnd = ((d + 0.62) / dashCount) * Math.PI * 2;
+      for (let s = 0; s < subSteps; s++) {
+        const a0 = aStart + ((aEnd - aStart) * s) / subSteps;
+        const a1 = aStart + ((aEnd - aStart) * (s + 1)) / subSteps;
+        const c0 = Math.cos(a0);
+        const s0 = Math.sin(a0);
+        const c1 = Math.cos(a1);
+        const s1 = Math.sin(a1);
+        dashVerts.push(
+          c0 * innerR,
+          0,
+          s0 * innerR,
+          c1 * innerR,
+          0,
+          s1 * innerR,
+          c1 * outerR,
+          0,
+          s1 * outerR,
+          c0 * innerR,
+          0,
+          s0 * innerR,
+          c1 * outerR,
+          0,
+          s1 * outerR,
+          c0 * outerR,
+          0,
+          s0 * outerR,
+        );
+      }
+    }
+    ringBlockedGeo.setAttribute('position', new THREE.Float32BufferAttribute(dashVerts, 3));
+    ringBlockedGeo.computeVertexNormals();
+
+    const arrowBlockedGeo = new THREE.BufferGeometry();
+    const blockedVertices = new Float32Array([
+      // Left wing triangle
+      -0.18, 0, 0.46, 0, 0, 0.56, 0, 0, 0.8,
+      // Right wing triangle
+      0, 0, 0.56, 0.18, 0, 0.46, 0, 0, 0.8,
+      // Perpendicular gate/stop bar across the tip (two triangles forming a horizontal bar)
+      -0.22, 0, 0.84, 0.22, 0, 0.84, 0.22, 0, 0.91, -0.22, 0, 0.84, 0.22, 0, 0.91, -0.22, 0, 0.91,
+    ]);
+    arrowBlockedGeo.setAttribute('position', new THREE.BufferAttribute(blockedVertices, 3));
+    arrowBlockedGeo.computeVertexNormals();
+
+    const material = new THREE.MeshBasicMaterial({
+      color: 0xef4444,
+      transparent: true,
+      opacity: 0.85,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
+    });
+
+    const ringMesh = new THREE.Mesh(ringGeo, material);
+    ringMesh.renderOrder = 25;
+    ringMesh.visible = false;
+    group.add(ringMesh);
+
+    const arrowMesh = new THREE.Mesh(arrowGeo, material);
+    arrowMesh.renderOrder = 25;
+    arrowMesh.visible = false;
+    group.add(arrowMesh);
+
+    const ringBlockedMesh = new THREE.Mesh(ringBlockedGeo, material);
+    ringBlockedMesh.renderOrder = 25;
+    group.add(ringBlockedMesh);
+
+    const arrowBlockedMesh = new THREE.Mesh(arrowBlockedGeo, material);
+    arrowBlockedMesh.renderOrder = 25;
+    group.add(arrowBlockedMesh);
+
+    this.scene.add(group);
+    this.guideIndicator = {
+      group,
+      ringMesh,
+      arrowMesh,
+      ringBlockedMesh,
+      arrowBlockedMesh,
+      material,
+    };
+    if (this.guideTarget) {
+      const isBlocked = this.guideTarget.status === 'blocked';
+      material.color.setHex(isBlocked ? 0xef4444 : 0x22c55e);
+      ringMesh.visible = !isBlocked;
+      arrowMesh.visible = !isBlocked;
+      ringBlockedMesh.visible = isBlocked;
+      arrowBlockedMesh.visible = isBlocked;
+    }
   }
 
   startReading(): void {
@@ -3572,6 +3737,52 @@ export class World3dService {
         const bob = this.reducedMotion ? 0 : Math.sin(t * 4) * 0.12;
         mesh.position.set(p.x, top + 0.45 + bob, p.z);
         mesh.rotation.y = this.reducedMotion ? 0 : t * 2;
+      }
+
+      // Character navigation compass / guide indicator
+      if (this.guideIndicator) {
+        if (!this.guideTarget || !char) {
+          this.guideIndicator.group.visible = false;
+        } else {
+          const spot = this.nodeSpot(this.guideTarget.nodeId);
+          if (!spot) {
+            this.guideIndicator.group.visible = false;
+          } else {
+            this.guideIndicator.group.visible = true;
+            const py = (char.position.y || 0) + 0.06;
+            this.guideIndicator.group.position.set(char.position.x, py, char.position.z);
+
+            const dx = spot.x - char.position.x;
+            const dz = spot.z - char.position.z;
+            const dist = Math.hypot(dx, dz);
+
+            if (dist > 0.05) {
+              this.guideIndicator.group.rotation.y = Math.atan2(dx, dz);
+            }
+
+            const isBlocked = this.guideTarget.status === 'blocked';
+
+            // Distinct pulse cadence per status (colorblind-accessible non-color temporal cue)
+            const isNear = dist < 2.5;
+            if (this.reducedMotion) {
+              this.guideIndicator.group.scale.set(1, 1, 1);
+              this.guideIndicator.material.opacity = 0.85;
+            } else if (isBlocked) {
+              // Double-beat alert pulse for blocked prerequisite annexes
+              const beat = Math.max(0, Math.sin(t * 7)) * Math.max(0, Math.sin(t * 3.5));
+              const pulse = 1.0 + (isNear ? 0.14 : 0.06) * beat;
+              this.guideIndicator.group.scale.set(pulse, 1, pulse);
+              this.guideIndicator.material.opacity = (isNear ? 0.55 : 0.72) + 0.25 * beat;
+            } else if (isNear) {
+              const pulse = 1.0 + 0.12 * Math.sin(t * 6);
+              this.guideIndicator.group.scale.set(pulse, 1, pulse);
+              this.guideIndicator.material.opacity = 0.5 + 0.35 * Math.abs(Math.sin(t * 6));
+            } else {
+              this.guideIndicator.group.scale.set(1, 1, 1);
+              this.guideIndicator.material.opacity = 0.8;
+            }
+          }
+        }
       }
 
       // Final castle
@@ -5743,5 +5954,16 @@ export class World3dService {
     // The avatar clones share geometry/materials with the module caches, which the traverse above
     // just disposed: drop them so the next build reloads instead of reusing disposed resources.
     this.avatarModular.resetCaches();
+
+    if (this.guideIndicator) {
+      this.scene.remove(this.guideIndicator.group);
+      this.guideIndicator.ringMesh.geometry.dispose();
+      this.guideIndicator.arrowMesh.geometry.dispose();
+      this.guideIndicator.ringBlockedMesh.geometry.dispose();
+      this.guideIndicator.arrowBlockedMesh.geometry.dispose();
+      this.guideIndicator.material.dispose();
+      this.guideIndicator = null;
+    }
+    this.guideTarget = null;
   }
 }

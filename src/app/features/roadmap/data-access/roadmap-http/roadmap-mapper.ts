@@ -372,6 +372,8 @@ const KNOWN_BLOCK_REASONS: ReadonlySet<string> = new Set<NodeBlockReason>([
   'unit_prerequisite_pending',
   'no_lives',
   'node_unavailable',
+  'origin_unavailable',
+  'challenge_unavailable',
 ]);
 
 /** Backend block reason -> front one: absent stays absent, an unrecognized value becomes `unknown`. */
