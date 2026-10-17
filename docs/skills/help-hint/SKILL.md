@@ -25,9 +25,15 @@ The skill **researches and suggests; it never decides what a definition says.**
 1. Every suggestion comes with its source (`repo@sha:file:line`) and a label: **verified in doc**,
    **verified in code** or **inferred**. An inferred text is never presented as a fact.
 2. The person writes or edits **every** definition. A suggestion is only a starting point.
-3. Before anything is written to the repo, tell the person, in these words or close to them:
+3. Before anything is written to the repo, tell the person, in these words or close to them. The
+   students of this course read Spanish, so the message is shown in Spanish:
+
    > **Revisá las definiciones una por una.** Lo que te propongo es una sugerencia con su fuente,
    > pero el texto final es tuyo: es lo que va a leer el alumno.
+
+   In English: _Review the definitions one by one. What I propose is a suggestion with its source,
+   but the final text is yours: it is what the student will read._
+
 4. Only what the person approved is inserted. If a concept has no approved text, it gets no help.
 5. A definition written by the person that is not in any document is accepted. Its source is
    `defined by <name>, <yyyy-mm-dd>`. What the skill must never do is invent it.

@@ -2,6 +2,10 @@
 
 > **Revisá las definiciones una por una.** Lo que se propone acá es una sugerencia con su fuente,
 > pero el texto final es tuyo: es lo que va a leer el alumno.
+>
+> _(In English: review the definitions one by one. What is proposed here is a suggestion with its
+> source, but the final text is yours: it is what the student will read. This notice is shown in
+> Spanish because the people who use it read Spanish.)_
 
 Repository and commit the sources were read at: `<repo>@<sha>`.
 
