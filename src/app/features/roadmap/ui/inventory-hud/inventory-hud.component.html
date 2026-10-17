@@ -21,7 +21,7 @@
 </p>
 
 @if (view().stale) {
-  <generic-callout class="stale" tone="gold" [title]="'inventoryRm.staleTitle' | t">
+  <generic-callout class="stale" tone="warning" [title]="'inventoryRm.staleTitle' | t">
     <p>
       {{ view().notice ?? ('inventoryRm.staleDefault' | t) }}
     </p>

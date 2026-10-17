@@ -6,6 +6,7 @@ import {
   readRunVerdict,
   readScalarFields,
   toCalibrationRuns,
+  toRunDetail,
 } from './calibration-run.models';
 
 describe('calibration-run models', () => {
@@ -87,5 +88,22 @@ describe('calibration-run models', () => {
         { key: 'threshold', value: '5' },
       ]);
     });
+  });
+});
+
+describe('toRunDetail', () => {
+  it('merges the run and its errors by dimension', () => {
+    expect(toRunDetail({ run: { id: 'r1' }, dimension_errors: { STYLE: 1 } })).toEqual({
+      id: 'r1',
+      errors_by_dimension: { STYLE: 1 },
+    });
+  });
+
+  it('returns any other shape as it came', () => {
+    const flat = { id: 'r1', errors_by_dimension: { STYLE: 1 } };
+    expect(toRunDetail(flat)).toBe(flat);
+    expect(toRunDetail({ run: 'r1' })).toEqual({ run: 'r1' });
+    expect(toRunDetail(null)).toBeNull();
+    expect(toRunDetail(['r1'])).toEqual(['r1']);
   });
 });

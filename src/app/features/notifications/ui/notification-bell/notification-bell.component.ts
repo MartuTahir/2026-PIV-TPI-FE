@@ -18,6 +18,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { UserLookupService } from '../../../admin/data-access/user-lookup.service';
+import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
 import { chatNotificationAuthorId, chatNotificationTitle } from '../../data-access/chat-bell-title';
 import type { UserNotification } from '../../data-access/models/notification.model';
 import { NotificationsService } from '../../data-access/services/notifications.service';
@@ -218,6 +219,7 @@ export class NotificationBellComponent {
   readonly service = inject(NotificationsService);
   private readonly names = inject(UserLookupService);
   private readonly router = inject(Router);
+  private readonly chatPanel = inject(ChatPanelStateService);
   private readonly bellButton = viewChild.required<ElementRef<HTMLButtonElement>>('bellButton');
 
   constructor() {
@@ -282,7 +284,8 @@ export class NotificationBellComponent {
   openItem(item: UserNotification): void {
     this.service.markAsRead(item.id);
     this.service.closePanel();
-    if (item.targetUrl) {
+    // A chat notification opens the floating chat panel on its conversation, not the full page.
+    if (item.targetUrl && !this.chatPanel.openFromUrl(item.targetUrl)) {
       void this.router.navigateByUrl(item.targetUrl);
     }
   }

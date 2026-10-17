@@ -1,4 +1,14 @@
 {
+  "core": {
+    "helpHint": {
+      "trigger": "Help: {{ topic }}",
+      "close": "Close the help",
+      "previous": "Previous",
+      "next": "Next",
+      "done": "Got it",
+      "step": "Step {{ current }} of {{ total }}"
+    }
+  },
   "myAttempts": {
     "title": "My attempts",
     "noun": "attempts",
@@ -2236,6 +2246,35 @@
       "description": "Try reloading the page in a few seconds."
     },
     "breadcrumb": "Breadcrumb",
+    "banner": {
+      "change": "Change banner",
+      "uploading": "Uploading…",
+      "remove": "Remove banner",
+      "adjust": {
+        "title": "Adjust banner",
+        "subtitle": "Choose which part of the image to show.",
+        "hint": "Drag the image to move it, or use the arrow keys.",
+        "zoom": "Zoom",
+        "zoomOut": "Zoom out",
+        "zoomIn": "Zoom in",
+        "zoomValue": "Current zoom",
+        "frameLabel": "Banner preview",
+        "cancel": "Cancel",
+        "apply": "Save banner",
+        "applying": "Saving…"
+      },
+      "updated": "Your banner was updated.",
+      "removed": "Your banner was removed.",
+      "errors": {
+        "type": "Choose a JPG, PNG or WebP image.",
+        "size": "The image is larger than 5 MB. Choose a smaller one.",
+        "invalid": "The file is not a valid image. Try another one.",
+        "conflict": "Your banner changed in another session. Reload the profile and try again.",
+        "unavailable": "We could not save the banner right now. Try again later.",
+        "failed": "We could not upload the banner. Try again.",
+        "removeFailed": "We could not remove the banner. Try again."
+      }
+    },
     "photo": {
       "change": "Change photo",
       "uploading": "Uploading…",
@@ -3379,37 +3418,14 @@
   },
   "chat": {
     "channel": {
-      "backToRooms": "Back to rooms",
-      "historyNotice": "The latest history page and the messages from this session are shown.",
-      "loadingRoom": "Loading room",
-      "errorTitle": "Error",
-      "loadError": "Could not load the room.",
-      "retry": "Retry",
-      "missingChannelTitle": "No room specified",
-      "missingChannelDescription": "Go back to the list and select a room.",
-      "placeholder": "Type a message…",
       "send": "Send",
-      "editingTitle": "Editing undelivered message",
-      "cancelEdit": "Cancel edit",
       "saveAndResend": "Save and resend",
-      "unauthenticated": "Sign in to send messages.",
       "genericSendError": "Could not send message.",
-      "blockedBannerTitle": "Delivery notice",
       "blockedNotice": "Your message was not sent because it breaks the community rules. If you think this was a mistake, request an appeal.",
-      "statusSending": "Sending…",
-      "statusPendingReview": "Under moderation review",
       "pendingReviewTooltip": "Your message is being reviewed by the moderation system.",
       "statusDelivered": "Delivered",
-      "statusBlocked": "Undelivered",
       "statusFailed": "Delivery error",
-      "actionRetry": "Retry",
-      "actionEdit": "Edit",
-      "actionAppeal": "Request an appeal",
-      "actionDiscard": "Discard",
-      "actionRetryAria": "Retry sending undelivered message",
-      "actionEditAria": "Edit undelivered message",
-      "actionAppealAria": "Request teacher review for the undelivered message",
-      "actionDiscardAria": "Discard undelivered message"
+      "actionAppeal": "Request an appeal"
     },
     "appeal": {
       "title": "Request review",
@@ -3423,7 +3439,6 @@
       "submit": "Send review",
       "submitting": "Sending...",
       "pendingLabel": "Under teacher review",
-      "pendingAria": "Review request sent, under teacher review",
       "successToast": "Your appeal request was sent to the teacher in charge",
       "errorTitle": "Could not request review",
       "errorTooShort": "Write at least 10 characters.",
@@ -3503,12 +3518,11 @@
       "reasonPlaceholder": "E.g.: verify an incident with your submission",
       "reasonHint": "Up to 100 characters. Required to open the support chat.",
       "openSupport": "Open support",
-      "openError": "Could not open the support conversation.",
-      "bannerLabel": "Official Support / Administration message",
-      "bannerMessage": "This message comes from the platform administration."
+      "openError": "Could not open the support conversation."
     },
     "panel": {
       "title": "Chat",
+      "triggerUnread": "Chat, {{ count }} unread",
       "back": "Back to the list",
       "course": {
         "label": "Course",
@@ -3563,7 +3577,14 @@
           "title": "No matches",
           "description": "Try another name or legajo, or pick a different course."
         }
-      }
+      },
+      "mutedIndicator": "Muted"
+    },
+    "mute": {
+      "switchLabel": "Mute chat",
+      "stateMuted": "Chat muted",
+      "stateActive": "Chat with alerts",
+      "error": "The chat mute setting could not be changed. Try again."
     }
   },
   "theoretical": {
@@ -4825,6 +4846,345 @@
           "futureDate": "You cannot choose a future date."
         }
       }
+    },
+    "llm": {
+      "common": {
+        "back": "Back",
+        "cancel": "Cancel",
+        "close": "Close",
+        "failedTitle": "The operation could not be completed",
+        "pagination": {
+          "nav": "Pagination",
+          "next": "Next",
+          "of": "of",
+          "page": "Page",
+          "pageSize": "Per page",
+          "previous": "Previous",
+          "showing": "Showing"
+        },
+        "rateLimited": "Too many requests in a row. Wait a moment and try again.",
+        "retry": "Retry",
+        "retryHint": "Check your connection and try again.",
+        "testing": "Testing…",
+        "testOk": "OK · {{ ms }} ms",
+        "unavailable": "The AI service is not available right now. Try again in a few minutes.",
+        "unexpected": "Something went wrong. Try again."
+      },
+      "providers": {
+        "title": "LLM providers",
+        "lede": "Connections to model providers. Each one has its API key; which model each function uses is chosen in LLM models.",
+        "courseTitle": "Course keys",
+        "courseLede": "API keys of this course. With its own key, the provider bills the course's account.",
+        "courseBudget": "Usage with these keys also counts against the course's AI budget.",
+        "globalNote": "Platform-wide settings. Each course can use its own keys from its settings.",
+        "add": "Add provider",
+        "insideService": "inside llm-service",
+        "noun": "providers",
+        "loadError": "The providers could not be loaded",
+        "emptyTitle": "No providers yet",
+        "empty": "Add a provider with its key so the AI functions have models to choose from.",
+        "emptyCourseTitle": "This course uses the platform keys",
+        "emptyCourse": "Add a key of your own if you want the provider to bill the course's account.",
+        "vault": {
+          "up": "Vault connected",
+          "upBody": "Keys are stored in the vault.",
+          "down": "The vault is not responding",
+          "downBody": "You can see the providers, but you cannot add or rotate keys until it is back.",
+          "downShort": "The vault is not responding",
+          "counts": "Providers: {{ providers }} · Keys: {{ keys }}"
+        },
+        "view": {
+          "label": "Providers view",
+          "cards": "Cards",
+          "list": "List"
+        },
+        "protocols": {
+          "openai-compatible": "Groq, OpenAI, OpenRouter, DeepSeek, Mistral, Ollama… Asks for the base URL and the key.",
+          "anthropic": "Claude models. Fixed URL: api.anthropic.com",
+          "gemini": "Google AI Studio. Fixed URL: generativelanguage.googleapis.com",
+          "onnx-local": "Runs inside llm-service, no key. Installed by default."
+        },
+        "card": {
+          "actions": "Actions",
+          "active": "Active",
+          "createdAt": "Loaded on {{ date }}",
+          "rotatedAt": "Rotated on {{ date }}",
+          "noKey": "No key needed",
+          "edit": "Edit",
+          "rotate": "Rotate key",
+          "test": "Test connection",
+          "remove": "Remove provider",
+          "usedBy": "Used by",
+          "inCourse": "(in a course)",
+          "unused": "No function. Available models: {{ count }}."
+        },
+        "drawer": {
+          "addTitle": "Add provider",
+          "addOpenAiTitle": "Add an OpenAI-compatible provider",
+          "addNamedTitle": "Add {{ name }}",
+          "editTitle": "Edit {{ name }}",
+          "rotateTitle": "Rotate the key of {{ name }}",
+          "step1": "Step 1 of 2 · protocol",
+          "step2": "Step 2 of 2 · connection",
+          "whichProtocol": "Which protocol does it use?",
+          "notListedTitle": "Is your provider missing?",
+          "notListedBody": "If it speaks the OpenAI protocol, pick “OpenAI compatible”. Any other protocol needs its adapter programmed in llm-service.",
+          "continue": "Continue",
+          "whichPreset": "Which one do you connect to?",
+          "presetHint": "It fills the name and the URL. You can change them.",
+          "customPreset": "Other",
+          "protocol": "Protocol",
+          "protocolFixed": "{{ name }} · cannot be changed",
+          "name": "Name",
+          "nameHint": "This is how it shows in the model lists.",
+          "url": "URL",
+          "baseUrlHint": "It must be HTTPS.",
+          "baseUrlEditHint": "If you change it, the assigned models must exist at the new destination.",
+          "keySection": "Key",
+          "keyHint": "Write-only. After saving, only the mask is shown.",
+          "newKey": "New key",
+          "show": "Show",
+          "hide": "Hide",
+          "required": "Fill in this field.",
+          "httpsOnly": "It must be an HTTPS URL.",
+          "testOk": "Connection OK · {{ ms }} ms",
+          "vaultNoteTitle": "The key is stored in the vault",
+          "vaultNoteBody": "The database only keeps the reference and the mask. If the provider rejects it, nothing is stored.",
+          "keyNotHereTitle": "The key is not edited here",
+          "keyNotHereBody": "Use “Rotate key” to change it.",
+          "currentKey": "Current key",
+          "keeps": "What stays",
+          "keepsFunctions": "The functions that use it: {{ functions }}",
+          "keepsCalibration": "The evaluator calibration",
+          "keepsProvider": "The provider and its id",
+          "rotateNoteTitle": "Replaces the key in the vault",
+          "rotateNoteBody": "It is tested against the provider first: if rejected, the current key stays active. Functions use the new key on their next call (at most 5 minutes, because of the cache).",
+          "adding": "Testing and saving…",
+          "saveEdit": "Save changes",
+          "saving": "Saving…",
+          "saveRotate": "Test and rotate",
+          "rotating": "Testing and rotating…"
+        },
+        "remove": {
+          "title": "Remove {{ name }}",
+          "body": "No function uses it. Its key is deleted from the vault and the provider no longer shows in the model lists.",
+          "inUseTitle": "Still used by: {{ usages }}",
+          "inUseBody": "Pick another model for those functions in LLM models, then remove it again.",
+          "goToModels": "Go to LLM models",
+          "removing": "Removing…"
+        },
+        "errors": {
+          "duplicatedName": "There is already a provider with that name.",
+          "duplicatedUrl": "There is already a provider with that URL.",
+          "rejectedTitle": "The key is not valid (422)",
+          "rejectedBody": "{{ detail }} Nothing was stored in the vault or the database.",
+          "rejectedShort": "Rejected by the provider",
+          "rateLimitedShort": "Too many tests, wait a moment",
+          "unreachableShort": "Not responding",
+          "rotateRejectedTitle": "The provider rejected the new key",
+          "rotateRejectedBody": "The current key stays active. Check the key and try again.",
+          "vaultDownTitle": "The vault is not responding (503)",
+          "vaultDownBody": "Nothing was stored. Try again in a few minutes.",
+          "vaultDownRotate": "The current key stays active. Try again in a few minutes."
+        },
+        "toast": {
+          "added": "{{ name }} added",
+          "addedBody": "Models found: {{ count }}. Assign them in LLM models.",
+          "edited": "Changes saved",
+          "editedBody": "{{ name }} updated.",
+          "rotated": "{{ name }} key rotated",
+          "rotatedBody": "The functions keep the same models.",
+          "removed": "{{ name }} removed",
+          "removedBody": "Its key was deleted from the vault."
+        },
+        "mineTitle": "My keys",
+        "mineLede": "Your API keys. You use them in any course you teach, and only you see and manage them.",
+        "mineNote": "Rotating a key changes it in every course that uses it. Usage with your keys counts against each course's AI budget.",
+        "emptyMineTitle": "You have not added keys yet",
+        "emptyMine": "Add a key of yours if you want the provider to bill your account in the courses where you use it."
+      },
+      "functions": {
+        "title": "Models by function",
+        "lede": "Choose which model each AI function uses. The models come from the providers you added.",
+        "courseTitle": "Course models",
+        "courseLede": "Each function uses the platform settings unless you customize it for this course.",
+        "globalScope": "Applies to every course.",
+        "globalScopeBody": "Changes apply from the next answer, with no restart.",
+        "courseScope": "Applies to this course only.",
+        "courseScopeBody": "You can pick any enabled platform model or a model from the course keys.",
+        "loadError": "The models could not be loaded",
+        "TUTOR": {
+          "name": "Tutor",
+          "description": "Answers the students in the course chat."
+        },
+        "MODERATOR": {
+          "name": "Moderator",
+          "description": "Checks messages before they reach the tutor."
+        },
+        "EVALUATOR": {
+          "name": "Evaluator",
+          "description": "Grades attempts against the rubric. A new model must pass calibration before it becomes active."
+        },
+        "EMBEDDING": {
+          "name": "Embeddings",
+          "description": "Vectorizes the course documents so the tutor can find them (RAG)."
+        },
+        "active": "Active",
+        "unsaved": "Unsaved",
+        "candidatePending": "Candidate pending",
+        "pendingCalibration": "Pending course calibration",
+        "pendingCalibrationBody": "Until then, the previous evaluator keeps being used.",
+        "overrides": "Courses that customize it: {{ count }}",
+        "principal": "Principal",
+        "backup": "Backup {{ n }}",
+        "model": "Model",
+        "changeTo": "Change to",
+        "pickModel": "Pick a model…",
+        "limitReached": "(provider limit of 3)",
+        "limitBody": "That provider already has 3 registered models. Remove one that is not used or pick another provider.",
+        "test": "Test",
+        "testSlot": "Test {{ slot }}",
+        "removeBackup": "Remove backup {{ n }}",
+        "addBackup": "Add backup",
+        "maxBackups": "(2 at most)",
+        "fallbackHint": "If the principal fails or does not answer in time, the next one is used.",
+        "courseFallbackHint": "If the course key fails, the platform key is not used unless you pick it as a backup.",
+        "cannotSave": "Cannot save",
+        "sameProvider": "The principal and the backups must come from different providers.",
+        "reindexTitle": "Reindexing needed",
+        "reindexBody": "Vectors from one model do not work with another. Saving reindexes the RAG documents; meanwhile the tutor answers without them.",
+        "inUse": "In use:",
+        "none": "none",
+        "candidate": "Candidate:",
+        "candidateRole": "candidate",
+        "candidateBody": "The model in use keeps grading until the candidate passes calibration.",
+        "goToCalibration": "Go to Calibration",
+        "dropCandidate": "Drop candidate",
+        "usesGlobal": "Uses the platform settings ·",
+        "customized": "Customized ·",
+        "personalize": "Customize for this course",
+        "reset": "Back to the platform settings",
+        "originPlatform": "Platform",
+        "originCourse": "This course",
+        "platformTest": "Tested by the administration",
+        "notOffered": "The provider no longer offers this model",
+        "notApplied": "Changes do not apply until you save.",
+        "discard": "Discard",
+        "save": "Save",
+        "saveCandidate": "Save as candidate",
+        "saveReindex": "Save and reindex",
+        "saving": "Saving…",
+        "toast": {
+          "saved": "{{ name }} updated",
+          "savedBody": "It is used from the next answer.",
+          "embeddingSaved": "Embeddings model changed",
+          "candidateSaved": "Candidate saved",
+          "candidateBody": "Calibrate it so it starts grading.",
+          "coursePendingBody": "It is pending the course calibration.",
+          "candidateDropped": "Candidate dropped",
+          "reset": "{{ name }} is back to the platform settings"
+        },
+        "assignedByMe": "Assigned by you on {{ date }}",
+        "assignedByOther": "Assigned by another teacher on {{ date }}"
+      },
+      "setup": {
+        "open": "Use a key in this course",
+        "openHint": "Pick one of your keys, the model and the functions in one step.",
+        "title": "Use in this course",
+        "subtitle": "One of your keys, the model and the functions that use it",
+        "noKeysTitle": "You have not added keys yet",
+        "noKeysBody": "Add a key in My keys and come back to this step.",
+        "key": "Key",
+        "keyPlaceholder": "Pick one of your keys",
+        "keyHint": "Only your keys show up. Another teacher's key cannot be used here.",
+        "addKey": "Add a new key",
+        "newKey": "{{ name }} (new, saved when applied)",
+        "model": "Model",
+        "modelPlaceholder": "Pick a model",
+        "modelHint": "The ones you registered and the ones the provider offers with that key.",
+        "noModels": "This key has no models yet. Test the connection in My keys.",
+        "functions": "Functions that use it",
+        "uses": {
+          "TUTOR": "Answers the students' questions.",
+          "MODERATOR": "Reviews messages before they reach the tutor.",
+          "EVALUATOR": "Grades attempts; it stays pending until it is calibrated.",
+          "EMBEDDING": "Indexes the course material to search it."
+        },
+        "evaluatorTitle": "The evaluator needs calibration",
+        "evaluatorBody": "It stays pending until it passes the course calibration. Meanwhile the course keeps its previous evaluator.",
+        "failedTitle": "Nothing was applied",
+        "allOrNothing": "Everything is applied together: if something fails, nothing changes.",
+        "apply": "Use in this course",
+        "applying": "Applying…",
+        "done": "Done: the course uses {{ model }}",
+        "doneBody": "For {{ functions }}.",
+        "doneEvaluator": "For {{ functions }}. The evaluator stays pending calibration.",
+        "errors": {
+          "key": "Pick one of your keys.",
+          "model": "Pick a model of that key.",
+          "functions": "Pick at least one function."
+        }
+      }
+    },
+    "calibration": {
+      "errors": {
+        "unavailable": "Calibration is unavailable right now: the evaluator budget policy is missing or the provider is not responding.",
+        "noConnection": "No connection to the server. Check your network and try again.",
+        "failed": "The request failed ({{ status }}).",
+        "generic": "The request failed.",
+        "noRunId": "The run has no id, so its detail cannot be shown."
+      },
+      "profile": {
+        "title": "Institutional calibration profile",
+        "subtitle": "Golden set and rubric of the base calibration: platform models are calibrated with them before being used as evaluator.",
+        "unavailableTitle": "Calibration unavailable",
+        "loadErrorTitle": "The calibration profile could not be loaded",
+        "retry": "Retry",
+        "emptyTitle": "No calibration profile",
+        "emptyDescription": "There is no institutional calibration profile configured yet.",
+        "navLabel": "Calibration",
+        "runsLink": "See calibration runs",
+        "fields": {
+          "goldenSetVersion": "Golden set version",
+          "rubricVersion": "Rubric version",
+          "configuredAt": "Configured at"
+        }
+      },
+      "runs": {
+        "title": "Calibration runs",
+        "subtitle": "Start an institutional calibration of the evaluator candidate and review the runs with their errors by dimension.",
+        "operationFailed": "The operation could not be completed",
+        "successTitle": "Calibration",
+        "started": "Calibration started. It is running with the evaluator candidate.",
+        "start": "Start calibration",
+        "starting": "Starting…",
+        "startHint": "The model marked as evaluator candidate is calibrated with the institutional profile.",
+        "listTitle": "Runs",
+        "loading": "Loading runs…",
+        "loadErrorTitle": "The runs could not be loaded",
+        "retry": "Retry",
+        "emptyTitle": "No runs",
+        "emptyDescription": "No calibration run has been recorded yet.",
+        "emptyTable": "No runs.",
+        "showDetail": "See detail",
+        "detailTitle": "Run detail",
+        "dimensionsTitle": "Errors by dimension",
+        "emptyDimensions": "No errors by dimension.",
+        "noDimensions": "The run has no errors by dimension.",
+        "otherFieldsTitle": "Other fields",
+        "emptyOtherFields": "No other fields.",
+        "noState": "No state",
+        "columns": {
+          "state": "State",
+          "mae": "MAE",
+          "date": "Date",
+          "id": "Id",
+          "dimension": "Dimension",
+          "error": "Error",
+          "field": "Field",
+          "value": "Value"
+        }
+      }
     }
   },
   "onboarding": {
@@ -4977,9 +5337,36 @@
     "page": {
       "title": "Ranking",
       "loading": "Loading the ranking...",
-      "errorTitle": "We couldn't load the ranking",
-      "errorBody": "Try again in a few minutes.",
+      "error": {
+        "forbidden": {
+          "title": "You don't have access to this ranking",
+          "body": "Only the course's teachers and enrolled students can see it."
+        },
+        "notFound": {
+          "title": "We couldn't find this course",
+          "body": "Check the link or pick the course from the menu."
+        },
+        "unavailable": {
+          "title": "The ranking isn't available right now",
+          "body": "One of the services isn't responding. Try again in a few minutes."
+        },
+        "network": {
+          "title": "We couldn't load the ranking",
+          "body": "Check your connection and try again."
+        },
+        "unknown": {
+          "title": "We couldn't load the ranking",
+          "body": "Something went wrong. Try again in a few minutes."
+        }
+      },
       "retry": "Retry",
+      "pickCourse": "Pick another course",
+      "dataStatus": {
+        "degraded": "Some data is missing (lives, level or names). The XP order is up to date.",
+        "staleToday": "We couldn't update the ranking. Saved data: {{ time }}.",
+        "stale": "We couldn't update the ranking. Saved data: {{ date }} {{ time }}.",
+        "staleNoTime": "We couldn't update the ranking. Showing saved data."
+      },
       "meTitle": {
         "promo": "You are among the promotion candidates",
         "regular": "Your position in the cohort",
@@ -5548,6 +5935,32 @@
         "DIRECT_PURCHASE": "Market purchase",
         "AUCTION_BID": "Auction bid"
       }
+    },
+    "help": {
+      "coins": {
+        "title": "Coins",
+        "step1": "Coins are what you earn on the platform and use to buy. The number you see is what you can spend right now.",
+        "step2": "You earn coins by passing challenges and spend them on Market purchases.",
+        "step3": "If you have a purchase in progress, those coins are reserved: you cannot spend them and they are not counted in the number you see."
+      },
+      "lives": {
+        "title": "Lives",
+        "step1": "Lives are the chances you have left to play challenges in this course. The maximum depends on the platform settings.",
+        "step2": "When you start a challenge with a life at stake, that life is reserved until it ends.",
+        "step3": "If you pass, you get the life back. If you fail, you lose it, unless a shield protects it."
+      },
+      "movements": {
+        "title": "Movements",
+        "step1": "Movements are the history of your coins and lives. Each row is a change, and it stays recorded: it cannot be edited or deleted.",
+        "step2": "“Challenge” is what a challenge moved: the coins you earned by passing or the life you lost. “Market” is what a purchase moved: the coins you spent or the lives you bought.",
+        "step3": "If a movement has an error, it is fixed with a reversal. Only an administrator can request it."
+      },
+      "items": {
+        "title": "Items",
+        "step1": "The status tells you what situation each item is in: Available, Equipped or In use by a challenge.",
+        "step2": "Only equipped items go into your challenges. Equipping or removing them is free as long as they are not in use.",
+        "step3": "Uses are the number of times an item can be spent. When they run out, it disappears from your inventory."
+      }
     }
   },
   "challengePool": {
@@ -6091,6 +6504,10 @@
       "groups": {
         "title": "Groups",
         "description": "Create groups and manage their students."
+      },
+      "aiSettings": {
+        "title": "Course AI",
+        "description": "AI keys and models of the course"
       }
     },
     "archiveErrors": {
@@ -6189,7 +6606,8 @@
         "forbidden": "You don't have permission to remove this course.",
         "conflict": "The course can't be removed in its current status.",
         "generic": "Couldn't remove the course. Try again in a few minutes."
-      }
+      },
+      "aiKeysLink": "Course AI keys and models"
     },
     "settingsForm": {
       "identification": "Identification",
@@ -7130,6 +7548,319 @@
       "chat": "Chat",
       "chatAria": "Course chat: {{ name }}"
     },
+    "attendance": {
+      "title": "Attendance",
+      "nav": {
+        "aria": "Attendance sections",
+        "take": "Take attendance",
+        "history": "History and alerts",
+        "settings": "Attendance settings"
+      },
+      "readOnly": {
+        "title": "Read only",
+        "role": "Your role in this course only allows viewing attendance.",
+        "archived": "The course is archived: attendance can only be viewed."
+      },
+      "loadError": {
+        "title": "We could not load the attendance settings",
+        "body": "Please try again in a few minutes."
+      },
+      "rule": {
+        "count": "Students are flagged from {{ count }} absences.",
+        "percent": "Students are flagged from {{ percent }} % of absences."
+      },
+      "colors": {
+        "GREEN": "Green",
+        "RED": "Red",
+        "AMBER": "Amber",
+        "ORANGE": "Orange",
+        "BLUE": "Blue",
+        "VIOLET": "Violet",
+        "GRAY": "Gray"
+      },
+      "errors": {
+        "generic": "We could not complete the action. Please try again.",
+        "forbidden": "You are not allowed to make this change.",
+        "conflict": "The course is archived or the change clashes with another one.",
+        "DUPLICATE_LETTER": "Another status already uses that letter. Pick another.",
+        "INVALID_LETTER": "The letter must be a single letter from A to Z.",
+        "LETTER_USED_AS_NEXT_KEY": "That letter is the key that moves to the next student. Pick another.",
+        "EMPTY_NAME": "The name cannot be empty.",
+        "NAME_TOO_LONG": "The name is too long (24 characters at most).",
+        "INVALID_VALUE": "The value must be between 0 and 1.",
+        "INVALID_COLOR": "Pick a color.",
+        "SYSTEM_STATUS_PROTECTED": "The Present and Absent statuses cannot be removed, deactivated or given another value.",
+        "MAX_STATUSES_REACHED": "A course can have up to 6 statuses.",
+        "STATUS_HAS_RECORDS": "That status already has records. Deactivate it instead of removing it.",
+        "STATUS_NOT_FOUND": "The status no longer exists.",
+        "STATUS_NOT_AVAILABLE": "The chosen status does not exist or is deactivated.",
+        "STUDENT_NOT_IN_ROSTER": "One of the students is no longer in the class list.",
+        "RESERVED_NEXT_KEY": "That key is reserved. Pick another.",
+        "NEXT_KEY_USED_BY_STATUS": "A status already uses that key. Pick another.",
+        "INVALID_NEXT_KEY": "That key cannot be used.",
+        "INVALID_THRESHOLD_COUNT": "The number of absences must be between 1 and 30.",
+        "INVALID_THRESHOLD_PERCENT": "The percentage of absences must be between 1 and 100.",
+        "FUTURE_CLASS_DATE": "The class date cannot be in the future.",
+        "LABEL_TOO_LONG": "The label is too long (30 characters at most).",
+        "TOKEN_EXPIRED": "The code expired. Scan the QR on the projector again.",
+        "TICKET_INVALID": "The scan expired. Scan the QR on the projector again.",
+        "TICKET_ALREADY_USED": "This scan was already used by another student. Scan the QR on the projector with your own phone.",
+        "ATTENDANCE_ALREADY_SET": "The professor already set your attendance. Ask them to change it if it is a mistake.",
+        "CLASS_CLOSED": "The class is closed.",
+        "NOT_IN_ROSTER": "Your account is not enabled in this course.",
+        "NOT_A_QR_CLASS": "This class does not use a QR code.",
+        "ALERT_NOT_FOUND": "The alert no longer exists.",
+        "ALERT_ALREADY_RESOLVED": "That alert was already reviewed.",
+        "STUDENT_NOT_IN_ALERT": "That student is not part of the alert.",
+        "INVALID_QR_STEP": "The QR time must be between 3 and 5 seconds."
+      },
+      "start": {
+        "templateLabel": "Statuses of this course:",
+        "configure": "Configure",
+        "errorTitle": "We could not open the list",
+        "manual": {
+          "title": "Manual entry",
+          "body": "Mark each student with the keyboard or with checkboxes.",
+          "action": "Open list",
+          "opening": "Opening list…"
+        },
+        "qr": {
+          "title": "QR code",
+          "body": "Students scan a changing code and confirm from their phone.",
+          "action": "Start class with QR",
+          "opening": "Opening class…"
+        },
+        "existing": {
+          "title": "There is already a class today",
+          "body": "This course already has a class dated today. Do you want to continue with it or create another one?",
+          "labelField": "Label of the new class (optional)",
+          "labelHint": "For example, “Before the break” or “After the break”.",
+          "continue": "Use the existing one",
+          "createAnother": "Create class"
+        }
+      },
+      "manual": {
+        "tableAria": "Student list of the class",
+        "empty": "There are no enabled students in this course yet.",
+        "columns": {
+          "index": "No.",
+          "student": "Student",
+          "status": "Status",
+          "alerts": "Alerts"
+        },
+        "unmarked": "Unmarked",
+        "noName": "Student without a name",
+        "endOfList": "You reached the end of the list.",
+        "noClassTitle": "There is no open class",
+        "noClassBody": "Open a list from “Take attendance” to start marking.",
+        "backToStart": "Go to Take attendance",
+        "loadError": "We could not load the class.",
+        "counter": "{{ marked }} of {{ total }} students marked",
+        "modeLabel": "Entry mode",
+        "modeKeys": "Keyboard",
+        "modeChecks": "Checkboxes",
+        "legendAria": "Statuses and number of students with each one",
+        "hintKeys": "Click the status of a student and press the status letter. It moves to the next one by itself.",
+        "hintChecks": "Tick the status checkbox of each student. Ticking another one replaces the previous one.",
+        "pastClass": "Record changed: who changed it and when stays saved.",
+        "save": "Save attendance",
+        "saving": "Saving…",
+        "saved": "Attendance saved.",
+        "discard": "Discard and go back",
+        "nextKey": {
+          "label": "Key to move to the next student",
+          "change": "Next student: {{ key }} (change)",
+          "waiting": "Press the key you want to use…",
+          "reserved": "That key is reserved. Choose another one.",
+          "usedByStatus": "A status already uses that key. Choose another one."
+        },
+        "keys": {
+          "ArrowDown": "Down arrow",
+          "ArrowRight": "Right arrow",
+          "ArrowLeft": "Left arrow",
+          "Enter": "Enter",
+          "Space": "Space"
+        }
+      },
+      "history": {
+        "loadError": "We could not load the history.",
+        "stats": {
+          "classes": "Classes given",
+          "average": "Average attendance",
+          "flagged": "Students flagged"
+        },
+        "columns": {
+          "student": "Student",
+          "absences": "Absences",
+          "attendance": "Attendance"
+        },
+        "alerts": {
+          "title": "Absence alerts",
+          "emptyTitle": "Nobody reached the absence limit.",
+          "emptyBody": "When a student does, they will show up in this list.",
+          "show": "Show students",
+          "hide": "Hide students"
+        },
+        "matrix": {
+          "title": "Attendance by class",
+          "emptyTitle": "There are no classes to show yet.",
+          "emptyBody": "Open a list from “Take attendance” to start the history.",
+          "saved": "Change saved.",
+          "cellAria": "Status of {{ student }} in the class of {{ date }}: {{ status }}",
+          "hint": "Click a cell and press the letter of the status to change it; it moves to the cell below by itself. Use the arrows to move around the table. Letters:",
+          "hintReadOnly": "Your role only allows viewing attendance. Status letters:",
+          "filter": {
+            "from": "From",
+            "to": "To",
+            "thisWeek": "This week",
+            "invalidRange": "The “From” date cannot be later than “To”.",
+            "emptyTitle": "There are no classes in the chosen dates.",
+            "emptyBody": "Change the range or go back to “This week”."
+          }
+        }
+      },
+      "settings": {
+        "saved": "Changes saved. They apply to the whole course.",
+        "reset": "Restore defaults",
+        "suggestions": {
+          "late": "Arrived late",
+          "leftEarly": "Left early"
+        },
+        "statuses": {
+          "title": "Attendance statuses",
+          "help": "Present and Absent are always there. The value tells how much each status counts: 1 is full attendance and 0 is an absence.",
+          "empty": "There are no statuses yet.",
+          "color": "Color",
+          "name": "Name",
+          "letter": "Letter",
+          "value": "Value",
+          "valueFixed": "Fixed",
+          "active": "Active",
+          "remove": "Remove",
+          "removeHeader": "Remove status",
+          "add": "Add status",
+          "max": "You reached the maximum of {{ max }} statuses.",
+          "newName": "New status"
+        },
+        "errors": {
+          "emptyName": "The name cannot be empty.",
+          "invalidLetter": "The letter must be a single letter from A to Z.",
+          "duplicateLetter": "The letter {{ letter }} is already used by “{{ name }}”. Pick another.",
+          "invalidValue": "The value must be between 0 and 1."
+        },
+        "alerts": {
+          "title": "Suspicion alerts",
+          "help": "Choose the level of each alert and whether you want to see it. Alerts keep being recorded even if you hide them; this only changes which ones you see.",
+          "level": "Level",
+          "show": "Show"
+        },
+        "threshold": {
+          "title": "Absence alert",
+          "help": "A student shows up in the alerts when reaching this limit. Unmarked classes count as absences.",
+          "type": "How it is measured",
+          "typeCount": "Number of absences",
+          "typePercent": "Percentage of absences",
+          "count": "Absences (1 to 30)",
+          "percent": "Percentage of absences (1 to 100)",
+          "range": "Enter a whole number between {{ min }} and {{ max }}."
+        },
+        "confirmHigh": {
+          "title": "We recommend not turning off high alerts",
+          "body": "They are the most important ones: they warn when two students use the same device. If you hide them, the signal is still recorded but you will not see it.",
+          "confirm": "Turn off anyway"
+        },
+        "confirmAll": {
+          "title": "You will not receive alerts",
+          "body": "If you turn off this last option, you will not see any suspicion alert in your classes. Signals are still recorded and you can turn them back on whenever you want.",
+          "confirm": "Turn off all"
+        },
+        "qr": {
+          "title": "QR code",
+          "help": "How many seconds pass before the code shown in the classroom changes.",
+          "seconds": "Seconds until it changes (3 to 5)",
+          "range": "Enter a whole number between {{ min }} and {{ max }}."
+        }
+      },
+      "qr": {
+        "codeAlt": "QR code to register attendance",
+        "countdown": "Time until the code changes",
+        "presentCaption": "present",
+        "ofTotal": "of {{ total }} students",
+        "loadErrorTitle": "We could not load the class",
+        "loadErrorBody": "It may no longer exist or you may not have access.",
+        "close": "Close class",
+        "reopen": "Reopen class",
+        "tabPanel": "Professor panel",
+        "tabProjector": "Projector view",
+        "live": "Live",
+        "closed": "Closed",
+        "projectorClosedTitle": "The class is closed.",
+        "projectorClosedBody": "Reopen it to show the code again.",
+        "stats": {
+          "present": "Present",
+          "alerts": "Unreviewed alerts",
+          "state": "Status"
+        },
+        "alerts": {
+          "title": "Alerts",
+          "show": "Show alerts",
+          "hide": "Hide alerts",
+          "levelFilter": "Level",
+          "networkFilter": "Network",
+          "all": "All",
+          "hidden": "There are {{ count }} alerts hidden by your settings. They are still being recorded.",
+          "emptyTitle": "There are no unreviewed alerts.",
+          "emptyBody": "If a student confirms with something odd, you will see it here.",
+          "confirmPresent": "Confirm present",
+          "setAbsent": "Set absent",
+          "setAbsentNamed": "Set {{ name }} absent",
+          "levels": {
+            "HIGH": "High",
+            "MEDIUM": "Medium",
+            "LOW": "Low"
+          },
+          "zones": {
+            "CAMPUS": "Classroom network",
+            "EXTERNAL": "Other network",
+            "UNKNOWN": "Unknown"
+          },
+          "types": {
+            "SHARED_DEVICE": "Shared device",
+            "OTHER_STUDENT_DEVICE": "Device of another student",
+            "POSSIBLE_INCOGNITO": "Possible incognito",
+            "NEW_DEVICE": "New device",
+            "NETWORK_CHANGED": "Network changed",
+            "EXTERNAL_NETWORK": "External network"
+          },
+          "typeHelp": {
+            "SHARED_DEVICE": "Two students confirmed attendance from the same device.",
+            "OTHER_STUDENT_DEVICE": "A student confirmed from a device another student already used.",
+            "POSSIBLE_INCOGNITO": "The student confirmed from a private browser window.",
+            "NEW_DEVICE": "The student confirmed from a device not used before.",
+            "NETWORK_CHANGED": "The student changed network between opening the code and confirming.",
+            "EXTERNAL_NETWORK": "The student confirmed from a network other than the campus one."
+          }
+        },
+        "roster": {
+          "title": "Students",
+          "hint": "Click the status of a student and press the letter to change it. Letters:"
+        },
+        "wifiNotice": "To register your attendance, use the university wifi."
+      },
+      "scan": {
+        "title": "Attendance",
+        "loginBody": "Sign in to confirm your attendance to this class.",
+        "login": "Sign in",
+        "account": "You are about to register the attendance of {{ name }}.",
+        "confirm": "Confirm attendance",
+        "confirming": "Confirming…",
+        "notYou": "Not {{ name }}? Sign out",
+        "registered": "Attendance registered",
+        "expired": "The code expired",
+        "expiredBody": "Scan the QR on the projector again.",
+        "errorTitle": "We could not register your attendance"
+      }
+    },
     "harbor": {
       "title": "Archipelago harbor",
       "subtitle": "Pick a section to see its materials or enter the course.",
@@ -7206,43 +7937,43 @@
           "pet": "Pet / Companion"
         },
         "torso": {
-          "hooded": "Hooded torso",
-          "knight": "Top A (Knight)",
-          "barbarian": "Top B (Barbarian)",
-          "mage": "Top C (Mage)",
-          "ranger": "Top D (Ranger)",
-          "rogue": "Top E (Rogue)",
-          "skeletonWarrior": "Top F (Skeleton Warrior)",
-          "skeletonMage": "Top G (Skeleton Mage)",
-          "skeletonRogue": "Top H (Skeleton Rogue)",
-          "skeletonMinion": "Top I (Skeleton Minion)",
-          "mannequin": "Top J (Mannequin)"
+          "hooded": "Hooded",
+          "knight": "Knight",
+          "barbarian": "Barbarian",
+          "mage": "Mage",
+          "ranger": "Ranger",
+          "rogue": "Rogue",
+          "skeletonWarrior": "Skeleton Warrior",
+          "skeletonMage": "Skeleton Mage",
+          "skeletonRogue": "Skeleton Rogue",
+          "skeletonMinion": "Skeleton Minion",
+          "mannequin": "Mannequin"
         },
         "pants": {
-          "hooded": "Hooded pants",
-          "knight": "Pants A (Knight)",
-          "barbarian": "Pants B (Barbarian)",
-          "mage": "Pants C (Mage)",
-          "ranger": "Pants D (Ranger)",
-          "rogue": "Pants E (Rogue)",
-          "skeletonWarrior": "Pants F (Skeleton Warrior)",
-          "skeletonMage": "Pants G (Skeleton Mage)",
-          "skeletonRogue": "Pants H (Skeleton Rogue)",
-          "skeletonMinion": "Pants I (Skeleton Minion)",
-          "mannequin": "Pants J (Mannequin)"
+          "hooded": "Hooded",
+          "knight": "Knight",
+          "barbarian": "Barbarian",
+          "mage": "Mage",
+          "ranger": "Ranger",
+          "rogue": "Rogue",
+          "skeletonWarrior": "Skeleton Warrior",
+          "skeletonMage": "Skeleton Mage",
+          "skeletonRogue": "Skeleton Rogue",
+          "skeletonMinion": "Skeleton Minion",
+          "mannequin": "Mannequin"
         },
         "shoes": {
           "sneakers": "Urban sneakers",
-          "knight": "Shoes A (Knight)",
-          "barbarian": "Shoes B (Barbarian)",
-          "mage": "Shoes C (Mage)",
-          "ranger": "Shoes D (Ranger)",
-          "rogue": "Shoes E (Rogue)",
-          "skeletonWarrior": "Shoes F (Skeleton Warrior)",
-          "skeletonMage": "Shoes G (Skeleton Mage)",
-          "skeletonRogue": "Shoes H (Skeleton Rogue)",
-          "skeletonMinion": "Shoes I (Skeleton Minion)",
-          "mannequin": "Shoes J (Mannequin)"
+          "knight": "Knight",
+          "barbarian": "Barbarian",
+          "mage": "Mage",
+          "ranger": "Ranger",
+          "rogue": "Rogue",
+          "skeletonWarrior": "Skeleton Warrior",
+          "skeletonMage": "Skeleton Mage",
+          "skeletonRogue": "Skeleton Rogue",
+          "skeletonMinion": "Skeleton Minion",
+          "mannequin": "Mannequin"
         },
         "hair": {
           "default": "Original / Default",
@@ -7364,28 +8095,28 @@
           "variantB": "Blue (variant B)"
         },
         "archetype": {
-          "knight": "Archetype A (Knight)",
-          "barbarian": "Archetype B (Barbarian)",
-          "mage": "Archetype C (Mage)",
-          "ranger": "Archetype D (Ranger)",
-          "rogue": "Archetype E (Rogue)",
-          "skeletonWarrior": "Archetype F (Skeleton Warrior)",
-          "skeletonMage": "Archetype G (Skeleton Mage)",
-          "skeletonRogue": "Archetype H (Skeleton Rogue)",
-          "skeletonMinion": "Archetype I (Skeleton Minion)",
-          "mannequin": "Archetype J (Mannequin)"
+          "knight": "Knight",
+          "barbarian": "Barbarian",
+          "mage": "Mage",
+          "ranger": "Ranger",
+          "rogue": "Rogue",
+          "skeletonWarrior": "Skeleton Warrior",
+          "skeletonMage": "Skeleton Mage",
+          "skeletonRogue": "Skeleton Rogue",
+          "skeletonMinion": "Skeleton Minion",
+          "mannequin": "Mannequin"
         },
         "head": {
-          "knight": "Head A (Knight)",
-          "barbarian": "Head B (Barbarian)",
-          "mage": "Head C (Mage)",
-          "ranger": "Head D (Ranger)",
-          "rogue": "Head E (Rogue)",
-          "skeletonWarrior": "Head F (Skeleton Warrior)",
-          "skeletonMage": "Head G (Skeleton Mage)",
-          "skeletonRogue": "Head H (Skeleton Rogue)",
-          "skeletonMinion": "Head I (Skeleton Minion)",
-          "mannequin": "Head J (Mannequin)"
+          "knight": "Knight",
+          "barbarian": "Barbarian",
+          "mage": "Mage",
+          "ranger": "Ranger",
+          "rogue": "Rogue",
+          "skeletonWarrior": "Skeleton Warrior",
+          "skeletonMage": "Skeleton Mage",
+          "skeletonRogue": "Skeleton Rogue",
+          "skeletonMinion": "Skeleton Minion",
+          "mannequin": "Mannequin"
         }
       },
       "backToCourse": "Back to course",
@@ -7393,6 +8124,12 @@
       "errorTitle": "Couldn't start 3D harbor",
       "errorInit": "Your browser or device does not support 3D WebGL acceleration.",
       "retry": "Retry"
+    },
+    "aiSettings": {
+      "title": "Course AI",
+      "intro": "API keys of this course and which model each AI function uses in it.",
+      "back": "Back to settings",
+      "loading": "Loading the course…"
     }
   },
   "attemptLaunch": {
@@ -7984,7 +8721,8 @@
       "ARCHITECTURE_AND_MICROSERVICES_MODELING": "Architecture and microservices",
       "CODE_COMPLETION": "Code completion",
       "BUG_HUNTING": "Bug hunting",
-      "VIRTUAL_PEER_CODE_REVIEW": "Peer code review"
+      "VIRTUAL_PEER_CODE_REVIEW": "Peer code review",
+      "SOKOBAN_CODE_GATES": "Warehouse — Code Blocks"
     },
     "action": {
       "ensure": "prepare the challenge",
@@ -8270,14 +9008,14 @@
       "Skeleton_Minion": "Skeleton Minion",
       "Mannequin": "Mannequin"
     },
-    "archetype": "Archetype {{ letter }} ({{ class }})",
-    "head": "Head {{ letter }} ({{ class }})",
-    "torso": "Upper Body {{ letter }} ({{ class }})",
-    "pants": "Pants {{ letter }} ({{ class }})",
-    "shoes": "Shoes {{ letter }} ({{ class }})",
+    "archetype": "{{ class }}",
+    "head": "{{ class }}",
+    "torso": "{{ class }}",
+    "pants": "{{ class }}",
+    "shoes": "{{ class }}",
     "opt": {
       "PANTS_OPTIONS": {
-        "Rogue_Hooded": "Hooded Pants"
+        "Rogue_Hooded": "Hooded"
       },
       "HAIR_OPTIONS": {
         "default": "👤 Original / Default",
@@ -8333,15 +9071,26 @@
       },
       "PET_OPTIONS": {
         "none": "🚫 None",
-        "drone": "🛸 Drone",
+        "ovni": "🛸 UFO",
+        "drone": "🤖 Drone",
         "owl": "🦉 Owl",
         "bat": "🦇 Bat",
         "ghost": "👻 Ghost",
+        "demon": "😈 Imp",
+        "alpaking": "🦙 Flying alien",
+        "dragon": "🐉 Dragon",
         "chicken": "🐔 Chicken",
-        "dog": "🐶 Puppy",
-        "dragonfly": "🪰 Dragonfly",
-        "frog": "🐸 Frog",
-        "salamander": "🦎 Salamander"
+        "fox": "🦊 Fox",
+        "robot": "🤖 Robot",
+        "alien": "👽 Alien",
+        "cactoro": "🌵 Cactoro",
+        "demon_walk": "👹 Walking demon",
+        "ninja": "🥷 Ninja",
+        "penguin": "🐧 Penguin",
+        "robot_v2": "🦾 Robot V2",
+        "snowman": "⛄ Snowman",
+        "yeti": "❄️ Yeti",
+        "zombie": "🧟 Zombie"
       },
       "HAND_BASE": {
         "none": "🚫 None",
@@ -8372,7 +9121,7 @@
         "puzzlecube_complete_gltf": "🧩 Rubik Cube"
       },
       "WITH_HOOD": {
-        "Rogue_Hooded": "Hooded Torso"
+        "Rogue_Hooded": "Hooded"
       }
     },
     "color": {
@@ -8431,8 +9180,10 @@
       "shoesColor": "Shoe color",
       "backpackColor": "Backpack color",
       "guitarColor": "Guitar color",
-      "chickenVariant": "Chicken color"
+      "chickenVariant": "Chicken color",
+      "robotVariant": "Robot variant"
     },
+    "webglError": "3D hardware acceleration is unavailable on this device.",
     "previewAria": "3D preview",
     "previewTitle": "Preview of your character",
     "saveNote": "It saves by itself when you change something. Your character appears like this on the islands and challenges.",
@@ -8665,7 +9416,8 @@
       "not_enrolled": "You are not enrolled in this course",
       "unknown": "Not available for now",
       "unit_prerequisite_pending": "You still have to complete an earlier unit",
-      "origin_unavailable": "We could not check whether you can enter: a service is not responding. Try again in a few minutes"
+      "origin_unavailable": "We could not check whether you can enter: a service is not responding. Try again in a few minutes",
+      "challenge_unavailable": "This node's challenge is no longer available"
     },
     "material": {
       "FILE": "File",
@@ -8694,7 +9446,13 @@
     "draftBody": "In draft, not available yet",
     "material": "Material",
     "unavailable": "Material not available for now",
-    "failed": "We could not open the material, try again"
+    "failed": "We could not open the material, try again",
+    "view": "View material",
+    "openInNewTab": "Open in a new tab",
+    "closeViewer": "Close material",
+    "videoUnsupported": "Your browser cannot play this video. Open it in a new tab.",
+    "download": "Download material",
+    "downloadNamed": "Download material: {{ title }}"
   },
   "unitNodeList": {
     "listNamed": "Nodes of {{ name }}",
@@ -9151,7 +9909,8 @@
     "blocked": "🔒 {{ reason }}",
     "unit_prerequisite_pending": "You still have to complete an earlier unit",
     "date_restricted": "This challenge is not open on this date yet",
-    "origin_unavailable": "We could not check whether you can enter: a service is not responding. Try again in a few minutes"
+    "origin_unavailable": "We could not check whether you can enter: a service is not responding. Try again in a few minutes",
+    "challenge_unavailable": "This node's challenge is no longer available"
   },
   "avatarEditor": {
     "toCourses": "My courses",
@@ -9552,7 +10311,8 @@
       "ARCHITECTURE_AND_MICROSERVICES_MODELING": "Architecture or microservices modeling",
       "CODE_COMPLETION": "Code block completion",
       "BUG_HUNTING": "Find the bug",
-      "VIRTUAL_PEER_CODE_REVIEW": "Code review simulation"
+      "VIRTUAL_PEER_CODE_REVIEW": "Code review simulation",
+      "SOKOBAN_CODE_GATES": "Warehouse — Code Blocks"
     },
     "difficulty": {
       "BASIC": "Basic",
@@ -9594,6 +10354,87 @@
     "sealed": "Answer sealed"
   },
   "rubricAuthoring": {
+    "style": {
+      "open": "View criteria",
+      "summary": "{{ active }} of {{ total }} criteria active",
+      "weightless": "Style has no weight in the grade",
+      "avoid": "Avoid",
+      "prefer": "Prefer",
+      "note": "Names that say little (for example tmp or data) are only suggested as an improvement: they do not take points off, whether the naming criterion is active or not.",
+      "readOnlyTitle": "Criteria of the scheme",
+      "readOnly": "These are the criteria the chosen scheme uses and they cannot be changed. To choose which ones apply, switch to \"Custom\" in the evaluation scheme.",
+      "blockedTitle": "Style has no active criteria",
+      "blocked": "Style weighs {{ weight }}% of the grade but no criterion is active, so there would be nothing to evaluate. Turn on at least one criterion or set the Style weight to 0 to be able to save.",
+      "dialog": {
+        "title": "Style criteria",
+        "subtitle": "What the Style dimension measures",
+        "intro": "Style measures how readable the student's code is. Every finding takes points off the dimension. Choose which criteria apply to this challenge; the change affects new submissions and the ones already graded are not recalculated.",
+        "apply": "Apply",
+        "cancel": "Cancel",
+        "close": "Close"
+      },
+      "groups": {
+        "common": {
+          "title": "Usual",
+          "hint": "They apply by default in every rubric."
+        },
+        "optional": {
+          "title": "Optional",
+          "hint": "They only count if you turn them on."
+        }
+      },
+      "criteria": {
+        "NAMING": {
+          "title": "Naming",
+          "description": "Methods and variables use camelCase and classes use PascalCase.",
+          "penalty": "Takes off 10 points per finding.",
+          "bad": "class order_service {\n    int Total_Price(int item_count) {\n        return item_count * 5;\n    }\n}",
+          "good": "class OrderService {\n    int totalPrice(int itemCount) {\n        return itemCount * 5;\n    }\n}"
+        },
+        "LONG_METHOD": {
+          "title": "Short methods",
+          "description": "Every method has at most 30 lines; longer ones are better split.",
+          "penalty": "Takes off 8 points per finding.",
+          "bad": "void processOrder(Order order) {\n    // validate, price, discount, save,\n    // notify... more than 30 lines\n    // in a single method\n}",
+          "good": "void processOrder(Order order) {\n    validate(order);\n    applyDiscount(order);\n    save(order);\n}"
+        },
+        "DUPLICATE_LITERAL": {
+          "title": "No repeated literals",
+          "description": "A text that repeats in the solution is extracted into a constant.",
+          "penalty": "Takes off 5 points per finding.",
+          "bad": "log(\"Order not found\");\nthrow new NotFoundException(\"Order not found\");",
+          "good": "private static final String NOT_FOUND = \"Order not found\";\nlog(NOT_FOUND);\nthrow new NotFoundException(NOT_FOUND);"
+        },
+        "UNUSED_CODE": {
+          "title": "No unused code",
+          "description": "No unused imports or local variables are left.",
+          "penalty": "Takes off 5 points per finding.",
+          "bad": "import java.util.List;\n\nint total(int quantity) {\n    int unused = 3;\n    return quantity * 5;\n}",
+          "good": "int total(int quantity) {\n    return quantity * 5;\n}"
+        },
+        "EMPTY_OR_BROAD_CATCH": {
+          "title": "Precise error handling",
+          "description": "A catch is never empty and never catches Exception or Throwable: the specific error is caught and handled.",
+          "penalty": "Takes off 8 points per finding.",
+          "bad": "try {\n    save(order);\n} catch (Exception e) {\n}",
+          "good": "try {\n    save(order);\n} catch (IOException e) {\n    log.error(\"Could not save the order\", e);\n}"
+        },
+        "SYSTEM_OUT_OUTSIDE_MAIN": {
+          "title": "No System.out outside main",
+          "description": "System.out and System.err are only used in main; everywhere else a logger is used. One finding is counted per method.",
+          "penalty": "Takes off 5 points per finding.",
+          "bad": "void process(Order order) {\n    System.out.println(\"Processing \" + order.id());\n}",
+          "good": "void process(Order order) {\n    log.info(\"Processing {}\", order.id());\n}"
+        },
+        "LARGE_CLASS": {
+          "title": "Bounded classes",
+          "description": "A class does not exceed 15 methods or 300 lines: when it grows, it is split into smaller classes.",
+          "penalty": "Takes off 8 points per finding.",
+          "bad": "class OrderManager {\n    // more than 15 methods or 300 lines:\n    // validate, price, discount,\n    // save, notify...\n}",
+          "good": "class OrderValidator { }\nclass OrderPricing { }\nclass OrderRepository { }"
+        }
+      }
+    },
     "tabs": {
       "label": "Authoring sections",
       "content": "Content",
@@ -9713,5 +10554,83 @@
     "deleteWarning": "This action cannot be undone.",
     "cancelDelete": "Cancel deletion",
     "deleted": "Item deleted: {{ path }}. Pending save."
+  },
+  "sokoban": {
+    "routeTitle": "Warehouse — Code Blocks",
+    "title": "Warehouse — Code Blocks",
+    "loading": "Loading the warehouse…",
+    "notConfigured": {
+      "title": "This challenge is not ready yet",
+      "description": "The professor has not set up the level yet. Please try again later."
+    },
+    "loadError": {
+      "title": "The game could not be loaded",
+      "description": "Check your connection and try again.",
+      "retry": "Try again"
+    },
+    "board": {
+      "label": "Warehouse board",
+      "description": "Board of {{ cols }} columns by {{ rows }} rows. You play with the keyboard arrows. You are at row {{ playerRow }}, column {{ playerCol }}, facing {{ direction }}. The crate is at row {{ boxRow }}, column {{ boxCol }}. The goal is at row {{ goalRow }}, column {{ goalCol }}. Code blocks solved: {{ resolved }} of {{ total }}.",
+      "playerAt": "You are at row {{ row }}, column {{ col }}."
+    },
+    "directions": {
+      "up": "up",
+      "down": "down",
+      "left": "left",
+      "right": "right"
+    },
+    "panel": {
+      "reset": "Restart",
+      "progress": "Progress",
+      "blocksTitle": "Code blocks",
+      "progressValue": "{{ resolved }} of {{ total }} solved",
+      "pending": "Pending",
+      "solved": "Solved",
+      "score": "Score",
+      "scoreNote": "For information only: it does not count towards the grade."
+    },
+    "gate": {
+      "subtitle": "Solve the code to be able to step on this block.",
+      "close": "Close",
+      "editorLabel": "Code editor of the {{ topic }} block",
+      "editorHint": "Ctrl+Enter sends the code. Tab inserts a tab character; with Ctrl+M, Tab moves focus out of the editor.",
+      "missingTitle": "You are still missing:",
+      "failureTitle": "It could not be sent",
+      "failure": "We could not check your code. Please try again.",
+      "tooLong": "The code is too long. Shorten it and send it again.",
+      "cancel": "Cancel",
+      "submit": "Send",
+      "submitting": "Sending…"
+    },
+    "resetConfirm": {
+      "title": "Restart the level?",
+      "body": "You and the crate go back to the start and the solved blocks lock again. This cannot be undone.",
+      "confirm": "Yes, restart",
+      "cancel": "Keep playing",
+      "close": "Close"
+    },
+    "victory": {
+      "title": "Level complete!",
+      "message": "You pushed the crate onto the goal.",
+      "blocks": "Blocks",
+      "score": "Score",
+      "again": "Play again"
+    },
+    "log": {
+      "started": "Game started. Push the crate onto the goal.",
+      "resumed": "You resumed your game: {{ resolved }} of {{ total }} blocks solved.",
+      "wall": "There is a wall.",
+      "boxStuck": "You cannot push the crate that way.",
+      "blocked": "{{ topic }} block: solve the code to get through.",
+      "gateOk": "{{ topic }} block solved.",
+      "gateFail": "The code for the {{ topic }} block is incomplete: you stay where you were.",
+      "win": "Crate on the goal! Level complete.",
+      "reset": "You restarted the level.",
+      "mismatch": "The server placed you somewhere else, so we synchronized your game."
+    },
+    "errors": {
+      "move": "We could not process your move. Please try again.",
+      "reset": "We could not restart the level. Please try again."
+    }
   }
 }

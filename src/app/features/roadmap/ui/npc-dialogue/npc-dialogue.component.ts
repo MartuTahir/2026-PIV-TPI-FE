@@ -131,8 +131,8 @@ let nextDialogueId = 0;
     .npc-dialogue-head {
       display: flex;
       align-items: center;
-      gap: 0.5rem;
-      margin-bottom: 0.5rem;
+      gap: var(--space-2);
+      margin-bottom: var(--space-2);
     }
 
     .npc-dialogue-avatar {
@@ -176,7 +176,7 @@ let nextDialogueId = 0;
     .npc-dialogue-content {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
-      gap: 0.75rem;
+      gap: var(--space-3);
     }
 
     /* Never taller than a third of the screen: long text or code scrolls inside. */
@@ -191,8 +191,8 @@ let nextDialogueId = 0;
     }
 
     .npc-dialogue-code {
-      margin: 0.5rem 0 0;
-      padding: 0.5rem 0.75rem;
+      margin: var(--space-2) 0 0;
+      padding: var(--space-2) var(--space-3);
       border-radius: var(--radius-control);
       background: var(--bg-surface-alt);
       font-family: var(--font-mono);
@@ -204,7 +204,7 @@ let nextDialogueId = 0;
     .npc-dialogue-options {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.5rem;
+      gap: var(--space-2);
     }
 
     @media (width >= 48rem) {

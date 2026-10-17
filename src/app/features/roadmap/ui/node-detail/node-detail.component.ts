@@ -19,9 +19,9 @@ import { NODE_TYPE_LABEL } from '../labels';
     .node-detail {
       display: grid;
       grid-template-columns: max-content 1fr;
-      gap: 0.5rem 1rem;
+      gap: var(--space-2) var(--space-4);
       align-items: center;
-      margin: 0 0 1rem;
+      margin: 0 0 var(--space-4);
       font-size: 0.875rem;
       color: var(--text-primary);
     }
@@ -40,11 +40,11 @@ import { NODE_TYPE_LABEL } from '../labels';
         <dd>{{ d.title }}</dd>
         <dt>{{ 'nodeDetail.type' | t }}</dt>
         <dd>
-          <generic-badge tone="cyan" size="sm">{{ typeLabel(d) }}</generic-badge>
+          <generic-badge tone="primary" size="sm">{{ typeLabel(d) }}</generic-badge>
         </dd>
         <dt>{{ 'nodeDetail.status' | t }}</dt>
         <dd>
-          <generic-badge [tone]="d.readByMe ? 'green' : 'neutral'" size="sm">
+          <generic-badge [tone]="d.readByMe ? 'success' : 'neutral'" size="sm">
             {{ (d.readByMe ? 'nodeDetail.read' : 'nodeDetail.pending') | t }}
           </generic-badge>
         </dd>
@@ -52,7 +52,7 @@ import { NODE_TYPE_LABEL } from '../labels';
         <dd>{{ (d.isMandatory ? 'nodeDetail.mandatory' : 'nodeDetail.optional') | t }}</dd>
       </dl>
     } @else {
-      <generic-callout tone="gold" [title]="'nodeDetail.lockedTitle' | t">
+      <generic-callout tone="warning" [title]="'nodeDetail.lockedTitle' | t">
         {{ 'nodeDetail.lockedBody' | t }}
       </generic-callout>
     }

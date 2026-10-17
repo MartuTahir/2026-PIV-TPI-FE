@@ -46,7 +46,7 @@ import type { StudentLevel } from '../../data-access/roadmap/roadmap.models';
     .level-hud {
       display: flex;
       align-items: center;
-      gap: 0.5rem;
+      gap: var(--space-2);
     }
     .level-hud__bar {
       min-width: 9rem;

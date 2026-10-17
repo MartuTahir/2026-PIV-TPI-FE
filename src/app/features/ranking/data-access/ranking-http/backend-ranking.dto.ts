@@ -31,7 +31,13 @@ export interface BackendRankingRow {
   stats: BackendRankingStats;
 }
 
-export interface BackendStudentRankingView {
+/** `data_status` and `generated_at` of the view (T-45.7); missing on older backends. */
+interface BackendDataState {
+  dataStatus?: 'FRESH' | 'DEGRADED' | 'STALE';
+  generatedAt?: string;
+}
+
+export interface BackendStudentRankingView extends BackendDataState {
   role: 'STUDENT';
   /** Own row. The backend answers 403 to a student who is not enrolled; null is tolerated anyway. */
   me: BackendRankingRow | null;
@@ -42,7 +48,7 @@ export interface BackendStudentRankingView {
   totalEnrolled: number;
 }
 
-export interface BackendStaffRankingView {
+export interface BackendStaffRankingView extends BackendDataState {
   role: 'STAFF';
   rows: BackendRankingRow[];
   cutoffs: { p90: number; p10: number } | null;
