@@ -172,7 +172,7 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
             [class.dragging]="!!dragRow() && rowKey(dragRow()!) === rowKey(row)"
             [class.drop-before]="dropKey() === rowKey(row) && dropBefore()"
             [class.drop-after]="dropKey() === rowKey(row) && !dropBefore()"
-            draggable="true"
+            [draggable]="!isDropping()"
             (mousedown)="onRowMouseDown($event)"
             (dragstart)="onRowDragStart($event, row)"
             (dragover)="onRowDragOver($event, row)"
@@ -201,24 +201,23 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
               } @else {
                 <span class="node-title">{{ node?.name }}</span>
               }
-              <span class="node-details">{{ detailsOf(row) }}</span>
             </span>
             <span class="node-actions">
               <generic-button
                 variant="ghost"
                 size="sm"
-                [disabled]="!node || !un || !canMoveUp(row)"
+                [disabled]="!node || !un || !canMoveUp(row) || isDropping()"
                 [ariaLabel]="'courseBuilder.moveUp' | t"
-                (click)="node && un && store.moveActivity(un.id, node.id, 'up')"
+                (click)="node && un && moveNode(un.id, node.id, 'up')"
               >
                 ↑
               </generic-button>
               <generic-button
                 variant="ghost"
                 size="sm"
-                [disabled]="!node || !un || !canMoveDown(row)"
+                [disabled]="!node || !un || !canMoveDown(row) || isDropping()"
                 [ariaLabel]="'courseBuilder.moveDown' | t"
-                (click)="node && un && store.moveActivity(un.id, node.id, 'down')"
+                (click)="node && un && moveNode(un.id, node.id, 'down')"
               >
                 ↓
               </generic-button>
@@ -430,10 +429,6 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
       color: var(--tpi-primary);
       text-decoration: underline;
     }
-    .node-details {
-      color: var(--tpi-text-secondary);
-      font-size: var(--fs-micro);
-    }
     .node-actions {
       display: flex;
       flex-wrap: wrap;
@@ -623,11 +618,12 @@ export class RoadmapSectionNodesComponent {
   /** Row the dragged item hovers, and the half of it (before/after) it would land on. */
   readonly dropKey = signal<string | null>(null);
   readonly dropBefore = signal(true);
+  readonly isDropping = signal(false);
 
   onRowDragStart(event: DragEvent, row: NodeRow): void {
     // The row is draggable, so a press that starts on the action buttons (arrows, edit, rules,
     // remove) would begin a drag and swallow the click. Cancel that drag: the buttons keep working.
-    if (this.pressedOnActions) {
+    if (this.pressedOnActions || this.isDropping()) {
       event.preventDefault();
       return;
     }
@@ -670,6 +666,10 @@ export class RoadmapSectionNodesComponent {
     const unit = this.unit();
     if (!dragged || unit?.id !== sectionId) return;
     if (this.rowKey(dragged) === this.rowKey(target)) return;
+    if (this.isDropping()) return;
+
+    this.isDropping.set(true);
+    const reset = (): void => this.isDropping.set(false);
 
     // Node ids in order, to resolve where a material lands.
     const nodeIds: string[] = [];
@@ -678,11 +678,15 @@ export class RoadmapSectionNodesComponent {
     if (dragged.kind === 'node') {
       if (target.kind === 'node') {
         // Before/after the target node, by its own order (works with sort_order gaps).
-        this.store.moveActivityTo(sectionId, dragged.node.id, target.node.id, before);
+        this.store.moveActivityTo(sectionId, dragged.node.id, target.node.id, before, reset, reset);
       } else {
         // Dropped onto a material row: send it to the end of the unit.
         const last = nodeIds[nodeIds.length - 1];
-        if (last) this.store.moveActivityTo(sectionId, dragged.node.id, last, false);
+        if (last) {
+          this.store.moveActivityTo(sectionId, dragged.node.id, last, false, reset, reset);
+        } else {
+          reset();
+        }
       }
       return;
     }
@@ -691,10 +695,23 @@ export class RoadmapSectionNodesComponent {
     if (target.kind === 'node') {
       const index = nodeIds.indexOf(target.node.id);
       const afterId = before ? nodeIds[index - 1] : target.node.id;
-      this.store.addActivityAt(sectionId, readingNodeOf(dragged.resource), afterId ?? '__start');
+      this.store.addActivityAt(
+        sectionId,
+        readingNodeOf(dragged.resource),
+        afterId ?? '__start',
+        reset,
+        reset,
+      );
       return;
     }
-    this.store.addActivityAt(sectionId, readingNodeOf(dragged.resource), '__end');
+    this.store.addActivityAt(sectionId, readingNodeOf(dragged.resource), '__end', reset, reset);
+  }
+
+  moveNode(sectionId: string, nodeId: string, direction: 'up' | 'down'): void {
+    if (this.isDropping()) return;
+    this.isDropping.set(true);
+    const reset = (): void => this.isDropping.set(false);
+    this.store.moveActivity(sectionId, nodeId, direction, reset, reset);
   }
 
   /** Second line of a row: what the resource is, then what the node asks of the student. */

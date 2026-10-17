@@ -692,13 +692,22 @@ export class RoadmapStore {
     });
   }
 
-  moveActivity(sectionId: string, activityId: string, direction: 'up' | 'down'): void {
+  moveActivity(
+    sectionId: string,
+    activityId: string,
+    direction: 'up' | 'down',
+    onOk: () => void = noop,
+    onError: () => void = noop,
+  ): void {
     // One step is the same as dropping the node next to its neighbor.
     const activities = this.sectionById(sectionId)?.activities ?? [];
     const from = activities.findIndex(activity => activity.id === activityId);
     const neighbor = from < 0 ? undefined : activities[direction === 'up' ? from - 1 : from + 1];
-    if (!neighbor) return;
-    this.moveActivityTo(sectionId, activityId, neighbor.id, direction === 'up');
+    if (!neighbor) {
+      onError();
+      return;
+    }
+    this.moveActivityTo(sectionId, activityId, neighbor.id, direction === 'up', onOk, onError);
   }
 
   /**
@@ -711,21 +720,29 @@ export class RoadmapStore {
     activityId: string,
     targetActivityId: string,
     before: boolean,
+    onOk: () => void = noop,
+    onError: () => void = noop,
   ): void {
     const activities = this.sectionById(sectionId)?.activities ?? [];
     const from = activities.findIndex(activity => activity.id === activityId);
     const to = activities.findIndex(activity => activity.id === targetActivityId);
     const courseCohortId = this.courseCohortId();
-    if (from < 0 || to < 0 || from === to || !courseCohortId) return;
+    if (from < 0 || to < 0 || from === to || !courseCohortId) {
+      onError();
+      return;
+    }
     this.port
       .reorderActivity(courseCohortId, sectionId, activityId, targetActivityId, before)
       .subscribe({
         next: () => {
           this.reload();
           this.feedback.ok(this.i18n.t('roadmapStore.orderSaved'));
+          onOk();
         },
-        error: err =>
-          this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeMoveFailed'))),
+        error: err => {
+          this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeMoveFailed')));
+          onError();
+        },
       });
   }
 

@@ -229,6 +229,7 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
                 [section]="section"
                 [position]="position"
                 [subsections]="subsectionsFor(section.id)"
+                [allSections]="allSections()"
                 [canWrite]="canWrite()"
                 [studentView]="isStudent()"
                 [completingSectionId]="completingSectionId()"
@@ -500,11 +501,9 @@ export class CohortGeneralPageComponent {
 
     effect(() => {
       const allSections = this.allSections();
-      const rootIds = new Set(
-        allSections.filter(section => !section.parentSectionId).map(section => section.id),
-      );
+      const allSectionIds = new Set(allSections.map(section => section.id));
       const orphanIds = allSections
-        .filter(section => section.parentSectionId && !rootIds.has(section.parentSectionId))
+        .filter(section => section.parentSectionId && !allSectionIds.has(section.parentSectionId))
         .map(section => section.id);
       if (orphanIds.length > 0) {
         this.logger.warn('Course subsections were omitted because their parent was not loaded', {
@@ -684,8 +683,23 @@ export class CohortGeneralPageComponent {
     this.isCreateSectionOpen.set(true);
   }
 
+  depthOf(section: SectionResponse): number {
+    const sectionsById = new Map(this.allSections().map(s => [s.id, s]));
+    let depth = 1;
+    let curr = section;
+    const visited = new Set<string>([curr.id]);
+    while (curr.parentSectionId && depth < 10) {
+      const parent = sectionsById.get(curr.parentSectionId);
+      if (!parent || visited.has(parent.id)) break;
+      visited.add(parent.id);
+      curr = parent;
+      depth++;
+    }
+    return depth;
+  }
+
   openCreateSubsection(parent: SectionResponse): void {
-    if (!this.canWrite() || parent.parentSectionId) return;
+    if (!this.canWrite() || this.depthOf(parent) > 5) return;
     this.sectionCreateError.set('');
     this.subsectionParent.set(parent);
     this.isCreateSectionOpen.set(true);

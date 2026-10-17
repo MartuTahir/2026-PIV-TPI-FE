@@ -440,14 +440,17 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
    */
   override reorderActivity(
     courseCohortId: string,
-    _sectionId: string,
+    sectionId: string,
     activityId: string,
     targetActivityId: string,
     before: boolean,
   ): Observable<void> {
     return this.getRoadmap(courseCohortId).pipe(
       switchMap((roadmap: Roadmap) => {
-        const activities = roadmap.sections.flatMap((section: Section) => section.activities);
+        const section = roadmap.sections.find((s: Section) => s.id === sectionId);
+        const activities = section
+          ? section.activities
+          : roadmap.sections.flatMap((s: Section) => s.activities);
         const draggedIndex = activities.findIndex((a: Activity) => a.id === activityId);
         const targetIndex = activities.findIndex((a: Activity) => a.id === targetActivityId);
         const dragged = activities[draggedIndex];
@@ -459,14 +462,17 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
         }
         const from = sortOrderOf(dragged, draggedIndex);
         const targetOrder = sortOrderOf(target, targetIndex);
-        const to = before
+        let to = before
           ? from > targetOrder
             ? targetOrder
             : targetOrder - 1
           : from > targetOrder
             ? targetOrder + 1
             : targetOrder;
-        if (to === from || to < 1) return of(undefined);
+        if (to === from) {
+          to = before ? targetOrder - 1 : targetOrder + 1;
+        }
+        if (to < 1) to = 1;
         return this.http
           .patch<ApiResponse<BackendNodeResponse>>(
             `${ROADMAP_API_PREFIX}/nodes/${activityId}`,
