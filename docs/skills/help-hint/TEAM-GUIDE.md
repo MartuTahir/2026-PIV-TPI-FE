@@ -26,9 +26,15 @@ exists in `src/app/core/ui/help-hint/`: there is nothing to build. The full rule
 4. **You write or correct every definition.** What has no source, or belongs to another service,
    is not defined unless you define it. Your definition is recorded as _"defined by <your name>"_.
 5. **You review the English** it proposes: you approve both languages.
-6. **The skill creates the files and puts the button** beside the heading, not inside it. Try it
-   on screen: light and dark, arcade and sober, and a narrow width.
-7. **You open a small PR** with the list of definitions and their sources. Do not push without
+6. **The skill creates the files and puts the button** beside the heading, not inside it.
+7. **It checks the screen in the real app** with a simulated backend (templates in
+   [`templates/`](./templates/)): light and dark, arcade and sober, 320 px and zoom, Spanish and
+   English, touch, keyboard only, extreme data, and an automatic accessibility check. It tells you
+   what it could **not** check.
+8. **Read your own diff as a reviewer** before asking for a review: conventions of `AGENTS.md`
+   (docs, file names and metadata in English), only the help of your screens, no dead code, nothing
+   rebuilt from the kit.
+9. **You open a small PR** with the list of definitions and their sources. Do not push without
    reviewing.
 
 ## Quick rules
@@ -41,7 +47,9 @@ exists in `src/app/core/ui/help-hint/`: there is nothing to build. The full rule
 - **The same text for every role.**
 - If the data belongs to another service (for example, the XP in Accounting comes from Roadmap),
   do not define it from your feature: ask its owner.
-- Only components and tokens of `@2026-p4-fe/ui`. If something is missing: `npm run ui-kit:issue`.
+- Only components and tokens of `@2026-p4-fe/ui`. If something is missing: `npm run ui-kit:issue`,
+  and do not rebuild its behaviour in the meantime.
+- Do not put in the PR anything that cannot run yet, or anything unrelated: it goes in its own PR.
 
 ## If you use an AI agent
 

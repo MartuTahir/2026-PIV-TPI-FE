@@ -148,6 +148,10 @@ topic without a source does not compile.
   }
   ```
 
+- **The name next to the button must not shrink.** If the heading can shrink (`min-width: 0`), on a
+  narrow screen the button overflows under its neighbour (a link, a badge) and a tap hits the
+  neighbour. Use `flex-shrink: 0` on the row and let the neighbour wrap to the next line. This
+  happened in Accounting at 320 px.
 - Import `HelpHintComponent` in the component and expose the topics with
   `protected readonly help = <FEATURE>_HELP_TOPICS;`.
 - Spacing with the kit tokens `--space-1` ... `--space-7`; no literal `rem`, colors or font sizes.
@@ -161,14 +165,61 @@ topic without a source does not compile.
 1. `npm run check:fast` and the specs of what changed
    (`npx ng test --no-watch --include "<path>/**/*.spec.ts"`).
 2. `npm run ui:review:pr` and fix what shows up on your lines.
-3. Look at it for real: a throwaway copy **outside** the repo with a `/dev/...` page that renders
-   the components with the feature's fixtures. Check dark and light, arcade and sober, and a narrow
-   width. Do not leave that page in the repo.
-4. `npm run verify` once at the end, in the foreground. It is slow and uses a lot of memory.
-5. Report what **was not** checked (real backend data, narrow screens, a screen reader...).
-   Never say "it will look exactly like this" without having seen the real page.
+3. **Look at the real app, not only at a page of your own.** A page with fixtures shows that the
+   component looks right; the real screen shows how it fits in its neighbours. Keep everything
+   below **outside** the repository (no dependency changes, nothing committed):
+   - Run the app from your branch: `npx ng serve --port 4313 --no-open --proxy-config <path>/proxy.conf.cjs`
+     against a small simulated backend ([`templates/mock-backend.mjs.tpl`](./templates/mock-backend.mjs.tpl),
+     [`templates/proxy.conf.cjs.tpl`](./templates/proxy.conf.cjs.tpl)). It answers the session and
+     the routes of your screen with invented data, and it can switch to extreme data, empty data and
+     a server error. It prints every route it does not know, so you see what the screen still asks for.
+   - Run the checks of [`templates/verify-screen.js.tpl`](./templates/verify-screen.js.tpl) (Playwright
+     from `npx`, axe-core downloaded to a local file). They cover:
+     - the text shown for every topic and step, in Spanish **and** in English, equals the dictionary;
+     - dark and light, arcade and sober, at 1360, 640 (200 % zoom) and 320 px (400 % zoom): the pop
+       fits and there is no horizontal scroll;
+     - axe (WCAG 2 A/AA, 2.2 AA and best practices) with the help open finds nothing **inside the
+       help** (violations that were already in the page are not yours: note them, do not fix them
+       here);
+     - touch: tapping the "i", "Siguiente" and outside the pop;
+     - keyboard only: Tab reaches the button with a visible focus, the arrows go through the steps,
+       the focus stays in the pop and `Esc` returns it to the button;
+     - the fade-out happens, and with `prefers-reduced-motion` it closes at once;
+     - a second help closes the first, and with the help closed the `Esc` of the page still works;
+     - extreme data (long names, eight-digit numbers, 100+ rows), empty data and a server error:
+       no help is covered by a neighbour, nothing overflows, no page errors.
+4. **Human review of `ui-review`:** go through H-01 to H-10 of
+   [`docs/skills/ui-review/rules.md`](../ui-review/rules.md) and write one line per item in the PR
+   (applies / does not apply / what you checked). `ui:review:pr` only lists them.
+5. `npm run verify` once at the end, in the foreground. It is slow and uses a lot of memory.
+6. Report what **was not** checked. Typically: a real screen reader, other browsers, the real
+   backend and the CI of GitHub when it does not run. Never say "it will look exactly like this"
+   without having seen the real screen.
 
-### 9. Commit and pull request
+### 9. Before you open the pull request: read it as a reviewer
+
+A review costs days. Read your own diff line by line, as if someone else had written it, and
+answer these before asking for a review:
+
+- **Conventions of `AGENTS.md`, one by one.** Code, comments, JSDoc, file names, docs and metadata
+  (such as `sources`) are in English. Only `README.md` and `PROXY.md` are in Spanish; a file
+  that already breaks the rule is not a precedent. Texts for the user go through i18n. The one
+  exception here is the notice shown to the person, which also has its English version.
+- **Scope.** Only the help of your screens. Nothing that cannot run in production yet (code
+  waiting for a source, a feature flag nobody turns on) and nothing unrelated: each of those goes
+  in its own pull request. A big PR is reviewed in more rounds, not in one.
+- **Do not rebuild the kit.** If you need a behaviour `GenericPopover` does not have (an exit
+  animation, for example), open the kit issue **first**, tag the code `TODO(ui-kit#N)` and say in
+  the PR what is different until it exists. Do not intercept its events to fake it.
+- **Dead code and leftovers.** An input, attribute, class, export or comment that nobody uses; a
+  comment that talks about something that is no longer there; a helper that already exists in the
+  repository (search before writing one).
+- **Lifecycle.** A listener is registered only while it is needed and released afterwards; nothing
+  stays registered if the help disappears while it is open.
+- **What you claim.** Every line of the PR description is something you saw, not something you
+  assume.
+
+### 10. Commit and pull request
 
 - One commit per step: topics and texts, topics spec, then one per screen. Conventional commits.
 - The PR description lists each definition with its sources and who defined it, the tooltip
@@ -183,15 +234,20 @@ topic without a source does not compile.
 - [ ] 1-3 steps; step 1 is the definition.
 - [ ] The button sits beside the heading; spacing with `--space-*`.
 - [ ] Specs for the topics and for each screen; `check:fast` and the changed specs pass.
-- [ ] Seen in dark/light and arcade/sober; what was not verified is written down.
+- [ ] Seen in the real app: dark/light, arcade/sober, 320 px and 200 % zoom, Spanish and English, touch, keyboard only and reduced motion; axe finds nothing inside the help.
+- [ ] Extreme, empty and error data checked; no help is covered by a neighbour.
+- [ ] H-01 to H-10 of `ui-review` answered in the PR.
+- [ ] The diff was read as a reviewer: conventions of `AGENTS.md`, scope, no dead code, nothing rebuilt from the kit.
+- [ ] What was not verified is written down.
 
 ## When something does not fit
 
-| Situation                                     | What to do                                           |
-| --------------------------------------------- | ---------------------------------------------------- |
-| The doc says one thing and the screen another | Show both to the person and let them choose          |
-| No doc and no definition from the person      | No help for that concept                             |
-| The concept belongs to another service        | Do not define it; draft a request to its owner       |
-| The text needs more than three steps          | Split it into two concepts or cut it                 |
-| The screen belongs to another group           | Do not edit it; draft a request for them             |
-| A kit component is missing                    | `npm run ui-kit:issue`, tag the line with `ui-kit#N` |
+| Situation                                     | What to do                                                             |
+| --------------------------------------------- | ---------------------------------------------------------------------- |
+| The doc says one thing and the screen another | Show both to the person and let them choose                            |
+| No doc and no definition from the person      | No help for that concept                                               |
+| The concept belongs to another service        | Do not define it; draft a request to its owner                         |
+| The text needs more than three steps          | Split it into two concepts or cut it                                   |
+| The screen belongs to another group           | Do not edit it; draft a request for them                               |
+| A kit component is missing                    | `npm run ui-kit:issue`, tag the line with `ui-kit#N`                   |
+| The kit lacks a behaviour you want            | Issue first, `TODO(ui-kit#N)`, and say it in the PR; do not rebuild it |
