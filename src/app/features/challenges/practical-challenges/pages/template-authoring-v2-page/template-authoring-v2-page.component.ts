@@ -738,6 +738,7 @@ export class TemplateAuthoringV2PageComponent {
       const localDraft = readAuthoringDraft(this.storage, id);
       let draftFiles = files;
       let conflicts: string[] = [];
+      let rebased = false;
       if (localDraft) {
         if (this.matchesServerSnapshot(localDraft.originalPaths, localDraft.originalFiles, files)) {
           draftFiles = [...localDraft.files];
@@ -747,6 +748,7 @@ export class TemplateAuthoringV2PageComponent {
           const merged = reconcileBaseline(localDraft.originalFiles, files, localDraft.files);
           draftFiles = merged.files;
           conflicts = merged.conflictingPaths;
+          rebased = true;
           this.toast.info(this.i18n.t('challengeProvisioning.baselineUpdated'));
         } else {
           clearAuthoringDraft(this.storage, id);
@@ -761,6 +763,7 @@ export class TemplateAuthoringV2PageComponent {
       if (source === 'SNAPSHOT') {
         this.provisioning.observe(id, 'PROVISIONING');
       }
+      if (rebased) this.persistDraft();
       const first =
         draftFiles.find(file => file.path === MAIN_SOURCE_PATH) ??
         draftFiles
