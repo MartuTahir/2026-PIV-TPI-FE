@@ -8281,7 +8281,20 @@
     "runHint": "Copiá el comando completo, pegalo en la misma terminal y presioná Enter. Mantené Docker abierto mientras resolvés.",
     "manualPairTitle": "¿Ya tenés la app abierta?",
     "manualPairSummary": "Vinculá este intento ingresando el código en la app, sin volver a ejecutar el comando.",
-    "guideIntro": "Prepará tu computadora, abrí la app de escritorio y vinculá este intento. Te guiamos paso a paso."
+    "guideIntro": "Prepará tu computadora, abrí la app de escritorio y vinculá este intento. Te guiamos paso a paso.",
+    "shortCommand": {
+      "title": "Comando corto",
+      "osLabel": "Sistema operativo",
+      "os": {
+        "windows": "Windows (PowerShell)",
+        "linux": "Linux",
+        "macos": "macOS"
+      },
+      "whatItDoes": "Descarga la app y la abre. Cuando aparezca la ventana, podés cerrar la terminal.",
+      "linuxExperimental": "Linux es experimental: necesita un servidor X11 (DISPLAY) y Docker en marcha. Si no aparece la ventana, mirá la ayuda.",
+      "macosUnsupported": "macOS todavía no está soportado.",
+      "unavailable": "No hay comando corto disponible para este sistema."
+    }
   },
   "attemptWorkspace": {
     "invalidNoticeTitle": "Aviso de apertura inválido",
