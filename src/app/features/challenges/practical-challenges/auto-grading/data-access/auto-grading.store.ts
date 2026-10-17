@@ -32,28 +32,6 @@ export const gradingProfilesEndpoint = (): string => `${SANDBOX_API_PATH}/gradin
 export type AutoGradingProfilesStatus = 'idle' | 'loading' | 'loaded' | 'error';
 
 /**
- * State contract for the auto-grading form store.
- */
-export interface AutoGradingState {
-  readonly profiles: GradingProfile[];
-  readonly profilesStatus: AutoGradingProfilesStatus;
-  readonly selectedProfileId: string | null;
-  readonly timeoutSec: number | null;
-  readonly memoryMb: number | null;
-}
-
-/**
- * Initial state of the auto-grading store.
- */
-export const initialAutoGradingState: AutoGradingState = {
-  profiles: [],
-  profilesStatus: 'idle',
-  selectedProfileId: null,
-  timeoutSec: null,
-  memoryMb: null,
-};
-
-/**
  * Filters numeric options up to a maximum upper bound.
  *
  * @param options list of option values
