@@ -27,8 +27,8 @@ import { materialTypeLabel } from '../labels';
   styles: `
     .material {
       display: grid;
-      gap: 0.5rem;
-      margin: 0 0 1rem;
+      gap: var(--space-2);
+      margin: 0 0 var(--space-4);
       font-size: 0.875rem;
       color: var(--text-primary);
     }
@@ -58,7 +58,7 @@ import { materialTypeLabel } from '../labels';
           @case ('published') {
             <p class="material-title">{{ m.title }}</p>
             @if (m.type; as type) {
-              <generic-badge tone="cyan" size="sm">{{ typeLabel(type) }}</generic-badge>
+              <generic-badge tone="primary" size="sm">{{ typeLabel(type) }}</generic-badge>
             }
             <a
               class="material-link"

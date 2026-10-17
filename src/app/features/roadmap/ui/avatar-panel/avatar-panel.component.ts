@@ -320,7 +320,7 @@ const GROUPS: readonly Group[] = [
 
     .panel-grid {
       display: grid;
-      gap: 1.5rem;
+      gap: var(--space-5);
       align-items: stretch;
       max-width: 64rem;
       margin: 3rem auto 0;
@@ -329,8 +329,8 @@ const GROUPS: readonly Group[] = [
     .stage {
       display: flex;
       flex-direction: column;
-      gap: 0.5rem;
-      padding: 0.75rem;
+      gap: var(--space-2);
+      padding: var(--space-3);
       border-radius: var(--radius-card, 12px);
       background: var(--bg-surface-alt);
     }
@@ -357,7 +357,7 @@ const GROUPS: readonly Group[] = [
 
     .group {
       display: grid;
-      gap: 0.75rem;
+      gap: var(--space-3);
     }
 
     .group[hidden] {
@@ -371,7 +371,7 @@ const GROUPS: readonly Group[] = [
     .row {
       display: grid;
       grid-template-columns: minmax(0, 1fr) 11rem;
-      gap: 0.5rem 1rem;
+      gap: var(--space-2) var(--space-4);
       align-items: end;
       padding: 0.875rem 0;
       border-bottom: 1px solid var(--border-subtle);
@@ -401,15 +401,15 @@ const GROUPS: readonly Group[] = [
     .extra {
       display: flex;
       align-items: flex-end;
-      gap: 0.5rem;
+      gap: var(--space-2);
     }
 
     .actions {
       display: flex;
       flex-wrap: wrap;
       justify-content: flex-end;
-      gap: 0.75rem;
-      margin-top: 0.5rem;
+      gap: var(--space-3);
+      margin-top: var(--space-2);
     }
 
     .dot {
