@@ -9179,6 +9179,40 @@
     "randomize": "Sorprendeme",
     "reset": "Restablecer"
   },
+  "mentorEditor": {
+    "title": "Personaje guía",
+    "intro": "Es quien recibe a tus alumnos en la Biblioteca de cada unidad. Elegí cómo se llama y cómo se ve.",
+    "name": "Nombre",
+    "nameHint": "Hasta {{ max }} caracteres. Vacío: Hernán.",
+    "hairLabel": "Pelo",
+    "hair": {
+      "short": "Corto",
+      "long": "Largo",
+      "bald": "Pelado"
+    },
+    "hairColor": "Color del pelo",
+    "beard": "Con barba",
+    "beardColor": "Color de la barba",
+    "color": {
+      "white": "Blanco",
+      "lightGrey": "Gris claro",
+      "grey": "Gris",
+      "darkGrey": "Gris oscuro",
+      "black": "Negro",
+      "brown": "Castaño",
+      "blond": "Rubio",
+      "red": "Pelirrojo"
+    },
+    "fixed": "La túnica y el libro son siempre los mismos; en cada bioma lleva además un accesorio propio (un mate, un sable y un loro...).",
+    "save": "Guardar",
+    "saving": "Guardando…",
+    "restore": "Volver al {{ name }} original",
+    "saved": "Personaje guía guardado",
+    "errorSave": "No pudimos guardar el personaje guía. Probá de nuevo en unos minutos.",
+    "errorForbidden": "Solo el profesor a cargo del curso puede cambiar el personaje guía.",
+    "previewAria": "Vista previa de {{ name }}",
+    "noPreview": "Tu navegador no puede mostrar la vista previa 3D."
+  },
   "npc": {
     "name": {
       "zorg": "Zorg",
@@ -9191,7 +9225,7 @@
       "luna": "Doctora Luna",
       "z3ta": "Z3-TA",
       "atlas": "Atlas",
-      "archibaldo": "Archibaldo",
+      "archibaldo": "Hernán",
       "panda": "Maestro Panda"
     },
     "greeting": {
@@ -9647,7 +9681,9 @@
     "nodeOne": "1 nodo",
     "nodeMany": "{{ n }} nodos",
     "understood": "Entendido",
-    "editInCourse": "↗ Editar los nodos en la materia"
+    "editInCourse": "↗ Editar los nodos en la materia",
+    "tabNodes": "Vista de nodos",
+    "tabGuide": "Personaje guía"
   },
   "courseBuilder": {
     "unavailable": "No disponible",
