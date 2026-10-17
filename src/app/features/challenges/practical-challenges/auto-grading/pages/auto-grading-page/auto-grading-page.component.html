@@ -1,4 +1,7 @@
-<section class="auto-grading-page">
+<section
+  class="auto-grading-page"
+  [attr.aria-busy]="store.profilesStatus() === 'loading' ? 'true' : null"
+>
   <generic-title [level]="1">{{ 'autoGrading.title' | t }}</generic-title>
 
   @switch (store.profilesStatus()) {
@@ -29,21 +32,21 @@
       </div>
     }
     @case ('error') {
-      <generic-empty-state
-        [title]="'autoGrading.errorTitle' | t"
-        [description]="'autoGrading.errorDescription' | t"
-      >
+      <generic-callout tone="danger" [title]="'autoGrading.errorTitle' | t">
+        <p class="auto-grading-page-error-text">{{ 'autoGrading.errorDescription' | t }}</p>
         <generic-button action variant="secondary" size="sm" (click)="store.loadProfiles()">
           {{ 'autoGrading.retry' | t }}
         </generic-button>
-      </generic-empty-state>
+      </generic-callout>
     }
     @case ('loaded') {
       @if (store.profiles().length === 0) {
-        <generic-empty-state
-          [title]="'autoGrading.emptyTitle' | t"
-          [description]="'autoGrading.emptyDescription' | t"
-        />
+        <div class="auto-grading-page-empty" role="status" aria-live="polite">
+          <generic-empty-state
+            [title]="'autoGrading.emptyTitle' | t"
+            [description]="'autoGrading.emptyDescription' | t"
+          />
+        </div>
       } @else {
         <app-execution-limits-form
           [profiles]="store.profiles()"

@@ -131,16 +131,35 @@ describe('AutoGradingPageComponent', () => {
     expect(host.querySelector('generic-empty-state')).toBeNull();
   });
 
-  it('renders GenericEmptyState with retry button when status is error', () => {
+  it('sets aria-busy to true on the container while loading and clears it when loaded', () => {
+    statusSignal.set('loading');
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const pageContainer = host.querySelector('.auto-grading-page');
+    expect(pageContainer?.getAttribute('aria-busy')).toBe('true');
+
+    statusSignal.set('loaded');
+    profilesSignal.set([SAMPLE_PROFILE]);
+    fixture.detectChanges();
+
+    expect(pageContainer?.getAttribute('aria-busy')).toBeNull();
+  });
+
+  it('renders GenericCallout with alert role and retry button when status is error', () => {
     statusSignal.set('error');
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
-    const emptyState = host.querySelector('generic-empty-state');
-    expect(emptyState).not.toBeNull();
-    expect(emptyState?.textContent).toContain('Error al cargar perfiles');
+    const callout = host.querySelector('generic-callout');
+    expect(callout).not.toBeNull();
+    expect(callout?.textContent).toContain('Error al cargar perfiles');
+    expect(callout?.textContent).toContain('No se pudo conectar con el servicio.');
 
-    const retryButton = host.querySelector<HTMLButtonElement>('generic-empty-state button');
+    const alertElement = host.querySelector('[role="alert"]');
+    expect(alertElement).not.toBeNull();
+
+    const retryButton = host.querySelector<HTMLButtonElement>('generic-callout button');
     expect(retryButton).not.toBeNull();
     retryButton?.click();
 
@@ -148,12 +167,17 @@ describe('AutoGradingPageComponent', () => {
     expect(loadProfilesMock).toHaveBeenCalledTimes(2);
   });
 
-  it('renders GenericEmptyState without retry when status is loaded and profiles is empty', () => {
+  it('renders GenericEmptyState in a polite live region when status is loaded and profiles is empty', () => {
     statusSignal.set('loaded');
     profilesSignal.set([]);
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
+    const emptyRegion = host.querySelector('.auto-grading-page-empty');
+    expect(emptyRegion).not.toBeNull();
+    expect(emptyRegion?.getAttribute('role')).toBe('status');
+    expect(emptyRegion?.getAttribute('aria-live')).toBe('polite');
+
     const emptyState = host.querySelector('generic-empty-state');
     expect(emptyState).not.toBeNull();
     expect(emptyState?.textContent).toContain('No hay perfiles disponibles');
@@ -174,6 +198,7 @@ describe('AutoGradingPageComponent', () => {
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('generic-spinner')).toBeNull();
     expect(host.querySelector('generic-skeleton')).toBeNull();
+    expect(host.querySelector('generic-callout')).toBeNull();
     expect(host.querySelector('generic-empty-state')).toBeNull();
 
     const formEl = host.querySelector('app-execution-limits-form');

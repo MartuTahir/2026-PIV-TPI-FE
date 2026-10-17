@@ -52,3 +52,12 @@
   width: 16rem;
   max-width: 100%;
 }
+
+.auto-grading-page-error-text {
+  margin: 0;
+}
+
+.auto-grading-page-empty {
+  display: block;
+  width: 100%;
+}
