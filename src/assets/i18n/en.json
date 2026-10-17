@@ -13804,6 +13804,26 @@
     "memoryUnit": "{{ n }} MB",
     "validation": {
       "profileRequired": "A profile must be selected"
+    },
+    "testTree": {
+      "classLabel": "Test class",
+      "classPlaceholder": "Choose a class",
+      "loading": "Loading the classes of the test repository...",
+      "foundInRepo": "Found in the test repository.",
+      "manualNotice": "The test tree could not be read; type the names by hand",
+      "classManualHint": "Binary name, for example ar.edu.utn.GraphTest",
+      "methodsLabel": "Methods",
+      "methodsManualHint": "Comma separated, for example testOne, testTwo",
+      "methodsChosen": "{{ n }} of {{ total }} chosen",
+      "errors": {
+        "classRequired": "Enter the test class.",
+        "classInvalid": "The class name is not valid: use Java identifiers separated by dots.",
+        "classNotInTree": "The class is no longer in the test repository",
+        "methodsRequired": "Choose at least one method",
+        "invalidName": "\"{{ name }}\" is not a valid method name.",
+        "duplicate": "\"{{ name }}\" is repeated.",
+        "tooMany": "At most 100 methods per test."
+      }
     }
   },
   "studentAttempts": {

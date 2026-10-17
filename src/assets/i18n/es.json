@@ -13823,6 +13823,26 @@
     "memoryUnit": "{{ n }} MB",
     "validation": {
       "profileRequired": "Debe seleccionar un perfil"
+    },
+    "testTree": {
+      "classLabel": "Clase de prueba",
+      "classPlaceholder": "Elegí una clase",
+      "loading": "Cargando las clases del repo de tests...",
+      "foundInRepo": "Encontrada en el repo de tests.",
+      "manualNotice": "No se pudo leer el árbol de tests; escribí los nombres a mano",
+      "classManualHint": "Nombre binario, por ejemplo ar.edu.utn.GrafoTest",
+      "methodsLabel": "Métodos",
+      "methodsManualHint": "Separados por coma, por ejemplo testUno, testDos",
+      "methodsChosen": "{{ n }} de {{ total }} elegidos",
+      "errors": {
+        "classRequired": "Indicá la clase de prueba.",
+        "classInvalid": "El nombre de la clase no es válido: usá identificadores Java separados por punto.",
+        "classNotInTree": "La clase ya no está en el repo de tests",
+        "methodsRequired": "Elegí al menos un método",
+        "invalidName": "\"{{ name }}\" no es un nombre de método válido.",
+        "duplicate": "\"{{ name }}\" está repetido.",
+        "tooMany": "Máximo 100 métodos por prueba."
+      }
     }
   },
   "studentAttempts": {
