@@ -1342,6 +1342,7 @@ export class CourseCohortFormModalComponent {
   readonly cohortName = signal('');
   /** Last automatic clone name, to tell it apart from a name the user typed. */
   private lastSuggestedCloneName = '';
+  private autoAssignedProfessor = false;
   readonly inheritSettings = signal(true);
   readonly settingsInheritanceMode = signal<'ALL' | 'CUSTOM'>('ALL');
   readonly inheritModality = signal(true);
@@ -1797,6 +1798,18 @@ export class CourseCohortFormModalComponent {
           const single = this.courseBases()[0];
           this.courseBaseId.set(single.id);
           this.courseBaseSearch.set(single.name);
+        }
+
+        if (!this.autoAssignedProfessor) {
+          const user = this.authService?.currentUser();
+          if (user) {
+            const isProfessor =
+              user.role === 'teacher' || user.role?.toUpperCase().includes('PROFESSOR');
+            if (isProfessor && this.assignedProfessors().length === 0) {
+              this.addSelfAsProfessor();
+            }
+            this.autoAssignedProfessor = true;
+          }
         }
       }
     });

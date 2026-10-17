@@ -1,0 +1,39 @@
+import type { ConversationKind, ParticipantRole, RoomAccess } from './chat.models';
+
+/** Tab of the floating chat panel. */
+export type ChatPanelTab = 'individual' | 'group';
+
+/** What the floating chat panel shows: a list or an open conversation. */
+export type ChatPanelView = 'list' | 'conversation';
+
+/** Conversation the floating chat panel is showing. */
+export type ChatPanelTarget =
+  | { readonly kind: 'direct'; readonly conversationId: string }
+  | { readonly kind: 'course'; readonly courseId: string };
+
+/**
+ * One person the panel can open a direct conversation with.
+ * Richer than the chat contract's `DirectoryPerson`: it carries the name and the
+ * legajo so the global search can render and match a row before opening the room.
+ */
+export interface PanelDirectoryPerson {
+  readonly userId: string;
+  readonly name: string;
+  readonly legajo: string | null;
+  readonly role: ParticipantRole;
+}
+
+/**
+ * One person of the selected course that the panel search matched.
+ * Carries the identity to open the room plus the room facts the row shows: the
+ * kind and access the directory resolved, and the existing direct room when the
+ * person already has one in that course.
+ */
+export interface PanelSearchResult extends PanelDirectoryPerson {
+  /** Room kind the directory resolved for this pair. */
+  readonly kind: ConversationKind;
+  /** Who may read or write the resolved room. */
+  readonly access: RoomAccess;
+  /** Direct room of this course with the person, or null when there is none yet. */
+  readonly existingConversationId: string | null;
+}

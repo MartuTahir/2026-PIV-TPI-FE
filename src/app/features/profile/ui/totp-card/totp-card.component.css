@@ -1,0 +1,45 @@
+.stack,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.stack {
+  flex-direction: column;
+  height: 100%;
+}
+
+.stack > :last-child {
+  margin-top: auto;
+}
+
+/* Actions sit on the right edge of the card, like the other security cards'. */
+.stack > .actions {
+  justify-content: flex-end;
+}
+
+.stack > generic-button {
+  align-self: flex-end;
+}
+
+:host {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The card grows with the row so cards side by side end at the same height. */
+generic-card {
+  display: grid;
+  flex: 1;
+}
+
+.qr {
+  display: flex;
+  justify-content: center;
+}
+
+/* A flex child will not shrink below its content; without this a 256 px code overflows a narrow drawer. */
+.qr generic-qr-code {
+  min-width: 0;
+}

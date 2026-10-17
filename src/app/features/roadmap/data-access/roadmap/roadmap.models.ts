@@ -283,6 +283,8 @@ export type NodeBlockReason =
   | 'unit_prerequisite_pending'
   | 'no_lives'
   | 'node_unavailable'
+  // Accounting or Courses did not answer and there is no fresh data (HT-31, T-31.1).
+  | 'origin_unavailable'
   | 'unknown';
 
 export interface NodeProgress {

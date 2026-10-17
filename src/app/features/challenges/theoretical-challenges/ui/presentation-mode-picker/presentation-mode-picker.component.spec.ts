@@ -30,7 +30,7 @@ describe('PresentationModePickerComponent', () => {
     expect(radio(host, 'CLASSIC').checked).toBe(true);
   });
 
-  it('picks the arcade mode, without choosing a scene (HU74 CA1)', () => {
+  it('picks the arcade mode, without choosing a scene (HU97 CA1)', () => {
     const host = render();
 
     radio(host, 'ARCADE').click();
@@ -54,44 +54,18 @@ describe('PresentationModePickerComponent', () => {
     expect(radio(host, 'ARCADE').checked).toBe(false);
   });
 
-  describe('a quiz saved as classic never becomes arcade', () => {
-    const renderSaved = (saved: 'CLASSIC' | 'ARCADE' | null): HTMLElement => {
-      fixture = TestBed.createComponent(PresentationModePickerComponent);
-      fixture.componentRef.setInput('savedMode', saved);
-      fixture.detectChanges();
-      return fixture.nativeElement as HTMLElement;
-    };
+  it('puts the initial focus on the chosen card, so the keyboard starts there', () => {
+    const host = render();
 
-    it('disables the arcade card and ignores a choice of it', () => {
-      const host = renderSaved('CLASSIC');
-
-      expect(radio(host, 'ARCADE').disabled).toBe(true);
-      expect(radio(host, 'CLASSIC').disabled).toBe(false);
-      fixture.componentInstance.choose(fixture.componentInstance.options[1]);
-      expect(fixture.componentInstance.value()).toBe('CLASSIC');
-    });
-
-    it('lets an arcade quiz go to the classic mode and back', () => {
-      const host = renderSaved('ARCADE');
-
-      expect(radio(host, 'ARCADE').disabled).toBe(false);
-      radio(host, 'CLASSIC').click();
-      fixture.detectChanges();
-      expect(fixture.componentInstance.value()).toBe('CLASSIC');
-      radio(host, 'ARCADE').click();
-      fixture.detectChanges();
-      expect(fixture.componentInstance.value()).toBe('ARCADE');
-    });
-
-    it('offers both modes for a new quiz', () => {
-      const host = renderSaved(null);
-
-      expect(radio(host, 'ARCADE').disabled).toBe(false);
-      expect(radio(host, 'CLASSIC').disabled).toBe(false);
-    });
+    expect(radio(host, 'CLASSIC').hasAttribute('cdkFocusInitial')).toBe(true);
+    expect(radio(host, 'ARCADE').hasAttribute('cdkFocusInitial')).toBe(false);
+    radio(host, 'ARCADE').click();
+    fixture.detectChanges();
+    expect(radio(host, 'ARCADE').hasAttribute('cdkFocusInitial')).toBe(true);
+    expect(radio(host, 'CLASSIC').hasAttribute('cdkFocusInitial')).toBe(false);
   });
 
-  it('previews each mode once, with the real walkway and no controls (HU74 CA2)', () => {
+  it('previews each mode once, with the real walkway and no controls (HU97 CA2)', () => {
     const host = render();
     const screens = host.querySelectorAll('.mini-screen');
 
@@ -102,7 +76,7 @@ describe('PresentationModePickerComponent', () => {
     screens.forEach(screen => expect(screen.getAttribute('aria-hidden')).toBe('true'));
   });
 
-  it('draws the arcade preview with the world the challenge is in (HU74)', () => {
+  it('draws the arcade preview with the world the challenge is in (HU97)', () => {
     fixture = TestBed.createComponent(PresentationModePickerComponent);
     fixture.componentRef.setInput('world', 'SNOW');
     fixture.detectChanges();

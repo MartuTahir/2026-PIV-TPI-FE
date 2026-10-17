@@ -136,9 +136,9 @@ export class OfferPreviewComponent {
     return typeof fact !== 'string' && !!fact.urgent;
   }
 
-  /** Stock and validity only: how many were sold is the professor's business. */
+  /** Stock only: sales and publication status are the professor's business. */
   protected readonly facts = computed<GenericOfferFact[]>(() => {
     const view = this.offer();
-    return view ? [view.stock, ...(view.validity ? [view.validity] : [])] : [];
+    return view ? [view.stock] : [];
   });
 }
