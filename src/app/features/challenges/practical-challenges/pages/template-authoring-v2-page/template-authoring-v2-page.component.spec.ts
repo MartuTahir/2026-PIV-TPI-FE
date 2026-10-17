@@ -97,6 +97,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     memoryMb: autoGradingMemoryMbSignal,
     timeoutOptions: signal([30, 60, 120]),
     memoryOptions: signal([256, 512, 1024]),
+    yamlInvalid: signal(false),
     loadProfiles: vi.fn(),
     applyGradingYaml: vi.fn((yaml: string | null) => {
       if (yaml?.includes('python3-pytest')) {
@@ -975,5 +976,62 @@ describe('TemplateAuthoringV2PageComponent', () => {
       ],
       [],
     );
+  });
+
+  it('allows selecting execution tab only when configureAutoGrading permission is granted', () => {
+    canConfigureAutoGrading.set(false);
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([
+      { path: 'tests/grading.yml', content: 'schemaVersion: 1\nprofile: java21-junit' },
+      { path: 'Main.java', content: 'class Main {}' },
+    ]);
+    expect(fixture.componentInstance.activeTab()).toBe('content');
+
+    fixture.componentInstance.selectTab('execution');
+    expect(fixture.componentInstance.activeTab()).toBe('content');
+
+    canConfigureAutoGrading.set(true);
+    fixture.componentInstance.selectTab('execution');
+    expect(fixture.componentInstance.activeTab()).toBe('execution');
+  });
+
+  it('does not render execution panel in DOM when configureAutoGrading permission is missing', () => {
+    canConfigureAutoGrading.set(false);
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([
+      { path: 'tests/grading.yml', content: 'schemaVersion: 1\nprofile: java21-junit' },
+      { path: 'Main.java', content: 'class Main {}' },
+    ]);
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.execution-panel')).toBeNull();
+    expect(host.querySelector('app-auto-grading-page')).toBeNull();
+  });
+
+  it('preserves the execution panel and AutoGradingPageComponent instance across tab switches without destroying it', () => {
+    canConfigureAutoGrading.set(true);
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([
+      { path: 'tests/grading.yml', content: 'schemaVersion: 1\nprofile: java21-junit\n' },
+      { path: 'Main.java', content: 'class Main {}' },
+    ]);
+    const host = fixture.nativeElement as HTMLElement;
+    const initialInstance = fixture.debugElement.query(By.directive(AutoGradingPageComponent))
+      ?.componentInstance as AutoGradingPageComponent | undefined;
+    expect(initialInstance).toBeDefined();
+
+    const executionPanel = host.querySelector<HTMLElement>('.execution-panel')!;
+    expect(executionPanel.hidden).toBe(true);
+
+    fixture.componentInstance.selectTab('execution');
+    fixture.detectChanges();
+    expect(executionPanel.hidden).toBe(false);
+
+    fixture.componentInstance.selectTab('content');
+    fixture.detectChanges();
+    expect(executionPanel.hidden).toBe(true);
+
+    const afterSwitchInstance = fixture.debugElement.query(By.directive(AutoGradingPageComponent))
+      ?.componentInstance as AutoGradingPageComponent | undefined;
+    expect(afterSwitchInstance).toBe(initialInstance);
   });
 });

@@ -149,36 +149,6 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
           [attr.aria-label]="'rubricAuthoring.tabs.label' | t"
           (tabChange)="selectTab($event.id)"
         />
-        @if (activeTab() === 'rubric') {
-          <section
-            class="tab-panel rubric-panel"
-            role="tabpanel"
-            [id]="authoringTabs.panelId('rubric')"
-            [attr.aria-labelledby]="authoringTabs.tabId('rubric')"
-          >
-            <app-rubric-authoring-tab [challengeId]="challengeId()" />
-          </section>
-        }
-        @if (activeTab() === 'execution') {
-          <section
-            class="tab-panel execution-panel"
-            role="tabpanel"
-            [id]="authoringTabs.panelId('execution')"
-            [attr.aria-labelledby]="authoringTabs.tabId('execution')"
-          >
-            @if (gradingFile(); as file) {
-              <app-auto-grading-page
-                [challengeId]="challengeId()"
-                [gradingYaml]="file.content"
-                (gradingYamlChange)="editContent($event, file.path)"
-              />
-            } @else {
-              <generic-callout tone="warning" [title]="'autoGrading.missingFileTitle' | t">
-                <p>{{ 'autoGrading.missingFileDescription' | t }}</p>
-              </generic-callout>
-            }
-          </section>
-        }
         <div
           class="tab-panel"
           role="tabpanel"
@@ -379,6 +349,37 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
             </section>
           }
         </div>
+        @if (permissions.can('configureAutoGrading')) {
+          <section
+            class="tab-panel execution-panel"
+            role="tabpanel"
+            [hidden]="activeTab() !== 'execution'"
+            [id]="authoringTabs.panelId('execution')"
+            [attr.aria-labelledby]="authoringTabs.tabId('execution')"
+          >
+            @if (gradingFile(); as file) {
+              <app-auto-grading-page
+                [challengeId]="challengeId()"
+                [gradingYaml]="file.content"
+                (gradingYamlChange)="editContent($event, file.path)"
+              />
+            } @else {
+              <generic-callout tone="warning" [title]="'autoGrading.missingFileTitle' | t">
+                <p>{{ 'autoGrading.missingFileDescription' | t }}</p>
+              </generic-callout>
+            }
+          </section>
+        }
+        @if (activeTab() === 'rubric') {
+          <section
+            class="tab-panel rubric-panel"
+            role="tabpanel"
+            [id]="authoringTabs.panelId('rubric')"
+            [attr.aria-labelledby]="authoringTabs.tabId('rubric')"
+          >
+            <app-rubric-authoring-tab [challengeId]="challengeId()" />
+          </section>
+        }
         @if (contextPoint(); as point) {
           <app-authoring-context-menu
             class="context-menu"
@@ -433,7 +434,7 @@ export class TemplateAuthoringV2PageComponent {
   private readonly toast = inject(ToastService);
   private readonly injector = inject(Injector);
   private readonly storage = inject(DRAFT_STORAGE);
-  private readonly permissions = inject(PermissionsService);
+  readonly permissions = inject(PermissionsService);
 
   /** Query parameters of the entry URL, kept so context survives back and recovery. */
   private readonly queryParams = toSignal(this.route.queryParamMap, {
@@ -675,7 +676,11 @@ export class TemplateAuthoringV2PageComponent {
   }
 
   selectTab(id: string): void {
-    if (id === 'content' || id === 'rubric' || id === 'execution') this.activeTab.set(id);
+    if (id === 'content' || id === 'rubric') {
+      this.activeTab.set(id);
+    } else if (id === 'execution' && this.permissions.can('configureAutoGrading')) {
+      this.activeTab.set(id);
+    }
   }
   selectFile(path: string): void {
     if (!this.draftFiles().some(file => file.path === path)) return;
