@@ -77,6 +77,37 @@ describe('OfferPreviewComponent', () => {
     );
   });
 
+  it('clamps long descriptions by default and toggles their accessible expansion', () => {
+    fixture.componentRef.setInput('offer', VIEW);
+    fixture.componentRef.setInput('description', 'Long description '.repeat(30));
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    const description = element.querySelector<HTMLElement>('.desc');
+    const toggle = element.querySelector<HTMLButtonElement>('button[aria-controls]');
+    expect(description?.classList.contains('desc-collapsed')).toBe(true);
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+    expect(toggle?.getAttribute('aria-controls')).toBe(description?.id);
+    expect(toggle?.textContent?.trim()).toBe('Mostrar más');
+    expect(toggle?.type).toBe('button');
+    toggle?.click();
+    fixture.detectChanges();
+    expect(toggle?.getAttribute('aria-expanded')).toBe('true');
+    expect(toggle?.textContent?.trim()).toBe('Mostrar menos');
+    expect(description?.classList.contains('desc-collapsed')).toBe(false);
+    toggle?.click();
+    fixture.detectChanges();
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('does not clamp short descriptions or show an unnecessary toggle', () => {
+    fixture.componentRef.setInput('offer', VIEW);
+    fixture.componentRef.setInput('description', 'Short description.');
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('.desc')?.classList.contains('desc-collapsed')).toBe(false);
+    expect(element.querySelector('button[aria-controls]')).toBeNull();
+  });
+
   it('draws the card paused when the offer is not going live', () => {
     fixture.componentRef.setInput('offer', VIEW);
     fixture.detectChanges();
