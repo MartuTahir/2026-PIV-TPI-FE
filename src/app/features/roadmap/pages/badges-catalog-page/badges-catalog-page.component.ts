@@ -16,6 +16,7 @@ import {
   type GenericSelectOption,
   GenericSubtitle,
   GenericText,
+  GenericTextarea,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -74,6 +75,7 @@ function createErrorKey(err: unknown): string {
     GenericSelect,
     GenericSubtitle,
     GenericText,
+    GenericTextarea,
     GenericTitle,
     TPipe,
   ],
@@ -142,6 +144,12 @@ export class BadgesCatalogPageComponent {
 
   // ── creation ("＋ New badge") ──────────────────────────────
   protected readonly showForm = signal(false);
+  /** Badge being edited (HU-20, T-30.1); null while creating a new one. */
+  protected readonly editing = signal<BadgeCatalog | null>(null);
+  /** Description the teacher writes when editing; on create it is built from the rule. */
+  protected readonly description = signal('');
+  /** The backend accepts up to 1000 characters (BadgeValidation.DESCRIPTION_MAX_LENGTH). */
+  protected readonly descriptionMax = 1000;
   protected readonly saving = signal(false);
   /** i18n key of the last create error, shown in the form's danger callout. */
   protected readonly errorKey = signal<string | null>(null);
@@ -196,6 +204,8 @@ export class BadgesCatalogPageComponent {
 
   protected readonly formValid = computed(() => {
     if (!this.name().trim() || !this.iconSel()) return false;
+    // Editing only changes the name, the description and the icon: the rule stays as it was.
+    if (this.editing()) return true;
     if (this.type() === 'CROSS_CUTTING') {
       if (!this.criterion()) return false;
       if (this.needsValue() && !(this.valueCriterion() && this.valueCriterion()! > 0)) return false;
@@ -205,9 +215,14 @@ export class BadgesCatalogPageComponent {
     return !!this.nodeId();
   });
 
-  protected create(e: Event): void {
+  protected submit(e: Event): void {
     e.preventDefault();
     if (!this.formValid()) return;
+    const editing = this.editing();
+    if (editing) {
+      this.saveEdit(editing);
+      return;
+    }
 
     const dto: NewBadge = {
       name: this.name().trim(),
@@ -230,6 +245,47 @@ export class BadgesCatalogPageComponent {
         this.saving.set(false);
         this.errorKey.set(createErrorKey(err));
         // Move focus to the field the error is about, so keyboard users can fix it right away.
+        if (this.nameRejected()) this.nameInput()?.nativeElement.querySelector('input')?.focus();
+      },
+    });
+  }
+
+  /** Opens the form with the badge of the course to edit its name, description and icon. */
+  protected startEdit(badge: BadgeCatalog): void {
+    this.cancelForm();
+    this.editing.set(badge);
+    this.name.set(badge.name);
+    this.description.set(badge.description ?? '');
+    this.iconSel.set(badge.code);
+    this.type.set(badge.type);
+    this.criterion.set(badge.criterion ?? null);
+    this.valueCriterion.set(badge.valueCriterion ?? null);
+    this.nodeId.set(badge.nodeId ?? null);
+    this.showForm.set(true);
+  }
+
+  /** PUT is a full replacement: the rule goes as the badge had it, with the edited texts and icon. */
+  private saveEdit(badge: BadgeCatalog): void {
+    const dto: NewBadge = {
+      name: this.name().trim(),
+      description: this.description().trim(),
+      icon: this.iconSel()!,
+      type: badge.type,
+      criterion: badge.criterion,
+      valueCriterion: badge.valueCriterion,
+      nodeId: badge.nodeId,
+    };
+    this.saving.set(true);
+    this.errorKey.set(null);
+    this.data.update(this.courseCohortId(), badge.badgeId, dto).subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.cancelForm();
+        this.load();
+      },
+      error: (err: unknown) => {
+        this.saving.set(false);
+        this.errorKey.set(createErrorKey(err));
         if (this.nameRejected()) this.nameInput()?.nativeElement.querySelector('input')?.focus();
       },
     });
@@ -266,6 +322,8 @@ export class BadgesCatalogPageComponent {
 
   protected cancelForm(): void {
     this.showForm.set(false);
+    this.editing.set(null);
+    this.description.set('');
     this.errorKey.set(null);
     this.name.set('');
     this.iconSel.set(null);

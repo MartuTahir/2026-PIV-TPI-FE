@@ -84,6 +84,8 @@ export interface StudentBadges {
 /** Creation body (`POST /api/roadmap/courses/{courseId}/badges`). */
 export interface NewBadge {
   name: string;
+  /** Written by the teacher when editing (HU-20, T-30.1); without it, it is built from the rule. */
+  description?: string;
   /** Code from `generic-icons.ts` — never one of the 15 fixed icons of the catalog. */
   icon: string;
   type: BadgeType;
