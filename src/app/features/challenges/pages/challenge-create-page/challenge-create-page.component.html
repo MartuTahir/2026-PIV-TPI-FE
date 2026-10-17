@@ -6,7 +6,10 @@
       (itemClick)="$event.id === 'catalog' && requestCancel()"
     />
     <div class="title-block">
-      <generic-title [level]="1">{{ pageTitleKey() | t }}</generic-title>
+      <div class="title-row">
+        <generic-title [level]="1">{{ pageTitleKey() | t }}</generic-title>
+        <app-help-hint [topic]="help.challengeForm" />
+      </div>
       <p class="page-subtitle">
         {{
           (isReadOnly()
@@ -56,9 +59,12 @@
       </generic-callout>
     }
     <section class="form-section" data-form-view="basic" aria-labelledby="challenge-basic-title">
-      <generic-title [level]="2" id="challenge-basic-title">
-        {{ 'challengeForm.basicInformation' | t }}
-      </generic-title>
+      <div class="title-row">
+        <generic-title [level]="2" id="challenge-basic-title">
+          {{ 'challengeForm.basicInformation' | t }}
+        </generic-title>
+        <app-help-hint [topic]="help.basicInformation" />
+      </div>
       <div class="intro-grid">
         <generic-input
           [label]="'challengeForm.fields.title' | t"
@@ -226,9 +232,12 @@
         [attr.aria-label]="'challengeForm.advancedSettings.sectionsTitle' | t"
       >
         <div class="advanced-header">
-          <generic-title [level]="2">
-            {{ 'challengeForm.advancedSettings.sectionsTitle' | t }}
-          </generic-title>
+          <div class="title-row">
+            <generic-title [level]="2">
+              {{ 'challengeForm.advancedSettings.sectionsTitle' | t }}
+            </generic-title>
+            <app-help-hint [topic]="help.advancedSettings" />
+          </div>
           <generic-button
             variant="link"
             size="sm"
