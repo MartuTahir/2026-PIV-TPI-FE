@@ -685,5 +685,52 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
 
       expect(opened).toBe(FILE.id);
     });
+
+    it('hides unit configuration, drag hint, and editing actions when canWrite is false', () => {
+      const { fixture } = mountWith([FILE]);
+      fixture.componentRef.setInput('canWrite', false);
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+
+      expect(el.querySelector('.unit-head')).toBeNull();
+      expect(el.querySelector('.drag-hint')).toBeNull();
+      expect(el.querySelector('.node-actions')).toBeNull();
+      expect(el.querySelector('li')?.getAttribute('draggable')).toBe('false');
+    });
+
+    it('emits openChallenge when a challenge node is clicked in read-only mode', () => {
+      const { fixture, section } = unitWhere(s =>
+        s.activities.some(
+          a => a.type === 'theoretical-challenge' || a.type === 'practical-challenge',
+        ),
+      );
+      fixture.componentRef.setInput('canWrite', false);
+      fixture.detectChanges();
+
+      const challengeNode = section.activities.find(
+        a =>
+          (a.type === 'theoretical-challenge' || a.type === 'practical-challenge') &&
+          !!a.challengeId,
+      );
+      if (!challengeNode) throw new Error('no challenge node in seed section');
+
+      let clickedNode: Activity | undefined;
+      fixture.componentInstance.openChallenge.subscribe(node => (clickedNode = node));
+
+      const row = rowOf(fixture, challengeNode.name);
+      row.querySelector<HTMLElement>('generic-button.node-title-link')?.click();
+
+      expect(clickedNode).toEqual(challengeNode);
+    });
+
+    it('presents biomeOptions without emojis', () => {
+      const { fixture } = unitWhere(() => true);
+      const options = fixture.componentInstance.biomeOptions();
+
+      expect(options.length).toBeGreaterThan(0);
+      for (const opt of options) {
+        expect(opt.label).not.toMatch(/[\uD800-\uDBFF][\uDC00-\uDFFF]/);
+      }
+    });
   });
 });

@@ -245,45 +245,9 @@ export interface SectionCardAction {
                       [items]="contentActionItems(true)"
                       (itemSelect)="onContentAction(section(), $event, rootResources)"
                     />
-                    <generic-button
-                      variant="secondary"
-                      size="sm"
-                      (click)="addSubsection(section())"
-                    >
-                      + {{ 'courses.general.newSubsection' | t }}
-                    </generic-button>
                   </div>
                 }
               }
-              <div class="section-meta">
-                @if (section().settings.presentation.showActivityCount) {
-                  <span>
-                    {{
-                      'courses.sectionCard.activities' | t: { count: section().activeActivityCount }
-                    }}
-                  </span>
-                }
-                <span>
-                  {{
-                    'courses.sectionCard.format'
-                      | t
-                        : { style: displayStyleLabel(section().settings.presentation.displayStyle) }
-                  }}
-                </span>
-                <span>
-                  {{
-                    section().settings.navigation.openMode === 'INLINE'
-                      ? ('courses.sectionCard.inline' | t)
-                      : ('courses.sectionCard.separatePage' | t)
-                  }}
-                </span>
-                @if (section().settings.studentExperience.showProgress) {
-                  <span>{{ 'courses.sectionCard.progressVisible' | t }}</span>
-                }
-                @if (section().settings.studentExperience.showCompletion) {
-                  <span>{{ 'courses.sectionCard.completionVisible' | t }}</span>
-                }
-              </div>
               @if (rootSubsections().length > 0) {
                 <section
                   class="subsections"
@@ -418,11 +382,6 @@ export interface SectionCardAction {
                 [items]="contentActionItems(canAddSubsection(subsection))"
                 (itemSelect)="onContentAction(subsection, $event, subsectionResources)"
               />
-              @if (canAddSubsection(subsection)) {
-                <generic-button variant="secondary" size="sm" (click)="addSubsection(subsection)">
-                  + {{ 'courses.general.newSubsection' | t }}
-                </generic-button>
-              }
             </div>
           }
         }
@@ -580,11 +539,6 @@ export interface SectionCardAction {
     }
     .section-content.plain-text {
       white-space: pre-wrap;
-    }
-    .section-meta {
-      margin-top: 0.75rem;
-      color: var(--tpi-text-secondary);
-      font-size: 0.73rem;
     }
     .content-actions {
       display: flex;

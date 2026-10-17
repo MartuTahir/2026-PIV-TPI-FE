@@ -265,7 +265,7 @@ describe('GeneralSectionCardComponent', () => {
     ]);
   });
 
-  it('renders nested subsections up to 5 levels with + Nueva subsección button', () => {
+  it('renders nested subsections up to 5 levels with subsection add action', () => {
     const sub1: SectionResponse = {
       ...SECTION,
       id: 'sub-1',
