@@ -11,11 +11,11 @@
   />
 
   <div class="execution-limits-form-field">
-    <span class="execution-limits-form-label" id="profile-image-label">
+    <span class="execution-limits-form-label" [id]="imageLabelId">
       {{ 'autoGrading.image' | t }}
     </span>
     @if (image(); as profileImage) {
-      <generic-code-block [code]="profileImage" />
+      <generic-code-block [code]="profileImage" [attr.aria-labelledby]="imageLabelId" />
     } @else {
       <generic-text [muted]="true">—</generic-text>
     }
@@ -23,13 +23,12 @@
 
   @if (timeoutSegmentOptions().length > 0) {
     <div class="execution-limits-form-field">
-      <span class="execution-limits-form-label" id="timeout-limits-label">
+      <span class="execution-limits-form-label" [id]="timeoutLabelId">
         {{ 'autoGrading.timeout' | t }}
       </span>
       <generic-segmented
         #timeoutSegmented
         data-testid="timeout-segmented"
-        [attr.aria-labelledby]="'timeout-limits-label'"
         [value]="selectedTimeoutString()"
         [label]="'autoGrading.timeout' | t"
         [options]="timeoutSegmentOptions()"
@@ -40,13 +39,12 @@
 
   @if (memorySegmentOptions().length > 0) {
     <div class="execution-limits-form-field">
-      <span class="execution-limits-form-label" id="memory-limits-label">
+      <span class="execution-limits-form-label" [id]="memoryLabelId">
         {{ 'autoGrading.memory' | t }}
       </span>
       <generic-segmented
         #memorySegmented
         data-testid="memory-segmented"
-        [attr.aria-labelledby]="'memory-limits-label'"
         [value]="selectedMemoryString()"
         [label]="'autoGrading.memory' | t"
         [options]="memorySegmentOptions()"

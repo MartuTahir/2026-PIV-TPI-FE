@@ -21,6 +21,8 @@ import { I18nPort } from '../../../../../../core/i18n';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { GradingProfile } from '../../data-access/auto-grading.models';
 
+let nextExecutionLimitsFormId = 0;
+
 /**
  * Presentational form component for selecting an execution profile and configuring limits.
  * Pure visual component; coordinates user inputs via outputs.
@@ -36,6 +38,11 @@ import { GradingProfile } from '../../data-access/auto-grading.models';
 })
 export class ExecutionLimitsFormComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly instanceId = nextExecutionLimitsFormId++;
+
+  readonly imageLabelId = `execution-limits-image-label-${this.instanceId}`;
+  readonly timeoutLabelId = `execution-limits-timeout-label-${this.instanceId}`;
+  readonly memoryLabelId = `execution-limits-memory-label-${this.instanceId}`;
 
   readonly profiles = input<readonly GradingProfile[]>([]);
   readonly selectedProfileId = input<string | null>(null);

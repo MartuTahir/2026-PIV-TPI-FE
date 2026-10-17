@@ -140,7 +140,7 @@ describe('ExecutionLimitsFormComponent', () => {
       fixture.detectChanges();
 
       const host = fixture.nativeElement as HTMLElement;
-      const label = host.querySelector('#profile-image-label');
+      const label = host.querySelector<HTMLElement>('#' + component.imageLabelId);
       expect(label?.textContent?.trim()).toBe('Imagen base');
     });
   });
@@ -328,7 +328,41 @@ describe('ExecutionLimitsFormComponent', () => {
       expect(host.querySelector('[role="textbox"]')).toBeNull();
     });
 
-    it('provides accessible labels for segmented controls', () => {
+    it('generates unique ids per component instance to avoid ID collisions (point 8a)', () => {
+      const fixture2 = TestBed.createComponent(ExecutionLimitsFormComponent);
+      fixture.componentRef.setInput('timeoutOptions', [30]);
+      fixture.componentRef.setInput('memoryOptions', [256]);
+      fixture.detectChanges();
+
+      fixture2.componentRef.setInput('timeoutOptions', [30]);
+      fixture2.componentRef.setInput('memoryOptions', [256]);
+      fixture2.detectChanges();
+
+      const host1 = fixture.nativeElement as HTMLElement;
+      const host2 = fixture2.nativeElement as HTMLElement;
+
+      const span1 = host1.querySelector('.execution-limits-form-label');
+      const span2 = host2.querySelector('.execution-limits-form-label');
+
+      expect(span1?.id).toBeTruthy();
+      expect(span2?.id).toBeTruthy();
+      expect(span1?.id).not.toBe(span2?.id);
+    });
+
+    it('gives generic-code-block an accessible name referencing the image label (point 8b)', () => {
+      fixture.componentRef.setInput('image', 'ghcr.io/example/java21-runner@sha256:1234');
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const labelSpan = host.querySelector('.execution-limits-form-label');
+      const codeBlock = host.querySelector('generic-code-block');
+
+      expect(labelSpan).not.toBeNull();
+      expect(codeBlock).not.toBeNull();
+      expect(codeBlock?.getAttribute('aria-labelledby')).toBe(labelSpan?.id ?? '');
+    });
+
+    it('uses label input on generic-segmented without conflicting aria-labelledby on host (point 8c)', () => {
       fixture.componentRef.setInput('timeoutOptions', [30, 60]);
       fixture.componentRef.setInput('memoryOptions', [256, 512]);
       fixture.detectChanges();
@@ -341,8 +375,13 @@ describe('ExecutionLimitsFormComponent', () => {
         'generic-segmented[data-testid="memory-segmented"]',
       );
 
-      expect(timeoutSegmented?.getAttribute('aria-labelledby')).toBe('timeout-limits-label');
-      expect(memorySegmented?.getAttribute('aria-labelledby')).toBe('memory-limits-label');
+      expect(timeoutSegmented?.hasAttribute('aria-labelledby')).toBe(false);
+      expect(memorySegmented?.hasAttribute('aria-labelledby')).toBe(false);
+
+      const timeoutGroup = timeoutSegmented?.querySelector('[role="group"]');
+      const memoryGroup = memorySegmented?.querySelector('[role="group"]');
+      expect(timeoutGroup?.getAttribute('aria-label')).toBe('Límite de tiempo');
+      expect(memoryGroup?.getAttribute('aria-label')).toBe('Límite de memoria');
     });
   });
 });
