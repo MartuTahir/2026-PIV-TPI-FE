@@ -437,12 +437,23 @@ export class ProfilePageComponent {
 
   /** Uploads the banner the user adjusted in the crop dialog. */
   protected applyBanner(file: File): void {
-    this.bannerDraft.set(null);
-    this.runBanner(
-      this.profileService.uploadBanner(file),
-      'profile.banner.updated',
-      'profile.banner.errors.failed',
-    );
+    if (this.bannerBusy()) return;
+    this.bannerBusy.set(true);
+    this.bannerError.set(null);
+    this.profileService.uploadBanner(file).subscribe({
+      next: me => {
+        this.bannerBusy.set(false);
+        this.bannerDraft.set(null);
+        this.me.set(me);
+        this.toast.success(this.i18n.t('profile.banner.updated'));
+      },
+      error: (error: unknown) => {
+        this.bannerBusy.set(false);
+        this.bannerError.set(
+          this.errorMessage(error, BANNER_ERROR_KEYS, 'profile.banner.errors.failed'),
+        );
+      },
+    });
   }
 
   protected cancelBannerAdjust(): void {
@@ -451,25 +462,24 @@ export class ProfilePageComponent {
 
   protected removeBanner(): void {
     if (this.bannerBusy()) return;
-    this.runBanner(
-      this.profileService.deleteBanner().pipe(switchMap(() => this.profileService.me())),
-      'profile.banner.removed',
-      'profile.banner.errors.removeFailed',
-    );
-  }
-
-  private runBanner(request: Observable<MeResponse>, doneKey: string, fallbackKey: string): void {
     this.bannerBusy.set(true);
     this.bannerError.set(null);
-    request.subscribe({
-      next: me => {
+    this.profileService.deleteBanner().subscribe({
+      next: () => {
         this.bannerBusy.set(false);
-        this.me.set(me);
-        this.toast.success(this.i18n.t(doneKey));
+        const me = this.me();
+        if (me) this.me.set({ ...me, bannerUrl: null });
+        this.toast.success(this.i18n.t('profile.banner.removed'));
+        this.profileService.me().subscribe({
+          next: refreshed => this.me.set(refreshed),
+          error: () => undefined,
+        });
       },
       error: (error: unknown) => {
         this.bannerBusy.set(false);
-        this.bannerError.set(this.errorMessage(error, BANNER_ERROR_KEYS, fallbackKey));
+        this.bannerError.set(
+          this.errorMessage(error, BANNER_ERROR_KEYS, 'profile.banner.errors.removeFailed'),
+        );
       },
     });
   }

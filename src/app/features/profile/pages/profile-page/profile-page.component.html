@@ -41,6 +41,8 @@
     @if (bannerDraft(); as draft) {
       <app-banner-crop-dialog
         [source]="draft"
+        [uploading]="bannerBusy()"
+        [uploadError]="bannerError()"
         (applied)="applyBanner($event)"
         (cancelled)="cancelBannerAdjust()"
       />

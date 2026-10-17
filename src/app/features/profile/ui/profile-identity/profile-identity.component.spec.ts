@@ -125,4 +125,19 @@ describe('ProfileIdentityComponent', () => {
       'El banner no es válido.',
     );
   });
+
+  it('shows a replacement banner after the previous URL failed', () => {
+    render({ bannerUrl: 'https://cdn.test/expired.webp' });
+    const element = fixture.nativeElement as HTMLElement;
+    element.querySelector<HTMLImageElement>('.banner img')?.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    expect(element.querySelector('.banner.fallback')).not.toBeNull();
+
+    render({ bannerUrl: 'https://cdn.test/replacement.webp' });
+
+    expect(element.querySelector<HTMLImageElement>('.banner img')?.src).toContain(
+      'replacement.webp',
+    );
+    expect(element.querySelector('.banner.fallback')).toBeNull();
+  });
 });

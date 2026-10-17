@@ -131,6 +131,9 @@ const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
       @if (exportFailed()) {
         <p class="error" role="alert">{{ 'profile.banner.errors.failed' | t }}</p>
       }
+      @if (uploadError()) {
+        <p class="error" role="alert">{{ uploadError() }}</p>
+      }
 
       <div footer class="actions">
         <generic-button variant="ghost" [disabled]="busy()" (click)="cancelled.emit()">
@@ -155,6 +158,10 @@ export class BannerCropDialogComponent {
 
   /** The image the user picked. */
   readonly source = input.required<File>();
+  /** True while the adjusted banner is being uploaded by the container. */
+  readonly uploading = input(false);
+  /** Upload error reported by the container; the crop stays open so it can be retried. */
+  readonly uploadError = input<string | null>(null);
   /** Emits the cropped banner, ready to upload. */
   readonly applied = output<File>();
   readonly cancelled = output<void>();
@@ -165,7 +172,8 @@ export class BannerCropDialogComponent {
   protected readonly imageUrl = signal<string | null>(null);
   protected readonly loadFailed = signal(false);
   protected readonly exportFailed = signal(false);
-  protected readonly busy = signal(false);
+  private readonly exporting = signal(false);
+  protected readonly busy = computed(() => this.exporting() || this.uploading());
   protected readonly dragging = signal(false);
   protected readonly zoom = signal(1);
   protected readonly zoomPercent = computed(() => Math.round(this.zoom() * 100));
@@ -225,7 +233,7 @@ export class BannerCropDialogComponent {
   }
 
   protected startDrag(event: PointerEvent): void {
-    if (this.busy() || !this.geometry()) return;
+    if (event.button !== 0 || this.busy() || !this.geometry()) return;
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
     this.dragStart = {
       x: event.clientX,
@@ -253,16 +261,17 @@ export class BannerCropDialogComponent {
     if (!this.dragStart) return;
     this.dragStart = null;
     this.dragging.set(false);
-    (event.currentTarget as HTMLElement).releasePointerCapture(event.pointerId);
+    const target = event.currentTarget as HTMLElement;
+    if (target.hasPointerCapture(event.pointerId)) target.releasePointerCapture(event.pointerId);
   }
 
   protected onKey(event: KeyboardEvent): void {
     if (this.busy()) return;
     const moves: Record<string, [number, number]> = {
-      ArrowLeft: [-KEY_STEP, 0],
-      ArrowRight: [KEY_STEP, 0],
-      ArrowUp: [0, -KEY_STEP],
-      ArrowDown: [0, KEY_STEP],
+      ArrowLeft: [KEY_STEP, 0],
+      ArrowRight: [-KEY_STEP, 0],
+      ArrowUp: [0, KEY_STEP],
+      ArrowDown: [0, -KEY_STEP],
     };
     const move = moves[event.key];
     if (!move) return;
@@ -277,11 +286,11 @@ export class BannerCropDialogComponent {
     const image = this.image()?.nativeElement;
     if (!geometry || !image || this.busy()) return;
 
-    this.busy.set(true);
+    this.exporting.set(true);
     this.exportFailed.set(false);
     const blob = await this.crop(image, geometry);
+    this.exporting.set(false);
     if (!blob) {
-      this.busy.set(false);
       this.exportFailed.set(true);
       return;
     }
