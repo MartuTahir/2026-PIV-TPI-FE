@@ -2581,7 +2581,7 @@
       "type": "Question type",
       "typePlaceholder": "Choose a type",
       "quantity": "Quantity",
-      "quantityError": "Enter a whole number between 1 and {{ max }}.",
+      "quantityError": "Enter a whole number between 1 and {{max}}.",
       "add": "Add to complete",
       "untitled": "New question without a statement",
       "complete": "Complete",
