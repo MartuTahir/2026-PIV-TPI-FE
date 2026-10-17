@@ -8,7 +8,7 @@ import {
   Router,
 } from '@angular/router';
 
-import { BehaviorSubject, of, throwError } from 'rxjs';
+import { BehaviorSubject, NEVER, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import {
@@ -168,6 +168,30 @@ describe('ChallengeContentPageComponent', () => {
     );
     expect(serviceStub.select).toHaveBeenCalledWith('challenge-1');
     expect(navigate).toHaveBeenCalledWith(['/challenges/practical/edit', 'challenge-1']);
+  });
+
+  it('does not chain the challenge and file reads behind the spinner once the hand-off ended', async () => {
+    serviceStub.challenge.isLoading = (): boolean => true;
+    serviceStub.templateFiles.isLoading = (): boolean => true;
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockRejectedValue(new Error('cancelled'));
+    setChallenge();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    // The reads started with select() and keep running in the editor, not behind this spinner.
+    expect(serviceStub.select).toHaveBeenCalledWith('challenge-1');
+    expect(fixture.componentInstance.ensuring()).toBe(false);
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-spinner')).toBeNull();
+  });
+
+  it('keeps only a short accessible spinner while the create call is in flight', () => {
+    serviceStub.ensureFromMotor.mockReturnValue(NEVER);
+    setChallenge();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.ensuring()).toBe(true);
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-spinner')).not.toBeNull();
   });
 
   it('prefills the only teaching assignment but does not prepare it before confirmation', () => {

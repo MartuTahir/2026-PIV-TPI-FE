@@ -426,7 +426,7 @@ const writeEditorHeight = (key: string, height: number): void => {
             </generic-button>
           </form>
         </section>
-      } @else if (ensuring() || challenge.isLoading() || filesResource.isLoading()) {
+      } @else if (ensuring()) {
         <generic-spinner [label]="'contentPage.preparing' | t" />
       } @else if (ensureError(); as message) {
         <generic-callout tone="red" [title]="'contentPage.prepareFailedTitle' | t">
@@ -1731,6 +1731,8 @@ export class ChallengeContentPageComponent implements OnDestroy {
           this.ensureError.set(this.i18n.t('teachingDestination.conflict'));
           return;
         }
+        // Selecting here starts the challenge and file reads in parallel, so the editor
+        // finds them in flight (or done) when it opens.
         this.service.select(id);
         const context = this.authoringContext();
         const navigation = Object.keys(context).length

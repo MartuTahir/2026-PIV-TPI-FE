@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { HttpErrorResponse, HttpResourceRequest } from '@angular/common/http';
+import { HttpErrorResponse, HttpHeaders, HttpResourceRequest } from '@angular/common/http';
 
 import { Observable, firstValueFrom, of, throwError } from 'rxjs';
 
@@ -12,6 +12,8 @@ import {
   ChallengeAuthoringWriteError,
   challengeListEndpoint,
   contentStatusEndpoint,
+  provisioningRetryEndpoint,
+  provisioningStatusEndpoint,
   templateFilesEndpoint,
   templateSyncEndpoint,
 } from './challenge-authoring.service';
@@ -25,6 +27,7 @@ describe('ChallengeAuthoringService', () => {
     isLoading: () => boolean;
     error: () => undefined;
     reload: () => void;
+    headers: () => HttpHeaders | undefined;
   }
 
   interface CapturedRequest {
@@ -35,6 +38,9 @@ describe('ChallengeAuthoringService', () => {
 
   const resourceCallbacks: (() => string | HttpResourceRequest | undefined)[] = [];
   let challengePresent = false;
+  let templateHeaders: HttpHeaders | undefined;
+  let getResult$: Observable<unknown>;
+  let lastGet: CapturedRequest | undefined;
   let postResult$: Observable<unknown>;
   let patchResult$: Observable<unknown>;
   let lastPost: CapturedRequest | undefined;
@@ -51,7 +57,12 @@ describe('ChallengeAuthoringService', () => {
         isLoading: (): boolean => false,
         error: (): undefined => undefined,
         reload: (): void => undefined,
+        headers: (): HttpHeaders | undefined => templateHeaders,
       };
+    },
+    get: (path: string, options?: RequestOptions): Observable<unknown> => {
+      lastGet = { path, options };
+      return getResult$;
     },
     post: (path: string, body: unknown, options?: RequestOptions): Observable<unknown> => {
       lastPost = { path, body, options };
@@ -66,6 +77,9 @@ describe('ChallengeAuthoringService', () => {
   beforeEach(() => {
     resourceCallbacks.length = 0;
     challengePresent = false;
+    templateHeaders = undefined;
+    getResult$ = of(undefined);
+    lastGet = undefined;
     postResult$ = of(undefined);
     patchResult$ = of(undefined);
     lastPost = undefined;
@@ -106,16 +120,89 @@ describe('ChallengeAuthoringService', () => {
     }
     expect(challengeRequest.url).toBe('/practical-challenge/challenges/challenge-1');
     expect(challengeRequest.context?.get(SKIP_ERROR_TOAST)).toBe(true);
-    expect(resourceCallbacks[1]()).toBeUndefined();
-    expect(resourceCallbacks[2]()).toBeUndefined();
-
-    challengePresent = true;
+    // The template files do not wait for the challenge detail: both reads run in parallel.
     expect(resourceCallbacks[1]()).toBe(
       '/practical-challenge/challenges/challenge-1/template/files',
     );
+    expect(resourceCallbacks[2]()).toBeUndefined();
+
+    challengePresent = true;
     expect(resourceCallbacks[2]()).toBe(
       '/practical-challenge/challenges/challenge-1/content/status',
     );
+  });
+
+  describe('provisioning', () => {
+    it('builds the provisioning endpoints', () => {
+      expect(provisioningStatusEndpoint('challenge-1')).toBe(
+        '/practical-challenge/challenges/challenge-1/provisioning-status',
+      );
+      expect(provisioningRetryEndpoint('challenge-1')).toBe(
+        '/practical-challenge/challenges/challenge-1/provisioning/retry',
+      );
+    });
+
+    it('reads the template source from the response headers and defaults to the repository', () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      expect(service.templateSource()).toBe('REPOSITORY');
+      expect(service.templateSnapshotId()).toBeNull();
+
+      templateHeaders = new HttpHeaders({
+        'X-Template-Source': 'SNAPSHOT',
+        'X-Template-Snapshot-Id': 'abc123',
+      });
+      const fresh = TestBed.runInInjectionContext(() => new ChallengeAuthoringService());
+
+      expect(fresh.templateSource()).toBe('SNAPSHOT');
+      expect(fresh.templateSnapshotId()).toBe('abc123');
+    });
+
+    it('reads the provisioning status without an error toast', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      getResult$ = of({ status: 'READY' });
+
+      const status = await firstValueFrom(service.provisioningStatus('challenge-1'));
+
+      expect(status.status).toBe('READY');
+      expect(lastGet?.path).toBe('/practical-challenge/challenges/challenge-1/provisioning-status');
+      expect(lastGet?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
+
+    it('posts the retry to the provisioning retry endpoint', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      postResult$ = of({ status: 'PROVISIONING' });
+
+      const status = await firstValueFrom(service.retryProvisioning('challenge-1'));
+
+      expect(status.status).toBe('PROVISIONING');
+      expect(lastPost?.path).toBe('/practical-challenge/challenges/challenge-1/provisioning/retry');
+    });
+
+    it('remembers the provisioning state announced by the create response', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      postResult$ = of({ id: 'challenge-1', provisioningStatus: 'PROVISIONING' });
+
+      await firstValueFrom(
+        service.ensureFromMotor('challenge-1', 'course-1', ChallengeType.Refactoring),
+      );
+
+      expect(service.provisioningHint()).toEqual({
+        challengeId: 'challenge-1',
+        status: 'PROVISIONING',
+        errorCode: null,
+      });
+    });
+
+    it('keeps no hint when the create response carries no provisioning field', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      postResult$ = of({ id: 'challenge-1' });
+
+      await firstValueFrom(
+        service.ensureFromMotor('challenge-1', 'course-1', ChallengeType.Refactoring),
+      );
+
+      expect(service.provisioningHint()).toBeUndefined();
+    });
   });
 
   describe('mutations', () => {
