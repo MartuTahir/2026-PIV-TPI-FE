@@ -13,6 +13,7 @@ import { hasIconVariants, variantLayers } from './item-icon-variants';
   selector: 'app-item-variant-sprite',
   standalone: true,
   template: `
+    <!-- ui-review: pixel-art item sprite from the kit's ITEM_SPRITES, recoloured; not a line icon GenericIcon draws -->
     <svg
       viewBox="0 0 20 20"
       [attr.width]="size()"
@@ -25,7 +26,7 @@ import { hasIconVariants, variantLayers } from './item-icon-variants';
       }
     </svg>
   `,
-  styles: [':host { display: inline-flex; } svg { display: block; image-rendering: pixelated; }'],
+  styleUrl: './item-variant-sprite.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ItemVariantSpriteComponent {

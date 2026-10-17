@@ -45,8 +45,9 @@
   position: relative;
 }
 
+/* Leaves room for the 4rem icon tile plus a gap. */
 .beside-aside {
-  padding-right: 5.5rem;
+  padding-right: calc(var(--space-7) + var(--space-5));
 }
 
 .pane-aside {
