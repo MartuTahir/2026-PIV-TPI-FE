@@ -122,12 +122,12 @@ describe('LlmFunctionsPanelComponent', () => {
         .choices()
         .some(choice => choice.modelId === 'llama-3.1-8b-instant' && !choice.deploymentId),
     ).toBe(true);
-    expect(panel.saved('TUTOR')).toEqual({
+    expect(panel.savedDrafts().TUTOR).toEqual({
       principal: 'p1|llama-3.3-70b-versatile',
       backups: ['p2|claude-haiku-5-5'],
     });
-    expect(panel.saved('MODERATOR').principal).toBe('p1|meta-llama/llama-guard-4-12b');
-    expect(panel.saved('EMBEDDING').principal).toBeNull();
+    expect(panel.savedDrafts().MODERATOR.principal).toBe('p1|meta-llama/llama-guard-4-12b');
+    expect(panel.savedDrafts().EMBEDDING.principal).toBeNull();
     expect(panel.overridesOf('TUTOR')).toBe(1);
     expect(panel.evaluatorState().activeLabel).toBe('claude-haiku-5-5 · Anthropic');
     expect(host.querySelectorAll('app-llm-function-card').length).toBe(4);
@@ -168,6 +168,22 @@ describe('LlmFunctionsPanelComponent', () => {
       'Candidato guardado',
       'Calibralo para que empiece a evaluar.',
     );
+  });
+
+  it('theProposedEvaluatorCandidateIsWhatIsSaved_soItsCardIsNotLeftUnsaved', () => {
+    render();
+    expect(panel.savedDrafts().EVALUATOR).toEqual({ principal: null, backups: [] });
+
+    resources['candidate'].value.set({
+      id: 'd1',
+      modelId: 'llama-3.3-70b-versatile',
+      credentialName: 'Groq',
+    });
+
+    expect(panel.savedDrafts().EVALUATOR).toEqual({
+      principal: 'p1|llama-3.3-70b-versatile',
+      backups: [],
+    });
   });
 
   it('theProviderLimitIsExplained', () => {
@@ -241,11 +257,11 @@ describe('LlmFunctionsPanelComponent', () => {
       ],
     });
 
-    expect(panel.saved('TUTOR')).toEqual({
+    expect(panel.savedDrafts().TUTOR).toEqual({
       principal: 'c-key|claude-haiku-5-5',
       backups: ['platform|d1'],
     });
-    expect(panel.saved('EVALUATOR')).toEqual({ principal: null, backups: [] });
+    expect(panel.savedDrafts().EVALUATOR).toEqual({ principal: null, backups: [] });
     expect(panel.courseState('TUTOR')).toEqual({
       source: 'COURSE',
       pending: false,
@@ -501,6 +517,38 @@ describe('LlmFunctionsPanelComponent', () => {
       'Evaluador actualizado',
       'Queda pendiente de la calibración del curso.',
     );
+  });
+
+  it('aCourseFunctionWithoutPrincipalShowsNoModelInUse_notADiscoveredOne', () => {
+    render(COURSE, [GROQ_CARD], {
+      assignments: [
+        {
+          function: 'MODERATOR',
+          source: 'GLOBAL',
+          principalModelDeploymentId: null,
+          backups: [],
+          activationState: 'ACTIVE',
+        },
+      ],
+    });
+
+    expect(panel.choices().some(choice => choice.deploymentId === null)).toBe(true);
+    expect(panel.courseState('MODERATOR')?.currentLabel).toBe('');
+  });
+
+  it('theModelsOfEachProviderAreAskedAgainOnlyWhenTheKeysChange', () => {
+    render();
+    expect(providers['testExisting']).toHaveBeenCalledTimes(2);
+
+    resources['cards'].value.set([GROQ_CARD, ANTHROPIC_CARD]);
+    TestBed.tick();
+    expect(providers['testExisting']).toHaveBeenCalledTimes(2);
+
+    panel.refreshKeys();
+    resources['cards'].value.set([GROQ_CARD, ANTHROPIC_CARD]);
+    TestBed.tick();
+    expect(resources['cards'].reload).toHaveBeenCalled();
+    expect(providers['testExisting']).toHaveBeenCalledTimes(4);
   });
 
   it('aFailedLoadOffersRetry', () => {

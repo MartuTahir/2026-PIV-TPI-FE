@@ -57,7 +57,8 @@ export interface ProviderChanges {
 }
 
 const NAME = 'displayName';
-const HTTPS = /^https:\/\/[^\s/]+/;
+/** An HTTPS URL with a host and no blanks anywhere (`https://host/path`). */
+const HTTPS = /^https:\/\/[^\s/]+(\/\S*)?$/;
 
 /**
  * The provider drawer of the approved mockup. It only collects and validates input; the panel
@@ -315,6 +316,11 @@ export class LlmProviderDrawerComponent {
         : this.i18n.t('admin.llm.providers.drawer.baseUrlHint');
     }
     return field.hint ?? '';
+  }
+
+  /** @param field a protocol field; only the base URL has an example */
+  fieldPlaceholder(field: CredentialField): string {
+    return field.key === 'baseUrl' ? 'https://…/v1' : '';
   }
 
   /** "Probar conexión" in step 2. */

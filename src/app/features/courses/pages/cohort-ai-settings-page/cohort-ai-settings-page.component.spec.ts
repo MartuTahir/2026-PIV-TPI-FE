@@ -89,6 +89,20 @@ describe('CohortAiSettingsPageComponent', () => {
     expect(keys.reload).toHaveBeenCalledTimes(1);
   });
 
+  it('aKeyChangedInMisClavesReloadsTheKeysOfUsarEnEsteCurso', () => {
+    render();
+    cohort.set({ id: 'c1' });
+    TestBed.tick();
+    const [keys, functionKeys] = cardsResource.mock.results.map(
+      result => result.value as FakeResource<readonly never[]>,
+    );
+
+    fixture.componentInstance.reloadFunctions();
+
+    expect(functionKeys.reload).toHaveBeenCalledTimes(1);
+    expect(keys.reload).not.toHaveBeenCalled();
+  });
+
   it('showsSkeletonsWhileLoading_andLinksBackToTheCourseSettings', () => {
     const host = render();
     expect(host.querySelectorAll('generic-skeleton').length).toBe(2);

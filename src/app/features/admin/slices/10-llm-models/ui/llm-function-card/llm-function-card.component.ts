@@ -85,7 +85,9 @@ export class LlmFunctionCardComponent {
   readonly goToCalibration = output<void>();
 
   readonly maxBackups = MAX_BACKUPS;
-  readonly draft = linkedSignal<FunctionDraft>(() => this.saved());
+  /** `saved` by value: a new object with the same models must not reset the draft. */
+  private readonly savedValue = computed(() => this.saved(), { equal: sameDraft });
+  readonly draft = linkedSignal<FunctionDraft>(() => this.savedValue());
   /** Course variant: the teacher opened the selectors of an inherited function. */
   readonly customizing = signal(false);
 
@@ -110,7 +112,7 @@ export class LlmFunctionCardComponent {
     return !this.isCourse() || this.course()?.source === 'COURSE' || this.customizing();
   });
 
-  readonly dirty = computed(() => !sameDraft(this.draft(), this.saved()));
+  readonly dirty = computed(() => !sameDraft(this.draft(), this.savedValue()));
 
   readonly problem = computed(() => {
     const draft = this.draft();
@@ -255,7 +257,7 @@ export class LlmFunctionCardComponent {
   }
 
   discard(): void {
-    this.draft.set(this.saved());
+    this.draft.set(this.savedValue());
     this.customizing.set(false);
   }
 

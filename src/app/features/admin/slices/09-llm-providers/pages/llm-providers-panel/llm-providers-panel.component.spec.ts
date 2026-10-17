@@ -261,6 +261,34 @@ describe('LlmProvidersPanelComponent', () => {
     expect(cards.reload).toHaveBeenCalled();
   });
 
+  it('aNewUrlIsTestedWithTheStoredKeyRightAfterSaving_andTheNameAloneIsNot', () => {
+    render();
+    panel.onAction(GROQ_CARD, 'edit');
+    panel.edit({
+      displayName: 'Groq',
+      configuration: { baseUrl: 'https://api.groq.com/openai/v1' },
+    });
+    expect(service['testExisting']).not.toHaveBeenCalled();
+
+    service['testExisting'].mockReturnValue(throwError(() => problem(502, {})));
+    panel.onAction(GROQ_CARD, 'edit');
+    panel.edit({ displayName: 'Groq', configuration: { baseUrl: 'https://other.example/v1' } });
+    expect(service['testExisting']).toHaveBeenCalledWith(GLOBAL_SCOPE, 'p1');
+    expect(panel.tests()['p1']).toEqual({ status: 'error', message: 'No responde' });
+  });
+
+  it('removingTheLastCardOfAPageGoesBackToThePreviousPage', () => {
+    const many = Array.from({ length: 13 }, (_, i) => ({ ...GROQ_CARD, id: `g${i}` }));
+    render(GLOBAL_SCOPE, many);
+    panel.page.set(1);
+    expect(panel.visible().length).toBe(1);
+
+    cards.value.set(many.slice(0, 12));
+
+    expect(panel.page()).toBe(0);
+    expect(panel.visible().length).toBe(12);
+  });
+
   it('testingAProviderShowsTheResultOnItsCard', () => {
     render();
     const pending = new Subject<ConnectionTest>();

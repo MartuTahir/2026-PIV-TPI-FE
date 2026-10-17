@@ -38,6 +38,8 @@ export class CohortAiSettingsPageComponent {
   readonly mine = MINE_SCOPE;
   /** "Mis claves", to refresh it after "Usar en este curso". */
   private readonly keys = viewChild<LlmProvidersPanelComponent>('keys');
+  /** "Usar en este curso" and the functions, to refresh them after "Mis claves" changes. */
+  private readonly functions = viewChild<LlmFunctionsPanelComponent>('functions');
 
   readonly scope = computed<LlmScope | null>(() => {
     const id = this.facade.cohort()?.id;
@@ -58,6 +60,11 @@ export class CohortAiSettingsPageComponent {
   /** "Usar en este curso" can save a new key of mine: "Mis claves" shows it right away. */
   reloadKeys(): void {
     this.keys()?.cards.reload();
+  }
+
+  /** Both panels show my keys: one that changed in "Mis claves" is offered (or not) right away. */
+  reloadFunctions(): void {
+    this.functions()?.refreshKeys();
   }
 
   private focus(id: string): void {

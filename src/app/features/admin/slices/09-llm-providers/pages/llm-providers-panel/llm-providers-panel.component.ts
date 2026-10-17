@@ -5,6 +5,7 @@ import {
   DestroyRef,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
 } from '@angular/core';
@@ -130,13 +131,20 @@ export class LlmProvidersPanelComponent {
   readonly scope = input.required<LlmScope>();
   /** "Ir a Modelos LLM" from the remove confirmation. */
   readonly goToModels = output<void>();
+  /** A key was added, edited, rotated or removed: whoever shows the same keys refreshes them. */
+  readonly changed = output<void>();
 
   readonly cards = this.service.cardsResource(() => this.scope());
   readonly protocols = this.service.protocolsResource(() => this.scope());
   readonly status = this.service.statusResource(() => this.scope());
 
   readonly mode = signal<ViewMode>(savedView());
-  readonly page = signal(0);
+  /** Clamped to the last page, so removing the last card of a page does not leave it empty. */
+  readonly page = linkedSignal<number, number>({
+    source: () => this.cards.value().length,
+    computation: (total, previous) =>
+      Math.min(previous?.value ?? 0, Math.max(0, Math.ceil(total / PAGE_SIZE) - 1)),
+  });
   readonly overlay = signal<Overlay | null>(null);
   readonly busy = signal(false);
   readonly drawerTest = signal<ProviderTestState | null>(null);
@@ -280,7 +288,7 @@ export class LlmProvidersPanelComponent {
             this.i18n.t('admin.llm.providers.toast.added', { name: card.displayName }),
             this.i18n.t('admin.llm.providers.toast.addedBody', { count: found }),
           );
-          this.cards.reload();
+          this.refresh();
         },
         error: (failure: unknown) => this.failSaving(failure, 'add'),
       });
@@ -292,6 +300,9 @@ export class LlmProvidersPanelComponent {
     if (!card) {
       return;
     }
+    // The key cannot leave the Vault, so a new URL is tested with it right after saving.
+    const urlChanged =
+      (changes.configuration['baseUrl'] ?? '') !== (card.configuration['baseUrl'] ?? '');
     this.startSaving();
     this.service
       .update(this.scope(), card.id, changes)
@@ -303,7 +314,10 @@ export class LlmProvidersPanelComponent {
             this.i18n.t('admin.llm.providers.toast.edited'),
             this.i18n.t('admin.llm.providers.toast.editedBody', { name: updated.displayName }),
           );
-          this.cards.reload();
+          if (urlChanged) {
+            this.testExisting(updated);
+          }
+          this.refresh();
         },
         error: (failure: unknown) => this.failSaving(failure, 'edit'),
       });
@@ -326,7 +340,7 @@ export class LlmProvidersPanelComponent {
             this.i18n.t('admin.llm.providers.toast.rotated', { name: card.displayName }),
             this.i18n.t('admin.llm.providers.toast.rotatedBody'),
           );
-          this.cards.reload();
+          this.refresh();
         },
         error: (failure: unknown) => this.failSaving(failure, 'rotate'),
       });
@@ -350,7 +364,7 @@ export class LlmProvidersPanelComponent {
             this.i18n.t('admin.llm.providers.toast.removed', { name: card.displayName }),
             this.i18n.t('admin.llm.providers.toast.removedBody'),
           );
-          this.cards.reload();
+          this.refresh();
         },
         error: (failure: unknown) => {
           this.busy.set(false);
@@ -362,7 +376,7 @@ export class LlmProvidersPanelComponent {
           this.overlay.set(null);
           this.toastProblem(problem);
           if (problem.status === 404) {
-            this.cards.reload();
+            this.refresh();
           }
         },
       });
@@ -398,6 +412,11 @@ export class LlmProvidersPanelComponent {
             [card.id]: { status: 'error', message: this.shortReason(toProviderProblem(failure)) },
           })),
       });
+  }
+
+  private refresh(): void {
+    this.cards.reload();
+    this.changed.emit();
   }
 
   private startSaving(): void {
@@ -436,7 +455,7 @@ export class LlmProvidersPanelComponent {
     if (problem.status === 404) {
       this.overlay.set(null);
       this.toastProblem(problem);
-      this.cards.reload();
+      this.refresh();
       return;
     }
     this.drawerError.set(this.drawerProblem(problem, mode));

@@ -96,4 +96,29 @@ describe('function models', () => {
     expect(choices[1].kind).toBeNull();
     expect(choices[1].credentialId).toBe('platform:openai-compatible');
   });
+
+  it('courseChoicesOf_twoPlatformKeysOfTheSameProtocolAreTwoProvidersForTheTutor', () => {
+    const choices = courseChoicesOf([], {}, [
+      {
+        id: 'd1',
+        provider: 'openai-compatible',
+        modelId: 'llama-3.3-70b-versatile',
+        state: 'ENABLED',
+        credentialId: 'k-groq',
+        credentialName: 'Groq A',
+      },
+      {
+        id: 'd2',
+        provider: 'openai-compatible',
+        modelId: 'gpt-5-mini',
+        state: 'ENABLED',
+        credentialId: 'k-openai',
+        credentialName: 'OpenAI',
+      },
+    ]);
+
+    expect(
+      tutorProblem({ principal: choices[0].ref, backups: [choices[1].ref] }, choices),
+    ).toBeNull();
+  });
 });

@@ -49,7 +49,7 @@
           [scopeKind]="scope().kind"
           [choices]="choices()"
           [fullProviders]="fullProviders()"
-          [saved]="saved(fn.key)"
+          [saved]="savedDrafts()[fn.key]"
           [busy]="busy()[fn.key] ?? false"
           [tests]="tests()"
           [overrides]="overridesOf(fn.key)"

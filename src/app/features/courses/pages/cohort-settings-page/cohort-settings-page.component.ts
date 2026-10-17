@@ -458,7 +458,7 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
   styles: `
     .ai-link {
       align-self: flex-start;
-      font-size: 0.85rem;
+      font-size: var(--fs-small);
       color: var(--tpi-primary);
     }
 

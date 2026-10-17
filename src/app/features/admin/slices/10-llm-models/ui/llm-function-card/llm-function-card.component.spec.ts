@@ -131,6 +131,20 @@ describe('LlmFunctionCardComponent', () => {
     expect(card.dirty()).toBe(false);
   });
 
+  it('aNewSavedObjectWithTheSameModelsKeepsTheModelBeingPicked', () => {
+    render('MODERATOR', { saved: { principal: 'p1|meta-llama/llama-guard-4-12b', backups: [] } });
+    card.pick(0, 'p2|claude-haiku-5-5');
+
+    fixture.componentRef.setInput('saved', {
+      principal: 'p1|meta-llama/llama-guard-4-12b',
+      backups: [],
+    });
+    fixture.detectChanges();
+
+    expect(card.draft().principal).toBe('p2|claude-haiku-5-5');
+    expect(card.dirty()).toBe(true);
+  });
+
   it('platformEvaluatorShowsTheModelInUseAndItsCandidate', () => {
     const host = render('EVALUATOR', {
       evaluator: {

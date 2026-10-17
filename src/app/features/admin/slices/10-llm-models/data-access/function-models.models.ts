@@ -224,6 +224,8 @@ export interface CourseDeployment {
   readonly state: string;
   /** `chat` or `embedding`, so Embeddings only offers embedding models (OpenAPI 3.15.0). */
   readonly kind?: ModelKind;
+  /** Key the model comes from; two keys of the same protocol are two providers. */
+  readonly credentialId?: string;
   /** Name of the key the model comes from ("Groq A"). */
   readonly credentialName?: string;
   /** `GLOBAL` (platform), `COURSE` (legacy course key) or `USER` (one of my keys). */
@@ -254,7 +256,8 @@ export function courseChoicesOf(
     .filter(deployment => !ownIds.has(deployment.id))
     .map(deployment => ({
       ref: `platform|${deployment.id}`,
-      credentialId: `platform:${deployment.provider}`,
+      // Grouped by key, not by protocol: Groq A and OpenAI are both `openai-compatible`.
+      credentialId: `platform:${deployment.credentialId ?? deployment.credentialName ?? deployment.provider}`,
       providerName: deployment.credentialName ?? deployment.provider,
       modelId: deployment.modelId,
       kind: deployment.kind ?? null,

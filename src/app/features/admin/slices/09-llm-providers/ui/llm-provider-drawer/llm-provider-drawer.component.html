@@ -80,7 +80,7 @@
             [label]="field.label"
             [hint]="fieldHint(field)"
             [required]="field.required"
-            placeholder="https://…/v1"
+            [placeholder]="fieldPlaceholder(field)"
             [value]="value(field.key)"
             (valueChange)="setValue(field.key, $event)"
             [error]="fieldError(field.key)"

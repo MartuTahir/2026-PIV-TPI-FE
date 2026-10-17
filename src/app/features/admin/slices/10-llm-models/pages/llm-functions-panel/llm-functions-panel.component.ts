@@ -232,10 +232,18 @@ export class LlmFunctionsPanelComponent {
   }
 
   /**
-   * @param fn a function
-   * @returns what is saved today, as selector values
+   * What is saved today for every function, as selector values. A computed, so each card gets the
+   * same object between change detection passes and its draft is not reset under the user.
    */
-  saved(fn: LlmFunction): FunctionDraft {
+  readonly savedDrafts = computed<Record<LlmFunction, FunctionDraft>>(() => {
+    const drafts = {} as Record<LlmFunction, FunctionDraft>;
+    for (const fn of FUNCTIONS) {
+      drafts[fn.key] = this.savedOf(fn.key);
+    }
+    return drafts;
+  });
+
+  private savedOf(fn: LlmFunction): FunctionDraft {
     if (this.isCourse()) {
       const assignment = this.assignmentOf(fn);
       if (assignment?.source !== 'COURSE') {
@@ -266,8 +274,11 @@ export class LlmFunctionsPanelComponent {
           principal: this.refOf(this.embedding.value()?.modelDeploymentId ?? null),
           backups: [],
         };
-      default:
-        return EMPTY_DRAFT;
+      case 'EVALUATOR': {
+        // "Guardar como candidato" saves the candidate, so the card is clean once it is proposed.
+        const candidate = this.evaluatorState().candidateId;
+        return candidate ? { principal: this.refOf(candidate), backups: [] } : EMPTY_DRAFT;
+      }
     }
   }
 
@@ -280,9 +291,11 @@ export class LlmFunctionsPanelComponent {
       return null;
     }
     const assignment = this.assignmentOf(fn);
-    const choice = this.choices().find(
-      item => item.deploymentId === assignment?.principalModelDeploymentId,
-    );
+    const principal = assignment?.principalModelDeploymentId ?? null;
+    // Without a principal there is nothing in use; a discovered model has no deployment id either.
+    const choice = principal
+      ? this.choices().find(item => item.deploymentId === principal)
+      : undefined;
     return {
       source: assignment?.source ?? 'GLOBAL',
       pending: assignment?.activationState === 'PENDING_CALIBRATION',
@@ -583,13 +596,31 @@ export class LlmFunctionsPanelComponent {
     return this.setupAttempt.key;
   }
 
+  /**
+   * "Mis claves" changed on the same page: a new key offers its models, a removed one stops being
+   * selectable.
+   */
+  refreshKeys(): void {
+    this.rediscover();
+    this.cards.reload();
+    if (this.isCourse()) {
+      this.courseDeployments.reload();
+    }
+  }
+
   /** Retry after the screen failed to load. */
   retry(): void {
+    this.rediscover();
     this.cards.reload();
     if (this.isCourse()) {
       this.courseAssignments.reload();
       this.courseDeployments.reload();
     }
+  }
+
+  /** The next load of the keys asks each provider for its models again. */
+  private rediscover(): void {
+    this.asked.clear();
   }
 
   private discover(scope: LlmScope, credentialId: string): void {

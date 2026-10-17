@@ -78,6 +78,21 @@ describe('LlmProviderDrawerComponent', () => {
     expect(drawer.fieldError('apiKey')).toBe('Completá este campo.');
   });
 
+  it('aUrlWithBlanksAfterTheHostIsNotHttps_andOnlyTheUrlHasAnExample', () => {
+    render('add');
+    drawer.pickedProtocol.set('openai-compatible');
+    drawer.continueWithProtocol();
+    drawer.setValue('baseUrl', 'https://api.groq.com/openai/v1 extra');
+    drawer.setValue('apiKey', 'gsk_secret');
+
+    drawer.submit();
+
+    expect(drawer.fieldError('baseUrl')).toBe('Tiene que ser una URL HTTPS.');
+    const [url, key] = drawer.configFields().concat(drawer.secretFields());
+    expect(drawer.fieldPlaceholder(url)).toBe('https://…/v1');
+    expect(drawer.fieldPlaceholder(key)).toBe('');
+  });
+
   it('emitsTheNewProviderWithItsSecretsApart', () => {
     render('add');
     const added: NewProvider[] = [];
