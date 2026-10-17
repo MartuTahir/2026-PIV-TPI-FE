@@ -409,6 +409,8 @@ describe('roadmap-mapper', () => {
       'prerequisite_pending',
       'no_lives',
       'node_unavailable',
+      'origin_unavailable',
+      'challenge_unavailable',
     ];
     for (const reason of known) {
       it(`keeps the known reason ${reason} on a locked node`, () => {
@@ -450,6 +452,8 @@ describe('roadmap-mapper', () => {
       expect(toNodeBlockReason('no_lives')).toBe('no_lives');
       // HT-31 T-31.1: a source that does not answer is a reason of its own, not `unknown`.
       expect(toNodeBlockReason('origin_unavailable')).toBe('origin_unavailable');
+      // HT-32 T-32.1: the Motor archived the challenge; also its own reason.
+      expect(toNodeBlockReason('challenge_unavailable')).toBe('challenge_unavailable');
       expect(toNodeBlockReason('')).toBe('unknown');
     });
   });

@@ -1,11 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { SourceIngestionStats } from '../../data-access/ingestion-event.model';
-import {
-  describeAge,
-  describeFreshness,
-  IngestionSummaryPanelComponent,
-} from './ingestion-summary-panel.component';
+import { describeAge, IngestionSummaryPanelComponent } from './ingestion-summary-panel.component';
 
 function buildStats(overrides: Partial<SourceIngestionStats> = {}): SourceIngestionStats {
   return {
@@ -20,41 +16,6 @@ function buildStats(overrides: Partial<SourceIngestionStats> = {}): SourceIngest
     ...overrides,
   };
 }
-
-describe('describeFreshness', () => {
-  it('describeFreshness_atThreshold_returnsUpToDateBadge', () => {
-    // GIVEN
-    const stats = buildStats({ minutesSinceLastEvent: 15, stale: false });
-
-    // WHEN
-    const badge = describeFreshness(stats);
-
-    // THEN
-    expect(badge).toEqual({ tone: 'success', label: 'Al día' });
-  });
-
-  it('describeFreshness_oneMinuteOverThreshold_returnsLateBadge', () => {
-    // GIVEN
-    const stats = buildStats({ minutesSinceLastEvent: 16, stale: true });
-
-    // WHEN
-    const badge = describeFreshness(stats);
-
-    // THEN
-    expect(badge).toEqual({ tone: 'gold', label: 'Atrasado' });
-  });
-
-  it('describeFreshness_neverPublished_returnsGoldNoEventsBadgeLikeTheHeader', () => {
-    // GIVEN
-    const stats = buildStats({ lastEventAt: null, minutesSinceLastEvent: null, stale: true });
-
-    // WHEN
-    const badge = describeFreshness(stats);
-
-    // THEN
-    expect(badge).toEqual({ tone: 'gold', label: 'Sin eventos' });
-  });
-});
 
 describe('describeAge', () => {
   it('describeAge_minutesHoursAndDays_readsNaturally', () => {
@@ -88,7 +49,7 @@ describe('IngestionSummaryPanelComponent', () => {
     // THEN
     const cards = fixture.componentInstance.cards();
     expect(cards.map(card => card.stats.sourceTeam)).toEqual(['T02', 'T03']);
-    expect(cards[0].freshness.label).toBe('Atrasado');
+    expect(cards[0].health).toBe('STALE');
     expect(cards[0].age).toBe('hace 40 min');
     expect(fixture.componentInstance.summaryLabel()).toBe('1 de 2 atrasado');
   });
@@ -129,10 +90,9 @@ describe('IngestionSummaryPanelComponent', () => {
       'Banco',
       'T99',
     ]);
-    expect(cards.map(card => card.getAttribute('aria-label'))).toEqual([
-      'Ver eventos de Banco',
-      'Ver eventos de T99',
-    ]);
+    expect(
+      cards.map(card => card.querySelector('.source-open')?.getAttribute('aria-label')),
+    ).toEqual(['Ver eventos de Banco', 'Ver eventos de T99']);
     expect((fixture.nativeElement as HTMLElement).innerHTML).not.toContain('Dead Letter');
   });
 
@@ -148,6 +108,69 @@ describe('IngestionSummaryPanelComponent', () => {
     // THEN
     const lastEvent = (fixture.nativeElement as HTMLElement).querySelector('.last-event');
     expect(lastEvent?.textContent).toContain('—');
+    expect(lastEvent?.getAttribute('title')).toBeNull();
+    expect(lastEvent?.getAttribute('datetime')).toBeNull();
+  });
+
+  it('render_lastEventKnown_keepsItsExactDateInATimeElement', () => {
+    // GIVEN
+    fixture.componentRef.setInput('stats', [buildStats({ lastEventAt: '2026-09-26T10:00:00Z' })]);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    const element = fixture.nativeElement as HTMLElement;
+    const lastEvent = element.querySelector('time.last-event');
+    expect(lastEvent?.getAttribute('datetime')).toBe('2026-09-26T10:00:00Z');
+    expect(lastEvent?.getAttribute('title')).toMatch(/^Último evento: 26\/09\/2026 \d{2}:00:00$/);
+    expect(element.querySelector('.dead-letters')?.getAttribute('title')).toBe(
+      'Eventos que no se pudieron procesar',
+    );
+  });
+
+  it('render_neverPublishedWithHealthFields_hidesTheRatesBesideNoEvents', () => {
+    // GIVEN: the backend sends error_ratio 0 for a source that never published
+    fixture.componentRef.setInput('stats', [
+      buildStats({
+        lastEventAt: null,
+        minutesSinceLastEvent: null,
+        stale: true,
+        eventsProcessed: 0,
+        duplicatesDiscarded: 0,
+        deadLettered: 0,
+        eventsLastHour: 0,
+        errorRatio: 0,
+        healthStatus: 'STALE',
+      }),
+    ]);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Sin eventos');
+    expect(text).not.toContain('de errores');
+    expect(text).not.toContain('en la última hora');
+  });
+
+  it('summaryLabel_severalLateAndOneDegraded_pluralizesOnlyTheLateOnes', () => {
+    // GIVEN
+    fixture.componentRef.setInput('stats', [
+      buildStats({ sourceTeam: 'T01', healthStatus: 'HEALTHY' }),
+      buildStats({ sourceTeam: 'T02', healthStatus: 'HEALTHY' }),
+      buildStats({ sourceTeam: 'T03', healthStatus: 'DEGRADED' }),
+      buildStats({ sourceTeam: 'T05', healthStatus: 'HEALTHY' }),
+      buildStats({ sourceTeam: 'T07', healthStatus: 'STALE', stale: true }),
+      buildStats({ sourceTeam: 'T08', healthStatus: 'STALE', stale: true }),
+    ]);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    expect(fixture.componentInstance.summaryLabel()).toBe('2 de 6 atrasados y 1 con errores');
   });
 
   it('render_emptyStats_showsEmptyState', () => {
@@ -172,10 +195,109 @@ describe('IngestionSummaryPanelComponent', () => {
 
     // WHEN
     (fixture.nativeElement as HTMLElement)
-      .querySelector<HTMLButtonElement>('.source-card')
+      .querySelector<HTMLButtonElement>('.source-open')
       ?.click();
 
     // THEN
     expect(opened).toEqual(['T02']);
+  });
+
+  it('cards_degradedSource_goesAfterTheLateOnesAndBeforeTheHealthyOnes', () => {
+    // GIVEN
+    fixture.componentRef.setInput('stats', [
+      buildStats({ sourceTeam: 'T01', healthStatus: 'HEALTHY', errorRatio: 0 }),
+      buildStats({ sourceTeam: 'T03', healthStatus: 'DEGRADED', errorRatio: 0.2 }),
+      buildStats({ sourceTeam: 'T08', healthStatus: 'STALE', stale: true }),
+    ]);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    const cards = fixture.componentInstance.cards();
+    expect(cards.map(card => card.stats.sourceTeam)).toEqual(['T08', 'T03', 'T01']);
+    expect(fixture.componentInstance.summaryLabel()).toBe('1 de 3 atrasado y 1 con errores');
+  });
+
+  it('summaryLabel_onlyDegradedSources_countsThemWithErrors', () => {
+    // GIVEN
+    fixture.componentRef.setInput('stats', [
+      buildStats({ sourceTeam: 'T01', healthStatus: 'HEALTHY' }),
+      buildStats({ sourceTeam: 'T03', healthStatus: 'DEGRADED' }),
+      buildStats({ sourceTeam: 'T08', healthStatus: 'DEGRADED' }),
+    ]);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    const summary = (fixture.nativeElement as HTMLElement).querySelector('.sources-summary');
+    expect(summary?.textContent?.trim()).toBe('2 de 3 con errores');
+    expect(summary?.classList).toContain('needs-attention');
+  });
+
+  it('render_healthFieldsSent_showsEventsPerHourErrorRatioAndTheLight', () => {
+    // GIVEN: T03 with 10 events, 2 of them to the DLT
+    fixture.componentRef.setInput('stats', [
+      buildStats({
+        eventsProcessed: 8,
+        deadLettered: 2,
+        eventsLastHour: 8,
+        errorRatio: 0.2,
+        healthStatus: 'DEGRADED',
+      }),
+    ]);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    const card = (fixture.nativeElement as HTMLElement).querySelector('.source-card');
+    const text = card?.textContent?.replace(/\s+/g, ' ') ?? '';
+    expect(text).toContain('Con errores');
+    expect(text).toContain('8 en la última hora');
+    expect(text).toContain('20 % de errores (histórico)');
+    expect(card?.classList).toContain('is-degraded');
+  });
+
+  it('render_olderBackendWithoutHealthFields_showsNeitherRatioNorEventsPerHour', () => {
+    // GIVEN
+    fixture.componentRef.setInput('stats', [buildStats()]);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Al día');
+    expect(text).not.toContain('en la última hora');
+    expect(text).not.toContain('de errores');
+    const [card] = fixture.componentInstance.cards();
+    expect(card.eventsLastHour).toBeNull();
+    expect(card.errorRatio).toBeNull();
+  });
+
+  it('healthLight_clicked_opensItsTooltipAndDoesNotEmitTheSource', () => {
+    // GIVEN
+    const opened: string[] = [];
+    fixture.componentInstance.sourceSelect.subscribe(team => opened.push(team));
+    fixture.componentRef.setInput('stats', [
+      buildStats({ healthStatus: 'STALE', stale: true, minutesSinceLastEvent: 40 }),
+    ]);
+    fixture.detectChanges();
+    const trigger = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      'app-source-health-badge button',
+    );
+
+    // WHEN
+    trigger?.click();
+    trigger?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    fixture.detectChanges();
+
+    // THEN
+    expect(opened).toEqual([]);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[role="tooltip"]')?.textContent,
+    ).toBe('Atrasado: más de 15 min sin recibir eventos.');
   });
 });

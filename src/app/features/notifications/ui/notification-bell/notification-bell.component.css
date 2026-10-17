@@ -1,0 +1,141 @@
+:host {
+  display: inline-block;
+  position: relative;
+}
+
+/* The kit's .tpi-icon-btn draws the square button of the shell topbar; this anchors the badge. */
+.bell-trigger {
+  position: relative;
+}
+
+.bell-badge {
+  position: absolute;
+  top: 0;
+  right: 0;
+  pointer-events: none;
+}
+
+.bell-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: default;
+}
+
+.bell-panel {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  z-index: 21;
+  display: grid;
+  gap: 0.75rem;
+  width: min(26rem, 90vw);
+  max-height: min(32rem, 80vh);
+  overflow: auto;
+  padding: 1rem;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+  background: var(--tpi-surface);
+  color: var(--tpi-text);
+}
+
+.bell-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.bell-title {
+  margin: 0;
+  font-size: var(--fs-ui);
+}
+
+.bell-list {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bell-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bell-item:hover {
+  border-color: var(--tpi-border);
+}
+
+.bell-item:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+.bell-item-unread {
+  background: color-mix(in srgb, var(--tpi-primary) 8%, transparent);
+}
+
+.bell-dot {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-top: 0.375rem;
+  border-radius: 50%;
+  background: var(--tpi-primary);
+}
+
+.bell-item-text {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.bell-item-title {
+  font-weight: 600;
+}
+
+.bell-item:not(.bell-item-unread) .bell-item-title {
+  font-weight: 400;
+}
+
+.bell-item-body {
+  overflow-wrap: anywhere;
+}
+
+.bell-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.bell-error {
+  margin: 0;
+  color: var(--tpi-danger);
+}
+
+.bell-clear {
+  justify-self: center;
+}
+
+.bell-footer {
+  display: flex;
+  justify-content: center;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--tpi-border);
+}

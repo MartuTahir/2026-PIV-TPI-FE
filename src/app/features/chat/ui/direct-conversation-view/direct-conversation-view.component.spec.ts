@@ -112,8 +112,39 @@ describe('DirectConversationViewComponent', () => {
     fixture.detectChanges();
 
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector<HTMLInputElement>('input')?.disabled).toBe(true);
+    expect(element.querySelector<HTMLInputElement>('.conversation__composer input')?.disabled).toBe(
+      true,
+    );
     expect(element.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
+  });
+
+  it('shows the mute control with the state of the conversation', () => {
+    fixture.componentRef.setInput('muted', true);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    const toggle = element.querySelector<HTMLInputElement>(
+      'app-chat-mute-toggle input[role="switch"]',
+    );
+
+    expect(toggle?.checked).toBe(true);
+    expect(element.querySelector('app-chat-mute-toggle [role="status"]')?.textContent).toContain(
+      'Chat silenciado',
+    );
+  });
+
+  it('asks the container for the state the person chose', () => {
+    fixture.componentRef.setInput('muted', false);
+    fixture.detectChanges();
+    const emitted = vi.fn();
+    fixture.componentInstance.mutedChange.subscribe(emitted);
+
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLInputElement>('app-chat-mute-toggle input[role="switch"]')
+      ?.click();
+    fixture.detectChanges();
+
+    expect(emitted).toHaveBeenCalledWith(true);
   });
 
   it('emits the trimmed draft on submit', () => {

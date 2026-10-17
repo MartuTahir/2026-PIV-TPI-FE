@@ -2447,6 +2447,37 @@
       }
     }
   },
+  "groupProgress": {
+    "title": "Progress by group",
+    "lead": "Pick a group to see how far each of its students got.",
+    "openFromCourse": "Progress by group",
+    "groupLabel": "Group",
+    "groupPlaceholder": "Pick a group",
+    "pickGroup": "You have not picked a group yet.",
+    "loadingGroups": "Loading the groups...",
+    "loadingProgress": "Loading the progress...",
+    "groupsErrorTitle": "We could not load the groups",
+    "progressErrorTitle": "We could not load the progress of the group",
+    "retryHint": "Try again in a few minutes.",
+    "retry": "Retry",
+    "noGroupsTitle": "This course has no groups",
+    "noGroupsDescription": "Groups are created from the course administration.",
+    "emptyTitle": "This group has no students",
+    "emptyDescription": "When students are assigned to the group, their progress will show up here.",
+    "summary": "{{ count }} students in {{ group }}",
+    "tableLabel": "Progress of the students of {{ group }}",
+    "unknownStudent": "Student {{ id }}",
+    "nodes": "{{ completed }} of {{ total }} nodes",
+    "noNodes": "No nodes available",
+    "columns": {
+      "student": "Student",
+      "xp": "XP",
+      "progress": "Progress"
+    },
+    "rankingNoteTitle": "The ranking covers the whole cohort",
+    "rankingNote": "This view only filters the progress. The ranking and the XP belong to the whole cohort, whatever the group.",
+    "rankingLink": "See the ranking of the cohort"
+  },
   "levelHud": {
     "level": "Level",
     "max": "Max level",
@@ -2800,8 +2831,7 @@
       "pageSummary": "Page {{ page }} of {{ total }}",
       "tryLater": "Try again in a few seconds.",
       "trackingInterrupted": "We could not confirm the outcome. Your purchase is still recorded: do not repeat it.",
-      "checkStatus": "Check status",
-      "validationErrors": "Validation errors"
+      "checkStatus": "Check status"
     },
     "cancelOrder": {
       "button": "Cancel purchase",
@@ -2815,9 +2845,6 @@
       "processingLabel": "Processing",
       "processingTitle": "Purchase processing",
       "processingDetail": "Your purchase is processing…",
-      "confirmedLabel": "Confirmed",
-      "confirmedTitle": "Purchase confirmed!",
-      "confirmedDetail": "The item is now in your inventory.",
       "rejectedLabel": "Rejected",
       "rejectedTitle": "The purchase was rejected",
       "genericFailure": "We could not complete the purchase. You were not charged.",
@@ -3093,7 +3120,10 @@
         "OUT_OF_STOCK": "This offer is out of stock.",
         "COURSE_CLOSED": "The course has ended: purchases are no longer possible in this course.",
         "OFFER_EXPIRED": "This offer has expired.",
-        "IDEMPOTENCY_CONFLICT": "Conflict with the purchase key. You can retry now."
+        "IDEMPOTENCY_CONFLICT": "Conflict with the purchase key. You can retry now.",
+        "LIFE_CAP_REACHED": "You have already reached the maximum lives for this course. Nothing was charged.",
+        "LIFE_CAP_REACHED_MAX": "You have already reached the maximum lives for this course (maximum {{ maxLives }}). Nothing was charged.",
+        "INSUFFICIENT_FUNDS": "You do not have enough coins. Nothing was charged."
       },
       "enrollment": {
         "NOT_ENROLLED_TITLE": "You are not taking this subject",
@@ -3577,7 +3607,14 @@
           "title": "No matches",
           "description": "Try another name or legajo, or pick a different course."
         }
-      }
+      },
+      "mutedIndicator": "Muted"
+    },
+    "mute": {
+      "switchLabel": "Mute chat",
+      "stateMuted": "Chat muted",
+      "stateActive": "Chat with alerts",
+      "error": "The chat mute setting could not be changed. Try again."
     },
     "presence": {
       "online": "Online",
@@ -4809,6 +4846,8 @@
           "label": "Audit filters",
           "searchLabel": "Search the audit",
           "searchPlaceholder": "Search by user, email or resource…",
+          "entity": "Entity / Topic",
+          "allEntities": "All topics",
           "eventType": "Event type",
           "allEvents": "All events",
           "selectedOne": "1 selected",
@@ -9403,7 +9442,8 @@
       "not_enrolled": "You are not enrolled in this course",
       "unknown": "Not available for now",
       "unit_prerequisite_pending": "You still have to complete an earlier unit",
-      "origin_unavailable": "We could not check whether you can enter: a service is not responding. Try again in a few minutes"
+      "origin_unavailable": "We could not check whether you can enter: a service is not responding. Try again in a few minutes",
+      "challenge_unavailable": "This node's challenge is no longer available"
     },
     "material": {
       "FILE": "File",
@@ -9716,6 +9756,19 @@
     "updated": "🗺️ Archipelago updated",
     "enterDock": "⛵ SAIL TO THIS ISLAND →",
     "enterIn": "⛵ SAIL / ENTER THE ISLAND →",
+    "controlsAria": "Diorama controls",
+    "atmosphereAria": "Archipelago lighting",
+    "day": "Day",
+    "sunset": "Sunset",
+    "night": "Night",
+    "resetZoom": "100%",
+    "resetZoomTitle": "Reset camera zoom",
+    "banner": {
+      "island": "ISLAND {{ index }}: {{ title }}",
+      "locked": "🔒 LOCKED",
+      "completed": "★ ★ ★ COMPLETED",
+      "inProgress": "⚔️ IN PROGRESS"
+    },
     "biome": {
       "desert": "Desert",
       "snow": "Snow",
@@ -9895,7 +9948,8 @@
     "blocked": "🔒 {{ reason }}",
     "unit_prerequisite_pending": "You still have to complete an earlier unit",
     "date_restricted": "This challenge is not open on this date yet",
-    "origin_unavailable": "We could not check whether you can enter: a service is not responding. Try again in a few minutes"
+    "origin_unavailable": "We could not check whether you can enter: a service is not responding. Try again in a few minutes",
+    "challenge_unavailable": "This node's challenge is no longer available"
   },
   "avatarEditor": {
     "toCourses": "My courses",
@@ -10539,6 +10593,89 @@
     "deleteWarning": "This action cannot be undone.",
     "cancelDelete": "Cancel deletion",
     "deleted": "Item deleted: {{ path }}. Pending save."
+  },
+  "notifications": {
+    "categories": {
+      "CHALLENGES": "Challenges",
+      "COURSES": "Courses",
+      "CHAT": "Messages",
+      "MARKET": "Market",
+      "ACCOUNT": "Account",
+      "SYSTEM": "System and management",
+      "OTHER": "Other"
+    },
+    "filters": {
+      "label": "Notification filters",
+      "category": "Category",
+      "allCategories": "All categories",
+      "categoriesLegend": "Categories",
+      "categoryWithUnread": "{{ name }} ({{ count }})",
+      "unreadOnly": "Unread only",
+      "search": "Search notifications",
+      "searchPlaceholder": "Search by text or date (e.g. 10/15)",
+      "clearSearch": "Clear search",
+      "from": "From",
+      "to": "To",
+      "clear": "Clear filters",
+      "invalidRange": "The \"From\" date cannot be after the \"To\" date."
+    },
+    "title": "Notifications",
+    "markAllRead": "Mark all as read",
+    "loading": "Loading notifications",
+    "loadMore": "Load more",
+    "unread": "Unread",
+    "empty": {
+      "title": "No notifications",
+      "description": "New notices will show up here.",
+      "filteredTitle": "No notifications match",
+      "filteredDescription": "Try other filters or clear them to see everything."
+    },
+    "errors": {
+      "load": "Notifications could not be loaded."
+    },
+    "bell": {
+      "trigger": "Notification center",
+      "triggerWithUnread": "Notification center, {{ count }} unread",
+      "close": "Close notifications",
+      "panelLabel": "Recent notifications",
+      "seeAll": "See all"
+    },
+    "page": {
+      "lead": "Notice history of your account.",
+      "results": "{{ count }} notifications",
+      "listHeading": "Notification list",
+      "errorDescription": "Check your connection and try again.",
+      "retry": "Retry",
+      "noun": "notifications",
+      "view": {
+        "label": "History view",
+        "cards": "Cards",
+        "list": "List"
+      }
+    },
+    "card": {
+      "new": "New",
+      "read": "Read",
+      "ariaLabel": "{{ title }}. {{ body }}. Status: {{ status }}",
+      "urgentPrefix": "Urgent data retention alert:",
+      "retentionAlert": "RETENTION ALERT",
+      "finalExpiration": "URGENT - EXPIRATION",
+      "manageRetention": "Manage retention",
+      "viewDetail": "View detail",
+      "desktopTitle": "Administration notice",
+      "desktopBody": "This action needs a desktop screen to run purge or retention processes."
+    }
+  },
+  "common": {
+    "pagination": {
+      "showing": "Showing",
+      "of": "of",
+      "pageSize": "Per page",
+      "nav": "Pagination for",
+      "previous": "Previous page",
+      "next": "Next page",
+      "page": "Page"
+    }
   },
   "sokoban": {
     "routeTitle": "Warehouse — Code Blocks",

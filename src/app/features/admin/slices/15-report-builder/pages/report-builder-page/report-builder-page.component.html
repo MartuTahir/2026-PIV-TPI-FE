@@ -83,6 +83,7 @@
         <app-report-results
           [response]="result"
           [loading]="running()"
+          [courseNames]="courses.names()"
           (pageRequested)="onPageRequested($event)"
         />
       </generic-card>

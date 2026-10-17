@@ -101,7 +101,9 @@ describe('CourseChannelViewComponent', () => {
     document.body.appendChild(fixture.nativeElement);
     fixture.detectChanges();
 
-    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('input');
+    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      '.channel__composer input',
+    );
     expect(document.activeElement).toBe(input);
 
     document.body.removeChild(fixture.nativeElement);
@@ -113,7 +115,9 @@ describe('CourseChannelViewComponent', () => {
     document.body.appendChild(fixture.nativeElement);
     fixture.detectChanges();
 
-    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('input');
+    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      '.channel__composer input',
+    );
     expect(document.activeElement).not.toBe(input);
 
     document.body.removeChild(fixture.nativeElement);
@@ -125,12 +129,41 @@ describe('CourseChannelViewComponent', () => {
     fixture.detectChanges();
 
     const element = fixture.nativeElement as HTMLElement;
-    const input = element.querySelector<HTMLInputElement>('input');
+    const input = element.querySelector<HTMLInputElement>('.channel__composer input');
     const sendButton = element.querySelector<HTMLButtonElement>('button[type="submit"]');
 
     expect(input?.disabled).toBe(true);
     expect(sendButton?.disabled).toBe(true);
     expect(element.textContent).toContain('Solo lectura');
+  });
+
+  it('shows the mute control with the state of the room', () => {
+    fixture.componentRef.setInput('muted', true);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    const toggle = element.querySelector<HTMLInputElement>(
+      'app-chat-mute-toggle input[role="switch"]',
+    );
+
+    expect(toggle?.checked).toBe(true);
+    expect(element.querySelector('app-chat-mute-toggle [role="status"]')?.textContent).toContain(
+      'Chat silenciado',
+    );
+  });
+
+  it('asks the container for the state the person chose', () => {
+    fixture.componentRef.setInput('muted', false);
+    fixture.detectChanges();
+    const emitted = vi.fn();
+    fixture.componentInstance.mutedChange.subscribe(emitted);
+
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLInputElement>('app-chat-mute-toggle input[role="switch"]')
+      ?.click();
+    fixture.detectChanges();
+
+    expect(emitted).toHaveBeenCalledWith(true);
   });
 
   it('renders the send error when the broker rejects a message', () => {

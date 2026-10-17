@@ -36,6 +36,7 @@ function direct(
   courseId: string | null,
   memberIds: readonly string[],
   kind: Conversation['kind'] = 'STUDENT_PAIR',
+  muted = false,
 ): Conversation {
   return {
     id,
@@ -45,6 +46,7 @@ function direct(
     canWrite: true,
     archive: ARCHIVE,
     memberIds,
+    muted,
   };
 }
 
@@ -70,12 +72,14 @@ function individualArgs(
   names: ReadonlyMap<string, string>,
   unread: ReadonlyMap<string, number>,
   roles: ReadonlyMap<string, string> = new Map(),
+  muted: ReadonlyMap<string, boolean> = new Map(),
 ): IndividualRowsArgs {
   return {
     courseId: 'c-1',
     selfId: 'me',
     conversations,
     unread,
+    muted,
     nameOf: userId => names.get(userId) ?? null,
     roleOf: userId => roles.get(userId) ?? null,
   };
@@ -91,6 +95,7 @@ function row(overrides: Partial<PanelRow>): PanelRow {
     isProfessor: false,
     memberCount: null,
     unread: 0,
+    muted: false,
     ...overrides,
   };
 }
@@ -204,6 +209,7 @@ describe('chat panel individual rows', () => {
         isProfessor: true,
         memberCount: null,
         unread: 4,
+        muted: false,
       },
     ]);
   });
@@ -230,6 +236,7 @@ describe('chat panel individual rows', () => {
       selfId: '',
       conversations,
       unread: new Map(),
+      muted: new Map(),
       nameOf: userId => names.get(userId) ?? null,
       roleOf: userId => roles.get(userId) ?? null,
     };
@@ -278,9 +285,43 @@ describe('chat panel individual rows', () => {
   });
 });
 
+describe('chat panel row mute flag', () => {
+  it('reads the flag of the loaded room and lets a local change win over it', () => {
+    const conversations = [
+      direct('conv-1', 'c-1', ['me', 'ana'], 'STUDENT_PAIR', true),
+      direct('conv-2', 'c-1', ['me', 'luis']),
+    ];
+    const names = new Map([
+      ['ana', 'Ana'],
+      ['luis', 'Luis'],
+    ]);
+
+    const rows = individualRows(
+      individualArgs(conversations, names, new Map(), new Map(), new Map([['conv-2', true]])),
+    );
+
+    expect(rows.find(entry => entry.key === 'direct:conv-1')?.muted).toBe(true);
+    expect(rows.find(entry => entry.key === 'direct:conv-2')?.muted).toBe(true);
+  });
+
+  it('keeps a room with alerts untouched', () => {
+    const rows = individualRows(
+      individualArgs(
+        [direct('conv-1', 'c-1', ['me', 'ana'])],
+        new Map([['ana', 'Ana']]),
+        new Map(),
+      ),
+    );
+
+    expect(rows[0].muted).toBe(false);
+  });
+});
+
 describe('chat panel group rows', () => {
   it('always returns exactly one row for the course', () => {
-    expect(groupRows({ courseId: 'c-1', channel: null, unread: new Map() })).toEqual([
+    expect(
+      groupRows({ courseId: 'c-1', channel: null, unread: new Map(), muted: new Map() }),
+    ).toEqual([
       {
         key: 'course:c-1',
         target: { kind: 'course', courseId: 'c-1' },
@@ -290,6 +331,7 @@ describe('chat panel group rows', () => {
         isProfessor: false,
         memberCount: null,
         unread: 0,
+        muted: false,
       },
     ]);
   });
@@ -297,19 +339,42 @@ describe('chat panel group rows', () => {
   it('reads the member count and unread from the course channel', () => {
     const unread = new Map([['g-1', 6]]);
 
-    const rows = groupRows({ courseId: 'c-1', channel: channel('g-1', 'c-1', 12), unread });
+    const rows = groupRows({
+      courseId: 'c-1',
+      channel: channel('g-1', 'c-1', 12),
+      unread,
+      muted: new Map(),
+    });
 
     expect(rows).toHaveLength(1);
     expect(rows[0].memberCount).toBe(12);
     expect(rows[0].unread).toBe(6);
   });
 
+  it('carries the mute flag of the group channel, and no channel is never muted', () => {
+    const muted = new Map([['g-1', true]]);
+
+    expect(
+      groupRows({ courseId: 'c-1', channel: channel('g-1', 'c-1', 3), unread: new Map(), muted })[0]
+        .muted,
+    ).toBe(true);
+    expect(groupRows({ courseId: 'c-1', channel: null, unread: new Map(), muted })[0].muted).toBe(
+      false,
+    );
+  });
+
   it('has a stable key per course', () => {
-    const first = groupRows({ courseId: 'c-1', channel: null, unread: new Map() })[0];
+    const first = groupRows({
+      courseId: 'c-1',
+      channel: null,
+      unread: new Map(),
+      muted: new Map(),
+    })[0];
     const second = groupRows({
       courseId: 'c-1',
       channel: channel('g-1', 'c-1', 3),
       unread: new Map(),
+      muted: new Map(),
     })[0];
 
     expect(first.key).toBe(second.key);

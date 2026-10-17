@@ -31,6 +31,7 @@ import {
   ChannelMessageItemComponent,
   CourseChannelMessage,
 } from '../channel-message-item/channel-message-item.component';
+import { ChatMuteToggleComponent } from '../chat-mute-toggle/chat-mute-toggle.component';
 import { PresenceOnlineCountComponent } from '../presence-online-count/presence-online-count.component';
 
 /**
@@ -55,6 +56,7 @@ import { PresenceOnlineCountComponent } from '../presence-online-count/presence-
     GenericInput,
     GenericSpinner,
     ChannelMessageItemComponent,
+    ChatMuteToggleComponent,
     PresenceOnlineCountComponent,
     TPipe,
   ],
@@ -68,6 +70,12 @@ import { PresenceOnlineCountComponent } from '../presence-online-count/presence-
         <generic-badge [tone]="statusTone()" appearance="soft" size="sm">
           {{ statusKey() | t }}
         </generic-badge>
+        <app-chat-mute-toggle
+          class="channel__mute"
+          [muted]="muted()"
+          [busy]="muteBusy()"
+          (mutedChange)="mutedChange.emit($event)"
+        />
       </header>
 
       @if (isLoading()) {
@@ -141,15 +149,22 @@ import { PresenceOnlineCountComponent } from '../presence-online-count/presence-
 
     .channel__header {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 0.75rem;
     }
 
+    /* The title and the online count stack, so the count reads under the name. */
     .channel__heading {
       display: flex;
       flex-direction: column;
       gap: 0.125rem;
       min-width: 0;
+    }
+
+    /* The mute control sits at the end of the header, after the title and the state. */
+    .channel__mute {
+      margin-inline-start: auto;
     }
 
     .channel__title {
@@ -223,10 +238,16 @@ export class CourseChannelViewComponent {
   readonly isLoading = input(false);
   readonly loadError = input<string | null>(null);
   readonly sendError = input<string | null>(null);
+  /** Whether the person silenced this room (HU3/17). */
+  readonly muted = input(false);
+  /** True while a mute change is in flight. */
+  readonly muteBusy = input(false);
 
   readonly send = output<string>();
   readonly retry = output<void>();
   readonly appeal = output<CourseChannelMessage>();
+  /** Mute state the person asked for. */
+  readonly mutedChange = output<boolean>();
 
   readonly draft = signal('');
 

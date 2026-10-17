@@ -1,4 +1,5 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
@@ -17,6 +18,7 @@ import {
   MOCK_USERS_PAGE,
   COURSE_UUID,
 } from '../../data-access/ai-consumption-users.fixture';
+import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { AiConsumptionUsersPageComponent, isUuid } from './ai-consumption-users-page.component';
 
 /** The resource the page reads. */
@@ -43,6 +45,7 @@ function answer(overrides: Partial<UsersConsumption> = {}): UsersConsumption {
 describe('AiConsumptionUsersPageComponent', () => {
   let fixture: ComponentFixture<AiConsumptionUsersPageComponent>;
   let component: AiConsumptionUsersPageComponent;
+  let http: HttpTestingController;
   let valueSignal: ReturnType<typeof signal<UsersConsumption | undefined>>;
   let errorSignal: ReturnType<typeof signal<unknown>>;
   let loadingSignal: ReturnType<typeof signal<boolean>>;
@@ -51,7 +54,10 @@ describe('AiConsumptionUsersPageComponent', () => {
   let toast: ReturnType<typeof vi.fn>;
   let usersResourceSpy: ReturnType<typeof vi.fn>;
 
-  async function render(data: UsersConsumption): Promise<void> {
+  async function render(
+    data: UsersConsumption,
+    options?: { realCourseLookup?: boolean },
+  ): Promise<void> {
     valueSignal = signal<UsersConsumption | undefined>(data);
     errorSignal = signal<unknown>(undefined);
     loadingSignal = signal(false);
@@ -62,9 +68,11 @@ describe('AiConsumptionUsersPageComponent', () => {
       hasValue: () => true,
       reload: () => reloaded++,
     }));
-    await TestBed.configureTestingModule({
+    const moduleDef = TestBed.configureTestingModule({
       imports: [AiConsumptionUsersPageComponent],
       providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
         provideSpanishI18n(),
         {
           provide: AiConsumptionService,
@@ -72,9 +80,27 @@ describe('AiConsumptionUsersPageComponent', () => {
         },
         { provide: ToastService, useValue: { success: toast } },
       ],
-    }).compileComponents();
+    });
+    if (!options?.realCourseLookup) {
+      moduleDef.overrideComponent(AiConsumptionUsersPageComponent, {
+        set: {
+          providers: [
+            {
+              provide: CourseLookupService,
+              useValue: {
+                names: signal(new Map<string, string>()),
+                request: vi.fn(),
+                label: vi.fn((id: string) => id),
+              },
+            },
+          ],
+        },
+      });
+    }
+    await moduleDef.compileComponents();
     fixture = TestBed.createComponent(AiConsumptionUsersPageComponent);
     component = fixture.componentInstance;
+    http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
   }
 
@@ -82,6 +108,10 @@ describe('AiConsumptionUsersPageComponent', () => {
     reloaded = 0;
     setBudget = vi.fn(() => of(MOCK_SET_BUDGET));
     toast = vi.fn();
+  });
+
+  afterEach(() => {
+    http?.verify();
   });
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
@@ -369,6 +399,23 @@ describe('AiConsumptionUsersPageComponent', () => {
 
     // THEN: nothing happens, the drawer of the in-flight course is not replaced
     expect(component.budgetOpen()).toBe(false);
+  });
+
+  it('resolves the course names of the pool cards, table and budget drawer from T02', async () => {
+    // GIVEN / WHEN: the page loads with a course pool and a user in that course
+    await render(answer(), { realCourseLookup: true });
+    http
+      .expectOne(`/api/course/course-cohorts/${COURSE_UUID}`)
+      .flush({ courseBaseName: 'Programación IV' });
+    component.openBudget(COURSE_UUID);
+    fixture.detectChanges();
+
+    // THEN: the pool card, the users table and the drawer display the resolved course name, and no duplicate lookup is sent
+    expect(host().querySelector('.pool-course')?.textContent?.trim()).toBe('Programación IV');
+    expect(text()).toContain('Programación IV');
+    expect(host().querySelector('.read-only-course .value')?.textContent?.trim()).toBe(
+      'Programación IV',
+    );
   });
 });
 

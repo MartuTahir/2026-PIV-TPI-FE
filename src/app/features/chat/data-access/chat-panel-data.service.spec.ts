@@ -636,7 +636,12 @@ function channel(id: string, courseId: string, memberCount: number): CourseChann
   };
 }
 
-function direct(id: string, courseId: string | null, memberIds: readonly string[]): Conversation {
+function direct(
+  id: string,
+  courseId: string | null,
+  memberIds: readonly string[],
+  muted = false,
+): Conversation {
   return {
     id,
     kind: 'STUDENT_PAIR',
@@ -645,6 +650,7 @@ function direct(id: string, courseId: string | null, memberIds: readonly string[
     canWrite: true,
     archive: ARCHIVE,
     memberIds,
+    muted,
   };
 }
 
