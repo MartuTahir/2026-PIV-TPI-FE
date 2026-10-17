@@ -911,6 +911,35 @@ describe('ParameterEditModalComponent', () => {
         expect(host.querySelector('button[aria-label="Cerrar edición"]')).not.toBeNull();
       });
 
+      it('treats the X and the backdrop as "Seguir editando" while the question is open', () => {
+        openParameter(withTest);
+        removeTest();
+        closeWithX();
+        expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();
+
+        closeWithX();
+        expect(host.querySelector('[role="alertdialog"]')).toBeNull();
+        expect(host.querySelector('#field-test')).toBeNull();
+
+        closeWithX();
+        host.querySelector<HTMLElement>('generic-drawer .backdrop')?.click();
+        fixture.detectChanges();
+
+        expect(host.querySelector('[role="alertdialog"]')).toBeNull();
+        expect(cancelledCount).toBe(0);
+      });
+
+      it('leaves only through "Salir sin guardar" once the question is open', () => {
+        openParameter(withTest);
+        removeTest();
+        closeWithX();
+
+        buttonWithText(discard).click();
+        fixture.detectChanges();
+
+        expect(cancelledCount).toBe(1);
+      });
+
       it('does not close or ask while the change is being saved', () => {
         openParameter(withTest);
         removeTest();

@@ -1045,6 +1045,8 @@ export class ParameterEditModalComponent {
    * The drawer closes itself on Esc, on its X and on the backdrop. It is opened again at once,
    * before it is drawn, so the panel decides as with Cancelar: Esc answers the open question as
    * "go back", and the panel only closes when no question is open and nothing would be lost.
+   * With the discard question open, X, backdrop and Esc all mean "Seguir editando"; leaving
+   * with unsaved changes takes the explicit "Salir sin guardar" button.
    */
   protected onDismiss(): void {
     this.drawer().open.set(true);
