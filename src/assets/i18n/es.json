@@ -138,7 +138,7 @@
       "noDate": "Sin fecha",
       "noTime": "Sin hora",
       "deadlineTimeHint": "Opcional · por defecto 23:59",
-      "deadlineHint": "Opcional: fecha y hora máxima para completar el desafío. Sin ella, el intento no tiene vencimiento.",
+      "deadlineHint": "Opcional: fecha y hora máxima para completar el desafío. Sin ella el intento no vence; en los prácticos el workspace se cierra a los 7 días.",
       "deadlineDateHint": "Opcional: último día para completar el desafío.",
       "opensDate": "Fecha de apertura",
       "opensDateHint": "Opcional: hasta entonces nadie puede empezar el desafío.",

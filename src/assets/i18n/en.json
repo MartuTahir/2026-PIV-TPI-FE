@@ -138,7 +138,7 @@
       "noDate": "No date",
       "noTime": "No time",
       "deadlineTimeHint": "Optional · defaults to 23:59",
-      "deadlineHint": "Optional: the latest date and time to complete the challenge. Without it the attempt never expires.",
+      "deadlineHint": "Optional: the latest date and time to complete the challenge. Without it the attempt never expires; in practical challenges the workspace closes after 7 days.",
       "deadlineDateHint": "Optional: the last day to complete the challenge.",
       "opensDate": "Opening date",
       "opensDateHint": "Optional: nobody can start the challenge before then.",
