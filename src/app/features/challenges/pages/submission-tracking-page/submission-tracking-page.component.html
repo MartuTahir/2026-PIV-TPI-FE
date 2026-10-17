@@ -108,8 +108,9 @@
             <ng-template genericTableCell="student" let-value>
               <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
               @let row = rowFor(value);
+              <!-- ui-review: preserving [attr.title] for raw identifier accessibility while tooltip provides visual overlay -->
               <generic-tooltip [text]="row.studentId">
-                <span class="student-name">
+                <span class="student-name" [attr.title]="row.studentId">
                   {{ studentLabel(row) }}
                 </span>
               </generic-tooltip>
