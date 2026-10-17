@@ -48,6 +48,10 @@ describe('PublicProfilePageComponent', () => {
       getPublicProfile(_id: string): Observable<PublicProfile> {
         return of(profile);
       }
+
+      getPublicProfileBanner(_id: string): Observable<{ bannerUrl: string | null }> {
+        return of({ bannerUrl: profile.bannerUrl ?? null });
+      }
     }
 
     class AdminUsersServiceStub {
@@ -101,5 +105,25 @@ describe('PublicProfilePageComponent', () => {
     expect(compiled.textContent).toContain('Córdoba');
     expect(compiled.textContent).toContain('America/Argentina/Cordoba');
     expect(compiled.textContent).toContain('Actividad de la cuenta');
+  });
+
+  it('shows the public banner without depending on the mini-profile flow', () => {
+    setUp({ ...adminViewOfProfile, bannerUrl: 'https://storage.example/banner.webp' });
+
+    const banner = compiled.querySelector<HTMLImageElement>('.profile-banner img');
+    expect(banner?.src).toBe('https://storage.example/banner.webp');
+    expect(banner?.alt).toBe('');
+  });
+
+  it('falls back to the same banner surface when the image cannot be loaded', () => {
+    setUp({ ...adminViewOfProfile, bannerUrl: 'https://storage.example/missing.webp' });
+
+    compiled
+      .querySelector<HTMLImageElement>('.profile-banner img')
+      ?.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+
+    expect(compiled.querySelector('.profile-banner')?.classList).toContain('fallback');
+    expect(compiled.querySelector('.profile-banner img')).toBeNull();
   });
 });

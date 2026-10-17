@@ -12,7 +12,7 @@ import { GitLinkService } from '../../../onboarding/data-access/git-link.service
 import { ProfileService } from '../../data-access/profile.service';
 import { NotificationPreferenceKey } from '../../data-access/notification-preferences.service';
 import { ProfilePageComponent } from './profile-page.component';
-import { vi } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import { GenericSwitch } from '@2026-p4-fe/ui';
 
 @Component({ standalone: true, template: '' })
@@ -36,6 +36,9 @@ describe('ProfilePageComponent logout confirmation', () => {
   let host: HTMLElement;
   let logoutCalls: number;
   let shellAvatars: (string | null)[];
+  let profileMe: Mock<() => Observable<MeResponse>>;
+  let uploadBanner: Mock<(file: File) => Observable<MeResponse>>;
+  let deleteBanner: Mock<() => Observable<void>>;
   let notificationPreferences: {
     get: ReturnType<typeof vi.fn>;
     update: ReturnType<typeof vi.fn>;
@@ -44,6 +47,9 @@ describe('ProfilePageComponent logout confirmation', () => {
   beforeEach(() => {
     logoutCalls = 0;
     shellAvatars = [];
+    profileMe = vi.fn(() => of(me));
+    uploadBanner = vi.fn(() => of({ ...me, bannerUrl: 'https://files.example/banner.jpg' }));
+    deleteBanner = vi.fn(() => of(undefined));
     notificationPreferences = {
       get: vi.fn(() => of({ preferences: [] })),
       update: vi.fn(() =>
@@ -59,14 +65,19 @@ describe('ProfilePageComponent logout confirmation', () => {
         {
           provide: ProfileService,
           useValue: {
-            me: (): Observable<MeResponse> => of(me),
+            me: (): Observable<MeResponse> => profileMe(),
             uploadAvatar: (): Observable<MeResponse> =>
               of({ ...me, avatarUrl: 'https://files.example/ana.png' }),
             deleteAvatar: (): Observable<void> => of(undefined),
+            uploadBanner: (file: File): Observable<MeResponse> => uploadBanner(file),
+            deleteBanner: (): Observable<void> => deleteBanner(),
             myEnrollments: (): Observable<never[]> => of([]),
-            notificationPreferences: () =>
+            notificationPreferences: (): Observable<{ preferences: [] }> =>
               (notificationPreferences.get as () => Observable<{ preferences: [] }>)(),
-            updateNotificationPreference: (key: NotificationPreferenceKey, enabled: boolean) =>
+            updateNotificationPreference: (
+              key: NotificationPreferenceKey,
+              enabled: boolean,
+            ): Observable<{ preferences: { key: string; enabled: boolean }[] }> =>
               (
                 notificationPreferences.update as (
                   preferenceKey: NotificationPreferenceKey,
@@ -138,6 +149,66 @@ describe('ProfilePageComponent logout confirmation', () => {
     page.removePhoto();
 
     expect(shellAvatars).toEqual(['https://files.example/ana.png', null]);
+  });
+
+  it('keeps the banner editor open when the upload fails and closes it after a retry', () => {
+    const page = fixture.componentInstance as unknown as {
+      changeBanner(file: File): void;
+      applyBanner(file: File): void;
+      bannerDraft(): File | null;
+      bannerError(): string | null;
+      bannerUploadError(): string | null;
+    };
+    const source = new File(['source'], 'source.png', { type: 'image/png' });
+    const cropped = new File(['cropped'], 'banner.jpg', { type: 'image/jpeg' });
+    uploadBanner.mockReturnValueOnce(throwError(() => new Error('storage unavailable')));
+
+    page.changeBanner(source);
+    page.applyBanner(cropped);
+    expect(page.bannerDraft()).toBe(source);
+    expect(page.bannerError()).toBeNull();
+    expect(page.bannerUploadError()).not.toBeNull();
+
+    page.applyBanner(cropped);
+    expect(page.bannerDraft()).toBeNull();
+    expect(page.bannerUploadError()).toBeNull();
+  });
+
+  it('clears an upload error when the banner editor is cancelled', () => {
+    const page = fixture.componentInstance as unknown as {
+      changeBanner(file: File): void;
+      applyBanner(file: File): void;
+      cancelBannerAdjust(): void;
+      bannerDraft(): File | null;
+      bannerUploadError(): string | null;
+    };
+    const source = new File(['source'], 'source.png', { type: 'image/png' });
+    uploadBanner.mockReturnValueOnce(throwError(() => new Error('storage unavailable')));
+    page.changeBanner(source);
+    page.applyBanner(new File(['cropped'], 'banner.jpg', { type: 'image/jpeg' }));
+
+    page.cancelBannerAdjust();
+
+    expect(page.bannerDraft()).toBeNull();
+    expect(page.bannerUploadError()).toBeNull();
+  });
+
+  it('keeps the banner removed locally without starting a stale refresh', () => {
+    const page = fixture.componentInstance as unknown as {
+      removeBanner(): void;
+      me(): MeResponse | null | undefined;
+      bannerError(): string | null;
+    };
+    (fixture.componentInstance as unknown as { me: { set(value: MeResponse): void } }).me.set({
+      ...me,
+      bannerUrl: 'https://files.example/old-banner.jpg',
+    });
+
+    page.removeBanner();
+
+    expect(page.me()?.bannerUrl).toBeNull();
+    expect(page.bannerError()).toBeNull();
+    expect(profileMe).toHaveBeenCalledTimes(1);
   });
 
   it('asks for confirmation and keeps the session when cancelled', () => {

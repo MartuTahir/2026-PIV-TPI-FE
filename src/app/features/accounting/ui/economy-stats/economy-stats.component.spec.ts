@@ -48,6 +48,39 @@ describe('EconomyStatsComponent', () => {
     expect(text()).toContain('Nivel 8 · faltan 360 XP para el 9');
   });
 
+  describe('help', () => {
+    const triggers = (): HTMLButtonElement[] =>
+      Array.from(host.querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'));
+
+    it('explains lives and coins, each next to its own name, and leaves XP without help', () => {
+      const labels = triggers().map(button => button.getAttribute('aria-label'));
+
+      expect(labels).toEqual(['Ayuda: Vidas', 'Ayuda: Monedas']);
+      expect(host.querySelector('.xp app-help-hint')).toBeNull();
+      expect(host.querySelector('.lives .res-name app-help-hint')).not.toBeNull();
+      expect(host.querySelector('.coins .res-name app-help-hint')).not.toBeNull();
+    });
+
+    it('opens the definition of coins from its button', async () => {
+      triggers()[1].click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const panel = document.querySelector('[role="dialog"]');
+      expect(panel?.textContent).toContain('Las monedas son lo que ganás en la plataforma');
+    });
+
+    it('does not take over the filter buttons of lives and coins', () => {
+      const emitted = vi.fn();
+      fixture.componentInstance.filter.subscribe(emitted);
+
+      triggers()[0].click();
+
+      expect(emitted).not.toHaveBeenCalled();
+    });
+  });
+
   it('says the last level is the maximum instead of pointing to a next one', () => {
     show({ ...course, level: 10, currentXp: 1000, levelXp: 1000 });
 

@@ -301,6 +301,17 @@
   margin-top: 0.75rem;
 }
 
+/* The closing action of the reading sits apart from the material, under a divider (T-33.4). */
+.hud-reading-footer {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--tpi-border);
+}
+
+.hud-reading-footer .hud-btn {
+  margin-top: 0;
+}
+
 .hud-answer ::ng-deep .btn {
   font-family: var(--font-ui);
   font-size: 1rem;
