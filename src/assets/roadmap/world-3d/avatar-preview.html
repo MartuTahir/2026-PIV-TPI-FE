@@ -153,13 +153,13 @@
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(FONDO_TARJETA);
       const camera = new THREE.PerspectiveCamera(
-        45,
+        38,
         window.innerWidth / window.innerHeight,
         0.1,
-        20,
+        30,
       );
-      camera.position.set(0, 0.52, 1.36);
-      camera.lookAt(0, 0.38, 0);
+      camera.position.set(0, 1.15, 3.8);
+      camera.lookAt(0, 0.95, 0);
 
       const renderer = new THREE.WebGLRenderer({ antialias: true });
       renderer.setSize(window.innerWidth, window.innerHeight);
@@ -169,12 +169,12 @@
       // Manual character rotation (drag) + zoom (wheel). No panning so as
       // not to lose the framing; it also benefits the login preview (same file).
       const controls = new OrbitControls(camera, renderer.domElement);
-      controls.target.set(0, 0.38, 0);
+      controls.target.set(0, 0.95, 0);
       controls.enableDamping = true;
       controls.dampingFactor = 0.08;
       controls.enablePan = false;
-      controls.minDistance = 0.7;
-      controls.maxDistance = 3.5;
+      controls.minDistance = 1.8;
+      controls.maxDistance = 6.0;
       controls.minPolarAngle = 0.35;
       controls.maxPolarAngle = Math.PI / 2 + 0.15;
       controls.update();
@@ -2231,18 +2231,22 @@
       function pickPetAnimClip(names, type) {
         if (type === 'ground') {
           const crawl = names.find(n => /crawl/i.test(n));
-          if (crawl) return crawl;
-          return (
+          if (crawl) {
+            return { walk: crawl, idle: crawl };
+          }
+          const walk = names.find(n => /walk/i.test(n)) ?? names.find(n => /run/i.test(n)) ?? null;
+          const idle =
             names.find(n => /idle/i.test(n) && !/headlow|hitreact/i.test(n)) ??
             names.find(n => /stand/i.test(n)) ??
-            names.find(n => /walk/i.test(n)) ??
+            names.find(n => /idle/i.test(n)) ??
             names[0] ??
-            null
-          );
+            null;
+          return { walk, idle };
         }
         return (
           names.find(n => /flying_idle|idle/i.test(n) && !/fast/i.test(n)) ??
           names.find(n => /flying/i.test(n) && !/fast|attack|death|hit/i.test(n)) ??
+          names.find(n => /flying_idle|idle/i.test(n)) ??
           names[0] ??
           null
         );
@@ -2550,6 +2554,7 @@
         activePetObject = group;
 
         if (def.type === 'ground') {
+          group.scale.setScalar(scaleFactor);
           scene.add(group);
         } else if (parentGroup) {
           parentGroup.add(group);
@@ -2586,9 +2591,33 @@
               const petMixer = new THREE.AnimationMixer(model);
               group.userData.mixer = petMixer;
               const names = gltf.animations.map(a => a.name);
-              const selName = pickPetAnimClip(names, def.type);
-              const clip = gltf.animations.find(a => a.name === selName) || gltf.animations[0];
-              if (clip) petMixer.clipAction(clip).play();
+              const sel = pickPetAnimClip(names, def.type);
+              const byName = n => gltf.animations.find(c => c.name === n) || null;
+              if (def.type === 'ground' && sel && typeof sel !== 'string') {
+                const idleClip = sel.idle ? byName(sel.idle) : null;
+                const walkClip = sel.walk ? byName(sel.walk) : null;
+                const idleAction = idleClip ? petMixer.clipAction(idleClip) : null;
+                const walkAction = walkClip ? petMixer.clipAction(walkClip) : null;
+                let current = idleAction;
+                if (idleAction) idleAction.play();
+                group.userData.setWalking = isWalking => {
+                  if (idleAction && walkAction && idleAction === walkAction) {
+                    idleAction.timeScale = isWalking ? 1.0 : 0.35;
+                    return;
+                  }
+                  const target = isWalking && walkAction ? walkAction : idleAction;
+                  if (target && target !== current) {
+                    target.reset().fadeIn(0.2).play();
+                    if (current) current.fadeOut(0.2);
+                    current = target;
+                  }
+                };
+              } else {
+                const clipName =
+                  typeof sel === 'string' ? sel : sel?.idle || gltf.animations[0].name;
+                const clip = byName(clipName) || gltf.animations[0];
+                if (clip) petMixer.clipAction(clip).play();
+              }
             }
 
             if (petType === 'drone') {
@@ -2625,57 +2654,46 @@
         const dt = Math.min(delta, 0.1);
         const ppx = pr ? pr.position.x : 0;
         const ppz = pr ? pr.position.z : 0;
+        const groundY = pr ? pr.position.y : 0;
         const yaw = pr ? pr.rotation.y : 0;
-        // Behind the player depending on where they face.
-        const anx = ppx - Math.sin(yaw) * 0.85;
-        const anz = ppz - Math.cos(yaw) * 0.85;
-        // Walls only where there is a collision system (world, not preview).
-        const blocked = (x, z) =>
-          typeof checkBuildingCollision === 'function' && checkBuildingCollision(x, z, 0.15);
-        // Validated anchor: if it falls inside a building, the free point closest to the player.
-        let vax = anx;
-        let vaz = anz;
-        if (blocked(anx, anz)) {
-          let bestD = 1e9;
-          for (let k = 0; k < 12; k++) {
-            const a = (k / 12) * Math.PI * 2;
-            for (const r of [0.4, 0.8, 1.2]) {
-              const cx = ppx + Math.cos(a) * r;
-              const cz = ppz + Math.sin(a) * r;
-              if (!blocked(cx, cz)) {
-                const d = Math.hypot(cx - ppx, cz - ppz);
-                if (d < bestD) {
-                  bestD = d;
-                  vax = cx;
-                  vaz = cz;
-                }
-              }
-            }
-          }
-        }
+
+        pr?.getWorldScale?.(worldScaleTmp);
+        const sY = worldScaleTmp.y || pr?.scale?.y || 1;
+        const refHeight = 2.15;
+        const baseH = 0.5824;
+        const charH = baseH > 0 ? baseH * sY : refHeight;
+        const scaleRatio = Math.max(0.2, charH / refHeight);
+
+        const def = PET_GLB_MAP[ud.petId];
+        const rPlayer = 0.35 * scaleRatio;
+        const targetSize = def?.targetSize || 0.4;
+        const rPet = (targetSize / 2) * scaleRatio;
+        const minSeparation = rPlayer + rPet + 0.05 * scaleRatio;
+
+        const followDist = Math.max(minSeparation + 0.25 * scaleRatio, 0.85 * scaleRatio);
+        const followAngle = yaw + 0.55;
+        const vax = ppx - Math.sin(followAngle) * followDist;
+        const vaz = ppz - Math.cos(followAngle) * followDist;
+
         if (ud.groundYaw === undefined) {
           ud.groundYaw = Math.PI;
           obj.rotation.y = Math.PI;
-          obj.position.set(vax + 0.3, 0, vaz + 0.15);
+          obj.position.set(vax + 0.2 * scaleRatio, groundY, vaz + 0.1 * scaleRatio);
           ud.groundHop = 0;
           ud.thinkAt = 0;
           ud.peckAt = time + 3 + Math.random() * 3;
           ud.peckUntil = 0;
         }
 
-        // Anti-teleport: if it ended up more than 8 away, it appears next to the player.
-        if (Math.hypot(obj.position.x - ppx, obj.position.z - ppz) > 8) {
-          obj.position.set(vax, 0, vaz);
+        if (Math.hypot(obj.position.x - ppx, obj.position.z - ppz) > 8 * scaleRatio) {
+          obj.position.set(vax, groundY, vaz);
           ud.tx = undefined;
         }
 
-        const LEASH = 1.6;
-        const WANDER_R = 0.9;
-        const PERSONAL = 0.35;
+        const LEASH = Math.max(minSeparation * 2.2, 1.6 * scaleRatio);
+        const WANDER_R = minSeparation + 0.55 * scaleRatio;
         const distP = Math.hypot(obj.position.x - ppx, obj.position.z - ppz);
 
-        // Start lock: the chicken starts walking 2s after the
-        // player starts moving, even if they keep moving.
         if (ud.lastPpx === undefined) {
           ud.lastPpx = ppx;
           ud.lastPpz = ppz;
@@ -2694,80 +2712,71 @@
         const mayWalk = ud.lockStart !== undefined && time - ud.lockStart >= 2;
         const fresh = ud.lockStart === undefined && ud.lastMoveAt === -10;
 
-        // Think: sample stroll points and keep the first free one.
         const hasTarget = ud.tx !== undefined;
         const arrived =
-          hasTarget && Math.hypot(ud.tx - obj.position.x, ud.tz - obj.position.z) < 0.08;
+          hasTarget &&
+          Math.hypot(ud.tx - obj.position.x, ud.tz - obj.position.z) < 0.08 * scaleRatio;
         if ((!hasTarget || arrived) && time >= ud.thinkAt) {
           ud.tx = undefined;
           for (let k = 0; k < 6; k++) {
             const a = Math.random() * Math.PI * 2;
-            const r = PERSONAL + Math.random() * (WANDER_R - PERSONAL);
-            const cx = ppx + Math.cos(a) * r;
-            const cz = ppz + Math.sin(a) * r;
-            if (!blocked(cx, cz)) {
-              ud.tx = cx;
-              ud.tz = cz;
-              break;
-            }
+            const r = minSeparation + Math.random() * (WANDER_R - minSeparation);
+            ud.tx = ppx + Math.cos(a) * r;
+            ud.tz = ppz + Math.sin(a) * r;
+            break;
           }
           ud.thinkAt = time + 2 + Math.random() * 2;
         }
 
-        // Destination: the stroll point, or the validated anchor if it went past the leash.
         let gx = ud.tx ?? vax;
         let gz = ud.tz ?? vaz;
-        let maxSpeed = 0.5;
+        let maxSpeed = 0.5 * scaleRatio;
         if (distP > LEASH) {
           gx = vax;
           gz = vaz;
-          maxSpeed = 4.5;
+          maxSpeed = 4.5 * scaleRatio;
         }
 
         const dx = gx - obj.position.x;
         const dz = gz - obj.position.z;
         const dist = Math.hypot(dx, dz);
-        const wantWalk = dist > 0.08;
+        const wantWalk = dist > 0.05 * scaleRatio;
         const hopping =
           wantWalk && (fresh || mayWalk || (ud.wasHopping && ud.lockStart === undefined));
         ud.wasHopping = hopping;
-        // Speed proportional to distance: it slows down on arrival.
-        const speed = Math.min(maxSpeed, 0.15 + dist * (maxSpeed > 1 ? 2.5 : 1.5));
+        const speed = Math.min(maxSpeed, (0.15 + dist * (maxSpeed > 1 ? 2.5 : 1.5)) * scaleRatio);
         const hopAmp = 0.02 + 0.04 * Math.min(1, speed / 1.5);
         let advanced = false;
         if (hopping) {
           const step = Math.min(dist, speed * dt);
           const nx = dx / (dist || 1);
           const nz = dz / (dist || 1);
-          const sx = obj.position.x + nx * step;
-          const sz = obj.position.z + nz * step;
-          // It only brakes on ENTERING a wall: if it is already inside, it lets it out.
-          if (!blocked(obj.position.x, obj.position.z) && blocked(sx, sz)) {
-            // Wall in the way: it stops and rethinks.
-            ud.tx = undefined;
-            ud.thinkAt = time + 0.5;
-          } else {
-            obj.position.x = sx;
-            obj.position.z = sz;
-            advanced = true;
-            const targetYaw = Math.atan2(nx, nz);
-            let cur = ud.groundYaw;
-            let d = targetYaw - cur;
-            while (d > Math.PI) d -= Math.PI * 2;
-            while (d < -Math.PI) d += Math.PI * 2;
-            cur += d * (1 - Math.exp(-6 * dt));
-            ud.groundYaw = cur;
-            obj.rotation.y = cur;
-            ud.groundHop += step * 22;
-          }
+          obj.position.x += nx * step;
+          obj.position.z += nz * step;
+          advanced = true;
+          const targetYaw = Math.atan2(nx, nz);
+          let cur = ud.groundYaw;
+          let d = targetYaw - cur;
+          while (d > Math.PI) d -= Math.PI * 2;
+          while (d < -Math.PI) d += Math.PI * 2;
+          cur += d * (1 - Math.exp(-6 * dt));
+          ud.groundYaw = cur;
+          obj.rotation.y = cur;
+          ud.groundHop += step * 22;
         }
-        obj.position.y = advanced
-          ? Math.abs(Math.sin(ud.groundHop)) * hopAmp
-          : Math.sin(time * 2) * 0.008;
+
+        if (ud.mixer) ud.mixer.update(dt);
+        if (ud.setWalking) ud.setWalking(advanced);
+
+        const isChicken = obj.name && obj.name.startsWith('chicken');
+        obj.position.y = isChicken
+          ? advanced
+            ? Math.abs(Math.sin(ud.groundHop)) * hopAmp
+            : Math.sin(time * 2) * 0.008
+          : groundY;
         obj.rotation.z = 0;
 
-        // Occasional pecking when standing still (chicken only).
-        if (obj.name && obj.name.startsWith('chicken')) {
+        if (isChicken) {
           if (!advanced && time >= ud.peckAt) {
             ud.peckUntil = time + 0.6;
             ud.peckAt = time + 4 + Math.random() * 3;
@@ -2781,11 +2790,22 @@
         }
       }
 
+      const pv = {
+        ovni: { r: 0.9, h: 2.22 },
+        drone: { r: 0.84, h: 2.07 },
+        ghost: { r: 0.84, h: 2.07 },
+        demon: { r: 0.84, h: 2.07 },
+        owl: { r: 0.84, h: 2.07 },
+        bat: { r: 0.84, h: 2.07 },
+        alpaking: { r: 0.84, h: 2.07 },
+        dragon: { r: 0.84, h: 2.07 },
+      };
+
       const FLY_PROFILES = {
         owl: {
           speed: 1.05,
-          radius: 0.68,
-          height: 0.98,
+          radius: pv.owl.r,
+          height: pv.owl.h,
           bob: 0.07,
           bobFreq: 2.4,
           wobble: 0.14,
@@ -2793,18 +2813,27 @@
         },
         ghost: {
           speed: 0.8,
-          radius: 0.52,
-          height: 0.78,
+          radius: pv.ghost.r,
+          height: pv.ghost.h,
           bob: 0.09,
           bobFreq: 2.2,
           wobble: 0.18,
           bank: 0.3,
           erratic: true,
         },
+        demon: {
+          speed: 1.0,
+          radius: pv.demon.r,
+          height: pv.demon.h,
+          bob: 0.09,
+          bobFreq: 2.6,
+          wobble: 0.18,
+          bank: 0.35,
+        },
         bat: {
           speed: 1.5,
-          radius: 0.6,
-          height: 0.9,
+          radius: pv.bat.r,
+          height: pv.bat.h,
           bob: 0.08,
           bobFreq: 3.4,
           wobble: 0.16,
@@ -2812,50 +2841,44 @@
         },
         drone: {
           speed: 1.35,
-          radius: 0.58,
-          height: 0.86,
+          radius: pv.drone.r,
+          height: pv.drone.h,
           bob: 0.035,
           bobFreq: 4.2,
           wobble: 0.05,
           bank: 0.35,
         },
-        ovni: {
-          speed: 1.2,
-          radius: 0.62,
-          height: 0.92,
-          bob: 0.04,
-          bobFreq: 3.0,
-          wobble: 0.08,
-          bank: 0.25,
-        },
-        demon: {
-          speed: 1.25,
-          radius: 0.56,
-          height: 0.84,
-          bob: 0.06,
-          bobFreq: 3.2,
-          wobble: 0.12,
-          bank: 0.4,
-        },
         alpaking: {
-          speed: 1.1,
-          radius: 0.64,
-          height: 0.88,
-          bob: 0.05,
-          bobFreq: 2.8,
-          wobble: 0.1,
+          speed: 1.0,
+          radius: pv.alpaking.r,
+          height: pv.alpaking.h,
+          bob: 0.07,
+          bobFreq: 2.3,
+          wobble: 0.14,
           bank: 0.35,
         },
         dragon: {
-          speed: 1.2,
-          radius: 0.66,
-          height: 0.9,
-          bob: 0.06,
-          bobFreq: 3.0,
-          wobble: 0.12,
+          speed: 1.15,
+          radius: pv.dragon.r,
+          height: pv.dragon.h,
+          bob: 0.08,
+          bobFreq: 2.8,
+          wobble: 0.16,
           bank: 0.4,
         },
+        ovni: {
+          speed: 1.25,
+          radius: pv.ovni.r,
+          height: pv.ovni.h,
+          bob: 0.05,
+          bobFreq: 3.0,
+          wobble: 0.07,
+          bank: 0.3,
+        },
       };
+
+      const worldScaleTmp = new THREE.Vector3();
+      const worldVecTmp = new THREE.Vector3();
 
       function updateFlyingPet(time, delta) {
         if (!activePetObject || !activePetObject.parent) return;
@@ -2878,56 +2901,76 @@
         } catch (e) {
           /* noop */
         }
+
+        playerGroup.getWorldScale(worldScaleTmp);
+        const sY = worldScaleTmp.y || playerGroup.scale.y || 1;
+        const refHeight = 2.15;
+        const baseH = 0.5824;
+        const charH = baseH > 0 ? baseH * sY : refHeight;
+        const scaleRatio = charH / refHeight;
+
+        const pRadius = p.radius * scaleRatio;
+        const pHeight = p.height * scaleRatio;
+        const pBob = p.bob * scaleRatio;
+        const pWobble = p.wobble * scaleRatio;
+
         if (ud.orbitAngle === undefined) {
-          ud.orbitAngle = Math.atan2(
-            activePetObject.position.z || 0.1,
-            activePetObject.position.x || 0.5,
-          );
-          ud.prevX = activePetObject.position.x;
-          ud.prevZ = activePetObject.position.z;
-          ud.prevY = activePetObject.position.y;
+          ud.orbitAngle = 0;
+          ud.prevWX = playerGroup.position.x + pRadius;
+          ud.prevWY = playerGroup.position.y + pHeight;
+          ud.prevWZ = playerGroup.position.z;
           ud.smoothYaw = 0;
           ud.smoothRoll = 0;
           ud.smoothPitch = 0;
         }
-        // Speed with organic drift (not a perfect rocker)
+
         const drift = 1 + Math.sin(time * 0.5) * 0.18 + Math.sin(time * 0.23 + 1.7) * 0.12;
         ud.orbitAngle += dt * p.speed * drift * slow;
         const angle = ud.orbitAngle;
-        // Living radius: Lissajous + extra erratic movement for the ghost
+
         let r =
-          p.radius +
-          Math.sin(time * 0.7) * p.wobble * 0.5 +
-          Math.sin(time * 1.3 + 0.8) * p.wobble * 0.3;
-        if (p.erratic) r += Math.sin(time * 2.1) * 0.05 + Math.sin(time * 3.7 + 2) * 0.03;
-        r = Math.max(0.45, r);
-        const x = Math.cos(angle) * r;
-        const z = Math.sin(angle) * r * 0.92;
-        const y =
-          p.height +
-          Math.sin(time * p.bobFreq) * p.bob +
-          Math.sin(time * (p.bobFreq * 2.3) + 1) * p.bob * 0.25;
-        activePetObject.position.set(x, y, z);
-        // Real velocity to orient + bank (natural pitch/roll)
-        const vx = (x - (ud.prevX ?? x)) / dt;
-        const vz = (z - (ud.prevZ ?? z)) / dt;
-        const vy = (y - (ud.prevY ?? y)) / dt;
-        ud.prevX = x;
-        ud.prevZ = z;
-        ud.prevY = y;
+          pRadius +
+          Math.sin(time * 0.7) * pWobble * 0.5 +
+          Math.sin(time * 1.3 + 0.8) * pWobble * 0.3;
+        if (p.erratic)
+          r += (Math.sin(time * 2.1) * 0.05 + Math.sin(time * 3.7 + 2) * 0.03) * scaleRatio;
+        r = Math.max(0.54 * scaleRatio, r);
+
+        const wx = playerGroup.position.x + Math.cos(angle) * r;
+        const wz = playerGroup.position.z + Math.sin(angle) * r * 0.92;
+        const wy =
+          playerGroup.position.y +
+          pHeight +
+          Math.sin(time * p.bobFreq) * pBob +
+          Math.sin(time * (p.bobFreq * 2.3) + 1) * pBob * 0.25;
+
+        worldVecTmp.set(wx, wy, wz);
+        playerGroup.updateMatrixWorld();
+        playerGroup.worldToLocal(worldVecTmp);
+        activePetObject.position.copy(worldVecTmp);
+
+        const vx = (wx - ud.prevWX) / dt;
+        const vz = (wz - ud.prevWZ) / dt;
+        const vy = (wy - ud.prevWY) / dt;
+        ud.prevWX = wx;
+        ud.prevWZ = wz;
+        ud.prevWY = wy;
+
         const targetYaw = Math.atan2(vx, vz);
         let dy = targetYaw - (ud.smoothYaw || targetYaw);
         while (dy > Math.PI) dy -= Math.PI * 2;
         while (dy < -Math.PI) dy += Math.PI * 2;
         const k = 1 - Math.exp(-6 * dt);
         ud.smoothYaw = (ud.smoothYaw ?? targetYaw) + dy * k;
-        // Bank by turn + pitch by climb/descent, smoothed
+
         const turnRate = THREE.MathUtils.clamp(dy / Math.max(dt, 0.001), -4, 4);
         const targetRoll = THREE.MathUtils.clamp(-turnRate * 0.18 * p.bank * 2.2, -0.5, 0.5) - 0.08;
         const targetPitch = THREE.MathUtils.clamp(-vy * 0.35, -0.3, 0.3);
         ud.smoothRoll += (targetRoll - (ud.smoothRoll || 0)) * k;
         ud.smoothPitch += (targetPitch - (ud.smoothPitch || 0)) * k;
-        activePetObject.rotation.set(ud.smoothPitch, ud.smoothYaw, ud.smoothRoll, 'YXZ');
+
+        const yawN = playerGroup.rotation.y;
+        activePetObject.rotation.set(ud.smoothPitch, ud.smoothYaw - yawN, ud.smoothRoll, 'YXZ');
         if (ud.updateAnim) ud.updateAnim(time, dt);
       }
 
@@ -3038,6 +3081,11 @@
 
       const topClass = config.topStyle || config.characterClass || 'Knight';
       const charUrl = `Assets/CharacterV2/Characters/gltf/${topClass}.glb`;
+
+      const AVATAR_TARGET_HEIGHT = 1.6;
+      const CANONICAL_BASE_HEIGHT = 0.5824;
+      const scaleFactor = AVATAR_TARGET_HEIGHT / CANONICAL_BASE_HEIGHT;
+      playerGroup.scale.setScalar(scaleFactor);
 
       loader.load(
         charUrl,
