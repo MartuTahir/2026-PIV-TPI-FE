@@ -1,3 +1,5 @@
+import { describe, expect, it } from 'vitest';
+
 import en from '../../../../../assets/i18n/en.json';
 import es from '../../../../../assets/i18n/es.json';
 import { SYSTEM_SETTINGS_HELP_SOURCES } from './help-sources';
