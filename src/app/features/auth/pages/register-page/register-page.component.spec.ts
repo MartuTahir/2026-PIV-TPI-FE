@@ -1,3 +1,4 @@
+import { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Observable, of } from 'rxjs';
@@ -54,4 +55,18 @@ describe('RegisterPageComponent', () => {
       expect(visibleInputs().every(input => input.hasAttribute('autocomplete'))).toBe(true);
     },
   );
+
+  it('switches role and clears the error when the tabs emit a change', () => {
+    const state = fixture.componentInstance as unknown as {
+      errorMessage: WritableSignal<string | null>;
+      tab: WritableSignal<string>;
+    };
+    state.errorMessage.set('previous error');
+
+    fixture.componentInstance.onTabChange({ id: 'professor', label: 'Profesor' });
+    fixture.detectChanges();
+
+    expect(state.tab()).toBe('professor');
+    expect(state.errorMessage()).toBeNull();
+  });
 });

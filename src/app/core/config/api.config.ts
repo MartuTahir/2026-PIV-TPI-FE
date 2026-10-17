@@ -46,6 +46,8 @@ export const API = {
   alternateCode: `${API_BASE}/api/users/public/auth/2fa/alternate`,
   passwordResetSecondary: `${API_BASE}/api/users/public/auth/password/reset/secondary`,
   secondaryEmail: `${API_BASE}/api/users/me/secondary-email`,
+  // Authenticator app (TOTP): status, setup, confirm, disable, recovery codes.
+  totp: `${API_BASE}/api/users/me/totp`,
   // Google account: sign in (public) and link / confirm / unlink (signed in).
   googleLogin: `${API_BASE}/api/users/public/auth/google`,
   googleLink: `${API_BASE}/api/users/me/google-link`,
@@ -67,7 +69,11 @@ export const API = {
   accessHistory: `${API_BASE}/api/users/me/access-history`,
   avatarUploadUrl: `${API_BASE}/api/users/me/avatar/upload-url`,
   avatar: `${API_BASE}/api/users/me/avatar`,
+  bannerUploadUrl: `${API_BASE}/api/users/me/banner/upload-url`,
+  banner: `${API_BASE}/api/users/me/banner`,
   profile: (id: string) => `${API_BASE}/api/users/profile/${id}`,
+  publicProfileBanner: (id: string) =>
+    `${API_BASE}/api/users/profile/${encodeURIComponent(id)}/mini`,
   // GET /api/users is the ADMIN/GESTOR directory (active accounts, newest first).
   users: `${API_BASE}/api/users`,
   userById: (id: string) => `${API_BASE}/api/users/${id}`,

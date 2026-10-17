@@ -5,7 +5,7 @@ import { By } from '@angular/platform-browser';
 
 import { vi } from 'vitest';
 
-import { GenericDropdown, GenericMenuItem } from '@2026-p4-fe/ui';
+import { GenericCheckbox, GenericDropdown, GenericMenuItem } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseContent } from '../../data-access/course-content.models';
@@ -87,9 +87,9 @@ describe('GeneralSectionCardComponent', () => {
     expect(text('.subsection-heading generic-badge')).toContain('Oculta');
   });
 
-  it('hides the visibility of the section and its subsections when asked to', () => {
+  it('hides the visibility of the section and its subsections in the student view', () => {
     fixture.componentRef.setInput('subsections', [SUBSECTION]);
-    fixture.componentRef.setInput('showVisibility', false);
+    fixture.componentRef.setInput('studentView', true);
     fixture.detectChanges();
 
     expect(host().querySelector('.section-heading generic-badge')).toBeNull();
@@ -97,7 +97,7 @@ describe('GeneralSectionCardComponent', () => {
     expect(text('.subsection-card')).toContain('Material teórico');
   });
 
-  it('keeps the out-of-index badge when the visibility is hidden', () => {
+  it('keeps the out-of-index badge in the student view', () => {
     fixture.componentRef.setInput('section', {
       ...SECTION,
       settings: {
@@ -105,7 +105,7 @@ describe('GeneralSectionCardComponent', () => {
         navigation: { ...SECTION.settings.navigation, displayInCourseIndex: false },
       },
     });
-    fixture.componentRef.setInput('showVisibility', false);
+    fixture.componentRef.setInput('studentView', true);
     fixture.detectChanges();
 
     expect(host().querySelectorAll('.section-heading generic-badge').length).toBe(1);
@@ -154,6 +154,62 @@ describe('GeneralSectionCardComponent', () => {
     fixture.detectChanges();
 
     expect(host().querySelector('app-roadmap-section-nodes')).toBeNull();
+  });
+
+  it('lets a student mark an available prerequisite as completed', () => {
+    fixture.componentRef.setInput('studentView', true);
+    const prerequisiteSection = {
+      ...SECTION,
+      isCompletionPrerequisite: true,
+    } satisfies SectionResponse;
+    fixture.componentRef.setInput('section', prerequisiteSection);
+    fixture.componentRef.setInput('completionEligibleSectionIds', new Set([SECTION.id]));
+    fixture.componentInstance.sectionExpanded.set(true);
+    fixture.detectChanges();
+
+    const completion = fixture.debugElement.query(By.css('generic-checkbox'));
+    expect(completion.componentInstance as GenericCheckbox).toBeTruthy();
+    expect(text('generic-checkbox')).toContain('Marcar como completada');
+
+    const requested: SectionResponse[] = [];
+    fixture.componentInstance.completionRequested.subscribe(section => requested.push(section));
+    host().querySelector<HTMLInputElement>('generic-checkbox input')?.click();
+
+    expect(requested).toEqual([prerequisiteSection]);
+  });
+
+  it('does not show a completion control for an available section without dependents', () => {
+    fixture.componentRef.setInput('studentView', true);
+    fixture.detectChanges();
+
+    expect(host().querySelector('generic-checkbox')).toBeNull();
+  });
+
+  it('does not show a completion control for a locked student section', () => {
+    fixture.componentRef.setInput('studentView', true);
+    fixture.componentRef.setInput('section', { ...SECTION, accessState: 'LOCKED' });
+    fixture.detectChanges();
+
+    expect(host().querySelector('generic-checkbox')).toBeNull();
+    expect(text('.locked-message')).toContain('Este contenido todavía no está disponible');
+  });
+
+  it('shows a locked subsection without loading its completion control', () => {
+    fixture.componentRef.setInput('studentView', true);
+    fixture.componentRef.setInput('subsections', [
+      {
+        ...SUBSECTION,
+        accessState: 'LOCKED',
+        isCompleted: false,
+        blockedBy: [{ sectionId: SECTION.id, title: 'Unidad 1' }],
+      },
+    ]);
+    fixture.componentInstance.sectionExpanded.set(true);
+    fixture.detectChanges();
+
+    expect(text('.subsection-card')).toContain('Bloqueada');
+    expect(text('.subsection-card')).toContain('Completá primero: Unidad 1.');
+    expect(host().querySelector('.subsection-card generic-checkbox')).toBeNull();
   });
 
   it('lists a subsection under its parent with its own menu and no third nesting level', () => {

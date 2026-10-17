@@ -17,7 +17,7 @@ import {
   RouterLinkActive,
   RouterOutlet,
 } from '@angular/router';
-import { forkJoin, of } from 'rxjs';
+import { Observable, forkJoin, of } from 'rxjs';
 import { catchError, filter, map, startWith, switchMap } from 'rxjs/operators';
 
 import { GenericBadge, GenericButton, GenericSpinner } from '@2026-p4-fe/ui';
@@ -464,7 +464,11 @@ export class ChatDeskComponent {
     this.reloadNonce.update(value => value + 1);
   }
 
-  private loadCourse(actor: DirectoryPerson, courseId: string, name: string) {
+  private loadCourse(
+    actor: DirectoryPerson,
+    courseId: string,
+    name: string,
+  ): Observable<DeskCourse & { roster: RosterPerson[]; people: CourseChatPerson[] }> {
     return forkJoin({
       students: this.participants(courseId, 'STUDENT'),
       professors: this.participants(courseId, 'PROFESSOR'),
@@ -494,7 +498,10 @@ export class ChatDeskComponent {
     );
   }
 
-  private participants(courseId: string, role: 'STUDENT' | 'PROFESSOR') {
+  private participants(
+    courseId: string,
+    role: 'STUDENT' | 'PROFESSOR',
+  ): Observable<CohortParticipantPageResponse | { content: [] }> {
     return this.http
       .get<CohortParticipantPageResponse>(
         `/course/course-cohorts/${encodeURIComponent(courseId)}/participants?role=${role}&page=0&size=100`,

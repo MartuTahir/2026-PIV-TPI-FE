@@ -1,21 +1,10 @@
-@if (item(); as current) {
-  <generic-tooltip [text]="tooltipText()">
-    <generic-card padding="none">
-      <span class="tile" tabindex="0" [attr.aria-label]="tooltipText()">
-        <generic-icon [name]="current.icon" [size]="iconPx()" />
-      </span>
-    </generic-card>
-  </generic-tooltip>
-  @if (showQuantity()) {
-    <generic-badge class="quantity" tone="gold" appearance="solid" size="sm" aria-hidden="true">
-      x{{ quantity() }}
-    </generic-badge>
-  }
-  @if (charges(); as left) {
-    <generic-badge class="charges" tone="neutral" appearance="solid" size="sm" aria-hidden="true">
-      {{ left }}
-    </generic-badge>
-  }
-} @else {
-  <span class="tile empty" [attr.aria-label]="emptyText()"></span>
-}
+<generic-item-tile
+  [label]="label()"
+  [quantity]="quantity()"
+  [quantityLabel]="unitsLabel()"
+  [scope]="scope()"
+  [selected]="selected()"
+  (picked)="picked.emit()"
+>
+  <generic-item-icon [kind]="item().art.kind" [tier]="item().art.tier" [size]="30" />
+</generic-item-tile>

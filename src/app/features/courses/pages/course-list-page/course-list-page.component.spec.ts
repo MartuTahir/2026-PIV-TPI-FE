@@ -464,9 +464,25 @@ describe('CourseListPageComponent', () => {
         return Promise.resolve(true);
       };
 
-      studentEl.querySelector<HTMLElement>('app-student-course-card generic-button')!.click();
+      studentEl
+        .querySelector<HTMLElement>('app-student-course-card generic-button[variant="primary"]')!
+        .click();
 
       expect(navigated).toEqual(['/courses', 'cohort-201']);
+    });
+
+    it('opens Adventure Mode with the cohort id from the student card', () => {
+      let navigated: unknown[] = [];
+      router.navigate = (commands: readonly unknown[]): Promise<boolean> => {
+        navigated = [...commands];
+        return Promise.resolve(true);
+      };
+
+      studentEl
+        .querySelector<HTMLElement>('app-student-course-card generic-button[variant="gold"]')!
+        .click();
+
+      expect(navigated).toEqual(['/roadmap/play', 'cohort-201']);
     });
 
     it('shows the spinner while the cohorts load', () => {
@@ -609,6 +625,26 @@ describe('CourseListPageComponent', () => {
 
       component.onManageCohort(mockCohort);
       expect(navigatedUrl).toEqual(['/courses', 'cohort-101']);
+    });
+
+    it('navigates to Adventure Mode on onOpenRoadmap', () => {
+      let navigatedUrl: unknown[] = [];
+      router.navigate = (commands: readonly unknown[]): Promise<boolean> => {
+        navigatedUrl = [...commands];
+        return Promise.resolve(true);
+      };
+
+      const mockCohort: CourseCohortItem = {
+        id: 'cohort-101',
+        courseBaseName: 'Programación IV',
+        status: 'ACTIVE',
+        startDate: '2026-03-01',
+        endDate: '2026-07-15',
+        professorRole: 'PROFESSOR',
+      };
+
+      component.onOpenRoadmap(mockCohort);
+      expect(navigatedUrl).toEqual(['/roadmap/play', 'cohort-101']);
     });
 
     it('moves to the requested page and keeps the index within bounds', () => {

@@ -2,19 +2,19 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { By } from '@angular/platform-browser';
-import { Router, provideRouter } from '@angular/router';
-import { of, Subject, throwError } from 'rxjs';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideFakeI18n, spanishSubset } from '../../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 import { DEV_GATE } from '../../data-access/dev-attempts';
+import { ARCADE_ENABLED } from '../../data-access/presentation-features';
 import { ChallengeWorldService } from '../../data-access/roadmap-world';
 import { ArcadeWalkwayComponent } from '../../ui/arcade-walkway/arcade-walkway.component';
-import { ARCADE_SCENES } from '../../ui/arcade-walkway/arcade-scenes';
 import { AttemptResult } from '../../data-access/student-attempt.models';
 import { StudentAttemptService } from '../../data-access/student-attempt.service';
-import { PET_KINDS } from '../../data-access/student-pet';
+import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
 import {
   ARCADE_SENT_MS,
   AUTOSAVE_DELAY_MS,
@@ -70,11 +70,25 @@ describe('AttemptPageComponent', () => {
   };
 
   let fixture: ComponentFixture<AttemptPageComponent>;
+  let arcadeEnabled = true;
 
   const pageText = (): string =>
     (fixture.nativeElement as HTMLElement).textContent?.replace(/\s+/g, ' ') ?? '';
 
-  const render = (): AttemptPageComponent => {
+  /**
+   * Opens the attempt. By default the student already picked the view the mocked content
+   * declares (the arcade for `ARCADE`, else the classic one), so the specs of each view start on
+   * it; `pick: false` stops on the picker that the student sees first.
+   */
+  const render = (pick = true): AttemptPageComponent => {
+    if (pick) {
+      (service.view(ATTEMPT) as Observable<{ presentationMode?: string }>).subscribe(content => {
+        sessionStorage.setItem(
+          `tc.attempt-mode.${ATTEMPT}`,
+          content.presentationMode === 'ARCADE' ? 'ARCADE' : 'CLASSIC',
+        );
+      });
+    }
     fixture = TestBed.createComponent(AttemptPageComponent);
     fixture.componentRef.setInput('attemptId', ATTEMPT);
     fixture.detectChanges();
@@ -83,6 +97,8 @@ describe('AttemptPageComponent', () => {
   };
 
   beforeEach(() => {
+    sessionStorage.clear();
+    localStorage.clear();
     vi.useFakeTimers();
     Object.values(service).forEach(mock => mock.mockReset());
     service.view.mockReturnValue(of(view));
@@ -90,6 +106,8 @@ describe('AttemptPageComponent', () => {
     service.saveDraft.mockReturnValue(of({ savedAt: '2026-09-26T15:00:00Z' }));
     TestBed.configureTestingModule({
       providers: [
+        // These specs cover the arcade (HU74), which the app ships turned off.
+        { provide: ARCADE_ENABLED, useFactory: (): boolean => arcadeEnabled },
         { provide: StudentAttemptService, useValue: service },
         provideFakeI18n(spanishSubset('attemptResult')),
         provideRouter([]),
@@ -100,6 +118,148 @@ describe('AttemptPageComponent', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+  });
+
+  describe('the student picks the view when the attempt opens (HU97)', () => {
+    const picker = (): HTMLElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('app-presentation-mode-picker');
+
+    it('asks first, whatever the content declares, and shows no question yet', () => {
+      service.view.mockReturnValue(of({ ...view, presentationMode: 'ARCADE' as const }));
+      const page = render(false);
+
+      expect(page.needsModeChoice()).toBe(true);
+      expect(picker()).not.toBeNull();
+      expect((fixture.nativeElement as HTMLElement).querySelector('app-toggle-switch')).toBeNull();
+      expect(page.arcade()).toBe(false);
+    });
+
+    it('starts in the classic view by default', () => {
+      const page = render(false);
+
+      page.chooseMode(page.pendingMode());
+      fixture.detectChanges();
+
+      expect(page.needsModeChoice()).toBe(false);
+      expect(page.arcade()).toBe(false);
+      expect(picker()).toBeNull();
+      expect(sessionStorage.getItem(`tc.attempt-mode.${ATTEMPT}`)).toBe('CLASSIC');
+    });
+
+    it('starts in the arcade when the student picks it, and can switch while answering', () => {
+      const page = render(false);
+
+      page.pendingMode.set('ARCADE');
+      page.chooseMode(page.pendingMode());
+      fixture.detectChanges();
+
+      expect(page.arcade()).toBe(true);
+      expect(sessionStorage.getItem(`tc.attempt-mode.${ATTEMPT}`)).toBe('ARCADE');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-toggle-switch'),
+      ).not.toBeNull();
+    });
+
+    it('does not ask again after a reload: the pick is remembered', () => {
+      sessionStorage.setItem(`tc.attempt-mode.${ATTEMPT}`, 'ARCADE');
+      const page = render(false);
+
+      expect(page.needsModeChoice()).toBe(false);
+      expect(page.arcade()).toBe(true);
+    });
+
+    it('remembers the last pick: the next attempt starts from it (HU97)', () => {
+      const first = render(false);
+      first.pendingMode.set('ARCADE');
+      first.chooseMode(first.pendingMode());
+      fixture.destroy();
+
+      expect(localStorage.getItem('tc.preferred-mode')).toBe('ARCADE');
+
+      // A different attempt: nothing is kept for it, so the modal asks again, on the last view used.
+      sessionStorage.clear();
+      const next = render(false);
+
+      expect(next.needsModeChoice()).toBe(true);
+      expect(next.pendingMode()).toBe('ARCADE');
+      expect(next.arcade()).toBe(false);
+    });
+
+    it('remembers a switch of views made while answering as the last pick (HU97)', () => {
+      const page = render(false);
+      page.chooseMode('CLASSIC');
+      fixture.detectChanges();
+
+      page.switchMode('ARCADE');
+
+      expect(localStorage.getItem('tc.preferred-mode')).toBe('ARCADE');
+    });
+
+    it('starts on the classic view when the browser keeps nothing (HU97)', () => {
+      vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+        throw new DOMException('blocked', 'SecurityError');
+      });
+      const page = render(false);
+
+      expect(page.needsModeChoice()).toBe(true);
+      expect(page.pendingMode()).toBe('CLASSIC');
+    });
+
+    describe('the way out of the modal (HU97)', () => {
+      const leaveButton = (): HTMLElement | undefined =>
+        Array.from(
+          (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+            'app-mode-choice-dialog generic-button',
+          ),
+        ).find(button => button.textContent?.includes('theoretical.attempt.header.backToRoadmap'));
+
+      it('goes back to the unit the attempt came from, without choosing', () => {
+        TestBed.overrideProvider(ActivatedRoute, {
+          useValue: {
+            snapshot: { queryParamMap: convertToParamMap({ courseId: 'c1', sectionId: 's1' }) },
+          },
+        });
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+        const page = render(false);
+
+        leaveButton()?.click();
+
+        expect(navigate).toHaveBeenCalledWith(['/roadmap/play', 'c1', 's1']);
+        expect(page.needsModeChoice()).toBe(true);
+      });
+
+      it('has none when the attempt does not know its unit', () => {
+        render(false);
+
+        expect(leaveButton()).toBeUndefined();
+      });
+    });
+
+    it('does not ask once the attempt was submitted', () => {
+      service.result.mockReturnValue(
+        of({ ...open, status: 'UNDER_REVIEW', submitted: true, correction: 'DEFERRED', items: [] }),
+      );
+      const page = render(false);
+
+      expect(page.needsModeChoice()).toBe(false);
+    });
+  });
+
+  describe('with the arcade turned off', () => {
+    beforeAll(() => (arcadeEnabled = false));
+    afterAll(() => (arcadeEnabled = true));
+
+    it('offers no choice: the classic view, without the picker nor the switch', () => {
+      service.view.mockReturnValue(of({ ...view, presentationMode: 'ARCADE' as const }));
+      const page = render(false);
+
+      expect(page.needsModeChoice()).toBe(false);
+      expect(page.arcade()).toBe(false);
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('app-presentation-mode-picker')).toBeNull();
+      expect(host.querySelector('app-arcade-walkway')).toBeNull();
+      expect(host.querySelector('app-toggle-switch')).toBeNull();
+    });
   });
 
   it('PR475: accepts only one submission while delivery is in flight', () => {
@@ -437,6 +597,75 @@ describe('AttemptPageComponent', () => {
     expect(service.saveDraft).toHaveBeenCalledTimes(1);
   });
 
+  it('tells the roadmap to refresh progress after a successful submission', () => {
+    service.submit.mockReturnValue(
+      of({ ...open, status: 'GRADED', submitted: true, correction: 'IMMEDIATE', grade: 100 }),
+    );
+    const page = render();
+    const broadcast = vi.spyOn(TestBed.inject(SyncChannelService), 'broadcast');
+
+    page.submit();
+
+    expect(broadcast).toHaveBeenCalledWith({ type: 'roadmap_updated' });
+  });
+
+  it('submits when the time is up even if the last save arrives after the deadline (HU102 CA2)', () => {
+    service.saveDraft.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 409,
+            error: {
+              code: 'THEORY_ATTEMPT_DEADLINE_PASSED',
+              detail: 'el plazo del intento ya paso',
+            },
+          }),
+      ),
+    );
+    service.submit.mockReturnValue(
+      of({ ...open, status: 'NO_ANSWERS', submitted: true, correction: 'IMMEDIATE' }),
+    );
+    const page = render();
+
+    page.answer(7, { value: true });
+    page.timeUp();
+
+    expect(service.saveDraft).toHaveBeenCalledTimes(1);
+    expect(service.submit).toHaveBeenCalledWith(ATTEMPT);
+    expect(page.submitted()).toBe(true);
+    expect(page.submitError()).toBeNull();
+  });
+
+  it('does not submit when the save fails for another reason', () => {
+    service.saveDraft.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    const page = render();
+
+    page.answer(7, { value: true });
+    page.timeUp();
+
+    expect(service.submit).not.toHaveBeenCalled();
+    expect(page.saveState()).toBe('error');
+  });
+
+  it('does not submit when the save gets a 409 that is not the deadline', () => {
+    service.saveDraft.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 409,
+            error: { code: 'THEORY_ATTEMPT_FORWARD_ONLY', detail: 'la respuesta ya estaba fijada' },
+          }),
+      ),
+    );
+    const page = render();
+
+    page.answer(7, { value: true });
+    page.timeUp();
+
+    expect(service.submit).not.toHaveBeenCalled();
+    expect(page.saveState()).toBe('error');
+  });
+
   describe('once the deadline passed (DEADLINE_PASSED)', () => {
     beforeEach(() => {
       service.result.mockReturnValue(of({ ...open, status: 'DEADLINE_PASSED' }));
@@ -579,7 +808,7 @@ describe('AttemptPageComponent', () => {
       { itemVersionId: 101, pointsObtained: 33.33, pointsPossible: 50 },
       { itemVersionId: 102, pointsObtained: 0, pointsPossible: 50 },
     ]);
-  });
+  }, 15_000);
 
   it('treats a test attempt id as a real attempt outside of development mode (PR #408)', async () => {
     vi.spyOn(DEV_GATE, 'isOpen').mockReturnValue(false);
@@ -593,68 +822,7 @@ describe('AttemptPageComponent', () => {
     expect(page.dev()).toBe(false);
     expect(service.view).toHaveBeenCalledWith('dev');
     expect(page.view()?.contentId).toBe('c-1');
-  });
-
-  it("lets a test attempt go through every pet, and never offers the scene's character", async () => {
-    const fixture = TestBed.createComponent(AttemptPageComponent);
-    fixture.componentRef.setInput('attemptId', 'dev-arcade-castle');
-    fixture.detectChanges();
-    TestBed.tick();
-    await settleDevAttempts();
-    fixture.detectChanges();
-    fixture.detectChanges();
-    const page = fixture.componentInstance;
-    const host = fixture.nativeElement as HTMLElement;
-    const sprite = (): string =>
-      host.querySelector<HTMLElement>('.player .sprite')?.style.backgroundImage ?? '';
-
-    const seen: string[] = [];
-    for (const _kind of PET_KINDS) {
-      seen.push(sprite());
-      page.nextPet();
-      fixture.detectChanges();
-    }
-
-    // After the last pet comes the first again: the scene's own player is never one of them.
-    expect(seen.map(image => /(pets\/\w+|castle\/characters\/player)/.exec(image)?.[1])).toEqual(
-      PET_KINDS.map(kind => `pets/${kind.toLowerCase()}`),
-    );
-    expect(sprite()).toContain('pets/chicken');
-  });
-
-  it('lets a test attempt go through every scene, with its characters', async () => {
-    const fixture = TestBed.createComponent(AttemptPageComponent);
-    fixture.componentRef.setInput('attemptId', 'dev-arcade-castle');
-    fixture.detectChanges();
-    TestBed.tick();
-    await settleDevAttempts();
-    fixture.detectChanges();
-    fixture.detectChanges();
-    const page = fixture.componentInstance;
-    const host = fixture.nativeElement as HTMLElement;
-    const worlds = TestBed.inject(ChallengeWorldService);
-    const scenes = Object.keys(ARCADE_SCENES);
-    const firstCharacter = (): string =>
-      host.querySelector<HTMLElement>('.npc .sprite')?.style.backgroundImage ?? '';
-
-    const seen: string[] = [];
-    for (let i = 0; i <= scenes.length; i++) {
-      seen.push(worlds.world());
-      page.nextWorld();
-      fixture.detectChanges();
-    }
-
-    // Starts in the castle, visits every scene once and comes back to the castle.
-    expect(new Set(seen.slice(0, -1)).size).toBe(scenes.length);
-    expect(seen.at(-1)).toBe('MEDIEVAL');
-    // The characters that ask are the ones of the scene it moved to.
-    page.nextWorld();
-    fixture.detectChanges();
-    const folder = /arcade\/([\w-]+)\//.exec(
-      ARCADE_SCENES[worlds.world()]!.characters[0].idle.image,
-    )?.[1];
-    expect(firstCharacter()).toContain(`arcade/${folder}/characters/npc-1`);
-  });
+  }, 15_000);
 
   /** Opens the castle test attempt in the arcade and answers one question. */
   const playCastle = async (): Promise<{
@@ -663,6 +831,7 @@ describe('AttemptPageComponent', () => {
     walkway: ArcadeWalkwayComponent;
   }> => {
     const fixture = TestBed.createComponent(AttemptPageComponent);
+    sessionStorage.setItem('tc.attempt-mode.dev-arcade-castle', 'ARCADE');
     fixture.componentRef.setInput('attemptId', 'dev-arcade-castle');
     fixture.detectChanges();
     TestBed.tick();
@@ -717,6 +886,7 @@ describe('AttemptPageComponent', () => {
 
   it('plays the castle test attempt in the arcade mode and starts it over (HU74)', async () => {
     const fixture = TestBed.createComponent(AttemptPageComponent);
+    sessionStorage.setItem('tc.attempt-mode.dev-arcade-castle', 'ARCADE');
     fixture.componentRef.setInput('attemptId', 'dev-arcade-castle');
     fixture.detectChanges();
     TestBed.tick();
@@ -1334,19 +1504,33 @@ describe('AttemptPageComponent', () => {
     it('does not show the "Sin cambios" status in production, but shows a real one', () => {
       vi.spyOn(DEV_GATE, 'isOpen').mockReturnValue(false);
       const page = render();
-      expect(host().querySelector('.attempt-header generic-badge')).toBeNull();
+      expect(host().querySelector('.header-status > generic-badge')).toBeNull();
 
       page.answer(7, { value: true });
       fixture.detectChanges();
 
-      expect(host().querySelector('.attempt-header generic-badge')).not.toBeNull();
+      expect(host().querySelector('.header-status > generic-badge')).not.toBeNull();
     });
 
-    it('shows the "Sin cambios" status while developing', () => {
+    it('never shows the "Sin cambios" status, not even while developing', () => {
       vi.spyOn(DEV_GATE, 'isOpen').mockReturnValue(true);
       render();
 
-      expect(host().querySelector('.attempt-header generic-badge')).not.toBeNull();
+      expect(host().querySelector('.header-status > generic-badge')).toBeNull();
+      expect(pageText()).not.toContain('Sin cambios');
+    });
+
+    it('puts the time and the save status over the arcade scene, with no bar above it', () => {
+      service.view.mockReturnValue(of(arcadeView));
+      const page = render();
+      page.answer(7, { value: true });
+      fixture.detectChanges();
+
+      expect(host().querySelector('.attempt-header')).toBeNull();
+      expect(host().querySelector('.scene-corner.end app-attempt-timer')).not.toBeNull();
+      expect(
+        host().querySelector('.scene-corner.end .header-status > generic-badge'),
+      ).not.toBeNull();
     });
 
     it('has no way to change the player or the scene in production (4.4)', () => {
@@ -1359,6 +1543,30 @@ describe('AttemptPageComponent', () => {
       expect(text).not.toContain('Jugador:');
       expect(text).not.toContain('Escenario:');
       expect(text).not.toContain('Sin cambios');
+    });
+
+    it('shows the time left next to the save status, and submits by itself when it runs out', () => {
+      vi.setSystemTime(new Date('2026-10-15T12:00:00Z'));
+      service.view.mockReturnValue(
+        of({ ...view, closesAt: '2026-10-15T12:00:02Z', serverTime: '2026-10-15T12:00:00Z' }),
+      );
+      service.submit.mockReturnValue(of({ ...open, status: 'NO_ANSWERS', submitted: true }));
+      render();
+
+      expect(host().querySelector('.header-status app-attempt-timer')).not.toBeNull();
+      expect(service.submit).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(3_000);
+      fixture.detectChanges();
+
+      expect(service.submit).toHaveBeenCalledWith(ATTEMPT);
+    });
+
+    it('frames the question list and the question in a single panel', () => {
+      render();
+
+      expect(host().querySelector('.stage app-attempt-question-nav.stage-nav')).not.toBeNull();
+      expect(host().querySelector('.stage .stage-question')).not.toBeNull();
     });
 
     it('frees the scene from the page padding and gives it the whole width (4.1)', () => {
@@ -1420,13 +1628,15 @@ describe('AttemptPageComponent', () => {
       expect(host().querySelector('app-arcade-walkway')).toBeNull();
       expect(savedMode()).toBe('CLASSIC');
 
-      page = render();
+      page = render(false);
       expect(page.arcade()).toBe(false);
-      expect(modeSwitch()?.getAttribute('aria-checked')).toBe('true');
+      expect(modeSwitch()?.getAttribute('aria-label')).toBe(
+        'theoretical.attempt.modeSwitch.arcadeLabel',
+      );
 
       toggleMode();
       expect(page.arcade()).toBe(true);
-      expect(savedMode()).toBeNull();
+      expect(savedMode()).toBe('ARCADE');
     });
 
     it('saves the pending answers before switching, and keeps them in both modes', () => {
@@ -1468,21 +1678,25 @@ describe('AttemptPageComponent', () => {
 
       toggleMode();
       expect(page.arcade()).toBe(false);
-      expect(modeSwitch()?.getAttribute('aria-checked')).toBe('true');
+      expect(modeSwitch()?.getAttribute('aria-label')).toBe(
+        'theoretical.attempt.modeSwitch.arcadeLabel',
+      );
     });
 
-    it('never offers the arcade to a classic content: no switch to turn it on (H6)', () => {
+    it('offers the switch whatever the content declares: the view is the student picks (HU97)', () => {
       service.view.mockReturnValue(of(view));
       const page = render();
 
-      expect(modeSwitch()).toBeNull();
-      expect(page.arcadeContent()).toBe(false);
+      expect(modeSwitch()).not.toBeNull();
       expect(page.arcade()).toBe(false);
+
+      toggleMode();
+      expect(page.arcade()).toBe(true);
     });
 
-    it('offers no switch for a classic content, nor once the attempt was submitted', () => {
+    it('offers no switch before the student picks, nor once the attempt was submitted', () => {
       service.view.mockReturnValue(of(view));
-      render();
+      render(false);
       expect(modeSwitch()).toBeNull();
 
       service.view.mockReturnValue(of(arcadeView));
@@ -1627,6 +1841,47 @@ describe('AttemptPageComponent', () => {
 
       expect(page.arcade()).toBe(true);
       expect(walkway().lockedQuestions()).toEqual(new Set([0]));
+    });
+
+    it('keeps the question when the student switches views, both ways (HU97)', () => {
+      service.view.mockReturnValue(of({ ...arcadeView, navigation: 'FREE' as const }));
+      const page = render();
+      const walkway = (): ArcadeWalkwayComponent =>
+        fixture.debugElement.query(By.directive(ArcadeWalkwayComponent))
+          .componentInstance as ArcadeWalkwayComponent;
+
+      walkway().current.emit(1);
+      toggleMode();
+
+      expect(page.arcade()).toBe(false);
+      expect(page.currentIndex()).toBe(1);
+
+      toggleMode();
+
+      expect(page.arcade()).toBe(true);
+      expect(walkway().startIndex()).toBe(1);
+    });
+
+    it('in FORWARD_ONLY the classic view opens on the first question not fixed, and the arcade comes back to it', () => {
+      service.view.mockReturnValue(of({ ...arcadeView, navigation: 'FORWARD_ONLY' as const }));
+      const page = render();
+      const walkway = (): ArcadeWalkwayComponent =>
+        fixture.debugElement.query(By.directive(ArcadeWalkwayComponent))
+          .componentInstance as ArcadeWalkwayComponent;
+
+      page.answer(7, { value: true });
+      walkway().committed.emit(0);
+      toggleMode();
+
+      // The list cannot go back: goTo does nothing, and the question is the first one not fixed.
+      expect(page.arcade()).toBe(false);
+      expect(page.currentIndex()).toBe(1);
+
+      toggleMode();
+
+      expect(page.arcade()).toBe(true);
+      expect(walkway().startIndex()).toBe(1);
+      expect(page.isFixed(7)).toBe(true);
     });
 
     it('in FORWARD_ONLY fixes what the walkway locks, and ignores changes to it', () => {

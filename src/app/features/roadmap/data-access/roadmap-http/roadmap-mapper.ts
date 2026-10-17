@@ -129,6 +129,7 @@ export function backendNodeToActivity(node: BackendNodeResponse): Activity {
     resourceType: node.resourceType,
     positionX: node.positionX ?? 0,
     positionY: node.positionY ?? 0,
+    sortOrder: node.sortOrder,
     prerequisiteMode: node.prerequisiteMode ?? 'AND',
     livesPolicy: node.livesPolicy,
     available: node.available ?? true,
@@ -371,6 +372,8 @@ const KNOWN_BLOCK_REASONS: ReadonlySet<string> = new Set<NodeBlockReason>([
   'unit_prerequisite_pending',
   'no_lives',
   'node_unavailable',
+  'origin_unavailable',
+  'challenge_unavailable',
 ]);
 
 /** Backend block reason -> front one: absent stays absent, an unrecognized value becomes `unknown`. */

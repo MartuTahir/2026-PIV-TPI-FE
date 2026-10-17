@@ -60,6 +60,7 @@ import { BIOME_LABEL, DIFFICULTY_LABEL, NODE_TYPE_LABEL } from '../../ui/labels'
 import {
   NodeCreationWizardComponent,
   type NodeWizardResult,
+  type SectionWizardResult,
 } from '../../ui/node-creation-wizard/node-creation-wizard.component';
 import {
   describeRule,
@@ -142,7 +143,7 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
           <div class="unit-rule">
             <span class="unit-rule-text">{{ unitRuleText() }}</span>
             <generic-button
-              variant="cyan"
+              variant="primary"
               size="sm"
               [ariaLabel]="'roadmapNodes.unitRulesAria' | t: { name: un.name }"
               (click)="openUnitRules()"
@@ -154,16 +155,30 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
       }
 
       <h4>{{ 'roadmapNodes.heading' | t }}</h4>
+      @if (un && rows().length > 1) {
+        <p class="drag-hint">{{ 'roadmapNodes.dragHint' | t }}</p>
+      }
 
       @if (!un) {
         <p class="nodes-hint">{{ 'roadmapNodes.notInRoadmap' | t }}</p>
       }
 
       <ul>
-        @for (row of rows(); track rowKey(row); let first = $first; let last = $last) {
+        @for (row of rows(); track rowKey(row)) {
           @let node = row.kind === 'node' ? row.node : null;
           @let resource = row.resource;
-          <li [class.pending]="!node">
+          <li
+            [class.pending]="!node"
+            [class.dragging]="!!dragRow() && rowKey(dragRow()!) === rowKey(row)"
+            [class.drop-before]="dropKey() === rowKey(row) && dropBefore()"
+            [class.drop-after]="dropKey() === rowKey(row) && !dropBefore()"
+            draggable="true"
+            (mousedown)="onRowMouseDown($event)"
+            (dragstart)="onRowDragStart($event, row)"
+            (dragover)="onRowDragOver($event, row)"
+            (drop)="un && onRowDrop(un.id, row)"
+            (dragend)="onRowDragEnd()"
+          >
             <span class="node-icon" aria-hidden="true">
               <generic-icon [name]="iconOf(row)" [size]="20" />
             </span>
@@ -189,24 +204,24 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
               <span class="node-details">{{ detailsOf(row) }}</span>
             </span>
             <span class="node-actions">
-              <button
-                type="button"
-                class="icon-btn"
-                [attr.aria-label]="'courseBuilder.moveUp' | t"
-                [disabled]="!node || !un || first"
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [disabled]="!node || !un || !canMoveUp(row)"
+                [ariaLabel]="'courseBuilder.moveUp' | t"
                 (click)="node && un && store.moveActivity(un.id, node.id, 'up')"
               >
                 ↑
-              </button>
-              <button
-                type="button"
-                class="icon-btn"
-                [attr.aria-label]="'courseBuilder.moveDown' | t"
-                [disabled]="!node || !un || last || nextIsPending(row)"
+              </generic-button>
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [disabled]="!node || !un || !canMoveDown(row)"
+                [ariaLabel]="'courseBuilder.moveDown' | t"
                 (click)="node && un && store.moveActivity(un.id, node.id, 'down')"
               >
                 ↓
-              </button>
+              </generic-button>
               <generic-button
                 variant="ghost"
                 size="sm"
@@ -217,23 +232,14 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
                 {{ 'courseBuilder.edit' | t }}
               </generic-button>
               <generic-button
-                variant="cyan"
+                variant="secondary"
                 size="sm"
-                [disabled]="!un"
-                [ariaLabel]="'roadmapNodes.rulesAria' | t: { name: titleOf(row) }"
-                (click)="rules(row)"
-              >
-                {{ 'courseBuilder.rules' | t }}
-              </generic-button>
-              <generic-button
-                variant="magenta"
-                size="sm"
-                [disabled]="!node || !un"
+                [disabled]="node ? !un : false"
                 [ariaLabel]="
-                  (node ? 'roadmapNodes.removeAria' : 'roadmapNodes.removePendingAria')
+                  (node ? 'roadmapNodes.removeAria' : 'roadmapNodes.removeResourceAria')
                     | t: { name: titleOf(row) }
                 "
-                (click)="node && un && store.removeActivity(un.id, node.id)"
+                (click)="removeRow(row)"
               >
                 ✕
               </generic-button>
@@ -243,15 +249,6 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
           <li class="empty">{{ 'courseBuilder.noNodes' | t }}</li>
         }
       </ul>
-
-      @if (un) {
-        <!-- Readings come from the resources of the section; challenges from «Añadir contenido». -->
-        <div class="add-actions">
-          <generic-button variant="cyan" size="sm" (click)="openWizard(un.id)">
-            {{ 'courseBuilder.wizard' | t }}
-          </generic-button>
-        </div>
-      }
     </section>
 
     <!--
@@ -277,6 +274,9 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
           [materials]="store.materialChoicesOf(e.sectionId)"
           [challengePool]="challengePoolStore.catalog()"
           [isNew]="e.isNew"
+          [ruleCandidates]="e.nodeId ? nodeCandidates(e.nodeId) : []"
+          [initialRuleIds]="e.nodeId ? savedPrerequisitesOf(e.nodeId) : []"
+          [initialRuleMode]="e.nodeId ? savedModeOf(e.nodeId) : 'AND'"
           [retriesFromMotor]="retriesFromMotor()"
           (cancelled)="cancelEditing()"
           (retryMaterials)="store.loadMaterials()"
@@ -290,9 +290,13 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
           [sections]="store.sections()"
           [initialSectionId]="sectionId"
           [challengePool]="challengePoolStore.catalog()"
+          [materialsOf]="materialsOf"
+          [saving]="wizardSaving()"
           (cancelled)="closeWizard()"
           (retryChallengePool)="challengePoolStore.reload()"
+          (retryMaterials)="store.loadMaterials()"
           (completed)="onWizardSave($event)"
+          (sectionCompleted)="onWizardSectionSave($event)"
         />
       }
 
@@ -326,19 +330,24 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
       display: block;
     }
     .nodes {
-      margin-top: 1rem;
+      margin-top: var(--space-4);
     }
     h4 {
       margin: 0 0 0.6rem;
       color: var(--tpi-text);
-      font-size: 0.9rem;
+      font-size: var(--fs-ui);
+    }
+    .drag-hint {
+      margin: -0.35rem 0 0.6rem;
+      color: var(--tpi-text-secondary);
+      font-size: var(--fs-small);
     }
     .unit-head {
       display: flex;
       flex-wrap: wrap;
       align-items: flex-end;
       gap: 0.75rem 1.25rem;
-      margin-bottom: 0.75rem;
+      margin-bottom: var(--space-3);
     }
     .biome-select {
       display: block;
@@ -348,20 +357,20 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 0.5rem;
+      gap: var(--space-2);
     }
     .unit-rule-text {
       color: var(--tpi-text-secondary);
-      font-size: 0.8125rem;
+      font-size: var(--fs-small);
     }
     .nodes-hint {
       margin: 0 0 0.6rem;
       color: var(--tpi-text-secondary);
-      font-size: 0.75rem;
+      font-size: var(--fs-micro);
     }
     ul {
       display: grid;
-      gap: 0.5rem;
+      gap: var(--space-2);
       margin: 0;
       padding: 0;
       list-style: none;
@@ -370,7 +379,7 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
       display: grid;
       grid-template-columns: auto minmax(0, 1fr) auto;
       align-items: center;
-      gap: 0.75rem;
+      gap: var(--space-3);
       padding: 0.65rem 0.75rem;
       border: 1px solid var(--tpi-border);
       border-radius: 8px;
@@ -379,10 +388,23 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
     li.pending {
       border-style: dashed;
     }
+    li[draggable='true'] {
+      cursor: grab;
+    }
+    li.dragging {
+      opacity: 0.5;
+      cursor: grabbing;
+    }
+    li.drop-before {
+      box-shadow: inset 0 3px 0 0 var(--tpi-primary);
+    }
+    li.drop-after {
+      box-shadow: inset 0 -3px 0 0 var(--tpi-primary);
+    }
     li.empty {
       display: block;
       color: var(--tpi-text-secondary);
-      font-size: 0.75rem;
+      font-size: var(--fs-micro);
     }
     .node-icon {
       display: grid;
@@ -410,7 +432,7 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
     }
     .node-details {
       color: var(--tpi-text-secondary);
-      font-size: 0.75rem;
+      font-size: var(--fs-micro);
     }
     .node-actions {
       display: flex;
@@ -419,31 +441,11 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
       justify-content: flex-end;
       gap: 0.375rem;
     }
-    .icon-btn {
-      padding: 0.125rem 0.5rem;
-      border: 0;
-      border-radius: 0.25rem;
-      background: transparent;
-      color: inherit;
-      font: inherit;
-      cursor: pointer;
-    }
-    .icon-btn:hover:not(:disabled) {
-      background: var(--tpi-surface-alt, var(--bg-surface-alt));
-    }
-    .icon-btn:focus-visible {
-      outline: 2px solid var(--tpi-primary);
-      outline-offset: 2px;
-    }
-    .icon-btn:disabled {
-      opacity: 0.3;
-      cursor: default;
-    }
     .add-actions {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.5rem;
-      margin-top: 0.75rem;
+      gap: var(--space-2);
+      margin-top: var(--space-3);
     }
     .sr-only {
       position: absolute;
@@ -477,6 +479,12 @@ export class RoadmapSectionNodesComponent {
   readonly resources = input<readonly SectionResource[]>([]);
   /** A file was clicked: the page opens it through Courses. Carries the resource id. */
   readonly openResource = output<string>();
+
+  /** Files and links of a unit, read from Courses: a reading node links to one of them. */
+  readonly materialsOf = (sectionId: string) => this.store.materialChoicesOf(sectionId);
+
+  /** A material of the section that is not a node yet is removed from Courses (not the roadmap). */
+  readonly removeResource = output<string>();
 
   /** Roadmap unit of the section; undefined until the sync brings it, or if the name is ambiguous. */
   readonly unit = computed(() => this.store.unitOfCourseSection(this.sectionTitle()));
@@ -528,6 +536,8 @@ export class RoadmapSectionNodesComponent {
 
   readonly editing = signal<Editing | null>(null);
   readonly wizardSectionId = signal<string | null>(null);
+  /** A node is being created from the assistant: a second click must not create it again. */
+  readonly wizardSaving = signal(false);
   readonly rulesNodeId = signal<string | null>(null);
   /** Retries reported by the Motor for the node being edited (P-23): read-only, never saved. */
   readonly retriesFromMotor = signal<number | null>(null);
@@ -585,10 +595,106 @@ export class RoadmapSectionNodesComponent {
     return row.kind === 'node' ? NODE_ICON[row.node.type] : 'book';
   }
 
-  /** Whether the row below is a resource without node: a node cannot move past it. */
-  nextIsPending(row: NodeRow): boolean {
-    const rows = this.rows();
-    return rows[rows.indexOf(row) + 1]?.kind === 'resource';
+  /** Rows that are nodes, in order: the arrows move a node only among these. */
+  private nodeRows(): NodeRow[] {
+    return this.rows().filter(r => r.kind === 'node');
+  }
+
+  /** Position of a node row among the node rows (-1 when it is not a node). */
+  private nodePosition(row: NodeRow): number {
+    const key = this.rowKey(row);
+    return this.nodeRows().findIndex(r => this.rowKey(r) === key);
+  }
+
+  /** A node can move up only if another node precedes it (ignores pending resource rows). */
+  canMoveUp(row: NodeRow): boolean {
+    return this.nodePosition(row) > 0;
+  }
+
+  /** A node can move down only if another node follows it (ignores pending resource rows). */
+  canMoveDown(row: NodeRow): boolean {
+    const position = this.nodePosition(row);
+    return position >= 0 && position < this.nodeRows().length - 1;
+  }
+
+  /** Node being dragged in the list (drag-and-drop reorder); null when not dragging. */
+  /** Row being dragged (a node or a material), for the drop cue and the move. */
+  readonly dragRow = signal<NodeRow | null>(null);
+  /** Row the dragged item hovers, and the half of it (before/after) it would land on. */
+  readonly dropKey = signal<string | null>(null);
+  readonly dropBefore = signal(true);
+
+  onRowDragStart(event: DragEvent, row: NodeRow): void {
+    // The row is draggable, so a press that starts on the action buttons (arrows, edit, rules,
+    // remove) would begin a drag and swallow the click. Cancel that drag: the buttons keep working.
+    if (this.pressedOnActions) {
+      event.preventDefault();
+      return;
+    }
+    this.dragRow.set(row);
+  }
+
+  /** Whether the press that may start a drag began on the row's action buttons. */
+  private pressedOnActions = false;
+  onRowMouseDown(event: MouseEvent): void {
+    this.pressedOnActions = !!(event.target as HTMLElement | null)?.closest('.node-actions');
+  }
+
+  /** Accepts the drop (rejected by default) and marks which half of the row is under the pointer. */
+  onRowDragOver(event: DragEvent, row: NodeRow): void {
+    const dragged = this.dragRow();
+    if (!dragged || this.rowKey(dragged) === this.rowKey(row)) return;
+    event.preventDefault();
+    const el = event.currentTarget as HTMLElement | null;
+    if (el) {
+      const rect = el.getBoundingClientRect();
+      this.dropBefore.set(event.clientY < rect.top + rect.height / 2);
+    }
+    this.dropKey.set(this.rowKey(row));
+  }
+
+  onRowDragEnd(): void {
+    this.dragRow.set(null);
+    this.dropKey.set(null);
+  }
+
+  /**
+   * Drops the dragged row next to the target one, before or after it. A node moves in the unit's
+   * order; a material without a node yet creates its reading node at that position, so a reading
+   * can sit between two challenges instead of always landing at the end of the unit.
+   */
+  onRowDrop(sectionId: string, target: NodeRow): void {
+    const dragged = this.dragRow();
+    const before = this.dropBefore();
+    this.onRowDragEnd();
+    const unit = this.unit();
+    if (!dragged || unit?.id !== sectionId) return;
+    if (this.rowKey(dragged) === this.rowKey(target)) return;
+
+    // Node ids in order, to resolve where a material lands.
+    const nodeIds: string[] = [];
+    for (const row of this.rows()) if (row.kind === 'node') nodeIds.push(row.node.id);
+
+    if (dragged.kind === 'node') {
+      if (target.kind === 'node') {
+        // Before/after the target node, by its own order (works with sort_order gaps).
+        this.store.moveActivityTo(sectionId, dragged.node.id, target.node.id, before);
+      } else {
+        // Dropped onto a material row: send it to the end of the unit.
+        const last = nodeIds[nodeIds.length - 1];
+        if (last) this.store.moveActivityTo(sectionId, dragged.node.id, last, false);
+      }
+      return;
+    }
+
+    // A material without a node yet: create its reading node next to the target node.
+    if (target.kind === 'node') {
+      const index = nodeIds.indexOf(target.node.id);
+      const afterId = before ? nodeIds[index - 1] : target.node.id;
+      this.store.addActivityAt(sectionId, readingNodeOf(dragged.resource), afterId ?? '__start');
+      return;
+    }
+    this.store.addActivityAt(sectionId, readingNodeOf(dragged.resource), '__end');
   }
 
   /** Second line of a row: what the resource is, then what the node asks of the student. */
@@ -656,6 +762,16 @@ export class RoadmapSectionNodesComponent {
   }
 
   /** Edits the node of the row; a resource without node opens the dialog of its new reading node. */
+  /** Removes a node (from the roadmap) or a material (from Courses, when it is not a node yet). */
+  removeRow(row: NodeRow): void {
+    if (row.kind === 'node') {
+      const unit = this.unit();
+      if (unit) this.store.removeActivity(unit.id, row.node.id);
+      return;
+    }
+    this.removeResource.emit(row.resource.id);
+  }
+
   edit(row: NodeRow): void {
     const unit = this.unit();
     if (!unit) return;
@@ -787,11 +903,33 @@ export class RoadmapSectionNodesComponent {
   /** Closes the assistant without saving. */
   closeWizard(): void {
     this.wizardSectionId.set(null);
+    this.wizardSaving.set(false);
   }
 
-  /** Saves the assistant node; only closes once the store confirms. */
+  /** Saves the assistant node once, at the chosen position; a second click is ignored. */
   onWizardSave(result: NodeWizardResult): void {
-    this.store.addActivityAfterPrevious(result.sectionId, result.node, () => this.closeWizard());
+    if (this.wizardSaving()) return;
+    this.wizardSaving.set(true);
+    this.store.addActivityAt(
+      result.sectionId,
+      result.node,
+      result.position,
+      () => this.closeWizard(),
+      () => this.wizardSaving.set(false),
+    );
+  }
+
+  /** Saves the unit (section) the assistant asked for, then its prerequisites; closes on success. */
+  onWizardSectionSave(result: SectionWizardResult): void {
+    this.store.addSection(result.section, result.position, created => {
+      if (result.ruleIds.length === 0) {
+        this.closeWizard();
+        return;
+      }
+      this.store.updateSectionRules(created.id, result.ruleMode, result.ruleIds, () =>
+        this.closeWizard(),
+      );
+    });
   }
 
   /** Opens the rules assistant with the node preselected. */
@@ -886,11 +1024,19 @@ export class RoadmapSectionNodesComponent {
       // chained after the edit: if the edit fails, availability stays untouched.
       const availabilityChanged =
         r.available !== undefined && r.available !== (current.available ?? true);
+      // The rule (edited in the same dialog) travels last, on its own endpoint too.
+      const saveRules = (): void => {
+        if (r.ruleIds === undefined) {
+          close();
+          return;
+        }
+        this.store.updateRules(nodeId, r.ruleMode ?? 'AND', [...r.ruleIds], close);
+      };
       const saveAvailability = (): void => {
         if (availabilityChanged && r.available !== undefined) {
-          this.store.updateAvailability(nodeId, r.available, close);
+          this.store.updateAvailability(nodeId, r.available, saveRules);
         } else {
-          close();
+          saveRules();
         }
       };
       this.store.editActivity(e.sectionId, nodeId, dto, saveAvailability);

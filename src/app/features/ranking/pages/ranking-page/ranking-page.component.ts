@@ -22,28 +22,42 @@ import {
 } from 'rxjs';
 
 import {
+  GenericAvatar,
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
+  GenericDrawer,
   GenericEmptyState,
   GenericPagination,
+  GenericProgress,
   GenericSkeleton,
-  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { HttpGenericService } from '../../../../core/http';
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import type { CourseCohortPageResponse } from '../../../courses/data-access/course-cohort.models';
-import { AvatarSpriteComponent } from '../../../roadmap/ui/avatar-sprite/avatar-sprite.component';
-import { RankingDataPort } from '../../data-access/ranking-data.port';
+import {
+  RankingDataPort,
+  RankingLoadError,
+  type RankingFailure,
+} from '../../data-access/ranking-data.port';
 import type {
   RankingAnonRow,
   RankingRow,
   TiebreakCriterion,
 } from '../../data-access/ranking.models';
-import { inRiskRegularity, isCandidatePromotion } from '../../domain/ranking.rules';
-import { PERCENTILE_HELP } from '../../domain/ranking.rules';
+import {
+  activeCutoffs,
+  inRiskRegularity,
+  isCandidatePromotion,
+  positionGap,
+  type PositionGap,
+} from '../../domain/ranking.rules';
+import { RankingDetailComponent } from '../../ui/ranking-detail/ranking-detail.component';
 
 const PAGE_SIZE = 10;
 /** Courses of the user offered to pick from when `/ranking` arrives without a course. */
@@ -51,17 +65,62 @@ const MY_COURSES_URL = '/course/course-cohorts/me?page=0&size=100';
 
 type Standing = 'promo' | 'regular' | 'risk';
 
+/**
+ * Message of each failure (T-45.7). Only the ones that may pass on a second try offer to retry;
+ * the rest point to the course picker.
+ */
+const FAILURE_TEXT: Record<RankingFailure, { title: string; body: string; retry: boolean }> = {
+  forbidden: {
+    title: 'ranking.page.error.forbidden.title',
+    body: 'ranking.page.error.forbidden.body',
+    retry: false,
+  },
+  notFound: {
+    title: 'ranking.page.error.notFound.title',
+    body: 'ranking.page.error.notFound.body',
+    retry: false,
+  },
+  unavailable: {
+    title: 'ranking.page.error.unavailable.title',
+    body: 'ranking.page.error.unavailable.body',
+    retry: true,
+  },
+  network: {
+    title: 'ranking.page.error.network.title',
+    body: 'ranking.page.error.network.body',
+    retry: true,
+  },
+  unknown: {
+    title: 'ranking.page.error.unknown.title',
+    body: 'ranking.page.error.unknown.body',
+    retry: true,
+  },
+};
+
+interface DataNotice {
+  tone: 'info' | 'warning';
+  key: string;
+  params?: { date?: string; time: string };
+}
+
 interface Line {
   position: number;
   label: string;
   isMe: boolean;
-  avatar: RankingRow['avatar'];
-  percentile: number;
+  /** Profile photo; only identified rows have one (RF-RNK-03). */
+  photoUrl: string | null;
   level: number | null;
   xp: number;
+  badges: number;
+  /** Only staff rows carry it (RF-RNK-03). */
+  fileNumber: string | null;
+  mandatoryPct: number;
+  lostLives: number | null;
   standing: Standing;
   /** Dictionary key of the criterion that settled the XP tie of the row; null when not tied. */
   tiebreakKey: string | null;
+  /** Row as the adapter sent it, already trimmed by role; the detail renders it as is. */
+  row: RankingRow | RankingAnonRow;
 }
 
 /** Dictionary key of the header drawn above each zone of the table. */
@@ -95,21 +154,25 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
 
 /**
  * Ranking of the cohort (student and staff views). The adapter already trims the view by role, so
- * this page only lays it out: own-position card (students), zone-separated table and pager.
- * The arcade cabinet (`RankingPanelComponent`) stays for the modal the roadmap opens.
+ * this page only lays it out: own-position card (students), zone-separated table and pager. A row
+ * (or "see my detail") opens its detail (RF-RNK-07) in a side drawer, keeping the table in sight.
  */
 @Component({
   selector: 'app-ranking-page',
   imports: [
-    GenericTooltip,
-    AvatarSpriteComponent,
     RouterLink,
+    GenericAvatar,
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
+    GenericDrawer,
     GenericEmptyState,
     GenericPagination,
+    GenericProgress,
     GenericSkeleton,
+    OverlayFocusDirective,
+    RankingDetailComponent,
     TPipe,
   ],
   templateUrl: './ranking-page.component.html',
@@ -117,13 +180,21 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RankingPageComponent {
-  protected readonly percentileHelp = PERCENTILE_HELP;
-
   private readonly data = inject(RankingDataPort);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
   private readonly injector = inject(Injector);
+  private readonly auth = inject(AuthService);
+  private readonly i18n = inject(I18nPort);
+
+  /**
+   * Load state of each photo url. Only the ones that loaded are drawn: a broken or expired url
+   * (presigned, ~1 h) shows the initials instead of the browser's broken-image icon.
+   */
+  private readonly photoState = signal<ReadonlyMap<string, 'ok' | 'failed'>>(new Map());
+  private readonly photoPending = new Set<string>();
+  private ownPhotoRetried = false;
 
   /** Course of the URL (`/ranking/:courseId`); null when the sidebar opened `/ranking` alone. */
   protected readonly courseId = toSignal(this.route.paramMap.pipe(map(p => p.get('courseId'))), {
@@ -151,6 +222,53 @@ export class RankingPageComponent {
         void this.router.navigate(['/ranking', only.id], { replaceUrl: true });
       }
     });
+    // Preloads every photo on screen (and the open row's) to know which ones really load.
+    effect(() => {
+      const urls = this.lines().map(line => this.urlOf(line));
+      const sel = this.selected();
+      if (sel) urls.push(this.urlOf({ isMe: this.isOwn(sel), photoUrl: sel.photoUrl ?? null }));
+      for (const url of urls) if (url) this.preload(url);
+    });
+  }
+
+  /** Url to draw for a row. The own row follows the session, which refreshes an expired url. */
+  private urlOf(row: { isMe: boolean; photoUrl: string | null }): string | null {
+    return row.isMe ? (this.auth.currentUser()?.avatarUrl ?? row.photoUrl) : row.photoUrl;
+  }
+
+  private isOwn(row: RankingRow | RankingAnonRow): boolean {
+    const id = this.auth.currentUser()?.id;
+    return !!id && 'studentId' in row && row.studentId === id;
+  }
+
+  /** Photo of a line only once it loaded; undefined shows the initials. */
+  protected photoOf(line: { isMe: boolean; photoUrl: string | null }): string | undefined {
+    const url = this.urlOf(line);
+    return url && this.photoState().get(url) === 'ok' ? url : undefined;
+  }
+
+  private preload(url: string): void {
+    if (this.photoState().has(url) || this.photoPending.has(url) || typeof Image === 'undefined') {
+      return;
+    }
+    this.photoPending.add(url);
+    const done = (state: 'ok' | 'failed'): void => {
+      this.photoPending.delete(url);
+      this.photoState.update(map => new Map(map).set(url, state));
+      // The session url expired: ask once for a fresh one, as the top bar does.
+      if (
+        state === 'failed' &&
+        url === this.auth.currentUser()?.avatarUrl &&
+        !this.ownPhotoRetried
+      ) {
+        this.ownPhotoRetried = true;
+        this.auth.refreshAvatarUrl();
+      }
+    };
+    const img = new Image();
+    img.onload = (): void => done('ok');
+    img.onerror = (): void => done('failed');
+    img.src = url;
   }
 
   /** Bumped by `retry()` to refetch the ranking. */
@@ -162,10 +280,10 @@ export class RankingPageComponent {
   protected readonly skeletonRows = Array.from({ length: PAGE_SIZE }, (_, index) => index);
 
   /**
-   * `undefined` while loading, `null` when the fetch failed. Refetches (back to loading, first
+   * The ranking, or why it failed; `undefined` while loading. Refetches (back to loading, first
    * page) when `:courseId` changes or the user retries.
    */
-  protected readonly view = toSignal(
+  private readonly result = toSignal(
     combineLatest([
       this.route.paramMap.pipe(
         map(p => p.get('courseId')),
@@ -178,16 +296,65 @@ export class RankingPageComponent {
       switchMap(([id]) =>
         id
           ? this.data.getRanking(id).pipe(
-              catchError(() => of(null)),
+              catchError((error: unknown) =>
+                of({ failure: error instanceof RankingLoadError ? error.kind : 'unknown' }),
+              ),
               startWith(undefined),
             )
           : of(undefined),
       ),
     ),
   );
-  protected readonly loading = computed(() => this.view() === undefined);
+  /** `undefined` while loading, `null` when the fetch failed. */
+  protected readonly view = computed(() => {
+    const result = this.result();
+    return result && 'failure' in result ? null : result;
+  });
+  /** Message of the failure; null unless the fetch failed. */
+  protected readonly failure = computed(() => {
+    const result = this.result();
+    return result && 'failure' in result ? FAILURE_TEXT[result.failure] : null;
+  });
+  protected readonly loading = computed(() => this.result() === undefined);
+
+  /**
+   * Notice above the table when the backend could not build a full, current view (T-45.7):
+   * `DEGRADED` lacks some data, `STALE` comes from its cache, with the date when not from today.
+   * It returns a key, not a text, so the template translates it again when the language changes.
+   */
+  protected readonly dataNotice = computed<DataNotice | null>(() => {
+    const v = this.view();
+    if (v?.dataStatus === 'DEGRADED')
+      return { tone: 'info', key: 'ranking.page.dataStatus.degraded' };
+    if (v?.dataStatus !== 'STALE') return null;
+    const built = new Date(v.generatedAt ?? '');
+    // A missing or unreadable time still warns, without it.
+    if (isNaN(built.getTime()))
+      return { tone: 'warning', key: 'ranking.page.dataStatus.staleNoTime' };
+    const locale = this.i18n.locale();
+    const time = new Intl.DateTimeFormat(locale, {
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).format(built);
+    if (built.toDateString() === new Date().toDateString()) {
+      return { tone: 'warning', key: 'ranking.page.dataStatus.staleToday', params: { time } };
+    }
+    const date = new Intl.DateTimeFormat(locale, {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    }).format(built);
+    return { tone: 'warning', key: 'ranking.page.dataStatus.stale', params: { date, time } };
+  });
   protected readonly staff = computed(() => this.view()?.role === 'TEACHER');
   protected readonly total = computed(() => this.view()?.totalEnrolled ?? 0);
+
+  /**
+   * RF-RNK-09: with fewer than 10 enrolled there are no P90/P10 zones, so the table drops the zone
+   * headers and the state column and only orders by XP.
+   */
+  protected readonly zonesActive = computed(() => activeCutoffs(this.total()));
 
   protected readonly lines = computed<Line[]>(() => {
     const v = this.view();
@@ -205,6 +372,36 @@ export class RankingPageComponent {
 
   protected readonly me = computed(() => this.lines().find(l => l.isMe) ?? null);
 
+  /** Every row of the cohort as the adapter sent it, to measure the gap to the next position. */
+  private readonly allRows = computed<(RankingRow | RankingAnonRow)[]>(() => {
+    const v = this.view();
+    if (!v) return [];
+    return v.role === 'TEACHER' ? v.rows : v.list;
+  });
+
+  /** XP the student needs to reach the position above (own-position card). */
+  protected readonly meGap = computed<PositionGap | null>(() => {
+    const m = this.me();
+    return m ? positionGap(m.row, this.allRows()) : null;
+  });
+
+  /**
+   * Bar of the own-position card: own XP against the XP of the position above. Full (`done`) when
+   * the student is first or tied, since there is nothing left to earn to move up.
+   */
+  protected readonly meBar = computed<{ target: number; done: boolean } | null>(() => {
+    const m = this.me();
+    const gap = this.meGap();
+    if (!m || !gap) return null;
+    if (gap.kind !== 'behind') return { target: Math.max(m.xp, 1), done: true };
+    return { target: m.xp + gap.xp, done: false };
+  });
+
+  /** Columns of the table, to span the zone headers across all of them. */
+  protected readonly columns = computed(
+    () => (this.staff() ? 9 : 6) - (this.zonesActive() ? 0 : 1),
+  );
+
   /** Dictionary key of the own-position card title; only read while `me()` is set. */
   protected readonly meTitle = computed(() => ME_TITLE[this.me()?.standing ?? 'regular']);
 
@@ -212,13 +409,54 @@ export class RankingPageComponent {
   protected readonly pageRows = computed(() => {
     const all = this.lines();
     const start = this.page() * PAGE_SIZE;
+    const zones = this.zonesActive();
     let prev: Standing | null = null;
     return all.slice(start, start + PAGE_SIZE).map(line => {
-      const zone = line.standing !== prev ? ZONE_LABEL[line.standing] : '';
+      const zone = zones && line.standing !== prev ? ZONE_LABEL[line.standing] : '';
       prev = line.standing;
       return { line, zone };
     });
   });
+
+  /** Row whose detail is open in the side drawer; null when it is closed. */
+  protected readonly selected = signal<RankingRow | RankingAnonRow | null>(null);
+
+  /**
+   * Current lives of the open row. The ranking endpoint does not bring them, so they are read from
+   * the student's progress, only for identified rows (own row, or any row for staff): anonymous
+   * rows never ask (RF-RNK-03). `undefined` while loading, null when unavailable.
+   */
+  private readonly selectedLives = toSignal(
+    toObservable(this.selected).pipe(
+      switchMap(sel => {
+        const courseId = this.courseId();
+        if (!sel || !('studentId' in sel) || !courseId) return of(null);
+        return this.data.getCurrentLives(courseId, sel.studentId).pipe(
+          catchError(() => of(null)),
+          startWith(undefined),
+        );
+      }),
+    ),
+  );
+
+  /** Open row with its real current lives, as the detail shows it. */
+  protected readonly selectedRow = computed<RankingRow | RankingAnonRow | null>(() => {
+    const sel = this.selected();
+    if (!sel) return null;
+    const lives = this.selectedLives();
+    const photoUrl = this.photoOf({ isMe: this.isOwn(sel), photoUrl: sel.photoUrl ?? null });
+    return { ...sel, lives: lives ?? null, photoUrl: photoUrl ?? null };
+  });
+
+  /** Gap of the row whose detail is open. */
+  protected readonly selectedGap = computed<PositionGap | null>(() => {
+    const sel = this.selected();
+    return sel ? positionGap(sel, this.allRows()) : null;
+  });
+
+  protected openDetail(line: Line): void {
+    this.selected.set(line.row);
+  }
 
   protected retry(): void {
     this.reloadCount.update(count => count + 1);
@@ -240,12 +478,16 @@ export class RankingPageComponent {
       position: r.position,
       label,
       isMe,
-      avatar: r.avatar,
-      percentile: r.percentile,
+      photoUrl: r.photoUrl ?? null,
       level: r.nodeLevel,
       xp: r.xpTotal,
+      badges: r.badges,
+      fileNumber: 'fileNumber' in r ? r.fileNumber : null,
+      mandatoryPct: r.mandatoryPassedPct,
+      lostLives: r.lostLives,
       standing: standingOf(r),
       tiebreakKey: r.tiebreak ? TIEBREAK_KEY[r.tiebreak] : null,
+      row: r,
     };
   }
 }

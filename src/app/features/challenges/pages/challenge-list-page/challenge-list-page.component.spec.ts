@@ -1,10 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, ParamMap, Router } from '@angular/router';
 
 import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
+
+import { GenericPagination } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -47,6 +50,7 @@ describe('ChallengeListPageComponent', () => {
   const reload = vi.fn();
   const value = signal<ChallengeResponse | undefined>(undefined);
   const error = signal<unknown>(undefined);
+  const isLoading = signal(false);
   let readFilters: () => ChallengeQueryFilters;
   let readVersionIdFn: (() => string | undefined) | undefined;
   const publish = vi.fn<(id: string) => Observable<unknown>>();
@@ -105,6 +109,7 @@ describe('ChallengeListPageComponent', () => {
     error.set(undefined);
     versionsValue.set(undefined);
     versionsError.set(undefined);
+    isLoading.set(false);
     try {
       localStorage.removeItem(CATALOG_VIEW_KEY);
     } catch {
@@ -118,16 +123,16 @@ describe('ChallengeListPageComponent', () => {
           useValue: {
             updateChallenge,
             updateChallengeStatus,
-            getChallengesResource: (
+            getCatalogResource: (
               filters: () => ChallengeQueryFilters,
             ): {
               reload: typeof reload;
               value: typeof value;
               error: typeof error;
-              isLoading: () => boolean;
+              isLoading: typeof isLoading;
             } => {
               readFilters = filters;
-              return { reload, value, error, isLoading: () => false };
+              return { reload, value, error, isLoading };
             },
             getOwnChallenges,
             getChallengeVersionsResource: (
@@ -199,11 +204,143 @@ describe('ChallengeListPageComponent', () => {
     await fixture.whenStable();
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
     expect(panel.hidden).toBe(false);
-    element.querySelector<HTMLInputElement>('generic-checkbox input')!.click();
+    element.querySelector<HTMLInputElement>('generic-switch input')!.click();
     await fixture.whenStable();
     expect(fixture.componentInstance.activeFilters().mandatoryOnly).toBe(true);
     expect(trigger.textContent).toContain('(1)');
     expect(element.querySelector('.reset-filters')?.textContent).toContain('(1)');
+  });
+
+  it('labels the search field as a challenge-title search', async () => {
+    const fixture = TestBed.createComponent(ChallengeListPageComponent);
+    await fixture.whenStable();
+
+    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      'generic-search-field input',
+    )!;
+    expect(input.getAttribute('aria-label')).toBe('Buscar por título del desafío');
+    expect(input.getAttribute('placeholder')).toBe('Escribí el título del desafío');
+  });
+
+  it('keeps all status tabs inside the page-owned scroll viewport', async () => {
+    const fixture = TestBed.createComponent(ChallengeListPageComponent);
+    await fixture.whenStable();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const viewport = root.querySelector('.status-tabs-viewport');
+    expect(viewport?.querySelector('generic-tabs')).not.toBeNull();
+    expect(viewport?.querySelectorAll('[role="tab"]').length).toBe(4);
+    expect(viewport?.querySelector('[role="tablist"]')).not.toBeNull();
+  });
+
+  it('shows the catalog subtitle in the same heading block as the title', async () => {
+    const fixture = TestBed.createComponent(ChallengeListPageComponent);
+    await fixture.whenStable();
+
+    const heading = (fixture.nativeElement as HTMLElement).querySelector('.page-heading');
+    expect(heading?.textContent).toContain('Catálogo de desafíos');
+    expect(heading?.querySelector('.intro')?.textContent).toContain('Gestioná tus desafíos');
+  });
+
+  it('keeps the visible page size on the pager while a title search aggregates the wider catalog', () => {
+    const matches = Array.from({ length: 8 }, (_, index) => ({
+      ...createdChallenge,
+      id: 'match-' + index,
+      title: 'Recursion ' + index,
+    }));
+    value.set({ content: matches, page: 0, size: 100, totalElements: 8, totalPages: 1 });
+
+    const fixture = TestBed.createComponent(ChallengeListPageComponent);
+    const component = fixture.componentInstance;
+    vi.useFakeTimers();
+    try {
+      component.updateFilters({ search: 'recursion' });
+      TestBed.tick();
+      vi.advanceTimersByTime(300);
+      TestBed.tick();
+    } finally {
+      vi.useRealTimers();
+    }
+    fixture.detectChanges();
+
+    const pager = fixture.debugElement.query(By.directive(GenericPagination));
+    const rendered = pager?.componentInstance as GenericPagination | undefined;
+    expect(rendered).toBeDefined();
+    expect(rendered!.pageSize()).toBe(5);
+    expect(component.paginationInfo()).toEqual({ page: 0, totalElements: 8, totalPages: 2 });
+  });
+
+  it('keeps the catalog table mounted with the current page items during page navigation while loading the next page', () => {
+    value.set({
+      content: [createdChallenge],
+      page: 0,
+      size: 5,
+      totalElements: 12,
+      totalPages: 3,
+    });
+
+    const fixture = TestBed.createComponent(ChallengeListPageComponent);
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('generic-skeleton')).toBeNull();
+    expect(element.querySelector('app-teacher-catalog-table')).not.toBeNull();
+    expect(element.textContent).toContain(createdChallenge.title);
+
+    // Navigate to page 1: the request starts, resource value becomes temporarily undefined while loading.
+    fixture.componentInstance.setPage(1);
+    isLoading.set(true);
+    value.set(undefined);
+    fixture.detectChanges();
+
+    // The table stays mounted with previous page items, aria-busy is true, and skeleton is NOT shown.
+    expect(element.querySelector('generic-skeleton')).toBeNull();
+    expect(element.querySelector('app-teacher-catalog-table')).not.toBeNull();
+    expect(element.textContent).toContain(createdChallenge.title);
+    expect(element.querySelector('[role="tabpanel"]')?.getAttribute('aria-busy')).toBe('true');
+
+    // Next page arrives:
+    value.set({
+      content: [publishedChallenge],
+      page: 1,
+      size: 5,
+      totalElements: 12,
+      totalPages: 3,
+    });
+    isLoading.set(false);
+    fixture.detectChanges();
+
+    // The table now displays the new page items and aria-busy is cleared.
+    expect(element.querySelector('generic-skeleton')).toBeNull();
+    expect(element.textContent).toContain(publishedChallenge.title);
+    expect(element.querySelector('[role="tabpanel"]')?.getAttribute('aria-busy')).toBe('false');
+  });
+
+  it('shows the skeleton when a filter changes and new data is loading', () => {
+    value.set({
+      content: [createdChallenge],
+      page: 0,
+      size: 5,
+      totalElements: 12,
+      totalPages: 3,
+    });
+
+    const fixture = TestBed.createComponent(ChallengeListPageComponent);
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('generic-skeleton')).toBeNull();
+    expect(element.querySelector('app-teacher-catalog-table')).not.toBeNull();
+
+    // Change status filter to DRAFT:
+    fixture.componentInstance.setStatus('DRAFT');
+    isLoading.set(true);
+    value.set(undefined);
+    fixture.detectChanges();
+
+    // Skeleton is displayed and table is unmounted while loading new filter data.
+    expect(element.querySelector('generic-skeleton')).not.toBeNull();
+    expect(element.querySelector('app-teacher-catalog-table')).toBeNull();
   });
 
   it('opens and closes the side drawer in details mode', () => {
@@ -394,7 +531,7 @@ describe('ChallengeListPageComponent', () => {
         expect(getOwnChallenges).toHaveBeenCalledTimes(1);
         const sent: ChallengeQueryFilters = getOwnChallenges.mock.calls[0][0] ?? {};
         expect(sent.status).toBe('PUBLISHED');
-        expect(sent.search).toBe('recursion');
+        expect(sent.search).toBeUndefined();
         expect(sent.mandatoryOnly).toBe(true);
         expect(sent.hasContent).toBe(true);
       } finally {
@@ -418,7 +555,7 @@ describe('ChallengeListPageComponent', () => {
       TestBed.tick();
 
       const sent: ChallengeQueryFilters = getOwnChallenges.mock.calls[0][0] ?? {};
-      expect(sent.search).toBe('');
+      expect(sent.search).toBeUndefined();
       expect(sent.mandatoryOnly).toBe(false);
       expect(sent.hasContent).toBeUndefined();
     });
@@ -547,8 +684,8 @@ describe('ChallengeListPageComponent', () => {
       type: 'ALL',
       difficulty: 'ALL',
       includeArchived: true,
-      search: '',
       mandatoryOnly: false,
+      hasContent: undefined,
     });
     value.set({ content: [createdChallenge], page: 0, size: 4, totalElements: 12, totalPages: 3 });
     page.setPage(2);
@@ -574,16 +711,19 @@ describe('ChallengeListPageComponent', () => {
       vi.useRealTimers();
     });
 
-    it('sends the search to Motor only after typing pauses, trimmed', () => {
+    it('requests the wider catalog only after the title query pause', () => {
       page.updateFilters({ search: ' Recursion ' });
       TestBed.tick();
-      expect(readFilters().search).toBe('');
+      expect(readFilters().search).toBeUndefined();
+      expect(readFilters().size).toBe(5);
 
       vi.advanceTimersByTime(299);
-      expect(readFilters().search).toBe('');
+      expect(readFilters().size).toBe(5);
 
       vi.advanceTimersByTime(1);
-      expect(readFilters().search).toBe('Recursion');
+      expect(readFilters().search).toBeUndefined();
+      expect(readFilters().page).toBe(0);
+      expect(readFilters().size).toBe(100);
     });
 
     it('sends only the last text when typing continues inside the pause', () => {
@@ -593,39 +733,43 @@ describe('ChallengeListPageComponent', () => {
       page.updateFilters({ search: 'recur' });
       TestBed.tick();
       vi.advanceTimersByTime(200);
-      expect(readFilters().search).toBe('');
+      expect(readFilters().size).toBe(5);
 
       vi.advanceTimersByTime(100);
-      expect(readFilters().search).toBe('recur');
+      expect(readFilters().search).toBeUndefined();
+      expect(readFilters().size).toBe(100);
     });
 
     it('applies a cleared search at once instead of waiting for the pause', () => {
       page.updateFilters({ search: 'recursion' });
       TestBed.tick();
       vi.advanceTimersByTime(300);
-      expect(readFilters().search).toBe('recursion');
+      expect(readFilters().size).toBe(100);
 
       page.updateFilters({ search: '' });
       TestBed.tick();
-      expect(readFilters().search).toBe('');
+      expect(readFilters().search).toBeUndefined();
+      expect(readFilters().size).toBe(5);
     });
 
     it('treats a blank search as no search', () => {
       page.updateFilters({ search: '    ' });
       TestBed.tick();
       vi.advanceTimersByTime(1000);
-      expect(readFilters().search).toBe('');
+      expect(readFilters().search).toBeUndefined();
+      expect(readFilters().size).toBe(5);
     });
 
     it('resetFilters drops an applied search without waiting', () => {
       page.updateFilters({ search: 'recursion' });
       TestBed.tick();
       vi.advanceTimersByTime(300);
-      expect(readFilters().search).toBe('recursion');
+      expect(readFilters().size).toBe(100);
 
       page.resetFilters();
       TestBed.tick();
-      expect(readFilters().search).toBe('');
+      expect(readFilters().search).toBeUndefined();
+      expect(readFilters().size).toBe(5);
       expect(page.activeFilterCount()).toBe(0);
     });
 
@@ -667,121 +811,170 @@ describe('ChallengeListPageComponent', () => {
       page.setMaterial('WITH');
       expect(readFilters().page).toBe(0);
 
+      // A typed title search defers its page reset to the debounce, so the pause never fires an
+      // intermediate single-page request; the reset lands once the text is applied.
       page.setPage(2);
-      page.updateFilters({ search: 'challenge' });
+      vi.useFakeTimers();
+      try {
+        page.updateFilters({ search: 'challenge' });
+        TestBed.tick();
+        expect(readFilters().page).toBe(2);
+
+        vi.advanceTimersByTime(300);
+        TestBed.tick();
+      } finally {
+        vi.useRealTimers();
+      }
       expect(readFilters().page).toBe(0);
     });
 
-    it('shows what Motor returned without narrowing it again on the page', () => {
-      const other = { ...createdChallenge, id: 'other', title: 'Unrelated', mandatory: false };
-      value.set({
-        content: [createdChallenge, other],
-        page: 0,
-        size: 4,
-        totalElements: 2,
-        totalPages: 1,
-      });
+    it('searches across every catalog page when the teacher is past the first page', () => {
+      vi.useFakeTimers();
+      try {
+        value.set({
+          content: [createdChallenge],
+          page: 2,
+          size: 5,
+          totalElements: 12,
+          totalPages: 3,
+        });
+        page.setPage(2);
+        expect(page.activeFilters().page).toBe(2);
 
-      page.updateFilters({ search: 'does-not-match-any-title', mandatoryOnly: true });
-      page.setMaterial('WITHOUT');
+        // While the title is still settling the query keeps the page the server already has.
+        page.updateFilters({ search: 'other' });
+        TestBed.tick();
+        expect(readFilters().page).toBe(2);
+        expect(readFilters().size).toBe(5);
 
-      expect(page.currentChallenges()).toEqual([createdChallenge, other]);
+        vi.advanceTimersByTime(300);
+        TestBed.tick();
+
+        // The applied search widens the request from the first page and searches the whole catalog.
+        expect(readFilters().page).toBe(0);
+        expect(readFilters().size).toBe(100);
+        expect(page.activeFilters().page).toBe(0);
+
+        // The aggregated response carries matches from any server page; the first five are shown.
+        const matches = Array.from({ length: 8 }, (_, index) => ({
+          ...createdChallenge,
+          id: 'match-' + index,
+          title: 'Other challenge ' + index,
+        }));
+        value.set({ content: matches, page: 0, size: 100, totalElements: 8, totalPages: 1 });
+
+        expect(page.currentChallenges().map(challenge => challenge.id)).toEqual([
+          'match-0',
+          'match-1',
+          'match-2',
+          'match-3',
+          'match-4',
+        ]);
+        expect(page.paginationInfo()).toEqual({ page: 0, totalElements: 8, totalPages: 2 });
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
-    it('describes the global result, never a page-scoped count', () => {
+    it('resets snapshot and page immediately when the teacher clears a search', () => {
+      vi.useFakeTimers();
+      try {
+        const matches = Array.from({ length: 10 }, (_, index) => ({
+          ...createdChallenge,
+          id: 'match-' + index,
+          title: 'Search match ' + index,
+        }));
+        value.set({ content: matches, page: 0, size: 100, totalElements: 10, totalPages: 1 });
+
+        page.updateFilters({ search: 'Search' });
+        TestBed.tick();
+        vi.advanceTimersByTime(300);
+        TestBed.tick();
+
+        page.setPage(1);
+        expect(page.page()).toBe(1);
+
+        // Clearing the search resets page to 0 and invalidates snapshot
+        page.updateFilters({ search: '' });
+        TestBed.tick();
+        vi.advanceTimersByTime(300);
+        TestBed.tick();
+
+        expect(page.page()).toBe(0);
+        expect(readFilters().page).toBe(0);
+        expect(readFilters().size).toBe(5);
+        expect(page.snapshot()).toBeUndefined();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('allows changing page while loading', () => {
       value.set({
         content: [createdChallenge],
         page: 0,
         size: 5,
+        totalElements: 15,
+        totalPages: 3,
+      });
+      isLoading.set(true);
+
+      page.setPage(1);
+      expect(page.page()).toBe(1);
+
+      page.setPage(2);
+      expect(page.page()).toBe(2);
+    });
+
+    it('filters matching titles in the loaded catalog', () => {
+      const other = { ...createdChallenge, id: 'other', title: 'Unrelated', mandatory: false };
+      value.set({
+        content: [createdChallenge, other],
+        page: 0,
+        size: 100,
+        totalElements: 2,
+        totalPages: 1,
+      });
+
+      page.updateFilters({ search: 'unrel' });
+      TestBed.tick();
+      vi.advanceTimersByTime(300);
+      TestBed.tick();
+
+      expect(page.currentChallenges()).toEqual([other]);
+      expect(readFilters().search).toBeUndefined();
+    });
+
+    it('describes the matching title results', () => {
+      value.set({
+        content: [createdChallenge],
+        page: 0,
+        size: 100,
         totalElements: 37,
         totalPages: 8,
       });
       page.updateFilters({ search: 'challenge' });
+      TestBed.tick();
+      vi.advanceTimersByTime(300);
+      TestBed.tick();
 
-      expect(page.resultSummary()).toEqual({ from: 1, to: 1, total: 37 });
-      expect(page.paginationInfo().totalElements).toBe(37);
+      expect(page.resultSummary()).toEqual({ from: 1, to: 1, total: 1 });
+      expect(page.paginationInfo().totalElements).toBe(1);
     });
   });
 
-  it('maps the pager summary from the global Motor response', () => {
+  it('maps the pager summary from the server page size', () => {
     value.set({ content: [createdChallenge], page: 1, size: 4, totalElements: 12, totalPages: 3 });
     expect(page.resultSummary()).toEqual({ from: 5, to: 5, total: 12 });
   });
 
-  describe('panel quick edit', () => {
-    const payload: UpdateChallengeRequest = {
-      title: 'Nuevo',
-      description: '',
-      difficulty: 'ADVANCED',
-      mandatory: true,
-      retries: 2,
-      approvalThreshold: 70,
-      baseVersion: 1,
-    };
-
-    beforeEach(() => {
-      value.set({ content: [createdChallenge], page: 0, size: 5, totalElements: 1, totalPages: 1 });
+  describe('edit route', () => {
+    it('opens the shared authoring form with the selected challenge in navigation state', () => {
       page.openPanelEdit(createdChallenge);
-    });
 
-    it('opens the panel in edit mode for the chosen challenge', () => {
-      expect(page.selectedChallenge()).toEqual(createdChallenge);
-      expect(page.activeDrawerTab()).toBe('details');
-      expect(page.panelEditing()).toBe(true);
-    });
-
-    it('saves, leaves edit mode and reloads the catalog', () => {
-      updateChallenge.mockReturnValue(of(createdChallenge));
-      page.saveFromPanel(payload);
-
-      expect(updateChallenge).toHaveBeenCalledWith('challenge-1', payload);
-      expect(page.panelEditing()).toBe(false);
-      expect(page.panelSaving()).toBe(false);
-      expect(reload).toHaveBeenCalledTimes(1);
-    });
-
-    it('keeps edit mode and shows the error when the save fails', () => {
-      updateChallenge.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
-      page.saveFromPanel(payload);
-
-      expect(page.panelEditing()).toBe(true);
-      expect(page.panelSaving()).toBe(false);
-      expect(page.panelSaveError()).toBeTruthy();
-      expect(reload).not.toHaveBeenCalled();
-    });
-
-    it('ignores a second save while one is in flight', () => {
-      updateChallenge.mockReturnValue(new Subject<unknown>());
-      page.saveFromPanel(payload);
-      page.saveFromPanel(payload);
-
-      expect(updateChallenge).toHaveBeenCalledTimes(1);
-    });
-
-    it('leaves another opened challenge alone when an earlier save returns', () => {
-      const pending = new Subject<unknown>();
-      updateChallenge.mockReturnValue(pending);
-      page.saveFromPanel(payload);
-
-      const other = { ...createdChallenge, id: 'challenge-2' };
-      page.openPanelEdit(other);
-      pending.error(new HttpErrorResponse({ status: 500 }));
-
-      expect(page.panelEditing()).toBe(true);
-      expect(page.panelSaving()).toBe(false);
-      expect(page.panelSaveError()).toBeNull();
-    });
-
-    it('clears a previous save error when edit mode closes or reopens', () => {
-      updateChallenge.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
-      page.saveFromPanel(payload);
-
-      page.setPanelEditing(false);
-      expect(page.panelSaveError()).toBeNull();
-
-      page.saveFromPanel(payload);
-      page.setPanelEditing(true);
-      expect(page.panelSaveError()).toBeNull();
+      expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-1', 'edit'], {
+        state: { challenge: createdChallenge },
+      });
     });
   });
 
@@ -1049,8 +1242,16 @@ describe('ChallengeListPageComponent', () => {
   });
 
   it('opens the full challenge page', () => {
-    page.openDetail({ id: 'c-9' } as Challenge);
-    expect(navigate).toHaveBeenCalledWith(['/challenges', 'c-9']);
+    const challenge = { id: 'c-9' } as Challenge;
+    page.openDetail(challenge);
+    expect(navigate).toHaveBeenCalledWith(['/challenges', 'c-9', 'view'], {
+      state: { challenge },
+    });
+  });
+
+  it('opens an existing practical challenge in the code editor', () => {
+    page.openContent({ id: 'c-9' } as Challenge);
+    expect(navigate).toHaveBeenCalledWith(['/challenges/practical/edit', 'c-9']);
   });
 
   it('opens the shared catalog from the header button', async () => {
@@ -1114,7 +1315,7 @@ describe('ChallengeListPageComponent', () => {
   it('loads versions when switching to history and preserves it when toggling back to details', () => {
     value.set({ content: [createdChallenge], page: 0, size: 10, totalElements: 1, totalPages: 1 });
     page.openDrawerDetails(createdChallenge);
-    expect(readVersionIdFn?.()).toBeUndefined();
+    expect(readVersionIdFn?.()).toBe('challenge-1');
 
     page.setDrawerTab('history');
     expect(readVersionIdFn?.()).toBe('challenge-1');

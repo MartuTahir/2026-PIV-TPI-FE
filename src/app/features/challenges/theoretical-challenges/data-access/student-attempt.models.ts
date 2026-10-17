@@ -1,3 +1,5 @@
+import { HttpErrorResponse } from '@angular/common/http';
+
 import { PresentationMode } from './content-catalog.models';
 import { GradeScale } from './grade-scale';
 
@@ -42,6 +44,36 @@ export interface StudentContent {
   levelKind?: 'WALKWAY' | 'TOWER';
   /** HU71: the scale points and grades show in; absent means 100 (`gradeScaleOf`). */
   gradeScale?: GradeScale;
+  /**
+   * When the attempt closes (ISO-8601 UTC), the deadline the engine sent on opening (HU102).
+   * Absent or null means no limit.
+   */
+  closesAt?: string | null;
+  /** The backend's clock when it built this view, so the countdown does not trust the computer's. */
+  serverTime?: string;
+  /** HU102: what the engine does when the time is up; absent or null when it did not say. */
+  onTimeLimit?: 'SUBMIT' | 'MARK_LATE' | 'CLOSE' | null;
+}
+
+/**
+ * The `code` of the backend's 409 when the attempt's deadline already passed (HU102). Past it the
+ * draft is not written any more, and what was saved before it is what counts.
+ */
+export const DEADLINE_PASSED_CODE = 'THEORY_ATTEMPT_DEADLINE_PASSED';
+
+/**
+ * Whether a failed call was rejected because the attempt's deadline passed.
+ * @param error the failed call
+ * @returns true for the backend's deadline 409
+ */
+export function isDeadlinePassed(error: unknown): boolean {
+  if (!(error instanceof HttpErrorResponse) || error.status !== 409) return false;
+  const body: unknown = error.error;
+  return (
+    typeof body === 'object' &&
+    body !== null &&
+    (body as { code?: unknown }).code === DEADLINE_PASSED_CODE
+  );
 }
 
 /** Body of `PUT /attempts/{attemptId}/draft` (`SaveDraftRequest`). */

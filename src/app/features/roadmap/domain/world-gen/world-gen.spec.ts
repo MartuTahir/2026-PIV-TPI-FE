@@ -15,8 +15,11 @@ import {
   NB,
   faceDoor,
   spaceNpcModel,
+  withCourseMentor,
+  WORLD_BIOMES,
 } from './world-gen';
 import { LIBRARIAN, castFor } from '../npc/npc-dialogue';
+import { DEFAULT_MENTOR_LOOK } from '../npc/mentor-look';
 
 const section = (over: Partial<Section> = {}): Section => ({
   id: 'u1',
@@ -841,15 +844,15 @@ describe('world-gen v2 (world per section)', () => {
     }
   });
 
-  it('japan: deterministic cherry blossom biome with pagoda, train station, torii gates, and red plum trees', () => {
+  it('japan: deterministic cherry blossom biome with pagodas, torii gates, and red plum trees', () => {
     expect(biomeOf({ biome: 'japan' })).toBe('japan');
     const wJ1 = genSectionWorld(section({ biome: 'japan' }), 'a1');
     const wJ2 = genSectionWorld(section({ biome: 'japan' }), 'a1');
     expect(wJ1).toEqual(wJ2);
     expect(wJ1.biome).toBe('japan');
 
-    // Terminus castle is replaced by Japanese train station
-    expect(wJ1.castle.model).toContain('train_station.glb');
+    // Terminus building is a pagoda like the challenge towers (no separate landmark)
+    expect(wJ1.castle.model).toContain('pagoda.glb');
 
     // Challenge towers are pagodas
     const challengeTowers = wJ1.modules.filter(m => !m.moduleId.startsWith('__'));
@@ -863,10 +866,10 @@ describe('world-gen v2 (world per section)', () => {
     expect(wJ1.decor.some(d => d.model.includes('Tree_RedPlum.gltf'))).toBe(true);
     expect(wJ1.decor.some(d => d.model.includes('StoneLantern.gltf'))).toBe(true);
 
-    // Maestro Panda NPC is present as librarian at spawn
-    const pandaNpc = wJ1.npcs.find(n => n.model.includes('panda.glb'));
-    expect(pandaNpc).toBeDefined();
-    expect(pandaNpc?.role).toBe('librarian');
+    // The librarian is the course's guide, as in every biome (T-69.2): no longer the panda
+    const librarian = wJ1.npcs.find(n => n.role === 'librarian');
+    expect(librarian?.character).toBe(LIBRARIAN);
+    expect(wJ1.npcs.some(n => n.model.includes('panda.glb'))).toBe(false);
 
     // Layout structure is identical to meadow (same seed, same tile coordinates)
     const wP = genSectionWorld(section(), 'a1');
@@ -884,5 +887,78 @@ describe('world-gen v2 (world per section)', () => {
     expect(isWorldBiome('Japan')).toBe(false);
     expect(isWorldBiome('moon')).toBe(false);
     expect(isWorldBiome(null)).toBe(false);
+  });
+});
+
+describe('withCourseMentor (T-69.2)', () => {
+  const look = { ...DEFAULT_MENTOR_LOOK, beard: false };
+
+  it('names the librarian as the teacher chose and carries the look for the engine', () => {
+    const w = withCourseMentor(genSectionWorld(section(), 'a1'), { name: 'Marta', look });
+    const librarian = w.npcs.find(n => n.role === 'librarian')!;
+    expect(librarian.character.displayName).toBe('Marta');
+    expect(w.mentorLook).toEqual(look);
+  });
+
+  it('never changes the shared LIBRARIAN character', () => {
+    withCourseMentor(genSectionWorld(section(), 'a1'), { name: 'Marta', look: null });
+    expect(LIBRARIAN.displayName).toBeUndefined();
+  });
+
+  it('keeps Hernán as he comes when the course did not change him', () => {
+    const w = withCourseMentor(genSectionWorld(section(), 'a1'), { name: null, look: null });
+    expect(w.npcs.find(n => n.role === 'librarian')!.character.displayName).toBeUndefined();
+    expect(w.mentorLook).toBeNull();
+  });
+
+  it('only renames the librarian, never the keepers of the moon', () => {
+    const s = section({ biome: 'space' });
+    const withChallenges = {
+      ...s,
+      modules: s.modules.map((m, i) => ({
+        ...m,
+        challenge: i % 2 === 0 ? ('theoretical' as const) : ('practical' as const),
+      })),
+    };
+    const moon = genSectionWorld(withChallenges, 'a1');
+    const w = withCourseMentor(moon, { name: 'Marta', look: null });
+    const keepers = w.npcs.filter(n => n.role === 'keeper');
+    expect(keepers.length).toBeGreaterThan(0);
+    expect(keepers.every(k => k.character.displayName === undefined)).toBe(true);
+  });
+});
+
+describe('the course guide is always placed (T-69.2)', () => {
+  // A crowded unit: many nodes and annexes around the start used to leave no room for it
+  const crowded = (biome: Section['biome']): Section => {
+    const s = section({ biome });
+    const base = s.modules[0];
+    return {
+      ...s,
+      modules: Array.from({ length: 8 }, (_, i) => ({
+        ...base,
+        id: `m${i}`,
+        title: `M${i}`,
+        order: i,
+        challenge: i % 2 === 0 ? ('theoretical' as const) : ('practical' as const),
+        attachments: Array.from({ length: 4 }, (_, j) => ({
+          id: `x${i}-${j}`,
+          title: `A${i}-${j}`,
+          type: 'document' as const,
+        })),
+      })),
+    };
+  };
+
+  it('every biome, crowded or not, has the librarian next to the start road', () => {
+    for (const biome of WORLD_BIOMES) {
+      for (const seed of ['a1', 'a2', 'a3', 'b7', 'z9']) {
+        for (const unit of [section({ biome }), crowded(biome)]) {
+          const librarian = genSectionWorld(unit, seed).npcs.find(n => n.role === 'librarian');
+          expect(librarian, `${biome} / ${seed}`).toBeDefined();
+          expect(librarian!.character).toBe(LIBRARIAN);
+        }
+      }
+    }
   });
 });

@@ -1,6 +1,8 @@
+import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 
 import { permissionGuard } from '../../../core/guards/permission.guard';
+import { I18nPort } from '../../../core/i18n';
 
 import { AttemptLaunchPageComponent } from './pages/attempt-launch-page/attempt-launch-page.component';
 
@@ -13,8 +15,9 @@ import { AttemptLaunchPageComponent } from './pages/attempt-launch-page/attempt-
  * path parameter; the challenge and student ids that the roadmap still sends
  * as query parameters are not needed and are ignored. The Monaco web workspace
  * (`AttemptWorkspacePageComponent`) is deprecated and no longer routed. The
- * professor authoring routes are lazy loaded, so the authoring pages never add
- * weight to opening an attempt.
+ * Sokoban "code gates" minigame (`sokoban/:challengeId`) is played by the student
+ * on its own lazy loaded screen. The professor authoring routes are lazy loaded,
+ * so the authoring pages never add weight to opening an attempt.
  */
 export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
   { path: 'attempts/:attemptId', component: AttemptLaunchPageComponent },
@@ -27,7 +30,28 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
       ),
   },
   {
+    path: 'sokoban/:challengeId',
+    title: () => inject(I18nPort).t('sokoban.routeTitle'),
+    loadComponent: () =>
+      import('./pages/sokoban-play-page/sokoban-play-page.component').then(
+        m => m.SokobanPlayPageComponent,
+      ),
+  },
+  {
     path: 'authoring/:challengeId',
+    pathMatch: 'full',
+    redirectTo: 'edit/:challengeId',
+  },
+  {
+    path: 'edit/:challengeId',
+    canMatch: [permissionGuard('authorChallenges')],
+    loadComponent: () =>
+      import('./pages/template-authoring-v2-page/template-authoring-v2-page.component').then(
+        m => m.TemplateAuthoringV2PageComponent,
+      ),
+  },
+  {
+    path: 'setup/:challengeId',
     canMatch: [permissionGuard('authorChallenges')],
     loadComponent: () =>
       import('./pages/challenge-content-page/challenge-content-page.component').then(

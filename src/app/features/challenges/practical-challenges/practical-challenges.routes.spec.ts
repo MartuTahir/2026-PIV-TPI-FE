@@ -12,6 +12,7 @@ import {
 
 import { describe, beforeEach, expect, it } from 'vitest';
 
+import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { Role } from '../../../core/models/auth.model';
 import { TokenStoreService } from '../../../core/services/token-store.service';
 import { PRACTICAL_CHALLENGES_ROUTES } from './practical-challenges.routes';
@@ -31,7 +32,11 @@ describe('practical challenge authorization', () => {
     role.set(undefined);
     authenticated.set(true);
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: TokenStoreService, useValue: tokenStore }],
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        { provide: TokenStoreService, useValue: tokenStore },
+      ],
     });
   });
 
@@ -64,18 +69,16 @@ describe('practical challenge authorization', () => {
     expect(runGuard(evidenceRoute?.canMatch?.[0])).toBe(true);
   });
 
-  it('keeps authoring capability-restricted and the student launch route unguarded', () => {
-    const authoringRoute = PRACTICAL_CHALLENGES_ROUTES.find(
-      route => route.path === 'authoring/:challengeId',
-    );
-    const authoringGuards = authoringRoute?.canMatch ?? [];
-    expect(authoringGuards).toHaveLength(1);
+  it('keeps editing capability-restricted and the student launch route unguarded', () => {
+    const editRoute = PRACTICAL_CHALLENGES_ROUTES.find(route => route.path === 'edit/:challengeId');
+    const editGuards = editRoute?.canMatch ?? [];
+    expect(editGuards).toHaveLength(1);
 
     role.set('PROFESSOR');
-    expect(runGuard(authoringGuards[0])).toBe(true);
+    expect(runGuard(editGuards[0])).toBe(true);
 
     role.set('STUDENT');
-    const deniedResult = runGuard(authoringGuards[0]);
+    const deniedResult = runGuard(editGuards[0]);
     expect(deniedResult).toBeInstanceOf(UrlTree);
     if (!(deniedResult instanceof UrlTree)) throw new Error('Expected a dashboard redirect');
     expect(TestBed.inject(Router).serializeUrl(deniedResult)).toBe('/dashboard');
@@ -85,6 +88,43 @@ describe('practical challenge authorization', () => {
     );
     expect(launchRoute).toBeDefined();
     expect(launchRoute?.canMatch).toBeUndefined();
+  });
+
+  it('redirects legacy authoring links to the canonical editor route', () => {
+    const legacyRoute = PRACTICAL_CHALLENGES_ROUTES.find(
+      route => route.path === 'authoring/:challengeId',
+    );
+
+    expect(legacyRoute?.pathMatch).toBe('full');
+    expect(legacyRoute?.redirectTo).toBe('edit/:challengeId');
+  });
+
+  it('keeps the legacy setup route capability-restricted', () => {
+    const setupRoute = PRACTICAL_CHALLENGES_ROUTES.find(
+      route => route.path === 'setup/:challengeId',
+    );
+    const guards = setupRoute?.canMatch ?? [];
+    expect(guards).toHaveLength(1);
+
+    role.set('PROFESSOR');
+    expect(runGuard(guards[0])).toBe(true);
+
+    role.set('STUDENT');
+    const deniedResult = runGuard(guards[0]);
+    expect(deniedResult).toBeInstanceOf(UrlTree);
+  });
+
+  it('mounts the Sokoban game for the student on a lazy route without a capability guard', () => {
+    const sokobanRoute = PRACTICAL_CHALLENGES_ROUTES.find(
+      route => route.path === 'sokoban/:challengeId',
+    );
+
+    expect(sokobanRoute).toBeDefined();
+    expect(sokobanRoute?.canMatch).toBeUndefined();
+    expect(sokobanRoute?.loadComponent).toBeTypeOf('function');
+    expect(TestBed.runInInjectionContext(() => (sokobanRoute?.title as () => string)())).toBe(
+      'Depósito — Bloques de Código',
+    );
   });
 });
 

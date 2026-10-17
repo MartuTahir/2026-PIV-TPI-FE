@@ -71,7 +71,8 @@ export interface ComposeQuestionRequest {
 /**
  * Body of `POST /api/theoretical-challenge/contents` (`ComposeContentRequest`).
  * `challengeId` is the engine challenge the professor arrived from (HU64).
- * The points always go on 100, whatever `gradeScale` the professor chose (HU71).
+ * The points always go on 100. The composer does not choose a grade scale, so it leaves
+ * `gradeScale` out and the backend keeps 100 (HU71).
  */
 export interface ComposeContentRequest {
   challengeId: string;

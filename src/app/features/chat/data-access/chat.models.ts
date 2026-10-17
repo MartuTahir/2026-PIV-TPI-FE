@@ -44,6 +44,18 @@ export interface Conversation {
   readonly canWrite: boolean;
   readonly archive: ArchiveFlags;
   readonly memberIds: readonly string[];
+  /** Whether the signed-in person silenced the notices of this room (HU3/17). */
+  readonly muted: boolean;
+}
+
+/**
+ * Answer of `PUT /api/notifications/chat/channels/{channelId}/mute`.
+ * The case converter reads the `channel_id` wire key as camelCase. The call is
+ * idempotent: asking for the state a channel already has answers the same way.
+ */
+export interface ChannelMuteState {
+  readonly channelId: string;
+  readonly muted: boolean;
 }
 
 /** One person the caller already knows and offers to chat. */
@@ -84,22 +96,6 @@ export interface OpenConversationRequest {
   readonly peer: DirectoryPerson;
   readonly course: DirectoryCourse | null;
   readonly reason?: string | null;
-}
-
-/** Spanish label for a room kind. */
-export function conversationKindLabel(kind: ConversationKind): string {
-  switch (kind) {
-    case 'STUDENT_PAIR':
-      return 'Compañeros';
-    case 'STUDENT_TEACHER':
-      return 'Alumno y docente';
-    case 'STAFF':
-      return 'Equipo docente';
-    case 'ADMIN_DIRECT':
-      return 'Administración';
-    case 'GROUP':
-      return 'Sala grupal';
-  }
 }
 
 /** One stored line from `GET /api/notifications/chat/channels/{channelId}/messages`. */
@@ -217,11 +213,13 @@ export interface MessageBlockedFeedback {
  * Finite delivery state of a local chat message.
  *
  * - `SENDING`: Optimistic state while in flight over the wire.
+ * - `PENDING_REVIEW`: Under deferred asynchronous evaluation by Capa 2 LLM moderation (F1).
  * - `DELIVERED`: Acknowledged or broadcasted to the channel.
  * - `BLOCKED`: Rejected by backend moderation rules (HU 4/4 / RF-CHT-12).
  * - `FAILED`: Network or transport failure unrelated to moderation.
  */
-export type LocalMessageDeliveryStatus = 'SENDING' | 'DELIVERED' | 'BLOCKED' | 'FAILED';
+export type LocalMessageDeliveryStatus =
+  'SENDING' | 'PENDING_REVIEW' | 'DELIVERED' | 'BLOCKED' | 'FAILED';
 
 /**
  * Rich local chat message entity stored in the channel state manager.
@@ -240,6 +238,10 @@ export interface LocalChatMessage {
   readonly text: string;
   /** Finite delivery status in the client session. */
   readonly status: LocalMessageDeliveryStatus;
+  /** Normalized moderation status conforming to frontend integration guide. */
+  readonly moderationStatus?: 'ALLOWED' | 'PENDING_REVIEW' | 'BLOCKED';
+  /** Flag marking optimistic local status before broadcast confirmation. */
+  readonly isPendingLocal?: boolean;
   /** Bubble orientation: 'me' for current user, 'them' for incoming messages. */
   readonly from: 'me' | 'them';
   /** ISO timestamp when the message was initiated on the client. */
@@ -325,4 +327,24 @@ export interface StompSubscriptionHandle {
   readonly destination: string;
   /** Method to unsubscribe and release listeners. */
   readonly unsubscribe: () => void;
+}
+
+/** Unread count of one channel, from `GET /api/notifications/chat/unread`. */
+export interface ChatUnreadChannel {
+  /** Channel or conversation identifier. */
+  readonly channelId: string;
+  /** Messages the caller has not read in that channel. */
+  readonly count: number;
+}
+
+/**
+ * Per-channel unread counts for the signed-in person.
+ * `GET /api/notifications/chat/unread`. The case converter reads the snake_case wire,
+ * so `channel_id` and the `channels` collection arrive camelCase.
+ */
+export interface ChatUnreadBreakdown {
+  /** Total unread messages across every channel. */
+  readonly total: number;
+  /** One entry per channel with unread messages. */
+  readonly channels: readonly ChatUnreadChannel[];
 }
