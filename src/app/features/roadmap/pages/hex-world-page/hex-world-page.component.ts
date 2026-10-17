@@ -652,6 +652,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   // From `layoutIds` (a signal), not `layout` (a plain field): the HUD reads this before the
   // island loads, and a computed over the field would stay at 0 for good.
   readonly total = computed(() => this.layoutIds().chests.size);
+  readonly currentLayout = signal<WorldLayout | null>(null);
   emoji = (t: AttachmentMarker['type']): string => ATTACHMENT_EMOJI[t];
   /** The reading text is the node's own description; a node with none shows only its material. */
   textReading = (m: AttachmentMarker): string => m.description?.trim() ?? '';
@@ -697,6 +698,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     });
     effect(() => {
       this.world3d.setEffectsEnabled(this.theme.effects());
+    });
+    effect(() => {
+      const obj = this.nextObjective();
+      this.world3d.setGuideNode(obj?.nodeId ?? null, obj?.status ?? 'ready');
     });
     // T-05.4: a link of the node list (`?node=<id>`) walks the character to that node once the
     // world is loaded (chest, tower or, on the moon, the character); on arrival the proximity check
@@ -788,6 +793,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.activeUnitId.set(u.id);
     this.title.set(u.title);
     this.layout = genSectionWorld(u, id);
+    this.currentLayout.set(this.layout);
     this.currentBiome.set(this.layout.biome ?? 'meadow');
     this.layoutIds.set({
       chests: new Set(this.layout.attachments.map(a => a.attachmentId)),
@@ -992,7 +998,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
    */
   readonly nextObjective = computed((): { nodeId: string; status: 'blocked' | 'ready' } | null => {
     if (this.allComplete()) return null;
-    const layout = this.layout;
+    const layout = this.currentLayout();
     if (!layout) return null;
 
     const towerIds = this.towerIds();

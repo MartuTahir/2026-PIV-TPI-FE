@@ -139,11 +139,11 @@ describe('Character Navigation Guide (Floor Ring & Arrow)', () => {
       const spot = internals.nodeSpot('tower-1');
       const dx = spot.x - char.position.x;
       const dz = spot.z - char.position.z;
-      indicator.group.position.set(char.position.x, char.position.y + 0.04, char.position.z);
+      indicator.group.position.set(char.position.x, char.position.y + 0.06, char.position.z);
       indicator.group.rotation.y = Math.atan2(dx, dz);
 
       expect(indicator.group.position.x).toBe(0);
-      expect(indicator.group.position.y).toBeCloseTo(0.04);
+      expect(indicator.group.position.y).toBeCloseTo(0.06);
       expect(indicator.group.position.z).toBe(0);
       // Heading toward (+4, 0) in XZ: atan2(4, 0) is PI / 2
       expect(indicator.group.rotation.y).toBeCloseTo(Math.PI / 2);

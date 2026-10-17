@@ -3118,9 +3118,12 @@ export class World3dService {
     const material = new THREE.MeshBasicMaterial({
       color: 0xef4444,
       transparent: true,
-      opacity: 0.8,
+      opacity: 0.85,
       side: THREE.DoubleSide,
       depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
     });
 
     const ringMesh = new THREE.Mesh(ringGeo, material);
@@ -3659,7 +3662,7 @@ export class World3dService {
             this.guideIndicator.group.visible = false;
           } else {
             this.guideIndicator.group.visible = true;
-            const py = (char.position.y || 0) + 0.04;
+            const py = (char.position.y || 0) + 0.06;
             this.guideIndicator.group.position.set(char.position.x, py, char.position.z);
 
             const dx = spot.x - char.position.x;
