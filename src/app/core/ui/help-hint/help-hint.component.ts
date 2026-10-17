@@ -10,7 +10,6 @@ import {
   input,
   linkedSignal,
   signal,
-  untracked,
   viewChild,
 } from '@angular/core';
 
@@ -23,9 +22,8 @@ import {
   PopoverPlacement,
 } from '@2026-p4-fe/ui';
 
-import { AuthService } from '../../auth/auth.service';
 import { TPipe } from '../../i18n';
-import { HelpAudience, HelpTopic } from './help-hint.models';
+import { HelpTopic } from './help-hint.models';
 
 /**
  * Info button next to a concept that opens a short help, step by step.
@@ -46,7 +44,6 @@ import { HelpAudience, HelpTopic } from './help-hint.models';
   styleUrl: './help-hint.component.css',
 })
 export class HelpHintComponent {
-  private readonly auth = inject(AuthService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly document = inject(DOCUMENT);
   private readonly overlays = inject(OverlayContainer);
@@ -72,16 +69,6 @@ export class HelpHintComponent {
   /** Counts the closings: a fade-out that ends late must not close a help opened again meanwhile. */
   private closeRun = 0;
 
-  private readonly role = computed<string | null>(() => this.auth.currentUser()?.role ?? null);
-
-  /** The audience filter: without `audience` everyone sees the help. */
-  protected readonly visible = computed(() => {
-    const audience = this.topic().audience;
-    if (!audience) return true;
-    const role = this.role();
-    return role !== null && audience.includes(role as HelpAudience);
-  });
-
   protected readonly stepKeys = computed(() => this.topic().stepKeys);
   protected readonly total = computed(() => this.stepKeys().length);
   protected readonly stepKey = computed(() => this.stepKeys()[this.index()]);
@@ -89,22 +76,10 @@ export class HelpHintComponent {
   protected readonly isLast = computed(() => this.index() === this.total() - 1);
 
   constructor() {
-    // If the help stops being visible while it is open (a logout, a change of role) the pop goes
-    // away with it, so it must not stay "open" holding the listeners below.
-    effect(() => {
-      if (this.visible()) return;
-      untracked(() => {
-        this.closeRun++;
-        this.closing = false;
-        this.index.set(0);
-        this.open.set(false);
-      });
-    });
-
     // The document is listened to only while the help is open: the keys of the steps, and the
     // Escape and the click outside, which the library would close at once (see `requestClose`).
     effect(onCleanup => {
-      if (!this.open() || !this.visible()) return;
+      if (!this.open()) return;
       const onEscape = (event: KeyboardEvent): void => {
         if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
         // The Escape of another overlay (a select, a modal) belongs to that overlay.
@@ -172,6 +147,11 @@ export class HelpHintComponent {
   /**
    * Closes the way the approved mock does: the pop fades out for 200 ms. Without motion (or
    * without a panel to animate) it closes at once.
+   *
+   * While the help is open, its Escape listener runs in the capture phase of the document and
+   * stops the event (`stopImmediatePropagation`), so no other Escape listener of the page hears it,
+   * for instance a global shortcut. It lets go as soon as the help closes, and the Escape of another
+   * overlay (a select, a modal) is never taken (see `fromAnotherOverlay`).
    *
    * TODO(ui-kit#140): replace this by the exit animation of `GenericPopover` when it has one.
    * Until then only Escape, the click outside, "Cerrar" and "Entendido" fade out; the other ways

@@ -1,4 +1,3 @@
-import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
@@ -11,7 +10,6 @@ import type {
 import { toWalletMovements } from '../../data-access/accounting-movements';
 import type { CustomRangeProblem } from '../../data-access/accounting-movements';
 import { WalletMovementsComponent } from './wallet-movements.component';
-import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { translateEs } from '../../data-access/accounting.fixtures';
 
@@ -65,10 +63,7 @@ describe('WalletMovementsComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      providers: [
-        provideSpanishI18n(),
-        { provide: AuthService, useValue: { currentUser: signal({ role: 'student' }) } },
-      ],
+      providers: [provideSpanishI18n()],
       imports: [WalletMovementsComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(WalletMovementsComponent);

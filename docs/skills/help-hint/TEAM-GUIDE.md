@@ -44,7 +44,8 @@ exists in `src/app/core/ui/help-hint/`: there is nothing to build. The full rule
   left out.
 - Check that the definition matches **what the screen shows** (for example, if it shows the
   available balance, do not call it "total").
-- **The same text for every role.**
+- **The same text for every role.** The component does not filter by role; if only some roles
+  should see it, decide it with an `@if` in your template.
 - If the data belongs to another service (for example, the XP in Accounting comes from Roadmap),
   do not define it from your feature: ask its owner.
 - Only components and tokens of `@2026-p4-fe/ui`. If something is missing: `npm run ui-kit:issue`,

@@ -1,11 +1,9 @@
-import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
 import { COURSES_FIXTURE } from '../../data-access/accounting.fixtures';
 import type { CourseAccounting } from '../../data-access/accounting.models';
 import { WalletInventoryPanelComponent } from './wallet-inventory-panel.component';
-import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 describe('WalletInventoryPanelComponent', () => {
@@ -25,10 +23,7 @@ describe('WalletInventoryPanelComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      providers: [
-        provideSpanishI18n(),
-        { provide: AuthService, useValue: { currentUser: signal({ role: 'student' }) } },
-      ],
+      providers: [provideSpanishI18n()],
       imports: [WalletInventoryPanelComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(WalletInventoryPanelComponent);

@@ -54,8 +54,9 @@ The skill **researches and suggests; it never decides what a definition says.**
   variant of each label (search its translation key and its enum values) before suggesting a text.
 - **Only concepts the feature owns.** If the data comes from another service (XP in Accounting
   comes from Roadmap), there is no help from this feature; ask its owner.
-- **The same text for every role.** `audience` exists on `HelpTopic` but use it only when a concept
-  really is for some roles.
+- **The same text for every role.** The component does not filter by role (it does not know who is
+  logged in). If a concept really is for some roles only, the screen decides it with an `@if` in
+  its own template.
 - **No new components.** Everything comes from `@2026-p4-fe/ui` and the existing component. If
   something is missing, open a kit issue (`npm run ui-kit:issue`), as in `docs/design/SKILL.md`.
 - Code, comments, JSDoc and file names in English. Texts through i18n in **both** `es` and `en`.
@@ -120,12 +121,16 @@ with its sources and `defined by <name>, <date>`.
 ### 6. Create the topics and the texts
 
 Copy the shape of [`templates/help-topics.ts.tpl`](./templates/help-topics.ts.tpl) to
-`src/app/features/<feature>/help-topics.ts` and add the keys of
+`src/app/features/<feature>/help-topics.ts`, and the sources to
+`src/app/features/<feature>/help-sources.ts` (from
+[`templates/help-sources.ts.tpl`](./templates/help-sources.ts.tpl)). Then add the keys of
 [`templates/i18n.json.tpl`](./templates/i18n.json.tpl) under `<feature>.help.<topic>.title|step1..3`
 in `es.json` and `en.json`. Only those keys, additive. Add the spec from
 [`templates/help-topics.spec.ts.tpl`](./templates/help-topics.spec.ts.tpl): every key exists in both
-languages, one to three steps, a source, nothing repeated. `HelpTopic.sources` is required, so a
-topic without a source does not compile.
+languages, one to three steps, a source, nothing repeated. The sources live in their own file
+because only the spec reads it: that way the file names, paths and line numbers do not travel in
+the JavaScript the student downloads. The type of `<FEATURE>_HELP_SOURCES` asks for one entry per
+topic and at least one source each, so a topic without a source does not compile.
 
 ### 7. Put the button in the screen
 
@@ -156,8 +161,8 @@ topic without a source does not compile.
   `protected readonly help = <FEATURE>_HELP_TOPICS;`.
 - Spacing with the kit tokens `--space-1` ... `--space-7`; no literal `rem`, colors or font sizes.
 - Add one test per component: the button exists, its `aria-label` is `Ayuda: <topic>` and it is not
-  inside the heading. The specs need a fake `AuthService`
-  (`{ provide: AuthService, useValue: { currentUser: signal({ role: 'student' }) } }`).
+  inside the heading. The component needs nothing to be faked in the specs (it has no
+  dependency on the session), only the i18n.
 - One help per concept, even if the concept appears on two screens: reuse the same topic.
 
 ### 8. Verify

@@ -1,12 +1,10 @@
 import { OverlayContainer } from '@angular/cdk/overlay';
-import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { vi } from 'vitest';
 
 import { GenericPopover } from '@2026-p4-fe/ui';
 
-import { AuthService } from '../../auth/auth.service';
 import { provideFakeI18n } from '../../i18n/i18n-testing';
 import { HelpHintComponent } from './help-hint.component';
 import { HelpSources, HelpStepKeys, HelpTopic } from './help-hint.models';
@@ -30,31 +28,22 @@ const COINS: HelpTopic = {
   id: 'coins',
   titleKey: 'test.coins.title',
   stepKeys: ['test.coins.s1', 'test.coins.s2', 'test.coins.s3'],
-  sources: ['tpi-accounting@0000000:docs/accounting-modelo.md'],
 };
 
 const XP: HelpTopic = {
   id: 'xp',
   titleKey: 'test.xp.title',
   stepKeys: ['test.xp.s1'],
-  sources: ['defined by the owner of the topic, 2026-10-15'],
 };
 
 describe('HelpHintComponent', () => {
   let fixture: ComponentFixture<HelpHintComponent>;
-  let user: WritableSignal<{ role: string } | null>;
 
   afterEach(() => vi.restoreAllMocks());
 
-  function create(options: { role?: string | null; topic?: HelpTopic } = {}): void {
-    const { role = 'student', topic = COINS } = options;
-    user = signal(role === null ? null : { role });
-    TestBed.configureTestingModule({
-      providers: [
-        provideFakeI18n(DICTIONARY),
-        { provide: AuthService, useValue: { currentUser: user } },
-      ],
-    });
+  function create(options: { topic?: HelpTopic } = {}): void {
+    const { topic = COINS } = options;
+    TestBed.configureTestingModule({ providers: [provideFakeI18n(DICTIONARY)] });
     fixture = TestBed.createComponent(HelpHintComponent);
     fixture.componentRef.setInput('topic', topic);
     fixture.detectChanges();
@@ -132,8 +121,37 @@ describe('HelpHintComponent', () => {
     await open();
 
     expect(panel()!.querySelector('.tpi-sr-only')?.textContent?.trim()).toBe('Paso 1 de 3');
-    expect(panel()!.querySelector('.step')?.getAttribute('aria-live')).toBe('polite');
+    expect(panel()!.querySelector('.live')?.getAttribute('aria-live')).toBe('polite');
+    expect(panel()!.querySelector('.live')?.getAttribute('aria-atomic')).toBe('true');
     expect(buttonLabels()).toEqual(['Cerrar la ayuda', 'Siguiente']);
+  });
+
+  it('announces the number of the step together with its text, number first', async () => {
+    create();
+    await open();
+    const live = (): string =>
+      (panel()!.querySelector('.live')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    expect(live()).toBe('Paso 1 de 3 Primer paso.');
+
+    await clickButton('Siguiente');
+
+    expect(live()).toBe('Paso 2 de 3 Segundo paso.');
+  });
+
+  it('keeps the height of the longest step with an invisible copy of every step', async () => {
+    create();
+    await open();
+
+    const copies = Array.from(panel()!.querySelectorAll('.sizer .step-size'));
+
+    expect(copies.map(copy => copy.textContent?.trim())).toEqual([
+      'Primer paso.',
+      'Segundo paso.',
+      'Tercer paso.',
+    ]);
+    expect(panel()!.querySelector('.sizer')?.getAttribute('aria-hidden')).toBe('true');
+    // The copies are not the text of the step: that one is only in the live region.
+    expect(stepText()).toBe('Primer paso.');
   });
 
   it('goes forward and back with the buttons', async () => {
@@ -311,14 +329,13 @@ describe('HelpHintComponent', () => {
       expect(kinds(remove.mock.calls).sort()).toEqual(['keydown', 'keydown', 'pointerdown']);
     });
 
-    it('lets go when the help goes away while it is open (a change of role)', async () => {
-      create({ role: 'student', topic: { ...COINS, audience: ['student'] } });
+    it('lets go when the hint is destroyed while the help is open', async () => {
+      create();
       await open();
 
-      user.set({ role: 'teacher' });
-      await settle();
+      fixture.destroy();
+      await new Promise<void>(resolve => setTimeout(resolve, 0));
 
-      expect(trigger()).toBeNull();
       expect(panel()).toBeNull();
       // The Escape of the rest of the application is no longer swallowed.
       const reached = vi.fn();
@@ -374,38 +391,19 @@ describe('HelpHintComponent', () => {
     expect(buttonLabels()).toEqual(['Cerrar la ayuda', 'Entendido']);
   });
 
-  it('renders nothing when the role is not in the audience', () => {
-    create({ role: 'student', topic: { ...COINS, audience: ['teacher', 'admin'] } });
-
-    expect(trigger()).toBeNull();
-  });
-
-  it('renders for a role that is in the audience', () => {
-    create({ role: 'teacher', topic: { ...COINS, audience: ['teacher'] } });
-
-    expect(trigger()).not.toBeNull();
-  });
-
-  it('shows the same help to every role when there is no audience', () => {
-    create({ role: 'admin' });
-
-    expect(trigger()).not.toBeNull();
-  });
-
-  it('only allows one to three steps and requires a source (compile-time rules)', () => {
-    const topicWith = (stepKeys: HelpStepKeys, sources: HelpSources): HelpTopic => ({
+  it('only allows one to three steps and at least one source (compile-time rules)', () => {
+    const topicWith = (stepKeys: HelpStepKeys): HelpTopic => ({
       id: 'a',
       titleKey: 'k',
       stepKeys,
-      sources,
     });
 
     // @ts-expect-error four steps are no longer a brief help
-    const tooLong = topicWith(['1', '2', '3', '4'], ['s']);
-    // @ts-expect-error a help without a source must not compile
-    const noSource = topicWith(['1'], []);
-    const valid = topicWith(['1', '2', '3'], ['s']);
+    const tooLong = topicWith(['1', '2', '3', '4']);
+    const valid = topicWith(['1', '2', '3']);
+    // @ts-expect-error a list of sources without any source must not compile
+    const noSource: HelpSources = [];
 
-    expect([tooLong.id, noSource.id, valid.id]).toEqual(['a', 'a', 'a']);
+    expect([tooLong.id, valid.id, noSource.length]).toEqual(['a', 'a', 0]);
   });
 });
